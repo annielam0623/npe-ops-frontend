@@ -131,9 +131,16 @@ import {
   SingleBusGuests,
   TourSeatingNotes,
 } from "./seating";
+import { seatShortByIdx, seatShortIssues, type SeatShort } from "./seat-short";
 import { StepBox, useStepInfoHide } from "./step-box";
 import { PhoneMore, usePhoneInfo } from "@/components/ui/phone";
 import { lockedByText, useEditLock } from "./use-edit-lock";
+import { TakeOverDialog } from "@/components/ui/take-over-dialog";
+import {
+  fetchDispatchLockStatus,
+  takeOverDispatchLock,
+  type EditLockHolder,
+} from "@/lib/edit-lock-takeover";
 import { OpenWindowLink, useOpenTodayWindow } from "./open-window-setting";
 import { PickupMoveBox } from "./pickup-move";
 import { fmtHhmm, type OpenTodayWindow } from "@/lib/dispatch-open-today-api";
@@ -654,6 +661,19 @@ export function DispatchView() {
     }
     return out;
   }, [day, farmOutVisible, seating, rows, base, seeMoney]);
+  /** ⑦ 座位不够（Annie 2026-11-27「QS1选A，动手」）：卡上琥珀色一条 + Schedule check 一条，只提示。 */
+  const seatShort = useMemo(
+    () =>
+      L ? seatShortByIdx(rows, base, seating, L) : new Map<number, SeatShort>(),
+    [rows, base, seating, L],
+  );
+  const railExtra = useMemo(
+    () =>
+      farmOutIssues === undefined || !L
+        ? farmOutIssues
+        : [...seatShortIssues(seatShort, rows, L), ...farmOutIssues],
+    [farmOutIssues, seatShort, rows, L],
+  );
   const analysis = useMemo(
     () =>
       L
@@ -665,10 +685,10 @@ export function DispatchView() {
               ? relayNoCar.byRound
               : undefined,
             needLook?.date === L.day.run_date ? needLook.n : undefined,
-            farmOutIssues,
+            railExtra,
           )
         : null,
-    [rows, L, shuttlePax, relayNoCar, needLook, farmOutIssues],
+    [rows, L, shuttlePax, relayNoCar, needLook, railExtra],
   );
   // Step 1 团卡片（ManifestsPanel，另读 /api/dispatch/manifests，没有 color 字段）要和这里的团色条
   // 用同一个颜色：从 day.sections（有 color，G142）按 manifest_id 做一张表传过去。
@@ -727,6 +747,32 @@ export function DispatchView() {
     (day?.edit_lock && !day.edit_lock.by_me && !lock.holding
       ? lockedByText(day.edit_lock)
       : null);
+
+  /**
+   * Super Admin 接手（preview v3 第 2 节）：别人在改时问后端 GET edit-lock，can_take_over 是 true（只有 Super Admin）
+   * 而且不是自己 ⇒ 琥珀条上多一个白键 Take over。别人看到的照旧。
+   */
+  const [takeOverHolder, setTakeOverHolder] = useState<EditLockHolder | null>(
+    null,
+  );
+  const [takingOver, setTakingOver] = useState<EditLockHolder | null>(null);
+  const lockDate = day?.run_date ?? null;
+  useEffect(() => {
+    setTakeOverHolder(null);
+    if (!readOnlyText || !lockDate) return;
+    let live = true;
+    fetchDispatchLockStatus(lockDate)
+      .then((s) => {
+        if (live && s.can_take_over && s.edit_lock && !s.edit_lock.by_me)
+          setTakeOverHolder(s.edit_lock);
+      })
+      .catch(() => {
+        // 读不到就不出 Take over，照旧只能看。
+      });
+    return () => {
+      live = false;
+    };
+  }, [readOnlyText, lockDate]);
 
   /** CCL：预填（没存过的一天）/ 改版（存过的一天）/ 关闭的线。动过手就不碰。 */
   const prefillInner = useCallback(async (date: string) => {
@@ -2210,7 +2256,50 @@ export function DispatchView() {
                   >
                     Check again
                   </button>
+                  {/* K2 A：条上的 Take over 是白键（只打开确认框），确认框里的才是红色。 */}
+                  {takeOverHolder ? (
+                    <button
+                      type="button"
+                      data-take-over
+                      disabled={navDisabled}
+                      onClick={() => setTakingOver(takeOverHolder)}
+                      className={LOCK_BTN}
+                    >
+                      Take over
+                    </button>
+                  ) : null}
                 </div>
+              ) : null}
+              {takingOver ? (
+                <TakeOverDialog
+                  scope="day"
+                  holder={takingOver}
+                  take={async (holderSince) => {
+                    const r = await takeOverDispatchLock(
+                      day.run_date,
+                      day.version ?? null,
+                      holderSince,
+                    );
+                    lock.adopt(r.token);
+                  }}
+                  reread={() => fetchDispatchLockStatus(day.run_date)}
+                  onTaken={() => {
+                    setTakingOver(null);
+                    setTakeOverHolder(null);
+                    setBlockedBy(null);
+                    // 对方刚才存过的也要看到：重读这一天（锁已经是自己的，读回来 by_me）。
+                    void (async () => {
+                      if (await load(day.run_date))
+                        await maybePrefill(day.run_date);
+                    })();
+                  }}
+                  onFree={() => {
+                    setTakingOver(null);
+                    void recheckLock();
+                  }}
+                  onClose={() => setTakingOver(null)}
+                  onUnauthorized={redirectToLogin}
+                />
               ) : null}
               <ManifestsPanel
                 key={day.run_date}
@@ -2293,7 +2382,11 @@ export function DispatchView() {
                       {/* Dispatch Imports 合进 Dispatch、侧栏不再单列（Annie 2026-10-11）：入口放在用得着它的地方——
                     拉 Discord 旁边，看拉过哪些、读没读懂。 */}
                       <PageLink
-                        href="/dispatch/imports"
+                        href={
+                          day
+                            ? `/dispatch/imports?back=${day.run_date}`
+                            : "/dispatch/imports"
+                        }
                         className={cn(
                           BTN_GHOST,
                           "inline-flex items-center no-underline",
@@ -2373,6 +2466,7 @@ export function DispatchView() {
                   <HowToUse
                     farmOut={farmOutVisible}
                     openWindow={openWin.window}
+                    takeOver={isSuperAdmin}
                   />
                 )}
 
@@ -2551,6 +2645,7 @@ export function DispatchView() {
                         orders: day.private_orders,
                         save: unitSaveState(unitOf(rows[i])),
                         shuttleAsk: analysis.shuttleAsk.get(i),
+                        seatShort: seatShort.get(i),
                       });
                       const renderSec = (s: Sec, cardIdx: number) => {
                         // G82：后端带了 Rezdy 订单 => Private Tour 按订单分卡（上面订单 / 团名，下面这张订单的车）。
@@ -3179,8 +3274,8 @@ export function DispatchView() {
                   >
                     <span className="mr-auto">
                       ⚠ {plural(needLook.n, "order")} in Need a look — these
-                      guests will not get the morning reminder until each one
-                      is sorted out.
+                      guests will not get the morning reminder until each one is
+                      sorted out.
                     </span>
                     <button
                       type="button"
@@ -3525,8 +3620,11 @@ function DiscordIcon() {
 function HowToUse({
   farmOut,
   openWindow,
+  takeOver,
 }: {
   farmOut: boolean;
+  /** K3 A：Take over 那一行只给 Super Admin 看。 */
+  takeOver: boolean;
   /** 147：Super Admin 读得到时写存着的时间段；别人读不到 ⇒ 写默认 12:00 AM–10:00 AM（同 preview ④ 原文）。 */
   openWindow: OpenTodayWindow | null;
 }) {
@@ -3545,10 +3643,10 @@ function HowToUse({
           published Staff Schedule, Dispatch opens on today each time you open
           it between <span data-howto-window>{winStart}</span> and{" "}
           <span data-howto-window-end>{winEnd}</span> (Las Vegas time; Super
-          Admin can change these times). Everyone else: if you signed in between 12:00 AM
-          and 8:30 AM (Las Vegas time), Dispatch opens on today until you sign
-          in again; otherwise it opens on tomorrow. Change the day any time
-          &mdash; the page stays on the day you picked.
+          Admin can change these times). Everyone else: if you signed in between
+          12:00 AM and 8:30 AM (Las Vegas time), Dispatch opens on today until
+          you sign in again; otherwise it opens on tomorrow. Change the day any
+          time &mdash; the page stays on the day you picked.
         </li>
         <li>
           CCL&rsquo;s schedule fills in the buses and drivers. Orange text means
@@ -3608,6 +3706,13 @@ function HowToUse({
           saving, the page asks first. A red message says what to fix. Only one
           person can edit a day at a time.
         </li>
+        {takeOver ? (
+          <li data-howto-take-over>
+            Super Admin: if someone else is editing this day, press Take over on
+            the yellow bar to edit it yourself. Their changes that weren&rsquo;t
+            saved are lost, and they see a message within a minute.
+          </li>
+        ) : null}
       </ol>
     </details>
   );

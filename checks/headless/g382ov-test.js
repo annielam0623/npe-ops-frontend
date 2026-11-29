@@ -3,6 +3,7 @@
 const { spawn } = require("child_process");
 const path = require("path");
 const { SELECT_HELPERS } = require("./select-menu-helper");
+const { CONTRAST_HELPERS } = require("./contrast-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const APP = process.env.APP_URL || "http://localhost:3198";
@@ -164,6 +165,20 @@ async function maybe(name, fn) {
 /** 只算写请求里跟编辑锁无关的（占锁 / 心跳 / 放锁不算「存」）。 */
 const writes = async (from = 0) =>
   (await mockLog()).slice(from).filter((l) => !/\/edit-lock/.test(l.path));
+/** Settings › Rules 弹窗用的几条规则（一条关着，看划掉的那行）。 */
+const RULES_FIXTURE = [
+  { id: "r1", type: "weekend_rotation", enabled: true, params: { slots: [{ day: 6, shift_type: "open" }, { day: 0, shift_type: "open" }], employee_ids: [1, 2], exclusive: true } },
+  { id: "r2", type: "cannot_work", enabled: true, params: { employee_id: 3, shift_type: "close", days: [1, 2] } },
+  { id: "r3", type: "fixed_shift", enabled: false, params: { employee_id: 4, shift_type: "mid", days: [3] } },
+];
+async function openRules() {
+  await evaluate("[...document.querySelectorAll('button[data-ov-edit]')].find((b) => b.textContent.trim() === 'Rules')?.click() ?? (() => { const more = [...document.querySelectorAll('button')].find((b) => /More|⋯/.test(b.textContent.trim())); more?.click(); })();");
+  if (!(await waitFor("document.querySelector('[data-rules-view] [data-rule-row]')", 3000))) {
+    await evaluate("[...document.querySelectorAll('button[data-ov-edit]')].find((b) => b.textContent.trim() === 'Rules')?.click();");
+    if (!(await waitFor("document.querySelector('[data-rules-view] [data-rule-row]')", 10000))) throw new Error("Rules dialog did not open");
+  }
+  await sleep(300);
+}
 async function openOverview() {
   await goto(PAGE);
   const ok = await waitFor(`document.querySelector('${SEL.root}') && document.querySelectorAll('${SEL.week}').length > 0`, 30000);
@@ -389,12 +404,303 @@ async function run() {
       JSON.stringify({ before0, r, builtLog: builtLog.length, after, ops, wk, saved }));
   });
 
+  // ── Super Admin Take over（preview v3 HnwCg1oWJgYGuaiB72QPfz，K1–K3 A；后端 lock-takeover 2026-11-27）──
+  const TAKE_LINE = "Super Admin: if someone else is editing a week, press Take over in the red message to edit it yourself. Their changes that weren’t saved are lost, and they see a message within a minute.";
+  const howLines = () => evaluate(`return [...document.querySelectorAll('${SEL.howTo} li')].map((li) => li.textContent);`);
+  await maybe("Take over：不是 Super Admin ⇒ 动手改时红框照旧，没有 Take over；How to use 没有那一行", async () => {
+    await ctl({ reset: true, viewer: "editor", lockMode: "busy", superAdmin: false });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const mv = await pickDraftMove();
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    await waitFor("document.querySelector('[data-ov-edit-error]')", 8000);
+    await sleep(600);
+    const m = await evaluate("return { box: document.querySelector('[data-ov-edit-error]')?.textContent, take: !!document.querySelector('[data-ov-take-over]'), unsaved: !!document.querySelector('" + SEL.unsaved + "') };");
+    const lines = await howLines();
+    check("Take over：不是 Super Admin ⇒ 动手改时红框照旧，没有 Take over；How to use 没有那一行",
+      /ZZ Test Sam is editing/.test(m.box || "") && !m.take && !m.unsaved && !lines.includes(TAKE_LINE), JSON.stringify({ m, lines }));
+  });
+  await maybe("Take over：Super Admin ⇒ 红框里白键 Take over → 确认框原文 + 红色实心键 → 接手（带 holder_since）→ 再改一次照常，Save 用新 token", async () => {
+    await ctl({ reset: true, viewer: "editor", lockMode: "busy", superAdmin: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const lines = await howLines();
+    const mv = await pickDraftMove();
+    const week = await evaluate(`return document.querySelector('[data-ov-shift="${mv.key}"]').closest('${SEL.week}').dataset.ovWeek;`);
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    const shown = await waitFor("document.querySelector('[data-ov-take-over]')", 8000);
+    const white = await evaluate("const b = document.querySelector('[data-ov-take-over]'); return !!b && document.querySelector('[data-ov-edit-error]').contains(b) && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)';");
+    await evaluate("document.querySelector('[data-ov-take-over]').click(); return 1;");
+    await waitFor("document.querySelector('[data-take-over-text]')", 5000);
+    const dlg = await evaluate("const ok = [...document.querySelectorAll('[role=dialog] button')].find((x) => x.textContent.trim() === 'Take over'); return { text: document.querySelector('[data-take-over-text]').textContent, red: !!ok && getComputedStyle(ok).backgroundColor === 'rgb(163, 45, 45)' };");
+    const before = (await mockLog()).length;
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((x) => x.textContent.trim() === 'Take over').click(); return 1;");
+    await waitFor("!document.querySelector('[data-take-over-text]') && !document.querySelector('[data-ov-edit-error]')", 6000);
+    const takes = (await mockLog()).slice(before).filter((l) => /\/edit-lock\/take-over$/.test(l.path));
+    // 再改一次：照常进草稿、不再去占这一周
+    await sleep(400);
+    const mv2 = await pickDraftMove();
+    const b2 = (await mockLog()).length;
+    await drag(`[data-ov-shift="${mv2.key}"]`, `[data-ov-cell="null|${mv2.date}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 10000);
+    const save = (await mockLog()).slice(b2).find((l) => l.path === "/api/schedule/range/changes");
+    const tok = save?.body?.weeks?.find((w) => w.week_start === week)?.lock_token;
+    check("Take over：Super Admin ⇒ 红框里白键 Take over → 确认框原文 + 红色实心键 → 接手（带 holder_since）→ 再改一次照常，Save 用新 token",
+      shown && white && dlg.red &&
+      dlg.text === "ZZ Test Sam is editing this week (since 3:05 PM). If you take over, changes they haven't saved will be lost. Take over?" &&
+      takes.length === 1 && takes[0].path === `/api/schedule/weeks/${week}/edit-lock/take-over` && takes[0].body?.holder_since === "2026-11-25T23:05:00Z" &&
+      tok === `taken-${week}` && lines.includes(TAKE_LINE),
+      JSON.stringify({ shown, white, dlg, takes, tok, week, hasLine: lines.includes(TAKE_LINE) }));
+  });
+  await maybe("SA-3：占着的周被接手 → Save 先心跳、等回来 → 409 ⇒ 不调 range/changes，红框写原话 + Reload，整页只能看", async () => {
+    await ctl({ reset: true, viewer: "editor" });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const mv = await pickDraftMove();
+    const week = await evaluate(`return document.querySelector('[data-ov-shift="${mv.key}"]').closest('${SEL.week}').dataset.ovWeek;`);
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await ctl({ takenWeeks: [week] });
+    const before = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-lost]')", 8000);
+    const log = (await mockLog()).slice(before);
+    const hb = log.filter((l) => l.path === `/api/schedule/weeks/${week}/edit-lock/heartbeat`);
+    const saves = log.filter((l) => l.path === "/api/schedule/range/changes");
+    const m = await evaluate(`return { text: document.querySelector('[data-ov-lost]').textContent, reload: !!document.querySelector('[data-ov-lost-reload]'), saveOff: document.querySelector('${SEL.save}').disabled, drag: !!document.querySelector('${SEL.shift}[draggable=true]'), autofill: !!document.querySelector('[data-ov-autofill]')?.disabled };`);
+    check("SA-3：占着的周被接手 → Save 先心跳、等回来 → 409 ⇒ 不调 range/changes，红框写原话 + Reload，整页只能看",
+      hb.length === 1 && hb[0].body?.token === `lock-${week}` && saves.length === 0 &&
+      m.text.includes("Annie took over editing at 3:30 PM. Your changes that weren't saved were not kept.") && m.reload && m.saveOff && !m.drag && m.autofill,
+      JSON.stringify({ hb: hb.length, saves: saves.length, m }));
+    await ctl({ takenWeeks: [] });
+    await evaluate("document.querySelector('[data-ov-lost-reload]').click(); return 1;");
+    const back = await waitFor(`!document.querySelector('[data-ov-lost]') && !document.querySelector('${SEL.unsaved}') && !!document.querySelector('${SEL.shift}[draggable=true]')`, 8000);
+    check("SA-3：Reload ⇒ 红框没了、没存的改动丢掉、又能改", back);
+  });
+  await maybe("Auto-fill：先占每一周的锁、经 range/changes 存（带 lock token）；不调 slots/bulk、不调 PUT time-off", async () => {
+    await ctl({ reset: true, viewer: "editor" });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-ov-autofill]').click(); return 1;");
+    const dlgSel = "[...document.querySelectorAll('[role=dialog], .fixed.inset-0')].find((d) => /Auto-fill|Preview/.test(d.textContent))";
+    await waitFor(`${dlgSel} && [...${dlgSel}.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Preview')`, 15000);
+    // 「Copy a base week」：mock 没有规则，照上一周抄，保证有班要存。
+    await evaluate(`[...${dlgSel}.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Copy a base week')).click(); return 1;`);
+    await sleep(300);
+    await evaluate(`[...${dlgSel}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Preview').click(); return 1;`);
+    // 置顶 117：先出 Leave 表 ⇒ Continue；然后预览 ⇒ Create draft(s)
+    for (let i = 0; i < 5; i++) {
+      const next = await waitFor(`[...(${dlgSel}?.querySelectorAll('button') ?? [])].some((b) => /^(Continue|Preview|Create draft)/.test(b.textContent.trim()) && !b.disabled)`, 20000);
+      if (!next) break;
+      const label = await evaluate(`const bs = [...${dlgSel}.querySelectorAll('button')].filter((b) => !b.disabled); const b = bs.find((b) => /^Create draft/.test(b.textContent.trim())) || bs.find((b) => /^Continue/.test(b.textContent.trim())) || bs.find((b) => b.textContent.trim() === 'Preview'); b.click(); return b.textContent.trim();`);
+      if (/^Create draft/.test(label)) break;
+      await sleep(300);
+    }
+    await waitFor(`!(${dlgSel}) || /Nothing was created/.test(${dlgSel}?.textContent || '')`, 20000);
+    const log = (await mockLog()).slice(before);
+    const bad = log.filter((l) => /\/slots(\/|$)|\/api\/schedule\/time-off/.test(l.path));
+    const saves = log.filter((l) => l.path === "/api/schedule/range/changes");
+    const locks = log.filter((l) => /\/edit-lock$/.test(l.path) && l.method === "POST").map((l) => l.path.split("/")[4]);
+    const tokOk = saves.every((s) => (s.body?.weeks ?? []).every((w) => typeof w.lock_token === "string" && locks.includes(w.week_start)));
+    const err = await evaluate(`const t = ${dlgSel}?.textContent ?? ''; const i = t.indexOf('Nothing was created'); return i < 0 ? null : t.slice(Math.max(0, i - 400), i);`);
+    check("Auto-fill：先占每一周的锁、经 range/changes 存（带 lock token）；不调 slots/bulk、不调 PUT time-off",
+      // 照上一周抄可能碰上 mock 的休息规则（409 rule_violation）：那也是经 range/changes 存、框里写后端原话 + 逐条列出，算对。
+      bad.length === 0 && saves.length === 1 && tokOk && (!err || /This change breaks a schedule rule, so it wasn't saved\.\n• /.test(err)),
+      JSON.stringify({ bad: bad.map((l) => l.path), saves: saves.map((s) => ({ weeks: s.body?.weeks, ops: s.body?.ops?.length })), locks, err }));
+  });
+  check("源码里没有直接改班 / 改假的调用（/slots、/api/schedule/time-off；后端要所有这些接口都带编辑锁）", (() => {
+    const fs = require("fs"), path = require("path");
+    const root = path.resolve(__dirname, "../..");
+    const hits = [];
+    const walk = (d) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const f = path.join(d, e.name);
+        if (e.isDirectory()) walk(f);
+        else if (/\.(ts|tsx)$/.test(e.name)) {
+          const code = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+          if (/\/api\/schedule\/weeks\/[^`'"]*\/slots|\/slots\/bulk|\/api\/schedule\/time-off/.test(code)) hits.push(path.relative(root, f));
+        }
+      }
+    };
+    for (const d of ["app", "components", "lib"]) walk(path.join(root, d));
+    if (hits.length) console.log("  tokenless callers:", hits.join(", "));
+    return hits.length === 0;
+  })());
+  // ── 周锁加固（后端 week-lock-hardening 2026-11-27）：只改假的周也要占锁、带 token；回包 lock_tokens 换上；被占走同一个红框 + Take over ──
+  const LEAVE_WEEK = "2026-11-29"; // mock 的假 id 31 在 12/2
+  const deleteSeedLeave = async () => {
+    await waitFor("document.querySelector('[data-ov-leave=\"31\"]')", 8000);
+    await evaluate("document.querySelector('[data-ov-leave=\"31\"]').click(); return 1;");
+    await waitFor("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Delete leave')", 5000);
+    await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Delete leave').click(); return 1;");
+  };
+  await maybe("周锁加固：只删一条假 ⇒ 先占那一周、Save 时这一周带 token（不是 null），列的是这条假所在的周", async () => {
+    await ctl({ reset: true, viewer: "editor" });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const before = (await mockLog()).length;
+    await deleteSeedLeave();
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 10000);
+    const log = (await mockLog()).slice(before);
+    const acq = log.filter((l) => l.path === `/api/schedule/weeks/${LEAVE_WEEK}/edit-lock`);
+    const save = log.find((l) => l.path === "/api/schedule/range/changes");
+    const wk = save?.body?.weeks ?? [];
+    const saved = await evaluate(`return !!document.querySelector('${SEL.saved}');`);
+    check("周锁加固：只删一条假 ⇒ 先占那一周、Save 时这一周带 token（不是 null），列的是这条假所在的周",
+      acq.length >= 1 && wk.length === 1 && wk[0].week_start === LEAVE_WEEK && wk[0].lock_token === `lock-${LEAVE_WEEK}` &&
+        JSON.stringify(save.body.ops) === JSON.stringify([{ op: "time_off_delete", id: 31 }]) && saved,
+      JSON.stringify({ acq: acq.length, weeks: wk, ops: save?.body?.ops, saved }));
+  });
+  await maybe("周锁加固：回包 lock_tokens 换上（存完放锁用的是新 token）", async () => {
+    await ctl({ reset: true, viewer: "editor", renewTokens: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const before = (await mockLog()).length;
+    await deleteSeedLeave();
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}')`, 10000);
+    await sleep(500);
+    const rel = (await mockLog()).slice(before).filter((l) => l.path === `/api/schedule/weeks/${LEAVE_WEEK}/edit-lock/release`);
+    check("周锁加固：回包 lock_tokens 换上（存完放锁用的是新 token）", rel.length === 1 && rel[0].body?.token === `renewed-${LEAVE_WEEK}`, JSON.stringify(rel.map((r) => r.body)));
+  });
+  await maybe("周锁加固：只改假的周存的那一刻被别人占着（409 locked）⇒ 同一个红框 + Take over（Super Admin），没存", async () => {
+    await ctl({ reset: true, viewer: "editor", superAdmin: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await deleteSeedLeave();
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await ctl({ lockedAtSave: [LEAVE_WEEK] });
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    const shown = await waitFor("document.querySelector('[data-ov-take-over]')", 8000);
+    const m = await evaluate(`return { box: document.querySelector('[data-ov-edit-error]')?.textContent ?? '', unsaved: !!document.querySelector('${SEL.unsaved}') };`);
+    await evaluate("document.querySelector('[data-ov-take-over]')?.click(); return 1;");
+    const dlg = await waitFor("document.querySelector('[data-take-over-text]')?.textContent.startsWith('ZZ Test Sam is editing this week')", 5000);
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((x) => x.textContent.trim() === 'Cancel')?.click(); return 1;");
+    check("周锁加固：只改假的周存的那一刻被别人占着（409 locked）⇒ 同一个红框 + Take over（Super Admin），没存",
+      shown && /ZZ Test Sam is editing this week/.test(m.box) && m.unsaved && dlg, JSON.stringify({ shown, m, dlg }));
+  });
+  await maybe("周锁加固：只改假的周一开始就被别人占着 ⇒ 动手那一下红框 + Take over，改动没进草稿", async () => {
+    await ctl({ reset: true, viewer: "editor", superAdmin: true, busyWeeks: [LEAVE_WEEK] });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await deleteSeedLeave();
+    const shown = await waitFor("document.querySelector('[data-ov-take-over]')", 8000);
+    const unsaved = await evaluate(`return !!document.querySelector('${SEL.unsaved}');`);
+    check("周锁加固：只改假的周一开始就被别人占着 ⇒ 动手那一下红框 + Take over，改动没进草稿", shown && !unsaved, JSON.stringify({ shown, unsaved }));
+  });
+
   // ── 只能批假的人 ──
   await ctl({ reset: true, viewer: "approver" });
   if (!skipAll && !(await openOverview())) skipAll = true;
   await maybe("can_edit=false：没有任何编辑键、没有 Save、只有 Leave requests 能点、没有 Shift change requests 栏", async () => {
     const m = await evaluate(`return { edit: document.querySelectorAll('${SEL.editKey}').length, save: !!document.querySelector('${SEL.save}'), leave: !!document.querySelector('${SEL.leaveReqs}'), change: !!document.querySelector('${SEL.changeReqs}'), cells: document.querySelectorAll('${SEL.cell}').length, viewOnly: document.querySelector('[data-ov-view-only]')?.textContent ?? '' };`);
     check("can_edit=false：没有任何编辑键、没有 Save、只有 Leave requests 能点、没有 Shift change requests 栏", m.edit === 0 && !m.save && m.leave && !m.change && m.cells === 0 && /View only/.test(m.viewOnly), JSON.stringify(m));
+  });
+
+  // ── Settings › Rules 弹窗：浅色底板上的字看得清（Annie 2026-11-27「检查所有浅色底板，这个是staff schedule的rules」）──
+  // 以前弹窗是浅色 bg-paper、里面的 RulesView 是深色外框的白字 ⇒ 规则名、说明、Edit / Delete、标题都几乎看不见。
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: RULES_FIXTURE });
+  // 班卡右上角的「!」（规则问题）：白字 9px，底色同一个橙色系里深一档（orange-700），对比度 ≥ 4.5（fe 转 f2 量的 orange-600 只有 3.58）。
+  await maybe("班卡「!」：白字对比度 ≥ 4.5、还是 13px 圆点", async () => {
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await evaluate(CONTRAST_HELPERS);
+    const m = await evaluate(`const b = [...document.querySelectorAll('${SEL.shift} > span')].filter((s) => s.textContent.trim() === '!'); return { n: b.length, marks: b.map((x) => ({ r: $contrastOf(x).ratio, w: Math.round(x.getBoundingClientRect().width), round: getComputedStyle(x).borderRadius })) };`);
+    check("班卡「!」：白字对比度 ≥ 4.5、还是 13px 圆点", m.n > 0 && m.marks.every((x) => x.r >= 4.5 && x.w === 13 && x.round !== "0px"), JSON.stringify(m));
+  });
+  for (const w of [1600, 390]) {
+    await maybe(`Rules 弹窗 ${w}：浅色底上的字对比度都 ≥ 4.5（标题、说明、规则名、说明行、Edit / Delete）`, async () => {
+      if (w === 390) await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      if (!(await openOverview())) throw new Error("overview did not open");
+      await evaluate(CONTRAST_HELPERS);
+      await openRules();
+      const m = await evaluate(`const d = document.querySelector('[data-rules-view]').closest('[role=dialog]'); return { rows: document.querySelectorAll('[data-rule-row]').length, bad: $lowContrast(d), edit: [...d.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Edit').map((b) => $contrastOf(b).ratio), title: $contrastOf(d.querySelector('#ov-rules')).ratio, paper: getComputedStyle(d).backgroundColor };`);
+      check(`Rules 弹窗 ${w}：浅色底上的字对比度都 ≥ 4.5（标题、说明、规则名、说明行、Edit / Delete）`, m.rows === RULES_FIXTURE.length && m.bad.length === 0 && m.edit.length === RULES_FIXTURE.length && m.edit.every((r) => r >= 4.5) && m.title >= 4.5, JSON.stringify(m));
+      if (w === 390) await cdp("Emulation.clearDeviceMetricsOverride");
+    });
+  }
+  await maybe("Rules 弹窗 ?theme=night：照旧深色底、白字", async () => {
+    await goto(`${PAGE}&theme=night`);
+    await waitFor(`document.querySelector('${SEL.root}') && document.querySelectorAll('${SEL.week}').length > 0`, 30000);
+    await helpers();
+    await evaluate(CONTRAST_HELPERS);
+    await openRules();
+    const m = await evaluate(`const d = document.querySelector('[data-rules-view]').closest('[role=dialog]'); const name = d.querySelector('[data-rule-row] b'); return { theme: document.documentElement.dataset.theme, panel: $contrastOf(name).bg, light: $contrastOf(name).light, name: getComputedStyle(name).color, title: getComputedStyle(d.querySelector('#ov-rules')).color, ratio: $contrastOf(name).ratio };`);
+    check("Rules 弹窗 ?theme=night：照旧深色底、白字", m.theme === "night" && !m.light && m.name === "rgb(255, 255, 255)" && m.title === "rgb(255, 255, 255)" && m.ratio >= 4.5, JSON.stringify(m));
+    await goto(`${PAGE}&theme=day`);
+  });
+
+  // ── 过去的问题不提醒（Annie 2026-11-27「过去的周有任何问题都不要再来做现在的限制或提醒了」「动手」）：
+  //    日期全在今天（11-25）以前的违规 / 空档不出卡片 ! 和橙框、不进 Rule problems / Gaps 栏；跨天的（昨天 Close + 今天早班、min_rest 12h）留着；以后的留着。
+  await ctl({ reset: true, viewer: "editor", canPublish: true });
+  if (!skipAll && !(await openOverview())) skipAll = true;
+  await maybe("过去的问题不提醒：只全在过去的藏、跨到今天的和以后的留", async () => {
+    const TODAY = "2026-11-25";
+    const rng = await (await fetch(`${MOCK}/api/schedule/range?from=2026-11-15&weeks=4`)).json();
+    const bad0 = await evaluate(`return [...document.querySelectorAll('[data-ov-shift][data-ov-bad]')].map((e) => e.dataset.ovShift);`);
+    const free = rng.slots.filter((s) => s.employee_id != null && !bad0.includes(String(s.id)));
+    const past = free.filter((s) => s.date < "2026-11-24").slice(0, 2);
+    const yest = free.find((s) => s.date === "2026-11-24");
+    const tod = free.find((s) => s.date === TODAY);
+    const fut = free.find((s) => s.date > TODAY);
+    if (past.length < 2 || !yest || !tod || !fut) throw new Error("mock has no free slots for the fixture: " + JSON.stringify({ past: past.length, yest: !!yest, tod: !!tod, fut: !!fut }));
+    const rest = (a, b, msg) => ({ rule: "min_rest", rule_id: "zz-rest", blocking: true, employee_id: a.employee_id, employee_name: "ZZ", dates: [a.date, b.date].sort(), slot_ids: [a.id, b.id], message: msg });
+    const countOf = (sel) => evaluate(`const t = document.querySelector('${sel}')?.textContent ?? ''; const m = t.match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
+    const rules0 = await countOf("[data-ov-rules]");
+    const gaps0 = await countOf("[data-ov-gaps]");
+    await ctl({
+      extraViolations: [
+        rest(past[0], past[1], "ZZ PAST pair: 8 h rest (needs 12)."),
+        rest(yest, tod, "ZZ CROSS pair: yesterday Close then today early, 8 h rest (needs 12)."),
+        { rule: "max_per_shift_day", rule_id: "zz-max", blocking: true, employee_id: null, employee_name: null, dates: [fut.date], slot_ids: [fut.id], message: "ZZ FUTURE: 3 people on Morning (max 2)." },
+        { rule: "weekly_hours_alert", rule_id: "zz-hours", blocking: false, employee_id: past[0].employee_id, employee_name: "ZZ", dates: ["2026-11-16", "2026-11-17"], slot_ids: [], week: "2026-11-15", message: "ZZ PAST WEEK hours alert." },
+        // 86 细化（2026-11-27）：按周的看整周过完没有。当前周（11-22 那周）的「不够天数」dates = [那个周日] 也要留；上一周的藏。
+        { rule: "min_days_on_shift", rule_id: "zz-min", blocking: false, employee_id: past[0].employee_id, employee_name: "ZZ", dates: ["2026-11-22"], slot_ids: [], week: "2026-11-22", message: "ZZ CURRENT WEEK min days." },
+        { rule: "min_days_on_shift", rule_id: "zz-min", blocking: false, employee_id: past[0].employee_id, employee_name: "ZZ", dates: ["2026-11-15"], slot_ids: [], week: "2026-11-15", message: "ZZ LAST WEEK min days." },
+      ],
+      extraGaps: [
+        { date: "2026-11-20", start_time: "03:00", end_time: "04:00", reason: { kind: "nobody" } },
+        { date: "2026-11-27", start_time: "03:00", end_time: "04:00", reason: { kind: "nobody" } },
+      ],
+    });
+    await openOverview();
+    await sleep(300);
+    const rulesText = await evaluate(`return document.querySelector('[data-ov-rules]')?.textContent ?? '';`);
+    check("过去的问题不提醒 · Rule problems：多了跨天的、以后的、当前周 min days（dates = 周日）三条（+3）；全在过去的那对、上周的 hours alert 和 min days 不出", (await countOf("[data-ov-rules]")) === rules0 + 3 && rulesText.includes("ZZ CROSS pair") && rulesText.includes("ZZ FUTURE") && rulesText.includes("ZZ CURRENT WEEK min days") && !rulesText.includes("ZZ PAST") && !rulesText.includes("ZZ LAST WEEK"), `${rules0} → ${await countOf("[data-ov-rules]")} · ${rulesText}`);
+    const bad = await evaluate(`return [...document.querySelectorAll('[data-ov-shift][data-ov-bad]')].map((e) => e.dataset.ovShift);`);
+    check("过去的问题不提醒 · 卡片 ! 和橙框：过去那对的两张没有；跨天那对（昨天 + 今天）和以后那张有", !bad.includes(String(past[0].id)) && !bad.includes(String(past[1].id)) && bad.includes(String(yest.id)) && bad.includes(String(tod.id)) && bad.includes(String(fut.id)), JSON.stringify({ bad, past: past.map((s) => s.id), yest: yest.id, tod: tod.id, fut: fut.id }));
+    const gapsText = await evaluate(`return document.querySelector('[data-ov-gaps]')?.textContent ?? '';`);
+    check("过去的问题不提醒 · Gaps：只多以后那个（+1），11/20 那个不出", (await countOf("[data-ov-gaps]")) === gaps0 + 1 && !/11\/20/.test(gapsText) && /11\/27/.test(gapsText), `${gaps0} → ${await countOf("[data-ov-gaps]")} · ${gapsText}`);
+    const pastWeekGaps = await evaluate(`return document.querySelector('[data-ov-week="2026-11-15"]')?.textContent.includes('3:00') ?? null;`);
+    check("过去的问题不提醒 · 过去那周的 Gaps 行没有 11/20 那个", pastWeekGaps === false, String(pastWeekGaps));
+    await ctl({ extraViolations: [], extraGaps: [] });
+  });
+
+  // ── 过去的请求不列、不计数（Annie 2026-11-27「P1选A，动手」）：请假 date_to 早于今天（11-25）的不列；跨过今天的、以后的照旧。
+  //    改班请求看它的日子（取最晚那天）；页面上虚线的待批请假卡过去的日子也不出。
+  await ctl({ reset: true, viewer: "editor", canPublish: true });
+  if (!skipAll && !(await openOverview())) skipAll = true;
+  await maybe("过去的请求不列、不计数：只全在过去的藏，跨过今天的和以后的留", async () => {
+    const countOf = (sel) => evaluate(`const t = document.querySelector('${sel}')?.textContent ?? ''; const m = t.match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
+    const leave0 = await countOf("[data-ov-leave-requests]");
+    const change0 = await evaluate(`return document.querySelectorAll('[data-change-request]').length;`);
+    const changeN0 = await countOf("[data-change-requests-bar]");
+    await ctl({
+      extraLeave: [
+        [901, 5, "2026-11-18", "2026-11-20", "pto", null, null, "ZZ PAST leave"],
+        [902, 5, "2026-11-23", "2026-11-26", "pto", null, null, "ZZ SPANNING leave"],
+        [903, 2, "2026-11-30", "2026-11-30", "pto", null, null, "ZZ FUTURE leave"],
+      ],
+      extraChange: [
+        { id: 911, kind: "move", status: "pending", from: { employee_id: 2, name: "ZZ" }, my_slot: { date: "2026-11-18", shift_type: "morning" }, their_slot: null, peer: null, date: "2026-11-19", shift_type: "morning", peer_timed_out: false, created_at: "2026-11-17T18:00:00+00:00", decided_at: null },
+        { id: 912, kind: "swap", status: "awaiting_peer", from: { employee_id: 2, name: "ZZ" }, my_slot: { date: "2026-11-24", shift_type: "close" }, their_slot: { date: "2026-11-26", shift_type: "close" }, peer: { employee_id: 5, name: "ZZ Peer" }, date: null, shift_type: null, peer_timed_out: false, created_at: "2026-11-23T18:00:00+00:00", decided_at: null },
+      ],
+    });
+    await openOverview();
+    await sleep(300);
+    check("过去的请求 · Leave requests · N waiting：只多跨过今天的和以后的两条（+2），全在过去的不算", (await countOf("[data-ov-leave-requests]")) === leave0 + 2, `${leave0} → ${await countOf("[data-ov-leave-requests]")} · ${await evaluate("return document.querySelector('[data-ov-leave-requests]')?.textContent;")}`);
+    const cards = await evaluate(`return [...document.querySelectorAll('[data-ov-pending]')].map((e) => e.dataset.ovPending);`);
+    check("过去的请求 · 格子里虚线待批卡：过去那条（901）一张都没有；跨过今天的（902）和以后的（903）有", !cards.includes("901") && cards.includes("902") && cards.includes("903"), JSON.stringify(cards));
+    const ids = await evaluate(`return [...document.querySelectorAll('[data-change-request]')].map((e) => e.dataset.changeRequest);`);
+    check("过去的请求 · Shift change requests：过去那条（911，11/19）不列、不计数；跨过今天的换班（912，11/24 ↔ 11/26）留", !ids.includes("911") && ids.includes("912") && (await countOf("[data-change-requests-bar]")) === changeN0 + 1, JSON.stringify({ change0, ids, n0: changeN0, n: await countOf("[data-change-requests-bar]") }));
+    await ctl({ extraLeave: [], extraChange: [] });
   });
 
   // ── 手机 390 ──
