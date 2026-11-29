@@ -545,9 +545,10 @@ http.createServer(async (req, res) => {
   // CCL 又把红卡（Bus B 1960）加回来：ctl.cclReAdd = "changed"（契约 ③）| "added"（安全网）| "same"（后端 32：原样加回 ⇒ changed、fields []、带 unmatched 导游）。
   if (p === "/api/dispatch/imports/day" && q.date === "2026-11-04" && ctl.cclReAdd) {
     const red = (saved["2026-11-04"] ?? []).find((r) => r.ccl_removed);
-    const back = row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, vehicle_id: 13, bus_label: "B", ccl: ccl({ line_id: 392, driver_text: "BRUCE W", vehicle_text: "1960", route_label: "WESTRIM" }) });
+    // bus_label "A" + fields 带 bus_label（changed）：后端 32 aabf8c12 起不再发字母，前端万一收到也不改字母。
+    const back = row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, vehicle_id: 13, bus_label: "A", ccl: ccl({ line_id: 392, driver_text: "BRUCE W", vehicle_text: "1960", route_label: "WESTRIM" }) });
     return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: { import_id: 92, title: "NPE 11/4: Revision 2", status: "pending", is_revision: true, raw_content: "rev2", applied: false, rows: [back], unread: [], closures: [],
-      changes: ctl.cclReAdd === "added" ? [{ kind: "added", ccl_row: 0 }] : ctl.cclReAdd === "same" ? [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: [], unmatched: [{ field: "guide", ccl_text: "JOHNNY" }] }] : [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: ["driver"] }] } });
+      changes: ctl.cclReAdd === "added" ? [{ kind: "added", ccl_row: 0 }] : ctl.cclReAdd === "same" ? [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: [], unmatched: [{ field: "guide", ccl_text: "JOHNNY" }] }] : [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: ["driver", "bus_label"] }] } });
   }
   if (p === "/api/dispatch/imports/day") return send(res, 200, { last_ok: "10/04 02:13 PM", prefill: ctl.hideRev && q.date === "2026-10-07" ? null : (prefills[q.date] ?? null) });
   if (p === "/api/dispatch/imports/pull") {

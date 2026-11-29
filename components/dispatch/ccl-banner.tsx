@@ -70,18 +70,20 @@ export function CclBanner({
       const o = "row_id" in c ? (byId.get(c.row_id) ?? null) : null;
       if (c.kind === "changed") {
         if (!o || !n2) return [];
+        // CCL 不改 Bus 字母（后端 32 aabf8c12 不再发 bus_label）：万一发了也不列。
+        const fs = c.fields.filter((f) => f !== "bus_label");
         return [
           {
             label: "Changed",
             where:
               blockName(o, L) + (o.bus_label ? ` · Bus ${o.bus_label}` : ""),
             // fields 可以是 []（后端 32：CCL 把留着的车原样加回来，或只有 unmatched）：写车号。
-            what: !c.fields.length
+            what: !fs.length
               ? vanText(o, L)
-              : c.fields
+              : fs
                   .map(
                     (f) =>
-                      `${f === "bus_label" ? "bus letter" : f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
+                      `${f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
                   )
                   .join("; "),
           },

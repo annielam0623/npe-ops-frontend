@@ -3105,8 +3105,11 @@ async function cclRemovedRed() {
     await helpers();
     const drv1960 = "[...document.querySelectorAll('.vrow')].find((e) => e.textContent.includes('#1960'))?.querySelector('[data-f=driver]')?.value";
     const d0 = await evaluate(`return ${drv1960};`);
+    const bar0 = await evaluate("return document.querySelector('section[aria-label=CCL]').textContent;");
     await evaluate("$btn('Apply changes').click();");
     await sleep(400);
+    const let1960 = "[...document.querySelectorAll('.vrow')].find((e) => e.textContent.includes('#1960'))?.querySelector('[data-f=bus]')?.value";
+    check(`CCL 不改 Bus 字母（${how}；CCL 那台写 A、fields 带 bus_label 也不改）：1960 还是 Bus B，条上不写 bus letter`, (await evaluate(`return ${let1960};`)) === "B" && !bar0.includes("bus letter"), String(await evaluate(`return ${let1960};`)) + " | " + bar0);
     check(`CCL 红卡：CCL 又加回 Bus B（${how}）⇒ 不红、Schedule check 没红的、1960 只有一张卡`, await evaluate(`return ${red}.length === 0 && ${bad}.length === 0 && ${n1960} === 1;`), await evaluate(`return ${red}.length + ' / ' + ${bad}.length + ' / ' + ${n1960};`));
     if (how === "same")
       check("CCL 红卡：原样加回（changed、fields []、unmatched 导游）⇒ 司机不动（存着的不清掉）", (await evaluate(`return ${drv1960};`)) === d0 && !!d0, String(d0) + " → " + (await evaluate(`return ${drv1960};`)));

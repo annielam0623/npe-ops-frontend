@@ -1838,7 +1838,7 @@ export function DispatchView() {
     }
   }
 
-  /** 改版的 Apply：只改 CCL 说了算的（司机、导游、车、Bus 字母）；加 / 去掉车。不存。 */
+  /** 改版的 Apply：只改 CCL 说了算的（司机、导游、车；Bus 字母不改）；加 / 去掉车。不存。 */
   function applyRevision() {
     if (!prefill?.changes) return;
     const byId = new Map(
@@ -1860,7 +1860,7 @@ export function DispatchView() {
       const n = prefill.rows[c.ccl_row];
       if (c.kind === "added") {
         // CCL 又把留着的红卡加回来、后端还当 added 发（契约 ③ 是 changed）：不另加一张，红卡变回普通卡，
-        // 司机 / 导游 / Bus 字母照 CCL；酒店、备注不动。同一块、同一台车才算。
+        // 司机 / 导游照 CCL；Bus 字母、酒店、备注不动。同一块、同一台车才算。
         const back = [...byId.values()].find(
           (r) =>
             r.ccl_removed &&
@@ -1876,7 +1876,6 @@ export function DispatchView() {
             guide_hr_id: n.guide_hr_id,
             guide_typed_name: n.guide_typed_name,
             guide_name: null,
-            bus_label: n.bus_label,
             ccl: n.ccl,
             ccl_removed: false,
           });
@@ -1901,7 +1900,8 @@ export function DispatchView() {
             guide_name: null,
           });
         else if (f === "vehicle") r.vehicle_id = n.vehicle_id;
-        else if (f === "bus_label") r.bus_label = n.bus_label;
+        // CCL 不改 Bus 字母（Annie 2026-11-27 晚：车号就是派车，字母不算条件；后端 32 aabf8c12 不再发 bus_label）。
+        // 旧后端万一还发，照样不动字母。
       }
       r.ccl = n.ccl;
       // CCL 又把这台车加回来（后端 32 发 changed）：变回普通卡。
