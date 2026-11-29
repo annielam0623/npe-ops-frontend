@@ -240,7 +240,15 @@ export interface DispatchClosure {
 }
 
 export type DispatchChange =
-  | { kind: "changed"; row_id: number; ccl_row: number; fields: string[] }
+  | {
+      kind: "changed";
+      row_id: number;
+      ccl_row: number;
+      /** 后端 32：可以是 []（只有 unmatched，或 CCL 原样加回留着的车）。 */
+      fields: string[];
+      /** 后端 32：CCL 写了、但空着或谁都对不上的值；存着的不清掉。页面怎么显示等 Annie 看 preview。 */
+      unmatched?: { field: string; ccl_text: string }[];
+    }
   | { kind: "added"; ccl_row: number }
   | {
       kind: "removed";

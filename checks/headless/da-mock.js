@@ -65,6 +65,8 @@ const saved = {
     row({ id: 961, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100] }),
     row({ id: 962, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, vehicle_id: 13, bus_label: "B", location_ids: [102] }),
     row({ id: 963, shift: "relay", driver_hr_id: 4, vehicle_id: 12, location_ids: [101] }),
+    // 964：staff 自己加的、CCL 从没有过（后端 32 removed reason not_in_ccl）⇒ Apply 留着、不红、条上不列。
+    row({ id: 964, shift: "relay_2", driver_hr_id: 5, vehicle_id: null, location_ids: [101] }),
   ],
   "2026-10-05": [
     row({ id: 801, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100, 101] }),
@@ -322,7 +324,7 @@ const prefills = {
     unread: [], closures: [], changes: [{ kind: "removed", row_id: 951, kept_for_note: true }, { kind: "removed", row_id: 952 }, { kind: "changed", row_id: 953, ccl_row: 0, fields: ["driver"] }] },
   "2026-11-04": { import_id: 91, title: "NPE 11/4: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
     rows: [row({ shift: "relay", driver_hr_id: 5, vehicle_id: 12, ccl: ccl({ line_id: 391, driver_text: "BRUCE W", vehicle_text: "1328" }) })],
-    unread: [], closures: [], changes: [{ kind: "removed", row_id: 961, kept: true, reason: "ccl_removed" }, { kind: "removed", row_id: 962, kept: true, reason: "ccl_removed" }, { kind: "changed", row_id: 963, ccl_row: 0, fields: ["driver"] }] },
+    unread: [], closures: [], changes: [{ kind: "removed", row_id: 961, kept: true, reason: "ccl_removed" }, { kind: "removed", row_id: 962, kept: true, reason: "ccl_removed" }, { kind: "removed", row_id: 964, kept: true, reason: "not_in_ccl" }, { kind: "changed", row_id: 963, ccl_row: 0, fields: ["driver"] }] },
   // 自动填充 + CCL 确认（Annie 2026-10-11）：没存过的一天，名单要两台、CCL 只给一台 ⇒ CCL 那台填进 A，B 留空（等 farm out）。
   "2026-10-12": { import_id: 79, title: "NPE 10/12:", status: "pending", is_revision: false, raw_content: "NPE 10/12: WEST RIM BRUCE O - 1328", applied: false,
     rows: [row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, vehicle_id: 12, bus_label: "A", location_ids: [101, 102], ccl: ccl({ line_id: 360, driver_text: "BRUCE O", vehicle_text: "1328", route_label: "WESTRIM" }) })],
@@ -540,12 +542,12 @@ http.createServer(async (req, res) => {
   }
   // prefillDelay：CCL 那份晚到（生产上常见：人数卡片、私人团配单先回来，页面已经自动改过行）。
   if (p === "/api/dispatch/imports/day" && ctl.prefillDelay) await new Promise((r) => setTimeout(r, ctl.prefillDelay));
-  // CCL 又把红卡（Bus B 1960）加回来：ctl.cclReAdd = "changed"（契约 ③）| "added"（今天的后端，测前端不重复加）。
+  // CCL 又把红卡（Bus B 1960）加回来：ctl.cclReAdd = "changed"（契约 ③）| "added"（安全网）| "same"（后端 32：原样加回 ⇒ changed、fields []、带 unmatched 导游）。
   if (p === "/api/dispatch/imports/day" && q.date === "2026-11-04" && ctl.cclReAdd) {
     const red = (saved["2026-11-04"] ?? []).find((r) => r.ccl_removed);
     const back = row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, vehicle_id: 13, bus_label: "B", ccl: ccl({ line_id: 392, driver_text: "BRUCE W", vehicle_text: "1960", route_label: "WESTRIM" }) });
     return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: { import_id: 92, title: "NPE 11/4: Revision 2", status: "pending", is_revision: true, raw_content: "rev2", applied: false, rows: [back], unread: [], closures: [],
-      changes: ctl.cclReAdd === "added" ? [{ kind: "added", ccl_row: 0 }] : [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: ["driver"] }] } });
+      changes: ctl.cclReAdd === "added" ? [{ kind: "added", ccl_row: 0 }] : ctl.cclReAdd === "same" ? [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: [], unmatched: [{ field: "guide", ccl_text: "JOHNNY" }] }] : [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: ["driver"] }] } });
   }
   if (p === "/api/dispatch/imports/day") return send(res, 200, { last_ok: "10/04 02:13 PM", prefill: ctl.hideRev && q.date === "2026-10-07" ? null : (prefills[q.date] ?? null) });
   if (p === "/api/dispatch/imports/pull") {
@@ -639,10 +641,11 @@ http.createServer(async (req, res) => {
       results: sentNow.map((o) => ({ order: `CHD${o}`, name: "ZZ Test Relay", phone: "+15550000009", pickup_time: "6:15 AM", sms_status: b.send_type === "email" ? "" : "sent:SM1", email_status: b.send_type === "combined" || b.send_type === "email" ? "sent" : "", skipped: false })) });
   }
   // 后端 32：这一天存着的 CCL 去掉、没处理的车。
-  const cclGone = (date) => !ctl.cclKept ? null : (saved[date] ?? []).filter((r) => r.ccl_removed).map((r) => ({ shift: r.shift, tour: r.shift === "bus_tour" ? "West Rim Bus Tour" : "Morning Relay · 1st Round", bus_label: r.bus_label, driver: { 1: "FREDDY", 2: "GIA", 4: "BOB", 5: "BRUCE W" }[r.driver_hr_id] ?? null, van: { 10: "768", 11: "2056", 12: "1328", 13: "1960" }[r.vehicle_id] ?? null }))
-    .concat(ctl.cclSendHit ? [{ shift: "bus_tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] : []);
+  const cclGone = (date) => !ctl.cclKept ? null : (saved[date] ?? []).filter((r) => r.ccl_removed).map((r) => ({ shift: r.shift === "bus_tour" ? "Bus Tour" : "Morning Relay", tour: r.shift === "bus_tour" ? "West Rim Bus Tour" : null, bus_label: r.bus_label, driver: { 1: "FREDDY", 2: "GIA", 4: "BOB", 5: "BRUCE W" }[r.driver_hr_id] ?? null, van: { 10: "768", 11: "2056", 12: "1328", 13: "1960" }[r.vehicle_id] ?? null }))
+    .concat(ctl.cclSendHit ? [{ shift: "Bus Tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] : []);
   const cclBlock = (date) => { const g = cclGone(date); if (!g) return null; if (ctl.cclSend400) { ctl.cclSend400 = false; ctl.cclSendHit = true; return true; } return g.length > 0; };
-  const CCL_400 = { detail: { detail: "CCL removed 1 vehicle on this day. Remove it or change it to another vehicle, then send.", code: "CCL_REMOVED" } };
+  // 后端 32 契约原样：{detail:{detail, code, cars}}。
+  const CCL_400 = { detail: { detail: "CCL removed 1 vehicle that is still on Dispatch (red card). Delete it or change it to another vehicle, then send.", code: "CCL_REMOVED", cars: [{ shift: "Bus Tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] } };
   // G215（后端 49c400a）：ctl.driverPage = null（默认，旧后端不带字段）| true | false（司机页开关关着，带后端原文）；ctl.driver400 = 发送时后端拒发。
   if (p === "/api/dispatch/driver-notice") return send(res, 200, { run_date: q.date, ...(cclGone(q.date) ? { ccl_removed: cclGone(q.date) } : {}), ...(ctl.driverPage == null ? {} : { page_open: ctl.driverPage, page_off_text: DRIVER_PAGE_OFF }), text: `NPE: Your manifest for Mon, Oct 5 is ready. Log in to see your bus and guests: https://confirm.nationalparkexpress.com/driver?date=${q.date}`, last_sent: ctl.driverSentAt ? { at: "2026-10-04T22:00:00+00:00", by: "annie", label: "Texted 1 driver" } : null,
     people: [{ key: "hr:1", name: "FREDDY", phone: "+17025550101", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null }] },

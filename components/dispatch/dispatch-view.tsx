@@ -35,7 +35,11 @@ import {
   saveDispatchDay,
   saveDispatchSection,
 } from "@/lib/dispatch-api";
-import { clearOnVehicleChange, keepsRemovedRed } from "@/lib/ccl-removed";
+import {
+  clearOnVehicleChange,
+  keepsRemoved,
+  keepsRemovedRed,
+} from "@/lib/ccl-removed";
 import { fetchManifest, syncManifests } from "@/lib/dispatch-manifest-api";
 import {
   type DriverFollowResult,
@@ -1846,10 +1850,11 @@ export function DispatchView() {
       if (c.kind === "removed") {
         // 后端 32（Annie 2026-11-27「Q1选B，Q2选A，动手」）：CCL 去掉的车一律留着、整张卡标红，staff 删掉或换车号。
         // 旧后端不带 kept：G300 有备注的车整台留着，其余照旧删。
+        // not_in_ccl（staff 自己加的、CCL 从没有过）：留着、不红。
         if (keepsRemovedRed(c)) {
           const r = byId.get(c.row_id);
           if (r) r.ccl_removed = true;
-        } else if (!c.kept_for_note) drop.add(c.row_id);
+        } else if (!keepsRemoved(c)) drop.add(c.row_id);
         continue;
       }
       const n = prefill.rows[c.ccl_row];

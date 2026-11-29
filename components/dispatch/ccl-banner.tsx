@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { keepsRemovedRed } from "@/lib/ccl-removed";
+import { hiddenChange, keepsRemovedRed } from "@/lib/ccl-removed";
 import { cn } from "@/lib/utils";
 import type { DispatchPrefill, DispatchRow } from "@/types";
 
@@ -49,7 +49,9 @@ export function CclBanner({
         : "") +
       unreadNote;
   } else {
-    const n = p.changes?.length ?? 0;
+    // not_in_ccl（staff 自己加的车，Apply 不动它）不列、不计数。
+    const shown = (p.changes ?? []).filter((c) => !hiddenChange(c));
+    const n = shown.length;
     title = `CCL posted a change “${p.title}” · ${n} ${n === 1 ? "change" : "changes"}`;
     // 后端 32：去掉的车留着标红，说明里加半句（preview ①）。
     const keepsRed = (p.changes ?? []).some(
@@ -63,7 +65,7 @@ export function CclBanner({
       " Press Save afterwards to keep the changes." +
       unreadNote;
     const byId = new Map(rows.map((r) => [r.id, r]));
-    items = (p.changes ?? []).flatMap((c) => {
+    items = shown.flatMap((c) => {
       const n2 = "ccl_row" in c ? p.rows[c.ccl_row] : null;
       const o = "row_id" in c ? (byId.get(c.row_id) ?? null) : null;
       if (c.kind === "changed") {
@@ -73,12 +75,15 @@ export function CclBanner({
             label: "Changed",
             where:
               blockName(o, L) + (o.bus_label ? ` · Bus ${o.bus_label}` : ""),
-            what: c.fields
-              .map(
-                (f) =>
-                  `${f === "bus_label" ? "bus letter" : f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
-              )
-              .join("; "),
+            // fields 可以是 []（后端 32：CCL 把留着的车原样加回来，或只有 unmatched）：写车号。
+            what: !c.fields.length
+              ? vanText(o, L)
+              : c.fields
+                  .map(
+                    (f) =>
+                      `${f === "bus_label" ? "bus letter" : f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
+                  )
+                  .join("; "),
           },
         ];
       }
