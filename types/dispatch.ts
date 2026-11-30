@@ -213,6 +213,14 @@ export interface DispatchMeta {
   bus_labels: string[];
 }
 
+/** G388：保存时被换了字母的 Farm out 车（后端 settle_bus_letters）。 */
+export interface FarmOutRelettered {
+  manifest_id: number;
+  tour: string;
+  from: string;
+  to: string;
+}
+
 export interface DispatchSaveResult {
   ok: true;
   /** G234：这次改了司机，已发过短信的客人链接改跟新司机（后端没上线 / 旧后端没有这个键）。 */
@@ -223,6 +231,8 @@ export interface DispatchSaveResult {
   typed_names: string[];
   /** Farm out（G40）：这次保存撤销了哪些转单（Farm out 车被删 / 取消 / 换了合作公司）；already_notified = 其中已发过通知的订单号。 */
   farm_out?: { revoked: string[]; already_notified: string[] };
+  /** G388：这次保存里 Farm out 车的字母跟我们的车撞了，后端换成了空字母。旧后端没有这个键。 */
+  farm_out_relettered?: FarmOutRelettered[];
 }
 
 /** POST /api/dispatch/section：只存一个单元（后端 K，docs/interfaces/dispatch-section-save-2026-10-18.md）。 */
@@ -238,6 +248,8 @@ export interface DispatchSectionSaveResult {
   typed_alert: "sent" | "not_set_up" | "failed" | null;
   typed_names: string[];
   farm_out?: { revoked: string[]; already_notified: string[] };
+  /** G388：同 DispatchSaveResult.farm_out_relettered。 */
+  farm_out_relettered?: FarmOutRelettered[];
 }
 
 export interface DispatchCopyResult {
@@ -312,6 +324,8 @@ export interface SeatingBus {
   /** 座位数，没有就按这个团每车几位。Farm out 车不限座，后端给 null（G40）。 */
   capacity: number | null;
   pax: number;
+  /** G388：这台车的司机名（staff 认车靠司机）；没排司机 = ""，旧后端没有这个键。 */
+  driver?: string;
   /** Farm out 车（G40）；后端没带时页面按已保存排车的 farm_out 补上。 */
   farm_out?: boolean;
   partner_id?: number | null;

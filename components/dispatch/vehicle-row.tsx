@@ -429,9 +429,12 @@ function OrderSelect({
 
 function BusSelect({
   row,
+  bad = false,
   onPick,
 }: {
   row: DispatchRow;
+  /** G388：缺字母 / 字母重复时框标出来（同其他缺项的框）。 */
+  bad?: boolean;
   onPick: (v: string) => void;
 }) {
   return (
@@ -447,7 +450,7 @@ function BusSelect({
         })),
       ]}
       onChange={(next) => onPick(next)}
-      className={selCls(null)}
+      className={selCls(bad ? NEED : null)}
     />
   );
 }
@@ -990,6 +993,8 @@ export interface RowProps {
   shuttleAsk?: number;
   /** ⑦ 座位不够（Annie 2026-11-27 QS1 A）：卡上琥珀色一条，只提示。只有 Bus 车块用。 */
   seatShort?: SeatShort;
+  /** G388：这个团我们自己的车 2 台起，这台缺字母 / 字母重复：卡上红字一行、字母下拉框标出来。只标不拦。 */
+  letterIssue?: string;
 }
 
 /** fieldset 去掉浏览器默认的边框、内边距和 min-width（不然窄屏会撑破格子）。 */
@@ -1409,6 +1414,7 @@ export function VanBlock({
   save,
   shuttleAsk,
   seatShort,
+  letterIssue,
 }: RowProps) {
   const viewOnly = useViewOnly();
   const row = rows[idx];
@@ -1425,7 +1431,8 @@ export function VanBlock({
     !hasDrv && "driver",
     !hasGuide && "guide",
     !row.vehicle_id && "vehicle",
-    !nHotels && "hotel",
+    // 大巴团不提醒酒店（92，Annie 选 A）：Shuttle 站按车另有提示。
+    !nHotels && row.shift !== META.bus_tour_shift && "hotel",
   ].filter(Boolean) as string[];
   const pick =
     (f: "driver" | "vehicle" | "tour" | "guide" | "bus") => (v: string) => {
@@ -1598,6 +1605,14 @@ export function VanBlock({
             {seatShortHint(seatShort)}
           </div>
         ) : null}
+        {letterIssue ? (
+          <p
+            data-letter-issue
+            className="m-0 mt-2 text-[12.5px] leading-[1.45] font-semibold text-[#b91c1c]"
+          >
+            {letterIssue}
+          </p>
+        ) : null}
         {row.shift !== META.bus_tour_shift ? (
           <div className="flex flex-wrap items-center gap-2 pt-[9px]">
             {orders ? (
@@ -1655,7 +1670,7 @@ export function VanBlock({
             <CclHint row={row} field="vehicle" L={L} />
           </div>
           <div className={VF}>
-            <BusSelect row={row} onPick={pick("bus")} />
+            <BusSelect row={row} bad={!!letterIssue} onPick={pick("bus")} />
           </div>
         </div>
         <div className="border-t-[0.5px] border-dashed border-black/[.08] pt-[7px] pb-0.5">

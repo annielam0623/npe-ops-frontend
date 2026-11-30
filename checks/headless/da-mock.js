@@ -202,7 +202,8 @@ function seating(date) {
       buses: [bus("A", "2056"), bus("B", "")], orders: foOrders.map((o) => { const c = JSON.parse(JSON.stringify(o)); if (c.farm_out) Object.assign(c.farm_out, foProductFields(o)); return c; }) }] };
   }
   if (date !== "2026-10-09") return { run_date: date, tours: [{ manifest_id: 3, title: "West Rim Bus Tour", name: "West Rim", uploaded: false, mode: "lettered", guests_per_bus: 4, pax: 0, buses: [], orders: [] }] };
-  const bus = (label, van) => ({ label, van, seats: 4, capacity: 4, pax: seatOrders.filter((o) => o.bus_label === label).reduce((n, o) => n + o.pax, 0) });
+  // G388：ctl.seatDrivers ⇒ buses[] 带 driver（后端新加；A = FREDDY，B 没排司机 = ""）。
+  const bus = (label, van) => ({ label, van, seats: 4, capacity: 4, pax: seatOrders.filter((o) => o.bus_label === label).reduce((n, o) => n + o.pax, 0), ...(ctl.seatDrivers ? { driver: label === "A" ? "FREDDY" : "" } : {}) });
   return { run_date: date, tours: [
     { manifest_id: 3, title: "West Rim Bus Tour", name: "West Rim", uploaded: true, mode: "lettered", guests_per_bus: 4, pax: 9,
       // foDraft：没字母、没选合作公司的 Farm out 草稿车（后端 draft-save：label null、capacity null、pax 0、排最后）。
@@ -520,7 +521,7 @@ http.createServer(async (req, res) => {
     saved[b.date] = [...rest, ...mine];
     bump(b.date);
     const typed = b.rows.map((r) => r.driver_typed_name).filter(Boolean);
-    return send(res, 200, { ok: true, unit: b.unit, saved: b.rows.length, ids: mine.map((r) => r.id), version: ver(b.date), typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}) });
+    return send(res, 200, { ok: true, unit: b.unit, saved: b.rows.length, ids: mine.map((r) => r.id), version: ver(b.date), typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}), ...(ctl.reletter ? { farm_out_relettered: ctl.reletter } : {}) });
   }
   if (p === "/api/dispatch/day" && req.method === "POST") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
@@ -532,7 +533,7 @@ http.createServer(async (req, res) => {
     bump(b.date);
     if (b.ccl_import_id && prefills[b.date]) prefills[b.date].status = "applied";
     const typed = b.rows.map((r) => r.driver_typed_name).filter(Boolean);
-    return send(res, 200, { ok: true, saved: b.rows.length, ccl_applied: !!b.ccl_import_id, typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}) });
+    return send(res, 200, { ok: true, saved: b.rows.length, ccl_applied: !!b.ccl_import_id, typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}), ...(ctl.reletter ? { farm_out_relettered: ctl.reletter } : {}) });
   }
   if (p === "/api/dispatch/copy") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
@@ -895,7 +896,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { order_number: n, result: "updated", rezdy_status: "CONFIRMED", message: changed.length ? "Updated from Rezdy." : "Already up to date.", changed, kept: [] });
   }
   if (p === "/api/dispatch/manifest") {
-    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy"];
+    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy", "shuttleOnB", "shuttleUnplaced"];
     if (!keys.some((k) => ctl[k]) || q.tour !== "3") return send(res, 404, { detail: "mock: not found" });
     const gs = (product, pax, loc, id, vegas) => (pax ? [{ id: 1, product, pax, pickup_location: loc, ...(vegas === undefined ? {} : { pickup_location_id: id, pickup_is_vegas: vegas }) }] : []);
     const out = [
@@ -909,7 +910,16 @@ http.createServer(async (req, res) => {
       ...gs("Las Vegas to Grand Canyon South Round-trip Shuttle", ctl.shuttleVegasIn || 0, "Treasure Island", 14, true),
     ];
     const sum = (a) => a.reduce((s, g) => s + g.pax, 0);
-    return send(res, 200, { run_date: q.date, blocks: [{ sections: [{ kind: "tour", pax: 9, guests: gs("West Rim Bus Tour", 9, "Excalibur", 7, false) }, { kind: "outbound", pax: sum(out), guests: out }] }], unplaced: { sections: [{ kind: "inbound", pax: sum(inb), guests: inb }] } });
+    // G388 / 92：按车提示 ⇒ 每台车一块，bus.id = 已保存那台车的行 id（存一次换一次，照当前 saved 取）。
+    //   上面这些都在第一台车（Bus A）那块；ctl.shuttleOnB = Bus B 那块外地站（false）几位；ctl.shuttleUnplaced = 没上车的外地站几位（不提醒）。
+    const ours = (saved[q.date] ?? []).filter((r) => r.shift === "bus_tour" && r.manifest_id === 3 && !r.farm_out);
+    const busOf = (i) => ({ id: ours[i]?.id ?? 0, bus_label: ours[i]?.bus_label ?? null, van: "", seats: null, driver: "", guide: "" });
+    const onB = gs("One-way Shuttle: St. George to Page, Arizona", ctl.shuttleOnB || 0, "St George – Main St", 104, false);
+    const loose = gs("One-way Shuttle: St. George to Page, Arizona", ctl.shuttleUnplaced || 0, "St George – Main St", 104, false);
+    return send(res, 200, { run_date: q.date, blocks: [
+      { bus: busOf(0), bus_key: "A", sections: [{ kind: "tour", pax: 9, guests: gs("West Rim Bus Tour", 9, "Excalibur", 7, false) }, { kind: "outbound", pax: sum(out), guests: out }, { kind: "inbound", pax: sum(inb), guests: inb }] },
+      ...(ours.length > 1 ? [{ bus: busOf(1), bus_key: "B", sections: [{ kind: "outbound", pax: sum(onB), guests: onB }] }] : []),
+    ], unplaced: { sections: [{ kind: "outbound", pax: sum(loose), guests: loose }] } });
   }
   // G290：能不能点 Completed（后端 can_complete = Super Admin 或这天的 Open shift）。ctl.canComplete 没设 ⇒ 跟 superAdmin 一样；
   // ctl.noCanComplete = 旧后端（没有这个键）。ctl.complete403 = POST complete 回 403（后端原话）。

@@ -1,6 +1,8 @@
 import type { DispatchDay, DispatchMeta, DispatchRow } from "@/types";
 import { isCclRemoved } from "@/lib/ccl-removed";
 
+import { checkBusLetters, type LetterCheck } from "./bus-letters";
+
 /**
  * 排车页的 7 个常量：以 `GET /api/dispatch/day` 的 `meta` 为准（后端 `dispatch.page_meta()`，与旧页面模板同一份），
  * 每读一天就用 `applyDispatchMeta()` 换上。下面的值只在接口没带 `meta`（旧后端）时兜底。
@@ -355,9 +357,23 @@ export interface Analysis {
   coverage: { shift: string; covered: number; total: number }[];
   driversUsed: number;
   dup: Map<number, { key: string; n: number }>;
-  /** 巴士团还没选 Shuttle 上车点：这个团第一台车的行号 → Shuttle 客人数（车上「Add hotel」右边出提示）。 */
+  /**
+   * 巴士团还没选 Shuttle 上车点：车的行号 → 这台车上的 Shuttle 客人数（车上「Add hotel」右边出提示）。
+   * 按车（Annie 11-28「哪台车有shuttle就哪台车显示，没有的就不显示」，G388 preview 第 4 节）。
+   */
   shuttleAsk: Map<number, number>;
+  /** G388：团车字母的检查（2 台起缺字母 / 重复标红；Farm out 撞字母的说明）。 */
+  letters: LetterCheck;
 }
+
+/**
+ * Bus manifest 里每台车那一块的 Shuttle 客人（G388 / 92：按车提示）。id = 那一块的 bus.id（dispatch 行 id，
+ * 存一次换一次，所以同时带字母兜底）；没上车的 Shuttle 客人不算（靠已有的「not on a bus」那条，preview Q1）。
+ */
+export type ShuttleByBus = Record<
+  number,
+  { id: number; label: string | null; pax: number }[]
+>;
 
 /**
  * Shuttle 客人要不要提醒选上车点：看订单上车点（Annie 2026-11-05「是要看他们的上车点，也就是出发的location，
@@ -372,7 +388,7 @@ export function needsShuttlePickup(g: {
 
 /** 右栏 Schedule check、顶部统计（同旧页面 render / renderRail 的口径）。 */
 /**
- * shuttlePax：团（manifest_id）→ 当天 Bus manifest 里要在 Shuttle 站上车的 Shuttle 客人数
+ * shuttlePax：团（manifest_id）→ 当天 Bus manifest 每台车那一块要在 Shuttle 站上车的 Shuttle 客人数
  * （Shuttle 节里上车点不是 Vegas 酒店的，见 needsShuttlePickup）；没读到的团不提醒。
  */
 /**
@@ -388,7 +404,7 @@ export type RelayNoCar = Record<
 export function analyze(
   rows: DispatchRow[],
   L: Lookup,
-  shuttlePax?: Record<number, number>,
+  shuttlePax?: ShuttleByBus,
   relayNoCar?: RelayNoCar,
   /** G308：relay-pull need_a_look 有几单（读不到 = undefined，不提醒）。 */
   needLook?: number,
@@ -484,24 +500,51 @@ export function analyze(
     );
     for (const s of day.sections) {
       if (s.shift !== META.bus_tour_shift || s.manifest_id == null) continue;
-      const pax = shuttlePax[s.manifest_id] ?? 0;
-      if (pax <= 0) continue;
+      const blocks = shuttlePax[s.manifest_id] ?? [];
+      if (!blocks.some((b) => b.pax > 0)) continue;
       const key = sectionKey(s);
       const mine = rows.flatMap((r, i) =>
         secOf(r) === key && !r.farm_out ? [i] : [],
       );
-      if (
-        mine.some((i) => rows[i].location_ids.some((l) => shuttleStop.has(l)))
-      )
-        continue;
-      if (mine.length) shuttleAsk.set(mine[0], pax);
-      issues.push({
-        title: `${s.title}: shuttle pick-up not chosen`,
-        detail: `${pax} shuttle guest${pax === 1 ? "" : "s"} · pick a Shuttle stop on any bus of this tour.`,
-        ...(mine.length ? { idx: mine[0], field: "addstop" } : { sec: key }),
-      });
+      // 哪台车有 Shuttle 客人就提醒哪台：先按行 id 对（存好重读后对得上），对不上再按字母，一台车一块时就是它。
+      for (const i of mine) {
+        const r = rows[i];
+        const block =
+          blocks.find((b) => r.id != null && b.id === r.id) ??
+          (r.bus_label
+            ? blocks.find((b) => b.label === r.bus_label)
+            : mine.length === 1 && blocks.length === 1
+              ? blocks[0]
+              : undefined);
+        const pax = block?.pax ?? 0;
+        if (pax <= 0 || r.location_ids.some((l) => shuttleStop.has(l)))
+          continue;
+        shuttleAsk.set(i, pax);
+        issues.push({
+          title: `${s.title}${r.bus_label ? ` · Bus ${r.bus_label}` : ""}: shuttle pick-up not chosen`,
+          detail: `${pax} shuttle guest${pax === 1 ? "" : "s"} on this bus · pick a Shuttle stop on this bus.`,
+          idx: i,
+          field: "addstop",
+        });
+      }
     }
   }
+
+  // G388：我们自己的车 2 台起缺字母 / 字母重复，一个团一条（后端同一句，保存会被拒）。只标不拦。
+  const letters = checkBusLetters(
+    rows,
+    META.bus_tour_shift,
+    META.bus_labels,
+    (mid) => day.sections.find((s) => s.manifest_id === mid)?.title,
+  );
+  for (const x of letters.tours)
+    issues.push({
+      title: x.sentence,
+      detail:
+        "Saving is refused until each of our buses has its own letter. Farm out cars do not count.",
+      idx: x.idx,
+      field: "bus",
+    });
 
   // G308（Annie「guide都没选，怎么all good？」「对，任何没有完成的都要标出来」）：车卡上「Needs …」的每一项都算一条，
   // 一台车一条，Fix 光标放到第一个没填的框。只标不拦。缺司机上面已经合成一条，这里不重复。
@@ -525,7 +568,9 @@ export function analyze(
     )
       miss.push(["guide", "guide"]);
     if (!row.vehicle_id) miss.push(["vehicle", "vehicle"]);
-    if (!row.location_ids.length) miss.push(["hotel", "addstop"]);
+    // 大巴团不提醒酒店（92 样稿，Annie 选 A）；Shuttle 站另有上面那条按车的提醒。
+    if (!row.location_ids.length && row.shift !== META.bus_tour_shift)
+      miss.push(["hotel", "addstop"]);
     if (!miss.length) return;
     const v = L.vehicle(row.vehicle_id);
     const drv = L.driverName(row.driver_hr_id);
@@ -720,6 +765,7 @@ export function analyze(
     })),
     driversUsed: usedDrivers.size,
     shuttleAsk,
+    letters,
     dup,
   };
 }

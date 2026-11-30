@@ -96,6 +96,7 @@ import {
   needsShuttlePickup,
   type RailIssue,
   type RelayNoCar,
+  type ShuttleByBus,
   fmtLong,
   fmtShort,
   isBlankRow,
@@ -122,6 +123,7 @@ import {
   TM_BTN,
   ADDVAN_ADD,
 } from "./legacy-styles";
+import { reletteredText, settleBusLetters } from "./bus-letters";
 import { BusIcon } from "./icons";
 import { Rail, useCheckOpen } from "./rail";
 import { RelayPanel } from "./relay-panel";
@@ -418,7 +420,7 @@ export function DispatchView() {
    */
   const [shuttlePax, setShuttlePax] = useState<{
     date: string;
-    byId: Record<number, number>;
+    byId: ShuttleByBus;
   } | null>(null);
   useEffect(() => {
     if (!tourCards) return;
@@ -431,22 +433,23 @@ export function DispatchView() {
       ids.map((id) =>
         fetchManifest(date, id, ac.signal).then(
           (m) => {
-            let n = 0;
-            for (const sec of [
-              ...m.blocks.flatMap((b) => b.sections),
-              ...m.unplaced.sections,
-            ])
-              if (sec.kind !== "tour")
-                for (const g of sec.guests ?? [])
-                  if (needsShuttlePickup(g)) n += g.pax;
-            return [id, n] as const;
+            // G388 / 92：按车数（哪台车有 Shuttle 客人就提醒哪台）；没上车的不算，靠「not on a bus」那条。
+            const buses = m.blocks.map((b) => {
+              let n = 0;
+              for (const sec of b.sections)
+                if (sec.kind !== "tour")
+                  for (const g of sec.guests ?? [])
+                    if (needsShuttlePickup(g)) n += g.pax;
+              return { id: b.bus.id, label: b.bus.bus_label, pax: n };
+            });
+            return [id, buses] as const;
           },
           () => null,
         ),
       ),
     ).then((list) => {
       if (ac.signal.aborted) return;
-      const byId: Record<number, number> = {};
+      const byId: ShuttleByBus = {};
       for (const x of list) if (x) byId[x[0]] = x[1];
       setShuttlePax({ date, byId });
     });
@@ -1534,12 +1537,13 @@ export function DispatchView() {
       const names = j.typed_names ?? [];
       // Farm out 车被删 / 取消 / 换了合作公司：只在客人已经收过通知时才说一句（不自动补发）。
       const foNotified = j.farm_out?.already_notified ?? [];
+      const moved = reletteredText(j.farm_out_relettered);
       flashSaved(
         `All changes saved · ${savedTime()}${
           names.length && j.typed_alert === "sent"
             ? `. Annie was emailed to add ${names.join(", ")} to Human Resource.`
             : ""
-        }`,
+        }${moved ? `. ${moved}` : ""}`,
       );
       if (
         names.length &&
@@ -1640,7 +1644,18 @@ export function DispatchView() {
         await load(date);
         return true;
       }
-      const savedRows = toSave.map((r, i) => cloneRow({ ...r, id: j.ids[i] }));
+      // G388：后端存的时候可能换了字母（Farm out 撞字母、1 台我们的车配空字母）；按同一条规则在页面上改好，不重读整天。
+      const savedRows = settleBusLetters(
+        toSave.map((r, i) => cloneRow({ ...r, id: j.ids[i] })),
+        META.bus_tour_shift,
+        META.bus_labels,
+      );
+      // 只记后端换过字母的那几台：存的那一两秒里 staff 又改的字母不盖掉。
+      const letterOf = new Map(
+        savedRows.flatMap((r, i) =>
+          r.bus_label !== toSave[i].bus_label ? [[r.id, r.bus_label] as const] : [],
+        ),
+      );
       // 存的那一两秒里这一块又被改了（加 / 删 / 改了某台车）：不拿存之前的样子盖回去，
       // 只把行 id 换成存好的新 id（按旧 id 对），改的内容留着、Save 照旧是蓝的。
       const unitNow = latest.rows.filter(
@@ -1662,7 +1677,13 @@ export function DispatchView() {
               untouched
                 ? (savedRows[k++] ?? r)
                 : r.id != null && newId.has(r.id)
-                  ? { ...r, id: newId.get(r.id)! }
+                  ? {
+                      ...r,
+                      id: newId.get(r.id)!,
+                      bus_label: letterOf.has(newId.get(r.id)!)
+                        ? (letterOf.get(newId.get(r.id)!) ?? null)
+                        : r.bus_label,
+                    }
                   : r,
             ])[0],
       );
@@ -1686,10 +1707,9 @@ export function DispatchView() {
       setFollow(hasFollowNews(j.driver_follow) ? j.driver_follow! : null);
       const names = j.typed_names ?? [];
       const foNotified = j.farm_out?.already_notified ?? [];
+      const moved = reletteredText(j.farm_out_relettered);
       flashSaved(
-        auto
-          ? `Auto-saved ${savedTime()}`
-          : `All changes saved · ${savedTime()}`,
+        `${auto ? `Auto-saved ${savedTime()}` : `All changes saved · ${savedTime()}`}${moved ? `. ${moved}` : ""}`,
       );
       markSaved([unit], auto);
       if (
@@ -2739,6 +2759,7 @@ export function DispatchView() {
                           save: unitSaveState(unitOf(rows[i])),
                           shuttleAsk: analysis.shuttleAsk.get(i),
                           seatShort: seatShort.get(i),
+                          letterIssue: analysis.letters.rows.get(i)?.card,
                         });
                         const renderSec = (s: Sec, cardIdx: number) => {
                           // G82：后端带了 Rezdy 订单 => Private Tour 按订单分卡（上面订单 / 团名，下面这张订单的车）。
@@ -3134,6 +3155,9 @@ export function DispatchView() {
                                               }
                                               onRemove={props.onRemove}
                                               save={props.save}
+                                              letterNote={analysis.letters.farmNotes.get(
+                                                i,
+                                              )}
                                             />
                                           ) : (
                                             <VanBlock
@@ -3788,6 +3812,13 @@ function HowToUse({
         <li>
           &quot;Not on a bus&quot; (orange) lists orders with no room. Drag an
           order onto another bus of the tour, or pick the bus in its list.
+        </li>
+        {/* G388（Annie 2026-11-30「1.2动手」，preview 39ChnzfapqLDP3mygMTw6c 英文原文）。 */}
+        <li data-howto-bus-letters>
+          A tour with one of our buses does not need a bus letter. With 2 or
+          more of our buses, give each bus its own letter (A, B &hellip;) before
+          you save; farm out cars do not count. Changing or swapping a
+          bus&rsquo;s letter keeps its guests on that bus.
         </li>
         <li>
           Arrange seats lists each bus by hotel, A to Z, with the same hotel

@@ -1695,7 +1695,9 @@ async function run() {
     check("G308 没酒店 Fix ›：光标到那台车的 Add hotel", await evaluate("return document.activeElement?.dataset.f === 'addstop';"));
 
     await openDay("2026-10-09");
-    check("G308 一台车缺几样合成一条：「Hoover Dam: Bus B has no guide, vehicle or hotel」+ Needs a guide, a vehicle and a hotel.", await evaluate(`const l = ${li("Hoover Dam: Bus B has no")}; return !!l && l.textContent.includes('Hoover Dam: Bus B has no guide, vehicle or hotel') && l.textContent.includes('Needs a guide, a vehicle and a hotel.');`), await evaluate("return document.getElementById('schedule-check').textContent;"));
+    // 92（Annie 选 A）：大巴团不提醒酒店 ⇒ 只剩 guide、vehicle。
+    check("G308 一台车缺几样合成一条：「Hoover Dam: Bus B has no guide or vehicle」+ Needs a guide and a vehicle.（大巴团不算酒店，92）", await evaluate(`const l = ${li("Hoover Dam: Bus B has no")}; return !!l && l.textContent.includes('Hoover Dam: Bus B has no guide or vehicle') && l.textContent.includes('Needs a guide and a vehicle.') && !l.textContent.includes('hotel');`), await evaluate("return document.getElementById('schedule-check').textContent;"));
+    check("92 大巴团车卡的 Needs 不含 hotel", await evaluate("const bus = [...document.querySelectorAll('.vrow')].filter(v => v.querySelector('[data-f=bus]')); return bus.length > 0 && bus.every(v => ![...v.querySelectorAll('span')].some(s => s.textContent.startsWith('Needs ') && s.textContent.includes('hotel')));"));
     check("G308 How to use 写 Schedule check：没做完的都列、全做完才 All good、不拦保存", await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Buses')); const t = d ? d.textContent.replace(/\\s+/g, ' ') : ''; return t.includes('Schedule check (right side) lists everything not done yet') && t.includes('It shows ✓ All good only when nothing is left. Nothing in it stops you from saving.');"));
     await goto("about:blank");
     await sleep(300);
@@ -2570,6 +2572,72 @@ async function run() {
     await sleep(300);
   }
 
+  // ── G388（Annie 2026-11-30「1.2动手」，preview https://claude.ai/artifact/39ChnzfapqLDP3mygMTw6c ）：
+  //    Arrange seats 带司机名；我们自己的车 2 台起缺字母 / 重复：卡上红字 + 字母框标出 + Schedule check 一条（后端原句），只标不拦；
+  //    保存老卡带 id（后端靠它让客人跟车走）；Farm out 被换字母：Saved 旁一句 ──
+  {
+    const LI = "#schedule-check [aria-label=Issues] > li";
+    const scLi = (t) => `[...document.querySelectorAll('${LI}')].find(l => l.textContent.includes(${JSON.stringify(t)}))`;
+    await ctl({ seatDrivers: true });
+    await goto(`${APP}/dispatch?date=2026-10-09`);
+    await waitFor(`document.querySelector('[data-bus-guests="3:A"]')`, 60000);
+    await helpers();
+    const colA = await evaluate(`return document.querySelector('[data-arrange-col="3:A"] b')?.textContent ?? '';`);
+    const colB = await evaluate(`return document.querySelector('[data-arrange-col="3:B"] b')?.textContent ?? '';`);
+    check("G388 Arrange seats 列标题带司机名「Bus A · #768 · FREDDY」；没排司机的只写字母和车号「Bus B · #1328」", colA === "Bus A · #768 · FREDDY" && colB === "Bus B · #1328", `${colA} | ${colB}`);
+    const optsSG1 = await evaluate("const s = document.querySelector('[data-seat-order=SG1] :is(select,[data-select-menu])'); return s ? [...s.options].map(o => o.textContent).join('|') : '';");
+    check("G388 换车下拉也带司机名：Auto|Bus A · FREDDY|Bus B", optsSG1 === "Auto|Bus A · FREDDY|Bus B", optsSG1);
+    await ctl({ seatDrivers: false });
+
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-10-19`);
+    await waitFor("document.querySelector('.vrow')", 60000);
+    await helpers();
+    await evaluate(AUTOSAVE_OFF);
+    await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
+    check("G388 两台车都有字母：没有红字、没有字母那条", (await evaluate("return !document.querySelector('[data-letter-issue]');")) && !(await evaluate(`return !!${scLi("bus letter")};`)));
+    await pick(`${vrow(1)}.querySelector('[data-f=bus]')`, "");
+    await sleep(300);
+    const miss = await evaluate(`const sel = ${vrow(1)}.querySelector('[data-f=bus]'); const red = ${vrow(1)}.querySelector('[data-letter-issue]'); return { a: ${vrow(0)}.querySelector('[data-letter-issue]')?.textContent ?? null, b: red?.textContent ?? null, ring: sel ? getComputedStyle(sel).boxShadow + ' ' + getComputedStyle(sel).borderColor : '', c: red ? getComputedStyle(red).color : '', li: (${scLi("give each one a bus letter")})?.textContent ?? null };`);
+    check("G388 Bus B 去掉字母：只有这张卡红字「Pick a bus letter. This tour has 2 of our buses, so each needs its own letter.」、字母框标出",
+      miss.a === null && miss.b === "Pick a bus letter. This tour has 2 of our buses, so each needs its own letter." && miss.c === "rgb(185, 28, 28)" && miss.ring.includes("217, 119, 6"), JSON.stringify(miss));
+    check("G388 Schedule check 一条后端原句「West Rim Bus Tour has 2 buses: give each one a bus letter (A, B) before saving.」",
+      !!miss.li && miss.li.includes("West Rim Bus Tour has 2 buses: give each one a bus letter (A, B) before saving."), String(miss.li));
+    await pick(`${vrow(1)}.querySelector('[data-f=bus]')`, "A");
+    await sleep(300);
+    const dup = await evaluate(`return { a: ${vrow(0)}.querySelector('[data-letter-issue]')?.textContent ?? null, b: ${vrow(1)}.querySelector('[data-letter-issue]')?.textContent ?? null, li: (${scLi("both have letter A")})?.textContent ?? null };`);
+    check("G388 两台都是 A：两张卡都红字「Another bus also has letter A.」+ Schedule check「West Rim Bus Tour: two buses both have letter A. Give each bus a different letter.」",
+      dup.a === "Another bus also has letter A." && dup.b === "Another bus also has letter A." && !!dup.li && dup.li.includes("West Rim Bus Tour: two buses both have letter A. Give each bus a different letter."), JSON.stringify(dup));
+    // 只标不拦：照样发保存请求（后端拒了红字原文）。
+    await ctl({ saveErr: "West Rim Bus Tour: two buses both have letter A. Give each bus a different letter." });
+    const r1 = (await saveNow()).length > 0;
+    await sleep(600);
+    const err1 = await evaluate("return document.body.textContent;");
+    check("G388 Save 照能按（发了请求）；后端 400 红字照原文", r1 && err1.includes("Not saved: West Rim Bus Tour: two buses both have letter A. Give each bus a different letter."), String(!!r1));
+    await ctl({ saveErr: null });
+    // A ↔ B 对调：存的是老卡（带原来的 id），后端才认得出是同一台车改了字母、客人跟着车走。
+    await pick(`${vrow(0)}.querySelector('[data-f=bus]')`, "B");
+    await sleep(300);
+    check("G388 对调成 B / A：红字和那条都没了", (await evaluate("return !document.querySelector('[data-letter-issue]');")) && !(await evaluate(`return !!${scLi("bus letter")};`)));
+    await ctl({ reletter: [{ manifest_id: 3, tour: "West Rim Bus Tour", from: "A", to: "C" }] });
+    const r2 = (await saveNow()).at(-1);
+    const sentRows = r2?.body?.rows ?? [];
+    check("G388 保存老卡带原来的 id（2501 → B、2502 → A）", sentRows.some((r) => r.id === 2501 && r.bus_label === "B") && sentRows.some((r) => r.id === 2502 && r.bus_label === "A"), JSON.stringify(sentRows.map((r) => [r.id, r.bus_label])));
+    await waitFor(`(${saveState} ?? '').includes('Farm out car')`, 8000);
+    const st = await evaluate(`return ${saveState} ?? '';`);
+    check("G388 后端换了 Farm out 字母：Saved 后面一句「Farm out car moved to Bus C (Bus A is taken by our bus).」", /^✓ (All changes saved · |Auto-saved )\d{1,2}:\d{2} [AP]M\. Farm out car moved to Bus C \(Bus A is taken by our bus\)\.$/.test(st), st);
+    await ctl({ reletter: null });
+    await pick(`${vrow(0)}.querySelector('[data-f=bus]')`, "C");
+    await pick(`${vrow(1)}.querySelector('[data-f=bus]')`, "B");
+    await pick(`${vrow(0)}.querySelector('[data-f=bus]')`, "A");
+    const r3 = (await saveNow()).at(-1);
+    check("G388 再对调回来存好（A / B），不影响后面的检查", (r3?.body?.rows ?? []).filter((r) => r.shift === "bus_tour").map((r) => r.bus_label).join(",") === "A,B", JSON.stringify((r3?.body?.rows ?? []).map((r) => [r.id, r.bus_label])));
+    check("G388 How to use 写字母规则（英文原文）", await evaluate("const d = document.querySelector('[data-howto-bus-letters]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; return t === 'A tour with one of our buses does not need a bus letter. With 2 or more of our buses, give each bus its own letter (A, B …) before you save; farm out cars do not count. Changing or swapping a bus’s letter keeps its guests on that bus.';"));
+    promptAnswer = null;
+    await goto("about:blank");
+    await sleep(300);
+  }
+
   // ── Shuttle 上车点提示（Annie 2026-10-31 动手，preview https://claude.ai/artifact/BewNcepgfaJMDPDMvo2Pdz v3 样子 1 + Schedule check）：
   //    团当天 Bus manifest 有要提醒的 Shuttle 客人、哪台车都还没有 Shuttle 站 ⇒ 第一台车「Add hotel」右边琥珀字 + 右栏一条；别的车选了也算。
   //    11-05 起按上车点（Annie「是要看他们的上车点，也就是出发的location，只有这个location不属于vegas酒店，就要提醒」；后端 G253 pickup_is_vegas）：
@@ -2578,7 +2646,7 @@ async function run() {
     const hint = "document.querySelectorAll('[data-shuttle-hint]')";
     const issue = "[...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('shuttle pick-up not chosen'))";
     const load = async () => { await goto(`${APP}/dispatch?date=2026-10-19`); await waitFor("document.querySelector('.vrow')", 60000); await sleep(2000); await helpers(); };
-    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0 };
+    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0, shuttleOnB: 0, shuttleUnplaced: 0 };
     const none = async () => (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`));
     const one = () => evaluate(`const hs = ${hint}; return hs.length === 1 ? hs[0].closest('.vrow').dataset.idx + '|' + hs[0].textContent : String(hs.length);`);
     await ctl({ hotelGroups: true, ...S0 });
@@ -2594,7 +2662,7 @@ async function run() {
     // 外地 shuttle 站（false）：提醒、计人数。
     await ctl({ hotelGroups: true, ...S0, shuttleFalse: 4 });
     await load();
-    { const t = await one(); check("Shuttle：outbound 4 位上车点是外地 shuttle 站（pickup_is_vegas false）⇒ 第一台车出提示「· 4 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 4 shuttle guests$/.test(t), t); }
+    { const t = await one(); check("Shuttle：outbound 4 位上车点是外地 shuttle 站（pickup_is_vegas false），在 Bus A 那块 ⇒ Bus A 出提示「· 4 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 4 shuttle guests$/.test(t), t); }
     await ctl({ hotelGroups: true, ...S0, shuttleIn: 2 });
     await load();
     { const t = await one(); check("Shuttle：inbound 2 位上车点是外地站（false）⇒ 提示「· 2 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 2 shuttle guests$/.test(t), t); }
@@ -2610,19 +2678,34 @@ async function run() {
     await ctl({ hotelGroups: true, ...S0, shuttleVegas: 6, shuttleVegasIn: 4, shuttleFalse: 2, shuttleIn: 3, shuttleNull: 1 });
     await load();
     const h = await evaluate(`const hs = ${hint}; if (hs.length !== 1) return { n: hs.length }; const el = hs[0]; const row = el.closest('.vrow'); const s = getComputedStyle(el); const sel = row.querySelector('[data-f=addstop]'); return { n: 1, idx: row.dataset.idx, text: el.textContent, c: s.color, w: s.fontWeight, box: s.borderTopWidth + '/' + s.backgroundColor, right: el.getBoundingClientRect().left >= sel.getBoundingClientRect().right - 1, sameLine: Math.abs(el.getBoundingClientRect().top + el.offsetHeight / 2 - (sel.getBoundingClientRect().top + sel.offsetHeight / 2)) < 8, svg: !!el.querySelector('svg') };`);
-    check("Shuttle 提示只在第一台车（Bus A）、Add hotel 右边同一行，文字「Select today’s shuttle pick-up here · 6 shuttle guests」（Vegas 酒店 6 + 4 不算：外地 2 + 3、对不上 1）",
+    check("Shuttle 提示只在有 Shuttle 客人的那台车（Bus A）、Add hotel 右边同一行，文字「Select today’s shuttle pick-up here · 6 shuttle guests」（Vegas 酒店 6 + 4 不算：外地 2 + 3、对不上 1）",
       h.n === 1 && h.idx === "0" && /^Select today’s shuttle pick-up here\s*· 6 shuttle guests$/.test(h.text) && h.right && h.sameLine, JSON.stringify(h));
     check("Shuttle 提示样子 1：琥珀字（#b45309）半粗、带小箭头、没有框也没有底色", h.c === "rgb(180, 83, 9)" && h.w === "600" && h.svg && h.box === "0px/rgba(0, 0, 0, 0)", JSON.stringify(h));
     const it = await evaluate(`const li = ${issue}; return li ? li.textContent : null;`);
-    check("Schedule check 一条「West Rim Bus Tour: shuttle pick-up not chosen」+「6 shuttle guests · pick a Shuttle stop on any bus of this tour.」（Vegas 酒店上车的不算）",
-      !!it && it.includes("West Rim Bus Tour: shuttle pick-up not chosen") && it.includes("6 shuttle guests · pick a Shuttle stop on any bus of this tour."), String(it));
+    check("Schedule check 一条「West Rim Bus Tour · Bus A: shuttle pick-up not chosen」+「6 shuttle guests on this bus · pick a Shuttle stop on this bus.」（按车，G388 / 92）",
+      !!it && it.includes("West Rim Bus Tour · Bus A: shuttle pick-up not chosen") && it.includes("6 shuttle guests on this bus · pick a Shuttle stop on this bus."), String(it));
     await evaluate(`window.scrollTo(0, document.body.scrollHeight); ${issue}.querySelector('[data-issue-fix]').click();`);
     await sleep(900);
     check("点 Fix ⇒ 跳到第一台车、光标在 Add hotel", await evaluate(`return document.activeElement === ${vrow(0)}.querySelector('[data-f=addstop]');`), await evaluate("return document.activeElement?.outerHTML.slice(0, 80);"));
     await pick(`${vrow(1)}.querySelector('[data-f=addstop]')`, 104);
     await sleep(400);
-    check("在第二台车（Bus B）选了 St George – Main St（Shuttle 站）也算 ⇒ 提示和右栏那条都消失、不报错",
-      (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`)) && (await evaluate(`return ${vrow(1)}.textContent.includes('St George');`)));
+    // G388 / 92 按车（Annie 11-28「哪台车有shuttle就哪台车显示」）：Bus B 没有 Shuttle 客人，在它上面选 Shuttle 站不算 Bus A 的。
+    check("在 Bus B（没 Shuttle 客人）选了 St George – Main St ⇒ Bus A 的提示和右栏那条还在",
+      (await evaluate(`return ${hint}.length === 1 && ${hint}[0].closest('.vrow').dataset.idx === '0';`)) && (await evaluate(`return !!${issue};`)) && (await evaluate(`return ${vrow(1)}.textContent.includes('St George');`)));
+    await pick(`${vrow(0)}.querySelector('[data-f=addstop]')`, 104);
+    await sleep(400);
+    check("在 Bus A 选了 Shuttle 站 ⇒ 提示和右栏那条都消失、不报错",
+      (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`)));
+    // 两台车都有 Shuttle 客人：各出各的；没上车的 Shuttle 客人不另提醒（preview 92 Q1）。
+    await ctl({ hotelGroups: true, ...S0, shuttleFalse: 2, shuttleOnB: 3, shuttleUnplaced: 5 });
+    await load();
+    const per = await evaluate(`return [...${hint}].map(h => h.closest('.vrow').dataset.idx + ':' + h.textContent.replace(/\\s+/g, ' ').trim()).join('|');`);
+    check("Bus A 2 位、Bus B 3 位 ⇒ 两台车各出一条（· 2 / · 3）；没上车的 5 位不算", per.replace(/ /g, "") === "0:Selecttoday’sshuttlepick-uphere·2shuttleguests|1:Selecttoday’sshuttlepick-uphere·3shuttleguests", per);
+    const items = await evaluate("return [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].map(l => l.textContent).filter(t => t.includes('shuttle pick-up not chosen')).length;");
+    check("右栏按车两条", items === 2, String(items));
+    await ctl({ hotelGroups: true, ...S0, shuttleUnplaced: 5 });
+    await load();
+    check("只有没上车的 Shuttle 客人 ⇒ 不出提示（靠 not on a bus 那条）", await none());
     await ctl({ hotelGroups: false, ...S0 });
     await goto("about:blank");
     await sleep(300);

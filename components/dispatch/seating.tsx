@@ -35,6 +35,12 @@ export interface SeatMove {
   to: string | null;
 }
 
+/** 下拉里的车名：G388 加司机名（staff 认车靠司机，preview「Bus A · Driver One (31 / 56)」）；没排司机只写字母。 */
+function busName(b: SeatingBus): string {
+  if (b.farm_out) return "Farm out";
+  return `Bus ${b.label}${b.driver ? ` · ${b.driver}` : ""}`;
+}
+
 function sum(orders: SeatingOrder[]) {
   return orders.reduce((n, o) => n + o.pax, 0);
 }
@@ -239,7 +245,7 @@ function OrderLine({
               : [{ value: "", label: "Choose a bus…", disabled: true }]),
             ...buses.map((b) => ({
               value: String(b.label),
-              label: `${b.farm_out ? "Farm out" : `Bus ${b.label}`} (${b.capacity == null ? b.pax : `${b.pax} / ${b.capacity}`})`,
+              label: `${busName(b)} (${b.capacity == null ? b.pax : `${b.pax} / ${b.capacity}`})`,
             })),
           ]}
           onChange={(next) => {
@@ -256,7 +262,7 @@ function OrderLine({
             { value: "", label: "Auto" },
             ...buses.map((b) => ({
               value: String(b.label),
-              label: String(b.farm_out ? "Farm out" : `Bus ${b.label}`),
+              label: busName(b),
             })),
           ]}
           onChange={(next) => onMove({ order, to: next ? next : null })}
@@ -444,7 +450,7 @@ export function ArrangeBoard({
                 <b className="truncate">
                   {farm
                     ? `Farm out${b.partner_name ? ` · ${b.partner_name}` : ""}`
-                    : `Bus ${b.label}${b.van ? ` · #${b.van}` : ""}`}
+                    : `Bus ${b.label}${b.van ? ` · #${b.van}` : ""}${b.driver ? ` · ${b.driver}` : ""}`}
                 </b>
                 <span
                   data-arrange-count
@@ -603,7 +609,7 @@ export function ArrangeBoard({
             },
             ...buses.map((b) => ({
               value: String(b.label),
-              label: String(b.farm_out ? "Farm out" : `Bus ${b.label}`),
+              label: busName(b),
             })),
           ]}
           onChange={(next) => setTarget(next)}
