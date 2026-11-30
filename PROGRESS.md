@@ -17,6 +17,7 @@
 - ⚠️ 2b 改 G388 契约：Annie 定我们自己的车 1 台字母可选、≥2 台必须选且不重复、Farm out 卡不算台数 ⇒ 字母下拉保留、新卡不送 null、bus-windows.ts 必填改「自己的车 ≥2 台、不含 Farm out」；后端保存拒绝 2 台起缺字母 / 重复；老卡（带 id）改字母 / 对调，后端同事务把客人 + 按字母存的设置一起换过去；Farm out 卡字母撞了后端自动换；move 不变、buses[] 加 driver。还要等 Annie 填完表才开工。⇒ 请 0c 在表里把 F1 / F2 标作废、F3 待重核；派 5b 出 preview v3 + 重写题。0c 表里 Q5 改已定（有字母照旧「2056=A」，1 台没字母只印车号）。
 - 📌 5b preview v3（同链接）：字母下拉 / 大字照旧，对调 A↔B 客人跟车走，2 台起缺字母红框（Farm out 不算），老卡必须带 id，前端标红和后端检查同一规则。后端 400 原文「West Rim has 2 buses: give each one a bus letter (A, B ...) before saving.」「West Rim: two buses both have letter A. Give each bus a different letter.」；Farm out 撞字母 farm_out_relettered ⇒ Saved 旁「Farm out car moved to Bus C (Bus A is taken by our bus).」英文：Pickup Locations 末尾加 Antelope 按谷一句、Dispatch How to use 加字母规则一句，其余不改。题：F1 作废；F2 Arrange seats 加司机名 A（推荐）/ B；F3 同 v2；F4 新：缺字母 / 重复 A 页面马上标红 + Schedule check（推荐）/ B 只等后端拒绝。⇒ 原文已发 0c 更新合并表。
 - Annie 答完后端 7 题，原话（0c 转）「我觉得你提问之前应该看看我们的业务逻辑」「不要再跟个新手一样问我这些业余的问题了」⇒ 合并表撤回；后端 G397 / G395 改 Max 按推荐自己定。前端 b2 按业务逻辑定：F2 A（Arrange seats 加司机名）、F3 A（不另加提醒，放上车后提示跟车，依她「哪台车有 shuttle 就哪台车显示」）、F4 A（马上标红 + Schedule check，同现有做法）。派 5b 出 v4：去题目、写「已定」+ 依据，只请 Annie 看样子说「动手」。**以后出 preview 先查业务逻辑，能定的自己定。**
+- 📌 5b preview v4（同链接）：题目节换成「5. 已定」+ 依据，只请 Annie 看样子说「动手」。2b：G388 后端已写完，在跑测试 / 审查，未上线；错误原句、新字段、单车自动配字母已发 5b。前端等 Annie 对 v4「动手」才写。
 
 ## 2026-11-26（周四）前端主窗口 `npe-ops-frontend-fe`[8565ac]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3cd6f390（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 48.1 / 61.8 GB，node 0、chrome 0。前端工作窗口：无。后端在线：npe-confirmation-service-f1 [b5473f]。
