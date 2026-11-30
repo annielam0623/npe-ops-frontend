@@ -28,6 +28,7 @@
 - 0c：G388 / G390 后端上 origin/main（31aad386，关包 d157ef97），Railway 部署中；起后端对自己的车 ≥2 台缺字母 / 重复回 400。b2 核：Dispatch 保存 400 显示红字「Not saved: <detail 原文>」（dispatch-view.tsx:1578-1582）；前端本来 ≥2 台（含 Farm out）强制编字母（bus-windows.ts:62-120），老卡带 id ⇒ 后端先上不坏；缺 farm_out_relettered 那句提示。其余等 Annie 对 v6「动手」。G275 隐藏列后端改由**后端 2b [45d388]** 做（契约不变），已告前端 npe-ops-frontend-2b。
 - ✅ Annie（原话）「1.2动手」= **G388 动手（preview v6）+ G397 动手（preview v1）**。派 5b：先 G388（task/g388-fe，后端已上 main，对上就交 SHA，b2 说 go 合 main），再 G397（task/g397-fe，等 7e 上 main）。G397 想同时赶就请 Annie 再开 1 个窗口。
 - Annie 答 11-26 排班「admin 打开能一直往下自动排」ab 的 Q1–Q4（原话）「就是从现在这一周算起点，下一周算第二周，然后第三，再后第四，就这样循环下去。这周三把下周的自动排班发给staff确认，周四收集，周五正式发布。而员工永远看到的是这周的定稿，下周待确认，然后还有两周是计划--未确认」⇒ b2 理解：四周滚动，本周 = 第 1 周，4 周一轮循环；每周三把下周自动排好的班发 staff 确认、周四收确认、周五正式发布；员工永远看到 4 周：本周定稿 / 下周待确认 / 再后两周计划（未确认）。**非动手**，先出 preview（要查：现有 weekly confirm / send-to-confirm 流程、员工现在只看已发布周 schedule.py:881、自动排复用 lib/schedule-engine.ts；需要后端：员工可读「待确认 / 计划」周、周三自动排 + 发确认的定时任务）。要 1 个窗口，已转后端 0c 登记。⇒ 0c 登记 **G398**，后端方案派 87 [de1182]（只出方案）；前端窗口定了把名字发 87 对齐。
+- 新窗口 **npe-ops-frontend-f3** 报到 ⇒ 派 f3：先 G397 前端代码（task/g397-fe，今天必做，从 5b 转来；等 7e 上 main 对字段）、再 G398 preview（跟 87 对齐）。5b 只做 G388。
 
 ## 2026-11-26（周四）前端主窗口 `npe-ops-frontend-fe`[8565ac]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3cd6f390（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 48.1 / 61.8 GB，node 0、chrome 0。前端工作窗口：无。后端在线：npe-confirmation-service-f1 [b5473f]。
