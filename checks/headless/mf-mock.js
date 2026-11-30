@@ -25,8 +25,8 @@ const state = {
   version: "general",
 };
 // 三版式的客人字段：CHD3 点了 1 B 2 V、只有 2 人 ⇒ 餐不符；CHD2 读不出 ⇒「-」、不符；CHD9（shuttle）不带餐。
-// G275 后端 87 契约：能藏的列（顺序、名字照契约）；锁住的 4 列（pickup_time / pickup_location / last_name / pax）不在里面，PUT 收到 400。
-const BUS_COLUMN_OPTIONS = [{ key: "order_number", label: "Order Number" }, { key: "first_name", label: "First Name" }, { key: "phone", label: "Customer Phone" }, { key: "ticket", label: "Quantities" }, { key: "notes", label: "Special Requirements" }, { key: "assist", label: "ASSIST" }, { key: "boarding", label: "✓" }, { key: "lunch", label: "Lunch" }];
+// G275 后端契约：能藏的列（顺序、名字照契约）。11-30 Annie「把全部列都设为可选隐藏项」⇒ 后端 7e 加 pickup_time / pickup_location / last_name / pax（8→12）；不认得的键 PUT 400。
+const BUS_COLUMN_OPTIONS = [{ key: "order_number", label: "Order Number" }, { key: "first_name", label: "First Name" }, { key: "phone", label: "Customer Phone" }, { key: "ticket", label: "Quantities" }, { key: "notes", label: "Special Requirements" }, { key: "assist", label: "ASSIST" }, { key: "boarding", label: "✓" }, { key: "lunch", label: "Lunch" }, { key: "pickup_time", label: "Pick-up Time" }, { key: "pickup_location", label: "Pick-up Location" }, { key: "last_name", label: "Last Name" }, { key: "pax", label: "#" }];
 const BMV = {
   CHD1: { hotel_short: "Excalibur", lunch_slots: ["", "2 T", ""], lunch_mismatch: false },
   CHD2: { hotel_short: "Excalibur", lunch_slots: null, lunch_mismatch: true },
