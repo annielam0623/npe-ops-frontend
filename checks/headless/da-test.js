@@ -3181,6 +3181,13 @@ async function cclFillOnly() {
   check("CCL 只替换：not_in_ccl（973）不列；有备注的 974 列成 Removed (stays in red…)；3 changes", bar.includes("· 3 changes") && (bar.match(/Removed/g) || []).length === 1 && bar.includes("(stays in red;"), bar);
   check("CCL 只替换：How to use 有 Q3 A 那一句", await evaluate("const li = document.querySelector('[data-howto-ccl-unmatched]'); return !!li && li.textContent.replace(/\\s+/g, ' ').trim() === 'If CCL writes a name or vehicle that matches nobody, or leaves it empty, what you saved stays. An orange line under the box shows what CCL wrote.';"));
   check("CCL 只替换：Apply 之前框下面没有 Changed by CCL / not matched", await evaluate("return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]');"));
+  // 后端 f1 PASS 的条件（规矩 5）：How to use 同一次上线写清红卡、发送被挡、橙字、Changed by CCL 存了就没。
+  const how = await evaluate("const t = (s) => document.querySelector(s)?.textContent.replace(/\\s+/g, ' ').trim() ?? ''; return [t('[data-howto-ccl-removed]'), t('[data-howto-ccl-unmatched]'), t('[data-howto-ccl-changed]')];");
+  check("CCL How to use：红卡（Remove it or change it to another vehicle）、Send 被挡、橙字、Changed by CCL / Filled by CCL 存了就没 四样都写了",
+    how[0].includes("Apply changes keeps it on the page in red") && how[0].includes("Remove it or change it to another vehicle, then Save.") && how[0].includes("Until you do, Send to driver and Send to guide are blocked for this day.")
+    && how[1].includes("An orange line under the box shows what CCL wrote.")
+    && how[2] === "After Apply changes, CCL changes only the driver, guide or vehicle it lists. Under each one it changed, “Changed by CCL: was …” shows what was there before (“Filled by CCL” if it was empty). These notes go away when you Save.",
+    JSON.stringify(how));
   await evaluate("$btn('Apply changes').click();");
   await sleep(400);
   const g = await evaluate(`return ${txt(bus, "data-ccl-changed", "guide")};`);

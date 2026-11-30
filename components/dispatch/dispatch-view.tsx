@@ -3763,6 +3763,12 @@ function HowToUse({
           empty, what you saved stays. An orange line under the box shows what
           CCL wrote.
         </li>
+        <li data-howto-ccl-changed>
+          After Apply changes, CCL changes only the driver, guide or vehicle it
+          lists. Under each one it changed, &ldquo;Changed by CCL: was
+          &hellip;&rdquo; shows what was there before (&ldquo;Filled by
+          CCL&rdquo; if it was empty). These notes go away when you Save.
+        </li>
         <li>
           Press Save next to Edit to save that tour &mdash; all its cars are
           saved together. Changes save by themselves only after 10 minutes
