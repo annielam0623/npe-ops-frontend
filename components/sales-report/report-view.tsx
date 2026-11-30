@@ -3,40 +3,45 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { HowToUse } from "@/components/ui/how-to-use";
+import { PhoneMore, usePhoneInfo } from "@/components/ui/phone";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { downloadCsv } from "@/lib/csv";
 import { laToday } from "@/lib/la-date";
+import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
+import {
+  type CustomBucket,
+  fetchSalesTree,
+  type PeriodSpec,
+  type SalesMetric,
+  type SalesTreeResponse,
+} from "@/lib/sales-report-api";
 import {
   ALL_METRICS,
-  cellOf,
-  type Merged,
-  mergeBreakdowns,
+  buildReportCsv,
+  mergeTrees,
+  parentPaths,
+  type SalesView,
   totalOf,
-  type Vals,
-} from "@/lib/sales-breakdown";
-import {
-  type BreakdownMetric,
-  type BreakdownResponse,
-  fetchBreakdown,
-  type PeriodSpec,
-} from "@/lib/sales-breakdown-api";
-import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
+} from "@/lib/sales-report-tree";
 import { cn } from "@/lib/utils";
 
-import { BreakdownTable, type Layout, METRIC_LABEL } from "./breakdown-table";
-import { SelectMenu } from "@/components/ui/select-menu";
+import { type Layout, METRIC_LABEL, ReportTable } from "./report-table";
 
-type MetricChoice = BreakdownMetric | "all";
+type MetricChoice = SalesMetric | "all";
 type Mode = PeriodSpec["mode"];
+type AnyTree = SalesTreeResponse;
 
 type Load =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | {
       kind: "ready";
-      responses: Partial<Record<BreakdownMetric, BreakdownResponse>>;
-      /** 失败的指标 → 后端原话（All three 里一个失败，其余照常显示）。 */
-      errors: Partial<Record<BreakdownMetric, string>>;
+      /** 这份回复是哪个视角的（刚切视角、新请求还没回来时不拿旧视角的表来画）。 */
+      view: SalesView;
+      responses: Partial<Record<SalesMetric, AnyTree>>;
+      /** 失败的指标 → 后端原话（一个失败，其余照常显示）。 */
+      errors: Partial<Record<SalesMetric, string>>;
     };
 
 const MONTHS = [
@@ -55,6 +60,10 @@ const MONTHS = [
 ];
 const FIRST_YEAR = 2024;
 
+const VIEW_OPTIONS: readonly { value: SalesView; label: string }[] = [
+  { value: "product", label: "By product" },
+  { value: "agent", label: "By agent" },
+];
 const METRIC_OPTIONS: readonly { value: MetricChoice; label: string }[] = [
   { value: "orders", label: "Orders" },
   { value: "pax", label: "Pax" },
@@ -62,16 +71,27 @@ const METRIC_OPTIONS: readonly { value: MetricChoice; label: string }[] = [
   { value: "all", label: "All three" },
 ];
 const LAYOUT_OPTIONS: readonly { value: Layout; label: string }[] = [
-  { value: "rows", label: "3 rows per product" },
+  { value: "rows", label: "3 rows per line" },
   { value: "cols", label: "3 columns per period" },
   { value: "totals", label: "Totals only" },
 ];
 const MODE_OPTIONS: readonly { value: Mode; label: string }[] = [
+  { value: "day", label: "Day" },
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
   { value: "quarter", label: "Quarter" },
+  { value: "half", label: "Half-year" },
   { value: "year", label: "Year" },
   { value: "custom", label: "Custom" },
+];
+const BUCKET_OPTIONS: readonly { value: CustomBucket; label: string }[] = [
+  { value: "none", label: "One Total column" },
+  { value: "day", label: "By day" },
+  { value: "week", label: "By week (W1–W5 of each month)" },
+  { value: "month", label: "By month" },
+  { value: "quarter", label: "By quarter" },
+  { value: "half", label: "By half-year" },
+  { value: "year", label: "By year" },
 ];
 
 const SELECT =
@@ -82,6 +102,7 @@ const LABEL =
   "mb-1 text-[10px] font-bold tracking-[0.07em] text-[#9b8f88] uppercase";
 const SMALL_BTN =
   "cursor-pointer rounded-md border-[0.5px] border-black/20 bg-paper px-3 py-1 text-[12px] text-[#1a1a1a] hover:bg-[#f5f5f3] disabled:cursor-not-allowed disabled:opacity-60 night:border-white/10 night:bg-white/[.04] night:text-white/75";
+const CHIP = "rounded-lg border border-[#d6d0c6] bg-[#faf8f5] px-2 py-0.5";
 
 function Seg<T extends string>({
   label,
@@ -116,109 +137,50 @@ function Seg<T extends string>({
   );
 }
 
-function specKeyOf(spec: PeriodSpec): string {
-  return JSON.stringify(spec);
-}
-
-/** 一个格子的 CSV 值：金额保留两位小数的纯数字，方便 Excel 求和。 */
-function csvNum(v: number, metric: BreakdownMetric): number {
-  return metric === "amount" ? Number(v.toFixed(2)) : v;
-}
-
-const CSV_HEAD: Record<BreakdownMetric, string> = {
-  orders: "Orders (incl. pending)",
-  pax: "Pax (incl. pending)",
-  amount: "$ Amount (USD, confirmed)",
-};
-
-/** 一张表导出：Row type 列区分 Group / Section / Product / Grand total；每个期间后面每个指标一列。 */
-function buildBreakdownCsv(
-  merged: Merged,
-  metrics: readonly BreakdownMetric[],
-  failed: ReadonlySet<BreakdownMetric>,
-) {
-  const headers: string[] = [
-    "Row type",
-    "Group",
-    "Section",
-    "Section kind",
-    "Product code",
-    "Product",
-  ];
-  for (const p of merged.periods) {
-    for (const m of metrics) headers.push(`${p.label} ${CSV_HEAD[m]}`);
+/** 手机（< 640px）：默认只看 $ Amount（Annie 2026-11-29 S7 A）。 */
+function isPhone(): boolean {
+  try {
+    return window.matchMedia("(max-width: 639px)").matches;
+  } catch {
+    return false;
   }
-  for (const m of metrics) headers.push(`Total ${CSV_HEAD[m]}`);
-
-  const line = (
-    type: string,
-    group: string,
-    section: string,
-    kind: string,
-    code: string,
-    product: string,
-    vals: Vals,
-  ): (string | number)[] => {
-    const row: (string | number)[] = [
-      type,
-      group,
-      section,
-      kind,
-      code,
-      product,
-    ];
-    for (const p of merged.periods) {
-      for (const m of metrics) {
-        row.push(failed.has(m) ? "" : csvNum(cellOf(vals[m], p.key), m));
-      }
-    }
-    for (const m of metrics) {
-      row.push(failed.has(m) ? "" : csvNum(totalOf(vals[m]), m));
-    }
-    return row;
-  };
-
-  const rows: (string | number)[][] = [];
-  for (const g of merged.groups) {
-    rows.push(line("Group", g.name, "", "", "", "", g.vals));
-    for (const s of g.sections) {
-      if (g.hasSections) {
-        rows.push(line("Section", g.name, s.title, s.kind, "", "", s.vals));
-      }
-      for (const p of s.products) {
-        rows.push(
-          line("Product", g.name, s.title, s.kind, p.code, p.label, p.vals),
-        );
-      }
-    }
-  }
-  rows.push(line("Grand total", "", "", "", "", "", merged.grand));
-  return { headers, rows };
 }
 
-export function BreakdownView() {
+export function ReportView() {
   const [today] = useState(() => laToday());
   const [ty, tm] = useMemo(() => today.split("-").map(Number), [today]);
+  const [view, setView] = useState<SalesView>("product");
   const [metric, setMetric] = useState<MetricChoice>("all");
   const [layout, setLayout] = useState<Layout>("rows");
   const [mode, setMode] = useState<Mode>("week");
   const [year, setYear] = useState(ty);
   const [month, setMonth] = useState(tm);
   const [years, setYears] = useState(3);
-  const [start, setStart] = useState(`${ty}-${String(tm).padStart(2, "0")}-01`);
+  const firstOfMonth = `${ty}-${String(tm).padStart(2, "0")}-01`;
+  const [start, setStart] = useState(firstOfMonth);
   const [end, setEnd] = useState(today);
-  const [bucket, setBucket] = useState<"none" | "week" | "month">("none");
+  const [bucket, setBucket] = useState<CustomBucket>("none");
   const [applied, setApplied] = useState({
-    start: `${ty}-${String(tm).padStart(2, "0")}-01`,
+    start: firstOfMonth,
     end: today,
-    bucket: "none" as "none" | "week" | "month",
+    bucket: "none" as CustomBucket,
   });
   const [formError, setFormError] = useState("");
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // 展开状态按视角各存一份。By product 默认三部分打开、线 / 供应商收起（S2 A）；By agent 默认全收起（S3 A）。
+  const [openByView, setOpenByView] = useState<
+    Record<SalesView, ReadonlySet<string>>
+  >({
+    product: new Set(["bus", "tickets", "admin_fee", "other"]),
+    agent: new Set(),
+  });
   const [reloadKey, setReloadKey] = useState(0);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const redirectingRef = useRef(false);
+  const info = usePhoneInfo("About these numbers", { onPaper: true });
+
+  useEffect(() => {
+    if (isPhone()) setMetric("amount");
+  }, []);
 
   const redirectToLogin = useCallback(() => {
     if (!redirectingRef.current) {
@@ -229,10 +191,12 @@ export function BreakdownView() {
 
   const spec: PeriodSpec = useMemo(() => {
     switch (mode) {
+      case "day":
       case "week":
         return { mode, year, month };
       case "month":
       case "quarter":
+      case "half":
         return { mode, year };
       case "year":
         return { mode, year, years };
@@ -240,24 +204,25 @@ export function BreakdownView() {
         return { mode, ...applied };
     }
   }, [mode, year, month, years, applied]);
-  const metrics: readonly BreakdownMetric[] =
+  const metrics: readonly SalesMetric[] =
     metric === "all" ? ALL_METRICS : [metric];
-  const key = `${specKeyOf(spec)}|${metrics.join(",")}`;
+  const key = `${view}|${JSON.stringify(spec)}`;
 
+  // 三个指标每次都取（切 Count 不重取）：要三项都看过，才知道一行是不是三项全 0。
   useEffect(() => {
     const controller = new AbortController();
     setLoad({ kind: "loading" });
-    Promise.allSettled(
-      metrics.map((m) => fetchBreakdown(spec, m, controller.signal)),
-    ).then((settled) => {
+    const fetchOne = (m: SalesMetric): Promise<AnyTree> =>
+      fetchSalesTree(view, spec, m, controller.signal);
+    Promise.allSettled(ALL_METRICS.map(fetchOne)).then((settled) => {
       if (controller.signal.aborted) return;
-      const responses: Partial<Record<BreakdownMetric, BreakdownResponse>> = {};
-      const errors: Partial<Record<BreakdownMetric, string>> = {};
+      const responses: Partial<Record<SalesMetric, AnyTree>> = {};
+      const errors: Partial<Record<SalesMetric, string>> = {};
       let unauthorized = false;
       settled.forEach((r, i) => {
-        if (r.status === "fulfilled") responses[metrics[i]] = r.value;
+        if (r.status === "fulfilled") responses[ALL_METRICS[i]] = r.value;
         else if (isStatus(r.reason, 401)) unauthorized = true;
-        else errors[metrics[i]] = describeError(r.reason);
+        else errors[ALL_METRICS[i]] = describeError(r.reason);
       });
       if (unauthorized) {
         redirectToLogin();
@@ -270,26 +235,30 @@ export function BreakdownView() {
         });
         return;
       }
-      setLoad({ kind: "ready", responses, errors });
+      setLoad({ kind: "ready", view, responses, errors });
     });
     return () => controller.abort();
-    // key 按值比较周期 + 指标；reloadKey 是 Retry。
+    // key 按值比较视角 + 周期；reloadKey 是 Retry。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, reloadKey]);
 
-  const merged = useMemo(
-    () => (load.kind === "ready" ? mergeBreakdowns(load.responses) : null),
-    [load],
+  const tree = useMemo(
+    () =>
+      load.kind === "ready" && load.view === view
+        ? mergeTrees(load.responses)
+        : null,
+    [load, view],
   );
   const failed = useMemo(
     () =>
-      new Set<BreakdownMetric>(
+      new Set<SalesMetric>(
         load.kind === "ready"
-          ? (Object.keys(load.errors) as BreakdownMetric[])
+          ? (Object.keys(load.errors) as SalesMetric[])
           : [],
       ),
     [load],
   );
+  const shownFailed = metrics.filter((m) => failed.has(m));
 
   function show() {
     if (!start || !end) {
@@ -304,42 +273,81 @@ export function BreakdownView() {
     setApplied({ start, end, bucket });
   }
 
-  const toggle = (set: ReadonlySet<string>, k: string) => {
-    const next = new Set(set);
-    if (next.has(k)) next.delete(k);
-    else next.add(k);
-    return next;
-  };
+  const open = openByView[view];
+  const setOpen = (next: ReadonlySet<string>) =>
+    setOpenByView((s) => ({ ...s, [view]: next }));
+  // 函数式更新：同一刻连点两行也不会互相盖掉。
+  const toggle = (k: string) =>
+    setOpenByView((s) => {
+      const next = new Set(s[view]);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return { ...s, [view]: next };
+    });
 
-  const anyGroups = merged?.groups.length ?? 0;
+  const anyRows = tree?.nodes.length ?? 0;
   const allZero =
-    !!merged &&
-    Object.values(merged.grand).every((n) => !n || totalOf(n) === 0);
+    !!tree && Object.values(tree.grand).every((n) => !n || totalOf(n) === 0);
+
+  const responses = load.kind === "ready" ? load.responses : {};
+  const range = Object.values(responses)[0]?.range;
 
   function exportCsv() {
-    if (!merged) return;
-    const csv = buildBreakdownCsv(merged, metrics, failed);
-    const range =
-      load.kind === "ready"
-        ? (Object.values(load.responses)[0]?.range ?? null)
-        : null;
-    const name = `sales-report_${range ? `${range.start}_${range.end}` : today}_${metric === "all" ? "all-three" : metric}.csv`;
+    if (!tree) return;
+    const csv = buildReportCsv(view, tree, metrics, failed);
+    const name = `sales-report_${view === "product" ? "by-product" : "by-agent"}_${range ? `${range.start}_${range.end}` : today}_${metric === "all" ? "all-three" : metric}.csv`;
     downloadCsv(name, csv.headers, csv.rows);
   }
 
   const yearOptions: number[] = [];
   for (let y = ty + 1; y >= FIRST_YEAR; y--) yearOptions.push(y);
 
-  const range =
-    load.kind === "ready" ? Object.values(load.responses)[0]?.range : undefined;
-  const responses = load.kind === "ready" ? load.responses : {};
+  const tools = (
+    <>
+      <button
+        type="button"
+        className={SMALL_BTN}
+        disabled={!anyRows}
+        onClick={() => setOpen(new Set())}
+      >
+        Collapse all
+      </button>
+      <button
+        type="button"
+        className={SMALL_BTN}
+        disabled={!anyRows}
+        onClick={() => tree && setOpen(new Set(parentPaths(tree.nodes)))}
+      >
+        Expand all
+      </button>
+      <button
+        type="button"
+        className={SMALL_BTN}
+        disabled={!anyRows}
+        onClick={exportCsv}
+      >
+        ⬇ Export CSV{metric === "all" ? " (one table)" : ""}
+      </button>
+    </>
+  );
 
   return (
     <>
       <section
-        aria-label="Sales by group"
-        className="mb-4 rounded-[10px] border-[0.5px] border-black/10 bg-paper px-5 py-[18px] night:border-white/10 night:bg-white/[.04]"
+        aria-label="Sales report"
+        className="mb-4 rounded-[10px] border-[0.5px] border-black/10 bg-paper px-5 py-[18px] max-sm:px-3 max-sm:py-3 night:border-white/10 night:bg-white/[.04]"
       >
+        <div className={LABEL}>View</div>
+        <div className="mb-3 flex flex-wrap items-center gap-2.5">
+          <Seg
+            label="View"
+            value={view}
+            options={VIEW_OPTIONS}
+            onChange={setView}
+          />
+          {info.button}
+        </div>
+
         <div className={LABEL}>Count</div>
         <div className="mb-3 flex flex-wrap items-center gap-2.5">
           <Seg
@@ -369,38 +377,31 @@ export function BreakdownView() {
               setFormError("");
             }}
           />
-          {mode === "week" ||
-          mode === "month" ||
-          mode === "quarter" ||
-          mode === "year" ? (
+          {mode !== "custom" ? (
             <label className="flex flex-col gap-0.5 text-[11px] text-[#6b5e57]">
               {mode === "year" ? "Last year" : "Year"}
               <SelectMenu
                 aria-label="Year"
                 value={String(year)}
-                options={[
-                  ...yearOptions.map((y) => ({
-                    value: String(y),
-                    label: String(y),
-                  })),
-                ]}
+                options={yearOptions.map((y) => ({
+                  value: String(y),
+                  label: String(y),
+                }))}
                 onChange={(next) => setYear(Number(next))}
                 className={SELECT}
               />
             </label>
           ) : null}
-          {mode === "week" ? (
+          {mode === "day" || mode === "week" ? (
             <label className="flex flex-col gap-0.5 text-[11px] text-[#6b5e57]">
               Month
               <SelectMenu
                 aria-label="Month"
                 value={String(month)}
-                options={[
-                  ...MONTHS.map((m, i) => ({
-                    value: String(i + 1),
-                    label: String(m),
-                  })),
-                ]}
+                options={MONTHS.map((m, i) => ({
+                  value: String(i + 1),
+                  label: m,
+                }))}
                 onChange={(next) => setMonth(Number(next))}
                 className={SELECT}
               />
@@ -412,12 +413,10 @@ export function BreakdownView() {
               <SelectMenu
                 aria-label="Years shown"
                 value={String(years)}
-                options={[
-                  ...[1, 3, 5, 10].map((n) => ({
-                    value: String(n),
-                    label: String(n),
-                  })),
-                ]}
+                options={[1, 3, 5, 10].map((n) => ({
+                  value: String(n),
+                  label: String(n),
+                }))}
                 onChange={(next) => setYears(Number(next))}
                 className={SELECT}
               />
@@ -449,15 +448,9 @@ export function BreakdownView() {
                 Columns
                 <SelectMenu
                   aria-label="Columns"
-                  value={String(bucket)}
-                  options={[
-                    { value: "none", label: "One Total column" },
-                    { value: "week", label: "By week (W1–W5 of each month)" },
-                    { value: "month", label: "By month" },
-                  ]}
-                  onChange={(next) =>
-                    setBucket(next as "none" | "week" | "month")
-                  }
+                  value={bucket}
+                  options={BUCKET_OPTIONS.map((o) => ({ ...o }))}
+                  onChange={(next) => setBucket(next as CustomBucket)}
                   className={SELECT}
                 />
               </label>
@@ -480,12 +473,13 @@ export function BreakdownView() {
           </p>
         ) : null}
         {mode === "week" ? (
-          <p className="mb-2 text-[11px] text-[#6b5e57]">
+          <p className={cn("mb-2 text-[11px] text-[#6b5e57]", info.hide)}>
             W1 = 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–28, W5 = 29 to month end.
           </p>
         ) : null}
 
-        {load.kind === "loading" ? (
+        {load.kind === "loading" ||
+        (load.kind === "ready" && load.view !== view) ? (
           <p className="py-5 text-[13px] text-[#1a1a1a] night:text-white/35">
             Loading...
           </p>
@@ -505,53 +499,45 @@ export function BreakdownView() {
           </div>
         ) : (
           <>
-            <div className="mb-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-[12px] text-[#4a4540]">
-              {metric === "all" ? (
-                <>
-                  {responses.orders ? (
-                    <span className="rounded-lg border border-[#d6d0c6] bg-[#faf8f5] px-2 py-0.5">
-                      <b>Orders / Pax:</b> {responses.orders.basis}
-                    </span>
-                  ) : null}
-                  {responses.amount ? (
-                    <span className="rounded-lg border border-[#d6d0c6] bg-[#faf8f5] px-2 py-0.5">
-                      <b>$ Amount:</b> {responses.amount.basis} (
-                      {responses.amount.currency})
-                    </span>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <span className="rounded-lg border border-[#d6d0c6] bg-[#faf8f5] px-2 py-0.5">
-                    <b>Counting:</b>{" "}
-                    {responses[metric as BreakdownMetric]?.basis}
-                  </span>
-                  <span className="rounded-lg border border-[#d6d0c6] bg-[#faf8f5] px-2 py-0.5">
-                    <b>Unit:</b> {responses[metric as BreakdownMetric]?.unit}
-                  </span>
-                </>
+            <div
+              className={cn(
+                "mb-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-[12px] text-[#4a4540]",
+                info.hide,
               )}
+              data-basis
+            >
+              {responses.orders ? (
+                <span className={CHIP}>
+                  <b>Orders / Pax:</b> {responses.orders.basis}
+                </span>
+              ) : null}
+              {responses.amount ? (
+                <span className={CHIP}>
+                  <b>$ Amount:</b> {responses.amount.basis} (
+                  {responses.amount.currency})
+                </span>
+              ) : null}
               {range ? (
-                <span className="rounded-lg border border-[#d6d0c6] bg-[#faf8f5] px-2 py-0.5">
+                <span className={CHIP}>
                   <b>Range:</b> {range.start} → {range.end}
                 </span>
               ) : null}
             </div>
 
-            {failed.size ? (
+            {shownFailed.length ? (
               <div
                 role="alert"
                 className="mb-2.5 flex flex-wrap items-center gap-2 text-[12px] text-[#A32D2D] night:text-red-300"
               >
                 <span>
-                  {[...failed].map((m) => METRIC_LABEL[m]).join(", ")} could not
+                  {shownFailed.map((m) => METRIC_LABEL[m]).join(", ")} could not
                   load:{" "}
                   {
-                    Object.values(
-                      (load as Extract<Load, { kind: "ready" }>).errors,
-                    )[0]
+                    (load as Extract<Load, { kind: "ready" }>).errors[
+                      shownFailed[0]
+                    ]
                   }
-                  . The other counts are shown.
+                  .{metrics.length > 1 ? " The other counts are shown." : ""}
                 </span>
                 <button
                   type="button"
@@ -563,58 +549,32 @@ export function BreakdownView() {
               </div>
             ) : null}
 
-            {allZero && anyGroups ? (
+            {allZero ? (
               <p className="mb-2.5 rounded-lg bg-[#fff4dc] px-3 py-2 text-[12px] text-[#7a4b00]">
-                Nothing booked in this range yet. Active products are still
-                listed, at 0.
+                Nothing booked in this range.
               </p>
             ) : null}
 
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className={SMALL_BTN}
-                disabled={!anyGroups}
-                onClick={() =>
-                  setCollapsed(new Set(merged?.groups.map((g) => g.key)))
-                }
-              >
-                Collapse all groups
-              </button>
-              <button
-                type="button"
-                className={SMALL_BTN}
-                disabled={!anyGroups}
-                onClick={() => setCollapsed(new Set())}
-              >
-                Expand all groups
-              </button>
-              <button
-                type="button"
-                className={SMALL_BTN}
-                disabled={!anyGroups}
-                onClick={exportCsv}
-              >
-                ⬇ Export CSV{metric === "all" ? " (one table)" : ""}
-              </button>
-              <span className="ml-auto text-[11px] text-[#6b5e57]">
-                Click a group to fold it. Click a product to see its agents.
+              <PhoneMore label="Table actions" className="ml-auto">
+                {tools}
+              </PhoneMore>
+              <span className="ml-auto text-[11px] text-[#6b5e57] max-sm:hidden">
+                {view === "product"
+                  ? "Click ▸ to open a part, a line or supplier, then a section to see its agents."
+                  : "Click ▸ on an agent to see what it sold."}
               </span>
             </div>
 
-            {merged && anyGroups ? (
-              <BreakdownTable
-                merged={merged}
+            {tree && anyRows ? (
+              <ReportTable
+                view={view}
+                tree={tree}
                 metrics={metrics}
                 failed={failed}
                 layout={layout}
-                spec={spec}
-                specKey={key}
-                collapsed={collapsed}
                 open={open}
-                onToggleGroup={(k) => setCollapsed((s) => toggle(s, k))}
-                onToggleProduct={(k) => setOpen((s) => toggle(s, k))}
-                onUnauthorized={redirectToLogin}
+                onToggle={toggle}
               />
             ) : (
               <p className="py-4 text-center text-[13px] text-[#1a1a1a] night:text-white/35">
@@ -627,14 +587,14 @@ export function BreakdownView() {
       <HowToUse
         title="How to use — Sales Report"
         items={[
-          "Pick what to count: Orders, Pax, $ Amount, or All three in one table. $ Amount only counts confirmed bookings. Orders and Pax include pending ones but not cancelled ones. The lines above the table say which is which.",
-          "All three: choose 3 rows per product (best for many columns and for phones), 3 columns per period, or Totals only.",
-          "Pick a period: Week (a month cut into W1–W5), Month, Quarter, Year (the last 1–10 years), or Custom start and end dates. For Custom, choose one Total column or split by week or by month, then click Show.",
-          "Rows follow the Manifest page: Group, then the sections inside it, then products. Products with the same name are told apart by their code. No group yet holds products that are not in a Manifest group.",
-          "Orders are counted separately at every level, so a Group is not the sum of the rows under it (an order with two products counts once in its Group). Do not add them up by hand. Pax and $ do add up.",
-          "Active products are always listed, even with 0. Inactive products with 0 in the range are hidden. In All three, a product is listed if any of the three counts has something.",
-          "Click a product to see its agents. No agent shows as Direct.",
-          "Click ⬇ Export CSV to download what the table shows as one file (opens in Excel).",
+          "Pick a view. By product: Bus Tour by line (the same lines as 7 Days Forecast), then each section and the shuttle rows, then the agents. Tickets by supplier, then agents. Admin fee (CHD), then agents. By agent: each agent, then what it sold, split the same way.",
+          "Pick what to count: Orders, Pax, $ Amount, or All three. $ Amount only counts confirmed bookings. Orders and Pax include pending ones but not cancelled ones.",
+          "All three: choose 3 rows per line, 3 columns per period, or Totals only. On a phone the page opens on $ Amount; switch to All three any time.",
+          "Pick a period: Day (one column per day of the month), Week (W1–W5), Month, Quarter, Half-year (H1 and H2), Year (the last 1–10 years), or Custom start and end dates. For Custom, choose the columns, then click Show.",
+          "Numbers follow the Main Manifest split: shuttles count under their Bus Tour line, and CHD counts under Admin fee. Roundtrip shuttles have their own row.",
+          "Orders are counted separately at every level, so a line is not the sum of the rows under it (an order with two items counts once). Do not add them up by hand. Pax and $ do add up.",
+          "A row is hidden only when its Orders, Pax and $ are all 0. Agents are sorted by $, highest first. No agent shows as Direct.",
+          "Click ⬇ Export CSV to download every row of the current view as one file (opens in Excel). Collapsed rows are included.",
         ]}
       />
     </>
