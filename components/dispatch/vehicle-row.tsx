@@ -3,7 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useViewOnly } from "@/components/ui/view-only";
-import { isCclRemoved } from "@/lib/ccl-removed";
+import {
+  isCclRemoved,
+  isKeepPending,
+  markKeep,
+  undoKeep,
+} from "@/lib/ccl-removed";
+
+import { useCclKeep } from "./ccl-keep";
 import { cn } from "@/lib/utils";
 import type { DispatchDay, DispatchPrivateOrder, DispatchRow } from "@/types";
 
@@ -1099,7 +1106,18 @@ export function RelayRow({
       )}
     >
       {removed ? (
-        <CclRemovedStrip onRemove={onRemove} viewOnly={viewOnly} row />
+        <CclRemovedStrip
+          onRemove={onRemove}
+          onKeep={() => onChange(markKeep(row))}
+          viewOnly={viewOnly}
+          row
+        />
+      ) : isKeepPending(row) ? (
+        <CclKeptStrip
+          onUndo={() => onChange(undoKeep(row))}
+          viewOnly={viewOnly}
+          row
+        />
       ) : null}
       <div className={CELL}>
         <div className="flex min-w-0 items-start gap-3.5">
@@ -1169,14 +1187,18 @@ export function RelayRow({
 /** CCL 去掉的车（后端 32）：卡 / 行顶上的红条「CCL removed this car」+ Remove。颜色同 ERRBAR（legacy-styles.ts）。 */
 function CclRemovedStrip({
   onRemove,
+  onKeep,
   viewOnly,
   row = false,
 }: {
   onRemove: () => void;
+  /** 后端有 Keep（CclKeepContext）才给；按了只在页面上标（先选后存）。 */
+  onKeep?: () => void;
   viewOnly: boolean;
   /** Relay 一行（没有卡框）：不要圆角和底线。 */
   row?: boolean;
 }) {
+  const canKeep = useCclKeep();
   return (
     <div
       data-ccl-removed-strip
@@ -1196,6 +1218,55 @@ function CclRemovedStrip({
         className="h-[26px] rounded-[7px] border border-[rgba(179,38,30,.35)] bg-paper px-2.5 text-[12px] text-[#b3261e] hover:bg-[#fff5f5]"
       >
         Remove
+      </button>
+      {canKeep && onKeep ? (
+        <button
+          hidden={viewOnly}
+          type="button"
+          data-ccl-removed-keep
+          onClick={onKeep}
+          className={KEEP_BTN}
+        >
+          Keep
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Keep 键 / Undo：白底灰边的次要键（不是蓝色提交键，也不是红色）。 */
+const KEEP_BTN =
+  "h-[26px] rounded-[7px] border border-black/20 bg-paper px-2.5 text-[12px] font-[650] text-[#1a1a1a] hover:bg-[#f5f5f3]";
+
+/** 红卡按了 Keep、还没存：不红，顶上一行琥珀字（同 Gone 的色系）+ Undo。按 Save 才真的记下。 */
+function CclKeptStrip({
+  onUndo,
+  viewOnly,
+  row = false,
+}: {
+  onUndo: () => void;
+  viewOnly: boolean;
+  row?: boolean;
+}) {
+  return (
+    <div
+      data-ccl-kept-strip
+      className={cn(
+        "col-span-full flex flex-wrap items-center gap-2.5 text-[12.5px] font-[650] text-[#8a5a00]",
+        row
+          ? "-mb-1.5"
+          : "rounded-t-[10px] border-b border-black/10 px-3 py-[7px]",
+      )}
+    >
+      Kept: CCL removed this car, but it stays. Press Save to keep it.
+      <button
+        hidden={viewOnly}
+        type="button"
+        data-ccl-kept-undo
+        onClick={onUndo}
+        className={KEEP_BTN}
+      >
+        Undo
       </button>
     </div>
   );
@@ -1378,7 +1449,16 @@ export function VanBlock({
       )}
     >
       {removed ? (
-        <CclRemovedStrip onRemove={onRemove} viewOnly={viewOnly} />
+        <CclRemovedStrip
+          onRemove={onRemove}
+          onKeep={() => onChange(markKeep(row))}
+          viewOnly={viewOnly}
+        />
+      ) : isKeepPending(row) ? (
+        <CclKeptStrip
+          onUndo={() => onChange(undoKeep(row))}
+          viewOnly={viewOnly}
+        />
       ) : notNeeded !== undefined ? (
         <div
           data-not-needed

@@ -130,6 +130,34 @@ export function saveDispatchSection(
   });
 }
 
+/**
+ * 红卡 Keep（后端 task/ccl-keep 契约第 5 节）：Save 时先逐张调，row_id 用 GET day 的 id（存会重写 id）。
+ * 200 {ok, kept}；400 = 这张卡已经不红（或刚 Keep 过），无害；409 = 同 Save 的锁。
+ */
+export function keepCclRemoved(
+  date: string,
+  rowId: number,
+  editToken: string | null,
+): Promise<{ ok: boolean; kept: boolean }> {
+  return apiFetch<{ ok: boolean; kept: boolean }>(`${API}/ccl-keep`, {
+    method: "POST",
+    body: { date, row_id: rowId, edit_token: editToken },
+  });
+}
+
+/**
+ * 后端有没有 Keep：GET 这个只收 POST 的路由，新后端回 405，旧后端回 404。不写任何东西。
+ * 拿不准（网络错、别的状态）一律当没有，不出 Keep 键。
+ */
+export async function cclKeepSupported(): Promise<boolean> {
+  try {
+    await apiFetch(`${API}/ccl-keep`, { cache: "no-store" });
+    return false;
+  } catch (e) {
+    return e instanceof ApiError && e.status === 405;
+  }
+}
+
 /** 照抄另一天：**直接写库**（不经过 Save）。同 Save 带 `edit_token`（G71）。 */
 export function copyDispatchDay(
   date: string,

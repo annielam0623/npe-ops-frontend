@@ -52,6 +52,8 @@ const privateOrders = () => [
   { order_number: "CHDK70GRP", guest_name: "ZZ Test Group", pax: 70, product: "Private Hoover Dam Tour", pickup_time: "8:00 AM", pickup_location: "Excalibur", notes: "Corporate group, meet in the lobby at 7:45 AM." },
   { order_number: "CHDNOCAR1", guest_name: "ZZ Test Nocar", pax: 6, product: "Private Valley of Fire Tour", pickup_time: "8:15 AM", pickup_location: "Venetian", notes: null, skip_match: true },
 ];
+// Keep 过的车（日期|车号），同后端按车记、跟卡的 id 无关。
+const keptCars = new Set();
 // 每天存的排车
 const saved = {
   // G300：存过的一天，CCL 改版去掉两台 Relay 车——951 有备注（kept_for_note，Apply 不删）、952 没备注（照删）；953 改了司机，备注不动。
@@ -250,6 +252,8 @@ function day(date) {
     const c = { ...r };
     // ⑦ + CCL 红卡：seatRed ⇒ SEAT_DAY 的 Bus A（少 3 座那台）是 CCL 去掉的红卡。
     if (date === SEAT_DAY && ctl.seatRed && c.id === 4102) c.ccl_removed = true;
+    // Keep（后端 task/ccl-keep）：keepRed ⇒ 2026-11-09 车 1960 那台又是红卡（测 400 / 409 用）；Keep 过的车不红。
+    if (date === "2026-11-09" && ctl.keepRed && c.vehicle_id === 13) c.ccl_removed = true;
     if (date === PRIVATE_DAY && ctl.noG82) { delete c.order_number; delete c.order_number_set_by_staff; }
     return c;
   });
@@ -559,6 +563,19 @@ http.createServer(async (req, res) => {
     }
     for (const r of free) out.set(r.key, { key: r.key, order_number: null, over_capacity: false });
     return send(res, 200, { matches: [...out.values()], unmatched_orders: unmatched });
+  }
+  // Keep（后端 task/ccl-keep 契约第 5 节）：GET 只收 POST 的路由 ⇒ 405（有）；noKeep ⇒ 404（旧后端）。
+  // POST：keep400 ⇒ 400（卡已经不红）；keep409 ⇒ 409（同 Save 的锁）；否则记下这台车，存着的那行不红。
+  if (p === "/api/dispatch/ccl-keep" && req.method === "GET") return ctl.noKeep ? send(res, 404, { detail: "Not Found" }) : send(res, 405, { detail: "Method Not Allowed" });
+  if (p === "/api/dispatch/ccl-keep" && req.method === "POST") {
+    const b = JSON.parse(await readRaw(req)); entry.body = b;
+    if (ctl.noKeep) return send(res, 404, { detail: "Not Found" });
+    if (ctl.keep409) return send(res, 409, { detail: "veronica is editing this day now. Your changes were not saved." });
+    const r = (saved[b.date] ?? []).find((x) => x.id === b.row_id);
+    if (ctl.keep400 || !r || !r.ccl_removed && !(ctl.keepRed && r.vehicle_id === 13)) return send(res, 400, { detail: "This vehicle is not marked as removed by CCL any more. Reload the day." });
+    keptCars.add(`${b.date}|${r.vehicle_id}`);
+    r.ccl_removed = false;
+    return send(res, 200, { ok: true, kept: true });
   }
   // prefillDelay：CCL 那份晚到（生产上常见：人数卡片、私人团配单先回来，页面已经自动改过行）。
   if (p === "/api/dispatch/imports/day" && ctl.prefillDelay) await new Promise((r) => setTimeout(r, ctl.prefillDelay));

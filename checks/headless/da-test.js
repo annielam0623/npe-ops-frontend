@@ -3034,6 +3034,7 @@ async function run() {
 
   await cclRemovedRed();
   await cclFillOnly();
+  await cclKeep();
   await seatShort();
   await otherDay();
 
@@ -3225,6 +3226,88 @@ async function cclFillOnly() {
   await sleep(300);
   check("CCL 只替换：重开也没有 Changed by CCL / not matched；导游还是 GIA", await evaluate(`return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]') && ${bus}.querySelector('[data-f=guide]').value === '2';`));
   await ctl({ mockToday: null });
+}
+
+// 红卡 Keep（Annie 2026-11-29「干脆在remove的旁边放个keep 键好了」；后端 task/ccl-keep 契约第 5 节）。先选后存：
+// 按 Keep 只在页面上（不红、Schedule check 不列、有没存的改动），再按一次 Undo 变回红；存时先 POST ccl-keep（存之前的 id、同一个 token）再存。
+// 400 = 卡已经不红（无害，照常存）；409 = 锁框，不存；后端没有这个接口（GET 404）⇒ 不出 Keep。接着 cclFillOnly 存过的 2026-11-09。
+async function cclKeep() {
+  const shot = async (name) => {
+    if (!process.env.SHOT_DIR) return;
+    await sleep(250);
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").mkdirSync(process.env.SHOT_DIR, { recursive: true });
+    require("fs").writeFileSync(require("path").join(process.env.SHOT_DIR, `dispatch-ccl-keep-${name}.png`), Buffer.from(r.data, "base64"));
+  };
+  const red = "[...document.querySelectorAll('.vrow[data-ccl-removed]')]";
+  const bad = "[...document.querySelectorAll('[aria-label=Issues] > li[data-issue-bad]')]";
+  const keepBtn = "document.querySelector('[data-ccl-removed-keep]')";
+  const kept = "document.querySelector('[data-ccl-kept-strip]')";
+  const endedBar = "document.querySelector('[data-edit-ended]')";
+  const isKeep = (e) => e.path === "/api/dispatch/ccl-keep" && e.method === "POST";
+  const open = async (until) => {
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-09`);
+    promptAnswer = null;
+    await waitFor(until, 30000);
+    await helpers();
+    await sleep(300);
+  };
+  await ctl({ keepRed: false, keep400: false, keep409: false, noKeep: false, mockToday: "2026-11-09" });
+  await open(`${red}.length === 1 && !!${keepBtn}`);
+  check("Keep：红条上 Remove 旁边一个 Keep 键，白底黑字（不是蓝的、不是红的）", await evaluate(`const k = ${keepBtn}; const s = getComputedStyle(k); return k.previousElementSibling?.hasAttribute('data-ccl-removed-remove') && k.textContent === 'Keep' && s.backgroundColor === 'rgb(244, 243, 238)' && s.color === 'rgb(26, 26, 26)';`), await evaluate(`const s = getComputedStyle(${keepBtn}); return s.backgroundColor + ' / ' + s.color;`));
+  check("Keep：How to use 红卡那一条加了两句", await evaluate("const t = document.querySelector('[data-howto-ccl-keep]')?.textContent.replace(/\\s+/g, ' ').trim(); return t === 'Press Keep if you still need this vehicle, then Save. Once saved, the vehicle stays for that day even if CCL’s later versions leave it out.';"), await evaluate("return document.querySelector('[data-howto-ccl-keep]')?.textContent;"));
+  await evaluate(`${red}[0].scrollIntoView({ block: 'center' });`);
+  await shot("1-strip");
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  check("Keep：按了 ⇒ 页面上不红，顶上一行「Kept: … Press Save to keep it.」+ Undo，Schedule check 没有红的，显示有没存的改动", await evaluate(`return ${red}.length === 0 && !!${kept} && ${kept}.textContent.includes('Kept: CCL removed this car, but it stays. Press Save to keep it.') && !!${kept}.querySelector('[data-ccl-kept-undo]') && ${bad}.length === 0 && document.body.textContent.includes('Unsaved changes');`), await evaluate(`return ${red}.length + ' / ' + ${kept}?.textContent + ' / ' + ${bad}.length;`));
+  check("Keep：按了还没存 ⇒ 没有发任何请求（先选后存）", (await mockLog()).filter(isKeep).length === 0);
+  await evaluate(`${kept}.scrollIntoView({ block: 'center' });`);
+  await shot("2-after-keep");
+  await evaluate(`${kept}.querySelector('[data-ccl-kept-undo]').click();`);
+  await sleep(300);
+  check("Keep：Undo ⇒ 又是红卡、Keep 键回来、Schedule check 红的一条回来", await evaluate(`return ${red}.length === 1 && !!${keepBtn} && !${kept} && ${bad}.length === 1;`));
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  let b = (await mockLog()).length;
+  await saveNow();
+  await sleep(500);
+  let reqs = await since(b, (e) => isKeep(e) || isSave(e));
+  check("Keep：存的时候先 POST /api/dispatch/ccl-keep（date、存之前的 row_id、同一个 edit_token），再存", reqs.length >= 2 && isKeep(reqs[0]) && reqs[0].body.date === "2026-11-09" && Number.isInteger(reqs[0].body.row_id) && isSave(reqs[1]) && reqs[0].body.edit_token === reqs[1].body.edit_token && !!reqs[0].body.edit_token, JSON.stringify(reqs.map((e) => [e.path, e.body?.row_id, e.body?.edit_token])));
+  check("Keep：存了以后不红、没有 Kept 那一行", await evaluate(`return ${red}.length === 0 && !${kept};`));
+  await shot("3-after-save");
+  await open(".vrow");
+  check("Keep：重开 ⇒ 还是不红（后端回 ccl_removed false）", await evaluate(`return ${red}.length === 0 && !${kept};`));
+  // 400：卡在后端已经不红 ⇒ 无害，照常存，不出红字
+  await ctl({ keepRed: true, keep400: true });
+  await open(`${red}.length === 1`);
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  b = (await mockLog()).length;
+  await saveNow();
+  await sleep(500);
+  reqs = await since(b, (e) => isKeep(e) || isSave(e));
+  check("Keep：ccl-keep 回 400 ⇒ 照常存（有存的请求），没有 Not saved 红字", reqs.some(isKeep) && reqs.some(isSave) && !(await evaluate("return document.body.textContent.includes('Not saved');")), JSON.stringify(reqs.map((e) => e.path)));
+  // 409：同 Save 的锁 ⇒ 锁框，不存
+  await ctl({ keep400: false, keep409: true });
+  await open(`${red}.length === 1`);
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  b = (await mockLog()).length;
+  await evaluate("window.__dispatchAutosaveMs = 0;");
+  await waitFor(endedBar, 15000);
+  await evaluate(AUTOSAVE_OFF);
+  check("Keep：ccl-keep 回 409 ⇒ 锁的红条（原话），没有发存的请求", (await since(b, isSave)).length === 0 && (await since(b, isKeep)).length >= 1 && (await evaluate(`return ${endedBar}.textContent.includes('veronica is editing this day now. Your changes were not saved.');`)), await evaluate(`return ${endedBar}?.textContent;`));
+  await ctl({ keep409: false });
+  await evaluate(`$btn('Reload', ${endedBar})?.click();`);
+  await sleep(500);
+  // 旧后端：GET 404 ⇒ 不出 Keep，How to use 不写
+  await ctl({ noKeep: true });
+  await open(`${red}.length === 1`);
+  await sleep(500);
+  check("Keep：后端没有这个接口（404）⇒ 红条上只有 Remove，How to use 不写 Keep", await evaluate(`return !${keepBtn} && !!document.querySelector('[data-ccl-removed-remove]') && !document.querySelector('[data-howto-ccl-keep]');`));
+  await ctl({ noKeep: false, keepRed: false, keep400: false, keep409: false, mockToday: null });
 }
 
 // 日期大号红字；确认键 "Yes, I need to send for Mon, Oct 5"（不能写 Send anyway）；Cancel 什么都不发；Yes 才发、带 confirm_date。

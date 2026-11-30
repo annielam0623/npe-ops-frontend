@@ -76,6 +76,10 @@ export interface DispatchRow {
    * was = 原来显示的名字 / 车号，空着 = null（写 Filled by CCL）。存成功就清掉。不送回。
    */
   ccl_changed?: { field: string; was: string | null }[];
+  /**
+   * 只在页面上：红卡按了 Keep、还没存（先选后存）。页面上不红；存时先 POST /api/dispatch/ccl-keep 再存。不送回。见 lib/ccl-removed.ts。
+   */
+  ccl_keep_pending?: boolean;
 }
 
 /** 改版 changed 里的一格：CCL 写的原文（空着 = ""）。 */

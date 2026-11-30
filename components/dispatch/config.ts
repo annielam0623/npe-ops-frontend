@@ -122,6 +122,7 @@ export function cloneRow(
     ...(r.ccl_changed?.length
       ? { ccl_changed: r.ccl_changed.map((u) => ({ ...u })) }
       : {}),
+    ...(r.ccl_keep_pending ? { ccl_keep_pending: true } : {}),
   };
 }
 

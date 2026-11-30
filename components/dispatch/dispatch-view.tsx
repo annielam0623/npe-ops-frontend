@@ -22,6 +22,7 @@ import { PageLink } from "@/components/ui/page-link";
 import { Panel } from "@/components/ui/panel";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
+  cclKeepSupported,
   copyDispatchDay,
   fetchDispatchDay,
   fetchDispatchPrefill,
@@ -34,11 +35,13 @@ import {
   type RelayPull,
   saveDispatchDay,
   saveDispatchSection,
+  keepCclRemoved,
 } from "@/lib/dispatch-api";
 import {
   clearCclNotes,
   clearCclNotesOnEdit,
   clearOnVehicleChange,
+  keepRowIds,
   keepsRemoved,
   keepsRemovedRed,
 } from "@/lib/ccl-removed";
@@ -77,6 +80,7 @@ import type {
 } from "@/types";
 
 import { CclBanner } from "./ccl-banner";
+import { CclKeepContext } from "./ccl-keep";
 import { FarmOutBlock } from "./farm-out-block";
 import { FarmOutGuests, productState, whenText } from "./farm-out-guests";
 import { FarmOutNoticeDialog } from "./farm-out-notice-dialog";
@@ -286,6 +290,17 @@ export function DispatchView() {
   const [prefill, setPrefill] = useState<DispatchPrefill | null>(null);
   const [banner, setBanner] = useState<Banner>("none");
   const [cclImportId, setCclImportId] = useState<number | null>(null);
+  // 红卡的 Keep 键：后端有这个接口才出（GET 回 405 = 有；旧后端 404 = 没有，不出键）。
+  const [canKeep, setCanKeep] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void cclKeepSupported().then((ok) => {
+      if (live) setCanKeep(ok);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const [pullMsg, setPullMsg] = useState("");
   // 打开页面后台拉一次、没出错时只写这一句（置顶 115 P2：手机上收进 ⋯）。
   const pullMsgLastOnly = pullMsg.startsWith(LAST_PULL);
@@ -1479,6 +1494,21 @@ export function DispatchView() {
   }
 
   /**
+   * 红卡按了 Keep 的车：存之前先逐张 POST /api/dispatch/ccl-keep（用 GET day 的 id，存会重写 id；同一个 edit_token）。
+   * 400 = 这张卡在后端已经不红（别人刚 Keep / 换了车），无害，照常存；409 / 401 / 别的错往外抛，走存的那套处理（锁框、红字）。
+   */
+  async function postKeeps(date: string, rows: DispatchRow[]) {
+    for (const id of keepRowIds(rows)) {
+      try {
+        await keepCclRemoved(date, id, lock.token());
+      } catch (e) {
+        if (isStatus(e, 400)) continue;
+        throw e;
+      }
+    }
+  }
+
+  /**
    * 存这一天（自动保存、点 Completed 前都走这里；Annie 2026-10-15 去掉了 Save schedule 键）。存好返回 true。
    * 补开的空车不存（重读后按人数自己再开）。缺司机 / 服务端拒：不跳、不滚，原因写在底下的条上，标红那几行。
    */
@@ -1495,6 +1525,7 @@ export function DispatchView() {
     setBusy(true);
     setActionError(null);
     try {
+      await postKeeps(date, toSave);
       const j = await saveDispatchDay(date, toSave, cclImportId, lock.token());
       // 存好服务器就放开了。
       lock.forget();
@@ -1600,6 +1631,7 @@ export function DispatchView() {
     setUnitBusy((b) => ({ ...b, [unit]: true }));
     setUnitError((e) => omitKey(e, unit));
     try {
+      await postKeeps(date, toSave);
       const j = await saveDispatchSection(date, unit, toSave, lock.token());
       const latest = stateRef.current;
       if (latest.day?.run_date !== date) return true;
@@ -2030,75 +2062,76 @@ export function DispatchView() {
 
   return (
     <ViewOnly.Provider value={viewOnly}>
-      <Shell gutter={checkOpen}>
-        {/* 照旧页面 `.dhead`：日期是这一页的主标题（深底上，白字），右边换日期。 */}
-        {/* 置顶 115 题 8 A（Annie「114，115，107全选A。动手」）：手机上大标题并进日期那一行——日期框本来就写着日期，
+      <CclKeepContext.Provider value={canKeep}>
+        <Shell gutter={checkOpen}>
+          {/* 照旧页面 `.dhead`：日期是这一页的主标题（深底上，白字），右边换日期。 */}
+          {/* 置顶 115 题 8 A（Annie「114，115，107全选A。动手」）：手机上大标题并进日期那一行——日期框本来就写着日期，
             大字收起，i 和 TOMORROW 跟在 ‹ 日期 › Today 后面。电脑版不变。 */}
-        <header className="mb-4 flex flex-wrap items-start justify-between gap-[18px] max-sm:mb-3 max-sm:items-center max-sm:justify-start max-sm:gap-1">
-          <div className="max-sm:order-2 max-sm:flex-none">
-            <h1 className="m-0 flex flex-wrap items-center gap-3 text-[29px] leading-[1.12] font-bold tracking-[-.02em] text-white max-sm:flex-nowrap max-sm:gap-1 max-sm:text-[22px]">
-              <span>
-                <span data-day-title className="max-sm:hidden">
-                  {day ? fmtLong(day.run_date) : " "}
+          <header className="mb-4 flex flex-wrap items-start justify-between gap-[18px] max-sm:mb-3 max-sm:items-center max-sm:justify-start max-sm:gap-1">
+            <div className="max-sm:order-2 max-sm:flex-none">
+              <h1 className="m-0 flex flex-wrap items-center gap-3 text-[29px] leading-[1.12] font-bold tracking-[-.02em] text-white max-sm:flex-nowrap max-sm:gap-1 max-sm:text-[22px]">
+                <span>
+                  <span data-day-title className="max-sm:hidden">
+                    {day ? fmtLong(day.run_date) : " "}
+                  </span>
+                  {viewOnly ? null : headInfo.button}
                 </span>
-                {viewOnly ? null : headInfo.button}
-              </span>
-              {tag ? (
-                <span className="relative -top-0.5 rounded-full border border-[rgba(59,130,246,.35)] bg-[rgba(59,130,246,.18)] px-2.5 py-1 text-[11px] font-bold tracking-[.05em] text-[#93c5fd] uppercase max-sm:top-0 max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9.5px] max-sm:tracking-normal">
-                  {tag}
-                </span>
-              ) : null}
-            </h1>
-            {/* 原来写「Saving sends nothing…」；分步以后照后端 G29 第 7 条改成按步骤说；10-07 拆成两个标签。 */}
-            {/* Annie 2026-10-15：这句改黄色（琥珀，同步骤条当前块）。 */}
-            {viewOnly ? null : (
-              <p
-                className={cn(
-                  "mt-1.5 mb-0 text-[13.5px] text-[#fbbf24]",
-                  headInfo.hide,
-                )}
+                {tag ? (
+                  <span className="relative -top-0.5 rounded-full border border-[rgba(59,130,246,.35)] bg-[rgba(59,130,246,.18)] px-2.5 py-1 text-[11px] font-bold tracking-[.05em] text-[#93c5fd] uppercase max-sm:top-0 max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9.5px] max-sm:tracking-normal">
+                    {tag}
+                  </span>
+                ) : null}
+              </h1>
+              {/* 原来写「Saving sends nothing…」；分步以后照后端 G29 第 7 条改成按步骤说；10-07 拆成两个标签。 */}
+              {/* Annie 2026-10-15：这句改黄色（琥珀，同步骤条当前块）。 */}
+              {viewOnly ? null : (
+                <p
+                  className={cn(
+                    "mt-1.5 mb-0 text-[13.5px] text-[#fbbf24]",
+                    headInfo.hide,
+                  )}
+                >
+                  Assign the buses, drivers and hotels, then Send: driver texts
+                  first, then guests&rsquo; morning pickup texts.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 max-sm:contents">
+              <button
+                type="button"
+                aria-label="Previous day"
+                disabled={navDisabled}
+                onClick={() => day && requestGo(shiftYmd(day.run_date, -1))}
+                className={DNAV}
               >
-                Assign the buses, drivers and hotels, then Send: driver texts
-                first, then guests&rsquo; morning pickup texts.
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 max-sm:contents">
-            <button
-              type="button"
-              aria-label="Previous day"
-              disabled={navDisabled}
-              onClick={() => day && requestGo(shiftYmd(day.run_date, -1))}
-              className={DNAV}
-            >
-              ‹
-            </button>
-            <input
-              type="date"
-              aria-label="Day"
-              disabled={navDisabled}
-              value={day?.run_date ?? ""}
-              onChange={(e) => e.target.value && requestGo(e.target.value)}
-              className={DPICK}
-            />
-            <button
-              type="button"
-              aria-label="Next day"
-              disabled={navDisabled}
-              onClick={() => day && requestGo(shiftYmd(day.run_date, 1))}
-              className={DNAV}
-            >
-              ›
-            </button>
-            <button
-              type="button"
-              disabled={navDisabled}
-              onClick={() => requestGo(today)}
-              className={BTN_GHOST}
-            >
-              Today
-            </button>
-            {/* 置顶 21（Annie 2026-10-30「让前端加入口」）：Driver / Guide page preview 两个链接。
+                ‹
+              </button>
+              <input
+                type="date"
+                aria-label="Day"
+                disabled={navDisabled}
+                value={day?.run_date ?? ""}
+                onChange={(e) => e.target.value && requestGo(e.target.value)}
+                className={DPICK}
+              />
+              <button
+                type="button"
+                aria-label="Next day"
+                disabled={navDisabled}
+                onClick={() => day && requestGo(shiftYmd(day.run_date, 1))}
+                className={DNAV}
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                disabled={navDisabled}
+                onClick={() => requestGo(today)}
+                className={BTN_GHOST}
+              >
+                Today
+              </button>
+              {/* 置顶 21（Annie 2026-10-30「让前端加入口」）：Driver / Guide page preview 两个链接。
                 Annie 2026-11-19「把这两个preview链接改成所有人可见」「司机基本都是CCL派的，他们可以看关于车和司机的所有信息」：
                 能开 Dispatch 的人都出（staff、只看账号、CCL partner），后端 /driver/preview、/guide/preview 改成 require_perm("dispatch.view")。
                 ops 自己没有 /driver，经 next.config 的 fallback 原样转给后端（同 Bus Manifest 打印，用的是 ops 这一个登录）。
@@ -2108,1356 +2141,1379 @@ export function DispatchView() {
                 Annie 2026-11-19（样稿 Aot6cngarzBxtDyGzQZKcc 选 B，「用B」「动手」）：边框照顶上 Tracking 三个图标（tracking-widget.tsx）——
                 Driver 用 Morning 的蓝 #3b82f6、Guide 用 Tour 的绿 #22c55e：同色淡边 + 淡色底，鼠标移上去外面一圈同色光；字色、去哪里都不变（PAGE_BTN）。
                 「Open shift opens today ⚙」照旧只 Super Admin（openWin 只给 Super Admin 读），样子、位置都不动（手机上照旧在日期下面单独一行）。 */}
-            {day ? (
-              <PhoneMore label="Driver and guide pages">
-                <a
-                  href={`/driver/preview?date=${day.run_date}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-driver-preview
-                  style={{ "--ac": "#3b82f6" } as CSSProperties}
-                  className={PAGE_BTN}
-                >
-                  Driver page ↗
-                </a>
-                <a
-                  href={`/guide/preview?date=${day.run_date}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-guide-preview
-                  style={{ "--ac": "#22c55e" } as CSSProperties}
-                  className={PAGE_BTN}
-                >
-                  Guide page ↗
-                </a>
-              </PhoneMore>
-            ) : null}
-            {day && isSuperAdmin && openWin.window ? (
-              <span className="contents max-sm:order-3 max-sm:flex max-sm:basis-full max-sm:gap-3">
-                <OpenWindowLink
-                  value={openWin.window}
-                  onSaved={openWin.setWindow}
-                  onUnauthorized={redirectToLogin}
-                />
-              </span>
-            ) : null}
-          </div>
-        </header>
+              {day ? (
+                <PhoneMore label="Driver and guide pages">
+                  <a
+                    href={`/driver/preview?date=${day.run_date}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-driver-preview
+                    style={{ "--ac": "#3b82f6" } as CSSProperties}
+                    className={PAGE_BTN}
+                  >
+                    Driver page ↗
+                  </a>
+                  <a
+                    href={`/guide/preview?date=${day.run_date}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-guide-preview
+                    style={{ "--ac": "#22c55e" } as CSSProperties}
+                    className={PAGE_BTN}
+                  >
+                    Guide page ↗
+                  </a>
+                </PhoneMore>
+              ) : null}
+              {day && isSuperAdmin && openWin.window ? (
+                <span className="contents max-sm:order-3 max-sm:flex max-sm:basis-full max-sm:gap-3">
+                  <OpenWindowLink
+                    value={openWin.window}
+                    onSaved={openWin.setWindow}
+                    onUnauthorized={redirectToLogin}
+                  />
+                </span>
+              ) : null}
+            </div>
+          </header>
 
-        {loadError ? (
-          <p role="alert" className={cn(ERRBAR, "mb-4")}>
-            {loadError}
-          </p>
-        ) : null}
-
-        {!day || !L || !analysis ? (
-          loadError ? null : (
-            <p className={cn(MUTED, "py-10 text-center text-[13px]")}>
-              Loading…
+          {loadError ? (
+            <p role="alert" className={cn(ERRBAR, "mb-4")}>
+              {loadError}
             </p>
-          )
-        ) : (
-          <>
-            {/* Assign / Send 两个标签：旧页面没有（Annie 2026-10-07 定的新功能），样子用旧后台深色那一套。 */}
-            {canSend ? (
-              <div
-                id="dispatch-steps"
-                role="tablist"
-                aria-label="Dispatch"
-                className="mb-[18px] flex scroll-mt-24 flex-row max-sm:mb-3"
-              >
-                {TABS.map(([key, step, label, desc], n) => {
-                  const on = tab === key;
-                  return (
-                    <Fragment key={key}>
-                      {n > 0 ? (
-                        <span
-                          aria-hidden
-                          className="relative z-[2] hidden w-0 flex-none sm:block"
-                        >
-                          <span className="absolute top-1/2 -left-[15px] flex size-[30px] -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[#06101c] text-[18px] text-[#94a3b8]">
-                            ›
+          ) : null}
+
+          {!day || !L || !analysis ? (
+            loadError ? null : (
+              <p className={cn(MUTED, "py-10 text-center text-[13px]")}>
+                Loading…
+              </p>
+            )
+          ) : (
+            <>
+              {/* Assign / Send 两个标签：旧页面没有（Annie 2026-10-07 定的新功能），样子用旧后台深色那一套。 */}
+              {canSend ? (
+                <div
+                  id="dispatch-steps"
+                  role="tablist"
+                  aria-label="Dispatch"
+                  className="mb-[18px] flex scroll-mt-24 flex-row max-sm:mb-3"
+                >
+                  {TABS.map(([key, step, label, desc], n) => {
+                    const on = tab === key;
+                    return (
+                      <Fragment key={key}>
+                        {n > 0 ? (
+                          <span
+                            aria-hidden
+                            className="relative z-[2] hidden w-0 flex-none sm:block"
+                          >
+                            <span className="absolute top-1/2 -left-[15px] flex size-[30px] -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[#06101c] text-[18px] text-[#94a3b8]">
+                              ›
+                            </span>
                           </span>
-                        </span>
-                      ) : null}
-                      <button
-                        type="button"
-                        role="tab"
-                        id={`tab-${key}`}
-                        aria-selected={on}
-                        aria-controls={`panel-${key}`}
-                        onClick={() => switchTab(key)}
-                        // 两行：圈数字一栏，名字和下面那行小字在第二栏、字头左对齐（Annie 2026-10-15）。
-                        // 点过 Completed：② Send 黄框闪 2 秒（同 Check the bus 闪团块）。
-                        className={cn(
-                          "grid flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 border px-5 py-3.5 text-left transition-colors",
-                          // 手机上也并排一行（Annie 2026-11-01 手机版规则）。
-                          n === 0 ? "rounded-l-[14px]" : "rounded-r-[14px]",
-                          on
-                            ? "border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-3px_0_#fbbf24]"
-                            : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07]",
-                          key === "send" &&
-                            flashSend &&
-                            "ring-[3px] ring-[#fbbf24] ring-inset",
-                        )}
-                      >
-                        <span
-                          aria-hidden
+                        ) : null}
+                        <button
+                          type="button"
+                          role="tab"
+                          id={`tab-${key}`}
+                          aria-selected={on}
+                          aria-controls={`panel-${key}`}
+                          onClick={() => switchTab(key)}
+                          // 两行：圈数字一栏，名字和下面那行小字在第二栏、字头左对齐（Annie 2026-10-15）。
+                          // 点过 Completed：② Send 黄框闪 2 秒（同 Check the bus 闪团块）。
                           className={cn(
-                            "text-[20px] leading-tight font-bold max-sm:text-[16px]",
-                            on ? "text-[#fbbf24]" : "text-[#94a3b8]",
+                            "grid flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 border px-5 py-3.5 text-left transition-colors",
+                            // 手机上也并排一行（Annie 2026-11-01 手机版规则）。
+                            n === 0 ? "rounded-l-[14px]" : "rounded-r-[14px]",
+                            on
+                              ? "border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-3px_0_#fbbf24]"
+                              : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07]",
+                            key === "send" &&
+                              flashSend &&
+                              "ring-[3px] ring-[#fbbf24] ring-inset",
                           )}
                         >
-                          {step}
-                        </span>
-                        <span className="flex flex-wrap items-center gap-2 text-[20px] leading-tight font-bold tracking-[-.01em] max-sm:text-[16px]">
-                          {label}
-                          {key === "assign" &&
-                          pendingSave &&
-                          (actionError || hasUnitError) ? (
-                            <span
-                              data-not-saved
-                              className="text-[12px] font-bold tracking-normal text-[#fde68a]"
-                            >
-                              not saved
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="col-start-2 text-[12.5px] text-[#94a3b8] max-sm:hidden">
-                          {desc}
-                        </span>
-                      </button>
-                    </Fragment>
-                  );
-                })}
-              </div>
-            ) : null}
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "text-[20px] leading-tight font-bold max-sm:text-[16px]",
+                              on ? "text-[#fbbf24]" : "text-[#94a3b8]",
+                            )}
+                          >
+                            {step}
+                          </span>
+                          <span className="flex flex-wrap items-center gap-2 text-[20px] leading-tight font-bold tracking-[-.01em] max-sm:text-[16px]">
+                            {label}
+                            {key === "assign" &&
+                            pendingSave &&
+                            (actionError || hasUnitError) ? (
+                              <span
+                                data-not-saved
+                                className="text-[12px] font-bold tracking-normal text-[#fde68a]"
+                              >
+                                not saved
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="col-start-2 text-[12.5px] text-[#94a3b8] max-sm:hidden">
+                            {desc}
+                          </span>
+                        </button>
+                      </Fragment>
+                    );
+                  })}
+                </div>
+              ) : null}
 
-            {/* Nov 18–22 临时：只在 3 家酒店接客（Annie 2026-11-17「动手」）。过了这几天自动不出；partner 不出。 */}
-            {!perms.isPartner ? (
-              <PickupMoveBox
-                date={day.run_date}
-                tourIds={
-                  tourCards?.date === day.run_date
-                    ? Object.entries(tourCards.byId)
-                        .filter(([, c]) => c.uploaded && c.pax > 0)
-                        .map(([id]) => Number(id))
-                    : null
-                }
-                onRefreshed={() => {
-                  if (!viewOnly) void runSync(day.run_date);
-                }}
-                onUnauthorized={redirectToLogin}
-              />
-            ) : null}
+              {/* Nov 18–22 临时：只在 3 家酒店接客（Annie 2026-11-17「动手」）。过了这几天自动不出；partner 不出。 */}
+              {!perms.isPartner ? (
+                <PickupMoveBox
+                  date={day.run_date}
+                  tourIds={
+                    tourCards?.date === day.run_date
+                      ? Object.entries(tourCards.byId)
+                          .filter(([, c]) => c.uploaded && c.pax > 0)
+                          .map(([id]) => Number(id))
+                      : null
+                  }
+                  onRefreshed={() => {
+                    if (!viewOnly) void runSync(day.run_date);
+                  }}
+                  onUnauthorized={redirectToLogin}
+                />
+              ) : null}
 
-            {(banner === "revision" || revisionLater) &&
-            prefill?.changes?.length &&
-            day ? (
-              <CclNotice
-                count={prefill.changes.length}
-                day={day.run_date}
-                onReview={reviewCclChanges}
-              />
-            ) : null}
+              {(banner === "revision" || revisionLater) &&
+              prefill?.changes?.length &&
+              day ? (
+                <CclNotice
+                  count={prefill.changes.length}
+                  day={day.run_date}
+                  onReview={reviewCclChanges}
+                />
+              ) : null}
 
-            {/* 两个标签都留着（hidden），来回切不丢没存的改动、拉过的名单。
+              {/* 两个标签都留着（hidden），来回切不丢没存的改动、拉过的名单。
               Assign：1 Guest lists → 2 Buses & drivers（后端 G29 第一批的前两步）。
               步骤框之间 18px（旧 `.dstep{margin-bottom:18px}`）。 */}
-            <div
-              role="tabpanel"
-              id="panel-assign"
-              aria-labelledby="tab-assign"
-              hidden={tab !== "assign"}
-              className="flex flex-col gap-[18px]"
-            >
-              {/* G71（Annie 2026-10-15 看过预览）：编辑被结束 = 红条 + Reload；别人在改 = 琥珀条 + Check again。 */}
-              {endedText ? (
-                <div
-                  role="alert"
-                  data-edit-ended
-                  className={cn(ERRBAR, "flex flex-wrap items-center gap-3")}
-                >
-                  <span className="min-w-0 flex-[1_1_260px]">{endedText}</span>
-                  <button
-                    type="button"
-                    disabled={navDisabled}
-                    onClick={() => {
-                      lock.clearEnded();
-                      setEditEnded(null);
+              <div
+                role="tabpanel"
+                id="panel-assign"
+                aria-labelledby="tab-assign"
+                hidden={tab !== "assign"}
+                className="flex flex-col gap-[18px]"
+              >
+                {/* G71（Annie 2026-10-15 看过预览）：编辑被结束 = 红条 + Reload；别人在改 = 琥珀条 + Check again。 */}
+                {endedText ? (
+                  <div
+                    role="alert"
+                    data-edit-ended
+                    className={cn(ERRBAR, "flex flex-wrap items-center gap-3")}
+                  >
+                    <span className="min-w-0 flex-[1_1_260px]">
+                      {endedText}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={navDisabled}
+                      onClick={() => {
+                        lock.clearEnded();
+                        setEditEnded(null);
+                        void (async () => {
+                          if (await load(day.run_date))
+                            await maybePrefill(day.run_date);
+                        })();
+                      }}
+                      className={LOCK_BTN}
+                    >
+                      Reload
+                    </button>
+                  </div>
+                ) : readOnlyText ? (
+                  <div
+                    role="status"
+                    data-edit-locked
+                    className={cn(BANNER, "flex flex-wrap items-center gap-3")}
+                  >
+                    <span className="min-w-0 flex-[1_1_260px]">
+                      🔒 {readOnlyText}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={navDisabled}
+                      onClick={() => void recheckLock()}
+                      className={LOCK_BTN}
+                    >
+                      Check again
+                    </button>
+                    {/* K2 A：条上的 Take over 是白键（只打开确认框），确认框里的才是红色。 */}
+                    {takeOverHolder ? (
+                      <button
+                        type="button"
+                        data-take-over
+                        disabled={navDisabled}
+                        onClick={() => setTakingOver(takeOverHolder)}
+                        className={LOCK_BTN}
+                      >
+                        Take over
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+                {takingOver ? (
+                  <TakeOverDialog
+                    scope="day"
+                    holder={takingOver}
+                    take={async (holderSince) => {
+                      const r = await takeOverDispatchLock(
+                        day.run_date,
+                        day.version ?? null,
+                        holderSince,
+                      );
+                      lock.adopt(r.token);
+                    }}
+                    reread={() => fetchDispatchLockStatus(day.run_date)}
+                    onTaken={() => {
+                      setTakingOver(null);
+                      setTakeOverHolder(null);
+                      setBlockedBy(null);
+                      // 对方刚才存过的也要看到：重读这一天（锁已经是自己的，读回来 by_me）。
                       void (async () => {
                         if (await load(day.run_date))
                           await maybePrefill(day.run_date);
                       })();
                     }}
-                    className={LOCK_BTN}
-                  >
-                    Reload
-                  </button>
-                </div>
-              ) : readOnlyText ? (
-                <div
-                  role="status"
-                  data-edit-locked
-                  className={cn(BANNER, "flex flex-wrap items-center gap-3")}
-                >
-                  <span className="min-w-0 flex-[1_1_260px]">
-                    🔒 {readOnlyText}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={navDisabled}
-                    onClick={() => void recheckLock()}
-                    className={LOCK_BTN}
-                  >
-                    Check again
-                  </button>
-                  {/* K2 A：条上的 Take over 是白键（只打开确认框），确认框里的才是红色。 */}
-                  {takeOverHolder ? (
-                    <button
-                      type="button"
-                      data-take-over
-                      disabled={navDisabled}
-                      onClick={() => setTakingOver(takeOverHolder)}
-                      className={LOCK_BTN}
-                    >
-                      Take over
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-              {takingOver ? (
-                <TakeOverDialog
-                  scope="day"
-                  holder={takingOver}
-                  take={async (holderSince) => {
-                    const r = await takeOverDispatchLock(
-                      day.run_date,
-                      day.version ?? null,
-                      holderSince,
-                    );
-                    lock.adopt(r.token);
-                  }}
-                  reread={() => fetchDispatchLockStatus(day.run_date)}
-                  onTaken={() => {
-                    setTakingOver(null);
-                    setTakeOverHolder(null);
-                    setBlockedBy(null);
-                    // 对方刚才存过的也要看到：重读这一天（锁已经是自己的，读回来 by_me）。
-                    void (async () => {
-                      if (await load(day.run_date))
-                        await maybePrefill(day.run_date);
-                    })();
-                  }}
-                  onFree={() => {
-                    setTakingOver(null);
-                    void recheckLock();
-                  }}
-                  onClose={() => setTakingOver(null)}
+                    onFree={() => {
+                      setTakingOver(null);
+                      void recheckLock();
+                    }}
+                    onClose={() => setTakingOver(null)}
+                    onUnauthorized={redirectToLogin}
+                  />
+                ) : null}
+                <ManifestsPanel
+                  key={day.run_date}
+                  date={day.run_date}
+                  colorByManifestId={colorByManifestId}
+                  closedTours={closedTours}
+                  // 三个都只会变大：存好 / 重读、点过 Completed、后台名单同步有变化（syncTick）都让卡片重读。
+                  version={manifestVersion + doneTick + syncTick}
+                  sync={syncInfo?.date === day.run_date ? syncInfo : null}
+                  // 上传 Rezdy CSV 并 Apply 了：重读卡片和车下面的名单（同上）。
                   onUnauthorized={redirectToLogin}
+                  onAssignBus={(mid) => assignBus(mid)}
+                  showEmpty={showEmpty}
+                  onToggleEmpty={() => setShowEmpty((v) => !v)}
+                  onCards={(date, cards, done, canComplete) => {
+                    if (date !== stateRef.current.day?.run_date) return;
+                    setTourCards({
+                      date,
+                      byId: Object.fromEntries(
+                        cards.map((c) => [
+                          c.manifest_id,
+                          { uploaded: c.uploaded, pax: c.pax ?? 0 },
+                        ]),
+                      ),
+                      done,
+                      any: cards.length > 0,
+                      canComplete,
+                    });
+                    const m: Record<number, TourNeed> = {};
+                    for (const c of cards)
+                      if (c.uploaded && typeof c.buses_needed === "number")
+                        m[c.manifest_id] = {
+                          needed: c.buses_needed,
+                          pax: c.pax ?? 0,
+                          bus_pax: c.bus_pax ?? {},
+                          guests_per_bus: c.guests_per_bus,
+                        };
+                    setNeed(m);
+                  }}
+                  onCompletedState={(date, st) =>
+                    setSeatDay({
+                      date,
+                      completed: st.completed,
+                      newOrders: new Set(st.newOrders),
+                    })
+                  }
+                  onSeatGuests={(mid) => {
+                    setSeatOpen((o) => ({ mid, n: (o?.n ?? 0) + 1 }));
+                    assignBus(mid);
+                  }}
                 />
-              ) : null}
-              <ManifestsPanel
-                key={day.run_date}
-                date={day.run_date}
-                colorByManifestId={colorByManifestId}
-                closedTours={closedTours}
-                // 三个都只会变大：存好 / 重读、点过 Completed、后台名单同步有变化（syncTick）都让卡片重读。
-                version={manifestVersion + doneTick + syncTick}
-                sync={syncInfo?.date === day.run_date ? syncInfo : null}
-                // 上传 Rezdy CSV 并 Apply 了：重读卡片和车下面的名单（同上）。
-                onUnauthorized={redirectToLogin}
-                onAssignBus={(mid) => assignBus(mid)}
-                showEmpty={showEmpty}
-                onToggleEmpty={() => setShowEmpty((v) => !v)}
-                onCards={(date, cards, done, canComplete) => {
-                  if (date !== stateRef.current.day?.run_date) return;
-                  setTourCards({
-                    date,
-                    byId: Object.fromEntries(
-                      cards.map((c) => [
-                        c.manifest_id,
-                        { uploaded: c.uploaded, pax: c.pax ?? 0 },
-                      ]),
-                    ),
-                    done,
-                    any: cards.length > 0,
-                    canComplete,
-                  });
-                  const m: Record<number, TourNeed> = {};
-                  for (const c of cards)
-                    if (c.uploaded && typeof c.buses_needed === "number")
-                      m[c.manifest_id] = {
-                        needed: c.buses_needed,
-                        pax: c.pax ?? 0,
-                        bus_pax: c.bus_pax ?? {},
-                        guests_per_bus: c.guests_per_bus,
-                      };
-                  setNeed(m);
-                }}
-                onCompletedState={(date, st) =>
-                  setSeatDay({
-                    date,
-                    completed: st.completed,
-                    newOrders: new Set(st.newOrders),
-                  })
-                }
-                onSeatGuests={(mid) => {
-                  setSeatOpen((o) => ({ mid, n: (o?.n ?? 0) + 1 }));
-                  assignBus(mid);
-                }}
-              />
 
-              <StepBox
-                n={2}
-                id="step2"
-                title="Buses & drivers"
-                desc="CCL's schedule from Discord fills in the vehicles. Fix anything in red. Only tours with bookings need a bus."
-              >
-                {/* 旧 `.s2bar`。只看（partner）：整条不出（拉 Discord、导入记录、Copy、保存状态都是改排车用的），
+                <StepBox
+                  n={2}
+                  id="step2"
+                  title="Buses & drivers"
+                  desc="CCL's schedule from Discord fills in the vehicles. Fix anything in red. Only tours with bookings need a bus."
+                >
+                  {/* 旧 `.s2bar`。只看（partner）：整条不出（拉 Discord、导入记录、Copy、保存状态都是改排车用的），
                     只留 Drivers & guides（G192：partner 勾了 dispatch.view 也能看名单）。 */}
-                {viewOnly ? (
-                  roster ? (
+                  {viewOnly ? (
+                    roster ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <RosterButton onClick={() => setRosterOpen(true)} />
+                      </div>
+                    ) : null
+                  ) : (
                     <div className="flex flex-wrap items-center gap-2">
-                      <RosterButton onClick={() => setRosterOpen(true)} />
-                    </div>
-                  ) : null
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={pulling || !day}
-                      onClick={() => void pull("manual")}
-                      className={BTN_DISCORD}
-                    >
-                      <DiscordIcon />
-                      Pull from Discord
-                    </button>
-                    {/* 置顶 115 题 8 A：手机上 Import history、Drivers & guides、Copy 收进 ⋯，只留 Pull from Discord。 */}
-                    <PhoneMore label="More Step 2 actions">
-                      {/* Dispatch Imports 合进 Dispatch、侧栏不再单列（Annie 2026-10-11）：入口放在用得着它的地方——
+                      <button
+                        type="button"
+                        disabled={pulling || !day}
+                        onClick={() => void pull("manual")}
+                        className={BTN_DISCORD}
+                      >
+                        <DiscordIcon />
+                        Pull from Discord
+                      </button>
+                      {/* 置顶 115 题 8 A：手机上 Import history、Drivers & guides、Copy 收进 ⋯，只留 Pull from Discord。 */}
+                      <PhoneMore label="More Step 2 actions">
+                        {/* Dispatch Imports 合进 Dispatch、侧栏不再单列（Annie 2026-10-11）：入口放在用得着它的地方——
                     拉 Discord 旁边，看拉过哪些、读没读懂。 */}
-                      <PageLink
-                        href={
-                          day
-                            ? `/dispatch/imports?back=${day.run_date}`
-                            : "/dispatch/imports"
-                        }
+                        <PageLink
+                          href={
+                            day
+                              ? `/dispatch/imports?back=${day.run_date}`
+                              : "/dispatch/imports"
+                          }
+                          className={cn(
+                            BTN_GHOST,
+                            "inline-flex items-center no-underline",
+                          )}
+                        >
+                          Import history →
+                        </PageLink>
+                        {roster ? (
+                          <RosterButton onClick={() => setRosterOpen(true)} />
+                        ) : null}
+                        {day.copy_from ? (
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() =>
+                              rows.length
+                                ? setPending({ kind: "copy" })
+                                : void copy()
+                            }
+                            className={BTN_GHOST}
+                          >
+                            Copy {fmtShort(day.copy_from)}
+                          </button>
+                        ) : null}
+                        {/* 置顶 115 P2（Annie「115全部同意推荐，动手」）：手机上只写「Last pull from Discord: …」那句时收进 ⋯；
+                        拉的结果 / 报错照旧露在外面。电脑上这份不出（外面那句照旧）。 */}
+                        {pullMsgLastOnly ? (
+                          <span
+                            data-phone-last-pull
+                            className="px-1 text-[11.5px] text-[#94a3b8] sm:hidden"
+                          >
+                            {pullMsg}
+                          </span>
+                        ) : null}
+                      </PhoneMore>
+                      {/* Save schedule 键去掉了（Annie 2026-10-15）：这里写自动保存的状态。 */}
+                      <span
+                        role="status"
+                        data-save-state
                         className={cn(
-                          BTN_GHOST,
-                          "inline-flex items-center no-underline",
+                          "text-[12.5px]",
+                          pendingSave && (actionError || hasUnitError)
+                            ? "font-semibold text-[#fde68a]"
+                            : pendingSave || busy || anyUnitBusy
+                              ? "text-[#cbd5e1]"
+                              : "text-[#86efac]",
                         )}
                       >
-                        Import history →
-                      </PageLink>
-                      {roster ? (
-                        <RosterButton onClick={() => setRosterOpen(true)} />
-                      ) : null}
-                      {day.copy_from ? (
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          onClick={() =>
-                            rows.length
-                              ? setPending({ kind: "copy" })
-                              : void copy()
-                          }
-                          className={BTN_GHOST}
-                        >
-                          Copy {fmtShort(day.copy_from)}
-                        </button>
-                      ) : null}
-                      {/* 置顶 115 P2（Annie「115全部同意推荐，动手」）：手机上只写「Last pull from Discord: …」那句时收进 ⋯；
-                        拉的结果 / 报错照旧露在外面。电脑上这份不出（外面那句照旧）。 */}
-                      {pullMsgLastOnly ? (
+                        {busy || anyUnitBusy
+                          ? "Saving…"
+                          : pendingSave
+                            ? actionError
+                              ? "Not saved - see the message at the bottom"
+                              : hasUnitError
+                                ? "Not saved - see the message on the section"
+                                : "Unsaved changes"
+                            : saved
+                              ? `✓ ${saved}`
+                              : ""}
+                      </span>
+                      {pullMsg ? (
                         <span
-                          data-phone-last-pull
-                          className="px-1 text-[11.5px] text-[#94a3b8] sm:hidden"
+                          role="status"
+                          data-pull-msg
+                          className={cn(
+                            "text-[11.5px] text-[#94a3b8]",
+                            pullMsgLastOnly && "max-sm:hidden",
+                          )}
                         >
                           {pullMsg}
                         </span>
                       ) : null}
-                    </PhoneMore>
-                    {/* Save schedule 键去掉了（Annie 2026-10-15）：这里写自动保存的状态。 */}
-                    <span
-                      role="status"
-                      data-save-state
+                    </div>
+                  )}
+
+                  {viewOnly ? null : (
+                    <HowToUse
+                      keep={canKeep}
+                      farmOut={farmOutVisible}
+                      openWindow={openWin.window}
+                      takeOver={isSuperAdmin}
+                    />
+                  )}
+
+                  {banner !== "none" && prefill ? (
+                    <div
+                      id="ccl-apply-card"
                       className={cn(
-                        "text-[12.5px]",
-                        pendingSave && (actionError || hasUnitError)
-                          ? "font-semibold text-[#fde68a]"
-                          : pendingSave || busy || anyUnitBusy
-                            ? "text-[#cbd5e1]"
-                            : "text-[#86efac]",
+                        "scroll-mt-24 rounded-[12px] transition-shadow",
+                        flashCcl && "ring-[3px] ring-[#fbbf24]",
                       )}
                     >
-                      {busy || anyUnitBusy
-                        ? "Saving…"
-                        : pendingSave
-                          ? actionError
-                            ? "Not saved - see the message at the bottom"
-                            : hasUnitError
-                              ? "Not saved - see the message on the section"
-                              : "Unsaved changes"
-                          : saved
-                            ? `✓ ${saved}`
-                            : ""}
-                    </span>
-                    {pullMsg ? (
-                      <span
-                        role="status"
-                        data-pull-msg
-                        className={cn(
-                          "text-[11.5px] text-[#94a3b8]",
-                          pullMsgLastOnly && "max-sm:hidden",
-                        )}
-                      >
-                        {pullMsg}
-                      </span>
-                    ) : null}
-                  </div>
-                )}
+                      <CclBanner
+                        kind={banner}
+                        prefill={prefill}
+                        rows={rows}
+                        L={L}
+                        onApply={applyRevision}
+                        onLater={() => {
+                          if (banner === "revision") setRevisionLater(true);
+                          setBanner("none");
+                        }}
+                      />
+                    </div>
+                  ) : null}
 
-                {viewOnly ? null : (
-                  <HowToUse
-                    farmOut={farmOutVisible}
-                    openWindow={openWin.window}
-                    takeOver={isSuperAdmin}
-                  />
-                )}
+                  {!day.drivers.length && !viewOnly ? (
+                    <p className={BANNER}>
+                      <b>No drivers yet.</b> Drivers come from Human Resource:
+                      set a person&rsquo;s <b>Position</b> to Driver or Driver +
+                      Guide there, then come back here. No login account is
+                      needed to be scheduled.
+                    </p>
+                  ) : null}
 
-                {banner !== "none" && prefill ? (
-                  <div
-                    id="ccl-apply-card"
-                    className={cn(
-                      "scroll-mt-24 rounded-[12px] transition-shadow",
-                      flashCcl && "ring-[3px] ring-[#fbbf24]",
-                    )}
-                  >
-                    <CclBanner
-                      kind={banner}
-                      prefill={prefill}
-                      rows={rows}
-                      L={L}
-                      onApply={applyRevision}
-                      onLater={() => {
-                        if (banner === "revision") setRevisionLater(true);
-                        setBanner("none");
-                      }}
-                    />
-                  </div>
-                ) : null}
-
-                {!day.drivers.length && !viewOnly ? (
-                  <p className={BANNER}>
-                    <b>No drivers yet.</b> Drivers come from Human Resource: set
-                    a person&rsquo;s <b>Position</b> to Driver or Driver + Guide
-                    there, then come back here. No login account is needed to be
-                    scheduled.
-                  </p>
-                ) : null}
-
-                {/* 旧页面这些话是 alert（差异清单 112），这里一直在的一条；样子同旧页面深底上的 `.cclbar`。 */}
-                {notice ? (
-                  <p
-                    role="status"
-                    className={cn(
-                      "flex items-start justify-between gap-3 rounded-xl border px-4 py-[13px] text-[13px] leading-[1.55]",
-                      notice.tone === "ok"
-                        ? "border-[rgba(74,222,128,.30)] bg-[rgba(74,222,128,.09)] text-[#bbf7d0]"
-                        : "border-[rgba(251,191,36,.38)] bg-[rgba(251,191,36,.10)] text-[#fde68a]",
-                    )}
-                  >
-                    <span>{notice.text}</span>
-                    <button
-                      type="button"
-                      onClick={() => setNotice(null)}
-                      className="text-[12px] whitespace-nowrap underline"
+                  {/* 旧页面这些话是 alert（差异清单 112），这里一直在的一条；样子同旧页面深底上的 `.cclbar`。 */}
+                  {notice ? (
+                    <p
+                      role="status"
+                      className={cn(
+                        "flex items-start justify-between gap-3 rounded-xl border px-4 py-[13px] text-[13px] leading-[1.55]",
+                        notice.tone === "ok"
+                          ? "border-[rgba(74,222,128,.30)] bg-[rgba(74,222,128,.09)] text-[#bbf7d0]"
+                          : "border-[rgba(251,191,36,.38)] bg-[rgba(251,191,36,.10)] text-[#fde68a]",
+                      )}
                     >
-                      Dismiss
-                    </button>
-                  </p>
-                ) : null}
+                      <span>{notice.text}</span>
+                      <button
+                        type="button"
+                        onClick={() => setNotice(null)}
+                        className="text-[12px] whitespace-nowrap underline"
+                      >
+                        Dismiss
+                      </button>
+                    </p>
+                  ) : null}
 
-                {/* G234 题 7 A（preview ④）：改了司机、Save 后——灰字说跟了几位，没改成的车红字（后端原因原样 + 句号）。 */}
-                {follow ? (
-                  <div
-                    role="status"
-                    data-driver-follow
-                    className="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-[13px] text-[13px] leading-[1.55]"
+                  {/* G234 题 7 A（preview ④）：改了司机、Save 后——灰字说跟了几位，没改成的车红字（后端原因原样 + 句号）。 */}
+                  {follow ? (
+                    <div
+                      role="status"
+                      data-driver-follow
+                      className="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-[13px] text-[13px] leading-[1.55]"
+                    >
+                      <div className="flex flex-col gap-1">
+                        {follow.updated_orders > 0 ? (
+                          <span data-follow-updated className="text-[#cbd5e1]">
+                            {followUpdatedText(follow)}
+                          </span>
+                        ) : null}
+                        {follow.skipped.map((s, i) => (
+                          <span
+                            key={i}
+                            data-follow-skipped
+                            className="text-[#fca5a5]"
+                          >
+                            {followSkippedText(s)}
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFollow(null)}
+                        className="text-[12px] whitespace-nowrap text-[#cbd5e1] underline"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {/* 旧 `.toprow`：统计条（三个数）+ 右上角要看的事。 */}
+                  {/* 统计条 + Relay List 键（置顶 70）：始终同一行、一样高；窗口变窄统计条跟着缩，键不换行。 */}
+                  <section
+                    aria-label="Summary"
+                    className="flex min-w-0 items-stretch gap-3"
                   >
-                    <div className="flex flex-col gap-1">
-                      {follow.updated_orders > 0 ? (
-                        <span data-follow-updated className="text-[#cbd5e1]">
-                          {followUpdatedText(follow)}
-                        </span>
-                      ) : null}
-                      {follow.skipped.map((s, i) => (
-                        <span
-                          key={i}
-                          data-follow-skipped
-                          className="text-[#fca5a5]"
-                        >
-                          {followSkippedText(s)}
-                        </span>
+                    <div className="flex min-w-0 flex-1 flex-nowrap items-stretch overflow-hidden rounded-[14px] border border-white/10 bg-white/[.04] px-1.5 py-0.5 max-sm:rounded-[10px] max-sm:px-0.5 max-sm:py-0">
+                      <Stat
+                        icon="👤"
+                        value={analysis.driversUsed}
+                        label="drivers"
+                      />
+                      <Stat
+                        icon="🚐"
+                        value={rows.length}
+                        label="vehicles"
+                        border
+                      />
+                      {analysis.coverage.map((c) => (
+                        <Stat
+                          key={c.shift}
+                          icon="🏨"
+                          value={
+                            <>
+                              {c.covered}
+                              <span className="text-[13px] font-semibold text-[#94a3b8]">
+                                {" "}
+                                / {c.total}
+                              </span>
+                            </>
+                          }
+                          label={`relay hotels · ${META.round_names[c.shift] ?? c.shift}`}
+                          border
+                        />
                       ))}
                     </div>
                     <button
                       type="button"
-                      onClick={() => setFollow(null)}
-                      className="text-[12px] whitespace-nowrap text-[#cbd5e1] underline"
+                      data-relay-list
+                      disabled={navDisabled}
+                      onClick={() => relayList.open(null)}
+                      className="inline-flex flex-none items-center gap-1.5 rounded-[14px] border border-[#fff605] bg-[#fff605] px-5 text-[16px] font-bold whitespace-nowrap text-[#111] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 max-sm:rounded-[10px] max-sm:px-2.5 max-sm:py-0 max-sm:text-[13px]"
                     >
-                      Dismiss
+                      📋 Relay List
                     </button>
-                  </div>
-                ) : null}
+                  </section>
+                  {relayList.dialog}
 
-                {/* 旧 `.toprow`：统计条（三个数）+ 右上角要看的事。 */}
-                {/* 统计条 + Relay List 键（置顶 70）：始终同一行、一样高；窗口变窄统计条跟着缩，键不换行。 */}
-                <section
-                  aria-label="Summary"
-                  className="flex min-w-0 items-stretch gap-3"
-                >
-                  <div className="flex min-w-0 flex-1 flex-nowrap items-stretch overflow-hidden rounded-[14px] border border-white/10 bg-white/[.04] px-1.5 py-0.5 max-sm:rounded-[10px] max-sm:px-0.5 max-sm:py-0">
-                    <Stat
-                      icon="👤"
-                      value={analysis.driversUsed}
-                      label="drivers"
-                    />
-                    <Stat
-                      icon="🚐"
-                      value={rows.length}
-                      label="vehicles"
-                      border
-                    />
-                    {analysis.coverage.map((c) => (
-                      <Stat
-                        key={c.shift}
-                        icon="🏨"
-                        value={
-                          <>
-                            {c.covered}
-                            <span className="text-[13px] font-semibold text-[#94a3b8]">
-                              {" "}
-                              / {c.total}
-                            </span>
-                          </>
-                        }
-                        label={`relay hotels · ${META.round_names[c.shift] ?? c.shift}`}
-                        border
-                      />
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    data-relay-list
-                    disabled={navDisabled}
-                    onClick={() => relayList.open(null)}
-                    className="inline-flex flex-none items-center gap-1.5 rounded-[14px] border border-[#fff605] bg-[#fff605] px-5 text-[16px] font-bold whitespace-nowrap text-[#111] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 max-sm:rounded-[10px] max-sm:px-2.5 max-sm:py-0 max-sm:text-[13px]"
-                  >
-                    📋 Relay List
-                  </button>
-                </section>
-                {relayList.dialog}
-
-                {/* 旧 `.cols`：≤1300px 拆成一栏，右栏落到卡片下面。 */}
-                <div className="grid grid-cols-1 items-start gap-[18px]">
-                  <div className="flex min-w-0 flex-col gap-4">
-                    {(() => {
-                      type Sec = DispatchDay["sections"][number];
-                      // 巴士团在 Step 1 的卡片：有没有客人、几位（Relay、Private Tour 没有卡片，照常显示）。
-                      const tourCard = (s: Sec) =>
-                        tourCards?.date === day.run_date &&
-                        s.shift === META.bus_tour_shift &&
-                        s.manifest_id != null
-                          ? tourCards.byId[s.manifest_id]
-                          : undefined;
-                      // 跟着 Step 1 收起没客人的团（Annie 2026-10-15）；万一排了车就不收，免得车藏起来。
-                      const isFolded = (s: Sec) => {
-                        const c = tourCard(s);
-                        return (
-                          !!c &&
-                          !c.uploaded &&
-                          !rows.some((r) => secOf(r) === secOf(s))
-                        );
-                      };
-                      // 一台车（VanBlock / RelayRow）要的属性：普通卡片和 Private 订单卡共用。
-                      const vanProps = (i: number, cardIdx: number) => ({
-                        rows,
-                        idx: i,
-                        L,
-                        ring: RING[cardIdx % RING.length],
-                        isDup: analysis.dup.has(i),
-                        // 座位调整还没存：后端只按已保存的调整分车，小块旁写 Saving…。
-                        seatPending:
-                          (rows[i].seat_adjustment ?? 0) !==
-                          (base.find((b) => b.id != null && b.id === rows[i].id)
-                            ?.seat_adjustment ?? 0),
-                        disabled: disabled || !!unitBusy[unitOf(rows[i])],
-                        onChange: (n: DispatchRow) => {
-                          edit(rows.map((r, j) => (j === i ? n : r)));
-                        },
-                        onRemove: () => edit(rows.filter((_, j) => j !== i)),
-                        orders: day.private_orders,
-                        save: unitSaveState(unitOf(rows[i])),
-                        shuttleAsk: analysis.shuttleAsk.get(i),
-                        seatShort: seatShort.get(i),
-                      });
-                      const renderSec = (s: Sec, cardIdx: number) => {
-                        // G82：后端带了 Rezdy 订单 => Private Tour 按订单分卡（上面订单 / 团名，下面这张订单的车）。
-                        const unit = unitOf(s);
-                        const secDisabled = disabled || !!unitBusy[unit];
-                        if (s.shift === "private_tour" && day.private_orders) {
-                          const us = unitSaveState(unit);
-                          return (
-                            <PrivateOrderCards
-                              key={secOf(s)}
-                              sectionKey={secOf(s)}
-                              orders={day.private_orders}
-                              rows={rows}
-                              L={L}
-                              disabled={secDisabled}
-                              saveBar={
-                                <>
-                                  <div className="flex items-center justify-end gap-3">
-                                    <span className="mr-auto text-[14px] font-semibold text-[#cfe0f2]">
-                                      {s.title}
-                                    </span>
-                                    <UnitStatus
-                                      unit={unit}
-                                      s={us}
-                                      tone="dark"
-                                    />
-                                  </div>
-                                  {us.dirty ? (
-                                    <UnitError
-                                      unit={unit}
-                                      text={us.error}
-                                      tone="dark"
-                                    />
-                                  ) : null}
-                                </>
-                              }
-                              renderVan={(i) => (
-                                <VanBlock key={i} {...vanProps(i, cardIdx)} />
-                              )}
-                              onAdd={(order) =>
-                                addVehicle(s.shift, s.manifest_id, order)
-                              }
-                              onRematch={() => setMatchTick((n) => n + 1)}
-                            />
-                          );
-                        }
-                        const key = secOf(s);
-                        const tc = tourCard(s);
-                        const idxs = rows.flatMap((r, i) =>
-                          secOf(r) === key ? [i] : [],
-                        );
-                        const hotels = new Set(
-                          idxs.flatMap((i) => rows[i].location_ids),
-                        ).size;
-                        const closed = closures.find(
-                          (c) =>
-                            c.shift &&
-                            secOf({
-                              shift: c.shift,
-                              manifest_id: c.manifest_id,
-                            }) === key,
-                        );
-                        const relay = isRelay(s.shift);
-                        // Seat guests 只看巴士团；车按「已保存的那一行」的字母对上（没存的新车 / 改了没存的字母对不上，存了才算）。
-                        const seat0 =
+                  {/* 旧 `.cols`：≤1300px 拆成一栏，右栏落到卡片下面。 */}
+                  <div className="grid grid-cols-1 items-start gap-[18px]">
+                    <div className="flex min-w-0 flex-col gap-4">
+                      {(() => {
+                        type Sec = DispatchDay["sections"][number];
+                        // 巴士团在 Step 1 的卡片：有没有客人、几位（Relay、Private Tour 没有卡片，照常显示）。
+                        const tourCard = (s: Sec) =>
+                          tourCards?.date === day.run_date &&
                           s.shift === META.bus_tour_shift &&
-                          seating?.run_date === day.run_date
-                            ? seating.tours.find(
-                                (t) => t.manifest_id === s.manifest_id,
-                              )
+                          s.manifest_id != null
+                            ? tourCards.byId[s.manifest_id]
                             : undefined;
-                        // Farm out 车（G40）：后端没标就按已保存排车的 farm_out 补上，下拉里写 Farm out。
-                        const farmLabels = new Set(
-                          base.flatMap((r) =>
-                            r.farm_out && r.bus_label && secOf(r) === key
-                              ? [r.bus_label]
-                              : [],
-                          ),
-                        );
-                        // partner 不碰 Farm out（Annie 2026-10-27「关」）：Farm out 车和车下的客人名单整辆不画。
-                        const seat =
-                          seat0 && perms.partnerView
-                            ? {
-                                ...seat0,
-                                buses: seat0.buses
-                                  .filter(
-                                    (b) =>
-                                      !b.farm_out &&
-                                      !(
-                                        b.label != null &&
-                                        farmLabels.has(b.label)
-                                      ),
-                                  )
-                                  .map((b) => ({ ...b, farm_out: false })),
-                              }
-                            : seat0 && !farmOutVisible
+                        // 跟着 Step 1 收起没客人的团（Annie 2026-10-15）；万一排了车就不收，免得车藏起来。
+                        const isFolded = (s: Sec) => {
+                          const c = tourCard(s);
+                          return (
+                            !!c &&
+                            !c.uploaded &&
+                            !rows.some((r) => secOf(r) === secOf(s))
+                          );
+                        };
+                        // 一台车（VanBlock / RelayRow）要的属性：普通卡片和 Private 订单卡共用。
+                        const vanProps = (i: number, cardIdx: number) => ({
+                          rows,
+                          idx: i,
+                          L,
+                          ring: RING[cardIdx % RING.length],
+                          isDup: analysis.dup.has(i),
+                          // 座位调整还没存：后端只按已保存的调整分车，小块旁写 Saving…。
+                          seatPending:
+                            (rows[i].seat_adjustment ?? 0) !==
+                            (base.find(
+                              (b) => b.id != null && b.id === rows[i].id,
+                            )?.seat_adjustment ?? 0),
+                          disabled: disabled || !!unitBusy[unitOf(rows[i])],
+                          onChange: (n: DispatchRow) => {
+                            edit(rows.map((r, j) => (j === i ? n : r)));
+                          },
+                          onRemove: () => edit(rows.filter((_, j) => j !== i)),
+                          orders: day.private_orders,
+                          save: unitSaveState(unitOf(rows[i])),
+                          shuttleAsk: analysis.shuttleAsk.get(i),
+                          seatShort: seatShort.get(i),
+                        });
+                        const renderSec = (s: Sec, cardIdx: number) => {
+                          // G82：后端带了 Rezdy 订单 => Private Tour 按订单分卡（上面订单 / 团名，下面这张订单的车）。
+                          const unit = unitOf(s);
+                          const secDisabled = disabled || !!unitBusy[unit];
+                          if (
+                            s.shift === "private_tour" &&
+                            day.private_orders
+                          ) {
+                            const us = unitSaveState(unit);
+                            return (
+                              <PrivateOrderCards
+                                key={secOf(s)}
+                                sectionKey={secOf(s)}
+                                orders={day.private_orders}
+                                rows={rows}
+                                L={L}
+                                disabled={secDisabled}
+                                saveBar={
+                                  <>
+                                    <div className="flex items-center justify-end gap-3">
+                                      <span className="mr-auto text-[14px] font-semibold text-[#cfe0f2]">
+                                        {s.title}
+                                      </span>
+                                      <UnitStatus
+                                        unit={unit}
+                                        s={us}
+                                        tone="dark"
+                                      />
+                                    </div>
+                                    {us.dirty ? (
+                                      <UnitError
+                                        unit={unit}
+                                        text={us.error}
+                                        tone="dark"
+                                      />
+                                    ) : null}
+                                  </>
+                                }
+                                renderVan={(i) => (
+                                  <VanBlock key={i} {...vanProps(i, cardIdx)} />
+                                )}
+                                onAdd={(order) =>
+                                  addVehicle(s.shift, s.manifest_id, order)
+                                }
+                                onRematch={() => setMatchTick((n) => n + 1)}
+                              />
+                            );
+                          }
+                          const key = secOf(s);
+                          const tc = tourCard(s);
+                          const idxs = rows.flatMap((r, i) =>
+                            secOf(r) === key ? [i] : [],
+                          );
+                          const hotels = new Set(
+                            idxs.flatMap((i) => rows[i].location_ids),
+                          ).size;
+                          const closed = closures.find(
+                            (c) =>
+                              c.shift &&
+                              secOf({
+                                shift: c.shift,
+                                manifest_id: c.manifest_id,
+                              }) === key,
+                          );
+                          const relay = isRelay(s.shift);
+                          // Seat guests 只看巴士团；车按「已保存的那一行」的字母对上（没存的新车 / 改了没存的字母对不上，存了才算）。
+                          const seat0 =
+                            s.shift === META.bus_tour_shift &&
+                            seating?.run_date === day.run_date
+                              ? seating.tours.find(
+                                  (t) => t.manifest_id === s.manifest_id,
+                                )
+                              : undefined;
+                          // Farm out 车（G40）：后端没标就按已保存排车的 farm_out 补上，下拉里写 Farm out。
+                          const farmLabels = new Set(
+                            base.flatMap((r) =>
+                              r.farm_out && r.bus_label && secOf(r) === key
+                                ? [r.bus_label]
+                                : [],
+                            ),
+                          );
+                          // partner 不碰 Farm out（Annie 2026-10-27「关」）：Farm out 车和车下的客人名单整辆不画。
+                          const seat =
+                            seat0 && perms.partnerView
                               ? {
                                   ...seat0,
-                                  buses: seat0.buses.map((b) => ({
-                                    ...b,
-                                    farm_out: false,
-                                  })),
+                                  buses: seat0.buses
+                                    .filter(
+                                      (b) =>
+                                        !b.farm_out &&
+                                        !(
+                                          b.label != null &&
+                                          farmLabels.has(b.label)
+                                        ),
+                                    )
+                                    .map((b) => ({ ...b, farm_out: false })),
                                 }
-                              : seat0 && farmLabels.size
+                              : seat0 && !farmOutVisible
                                 ? {
                                     ...seat0,
                                     buses: seat0.buses.map((b) => ({
                                       ...b,
-                                      farm_out:
-                                        b.farm_out ??
-                                        (b.label != null &&
-                                          farmLabels.has(b.label)),
+                                      farm_out: false,
                                     })),
                                   }
-                                : seat0;
-                        const savedIdxs = idxs.filter(
-                          (i) => rows[i].id != null,
-                        );
-                        const dayState =
-                          seatDay?.date === day.run_date ? seatDay : undefined;
-                        const extra = notNeededRows(
-                          rows,
-                          s.manifest_id,
-                          need,
-                          (id) => L.vehicle(id)?.seats ?? null,
-                        );
-                        const seatFor = (i: number) => {
-                          if (!seat?.uploaded || rows[i].id == null)
-                            return null;
-                          if (seat.mode === "single")
-                            return i === savedIdxs[0] ? (
-                              <SingleBusGuests tour={seat} />
-                            ) : null;
-                          if (seat.mode !== "lettered") return null;
-                          const label = base.find(
-                            (b) => b.id === rows[i].id,
-                          )?.bus_label;
-                          // 没字母的 Farm out 草稿车（label: null）不画成可放人的车，也不能拿 null 去对「没上车」的订单。
-                          const bus =
-                            label != null
-                              ? seat.buses.find((b) => b.label === label)
+                                : seat0 && farmLabels.size
+                                  ? {
+                                      ...seat0,
+                                      buses: seat0.buses.map((b) => ({
+                                        ...b,
+                                        farm_out:
+                                          b.farm_out ??
+                                          (b.label != null &&
+                                            farmLabels.has(b.label)),
+                                      })),
+                                    }
+                                  : seat0;
+                          const savedIdxs = idxs.filter(
+                            (i) => rows[i].id != null,
+                          );
+                          const dayState =
+                            seatDay?.date === day.run_date
+                              ? seatDay
                               : undefined;
-                          if (bus && rows[i].farm_out && farmOutVisible)
-                            return (
-                              <FarmOutGuests
-                                tour={seat}
-                                bus={bus}
-                                date={day.run_date}
-                                partnerId={rows[i].partner_id ?? null}
-                                openSignal={
-                                  seatOpen?.mid === seat.manifest_id
-                                    ? seatOpen.n
-                                    : undefined
-                                }
-                                disabled={navDisabled || seatMoving}
-                                onMove={(m) =>
-                                  void moveSeat(seat.manifest_id, m)
-                                }
-                                onChanged={() => setSeatVersion((v) => v + 1)}
-                                onSend={
-                                  farmOutVisible && canSend
-                                    ? (orders) =>
-                                        setFarmNotice({
-                                          mid: seat.manifest_id,
-                                          tourName: seat.title || seat.name,
-                                          orders,
-                                        })
-                                    : undefined
-                                }
-                              />
-                            );
-                          // 普通车下面不再各列一条：这个团的车并排放在团下面的 Arrange seats 板里。
-                          return null;
-                        };
-                        return (
-                          <section
-                            key={key}
-                            data-sec={key}
-                            aria-label={s.title}
-                            // 团色条 + 图标块用团的颜色（同 Main manifest / Step 1 / Bus manifest，Annie
-                            // 2026-10-14；G142 起认接口给的 `s.color`，没配时按团名猜）。
-                            style={
-                              {
-                                "--c": resolveTourColor(s.color, s.title),
-                              } as CSSProperties
-                            }
-                            className={cn(
-                              // 旧 `.card`：白卡片，深字。闪一下 = 旧 `.card.flash`（3px #fbbf24）。
-                              "scroll-mt-20 overflow-hidden rounded-xl border-[0.5px] border-l-[5px] border-black/10 border-l-[var(--c)] bg-paper text-[#1a1a1a] transition-shadow duration-300",
-                              flashSec === key && "ring-[3px] ring-[#fbbf24]",
-                            )}
-                          >
-                            <div
+                          const extra = notNeededRows(
+                            rows,
+                            s.manifest_id,
+                            need,
+                            (id) => L.vehicle(id)?.seats ?? null,
+                          );
+                          const seatFor = (i: number) => {
+                            if (!seat?.uploaded || rows[i].id == null)
+                              return null;
+                            if (seat.mode === "single")
+                              return i === savedIdxs[0] ? (
+                                <SingleBusGuests tour={seat} />
+                              ) : null;
+                            if (seat.mode !== "lettered") return null;
+                            const label = base.find(
+                              (b) => b.id === rows[i].id,
+                            )?.bus_label;
+                            // 没字母的 Farm out 草稿车（label: null）不画成可放人的车，也不能拿 null 去对「没上车」的订单。
+                            const bus =
+                              label != null
+                                ? seat.buses.find((b) => b.label === label)
+                                : undefined;
+                            if (bus && rows[i].farm_out && farmOutVisible)
+                              return (
+                                <FarmOutGuests
+                                  tour={seat}
+                                  bus={bus}
+                                  date={day.run_date}
+                                  partnerId={rows[i].partner_id ?? null}
+                                  openSignal={
+                                    seatOpen?.mid === seat.manifest_id
+                                      ? seatOpen.n
+                                      : undefined
+                                  }
+                                  disabled={navDisabled || seatMoving}
+                                  onMove={(m) =>
+                                    void moveSeat(seat.manifest_id, m)
+                                  }
+                                  onChanged={() => setSeatVersion((v) => v + 1)}
+                                  onSend={
+                                    farmOutVisible && canSend
+                                      ? (orders) =>
+                                          setFarmNotice({
+                                            mid: seat.manifest_id,
+                                            tourName: seat.title || seat.name,
+                                            orders,
+                                          })
+                                      : undefined
+                                  }
+                                />
+                              );
+                            // 普通车下面不再各列一条：这个团的车并排放在团下面的 Arrange seats 板里。
+                            return null;
+                          };
+                          return (
+                            <section
+                              key={key}
+                              data-sec={key}
+                              aria-label={s.title}
+                              // 团色条 + 图标块用团的颜色（同 Main manifest / Step 1 / Bus manifest，Annie
+                              // 2026-10-14；G142 起认接口给的 `s.color`，没配时按团名猜）。
+                              style={
+                                {
+                                  "--c": resolveTourColor(s.color, s.title),
+                                } as CSSProperties
+                              }
                               className={cn(
-                                "flex flex-wrap items-center gap-3.5 border-b border-[#e5e7eb] px-5 pt-3.5 pb-3",
-                                closed ? "bg-[#f3f3f1]" : "bg-paper",
+                                // 旧 `.card`：白卡片，深字。闪一下 = 旧 `.card.flash`（3px #fbbf24）。
+                                "scroll-mt-20 overflow-hidden rounded-xl border-[0.5px] border-l-[5px] border-black/10 border-l-[var(--c)] bg-paper text-[#1a1a1a] transition-shadow duration-300",
+                                flashSec === key && "ring-[3px] ring-[#fbbf24]",
                               )}
                             >
-                              <span
-                                aria-hidden
-                                className="flex size-10 flex-none items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--c)_16%,var(--paper))] text-[var(--c)]"
+                              <div
+                                className={cn(
+                                  "flex flex-wrap items-center gap-3.5 border-b border-[#e5e7eb] px-5 pt-3.5 pb-3",
+                                  closed ? "bg-[#f3f3f1]" : "bg-paper",
+                                )}
                               >
-                                <BusIcon className="size-[22px]" />
-                              </span>
-                              <span className="text-[18px] font-bold tracking-[-.01em] text-[#111827]">
-                                {s.title}
-                              </span>
-                              {closed ? (
-                                <span className="max-w-full rounded-full bg-[#e9e9e6] px-2.5 py-[3px] text-[11.5px] font-bold whitespace-normal text-[#1a1a1a]">
-                                  {closed.note || "Closed"}
+                                <span
+                                  aria-hidden
+                                  className="flex size-10 flex-none items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--c)_16%,var(--paper))] text-[var(--c)]"
+                                >
+                                  <BusIcon className="size-[22px]" />
                                 </span>
-                              ) : null}
-                              {s.sub ? (
-                                <span className="inline-flex items-center gap-[5px] rounded-full border border-[#cfdcf3] bg-[#eef4ff] py-[3px] pr-3 pl-[11px] text-[12.5px] font-medium text-[#111827] tabular-nums">
-                                  <ClockIcon />
-                                  {s.sub}
+                                <span className="text-[18px] font-bold tracking-[-.01em] text-[#111827]">
+                                  {s.title}
                                 </span>
-                              ) : null}
-                              <span className="ml-auto text-[13px] text-[#1a1a1a] tabular-nums">
-                                {/* 有客人的巴士团先写人数（Annie 2026-10-15）。 */}
-                                {tc?.uploaded ? (
-                                  <>
-                                    <b>{tc.pax}</b> pax
-                                    {farmOutVisible && seat0?.pax_farm_out ? (
-                                      <span data-pax-split>
-                                        {" "}
-                                        (
-                                        {seat0.pax_ours ??
-                                          tc.pax - seat0.pax_farm_out}{" "}
-                                        ours · {seat0.pax_farm_out} Farm out)
-                                      </span>
-                                    ) : null}{" "}
-                                    ·{" "}
-                                  </>
-                                ) : null}
-                                <b>{idxs.length}</b> vehicles · <b>{hotels}</b>{" "}
-                                hotels
-                                {seatNotes(seat, dirty).map((t) => (
-                                  <span
-                                    key={t}
-                                    data-seat-note
-                                    className="ml-2.5 text-[11.5px] font-medium text-[#8a5a00]"
-                                  >
-                                    {t}
+                                {closed ? (
+                                  <span className="max-w-full rounded-full bg-[#e9e9e6] px-2.5 py-[3px] text-[11.5px] font-bold whitespace-normal text-[#1a1a1a]">
+                                    {closed.note || "Closed"}
                                   </span>
-                                ))}
-                              </span>
-                              <UnitStatus unit={unit} s={unitSaveState(unit)} />
-                            </div>
-                            {unitSaveState(unit).dirty ? (
-                              <UnitError
-                                unit={unit}
-                                text={unitError[unit] ?? null}
-                              />
-                            ) : null}
-                            <div className="px-5 pt-0.5 pb-4 text-[#111827]">
-                              {idxs.length === 0 ? (
-                                closed ? (
-                                  <p className="m-0 px-2 pt-[18px] pb-4 text-center text-[13px] text-[#1a1a1a]">
-                                    CCL closed this tour for the day. No
-                                    vehicles can be added.
-                                  </p>
-                                ) : (
-                                  <div className="flex flex-col items-center gap-[11px] px-2 pt-[22px] pb-5">
-                                    <span className="text-[14px] font-semibold text-[#1a1a1a]">
-                                      No vehicles assigned yet
+                                ) : null}
+                                {s.sub ? (
+                                  <span className="inline-flex items-center gap-[5px] rounded-full border border-[#cfdcf3] bg-[#eef4ff] py-[3px] pr-3 pl-[11px] text-[12.5px] font-medium text-[#111827] tabular-nums">
+                                    <ClockIcon />
+                                    {s.sub}
+                                  </span>
+                                ) : null}
+                                <span className="ml-auto text-[13px] text-[#1a1a1a] tabular-nums">
+                                  {/* 有客人的巴士团先写人数（Annie 2026-10-15）。 */}
+                                  {tc?.uploaded ? (
+                                    <>
+                                      <b>{tc.pax}</b> pax
+                                      {farmOutVisible && seat0?.pax_farm_out ? (
+                                        <span data-pax-split>
+                                          {" "}
+                                          (
+                                          {seat0.pax_ours ??
+                                            tc.pax - seat0.pax_farm_out}{" "}
+                                          ours · {seat0.pax_farm_out} Farm out)
+                                        </span>
+                                      ) : null}{" "}
+                                      ·{" "}
+                                    </>
+                                  ) : null}
+                                  <b>{idxs.length}</b> vehicles ·{" "}
+                                  <b>{hotels}</b> hotels
+                                  {seatNotes(seat, dirty).map((t) => (
+                                    <span
+                                      key={t}
+                                      data-seat-note
+                                      className="ml-2.5 text-[11.5px] font-medium text-[#8a5a00]"
+                                    >
+                                      {t}
                                     </span>
-                                    {viewOnly ? null : (
-                                      <div className="flex flex-wrap justify-center gap-2.5">
-                                        <button
-                                          type="button"
-                                          disabled={secDisabled}
-                                          onClick={() =>
-                                            addVehicle(s.shift, s.manifest_id)
-                                          }
-                                          className={ADDVAN_DARK}
-                                        >
-                                          + Add vehicle
-                                        </button>
-                                        {s.shift === META.relay_shifts[1] &&
-                                        canCopyFirstRound(s.shift) ? (
+                                  ))}
+                                </span>
+                                <UnitStatus
+                                  unit={unit}
+                                  s={unitSaveState(unit)}
+                                />
+                              </div>
+                              {unitSaveState(unit).dirty ? (
+                                <UnitError
+                                  unit={unit}
+                                  text={unitError[unit] ?? null}
+                                />
+                              ) : null}
+                              <div className="px-5 pt-0.5 pb-4 text-[#111827]">
+                                {idxs.length === 0 ? (
+                                  closed ? (
+                                    <p className="m-0 px-2 pt-[18px] pb-4 text-center text-[13px] text-[#1a1a1a]">
+                                      CCL closed this tour for the day. No
+                                      vehicles can be added.
+                                    </p>
+                                  ) : (
+                                    <div className="flex flex-col items-center gap-[11px] px-2 pt-[22px] pb-5">
+                                      <span className="text-[14px] font-semibold text-[#1a1a1a]">
+                                        No vehicles assigned yet
+                                      </span>
+                                      {viewOnly ? null : (
+                                        <div className="flex flex-wrap justify-center gap-2.5">
                                           <button
                                             type="button"
                                             disabled={secDisabled}
                                             onClick={() =>
-                                              copyFirstRound(s.shift)
+                                              addVehicle(s.shift, s.manifest_id)
                                             }
-                                            className={ADDVAN}
+                                            className={ADDVAN_DARK}
                                           >
-                                            Copy 1st Round
+                                            + Add vehicle
                                           </button>
-                                        ) : null}
+                                          {s.shift === META.relay_shifts[1] &&
+                                          canCopyFirstRound(s.shift) ? (
+                                            <button
+                                              type="button"
+                                              disabled={secDisabled}
+                                              onClick={() =>
+                                                copyFirstRound(s.shift)
+                                              }
+                                              className={ADDVAN}
+                                            >
+                                              Copy 1st Round
+                                            </button>
+                                          ) : null}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )
+                                ) : (
+                                  <>
+                                    {!viewOnly &&
+                                    s.shift === META.relay_shifts[1] &&
+                                    canCopyFirstRound(s.shift) ? (
+                                      // 第 2 轮只有空车（什么都没填）：也给复制，空车被换掉。
+                                      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3">
+                                        <span className="text-[12.5px] text-[#4a5568]">
+                                          Nothing filled in yet.
+                                        </span>
+                                        <button
+                                          type="button"
+                                          disabled={secDisabled}
+                                          onClick={() =>
+                                            copyFirstRound(s.shift)
+                                          }
+                                          className={ADDVAN}
+                                        >
+                                          Copy 1st Round
+                                        </button>
                                       </div>
-                                    )}
-                                  </div>
-                                )
-                              ) : (
-                                <>
-                                  {!viewOnly &&
-                                  s.shift === META.relay_shifts[1] &&
-                                  canCopyFirstRound(s.shift) ? (
-                                    // 第 2 轮只有空车（什么都没填）：也给复制，空车被换掉。
-                                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3">
-                                      <span className="text-[12.5px] text-[#4a5568]">
-                                        Nothing filled in yet.
-                                      </span>
+                                    ) : null}
+                                    {relay ? (
+                                      <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)_minmax(0,1.35fr)_150px] gap-[18px] border-b border-[#e5e7eb] pt-3 pb-2 text-[11px] font-[650] tracking-[.06em] text-[#1a1a1a] uppercase max-[860px]:hidden">
+                                        <span>Driver</span>
+                                        <span>Vehicle</span>
+                                        <span>Hotel pickup stops</span>
+                                        <span>Actions</span>
+                                      </div>
+                                    ) : null}
+                                    {idxs.map((i) => {
+                                      const props = {
+                                        ...vanProps(i, cardIdx),
+                                        notNeeded: extra.get(i),
+                                      };
+                                      if (relay)
+                                        return <RelayRow key={i} {...props} />;
+                                      const r = rows[i];
+                                      const savedLabel = base.find(
+                                        (b) => b.id === r.id,
+                                      )?.bus_label;
+                                      const needHotel = seat
+                                        ? seat.orders.filter(
+                                            (o) =>
+                                              o.farm_out &&
+                                              o.farm_out.partner_location_id ==
+                                                null &&
+                                              o.bus_label === savedLabel,
+                                          ).length
+                                        : undefined;
+                                      // ⇄ Farm out 键：只有巴士团的第二台车有（Annie 2026-10-15），后端没有合作公司就不出现。
+                                      const act =
+                                        partners.state === "ready"
+                                          ? partners.data.filter(
+                                              (p) => p.is_active,
+                                            )
+                                          : [];
+                                      // Annie 2026-10-17 夜：第二台车一直显示键，不按人数限制（超过 10 位也不消失，选不选 Farm out 是 staff 的事）；没有合作公司时键灰着、点不了。
+                                      const canFarmOut =
+                                        farmOutVisible &&
+                                        s.shift === META.bus_tour_shift &&
+                                        idxs.indexOf(i) === 1 &&
+                                        // 后端没有 Farm out（接口读不到）时整个不出现，跟以前一样。
+                                        partners.state === "ready";
+                                      const noPartners =
+                                        partners.state === "ready" &&
+                                        act.length === 0;
+                                      return (
+                                        <Fragment key={i}>
+                                          {r.farm_out && farmOutVisible ? (
+                                            <FarmOutBlock
+                                              row={r}
+                                              partners={partners}
+                                              needHotel={needHotel}
+                                              disabled={secDisabled}
+                                              onChange={(n) =>
+                                                props.onChange(
+                                                  n.farm_out === false
+                                                    ? {
+                                                        ...n,
+                                                        location_ids:
+                                                          L.defaultStops(
+                                                            n.shift,
+                                                            n.manifest_id,
+                                                          ),
+                                                      }
+                                                    : n,
+                                                )
+                                              }
+                                              onRemove={props.onRemove}
+                                              save={props.save}
+                                            />
+                                          ) : (
+                                            <VanBlock
+                                              {...props}
+                                              farmOutOff={
+                                                noPartners
+                                                  ? "No farm out partners yet. An admin adds them in Supplier → Partners."
+                                                  : undefined
+                                              }
+                                              onFarmOut={
+                                                canFarmOut
+                                                  ? () =>
+                                                      props.onChange({
+                                                        ...r,
+                                                        farm_out: true,
+                                                        // Farm out 车必须有车字母（后端 400 A farm out car needs a bus letter.）。
+                                                        bus_label:
+                                                          r.bus_label ??
+                                                          META.bus_labels.find(
+                                                            (l) =>
+                                                              !idxs.some(
+                                                                (j) =>
+                                                                  rows[j]
+                                                                    .bus_label ===
+                                                                  l,
+                                                              ),
+                                                          ) ??
+                                                          null,
+                                                        partner_id:
+                                                          act.length === 1
+                                                            ? act[0].id
+                                                            : null,
+                                                        partner_name:
+                                                          act.length === 1
+                                                            ? act[0].name
+                                                            : null,
+                                                        driver_hr_id: null,
+                                                        driver_typed_name: null,
+                                                        vehicle_id: null,
+                                                        guide_hr_id: null,
+                                                        guide_typed_name: null,
+                                                        location_ids: [],
+                                                      })
+                                                  : undefined
+                                              }
+                                            />
+                                          )}
+                                          {seatFor(i)}
+                                        </Fragment>
+                                      );
+                                    })}
+                                    {seat?.uploaded &&
+                                    seat.mode === "lettered" ? (
+                                      <ArrangeBoard
+                                        tour={seat}
+                                        day={dayState}
+                                        disabled={navDisabled || seatMoving}
+                                        onMoveMany={(orders, to) =>
+                                          moveSeatMany(
+                                            seat.manifest_id,
+                                            orders,
+                                            to,
+                                          )
+                                        }
+                                      />
+                                    ) : null}
+                                    {seat ? (
+                                      <TourSeatingNotes
+                                        tour={seat}
+                                        error={
+                                          seatError?.mid === seat.manifest_id
+                                            ? seatError.text
+                                            : null
+                                        }
+                                      />
+                                    ) : null}
+                                    {seatRemind?.mid === s.manifest_id ? (
+                                      <p
+                                        data-farm-out-remind
+                                        role="status"
+                                        className="mt-2 mb-0 rounded-[10px] border border-[#f0d080] bg-[#fff8e1] px-4 py-2.5 text-[12px] leading-[1.7] text-[#7C4A00]"
+                                      >
+                                        {seatRemind.text}
+                                      </p>
+                                    ) : null}
+                                    {!closed && !viewOnly ? (
                                       <button
                                         type="button"
                                         disabled={secDisabled}
-                                        onClick={() => copyFirstRound(s.shift)}
-                                        className={ADDVAN}
+                                        onClick={() =>
+                                          addVehicle(s.shift, s.manifest_id)
+                                        }
+                                        className={cn(ADDVAN_ADD, "mt-3.5")}
                                       >
-                                        Copy 1st Round
+                                        + Add vehicle
                                       </button>
-                                    </div>
-                                  ) : null}
-                                  {relay ? (
-                                    <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)_minmax(0,1.35fr)_150px] gap-[18px] border-b border-[#e5e7eb] pt-3 pb-2 text-[11px] font-[650] tracking-[.06em] text-[#1a1a1a] uppercase max-[860px]:hidden">
-                                      <span>Driver</span>
-                                      <span>Vehicle</span>
-                                      <span>Hotel pickup stops</span>
-                                      <span>Actions</span>
-                                    </div>
-                                  ) : null}
-                                  {idxs.map((i) => {
-                                    const props = {
-                                      ...vanProps(i, cardIdx),
-                                      notNeeded: extra.get(i),
-                                    };
-                                    if (relay)
-                                      return <RelayRow key={i} {...props} />;
-                                    const r = rows[i];
-                                    const savedLabel = base.find(
-                                      (b) => b.id === r.id,
-                                    )?.bus_label;
-                                    const needHotel = seat
-                                      ? seat.orders.filter(
-                                          (o) =>
-                                            o.farm_out &&
-                                            o.farm_out.partner_location_id ==
-                                              null &&
-                                            o.bus_label === savedLabel,
-                                        ).length
-                                      : undefined;
-                                    // ⇄ Farm out 键：只有巴士团的第二台车有（Annie 2026-10-15），后端没有合作公司就不出现。
-                                    const act =
-                                      partners.state === "ready"
-                                        ? partners.data.filter(
-                                            (p) => p.is_active,
-                                          )
-                                        : [];
-                                    // Annie 2026-10-17 夜：第二台车一直显示键，不按人数限制（超过 10 位也不消失，选不选 Farm out 是 staff 的事）；没有合作公司时键灰着、点不了。
-                                    const canFarmOut =
-                                      farmOutVisible &&
-                                      s.shift === META.bus_tour_shift &&
-                                      idxs.indexOf(i) === 1 &&
-                                      // 后端没有 Farm out（接口读不到）时整个不出现，跟以前一样。
-                                      partners.state === "ready";
-                                    const noPartners =
-                                      partners.state === "ready" &&
-                                      act.length === 0;
-                                    return (
-                                      <Fragment key={i}>
-                                        {r.farm_out && farmOutVisible ? (
-                                          <FarmOutBlock
-                                            row={r}
-                                            partners={partners}
-                                            needHotel={needHotel}
-                                            disabled={secDisabled}
-                                            onChange={(n) =>
-                                              props.onChange(
-                                                n.farm_out === false
-                                                  ? {
-                                                      ...n,
-                                                      location_ids:
-                                                        L.defaultStops(
-                                                          n.shift,
-                                                          n.manifest_id,
-                                                        ),
-                                                    }
-                                                  : n,
-                                              )
-                                            }
-                                            onRemove={props.onRemove}
-                                            save={props.save}
-                                          />
-                                        ) : (
-                                          <VanBlock
-                                            {...props}
-                                            farmOutOff={
-                                              noPartners
-                                                ? "No farm out partners yet. An admin adds them in Supplier → Partners."
-                                                : undefined
-                                            }
-                                            onFarmOut={
-                                              canFarmOut
-                                                ? () =>
-                                                    props.onChange({
-                                                      ...r,
-                                                      farm_out: true,
-                                                      // Farm out 车必须有车字母（后端 400 A farm out car needs a bus letter.）。
-                                                      bus_label:
-                                                        r.bus_label ??
-                                                        META.bus_labels.find(
-                                                          (l) =>
-                                                            !idxs.some(
-                                                              (j) =>
-                                                                rows[j]
-                                                                  .bus_label ===
-                                                                l,
-                                                            ),
-                                                        ) ??
-                                                        null,
-                                                      partner_id:
-                                                        act.length === 1
-                                                          ? act[0].id
-                                                          : null,
-                                                      partner_name:
-                                                        act.length === 1
-                                                          ? act[0].name
-                                                          : null,
-                                                      driver_hr_id: null,
-                                                      driver_typed_name: null,
-                                                      vehicle_id: null,
-                                                      guide_hr_id: null,
-                                                      guide_typed_name: null,
-                                                      location_ids: [],
-                                                    })
-                                                : undefined
-                                            }
-                                          />
-                                        )}
-                                        {seatFor(i)}
-                                      </Fragment>
-                                    );
-                                  })}
-                                  {seat?.uploaded &&
-                                  seat.mode === "lettered" ? (
-                                    <ArrangeBoard
-                                      tour={seat}
-                                      day={dayState}
-                                      disabled={navDisabled || seatMoving}
-                                      onMoveMany={(orders, to) =>
-                                        moveSeatMany(
-                                          seat.manifest_id,
-                                          orders,
-                                          to,
-                                        )
-                                      }
-                                    />
-                                  ) : null}
-                                  {seat ? (
-                                    <TourSeatingNotes
-                                      tour={seat}
-                                      error={
-                                        seatError?.mid === seat.manifest_id
-                                          ? seatError.text
-                                          : null
-                                      }
-                                    />
-                                  ) : null}
-                                  {seatRemind?.mid === s.manifest_id ? (
-                                    <p
-                                      data-farm-out-remind
-                                      role="status"
-                                      className="mt-2 mb-0 rounded-[10px] border border-[#f0d080] bg-[#fff8e1] px-4 py-2.5 text-[12px] leading-[1.7] text-[#7C4A00]"
-                                    >
-                                      {seatRemind.text}
-                                    </p>
-                                  ) : null}
-                                  {!closed && !viewOnly ? (
-                                    <button
-                                      type="button"
-                                      disabled={secDisabled}
-                                      onClick={() =>
-                                        addVehicle(s.shift, s.manifest_id)
-                                      }
-                                      className={cn(ADDVAN_ADD, "mt-3.5")}
-                                    >
-                                      + Add vehicle
-                                    </button>
-                                  ) : null}
-                                </>
-                              )}
-                            </div>
-                          </section>
-                        );
-                      };
-                      const folded = day.sections.flatMap((s, i) =>
-                        isFolded(s) ? [{ s, i }] : [],
-                      );
-                      // Private Tour 没有 Step 1 卡片，看有没有排车（Annie 2026-10-15：先收口，回头做）。
-                      const privateTourIdx = day.sections.findIndex(
-                        (s) => s.shift === "private_tour",
-                      );
-                      const privateTourSection =
-                        privateTourIdx >= 0
-                          ? day.sections[privateTourIdx]
-                          : undefined;
-                      // 有 Rezdy 订单（G82）就不收起：订单要看得见，哪怕还没排车。
-                      const privateTourFolded =
-                        !!privateTourSection &&
-                        !day.private_orders?.length &&
-                        !rows.some(
-                          (r) => secOf(r) === secOf(privateTourSection),
-                        );
-                      return (
-                        <>
-                          {day.sections.map((s, i) =>
-                            isFolded(s) ||
-                            (privateTourFolded && i === privateTourIdx)
-                              ? null
-                              : renderSec(s, i),
-                          )}
-                          {folded.length || privateTourFolded ? (
-                            <>
-                              <EmptyToursToggle
-                                names={folded.map(({ s }) => s.title)}
-                                extra={
-                                  privateTourFolded
-                                    ? "Private Tour (no vehicles)"
-                                    : undefined
-                                }
-                                open={showEmpty}
-                                onToggle={() => setShowEmpty((v) => !v)}
-                              />
-                              <div
-                                data-empty-sections
-                                hidden={!showEmpty}
-                                className="flex flex-col gap-4"
-                              >
-                                {folded.map(({ s, i }) => renderSec(s, i))}
-                                {privateTourFolded && privateTourSection
-                                  ? renderSec(
-                                      privateTourSection,
-                                      privateTourIdx,
-                                    )
-                                  : null}
+                                    ) : null}
+                                  </>
+                                )}
                               </div>
-                            </>
-                          ) : null}
-                        </>
-                      );
-                    })()}
+                            </section>
+                          );
+                        };
+                        const folded = day.sections.flatMap((s, i) =>
+                          isFolded(s) ? [{ s, i }] : [],
+                        );
+                        // Private Tour 没有 Step 1 卡片，看有没有排车（Annie 2026-10-15：先收口，回头做）。
+                        const privateTourIdx = day.sections.findIndex(
+                          (s) => s.shift === "private_tour",
+                        );
+                        const privateTourSection =
+                          privateTourIdx >= 0
+                            ? day.sections[privateTourIdx]
+                            : undefined;
+                        // 有 Rezdy 订单（G82）就不收起：订单要看得见，哪怕还没排车。
+                        const privateTourFolded =
+                          !!privateTourSection &&
+                          !day.private_orders?.length &&
+                          !rows.some(
+                            (r) => secOf(r) === secOf(privateTourSection),
+                          );
+                        return (
+                          <>
+                            {day.sections.map((s, i) =>
+                              isFolded(s) ||
+                              (privateTourFolded && i === privateTourIdx)
+                                ? null
+                                : renderSec(s, i),
+                            )}
+                            {folded.length || privateTourFolded ? (
+                              <>
+                                <EmptyToursToggle
+                                  names={folded.map(({ s }) => s.title)}
+                                  extra={
+                                    privateTourFolded
+                                      ? "Private Tour (no vehicles)"
+                                      : undefined
+                                  }
+                                  open={showEmpty}
+                                  onToggle={() => setShowEmpty((v) => !v)}
+                                />
+                                <div
+                                  data-empty-sections
+                                  hidden={!showEmpty}
+                                  className="flex flex-col gap-4"
+                                >
+                                  {folded.map(({ s, i }) => renderSec(s, i))}
+                                  {privateTourFolded && privateTourSection
+                                    ? renderSec(
+                                        privateTourSection,
+                                        privateTourIdx,
+                                      )
+                                    : null}
+                                </div>
+                              </>
+                            ) : null}
+                          </>
+                        );
+                      })()}
+                    </div>
                   </div>
-                </div>
-                <Rail
-                  analysis={analysis}
-                  guests={Object.fromEntries(
-                    analysis.sections.flatMap((s) => {
-                      const sec = day.sections.find((d) => secOf(d) === s.key);
-                      const card =
-                        tourCards?.date === day.run_date &&
-                        sec &&
-                        sec.shift === META.bus_tour_shift &&
-                        sec.manifest_id != null
-                          ? tourCards.byId[sec.manifest_id]
-                          : undefined;
-                      return card ? [[s.key, card.pax]] : [];
-                    }),
-                  )}
-                  open={checkOpen}
-                  onToggle={toggleCheck}
-                  onGoto={(i, f) => focusRow(i, f)}
-                  onGoSection={(k) => goSection(k)}
-                  onGoNeedLook={canSend ? goNeedLook : undefined}
-                  onGoFarm={goFarm}
-                  onGoTarget={goTarget}
-                />
-
-                {!viewOnly &&
-                tourCards?.date === day.run_date &&
-                tourCards.any ? (
-                  <CompletedBar
-                    date={day.run_date}
-                    done={tourCards.done}
-                    onDone={completed}
-                    onUnauthorized={redirectToLogin}
-                    // 先把还没存的（包括 CCL 预填的车）存好；存不上就不标完成，原因写在底下的条上。
-                    beforeComplete={() =>
-                      unsaved ? saveRef.current() : Promise.resolve(true)
-                    }
-                    disabled={disabled}
-                    // G290：Super Admin 或这天的 Open shift（后端算好）；旧后端没有 can_complete 时照旧只给 Super Admin。
-                    canComplete={tourCards.canComplete ?? isSuperAdmin}
+                  <Rail
+                    analysis={analysis}
+                    guests={Object.fromEntries(
+                      analysis.sections.flatMap((s) => {
+                        const sec = day.sections.find(
+                          (d) => secOf(d) === s.key,
+                        );
+                        const card =
+                          tourCards?.date === day.run_date &&
+                          sec &&
+                          sec.shift === META.bus_tour_shift &&
+                          sec.manifest_id != null
+                            ? tourCards.byId[sec.manifest_id]
+                            : undefined;
+                        return card ? [[s.key, card.pax]] : [];
+                      }),
+                    )}
+                    open={checkOpen}
+                    onToggle={toggleCheck}
+                    onGoto={(i, f) => focusRow(i, f)}
+                    onGoSection={(k) => goSection(k)}
+                    onGoNeedLook={canSend ? goNeedLook : undefined}
+                    onGoFarm={goFarm}
+                    onGoTarget={goTarget}
                   />
-                ) : null}
-              </StepBox>
-            </div>
 
-            {/* Send：1 Send to drivers → 2 Morning Relay（早班发送）。都读存好的排车。 */}
-            {canSend ? (
-              <div
-                role="tabpanel"
-                id="panel-send"
-                aria-labelledby="tab-send"
-                hidden={tab !== "send"}
-                className="flex flex-col gap-[18px]"
-              >
-                {unsaved ? (
-                  <div
-                    role="alert"
-                    className={cn(BANNER, "flex flex-wrap items-center gap-3")}
-                  >
-                    <span className="mr-auto">
-                      <b>Assign is not saved yet.</b> Sending uses the saved
-                      schedule, so the send buttons are off until it is saved.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => switchTab("assign")}
-                      className={TM_BTN}
+                  {!viewOnly &&
+                  tourCards?.date === day.run_date &&
+                  tourCards.any ? (
+                    <CompletedBar
+                      date={day.run_date}
+                      done={tourCards.done}
+                      onDone={completed}
+                      onUnauthorized={redirectToLogin}
+                      // 先把还没存的（包括 CCL 预填的车）存好；存不上就不标完成，原因写在底下的条上。
+                      beforeComplete={() =>
+                        unsaved ? saveRef.current() : Promise.resolve(true)
+                      }
+                      disabled={disabled}
+                      // G290：Super Admin 或这天的 Open shift（后端算好）；旧后端没有 can_complete 时照旧只给 Super Admin。
+                      canComplete={tourCards.canComplete ?? isSuperAdmin}
+                    />
+                  ) : null}
+                </StepBox>
+              </div>
+
+              {/* Send：1 Send to drivers → 2 Morning Relay（早班发送）。都读存好的排车。 */}
+              {canSend ? (
+                <div
+                  role="tabpanel"
+                  id="panel-send"
+                  aria-labelledby="tab-send"
+                  hidden={tab !== "send"}
+                  className="flex flex-col gap-[18px]"
+                >
+                  {unsaved ? (
+                    <div
+                      role="alert"
+                      className={cn(
+                        BANNER,
+                        "flex flex-wrap items-center gap-3",
+                      )}
                     >
-                      Back to Assign
-                    </button>
-                  </div>
-                ) : null}
-                {/* G307（Annie 2026-11-13「need a look放得太朝下了，没人会注意」，11-19 选 B「0单时就不出现」+「动手」）：
+                      <span className="mr-auto">
+                        <b>Assign is not saved yet.</b> Sending uses the saved
+                        schedule, so the send buttons are off until it is saved.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => switchTab("assign")}
+                        className={TM_BTN}
+                      >
+                        Back to Assign
+                      </button>
+                    </div>
+                  ) : null}
+                  {/* G307（Annie 2026-11-13「need a look放得太朝下了，没人会注意」，11-19 选 B「0单时就不出现」+「动手」）：
                     Need a look 那一块位置不动（Step 2 最下面），Send 标签最上面加一条橙色提醒，View › 滚过去（同 Schedule check 的 Fix ›）。
                     数字同 Schedule check（同一次 relay-pull 读）；0 单 / 读不到不出。不能发送的人没有 Send 标签，自然看不到。 */}
-                {needLook?.date === day.run_date && needLook.n > 0 ? (
-                  <div
-                    role="status"
-                    data-need-look-alert
-                    className={cn(BANNER, "flex flex-wrap items-center gap-3")}
-                  >
-                    <span className="mr-auto">
-                      ⚠ {plural(needLook.n, "order")} in Need a look — these
-                      guests will not get the morning reminder until each one is
-                      sorted out.
-                    </span>
-                    <button
-                      type="button"
-                      data-need-look-view
-                      onClick={goNeedLook}
-                      className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-[#1d4ed8] underline underline-offset-2 hover:text-[#1e40af]"
+                  {needLook?.date === day.run_date && needLook.n > 0 ? (
+                    <div
+                      role="status"
+                      data-need-look-alert
+                      className={cn(
+                        BANNER,
+                        "flex flex-wrap items-center gap-3",
+                      )}
                     >
-                      View ›
-                    </button>
-                  </div>
-                ) : null}
-                <RelayPanel
-                  // manifestVersion 每次读好这一天（换天 / 存好 / 复制）都加一：面板跟着重建，
-                  // 不留存之前读的司机名单（服务端按存好的排车发）。
-                  key={`relay-${day.run_date}-${manifestVersion}`}
-                  date={day.run_date}
-                  active={tab === "send"}
-                  dirty={unsaved}
-                  disabled={navDisabled}
-                  onUnauthorized={redirectToLogin}
-                  onCopyFirstRound={
-                    canCopyFirstRound(META.relay_shifts[1])
-                      ? copyFirstRoundFromSend
-                      : undefined
-                  }
-                  // Relay list 前有没存的改动：先存（只读的人不存，直接看已保存的）。
-                  onSave={viewOnly ? undefined : () => saveRef.current()}
-                  // 131：Tour bus pick up 每个团的节头用团色（同 Assign 团卡片 / Bus Manifest）。
-                  tourColors={colorByManifestId}
-                  onPulled={(pull) => applyRelayPull(day.run_date, pull)}
-                />
-              </div>
-            ) : null}
-          </>
-        )}
+                      <span className="mr-auto">
+                        ⚠ {plural(needLook.n, "order")} in Need a look — these
+                        guests will not get the morning reminder until each one
+                        is sorted out.
+                      </span>
+                      <button
+                        type="button"
+                        data-need-look-view
+                        onClick={goNeedLook}
+                        className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-[#1d4ed8] underline underline-offset-2 hover:text-[#1e40af]"
+                      >
+                        View ›
+                      </button>
+                    </div>
+                  ) : null}
+                  <RelayPanel
+                    // manifestVersion 每次读好这一天（换天 / 存好 / 复制）都加一：面板跟着重建，
+                    // 不留存之前读的司机名单（服务端按存好的排车发）。
+                    key={`relay-${day.run_date}-${manifestVersion}`}
+                    date={day.run_date}
+                    active={tab === "send"}
+                    dirty={unsaved}
+                    disabled={navDisabled}
+                    onUnauthorized={redirectToLogin}
+                    onCopyFirstRound={
+                      canCopyFirstRound(META.relay_shifts[1])
+                        ? copyFirstRoundFromSend
+                        : undefined
+                    }
+                    // Relay list 前有没存的改动：先存（只读的人不存，直接看已保存的）。
+                    onSave={viewOnly ? undefined : () => saveRef.current()}
+                    // 131：Tour bus pick up 每个团的节头用团色（同 Assign 团卡片 / Bus Manifest）。
+                    tourColors={colorByManifestId}
+                    onPulled={(pull) => applyRelayPull(day.run_date, pull)}
+                  />
+                </div>
+              ) : null}
+            </>
+          )}
 
-        {/* G203 第四批：这一天的排车改动记录（后端 dispatch.edit 才能读；partner、没有 edit 的不出、不请求）。
+          {/* G203 第四批：这一天的排车改动记录（后端 dispatch.edit 才能读；partner、没有 edit 的不出、不请求）。
             换日期、存好一块（day.version 变了）就重读。 */}
-        {day && !perms.isPartner && perms.can("dispatch.edit") ? (
-          <div className="mt-[18px]">
-            <ActionLogPanel
-              refreshKey={`${day.run_date}|${day.version ?? ""}`}
-              reloadOnOpen
-              onUnauthorized={redirectToLogin}
-              load={(before, signal) =>
-                fetchActionLog("/api/dispatch/action-log", before, signal, {
-                  date: day.run_date,
-                })
-              }
-            />
-          </div>
-        ) : null}
-
-        {/* 旧 `.savebar`：内容栏里贴底（sticky）。改动自动保存（Annie 2026-10-15），这条只在存不上 / 出错时出现，写原因。 */}
-        {actionError ? (
-          <div
-            data-save-error
-            className="sticky bottom-3 z-40 mt-4 rounded-xl border border-white/16 bg-[rgba(6,16,28,.92)] px-3.5 py-[11px] shadow-[0_10px_30px_rgba(0,0,0,.35)] backdrop-blur-[9px]"
-          >
-            <div
-              role="status"
-              className="pr-10 text-[13px] leading-[1.45] font-semibold text-[#fecaca]"
-            >
-              {actionError}
+          {day && !perms.isPartner && perms.can("dispatch.edit") ? (
+            <div className="mt-[18px]">
+              <ActionLogPanel
+                refreshKey={`${day.run_date}|${day.version ?? ""}`}
+                reloadOnOpen
+                onUnauthorized={redirectToLogin}
+                load={(before, signal) =>
+                  fetchActionLog("/api/dispatch/action-log", before, signal, {
+                    date: day.run_date,
+                  })
+                }
+              />
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {rosterOpen && roster ? (
-          <RosterDialog
-            roster={roster}
-            canAdd={canAddRoster}
-            canEdit={canAddRoster && roster.can_edit === true}
-            onClose={() => setRosterOpen(false)}
-            onAdded={rosterAdded}
-            onEdited={rosterEdited}
-            onUnauthorized={redirectToLogin}
-          />
-        ) : null}
+          {/* 旧 `.savebar`：内容栏里贴底（sticky）。改动自动保存（Annie 2026-10-15），这条只在存不上 / 出错时出现，写原因。 */}
+          {actionError ? (
+            <div
+              data-save-error
+              className="sticky bottom-3 z-40 mt-4 rounded-xl border border-white/16 bg-[rgba(6,16,28,.92)] px-3.5 py-[11px] shadow-[0_10px_30px_rgba(0,0,0,.35)] backdrop-blur-[9px]"
+            >
+              <div
+                role="status"
+                className="pr-10 text-[13px] leading-[1.45] font-semibold text-[#fecaca]"
+              >
+                {actionError}
+              </div>
+            </div>
+          ) : null}
 
-        {farmNotice && day ? (
-          <FarmOutNoticeDialog
-            manifestId={farmNotice.mid}
-            tourName={farmNotice.tourName}
-            date={day.run_date}
-            orders={farmNotice.orders}
-            onClose={() => setFarmNotice(null)}
-            onDone={() => setSeatVersion((v) => v + 1)}
-          />
-        ) : null}
+          {rosterOpen && roster ? (
+            <RosterDialog
+              roster={roster}
+              canAdd={canAddRoster}
+              canEdit={canAddRoster && roster.can_edit === true}
+              onClose={() => setRosterOpen(false)}
+              onAdded={rosterAdded}
+              onEdited={rosterEdited}
+              onUnauthorized={redirectToLogin}
+            />
+          ) : null}
 
-        {pending?.kind === "leave" ? (
-          <ConfirmDialog
-            title="This day has changes that are not saved yet"
-            confirmLabel="Leave without saving"
-            busyLabel="Loading…"
-            danger
-            onClose={() => setPending(null)}
-            onConfirm={async () => {
-              const to = pending.to;
-              setPending(null);
-              await goTo(to);
-              return { status: "ok" };
-            }}
-          >
-            <p>Leave this day without saving? Your changes will be lost.</p>
-          </ConfirmDialog>
-        ) : pending?.kind === "copy" && day?.copy_from ? (
-          <ConfirmDialog
-            title={`Copy ${fmtShort(day.copy_from)}?`}
-            confirmLabel="Copy and replace"
-            busyLabel="Copying…"
-            danger
-            onClose={() => setPending(null)}
-            onConfirm={copy}
-          >
-            <p>
-              This will replace everything already scheduled on this day
-              {pendingSave
-                ? ", including your changes that are not saved yet"
-                : ""}
-              . It is saved right away.
-            </p>
-          </ConfirmDialog>
-        ) : null}
-      </Shell>
+          {farmNotice && day ? (
+            <FarmOutNoticeDialog
+              manifestId={farmNotice.mid}
+              tourName={farmNotice.tourName}
+              date={day.run_date}
+              orders={farmNotice.orders}
+              onClose={() => setFarmNotice(null)}
+              onDone={() => setSeatVersion((v) => v + 1)}
+            />
+          ) : null}
+
+          {pending?.kind === "leave" ? (
+            <ConfirmDialog
+              title="This day has changes that are not saved yet"
+              confirmLabel="Leave without saving"
+              busyLabel="Loading…"
+              danger
+              onClose={() => setPending(null)}
+              onConfirm={async () => {
+                const to = pending.to;
+                setPending(null);
+                await goTo(to);
+                return { status: "ok" };
+              }}
+            >
+              <p>Leave this day without saving? Your changes will be lost.</p>
+            </ConfirmDialog>
+          ) : pending?.kind === "copy" && day?.copy_from ? (
+            <ConfirmDialog
+              title={`Copy ${fmtShort(day.copy_from)}?`}
+              confirmLabel="Copy and replace"
+              busyLabel="Copying…"
+              danger
+              onClose={() => setPending(null)}
+              onConfirm={copy}
+            >
+              <p>
+                This will replace everything already scheduled on this day
+                {pendingSave
+                  ? ", including your changes that are not saved yet"
+                  : ""}
+                . It is saved right away.
+              </p>
+            </ConfirmDialog>
+          ) : null}
+        </Shell>
+      </CclKeepContext.Provider>
     </ViewOnly.Provider>
   );
 }
@@ -3674,10 +3730,13 @@ function DiscordIcon() {
 }
 
 function HowToUse({
+  keep,
   farmOut,
   openWindow,
   takeOver,
 }: {
+  /** 后端有 Keep 才写那两句（同红条上的 Keep 键）。 */
+  keep: boolean;
   farmOut: boolean;
   /** K3 A：Take over 那一行只给 Super Admin 看。 */
   takeOver: boolean;
@@ -3757,6 +3816,14 @@ function HowToUse({
           change it to another vehicle, then Save. Until you do, Send to driver
           and Send to guide are blocked for this day. Changing only the driver,
           guide, hotels or bus letter keeps it red.
+          {keep ? (
+            <span data-howto-ccl-keep>
+              {" "}
+              Press Keep if you still need this vehicle, then Save. Once saved,
+              the vehicle stays for that day even if CCL&rsquo;s later versions
+              leave it out.
+            </span>
+          ) : null}
         </li>
         <li data-howto-ccl-unmatched>
           If CCL writes a name or vehicle that matches nobody, or leaves it

@@ -59,16 +59,42 @@ export function clearOnVehicleChange(
   next: DispatchRow[],
 ): DispatchRow[] {
   const old = new Map(
-    prev.filter((r) => r.id != null && isCclRemoved(r)).map((r) => [r.id, r]),
+    prev
+      .filter((r) => r.id != null && (isCclRemoved(r) || isKeepPending(r)))
+      .map((r) => [r.id, r]),
   );
   if (!old.size) return next;
   return next.map((r) => {
-    if (!isCclRemoved(r) || r.id == null) return r;
+    if (r.id == null || !(isCclRemoved(r) || isKeepPending(r))) return r;
     const o = old.get(r.id);
-    return o && o.vehicle_id !== r.vehicle_id
-      ? { ...r, ccl_removed: false }
-      : r;
+    if (!o || o.vehicle_id === r.vehicle_id) return r;
+    // 换了车号：不红；按过 Keep 还没存的也不用 Keep 了（这台车已经不是 CCL 去掉的那台）。
+    const out = { ...r, ccl_removed: false };
+    delete out.ccl_keep_pending;
+    return out;
   });
+}
+
+/**
+ * Keep（Annie 2026-11-29「干脆在remove的旁边放个keep 键好了」；后端 task/ccl-keep 契约第 5 节）。
+ * 先选后存：按 Keep 只在页面上把这张卡标成「留着」（不红、Schedule check 不列、这一块有没存的改动），
+ * 按 Save 时先逐张 POST /api/dispatch/ccl-keep（用 GET day 的 id，存之前；存会重写 id），再照常存。
+ * `ccl_keep_pending` 只在页面上，不送回；存成功就清掉（重开时后端回 ccl_removed: false）。
+ */
+export function isKeepPending(r: DispatchRow): boolean {
+  return r.ccl_keep_pending === true;
+}
+export function markKeep(r: DispatchRow): DispatchRow {
+  return { ...r, ccl_removed: false, ccl_keep_pending: true };
+}
+export function undoKeep(r: DispatchRow): DispatchRow {
+  const out = { ...r, ccl_removed: true };
+  delete out.ccl_keep_pending;
+  return out;
+}
+/** 存之前要 POST ccl-keep 的车：按过 Keep、还没存、有库里的 id。 */
+export function keepRowIds(rows: DispatchRow[]): number[] {
+  return rows.filter((r) => isKeepPending(r) && r.id != null).map((r) => r.id!);
 }
 
 function fieldValue(r: DispatchRow, f: string): string {
@@ -119,12 +145,15 @@ export function clearCclNotesOnEdit(
 
 /** 存成功了：Apply 留下的临时说明都去掉（Annie「staff保存后提示就消失」）。 */
 export function clearCclNotes(rows: DispatchRow[]): DispatchRow[] {
-  if (!rows.some((r) => r.ccl_unmatched || r.ccl_changed)) return rows;
+  const has = (r: DispatchRow) =>
+    !!(r.ccl_unmatched || r.ccl_changed || r.ccl_keep_pending);
+  if (!rows.some(has)) return rows;
   return rows.map((r) => {
-    if (!r.ccl_unmatched && !r.ccl_changed) return r;
+    if (!has(r)) return r;
     const out = { ...r };
     delete out.ccl_unmatched;
     delete out.ccl_changed;
+    delete out.ccl_keep_pending;
     return out;
   });
 }
