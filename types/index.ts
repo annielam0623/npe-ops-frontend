@@ -8,7 +8,7 @@ export {
 } from "./api";
 export type { ActionLogPage, ActionLogRow } from "./action-log";
 export type { QuickReply } from "./quick-replies";
-export type { CurrentUser } from "./auth";
+export type { CurrentUser, FieldPage, FieldRole } from "./auth";
 export type {
   ImportCommitResult,
   ImportPreviewResponse,
@@ -202,12 +202,16 @@ export type { CreateTeamResult, Team, TeamInput } from "./teams";
 export type {
   AccountType,
   Duty,
+  FieldRolesInput,
+  FieldRolesResult,
   NewTeamAccount,
   NewTeamInvite,
   PermItem,
   PermModule,
   TeamCatalog,
   TeamContactInput,
+  TeamHrCandidate,
+  TeamHrProfile,
   TeamInviteResult,
   TeamMember,
   TeamMemberContact,

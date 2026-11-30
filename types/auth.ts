@@ -23,4 +23,19 @@ export interface CurrentUser {
    *（默认 12:00 AM–10:00 AM）⇒ true，Dispatch 打开时默认看今天。后端每次请求现算；false 或旧后端没有 ⇒ 走登录时间规则。
    */
   dispatch_open_today?: boolean;
+  /**
+   * G397（后端 7e，docs/interfaces/team-field-roles-2026-11-30.md）：这个办公室账号另外也是司机 / 导游
+   *（取连着的 HR 档案 Position）。partner、查不了 ⇒ []；旧后端没有这个字段 ⇒ 当 []。
+   */
+  field_roles?: FieldRole[];
+  /** 非空 ⇒ 侧栏底部名字卡下出「Driver page ›」「Guide page ›」，整页跳到 path（后端老页面，同一个登录 cookie）。 */
+  field_pages?: FieldPage[];
+}
+
+/** G397：办公室账号另外的外勤身份。 */
+export type FieldRole = "driver" | "guide";
+
+export interface FieldPage {
+  kind: FieldRole;
+  path: string;
 }

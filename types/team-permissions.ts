@@ -3,6 +3,8 @@
  * docs/interfaces/team-permissions-v2-2026-10-24.md）。全部只有 superadmin 能调。
  */
 
+import type { FieldRole } from "./auth";
+
 export interface PermItem {
   code: string;
   display_name: string;
@@ -83,6 +85,34 @@ export interface TeamMemberUser {
   can_edit?: boolean;
   /** can_edit = false 时的原因（英文原话，照显示），例如「Only a Super Admin can change another admin.」。 */
   edit_block_reason?: string | null;
+  // ── G397（后端 7e）：另外也是司机 / 导游。没带 = 后端还旧，页面不出小标和「Also works as…」。
+  field_roles?: FieldRole[];
+  hr_profile?: TeamHrProfile | null;
+}
+
+/** G397：这个账号连着的 HR 档案（position = driver / guide / both / ""）。 */
+export interface TeamHrProfile {
+  id: number;
+  name: string;
+  position: string;
+}
+
+/** GET /api/team/members/{id}/hr-candidates 的一项：没连账号的档案 + 已连这个人的那份，按名字排。 */
+export interface TeamHrCandidate extends TeamHrProfile {
+  linked_to_this_member: boolean;
+}
+
+/** PUT /api/team/members/{id}/field-roles 的请求体。已连着档案、只改勾时可以不带 hr_profile_id。 */
+export interface FieldRolesInput {
+  hr_profile_id?: number | null;
+  driver: boolean;
+  guide: boolean;
+}
+
+export interface FieldRolesResult {
+  ok: true;
+  field_roles: FieldRole[];
+  hr_profile: TeamHrProfile | null;
 }
 
 export interface TeamMemberContact {

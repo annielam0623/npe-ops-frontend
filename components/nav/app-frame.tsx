@@ -395,6 +395,20 @@ function OpenNav({
             </span>
           </div>
         ) : null}
+        {/* G397（Annie 2026-11-30「1.2动手」）：办公室账号另外也是司机 / 导游 ⇒ 名字卡下面出入口，同一个标签页整页跳到
+            后端老页面 /driver、/guide（next.config.ts fallback 转过去，同一个登录 cookie）。没有 field_pages ⇒ 跟以前一样。 */}
+        {(me?.field_pages ?? [])
+          .filter((p) => p.path.startsWith("/") && !p.path.startsWith("//"))
+          .map((p) => (
+            <a
+              key={p.kind}
+              href={p.path}
+              data-field-page={p.kind}
+              className="mt-2 block rounded-xl border border-white/[.08] bg-white/[.04] px-2.5 py-2 text-[13px] text-[#e5edf5] hover:bg-white/[.08] hover:text-white"
+            >
+              {p.kind === "driver" ? "🚐 Driver page ›" : "🧭 Guide page ›"}
+            </a>
+          ))}
         <a
           // 站内路径：next.config.ts 转发到后端，cookie 清的是 ops 自己网址上的那份
           // （后端待办 G32，Annie 2026-10-06 晚定）。
