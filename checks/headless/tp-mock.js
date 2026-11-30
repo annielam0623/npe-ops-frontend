@@ -290,7 +290,9 @@ http.createServer((req, res) => {
             .map((h) => ({ id: h.id, name: h.name, position: h.position, linked_to_this_member: h.user_id === who.id })));
         if (frm[2] === "field-roles" && m === "PUT") {
           if (frFail) { frFail = false; return send(res, 400, { detail: 'That HR record is already linked to another login account ("jlee2"). Unlink it there first.' }); }
+          // 7e 最终 5 句（原文）：partner / 停用（只在勾选时）/ 没选档案 / 档案没了 / 档案已连别人。
           if (who.role === "partner") return send(res, 400, { detail: "An external partner account cannot be a driver or guide." });
+          if ((body.driver || body.guide) && !who.is_active) return send(res, 400, { detail: "This login account is disabled. Re-enable it first." });
           const cur = linkedHr(who.id);
           if (body.driver || body.guide) {
             const hid = body.hr_profile_id ?? cur?.id;

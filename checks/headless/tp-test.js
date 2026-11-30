@@ -1316,6 +1316,18 @@ async function fill(page, label, value) {
     await page.click("[data-also-discard]").catch(() => {});
     await page.waitForFunction(() => !document.querySelector("[data-also-dialog]"), { timeout: 4000 });
 
+    // 停用的账号勾选 ⇒ 7e 原句（不靠 frfail，走 mock 的真分支）
+    await openAlso("@uma");
+    await pickSel(page, HR_SEL, "56");
+    await page.click('[data-also-tick="driver"]');
+    await click(page, "Save", "dialog");
+    await page.waitForSelector("[data-also-error]", { timeout: 8000 }).catch(() => {});
+    check("G397 save 400 (disabled account): 7e sentence shown as is", (await page.$eval("[data-also-error]", (x) => x.innerText).catch(() => "")) === "This login account is disabled. Re-enable it first.");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("[data-also-ask]", { timeout: 4000 }).catch(() => {});
+    await page.click("[data-also-discard]").catch(() => {});
+    await page.waitForFunction(() => !document.querySelector("[data-also-dialog]"), { timeout: 4000 });
+
     // Super Admin 给自己设 ⇒ 刷新后侧栏底部出 Guide page
     check("G397 sidebar: no field pages yet ⇒ nothing extra", (await page.$$("[data-field-page]")).length === 0);
     await openAlso("@annie");
