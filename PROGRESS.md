@@ -30,6 +30,7 @@
 - Annie 答 11-26 排班「admin 打开能一直往下自动排」ab 的 Q1–Q4（原话）「就是从现在这一周算起点，下一周算第二周，然后第三，再后第四，就这样循环下去。这周三把下周的自动排班发给staff确认，周四收集，周五正式发布。而员工永远看到的是这周的定稿，下周待确认，然后还有两周是计划--未确认」⇒ b2 理解：四周滚动，本周 = 第 1 周，4 周一轮循环；每周三把下周自动排好的班发 staff 确认、周四收确认、周五正式发布；员工永远看到 4 周：本周定稿 / 下周待确认 / 再后两周计划（未确认）。**非动手**，先出 preview（要查：现有 weekly confirm / send-to-confirm 流程、员工现在只看已发布周 schedule.py:881、自动排复用 lib/schedule-engine.ts；需要后端：员工可读「待确认 / 计划」周、周三自动排 + 发确认的定时任务）。要 1 个窗口，已转后端 0c 登记。⇒ 0c 登记 **G398**，后端方案派 87 [de1182]（只出方案）；前端窗口定了把名字发 87 对齐。
 - 新窗口 **npe-ops-frontend-f3** 报到 ⇒ 派 f3：先 G397 前端代码（task/g397-fe，今天必做，从 5b 转来；等 7e 上 main 对字段）、再 G398 preview（跟 87 对齐）。5b 只做 G388。
 - 7e 核：field-roles / hr-candidates 只挂 require_superadmin、用 member_role 认账号，不走 team_tiers 的 SA 不能编辑 ⇒ SA 行（含给自己）也能勾，前端这块不跟 can_edit。David H：账号 77 David_H role=admin 没连 HR；HR 档案 54「David H」Position=both 没连账号。已转 f3。fe-2b 隐藏列代码基本写完（worktree C:/Code/npe-ops-2b-hidecols，task/bus-hide-columns-fe），在跑套。
+- 87 G398 契约草案（代码没写）：新 GET /api/schedule/my-weeks（schedule.view，本周日起 4 周，每周 position / stage final|to_confirm|plan / status / slots / time_off，不给 gaps / violations）；现有 weeks/{w}、周三开关 /api/settings/schedule-confirm（生产关）、confirmations、publish 不变；周五不自动发布，09:00 Notice 提醒有 Publish 权限的人；第 4 周谁排等 Annie（0c 问，推荐照旧 Auto-fill + 周二提醒）；第几周按今天滚动不存基准。已转 f3，告 87 前端是 f3。
 
 ## 2026-11-26（周四）前端主窗口 `npe-ops-frontend-fe`[8565ac]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3cd6f390（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 48.1 / 61.8 GB，node 0、chrome 0。前端工作窗口：无。后端在线：npe-confirmation-service-f1 [b5473f]。
