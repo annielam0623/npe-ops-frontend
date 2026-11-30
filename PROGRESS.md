@@ -10,6 +10,7 @@
 - 开工：origin/main b8dcd575（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 44.9 / 61.8 GB，node 0、chrome 44。在线：后端主窗口-0c [e040f6]、后端 2b [45d388]、前端 5b [28aae4]（新开，未派工）。
 - 7 天清单（11-23 至 11-29，Annie 提过、没做完的）已列给 Annie，并发后端 0c 汇总；等她选今天做哪几件。
 - 后端 0c 转：Annie 11-30 定今天必须做完（过 21:30 也做完）：G397 多重身份、G395 补 1–8 月 Rezdy 单、G388 按车号分车、G390 羚羊谷按谷、G389 Bus manifest 打印分页。前端要接：G388 / G390 分车界面（后端 2b 出契约）、G397 Team 页多选 + 登录落地（后端 7e 出契约）、G389 若有 ops 改动（86 说 View only paper-view 不用改）。⇒ 预留 **5b** [28aae4] 做 G388 / G390（契约到前先读 Dispatch 分车 / 字母相关代码）；G397 再请 Annie 开 1 个窗口。界面是样子改动 ⇒ 先 preview、Annie 同意 + 「动手」才写代码。
+- 5b 现状笔记（只读，基于 b8dcd575）：ops 全按「团 manifest_id + Bus 字母」挂客人（seating 无车行 id，types/dispatch.ts:308-320；seating/move 传字母 lib/dispatch-api.ts:673-685；Farm out / Needs hotel / Not on a bus / 座位不够 / 用不着的车都按字母）；unlettered 不画、≥2 台强制编字母（bus-windows.ts:62-120）；Bus manifest blocks[].bus.id 会换（types/dispatch-manifest.ts:319），黄框 / 隐藏列按 bus_key 存；G390 订单已有 tour_type，按谷只是显示筛选（seating.tsx:320、397-401），分车在后端 auto_seat。5 问（稳定车键、move 参数、unlettered / 强制字母、bus_key 设置迁移、分谷规则）+ 手动改字母客人跟不跟上没上生产 ⇒ 已转后端 2b（抄 0c），等契约。
 
 ## 2026-11-26（周四）前端主窗口 `npe-ops-frontend-fe`[8565ac]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3cd6f390（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 48.1 / 61.8 GB，node 0、chrome 0。前端工作窗口：无。后端在线：npe-confirmation-service-f1 [b5473f]。
