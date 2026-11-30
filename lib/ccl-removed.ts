@@ -71,6 +71,64 @@ export function clearOnVehicleChange(
   });
 }
 
+function fieldValue(r: DispatchRow, f: string): string {
+  if (f === "driver")
+    return `${r.driver_hr_id ?? ""}|${r.driver_typed_name ?? ""}`;
+  if (f === "guide")
+    return `${r.guide_hr_id ?? ""}|${r.guide_typed_name ?? ""}`;
+  if (f === "vehicle") return String(r.vehicle_id ?? "");
+  return "";
+}
+
+/**
+ * Apply 以后框下面那两种临时说明（Changed by CCL / CCL says … not matched）：staff 自己改了那一格 ⇒ 那一格的说明去掉
+ * （不然会写「Kept」一个 staff 刚换掉的人）。别的格不动。
+ */
+export function clearCclNotesOnEdit(
+  prev: DispatchRow[],
+  next: DispatchRow[],
+): DispatchRow[] {
+  const old = new Map(
+    prev
+      .filter(
+        (r) =>
+          r.id != null && (r.ccl_unmatched?.length || r.ccl_changed?.length),
+      )
+      .map((r) => [r.id, r]),
+  );
+  if (!old.size) return next;
+  return next.map((r) => {
+    const o = r.id == null ? undefined : old.get(r.id);
+    if (!o) return r;
+    const keep = (f: string) => fieldValue(o, f) === fieldValue(r, f);
+    const um = r.ccl_unmatched?.filter((u) => keep(u.field));
+    const ch = r.ccl_changed?.filter((u) => keep(u.field));
+    if (
+      (um?.length ?? 0) === (r.ccl_unmatched?.length ?? 0) &&
+      (ch?.length ?? 0) === (r.ccl_changed?.length ?? 0)
+    )
+      return r;
+    const out = { ...r };
+    if (um?.length) out.ccl_unmatched = um;
+    else delete out.ccl_unmatched;
+    if (ch?.length) out.ccl_changed = ch;
+    else delete out.ccl_changed;
+    return out;
+  });
+}
+
+/** 存成功了：Apply 留下的临时说明都去掉（Annie「staff保存后提示就消失」）。 */
+export function clearCclNotes(rows: DispatchRow[]): DispatchRow[] {
+  if (!rows.some((r) => r.ccl_unmatched || r.ccl_changed)) return rows;
+  return rows.map((r) => {
+    if (!r.ccl_unmatched && !r.ccl_changed) return r;
+    const out = { ...r };
+    delete out.ccl_unmatched;
+    delete out.ccl_changed;
+    return out;
+  });
+}
+
 /** Send 红框里一台车的写法：「Bus B (West Rim) · GIA · 2056」。 */
 export function cclRemovedCarText(c: CclRemovedCar): string {
   const who = c.bus_label ? `Bus ${c.bus_label}` : `vehicle ${c.van ?? "-"}`;

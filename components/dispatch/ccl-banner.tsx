@@ -6,7 +6,13 @@ import { hiddenChange, keepsRemovedRed } from "@/lib/ccl-removed";
 import { cn } from "@/lib/utils";
 import type { DispatchPrefill, DispatchRow } from "@/types";
 
-import { isRelay, type Lookup, secOf, unmatchedNames } from "./config";
+import {
+  cclUnmatchedKept,
+  isRelay,
+  type Lookup,
+  secOf,
+  unmatchedNames,
+} from "./config";
 import { BTN_BLUE, BTN_GHOST } from "./legacy-styles";
 
 /**
@@ -78,14 +84,27 @@ export function CclBanner({
             where:
               blockName(o, L) + (o.bus_label ? ` · Bus ${o.bus_label}` : ""),
             // fields 可以是 []（后端 32：CCL 把留着的车原样加回来，或只有 unmatched）：写车号。
-            what: !fs.length
-              ? vanText(o, L)
-              : fs
-                  .map(
-                    (f) =>
-                      `${f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
-                  )
-                  .join("; "),
+            what: (() => {
+              const parts = fs.map(
+                (f) => `${f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
+              );
+              // CCL 空着 / 对不上、存着的留下（Annie Q3「用A吧」）。
+              for (const u of c.unmatched ?? []) {
+                if (fs.includes(u.field)) continue;
+                const k = cclUnmatchedKept(
+                  { ...o, ccl_unmatched: [u] },
+                  u.field,
+                  L,
+                );
+                if (!k) continue;
+                parts.push(
+                  k.ccl_text
+                    ? `${u.field}: CCL says ${k.ccl_text} — not matched (kept ${k.kept})`
+                    : `${u.field}: CCL left it empty (kept ${k.kept})`,
+                );
+              }
+              return parts.length ? parts.join("; ") : vanText(o, L);
+            })(),
           },
         ];
       }

@@ -116,6 +116,12 @@ export function cloneRow(
     order_number_set_by_staff: r.order_number_set_by_staff,
     seat_adjustment: r.seat_adjustment,
     ccl_removed: r.ccl_removed,
+    ...(r.ccl_unmatched?.length
+      ? { ccl_unmatched: r.ccl_unmatched.map((u) => ({ ...u })) }
+      : {}),
+    ...(r.ccl_changed?.length
+      ? { ccl_changed: r.ccl_changed.map((u) => ({ ...u })) }
+      : {}),
   };
 }
 
@@ -715,6 +721,44 @@ export function analyze(
     shuttleAsk,
     dup,
   };
+}
+
+/**
+ * CCL 改版里这一格空着 / 对不上（Annie Q3「用A吧」），而且存着的有值 ⇒ 返回 CCL 原文和存着的那个值（名字 / 车号）。
+ * 存着的也是空的：返回 null，照旧显示「CCL wrote … - pick …」。
+ */
+export function cclUnmatchedKept(
+  r: DispatchRow,
+  field: string,
+  L: Lookup,
+): { ccl_text: string; kept: string } | null {
+  const u = r.ccl_unmatched?.find((x) => x.field === field);
+  if (!u) return null;
+  const kept = fieldShown(r, field, L);
+  return kept ? { ccl_text: (u.ccl_text ?? "").trim(), kept } : null;
+}
+
+/** 框里现在显示的名字 / 车号（司机 / 导游 / 车）；空着 = null。 */
+export function fieldShown(
+  r: DispatchRow,
+  field: string,
+  L: Lookup,
+): string | null {
+  if (field === "driver")
+    return (
+      r.driver_typed_name ||
+      (r.driver_hr_id ? L.driverName(r.driver_hr_id) || null : null)
+    );
+  if (field === "guide")
+    return (
+      r.guide_typed_name ||
+      (r.guide_hr_id
+        ? (L.guide(r.guide_hr_id)?.name ??
+          (L.driverName(r.guide_hr_id) || null))
+        : null)
+    );
+  if (field === "vehicle") return L.vehicle(r.vehicle_id)?.van_no ?? null;
+  return null;
 }
 
 /** 这一天 CCL 预填后还有几个名字没对上（手填的不算）。 */

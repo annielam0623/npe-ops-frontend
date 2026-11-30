@@ -36,6 +36,8 @@ import {
   saveDispatchSection,
 } from "@/lib/dispatch-api";
 import {
+  clearCclNotes,
+  clearCclNotesOnEdit,
   clearOnVehicleChange,
   keepsRemoved,
   keepsRemovedRed,
@@ -86,6 +88,7 @@ import {
   cloneRow,
   cloneRows,
   countChanges,
+  fieldShown,
   needsShuttlePickup,
   type RailIssue,
   type RelayNoCar,
@@ -1238,7 +1241,7 @@ export function DispatchView() {
     if (!opts.auto) staffEditedRef.current = true;
     lock.markEdited();
     // CCL 去掉的红卡换了车号 ⇒ 不红（Annie「把车删掉或改其它车」）。
-    setRows(clearOnVehicleChange(rows, next));
+    setRows(clearCclNotesOnEdit(rows, clearOnVehicleChange(rows, next)));
     setUserEdited(true);
     setActionError(null);
   }
@@ -1622,11 +1625,14 @@ export function DispatchView() {
       const nextRows = latest.rows.map((r) =>
         unitOf(r) !== unit || isAutoWindow(r)
           ? r
-          : untouched
-            ? (savedRows[k++] ?? r)
-            : r.id != null && newId.has(r.id)
-              ? { ...r, id: newId.get(r.id)! }
-              : r,
+          : // 存好了：Apply CCL 留下的「Changed by CCL / not matched」说明去掉（Annie「staff保存后提示就消失」）。
+            clearCclNotes([
+              untouched
+                ? (savedRows[k++] ?? r)
+                : r.id != null && newId.has(r.id)
+                  ? { ...r, id: newId.get(r.id)! }
+                  : r,
+            ])[0],
       );
       const nextBase = [
         ...latest.base.filter((r) => unitOf(r) !== unit),
@@ -1886,7 +1892,14 @@ export function DispatchView() {
       }
       const r = byId.get(c.row_id);
       if (!r) continue;
+      // 换掉的格子框下面写「Changed by CCL: was …」，存成功就去掉（Annie「只替换并在下面标注改了什么，staff保存后提示就消失」）。
+      const changed: { field: string; was: string | null }[] = [];
       for (const f of c.fields) {
+        if (f === "driver" || f === "guide" || f === "vehicle") {
+          const was = L ? fieldShown(r, f, L) : null;
+          const now = L ? fieldShown(n, f, L) : null;
+          if (was !== now || !L) changed.push({ field: f, was });
+        }
         if (f === "driver")
           Object.assign(r, {
             driver_hr_id: n.driver_hr_id,
@@ -1904,6 +1917,13 @@ export function DispatchView() {
         // 旧后端万一还发，照样不动字母。
       }
       r.ccl = n.ccl;
+      // CCL 写了、但空着或对不上的格子（Annie Q3「用A吧」）：存着的不动，框下面写橙字。
+      // 后端只在 pending 的改版里带 unmatched，GET day 不带 ⇒ 存了 / 重开就没了。
+      const um = (c.unmatched ?? []).filter((u) => !c.fields.includes(u.field));
+      if (um.length) r.ccl_unmatched = um.map((u) => ({ ...u }));
+      else delete r.ccl_unmatched;
+      if (changed.length) r.ccl_changed = changed;
+      else delete r.ccl_changed;
       // CCL 又把这台车加回来（后端 32 发 changed）：变回普通卡。
       if (r.ccl_removed) r.ccl_removed = false;
     }
@@ -3737,6 +3757,11 @@ function HowToUse({
           change it to another vehicle, then Save. Until you do, Send to driver
           and Send to guide are blocked for this day. Changing only the driver,
           guide, hotels or bus letter keeps it red.
+        </li>
+        <li data-howto-ccl-unmatched>
+          If CCL writes a name or vehicle that matches nobody, or leaves it
+          empty, what you saved stays. An orange line under the box shows what
+          CCL wrote.
         </li>
         <li>
           Press Save next to Edit to save that tour &mdash; all its cars are

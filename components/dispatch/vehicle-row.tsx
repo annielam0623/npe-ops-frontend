@@ -14,6 +14,7 @@ import {
   alsoDriving as alsoBy,
   alsoOnVans as alsoOn,
   canRun,
+  cclUnmatchedKept,
   isDriverGuide,
   isRelay,
   META,
@@ -644,8 +645,43 @@ function Gone({ name, role }: { name: string; role: "driver" | "guide" }) {
   );
 }
 
-/** 框下面那一行：CCL 原来写的是什么；手填的人标 Not in HR。 */
+/**
+ * 框下面：CCL 原文那一行（CclLine），Apply CCL 改版换掉了这一格时再加一行「Changed by CCL: was …」
+ * （Annie「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失」）。琥珀字，同 Gone。存成功就没了。
+ */
 function CclHint({
+  row,
+  field,
+  L,
+}: {
+  row: DispatchRow;
+  field: "driver" | "guide" | "vehicle";
+  L: Lookup;
+}) {
+  const ch = row.ccl_changed?.find((c) => c.field === field);
+  const line = <CclLine row={row} field={field} L={L} />;
+  if (!ch) return line;
+  return (
+    <>
+      {line}
+      <span
+        className="block text-[12.5px] leading-[1.4] font-semibold text-[#8a5a00] [&_b]:font-[650] [&_b]:text-[#8a5a00]"
+        data-ccl-changed={field}
+      >
+        {ch.was ? (
+          <>
+            Changed by CCL: was <b>{ch.was}</b>
+          </>
+        ) : (
+          "Filled by CCL"
+        )}
+      </span>
+    </>
+  );
+}
+
+/** 框下面那一行：CCL 原来写的是什么；手填的人标 Not in HR。 */
+function CclLine({
   row,
   field,
   L,
@@ -662,6 +698,29 @@ function CclHint({
         ? row.guide_typed_name
         : null;
   const nohr = typed ? <Pill tone="bad">Not in HR</Pill> : null;
+  // CCL 改版里这一格空着 / 对不上、存着的留下了（Annie Q3「用A吧」）：橙字，同下面「CCL wrote … - pick …」。
+  const um = cclUnmatchedKept(row, field, L);
+  if (um) {
+    return (
+      <span
+        className="relative pl-[23px] text-[12.5px] leading-[1.4] font-semibold text-[#c2410c] [&_b]:font-[650] [&_b]:text-[#c2410c]"
+        data-ccl={field}
+        data-ccl-unmatched={field}
+      >
+        <WarnIcon />
+        {um.ccl_text ? (
+          <>
+            CCL says <b>{um.ccl_text}</b> — not matched. Kept <b>{um.kept}</b>.
+          </>
+        ) : (
+          <>
+            CCL left the {field} empty — kept <b>{um.kept}</b>.
+          </>
+        )}
+        {nohr ? <> · {nohr}</> : null}
+      </span>
+    );
+  }
   // 旧 `.ccltxt`（灰字，b 深色）/ `.ccltxt.miss`（三角警告 + 橙字）。
   const text = !c
     ? null

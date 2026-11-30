@@ -68,6 +68,15 @@ const saved = {
     // 964：staff 自己加的、CCL 从没有过（后端 32 removed reason not_in_ccl）⇒ Apply 留着、不红、条上不列。
     row({ id: 964, shift: "relay_2", driver_hr_id: 5, vehicle_id: null, location_ids: [101] }),
   ],
+  // CCL 只替换、下面标注（Annie 2026-11-29「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失」+ Q3 A）：
+  // 971 West Rim：导游 PAM → GIA（changed）、司机 JOHNNY 对不上（kept FREDDY）、车空着（kept 2056）；酒店 / 备注 / 座位 / 字母不动。
+  // 972 Relay：车空着 → CCL 填 1328（Filled by CCL）。973 relay_2 staff 自己加的（not_in_ccl）。974 有备注、CCL 去掉（红、留着）。
+  "2026-11-09": [
+    row({ id: 971, shift: "bus_tour", manifest_id: 3, driver_hr_id: 1, guide_hr_id: 6, vehicle_id: 11, bus_label: "B", note: "ZZ Test card note", location_ids: [101, 102], seat_adjustment: -1 }),
+    row({ id: 972, shift: "relay", driver_hr_id: 4, vehicle_id: null, location_ids: [100] }),
+    row({ id: 973, shift: "relay_2", driver_hr_id: 5, vehicle_id: null, location_ids: [101] }),
+    row({ id: 974, shift: "relay", driver_hr_id: 2, vehicle_id: 13, note: "ZZ Test relay note", location_ids: [102] }),
+  ],
   "2026-10-05": [
     row({ id: 801, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100, 101] }),
     row({ id: 802, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, guide_hr_id: 2, vehicle_id: 11, bus_label: "A", location_ids: [102] }),
@@ -325,6 +334,17 @@ const prefills = {
   "2026-11-04": { import_id: 91, title: "NPE 11/4: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
     rows: [row({ shift: "relay", driver_hr_id: 5, vehicle_id: 12, ccl: ccl({ line_id: 391, driver_text: "BRUCE W", vehicle_text: "1328" }) })],
     unread: [], closures: [], changes: [{ kind: "removed", row_id: 961, kept: true, reason: "ccl_removed" }, { kind: "removed", row_id: 962, kept: true, reason: "ccl_removed" }, { kind: "removed", row_id: 964, kept: true, reason: "not_in_ccl" }, { kind: "changed", row_id: 963, ccl_row: 0, fields: ["driver"] }] },
+  "2026-11-09": { import_id: 93, title: "NPE 11/9: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
+    rows: [
+      row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: null, guide_hr_id: 2, vehicle_id: null, ccl: ccl({ line_id: 395, driver_text: "JOHNNY", guide_text: "GIA", vehicle_text: "", route_label: "WESTRIM" }) }),
+      row({ shift: "relay", driver_hr_id: 4, vehicle_id: 12, ccl: ccl({ line_id: 396, driver_text: "BOB", vehicle_text: "1328" }) }),
+    ],
+    unread: [], closures: [], changes: [
+      { kind: "changed", row_id: 971, ccl_row: 0, fields: ["guide"], unmatched: [{ field: "driver", ccl_text: "JOHNNY" }, { field: "vehicle", ccl_text: "" }] },
+      { kind: "changed", row_id: 972, ccl_row: 1, fields: ["vehicle"] },
+      { kind: "removed", row_id: 973, kept: true, reason: "not_in_ccl" },
+      { kind: "removed", row_id: 974, kept: true, reason: "ccl_removed", kept_for_note: true },
+    ] },
   // 自动填充 + CCL 确认（Annie 2026-10-11）：没存过的一天，名单要两台、CCL 只给一台 ⇒ CCL 那台填进 A，B 留空（等 farm out）。
   "2026-10-12": { import_id: 79, title: "NPE 10/12:", status: "pending", is_revision: false, raw_content: "NPE 10/12: WEST RIM BRUCE O - 1328", applied: false,
     rows: [row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, vehicle_id: 12, bus_label: "A", location_ids: [101, 102], ccl: ccl({ line_id: 360, driver_text: "BRUCE O", vehicle_text: "1328", route_label: "WESTRIM" }) })],

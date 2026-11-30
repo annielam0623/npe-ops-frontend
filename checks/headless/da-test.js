@@ -3033,6 +3033,7 @@ async function run() {
   }
 
   await cclRemovedRed();
+  await cclFillOnly();
   await seatShort();
   await otherDay();
 
@@ -3154,6 +3155,69 @@ async function cclRemovedRed() {
   await waitFor(`!${dialog} && ${dbox}.querySelector('[data-ccl-removed-block]')`, 15000);
   check("CCL 红卡：send 回 400 CCL_REMOVED ⇒ 确认框关了，红框出来列 Bus C，键灰掉", await evaluate(`return !${dialog} && ${dbox}.querySelector('[data-ccl-removed-block]').textContent.includes('Bus C (West Rim Bus Tour) · 2056') && ${dSend}.disabled;`), await evaluate(`return ${dbox}.querySelector('[data-ccl-removed-block]')?.textContent;`));
   await ctl({ cclKept: false, cclSend400: false, cclSendHit: false, cclReAdd: false, mockToday: null, driverAllOk: false });
+}
+
+// CCL 只替换、下面标注，存了就没了（Annie 2026-11-29「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失。
+// 不替换整张卡，保留staff自己assign的用来临时relay的bus，保留staff写了notes的card」；Q3「用A吧」）。mock 2026-11-09。
+async function cclFillOnly() {
+  const shot = async (name) => {
+    if (!process.env.SHOT_DIR) return;
+    await sleep(250);
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").mkdirSync(process.env.SHOT_DIR, { recursive: true });
+    require("fs").writeFileSync(require("path").join(process.env.SHOT_DIR, `dispatch-ccl-${name}.png`), Buffer.from(r.data, "base64"));
+  };
+  const bus = "[...document.querySelectorAll('.vrow')].find((e) => e.querySelector('[data-f=guide]'))";
+  const relayBy = (drv) => `[...document.querySelectorAll('.vrow')].find((e) => !e.querySelector('[data-f=guide]') && e.querySelector('[data-f=driver]')?.value === '${drv}')`;
+  const txt = (card, attr, f) => `(${card}?.querySelector('[${attr}=${f}]')?.textContent.replace(/\\s+/g, ' ').trim() ?? null)`;
+  await ctl({ mockToday: "2026-11-09" });
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-09`);
+  promptAnswer = null;
+  await waitFor("document.querySelector('section[aria-label=CCL]')", 30000);
+  await helpers();
+  const bar = await evaluate("return document.querySelector('section[aria-label=CCL]').textContent.replace(/\\s+/g, ' ');");
+  check("CCL 只替换：条上 Changed 写「guide PAM → GIA; driver: CCL says JOHNNY — not matched (kept FREDDY); vehicle: CCL left it empty (kept 2056)」", bar.includes("guide PAM → GIA; driver: CCL says JOHNNY — not matched (kept FREDDY); vehicle: CCL left it empty (kept 2056)"), bar);
+  check("CCL 只替换：not_in_ccl（973）不列；有备注的 974 列成 Removed (stays in red…)；3 changes", bar.includes("· 3 changes") && (bar.match(/Removed/g) || []).length === 1 && bar.includes("(stays in red;"), bar);
+  check("CCL 只替换：How to use 有 Q3 A 那一句", await evaluate("const li = document.querySelector('[data-howto-ccl-unmatched]'); return !!li && li.textContent.replace(/\\s+/g, ' ').trim() === 'If CCL writes a name or vehicle that matches nobody, or leaves it empty, what you saved stays. An orange line under the box shows what CCL wrote.';"));
+  check("CCL 只替换：Apply 之前框下面没有 Changed by CCL / not matched", await evaluate("return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]');"));
+  await evaluate("$btn('Apply changes').click();");
+  await sleep(400);
+  const g = await evaluate(`return ${txt(bus, "data-ccl-changed", "guide")};`);
+  check("CCL 只替换：导游框换成 GIA，下面琥珀字「Changed by CCL: was PAM」，灰字 CCL: GIA 照旧", (await evaluate(`return ${bus}.querySelector('[data-f=guide]').value;`)) === "2" && g === "Changed by CCL: was PAM" && (await evaluate(`return ${txt(bus, "data-ccl", "guide")};`)) === "CCL: GIA" && (await evaluate(`return getComputedStyle(${bus}.querySelector('[data-ccl-changed=guide]')).color;`)) === "rgb(138, 90, 0)", String(g));
+  const d = await evaluate(`return ${txt(bus, "data-ccl-unmatched", "driver")};`);
+  check("CCL Q3 A：司机 JOHNNY 对不上 ⇒ 司机还是 FREDDY，下面橙字「CCL says JOHNNY — not matched. Kept FREDDY.」+ 三角", (await evaluate(`return ${bus}.querySelector('[data-f=driver]').value;`)) === "1" && d === "CCL says JOHNNY — not matched. Kept FREDDY." && (await evaluate(`const e = ${bus}.querySelector('[data-ccl-unmatched=driver]'); return getComputedStyle(e).color === 'rgb(194, 65, 12)' && !!e.querySelector('svg');`)), String(d));
+  const v = await evaluate(`return ${txt(bus, "data-ccl-unmatched", "vehicle")};`);
+  check("CCL Q3 A：CCL 车空着 ⇒ 车还是 2056，下面橙字「CCL left the vehicle empty — kept 2056.」", (await evaluate(`return ${bus}.querySelector('[data-f=vehicle]').value;`)) === "11" && v === "CCL left the vehicle empty — kept 2056.", String(v));
+  const f = await evaluate(`return ${txt(relayBy("4"), "data-ccl-changed", "vehicle")};`);
+  check("CCL 只替换：Relay 车原来空着 ⇒ 填 1328，下面「Filled by CCL」", (await evaluate(`return ${relayBy("4")}.querySelector('[data-f=vehicle]').value;`)) === "12" && f === "Filled by CCL", String(f));
+  check("CCL 只替换：staff 自己加的临时 relay（973，relay_2、BRUCE W）留着、不红", await evaluate(`const e = ${relayBy("5")}; return !!e && !e.hasAttribute('data-ccl-removed');`));
+  check("CCL 只替换：有备注的车（974）CCL 去掉 ⇒ 留着、标红，备注还在", await evaluate(`const e = ${relayBy("2")}; return !!e && e.hasAttribute('data-ccl-removed') && [...e.querySelectorAll('textarea, input')].some((x) => x.value === 'ZZ Test relay note');`));
+  await evaluate(`${bus}.scrollIntoView({ block: 'center' });`);
+  await shot("after-apply");
+  await evaluate(`${relayBy("2")}.scrollIntoView({ block: 'center' });`);
+  await shot("red-strip");
+  // staff 自己改了司机 ⇒ 司机那一行橙字去掉，导游 / 车的说明还在
+  await pick(`${bus}.querySelector('[data-f=driver]')`, "4");
+  check("CCL Q3 A：staff 自己换了司机 ⇒ 司机下面的橙字没了，车的橙字、导游的 Changed by CCL 还在", await evaluate(`return !${bus}.querySelector('[data-ccl-unmatched=driver]') && !!${bus}.querySelector('[data-ccl-unmatched=vehicle]') && !!${bus}.querySelector('[data-ccl-changed=guide]');`));
+  // （FREDDY 不在团车司机的选项里，换走就选不回来：下面存的司机是 4。）
+  // 存（自动保存 = 整天存）：整张卡没被换掉
+  const auto = (await saveNow())[0];
+  await sleep(400);
+  const rs = auto?.body?.rows ?? [];
+  const b = rs.find((r) => r.shift === "bus_tour");
+  check("CCL 只替换：存的这台 West Rim 只换了导游（2），司机是 staff 自己换的 4，车 11、Bus B、酒店 [101,102]、备注、座位 -1 都不动", !!b && b.guide_hr_id === 2 && b.driver_hr_id === 4 && b.vehicle_id === 11 && b.bus_label === "B" && JSON.stringify(b.location_ids) === "[101,102]" && b.note === "ZZ Test card note" && b.seat_adjustment === -1, JSON.stringify(b));
+  check("CCL 只替换：说明不送回后端（没有 ccl_changed / ccl_unmatched）", rs.length > 0 && rs.every((r) => !("ccl_changed" in r) && !("ccl_unmatched" in r)), JSON.stringify(rs.map((r) => Object.keys(r).filter((k) => k.startsWith("ccl")))));
+  check("CCL 只替换：存的时候 973（relay_2、司机 5）、974（有备注、ccl_removed true）都在", rs.some((r) => r.shift === "relay_2" && r.driver_hr_id === 5) && rs.some((r) => r.note === "ZZ Test relay note" && r.ccl_removed === true), JSON.stringify(rs.map((r) => [r.shift, r.driver_hr_id, r.note, r.ccl_removed])));
+  check("CCL 只替换：存了以后框下面的 Changed by CCL / not matched 都没了", await evaluate("return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]');"), await evaluate("return [...document.querySelectorAll('[data-ccl-changed], [data-ccl-unmatched]')].map((e) => e.textContent).join(' | ');"));
+  await evaluate(`${bus}.scrollIntoView({ block: 'center' });`);
+  await shot("after-save");
+  await goto(`${APP}/dispatch?date=2026-11-09`);
+  await waitFor("document.querySelector('.vrow')", 30000);
+  await helpers();
+  await sleep(300);
+  check("CCL 只替换：重开也没有 Changed by CCL / not matched；导游还是 GIA", await evaluate(`return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]') && ${bus}.querySelector('[data-f=guide]').value === '2';`));
+  await ctl({ mockToday: null });
 }
 
 // 日期大号红字；确认键 "Yes, I need to send for Mon, Oct 5"（不能写 Send anyway）；Cancel 什么都不发；Yes 才发、带 confirm_date。
