@@ -25,6 +25,8 @@ const state = {
   version: "general",
 };
 // 三版式的客人字段：CHD3 点了 1 B 2 V、只有 2 人 ⇒ 餐不符；CHD2 读不出 ⇒「-」、不符；CHD9（shuttle）不带餐。
+// G275 后端 87 契约：能藏的列（顺序、名字照契约）；锁住的 4 列（pickup_time / pickup_location / last_name / pax）不在里面，PUT 收到 400。
+const BUS_COLUMN_OPTIONS = [{ key: "order_number", label: "Order Number" }, { key: "first_name", label: "First Name" }, { key: "phone", label: "Customer Phone" }, { key: "ticket", label: "Quantities" }, { key: "notes", label: "Special Requirements" }, { key: "assist", label: "ASSIST" }, { key: "boarding", label: "✓" }, { key: "lunch", label: "Lunch" }];
 const BMV = {
   CHD1: { hotel_short: "Excalibur", lunch_slots: ["", "2 T", ""], lunch_mismatch: false },
   CHD2: { hotel_short: "Excalibur", lunch_slots: null, lunch_mismatch: true },
@@ -122,7 +124,7 @@ function view0() {
       ...(ctl.g198 ? { confirm_box: false } : ctl.g198Plain ? { confirm_box: true } : {}),
       ...(ctl.bmv ? { manifest_version: state.version, lunch_column: true } : {}),
       // 置顶 113（后端 3e 建议形状）：ctl.busCols = 新后端；ctl.noVendor = 这个团没排午餐店（Lunch 列本来就没有）。
-      ...(ctl.busCols ? { bus_hidden_columns: state.hiddenCols, bus_column_options: [{ key: "lunch", label: "Lunch" }], lunch_restaurant: ctl.noVendor ? null : { name: "ZZ Test Bee's", footer: "(TEXT) POC: ZZ TEST 555-0100" }, lunch_column: !ctl.noVendor && !state.hiddenCols.includes("lunch") } : {}) },
+      ...(ctl.busCols ? { bus_hidden_columns: state.hiddenCols, bus_column_options: BUS_COLUMN_OPTIONS, lunch_restaurant: ctl.noVendor ? null : { name: "ZZ Test Bee's", footer: "(TEXT) POC: ZZ TEST 555-0100" }, lunch_column: !ctl.noVendor && !state.hiddenCols.includes("lunch") } : {}) },
     shuttle_colors: { outbound: "#f8c9a0", inbound: "#b9d3f0" },
     extra_row_color: "#f8cbad",
     manifest: { id: 12, file_name: "ant.csv", uploaded_at: "2026-10-04T21:14:02+00:00", uploaded_by: "Annie" },
@@ -311,7 +313,7 @@ http.createServer(async (req, res) => {
     const b = JSON.parse(await readRaw(req)); entry.body = b; entry.method = req.method;
     if (ctl.partner) return send(res, 403, { detail: "Partners can only view." });
     if (ctl.colsFail) return send(res, 400, { detail: ctl.colsFail });
-    const bad = (b.hidden_columns || []).find((c) => c !== "lunch");
+    const bad = (b.hidden_columns || []).find((c) => !BUS_COLUMN_OPTIONS.some((o) => o.key === c));
     if (bad) return send(res, 400, { detail: `${bad} is not a Bus Manifest column that can be hidden.` });
     state.hiddenCols = [...new Set(b.hidden_columns || [])].sort();
     return send(res, 200, { ok: true, hidden_columns: state.hiddenCols });

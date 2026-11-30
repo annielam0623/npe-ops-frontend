@@ -367,6 +367,8 @@ export interface ManifestView {
     /**
      * 置顶 113（Annie「113全选A，动手」）：这个团 Bus Manifest 藏起来的列键（[] = 都显示），按团存、对所有人一样；
      * 能藏的列在 bus_column_options（今晚只有 lunch）。没带 = 后端没上线，不出 Columns。
+     * G275（后端 87）：键扩成 order_number / first_name / phone / ticket / notes / assist / boarding / lunch；
+     * 打印 / Excel 后端去列，屏幕前端照这份自己去（锁住的 pickup_time / pickup_location / last_name / pax 不会出现）。
      */
     bus_hidden_columns?: string[];
     /** 这个团的午餐店（不受藏列影响，后端 3e test_bus_hidden_columns 钉住）：null = 没排午餐店。 */

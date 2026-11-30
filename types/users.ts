@@ -1,3 +1,6 @@
+import type { FieldRole } from "./auth";
+import type { TeamHrProfile } from "./team-permissions";
+
 /**
  * 后台账号的角色。superadmin 只能直接改库，界面上改不出来；
  * supervisor（Annie 2026-10-14 定的「主管」）排在 admin 和 staff 之间，现有功能上和 staff 一样；
@@ -45,6 +48,12 @@ export interface AdminUser {
    */
   can_edit?: boolean;
   edit_block_reason?: string | null;
+  /**
+   * G397（名单从 /api/team/members 来、后端 7e 上线后才带）：办公室角色之外另外也是司机 / 导游、连着哪份 HR 档案。
+   * 没带 = 不出小标、不出「Also works as…」。
+   */
+  field_roles?: FieldRole[];
+  hr_profile?: TeamHrProfile | null;
 }
 
 /** POST /api/users/{id}/reset-link 的返回体：链接只返回这一次，24 小时内一次性有效。 */

@@ -53,6 +53,27 @@ const LEVEL = { superadmin: 4, admin: 3, supervisor: 2 };
 const lvl = (role) => LEVEL[role] || 1;
 const viewerId = () => (viewer === "superadmin" ? 1 : 2);
 const ownItems = () => people.find((x) => x.id === viewerId())?.items || [];
+// G397 多重身份（后端 7e，docs/interfaces/team-field-roles-2026-11-30.md）：g397=1 打开（要和 g212=1 一起，名单才从 /api/team/members 来）。
+//   列表行带 field_roles + hr_profile；/api/me 带 field_roles + field_pages；hr-candidates / field-roles 只给 Super Admin。
+//   多一个 David H（id 77，admin，没连 HR；HR 54「David H」both 没连账号 —— 照 7e 上午查的生产现状）。
+//   frfail=1：下一次 PUT field-roles 回 400「已连别的账号」。
+let g397 = false, frFail = false, hr = [];
+const POS = (d, g) => (d && g ? "both" : d ? "driver" : g ? "guide" : "");
+const linkedHr = (uid) => hr.find((h) => h.user_id === uid) || null;
+const hrProfileOf = (uid) => { const h = linkedHr(uid); return h ? { id: h.id, name: h.name, position: h.position } : null; };
+const fieldRolesOf = (p) => {
+  if (p.role === "partner") return [];
+  const pos = linkedHr(p.id)?.position || "";
+  return [...(pos === "driver" || pos === "both" ? ["driver"] : []), ...(pos === "guide" || pos === "both" ? ["guide"] : [])];
+};
+function resetHr() {
+  hr = [
+    { id: 54, name: "David H", position: "both", user_id: null },
+    { id: 56, name: "Spare Person", position: "", user_id: null },
+    { id: 58, name: "Grace Liu", position: "guide", user_id: 2 },
+    { id: 60, name: "Mike R", position: "driver", user_id: 999 },
+  ];
+}
 /** 同后端 team_tiers.row_reason：null = 能改。 */
 function blockReason(p) {
   if (p.id === viewerId()) return "You cannot change your own access. Ask a Super Admin.";
@@ -81,6 +102,7 @@ function reset() {
   teamLayout = null; teamLayout404 = false;
   extraLog.length = 0;
   g212 = false;
+  g397 = false; frFail = false; resetHr();
   viewer = "superadmin"; detailFail = 0; delFail = ""; contact404 = false; importBad = false; importFail = false; importConflict = false; nohome = false; nodefault = false; acctype = false; typeFail = false; team500 = false; team403 = false;
   people = [
     person(1, "annie", "Annie", ALL, { role: "superadmin", team_ids: [1, 2] }),
@@ -113,6 +135,7 @@ const row = (p) => {
       invite_token: !p.invite_used && !reason ? tokenOf(p) : null,
       can_edit: reason === null, edit_block_reason: reason });
   }
+  if (g397) Object.assign(r, { field_roles: fieldRolesOf(p), hr_profile: hrProfileOf(p.id) });
   return r;
 };
 const detail = (p) => ({ id: p.id, username: p.username, display_name: p.display_name, email: p.email,
@@ -178,6 +201,12 @@ http.createServer((req, res) => {
         people.push(person(nextId++, "__pending_admin0001", null, ADMIN, { role: "admin", invite_used: false, is_active: false, email: null }));
         people.push(person(nextId++, "__pending_sched0001", null, [...STAFF, "settings.schedule"], { invite_used: false, is_active: false, email: null }));
       }
+      if (q.g397 === "1" && !g397) {
+        g397 = true;
+        people.push(person(77, "David_H", "David H", ADMIN, { role: "admin" }));
+      }
+      if (q.frfail) frFail = q.frfail === "1";
+      if (q.hr === "get") return send(res, 200, hr);
       if (q.log) return send(res, 200, log);
       return send(res, 200, { ok: true });
     }
@@ -235,7 +264,8 @@ http.createServer((req, res) => {
     }
     if (p === "/api/me") {
       return send(res, 200, { id: viewer === "superadmin" ? 1 : 2, username: viewer === "superadmin" ? "annie" : "grace",
-        display_name: "Viewer", initials: "VW", role: viewer, is_admin: true, is_superadmin: viewer === "superadmin", is_supervisor: true });
+        display_name: "Viewer", initials: "VW", role: viewer, is_admin: true, is_superadmin: viewer === "superadmin", is_supervisor: true,
+        ...(g397 ? (() => { const fr = fieldRolesOf(people.find((x) => x.id === viewerId())); return { field_roles: fr, field_pages: fr.map((k) => ({ kind: k, path: "/" + k })) }; })() : {}) });
     }
 
     // G212 ②：只返回生效的勾（同后端 Qd 拦截用的那份）。
@@ -249,6 +279,40 @@ http.createServer((req, res) => {
       // G212 B6：admin 也能用 Team 页（读 + 按层级写）；部门邮箱职责、导入只给 Super Admin。
       const adminOk = g212 && viewer === "admin" && !p.startsWith("/api/team/contacts");
       if (team403 || (viewer !== "superadmin" && !adminOk)) return send(res, 403, { detail: "Superadmin access required" });
+      // G397：两个新接口只挂 require_superadmin，不走 team_tiers（Super Admin 那一行、给自己也能设）。
+      const frm = g397 && p.match(/^\/api\/team\/members\/(\d+)\/(hr-candidates|field-roles)$/);
+      if (frm) {
+        if (viewer !== "superadmin") return send(res, 403, { detail: "Superadmin access required" });
+        const who = people.find((x) => x.id === Number(frm[1]));
+        if (!who || ["driver", "guide"].includes(who.role)) return send(res, 404, { detail: "Member not found" });
+        if (frm[2] === "hr-candidates" && m === "GET")
+          return send(res, 200, hr.filter((h) => h.user_id === null || h.user_id === who.id).sort((a, b) => a.name.localeCompare(b.name))
+            .map((h) => ({ id: h.id, name: h.name, position: h.position, linked_to_this_member: h.user_id === who.id })));
+        if (frm[2] === "field-roles" && m === "PUT") {
+          if (frFail) { frFail = false; return send(res, 400, { detail: 'That HR record is already linked to another login account ("jlee2"). Unlink it there first.' }); }
+          // 7e 最终 5 句（原文）：partner / 停用（只在勾选时）/ 没选档案 / 档案没了 / 档案已连别人。
+          if (who.role === "partner") return send(res, 400, { detail: "An external partner account cannot be a driver or guide." });
+          if ((body.driver || body.guide) && !who.is_active) return send(res, 400, { detail: "This login account is disabled. Re-enable it first." });
+          const cur = linkedHr(who.id);
+          if (body.driver || body.guide) {
+            const hid = body.hr_profile_id ?? cur?.id;
+            if (!hid) return send(res, 400, { detail: "Pick this person's HR record first." });
+            const h = hr.find((x) => x.id === hid);
+            if (!h) return send(res, 400, { detail: "That HR record no longer exists." });
+            if (h.user_id !== null && h.user_id !== who.id) {
+              const o = people.find((x) => x.id === h.user_id);
+              return send(res, 400, { detail: `That HR record is already linked to another login account ("${o ? o.username : "someone"}"). Unlink it there first.` });
+            }
+            if (cur && cur.id !== h.id) cur.user_id = null;
+            h.user_id = who.id;
+            h.position = POS(body.driver, body.guide);
+          } else if (cur) {
+            cur.position = "";
+            cur.user_id = null;
+          }
+          return send(res, 200, { ok: true, field_roles: fieldRolesOf(who), hr_profile: hrProfileOf(who.id) });
+        }
+      }
       if (g212 && viewer === "admin") {
         const tm = p.match(/^\/api\/team\/members\/(\d+)/);
         const who = tm && people.find((x) => x.id === Number(tm[1]));

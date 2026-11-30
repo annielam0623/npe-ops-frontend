@@ -563,7 +563,7 @@ async function run() {
   const TA = `${A}.querySelector('[data-text-size-toolbar]')`;
   check("置顶 114：没有 Aa Text size 键；每台车色条下面一直有编辑卡；改动历史直接列出（不收起），写最后是谁改的", await evaluate(`const h = ${A}.querySelector('[data-text-size-history]'); return !document.querySelector('[data-text-size-button]') && !document.body.textContent.includes('Aa Text size') && !!${TA} && document.querySelectorAll('section[aria-label^="Bus "] [data-text-size-toolbar]').length === document.querySelectorAll('section[aria-label^="Bus "]').length && !!h && h.tagName === 'DIV' && h.textContent.includes('last by Veronica') && !!h.querySelector('li')?.offsetParent;`));
   check("G197 / 置顶 114 编辑卡（电脑）：Apply To（Column / Row / Page）｜Text Size｜Font Weight｜Quick Actions（Reset Selection / Reset Whole Table），没有 Spacing、没有 Cancel / Done、没有蓝色键；Picked 小灰字", await evaluate(`const t = ${TA}; const blues = [...t.querySelectorAll('button')].filter(b => getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)'); const gs = [...t.querySelectorAll('[data-text-size-group]')]; const R = (e) => e.getBoundingClientRect(); const q = gs.find(g => g.dataset.textSizeGroup === 'quick'); return gs.map(g => g.dataset.textSizeGroup).join(',') === 'apply,size,weight,quick' && gs.map(g => g.firstElementChild.textContent.trim()).join('|') === 'Apply To|Text Size|Font Weight|Quick Actions' && [...gs[0].querySelectorAll('button')].map(b => b.textContent).join('/') === 'Column/Row/Page' && [...q.querySelectorAll('button')].map(b => b.textContent).join('|') === 'Reset Selection|Reset Whole Table' && Math.max(...gs.map(g => Math.abs(R(g).top - R(gs[0]).top))) <= 2 && !t.querySelector('[data-relay-spacing]') && blues.length === 0 && !t.querySelector('[data-text-size-done]') && /^Picked:/.test(t.querySelector('[data-text-size-picked]')?.textContent.trim() ?? '') && !t.querySelector('[data-text-size-save]');`), await evaluate(`return [...${TA}.querySelectorAll('[data-text-size-group]')].map(g => g.dataset.textSizeGroup).join(',');`));
-  check("置顶 114 键旁的字跟着缩小：组标题 10.5px、Picked 10.5px、Version / Columns 框 28px 高", await evaluate(`const t = ${TA}; const v = document.querySelector('[data-version-select]')?.closest('label'); const c = document.querySelector('[data-columns-inline]'); return getComputedStyle(t.querySelector('[data-text-size-group]').firstElementChild).fontSize === '10.5px' && getComputedStyle(t.querySelector('[data-text-size-picked]')).fontSize === '10.5px' && (!v || Math.round(v.getBoundingClientRect().height) === 28) && (!c || Math.round(c.getBoundingClientRect().height) === 28);`));
+  check("置顶 114 键旁的字跟着缩小：组标题 10.5px、Picked 10.5px、Version / Columns 框 28px 高", await evaluate(`const t = ${TA}; const v = document.querySelector('[data-version-select]')?.closest('label'); const c = document.querySelector('[data-columns-button]'); return getComputedStyle(t.querySelector('[data-text-size-group]').firstElementChild).fontSize === '10.5px' && getComputedStyle(t.querySelector('[data-text-size-picked]')).fontSize === '10.5px' && (!v || Math.round(v.getBoundingClientRect().height) === 28) && (!c || Math.round(c.getBoundingClientRect().height) === 28);`));
   if (process.env.SHOT_DIR) { await evaluate(`${TA}.scrollIntoView({ block: 'center' }); return 1;`); await sleep(150); const r = await cdp("Page.captureScreenshot", { format: "png" }); require("fs").mkdirSync(process.env.SHOT_DIR, { recursive: true }); require("fs").writeFileSync(require("path").join(process.env.SHOT_DIR, "bus-manifest-desktop-editing.png"), Buffer.from(r.data, "base64")); }
   // 整行：点 CHD3 的一格 → A+ 两次
   before = (await mockLog()).length;
@@ -1388,88 +1388,126 @@ async function runHotelColour() {
   await ctl({ layout: false, layoutReset: true });
 }
 
-// ── 置顶 113（Annie「113全选A，动手」）：Bus Manifest 页头「Columns ▾」按团藏列（今晚只有 Lunch）──
+// ── G275（Annie 11-30「隐藏列动手」= 11-26「CAAAA」）：Bus Manifest 页头「Hide columns ▾」，勾 = 藏，按团存 ──
+// 后端 87 契约：tour.bus_column_options 8 个能藏的键；PUT /api/dispatch/manifest/hidden-columns {tour, hidden_columns} 整组替换；
+// 屏幕前端照 bus_hidden_columns 去列（H1 C：✓ 也藏）；锁 Pick-up Time / Pick-up Location / Last Name / #（H3 A）。
 async function runColumns() {
   const URL0 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
-  const lunchTh = "[...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] thead th')].some((th) => th.textContent.trim() === 'Lunch')";
-  // 置顶 114（Annie「不要二级菜单，不要隐藏」）：不再点开小框，勾选框直接摊在页头。
-  const pill = "document.querySelector('[data-columns-inline]')";
-  const lunchOn = "document.querySelector('[data-columns-option=lunch]').checked";
+  const thA = "[...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] thead th')]";
+  const hasTh = (label) => `${thA}.some((th) => th.textContent.trim() === ${JSON.stringify(label)})`;
+  const lunchTh = hasTh("Lunch");
+  const btn = "document.querySelector('[data-columns-button]')";
+  const menu = "document.querySelector('[data-columns-menu]')";
   const save = "document.querySelector('[data-page-save]')";
-  const openMenu = async () => {};
-  const tick = async () => evaluate("document.querySelector('[data-columns-option=lunch]').click();");
+  const orange = `getComputedStyle(${btn}).borderTopColor === 'rgb(245, 158, 11)'`;
+  const openMenu = async () => { if (!(await evaluate(`return !!${menu};`))) await evaluate(`${btn}.click();`); await waitFor(`!!${menu}`, 3000); };
+  const tick = async (key) => { await openMenu(); await evaluate(`document.querySelector('[data-columns-option=${key}]').click();`); };
 
-  // 旧后端：没有 Columns
-  await ctl({ bmv: true, version: "general", busCols: false, noVendor: false, colsFail: "", hiddenCols: [], partner: false, staffPerms: null, superAdmin: false, layout: false });
+  // 旧后端：没有 Hide columns
+  await ctl({ bmv: true, version: "general", busCols: false, noVendor: false, colsFail: "", hiddenCols: [], partner: false, staffPerms: null, superAdmin: false, layout: false, assist: true });
   await goto(URL0);
   await waitFor("document.querySelector('[data-page-save]')", 60000);
   await sleep(500);
-  check("Columns：旧后端（tour 没带 bus_column_options）⇒ 没有 Columns 键", !(await evaluate("return !!document.querySelector('[data-columns-inline], [data-columns-text]');")));
+  check("Hide columns：旧后端（tour 没带 bus_column_options）⇒ 没有 Hide columns 键", !(await evaluate("return !!document.querySelector('[data-columns-button], [data-columns-text]');")));
 
-  // 新后端（tour.lunch_restaurant 有值 = 排了午餐店；不开午餐单，证明不靠午餐单判断）
+  // 新后端（87 契约；有午餐店、有 ASSIST）
   await ctl({ busCols: true, g198: false });
   await goto(URL0);
-  await waitFor(`!!${pill}`, 60000);
+  await waitFor(`!!${btn}`, 60000);
   await helpers();
-  check("Columns：页头直接摊开「Columns: ☑ Lunch」（不用点开），Lunch 列在；28px 高", (await evaluate(`return ${pill}.textContent.trim().startsWith('Columns:') && ${pill}.textContent.includes('Lunch') && ${lunchOn} && ${lunchTh} && !document.querySelector('[data-columns-open], [data-columns-menu]') && Math.round(${pill}.getBoundingClientRect().height) === 28;`)));
-  check("Columns：How to use 那句（114c Annie 选 A）", await evaluate("return document.body.textContent.includes(\"Columns: untick a column next to Columns at the top to leave it off this tour's Bus Manifest, then press Save.\");"));
+  check("Hide columns：页头一个「Hide columns: None ▾」（关着，没摊开），28px 高；旧的摊开勾选框没了", await evaluate(`return [...${btn}.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(' ') === 'Hide columns: None ▾' && !${menu} && !document.querySelector('[data-columns-inline]') && Math.round(${btn}.getBoundingClientRect().height) === 28;`));
+  check("Hide columns：没藏 ⇒ Customer Phone、Lunch、ASSIST、✓ 列都在", await evaluate(`return ${hasTh("Customer Phone")} && ${lunchTh} && !!document.querySelector('section[aria-label="Bus 2041=A"] [data-assist-col]') && !!document.querySelector('section[aria-label="Bus 2041=A"] [data-boarding-col]');`));
+  check("Hide columns：How to use 换 H5 原文", await evaluate("return document.body.textContent.includes(\"Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. Pick-up Time, Pick-up Location, Last Name and # are always shown. The lunch sheet and lunch counts do not change.\") && !document.body.textContent.includes('untick a column next to Columns');"));
   await openMenu();
-  check("Columns：说明放在 title（鼠标停上去看得到）", await evaluate(`return ${pill}.getAttribute('aria-label') === 'Columns for this tour' && ${pill}.title.startsWith("Untick a column to leave it off this tour's Bus Manifest");`));
+  const items = await evaluate(`return [...${menu}.querySelectorAll('label')].map((l) => (l.querySelector('input').disabled ? '🔒' : '') + [...l.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(' '));`);
+  check("Hide columns：下拉顶上一行小字 + 12 项按 General 列序，锁住 4 列灰、写 (always shown)、勾不了；Lunch 并在里面", (await evaluate(`return ${menu}.textContent.includes("Tick a column to leave it off this tour\\u2019s Bus Manifest.");`)) && JSON.stringify(items) === JSON.stringify(["Order Number", "🔒Pick-up Time (always shown)", "🔒Pick-up Location (always shown)", "🔒Last Name (always shown)", "First Name", "Customer Phone", "🔒# (always shown)", "Quantities", "Lunch", "Special Requirements", "ASSIST", "✓"]), JSON.stringify(items));
+  check("Hide columns：没藏的都没勾（勾 = 藏）", await evaluate(`return [...${menu}.querySelectorAll('[data-columns-option]')].every((i) => !i.checked);`));
   let b0 = (await mockLog()).length;
-  await tick();
+  await tick("phone");
+  await tick("lunch");
+  await tick("assist");
+  await tick("boarding");
   await sleep(300);
-  const st = await evaluate(`return { th: ${lunchTh}, on: ${lunchOn}, border: getComputedStyle(${pill}).borderTopColor, save: ${save}.disabled };`);
-  check("Columns：勾掉 Lunch ⇒ 单子马上没有 Lunch 列、框变橙、Save 能按，还没发请求", !st.th && !st.on && st.border === "rgb(245, 158, 11)" && !st.save && (await since(b0, "/api/dispatch/manifest/hidden-columns")).length === 0, JSON.stringify(st));
+  const st = await evaluate(`return { phone: ${hasTh("Customer Phone")}, lunch: ${lunchTh}, assist: !!document.querySelector('[data-assist-col]'), boarding: !!document.querySelector('[data-boarding-col]'), pickup: ${hasTh("Pick-up Time")} && ${hasTh("Pick-up Location")} && ${hasTh("Last Name")} && ${hasTh("#")}, sum: document.querySelector('[data-columns-summary]').textContent, orange: ${orange}, save: ${save}.disabled, unsaved: !!document.querySelector('[data-columns-unsaved]') };`);
+  check("Hide columns：勾 Customer Phone / Lunch / ASSIST / ✓ ⇒ 屏幕上这 4 列马上没了（✓ 也不例外，H1 C），锁住的 4 列还在；框变橙 + Unsaved、Save 能按，还没发请求", !st.phone && !st.lunch && !st.assist && !st.boarding && st.pickup && st.orange && st.unsaved && !st.save && (await since(b0, "/api/dispatch/manifest/hidden-columns")).length === 0, JSON.stringify(st));
+  check("Hide columns：关着时写藏了哪几列（照后端给的名字和顺序）", st.sum === "Customer Phone, ASSIST, ✓, Lunch", st.sum);
+  await evaluate("document.querySelector('[data-columns-done]').click();");
+  check("Hide columns：按 Done 收起下拉（还没存，框还橙）", await waitFor(`!${menu} && ${orange}`, 3000));
+  await evaluate(`${btn}.click();`);
+  await waitFor(`!!${menu}`, 3000);
+  await evaluate("document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));");
+  check("Hide columns：点下拉外面也收起", await waitFor(`!${menu}`, 3000));
   await evaluate(`${save}.click();`);
   const put = (await waitReq(b0, "/api/dispatch/manifest/hidden-columns"))[0];
-  check("Columns：按页头 Save ⇒ PUT /api/dispatch/manifest/hidden-columns {tour: 3, hidden_columns: [lunch]}", put?.method === "PUT" && JSON.stringify(put.body) === JSON.stringify({ tour: 3, hidden_columns: ["lunch"] }), JSON.stringify(put));
-  check("Columns：存好 ⇒ 框不橙、Save 灰、还是没有 Lunch 列", await waitFor(`getComputedStyle(${pill}).borderTopColor !== 'rgb(245, 158, 11)' && ${save}.disabled && !(${lunchTh})`, 8000));
+  check("Hide columns：按页头蓝色 Save ⇒ PUT /api/dispatch/manifest/hidden-columns {tour: 3, hidden_columns: [assist, boarding, lunch, phone]}（整组）", put?.method === "PUT" && JSON.stringify(put.body) === JSON.stringify({ tour: 3, hidden_columns: ["assist", "boarding", "lunch", "phone"] }), JSON.stringify(put));
+  check("Hide columns：存好 ⇒ 框不橙、Saved、Save 灰、4 列还是没有", await waitFor(`!(${orange}) && ${save}.disabled && !(${lunchTh}) && !(${hasTh("Customer Phone")}) && !document.querySelector('[data-boarding-col]') && /Saved/.test(document.body.textContent)`, 8000));
   await goto(URL0);
-  await waitFor(`!!${pill}`, 60000);
+  await waitFor(`!!${btn}`, 60000);
   await sleep(400);
-  check("Columns：重开页面（按团存）⇒ Lunch 照样没勾、没有 Lunch 列", await evaluate(`return !(${lunchOn}) && !(${lunchTh});`));
-  // 勾回来
-  await openMenu();
-  await tick();
-  check("Columns：勾回 Lunch ⇒ 和库里不一样就算改了（Lunch 列马上回来、框变橙）", await waitFor(`${lunchTh} && getComputedStyle(${pill}).borderTopColor === 'rgb(245, 158, 11)'`, 3000));
-  await tick();
-  check("Columns：再勾掉（= 库里那样）⇒ 不算改动，Save 灰", await waitFor(`${save}.disabled && getComputedStyle(${pill}).borderTopColor !== 'rgb(245, 158, 11)'`, 3000));
-  await tick();
+  check("Hide columns：重开页面（按团存，H2 A）⇒ 照样藏着这 4 列", await evaluate(`return !(${lunchTh}) && !(${hasTh("Customer Phone")}) && !document.querySelector('[data-assist-col]') && !document.querySelector('[data-boarding-col]') && document.querySelector('[data-columns-summary]').textContent === 'Customer Phone, ASSIST, ✓, Lunch';`));
+  // 取消勾 = 放回来；再勾回去 = 和库里一样
+  await tick("phone");
+  check("Hide columns：取消勾 Customer Phone ⇒ 列马上回来、框变橙", await waitFor(`${hasTh("Customer Phone")} && ${orange}`, 3000));
+  await tick("phone");
+  check("Hide columns：再勾上（= 库里那样）⇒ 不算改动，Save 灰", await waitFor(`${save}.disabled && !(${orange})`, 3000));
+  // 没存离开要拦
+  await tick("first_name");
+  await waitFor(`${orange}`, 3000);
+  check("Hide columns：有没存的勾 ⇒ 关标签页要拦（beforeunload）", await evaluate("const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented;"));
   // 存不上
   await ctl({ colsFail: "That tour is not in the bus tour list." });
   b0 = (await mockLog()).length;
   await evaluate(`${save}.click();`);
   await waitReq(b0, "/api/dispatch/manifest/hidden-columns");
-  check("Columns：存不上（后端 G275 400 原话）⇒ 红字带「Columns: 原话」，框还是橙", await waitFor(`document.body.textContent.includes('Columns: That tour is not in the bus tour list.') && getComputedStyle(${pill}).borderTopColor === 'rgb(245, 158, 11)'`, 8000));
+  check("Hide columns：存不上（后端 400 原话）⇒ 红字带「Hide columns: 原话」，框还是橙", await waitFor(`document.body.textContent.includes('Hide columns: That tour is not in the bus tour list.') && ${orange}`, 8000));
   await ctl({ colsFail: "" });
   await evaluate(`${save}.click();`);
-  check("Columns：再按 Save ⇒ 存上，Save 灰", await waitFor(`${save}.disabled && getComputedStyle(${pill}).borderTopColor !== 'rgb(245, 158, 11)'`, 8000));
+  check("Hide columns：再按 Save ⇒ 存上，Save 灰", await waitFor(`${save}.disabled && !(${orange})`, 8000));
+
+  // 版式：Lankun 屏幕的 ✓ 也藏；West Rim 下拉里没有 ✓
+  await ctl({ hiddenCols: ["boarding"], version: "lankun" });
+  await goto(URL0);
+  await waitFor(`!!${btn}`, 60000);
+  await sleep(400);
+  check("Hide columns：Lankun 藏了 ✓ ⇒ 屏幕上也没有 ✓ 列", await evaluate("return !document.querySelector('[data-boarding-col]') && !!document.querySelector('section[aria-label=\"Bus 2041=A\"] thead th');"));
+  await ctl({ hiddenCols: [], version: "west" });
+  await goto(URL0);
+  await waitFor(`!!${btn}`, 60000);
+  await openMenu();
+  check("Hide columns：West Rim（本来没有 ✓）⇒ 下拉里不列 ✓", await evaluate(`return !${menu}.querySelector('[data-columns-option=boarding]') && !!${menu}.querySelector('[data-columns-option=phone]');`));
+  // 没有 ASSIST 的团不列 ASSIST
+  await ctl({ version: "general", assist: false });
+  await goto(URL0);
+  await waitFor(`!!${btn}`, 60000);
+  await openMenu();
+  check("Hide columns：团没有 ASSIST 列 ⇒ 下拉里不列 ASSIST，✓ 照列", await evaluate(`return !${menu}.querySelector('[data-columns-option=assist]') && !!${menu}.querySelector('[data-columns-option=boarding]');`));
 
   // 没排午餐店的团
   await ctl({ noVendor: true, g198: false });
   await goto(URL0);
-  await waitFor(`!!${pill}`, 60000);
+  await waitFor(`!!${btn}`, 60000);
   await helpers();
   await openMenu();
-  check("Columns：没排午餐店 ⇒ Lunch 照样列出 + 灰字「(no lunch vendor)」，title 写全「No lunch vendor for this tour, so there is no Lunch column.」", await evaluate("const e = document.querySelector('[data-columns-no-vendor]'); return !!e && e.textContent === '(no lunch vendor)' && e.closest('label').title === 'No lunch vendor for this tour, so there is no Lunch column.';"));
+  check("Hide columns：没排午餐店 ⇒ Lunch 照样列出 + 灰字「(no lunch vendor)」，title 写全", await evaluate("const e = document.querySelector('[data-columns-no-vendor]'); return !!e && e.textContent === '(no lunch vendor)' && e.closest('label').title === 'No lunch vendor for this tour, so there is no Lunch column.';"));
   await ctl({ noVendor: false });
 
   // 只能看：灰字、点不开
-  await ctl({ partner: true });
+  await ctl({ partner: true, hiddenCols: ["notes"] });
   await goto(URL0);
-  await waitFor("document.querySelector('[data-columns-text], [data-columns-inline]')", 60000);
-  check("Columns：没有编辑权（partner）⇒ 只有灰字「Columns: All」、没有可点的键", await evaluate("const t = document.querySelector('[data-columns-text]'); return !!t && t.textContent === 'Columns: All' && !document.querySelector('[data-columns-inline]');"));
-  await ctl({ partner: false });
+  await waitFor("document.querySelector('[data-columns-text], [data-columns-button]')", 60000);
+  check("Hide columns：没有编辑权（partner）⇒ 只有灰字「Hide columns: Special Requirements」、没有下拉", await evaluate("const t = document.querySelector('[data-columns-text]'); return !!t && t.textContent === 'Hide columns: Special Requirements' && !document.querySelector('[data-columns-button]');"));
+  await ctl({ partner: false, hiddenCols: [] });
 
-  // 手机：置顶 114 起不收进 ⋯，直接摊在页头
+  // 手机：不收进 ⋯；下拉不浮出来，在页头往下展开占整行
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await goto(URL0);
-  await waitFor(`!!${pill}`, 60000);
+  await waitFor(`!!${btn}`, 60000);
   await sleep(500);
-  const ph = await evaluate(`return { shown: ${pill}.getBoundingClientRect().width > 0 && !${pill}.closest('[data-phone-more-menu]'), noMore: !document.querySelector('[data-mf-header-actions] [data-phone-more]'), scrollX: document.documentElement.scrollWidth <= window.innerWidth + 1 };`);
-  check("Columns：手机上直接摊在页头（没有 ⋯），整页不左右晃", ph.shown && ph.noMore && ph.scrollX, JSON.stringify(ph));
+  await openMenu();
+  const ph = await evaluate(`const r = ${btn}.getBoundingClientRect(), m = ${menu}.getBoundingClientRect(); return { shown: r.width > 0 && !${btn}.closest('[data-phone-more-menu]'), noMore: !document.querySelector('[data-mf-header-actions] [data-phone-more]'), staticMenu: getComputedStyle(${menu}).position === 'static', wide: m.width >= r.width - 1, scrollX: document.documentElement.scrollWidth <= window.innerWidth + 1 };`);
+  check("Hide columns：手机上在页头（没有 ⋯），下拉往下展开不浮出来，整页不左右晃", ph.shown && ph.noMore && ph.staticMenu && ph.wide && ph.scrollX, JSON.stringify(ph));
   await cdp("Emulation.clearDeviceMetricsOverride");
-  await ctl({ busCols: false, hiddenCols: [] });
+  await ctl({ busCols: false, hiddenCols: [], assist: false });
 }
 
 main().catch((e) => { console.error(e); process.exit(2); });
