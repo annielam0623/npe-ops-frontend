@@ -18,6 +18,7 @@
 - 📌 5b preview v3（同链接）：字母下拉 / 大字照旧，对调 A↔B 客人跟车走，2 台起缺字母红框（Farm out 不算），老卡必须带 id，前端标红和后端检查同一规则。后端 400 原文「West Rim has 2 buses: give each one a bus letter (A, B ...) before saving.」「West Rim: two buses both have letter A. Give each bus a different letter.」；Farm out 撞字母 farm_out_relettered ⇒ Saved 旁「Farm out car moved to Bus C (Bus A is taken by our bus).」英文：Pickup Locations 末尾加 Antelope 按谷一句、Dispatch How to use 加字母规则一句，其余不改。题：F1 作废；F2 Arrange seats 加司机名 A（推荐）/ B；F3 同 v2；F4 新：缺字母 / 重复 A 页面马上标红 + Schedule check（推荐）/ B 只等后端拒绝。⇒ 原文已发 0c 更新合并表。
 - Annie 答完后端 7 题，原话（0c 转）「我觉得你提问之前应该看看我们的业务逻辑」「不要再跟个新手一样问我这些业余的问题了」⇒ 合并表撤回；后端 G397 / G395 改 Max 按推荐自己定。前端 b2 按业务逻辑定：F2 A（Arrange seats 加司机名）、F3 A（不另加提醒，放上车后提示跟车，依她「哪台车有 shuttle 就哪台车显示」）、F4 A（马上标红 + Schedule check，同现有做法）。派 5b 出 v4：去题目、写「已定」+ 依据，只请 Annie 看样子说「动手」。**以后出 preview 先查业务逻辑，能定的自己定。**
 - 📌 5b preview v4（同链接）：题目节换成「5. 已定」+ 依据，只请 Annie 看样子说「动手」。2b：G388 后端已写完，在跑测试 / 审查，未上线；错误原句、新字段、单车自动配字母已发 5b。前端等 Annie 对 v4「动手」才写。
+- Annie（原话，5b 窗口）「你没有明白我意思，CCL只会换车换司机，车的字母不会换，比如司机甲换去开1054，原来assign给他的车市2250，这里不需要动busA或B，直接换了司机就好了」⇒ CCL Apply 只改卡的车号 / 司机，字母、客人不动；前端现状就是这样（dispatch-view.tsx:1879-1949），不改。5b preview 原写「CCL 那边车对调」是错的，已删并加原话 + 例子（v6 同链接）；已填 2b 最终原句。b2 请 2b 核新配对顺序下这个例子能配回原卡、不标红、不新加卡（含两车对调情形）。非动手。
 
 ## 2026-11-26（周四）前端主窗口 `npe-ops-frontend-fe`[8565ac]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3cd6f390（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 48.1 / 61.8 GB，node 0、chrome 0。前端工作窗口：无。后端在线：npe-confirmation-service-f1 [b5473f]。
