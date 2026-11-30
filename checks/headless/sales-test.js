@@ -432,7 +432,7 @@ async function run() {
   await ctl({ zero: false });
 
   // ── How to use ──
-  check("How to use 折叠着，讲了两个视角、Day / Half-year、三项全 0 才藏、Orders 不能相加", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Sales Report')); const t = d.textContent; return !!d && !d.open && t.includes('By agent') && t.includes('Half-year') && t.includes('all 0') && t.includes('Do not add them up by hand') && t.includes('Main Manifest');"));
+  check("How to use 折叠着，讲了两个视角、Count、周期和 Custom 的 Columns、三项全 0 才藏、Orders 每行只算一次、CHD 和 Not on Main Manifest", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Sales Report')); const t = d.textContent; return !!d && !d.open && t.includes('By agent') && t.includes('Half-year') && t.includes('all 0') && t.includes('Do not add them up by hand') && t.includes('Not on Main Manifest: bookings for products') && t.includes('By half-year') && t.includes('counted once per row') && t.includes('CHD is the admin fee part');"));
 
   // ── 手机 390px（S7 A：默认 $ Amount） ──
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

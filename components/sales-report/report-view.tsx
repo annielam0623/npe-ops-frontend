@@ -587,12 +587,13 @@ export function ReportView() {
       <HowToUse
         title="How to use — Sales Report"
         items={[
-          "Pick a view. By product: Bus Tour by line (the same lines as 7 Days Forecast), then each section and the shuttle rows, then the agents. Tickets by supplier, then agents. Admin fee (CHD), then agents. By agent: each agent, then what it sold, split the same way.",
-          "Pick what to count: Orders, Pax, $ Amount, or All three. $ Amount only counts confirmed bookings. Orders and Pax include pending ones but not cancelled ones.",
+          "Pick a view. By product: Bus Tour by line (the same lines as 7 Days Forecast), then each section and the shuttle rows, then the agents. Tickets by supplier, then agents. CHD, then agents. By agent: each agent, then what it sold, split the same way.",
+          "Count: pick Orders, Pax, $ Amount, or All three. $ Amount only counts confirmed bookings. Orders and Pax include pending ones but not cancelled ones.",
           "All three: choose 3 rows per line, 3 columns per period, or Totals only. On a phone the page opens on $ Amount; switch to All three any time.",
-          "Pick a period: Day (one column per day of the month), Week (W1–W5), Month, Quarter, Half-year (H1 and H2), Year (the last 1–10 years), or Custom start and end dates. For Custom, choose the columns, then click Show.",
-          "Numbers follow the Main Manifest split: shuttles count under their Bus Tour line, and CHD counts under Admin fee. Roundtrip shuttles have their own row.",
-          "Orders are counted separately at every level, so a line is not the sum of the rows under it (an order with two items counts once). Do not add them up by hand. Pax and $ do add up.",
+          "Period: Day (one column per day of the month), Week (W1–W5), Month, Quarter, Half-year (H1 and H2), Year (the last 1–10 years), or Custom. For Custom, pick a Start date and End date, choose Columns (One Total column, By day, By week, By month, By quarter, By half-year or By year), then click Show. At most 120 columns.",
+          "Numbers follow the Main Manifest split: shuttles count under their Bus Tour line, and Roundtrip shuttles have their own row. CHD is the admin fee part (Main Manifest's Admin fee tab); fees with no tour date count on the order date.",
+          "Not on Main Manifest: bookings for products that Main Manifest does not show (for example a group with a custom category). They still count in the totals. This part only appears when it has bookings.",
+          "Orders are counted once per row, so the rows under a line do not add up to the line (an order with two items counts once). Do not add them up by hand. Pax and $ do add up.",
           "A row is hidden only when its Orders, Pax and $ are all 0. Agents are sorted by $, highest first. No agent shows as Direct.",
           "Click ⬇ Export CSV to download every row of the current view as one file (opens in Excel). Collapsed rows are included.",
         ]}
