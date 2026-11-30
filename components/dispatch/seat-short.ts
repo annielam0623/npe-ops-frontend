@@ -1,4 +1,5 @@
 import type { DispatchRow, DispatchSeating } from "@/types";
+import { isCclRemoved } from "@/lib/ccl-removed";
 import { META, secOf, type Lookup, type RailIssue } from "./config";
 
 /**
@@ -29,7 +30,13 @@ export function seatShortByIdx(
   if (!seating || seating.run_date !== L.day.run_date) return out;
   // Each Bus car: seats now + guests in the saved seating.
   const info = rows.map((r) => {
-    if (r.shift !== META.bus_tour_shift || r.farm_out || r.id == null)
+    // CCL removed (red) cars only show the red; they are not a place to move guests either.
+    if (
+      r.shift !== META.bus_tour_shift ||
+      r.farm_out ||
+      r.id == null ||
+      isCclRemoved(r)
+    )
       return null;
     const t = seating.tours.find((x) => x.manifest_id === r.manifest_id);
     if (!t?.uploaded || (t.mode !== "single" && t.mode !== "lettered"))

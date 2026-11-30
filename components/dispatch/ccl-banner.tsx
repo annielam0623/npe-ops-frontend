@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 
+import { hiddenChange, keepsRemovedRed } from "@/lib/ccl-removed";
 import { cn } from "@/lib/utils";
 import type { DispatchPrefill, DispatchRow } from "@/types";
 
-import { isRelay, type Lookup, secOf, unmatchedNames } from "./config";
+import {
+  cclUnmatchedKept,
+  isRelay,
+  type Lookup,
+  secOf,
+  unmatchedNames,
+} from "./config";
 import { BTN_BLUE, BTN_GHOST } from "./legacy-styles";
 
 /**
@@ -48,28 +55,56 @@ export function CclBanner({
         : "") +
       unreadNote;
   } else {
-    const n = p.changes?.length ?? 0;
+    // not_in_ccl（staff 自己加的车，Apply 不动它）不列、不计数。
+    const shown = (p.changes ?? []).filter((c) => !hiddenChange(c));
+    const n = shown.length;
     title = `CCL posted a change “${p.title}” · ${n} ${n === 1 ? "change" : "changes"}`;
+    // 后端 32：去掉的车留着标红，说明里加半句（preview ①）。
+    const keepsRed = (p.changes ?? []).some(
+      (c) => c.kind === "removed" && keepsRemovedRed(c),
+    );
     text =
-      "Nothing on this day changes until you press Apply changes. Hotels you already picked stay. Press Save afterwards to keep the changes." +
+      "Nothing on this day changes until you press Apply changes. Hotels you already picked stay." +
+      (keepsRed
+        ? " Vehicles CCL removed stay on the page in red; remove them yourself if they are not needed."
+        : "") +
+      " Press Save afterwards to keep the changes." +
       unreadNote;
     const byId = new Map(rows.map((r) => [r.id, r]));
-    items = (p.changes ?? []).flatMap((c) => {
+    items = shown.flatMap((c) => {
       const n2 = "ccl_row" in c ? p.rows[c.ccl_row] : null;
       const o = "row_id" in c ? (byId.get(c.row_id) ?? null) : null;
       if (c.kind === "changed") {
         if (!o || !n2) return [];
+        // CCL 不改 Bus 字母（后端 32 aabf8c12 不再发 bus_label）：万一发了也不列。
+        const fs = c.fields.filter((f) => f !== "bus_label");
         return [
           {
             label: "Changed",
             where:
               blockName(o, L) + (o.bus_label ? ` · Bus ${o.bus_label}` : ""),
-            what: c.fields
-              .map(
-                (f) =>
-                  `${f === "bus_label" ? "bus letter" : f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
-              )
-              .join("; "),
+            // fields 可以是 []（后端 32：CCL 把留着的车原样加回来，或只有 unmatched）：写车号。
+            what: (() => {
+              const parts = fs.map(
+                (f) => `${f} ${fieldText(o, f, L)} → ${fieldText(n2, f, L)}`,
+              );
+              // CCL 空着 / 对不上、存着的留下（Annie Q3「用A吧」）。
+              for (const u of c.unmatched ?? []) {
+                if (fs.includes(u.field)) continue;
+                const k = cclUnmatchedKept(
+                  { ...o, ccl_unmatched: [u] },
+                  u.field,
+                  L,
+                );
+                if (!k) continue;
+                parts.push(
+                  k.ccl_text
+                    ? `${u.field}: CCL says ${k.ccl_text} — not matched (kept ${k.kept})`
+                    : `${u.field}: CCL left it empty (kept ${k.kept})`,
+                );
+              }
+              return parts.length ? parts.join("; ") : vanText(o, L);
+            })(),
           },
         ];
       }
@@ -78,6 +113,15 @@ export function CclBanner({
           ? [{ label: "Added", where: blockName(n2, L), what: vanText(n2, L) }]
           : [];
       if (!o) return [];
+      // 后端 32：一律 Removed，后面写明留着、标红（不再分 Kept / Removed）。
+      if (keepsRemovedRed(c))
+        return [
+          {
+            label: "Removed",
+            where: blockName(o, L),
+            what: `${vanText(o, L)} (stays in red; remove it yourself if it is not needed)`,
+          },
+        ];
       // G300：有备注的车 Apply 不删，写 Kept（同旧页面）。
       return c.kept_for_note
         ? [

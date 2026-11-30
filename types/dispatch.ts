@@ -61,6 +61,27 @@ export interface DispatchRow {
    * 不改 `vehicles.seats`，只影响这一天；保存是整天覆盖，必须原样送回。后端没上线时是 undefined（保存时不送）。
    */
   seat_adjustment?: number;
+  /**
+   * CCL 去掉了这台车、staff 还没删 / 换车号（后端 32，Annie 2026-11-27「Q1选B，Q2选A，动手」）：整张卡标红，
+   * Send to driver / guide 不能发。后端没上线时是 undefined（保存时不送）。字段名见 lib/ccl-removed.ts。
+   */
+  ccl_removed?: boolean;
+  /**
+   * 只在页面上：Apply CCL 改版时，CCL 写了、但空着或谁都对不上的格子（改版 changes 的 unmatched）。存着的值不动，
+   * 框下面写橙字（Annie Q3「用A吧」）。后端只在 pending 的改版里带，GET day 不带 ⇒ 存了 / 重开就没了。不送回。
+   */
+  ccl_unmatched?: CclUnmatched[];
+  /**
+   * 只在页面上：Apply CCL 改版换掉的格子和原来的值（Annie「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失」）。
+   * was = 原来显示的名字 / 车号，空着 = null（写 Filled by CCL）。存成功就清掉。不送回。
+   */
+  ccl_changed?: { field: string; was: string | null }[];
+}
+
+/** 改版 changed 里的一格：CCL 写的原文（空着 = ""）。 */
+export interface CclUnmatched {
+  field: string;
+  ccl_text: string;
 }
 
 /** 当天已同步的一张 Rezdy Private 订单（G82）。 */
@@ -235,13 +256,24 @@ export interface DispatchClosure {
 }
 
 export type DispatchChange =
-  | { kind: "changed"; row_id: number; ccl_row: number; fields: string[] }
+  | {
+      kind: "changed";
+      row_id: number;
+      ccl_row: number;
+      /** 后端 32：可以是 []（只有 unmatched，或 CCL 原样加回留着的车）。 */
+      fields: string[];
+      /** 后端 32：CCL 写了、但空着或谁都对不上的值；存着的不清掉。页面怎么显示等 Annie 看 preview。 */
+      unmatched?: CclUnmatched[];
+    }
   | { kind: "added"; ccl_row: number }
   | {
       kind: "removed";
       row_id: number;
       /** G300：CCL 去掉的这台车有 staff 写的备注 ⇒ Apply 不删（Annie：备注除非手动删，一律不被 CCL 覆盖）。 */
       kept_for_note?: boolean;
+      /** 后端 32：CCL 去掉的车一律留着（Apply 不删、整张卡标红）。没带（旧后端）= 照旧删。见 lib/ccl-removed.ts。 */
+      kept?: boolean;
+      reason?: string | null;
     };
 
 export interface DispatchPrefill {

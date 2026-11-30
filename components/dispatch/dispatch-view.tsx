@@ -35,6 +35,13 @@ import {
   saveDispatchDay,
   saveDispatchSection,
 } from "@/lib/dispatch-api";
+import {
+  clearCclNotes,
+  clearCclNotesOnEdit,
+  clearOnVehicleChange,
+  keepsRemoved,
+  keepsRemovedRed,
+} from "@/lib/ccl-removed";
 import { fetchManifest, syncManifests } from "@/lib/dispatch-manifest-api";
 import {
   type DriverFollowResult,
@@ -81,6 +88,7 @@ import {
   cloneRow,
   cloneRows,
   countChanges,
+  fieldShown,
   needsShuttlePickup,
   type RailIssue,
   type RelayNoCar,
@@ -1232,7 +1240,8 @@ export function DispatchView() {
   function apply(next: DispatchRow[], opts: { auto?: boolean } = {}) {
     if (!opts.auto) staffEditedRef.current = true;
     lock.markEdited();
-    setRows(next);
+    // CCL 去掉的红卡换了车号 ⇒ 不红（Annie「把车删掉或改其它车」）。
+    setRows(clearCclNotesOnEdit(rows, clearOnVehicleChange(rows, next)));
     setUserEdited(true);
     setActionError(null);
   }
@@ -1616,11 +1625,14 @@ export function DispatchView() {
       const nextRows = latest.rows.map((r) =>
         unitOf(r) !== unit || isAutoWindow(r)
           ? r
-          : untouched
-            ? (savedRows[k++] ?? r)
-            : r.id != null && newId.has(r.id)
-              ? { ...r, id: newId.get(r.id)! }
-              : r,
+          : // 存好了：Apply CCL 留下的「Changed by CCL / not matched」说明去掉（Annie「staff保存后提示就消失」）。
+            clearCclNotes([
+              untouched
+                ? (savedRows[k++] ?? r)
+                : r.id != null && newId.has(r.id)
+                  ? { ...r, id: newId.get(r.id)! }
+                  : r,
+            ])[0],
       );
       const nextBase = [
         ...latest.base.filter((r) => unitOf(r) !== unit),
@@ -1832,7 +1844,7 @@ export function DispatchView() {
     }
   }
 
-  /** 改版的 Apply：只改 CCL 说了算的（司机、导游、车、Bus 字母）；加 / 去掉车。不存。 */
+  /** 改版的 Apply：只改 CCL 说了算的（司机、导游、车；Bus 字母不改）；加 / 去掉车。不存。 */
   function applyRevision() {
     if (!prefill?.changes) return;
     const byId = new Map(
@@ -1842,18 +1854,52 @@ export function DispatchView() {
     const added: DispatchRow[] = [];
     for (const c of prefill.changes) {
       if (c.kind === "removed") {
-        // G300：有备注的车整台留着（司机、车、酒店都不动），要不要删由 staff 自己决定。
-        if (!c.kept_for_note) drop.add(c.row_id);
+        // 后端 32（Annie 2026-11-27「Q1选B，Q2选A，动手」）：CCL 去掉的车一律留着、整张卡标红，staff 删掉或换车号。
+        // 旧后端不带 kept：G300 有备注的车整台留着，其余照旧删。
+        // not_in_ccl（staff 自己加的、CCL 从没有过）：留着、不红。
+        if (keepsRemovedRed(c)) {
+          const r = byId.get(c.row_id);
+          if (r) r.ccl_removed = true;
+        } else if (!keepsRemoved(c)) drop.add(c.row_id);
         continue;
       }
       const n = prefill.rows[c.ccl_row];
       if (c.kind === "added") {
+        // CCL 又把留着的红卡加回来、后端还当 added 发（契约 ③ 是 changed）：不另加一张，红卡变回普通卡，
+        // 司机 / 导游照 CCL；Bus 字母、酒店、备注不动。同一块、同一台车才算。
+        const back = [...byId.values()].find(
+          (r) =>
+            r.ccl_removed &&
+            r.vehicle_id != null &&
+            r.vehicle_id === n.vehicle_id &&
+            secOf(r) === secOf(n),
+        );
+        if (back) {
+          Object.assign(back, {
+            driver_hr_id: n.driver_hr_id,
+            driver_typed_name: n.driver_typed_name,
+            driver_name: null,
+            guide_hr_id: n.guide_hr_id,
+            guide_typed_name: n.guide_typed_name,
+            guide_name: null,
+            ccl: n.ccl,
+            ccl_removed: false,
+          });
+          continue;
+        }
         added.push(cloneRow(n));
         continue;
       }
       const r = byId.get(c.row_id);
       if (!r) continue;
+      // 换掉的格子框下面写「Changed by CCL: was …」，存成功就去掉（Annie「只替换并在下面标注改了什么，staff保存后提示就消失」）。
+      const changed: { field: string; was: string | null }[] = [];
       for (const f of c.fields) {
+        if (f === "driver" || f === "guide" || f === "vehicle") {
+          const was = L ? fieldShown(r, f, L) : null;
+          const now = L ? fieldShown(n, f, L) : null;
+          if (was !== now || !L) changed.push({ field: f, was });
+        }
         if (f === "driver")
           Object.assign(r, {
             driver_hr_id: n.driver_hr_id,
@@ -1867,9 +1913,19 @@ export function DispatchView() {
             guide_name: null,
           });
         else if (f === "vehicle") r.vehicle_id = n.vehicle_id;
-        else if (f === "bus_label") r.bus_label = n.bus_label;
+        // CCL 不改 Bus 字母（Annie 2026-11-27 晚：车号就是派车，字母不算条件；后端 32 aabf8c12 不再发 bus_label）。
+        // 旧后端万一还发，照样不动字母。
       }
       r.ccl = n.ccl;
+      // CCL 写了、但空着或对不上的格子（Annie Q3「用A吧」）：存着的不动，框下面写橙字。
+      // 后端只在 pending 的改版里带 unmatched，GET day 不带 ⇒ 存了 / 重开就没了。
+      const um = (c.unmatched ?? []).filter((u) => !c.fields.includes(u.field));
+      if (um.length) r.ccl_unmatched = um.map((u) => ({ ...u }));
+      else delete r.ccl_unmatched;
+      if (changed.length) r.ccl_changed = changed;
+      else delete r.ccl_changed;
+      // CCL 又把这台车加回来（后端 32 发 changed）：变回普通卡。
+      if (r.ccl_removed) r.ccl_removed = false;
     }
     const next = rows
       .map((r) => (r.id != null && byId.has(r.id) ? byId.get(r.id)! : r))
@@ -3694,10 +3750,24 @@ function HowToUse({
           A yellow bar means CCL posted a change: Apply changes puts it on the
           page.
         </li>
-        <li>
-          Your private notes are never changed by CCL. If CCL drops a vehicle
-          that has a note, the bar shows it as Kept and Apply changes leaves it
-          on the page. Remove it yourself if it is not needed.
+        <li data-howto-ccl-removed>
+          Your private notes are never changed by CCL. When CCL drops a vehicle,
+          Apply changes keeps it on the page in red (&ldquo;CCL removed this
+          car&rdquo;) and Schedule check lists it at the top. Remove it or
+          change it to another vehicle, then Save. Until you do, Send to driver
+          and Send to guide are blocked for this day. Changing only the driver,
+          guide, hotels or bus letter keeps it red.
+        </li>
+        <li data-howto-ccl-unmatched>
+          If CCL writes a name or vehicle that matches nobody, or leaves it
+          empty, what you saved stays. An orange line under the box shows what
+          CCL wrote.
+        </li>
+        <li data-howto-ccl-changed>
+          After Apply changes, CCL changes only the driver, guide or vehicle it
+          lists. Under each one it changed, &ldquo;Changed by CCL: was
+          &hellip;&rdquo; shows what was there before (&ldquo;Filled by
+          CCL&rdquo; if it was empty). These notes go away when you Save.
         </li>
         <li>
           Press Save next to Edit to save that tour &mdash; all its cars are

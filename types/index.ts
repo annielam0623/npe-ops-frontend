@@ -286,6 +286,7 @@ export type {
   DispatchImports,
 } from "./dispatch-imports";
 export type {
+  CclUnmatched,
   DispatchCcl,
   DispatchChange,
   DispatchClosure,

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useViewOnly } from "@/components/ui/view-only";
+import { isCclRemoved } from "@/lib/ccl-removed";
 import { cn } from "@/lib/utils";
 import type { DispatchDay, DispatchPrivateOrder, DispatchRow } from "@/types";
 
@@ -13,6 +14,7 @@ import {
   alsoDriving as alsoBy,
   alsoOnVans as alsoOn,
   canRun,
+  cclUnmatchedKept,
   isDriverGuide,
   isRelay,
   META,
@@ -643,8 +645,43 @@ function Gone({ name, role }: { name: string; role: "driver" | "guide" }) {
   );
 }
 
-/** 框下面那一行：CCL 原来写的是什么；手填的人标 Not in HR。 */
+/**
+ * 框下面：CCL 原文那一行（CclLine），Apply CCL 改版换掉了这一格时再加一行「Changed by CCL: was …」
+ * （Annie「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失」）。琥珀字，同 Gone。存成功就没了。
+ */
 function CclHint({
+  row,
+  field,
+  L,
+}: {
+  row: DispatchRow;
+  field: "driver" | "guide" | "vehicle";
+  L: Lookup;
+}) {
+  const ch = row.ccl_changed?.find((c) => c.field === field);
+  const line = <CclLine row={row} field={field} L={L} />;
+  if (!ch) return line;
+  return (
+    <>
+      {line}
+      <span
+        className="block text-[12.5px] leading-[1.4] font-semibold text-[#8a5a00] [&_b]:font-[650] [&_b]:text-[#8a5a00]"
+        data-ccl-changed={field}
+      >
+        {ch.was ? (
+          <>
+            Changed by CCL: was <b>{ch.was}</b>
+          </>
+        ) : (
+          "Filled by CCL"
+        )}
+      </span>
+    </>
+  );
+}
+
+/** 框下面那一行：CCL 原来写的是什么；手填的人标 Not in HR。 */
+function CclLine({
   row,
   field,
   L,
@@ -661,6 +698,29 @@ function CclHint({
         ? row.guide_typed_name
         : null;
   const nohr = typed ? <Pill tone="bad">Not in HR</Pill> : null;
+  // CCL 改版里这一格空着 / 对不上、存着的留下了（Annie Q3「用A吧」）：橙字，同下面「CCL wrote … - pick …」。
+  const um = cclUnmatchedKept(row, field, L);
+  if (um) {
+    return (
+      <span
+        className="relative pl-[23px] text-[12.5px] leading-[1.4] font-semibold text-[#c2410c] [&_b]:font-[650] [&_b]:text-[#c2410c]"
+        data-ccl={field}
+        data-ccl-unmatched={field}
+      >
+        <WarnIcon />
+        {um.ccl_text ? (
+          <>
+            CCL says <b>{um.ccl_text}</b> — not matched. Kept <b>{um.kept}</b>.
+          </>
+        ) : (
+          <>
+            CCL left the {field} empty — kept <b>{um.kept}</b>.
+          </>
+        )}
+        {nohr ? <> · {nohr}</> : null}
+      </span>
+    );
+  }
   // 旧 `.ccltxt`（灰字，b 深色）/ `.ccltxt.miss`（三角警告 + 橙字）。
   const text = !c
     ? null
@@ -1025,15 +1085,22 @@ export function RelayRow({
     const n = applyField(row, f, v, L);
     if (n) onChange(n);
   };
+  const removed = isCclRemoved(row);
   return (
     <fieldset
       data-idx={idx}
+      data-ccl-removed={removed || undefined}
       disabled={disabled}
       className={cn(
         ROW_RESET,
         "vrow grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)_minmax(0,1.35fr)_150px] items-start gap-[18px] border-b border-[#e5e7eb] py-3.5 last-of-type:border-b-0 max-[860px]:grid-cols-1 max-[860px]:items-stretch max-[860px]:gap-[9px]",
+        removed &&
+          "-mx-[18px] bg-[#fdeceb] px-[18px] shadow-[inset_3px_0_0_#b3261e]",
       )}
     >
+      {removed ? (
+        <CclRemovedStrip onRemove={onRemove} viewOnly={viewOnly} row />
+      ) : null}
       <div className={CELL}>
         <div className="flex min-w-0 items-start gap-3.5">
           <Avatar d={drv} ring={ring} />
@@ -1096,6 +1163,41 @@ export function RelayRow({
         </div>
       )}
     </fieldset>
+  );
+}
+
+/** CCL 去掉的车（后端 32）：卡 / 行顶上的红条「CCL removed this car」+ Remove。颜色同 ERRBAR（legacy-styles.ts）。 */
+function CclRemovedStrip({
+  onRemove,
+  viewOnly,
+  row = false,
+}: {
+  onRemove: () => void;
+  viewOnly: boolean;
+  /** Relay 一行（没有卡框）：不要圆角和底线。 */
+  row?: boolean;
+}) {
+  return (
+    <div
+      data-ccl-removed-strip
+      className={cn(
+        "col-span-full flex flex-wrap items-center gap-2.5 text-[12.5px] font-[650] text-[#b3261e]",
+        row
+          ? "-mb-1.5"
+          : "rounded-t-[10px] border-b border-[rgba(179,38,30,.25)] bg-[#fbdcd9] px-3 py-[7px]",
+      )}
+    >
+      CCL removed this car
+      <button
+        hidden={viewOnly}
+        type="button"
+        data-ccl-removed-remove
+        onClick={onRemove}
+        className="h-[26px] rounded-[7px] border border-[rgba(179,38,30,.35)] bg-paper px-2.5 text-[12px] text-[#b3261e] hover:bg-[#fff5f5]"
+      >
+        Remove
+      </button>
+    </div>
   );
 }
 
@@ -1259,18 +1361,25 @@ export function VanBlock({
       const n = applyField(row, f, v, L);
       if (n) onChange(n);
     };
+  const removed = isCclRemoved(row);
   return (
     <fieldset
       data-idx={idx}
+      data-ccl-removed={removed || undefined}
       disabled={disabled}
       className={cn(
         ROW_RESET,
         // ⚠️ 不能 overflow:hidden：Edit 菜单是绝对定位的弹层（同旧页面）。
         "vrow mt-3 grid grid-cols-[92px_minmax(0,1fr)] items-stretch rounded-[10px] border border-[#dfe3e8] max-[860px]:grid-cols-1",
-        notNeeded !== undefined && "bg-[#fff8db] shadow-[0_0_0_2px_#f5c518]",
+        removed
+          ? "bg-[#fdeceb] shadow-[0_0_0_2px_#b3261e]"
+          : notNeeded !== undefined &&
+              "bg-[#fff8db] shadow-[0_0_0_2px_#f5c518]",
       )}
     >
-      {notNeeded !== undefined ? (
+      {removed ? (
+        <CclRemovedStrip onRemove={onRemove} viewOnly={viewOnly} />
+      ) : notNeeded !== undefined ? (
         <div
           data-not-needed
           className="col-span-full flex flex-wrap items-center gap-2.5 rounded-t-[10px] border-b border-[#f5c518] bg-[#fdf1c4] px-3 py-[7px] text-[12.5px] font-[650] text-[#8a5a00]"
