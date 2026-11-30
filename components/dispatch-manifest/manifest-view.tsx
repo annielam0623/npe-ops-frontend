@@ -231,7 +231,11 @@ const WEST_COLUMNS: Column[] = [
  * 这个版式的列（同后端 `version_columns()`）。排了餐厅的团（`lunch_column`）三个版式都出 Lunch，
  * 放在 Special Requirements 左边（Q19 A、Q26）。
  */
-function columnsFor(version: ManifestVersion, lunch: boolean): Column[] {
+function columnsFor(
+  version: ManifestVersion,
+  lunch: boolean,
+  hidden: readonly string[] = [],
+): Column[] {
   const cols = [
     ...(version === "lankun"
       ? LANKUN_COLUMNS
@@ -245,7 +249,26 @@ function columnsFor(version: ManifestVersion, lunch: boolean): Column[] {
       0,
       { key: "lunch", label: "Lunch" },
     );
-  return cols;
+  // G275 隐藏列（Annie 11-30「隐藏列动手」，H1 C）：屏幕照这个团存的隐藏列去列；锁住的 4 列不管存了什么都出。
+  return cols.filter((c) => !isHiddenColumn(hidden, c.key));
+}
+
+/** G275 H3 A：这 4 列一直出，下拉里灰色「(always shown)」，后端 PUT 收到也 400。 */
+const LOCKED_COLUMNS: { key: ManifestColumnKey; label: string }[] = [
+  { key: "pickup_time", label: "Pick-up Time" },
+  { key: "pickup_location", label: "Pick-up Location" },
+  { key: "last_name", label: "Last Name" },
+  { key: "pax", label: "#" },
+];
+
+/** 这一列存成藏了吗（锁住的列永远不算藏）。键包括 assist / boarding（不在 columnsFor 里，单独判断）。 */
+function isHiddenColumn(hidden: readonly string[], key: string): boolean {
+  return hidden.includes(key) && !LOCKED_COLUMNS.some((c) => c.key === key);
+}
+
+/** 屏幕上照着画的隐藏列：没存的（tour 上已换成暂存值）或库里的。 */
+function hiddenOf(data: ManifestData): string[] {
+  return data.tour.bus_hidden_columns ?? [];
 }
 
 /**
@@ -689,7 +712,9 @@ export function ManifestView() {
     if (next.hiddenColumns !== null) {
       const cols = next.hiddenColumns;
       if (
-        await attempt("Columns", () => saveBusHiddenColumns(params.tour, cols))
+        await attempt("Hide columns", () =>
+          saveBusHiddenColumns(params.tour, cols),
+        )
       )
         next.hiddenColumns = null;
     }
@@ -889,9 +914,10 @@ export function ManifestView() {
         const tour = {
           ...data.tour,
           ...(pending.version ? { manifest_version: pending.version } : {}),
-          // 置顶 113：没存的 Columns 也马上照着画（Lunch 列只有排了餐厅的团才有）。
+          // 置顶 113 / G275：没存的 Hide columns 也马上照着画（Lunch 列只有排了餐厅的团才有）。
           ...(pending.hiddenColumns !== null
             ? {
+                bus_hidden_columns: pending.hiddenColumns,
                 lunch_column:
                   hasLunchVendor(data) &&
                   !pending.hiddenColumns.includes("lunch"),
@@ -1157,6 +1183,8 @@ export function ManifestView() {
                               data.tour.bus_hidden_columns ??
                               []
                             }
+                            version={versionOf(shown)}
+                            assistColumn={!!data.tour.assist_column}
                             noLunchVendor={!hasLunchVendor(data)}
                             readOnly={viewOnly}
                             unsaved={pending.hiddenColumns !== null}
@@ -1754,7 +1782,7 @@ function BusCard({
 }) {
   const phone = usePhoneWidth();
   const version = versionOf(data);
-  const columns = columnsFor(version, !!data.tour.lunch_column);
+  const columns = columnsFor(version, !!data.tour.lunch_column, hiddenOf(data));
   const saved = block.text_size;
   const canEdit = !viewOnly && saved !== undefined;
   const [mode, setMode] = useState<TextMode>("column");
@@ -2180,16 +2208,19 @@ function GuestTable({
   const portrait = fit === "portrait";
   const lettered = data.mode === "lettered" && !portrait;
   const version = versionOf(data);
-  const allColumns = columnsFor(version, !!data.tour.lunch_column);
+  const hidden = hiddenOf(data);
+  const allColumns = columnsFor(version, !!data.tour.lunch_column, hidden);
   const columns = portrait
     ? allColumns.filter((c) => PORTRAIT_KEYS.includes(c.key))
     : allColumns;
   // ✓（司机标的上车）：Lankun（定 5）和 West Rim 不要这一列。
   // ✓ 列（司机标的上车 / No show）：West Rim 没有；Lankun 只在屏幕上有、打印不出（Annie 2026-10-30「5 按推荐动手」：
   // 屏幕上留、打印去掉；打印页和 Excel 是后端出的，照旧没有）。
-  const boarding = version !== "west";
+  // G275 H1 C：Hide columns 勾了 ✓ / ASSIST，屏幕上也不出（Lankun 屏幕的 ✓ 也藏）。
+  const boarding = version !== "west" && !isHiddenColumn(hidden, "boarding");
   const boardingClass = version === "lankun" ? "print:hidden" : "";
-  const assist = !!data.tour.assist_column && !portrait;
+  const assist =
+    !!data.tour.assist_column && !portrait && !isHiddenColumn(hidden, "assist");
   const cols =
     columns.length + (lettered ? 1 : 0) + (assist ? 1 : 0) + (boarding ? 1 : 0);
   // 版式设置（置顶 92）：Column titles 的底色（没设 = 照旧 #e6eaee）。
@@ -3377,9 +3408,9 @@ function LunchNotes({
 const LAYOUT_HOW_TO =
   "⚙ Colours, text & page: choose the colour of each box on the sheet, turn colouring on or off for each box, add or remove ticket colours and colour choices, set the everyday text size, and set the paper, Portrait or Landscape, and margins. Pick All tours, or pick a tour to give it its own colours. Changes show on the sheet right away; press Save to keep them. Reset puts one item back to the paper default, and Reset all to paper puts everything back. Saved settings are used on screen, when you print and in ⬇ Excel, for everyone and every day. The text size card above each bus changes one day's sheet on top of the everyday size.";
 
-/** 置顶 113（Annie「113全选A，动手」）preview 第 2 版原句。 */
+/** G275 H5 A 原文（Annie 11-26「CAAAA」，11-30「隐藏列动手」）。 */
 const COLUMNS_HOW_TO =
-  "Columns: untick a column next to Columns at the top to leave it off this tour's Bus Manifest, then press Save. It is the same for everyone and every day — on screen, when printed and in Excel. The lunch sheet and lunch counts do not change.";
+  "Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. Pick-up Time, Pick-up Location, Last Name and # are always shown. The lunch sheet and lunch counts do not change.";
 
 function HowToUse({ layout, columns }: { layout: boolean; columns: boolean }) {
   return (
@@ -3518,12 +3549,35 @@ function hasLunchVendor(d: ManifestData): boolean {
 }
 
 /**
- * 置顶 113「Columns ▾」：这个团 Bus Manifest 显示哪些列（同 Version 下拉的样子、同一套存法）。
- * 勾上 = 显示；点开一个小框勾列，按 Done 收起；改了框变橙、先放在页面上，按页头 Save 才存。没编辑权只看灰字。
+ * G275 下拉里的列序（Annie 11-26 H3 A / H4 A，preview JGCb9SzskKzcFh9fWXr4pU）：照 General 的列序，锁住的 4 列夹在里面、灰色。
+ * 能勾的键和名字照后端 tour.bus_column_options；后端多给了这里没排的键，接在最后。
+ */
+const HIDE_ORDER: string[] = [
+  "order_number",
+  "pickup_time",
+  "pickup_location",
+  "last_name",
+  "first_name",
+  "phone",
+  "pax",
+  "ticket",
+  "lunch",
+  "notes",
+  "assist",
+  "boarding",
+];
+
+/**
+ * G275「Hide columns ▾」（Annie 11-30「隐藏列动手」= 11-26「CAAAA」）：页头一个下拉，勾 = 藏，Lunch 并在里面。
+ * 按团存，屏幕 / 打印 / Excel 一起不出（H1 C）；锁住 Pick-up Time、Pick-up Location、Last Name、# 灰色「(always shown)」（H3 A）。
+ * 先选后存：勾了先放在页面上（框变橙），按页头蓝色 Save 才存。只列这个团的版式有的列（没 ASSIST 的团不出 ASSIST、West Rim 没有 ✓）。
+ * 手机上下拉不浮出来，在页头里往下展开占整行（不挡表、不左右晃）。没编辑权只看灰字。
  */
 function ColumnsPicker({
   options,
   hidden,
+  version,
+  assistColumn,
   noLunchVendor,
   readOnly,
   unsaved,
@@ -3531,72 +3585,174 @@ function ColumnsPicker({
 }: {
   options: { key: string; label: string }[];
   hidden: string[];
+  version: ManifestVersion;
+  /** 这个团有没有 ASSIST 列（tour.assist_column）。 */
+  assistColumn: boolean;
   noLunchVendor: boolean;
   readOnly: boolean;
   unsaved: boolean;
   onChange: (hidden: string[]) => void;
 }) {
-  const labels = options
-    .filter((o) => hidden.includes(o.key))
-    .map((o) => o.label);
-  const value = labels.length ? `${labels.join(", ")} hidden` : "All";
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(e: MouseEvent) {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const labelOf = new Map(options.map((o) => [o.key, o.label]));
+  const applies = (key: string) =>
+    (key !== "assist" || assistColumn) &&
+    (key !== "boarding" || version !== "west");
+  const items: { key: string; label: string; locked: boolean }[] = [
+    ...HIDE_ORDER.flatMap((key) => {
+      const locked = LOCKED_COLUMNS.find((c) => c.key === key);
+      if (locked) return [{ key, label: locked.label, locked: true }];
+      const label = labelOf.get(key);
+      return label !== undefined && applies(key)
+        ? [{ key, label, locked: false }]
+        : [];
+    }),
+    ...options
+      .filter((o) => !HIDE_ORDER.includes(o.key))
+      .map((o) => ({ key: o.key, label: o.label, locked: false })),
+  ];
+  const summary =
+    options
+      .filter((o) => hidden.includes(o.key))
+      .map((o) => o.label)
+      .join(", ") || "None";
   if (readOnly)
     return (
       <span data-columns-text className="text-[11.5px] text-[#cbd5e1]">
-        Columns: {value}
+        Hide columns: {summary}
       </span>
     );
-  // 置顶 114（Annie「不要二级菜单，不要隐藏」）：不再点开小框，勾选框直接摊在页头；说明放 title 和 How to use。
   return (
-    <div
-      data-columns-inline
-      role="group"
-      aria-label="Columns for this tour"
-      title="Untick a column to leave it off this tour's Bus Manifest — on screen, when printed and in Excel, for everyone, every day. Press Save at the top to keep it."
-      className={cn(
-        "inline-flex h-7 items-center gap-2 rounded-[8px] border px-2.5 text-[11.5px] text-[#cbd5e1]",
-        unsaved ? "border-[#f59e0b]" : "border-white/[.18]",
-      )}
+    <span
+      ref={wrapRef}
+      data-columns-picker
+      className="relative inline-block max-sm:basis-full"
     >
-      Columns:
-      {options.map((o) => {
-        const noVendor = o.key === "lunch" && noLunchVendor;
-        return (
-          <label
-            key={o.key}
-            className="inline-flex cursor-pointer items-center gap-1 font-semibold text-white"
-            title={
-              noVendor
-                ? "No lunch vendor for this tour, so there is no Lunch column."
-                : undefined
-            }
+      <button
+        type="button"
+        data-columns-button
+        data-phone-keep
+        aria-expanded={open}
+        aria-haspopup="true"
+        title="Tick a column to leave it off this tour's Bus Manifest — on screen, when printed and in Excel, for everyone, every day. Press Save at the top to keep it."
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "inline-flex h-7 max-w-full cursor-pointer items-center gap-1 rounded-[8px] border bg-transparent px-2.5 text-[11.5px] text-[#cbd5e1] max-sm:w-full",
+          unsaved ? "border-[#f59e0b]" : "border-white/[.18]",
+        )}
+      >
+        Hide columns:
+        <b data-columns-summary className="truncate font-semibold text-white">
+          {summary}
+        </b>
+        <span aria-hidden>▾</span>
+        {unsaved ? (
+          <span
+            data-columns-unsaved
+            className="pl-1 text-[10.5px] font-bold text-[#fcd34d]"
           >
-            <input
-              type="checkbox"
-              data-columns-option={o.key}
-              data-phone-keep
-              checked={!hidden.includes(o.key)}
-              onChange={(e) =>
-                onChange(
-                  e.target.checked
-                    ? hidden.filter((k) => k !== o.key)
-                    : [...hidden, o.key],
-                )
-              }
-              className="h-3.5 w-3.5"
-            />
-            {o.label}
-            {noVendor ? (
-              <span
-                data-columns-no-vendor
-                className="font-normal text-[#94a3b8]"
+            Unsaved
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div
+          data-columns-menu
+          role="group"
+          aria-label="Hide columns for this tour"
+          className="absolute top-8 left-0 z-[60] w-[270px] rounded-[8px] border border-white/[.22] bg-[#0f1b2b] px-2.5 py-2 text-left shadow-[0_8px_24px_rgba(0,0,0,.45)] max-sm:static max-sm:mt-1.5 max-sm:w-auto"
+        >
+          <div className="mb-1 text-[11px] text-[#94a3b8]">
+            Tick a column to leave it off this tour&rsquo;s Bus Manifest.
+          </div>
+          {items.map((it) => {
+            if (it.locked)
+              return (
+                <label
+                  key={it.key}
+                  data-columns-locked={it.key}
+                  className="flex cursor-not-allowed items-center gap-[7px] py-[3px] text-[12px] text-[#64748b]"
+                >
+                  <input
+                    type="checkbox"
+                    disabled
+                    checked={false}
+                    readOnly
+                    className="h-3.5 w-3.5"
+                  />
+                  {it.label}
+                  <span className="text-[11px] text-[#94a3b8]">
+                    (always shown)
+                  </span>
+                </label>
+              );
+            const noVendor = it.key === "lunch" && noLunchVendor;
+            return (
+              <label
+                key={it.key}
+                className="flex cursor-pointer items-center gap-[7px] py-[3px] text-[12px] font-semibold text-white"
+                title={
+                  noVendor
+                    ? "No lunch vendor for this tour, so there is no Lunch column."
+                    : undefined
+                }
               >
-                (no lunch vendor)
-              </span>
-            ) : null}
-          </label>
-        );
-      })}
-    </div>
+                <input
+                  type="checkbox"
+                  data-columns-option={it.key}
+                  data-phone-keep
+                  checked={hidden.includes(it.key)}
+                  onChange={(e) =>
+                    onChange(
+                      e.target.checked
+                        ? [...hidden, it.key]
+                        : hidden.filter((k) => k !== it.key),
+                    )
+                  }
+                  className="h-3.5 w-3.5"
+                />
+                {it.label}
+                {noVendor ? (
+                  <span
+                    data-columns-no-vendor
+                    className="text-[11px] font-normal text-[#94a3b8]"
+                  >
+                    (no lunch vendor)
+                  </span>
+                ) : null}
+              </label>
+            );
+          })}
+          <div className="mt-1.5 flex justify-end">
+            <button
+              type="button"
+              data-columns-done
+              data-phone-keep
+              onClick={() => setOpen(false)}
+              className="h-6 cursor-pointer rounded-[6px] border border-[#cbd5e1] bg-paper px-2.5 text-[11px] font-bold text-[#0f172a]"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </span>
   );
 }

@@ -252,7 +252,7 @@ export function pendingSummary(
   savedVersion: ManifestVersion,
 ): string[] {
   const out: string[] = [];
-  if (p.hiddenColumns !== null) out.push("columns");
+  if (p.hiddenColumns !== null) out.push("hidden columns");
   if (p.version)
     out.push(
       `version ${versionLabel(savedVersion)} → ${versionLabel(p.version)}`,
