@@ -29,7 +29,7 @@ const DRIVER_ONLY = "driver_only";
 
 /** 每种页一直在、不能关的（照 preview v3 / Annie Q3 A）；只在后端 items 没带 locked 项时用。 */
 const ALWAYS: Record<string, string[]> = {
-  guide: ["Pax", "Relay ✓ On board / ✗ No show"],
+  guide: ["Pax", "Relay ✓ / ✗"],
   driver_guide: ["Pax", "Unread guest text"],
 };
 
