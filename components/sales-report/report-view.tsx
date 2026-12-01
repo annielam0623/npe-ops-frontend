@@ -588,7 +588,8 @@ export function ReportView() {
         title="How to use — Sales Report"
         items={[
           "Pick a view. By product: Bus Tour by line (the same lines as 7 Days Forecast), then each section and the shuttle rows, then the agents. Tickets by supplier, then agents. CHD, then agents. By agent: each agent, then what it sold, split the same way.",
-          "Count: pick Orders, Pax, $ Amount, or All three. $ Amount only counts confirmed bookings. Orders and Pax include pending ones but not cancelled ones.",
+          // G401（后端 454c864e，12-01）：三项都只算 confirmed，同 Main Manifest。
+          "Count: pick Orders, Pax, $ Amount, or All three. All three count confirmed bookings only, the same as Main Manifest. Pending, on hold and cancelled bookings are not counted.",
           "All three: choose 3 rows per line, 3 columns per period, or Totals only. On a phone the page opens on $ Amount; switch to All three any time.",
           "Period: Day (one column per day of the month), Week (W1–W5), Month, Quarter, Half-year (H1 and H2), Year (the last 1–10 years), or Custom. For Custom, pick a Start date and End date, choose Columns (One Total column, By day, By week, By month, By quarter, By half-year or By year), then click Show. At most 120 columns.",
           "Numbers follow the Main Manifest split: shuttles count under their Bus Tour line, and Roundtrip shuttles have their own row. CHD is the admin fee part (Main Manifest's Admin fee tab); fees with no tour date count on the order date.",

@@ -21,10 +21,10 @@ export const METRIC_LABEL: Record<SalesMetric, string> = {
   pax: "Pax",
   amount: "$ Amount",
 };
-/** 指标名旁的口径小标记。 */
+/** 指标名旁的口径小标记（G401 12-01 起三项都只算 confirmed）。 */
 const METRIC_MARK: Record<SalesMetric, string> = {
-  orders: "incl. pending",
-  pax: "incl. pending",
+  orders: "confirmed",
+  pax: "confirmed",
   amount: "confirmed",
 };
 const METRIC_DOT: Record<SalesMetric, string> = {

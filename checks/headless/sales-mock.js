@@ -8,7 +8,7 @@ const log = [];
 if (process.env.MOCK_CTL) Object.assign(ctl, JSON.parse(process.env.MOCK_CTL));
 
 // ── 最底层的事实：哪家代理商、哪部分、哪条线 / 供应商、哪一节，每期 o×(第几期) 单，每单 2 人，单价 price ──
-// pending：只有 pending 的单（$ 是 0，Orders / Pax 有数）→ 照样列出。o = 0 的行三项全 0 → 页面不画。
+// pending：只有 pending 的单。G401（12-01）起三项都只算 confirmed ⇒ 后端不再给这种行（live() 去掉）。o = 0 的行三项全 0 → 页面不画。
 const F = (agent, part, block, row, kind, o, price, pending = false) => ({ agent, part, block, row, kind, o, price, pending });
 const FACTS = [
   F("GetYourGuide", "bus", "Antelope Canyon", "UPPER", "tour", 3, 79),
@@ -106,8 +106,8 @@ function agg(facts, metric, periods) {
   return { total: sumVals(data), data };
 }
 const uniq = (list) => [...new Set(list)];
-// 契约：只给有单（含 pending）的行；leakZero 时连三项全 0 的也给。
-const live = () => (ctl.zero ? [] : FACTS.filter((f) => ctl.leakZero || f.o > 0));
+// 契约：只给有 confirmed 单的行（G401 起只有 pending 的行不给）；leakZero 时连三项全 0 的也给。
+const live = () => (ctl.zero ? [] : FACTS.filter((f) => ctl.leakZero || (f.o > 0 && !f.pending)));
 const byBlock = (a, b) => BLOCK_ORDER.indexOf(a) - BLOCK_ORDER.indexOf(b);
 const byPart = (a, b) => PART_ORDER.indexOf(a) - PART_ORDER.indexOf(b);
 const node = (level, key, label, cells, children = [], extra = {}) => ({ level, key, label, ...cells, data: cells.data, ...extra, children });
@@ -182,7 +182,8 @@ http.createServer(async (req, res) => {
     if (ctl.bad400) return send(res, 400, { detail: ctl.bad400 });
     let periods;
     try { periods = periodsFor(q); } catch (e) { return send(res, 400, { detail: String(e.message) }); }
-    const basis = metric === "amount" ? "Confirmed bookings only" : "Every booking that is not cancelled (includes pending)";
+    // G401 后端原文（454c864e）。
+    const basis = metric === "amount" ? "Confirmed bookings only" : metric === "orders" ? "Confirmed bookings only (same as Main Manifest)" : 'Confirmed bookings only (same as Main Manifest). Guests are counted the way the Manifest counts them (a Private "Group of M" ticket counts as M guests)';
     const unit = metric === "amount" ? "USD" : metric === "pax" ? "guests" : "orders";
     const view = p.endsWith("/by-agent") ? "agent" : "product";
     const tree = view === "agent" ? agentTree(metric, periods) : productTree(metric, periods);

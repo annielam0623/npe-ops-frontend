@@ -191,10 +191,10 @@ async function run() {
   const heads = await evaluate("return $heads();");
   check("表头：Part › Line / Supplier › Section › Agent | Count | W1…W5 | Total", JSON.stringify(heads[0]) === JSON.stringify(["Part › Line / Supplier › Section › Agent", "Count", "W1", "W2", "W3", "W4", "W5", "Total"]), JSON.stringify(heads));
   check("四部分照后端顺序 Bus Tour / Tickets / Admin fee（名字 CHD）/ Not on Main Manifest", JSON.stringify(await evaluate("return $nodes(0);")) === JSON.stringify(["Bus Tour", "Tickets - SelfDrive", "CHD", "Not on Main Manifest"]), JSON.stringify(await evaluate("return $nodes(0);")));
-  check("S2 A：各部分打开到线 / 供应商，照后端顺序（同 7 Days）；节和代理商收起", JSON.stringify(await evaluate("return $nodes(1);")) === JSON.stringify(["Antelope Canyon", "West Rim", "Multi-day", "KensTours", "HoganHiking", "CHD", "Gift Vouchers"]) && (await evaluate("return $nodes(2).length === 0;")), JSON.stringify(await evaluate("return $nodes();")));
+  check("S2 A：各部分打开到线 / 供应商，照后端顺序（同 7 Days）；节和代理商收起", JSON.stringify(await evaluate("return $nodes(1);")) === JSON.stringify(["Antelope Canyon", "West Rim", "KensTours", "HoganHiking", "CHD", "Gift Vouchers"]) && (await evaluate("return $nodes(2).length === 0;")), JSON.stringify(await evaluate("return $nodes();")));
   check("后端不给的三项全 0 的线（Old Line）不出现", await evaluate("return !$nodes().includes('Old Line');"));
   check("只显示名字：没有产品码，也没有「For checking against the old report」对账行（S6 A）", await evaluate("const t = document.querySelector('table').textContent; return !/[A-Z]{3}\\d{3}/.test(t) && !t.includes('For checking against the old report') && !t.includes('not in Products');"));
-  check("表头附近写着口径：Orders / Pax 含 pending，$ 只算 confirmed（USD）、Range", await evaluate("const t = document.querySelector('[data-basis]').textContent; return t.includes('Orders / Pax: Every booking that is not cancelled (includes pending)') && t.includes('$ Amount: Confirmed bookings only (USD)') && t.includes('Range: 2026-10-01 → 2026-10-31');"));
+  check("表头附近写着口径（G401 后端原文）：Orders / Pax 只算 confirmed、同 Main Manifest，$ 只算 confirmed（USD）、Range", await evaluate("const t = document.querySelector('[data-basis]').textContent; return t.includes('Orders / Pax: Confirmed bookings only (same as Main Manifest)') && !t.includes('pending') && t.includes('$ Amount: Confirmed bookings only (USD)') && t.includes('Range: 2026-10-01 → 2026-10-31');"));
   check("按钮里没有蓝色（只有 Custom 的 Show 是提交键，现在不在）", await evaluate("return [...document.querySelectorAll('main button')].every((b) => getComputedStyle(b).backgroundColor !== 'rgb(59, 130, 246)');"));
 
   // ── 展开到节、代理商；数字 ──
@@ -213,12 +213,12 @@ async function run() {
   await evaluate(SEL);
   check("West Rim：BUS TOUR、Roundtrip shuttle 一行；三项全 0 的 SUNSET 不画", (await evaluate(`return $keys().filter((k) => k.startsWith(${JSON.stringify(K.wr + "/")}) && k.split('/').length === 3).map((k) => k.split('/')[2]);`)).join() === "BUS TOUR,Roundtrip shuttle");
   check("Roundtrip shuttle：$ 第一周 $98.13", (await evaluate(`return $vals(${JSON.stringify(K.rt)}, 'amount')[0];`)) === "$98.13");
-  check("只有 pending 的 Multi-day：照样列出，Orders 1、$ $0.00 淡灰", (await evaluate(`return $vals(${JSON.stringify(K.md)}, 'orders')[0];`)) === "1" && (await evaluate(`return $vals(${JSON.stringify(K.md)}, 'amount')[0];`)) === "$0.00" && (await evaluate(`const td = $trs(${JSON.stringify(K.md)}).flatMap((tr) => [...tr.querySelectorAll('td[data-metric=amount]')])[0]; return !!td.querySelector('span');`)));
+  check("G401：只有 pending 的 Multi-day 后端不再给 ⇒ 不出这一行", (await evaluate(`return $trs(${JSON.stringify(K.md)}).length;`)) === 0);
   await evaluate(`$toggle(${JSON.stringify(K.kens)}); $toggle(${JSON.stringify(K.chd)});`);
   await sleep(150);
   check("Tickets 供应商 KensTours 直接是代理商（没有节）：Viator、Headout", (await evaluate(`return $keys().filter((k) => k.startsWith(${JSON.stringify(K.kens + "/")})).map((k) => k.split('/')[2]);`)).join() === "Viator,Headout");
   check("Admin fee › CHD 下面是代理商：Direct（$ 多）在 NPE.com 前", (await evaluate(`return $keys().filter((k) => k.startsWith(${JSON.stringify(K.chd + "/")})).map((k) => k.split('/')[2]);`)).join() === "Direct,NPE.com");
-  check("Grand total：Orders 第一周 29（后端去重），Pax 66", (await evaluate("return $gvals('orders')[0];")) === "29" && (await evaluate("return $gvals('pax')[0];")) === "66");
+  check("Grand total：Orders 第一周 28（后端去重；G401 不含只 pending 的单），Pax 64", (await evaluate("return $gvals('orders')[0];")) === "28" && (await evaluate("return $gvals('pax')[0];")) === "64", JSON.stringify([await evaluate("return $gvals('orders')[0];"), await evaluate("return $gvals('pax')[0];")]));
   await evaluate(`$toggle(${JSON.stringify(K.bus)});`);
   await sleep(150);
   check("收起 Bus Tour：下面的线都不见了，Tickets 照旧", await evaluate("return !$keys().some((k) => k.startsWith('bus/')) && $keys().includes('tickets/g:20');"));
@@ -273,7 +273,7 @@ async function run() {
   let csv = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "");
   let lines = csv.split("\r\n");
   check("Export CSV：文件名 sales-report_by-product_2026-10-01_2026-10-31_all-three.csv", (await evaluate("return window.__download;")) === "sales-report_by-product_2026-10-01_2026-10-31_all-three.csv", String(await evaluate("return window.__download;")));
-  check("导出表头：Row type, Part, Line / Supplier, Section, Agent，每期三列", lines[0].startsWith("Row type,Part,Line / Supplier,Section,Agent,W1 Orders (incl. pending),W1 Pax (incl. pending),") && lines[0].includes("W1 $ Amount (USD, confirmed)"), lines[0]);
+  check("导出表头：Row type, Part, Line / Supplier, Section, Agent，每期三列", lines[0].startsWith("Row type,Part,Line / Supplier,Section,Agent,W1 Orders (confirmed),W1 Pax (confirmed),") && lines[0].includes("W1 $ Amount (USD, confirmed)"), lines[0]);
   const gygLine = lines.find((l) => l.startsWith("Agent,Bus Tour,Antelope Canyon,UPPER,GetYourGuide,"));
   check("导出代理商行：各层名字分列、$ 是纯数字（474.13）", !!gygLine && gygLine.startsWith("Agent,Bus Tour,Antelope Canyon,UPPER,GetYourGuide,3,6,474.13,"), gygLine);
   check("导出：Tickets 代理商行 Section 空着；收起的行也导出；没有 Old Line；最后一行 Grand total", lines.some((l) => l.startsWith("Agent,Tickets - SelfDrive,KensTours,,Viator,")) && !csv.includes("Old Line") && lines[lines.length - 1].startsWith("Grand total,"));
@@ -294,7 +294,7 @@ async function run() {
   check("点开 Direct：Bus Tour / Tickets / CHD 三部分", JSON.stringify(await evaluate("return $nodes(1);")) === JSON.stringify(["Bus Tour", "Tickets - SelfDrive", "CHD"]));
   await evaluate("$toggle('Direct/bus');");
   await sleep(150);
-  check("Direct › Bus Tour：线 Antelope Canyon、Multi-day（只 pending 的也列）", JSON.stringify(await evaluate("return $nodes(2);")) === JSON.stringify(["Antelope Canyon", "Multi-day"]));
+  check("Direct › Bus Tour：线只有 Antelope Canyon（G401：只 pending 的 Multi-day 不再列）", JSON.stringify(await evaluate("return $nodes(2);")) === JSON.stringify(["Antelope Canyon"]));
   await evaluate("$toggle('Direct/bus/g:3');");
   await sleep(150);
   check("Direct › Bus Tour › Antelope Canyon：节 LOWER（最底层，没有 ▸）", JSON.stringify(await evaluate("return $nodes(3);")) === JSON.stringify(["LOWER"]) && (await evaluate("return !$trs('Direct/bus/g:3/LOWER')[0].querySelector('button[aria-expanded]');")));
@@ -432,7 +432,7 @@ async function run() {
   await ctl({ zero: false });
 
   // ── How to use ──
-  check("How to use 折叠着，讲了两个视角、Count、周期和 Custom 的 Columns、三项全 0 才藏、Orders 每行只算一次、CHD 和 Not on Main Manifest", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Sales Report')); const t = d.textContent; return !!d && !d.open && t.includes('By agent') && t.includes('Half-year') && t.includes('all 0') && t.includes('Do not add them up by hand') && t.includes('Not on Main Manifest: bookings for products') && t.includes('By half-year') && t.includes('counted once per row') && t.includes('CHD is the admin fee part');"));
+  check("How to use 折叠着，讲了两个视角、Count、周期和 Custom 的 Columns、三项全 0 才藏、Orders 每行只算一次、CHD 和 Not on Main Manifest；G401 三项只算 confirmed 那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Sales Report')); const t = d.textContent; return !!d && !d.open && t.includes('By agent') && t.includes('Half-year') && t.includes('all 0') && t.includes('Do not add them up by hand') && t.includes('Not on Main Manifest: bookings for products') && t.includes('By half-year') && t.includes('counted once per row') && t.includes('CHD is the admin fee part') && t.includes('All three count confirmed bookings only, the same as Main Manifest. Pending, on hold and cancelled bookings are not counted.') && !t.includes('include pending');"));
 
   // ── 手机 390px（S7 A：默认 $ Amount） ──
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
