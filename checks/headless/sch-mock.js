@@ -505,6 +505,9 @@ http
     // 只看勾（2026-11-01）：没设 tick 时按角色标准回（同后端开关关着、标准内全勾）。
     if (p === "/api/me/permissions") return send(res, 200, permsBody(ctl.role));
     if (p === "/api/me") return send(res, 200, meFor(ctl.role));
+    // G398（g398-staff-test.js）：ctl.myWeeks = [...] ⇒ GET /api/schedule/my-weeks 原样回 {weeks}；没设 = 404（后端还没有，页面照旧一周一周看）。
+    if (p === "/api/schedule/my-weeks" && req.method === "GET")
+      return ctl.myWeeks ? send(res, 200, { weeks: ctl.myWeeks }) : send(res, 404, { detail: "Not Found" });
 
     // ── 排班按周编辑占用（Annie 2026-10-19「动手改才提示」；后端排班还没有这组接口，形状照 Dispatch 的 edit-lock）──
     // ctl.lockMode：""（默认）= 接口没上线(404)；"ok" = 占得到；"busy" = 别人在改(409，detail 写谁)。

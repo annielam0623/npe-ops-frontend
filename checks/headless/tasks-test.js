@@ -377,6 +377,28 @@ async function run() {
   check("G297 pickup_missing：标签 Pickup location missing 红字、左边 3px 红边、Open order → 去 /orders/CHDZZ8J8VYD?tour_date=2026-11-13、有 Got it", !!pm && pm.urgent === "true" && /pickup location missing/i.test(pm.kind) && pm.kindColor === "rgb(248, 113, 113)" && pm.left === "3px rgb(248, 113, 113)" && pm.href === "/orders/CHDZZ8J8VYD?tour_date=2026-11-13" && pm.gotIt, JSON.stringify(pm));
   check("G297：title / body 当纯文本显示（body 里的 <b>x</b> 原样显示成文字，不变粗体）", await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('CHDZZ8J8VYD')); return li.textContent.includes('Pickup location missing: CHDZZ8J8VYD') && li.textContent.includes('click Send tour confirmation.<b>x</b>') && !li.querySelector('b');`));
   check("G297：别的 Notice 标签照旧黄字、没有红边", await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('Accident logged')); return !!li && !li.dataset.noticeUrgent && getComputedStyle(li.querySelector('p')).color === 'rgb(251, 191, 36)';`));
+
+  // ── G398：给排班的人的两种提醒（后端 f085f208）：标签有名字，链接 Open the schedule → 去 HR › Schedule 总览，title + body 照后端 ──
+  await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, g398Notices: true });
+  await goto(`${APP}/dashboard`);
+  await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('ZZ Publish next week')`);
+  await helpers();
+  await evaluate(`const b = [...${NOTICE}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Show all'); if (b) b.click();`);
+  await sleep(150);
+  const g398n = await evaluate(`const one = (k) => { const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes(k)); if (!li) return null; const a = li.querySelector('a'); return { kind: li.querySelector('p')?.textContent.trim(), text: li.textContent, link: a?.textContent.trim(), href: a?.getAttribute('href'), urgent: li.dataset.noticeUrgent ?? null }; };
+    return { empty: one('ZZ Empty week'), pub: one('ZZ Publish next week') };`);
+  check(
+    "G398 schedule_empty_week / schedule_publish_reminder：标签 Empty schedule week / Publish next week，正文照后端，链接 Open the schedule → 去 /settings/hr?tab=schedule，不是红色",
+    !!g398n.empty && !!g398n.pub &&
+      /Empty schedule week/.test(g398n.empty.kind) && g398n.empty.text.includes("Week 4 has no one on it yet.") && g398n.empty.link === "Open the schedule →" && g398n.empty.href === "/settings/hr?tab=schedule" && !g398n.empty.urgent &&
+      /Publish next week/.test(g398n.pub.kind) && g398n.pub.text.includes("2 shift change requests waiting, 1 gap.") && g398n.pub.link === "Open the schedule →" && g398n.pub.href === "/settings/hr?tab=schedule",
+    JSON.stringify(g398n),
+  );
+  await evaluate("document.querySelector('[data-check-history]').click();");
+  await waitFor("document.querySelector('[data-notice-history] [data-history-item=\"91\"]')", 8000);
+  check("G398 Notice history 里也一样：Open the schedule → 去总览", await evaluate("const li = document.querySelector('[data-notice-history] [data-history-item=\"91\"]'); const a = li?.querySelector('a'); return !!a && a.textContent.trim() === 'Open the schedule →' && a.getAttribute('href') === '/settings/hr?tab=schedule' && li.textContent.includes('Empty schedule week');"), await evaluate("return document.querySelector('[data-notice-history] [data-history-item=\"91\"]')?.textContent ?? 'none';"));
+  await evaluate("document.querySelector('[data-notice-history]').closest('[role=dialog]').querySelector('[aria-label=Close]').click();");
+  await sleep(200);
   if (process.env.SHOT_DIR) { const fsx = require("fs"), px = require("path"); fsx.mkdirSync(process.env.SHOT_DIR, { recursive: true }); for (const [w, h, mobile, name] of [[1440, 900, false, "notice-desk"], [390, 844, true, "notice-phone"]]) { await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile }); await sleep(600); await evaluate(`${NOTICE}.scrollIntoView({ block: 'start' }); window.scrollBy(0, -20);`); await sleep(300); const r = await cdp("Page.captureScreenshot", { format: "png" }); fsx.writeFileSync(px.join(process.env.SHOT_DIR, name + ".png"), Buffer.from(r.data, "base64")); } await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false }); await goto(`${APP}/dashboard?theme=night`); await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('CHDZZ8J8VYD')`); await sleep(600); await evaluate(`${NOTICE}.scrollIntoView({ block: 'start' }); window.scrollBy(0, -20);`); await sleep(300); const r2 = await cdp("Page.captureScreenshot", { format: "png" }); fsx.writeFileSync(px.join(process.env.SHOT_DIR, "notice-night.png"), Buffer.from(r2.data, "base64")); await goto(`${APP}/dashboard?theme=day`); await cdp("Emulation.clearDeviceMetricsOverride"); }
 
   // ── ★ Note @（Annie 2026-11-21 动手；后端合同 v1 第 4 点；灰字 5e 同日：ref 有哪段写哪段，都没有不出）──

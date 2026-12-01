@@ -431,6 +431,7 @@ http
         nextId = Math.max(...tasks.map((t) => t.id)) + 1;
         ctl.g202 = false; // 每次 reset 回到「后端 G202 没上线」，要测的套自己带 g202: true
         ctl.mentionNotices = false; // ★ Note @：要测的那段自己带 mentionNotices: true
+        ctl.g398Notices = false; // G398：要测的那段自己带 g398Notices: true
         delete b.reset;
       }
       // edge：加几条边界任务（AM / PM 分界 12:00 洛杉矶、每小时重复、没有截止时间），测 AM / PM 两张卡和 Anytime 条。
@@ -591,6 +592,16 @@ http
       // directMsg：同事昨天发来的站内消息（type message，没读就一直在 Notice，不只今天的）。
       let items = ctl.directMsg ? [...base, ...directMsgNotices.filter((n) => !n.is_read)] : base;
       // G297：ctl.pickupNotice ⇒ 最前面一条「酒店空着、团确认没发」（category pickup_missing，href 到订单页带 tour_date）。
+      // G398（后端 f085f208）：ctl.g398Notices ⇒ 周二空周提醒 + 周五 Publish 提醒（link 都是 /schedule?week=）。
+      if (ctl.g398Notices) {
+        const at = new Date(Date.now() - 90 * 1000).toISOString();
+        const base = { is_read: false, read_at: null, actions: [], created_at: at, ref: { kind: "week", week_start: "2026-12-20" }, link: "/schedule?week=2026-12-20" };
+        items = [
+          { ...base, id: 91, type: "schedule_empty_week", title: "ZZ Empty week: Dec 20 – Dec 26", body: "Week 4 has no one on it yet. Open the schedule to fill it." },
+          { ...base, id: 92, type: "schedule_publish_reminder", title: "ZZ Publish next week: Dec 6 – Dec 12", body: "2 shift change requests waiting, 1 gap." },
+          ...items,
+        ];
+      }
       if (ctl.pickupNotice) items = [{ id: 97, type: "pickup_missing", title: "Pickup location missing: CHDZZ8J8VYD", body: "The tour confirmation for CHDZZ8J8VYD (Fri Nov 13, 2026) was not sent: the pickup location is empty in Rezdy. Add the pickup location to the order in Rezdy, click Refresh from Rezdy on the order, then click Send tour confirmation.<b>x</b>", created_at: new Date(Date.now() - 120 * 1000).toISOString(), is_read: false, read_at: null, ref: null, link: "/orders/CHDZZ8J8VYD?tour_date=2026-11-13" }, ...items];
       // ★ Note @（后端合同 v1 第 4 点 + 5e 2026-11-21：ref 加 guest_name / tour_date / source）：ctl.mentionNotices ⇒ 三条 mention。
       if (ctl.mentionNotices) {
