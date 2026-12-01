@@ -3,6 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
+  AUTO_FIT_MAX_HI,
+  AUTO_FIT_MIN_HI,
+  AUTO_FIT_MIN_LO,
+  AUTO_FIT_STEP,
+  type AutoFitRange,
+  ptText,
+  setAutoFit,
   effectiveMargin,
   effectivePalette,
   effectivePaper,
@@ -717,6 +724,81 @@ export function TabBar<T extends string>({
           {t.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * 打印自动适配（Annie 12-01「要，今天一起做完」，前端表 F3 A / F5 A，62 契约草案）：客人字号由系统按每台车算，
+ * 这里只设上下限「Min guest text (pt)」「Max guest text (pt)」，步长 0.5；只有 Super Admin 能改，别人灰着只看。
+ * 先选后存：改了只放在弹窗暂存，按 Save 才存（同这个弹窗的其他项）。
+ */
+export function AutoFitRows({
+  settings,
+  defaults,
+  canEdit,
+  onChange,
+}: {
+  settings: PrintLayoutSettings;
+  defaults: AutoFitRange;
+  /** Super Admin 且能改 Dispatch。 */
+  canEdit: boolean;
+  onChange: (next: PrintLayoutSettings) => void;
+}) {
+  const cur = settings.auto_fit ?? defaults;
+  const own = !!settings.auto_fit;
+  const row = (key: "min_pt" | "max_pt", label: string, lo: number, hi: number) => (
+    <PageRow label={label} changed={own && cur[key] !== defaults[key]}>
+      <span className={SEG} data-layout-auto-fit={key}>
+        <button
+          type="button"
+          aria-label={`${label} smaller`}
+          disabled={!canEdit || cur[key] <= lo}
+          onClick={() => onChange(setAutoFit(settings, defaults, { ...cur, [key]: cur[key] - AUTO_FIT_STEP }))}
+          className={SEG_BTN}
+        >
+          −
+        </button>
+        <span
+          data-layout-auto-fit-pt
+          className="inline-block min-w-[64px] border-r border-[#9aa] bg-white px-2 py-1 text-center text-[12px] font-bold tabular-nums"
+        >
+          {ptText(cur[key])} pt
+        </span>
+        <button
+          type="button"
+          aria-label={`${label} bigger`}
+          disabled={!canEdit || cur[key] >= hi}
+          onClick={() => onChange(setAutoFit(settings, defaults, { ...cur, [key]: cur[key] + AUTO_FIT_STEP }))}
+          className={SEG_BTN}
+        >
+          +
+        </button>
+      </span>
+    </PageRow>
+  );
+  return (
+    <div data-layout-auto-fit className="mb-3 flex flex-col">
+      <span className="mb-1 text-[12.5px] font-bold">Guest text on the printout and in Excel</span>
+      {row("min_pt", "Min guest text (pt)", AUTO_FIT_MIN_LO, Math.min(AUTO_FIT_MIN_HI, cur.max_pt))}
+      {row("max_pt", "Max guest text (pt)", cur.min_pt, AUTO_FIT_MAX_HI)}
+      <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[12px] text-[#64748b]">
+        <span>
+          Each bus gets the biggest guest text that fits on one page, up to Max. If it still does not fit at Min, it goes
+          onto more pages.
+          {canEdit ? "" : " Only a Super Admin can change Min and Max."}
+        </span>
+        {own && canEdit ? (
+          <button
+            type="button"
+            className={LINK_BTN}
+            data-layout-auto-fit-reset
+            onClick={() => onChange(setAutoFit(settings, defaults, null))}
+          >
+            Reset
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -279,6 +279,7 @@ export type {
   ManifestTextLayer,
   ManifestTextSize,
   ManifestTextSizeChange,
+  ManifestAutoFit,
   ManifestTotals,
   ManifestVersion,
   ManifestView,

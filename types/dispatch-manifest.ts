@@ -346,6 +346,17 @@ export interface ManifestBlock {
   text_size?: ManifestTextSize;
   /** G197：最近 5 条改动（新的在前）。 */
   text_size_history?: ManifestTextSizeChange[];
+  /**
+   * 打印自动适配（Annie 12-01「要，今天一起做完」，preview T7CHqsFu8ehaWHUS1bNjah v4 / 前端表 F3–F7）：后端给这台车打印 / Excel
+   * 算好的客人字号（pt，步长 0.5）和页数。自己的车才有，Farm out 卡没有；没带 = 后端还没上线（照旧，不出 Auto fit 那一行）。
+   */
+  auto_fit?: ManifestAutoFit | null;
+}
+
+export interface ManifestAutoFit {
+  guest_pt: number;
+  pages: number;
+  one_page: boolean;
 }
 
 export interface ManifestView {

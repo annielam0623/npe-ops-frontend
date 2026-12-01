@@ -118,6 +118,7 @@ async function main() {
     await runLayout();
     await runHotelColour();
     await runLayoutText();
+    await runAutoFit();
     await runColumns();
     await runViewOnly();
     await runPhoneFit();
@@ -1356,6 +1357,100 @@ async function runLayoutText() {
   const hotelCell = "[...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] tbody td')].find((td) => td.textContent.trim() === 'Excalibur' || td.textContent.trim() === 'MGM Grand')";
   check("Text：当天 Aa（整列 +3）叠在每天的起点（+2）上 ⇒ 16.5 + 2 + 3 = 21.5px；别的列 18.5px", await evaluate(`return ${fs(hotelCell)} === '21.5px' && ${fs(nameCell)} === '18.5px';`), await evaluate(`return ${fs(hotelCell)} + ' ' + ${fs(nameCell)};`));
   await ctl({ textSize: false, layout: false, layoutReset: true });
+}
+
+// ── 打印自动适配（Annie 12-01「要，今天一起做完」；前端表 F3–F7，preview T7CHqsFu8ehaWHUS1bNjah v4；后端 62 契约草案）──
+async function runAutoFit() {
+  const URL0 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
+  const DLG = "document.querySelector('[data-manifest-layout]')";
+  const A = "document.querySelector('section[aria-label=\"Bus 2041=A\"]')";
+  const B = "document.querySelector('section[aria-label=\"Bus 2042=B\"]')";
+  // 旧后端（没有 auto_fit）：照旧。
+  await ctl({ layout: true, layoutReset: true, staffPerms: null, superAdmin: false, partner: false, textSize: true, autoFit: false });
+  await goto(URL0);
+  await waitFor("document.querySelector('[data-text-size-toolbar]')", 60000);
+  await helpers();
+  await evaluate(`[...${A}.querySelectorAll('[data-text-size-group="apply"] button')].find((b) => b.textContent === 'Page').click();`);
+  await sleep(150);
+  check("自动适配 旧后端：没有 Auto fit 那一行；Page 照旧有 A− / A+；How to use 照旧", await evaluate(`return !document.querySelector('[data-auto-fit]') && !!${A}.querySelector('[data-text-size-group="size"] [aria-label="Bigger"]') && !${A}.querySelector('[data-text-size-auto]') && !document.querySelector('[data-how-to-auto-fit]');`));
+  // 新后端：A 车 22.5pt 一页，B 车 14pt 两页。
+  await ctl({ autoFit: true });
+  await goto(URL0);
+  await waitFor("document.querySelector('[data-auto-fit]')", 60000);
+  await helpers();
+  const line = (s) => `(() => { const e = ${s}?.querySelector('[data-auto-fit]'); return e ? { t: e.textContent.replace(/\\s+/g, ' ').trim(), c: getComputedStyle(e).color, k: e.dataset.autoFit } : null; })()`;
+  const la = await evaluate(`return ${line(A)};`);
+  const lb = await evaluate(`return ${line(B)};`);
+  check("自动适配 F4：每台车色条上 Print 旁一行；一页「Auto fit: guest text 22.5pt · 1 page」深色", !!la && la.t === "Auto fit: guest text 22.5pt · 1 page" && la.k === "ok" && la.c === "rgb(31, 41, 55)", JSON.stringify(la));
+  check("自动适配 F4：放不下「Auto fit: guest text 14pt · 2 pages (too many guests for one page)」红字", !!lb && lb.t === "Auto fit: guest text 14pt · 2 pages (too many guests for one page)" && lb.k === "over" && lb.c === "rgb(185, 28, 28)", JSON.stringify(lb));
+  check("自动适配：Auto fit 那一行在 Print 后面（同一条色条）", await evaluate(`const p = [...${A}.querySelectorAll('a')].find((a) => a.textContent.includes('Print')); const f = ${A}.querySelector('[data-auto-fit]'); return !!p && !!f && p.parentElement === f.parentElement && !!(p.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING);`));
+  await evaluate(`[...${A}.querySelectorAll('[data-text-size-group="apply"] button')].find((b) => b.textContent === 'Page').click();`);
+  await sleep(150);
+  check("自动适配 F5：Apply To 选 Page ⇒ Text Size 写 Auto fit、没有 A− / A+ 和 +n px；Font Weight 照旧能点", await evaluate(`const s = ${A}.querySelector('[data-text-size-group="size"]'); const w = ${A}.querySelector('[data-text-size-group="weight"]'); return s.querySelector('[data-text-size-auto]')?.textContent === 'Auto fit' && !s.querySelector('[aria-label="Bigger"]') && !s.querySelector('[aria-label="Smaller"]') && !s.querySelector('[data-text-size-value]') && [...w.querySelectorAll('button')].every((b) => !b.disabled);`));
+  await evaluate(`[...${A}.querySelectorAll('[data-text-size-group="weight"] button')].find((b) => b.textContent === 'Regular').click();`);
+  check("自动适配 F5：整页 Regular 照旧马上生效（先选后存：出 Text size not saved）", await waitFor(`getComputedStyle(document.querySelector('tr[data-guest=CHD1]').children[1]).fontWeight === '400' && !!${A}.querySelector('[data-text-size-unsaved]')`));
+  // 撤掉这次的 Regular（整页那层回到存的样子），免得后面离开时问。
+  await evaluate(`$btn('Reset Selection', ${A}).click(); return 1;`);
+  check("自动适配：Reset Selection 撤掉整页 Regular ⇒ 没有没存的字号", await waitFor(`!${A}.querySelector('[data-text-size-unsaved]')`));
+  await evaluate(`[...${A}.querySelectorAll('[data-text-size-group="apply"] button')].find((b) => b.textContent === 'Column').click();`);
+  await sleep(150);
+  check("自动适配 F5：Column / Row 照旧有 A− / A+", await evaluate(`return !!${A}.querySelector('[data-text-size-group="size"] [aria-label="Bigger"]') && !${A}.querySelector('[data-text-size-auto]');`));
+  const how = await evaluate("return document.querySelector('[data-how-to-auto-fit]')?.textContent ?? '';");
+  check(
+    "自动适配 How to use：加 Auto fit 一条；版式那条最后一句换成自动适配",
+    how.startsWith("Auto fit: when you print or download, each bus gets the biggest guest text that fits on one page") &&
+      (await evaluate("const t = document.querySelector('[data-how-to-layout]')?.textContent ?? ''; return t.endsWith('Guest text on the printout and in Excel is sized for each bus automatically (see Auto fit).') && !t.includes(\"on top of the everyday size\");")),
+    how.slice(0, 120),
+  );
+  // 版式设置 Text 页：不是 Super Admin ⇒ Min / Max 只看。
+  await evaluate("document.querySelector('[data-layout-open]').click();");
+  await waitFor(DLG);
+  await evaluate(`${DLG}.querySelector('[data-layout-tab="text"]').click();`);
+  await waitFor(`${DLG}.querySelector('[data-layout-auto-fit]')`);
+  const ro = await evaluate(`const d = ${DLG}; const r = (k) => d.querySelector('[data-layout-auto-fit="' + k + '"]'); return { min: r('min_pt')?.querySelector('[data-layout-auto-fit-pt]')?.textContent, max: r('max_pt')?.querySelector('[data-layout-auto-fit-pt]')?.textContent, disabled: [...d.querySelectorAll('[data-layout-auto-fit] button')].filter((b) => b.closest('[data-layout-auto-fit-pt]') === null).every((b) => b.disabled), labels: ['Min guest text (pt)', 'Max guest text (pt)'].every((x) => d.querySelector('[data-layout-auto-fit]').textContent.includes(x)), note: d.querySelector('[data-layout-auto-fit]').textContent.includes('Only a Super Admin can change Min and Max.'), els: [...d.querySelectorAll('[data-layout-text-el]')].map((e) => e.dataset.layoutTextEl).join('|') };`);
+  check(
+    "自动适配 Settings › Text（不是 Super Admin）：Min guest text (pt) 14 pt / Max guest text (pt) 45 pt 灰着只看 + 写只有 Super Admin 能改；Table text / Pax 两行不出，Section / Column titles 照旧",
+    ro.min === "14 pt" && ro.max === "45 pt" && ro.disabled && ro.labels && ro.note && ro.els === "section_titles|column_titles",
+    JSON.stringify(ro),
+  );
+  await evaluate(`document.querySelector('[data-layout-text-el="section_titles"] [aria-label$="bigger"]').click();`);
+  await evaluate("document.querySelector('[data-layout-reset-all]').click();");
+  await evaluate(`document.querySelector('[data-layout-text-el="column_titles"] [aria-label$="bigger"]').click();`);
+  let from = (await mockLog()).length;
+  await evaluate("document.querySelector('[data-layout-save]').click();");
+  await waitFor("document.querySelector('[data-layout-status=\"saved\"]')");
+  let put = (await mockLog()).slice(from).find((e) => e.method === "PUT" && e.path === "/api/settings/print-layout");
+  check("自动适配：不是 Super Admin 按 Reset all to paper 再存 ⇒ PUT 不带 auto_fit（后端会 403）", !!put && !("auto_fit" in put.body) && JSON.stringify(Object.keys(put.body)) === '["text"]', JSON.stringify(put?.body));
+  await evaluate("$btn('Cancel', document.querySelector('[data-manifest-layout]')).click();");
+  // Super Admin：能改，先选后存，步长 0.5。
+  await ctl({ layoutReset: true, superAdmin: true });
+  await goto(URL0);
+  await waitFor("document.querySelector('[data-layout-open]')", 60000);
+  await helpers();
+  await evaluate("document.querySelector('[data-layout-open]').click();");
+  await waitFor(DLG);
+  await evaluate(`${DLG}.querySelector('[data-layout-tab="text"]').click();`);
+  await waitFor(`${DLG}.querySelector('[data-layout-auto-fit]')`);
+  const step = (k, dir) => `document.querySelector('[data-layout-auto-fit="${k}"] [aria-label$="${dir}"]').click();`;
+  from = (await mockLog()).length;
+  await evaluate(step("min_pt", "bigger"));
+  await evaluate(step("min_pt", "bigger"));
+  await evaluate(step("max_pt", "smaller"));
+  const sa = await evaluate(`const d = ${DLG}; return { min: d.querySelector('[data-layout-auto-fit="min_pt"] [data-layout-auto-fit-pt]').textContent, max: d.querySelector('[data-layout-auto-fit="max_pt"] [data-layout-auto-fit-pt]').textContent, unsaved: d.querySelector('[data-layout-unsaved]')?.textContent, puts: 0 };`);
+  const putsBefore = (await mockLog()).slice(from).filter((e) => e.method === "PUT").length;
+  check("自动适配（Super Admin）：Min + 两下 ⇒ 15 pt、Max − 一下 ⇒ 44.5 pt；还没存（不马上发）", sa.min === "15 pt" && sa.max === "44.5 pt" && sa.unsaved === "1 change not saved" && putsBefore === 0, JSON.stringify({ ...sa, putsBefore }) || "");
+  await evaluate("document.querySelector('[data-layout-save]').click();");
+  await waitFor("document.querySelector('[data-layout-status=\"saved\"]')");
+  put = (await mockLog()).slice(from).find((e) => e.method === "PUT" && e.path === "/api/settings/print-layout");
+  check("自动适配（Super Admin）：Save ⇒ PUT 只带 {auto_fit:{min_pt:15, max_pt:44.5}}", JSON.stringify(put?.body) === JSON.stringify({ auto_fit: { min_pt: 15, max_pt: 44.5 } }), JSON.stringify(put?.body));
+  await evaluate(`${DLG}.querySelector('[data-layout-auto-fit-reset]').click();`);
+  from = (await mockLog()).length;
+  await evaluate("document.querySelector('[data-layout-save]').click();");
+  await waitFor("document.querySelector('[data-layout-status=\"saved\"]')");
+  put = (await mockLog()).slice(from).find((e) => e.method === "PUT" && e.path === "/api/settings/print-layout");
+  check("自动适配（Super Admin）：Reset ⇒ Save 发 {auto_fit: null}（回默认 14 / 45）", JSON.stringify(put?.body) === JSON.stringify({ auto_fit: null }) && (await evaluate(`return ${DLG}.querySelector('[data-layout-auto-fit="min_pt"] [data-layout-auto-fit-pt]').textContent === '14 pt';`)), JSON.stringify(put?.body));
+  await evaluate("$btn('Cancel', document.querySelector('[data-manifest-layout]')).click();");
+  await ctl({ autoFit: false, textSize: false, layout: false, layoutReset: true, superAdmin: false });
 }
 
 // ── 置顶 92：隔组标色也能选颜色（Annie「要也让 staff 自己选颜色」；07：hotel_group.color null = 节色）──

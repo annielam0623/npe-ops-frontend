@@ -44,6 +44,7 @@ import { PageLink } from "@/components/ui/page-link";
 import { useViewOnly, ViewOnly } from "@/components/ui/view-only";
 import {
   fetchPrintLayout,
+  ptText,
   type PrintLayoutResponse,
   type PrintLayoutSettings,
 } from "@/lib/print-layout";
@@ -118,6 +119,7 @@ import {
   usePhoneWidth,
 } from "./text-size";
 import type {
+  ManifestAutoFit,
   ManifestBlock,
   ManifestFooterCell,
   ManifestPaperColors,
@@ -1478,6 +1480,7 @@ export function ManifestView() {
                         <HowToUse
                           layout={!!layout}
                           columns={!!data.tour.bus_column_options?.length}
+                          autoFit={data.blocks.some((b) => b.auto_fit != null)}
                         />
                       </div>
                     )}
@@ -1643,6 +1646,7 @@ export function ManifestView() {
               onRelayDraft={setRelayDraft}
               dataColor={dataColor}
               canEdit={layoutEdit}
+              superAdmin={isSuperAdmin}
               onSaved={(next) => {
                 setLayout(next);
                 setLayoutDraft(null);
@@ -1746,6 +1750,27 @@ function GoneCard({ gone }: { gone: ManifestGoneGuest[] }) {
  * 调的字号马上放进整页暂存、按页头 Save 才存（同 Relay list）；电脑没有 Cancel / Done，手机底部 Cancel（撤掉这台车没存的字号）/ Done（取消选中）。
  * 点格子是选中；Special Requirements 格照旧点开编辑（整列靠点表头选），Bus 下拉照旧。
  */
+/**
+ * 打印自动适配的结果（前端表 F4 A，原文照 preview T7CHqsFu8ehaWHUS1bNjah v4 R4）：每台车一行，放在 Print 旁边。
+ * 一页「Auto fit: guest text 22.5pt · 1 page」；放不下一页红字「… · 2 pages (too many guests for one page)」。打印不印。
+ */
+function AutoFitLine({ fit }: { fit: ManifestAutoFit }) {
+  const over = fit.pages > 1 || !fit.one_page;
+  return (
+    <span
+      data-auto-fit={over ? "over" : "ok"}
+      className={cn(
+        "self-center text-[12.5px] font-bold whitespace-nowrap print:hidden max-sm:whitespace-normal",
+        over ? "text-[#b91c1c]" : "text-[#1f2937]",
+      )}
+    >
+      Auto fit: guest text {ptText(fit.guest_pt)}pt · {fit.pages}{" "}
+      {fit.pages === 1 ? "page" : "pages"}
+      {over ? " (too many guests for one page)" : ""}
+    </span>
+  );
+}
+
 function BusCard({
   data,
   params,
@@ -1785,6 +1810,8 @@ function BusCard({
   const columns = columnsFor(version, !!data.tour.lunch_column, hiddenOf(data));
   const saved = block.text_size;
   const canEdit = !viewOnly && saved !== undefined;
+  /** 后端有打印自动适配（这台车回了 auto_fit）：整页字号由系统算，编辑卡里 Page 不出 A− / A+（F5 A）。 */
+  const pageAuto = block.auto_fit != null;
   const [mode, setMode] = useState<TextMode>("column");
   const [picks, setPicks] = useState<TextPick[]>([]);
   /** 页面上现在的字号：调了没存的，否则库里的。 */
@@ -1869,6 +1896,9 @@ function BusCard({
               Print
             </a>
           ) : null}
+          {data.manifest && block.auto_fit ? (
+            <AutoFitLine fit={block.auto_fit} />
+          ) : null}
           {/* 导游看到的样子（导游还没账号时 staff 从这里看，同旧页面）：后端渲染的页面，新标签页打开。 */}
           {viewOnly ? null : (
             <a
@@ -1893,6 +1923,7 @@ function BusCard({
         {canEdit ? (
           <TextSizeToolbar
             always
+            pageAuto={pageAuto}
             mode={mode}
             onMode={(m) => {
               setMode(m);
@@ -1903,7 +1934,12 @@ function BusCard({
             current={currentLayer}
             onStep={(n) =>
               change((d) =>
-                updateLayers(d, picks, (l) => ({ ...l, d: (l.d ?? 0) + n })),
+                updateLayers(
+                  d,
+                  // 自动适配：整页的字号系统算，A− / A+ 只管整列 / 整行。
+                  pageAuto ? picks.filter((p) => p.kind !== "page") : picks,
+                  (l) => ({ ...l, d: (l.d ?? 0) + n }),
+                ),
               )
             }
             onBold={(bold) =>
@@ -3412,7 +3448,26 @@ const LAYOUT_HOW_TO =
 const COLUMNS_HOW_TO =
   "Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. Pick-up Time, Pick-up Location, Last Name and # are always shown. The lunch sheet and lunch counts do not change.";
 
-function HowToUse({ layout, columns }: { layout: boolean; columns: boolean }) {
+/**
+ * 打印自动适配（Annie 12-01「要，今天一起做完」，前端表 F3–F7，preview T7CHqsFu8ehaWHUS1bNjah v4）：后端回了 auto_fit 才换这两句。
+ * LAYOUT_HOW_TO 最后一句（整页字号在每天的起点上加减）换成 LAYOUT_AUTO_FIT_TAIL；另加 AUTO_FIT_HOW_TO 一条。
+ */
+const LAYOUT_TAIL =
+  "The text size card above each bus changes one day's sheet on top of the everyday size.";
+const LAYOUT_AUTO_FIT_TAIL =
+  "Guest text on the printout and in Excel is sized for each bus automatically (see Auto fit).";
+const AUTO_FIT_HOW_TO =
+  "Auto fit: when you print or download, each bus gets the biggest guest text that fits on one page, between Min and Max in ⚙ Colours, text & page › Text (only a Super Admin can change them). The line next to Print shows the size and the number of pages; red means the guests do not fit on one page even at Min, so it prints on more pages. In the text size card, Page only changes Regular / Bold; Column and Row still make text bigger or smaller on top of the automatic size, and the page is fitted again. The screen is not changed.";
+
+function HowToUse({
+  layout,
+  columns,
+  autoFit = false,
+}: {
+  layout: boolean;
+  columns: boolean;
+  autoFit?: boolean;
+}) {
   return (
     // .howto-d（旧页的蓝框，默认收起）
     <details className="group mt-6 mb-8 max-w-[760px] rounded-[10px] border border-[#b5d4f4] bg-[#e8f3fc] px-5 py-3 text-[12px] leading-[1.9] text-[#0c3a6b]">
@@ -3441,7 +3496,14 @@ function HowToUse({ layout, columns }: { layout: boolean; columns: boolean }) {
           Fitting the page to the phone does not change the text sizes, the
           printed or downloaded manifest, or the columns hidden for this tour.
         </li>
-        {layout ? <li>{LAYOUT_HOW_TO}</li> : null}
+        {layout ? (
+          <li data-how-to-layout>
+            {autoFit
+              ? LAYOUT_HOW_TO.replace(LAYOUT_TAIL, LAYOUT_AUTO_FIT_TAIL)
+              : LAYOUT_HOW_TO}
+          </li>
+        ) : null}
+        {autoFit ? <li data-how-to-auto-fit>{AUTO_FIT_HOW_TO}</li> : null}
         {columns ? <li>{COLUMNS_HOW_TO}</li> : null}
         <li>
           Changes to the Version, text size, a guest&rsquo;s bus, the yellow
