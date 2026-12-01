@@ -22,6 +22,7 @@ import { SharePeriodDialog } from "@/components/schedule/share-period-dialog";
 import type { ActionResult } from "@/components/ui/action-result";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
+import { PhoneOneLine } from "@/components/ui/phone";
 import { TakeOverDialog } from "@/components/ui/take-over-dialog";
 import { describeError, errorCode, isStatus } from "@/lib/api-errors";
 import {
@@ -72,6 +73,18 @@ import type { RangeOp, ScheduleRange } from "@/types/schedule-overview";
 
 import { AlertBars } from "./alert-bars";
 import {
+  confirmWednesday,
+  isEmptyDraft,
+  laStamp,
+  longWed,
+  planRoll,
+  ROLL_HISTORY,
+  ROLL_WEEKS,
+  rollLabel,
+  shortDay,
+  weekRange,
+} from "./auto-roll";
+import {
   addSlot,
   deleteOff,
   deleteSlot,
@@ -85,7 +98,7 @@ import {
   setOff,
   weeksOfSlotChange,
 } from "./draft";
-import { HOW_TO_USE, HOW_TO_USE_APPROVER, HOW_TO_USE_TAKE_OVER } from "./how-to";
+import { HOW_TO_USE, HOW_TO_USE_APPROVER, HOW_TO_USE_ROLL, HOW_TO_USE_TAKE_OVER } from "./how-to";
 import { ShiftDialog } from "./shift-dialog";
 import { useRangeLocks } from "./use-range-locks";
 import { addDaysYmd, md, WeekBlock } from "./week-block";
@@ -130,6 +143,8 @@ type Dialog =
   | { kind: "settings" }
   | { kind: "share" }
   | null;
+
+type RollLine = { tone: "ok" | "warn" | "bad"; text: string };
 
 type SaveState =
   | { kind: "idle" }
@@ -198,6 +213,13 @@ export function ScheduleOverview() {
       window.location.href = buildLegacyLoginRedirectUrl(window.location.href);
   }, []);
   const locks = useRangeLocks(redirectToLogin, (detail) => setLost(detail));
+  /** G398 ① 打开就往下排：结果几行字（绿 / 黄 / 红），排好的第 4 周不在眼前时给「Show week 4 ›」。 */
+  const [roll, setRoll] = useState<{ running: boolean; lines: RollLine[]; week4: string | null }>({
+    running: false,
+    lines: [],
+    week4: null,
+  });
+  const rolled = useRef(false);
 
   // ---- 读数据 ----
   useEffect(() => {
@@ -252,6 +274,124 @@ export function ScheduleOverview() {
   }, [base, draft]);
 
   const reloadRange = useCallback(() => setReload((n) => n + 1), []);
+
+  /**
+   * G398 ① admin 打开就往下排（preview v2 第 4 节）：本周起 4 周里没发布、一个人都没排上的周，「上一周为底 + Rules」排成草稿，
+   * 一周一周存（占那一周的锁 → range/changes → 放锁）。不发布、不通知。这是系统替 admin 先排的草稿，不走页面的先改后存（preview 已写明）。
+   * 别人在改 ⇒ 跳过、黄字；规则不过（409 rule_violation）⇒ 不存、红字；排好 ⇒ 绿字。每次打开页面只跑一次。
+   */
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+  const autoRoll = async () => {
+    const targets = Array.from({ length: ROLL_WEEKS }, (_, i) => addDaysYmd(thisWeek, i * 7));
+    const label = (w: string, n: number) => `Week ${n} (${weekRange(w)})`;
+    const lines: RollLine[] = [];
+    try {
+      // 先 GET 建周（没建过的周后端照上一周复制班、不带人）。
+      const weeksNow: ScheduleWeek[] = [];
+      for (const w of targets) weeksNow.push(await fetchScheduleWeek(w));
+      if (!weeksNow.some(isEmptyDraft)) return;
+      setRoll((x) => ({ ...x, running: true }));
+      const [employees, rulesDoc, st] = await Promise.all([
+        fetchScheduleEmployees(),
+        fetchScheduleRules().catch(() => ({ rules: [] as Rule[] })),
+        fetchScheduleSettings(),
+      ]);
+      const history: ScheduleWeek[] = [];
+      for (let i = ROLL_HISTORY; i >= 1; i--) history.push(await fetchScheduleWeek(addDaysYmd(thisWeek, -i * 7)));
+      const plans = planRoll({ history, targets: weeksNow, employees, rules: rulesDoc.rules, settings: st });
+      const filled: { w: string; n: number }[] = [];
+      for (const p of plans) {
+        if (!p.todo || !p.create.length) continue;
+        const r = await locks.ensure([p.weekStart]);
+        if (!r.ok) {
+          if (!r.busy) {
+            lines.push({ tone: "bad", text: `${label(p.weekStart, p.position)} could not be auto-filled: ${r.detail}` });
+            continue;
+          }
+          let who = "someone else";
+          try {
+            const s = await fetchScheduleLockStatus(p.weekStart);
+            if (s.edit_lock?.by) who = s.edit_lock.by;
+          } catch {
+            // 读不到是谁：写 someone else。
+          }
+          lines.push({
+            tone: "warn",
+            text: `${label(p.weekStart, p.position)} was not auto-filled: ${who} is editing it. It will be filled the next time someone opens this page.`,
+          });
+          continue;
+        }
+        const ops: RangeOp[] = [
+          ...p.deleteIds.map((id): RangeOp => ({ op: "delete", slot: id })),
+          ...p.create.map(
+            (s, i): RangeOp => ({
+              op: "create",
+              ref: `roll${p.position}-${i}`,
+              date: s.date,
+              shift_type: s.type,
+              start_time: s.start,
+              end_time: s.end,
+              employee_id: s.employeeId,
+              note: null,
+            }),
+          ),
+        ];
+        try {
+          await saveScheduleRange({
+            weeks: [{ week_start: p.weekStart, lock_token: locks.token(p.weekStart), base_version: p.version }],
+            ops,
+          });
+          filled.push({ w: p.weekStart, n: p.position });
+        } catch (error) {
+          if (isStatus(error, 401)) return redirectToLogin();
+          const e = leaveErrorOf(error, describeError(error));
+          lines.push({
+            tone: "bad",
+            text:
+              e.code === "rule_violation"
+                ? `${label(p.weekStart, p.position)} could not be auto-filled: rule problems. Use Auto-fill to do it by hand.`
+                : `${label(p.weekStart, p.position)} could not be auto-filled: ${leaveErrorText(error, describeError(error))}`,
+          });
+        } finally {
+          locks.release(p.weekStart);
+        }
+      }
+      if (filled.length) {
+        const list = filled.map((f) => `${weekRange(f.w)} (week ${f.n})`).join(", ");
+        const wed = filled.length === 1 && confirmWednesday(filled[0].w) >= today ? longWed(filled[0].w) : null;
+        lines.unshift({
+          tone: "ok",
+          text:
+            filled.length === 1
+              ? `Auto-filled 1 empty week as a draft: ${list}. ${wed ? `Check it, then it goes out for confirmation on ${wed}.` : "Check it."}`
+              : `Auto-filled ${filled.length} empty weeks as drafts: ${list}. Check them. Each goes out for confirmation on the Wednesday before it starts.`,
+        });
+        if (!dirtyRef.current) reloadRange();
+      }
+      const w4 = filled.find((f) => f.n === ROLL_WEEKS);
+      setRoll({ running: false, lines, week4: w4 ? w4.w : null });
+    } catch (error) {
+      if (isStatus(error, 401)) return redirectToLogin();
+      setRoll({
+        running: false,
+        lines: [{ tone: "bad", text: `Empty weeks could not be auto-filled: ${describeError(error)}` }],
+        week4: null,
+      });
+    } finally {
+      setRoll((x) => (x.running ? { ...x, running: false } : x));
+    }
+  };
+  const autoRollRef = useRef(autoRoll);
+  autoRollRef.current = autoRoll;
+  const readyCanEdit = load.kind === "ready" && load.range.can_edit;
+  useEffect(() => {
+    if (!readyCanEdit || rolled.current) return;
+    rolled.current = true;
+    // 老的 headless 检查（checks/headless/g382ov-test.js）测「没建的周」等，可以设 window.__scheduleNoAutoRoll 关掉；staff 一律照排。
+    if ((window as { __scheduleNoAutoRoll?: boolean }).__scheduleNoAutoRoll) return;
+    void autoRollRef.current();
+  }, [readyCanEdit]);
 
   // ---- 没存的改动：离开页面拦下（同 Staff Schedule 的 LeaveDialog 做法） ----
   const leaveAsk = useCallback(
@@ -702,6 +842,45 @@ export function ScheduleOverview() {
         </div>
       ) : null}
 
+      {roll.running || roll.lines.length ? (
+        <div className="mb-3 grid gap-1 text-[12.5px]" data-ov-roll>
+          {roll.running ? (
+            <span className="text-white/70" data-ov-roll-running>
+              Filling empty weeks…
+            </span>
+          ) : null}
+          {roll.lines.map((l, i) =>
+            l.tone === "bad" ? (
+              <span key={i} role="alert" className="text-[#fca5a5]" data-ov-roll-line="bad">
+                {l.text}
+              </span>
+            ) : (
+              <PhoneOneLine
+                key={i}
+                className={cn("min-w-0", l.tone === "ok" ? "font-semibold text-[#4ade80]" : "text-[#fcd34d]")}
+              >
+                <span data-ov-roll-line={l.tone}>
+                  {l.text}
+                  {l.tone === "ok" && roll.week4 && addDaysYmd(r.from, r.weeks * 7) <= roll.week4 ? (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        data-ov-roll-show4
+                        className="cursor-pointer font-normal text-[#93c5fd] underline"
+                        onClick={() => go(addDaysYmd(from, 7))}
+                      >
+                        Show week 4 ›
+                      </button>
+                    </>
+                  ) : null}
+                </span>
+              </PhoneOneLine>
+            ),
+          )}
+        </div>
+      ) : null}
+
       {notice ? (
         <div role="status" data-ov-publish-notice className="mb-3 flex items-start justify-between gap-2 rounded-[10px] border border-white/15 bg-white/[.04] px-3.5 py-2 text-[13px]">
           <span className="grid gap-0.5">
@@ -853,11 +1032,18 @@ export function ScheduleOverview() {
           {weeks.map((w) => {
             const info = weekInfo(w);
             const published = info?.status === "published";
+            const lab = rollLabel(w, thisWeek, published);
             return (
               <WeekBlock
                 key={w}
                 week={w}
                 info={info}
+                roll={lab ? { tag: lab.tag, staffSee: lab.staffSee } : undefined}
+                note={
+                  canEdit && lab?.position === 2 && !published
+                    ? weekTwoNote(w, r.change_requests.find((c) => c.week_start === w), today)
+                    : undefined
+                }
                 today={today}
                 employees={r.employees}
                 slots={draft.slots}
@@ -948,7 +1134,7 @@ export function ScheduleOverview() {
       <details className={HR_CARD_CLASS} data-how-to-use>
         <summary className="cursor-pointer px-3.5 py-2.5 text-[13px] font-semibold">How to use</summary>
         <ul className="list-disc px-8 pb-3 text-[12.5px]">
-          {[...(canEdit ? HOW_TO_USE : HOW_TO_USE_APPROVER), ...(canEdit && isSuperAdmin ? HOW_TO_USE_TAKE_OVER : [])].map((t) => (
+          {[...(canEdit ? [...HOW_TO_USE, ...HOW_TO_USE_ROLL] : HOW_TO_USE_APPROVER), ...(canEdit && isSuperAdmin ? HOW_TO_USE_TAKE_OVER : [])].map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
@@ -1244,6 +1430,24 @@ export function ScheduleOverview() {
         );
     }
   }
+}
+
+/**
+ * G398：第 2 周（下周）没发布时标题栏下一行写确认发了没有（range change_requests[] 的 sent_at / deadline / empty_draft，
+ * 后端 routers/schedule.py:605-606；preview v2 第 4 节）。
+ */
+function weekTwoNote(
+  week: string,
+  cr: { sent_at: string | null; deadline?: string | null; empty_draft?: boolean } | undefined,
+  today: string,
+): string {
+  if (cr?.sent_at)
+    return `Sent for confirmation ${laStamp(cr.sent_at)}.${cr.deadline ? ` Answers close ${laStamp(cr.deadline)}.` : ""} Publish on Friday.`;
+  if (cr?.empty_draft) return "Not sent — the week was empty.";
+  const wed = confirmWednesday(week);
+  return wed >= today
+    ? `Goes out for confirmation ${shortDay(wed)}, 9:00 AM.`
+    : `Not sent for confirmation on ${shortDay(wed)}.`;
 }
 
 function Legend() {

@@ -33,7 +33,19 @@ const KIND_LABEL: Record<string, string> = {
   mention: "Mention",
   // G380（Annie 2026-11-23 Q6–Q8）：Res team 当班的人收，点进 Main manifest 那一单（href 带 ?order=，勾上）；发出去后端自动消。
   unsent_order: "New order · not sent",
+  // G398（后端 f085f208）：给排班的人的两种提醒，内容照后端 title + body。
+  schedule_empty_week: "Empty schedule week",
+  schedule_publish_reminder: "Publish next week",
 };
+
+/**
+ * G398：给排班的人的两种提醒（周二空周、周五 Publish）要去管理排班的地方——Settings › Human Resource › Schedule 总览
+ * （打开就把空周排好；Publish 也在那里）。后端 link 是 /schedule?week=（员工只读的四周页），这两种改指总览；其余照后端 link。
+ */
+const SCHEDULE_ADMIN_NOTICES = new Set(["schedule_empty_week", "schedule_publish_reminder"]);
+export function noticeHref(notice: ApiNotice): string | null {
+  return SCHEDULE_ADMIN_NOTICES.has(notice.type) ? "/settings/hr?tab=schedule" : notice.link;
+}
 
 /** @ team 的那条：ref.to_team_name（@ 个人时 null）。 */
 export function mentionTeamName(notice: ApiNotice): string | null {
@@ -183,7 +195,9 @@ export function noticeLinkLabel(notice: ApiNotice): string {
   return notice.type === "schedule_confirm_request" ||
     notice.type === "schedule_confirm"
     ? "Review my schedule →"
-    : notice.type.startsWith("schedule_")
+    : SCHEDULE_ADMIN_NOTICES.has(notice.type)
+      ? "Open the schedule →"
+      : notice.type.startsWith("schedule_")
       ? "See my schedule →"
       : notice.type === "operation_report" ||
           notice.type === "no_show" ||
@@ -489,9 +503,9 @@ function ScheduleRow({
         </p>
       ) : null}
       <div className="col-span-2 mt-0.5 flex items-center gap-3.5">
-        {notice.link ? (
+        {noticeHref(notice) ? (
           <PageLink
-            href={notice.link}
+            href={noticeHref(notice)!}
             className="text-[12.5px] font-semibold text-[#38bdf8] no-underline hover:text-[#7dd3fc]"
           >
             {noticeLinkLabel(notice)}

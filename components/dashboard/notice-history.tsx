@@ -16,6 +16,7 @@ import {
   noticeKindLabel,
   noticeUrgent,
   noticeLinkLabel,
+  noticeHref,
 } from "./notice-panel";
 
 /** 历史只看最近 30 天（Annie 2026-10-25 同意预览：弹窗、最近 30 天）。 */
@@ -208,9 +209,9 @@ function HistoryRow({
         {shown.body ? (
           <span className="whitespace-pre-line">· {shown.body}</span>
         ) : null}
-        {notice.link ? (
+        {noticeHref(notice) ? (
           <PageLink
-            href={notice.link}
+            href={noticeHref(notice)!}
             className="font-semibold text-[#38bdf8] no-underline hover:text-[#7dd3fc]"
           >
             {noticeLinkLabel(notice)}

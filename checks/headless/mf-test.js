@@ -1389,8 +1389,8 @@ async function runHotelColour() {
 }
 
 // ── G275（Annie 11-30「隐藏列动手」= 11-26「CAAAA」）：Bus Manifest 页头「Hide columns ▾」，勾 = 藏，按团存 ──
-// 后端 87 契约：tour.bus_column_options 8 个能藏的键；PUT /api/dispatch/manifest/hidden-columns {tour, hidden_columns} 整组替换；
-// 屏幕前端照 bus_hidden_columns 去列（H1 C：✓ 也藏）；锁 Pick-up Time / Pick-up Location / Last Name / #（H3 A）。
+// 后端契约：tour.bus_column_options 能藏的键（11-30 起 12 个，全部列都能藏，没有锁住的）；PUT /api/dispatch/manifest/hidden-columns {tour, hidden_columns} 整组替换；
+// 屏幕前端照 bus_hidden_columns 去列（H1 C：✓ 也藏）。Annie 11-30「把全部列都设为可选隐藏项」取代 H3 A 的锁 4 列。
 async function runColumns() {
   const URL0 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
   const thA = "[...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] thead th')]";
@@ -1417,10 +1417,10 @@ async function runColumns() {
   await helpers();
   check("Hide columns：页头一个「Hide columns: None ▾」（关着，没摊开），28px 高；旧的摊开勾选框没了", await evaluate(`return [...${btn}.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(' ') === 'Hide columns: None ▾' && !${menu} && !document.querySelector('[data-columns-inline]') && Math.round(${btn}.getBoundingClientRect().height) === 28;`));
   check("Hide columns：没藏 ⇒ Customer Phone、Lunch、ASSIST、✓ 列都在", await evaluate(`return ${hasTh("Customer Phone")} && ${lunchTh} && !!document.querySelector('section[aria-label="Bus 2041=A"] [data-assist-col]') && !!document.querySelector('section[aria-label="Bus 2041=A"] [data-boarding-col]');`));
-  check("Hide columns：How to use 换 H5 原文", await evaluate("return document.body.textContent.includes(\"Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. Pick-up Time, Pick-up Location, Last Name and # are always shown. The lunch sheet and lunch counts do not change.\") && !document.body.textContent.includes('untick a column next to Columns');"));
+  check("Hide columns：How to use 换 H5 原文（11-30 删掉 always shown 那句）", await evaluate("return document.body.textContent.includes(\"Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. The lunch sheet and lunch counts do not change.\") && !document.body.textContent.includes('always shown') && !document.body.textContent.includes('untick a column next to Columns');"));
   await openMenu();
   const items = await evaluate(`return [...${menu}.querySelectorAll('label')].map((l) => (l.querySelector('input').disabled ? '🔒' : '') + [...l.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(' '));`);
-  check("Hide columns：下拉顶上一行小字 + 12 项按 General 列序，锁住 4 列灰、写 (always shown)、勾不了；Lunch 并在里面", (await evaluate(`return ${menu}.textContent.includes("Tick a column to leave it off this tour\\u2019s Bus Manifest.");`)) && JSON.stringify(items) === JSON.stringify(["Order Number", "🔒Pick-up Time (always shown)", "🔒Pick-up Location (always shown)", "🔒Last Name (always shown)", "First Name", "Customer Phone", "🔒# (always shown)", "Quantities", "Lunch", "Special Requirements", "ASSIST", "✓"]), JSON.stringify(items));
+  check("Hide columns：下拉顶上一行小字 + 12 项按 General 列序，全部能勾（没有灰的、没有 always shown）；Lunch 并在里面", (await evaluate(`return ${menu}.textContent.includes("Tick a column to leave it off this tour\\u2019s Bus Manifest.");`)) && JSON.stringify(items) === JSON.stringify(["Order Number", "Pick-up Time", "Pick-up Location", "Last Name", "First Name", "Customer Phone", "Pax", "Quantities", "Lunch", "Special Requirements", "ASSIST", "✓"]), JSON.stringify(items));
   check("Hide columns：没藏的都没勾（勾 = 藏）", await evaluate(`return [...${menu}.querySelectorAll('[data-columns-option]')].every((i) => !i.checked);`));
   let b0 = (await mockLog()).length;
   await tick("phone");
@@ -1429,7 +1429,7 @@ async function runColumns() {
   await tick("boarding");
   await sleep(300);
   const st = await evaluate(`return { phone: ${hasTh("Customer Phone")}, lunch: ${lunchTh}, assist: !!document.querySelector('[data-assist-col]'), boarding: !!document.querySelector('[data-boarding-col]'), pickup: ${hasTh("Pick-up Time")} && ${hasTh("Pick-up Location")} && ${hasTh("Last Name")} && ${hasTh("#")}, sum: document.querySelector('[data-columns-summary]').textContent, orange: ${orange}, save: ${save}.disabled, unsaved: !!document.querySelector('[data-columns-unsaved]') };`);
-  check("Hide columns：勾 Customer Phone / Lunch / ASSIST / ✓ ⇒ 屏幕上这 4 列马上没了（✓ 也不例外，H1 C），锁住的 4 列还在；框变橙 + Unsaved、Save 能按，还没发请求", !st.phone && !st.lunch && !st.assist && !st.boarding && st.pickup && st.orange && st.unsaved && !st.save && (await since(b0, "/api/dispatch/manifest/hidden-columns")).length === 0, JSON.stringify(st));
+  check("Hide columns：勾 Customer Phone / Lunch / ASSIST / ✓ ⇒ 屏幕上这 4 列马上没了（✓ 也不例外，H1 C），没勾的列还在；框变橙 + Unsaved、Save 能按，还没发请求", !st.phone && !st.lunch && !st.assist && !st.boarding && st.pickup && st.orange && st.unsaved && !st.save && (await since(b0, "/api/dispatch/manifest/hidden-columns")).length === 0, JSON.stringify(st));
   check("Hide columns：关着时写藏了哪几列（照后端给的名字和顺序）", st.sum === "Customer Phone, ASSIST, ✓, Lunch", st.sum);
   await evaluate("document.querySelector('[data-columns-done]').click();");
   check("Hide columns：按 Done 收起下拉（还没存，框还橙）", await waitFor(`!${menu} && ${orange}`, 3000));
@@ -1450,6 +1450,11 @@ async function runColumns() {
   check("Hide columns：取消勾 Customer Phone ⇒ 列马上回来、框变橙", await waitFor(`${hasTh("Customer Phone")} && ${orange}`, 3000));
   await tick("phone");
   check("Hide columns：再勾上（= 库里那样）⇒ 不算改动，Save 灰", await waitFor(`${save}.disabled && !(${orange})`, 3000));
+  // 11-30 全部列都能藏：原来锁住的 Pick-up Time / Pick-up Location / Last Name / # 也能勾掉
+  for (const k of ["pickup_time", "pickup_location", "last_name", "pax"]) await tick(k);
+  check("Hide columns：勾 Pick-up Time / Pick-up Location / Last Name / # ⇒ 屏幕上这 4 列也没了、框变橙", await waitFor(`!(${hasTh("Pick-up Time")}) && !(${hasTh("Pick-up Location")}) && !(${hasTh("Last Name")}) && !(${hasTh("#")}) && ${hasTh("First Name")} && ${orange}`, 3000));
+  for (const k of ["pickup_time", "pickup_location", "last_name", "pax"]) await tick(k);
+  check("Hide columns：再取消勾 ⇒ 4 列回来、= 库里那样不算改动", await waitFor(`${hasTh("Pick-up Time")} && ${hasTh("#")} && ${save}.disabled && !(${orange})`, 3000));
   // 没存离开要拦
   await tick("first_name");
   await waitFor(`${orange}`, 3000);

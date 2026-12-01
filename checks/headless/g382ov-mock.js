@@ -170,6 +170,8 @@ function changeRequestsOut(wkList) {
       deadline: null,
       past_deadline: false,
       empty_draft: false,
+      // G398：ctl.confirmMeta[w] 盖 sent_at / deadline / empty_draft（测第 2 周那一行）。
+      ...((ctl.confirmMeta || {})[w] || {}),
       people: [],
       requests: state.change_requests.filter((r) => r.week_start === w).map(({ week_start, ...r }) => r),
     }));
@@ -400,7 +402,7 @@ http
     if (p === "/__ctl" && method === "POST") {
       const b = (await readBody(req)) || {};
       if (b.reset) reset();
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -426,6 +428,11 @@ http
     if (p === "/api/schedule/range/changes" && method === "POST") {
       if (!canEdit()) return send(res, 403, { detail: "You don't have permission to edit the schedule." });
       if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { detail: "The body must be a JSON object." });
+      // G398：ctl.ruleViolationAtSave = 这次存一律 409 rule_violation（测自动排「规则不过 ⇒ 红字、不存」）。
+      if (ctl.ruleViolationAtSave)
+        return conflict(res, "This change breaks a schedule rule, so it wasn't saved.", "rule_violation", {
+          violations: [{ rule_id: 1, blocking: true, message: "ZZ Test: rule problem.", dates: [], slot_ids: [] }],
+        });
       const weeks = body.weeks;
       const ops = body.ops;
       if (!Array.isArray(weeks) || !weeks.length || weeks.length > 8) return send(res, 400, { detail: "weeks must list 1 to 8 weeks." });
