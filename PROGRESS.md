@@ -26,6 +26,7 @@
 - 4b 接窗口 C：打印自动适配前端（task/print-auto-fit，对 62 草案 mock，等 62 上 main）。不用再开窗口 C。
 - ✅ **G389 打印分页上后端 main**（合并 144c9dbb / 关包 1b3335f1）：客人格最小暂为 14px，自动适配上线后换 14pt；ops 打印全走后端页，前端不改。📌 Annie 线上验 Bus manifest Print。
 - ✅ **隐藏列 12 列全可藏上 main 842f5280**（d9；fe-2b 35f48096 + d9 a503f3b1；后端 G275 b4ce666c / 关包 0f6ab8a2，12 键 / label / 400 原句逐字对上）。依据 Annie 11-30「把全部列都设为可选隐藏项」。tsc / eslint 0 error / build；mf 398/398、man 642/642、nav 40/40；无 CR。后端：Excel 不到 8 列补 8 列宽、全藏每车一页。📌 Annie 线上验：Dispatch › Bus manifest 页头 Hide columns 12 项全能勾、无 always shown，Save 后屏幕 / 打印 / Excel 都去掉。d9 继续等 87（Driver & Guide）。
+- 4b 交打印自动适配前端 **task/print-auto-fit @ f6789063**（worktree C:\Code\npe-ops-4b-print，未合 main，对 62 草案 mock）：每车 Print 旁「Auto fit: guest text 22.5pt · 1 page」（pages>1 红字 + too many guests…，打印不印，farm out / 旧后端不出）；编辑卡 Page 不再加减写「Auto fit」、粗细照旧、Column / Row 照旧；Settings › Text 换 Min / Max guest text (pt)（只 SA，先选后存，Reset ⇒ auto_fit:null）；屏幕不变；How to use 换一句 + 加 Auto fit 一条（英文原文在 4b 交付消息，58 照用）。mf 410/410（+15）、man 642、nav 40、rl 165、da 762；tsc / eslint / build。要 62 确认 auto_fit:null 回默认等 5 点（已转 7e）。等 62 上 main。
 
 ## 2026-11-30（周一）前端主窗口 `npe-ops-frontend-b2`[b8f0bb]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main b8dcd575（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 44.9 / 61.8 GB，node 0、chrome 44。在线：后端主窗口-0c [e040f6]、后端 2b [45d388]、前端 5b [28aae4]（新开，未派工）。
