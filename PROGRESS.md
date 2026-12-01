@@ -10,6 +10,8 @@
 - 开工：origin/main 51e5c97d（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 38.8 / 61.8 GB，node 0、chrome 56。在线：前端主窗口b2 [b8f0bb]（已交接，今天不接活）、后端主窗口-0c [e040f6]、npe-confirmation-service-7e [84e2f6]。
 - b2 交接：同上面 11-30 收工交接，无新增；后端 25 核对中：无。
 - 7 天清单（11-24 至 11-30，Annie 提过、没做完）已列给 Annie，并发 0c（问 G389 / G395 上没上、G398 my-weeks / 隐藏列加键谁做、G368 状态）；等她选今天做哪几件。
+- 7e 回：G389 未上 main（提议 2b 今天合）；G395 后端已上 main（b4377dd8），等 Annie 重跑 dry_run=true 再按 false；G368 停在 86 方案 v2（客人短信软挡 / 司机导游硬挡按车），等 Annie 动手，75 草稿不对接；G398 / 隐藏列加键后端未开工。G397 前端 1084e65f 已在 main（58 核 merge-base），已告 7e，Annie 可去 Team 页连 David H。
+- ✅ Annie（原话）「1-5」⇒ 今天必须做完（过 21:30 也做完）：① G398 ② 隐藏列全可藏 ③ G389 ④ G395 ⑤ Content Studio「Driver & Guide」。58 把 ⑤ 选进今天必做读作「动手」（照 preview v3 + BBA / Q4 A），已在回复里写明请她纠正。已转 7e。前端请 Annie 开 2 个窗口：A = G398（接 task/g398-fe）；B = Driver & Guide + 隐藏列收尾（接 task/hide-pickup-cols @ 35f48096）。
 
 ## 2026-11-30（周一）前端主窗口 `npe-ops-frontend-b2`[b8f0bb]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main b8dcd575（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 44.9 / 61.8 GB，node 0、chrome 44。在线：后端主窗口-0c [e040f6]、后端 2b [45d388]、前端 5b [28aae4]（新开，未派工）。
