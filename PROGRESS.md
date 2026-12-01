@@ -25,6 +25,7 @@
 - ✅ **G398 前端上 main 74d19e54**（4b；① 97bf8b24 admin 打开就把空周排成草稿 + Week N / staff see + 第 2 周确认行；② cf417ceb 员工 /schedule 一次四周 + 两种排班 Notice 标签，链接改去 /settings/hr?tab=schedule（58 同意：只发给 edit / publish 的人））。4b 补「Not sent for confirmation on Wed ….」（生产周三开关关着时出）。g382ov 43/43、sch 82/82、g382-leave / g382-staff 全过、hr 138/138、nav 40/40、g398-staff 14/14、tasks 201/201；tsc / eslint / build。⚠️ 生产第一次有排班权限的人打开 HR › Schedule 会真把空周排成草稿。📌 Annie 线上验。
 - 4b 接窗口 C：打印自动适配前端（task/print-auto-fit，对 62 草案 mock，等 62 上 main）。不用再开窗口 C。
 - ✅ **G389 打印分页上后端 main**（合并 144c9dbb / 关包 1b3335f1）：客人格最小暂为 14px，自动适配上线后换 14pt；ops 打印全走后端页，前端不改。📌 Annie 线上验 Bus manifest Print。
+- ✅ **隐藏列 12 列全可藏上 main 842f5280**（d9；fe-2b 35f48096 + d9 a503f3b1；后端 G275 b4ce666c / 关包 0f6ab8a2，12 键 / label / 400 原句逐字对上）。依据 Annie 11-30「把全部列都设为可选隐藏项」。tsc / eslint 0 error / build；mf 398/398、man 642/642、nav 40/40；无 CR。后端：Excel 不到 8 列补 8 列宽、全藏每车一页。📌 Annie 线上验：Dispatch › Bus manifest 页头 Hide columns 12 项全能勾、无 always shown，Save 后屏幕 / 打印 / Excel 都去掉。d9 继续等 87（Driver & Guide）。
 
 ## 2026-11-30（周一）前端主窗口 `npe-ops-frontend-b2`[b8f0bb]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main b8dcd575（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 44.9 / 61.8 GB，node 0、chrome 44。在线：后端主窗口-0c [e040f6]、后端 2b [45d388]、前端 5b [28aae4]（新开，未派工）。
