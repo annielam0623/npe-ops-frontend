@@ -2,6 +2,16 @@
 const http = require("http");
 const ctl = { fail401: false, staff: false, shuttleCreateFail: "", shuttlePatchFail: "", shuttleProducts: false, shuttleProductsFail: 0, tixTypes: 403 };
 const log = [];
+// Driver & Guide › Phone Pages（12-01）：能关的字由后端给；Bryce & Zion 已经存过 driver_guide 关票型。
+const DG_PAGES = [
+  { key: "guide", label: "Guide page", items: [{ key: "name", label: "Name" }, { key: "lunch", label: "Lunch (each guest) + Changed" }, { key: "order", label: "Order number + short tag" }] },
+  { key: "driver_guide", label: "Driver & Guide", items: [{ key: "name", label: "Name" }, { key: "order", label: "Order number + short tag" }, { key: "ticket", label: "Ticket type" }, { key: "lunch", label: "Lunch (each guest) + Changed" }] },
+];
+const dgTours = [
+  { id: 1, name: "Grand Canyon West Rim", hidden: { guide: [], driver_guide: [] } },
+  { id: 2, name: "Antelope Canyon & Horseshoe Bend", hidden: { guide: [], driver_guide: [] } },
+  { id: 3, name: "Bryce & Zion", hidden: { guide: [], driver_guide: ["ticket"] } },
+];
 const s = (key, value, by = null) => ({ key, value, label: null, updated_at: by ? "2026-08-19T18:02:28.452768" : null, updated_by: by });
 const settings = [
   s("tmpl__global__tc_sms_with_lunch", "Hi {name}, confirm {label} on {date}: {url}", "annie"),
@@ -436,6 +446,30 @@ http.createServer(async (req, res) => {
   }
   if (p === "/api/settings/manifest-setup" && req.method === "GET") {
     return send(res, 200, { groups: setupGroupsV2, kinds: [], default_section: "" });
+  }
+  // Driver & Guide › Phone Pages（12-01，d9 拟的草案，后端 87 定了照改）：每个团车团 × 每种手机页关掉的字。
+  // ctl.dgGetFail：GET 回 500；ctl.dgSaveFail：PUT 回 400 + 这句原话。
+  if (p === "/api/settings/driver-guide-pages" && req.method === "GET") {
+    if (ctl.dgGetFail) return send(res, 500, { detail: "mock: phone pages broke" });
+    return send(res, 200, { pages: DG_PAGES, tours: dgTours });
+  }
+  const dgm = p.match(/^\/api\/settings\/driver-guide-pages\/(\d+)$/);
+  if (dgm && req.method === "PUT") {
+    const body = await readBody(req);
+    entry.body = body;
+    if (ctl.dgSaveFail) return send(res, 400, { detail: ctl.dgSaveFail });
+    const tour = dgTours.find((t) => t.id === Number(dgm[1]));
+    if (!tour) return send(res, 400, { detail: "That tour is not a bus tour." });
+    const hidden = {};
+    for (const pg of DG_PAGES) {
+      const v = body?.[pg.key] ?? [];
+      const known = pg.items.map((i) => i.key);
+      const bad = v.find((k) => !known.includes(k));
+      if (bad) return send(res, 400, { detail: `${bad} can't be hidden on the ${pg.label}.` });
+      hidden[pg.key] = [...new Set(v)].sort();
+    }
+    tour.hidden = hidden;
+    return send(res, 200, { ok: true, hidden });
   }
   send(res, 404, { detail: "mock: not found" });
 }).listen(Number(process.env.MOCK_PORT) || 8799, () => console.log("cs mock on 8799"));
