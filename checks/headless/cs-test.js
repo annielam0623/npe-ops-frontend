@@ -599,8 +599,8 @@ async function run() {
         (await pressed()) === "guide",
     );
     check(
-      "Guide page 的勾：后端给的 Name / Lunch / Order 都勾着能改；Pax、Relay ✓/✗ 灰的写 always shown（Q3 A）",
-      JSON.stringify(await items()) === JSON.stringify(["+Name", "+Lunch (each guest) + Changed", "+Order number + short tag", "#Pax", "#Relay ✓ On board / ✗ No show"]),
+      "Guide page 的勾：照后端 items 顺序（= 手机卡顺序）Name / Pax / Relay / Lunch / Order；locked 的 Pax、Relay ✓/✗ 灰的写 always shown（Q3 A）",
+      JSON.stringify(await items()) === JSON.stringify(["+Name", "#Pax", "#Relay ✓ On board / ✗ No show", "+Lunch (each guest) + Changed", "+Order number + short tag"]),
       JSON.stringify(await items()),
     );
     check(
@@ -619,7 +619,7 @@ async function run() {
     await pageBtn("driver_guide");
     check(
       "Driver & Guide 页：Name / Order / Ticket type / Lunch 能关，Pax、Unread guest text 一直在；样稿有 Text 键和票型",
-      JSON.stringify(await items()) === JSON.stringify(["+Name", "+Order number + short tag", "+Ticket type", "+Lunch (each guest) + Changed", "#Pax", "#Unread guest text"]) && (await evaluate("const p = document.querySelector('[data-phone-pages-preview]'); return p.textContent.includes('Driver & Guide (driver link) · sample') && p.textContent.includes('Text') && !!p.querySelector('[data-sample-ticket]') && p.textContent.includes('Maria Lopez');")),
+      JSON.stringify(await items()) === JSON.stringify(["+Name", "#Pax", "+Order number + short tag", "+Ticket type", "+Lunch (each guest) + Changed", "#Unread guest text"]) && (await evaluate("const p = document.querySelector('[data-phone-pages-preview]'); return p.textContent.includes('Driver & Guide (driver link) · sample') && p.textContent.includes('Text') && !!p.querySelector('[data-sample-ticket]') && p.textContent.includes('Maria Lopez');")),
       JSON.stringify(await items()),
     );
     await tick("ticket", false);
@@ -630,7 +630,7 @@ async function run() {
     await sleep(200);
     check(
       "换到 Bryce & Zion：读它存过的（Driver & Guide 关了票型），Grand Canyon West Rim 在下拉里标 • not saved",
-      JSON.stringify(await items()) === JSON.stringify(["+Name", "+Order number + short tag", "-Ticket type", "+Lunch (each guest) + Changed", "#Pax", "#Unread guest text"]) && (await evaluate("return [...document.querySelector('[data-phone-pages-tour]').options][0].textContent;")) === "Grand Canyon West Rim • not saved",
+      JSON.stringify(await items()) === JSON.stringify(["+Name", "#Pax", "+Order number + short tag", "-Ticket type", "+Lunch (each guest) + Changed", "#Unread guest text"]) && (await evaluate("return [...document.querySelector('[data-phone-pages-tour]').options][0].textContent;")) === "Grand Canyon West Rim • not saved",
       JSON.stringify(await items()),
     );
     await setTour("Grand Canyon West Rim");
@@ -668,7 +668,7 @@ async function run() {
     await evaluate("document.querySelector('[data-phone-pages] [data-save-btn]').click(); return 1;");
     check(
       "后端 400：红字「Not saved — Grand Canyon West Rim: <原话>」，勾和 Not saved yet 留着",
-      (await waitFor("(document.querySelector('[data-phone-pages] [role=alert]')?.textContent || '') === \"Not saved — Grand Canyon West Rim: lunch can't be hidden on the Guide page.\"")) && (await items())[1].startsWith("-Lunch") && !!(await evaluate("return !!document.querySelector('[data-phone-pages-dirty]');")),
+      (await waitFor("(document.querySelector('[data-phone-pages] [role=alert]')?.textContent || '') === \"Not saved — Grand Canyon West Rim: lunch can't be hidden on the Guide page.\"")) && (await items())[3].startsWith("-Lunch") && !!(await evaluate("return !!document.querySelector('[data-phone-pages-dirty]');")),
       await evaluate("return document.querySelector('[data-phone-pages] [role=alert]')?.textContent;"),
     );
     await ctl({ dgSaveFail: "" });
@@ -678,12 +678,30 @@ async function run() {
     await waitFor(dialog);
     await evaluate(`$btn('Discard', ${dialog}).click(); return 1;`);
     await sleep(200);
-    check("Cancel → Discard：回到已存的（Name 关、Lunch 开），不发请求", (await items())[0] === "-Name" && (await items())[1].startsWith("+Lunch") && !(await evaluate("return !!document.querySelector('[data-phone-pages-dirty]');")) && (await dgPuts(before)).length === 1);
+    check("Cancel → Discard：回到已存的（Name 关、Lunch 开），不发请求", (await items())[0] === "-Name" && (await items())[3].startsWith("+Lunch") && !(await evaluate("return !!document.querySelector('[data-phone-pages-dirty]');")) && (await dgPuts(before)).length === 1);
 
     check(
       "How to use — Content Studio：Texts / Phone Pages / Quick Replies 三句，Team Messages 那句只写餐厅和排班",
       await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Content Studio')); const li = [...d.querySelectorAll('li')].map(l => l.textContent); return li.some(t => t.startsWith('Driver & Guide › Texts:')) && li.some(t => t.startsWith('Driver & Guide › Phone Pages:') && t.includes('relay pickups always show everything') && t.includes('does not change the Bus manifest')) && li.some(t => t.startsWith('Driver & Guide › Quick Replies:') && t.includes('the old links open this tab')) && li.some(t => t.startsWith('Team Messages: the lunch update to restaurants and the schedule emails.'));"),
     );
+
+    // locked 的键不会被 PUT（mock 照 87：PUT 带 locked 键 400）：上面 Save 的 body 只有可关的键已核；直接打接口核 400 原话
+    {
+      const r = await fetch(`${MOCK}${DG}/1`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guide: ["pax"], driver_guide: [] }) });
+      check("mock：PUT 带 locked 键（pax）⇒ 400 Pax is always shown and can't be hidden.", r.status === 400 && (await r.json()).detail === "Pax is always shown and can't be hidden.");
+    }
+
+    // 后端没给 locked 项（旧形状）⇒ 退回：可关的项照后端顺序，一直在的灰行接在后面
+    await ctl({ dgNoLocked: true });
+    await goto(`${APP}/settings/content-studio`);
+    await waitFor("document.body.textContent.includes('Driver & Guide')", 60000);
+    await h();
+    await evaluate("$open('Driver & Guide'); return 1;");
+    await waitFor("document.querySelector('[role=tab]')");
+    await evaluate("$tab('Phone Pages'); return 1;");
+    await waitFor("document.querySelector('[data-phone-pages-items]')");
+    check("后端没给 locked 项：退回旧做法，Pax、Relay ✓/✗ 灰行接在可关项后面", JSON.stringify(await items()) === JSON.stringify(["-Name", "+Lunch (each guest) + Changed", "+Order number + short tag", "#Pax", "#Relay ✓ On board / ✗ No show"]), JSON.stringify(await items()));
+    await ctl({ dgNoLocked: false });
 
     // 读失败：红字 + Retry
     await ctl({ dgGetFail: true });

@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api-client";
  * relay 接人、功能键、人数、relay ✓/✗、没读的客人短信不受它管；也不进打印 / Excel / Bus manifest 屏幕（那是 bus_manifest_hidden_columns）。
  *
  * ⚠️ 接口形状是前端 d9 12-01 拟的草案（经 58 转后端），后端定了以后照后端改。权限同 /api/template-settings（settings.content）。
- *   GET /api/settings/driver-guide-pages ⇒ { pages: [{key, label, items: [{key, label}]}], tours: [{id, name, hidden: {guide: [], driver_guide: []}}] }
+ *   GET /api/settings/driver-guide-pages ⇒ { pages: [{key, label, items: [{key, label, locked?}]}], tours: [{id, name, hidden: {guide: [], driver_guide: []}}] }
  *   PUT /api/settings/driver-guide-pages/{manifest_id} {guide: [], driver_guide: []}（整组替换，[] = 全显示）⇒ {ok, hidden}
  *   400 的 detail 是英文原话，原样标红。
  */
@@ -16,6 +16,8 @@ const API = "/api/settings/driver-guide-pages";
 export interface PhonePageItem {
   key: string;
   label: string;
+  /** 一直显示、不能关（人数、relay ✓/✗、没读的客人短信）：灰行 always shown；PUT 带这种键后端回 400。 */
+  locked?: boolean;
 }
 
 export interface PhonePage {

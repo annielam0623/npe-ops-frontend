@@ -2,10 +2,11 @@
 const http = require("http");
 const ctl = { fail401: false, staff: false, shuttleCreateFail: "", shuttlePatchFail: "", shuttleProducts: false, shuttleProductsFail: 0, tixTypes: 403 };
 const log = [];
-// Driver & Guide › Phone Pages（12-01）：能关的字由后端给；Bryce & Zion 已经存过 driver_guide 关票型。
+// Driver & Guide › Phone Pages（12-01）：items 由后端给，按手机卡顺序（preview v3），一直显示的带 locked: true（87 确认）；
+// Bryce & Zion 已经存过 driver_guide 关票型。ctl.dgNoLocked：回旧形状（不带 locked 项），测前端的退回做法。
 const DG_PAGES = [
-  { key: "guide", label: "Guide page", items: [{ key: "name", label: "Name" }, { key: "lunch", label: "Lunch (each guest) + Changed" }, { key: "order", label: "Order number + short tag" }] },
-  { key: "driver_guide", label: "Driver & Guide", items: [{ key: "name", label: "Name" }, { key: "order", label: "Order number + short tag" }, { key: "ticket", label: "Ticket type" }, { key: "lunch", label: "Lunch (each guest) + Changed" }] },
+  { key: "guide", label: "Guide page", items: [{ key: "name", label: "Name" }, { key: "pax", label: "Pax", locked: true }, { key: "relay", label: "Relay ✓ On board / ✗ No show", locked: true }, { key: "lunch", label: "Lunch (each guest) + Changed" }, { key: "order", label: "Order number + short tag" }] },
+  { key: "driver_guide", label: "Driver & Guide", items: [{ key: "name", label: "Name" }, { key: "pax", label: "Pax", locked: true }, { key: "order", label: "Order number + short tag" }, { key: "ticket", label: "Ticket type" }, { key: "lunch", label: "Lunch (each guest) + Changed" }, { key: "unread_text", label: "Unread guest text", locked: true }] },
 ];
 const dgTours = [
   { id: 1, name: "Grand Canyon West Rim", hidden: { guide: [], driver_guide: [] } },
@@ -451,7 +452,8 @@ http.createServer(async (req, res) => {
   // ctl.dgGetFail：GET 回 500；ctl.dgSaveFail：PUT 回 400 + 这句原话。
   if (p === "/api/settings/driver-guide-pages" && req.method === "GET") {
     if (ctl.dgGetFail) return send(res, 500, { detail: "mock: phone pages broke" });
-    return send(res, 200, { pages: DG_PAGES, tours: dgTours });
+    const pages = ctl.dgNoLocked ? DG_PAGES.map((pg) => ({ ...pg, items: pg.items.filter((i) => !i.locked) })) : DG_PAGES;
+    return send(res, 200, { pages, tours: dgTours });
   }
   const dgm = p.match(/^\/api\/settings\/driver-guide-pages\/(\d+)$/);
   if (dgm && req.method === "PUT") {
@@ -463,6 +465,8 @@ http.createServer(async (req, res) => {
     const hidden = {};
     for (const pg of DG_PAGES) {
       const v = body?.[pg.key] ?? [];
+      const locked = pg.items.find((i) => i.locked && v.includes(i.key));
+      if (locked) return send(res, 400, { detail: `${locked.label} is always shown and can't be hidden.` });
       const known = pg.items.map((i) => i.key);
       const bad = v.find((k) => !known.includes(k));
       if (bad) return send(res, 400, { detail: `${bad} can't be hidden on the ${pg.label}.` });

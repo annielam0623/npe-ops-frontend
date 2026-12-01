@@ -7,6 +7,8 @@ import {
   type DriverGuidePages,
   fetchDriverGuidePages,
   type HiddenByPage,
+  type PhonePage,
+  type PhonePageItem,
   saveDriverGuidePages,
 } from "@/lib/driver-guide-pages-api";
 import { cn } from "@/lib/utils";
@@ -25,7 +27,7 @@ import { CardFooter, CardShell, type SaveState } from "./studio-cards";
 /** 第三个按钮：车上另有导游的司机（不是后端的页，没有设置）。 */
 const DRIVER_ONLY = "driver_only";
 
-/** 每种页一直在、不能关的（照 preview v3 / Annie Q3 A）。 */
+/** 每种页一直在、不能关的（照 preview v3 / Annie Q3 A）；只在后端 items 没带 locked 项时用。 */
 const ALWAYS: Record<string, string[]> = {
   guide: ["Pax", "Relay ✓ On board / ✗ No show"],
   driver_guide: ["Pax", "Unread guest text"],
@@ -36,6 +38,22 @@ const PAGE_BUTTON: Record<string, string> = {
   guide: "Guide page",
   driver_guide: "Driver & Guide",
 };
+
+/**
+ * 一种页要画的行：后端在 items 里给了 locked 项（58 12-01：按手机卡顺序、一直显示的带 locked: true）⇒ 完全照后端顺序；
+ * 没给 ⇒ 可关的项照后端顺序，一直在的（ALWAYS）灰行接在后面。
+ */
+function rows(page: PhonePage): PhonePageItem[] {
+  if (page.items.some((i) => i.locked)) return page.items;
+  return [
+    ...page.items,
+    ...(ALWAYS[page.key] ?? []).map((label) => ({
+      key: `always-${label}`,
+      label,
+      locked: true,
+    })),
+  ];
+}
 
 export const PHONE_PAGES_UNSAVED =
   "You have Phone Pages changes you haven't saved. Leave without saving them?";
@@ -304,9 +322,27 @@ export function PhonePagesPanel({ pp }: { pp: PhonePages }) {
             </div>
           ) : pageDef && pp.tourId != null ? (
             <div data-phone-pages-items>
-              {pageDef.items.map((it) => {
+              {rows(pageDef).map((it) => {
                 const id = `pp-${pp.page}-${it.key}`;
-                return (
+                return it.locked ? (
+                  <label
+                    key={it.key}
+                    data-phone-item={it.key}
+                    data-phone-item-fixed
+                    className="flex items-center gap-2 border-b border-dashed border-[#e2e8f0] py-1.5 text-[13px] night:border-white/10"
+                  >
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked
+                      disabled
+                    />
+                    {it.label}
+                    <span className="ml-auto text-[11px] text-[#5b6472] night:text-white/45">
+                      always shown
+                    </span>
+                  </label>
+                ) : (
                   <label
                     key={it.key}
                     htmlFor={id}
@@ -324,19 +360,6 @@ export function PhonePagesPanel({ pp }: { pp: PhonePages }) {
                   </label>
                 );
               })}
-              {(ALWAYS[pp.page] ?? []).map((l) => (
-                <label
-                  key={l}
-                  data-phone-item-fixed
-                  className="flex items-center gap-2 border-b border-dashed border-[#e2e8f0] py-1.5 text-[13px] last:border-b-0 night:border-white/10"
-                >
-                  <input type="checkbox" className="h-4 w-4" checked disabled />
-                  {l}
-                  <span className="ml-auto text-[11px] text-[#5b6472] night:text-white/45">
-                    always shown
-                  </span>
-                </label>
-              ))}
               <p className={cn(NOTE, "mt-2")}>
                 Ticked = shown on the phone. Call / WhatsApp / Text, Boarded /
                 No show and ✎ Change always stay. With Name off, guests are
