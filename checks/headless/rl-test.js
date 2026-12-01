@@ -596,6 +596,8 @@ async function textChecks() {
   await evaluate("document.querySelector('[data-relay-text-bar=\"summary:relay\"] [data-text-size-group=apply] button').click();");
   await waitFor("document.querySelector('[data-relay-text-bar][data-active] [data-text-size-toolbar]')");
   await evaluate("$btn('Page', document.querySelector('[data-relay-text-bar][data-active] [data-text-size-toolbar]')).click();");
+  // 打印自动适配（F5）只管 Bus manifest：Relay list 选 Page 仍是 A− / A+，不出「Auto fit」。
+  check("当天字号：Relay list 选 Page ⇒ 仍有 A− / A+、没有 Auto fit（自动适配只管 Bus manifest）", await evaluate("const b = document.querySelector('[data-relay-text-bar][data-active] [data-text-size-toolbar]'); return !!b.querySelector('[aria-label=Bigger]') && !!b.querySelector('[aria-label=Smaller]') && !b.querySelector('[data-text-size-auto]') && !b.textContent.includes('Auto fit');"));
   await evaluate("document.querySelector('[data-relay-text-bar][data-active] [data-text-size-toolbar] [aria-label=Bigger]').click();");
   // 置顶 114 第 4 版：电脑编辑卡一直显示，没有 Done（改动直接留在页面上）。
   await ctl({ textFail: "Text size must be from -2 to +10 px." });
