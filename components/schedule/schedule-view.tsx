@@ -110,6 +110,8 @@ import {
   type WeekDraft,
 } from "./week-draft";
 import { WeekGrid } from "./week-grid";
+import { MY_WEEKS_HOW_TO, MyWeeksView } from "./my-weeks-view";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { LeaveDialog } from "@/components/dispatch-manifest/page-save";
 
 type WeekState =
@@ -210,6 +212,16 @@ export function ScheduleView() {
   /** 拖员工行排的新顺序（在用的人 id，整份），还没存；null = 没动。和这一周的班不一样，换周也留着。 */
   const [orderDraft, setOrderDraft] = useState<number[] | null>(null);
   const [weekStart, setWeekStart] = useState(() => weekStartYmd(laToday()));
+  /**
+   * G398 ②（preview v2 第 3 节）：管理搬到总览后，Schedule 页签一次看四周（GET /api/schedule/my-weeks），不再翻周。
+   * 后端还没有这个接口（404）就照旧一周一周看。focusWeek = 打开时地址栏的 ?week=（通知链接），落在四周里就滚过去。
+   */
+  const [rolling, setRolling] = useState(MANAGE_IN_OVERVIEW);
+  const [focusWeek] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const w = new URLSearchParams(window.location.search).get("week");
+    return isYmd(w) ? weekStartYmd(w) : null;
+  });
   const [week, setWeek] = useState<WeekState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -1172,13 +1184,14 @@ export function ScheduleView() {
           <>
             <WeekNav
               weekStart={weekStart}
+              rolling={rolling}
               onChange={(next) => void changeWeek(next)}
               canEdit={canEdit}
               myScheduleKey={
                 // My schedule 3A / 5A（Annie 2026-11-19）：第一排最右，白底醒目键；打开正在看的这一周。
                 pageVisibility.visible("schedule_confirm_page") ? (
                   <PageLink
-                    href={`/my-schedule?week=${weekStart}`}
+                    href={rolling ? "/my-schedule" : `/my-schedule?week=${weekStart}`}
                     data-my-schedule-key
                     className={MY_SCHEDULE_KEY}
                   >
@@ -1326,6 +1339,17 @@ export function ScheduleView() {
               </div>
             ) : null}
 
+            {rolling ? (
+              <MyWeeksView
+                employees={orderedEmployees}
+                meId={meEmployee?.id ?? null}
+                settings={settings}
+                confirmVisible={pageVisibility.visible("schedule_confirm_page")}
+                focusWeek={focusWeek}
+                onUnavailable={() => setRolling(false)}
+                onUnauthorized={redirectToLogin}
+              />
+            ) : (
             <WeekBody
               state={week}
               weekStart={weekStart}
@@ -1377,6 +1401,7 @@ export function ScheduleView() {
               // 有没存的改动：Send to confirm 灰着、写 Save first（置顶 12 方案 A）。
               sendBlocked={dirty}
             />
+            )}
 
             {/* 周三确认下周排班的回应（Annie 2026-10-19）：接口没上线 / 这一周没发过确认就整块不显示。 */}
             {canEdit &&
@@ -1479,6 +1504,10 @@ export function ScheduleView() {
                   />
                 </div>
               </section>
+            ) : null}
+
+            {rolling ? (
+              <HowToUse dark title="How to use — Staff Schedule" items={[...MY_WEEKS_HOW_TO]} />
             ) : null}
           </>
         )}
@@ -1913,6 +1942,7 @@ const HEAD_ICON =
 
 function WeekNav({
   weekStart,
+  rolling = false,
   onChange,
   canEdit,
   onAddEmployee,
@@ -1926,6 +1956,8 @@ function WeekNav({
   myScheduleKey,
 }: {
   weekStart: string;
+  /** G398：一次看四周 ⇒ 不出 ‹ 日期 › This week / Next week（preview v2 第 3 节「不再有 ‹ › 翻周」）。 */
+  rolling?: boolean;
   /** My schedule →（Annie 2026-11-19 3A）：第一排最右。 */
   myScheduleKey?: React.ReactNode;
   onChange: (weekStart: string) => void;
@@ -1953,6 +1985,8 @@ function WeekNav({
   return (
     <div data-schedule-head className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
+        {rolling ? null : (
+        <>
         <button
           type="button"
           aria-label="Previous week"
@@ -1986,6 +2020,8 @@ function WeekNav({
         >
           Next week
         </button>
+        </>
+        )}
         {myScheduleKey ? (
           <span className="ml-auto">{myScheduleKey}</span>
         ) : null}

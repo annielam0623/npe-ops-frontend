@@ -179,8 +179,8 @@ async function openRules() {
   }
   await sleep(300);
 }
-async function openOverview() {
-  await goto(PAGE);
+async function openOverview(url = PAGE) {
+  await goto(url);
   const ok = await waitFor(`document.querySelector('${SEL.root}') && document.querySelectorAll('${SEL.week}').length > 0`, 30000);
   if (ok) await helpers();
   return ok;
@@ -251,6 +251,10 @@ async function run() {
     source: `(() => { const R = Date; const delta = ${FAKE_NOW} - R.now();
       class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + delta); } static now() { return R.now() + delta; } }
       globalThis.Date = D; })();`,
+  });
+  // G398 打开就往下排：老的检查（没建的周等）照旧不排；网址带 roll=1 的才排（G398 那一段）。
+  await cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: `if (!/[?&]roll=1/.test(location.search)) window.__scheduleNoAutoRoll = true;`,
   });
   await ctl({ reset: true, viewer: "editor", canPublish: true });
   if (!(await openOverview())) skipAll = true;
@@ -703,10 +707,128 @@ async function run() {
     await ctl({ extraLeave: [], extraChange: [] });
   });
 
-  // ── 手机 390 ──
+  // ── G398 打开就往下排（preview v2 https://claude.ai/artifact/Hy6TuYcTL8WxEJxtr2sSzA 第 4 节）──
+  //    mock：today 11-25 ⇒ 本周 11-22（Week 1，已发布）、11-29（Week 2，草稿有人）、12-06（Week 3，草稿有人）、12-13（Week 4，没建）。
+  const ROLL = `${PAGE}&roll=1`;
+  const W4 = "2026-12-13";
+  const rollLine = (tone) => `document.querySelector('[data-ov-roll-line="${tone}"]')`;
+  await ctl({ reset: true, viewer: "editor", canPublish: true });
+  let rollFrom = (await mockLog()).length;
+  if (!skipAll) await openOverview(ROLL);
+  await maybe("G398 打开就排：只排空的第 4 周（先 GET 建周 → 占锁 → range/changes 带 token、删复制来的空班 + 建有人的班 → 放锁），不发布", async () => {
+    await waitFor(rollLine("ok"), 20000);
+    const log = (await mockLog()).slice(rollFrom);
+    const saves = log.filter((l) => l.path === "/api/schedule/range/changes");
+    const b = saves[0]?.body;
+    const ops = b?.ops ?? [];
+    const m = {
+      built: log.some((l) => l.op === "build" && l.path.endsWith(W4)),
+      acq: log.filter((l) => l.method === "POST" && /edit-lock$/.test(l.path)).map((l) => l.path.split("/")[4]),
+      rel: log.some((l) => l.method === "POST" && l.path === `/api/schedule/weeks/${W4}/edit-lock/release`),
+      saves: saves.length,
+      weeks: b?.weeks,
+      del: ops.filter((o) => o.op === "delete").length,
+      create: ops.filter((o) => o.op === "create").length,
+      allPeople: ops.filter((o) => o.op === "create").every((o) => o.employee_id != null && o.date >= W4 && o.date <= "2026-12-19"),
+      publish: log.some((l) => /publish/.test(l.path)),
+    };
+    check(
+      "G398 打开就排：只排空的第 4 周（先 GET 建周 → 占锁 → range/changes 带 token、删复制来的空班 + 建有人的班 → 放锁），不发布",
+      m.built && m.acq.join(",") === W4 && m.rel && m.saves === 1 && b.weeks.length === 1 && b.weeks[0].week_start === W4 && b.weeks[0].lock_token === `lock-${W4}` && typeof b.weeks[0].base_version === "string" && m.del > 0 && m.create > 0 && m.allPeople && !m.publish,
+      JSON.stringify(m),
+    );
+  });
+  await maybe("G398 绿字原文 + 颜色 + Show week 4 ›（第 4 周不在默认 4 周里）", async () => {
+    const m = await evaluate(`const e = ${rollLine("ok")}; const wrap = e?.closest('[data-phone-oneline]'); return { t: e?.textContent.trim(), c: wrap ? getComputedStyle(wrap).color : null, show: !!document.querySelector('[data-ov-roll-show4]') };`);
+    check(
+      "G398 绿字原文 + 颜色 + Show week 4 ›（第 4 周不在默认 4 周里）",
+      m.t === "Auto-filled 1 empty week as a draft: Dec 13 – Dec 19 (week 4). Check it, then it goes out for confirmation on Wednesday Dec 9. Show week 4 ›" && m.c === "rgb(74, 222, 128)" && m.show,
+      JSON.stringify(m),
+    );
+  });
+  await maybe("G398 每周标签：Week 1 · This week / Published · staff see: Final；Week 2 · Next week / Draft · staff see: Waiting for confirmation + 「Goes out for confirmation Wed Nov 25, 9:00 AM.」；上一周没标签", async () => {
+    const m = await evaluate(`const out = {}; for (const w of document.querySelectorAll('[data-ov-week]')) out[w.dataset.ovWeek] = { tag: w.querySelector('[data-ov-roll-tag]')?.textContent.trim() ?? null, st: w.querySelector('[data-ov-status]')?.textContent.trim(), note: w.querySelector('[data-ov-week-note]')?.textContent.trim() ?? null }; return out;`);
+    const ok =
+      m["2026-11-15"]?.tag === null && m["2026-11-15"]?.st === "Published" &&
+      m["2026-11-22"]?.tag === "Week 1 · This week" && m["2026-11-22"]?.st === "Published · staff see: Final" && m["2026-11-22"]?.note === null &&
+      m["2026-11-29"]?.tag === "Week 2 · Next week" && m["2026-11-29"]?.st === "Draft · staff see: Waiting for confirmation" && m["2026-11-29"]?.note === "Goes out for confirmation Wed Nov 25, 9:00 AM." &&
+      m["2026-12-06"]?.tag === "Week 3" && m["2026-12-06"]?.st === "Draft · staff see: Plan" && m["2026-12-06"]?.note === null;
+    check("G398 每周标签：Week 1 · This week / Published · staff see: Final；Week 2 · Next week / Draft · staff see: Waiting for confirmation + 「Goes out for confirmation Wed Nov 25, 9:00 AM.」；上一周没标签", ok, JSON.stringify(m));
+  });
+  await maybe("G398 点 Show week 4 › 往后挪一周：看到 Week 4 · Draft · staff see: Plan，班已排上人", async () => {
+    await evaluate(`document.querySelector('[data-ov-roll-show4]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-week="${W4}"]')`, 10000);
+    await sleep(300);
+    const m = await evaluate(`const w = document.querySelector('[data-ov-week="${W4}"]'); return { tag: w?.querySelector('[data-ov-roll-tag]')?.textContent.trim(), st: w?.querySelector('[data-ov-status]')?.textContent.trim(), people: w ? [...w.querySelectorAll('[data-ov-cell^="null|"] [data-ov-shift]')].length : -1, shifts: w ? w.querySelectorAll('[data-ov-shift]').length : -1 };`);
+    check("G398 点 Show week 4 › 往后挪一周：看到 Week 4 · Draft · staff see: Plan，班已排上人", m.tag === "Week 4" && m.st === "Draft · staff see: Plan" && m.shifts > 0 && m.people === 0, JSON.stringify(m));
+  });
+  await maybe("G398 再打开：第 4 周已有人 ⇒ 不再排、不出字", async () => {
+    rollFrom = (await mockLog()).length;
+    await openOverview(ROLL);
+    await sleep(2500);
+    const w = (await writes(rollFrom)).filter((l) => l.path === "/api/schedule/range/changes");
+    const lines = await evaluate(`return document.querySelectorAll('[data-ov-roll-line]').length;`);
+    check("G398 再打开：第 4 周已有人 ⇒ 不再排、不出字", w.length === 0 && lines === 0, JSON.stringify({ saves: w.length, lines }));
+  });
+  await maybe("G398 How to use 加了四周滚动的 4 条", async () => {
+    const t = await evaluate(`return document.querySelector('${SEL.howTo}')?.textContent ?? '';`);
+    check("G398 How to use 加了四周滚动的 4 条", t.includes("When you open this page, any empty week from this week to 3 weeks ahead is filled for you as a draft") && t.includes("Staff see four weeks: \"staff see\" in each week's title bar"), t.slice(-300));
+  });
+  await maybe("G398 别人在改第 4 周 ⇒ 跳过、黄字原文，不存", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, busyWeeks: [W4] });
+    rollFrom = (await mockLog()).length;
+    await openOverview(ROLL);
+    await waitFor(rollLine("warn"), 20000);
+    const m = await evaluate(`const e = ${rollLine("warn")}; return { t: e?.textContent.trim(), c: e ? getComputedStyle(e.closest('[data-phone-oneline]')).color : null, ok: !!${rollLine("ok")} };`);
+    const w = (await writes(rollFrom)).filter((l) => l.path === "/api/schedule/range/changes");
+    check(
+      "G398 别人在改第 4 周 ⇒ 跳过、黄字原文，不存",
+      m.t === "Week 4 (Dec 13 – Dec 19) was not auto-filled: ZZ Test Sam is editing it. It will be filled the next time someone opens this page." && m.c === "rgb(252, 211, 77)" && !m.ok && w.length === 0,
+      JSON.stringify({ ...m, saves: w.length }),
+    );
+  });
+  await maybe("G398 规则不过（409 rule_violation）⇒ 不存、红字原文，放锁", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, ruleViolationAtSave: true });
+    rollFrom = (await mockLog()).length;
+    await openOverview(ROLL);
+    await waitFor(rollLine("bad"), 20000);
+    const m = await evaluate(`const e = ${rollLine("bad")}; return { t: e?.textContent.trim(), c: e ? getComputedStyle(e).color : null, ok: !!${rollLine("ok")} };`);
+    const log = (await mockLog()).slice(rollFrom);
+    const rel = log.some((l) => l.path === `/api/schedule/weeks/${W4}/edit-lock/release`);
+    check(
+      "G398 规则不过（409 rule_violation）⇒ 不存、红字原文，放锁",
+      m.t === "Week 4 (Dec 13 – Dec 19) could not be auto-filled: rule problems. Use Auto-fill to do it by hand." && m.c === "rgb(252, 165, 165)" && !m.ok && rel,
+      JSON.stringify({ ...m, rel }),
+    );
+  });
+  await maybe("G398 第 2 周那一行：发过 ⇒「Sent for confirmation … Answers close … Publish on Friday.」；空的没发 ⇒「Not sent — the week was empty.」", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, confirmMeta: { "2026-11-29": { sent_at: "2026-11-25T17:00:00+00:00", deadline: "2026-11-26T20:00:00+00:00" } } });
+    await openOverview();
+    const a = await evaluate(`return document.querySelector('[data-ov-week="2026-11-29"] [data-ov-week-note]')?.textContent.trim() ?? null;`);
+    await ctl({ confirmMeta: { "2026-11-29": { sent_at: null, empty_draft: true } } });
+    await openOverview();
+    const b = await evaluate(`return document.querySelector('[data-ov-week="2026-11-29"] [data-ov-week-note]')?.textContent.trim() ?? null;`);
+    check(
+      "G398 第 2 周那一行：发过 ⇒「Sent for confirmation … Answers close … Publish on Friday.」；空的没发 ⇒「Not sent — the week was empty.」",
+      a === "Sent for confirmation Wed Nov 25, 9:00 AM. Answers close Thu Nov 26, 12:00 PM. Publish on Friday." && b === "Not sent — the week was empty.",
+      JSON.stringify({ a, b }),
+    );
+  });
+  await maybe("G398 只能批假的人（approver）打开：不排、不占锁、没有第 2 周那一行", async () => {
+    await ctl({ reset: true, viewer: "approver" });
+    rollFrom = (await mockLog()).length;
+    await openOverview(ROLL);
+    await sleep(2500);
+    const log = (await mockLog()).slice(rollFrom);
+    const note = await evaluate(`return document.querySelectorAll('[data-ov-week-note]').length;`);
+    check("G398 只能批假的人（approver）打开：不排、不占锁、没有第 2 周那一行", log.length === 0 && note === 0, JSON.stringify({ log: log.map((l) => l.path), note }));
+  });
+
+  // ── 手机 390 ──（带 roll=1：绿字那一行也不能撑宽页面）
   await ctl({ reset: true, viewer: "editor", canPublish: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  if (!skipAll && !(await openOverview())) skipAll = true;
+  if (!skipAll && !(await openOverview(ROLL))) skipAll = true;
+  await waitFor(rollLine("ok"), 20000);
   await maybe("手机 390：没有横向滚动条、How to use 在最底", async () => {
     await sleep(500);
     const m = await evaluate(`const h = document.querySelector('${SEL.howTo}'); const d = document.documentElement; // 收起的 <details> 里的列表项在新版 Chrome 里照样有尺寸（content-visibility 藏着）⇒ How to use 自己的子孙不算。

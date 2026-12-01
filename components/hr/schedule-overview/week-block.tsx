@@ -69,6 +69,10 @@ export interface WeekBlockProps {
   changedKeys: ReadonlySet<Key>;
   /** 周标题条右边（Publish / Send to confirm）。 */
   actions?: ReactNode;
+  /** G398：本周起四周的「Week 1 · This week」小标签 + 员工那边看到什么（staff see: …）。 */
+  roll?: { tag: string; staffSee: string };
+  /** G398：标题栏下一行（第 2 周确认发了没有）。 */
+  note?: string;
   onMove: (key: Key, employeeId: number | null, date: string) => void;
   onShift: (key: Key) => void;
   onCell: (employeeId: number | null, date: string) => void;
@@ -242,13 +246,22 @@ export function WeekBlock(p: WeekBlockProps) {
       className="overflow-hidden rounded-[10px] border-[0.5px] border-black/[.12]"
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b-[0.5px] border-black/[.08] bg-[#fafaf9] px-2.5 py-[7px]">
+        {p.roll ? (
+          <span data-ov-roll-tag className="rounded-[6px] bg-[#f1f5f9] px-[7px] py-px text-[11px] font-semibold text-[#1a1a1a]">
+            {p.roll.tag}
+          </span>
+        ) : null}
         <b className="text-[12.5px]">
           Week of {md(p.week)} · {md(dates[0])} – {md(dates[6])}
         </b>
         {status === "published" ? (
-          <span className="text-[11px] font-semibold text-[#15803d]">Published</span>
+          <span className="text-[11px] font-semibold text-[#15803d]" data-ov-status>
+            Published{p.roll ? ` · staff see: ${p.roll.staffSee}` : ""}
+          </span>
         ) : (
-          <span className="text-[11px] font-semibold text-[#92400e]">Draft · not published</span>
+          <span className="text-[11px] font-semibold text-[#92400e]" data-ov-status>
+            {p.roll ? `Draft · staff see: ${p.roll.staffSee}` : "Draft · not published"}
+          </span>
         )}
         {gaps.length ? (
           <span className="text-[11px] font-semibold text-[#b91c1c]">
@@ -257,6 +270,11 @@ export function WeekBlock(p: WeekBlockProps) {
         ) : null}
         {p.actions ? <span className="ml-auto flex flex-wrap items-center gap-2">{p.actions}</span> : null}
       </div>
+      {p.note ? (
+        <div data-ov-week-note className="border-b-[0.5px] border-black/[.06] bg-[#fdf6e7] px-2.5 py-[6px] text-[12px] text-[#8a5a00]">
+          {p.note}
+        </div>
+      ) : null}
       <div className="overflow-x-auto">
         <div className="grid grid-cols-[96px_repeat(7,minmax(0,1fr))] gap-[2px] px-1.5 pt-1.5 pb-2 text-[11px] max-sm:min-w-max max-sm:grid-cols-[70px_repeat(7,104px)]">
           <div className="sticky left-0 z-[2] bg-white pl-1.5 text-[11px] font-bold tracking-[.06em] uppercase">

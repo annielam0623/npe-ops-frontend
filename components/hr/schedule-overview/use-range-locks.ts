@@ -84,6 +84,13 @@ export function useRangeLocks(
     held.current.clear();
   }, []);
 
+  /** G398 自动排：存完只放这一周（页面上别的周可能正有人在改）。 */
+  const release = useCallback((w: string) => {
+    const t = held.current.get(w);
+    if (t) void releaseScheduleLock(w, t).catch(() => {});
+    held.current.delete(w);
+  }, []);
+
   /** token 已经作废（被接手）：只忘掉，不去放（放也是 409）。 */
   const forgetAll = useCallback(() => {
     held.current.clear();
@@ -140,5 +147,5 @@ export function useRangeLocks(
     };
   }, []);
 
-  return { ensure, token, adopt, take, releaseAll, forgetAll, verify };
+  return { ensure, token, adopt, take, release, releaseAll, forgetAll, verify };
 }
