@@ -14,6 +14,8 @@
 - ✅ Annie（原话）「1-5」⇒ 今天必须做完（过 21:30 也做完）：① G398 ② 隐藏列全可藏 ③ G389 ④ G395 ⑤ Content Studio「Driver & Guide」。58 把 ⑤ 选进今天必做读作「动手」（照 preview v3 + BBA / Q4 A），已在回复里写明请她纠正。已转 7e。前端请 Annie 开 2 个窗口：A = G398（接 task/g398-fe）；B = Driver & Guide + 隐藏列收尾（接 task/hide-pickup-cols @ 35f48096）。
 - 7e 分工：G398 → 87；12 列全可藏 → 8b；G389 → 62（停在合并前：⑩a 自动缩到 11.2px 跟「14是最小字号」冲突，后端在问 Annie）；Driver & Guide 后端等 Annie 再开窗口。⚠️ 7e 更正：11-25「字放大、留白 / 行距跟着收」（preview T7CHqsFu8ehaWHUS1bNjah v4、R1–R7）**没并进 G389**，后端从没收到；b2 11-30 记错。58 已把原话 + R1–R7 + 已答发 7e。
 - ✅ Annie（原话）「要，今天一起做完」⇒ 打印自动适配今天必做、算动手：起点 14（R1）、R2 A、14 最小（F3 A）；R4–R7 没答，58 按推荐 A 定（依据：Annie 原则「第一保证字体够大…自动适配的参数而不是写死」），回复里写明请她纠正。已转 7e，建议跟 G389 同窗口（同一模板）。前端：Text size 去整页 ±、Settings 起点、R4 显示 ⇒ 等后端契约，要第 3 个前端窗口 C。
+- 7e：打印自动适配交 **62**，跟 G389 同窗口（先合 G389 再做）；R5 去整页 ± 62 开工确认时跟 Annie 明说。7e 问「14是最小字号」单位 ⇒ 58 查前端合并表 11-26 F3：**14pt**（≈18.7px；系统现在起点 14px≈10.5pt），F4–F7（= R4–R7）没填；原文已发 7e。F5 A 细节：只去客人格整页 ±，整列 / 整行 ± 保留（在自动结果上加减、重算），Settings 起点改 14pt SA 可改。
+- 派工：**4b** [2f9cf0] = 窗口 A G398（worktree C:\Code\npe-ops-f3-g398 task/g398-fe；① admin 自动排先上，② 员工四周页等 87 my-weeks）；**d9** [5c7a59] = 窗口 B：① Content Studio「Driver & Guide」（task/driver-guide-studio，对 mock，等后端窗口 + 契约）② 隐藏列全可藏收尾（task/hide-pickup-cols @ 35f48096，等 8b 键 + SHA）。窗口 C（打印自动适配前端）还没开。
 
 ## 2026-11-30（周一）前端主窗口 `npe-ops-frontend-b2`[b8f0bb]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main b8dcd575（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 44.9 / 61.8 GB，node 0、chrome 44。在线：后端主窗口-0c [e040f6]、后端 2b [45d388]、前端 5b [28aae4]（新开，未派工）。
