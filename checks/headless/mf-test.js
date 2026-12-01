@@ -1443,6 +1443,19 @@ async function runAutoFit() {
   await waitFor("document.querySelector('[data-layout-status=\"saved\"]')");
   put = (await mockLog()).slice(from).find((e) => e.method === "PUT" && e.path === "/api/settings/print-layout");
   check("自动适配（Super Admin）：Save ⇒ PUT 只带 {auto_fit:{min_pt:15, max_pt:44.5}}", JSON.stringify(put?.body) === JSON.stringify({ auto_fit: { min_pt: 15, max_pt: 44.5 } }), JSON.stringify(put?.body));
+  // 62：min_pt > max_pt ⇒ 后端 400。前端先挡：Max 往下压到 Min 就不能再减，Min 往上到 Max 就不能再加。
+  const cap = await evaluate(`const d = ${DLG}; const b = (k, dir) => d.querySelector('[data-layout-auto-fit="' + k + '"] [aria-label$="' + dir + '"]'); const pt = (k) => d.querySelector('[data-layout-auto-fit="' + k + '"] [data-layout-auto-fit-pt]').textContent;
+    for (let i = 0; i < 200 && !b('max_pt', 'smaller').disabled; i++) b('max_pt', 'smaller').click(), await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 100));
+    return { min: pt('min_pt'), max: pt('max_pt'), maxDown: b('max_pt', 'smaller').disabled, minUp: b('min_pt', 'bigger').disabled };`);
+  check("自动适配 Min 不能大于 Max：Max 一路减到等于 Min（15 pt）就灰掉，Min 的 + 也灰掉", cap.min === "15 pt" && cap.max === "15 pt" && cap.maxDown && cap.minUp, JSON.stringify(cap));
+  // 后端 400 的原话照红字显示、不存。
+  await ctl({ layoutFail: "Min guest text can't be bigger than Max guest text." });
+  await evaluate("document.querySelector('[data-layout-save]').click();");
+  await waitFor("document.querySelector('[data-layout-status=\"error\"]')");
+  const err = await evaluate("const s = document.querySelector('[data-layout-status=\"error\"]'); return { t: s.textContent, c: getComputedStyle(s).color };");
+  check("自动适配：后端 400 ⇒ 红字「Not saved: <后端原话>」，改动还在", err.t === "Not saved: Min guest text can't be bigger than Max guest text." && err.c === "rgb(220, 38, 38)" && (await evaluate(`return !!${DLG}.querySelector('[data-layout-unsaved]');`)), JSON.stringify(err));
+  await ctl({ layoutFail: "" });
   await evaluate(`${DLG}.querySelector('[data-layout-auto-fit-reset]').click();`);
   from = (await mockLog()).length;
   await evaluate("document.querySelector('[data-layout-save]').click();");
