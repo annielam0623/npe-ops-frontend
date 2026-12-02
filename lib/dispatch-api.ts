@@ -1,6 +1,7 @@
 import type { DriverFollowed } from "@/lib/driver-follow";
 import { apiFetch } from "@/lib/api-client";
 import { cclRemovedPayload, type CclRemovedCar } from "@/lib/ccl-removed";
+import type { IncompleteCar, IncompleteMissing } from "@/lib/dispatch-incomplete";
 import { ApiError } from "@/types";
 import type {
   DispatchCopyResult,
@@ -340,6 +341,8 @@ export interface RelayBlockedCar {
   orders: string[];
   /** G129：这一次被 `send_anyway` 覆盖、照发的订单号（`orders` 现在只含仍然被挡的）；预览接口永远是 []。 */
   overridden_orders?: string[];
+  /** G368：缺什么（driver / bus_no / guide）；没站点的 relay 车没有代码。旧后端不带。 */
+  missing?: IncompleteMissing[];
 }
 
 export interface RelayPull {
@@ -549,6 +552,8 @@ export interface DriverNotice {
   last_sent: { at: string; by: string; label: string } | null;
   /** CCL 去掉、还没处理的车（后端 32）：有 ⇒ Send texts now 灰掉、出红框，后端 send 回 400 CCL_REMOVED。旧后端不带。 */
   ccl_removed?: CclRemovedCar[];
+  /** G368：缺司机 / Bus # / 导游的车：有 ⇒ Send texts now 灰掉、出红框，后端 send 回 400 DISPATCH_INCOMPLETE。旧后端不带。 */
+  incomplete?: IncompleteCar[];
   people: {
     /** 这一行的稳定 id（`hr:<id>` 或 `typed:<名字>`）：挑着发给谁靠它，不靠数组下标（后端 2026-10-10 `8cdacda`）。 */
     key: string;
@@ -613,6 +618,8 @@ export interface GuideNotice {
   last_sent: { at: string; by: string; label: string } | null;
   /** 同 DriverNotice.ccl_removed。 */
   ccl_removed?: CclRemovedCar[];
+  /** 同 DriverNotice.incomplete。 */
+  incomplete?: IncompleteCar[];
   people: {
     key: string;
     name: string;
