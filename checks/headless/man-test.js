@@ -1301,7 +1301,7 @@ async function run() {
   );
   check(
     "表头上方黄字提示（纯文字，不是按钮式的 +Add #）",
-    await evaluate("return document.body.textContent.includes('Orders without a Cfm #, or with one under 6 digits, will be skipped when you send. Click the Cfm # cell to fill one in anytime.');"),
+    await evaluate("return document.body.textContent.includes('Orders without a Cfm #, or with one under 6 digits, are stopped when you send; you can still Send anyway. Click the Cfm # cell to fill one in anytime.');"),
   );
   await evaluate("document.querySelector('thead th input').click();");
   check("Select all 不再被 Cfm # 过滤：缺号的也勾上了", await evaluate("return $box('CHD2002').checked;"));
@@ -1309,7 +1309,7 @@ async function run() {
   await waitFor("document.querySelector('[role=alert]')");
   check(
     "点发送：先弹确认条列出缺号单号，不直接开发送弹窗",
-    await evaluate("const t = document.querySelector('[role=alert]').textContent; return !$dialog() && t.includes('1 order') && t.includes('CHD2002') && t.includes('cannot be sent');"),
+    await evaluate("const t = document.querySelector('[role=alert]').textContent; return !$dialog() && t.includes('1 order') && t.includes('CHD2002') && t.includes('1 order selected has no Cfm # yet: CHD2002. Fill it in, skip it and send the rest, or Send anyway (the Cfm # is left blank).');"),
   );
   check("确认条里 Skip & send 0：没有能发的，按钮灰着", await evaluate("return $btn('Skip & send', document.querySelector('[role=alert]'))?.disabled;"));
   await evaluate("$btn('Go fill them in', document.querySelector('[role=alert]')).click();");
@@ -1327,11 +1327,13 @@ async function run() {
   const nocfmMsg = (await since(from, (e) => e.path === "/api/manifests/broadcast/check"))[0]?.body;
   check(
     "门票只勾没 Cfm # 的单点 Send message：不出红条、直接开弹窗，名单含这单（broadcast/check 带它的 row_key）",
-    !(await evaluate("return [...document.querySelectorAll('[role=alert]')].some(a => a.textContent.includes('cannot be sent'));")) &&
+    !(await evaluate("return [...document.querySelectorAll('[role=alert]')].some(a => a.textContent.includes('no Cfm # yet') || a.textContent.includes('cannot be sent'));")) &&
       (await evaluate("return $dialog().textContent.includes('Send this to 1 order');")) &&
       !!nocfmMsg?.row_keys?.some((k) => k.startsWith("CHD2002")),
     JSON.stringify(nocfmMsg),
   );
+  await evaluate("$btn('Back', $dialog()).click();");
+  await waitFor("$btn('Cancel', $dialog())");
   await evaluate("$btn('Cancel', $dialog()).click();");
   await waitFor("!$dialog()");
   await evaluate("$btn('Send reminder', $bar()).click();");
@@ -1419,7 +1421,7 @@ async function run() {
     );
     check(
       "Cfm 黄字（Annie 11-07「同意推荐，动手」）：只有号短的 CHD2005 标红时也出表格上方黄字，原句一字不差",
-      await evaluate("const red = [...document.querySelectorAll('tbody tr')].filter((t) => t.className.includes('bg-[#fdeceb]')).map((t) => (t.dataset.row ?? '').split('|')[0]); return red.join(',') === 'CHD2005' &&document.body.textContent.includes(" + JSON.stringify("Orders without a Cfm #, or with one under 6 digits, will be skipped when you send. Click the Cfm # cell to fill one in anytime.") + ");"),
+      await evaluate("const red = [...document.querySelectorAll('tbody tr')].filter((t) => t.className.includes('bg-[#fdeceb]')).map((t) => (t.dataset.row ?? '').split('|')[0]); return red.join(',') === 'CHD2005' &&document.body.textContent.includes(" + JSON.stringify("Orders without a Cfm #, or with one under 6 digits, are stopped when you send; you can still Send anyway. Click the Cfm # cell to fill one in anytime.") + ");"),
       await evaluate("return [...document.querySelectorAll('tbody tr')].filter((t) => t.className.includes('bg-[#fdeceb]')).map((t) => t.dataset.row).join('|') + ' || ' + (document.querySelector('p.mb-2')?.textContent ?? '');"),
     );
     await evaluate(`${uncheck} $box('CHD2004').click();`);
@@ -2987,7 +2989,7 @@ async function waiverChecks() {
   check("要 waiver 没填（CHD2101）：红「No waiver link」、整行淡红", await evaluate(`const t = ${wCell("CHD2101")}.querySelector('[data-waiver-status=missing]'); return !!t && t.textContent === 'No waiver link' && ${tr("CHD2101")}.className.includes('bg-[#fdeceb]');`));
   check("填了的（CHD2102）：框里是链接、Open ↗ 新窗口打开、下面写谁", await evaluate(`const c = ${wCell("CHD2102")}; const a = c.querySelector('[data-waiver-open]'); return ${wInput("CHD2102")}.value === 'https://waiver.example.com/s/B2' && a.href === 'https://waiver.example.com/s/B2' && a.target === '_blank' && a.rel.includes('noopener') && c.textContent.includes('veronica') && !c.querySelector('[data-waiver-status]');`));
   check("发过又改了（CHD2103）：黄「Changed since sent」", await evaluate(`const t = ${wCell("CHD2103")}.querySelector('[data-waiver-status=changed]'); return !!t && t.textContent === 'Changed since sent';`));
-  check("表头上方黄字提示写到 Cfm # 和 waiver link", await evaluate("return document.body.textContent.includes('Orders without a Cfm # or a waiver link, or with a Cfm # under 6 digits, will be stopped when you send. Click the cell to fill one in anytime.');"));
+  check("表头上方黄字提示写到 Cfm # 和 waiver link", await evaluate("return document.body.textContent.includes('Orders without a Cfm # or a waiver link, or with a Cfm # under 6 digits, are stopped when you send; you can still Send anyway. Click the cell to fill one in anytime.');"));
 
   await openPage(ANT);
   await waitFor("$heads().includes('Cfm #')", 20000);

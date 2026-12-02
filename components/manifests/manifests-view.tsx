@@ -1442,10 +1442,11 @@ export function ManifestsView() {
                   <span className="max-w-[60ch]">
                     <b>{missingPicked.length}</b>{" "}
                     {missingPicked.length === 1 ? "order" : "orders"} selected{" "}
-                    {missingPicked.length === 1 ? "has" : "have"} no Cfm # yet,
-                    so {missingPicked.length === 1 ? "it" : "they"} cannot be
-                    sent: {missingPicked.map((r) => r.order_number).join(", ")}.
-                    Fill it in, or skip and send the rest.
+                    {missingPicked.length === 1 ? "has" : "have"} no Cfm # yet:{" "}
+                    {missingPicked.map((r) => r.order_number).join(", ")}. Fill{" "}
+                    {missingPicked.length === 1 ? "it" : "them"} in, skip{" "}
+                    {missingPicked.length === 1 ? "it" : "them"} and send the
+                    rest, or Send anyway (the Cfm # is left blank).
                   </span>
                 ) : (
                   // 置顶 74：缺 Cfm # / 缺 waiver link 合成一条，逐单写缺什么。
@@ -1510,17 +1511,17 @@ export function ManifestsView() {
               <p className="mb-2 text-[12.5px] font-medium text-[#ba7517] night:text-amber-300">
                 <PhoneOneLine>
                   Orders without a Cfm # or a waiver link, or with a Cfm # under
-                  6 digits, will be stopped when you send. Click the cell to
-                  fill one in anytime.
+                  6 digits, are stopped when you send; you can still Send
+                  anyway. Click the cell to fill one in anytime.
                   {anyMismatch ? ` ${MISMATCH_HINT}` : ""}
                 </PhoneOneLine>
               </p>
             ) : !noConfirm && !seeingHidden && anyMissingCfm ? (
               <p className="mb-2 text-[12.5px] font-medium text-[#ba7517] night:text-amber-300">
                 <PhoneOneLine>
-                  Orders without a Cfm #, or with one under 6 digits, will be
-                  skipped when you send. Click the Cfm # cell to fill one in
-                  anytime.
+                  Orders without a Cfm #, or with one under 6 digits, are
+                  stopped when you send; you can still Send anyway. Click the
+                  Cfm # cell to fill one in anytime.
                   {anyMismatch ? ` ${MISMATCH_HINT}` : ""}
                 </PhoneOneLine>
               </p>
