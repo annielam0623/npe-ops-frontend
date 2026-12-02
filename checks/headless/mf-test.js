@@ -1432,6 +1432,9 @@ async function runAutoFit() {
   await evaluate(`${DLG}.querySelector('[data-layout-tab="text"]').click();`);
   await waitFor(`${DLG}.querySelector('[data-layout-auto-fit]')`);
   const step = (k, dir) => `document.querySelector('[data-layout-auto-fit="${k}"] [aria-label$="${dir}"]').click();`;
+  // 后端 GET 顶层 auto_fit 永远回合并好的值（没设 = 14 / 45）：跟默认一样 ⇒ 不出 Reset、不算改动。
+  const atDefault = await evaluate(`const d = ${DLG}; return { reset: !!d.querySelector('[data-layout-auto-fit-reset]'), unsaved: !!d.querySelector('[data-layout-unsaved]'), min: d.querySelector('[data-layout-auto-fit="min_pt"] [data-layout-auto-fit-pt]').textContent };`);
+  check("自动适配（Super Admin）：后端回 14 / 45（= 默认）⇒ 没有 Reset、没有未存改动", !atDefault.reset && !atDefault.unsaved && atDefault.min === "14 pt", JSON.stringify(atDefault));
   from = (await mockLog()).length;
   await evaluate(step("min_pt", "bigger"));
   await evaluate(step("min_pt", "bigger"));

@@ -43,13 +43,14 @@ const KEYS = ["palette", "colours", "ticket_rules", "text", "page_setup"];
 const stored = { bus_manifest: {}, relay_list: {} };
 const AUTO_FIT_DEFAULT = { min_pt: 14, max_pt: 45 };
 let autoFitOn = false;
-/** 同 62 草案：min 10–30、max min–60、步长 0.5。 */
+/** 同后端 c53674f9 `_patch_auto_fit`：min 10–30、max min–60、步长 0.5；报错原话照后端。 */
 function badAutoFit(v) {
   if (v === null) return null;
   const half = (n) => typeof n === "number" && Number.isInteger(n * 2);
-  if (!v || !half(v.min_pt) || !half(v.max_pt)) return "Auto fit: use numbers in steps of 0.5.";
-  if (v.min_pt < 10 || v.min_pt > 30) return "Min guest text: use 10 to 30 pt.";
-  if (v.max_pt < v.min_pt || v.max_pt > 60) return "Max guest text: use Min to 60 pt.";
+  if (!v || typeof v !== "object") return "Auto fit: send min_pt and max_pt. Reload the page and try again.";
+  if (!half(v.min_pt) || !half(v.max_pt)) return "Auto fit: text sizes go in steps of 0.5 pt.";
+  if (v.min_pt < 10 || v.min_pt > 30 || v.max_pt < v.min_pt || v.max_pt > 60)
+    return "Auto fit: smallest text 10–30 pt, largest from the smallest up to 60 pt.";
   return null;
 }
 
@@ -106,7 +107,7 @@ module.exports = async function layoutMock(ctl, p, q, req, res, send, readRaw, e
     if (why) return send(res, 400, { detail: why }), true;
     if ("auto_fit" in body) {
       if (!autoFitOn || page !== "bus_manifest") return send(res, 400, { detail: "Unknown key: auto_fit." }), true;
-      if (!ctl.superAdmin) return send(res, 403, { detail: "Only a Super Admin can change auto fit." }), true;
+      if (!ctl.superAdmin) return send(res, 403, { detail: "Only a Super Admin can change the auto fit text sizes." }), true;
       const w = badAutoFit(body.auto_fit);
       if (w) return send(res, 400, { detail: w }), true;
       if (body.auto_fit === null) delete stored[page].auto_fit;

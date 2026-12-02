@@ -322,9 +322,11 @@ export function normalize(r: ApiLayout): PrintLayoutResponse {
   // 打印自动适配（62 草案）：回了 auto_fit（或 defaults.auto_fit）才算有这个功能；坏值当没设。
   const hasAutoFit = r.auto_fit !== undefined || r.defaults?.auto_fit != null;
   if (!hasAutoFit) return { page: r.page, settings, defaults, boxes };
-  settings.auto_fit = cleanAutoFit(r.auto_fit);
+  const ownAutoFit = cleanAutoFit(r.auto_fit);
   const autoFitDefaults = cleanAutoFit(r.defaults?.auto_fit) ??
-    settings.auto_fit ?? { min_pt: 14, max_pt: 45 };
+    ownAutoFit ?? { min_pt: 14, max_pt: 45 };
+  // 后端 GET 顶层 auto_fit 永远是合并好的值（没设 = 14 / 45）：跟默认一样 ⇒ 当没设（不出 Reset、不算改动）。
+  settings.auto_fit = ownAutoFit && !same(ownAutoFit, autoFitDefaults) ? ownAutoFit : null;
   return { page: r.page, settings, defaults, boxes, autoFit: { defaults: autoFitDefaults } };
 }
 
