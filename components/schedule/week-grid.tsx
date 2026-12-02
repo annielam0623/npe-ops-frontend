@@ -1027,6 +1027,9 @@ function SlotCard({
         type="button"
         disabled={!live}
         data-slot-time
+        // 手机（12-02 71 派工 ⑧）：这是格子里的时间字，不是按键——不吃 globals.css 手机「按钮统一 13px + 左右 10px」，
+        // 不然时间撑出格子压到隔壁。照旧 10.5px（上面「手机照旧」那条）。
+        data-phone-keep
         style={
           {
             "--tlen": (
