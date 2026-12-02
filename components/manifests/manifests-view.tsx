@@ -438,10 +438,10 @@ export function ManifestsView() {
    * （不是整批清掉——预览 https://claude.ai/artifact/3sj1zArf7UxBTDdR1pyAc2 的 skipAndSend 就是这么演示的，Annie 看过同意）。
    * 弹窗自己留着显示结果。
    */
-  function onSent() {
+  function onSent(sent: readonly { row_key: string }[] = pickedRows) {
     setSelected((prev) => {
       const next = new Set(prev);
-      for (const r of pickedRows) next.delete(r.row_key);
+      for (const r of sent) next.delete(r.row_key);
       return next;
     });
     setPendingSend(null);
@@ -868,6 +868,10 @@ export function ManifestsView() {
           softBlocks(r, tab).length === 0,
       )
     : [];
+  // Send message 不看 Cfm # / waiver（后端 broadcast 不查，这些只跟门票提醒有关）：勾了、能发的行全发（Annie 12-02 后端提）。
+  const messageRows = shown
+    ? shown.rows.filter((r) => selected.has(r.row_key) && canSend(r))
+    : [];
   const pickedPax = pickedRows.reduce((n, r) => n + paxOf(r), 0);
   const pickedOrders = new Set(pickedRows.map((r) => r.order_number)).size;
   // 153：收起的场次组（题 3 A 不记：换日期 / 标签 / 团胶囊就回到全部展开，题 2 A）。
@@ -949,10 +953,11 @@ export function ManifestsView() {
   /** Send reminder / Send message / Send tour confirmation 的统一入口。 */
   function requestSend(kind: SendKind) {
     if (kind === "message" ? noMessage : noConfirm) return;
-    if (missingPicked.length) {
+    if (kind !== "message" && missingPicked.length) {
       setPendingSend(kind);
       return;
     }
+    setPendingSend(null); // 先点了 Send reminder 出了红条、再点 Send message ⇒ 红条收掉
     setSendDialog(kind);
   }
 
@@ -1694,9 +1699,9 @@ export function ManifestsView() {
         {sendDialog === "message" && shown ? (
           <MessageDialog
             date={shown.date}
-            rows={pickedRows}
+            rows={messageRows}
             onClose={() => setSendDialog(null)}
-            onSent={onSent}
+            onSent={() => onSent(messageRows)}
             onUnauthorized={redirectToLogin}
           />
         ) : null}
@@ -1709,7 +1714,7 @@ export function ManifestsView() {
             sections={shown.sections ?? []}
             pillLabel={currentPill?.label ?? ""}
             onClose={() => setSendDialog(null)}
-            onSent={onSent}
+            onSent={() => onSent()}
             onUnauthorized={redirectToLogin}
           />
         ) : null}

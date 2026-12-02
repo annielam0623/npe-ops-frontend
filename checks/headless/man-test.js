@@ -1317,6 +1317,30 @@ async function run() {
     "Go fill them in：确认条收起，勾选和红色都还留着（不是悄悄清掉）",
     await evaluate("return !document.querySelector('[role=alert]') && $box('CHD2002').checked && document.querySelector('tr[data-row^=\"CHD2002\"]').className.includes('bg-[#fdeceb]');"),
   );
+  // 71 派工 12-02（Annie 后端提：Tickets 给没 Cfm # 的单 Send message 发不了）：Send message 不看 Cfm # / waiver
+  // （后端 broadcast 不查），只勾没号的单 ⇒ 直接开弹窗、名单有它；Send reminder 的红条 + Send anyway 照旧（下面 G129 那段）。
+  await evaluate("$btn('Send message', $bar()).click();");
+  await waitFor("$dialog()");
+  from = (await mockLog()).length;
+  await evaluate("$btn('Review', $dialog()).click();");
+  await waitFor("$dialog()?.textContent.includes('Send this to')");
+  const nocfmMsg = (await since(from, (e) => e.path === "/api/manifests/broadcast/check"))[0]?.body;
+  check(
+    "门票只勾没 Cfm # 的单点 Send message：不出红条、直接开弹窗，名单含这单（broadcast/check 带它的 row_key）",
+    !(await evaluate("return [...document.querySelectorAll('[role=alert]')].some(a => a.textContent.includes('cannot be sent'));")) &&
+      (await evaluate("return $dialog().textContent.includes('Send this to 1 order');")) &&
+      !!nocfmMsg?.row_keys?.some((k) => k.startsWith("CHD2002")),
+    JSON.stringify(nocfmMsg),
+  );
+  await evaluate("$btn('Cancel', $dialog()).click();");
+  await waitFor("!$dialog()");
+  await evaluate("$btn('Send reminder', $bar()).click();");
+  await waitFor("document.querySelector('[role=alert]')");
+  check(
+    "同样只勾没号的单点 Send reminder：红条 + Skip & send 0 + Send anyway 1 照旧",
+    await evaluate("const a = document.querySelector('[role=alert]'); return a.textContent.includes('CHD2002') && !!$btn('Skip & send 0', a) && $btn('Send anyway', a)?.textContent.trim() === 'Send anyway 1' && !$dialog();"),
+  );
+  await evaluate("$btn('Go fill them in', document.querySelector('[role=alert]')).click();");
 
   // 缺 Cfm # 的判据（Annie 2026-10-20「改回」#1，审计 Main Manifest #13）：和后端 has_cfm() 一致——Rezdy 自带的号或 staff 填的号任一个有就算有。
   await ctl({ rezdyTix: true });
