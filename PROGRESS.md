@@ -8,7 +8,11 @@
 
 ## 2026-12-01 晚 家里：前端主窗口 `前端主窗口-71`[a8b942]（AnniesPC；只分工和汇报，不写代码）
 - 开工：origin/main 5f573780（主目录 main 干净）。资源：空闲内存 11.5 / 31.7 GB，node 1、chrome 25（同时工作窗口 ≤2）。在线：claude-d6 [ed5a07]（未明身份）；4b / 62 在公司电脑，家里够不着。7 天清单 58 早上已列，今晚不重列。
-- ✅ Annie（原话）「F5动手」⇒ 打印自动适配 F5 同意（Bus manifest 去客人格整页 ±，整列 / 整行 ± 和整页粗体保留、在自动结果上加减；Settings › Text 换 Min 14 / Max 45 pt 只 SA；Relay list 不变），今天必做。后端 origin/task/print-autofit 现到 **c53674f9**（审查 PASS，等 F5 合并）；前端 origin/task/print-auto-fit @ ba8f5593。已发 claude-d6 问是不是后端窗口并转动手。下一步：后端合 main 发提交号 ⇒ 前端工作窗口合最新 main、核 auto_fit 字段 / 400 原句、跑 mf / man / nav / rl / da + tsc / eslint / build、推 main。
+- ✅ Annie（原话）「F5动手」⇒ 打印自动适配 F5 同意（Bus manifest 去客人格整页 ±，整列 / 整行 ± 和整页粗体保留、在自动结果上加减；Settings › Text 换 Min 14 / Max 45 pt 只 SA；Relay list 不变），今天必做。后端 origin/task/print-autofit 现到 **c53674f9**（审查 PASS，等 F5 合并）；前端 origin/task/print-auto-fit @ ba8f5593。已发 claude-d6 问是不是后端窗口并转动手。d6 = 今晚**后端主窗口-d6** [ed5a07]，安排家里接 62 分支合 main。
+- G395 怎么操作（Annie 问）：无页面按钮，SA 在 ops 页 F12 Console fetch POST /api/admin/rezdy/g395-backfill?dry_run=true，GET …/status 看 totals，看过再 dry_run=false（Risk C，她自己按）。d6 补：进度只在内存，Railway 重新部署会中断清空 ⇒ **等 d6 通知「G399 已部署」再试跑**（今晚不做，明天提醒她）。
+- 前端窗口 **npe-ops-frontend-ae** [262daf] 接 G399 前端（worktree D:/ops-wt-ae-autofit，task/print-auto-fit 已合最新 main）：只读核后端 c53674f9 字段 / 403 / 400 原句全对上；修 1 处 bug（后端 GET 永远回合并后的 auto_fit，前端误当「设过」⇒ 默认值上也出 Reset；lib/print-layout.ts 跟默认一样就当没设，mf 加检查）。ae 误在主目录跑 npm ci，已 npm install 补回，71 核过主目录干净、依赖齐。
+- Annie（原话）「好的，这项做完上线后就收工吧，不要问我任何问题，我要睡觉了」⇒ G399 上线后收工，不再问她；已转 d6。
+- 下一步：后端合 main 发提交号 ⇒ 前端工作窗口合最新 main、核 auto_fit 字段 / 400 原句、跑 mf / man / nav / rl / da + tsc / eslint / build、推 main。
 
 ## 2026-12-01（周二）前端主窗口 `npe-ops-frontend-58`[10b806]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 51e5c97d（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 38.8 / 61.8 GB，node 0、chrome 56。在线：前端主窗口b2 [b8f0bb]（已交接，今天不接活）、后端主窗口-0c [e040f6]、npe-confirmation-service-7e [84e2f6]。
