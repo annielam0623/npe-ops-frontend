@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/api-client";
 
 // ── Sales Report 改版：两个视角（Annie 2026-11-29「同意全部推荐，动手」，样稿 https://claude.ai/artifact/GFF7gqLGo9trSY4XHzhEev）──
 // 契约：后端 3d docs/interfaces/sales-report-split-2026-11-29.md（task/sales-split）。路径 / 字段名都集中在这个文件里。
-// 口径：$ 只算 confirmed；Orders / Pax 含 pending、不含取消。Orders 每个节点是后端各自去重的数，不能把下层相加当上层；Pax / $ 可以相加。
+// 口径（G401，后端 454c864e，12-01）：Orders / Pax / $ 都只算 confirmed，同 Main Manifest（以前 Orders / Pax 含 pending）；只有 pending / on hold 单的行不再给。Orders 每个节点是后端各自去重的数，不能把下层相加当上层；Pax / $ 可以相加。
 // 数按 Main Manifest 的拆法：shuttle、Private 在 Bus Tour；CHD 在 Admin fee（没团期的按下单日）；Main Manifest 不显示的行在 Not on Main Manifest。
 // 没有 orders.money_view 回 403（同其他 Sales 接口）；参数不对回 400 {detail}，原话给 staff 看。
 

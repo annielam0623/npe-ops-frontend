@@ -2,6 +2,17 @@
 const http = require("http");
 const ctl = { fail401: false, staff: false, shuttleCreateFail: "", shuttlePatchFail: "", shuttleProducts: false, shuttleProductsFail: 0, tixTypes: 403 };
 const log = [];
+// Driver & Guide › Phone Pages（12-01，后端 87 上 main 18527a90，services/driver_guide_pages.py PAGE_ITEMS 原文）：items 按手机卡顺序，一直显示的带 locked: true，不锁的不带这个字段；
+// Bryce & Zion 已经存过 driver_guide 关票型。ctl.dgNoLocked：回旧形状（不带 locked 项），测前端的退回做法。
+const DG_PAGES = [
+  { key: "guide", label: "Guide page", items: [{ key: "name", label: "Name" }, { key: "pax", label: "Pax", locked: true }, { key: "relay", label: "Relay ✓ / ✗", locked: true }, { key: "lunch", label: "Lunch" }, { key: "order", label: "Order number + tag" }] },
+  { key: "driver_guide", label: "Driver & Guide page", items: [{ key: "name", label: "Name" }, { key: "pax", label: "Pax", locked: true }, { key: "order", label: "Order number + tag" }, { key: "ticket", label: "Ticket type" }, { key: "lunch", label: "Lunch" }, { key: "unread_text", label: "Unread guest text", locked: true }] },
+];
+const dgTours = [
+  { id: 1, name: "Grand Canyon West Rim", hidden: { guide: [], driver_guide: [] } },
+  { id: 2, name: "Antelope Canyon & Horseshoe Bend", hidden: { guide: [], driver_guide: [] } },
+  { id: 3, name: "Bryce & Zion", hidden: { guide: [], driver_guide: ["ticket"] } },
+];
 const s = (key, value, by = null) => ({ key, value, label: null, updated_at: by ? "2026-08-19T18:02:28.452768" : null, updated_by: by });
 const settings = [
   s("tmpl__global__tc_sms_with_lunch", "Hi {name}, confirm {label} on {date}: {url}", "annie"),
@@ -315,7 +326,7 @@ http.createServer(async (req, res) => {
   const entry = { method: req.method, path: p };
   log.push(entry);
   // G203 第二批：共用读接口（后端 f76d5e9）。
-  if (p === "/api/template-settings/action-log") return send(res, 200, { next_cursor: null, entries: [{ id: "2-1", at: "2026-10-28T17:00:00+00:00", by: "Annie Z", action: "update", label: "ZZ Test item", what: "Name", from: "Old", to: "New" }, { id: "1-1", at: "2026-10-27T17:00:00+00:00", by: "Max", action: "create", label: "ZZ Test item", what: "Name", from: null, to: "Old" }] });
+  if (p === "/api/template-settings/action-log") return send(res, 200, { next_cursor: null, entries: [{ id: "2-1", at: "2026-10-28T17:00:00+00:00", by: "Annie Z", action: "update", label: "ZZ Test item", what: "Name", from: "Old", to: "New" }, { id: "1-1", at: "2026-10-27T17:00:00+00:00", by: "Max", action: "create", label: "ZZ Test item", what: "Name", from: null, to: "Old" }, { id: "3-1", at: "2026-10-26T17:00:00+00:00", by: "Annie Z", action: "update", label: "Driver & Guide pages · Grand Canyon West Rim", what: "Guide page hidden", from: "—", to: "name, order" }] });
   if (ctl.fail401) return send(res, 401, { detail: "Authentication required" });
   if (p === "/api/me") return send(res, 200, { id: 1, username: "zztest", display_name: "ZZ Test", initials: "ZT", role: ctl.staff ? "staff" : "admin", is_admin: !ctl.staff, is_superadmin: false });
   if (p === "/api/farm-out/partners") return send(res, 200, foPartners);
@@ -436,6 +447,33 @@ http.createServer(async (req, res) => {
   }
   if (p === "/api/settings/manifest-setup" && req.method === "GET") {
     return send(res, 200, { groups: setupGroupsV2, kinds: [], default_section: "" });
+  }
+  // Driver & Guide › Phone Pages（12-01，d9 拟的草案，后端 87 定了照改）：每个团车团 × 每种手机页关掉的字。
+  // ctl.dgGetFail：GET 回 500；ctl.dgSaveFail：PUT 回 400 + 这句原话。
+  if (p === "/api/settings/driver-guide-pages" && req.method === "GET") {
+    if (ctl.dgGetFail) return send(res, 500, { detail: "mock: phone pages broke" });
+    const pages = ctl.dgNoLocked ? DG_PAGES.map((pg) => ({ ...pg, items: pg.items.filter((i) => !i.locked) })) : DG_PAGES;
+    return send(res, 200, { pages, tours: dgTours });
+  }
+  const dgm = p.match(/^\/api\/settings\/driver-guide-pages\/(\d+)$/);
+  if (dgm && req.method === "PUT") {
+    const body = await readBody(req);
+    entry.body = body;
+    if (ctl.dgSaveFail) return send(res, 400, { detail: ctl.dgSaveFail });
+    const tour = dgTours.find((t) => t.id === Number(dgm[1]));
+    if (!tour) return send(res, 400, { detail: "That tour is not in the bus tour list." });
+    const hidden = {};
+    for (const pg of DG_PAGES) {
+      const v = body?.[pg.key] ?? [];
+      const locked = pg.items.find((i) => i.locked && v.includes(i.key));
+      if (locked) return send(res, 400, { detail: `${locked.label} is always shown and can't be hidden.` });
+      const known = pg.items.map((i) => i.key);
+      const bad = v.find((k) => !known.includes(k));
+      if (bad) return send(res, 400, { detail: `${bad} is not an item that can be hidden on this page.` });
+      hidden[pg.key] = [...new Set(v)].sort();
+    }
+    tour.hidden = hidden;
+    return send(res, 200, { ok: true, hidden });
   }
   send(res, 404, { detail: "mock: not found" });
 }).listen(Number(process.env.MOCK_PORT) || 8799, () => console.log("cs mock on 8799"));

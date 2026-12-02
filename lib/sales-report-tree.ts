@@ -107,8 +107,8 @@ export function parentPaths(nodes: ReportNode[]): string[] {
 // ── 导出 CSV：每行一层，按层分列（同一张表能在 Excel 里筛） ──
 
 const CSV_HEAD: Record<SalesMetric, string> = {
-  orders: "Orders (incl. pending)",
-  pax: "Pax (incl. pending)",
+  orders: "Orders (confirmed)",
+  pax: "Pax (confirmed)",
   amount: "$ Amount (USD, confirmed)",
 };
 const LEVEL_NAME: Record<SalesLevel, string> = {

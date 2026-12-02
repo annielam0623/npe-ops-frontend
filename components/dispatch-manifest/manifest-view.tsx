@@ -251,21 +251,9 @@ function columnsFor(
       0,
       { key: "lunch", label: "Lunch" },
     );
-  // G275 隐藏列（Annie 11-30「隐藏列动手」，H1 C）：屏幕照这个团存的隐藏列去列；锁住的 4 列不管存了什么都出。
-  return cols.filter((c) => !isHiddenColumn(hidden, c.key));
-}
-
-/** G275 H3 A：这 4 列一直出，下拉里灰色「(always shown)」，后端 PUT 收到也 400。 */
-const LOCKED_COLUMNS: { key: ManifestColumnKey; label: string }[] = [
-  { key: "pickup_time", label: "Pick-up Time" },
-  { key: "pickup_location", label: "Pick-up Location" },
-  { key: "last_name", label: "Last Name" },
-  { key: "pax", label: "#" },
-];
-
-/** 这一列存成藏了吗（锁住的列永远不算藏）。键包括 assist / boarding（不在 columnsFor 里，单独判断）。 */
-function isHiddenColumn(hidden: readonly string[], key: string): boolean {
-  return hidden.includes(key) && !LOCKED_COLUMNS.some((c) => c.key === key);
+  // G275 隐藏列（Annie 11-30「隐藏列动手」，H1 C）：屏幕照这个团存的隐藏列去列。
+  // 全部列都能藏（Annie 11-30「把全部列都设为可选隐藏项」，取代 H3 A 的锁 4 列）。
+  return cols.filter((c) => !hidden.includes(c.key));
 }
 
 /** 屏幕上照着画的隐藏列：没存的（tour 上已换成暂存值）或库里的。 */
@@ -2253,10 +2241,10 @@ function GuestTable({
   // ✓ 列（司机标的上车 / No show）：West Rim 没有；Lankun 只在屏幕上有、打印不出（Annie 2026-10-30「5 按推荐动手」：
   // 屏幕上留、打印去掉；打印页和 Excel 是后端出的，照旧没有）。
   // G275 H1 C：Hide columns 勾了 ✓ / ASSIST，屏幕上也不出（Lankun 屏幕的 ✓ 也藏）。
-  const boarding = version !== "west" && !isHiddenColumn(hidden, "boarding");
+  const boarding = version !== "west" && !hidden.includes("boarding");
   const boardingClass = version === "lankun" ? "print:hidden" : "";
   const assist =
-    !!data.tour.assist_column && !portrait && !isHiddenColumn(hidden, "assist");
+    !!data.tour.assist_column && !portrait && !hidden.includes("assist");
   const cols =
     columns.length + (lettered ? 1 : 0) + (assist ? 1 : 0) + (boarding ? 1 : 0);
   // 版式设置（置顶 92）：Column titles 的底色（没设 = 照旧 #e6eaee）。
@@ -3444,9 +3432,9 @@ function LunchNotes({
 const LAYOUT_HOW_TO =
   "⚙ Colours, text & page: choose the colour of each box on the sheet, turn colouring on or off for each box, add or remove ticket colours and colour choices, set the everyday text size, and set the paper, Portrait or Landscape, and margins. Pick All tours, or pick a tour to give it its own colours. Changes show on the sheet right away; press Save to keep them. Reset puts one item back to the paper default, and Reset all to paper puts everything back. Saved settings are used on screen, when you print and in ⬇ Excel, for everyone and every day. The text size card above each bus changes one day's sheet on top of the everyday size.";
 
-/** G275 H5 A 原文（Annie 11-26「CAAAA」，11-30「隐藏列动手」）。 */
+/** G275 H5 A 原文（Annie 11-26「CAAAA」，11-30「隐藏列动手」）；11-30 全部列可藏后删掉「… are always shown.」一句（b2 转）。 */
 const COLUMNS_HOW_TO =
-  "Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. Pick-up Time, Pick-up Location, Last Name and # are always shown. The lunch sheet and lunch counts do not change.";
+  "Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. The lunch sheet and lunch counts do not change.";
 
 /**
  * 打印自动适配（Annie 12-01「要，今天一起做完」，前端表 F3–F7，preview T7CHqsFu8ehaWHUS1bNjah v4）：后端回了 auto_fit 才换这两句。
@@ -3611,7 +3599,7 @@ function hasLunchVendor(d: ManifestData): boolean {
 }
 
 /**
- * G275 下拉里的列序（Annie 11-26 H3 A / H4 A，preview JGCb9SzskKzcFh9fWXr4pU）：照 General 的列序，锁住的 4 列夹在里面、灰色。
+ * G275 下拉里的列序（Annie 11-26 H3 A / H4 A，preview JGCb9SzskKzcFh9fWXr4pU）：照 General 的列序（11-30 起全部列都能勾，没有锁住的）。
  * 能勾的键和名字照后端 tour.bus_column_options；后端多给了这里没排的键，接在最后。
  */
 const HIDE_ORDER: string[] = [
@@ -3631,7 +3619,7 @@ const HIDE_ORDER: string[] = [
 
 /**
  * G275「Hide columns ▾」（Annie 11-30「隐藏列动手」= 11-26「CAAAA」）：页头一个下拉，勾 = 藏，Lunch 并在里面。
- * 按团存，屏幕 / 打印 / Excel 一起不出（H1 C）；锁住 Pick-up Time、Pick-up Location、Last Name、# 灰色「(always shown)」（H3 A）。
+ * 按团存，屏幕 / 打印 / Excel 一起不出（H1 C）；全部列都能藏（Annie 11-30「把全部列都设为可选隐藏项」，取代 H3 A 的锁 4 列）。
  * 先选后存：勾了先放在页面上（框变橙），按页头蓝色 Save 才存。只列这个团的版式有的列（没 ASSIST 的团不出 ASSIST、West Rim 没有 ✓）。
  * 手机上下拉不浮出来，在页头里往下展开占整行（不挡表、不左右晃）。没编辑权只看灰字。
  */
@@ -3677,18 +3665,12 @@ function ColumnsPicker({
   const applies = (key: string) =>
     (key !== "assist" || assistColumn) &&
     (key !== "boarding" || version !== "west");
-  const items: { key: string; label: string; locked: boolean }[] = [
+  const items: { key: string; label: string }[] = [
     ...HIDE_ORDER.flatMap((key) => {
-      const locked = LOCKED_COLUMNS.find((c) => c.key === key);
-      if (locked) return [{ key, label: locked.label, locked: true }];
       const label = labelOf.get(key);
-      return label !== undefined && applies(key)
-        ? [{ key, label, locked: false }]
-        : [];
+      return label !== undefined && applies(key) ? [{ key, label }] : [];
     }),
-    ...options
-      .filter((o) => !HIDE_ORDER.includes(o.key))
-      .map((o) => ({ key: o.key, label: o.label, locked: false })),
+    ...options.filter((o) => !HIDE_ORDER.includes(o.key)),
   ];
   const summary =
     options
@@ -3745,26 +3727,6 @@ function ColumnsPicker({
             Tick a column to leave it off this tour&rsquo;s Bus Manifest.
           </div>
           {items.map((it) => {
-            if (it.locked)
-              return (
-                <label
-                  key={it.key}
-                  data-columns-locked={it.key}
-                  className="flex cursor-not-allowed items-center gap-[7px] py-[3px] text-[12px] text-[#64748b]"
-                >
-                  <input
-                    type="checkbox"
-                    disabled
-                    checked={false}
-                    readOnly
-                    className="h-3.5 w-3.5"
-                  />
-                  {it.label}
-                  <span className="text-[11px] text-[#94a3b8]">
-                    (always shown)
-                  </span>
-                </label>
-              );
             const noVendor = it.key === "lunch" && noLunchVendor;
             return (
               <label
