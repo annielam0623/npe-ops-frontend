@@ -90,7 +90,9 @@ interface View {
 }
 
 /** 同线上排班页周表（week-grid.tsx）：130px 人名列 + 7 天。 */
-const COLS = "grid-cols-[130px_repeat(7,minmax(118px,1fr))]";
+// 列宽照 Staff Schedule 的周表（week-grid.tsx：每天最少 72px、电脑最小 650px、手机 960px 横滑），
+// 电脑 1280 宽时 SAT 不再被切掉（12-02 71 派工 ②）。
+const COLS = "grid-cols-[130px_repeat(7,minmax(72px,1fr))]";
 const REQ_CARD =
   "border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] text-[#fde68a]";
 const SMALL_BTN =
@@ -116,6 +118,14 @@ function weekFromUrl(): string | undefined {
   if (typeof window === "undefined") return undefined;
   const w = new URLSearchParams(window.location.search).get("week");
   return w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : undefined;
+}
+
+/**
+ * 要读的周：网址带 ?week= 用它，不带（侧栏、Staff Schedule 四周页头的 My schedule）= 本周
+ * （同 Staff Schedule：weekStartYmd(laToday())，洛杉矶时间）。后端 week 必填，不带会 422（12-02 71 派工 ①）。
+ */
+function requestedWeek(): string {
+  return weekFromUrl() ?? weekStartYmd(laToday());
 }
 
 function md(ymd: string): string {
@@ -173,7 +183,7 @@ export function ConfirmView({
 
   const load = useCallback(async () => {
     try {
-      const data = await fetchMyConfirmation({ week: weekFromUrl(), token });
+      const data = await fetchMyConfirmation({ week: requestedWeek(), token });
       setState({ kind: "ready", data });
     } catch (e) {
       if (isUnavailable(e)) setState({ kind: "unavailable" });
@@ -689,7 +699,12 @@ export function ConfirmView({
         ) : null}
 
         <div className="overflow-x-auto p-3" data-confirm-grid>
-          <div className={cn("grid min-w-[960px] gap-[2px]", COLS)}>
+          <div
+            className={cn(
+              "grid min-w-[650px] gap-[2px] max-sm:min-w-[960px]",
+              COLS,
+            )}
+          >
             <div className="pb-1.5 pl-2 text-[11px] font-bold tracking-[.06em] text-white/90 uppercase">
               Staff
             </div>
@@ -853,8 +868,13 @@ export function ConfirmView({
         <h1 className="text-[29px] font-bold tracking-[-.02em] text-white">
           My schedule
         </h1>
-        {state.kind === "ready" ? (
-          <MyWeekNav weekStart={state.data.week_start} />
+        {/* 换周键常驻（12-02 71 派工 ⑤）：这周还没排（Nothing to confirm right now.）或读错了也能换到别的周。 */}
+        {state.kind !== "loading" ? (
+          <MyWeekNav
+            weekStart={
+              state.kind === "ready" ? state.data.week_start : requestedWeek()
+            }
+          />
         ) : null}
         {body}
         {extra}
