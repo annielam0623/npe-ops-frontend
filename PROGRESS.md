@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-01 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「这项做完上线后就收工吧，不要问我任何问题，我要睡觉了」）
+- ✅ **G399 打印自动适配上 main a4963775**（前端 ae [262daf]，功能 4b f6789063 / 3b4c94d0 / ba8f5593 + ae d4005e89 Reset bug 修；后端 2c 合并 25317727 / 关包 be044651，全量 5026 passed，两个 agent PASS）。依据 Annie「要，今天一起做完」+「F5动手」。ae 按 be044651 核：自动适配相关后端文件 c53674f9 后没变，字段 / 403 / 400 原句一致。tsc 0 / eslint 0 error / build；mf 415、man 642、rl 166、nav 40、da 762（第一轮 nav 中途报错、da 超时，单跑重跑全过）；无 CR。📌 Annie 线上验：Dispatch › Bus manifest 每车 Print 旁「Auto fit: guest text … · N page(s)」（多页红字）；编辑卡 Page 写 Auto fit；Settings › Text 只 SA 改 Min / Max (pt)，默认 14 / 45 不出 Reset；Relay list 照旧。
+- 12-01 今天必做（1-5 + 自动适配）前端全部上 main。剩：**G395 补 1–8 月单**——等 Annie 试跑（步骤见下一节），G399 已部署，明天告诉她可以开始（d6 说明天由后端提醒）。
+- 窗口：ae [262daf] 待命（worktree D:/ops-wt-ae-autofit 留着）；后端今晚主窗口 d6 [ed5a07]、2c [0d9d36]。
+
 ## 2026-12-01 晚 家里：前端主窗口 `前端主窗口-71`[a8b942]（AnniesPC；只分工和汇报，不写代码）
 - 开工：origin/main 5f573780（主目录 main 干净）。资源：空闲内存 11.5 / 31.7 GB，node 1、chrome 25（同时工作窗口 ≤2）。在线：claude-d6 [ed5a07]（未明身份）；4b / 62 在公司电脑，家里够不着。7 天清单 58 早上已列，今晚不重列。
 - ✅ Annie（原话）「F5动手」⇒ 打印自动适配 F5 同意（Bus manifest 去客人格整页 ±，整列 / 整行 ± 和整页粗体保留、在自动结果上加减；Settings › Text 换 Min 14 / Max 45 pt 只 SA；Relay list 不变），今天必做。后端 origin/task/print-autofit 现到 **c53674f9**（审查 PASS，等 F5 合并）；前端 origin/task/print-auto-fit @ ba8f5593。已发 claude-d6 问是不是后端窗口并转动手。d6 = 今晚**后端主窗口-d6** [ed5a07]，安排家里接 62 分支合 main。
