@@ -3,8 +3,11 @@
  * 取代原来的 30-day（只有一个总数、不分块）；30-day 接口还在，但这页不再用它（后端 app/services/forecast.py）。
  */
 
-/** 块里细行的种类：tour = 团本身，outbound / inbound = 同一台车的去 / 回程（两个方向合计才是 Total 里的那一部分）。 */
-export type ForecastRowKind = "tour" | "outbound" | "inbound";
+/**
+ * 块里细行的种类：tour = 团本身，outbound / inbound = 同一台车的去 / 回程（两个方向合计才是 Total 里的那一部分）；
+ * ticket = 门票行（G403 Antelope「Lower TKT」= Ken's Lower 门票当天卖了几位），不算进 Total、不参与车型颜色。
+ */
+export type ForecastRowKind = "tour" | "outbound" | "inbound" | "ticket";
 
 export interface ForecastRow {
   label: string;
@@ -358,7 +361,13 @@ export interface CanyonDay {
 export interface CanyonProduct {
   product_code: string;
   name: string;
-  session_time: string;
+  /** 门票（kind ticket）是当天所有场次加总 ⇒ null。 */
+  session_time: string | null;
+  /**
+   * G403：bus = 车的场次（照旧夹 0）；ticket = 门票当天所有场次加总，超卖直接显示负数（不夹 0）。
+   * 旧后端没有这个字段 ⇒ 当 bus。
+   */
+  kind?: "bus" | "ticket";
   /** 对上 60-day 的 blocks[].manifest_id + section，再对上 rows[].label / allotments[].label。 */
   forecast_row: {
     manifest_id: number;

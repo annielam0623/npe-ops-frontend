@@ -38,6 +38,13 @@ export function HowToUse() {
           Manifest setup.
         </li>
         <li>
+          In Antelope Canyon, <b>Lower TKT</b> (under Inbound shuttle) shows
+          Ken&rsquo;s Lower Antelope tickets: sold / seats left across all of
+          that day&rsquo;s sessions. A minus number in red means oversold; a{" "}
+          <b>—</b> means Rezdy had no seat data that day. It is not counted in
+          the bold total.
+        </li>
+        <li>
           <b>Crew notes</b>, <b>CCL major events</b>,{" "}
           <b>Pax (tour 1, tour 2)</b> and <b>Driver / Vehicle type</b> are typed
           in by staff: click a cell from today on (an empty one shows a green{" "}

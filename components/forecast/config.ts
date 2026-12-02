@@ -84,16 +84,19 @@ function sameValues(a: readonly number[], b: readonly number[]): boolean {
  * 块只有一行、且这行和粗体那行完全一样时，那一行是纯重复，不画——同 CCL 的表：VOF 两块只有总数，
  * Hoover / Antelope / B&Z 这些有几个分项的才列（Annie 2026-10-13 给的 CCL 截图；99deeed 一度全列，按截图改回）。
  * 接口契约：「If a block has exactly one row and that row's values equal total exactly, don't render the sub-row」。
+ * G403：门票行（kind ticket）不算在 Total 里，也不算这「一行」；那一行不画时门票行照画。
  */
 export function visibleSubRows(
   rows: readonly ForecastRow[],
   total: readonly number[],
   hideZero: boolean,
 ): ForecastRow[] {
-  if (rows.length === 1 && sameValues(rows[0].values, total)) {
-    return [];
-  }
-  return hideZero ? rows.filter((r) => !isAllZero(r.values)) : [...rows];
+  const counted = rows.filter((r) => r.kind !== "ticket");
+  const kept =
+    counted.length === 1 && sameValues(counted[0].values, total)
+      ? rows.filter((r) => r.kind === "ticket")
+      : rows;
+  return hideZero ? kept.filter((r) => !isAllZero(r.values)) : [...kept];
 }
 
 /**

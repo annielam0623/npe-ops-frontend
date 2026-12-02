@@ -14,6 +14,7 @@ import {
   blockHasCanyon,
   canyonCell,
   canyonProductFor,
+  isTicketProduct,
   type CanyonCell,
 } from "./canyon";
 import { AddPlus } from "./add-plus";
@@ -458,6 +459,7 @@ function Block({
                   <SoldAvail
                     sold={row.values[i] ?? 0}
                     cell={canyonCell(canyon, product, block, data, i)}
+                    ticket={isTicketProduct(product)}
                   />
                 ) : (
                   <Num text={cellValue(row.values[i] ?? 0, closed)} />
@@ -685,7 +687,16 @@ function CclRow({
 }
 
 /** 「销售 / 剩余」：销售数照常（0 变小），剩余带颜色，0 红、1–low_max 黄、其余浅蓝，数字一样大。 */
-function SoldAvail({ sold, cell }: { sold: number; cell: CanyonCell }) {
+function SoldAvail({
+  sold,
+  cell,
+  ticket = false,
+}: {
+  sold: number;
+  cell: CanyonCell;
+  /** G403 门票行（Lower TKT）：Rezdy 当天没数据写「—」（不是 0，也没有 5:15 场次这回事）。 */
+  ticket?: boolean;
+}) {
   return (
     <span
       data-sold-avail
@@ -707,6 +718,14 @@ function SoldAvail({ sold, cell }: { sold: number; cell: CanyonCell }) {
           }}
         >
           {cell.value}
+        </span>
+      ) : ticket && cell.kind === "nodata" ? (
+        <span
+          data-avail
+          className="font-normal text-white/70"
+          title="No seat data from Rezdy for that day"
+        >
+          —
         </span>
       ) : (
         <span
@@ -965,13 +984,15 @@ const LEAD_CSS = `@media (max-width: 639px) {
 }`;
 
 /**
- * Antelope 分项顺序（Annie 2026-10-17）：Upper / Lower / X / VIP Lower / Secret / Outbound / Inbound。
+ * Antelope 分项顺序（Annie 2026-10-17）：Upper / Lower / X / VIP Lower / Secret / Outbound / Inbound；
+ * G403 门票行（kind ticket，Lower TKT）排在 Inbound 下面（名字里有 lower，不能按名字排进团里）。
  * 后端按 Manifest setup 的节顺序给，没设就按字母；这里按名字里的关键字固定排。
  * 不认识的行（如 BUS TOUR）排最前、保持原顺序。
  */
 function antelopeRank(row: ForecastBlock["rows"][number]): number {
   if (row.kind === "outbound") return 5;
   if (row.kind === "inbound") return 6;
+  if (row.kind === "ticket") return 7;
   const label = row.label.trim().toLowerCase();
   if (label.includes("vip")) return 3;
   if (label.includes("secret")) return 4;

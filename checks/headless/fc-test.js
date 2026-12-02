@@ -963,7 +963,53 @@ async function run() {
     "别的团的分项顺序不动（West Rim：tour / Outbound / Inbound 照接口）",
     JSON.stringify(await evaluate(`return [...document.querySelectorAll('tr[data-kind=sub][data-block="3"]')].map((r) => r.dataset.label);`)) === JSON.stringify(["West Rim Bus Tour", "Outbound", "Inbound"]),
   );
-  await ctl({ antScramble: false });
+  check("旧后端（没有 kind ticket 行）：Antelope 没有 Lower TKT 行", !antRows.includes("Lower TKT"));
+
+  // ── G403 Lower TKT（Annie 12-01「只算 Ken's，avail 看当天所有场次加总」「超卖就直接显示负数」）──
+  await ctl({ canyon: "live", lowerTkt: true });
+  await openPage(`${APP}/forecast`);
+  await waitFor("document.querySelector('[data-canyon-bar]') && document.querySelector('tr[data-block=\"11\"][data-label=\"Lower TKT\"]')");
+  {
+    const SUBT = (label) => `tr[data-block="11"][data-kind="sub"][data-label="${label}"]`;
+    const txt = (day, label) => evaluate(`const e = document.querySelector('${SUBT(label)} td[data-day="${day}"]'); return e ? e.textContent.split(String.fromCharCode(160)).join(' ').split(' ').filter(Boolean).join(' ') : null;`);
+    const st = (day, label) => evaluate(`const e = document.querySelector('${SUBT(label)} td[data-day="${day}"] [data-sold-avail]'); return e ? e.dataset.state : null;`);
+    const color = (day) => evaluate(`const e = document.querySelector('${SUBT("Lower TKT")} td[data-day="${day}"] [data-avail]'); return e ? getComputedStyle(e).color : null;`);
+    const rows = await evaluate(`return [...document.querySelectorAll('tr[data-kind=sub][data-block="11"]')].map((r) => r.dataset.label);`);
+    check(
+      "G403 Lower TKT：后端放最前也排在 Inbound shuttle 下面（名字里有 lower 也不排进团里）",
+      JSON.stringify(rows) === JSON.stringify(["BUS TOUR", "Upper", "Lower", "X", "VIP LOWER", "Secret", "Outbound shuttle", "Inbound shuttle", "Lower TKT"]),
+      JSON.stringify(rows),
+    );
+    check(
+      "G403 行名后写 Sold / Avail；快照行名「LOWER tkt」大小写不同也对上；今天 6 / 10 浅蓝",
+      (await evaluate(`return document.querySelector('${SUBT("Lower TKT")} td').textContent.includes('Sold / Avail');`)) &&
+        (await txt(TODAY, "Lower TKT")) === "6 / 10" && (await st(TODAY, "Lower TKT")) === "normal" && (await color(TODAY)) === "rgb(125, 211, 252)",
+      `${await txt(TODAY, "Lower TKT")} ${await st(TODAY, "Lower TKT")} ${await color(TODAY)}`,
+    );
+    check(
+      "G403 超卖直接显示负数（A0 2 −（8 − 4）= −2）、红；A0 0 ⇒ 0 红",
+      (await txt(DAYS[2], "Lower TKT")) === "8 / -2" && (await st(DAYS[2], "Lower TKT")) === "full" && (await color(DAYS[2])) === "rgb(248, 113, 113)" &&
+        (await txt(DAYS[4], "Lower TKT")) === "6 / 0" && (await st(DAYS[4], "Lower TKT")) === "full",
+      `${await txt(DAYS[2], "Lower TKT")} ${await txt(DAYS[4], "Lower TKT")}`,
+    );
+    check(
+      "G403 Rezdy 当天没数据（A0 null）⇒ 6 / —，不是 0",
+      (await txt(DAYS[3], "Lower TKT")) === "6 / —" && (await st(DAYS[3], "Lower TKT")) === "nodata",
+      await txt(DAYS[3], "Lower TKT"),
+    );
+    check(
+      "G403 不进 Total（今天粗体行照后端 26 = Upper 12 + Lower 14 + X 0，不加门票 6）；车的 Lower 照旧 14 / 4（不被 Lower TKT 抢走快照）",
+      (await evaluate(`return ${totalCell(11, TODAY)}.textContent.trim();`)) === "26" && (await txt(TODAY, "Lower")) === "14 / 4" && (await txt(DAYS[3], "Upper")) === "12 / 0",
+      `${await evaluate(`return ${totalCell(11, TODAY)}.textContent.trim();`)} ${await txt(TODAY, "Lower")}`,
+    );
+    check(
+      "G403 How to use 写了 Lower TKT 一句",
+      await evaluate(`return [...document.querySelectorAll('details')].some((d) => d.textContent.replace(/\\s+/g, ' ').includes("Lower TKT (under Inbound shuttle) shows Ken’s Lower Antelope tickets: sold / seats left across all of that day’s sessions. A minus number in red means oversold; a — means Rezdy had no seat data that day. It is not counted in the bold total."));`),
+    );
+  }
+  await ctl({ canyon: "", lowerTkt: false, antScramble: false });
+  await goto(`${APP}/forecast`);
+  await waitFor("document.querySelector('table')");
 
   check(
     "电脑宽度：Private 的「Private tours (CHD#, …)」行名在首列里折行，不跨进日期列",

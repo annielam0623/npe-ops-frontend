@@ -200,6 +200,8 @@ const BLOCK_KEYS = ["crew_notes", "pax_tours", "driver_vehicle", "guide_notes"];
 const ANT_U = constArr(12);
 const ANT_L = constArr(14, { 10: 37 });
 const ANT_X = constArr(0);
+// G403 Lower TKT（Ken's Lower 门票当天卖了几位，kind ticket）：不算进 Antelope 的 total。第 2 天卖到 8（超卖测负数）。
+const TKT = constArr(6, { 2: 8 });
 function allot(label, values, normalMax, normalTime, overrides = {}) {
   const max = DAYS.map((_, i) => (i in overrides ? overrides[i].max : normalMax));
   const time = DAYS.map((_, i) => (i in overrides ? overrides[i].time : normalTime));
@@ -357,7 +359,8 @@ function blocks() {
       name: "Antelope Canyon",
       is_active: true,
       total: ANT_U.map((v, i) => v + ANT_L[i] + ANT_X[i]),
-      rows: ctl.antScramble
+      // G403：ctl.lowerTkt ⇒ 后端多给一行 kind ticket；故意放最前，页面要排到 Inbound 下面。
+      rows: [...(ctl.lowerTkt ? [{ label: "Lower TKT", kind: "ticket", values: TKT }] : []), ...(ctl.antScramble
         ? [
             // 后端按 Manifest setup 的顺序给，可能乱：页面要固定成 Upper / Lower / X / VIP Lower / Secret / Outbound / Inbound。
             { label: "Secret", kind: "tour", values: ANT_X },
@@ -373,7 +376,7 @@ function blocks() {
             { label: "Upper", kind: "tour", values: ANT_U },
             { label: "Lower", kind: "tour", values: ANT_L },
             { label: "X", kind: "tour", values: ANT_X },
-          ],
+          ])],
       crew: crewAllPlanEmpty(),
       allotments: [
         allot("Upper", ANT_U, 30, "12:40p"),
@@ -436,10 +439,12 @@ function payload() {
 const canyonState = { refreshed: false };
 function canyonPayload() {
   const never = ctl.canyon === "never";
-  const mk = (code, name, rowLabel, sold, seats, plan) => ({
+  const mk = (code, name, rowLabel, sold, seats, plan, kind = "bus") => ({
     product_code: code,
     name,
-    session_time: "05:15",
+    session_time: kind === "ticket" ? null : "05:15",
+    // G403：新后端每项带 kind；ctl.lowerTkt 关着 = 旧后端，没有这个字段。
+    ...(ctl.lowerTkt ? { kind } : {}),
     forecast_row: { manifest_id: 11, section: "", row_label: rowLabel },
     days: DAYS.slice(1).map((date, k) => {
       const i = k + 1;
@@ -465,6 +470,12 @@ function canyonPayload() {
       mk("PV1RDJ", "Lower Antelope Canyon & Horseshoe Bend Tour", "Lower", 14, 14, (i) =>
         i === 1 ? [4, 14] : i === 2 ? [10, 20] : [20, 14]),
       mk("PAVGWX", "Antelope Canyon X & Horseshoe Bend Tour", "X", 0, 30, (i) => (i === 1 ? [7, 0] : [24, 0])),
+      // G403 门票：行名大小写跟 60-day 不一样（要不分大小写对上）。今天 10；第 2 天 A0 2、S0 4、现在卖 8 ⇒ −2 红；
+      // 第 3 天拉过没数据 ⇒ —；第 4 天 A0 0 ⇒ 0 红；其余 190。
+      ...(ctl.lowerTkt
+        ? [mk("P0JEQM", "Lower TKT", "LOWER tkt", 6, 284, (i) =>
+            i === 1 ? [10, 6] : i === 2 ? [2, 4] : i === 3 ? "nodata" : i === 4 ? [0, 6] : [190, 6], "ticket")]
+        : []),
     ],
   };
 }
