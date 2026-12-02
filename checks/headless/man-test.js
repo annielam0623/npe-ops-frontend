@@ -217,8 +217,15 @@ async function run() {
     await evaluate(`${th(toLabel)}.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: window.__dt })); ${th(fromLabel)}?.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__dt }));`);
     await sleep(200);
   };
+  // 拖表头 / Apply 马上存账号，但 PUT 经 next dev 转到 mock 要时间：等它到了再看（最多 5 秒），不然偶发 → null（同 f963ef70）。
+  const prefPuts = async (since0) => {
+    for (let end = Date.now() + 5000; ; await sleep(100)) {
+      const puts = await since(since0, (e) => e.path === "/api/user-prefs/manifest_cols_bus" && e.method === "PUT");
+      if (puts.length || Date.now() > end) return puts;
+    }
+  };
   const colPut = async (since0) => {
-    const p = (await since(since0, (e) => e.path === "/api/user-prefs/manifest_cols_bus" && e.method === "PUT"))[0];
+    const p = (await prefPuts(since0))[0];
     return p ? colsOf(p.body.value).join(",") : null;
   };
   check("表头可拖（draggable、提示 Drag to move this column）", await evaluate("const t = [...document.querySelectorAll('thead th[data-col]')]; return t.length === 10 && t.every(x => x.draggable && x.title === 'Drag to move this column');"));
@@ -320,7 +327,7 @@ async function run() {
   check("Cancel：不存、列不变", (await evaluate("return $heads().length;")) === 8);
 
   // ── 置顶 71（Annie「1 A 2 A 3 apply for this page 用蓝色 apply for all 用白色」）：☰ Columns 可以只存给这颗胶囊 ──
-  const busPut = async (since0) => { const p = (await since(since0, (e) => e.path === "/api/user-prefs/manifest_cols_bus" && e.method === "PUT")).at(-1); return p ? JSON.parse(p.body.value) : null; };
+  const busPut = async (since0) => { const p = (await prefPuts(since0)).at(-1); return p ? JSON.parse(p.body.value) : null; };
   const ownPills = () => evaluate("return [...document.querySelectorAll('[data-own-cols]')].map(o => o.closest('button').textContent.split(' ')[0]).join('|');");
   const goPill = async (label) => {
     await evaluate("$btn(" + JSON.stringify(label) + ").click();");
@@ -345,7 +352,7 @@ async function run() {
   from = (await mockLog()).length;
   await dragHead("Phone", "Guest");
   cv = await busPut(from);
-  check("71：有自己设置的页拖表头 ⇒ 存进这一页，共用的不动", cv && JSON.stringify(cv.shared) === "[]" && cv.pages["g:3"].indexOf("phone") === cv.pages["g:3"].indexOf("guest_name") - 1, JSON.stringify(cv));
+  check("71：有自己设置的页拖表头 ⇒ 存进这一页，共用的不动", cv && JSON.stringify(cv.shared) === "[]" && cv.pages["g:3"].indexOf("phone") === cv.pages["g:3"].indexOf("guest_name") - 1, JSON.stringify(cv) + " / " + (await evaluate("return $heads().join('|');")));
   await evaluate("$btn('☰ Columns').click();");
   await waitFor("$dialog()");
   check("71：有自己设置时弹窗写 This page has its own columns. + Use the shared columns", await evaluate("return $dialog().querySelector('[data-cols-scope]').textContent.startsWith('This page has its own columns.') && !!$dialog().querySelector('[data-use-shared]');"));
@@ -1294,7 +1301,7 @@ async function run() {
   );
   check(
     "表头上方黄字提示（纯文字，不是按钮式的 +Add #）",
-    await evaluate("return document.body.textContent.includes('Orders without a Cfm #, or with one under 6 digits, will be skipped when you send. Click the Cfm # cell to fill one in anytime.');"),
+    await evaluate("return document.body.textContent.includes('Orders without a Cfm #, or with one under 6 digits, are stopped when you send; you can still Send anyway. Click the Cfm # cell to fill one in anytime.');"),
   );
   await evaluate("document.querySelector('thead th input').click();");
   check("Select all 不再被 Cfm # 过滤：缺号的也勾上了", await evaluate("return $box('CHD2002').checked;"));
@@ -1302,7 +1309,7 @@ async function run() {
   await waitFor("document.querySelector('[role=alert]')");
   check(
     "点发送：先弹确认条列出缺号单号，不直接开发送弹窗",
-    await evaluate("const t = document.querySelector('[role=alert]').textContent; return !$dialog() && t.includes('1 order') && t.includes('CHD2002') && t.includes('cannot be sent');"),
+    await evaluate("const t = document.querySelector('[role=alert]').textContent; return !$dialog() && t.includes('1 order') && t.includes('CHD2002') && t.includes('1 order selected has no Cfm # yet: CHD2002. Fill it in, skip it and send the rest, or Send anyway (the Cfm # is left blank).');"),
   );
   check("确认条里 Skip & send 0：没有能发的，按钮灰着", await evaluate("return $btn('Skip & send', document.querySelector('[role=alert]'))?.disabled;"));
   await evaluate("$btn('Go fill them in', document.querySelector('[role=alert]')).click();");
@@ -1310,6 +1317,32 @@ async function run() {
     "Go fill them in：确认条收起，勾选和红色都还留着（不是悄悄清掉）",
     await evaluate("return !document.querySelector('[role=alert]') && $box('CHD2002').checked && document.querySelector('tr[data-row^=\"CHD2002\"]').className.includes('bg-[#fdeceb]');"),
   );
+  // 71 派工 12-02（Annie 后端提：Tickets 给没 Cfm # 的单 Send message 发不了）：Send message 不看 Cfm # / waiver
+  // （后端 broadcast 不查），只勾没号的单 ⇒ 直接开弹窗、名单有它；Send reminder 的红条 + Send anyway 照旧（下面 G129 那段）。
+  await evaluate("$btn('Send message', $bar()).click();");
+  await waitFor("$dialog()");
+  from = (await mockLog()).length;
+  await evaluate("$btn('Review', $dialog()).click();");
+  await waitFor("$dialog()?.textContent.includes('Send this to')");
+  const nocfmMsg = (await since(from, (e) => e.path === "/api/manifests/broadcast/check"))[0]?.body;
+  check(
+    "门票只勾没 Cfm # 的单点 Send message：不出红条、直接开弹窗，名单含这单（broadcast/check 带它的 row_key）",
+    !(await evaluate("return [...document.querySelectorAll('[role=alert]')].some(a => a.textContent.includes('no Cfm # yet') || a.textContent.includes('cannot be sent'));")) &&
+      (await evaluate("return $dialog().textContent.includes('Send this to 1 order');")) &&
+      !!nocfmMsg?.row_keys?.some((k) => k.startsWith("CHD2002")),
+    JSON.stringify(nocfmMsg),
+  );
+  await evaluate("$btn('Back', $dialog()).click();");
+  await waitFor("$btn('Cancel', $dialog())");
+  await evaluate("$btn('Cancel', $dialog()).click();");
+  await waitFor("!$dialog()");
+  await evaluate("$btn('Send reminder', $bar()).click();");
+  await waitFor("document.querySelector('[role=alert]')");
+  check(
+    "同样只勾没号的单点 Send reminder：红条 + Skip & send 0 + Send anyway 1 照旧",
+    await evaluate("const a = document.querySelector('[role=alert]'); return a.textContent.includes('CHD2002') && !!$btn('Skip & send 0', a) && $btn('Send anyway', a)?.textContent.trim() === 'Send anyway 1' && !$dialog();"),
+  );
+  await evaluate("$btn('Go fill them in', document.querySelector('[role=alert]')).click();");
 
   // 缺 Cfm # 的判据（Annie 2026-10-20「改回」#1，审计 Main Manifest #13）：和后端 has_cfm() 一致——Rezdy 自带的号或 staff 填的号任一个有就算有。
   await ctl({ rezdyTix: true });
@@ -1388,7 +1421,7 @@ async function run() {
     );
     check(
       "Cfm 黄字（Annie 11-07「同意推荐，动手」）：只有号短的 CHD2005 标红时也出表格上方黄字，原句一字不差",
-      await evaluate("const red = [...document.querySelectorAll('tbody tr')].filter((t) => t.className.includes('bg-[#fdeceb]')).map((t) => (t.dataset.row ?? '').split('|')[0]); return red.join(',') === 'CHD2005' &&document.body.textContent.includes(" + JSON.stringify("Orders without a Cfm #, or with one under 6 digits, will be skipped when you send. Click the Cfm # cell to fill one in anytime.") + ");"),
+      await evaluate("const red = [...document.querySelectorAll('tbody tr')].filter((t) => t.className.includes('bg-[#fdeceb]')).map((t) => (t.dataset.row ?? '').split('|')[0]); return red.join(',') === 'CHD2005' &&document.body.textContent.includes(" + JSON.stringify("Orders without a Cfm #, or with one under 6 digits, are stopped when you send; you can still Send anyway. Click the Cfm # cell to fill one in anytime.") + ");"),
       await evaluate("return [...document.querySelectorAll('tbody tr')].filter((t) => t.className.includes('bg-[#fdeceb]')).map((t) => t.dataset.row).join('|') + ' || ' + (document.querySelector('p.mb-2')?.textContent ?? '');"),
     );
     await evaluate(`${uncheck} $box('CHD2004').click();`);
@@ -1419,6 +1452,57 @@ async function run() {
     );
     await evaluate("$btn('Done', $dialog()).click();");
     await waitFor("!$dialog()");
+    // ── 2026-11-26 bug（Annie 截图 AACT CHDL19M5H / CHDE5CPNW）：存 / 清空 Cfm # 后，太短 / 不符的标记要跟着后端换，
+    //    不刷新页面红框就该对（以前只换格里的号，cfm_short / cfm_mismatch 停在打开页面时的值）──
+    {
+      const SHORT_R = "Cfm # is too short (under 6 digits)";
+      const row = "$box('CHD2005').closest('tr')";
+      const isRed = `${row}.className.includes('bg-[#fdeceb]')`;
+      const setCfm = async (v) => {
+        const f0 = (await mockLog()).length;
+        await evaluate(`const el = $cfm('CHD2005'); $setValue(el, ${JSON.stringify(v)});`);
+        await waitFor(`$cfm('CHD2005').parentElement.querySelector('[data-cfm-save]')`);
+        await evaluate("$cfm('CHD2005').parentElement.querySelector('[data-cfm-save]').click();");
+        await waitFor("$cfm('CHD2005').parentElement.querySelector('[data-cfm-saved]')");
+        return f0;
+      };
+      const softReason = async () => {
+        await evaluate("for (const b of document.querySelectorAll('tbody input[type=checkbox]')) if (b.checked) b.click(); $box('CHD2005').click();");
+        await evaluate("$btn('Send reminder', $bar()).click();");
+        await waitFor("document.querySelector('[data-soft-blocked]') || $dialog()");
+        const r = await evaluate("return document.querySelector('[data-soft-block=\"CHD2005\"]')?.textContent ?? (\$dialog() ? 'dialog' : '');");
+        if (await evaluate("return !!$dialog();")) {
+          await evaluate("$btn('Cancel', $dialog().lastElementChild).click();");
+          await waitFor("!$dialog()");
+        } else {
+          await evaluate("$btn('Go fill them in').click();");
+        }
+        return r;
+      };
+      // 上一段 Send anyway 发过 CHD2005（行变淡黄、不显示红）：清掉「已发」再看红不红。
+      await ctl({ mismatch: null, resetSent: true }); // 不用 clearCfm：会连别的单（CHD2001）预存的号一起清掉，后面几项要用
+      await openPage(`${APP}/manifests?date=${today}&tab=tickets&pill=t%3Aantelope`);
+      await waitFor(`$box('CHD2005') && ${isRed}`);
+      let f0 = await setCfm("123");
+      await sleep(400);
+      check("Cfm 标记跟着换：填 3 位短号 123 存好 ⇒ 还是标红、红条写 too short", (await evaluate(`return ${isRed};`)) && (await softReason()).includes(SHORT_R));
+      f0 = await setCfm("1234567");
+      const cleared = await waitFor(`!${isRed}`, 5000);
+      const quiet = await evaluate("return !document.body.textContent.includes('Loading') && $cfm('CHD2005').value === '1234567';");
+      const bg = (await since(f0, isList)).length;
+      check("Cfm 标记跟着换：改成 7 位 1234567 存好，不刷新页面 ⇒ 不再标红、不出 Loading（后台重读一次列表）", cleared && quiet && bg === 1, `${cleared} ${quiet} lists=${bg} / ${JSON.stringify((await mockLog()).slice(f0).map((e) => e.method + " " + e.path + " " + JSON.stringify(e.body ?? "").slice(0, 80)))}`);
+      check("Cfm 标记跟着换：再点 Send reminder ⇒ 没有 too short 红条，直接开弹窗", (await softReason()) === "dialog");
+      await setCfm("");
+      check("Cfm 标记跟着换：清空 staff 号 ⇒ 回到 Rezdy 的 RZ-2005（4 位）⇒ 又标红、写 too short", (await waitFor(isRed, 5000)) && (await softReason()).includes(SHORT_R));
+      // cfm_mismatch 同理：staff 填了号就不再按 Rezdy 的号判不符（mock 同后端）。
+      await ctl({ mismatch: ["CHD2005"] });
+      await openPage(`${APP}/manifests?date=${today}&tab=tickets&pill=t%3Aantelope`);
+      await waitFor(`$box('CHD2005') && ${row}.querySelector('[data-cfm-mismatch]')`);
+      await setCfm("7654321");
+      check("Cfm 标记跟着换：Rezdy 号不符的 CHD2005 填对的 staff 号存好，不刷新页面 ⇒ 红格消失", await waitFor(`!${row}.querySelector('[data-cfm-mismatch]')`, 5000), await evaluate(`return ${row}.innerHTML.slice(0, 300);`));
+      await setCfm(""); // 只清 CHD2005 自己的 staff 号，回到原样
+      await ctl({ mismatch: null });
+    }
     await ctl({ cfmRule: null });
   }
   await ctl({ rezdyTix: false });
@@ -1452,7 +1536,7 @@ async function run() {
   );
   check(
     "How to use 写了新的门票流程（能勾缺号行，发送时才拦）",
-    await evaluate("const t = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent; return t.includes('ALL at the top left') && t.includes('Tick unsent under it to select only the orders not sent yet') && t.includes('Orders not sent yet show a green NEW tag next to their box') && t.includes('Send tour confirmation') && t.includes('highlighted in red; you can still tick them') && t.includes('Send message');"),
+    await evaluate("const t = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent; return t.includes('ALL at the top left') && t.includes('Tick unsent under it to select only the orders not sent yet') && t.includes('Orders not sent yet show a yellow NEW tag next to their box') && t.includes('Send tour confirmation') && t.includes('highlighted in red; you can still tick them') && t.includes('Send message');"),
   );
 
   // G129（Annie 2026-10-19「G129 动手」）：确认条里多一个 Send anyway：缺 Cfm # 的也照发，确认号栏留空，订单号进 send_anyway。
@@ -1652,7 +1736,12 @@ async function run() {
   check("门票标签：Select unsent 勾上所有没发过的（含没填 Cfm # 的）", (await evaluate("document.querySelector('thead th [data-select-unsent]').click(); return 1;")) === 1 && (await evaluate("const boxes = [...document.querySelectorAll('input[aria-label^=\"Select CHD\"]')]; return boxes.length >= 2 && boxes.every((b) => b.checked);")));
   // NEW 标签（Annie 2026-11-21「全部同意推荐，new的样式选B,动手」）：没发过的门票行框旁边 NEW，发过的（淡黄）不标；浅绿底深绿字；勾选列不变宽。
   check("门票 NEW：没发过的行都有 NEW、发过的（淡黄）没有", await evaluate("const rows = [...document.querySelectorAll('tr[data-row]')].filter((r) => !r.querySelector('label').hidden); return rows.length >= 2 && rows.some((r) => r.querySelector('[data-new-tag]')) && rows.every((r) => !!r.querySelector('[data-new-tag]') === !r.className.includes('fff8e1'));"), await evaluate("return [...document.querySelectorAll('tr[data-row]')].map((r) => r.dataset.row + ':' + !!r.querySelector('[data-new-tag]') + ':' + r.className.includes('fff8e1')).join(' | ');"));
-  check("门票 NEW：字是 NEW，浅绿底 #e3f1e6、深绿字 #2f6b3f（样式 B，不是蓝色）", await evaluate("const t = document.querySelector('[data-new-tag]'); const c = getComputedStyle(t); return t.textContent.trim() === 'NEW' && c.backgroundColor === 'rgb(227, 241, 230)' && c.color === 'rgb(47, 107, 63)';"));
+  check("门票 NEW：字是 NEW，实心琥珀黄底 #f5b301、深字 #2b1d00（Annie 2026-11-25「B动手」，不是蓝色）", await evaluate("const t = document.querySelector('[data-new-tag]'); const c = getComputedStyle(t); return t.textContent.trim() === 'NEW' && c.backgroundColor === 'rgb(245, 179, 1)' && c.color === 'rgb(43, 29, 0)';"));
+  check("门票 NEW：打印也带颜色（print-color-adjust: exact）", await evaluate("const c = getComputedStyle(document.querySelector('[data-new-tag]')); return c.printColorAdjust === 'exact' || c.webkitPrintColorAdjust === 'exact';"));
+  await cdp("Emulation.setEmulatedMedia", { media: "print" });
+  check("门票 NEW：打印预览里还是黄底深字", await evaluate("const c = getComputedStyle(document.querySelector('[data-new-tag]')); return c.backgroundColor === 'rgb(245, 179, 1)' && c.color === 'rgb(43, 29, 0)';"));
+  await cdp("Emulation.setEmulatedMedia", { media: "" });
+  check("门票 NEW：night 主题底 #fbbf24、字 #1a1200", await evaluate("document.documentElement.setAttribute('data-theme', 'night'); await new Promise((r) => setTimeout(r, 50)); const c = getComputedStyle(document.querySelector('[data-new-tag]')); const ok = c.backgroundColor === 'rgb(251, 191, 36)' && c.color === 'rgb(26, 18, 0)'; document.documentElement.removeAttribute('data-theme'); return ok;"));
   check("门票 NEW：勾选列不被撑宽（有没有 NEW 一样宽）", await evaluate("const w = () => document.querySelector('thead th').getBoundingClientRect().width; const a = w(); const st = document.createElement('style'); st.textContent = '[data-new-tag]{display:none!important}'; document.head.appendChild(st); await new Promise((r) => setTimeout(r, 50)); const b = w(); st.remove(); return Math.abs(a - b) < 0.5;"));
   await ctl({ resetSent: true, resetCalls: true });
 
@@ -1863,7 +1952,11 @@ async function run() {
   await waitFor("document.querySelector('[data-hidden-section]')");
   await evaluate(`${hidToggle}.click();`);
   await waitFor("!document.querySelector('[data-hidden-pill]') && !document.querySelector('[data-hidden-section]')");
-  hreq = await since(hbefore, (e) => e.path === "/api/manifests");
+  // 灰色胶囊一取消勾选就拿掉（不等新数据），请求这时可能还在去 mock 的路上：等它到了再看（最多 5 秒），不然偶发 → []。
+  for (let end = Date.now() + 5000; ; await sleep(100)) {
+    hreq = await since(hbefore, (e) => e.path === "/api/manifests");
+    if (hreq.length || Date.now() > end) break;
+  }
   check("取消勾选：灰色胶囊和隐藏表都没了，回到正常表，请求不再带 include_hidden", !!(await evaluate("return !!document.querySelector('tr[data-row]');")) && hreq.length >= 1 && hreq.every((e) => !e.query.includes("include_hidden")), JSON.stringify(hreq.map((e) => e.query)));
   // 以后的样子：Fees 和边界行
   await ctl({ hiddenMode: "future" });
@@ -2090,6 +2183,8 @@ async function run() {
   await redProductChecks();
   await busViewChecks();
   await guestLunchChecks();
+  await noLunchChecks();
+  await unsentChecks();
 
   // ── 未登录：跳 ops 自己的登录页带 next ──
   await ctl({ fail401: true });
@@ -2144,6 +2239,157 @@ async function main() {
 
 // ── 产品名标红（Annie 2026-11-17「产品标红同意全部推荐。动手」；preview Ksg4SKsz4RxtriyNK37xri）：
 //    后端 product_differs = true ⇒ Product 格整个深红字 #a32d2d，title 写这一节大多数产品；前端不自己比。──
+// G380 未发新单提醒（Annie 2026-11-23 8 题；后端 1e 合同 manifests-unsent-2026-11-24.md）。
+async function unsentChecks() {
+  // G380 B+C（Annie 2026-11-24「只需要显示未来几天，每天有几单…只显示总数，点进去就可以进到那一天的页面」「动手」；
+  // preview QPjDQxqRiDcsZg331EbbZr）：红框只写总数 + 有新单的日子「Thu Nov 26 (1)」，不逐单列；当前日加粗不能点；
+  // 点别的日子去那天、这个标签第一张新单的团，不勾选；标签红点只看正在看的那天。分标签算（Bus / Tickets 各算各的）。
+  const isUnsent = (e) => e.path === "/api/manifests/unsent";
+  const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+  const lab = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); return DAY.format(new Date(Date.UTC(y, m - 1, d))).replace(",", ""); };
+  const [D1, D2, D3] = [1, 2, 3].map((n) => shiftYmd(today, n));
+  const shownAlert = `([...document.querySelectorAll('[data-unsent-alert]')].find(e => e.offsetParent) || null)`;
+  const readAlert = `(() => { const a = ${shownAlert}; if (!a) return null; return { kind: a.dataset.unsentAlert, n: a.querySelector('[data-unsent-count]')?.textContent, days: [...a.querySelectorAll('[data-unsent-day]')].map(e => ({ d: e.dataset.unsentDay, t: e.textContent.trim(), here: e.hasAttribute('data-here'), btn: e.tagName === 'BUTTON', ul: getComputedStyle(e).textDecorationLine, w: getComputedStyle(e).fontWeight })), orders: a.querySelectorAll('[data-unsent-order]').length, inBar: !!a.closest('[data-selected-bar]'), text: a.textContent }; })()`;
+  const dots = "return [...document.querySelectorAll('[role=tab]')].filter(t => t.querySelector('[data-unsent-tab-dot]')).map(t => t.textContent.trim().split(' ')[0]);";
+  const ticked = "return document.querySelectorAll('tbody input[type=checkbox]:checked').length;";
+
+  // 0 单：什么都不出，胶囊不变红、标签没红点；打开页面读一次接口。
+  await ctl({ unsent: 0, unsentList: null, unsent403: false, unsentFuture: false });
+  let from = (await mockLog()).length;
+  await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+  await sleep(600);
+  check("G380 0 单：没有红框", await evaluate(`return !${shownAlert};`));
+  check("G380 0 单：没有红胶囊、没有标签红点", await evaluate("return !document.querySelector('[data-unsent-pill]') && !document.querySelector('[data-unsent-tab-dot]');"));
+  check("G380 打开页面读一次 GET /api/manifests/unsent（不带参数）", (await since(from, isUnsent)).length >= 1 && (await since(from, isUnsent)).every((e) => !e.query));
+
+  // 1 单（D2 的 Bus · Grand Canyon West），停在 D1 · Bus · Antelope Bus Tour。
+  await ctl({ unsentFuture: true, unsentList: [["CHD1003", "bus", "g:7", 2]] });
+  await openPage(`${APP}/manifests?date=${D1}&tab=bus&pill=g:3`);
+  await waitFor(shownAlert, 8000);
+  let al = await evaluate(`return ${readAlert};`);
+  check("G380 1 单也只出日期：红数字 1 + 「日期 (1)」，不逐单列单号", al?.n === "1" && al.orders === 0 && al.days.length === 1 && al.days[0].t === `${lab(D2)} (1)`, JSON.stringify(al));
+  check("G380 写「⚠ New orders not sent」", al?.text.startsWith("⚠ New orders not sent"), al?.text);
+  check("G380 电脑上红框在勾选条里", al?.inBar, JSON.stringify(al));
+  check("G380 别的日子：带下划线、可以点", al?.days[0].btn && /underline/.test(al.days[0].ul) && !al.days[0].here, JSON.stringify(al?.days));
+  check("G380 标签红点只看当天：D1 没有新单 ⇒ 两个标签都没红点、没有红胶囊", (await evaluate(dots)).length === 0 && !(await evaluate("return !!document.querySelector('[data-unsent-pill]');")));
+  const bg = await evaluate("const c = document.querySelector('[data-unsent-count]'); return getComputedStyle(c).backgroundColor;");
+  check("G380 红数字气泡 #dc3545", /220, 53, 69/.test(bg), bg);
+  from = (await mockLog()).length;
+  await evaluate(`${shownAlert}.querySelector('button[data-unsent-day]').click();`);
+  await waitFor(`new URLSearchParams(location.search).get('date') === '${D2}' && $pills().find(p => p.on)?.text.startsWith('Grand Canyon West') && $box('CHD1003')`, 8000);
+  const after = await evaluate(`return { date: new URLSearchParams(location.search).get('date'), pill: $pills().find(p => p.on)?.text, ticked: document.querySelectorAll('tbody input[type=checkbox]:checked').length, hl: !!document.querySelector('tr[data-highlight]'), red: [...document.querySelectorAll('[data-unsent-pill]')].map(b => b.textContent.trim()) };`);
+  check("G380 点日期：跳到那天、那张新单的团（Grand Canyon West），不勾选、不标黄", after.date === D2 && after.pill?.startsWith("Grand Canyon West") && after.ticked === 0 && !after.hl, JSON.stringify(after));
+  check("G380 到了那天：那颗胶囊是红的", after.red.length === 1 && after.red[0].startsWith("Grand Canyon West"), JSON.stringify(after.red));
+  check("G380 换日期后再读一次接口", (await since(from, isUnsent)).length >= 1);
+  al = await evaluate(`return ${readAlert};`);
+  check("G380 正在看的那一天：加粗、没有下划线、不能点", al?.days.length === 1 && al.days[0].here && !al.days[0].btn && !/underline/.test(al.days[0].ul) && Number(al.days[0].w) >= 700, JSON.stringify(al?.days));
+  check("G380 D2 标签红点：只有 Bus Tour", JSON.stringify(await evaluate(dots)) === JSON.stringify(["Bus"]), JSON.stringify(await evaluate(dots)));
+
+  // 多单（分三天、两个标签）：Bus = D1 1 张、D2 1 张、D3 2 张 ⇒ 4；Tickets = D1 1 张、D3 1 张 ⇒ 2。
+  await ctl({ unsentList: [["CHD1003", "bus", "g:7", 1], ["CHD2001", "tickets", "t:antelope", 1], ["CHD1004", "bus", "g:none", 2], ["CHD1001", "bus", "g:3", 3], ["CHD1003", "bus", "g:7", 3], ["CHD2002", "tickets", "t:none", 3]] });
+  await openPage(`${APP}/manifests?date=${D1}&tab=bus&pill=g:3`);
+  await waitFor(`${shownAlert}?.querySelectorAll('[data-unsent-day]').length === 3`, 8000);
+  al = await evaluate(`return ${readAlert};`);
+  check("G380 Bus：红数字 4、三天「(1) · (1) · (2)」按日期排", al?.n === "4" && JSON.stringify(al.days.map((x) => x.t)) === JSON.stringify([`${lab(D1)} (1)`, `${lab(D2)} (1)`, `${lab(D3)} (2)`]), JSON.stringify(al));
+  check("G380 Bus：当前日 D1 加粗不能点，D2 / D3 可以点", al?.days[0].here && !al.days[0].btn && al.days[1].btn && al.days[2].btn, JSON.stringify(al?.days));
+  check("G380 Bus：日期之间用「·」隔开", al?.text.includes(`${lab(D1)} (1)·${lab(D2)} (1)·${lab(D3)} (2)`), al?.text);
+  check("G380 D1 两个标签都有红点（Bus 有 Grand Canyon West、Tickets 有 Antelope Canyon）", JSON.stringify(await evaluate(dots)) === JSON.stringify(["Bus", "Tickets"]), JSON.stringify(await evaluate(dots)));
+  const rowOk = await evaluate("const t = (x) => Math.round($btn(x, $bar()).getBoundingClientRect().top); return t('Send tour confirmation') === t('Clear') && t('Clear') === t('Send message');");
+  check("G380 三天（电脑 1440）：Send tour confirmation / Send message / Clear 还在同一行", rowOk);
+  await evaluate(`[...${shownAlert}.querySelectorAll('button[data-unsent-day]')].find(b => b.dataset.unsentDay === '${D3}').click();`);
+  await waitFor(`new URLSearchParams(location.search).get('date') === '${D3}' && $pills().find(p => p.on)?.text.startsWith('Antelope Bus Tour') && $box('CHD1001')`, 8000);
+  const d3 = await evaluate(`return { pill: $pills().find(p => p.on)?.text, tab: document.querySelector('[role=tab][aria-selected=true]')?.textContent, n: document.querySelectorAll('tbody input[type=checkbox]:checked').length, red: document.querySelectorAll('[data-unsent-pill]').length };`);
+  check("G380 点 D3：Bus 标签不变，开那天 Bus 第一张新单（CHD1001）的团 Antelope Bus Tour，不勾选", d3.tab?.startsWith("Bus") && d3.pill?.startsWith("Antelope Bus Tour") && d3.n === 0 && d3.red === 2, JSON.stringify(d3));
+  check("G380 D3 两个标签都有红点", JSON.stringify(await evaluate(dots)) === JSON.stringify(["Bus", "Tickets"]));
+  await openPage(`${APP}/manifests?date=${D2}&tab=bus`);
+  await waitFor(shownAlert, 8000);
+  check("G380 D2 只有 Bus 红点（Tickets 那天没有新单）", JSON.stringify(await evaluate(dots)) === JSON.stringify(["Bus"]), JSON.stringify(await evaluate(dots)));
+  await openPage(`${APP}/manifests?date=${D1}&tab=tickets`);
+  await waitFor(shownAlert, 8000);
+  al = await evaluate(`return ${readAlert};`);
+  check("G380 分标签：Tickets 红数字 2、只列 D1 (1) · D3 (1)", al?.n === "2" && JSON.stringify(al.days.map((x) => x.t)) === JSON.stringify([`${lab(D1)} (1)`, `${lab(D3)} (1)`]), JSON.stringify(al));
+  await evaluate(`[...${shownAlert}.querySelectorAll('button[data-unsent-day]')].find(b => b.dataset.unsentDay === '${D3}').click();`);
+  await waitFor(`new URLSearchParams(location.search).get('date') === '${D3}' && $box('CHD2002')`, 8000);
+  const t3 = await evaluate(`return { pill: $pills().find(p => p.on)?.text, tab: document.querySelector('[role=tab][aria-selected=true]')?.textContent, n: document.querySelectorAll('tbody input[type=checkbox]:checked').length, has: !!$box('CHD2002') };`);
+  check("G380 Tickets 点 D3：留在 Tickets，开 CHD2002 的团，不勾选", t3.tab?.startsWith("Tickets") && t3.n === 0 && t3.has, JSON.stringify(t3));
+  check("G380 Tickets 点 D3 之后：红框还在（红数字 2）、D3 那颗胶囊是红的", (await waitFor(`${shownAlert}?.querySelector('[data-unsent-count]')?.textContent === '2' && document.querySelectorAll('[data-unsent-pill]').length === 1`, 8000)));
+
+  // Annie 2026-11-25「Tickets 点红框里的单跳过去后，红框和红胶囊都没了」：跳过去会重读 /api/manifests/unsent，
+  // 重读出错（500 / 502 / 超时）时以前清空 ⇒ 红框、红胶囊全藏。现在保留上一次读到的（403 照旧不出，见下面）。
+  await openPage(`${APP}/manifests?date=${D1}&tab=tickets`);
+  await waitFor(shownAlert, 8000);
+  from = (await mockLog()).length;
+  await ctl({ unsent500: true });
+  await evaluate(`[...${shownAlert}.querySelectorAll('button[data-unsent-day]')].find(b => b.dataset.unsentDay === '${D3}').click();`);
+  await waitFor(`new URLSearchParams(location.search).get('date') === '${D3}' && $box('CHD2002')`, 8000);
+  await waitFor("false", 1200);
+  const e500 = await evaluate(`const a = ${shownAlert}; return { n: a?.querySelector('[data-unsent-count]')?.textContent, days: a ? [...a.querySelectorAll('[data-unsent-day]')].map(e => e.dataset.unsentDay + (e.hasAttribute('data-here') ? '*' : '')) : null, red: document.querySelectorAll('[data-unsent-pill]').length, text: document.body.textContent.includes('Internal Server Error') };`);
+  check("G380 跳过去后重读出错（500）：红框照旧（红数字 2、D3 加粗）、D3 胶囊照旧红、不出报错文字", (await since(from, (e) => e.path === "/api/manifests/unsent")).length >= 1 && e500.n === "2" && JSON.stringify(e500.days) === JSON.stringify([D1, `${D3}*`]) && e500.red === 1 && !e500.text, JSON.stringify(e500));
+  await ctl({ unsent500: false });
+
+  // Annie「现在ticket那边没有3天内没发送的新单，但是那个提醒一直挂在那里」：只有 Bus 有新单 ⇒ Tickets 页不出红框。
+  await ctl({ unsentList: [["CHD1003", "bus", "g:7", 1], ["CHD1001", "bus", "g:3", 2]] });
+  await openPage(`${APP}/manifests?date=${D1}&tab=tickets`);
+  await waitFor("document.querySelector('[role=tab][aria-selected=true]')?.textContent.startsWith('Tickets')", 8000);
+  await sleep(900);
+  check("G380 分标签：Bus 有新单、Tickets 没有 ⇒ Tickets 页没有红框、没有红胶囊；Bus 标签有红点", (await evaluate(`return !document.querySelector('[data-unsent-alert]') && !document.querySelector('[data-unsent-pill]');`)) && JSON.stringify(await evaluate(dots)) === JSON.stringify(["Bus"]));
+
+  // 同一单号同一团期在两颗胶囊里：只算 1 张。
+  await ctl({ unsentList: [["CHD2001", "tickets", "t:antelope", 1], ["CHD2001", "tickets", "t:none", 1]] });
+  await openPage(`${APP}/manifests?date=${D2}&tab=tickets`);
+  await waitFor(shownAlert, 8000);
+  al = await evaluate(`return ${readAlert};`);
+  check("G380 同一单号同一团期两段只算 1 张：红数字 1、日期 (1)", al?.n === "1" && al.days.length === 1 && al.days[0].t === `${lab(D1)} (1)`, JSON.stringify(al));
+
+  // Admin fee 标签（Annie「Admin fee选A」）：两个位置都不出红框。
+  await ctl({ adminFee: true, unsentFuture: false, unsentList: null, unsent: 5 });
+  await openPage(`${APP}/manifests?date=${today}&tab=admin_fee`);
+  await waitFor("document.querySelector('[role=tab][aria-selected=true]')?.textContent.startsWith('CHD')", 8000);
+  await sleep(800);
+  check("G380 Admin fee 标签：不出红框（单独一行、勾选条里都没有）", await evaluate("return !document.querySelector('[data-unsent-alert]');"));
+  await ctl({ adminFee: false });
+
+  // 勾选条不出的时候（这一天没有单）：红框单独一行，照样看得到；点那天过去，不勾选。
+  await ctl({ unsent: 1 });
+  await openPage(`${APP}/manifests?date=${shiftYmd(today, 1)}&tab=bus`);
+  await waitFor(shownAlert, 8000);
+  check("G380 这一天没有单（没有勾选条）：红框单独一行", await evaluate(`const a = ${shownAlert}; return !!a && !a.closest('[data-selected-bar]');`));
+  await evaluate(`${shownAlert}.querySelector('button[data-unsent-day]').click();`);
+  check("G380 点了换到那一天（团期），不勾选", (await waitFor(`new URLSearchParams(location.search).get('date') === '${today}' && !!$box('CHD1003')`, 8000)) && (await evaluate(ticked)) === 0);
+
+  // Notice 链接 ?order=：同点红框那一单（滚到、标黄、勾上），用完从网址去掉。
+  await openPage(`${APP}/manifests?date=${today}&order=CHD1003&tab=bus&pill=g%3A7`);
+  await waitFor("$box('CHD1003')?.checked", 8000);
+  const ord = await evaluate("return { ticked: $box('CHD1003')?.checked, hl: !!document.querySelector('tr[data-highlight][data-row^=\"CHD1003|\"]'), others: [...document.querySelectorAll('tbody input[type=checkbox]:checked')].length, url: location.search };");
+  check("G380 ?order=CHD1003：勾上、标黄，只勾这一单", ord.ticked && ord.hl && ord.others === 1, JSON.stringify(ord));
+  check("G380 ?order= 用完从网址去掉（date / tab / pill 留着）", !/order=/.test(ord.url) && /pill=g%3A7/.test(ord.url), ord.url);
+  await openPage(`${APP}/manifests?date=${today}&order=chd1001&tab=bus&pill=g%3A3`);
+  check("G380 ?order= 大小写不计", await waitFor("$box('CHD1001')?.checked", 8000));
+  await openPage(`${APP}/manifests?date=${today}&order=CHD9999&tab=bus&pill=g%3A3`);
+  await sleep(800);
+  const none = await evaluate("return { n: document.querySelectorAll('tbody input[type=checkbox]:checked').length, url: location.search };");
+  check("G380 ?order= 这一页没有这单：不勾任何行，网址去掉 order", none.n === 0 && !/order=/.test(none.url), JSON.stringify(none));
+
+  // 没有发送权限（403）：不出红框、页面照常。
+  await ctl({ unsent: 3, unsent403: true });
+  await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+  await sleep(800);
+  check("G380 接口 403：不出红框、不出红胶囊、没有标签红点、页面照常", await evaluate(`return !${shownAlert} && !document.querySelector('[data-unsent-pill]') && !document.querySelector('[data-unsent-tab-dot]') && !!document.querySelector('thead th');`));
+  await ctl({ unsent403: false });
+
+  // 手机 390：勾选条没勾时藏着 ⇒ 红框单独一行，在表格上面；放不下就横着滑，整页不左右晃。
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await ctl({ unsentFuture: true, unsentList: [["CHD1003", "bus", "g:7", 1], ["CHD1004", "bus", "g:none", 2], ["CHD1001", "bus", "g:3", 3], ["CHD1003", "bus", "g:7", 3]] });
+  for (const d of [D1, D2]) {
+    await openPage(`${APP}/manifests?date=${d}&tab=bus&pill=g:3`);
+    await waitFor(shownAlert, 8000);
+    const ph = await evaluate(`const a = ${shownAlert}; const r = a.getBoundingClientRect(); const t = document.querySelector('table')?.getBoundingClientRect(); const days = [...a.querySelectorAll('[data-unsent-day]')].map(e => Math.round(e.getBoundingClientRect().top)); return { inBar: !!a.closest('[data-selected-bar]'), above: !!t && r.bottom <= t.top + 1, h: r.height, right: r.right, oneRow: Math.max(...days) - Math.min(...days) <= 3, tops: days, n: days.length, scroll: getComputedStyle(a).overflowX, wide: document.documentElement.scrollWidth <= window.innerWidth + 1 };`);
+    check(`G380 手机 ${d === D1 ? "D1" : "D2"}：红框单独一行、在表格上面、三天同一行（放不下横滑）、整页不晃`, !ph.inBar && ph.above && ph.h < 40 && ph.right <= 390 && ph.oneRow && ph.n === 3 && ph.scroll === "auto" && ph.wide, JSON.stringify(ph));
+  }
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ unsent: 0, unsentList: null, unsentFuture: false });
+}
+
 async function redProductChecks() {
   const BUS = `${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`;
   const cell = (o) => `(() => { const tr = $box('${o}')?.closest('tr'); const i = $heads().indexOf('Product'); return tr && i >= 0 ? tr.querySelectorAll('td')[i + 2] : null; })()`;
@@ -2188,7 +2434,9 @@ async function busViewChecks() {
   const hseq = "return [...document.querySelectorAll('tr[data-hidden-row]')].map((tr) => tr.dataset.hiddenRow.split('|')[0]).join(',');";
   const counts = "return [...document.querySelectorAll('tbody [data-count]')].map((x) => x.textContent.trim()).join(',');";
   const PICKUP = "CHD1011,CHD1001,CHD1012,CHD1012,CHD1013,CHD1002";
-  const ORDER = "CHD1012,CHD1012,CHD1001,CHD1011,CHD1002,CHD1013";
+  // Annie 2026-11-24「最新的单排最前」：节里下单晚的在前（原来早的在前），没有下单时间的仍在节尾。
+  // 11-24 有 NEW 的小节置顶：UPPER 和 Shuttle 两节都有 NEW ⇒ 节的先后不变；Shuttle 里 CHD1002 前面的检查发过了，NEW 的 CHD1013 排它前面。
+  const ORDER = "CHD1011,CHD1001,CHD1012,CHD1012,CHD1013,CHD1002";
   await ctl({ role: "staff", sessions: false, rezdyTix: false, cfmMix: false, sections: true, busOrder: true, adminFee: false, hiddenMode: "today", prefs: { bus: JSON.stringify(["order_number", "guest_name", "pickup_time", "pax"]), tickets: null } });
   await openPage(BUS);
   await evaluate("localStorage.removeItem('ops.manifests.busView.v1'); localStorage.removeItem('ops.manifests.ticketsView.v2'); return true;");
@@ -2200,9 +2448,9 @@ async function busViewChecks() {
   await waitFor("$box('CHD1001').checked");
   await evaluate(`${swBtn("By order time")}.click();`);
   await waitFor(`${sw}.dataset.busView === 'order'`);
-  check("By order time：节照旧，节里按下单时间；没有下单时间的排节尾；同一单两行挨着", (await evaluate(seq)) === ORDER, await evaluate(seq));
+  check("By order time：节照旧，节里按下单时间晚的在前（11-24）；没有下单时间的排节尾；同一单两行挨着", (await evaluate(seq)) === ORDER, await evaluate(seq));
   check("By order time：两个节标题都还在（UPPER ANTELOPE、SHUTTLE）", await evaluate("const s = [...document.querySelectorAll('tr[data-section]')].map((t) => t.dataset.section); return s.length === 2 && s[0] === 'tour:UPPER ANTELOPE' && s[1].startsWith('outbound:');"), await evaluate("return [...document.querySelectorAll('tr[data-section]')].map((t) => t.dataset.section).join('|');"));
-  check("By order time：# 每节各自从 1 排、按单算（UPPER 3 单 4 行，同一单第二行不写号）", (await evaluate(counts)) === "1,,2,3,1,2", await evaluate(counts));
+  check("By order time：# 每节各自从 1 排、按单算（UPPER 3 单 4 行，同一单第二行不写号）", (await evaluate(counts)) === "1,2,3,,1,2", await evaluate(counts));
   check("切换时勾选保留：CHD1001 还勾着", await evaluate("return $box('CHD1001').checked;"));
   check("题 4 A：By order time 不自动加 Booked at 列", await evaluate("return !$heads().includes('Booked at');"), await evaluate("return $heads().join('|');"));
   await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; $btn('↓ Export CSV').click();");
@@ -2213,14 +2461,14 @@ async function busViewChecks() {
   await openPage(BUS);
   await waitFor(`${sw}?.dataset.busView === 'order' && document.querySelectorAll('tr[data-row]').length === 6`, 20000);
   check("题 3 A：记在这台电脑这个浏览器（ops.manifests.busView.v1），重开还是 By order time；Tickets 的键没动", (await evaluate(seq)) === ORDER && (await evaluate("return localStorage.getItem('ops.manifests.busView.v1') === 'order' && localStorage.getItem('ops.manifests.ticketsView.v2') === null;")));
-  // hidden 行也跟着排：CHD-88057（10-20 下单）在 CHD-88041（11-02）前面。
+  // hidden 行也跟着排：CHD-88041（11-02 下单）在 CHD-88057（10-20）前面（晚的在前，11-24）。
   const hidToggle = "document.querySelector('input[aria-label=\"Show hidden rows\"]')";
   const busPill = "[...document.querySelectorAll('[role=group][aria-label=Group] button:not([data-hidden-pill])')].find((b) => b.textContent.includes('Antelope'))";
   await evaluate(`${hidToggle}.click();`);
   await waitFor("document.querySelector('[data-hidden-pill]')", 20000);
   await evaluate("document.querySelector('[data-hidden-pill]').click();");
   await waitFor("document.querySelectorAll('tr[data-hidden-row]').length === 2", 20000);
-  check("Show hidden rows 也照 By order time 排（下单早的在前）", (await evaluate(hseq)) === "CHD-88057,CHD-88041", await evaluate(hseq));
+  check("Show hidden rows 也照 By order time 排（下单晚的在前）", (await evaluate(hseq)) === "CHD-88041,CHD-88057", await evaluate(hseq));
   await evaluate(`${busPill}.click();`);
   await waitFor(`!!${sw} && document.querySelectorAll('tr[data-row]').length === 6`, 20000);
   await evaluate(`${swBtn("By pickup time")}.click();`);
@@ -2241,11 +2489,25 @@ async function busViewChecks() {
   await ctl({ adminFee: true });
   await openPage(`${APP}/manifests?date=${today}&tab=admin_fee`);
   await waitFor(`${sw}?.dataset.busView === 'order' && document.querySelectorAll('tr[data-row]').length === 5`, 20000);
-  check("Admin fee：同样有切换、跟 Bus 共用记忆（By order time）；下单早的在前，没有下单时间的最后", (await evaluate(seq)) === "CHD-88102,CHD-88057,CHD-88110,CHD-88041,CHD-88063", await evaluate(seq));
+  check("Admin fee：同样有切换、跟 Bus 共用记忆（By order time）；下单晚的在前，没有下单时间的最后", (await evaluate(seq)) === "CHD-88041,CHD-88110,CHD-88057,CHD-88102,CHD-88063", await evaluate(seq));
   await evaluate(`${swBtn("By pickup time")}.click();`);
   await waitFor(`${sw}.dataset.busView === 'pickup'`);
   check("Admin fee：By pickup time = 后端原序", (await evaluate(seq)) === "CHD-88041,CHD-88057,CHD-88063,CHD-88102,CHD-88110", await evaluate(seq));
-  check("How to use 加了两种看法那一句（原文）", await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')); return [...d.querySelectorAll('li')].some(l => l.textContent.replace(/\\s+/g, ' ').trim() === 'On Bus Tours and Admin fees, switch between By pickup time (the default: earliest pickup first) and By order time (in the order the bookings came in; orders with no booking time go last). Sections stay the same in both views. Ticked orders stay ticked when you switch. This computer remembers your choice.');"));
+  check("How to use 加了两种看法那一句（原文）", await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')); return [...d.querySelectorAll('li')].some(l => l.textContent.replace(/\\s+/g, ' ').trim() === 'On Bus Tours and Admin fees, switch between By pickup time (the default: earliest pickup first) and By order time (newest booking first; orders with no booking time go last). Sections stay the same in both views. Ticked orders stay ticked when you switch. This computer remembers your choice.');"));
+  // 有 NEW 的小节置顶（Annie 2026-11-24「只要有新单的小节，连小节和新单一起置顶」「动手」）：
+  // UPPER 全发过、Shuttle 里 CHD1013 没发、CHD1002 发过 ⇒ Shuttle 节移到最上，节里 CHD1013 在前；两种看法都这样。
+  await ctl({ adminFee: false, sentPreset: ["CHD1011", "CHD1001", "CHD1012", "CHD1002"] });
+  await evaluate("localStorage.setItem('ops.manifests.busView.v1', 'pickup'); return true;");
+  await openPage(BUS);
+  await waitFor(`${sw}?.dataset.busView === 'pickup' && document.querySelectorAll('tr[data-row]').length === 6`, 20000);
+  const secSeq = "return [...document.querySelectorAll('tr[data-section]')].map((t) => t.dataset.section.split(':')[0]).join(',');";
+  check("11-24 置顶：By pickup time 下 Shuttle 节（有 NEW）移到最上，NEW 单在节里第一个，UPPER 节（全发过）在后", (await evaluate(seq)) === "CHD1013,CHD1002,CHD1011,CHD1001,CHD1012,CHD1012" && (await evaluate(secSeq)) === "outbound,tour", (await evaluate(seq)) + " / " + (await evaluate(secSeq)));
+  check("11-24 置顶：# 照新顺序每节从 1 排", (await evaluate(counts)) === "1,2,1,2,3,", await evaluate(counts));
+  await evaluate(`${swBtn("By order time")}.click();`);
+  await waitFor(`${sw}.dataset.busView === 'order'`);
+  check("11-24 置顶：By order time 下也一样（Shuttle 节在上、NEW 在前；UPPER 节里晚的在前）", (await evaluate(seq)) === "CHD1013,CHD1002,CHD1011,CHD1001,CHD1012,CHD1012" && (await evaluate(secSeq)) === "outbound,tour", await evaluate(seq));
+  check("How to use 加了置顶那一句（原文）", await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')); return [...d.querySelectorAll('li')].some(l => l.textContent.replace(/\\s+/g, ' ').trim() === 'On Bus Tours, sections with NEW orders (not sent yet) move to the top of the list, with the NEW orders first in them. Once they are sent, the section goes back to its usual place.');"));
+  await ctl({ sentPreset: null });
   // 旧后端（行上没有 booked_at）：By order time 不报错，照原序。
   await ctl({ adminFee: false, busOrder: false });
   await evaluate("localStorage.setItem('ops.manifests.busView.v1', 'order'); return true;");
@@ -2449,7 +2711,7 @@ async function sessionChecks() {
   await evaluate(`${swBtn("By session")}.click();`);
   await waitFor(`${heads}.length >= 3`);
   check("切回 By session：组头回来", await evaluate(`return ${sw}.dataset.ticketView === 'session' && ${heads}.length >= 3;`));
-  check("How to use 加了切换那一句（原文）", await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')); return [...d.querySelectorAll('li')].some(l => l.textContent.replace(/\\s+/g, ' ').trim() === 'On Tickets, switch between By order time (the default: one list, no groups, in the order the bookings came in; orders already sent go to the bottom) and By session (grouped by start time). Ticked orders stay ticked when you switch. This computer remembers your choice.');"));
+  check("How to use 加了切换那一句（原文）", await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')); return [...d.querySelectorAll('li')].some(l => l.textContent.replace(/\\s+/g, ' ').trim() === 'On Tickets, switch between By order time (the default: one list, no groups, newest booking first; orders already sent go to the bottom) and By session (grouped by start time; newest booking first in each group). Ticked orders stay ticked when you switch. This computer remembers your choice.');"));
   // night：组头深灰（不是浅色）
   await evaluate("document.documentElement.setAttribute('data-theme', 'night');");
   await sleep(200);
@@ -2727,7 +2989,7 @@ async function waiverChecks() {
   check("要 waiver 没填（CHD2101）：红「No waiver link」、整行淡红", await evaluate(`const t = ${wCell("CHD2101")}.querySelector('[data-waiver-status=missing]'); return !!t && t.textContent === 'No waiver link' && ${tr("CHD2101")}.className.includes('bg-[#fdeceb]');`));
   check("填了的（CHD2102）：框里是链接、Open ↗ 新窗口打开、下面写谁", await evaluate(`const c = ${wCell("CHD2102")}; const a = c.querySelector('[data-waiver-open]'); return ${wInput("CHD2102")}.value === 'https://waiver.example.com/s/B2' && a.href === 'https://waiver.example.com/s/B2' && a.target === '_blank' && a.rel.includes('noopener') && c.textContent.includes('veronica') && !c.querySelector('[data-waiver-status]');`));
   check("发过又改了（CHD2103）：黄「Changed since sent」", await evaluate(`const t = ${wCell("CHD2103")}.querySelector('[data-waiver-status=changed]'); return !!t && t.textContent === 'Changed since sent';`));
-  check("表头上方黄字提示写到 Cfm # 和 waiver link", await evaluate("return document.body.textContent.includes('Orders without a Cfm # or a waiver link, or with a Cfm # under 6 digits, will be stopped when you send. Click the cell to fill one in anytime.');"));
+  check("表头上方黄字提示写到 Cfm # 和 waiver link", await evaluate("return document.body.textContent.includes('Orders without a Cfm # or a waiver link, or with a Cfm # under 6 digits, are stopped when you send; you can still Send anyway. Click the cell to fill one in anytime.');"));
 
   await openPage(ANT);
   await waitFor("$heads().includes('Cfm #')", 20000);
@@ -2981,3 +3243,38 @@ async function staffNoteManifestChecks() {
 }
 
 main();
+
+// ── G333（Annie 2026-11-20「这个订单在main manifest里标红，并在餐上写原因」，11-27「其他同意推荐，动手」；preview Nu5iBNZDo9NqVyqyPxVXRf ④）：
+//    lunch_no_booked ⇒ 整行淡红（同没填 Cfm # 的门票行），Special requirements 原文下面一行红字 lunch_note，在 G364 橙字上面 ──
+async function noLunchChecks() {
+  const BUS = `${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`;
+  const why = "Booked without lunch, but Special requirements ask for 2 T. Check the order.";
+  const cols = ["order_number", "guest_name", "pax", "special_requirements"];
+  const cell = (o) => `(() => { const tr = $box('${o}')?.closest('tr'); const i = $heads().indexOf('Special requirements'); return tr && i >= 0 ? tr.querySelectorAll('td')[i + 2] : null; })()`;
+  await ctl({ role: "staff", sessions: false, rezdyTix: false, cfmMix: false, sections: false, g364: true, g333: true, prefs: { bus: JSON.stringify(cols), tickets: null } });
+  await openPage(BUS);
+  await waitFor(`${cell("CHD1001")}?.querySelector('[data-no-lunch-why]')`, 20000);
+  const one = await evaluate(`const c = ${cell("CHD1001")}; const tr = c.closest('tr'); const w = c.querySelector('[data-no-lunch-why]'); const o = c.querySelector('[data-guest-lunch-differs]'); return { why: w.textContent, color: getComputedStyle(w).color, bg: getComputedStyle(tr).backgroundColor, flag: tr.hasAttribute('data-no-lunch-booked'), title: tr.title, order: !!o && !!(w.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING), cell: c.textContent };`);
+  check("G333 Main manifest：不带餐却写了三明治的单整行淡红（#fdeceb），悬停行写原因",
+    one.flag && one.bg === "rgb(253, 236, 235)" && one.title === why, JSON.stringify(one));
+  check("G333 Main manifest：Special requirements 原文下面一行红字原因，在 G364 橙字上面", one.cell.startsWith("2 Turkey") && one.why === why && one.color === "rgb(192, 0, 0)" && one.order, JSON.stringify(one));
+  check("G333 Main manifest：别的单（CHD1002，lunch_no_booked = false）不红、没原因",
+    await evaluate(`const c = ${cell("CHD1002")}; const tr = c.closest('tr'); return !tr.hasAttribute('data-no-lunch-booked') && !c.querySelector('[data-no-lunch-why]') && getComputedStyle(tr).backgroundColor !== 'rgb(253, 236, 235)';`));
+  check("G333 How to use — Manifests：Lunch 那条加了淡红行那句",
+    await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')); return !!d && d.textContent.replace(/\\s+/g, ' ').includes('A light red row with a red reason under Special requirements means the guest wrote sandwiches but has no lunch (a tour without lunch, a shuttle, or a No Lunch ticket). Those sandwiches are not counted. Check the order.');"));
+  // Special requirements 列关了 ⇒ 没有原因行，整行淡红照旧（悬停行看原因）
+  await ctl({ prefs: { bus: JSON.stringify(["order_number", "guest_name", "pax"]), tickets: null } });
+  await openPage(BUS);
+  await waitFor(`$box('CHD1001')`, 20000);
+  await sleep(300);
+  check("G333 Main manifest：Special requirements 列关了 ⇒ 没有原因行，整行照旧淡红、悬停有原因",
+    await evaluate(`const tr = $box('CHD1001').closest('tr'); return !document.querySelector('[data-no-lunch-why]') && getComputedStyle(tr).backgroundColor === 'rgb(253, 236, 235)' && tr.title === ${JSON.stringify(why)};`));
+  // 旧后端 / partner（行上没有这两个键）⇒ 照旧
+  await ctl({ g333: false, g364: false, prefs: { bus: JSON.stringify(cols), tickets: null } });
+  await openPage(BUS);
+  await waitFor(`$box('CHD1001')`, 20000);
+  await sleep(300);
+  check("G333 Main manifest：旧后端 / partner 没有这两个键 ⇒ 不红、没原因、页面照常",
+    await evaluate("return !document.querySelector('[data-no-lunch-booked], [data-no-lunch-why]') && !document.body.textContent.includes('Something went wrong');"));
+  await ctl({ g333: false, g364: false, prefs: { bus: null, tickets: null } });
+}

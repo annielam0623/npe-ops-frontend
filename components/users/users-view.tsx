@@ -65,6 +65,7 @@ import { cn } from "@/lib/utils";
 import type {
   AdminUser,
   AssignableRole,
+  FieldRolesResult,
   Team,
   TeamCatalog,
   TeamMember,
@@ -73,6 +74,7 @@ import type {
   TeamMemberUser,
 } from "@/types";
 
+import { AlsoWorksAsDialog } from "./also-works-as-dialog";
 import { AssignTeamsDialog } from "./assign-teams-dialog";
 import {
   assignableRolesFor,
@@ -144,6 +146,8 @@ type DialogState =
   | { kind: "contact"; contact: TeamMemberContact }
   /** Edit 框最下面的 Delete 点了：小确认框；Cancel 回到 Edit 框。 */
   | { kind: "delete-person"; user: AdminUser; member: TeamMemberUser }
+  /** G397 Role 列下「Also works as…」（只给 Super Admin）。按 id 找人，存好后行上的小标跟着变。 */
+  | { kind: "also"; userId: number }
   | null;
 
 const LAYOUT_PREF = "team_list_layout";
@@ -241,6 +245,10 @@ export function rosterOf(
     is_self: m.is_self ?? false,
     can_edit: m.can_edit,
     edit_block_reason: m.edit_block_reason ?? null,
+    // G397：后端没带就不放（页面按「有没有这个字段」决定出不出小标 / 链接）。
+    ...(m.field_roles !== undefined
+      ? { field_roles: m.field_roles, hr_profile: m.hr_profile ?? null }
+      : {}),
   }));
   const ids = new Set(fromMembers.map((u) => u.id));
   const field = users.filter(
@@ -570,6 +578,34 @@ export function TeamView() {
 
   const closeDialog = useCallback(() => setDialog(null), []);
 
+  /** G397 存好了：只换这一行的小标（名单和 /api/team 那份一起改），不重读整页；Action Log 多一条。 */
+  const handleFieldRolesSaved = useCallback(
+    (id: number, result: FieldRolesResult) => {
+      const patch = {
+        field_roles: result.field_roles,
+        hr_profile: result.hr_profile,
+      };
+      setView((prev) =>
+        prev.kind === "ready"
+          ? {
+              ...prev,
+              users: prev.users.map((u) =>
+                u.id === id ? { ...u, ...patch } : u,
+              ),
+              team: prev.team && {
+                ...prev.team,
+                members: prev.team.members.map((m) =>
+                  m.kind === "user" && m.id === id ? { ...m, ...patch } : m,
+                ),
+              },
+            }
+          : prev,
+      );
+      setLogVersion((v) => v + 1);
+    },
+    [],
+  );
+
   const teamsById = useMemo(
     () =>
       new Map(
@@ -662,6 +698,11 @@ export function TeamView() {
         )
           ? () =>
               setDialog({ kind: "member", mode: { kind: "edit", member: m } })
+          : undefined,
+        // G397：只给 Super Admin；不跟 can_edit 走（Super Admin 那一行、给自己也能设，7e 核过：接口只挂 require_superadmin）。
+        // 行上再按 hasFieldExtras 判断（后端带了 field_roles、不是外勤 / partner / 待注册）。
+        onAlsoWorksAs: viewerIsSuperAdmin
+          ? () => setDialog({ kind: "also", userId: m.id })
           : undefined,
       });
     }
@@ -1018,6 +1059,21 @@ export function TeamView() {
         />
       ) : null}
 
+      {view.kind === "ready" && dialog?.kind === "also"
+        ? (() => {
+            const target = view.users.find((u) => u.id === dialog.userId);
+            return target ? (
+              <AlsoWorksAsDialog
+                key={target.id}
+                user={target}
+                onClose={closeDialog}
+                onUnauthorized={redirectToLogin}
+                onSaved={(result) => handleFieldRolesSaved(target.id, result)}
+              />
+            ) : null;
+          })()
+        : null}
+
       {view.kind === "ready" && dialog?.kind === "contact" ? (
         view.team ? (
           <ContactDutiesDialog
@@ -1373,6 +1429,17 @@ function TeamHowTo({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               permissions ticked under Edit. Driver and Guide lose all
               back-office access. Supervisor works like Staff (no Settings or
               Users).
+            </li>
+            <li data-howto-also>
+              Also works as: some office staff also drive or guide. Click{" "}
+              <b>Also works as…</b> under their role, pick their HR record, tick
+              Driver and/or Guide, then click Save. They keep their office role
+              and access, and get a <b>Driver page</b> / <b>Guide page</b> link
+              at the bottom of their menu. This also sets the Position on that
+              HR record, so they show up as a driver or guide in Dispatch.
+              Untick both and save to take it away: the HR record is unlinked
+              and they no longer show up in Dispatch. The + Driver / + Guide
+              tags in the Role column show who has it.
             </li>
             <li>
               Permissions: click Edit on a person&apos;s row and choose None,

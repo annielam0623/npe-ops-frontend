@@ -28,6 +28,7 @@ import type { ManifestVersion } from "@/types";
 
 import { BUS_MANIFEST_BOXES } from "../print-layout/boxes";
 import {
+  AutoFitRows,
   BoxRows,
   CHANGED,
   ColorField,
@@ -43,6 +44,9 @@ import {
   BUS_MANIFEST_TEXT_LAYOUTS,
   busManifestTextElements,
 } from "../print-layout/text-elements";
+
+/** 打印自动适配以后不再有起点字号的两种字（客人格、人数：系统按每台车算）。 */
+const AUTO_FIT_ELEMENTS = ["table_text", "pax"];
 
 const SAVE_BTN =
   "h-8 cursor-pointer rounded-[8px] bg-[#3b82f6] px-[18px] text-[13px] font-bold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-60";
@@ -93,9 +97,12 @@ export function ManifestLayoutDialog({
   onRelayDraft,
   dataColor,
   canEdit,
+  superAdmin = false,
   onSaved,
   onClose,
 }: {
+  /** 打印自动适配的 Min / Max（后端只让 Super Admin 改）。 */
+  superAdmin?: boolean;
   tour: { id: number; name: string };
   /** 这一页现在的版式（Text 页默认打开这一套）。 */
   version: ManifestVersion;
@@ -424,14 +431,29 @@ export function ManifestLayoutDialog({
             </>
           ) : tab === "text" ? (
             <div className="px-[18px] py-3">
+              {/* 打印自动适配（62 草案）：后端回了 auto_fit ⇒ 客人格 / 人数不再有起点字号，换成 Min / Max（只 Super Admin 改）。 */}
+              {layout.autoFit ? (
+                <AutoFitRows
+                  settings={draft}
+                  defaults={layout.autoFit.defaults}
+                  canEdit={canEdit && superAdmin}
+                  onChange={edit}
+                />
+              ) : null}
               <TextPanel
                 settings={draft}
                 canEdit={canEdit}
                 layouts={BUS_MANIFEST_TEXT_LAYOUTS}
                 layout={textLayout}
                 onLayout={(l) => setTextLayout(l as ManifestVersion)}
-                elements={busManifestTextElements(textLayout)}
-                note="This is where every day starts, for every tour with this layout. The text size card above each bus still changes one day's sheet on top of it."
+                elements={busManifestTextElements(textLayout).filter(
+                  (el) => !layout.autoFit || !AUTO_FIT_ELEMENTS.includes(el.key),
+                )}
+                note={
+                  layout.autoFit
+                    ? "Section titles and column titles start here every day, for every tour with this layout. Guest text is sized for each bus when you print or download (see Min and Max above)."
+                    : "This is where every day starts, for every tour with this layout. The text size card above each bus still changes one day's sheet on top of it."
+                }
                 onChange={edit}
               />
             </div>
@@ -462,7 +484,8 @@ export function ManifestLayoutDialog({
               data-layout-reset-all
               disabled={saving}
               onClick={() => {
-                edit(resetAll());
+                // 不是 Super Admin：自动适配的范围不能改（PUT 带了 403），原样留着。
+                edit(resetAll(superAdmin ? undefined : { auto_fit: base.auto_fit }));
                 if (relayDraft?.tours[tourKey])
                   editRelayTour((t) => ({
                     ...t,

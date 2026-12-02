@@ -64,6 +64,20 @@ export interface RowExtras {
   onEdit?: () => void;
   /** 待注册的人这次改了权限 / 账号类型、后端已换新邀请链接（G212 SA-8）：行下面出灰字提醒重新发。 */
   inviteRenewed?: boolean;
+  /** G397：开「Also works as」小框（只给 Super Admin）。没有 = 不出链接。 */
+  onAlsoWorksAs?: () => void;
+}
+
+/**
+ * G397：这一行能不能有「+ Driver / + Guide」小标和「Also works as…」：后端带了 field_roles（7e 上线）、
+ * 是办公室账号（不是本身就是司机 / 导游、不是 partner）、不是待注册的邀请。
+ */
+export function hasFieldExtras(user: AdminUser): boolean {
+  if (user.field_roles === undefined || isPending(user) || isPartner(user)) {
+    return false;
+  }
+  const role = normalizeRole(user.role);
+  return role !== "driver" && role !== "guide";
 }
 
 interface UsersTableProps extends UserRowActions {
@@ -369,17 +383,42 @@ function UserRow({
     ),
     role: (
       <td className="px-4 py-3.5">
-        {canChangeRole ? (
-          <RoleSelect
-            user={user}
-            roles={roles}
-            onChange={actions.onChangeRole}
-          />
-        ) : (
-          <span className={cn(BADGE_CLASS, ROLE_STYLES[role].badgeClass)}>
-            {ROLE_STYLES[role].label}
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-1">
+          {canChangeRole ? (
+            <RoleSelect
+              user={user}
+              roles={roles}
+              onChange={actions.onChangeRole}
+            />
+          ) : (
+            <span className={cn(BADGE_CLASS, ROLE_STYLES[role].badgeClass)}>
+              {ROLE_STYLES[role].label}
+            </span>
+          )}
+          {/* G397：另外也是司机 / 导游，用 Driver / Guide 本来的颜色加「+」，只是标签不是按钮。
+              本身就是外勤角色、partner、待注册的人不出。 */}
+          {hasFieldExtras(user)
+            ? (user.field_roles ?? []).map((k) => (
+                <span
+                  key={k}
+                  data-field-tag={k}
+                  className={cn(BADGE_CLASS, ROLE_STYLES[k].badgeClass)}
+                >
+                  + {ROLE_STYLES[k].label}
+                </span>
+              ))
+            : null}
+        </div>
+        {extra?.onAlsoWorksAs && hasFieldExtras(user) ? (
+          <button
+            type="button"
+            data-also-link
+            onClick={extra.onAlsoWorksAs}
+            className="mt-1 cursor-pointer border-0 bg-transparent p-0 text-[11.5px] text-[#1f4e79] underline night:text-sky-300"
+          >
+            Also works as…
+          </button>
+        ) : null}
         {/* partner 的角色不能在这里改（后端 400）：类型在 Edit 框里的 Account type 换（只给 Super Admin）。 */}
       </td>
     ),

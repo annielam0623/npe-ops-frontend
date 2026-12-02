@@ -1,5 +1,6 @@
 import type { DriverFollowed } from "@/lib/driver-follow";
 import { apiFetch } from "@/lib/api-client";
+import { cclRemovedPayload, type CclRemovedCar } from "@/lib/ccl-removed";
 import { ApiError } from "@/types";
 import type {
   DispatchCopyResult,
@@ -66,6 +67,8 @@ function postRows(rows: DispatchRow[]) {
     order_number_set_by_staff: r.order_number_set_by_staff,
     // 临时调座位数：同上，undefined 不送；有了必须原样送回，漏送 = 调整被静默清零。
     seat_adjustment: r.seat_adjustment,
+    // CCL 去掉的车（后端 32）：undefined 不送；有了原样送回，漏送 = 重开不红。
+    ...cclRemovedPayload(r),
   }));
 }
 
@@ -125,6 +128,34 @@ export function saveDispatchSection(
       edit_token: editToken,
     },
   });
+}
+
+/**
+ * 红卡 Keep（后端 task/ccl-keep 契约第 5 节）：Save 时先逐张调，row_id 用 GET day 的 id（存会重写 id）。
+ * 200 {ok, kept}；400 = 这张卡已经不红（或刚 Keep 过），无害；409 = 同 Save 的锁。
+ */
+export function keepCclRemoved(
+  date: string,
+  rowId: number,
+  editToken: string | null,
+): Promise<{ ok: boolean; kept: boolean }> {
+  return apiFetch<{ ok: boolean; kept: boolean }>(`${API}/ccl-keep`, {
+    method: "POST",
+    body: { date, row_id: rowId, edit_token: editToken },
+  });
+}
+
+/**
+ * 后端有没有 Keep：GET 这个只收 POST 的路由，新后端回 405，旧后端回 404。不写任何东西。
+ * 拿不准（网络错、别的状态）一律当没有，不出 Keep 键。
+ */
+export async function cclKeepSupported(): Promise<boolean> {
+  try {
+    await apiFetch(`${API}/ccl-keep`, { cache: "no-store" });
+    return false;
+  } catch (e) {
+    return e instanceof ApiError && e.status === 405;
+  }
 }
 
 /** 照抄另一天：**直接写库**（不经过 Save）。同 Save 带 `edit_token`（G71）。 */
@@ -516,6 +547,8 @@ export interface DriverNotice {
   /** 发给司机的那句短信（只有链接）。 */
   text: string;
   last_sent: { at: string; by: string; label: string } | null;
+  /** CCL 去掉、还没处理的车（后端 32）：有 ⇒ Send texts now 灰掉、出红框，后端 send 回 400 CCL_REMOVED。旧后端不带。 */
+  ccl_removed?: CclRemovedCar[];
   people: {
     /** 这一行的稳定 id（`hr:<id>` 或 `typed:<名字>`）：挑着发给谁靠它，不靠数组下标（后端 2026-10-10 `8cdacda`）。 */
     key: string;
@@ -578,6 +611,8 @@ export interface GuideNotice {
   /** staff 在链接后面最多能加几个字（凑满一条短信）；没带 = 后端还不收 extra，不出输入框。 */
   extra_max?: number;
   last_sent: { at: string; by: string; label: string } | null;
+  /** 同 DriverNotice.ccl_removed。 */
+  ccl_removed?: CclRemovedCar[];
   people: {
     key: string;
     name: string;

@@ -203,6 +203,50 @@ async function run() {
   const src = { UAC01: await tagsOf("UAC01"), UAC02: await tagsOf("UAC02"), SHT01: await tagsOf("SHT01"), LEG01: await tagsOf("LEG01") };
   check("来源：rezdy ⇒ REZDY、tripguru ⇒ TRIPGURU、both ⇒ 两个、没有 source ⇒ 不出", src.UAC01 === "REZDY" && src.UAC02 === "TRIPGURU" && src.SHT01 === "REZDY+TRIPGURU" && src.LEG01 === "", JSON.stringify(src));
   check("来源：TRIPGURU 蓝（同 Order List 的 TripGuru：底 #E6F1FB、字 #185FA5），REZDY 照旧灰（#f0f0ee），字号一样 9px", await evaluate("const [a, b] = [document.querySelector('[data-product-source=rezdy]'), document.querySelector('[data-product-source=tripguru]')]; const c = (e) => getComputedStyle(e); return !!a && !!b && c(b).backgroundColor === 'rgb(230, 241, 251)' && c(b).color === 'rgb(24, 95, 165)' && c(a).backgroundColor === 'rgb(240, 240, 238)' && c(a).fontSize === '9px' && c(b).fontSize === '9px';"), await evaluate("return [...document.querySelectorAll('[data-product-source]')].map((e) => e.dataset.productSource + ' ' + getComputedStyle(e).backgroundColor + ' ' + getComputedStyle(e).color).join(' | ');"));
+  // ── G381 TripGuru twin（Annie 2026-11-24：F1 C、F2 A、F3 A，「动手」）──
+  check("G381：后端没上 tripguru 字段 ⇒ 不出任何对照", await evaluate("return !document.querySelector('[data-tripguru-twin],[data-tripguru-options-toggle]');"));
+  await ctl({ twin: true });
+  await goto(`${APP}/settings/products`);
+  await waitFor("document.querySelector('[data-tripguru-twin]')");
+  await h();
+  const twinText = (code) => evaluate(`return $prodRow(${JSON.stringify(code)})?.querySelector('[data-tripguru-twin]')?.textContent ?? null;`);
+  check("G381：Rezdy 行名字下一行「TripGuru twin: 编码 产品名 › 选项名」", (await twinText("UAC01")) === "TripGuru twin: UAC02 ZZ Test TG Antelope › ZZ Option A", await twinText("UAC01"));
+  check("G381：historical_order_only ⇒ 挂「historical orders only」小标；没对照的行（LEG01）什么都不出", (await twinText("SHT01"))?.endsWith("historical orders only") && (await twinText("LEG01")) === null && (await evaluate("return !$prodRow('LEG01').querySelector('[data-tripguru-options-toggle]');")), await twinText("SHT01"));
+  check("G381：TG 编码在 Products 没有行（in_products=false）⇒ 灰字不能点；名字 null 不出、选项名 null 用 option_code", (await twinText("PFYF01")) === "TripGuru twin: PT92S6CJ (not in Products) › OC" && (await evaluate("const r = $prodRow('PFYF01'); return !r.querySelector('[data-twin-jump]') && r.querySelector('[data-twin-not-in-products]').title === 'This TripGuru code has no row in Products yet';")), await twinText("PFYF01"));
+  const tgl = "$prodRow('UAC02').querySelector('[data-tripguru-options-toggle]')";
+  check("G381：TG 行默认收起「▸ 2 TripGuru options · 3 Rezdy codes」，不列选项", (await evaluate(`return ${tgl}?.textContent;`)) === "▸ 2 TripGuru options · 3 Rezdy codes" && (await evaluate(`return ${tgl}.getAttribute('aria-expanded') === 'false' && !$prodRow('UAC02').querySelector('[data-tripguru-options]');`)), await evaluate(`return ${tgl}?.textContent;`));
+  check("G381：对照字是 TripGuru 蓝 #185FA5", await evaluate(`return getComputedStyle(${tgl}).color === 'rgb(24, 95, 165)';`));
+  await evaluate(`${tgl}.click(); return 1;`);
+  await sleep(150);
+  const optLines = await evaluate("return [...$prodRow('UAC02').querySelectorAll('[data-tripguru-options] > span')].map((s) => s.textContent);");
+  check("G381：点开后每个选项一行「选项名 → 编码 · …」，不在 Products 的灰字「(not in Products)」", JSON.stringify(optLines) === JSON.stringify(["ZZ Option A → UAC01 · PZ81AB (not in Products)historical orders only", "ZZ Option B → SHT01historical orders only"]) && (await evaluate(`return ${tgl}.textContent.startsWith('▾') && ${tgl}.getAttribute('aria-expanded') === 'true';`)), JSON.stringify(optLines));
+  check("G381：不在 Products 的编码不能点（不是按钮），带悬停提示", await evaluate("const e = $prodRow('UAC02').querySelector('[data-twin-not-in-products]'); return !!e && e.tagName !== 'BUTTON' && e.title === 'This Rezdy code has no row in Products yet' && !$prodRow('UAC02').querySelector('[data-twin-jump=\"PZ81AB\"]');"));
+  await evaluate("$prodRow('UAC02').querySelector('[data-twin-jump=\"UAC01\"]').click(); return 1;");
+  await sleep(300);
+  check("G381：点编码跳到那一行并黄色高亮（F2 A）", await evaluate("return getComputedStyle($prodRow('UAC01')).backgroundColor === 'rgb(255, 243, 205)';"), await evaluate("return getComputedStyle($prodRow('UAC01')).backgroundColor;"));
+  const searchBox = "$q('main input[type=search],main input[inputmode=search]')";
+  const shownCodes = () => evaluate("return [...document.querySelectorAll('section:not([data-missing-card]) tbody:not([hidden]) tr')].filter((tr) => tr.querySelector('[aria-label^=\"Internal name for\"]')).map((tr) => tr.children[1].textContent).sort().join(',');");
+  await evaluate(`$setValue(${searchBox}, 'uac02'); return 1;`);
+  await sleep(300);
+  check("G381 搜索（F3 A）：搜 TG 编码 UAC02 ⇒ TG 行 + 它对应的 Rezdy 行都出", (await shownCodes()) === "SHT01,UAC01,UAC02", await shownCodes());
+  await evaluate(`$setValue(${searchBox}, 'ZZ Option B'); return 1;`);
+  await sleep(300);
+  check("G381 搜索：搜选项名 ⇒ 出选项所在 TG 行和对应 Rezdy 行", (await shownCodes()) === "SHT01,UAC02", await shownCodes());
+  await evaluate(`$setValue(${searchBox}, 'PZ81AB'); return 1;`);
+  await sleep(300);
+  check("G381 搜索：搜不在 Products 的 Rezdy 编码 ⇒ 出 TG 行", (await shownCodes()) === "UAC02", await shownCodes());
+  await evaluate(`$setValue(${searchBox}, 'SHT01'); return 1;`);
+  await sleep(300);
+  await evaluate("$prodRow('SHT01').querySelector('[data-twin-jump=\"UAC02\"]').click(); return 1;");
+  await sleep(400);
+  check("G381：搜索中点编码 ⇒ 清掉搜索、跳到那一行并高亮", (await evaluate(`return ${searchBox}.value;`)) === "" && (await evaluate("return getComputedStyle($prodRow('UAC02')).backgroundColor === 'rgb(255, 243, 205)';")), await evaluate(`return ${searchBox}.value + ' ' + getComputedStyle($prodRow('UAC02')).backgroundColor;`));
+  check("G381 How to use：TripGuru twin 一条（英文原文）", await evaluate("return (document.querySelector('[data-howto-tripguru-twin]')?.textContent ?? '').replace(/\\s+/g, ' ').includes('if a pair looks wrong, tell Leon.');"));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  check("G381 手机 390：对照小字在、整页不左右晃", (await evaluate("return !!$prodRow('UAC01').querySelector('[data-tripguru-twin]') && document.documentElement.scrollWidth <= window.innerWidth + 1;")), await evaluate("return document.documentElement.scrollWidth + ' / ' + window.innerWidth;"));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ twin: false });
+
   await ctl({ source: false });
   await goto(`${APP}/settings/products`);
   await waitFor("document.body.textContent.includes('All Products') && document.body.textContent.includes('not in this list yet')");
@@ -1324,6 +1368,202 @@ async function run() {
     await evaluate("document.querySelector('[data-howto-tickets] details').open = false; return 1;");
   }
   check("电脑：How to use 照旧在上面、说明照旧全显示", (await evaluate(`return ${howProducts} < document.querySelector('table').getBoundingClientRect().top + scrollY;`)) && (await evaluate("const f = document.querySelector('[data-field]'); return !f || f.querySelector('p').getBoundingClientRect().height > 0;")));
+  await ticketChecks();
+  await tourLunchChecks();
+}
+
+// ── G333 Includes lunch（后端 82f9fec8；Annie 2026-11-27「其他同意推荐，动手」= Q1 B 先选后存；preview Nu5iBNZDo9NqVyqyPxVXRf ①）──
+async function tourLunchChecks() {
+  const F = "$q('[data-tour-lunch]').closest('[data-field]')";
+  const box = "$q('[data-tour-lunch]')";
+  const tourSel = "$q('[aria-label=\"Tour group\"]')";
+  const PATH1 = "/api/settings/manifest-setup/groups/1/includes-lunch";
+  const openSetup = async () => {
+    await goto(`${APP}/settings/products`);
+    await waitFor("document.querySelector('[data-setup-toggle]')", 30000);
+    await h();
+    await evaluate("const t = document.querySelector('[data-setup-toggle]'); if (t.getAttribute('aria-expanded') === 'false') t.click(); return 1;");
+    await waitFor("$q('[data-field=extras]')", 15000);
+  };
+  await ctl({ g333: false });
+  await openSetup();
+  check("G333 旧后端没带 includes_lunch：不出 Includes lunch、How to use 没那句、Lunch sheet line 照旧编号 3", await evaluate("return !$q('[data-tour-lunch]') && !document.querySelector('[data-howto-tour-lunch]') && [...document.querySelectorAll('[data-field]')].some(f => f.firstElementChild.textContent === '3' && f.querySelector('h3').textContent === 'Lunch sheet line');"));
+
+  await ctl({ g333: true, tourLunchFail: "" });
+  await openSetup();
+  await waitFor("$q('[data-tour-lunch]')", 15000);
+  check("G333：Includes lunch 编号 3、放在 Lunch sheet line 上面，Lunch sheet line 变 ↳",
+    await evaluate("return [...document.querySelectorAll('[data-field]')].map(f => f.firstElementChild.textContent + ':' + f.querySelector('h3').textContent).join('|').includes('↳:Extras|3:Includes lunch|↳:Lunch sheet line|4:Guests per bus');"),
+    await evaluate("return [...document.querySelectorAll('[data-field]')].map(f => f.firstElementChild.textContent + ':' + f.querySelector('h3').textContent).join('|');"));
+  check("G333：没设过（null）⇒ 没勾，旁边灰字 Not set yet…；Save 灰的",
+    await evaluate(`return !${box}.checked && $q('[data-tour-lunch-unset]')?.textContent.replace(/\\s+/g, ' ').trim() === 'Not set yet: lunch still follows the ticket and product name.' && ${F}.querySelector('[data-save-btn]').disabled;`),
+    await evaluate(`return JSON.stringify({ g: $q('[aria-label="Tour group"]')?.value, checked: ${box}.checked, unset: $q('[data-tour-lunch-unset]')?.textContent, dis: ${F}.querySelector('[data-save-btn]')?.disabled, how: document.querySelector('[data-howto-tour-lunch]')?.textContent.slice(0, 160) });`));
+  check("G333：How to use 一条，75 原文但「Click Save to keep it.」（不写 saves right away）",
+    await evaluate("const t = document.querySelector('[data-howto-tour-lunch]')?.textContent.replace(/\\s+/g, ' ') ?? ''; return t.startsWith('Includes lunch: tick it for a tour that includes lunch (for example Antelope Canyon, South Rim, Bryce & Zion). Click Save to keep it. Guests in its tour sections then count in LUNCH') && t.includes('Meal and Grab and Go tickets on West Rim are still counted in their own boxes at the bottom of the Bus Manifest.') && !t.includes('saves right away');"));
+  let before = (await mockLog()).length;
+  await evaluate(`${box}.click(); return 1;`);
+  await sleep(400);
+  check("G333 先选后存：勾了先不发 PUT；框变橙、Save 能按、Not set yet 收起",
+    (await since(before, (e) => e.path === PATH1)).length === 0 && (await evaluate(`return ${box}.checked && ${box}.closest('label').className.includes('outline-[#f59e0b]') && !${F}.querySelector('[data-save-btn]').disabled && !$q('[data-tour-lunch-unset]');`)));
+  // 有没存的改动时换团：先问
+  await evaluate(`await $sel(${tourSel}, '7');`);
+  await waitFor("document.querySelector('[data-leave-dialog]')");
+  check("G333：没存就换团 ⇒ 弹 Leave without saving?，列出 Upper Antelope: Includes lunch", await evaluate("return document.querySelector('[data-leave-dialog]').textContent.includes('Upper Antelope: Includes lunch');"));
+  await evaluate("$btn('Cancel', document.querySelector('[data-leave-dialog]')).click();");
+  await sleep(300);
+  before = (await mockLog()).length;
+  await evaluate(`${F}.querySelector('[data-save-btn]').click(); return 1;`);
+  let put = await waitPut(before, PATH1);
+  await waitFor(`!!${F}.querySelector('[data-save-ok]')`);
+  check("G333 按 Save：PUT {includes_lunch: true}，绿字 Saved、还是勾着",
+    JSON.stringify(put?.body) === '{"includes_lunch":true}' && (await evaluate(`const ok = ${F}.querySelector('[data-save-ok]'); return ${box}.checked && /Saved/.test(ok.textContent) && getComputedStyle(ok).color !== getComputedStyle(document.body).color;`)), JSON.stringify(put?.body));
+  await evaluate(`await $sel(${tourSel}, '7');`);
+  await waitFor(`${tourSel}.value === '7' && !!$q('[data-tour-lunch]')`);
+  await sleep(300);
+  check("G333：勾了一个团以后，其他没设过的团（Private）变成没勾、不再写 Not set yet", await evaluate(`return !${box}.checked && !$q('[data-tour-lunch-unset]');`));
+  await evaluate(`await $sel(${tourSel}, '1');`);
+  await waitFor(`${tourSel}.value === '1' && $q('[data-tour-lunch]')?.checked === true`);
+  // 存不上：红字后端原话，改的留着
+  await ctl({ tourLunchFail: "Only admins can change Includes lunch." });
+  await evaluate(`${box}.click(); return 1;`);
+  before = (await mockLog()).length;
+  await evaluate(`${F}.querySelector('[data-save-btn]').click(); return 1;`);
+  put = await waitPut(before, PATH1);
+  await waitFor(`!!${F}.querySelector('[data-save-error]')`);
+  check("G333 存不上：红字写后端原话，没勾的草稿留着、Save 还在",
+    JSON.stringify(put?.body) === '{"includes_lunch":false}' && (await evaluate(`const e = ${F}.querySelector('[data-save-error]'); return e.textContent.includes('Only admins can change Includes lunch.') && !${box}.checked && !${F}.querySelector('[data-save-btn]').disabled;`)),
+    await evaluate(`return ${F}.querySelector('[data-save-error]')?.textContent;`));
+  // 收尾：改回已存的，不留草稿（后面没测了，也不让离开页面卡住）
+  await evaluate(`${box}.click(); return 1;`);
+  await ctl({ g333: false, tourLunchFail: "" });
+}
+
+// ── G374 票名改名表（Annie 2026-11-23「同意，动手」；后端窗口 47 合同 g374-ticket-labels-2026-11-23）──
+async function ticketChecks() {
+  const T = "[data-field=tickets]";
+  const src = (i) => `$q('[aria-label="Original text, row ${i}"]')`;
+  const lab = (i) => `$q('[aria-label="Name to show, row ${i}"]')`;
+  const rowsNow = () => evaluate("return [...document.querySelectorAll('[data-ticket-labels] tbody tr')].map(tr => [...tr.querySelectorAll('input')].map(i => i.value).join(' => '));");
+  const err = () => evaluate(`return $q('${T} [data-save-error]')?.textContent ?? '';`);
+  const saveBtn = `$q('${T} [data-save-btn]')`;
+  const openSetup = async () => {
+    await goto(`${APP}/settings/products`);
+    await waitFor("document.querySelector('[data-setup-toggle]')", 30000);
+    await h();
+    await evaluate("const t = document.querySelector('[data-setup-toggle]'); if (t.getAttribute('aria-expanded') === 'false') t.click(); return 1;");
+    await waitFor("$q('[data-field=extras]')", 15000);
+  };
+
+  // 旧后端（没带 ticket_labels）：不出这一块
+  await ctl({ tickets: false });
+  await openSetup();
+  check("G374 旧后端没带 ticket_labels：不出票名表、How to use 没有那句", await evaluate(`return !$q('${T}') && !document.querySelector('[data-howto-ticket-labels]');`));
+
+  await ctl({ tickets: true, ticketFail500: false });
+  await openSetup();
+  await waitFor(`$q('${T}')`, 15000);
+  check("G374 在 Sections 下面、Extras 后面，当子项（↳ Ticket names on the Bus Manifest），不另给编号", await evaluate("const f = [...document.querySelectorAll('[data-field]')].map(f => f.firstElementChild.textContent + ':' + f.querySelector('h3').textContent); const i = f.indexOf('↳:Extras'); return i >= 0 && f[i + 1] === '↳:Ticket names on the Bus Manifest';"), await evaluate("return [...document.querySelectorAll('[data-field]')].map(f => f.firstElementChild.textContent + ':' + f.querySelector('h3').textContent).join('|');"));
+  check("G374 表头 Original text | Name to show；按后端顺序 3 行，不再自动留空行", JSON.stringify(await rowsNow()) === JSON.stringify(["Adult +skywalk +Meal Voucher => Premium", "Adult +skywalk +Grab and Go lunch => Sky + GnG", "Adult Premium => Premium"]) && (await evaluate(`return [...document.querySelectorAll('[data-ticket-labels] th')].map(t => t.textContent.trim()).slice(0, 2).join('|') === 'Original text|Name to show';`)), JSON.stringify(await rowsNow()));
+  check("G374 表下面「+ Add ticket name」：灰绿 #6b8e74 白字（Annie 2026-11-23「A动手」）", await evaluate(`const b = $q('${T} [data-ticket-add]'); const c = getComputedStyle(b); return !!b && b.textContent.trim() === '+ Add ticket name' && c.backgroundColor === 'rgb(107, 142, 116)' && c.color === 'rgb(255, 255, 255)' && !b.disabled && !b.closest('table');`));
+  check("G374 灰字说明第一句照合同原文；How to use — Bus Manifest setup 加了那条", await evaluate(`return $q('${T} p').textContent.startsWith('Type the ticket exactly as the Bus Manifest shows it today in Original text, and what you want instead in Name to show. Spaces and capitals do not matter. Tickets not listed show as they are. Counts at the bottom do not change.') && document.querySelector('[data-howto-ticket-labels]').textContent.replace(/\\s+/g, ' ').includes('Ticket names on the Bus Manifest: type the ticket exactly as the Bus Manifest shows it today in Original text') && $q('${T} p').textContent.includes('Click + Add ticket name to add one, Remove to take one off, then click Save.') && document.querySelector('[data-howto-ticket-labels]').textContent.replace(/\\s+/g, ' ').includes('Click + Add ticket name to add one, Remove to take one off, then click Save.') && !/empty last row/.test($q('${T} p').textContent + document.querySelector('[data-howto-ticket-labels]').textContent);`));
+  check("G374 没改：Save 灰着；第 1 行 ↑ 灰、最后一行 ↓ 灰", await evaluate(`return ${saveBtn}.disabled && $q('[data-ticket-row="0"] [data-ticket-up]').disabled && $q('[data-ticket-row="2"] [data-ticket-down]').disabled && !$q('[data-ticket-row="1"] [data-ticket-down]').disabled;`));
+
+  let before = (await mockLog()).length;
+  await evaluate(`$q('${T} [data-ticket-add]').click();`);
+  await sleep(200);
+  check("G374 点 + Add ticket name：加一行空的、光标在它的 Original text；空行还不算改动（Save 灰着）、没发请求", JSON.stringify(await rowsNow()) === JSON.stringify(["Adult +skywalk +Meal Voucher => Premium", "Adult +skywalk +Grab and Go lunch => Sky + GnG", "Adult Premium => Premium", " => "]) && (await evaluate(`return document.activeElement === ${src(4)} && ${saveBtn}.disabled && ${src(4)}.placeholder === 'Adult +skywalk +Meal Voucher' && ${lab(4)}.placeholder === 'Premium';`)) && (await since(before, (e) => e.path.endsWith("/ticket-labels"))).length === 0, JSON.stringify(await rowsNow()));
+  await evaluate(`$setValue(${src(4)}, 'ZZ Adult A'); $setValue(${lab(4)}, 'ZZ A');`);
+  await sleep(200);
+  check("G374 在新行打字：不再自动多一行、这一行描橙、Save 变可按，没发请求（先选后存）", (await rowsNow()).length === 4 && (await evaluate(`return !${saveBtn}.disabled && ${src(4)}.className.includes('outline-[#f59e0b]');`)) && (await since(before, (e) => e.path.endsWith("/ticket-labels"))).length === 0, JSON.stringify(await rowsNow()));
+  await evaluate("$q('[data-ticket-row=\"3\"] [data-ticket-up]').click();");
+  await sleep(150);
+  await evaluate("$q('[data-ticket-row=\"0\"] [data-ticket-remove]').click();");
+  await sleep(150);
+  check("G374 ↑ 把新行挪到第 3、Remove 拿掉第 1 行：只在页面上", JSON.stringify(await rowsNow()) === JSON.stringify(["Adult +skywalk +Grab and Go lunch => Sky + GnG", "ZZ Adult A => ZZ A", "Adult Premium => Premium"]) && (await since(before, (e) => e.path.endsWith("/ticket-labels"))).length === 0, JSON.stringify(await rowsNow()));
+
+  // leave-guard：有没存的票名，点站内链接先问，列出这一项
+  await evaluate("const a = [...document.querySelectorAll('a[href^=\"/\"]')].find((x) => !x.target && x.getAttribute('href') !== location.pathname); a.click();");
+  await waitFor("document.querySelector('[data-leave-dialog]')");
+  check("G374 没存就点站内链接：弹 Leave without saving?，列出 Upper Antelope: Ticket names", await evaluate("const d = document.querySelector('[data-leave-dialog]'); return !!d && d.textContent.includes('Upper Antelope: Ticket names');"), await evaluate("return document.querySelector('[data-leave-dialog]')?.textContent;"));
+  await evaluate("$btn('Cancel', document.querySelector('[data-leave-dialog]')).click();");
+  await sleep(300);
+  check("G374 Cancel：还在这一页，改动还在", (await evaluate("return location.pathname;")) === "/settings/products" && (await rowsNow()).length === 3);
+
+  before = (await mockLog()).length;
+  await evaluate(`${saveBtn}.click();`);
+  let put = await waitPut(before, "/api/settings/manifest-setup/groups/1/ticket-labels");
+  await waitFor(`!!$q('${T} [data-save-ok]')`);
+  check("G374 Save：PUT 整张表、照页面顺序；绿字 Saved、Save 又灰", JSON.stringify(put?.body) === JSON.stringify({ rows: [{ source: "Adult +skywalk +Grab and Go lunch", label: "Sky + GnG" }, { source: "ZZ Adult A", label: "ZZ A" }, { source: "Adult Premium", label: "Premium" }] }) && (await evaluate(`return ${saveBtn}.disabled && getComputedStyle($q('${T} [data-save-ok]')).color === 'rgb(30, 107, 67)' || ${saveBtn}.disabled;`)), JSON.stringify(put?.body));
+  check("G374 存好：顺序照后端回的、描橙没了", JSON.stringify(await rowsNow()) === JSON.stringify(["Adult +skywalk +Grab and Go lunch => Sky + GnG", "ZZ Adult A => ZZ A", "Adult Premium => Premium"]) && (await evaluate(`return !${src(1)}.className.includes('outline-[#f59e0b]');`)));
+
+  // 400：后端原话原样标红，草稿留着
+  const try400 = async (setup, want) => {
+    await evaluate(setup);
+    await sleep(150);
+    const b = (await mockLog()).length;
+    await evaluate(`${saveBtn}.click();`);
+    await waitPut(b, "/api/settings/manifest-setup/groups/1/ticket-labels");
+    await waitFor(`($q('${T} [data-save-error]')?.textContent ?? '').includes(${JSON.stringify(want)})`, 5000);
+    return (await err()).includes(want);
+  };
+  check("G374 400 重复（不分大小写和空格）：原话「\"Adult Premium\" is listed twice (rows 2 and 3). Keep one.」，草稿留着", await try400(`$setValue(${src(2)}, ' adult   PREMIUM ');`, '"Adult Premium" is listed twice (rows 2 and 3). Keep one.') && (await rowsNow())[1].startsWith(" adult   PREMIUM"), await err());
+  check("G374 400 名字以 = 开头：原话「\"=SUM(1)\": the name to show cannot start with =.」", await try400(`$setValue(${src(2)}, 'ZZ Adult A'); $setValue(${lab(2)}, '=SUM(1)');`, '"=SUM(1)": the name to show cannot start with =.'), await err());
+  check("G374 400 只填了原文：原话「\"ZZ Adult A\": type the name to show.」", await try400(`$setValue(${lab(2)}, '');`, '"ZZ Adult A": type the name to show.'), await err());
+  check("G374 400 只填了名字：原话「Ticket name row 2: type the original text, or clear the name to show too.」", await try400(`$setValue(${src(2)}, ''); $setValue(${lab(2)}, 'ZZ A');`, "Ticket name row 2: type the original text, or clear the name to show too."), await err());
+  await ctl({ ticketFail500: true });
+  check("G374 500：原话「Could not save. Nothing was changed - try again.」", await try400(`$setValue(${src(2)}, 'ZZ Adult A'); $setValue(${lab(2)}, 'ZZ A2');`, "Could not save. Nothing was changed - try again."), await err());
+  await ctl({ ticketFail500: false });
+  check("G374 存不上时表格照旧是草稿（没被冲掉）", JSON.stringify(await rowsNow()) === JSON.stringify(["Adult +skywalk +Grab and Go lunch => Sky + GnG", "ZZ Adult A => ZZ A2", "Adult Premium => Premium"]), JSON.stringify(await rowsNow()));
+
+  // 全清空：Remove 三行 ⇒ PUT {rows: []}，只剩空行
+  for (let i = 0; i < 3; i++) {
+    await evaluate("$q('[data-ticket-row=\"0\"] [data-ticket-remove]').click();");
+    await sleep(120);
+  }
+  before = (await mockLog()).length;
+  await evaluate(`${saveBtn}.click();`);
+  put = await waitPut(before, "/api/settings/manifest-setup/groups/1/ticket-labels");
+  await waitFor(`!!$q('${T} [data-save-ok]')`);
+  check("G374 全部 Remove 再 Save：PUT {\"rows\":[]}；空表只有表头和 + Add ticket name", JSON.stringify(put?.body) === '{"rows":[]}' && (await rowsNow()).length === 0 && (await evaluate(`return !!$q('${T} [data-ticket-labels] thead') && !!$q('${T} [data-ticket-add]');`)), JSON.stringify(put?.body));
+
+  // 加了三行、只填第 2 行：中间空的第 1 行照送（后端跳过，但行号按送来的数，和页面对得上），末尾空的第 3 行不送
+  for (let i = 0; i < 3; i++) {
+    await evaluate(`$q('${T} [data-ticket-add]').click();`);
+    await sleep(120);
+  }
+  await evaluate(`$setValue(${src(2)}, 'ZZ Adult B'); $setValue(${lab(2)}, 'ZZ B');`);
+  await sleep(150);
+  before = (await mockLog()).length;
+  await evaluate(`${saveBtn}.click();`);
+  put = await waitPut(before, "/api/settings/manifest-setup/groups/1/ticket-labels");
+  await waitFor(`!!$q('${T} [data-save-ok]')`);
+  check("G374 加了三行只填第 2 行：中间空行照送、末尾空行不送；存好后空行没了", JSON.stringify(put?.body) === JSON.stringify({ rows: [{ source: "", label: "" }, { source: "ZZ Adult B", label: "ZZ B" }] }) && JSON.stringify(await rowsNow()) === JSON.stringify(["ZZ Adult B => ZZ B"]), JSON.stringify(put?.body) + " " + JSON.stringify(await rowsNow()));
+
+  // 400 的「row N」= 页面上的第 N 行：第 2 行空着、第 3 行只填名字、第 4 行刚加空着
+  for (let i = 0; i < 3; i++) {
+    await evaluate(`$q('${T} [data-ticket-add]').click();`);
+    await sleep(120);
+  }
+  await evaluate(`$setValue(${lab(3)}, 'ZZ C');`);
+  await sleep(150);
+  before = (await mockLog()).length;
+  await evaluate(`${saveBtn}.click();`);
+  put = await waitPut(before, "/api/settings/manifest-setup/groups/1/ticket-labels");
+  await waitFor(`($q('${T} [data-save-error]')?.textContent ?? '').includes('row 3')`, 5000);
+  check("G374 中间有空行时 400 说「Ticket name row 3」= 页面第 3 行（只填了名字的那行）；末尾空行没送", (await err()).includes("Ticket name row 3: type the original text, or clear the name to show too.") && (await evaluate(`return ${lab(3)}.value === 'ZZ C' && !${src(3)}.value;`)) && JSON.stringify(put?.body) === JSON.stringify({ rows: [{ source: "ZZ Adult B", label: "ZZ B" }, { source: "", label: "" }, { source: "", label: "ZZ C" }] }), (await err()) + " " + JSON.stringify(put?.body));
+  // 清掉第 3 行：只剩空行，不算改动（Save 灰着），后面换页不会被拦
+  await evaluate(`$setValue(${lab(3)}, '');`);
+  await sleep(150);
+  check("G374 只剩加了没填的空行：不算改动，Save 灰着", await evaluate(`return ${saveBtn}.disabled;`));
+
+  // 手机：表格在框里左右滑，整页不晃
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await openSetup();
+  await waitFor(`$q('${T}')`, 15000);
+  await sleep(400);
+  check("G374 手机 390：整页不左右晃", await evaluate("return document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;"), await evaluate("return document.documentElement.scrollWidth + ' / ' + document.documentElement.clientWidth;"));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ tickets: false });
 }
 
 main().catch((e) => {

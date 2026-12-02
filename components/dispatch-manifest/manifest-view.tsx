@@ -34,7 +34,8 @@ import {
   saveTextSize,
   setGuestBus,
 } from "@/lib/dispatch-manifest-api";
-import { isYmd } from "@/lib/la-date";
+import { isYmd, laToday, shiftYmd } from "@/lib/la-date";
+import { prettyPhone } from "@/components/supplier/restaurant-view";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { tourColorFor } from "@/lib/tour-colors";
@@ -43,6 +44,7 @@ import { PageLink } from "@/components/ui/page-link";
 import { useViewOnly, ViewOnly } from "@/components/ui/view-only";
 import {
   fetchPrintLayout,
+  ptText,
   type PrintLayoutResponse,
   type PrintLayoutSettings,
 } from "@/lib/print-layout";
@@ -117,6 +119,7 @@ import {
   usePhoneWidth,
 } from "./text-size";
 import type {
+  ManifestAutoFit,
   ManifestBlock,
   ManifestFooterCell,
   ManifestPaperColors,
@@ -230,7 +233,11 @@ const WEST_COLUMNS: Column[] = [
  * 这个版式的列（同后端 `version_columns()`）。排了餐厅的团（`lunch_column`）三个版式都出 Lunch，
  * 放在 Special Requirements 左边（Q19 A、Q26）。
  */
-function columnsFor(version: ManifestVersion, lunch: boolean): Column[] {
+function columnsFor(
+  version: ManifestVersion,
+  lunch: boolean,
+  hidden: readonly string[] = [],
+): Column[] {
   const cols = [
     ...(version === "lankun"
       ? LANKUN_COLUMNS
@@ -244,7 +251,14 @@ function columnsFor(version: ManifestVersion, lunch: boolean): Column[] {
       0,
       { key: "lunch", label: "Lunch" },
     );
-  return cols;
+  // G275 隐藏列（Annie 11-30「隐藏列动手」，H1 C）：屏幕照这个团存的隐藏列去列。
+  // 全部列都能藏（Annie 11-30「把全部列都设为可选隐藏项」，取代 H3 A 的锁 4 列）。
+  return cols.filter((c) => !hidden.includes(c.key));
+}
+
+/** 屏幕上照着画的隐藏列：没存的（tour 上已换成暂存值）或库里的。 */
+function hiddenOf(data: ManifestData): string[] {
+  return data.tour.bus_hidden_columns ?? [];
 }
 
 /**
@@ -353,6 +367,8 @@ export function ManifestView() {
     null,
   );
   const [view, setView] = useState<ViewState>({ kind: "loading" });
+  // 整团午餐单 M8（Annie 2026-11-25「同意推荐。动手」）：这一份名单是几点拉的（打开 Dispatch 时同步过），写在没分车那张午餐单上。
+  const [countedAt, setCountedAt] = useState<Date | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   // 整页 Save（Annie 2026-10-29「缓存，然后等整页存」）：版式、字号、换车、黄框都先放在这里。
@@ -457,7 +473,16 @@ export function ManifestView() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const date = q.get("date");
+    let date = q.get("date");
+    // 整团午餐单 M7（Annie 2026-11-25「同意推荐。动手」）：date=tomorrow = 洛杉矶的明天，给 Tasks 里「打电话给 Bee's」
+    // 那条的固定链接用（/dispatch/manifest?date=tomorrow&tour=<团>）。打开后网址换成具体日期，刷新还是同一天。
+    if (date === "tomorrow") {
+      date = shiftYmd(laToday(), 1);
+      q.set("date", date);
+      replaceUrl(
+        `${window.location.pathname}?${q.toString()}${window.location.hash}`,
+      );
+    }
     const tour = Number(q.get("tour"));
     if (!isYmd(date) || !Number.isInteger(tour) || tour <= 0) {
       setView({ kind: "bad-link" });
@@ -474,7 +499,10 @@ export function ManifestView() {
       if (!params) return;
       try {
         const data = await fetchManifest(params.date, params.tour, signal);
-        if (!signal?.aborted) setView({ kind: "ready", data });
+        if (!signal?.aborted) {
+          setView({ kind: "ready", data });
+          setCountedAt(new Date());
+        }
       } catch (error) {
         if (signal?.aborted) return;
         if (isStatus(error, 401)) redirectToLogin();
@@ -674,7 +702,9 @@ export function ManifestView() {
     if (next.hiddenColumns !== null) {
       const cols = next.hiddenColumns;
       if (
-        await attempt("Columns", () => saveBusHiddenColumns(params.tour, cols))
+        await attempt("Hide columns", () =>
+          saveBusHiddenColumns(params.tour, cols),
+        )
       )
         next.hiddenColumns = null;
     }
@@ -760,7 +790,10 @@ export function ManifestView() {
     // 当场画完（离开提醒跟着撤掉），再交回去：「Save 再离开」接着就放行跳页，要等提醒撤了才跳得对。
     flushSync(() => {
       setPending(next);
-      if (fresh) setView({ kind: "ready", data: fresh });
+      if (fresh) {
+        setView({ kind: "ready", data: fresh });
+        setCountedAt(new Date());
+      }
     });
     if (fails.length) {
       const total =
@@ -871,9 +904,10 @@ export function ManifestView() {
         const tour = {
           ...data.tour,
           ...(pending.version ? { manifest_version: pending.version } : {}),
-          // 置顶 113：没存的 Columns 也马上照着画（Lunch 列只有排了餐厅的团才有）。
+          // 置顶 113 / G275：没存的 Hide columns 也马上照着画（Lunch 列只有排了餐厅的团才有）。
           ...(pending.hiddenColumns !== null
             ? {
+                bus_hidden_columns: pending.hiddenColumns,
                 lunch_column:
                   hasLunchVendor(data) &&
                   !pending.hiddenColumns.includes("lunch"),
@@ -1139,6 +1173,8 @@ export function ManifestView() {
                               data.tour.bus_hidden_columns ??
                               []
                             }
+                            version={versionOf(shown)}
+                            assistColumn={!!data.tour.assist_column}
                             noLunchVendor={!hasLunchVendor(data)}
                             readOnly={viewOnly}
                             unsaved={pending.hiddenColumns !== null}
@@ -1407,6 +1443,18 @@ export function ManifestView() {
                           />
                         </section>
                       ) : null}
+                      {/* 整团午餐单 M1 / M5（Annie 2026-11-25「同意推荐。动手」）：没分车的人也出一张午餐单，样子同每车的，长就长；
+                          一台车都没排时就是整团完整那张（头一天 17:00 打电话给餐厅报数用）。 */}
+                      {shown.unplaced.sections.length > 0 &&
+                      data.unplaced.lunch ? (
+                        <LunchSheet
+                          lunch={data.unplaced.lunch}
+                          paper={data.paper_colors}
+                          dateLabel={data.date_label}
+                          tourSections={data.unplaced.sections}
+                          countedAt={countedAt}
+                        />
+                      ) : null}
                     </Stage.Provider>
 
                     {data.affiliate ? (
@@ -1420,6 +1468,7 @@ export function ManifestView() {
                         <HowToUse
                           layout={!!layout}
                           columns={!!data.tour.bus_column_options?.length}
+                          autoFit={data.blocks.some((b) => b.auto_fit != null)}
                         />
                       </div>
                     )}
@@ -1585,6 +1634,7 @@ export function ManifestView() {
               onRelayDraft={setRelayDraft}
               dataColor={dataColor}
               canEdit={layoutEdit}
+              superAdmin={isSuperAdmin}
               onSaved={(next) => {
                 setLayout(next);
                 setLayoutDraft(null);
@@ -1688,6 +1738,27 @@ function GoneCard({ gone }: { gone: ManifestGoneGuest[] }) {
  * 调的字号马上放进整页暂存、按页头 Save 才存（同 Relay list）；电脑没有 Cancel / Done，手机底部 Cancel（撤掉这台车没存的字号）/ Done（取消选中）。
  * 点格子是选中；Special Requirements 格照旧点开编辑（整列靠点表头选），Bus 下拉照旧。
  */
+/**
+ * 打印自动适配的结果（前端表 F4 A，原文照 preview T7CHqsFu8ehaWHUS1bNjah v4 R4）：每台车一行，放在 Print 旁边。
+ * 一页「Auto fit: guest text 22.5pt · 1 page」；放不下一页红字「… · 2 pages (too many guests for one page)」。打印不印。
+ */
+function AutoFitLine({ fit }: { fit: ManifestAutoFit }) {
+  const over = fit.pages > 1 || !fit.one_page;
+  return (
+    <span
+      data-auto-fit={over ? "over" : "ok"}
+      className={cn(
+        "self-center text-[12.5px] font-bold whitespace-nowrap print:hidden max-sm:whitespace-normal",
+        over ? "text-[#b91c1c]" : "text-[#1f2937]",
+      )}
+    >
+      Auto fit: guest text {ptText(fit.guest_pt)}pt · {fit.pages}{" "}
+      {fit.pages === 1 ? "page" : "pages"}
+      {over ? " (too many guests for one page)" : ""}
+    </span>
+  );
+}
+
 function BusCard({
   data,
   params,
@@ -1724,9 +1795,11 @@ function BusCard({
 }) {
   const phone = usePhoneWidth();
   const version = versionOf(data);
-  const columns = columnsFor(version, !!data.tour.lunch_column);
+  const columns = columnsFor(version, !!data.tour.lunch_column, hiddenOf(data));
   const saved = block.text_size;
   const canEdit = !viewOnly && saved !== undefined;
+  /** 后端有打印自动适配（这台车回了 auto_fit）：整页字号由系统算，编辑卡里 Page 不出 A− / A+（F5 A）。 */
+  const pageAuto = block.auto_fit != null;
   const [mode, setMode] = useState<TextMode>("column");
   const [picks, setPicks] = useState<TextPick[]>([]);
   /** 页面上现在的字号：调了没存的，否则库里的。 */
@@ -1811,6 +1884,9 @@ function BusCard({
               Print
             </a>
           ) : null}
+          {data.manifest && block.auto_fit ? (
+            <AutoFitLine fit={block.auto_fit} />
+          ) : null}
           {/* 导游看到的样子（导游还没账号时 staff 从这里看，同旧页面）：后端渲染的页面，新标签页打开。 */}
           {viewOnly ? null : (
             <a
@@ -1835,6 +1911,7 @@ function BusCard({
         {canEdit ? (
           <TextSizeToolbar
             always
+            pageAuto={pageAuto}
             mode={mode}
             onMode={(m) => {
               setMode(m);
@@ -1845,7 +1922,12 @@ function BusCard({
             current={currentLayer}
             onStep={(n) =>
               change((d) =>
-                updateLayers(d, picks, (l) => ({ ...l, d: (l.d ?? 0) + n })),
+                updateLayers(
+                  d,
+                  // 自动适配：整页的字号系统算，A− / A+ 只管整列 / 整行。
+                  pageAuto ? picks.filter((p) => p.kind !== "page") : picks,
+                  (l) => ({ ...l, d: (l.d ?? 0) + n }),
+                ),
               )
             }
             onBold={(bold) =>
@@ -2150,16 +2232,19 @@ function GuestTable({
   const portrait = fit === "portrait";
   const lettered = data.mode === "lettered" && !portrait;
   const version = versionOf(data);
-  const allColumns = columnsFor(version, !!data.tour.lunch_column);
+  const hidden = hiddenOf(data);
+  const allColumns = columnsFor(version, !!data.tour.lunch_column, hidden);
   const columns = portrait
     ? allColumns.filter((c) => PORTRAIT_KEYS.includes(c.key))
     : allColumns;
   // ✓（司机标的上车）：Lankun（定 5）和 West Rim 不要这一列。
   // ✓ 列（司机标的上车 / No show）：West Rim 没有；Lankun 只在屏幕上有、打印不出（Annie 2026-10-30「5 按推荐动手」：
   // 屏幕上留、打印去掉；打印页和 Excel 是后端出的，照旧没有）。
-  const boarding = version !== "west";
+  // G275 H1 C：Hide columns 勾了 ✓ / ASSIST，屏幕上也不出（Lankun 屏幕的 ✓ 也藏）。
+  const boarding = version !== "west" && !hidden.includes("boarding");
   const boardingClass = version === "lankun" ? "print:hidden" : "";
-  const assist = !!data.tour.assist_column && !portrait;
+  const assist =
+    !!data.tour.assist_column && !portrait && !hidden.includes("assist");
   const cols =
     columns.length + (lettered ? 1 : 0) + (assist ? 1 : 0) + (boarding ? 1 : 0);
   // 版式设置（置顶 92）：Column titles 的底色（没设 = 照旧 #e6eaee）。
@@ -2480,7 +2565,9 @@ function NotesCell({
       )}
       title={
         g.notes_check
-          ? "Sandwiches could not be read: this is the full Rezdy text. Check the booking."
+          ? // G333：不带餐却写了三明治也是红字，后端给原因（lunch_note）；没有 ⇒ 照旧「读不出」那句（同旧页 tour_manifest.html）。
+            g.lunch_note ||
+            "Sandwiches could not be read: this is the full Rezdy text. Check the booking."
           : editable
             ? "Click to edit"
             : undefined
@@ -2498,6 +2585,19 @@ function NotesCell({
       {staged ? (
         <span data-notes-staged className={cn(UNSAVED_TAG, "ml-1.5")}>
           not saved
+        </span>
+      ) : null}
+      {/* G333 Q2 B（Annie 2026-11-27「其他同意推荐，动手」）：不带餐却写了三明治 ⇒ 红字下面一行小红字原因（后端 lunch_note），
+          位置同下面 G364 橙字、在它上面；只在屏幕上（View only / 打印 / Excel 不出），悬停照旧。staff 改过这一格（不再红）就不出。 */}
+      {!viewOnly && g.notes_check && g.lunch_note ? (
+        <span
+          data-no-lunch-why
+          className={cn(
+            "block text-[11.5px] leading-[1.25] font-semibold text-[#c00000]",
+            fit ? "whitespace-normal" : "whitespace-nowrap",
+          )}
+        >
+          {g.lunch_note}
         </span>
       ) : null}
       {/* G364 Q2 (a)：后端说客人选的不一样 ⇒ 一行橙字提醒去 Rezdy 查。只显示，不存、不印（View only = 纸上的样子，不出）。 */}
@@ -3075,23 +3175,45 @@ function LunchSheet({
   dateLabel,
   block,
   tourSections,
+  countedAt,
 }: {
   lunch: ManifestLunch;
   /** 纸本颜色（后端 paper_colors）；没带 ⇒ 照旧写死的颜色。 */
   paper?: ManifestPaperColors;
   dateLabel: string;
-  block: ManifestBlock;
+  /** 这一张是哪台车的；没有 = 还没分车的人那张（整团午餐单，Annie 2026-11-25「同意推荐。动手」）。 */
+  block?: ManifestBlock;
   tourSections: ManifestSection[];
+  /** 没分车那张：名单几点拉的（M8 「Counted at …」，只在屏幕上）。 */
+  countedAt?: Date | null;
 }) {
   const look = useManifestLook();
   const LTD =
     "border border-[#c8ced2] px-1.5 leading-6 text-[16.5px] font-bold whitespace-nowrap";
   const N = cn(LTD, "w-[72px] text-center text-[17px]");
   const t = lunch.totals;
+  const info: [string, string][] = block
+    ? [
+        ["Bus #", block.bus_number],
+        ...((sameCrew(block.bus)
+          ? [["Driver Guide", block.bus.driver]]
+          : [
+              ["Tour Guide", block.bus.guide || "—"],
+              ["Driver", block.bus.driver || "—"],
+            ]) as [string, string][]),
+      ]
+    : [
+        ["Bus #", "Not on a bus yet"],
+        ["Tour Guide", "—"],
+        ["Driver", "—"],
+      ];
+  const phone = !block && lunch.phone ? lunch.phone : "";
   return (
     <section
-      aria-label={`Lunch ${block.bus_number}`}
-      data-lunch
+      aria-label={
+        block ? `Lunch ${block.bus_number}` : "Lunch not on a bus yet"
+      }
+      data-lunch={block ? "" : "not-on-bus"}
       className={cn(CARD, "max-w-[820px]")}
     >
       <div
@@ -3107,6 +3229,22 @@ function LunchSheet({
         {lunch.title ||
           `NPE Lunch Box${lunch.vendor ? ` - ${lunch.vendor}` : ""}`}
       </div>
+      {!block && countedAt ? (
+        <div
+          data-lunch-counted
+          className="-mt-1 mb-1.5 text-center text-[12px] text-[#555]"
+        >
+          Counted at{" "}
+          {countedAt.toLocaleString("en-US", {
+            timeZone: "America/Los_Angeles",
+            hour: "numeric",
+            minute: "2-digit",
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+          })}
+        </div>
+      ) : null}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[600px] border-collapse">
           <thead>
@@ -3210,17 +3348,7 @@ function LunchSheet({
       <table data-lunch-info className="border-collapse">
         <tbody>
           <tr>
-            {(
-              [
-                ["Bus #", block.bus_number],
-                ...((sameCrew(block.bus)
-                  ? [["Driver Guide", block.bus.driver]]
-                  : [
-                      ["Tour Guide", block.bus.guide || "—"],
-                      ["Driver", block.bus.driver || "—"],
-                    ]) as [string, string][]),
-              ] as const
-            ).flatMap(([k, v]) => [
+            {info.flatMap(([k, v]) => [
               <td
                 key={k}
                 className="border border-[#999] px-2.5 py-[3px] text-[15px]"
@@ -3248,6 +3376,18 @@ function LunchSheet({
         >
           {lunch.note}
         </div>
+      ) : null}
+      {phone ? (
+        // M3 选 B（Annie 2026-11-25：staff 是打电话报数）：只给电话、点了拨号；只在屏幕上，不印。
+        <p
+          data-lunch-phone
+          className="mt-2.5 border-t border-dashed border-[#bbb] pt-2 text-[14px]"
+        >
+          {lunch.restaurant ? `${lunch.restaurant} · ` : ""}Phone{" "}
+          <a href={`tel:${phone}`} className="font-bold text-[#1d4ed8]">
+            {prettyPhone(phone)}
+          </a>
+        </p>
       ) : null}
     </section>
   );
@@ -3292,11 +3432,30 @@ function LunchNotes({
 const LAYOUT_HOW_TO =
   "⚙ Colours, text & page: choose the colour of each box on the sheet, turn colouring on or off for each box, add or remove ticket colours and colour choices, set the everyday text size, and set the paper, Portrait or Landscape, and margins. Pick All tours, or pick a tour to give it its own colours. Changes show on the sheet right away; press Save to keep them. Reset puts one item back to the paper default, and Reset all to paper puts everything back. Saved settings are used on screen, when you print and in ⬇ Excel, for everyone and every day. The text size card above each bus changes one day's sheet on top of the everyday size.";
 
-/** 置顶 113（Annie「113全选A，动手」）preview 第 2 版原句。 */
+/** G275 H5 A 原文（Annie 11-26「CAAAA」，11-30「隐藏列动手」）；11-30 全部列可藏后删掉「… are always shown.」一句（b2 转）。 */
 const COLUMNS_HOW_TO =
-  "Columns: untick a column next to Columns at the top to leave it off this tour's Bus Manifest, then press Save. It is the same for everyone and every day — on screen, when printed and in Excel. The lunch sheet and lunch counts do not change.";
+  "Hide columns: open Hide columns at the top, tick each column you do not want, then press Save. Ticked columns are left off this tour's Bus Manifest for everyone and every day — on screen, when printed and in Excel. The lunch sheet and lunch counts do not change.";
 
-function HowToUse({ layout, columns }: { layout: boolean; columns: boolean }) {
+/**
+ * 打印自动适配（Annie 12-01「要，今天一起做完」，前端表 F3–F7，preview T7CHqsFu8ehaWHUS1bNjah v4）：后端回了 auto_fit 才换这两句。
+ * LAYOUT_HOW_TO 最后一句（整页字号在每天的起点上加减）换成 LAYOUT_AUTO_FIT_TAIL；另加 AUTO_FIT_HOW_TO 一条。
+ */
+const LAYOUT_TAIL =
+  "The text size card above each bus changes one day's sheet on top of the everyday size.";
+const LAYOUT_AUTO_FIT_TAIL =
+  "Guest text on the printout and in Excel is sized for each bus automatically (see Auto fit).";
+const AUTO_FIT_HOW_TO =
+  "Auto fit: when you print or download, each bus gets the biggest guest text that fits on one page, between Min and Max in ⚙ Colours, text & page › Text (only a Super Admin can change them). The line next to Print shows the size and the number of pages; red means the guests do not fit on one page even at Min, so it prints on more pages. In the text size card, Page only changes Regular / Bold; Column and Row still make text bigger or smaller on top of the automatic size, and the page is fitted again. The screen is not changed.";
+
+function HowToUse({
+  layout,
+  columns,
+  autoFit = false,
+}: {
+  layout: boolean;
+  columns: boolean;
+  autoFit?: boolean;
+}) {
   return (
     // .howto-d（旧页的蓝框，默认收起）
     <details className="group mt-6 mb-8 max-w-[760px] rounded-[10px] border border-[#b5d4f4] bg-[#e8f3fc] px-5 py-3 text-[12px] leading-[1.9] text-[#0c3a6b]">
@@ -3325,7 +3484,14 @@ function HowToUse({ layout, columns }: { layout: boolean; columns: boolean }) {
           Fitting the page to the phone does not change the text sizes, the
           printed or downloaded manifest, or the columns hidden for this tour.
         </li>
-        {layout ? <li>{LAYOUT_HOW_TO}</li> : null}
+        {layout ? (
+          <li data-how-to-layout>
+            {autoFit
+              ? LAYOUT_HOW_TO.replace(LAYOUT_TAIL, LAYOUT_AUTO_FIT_TAIL)
+              : LAYOUT_HOW_TO}
+          </li>
+        ) : null}
+        {autoFit ? <li data-how-to-auto-fit>{AUTO_FIT_HOW_TO}</li> : null}
         {columns ? <li>{COLUMNS_HOW_TO}</li> : null}
         <li>
           Changes to the Version, text size, a guest&rsquo;s bus, the yellow
@@ -3359,7 +3525,10 @@ function HowToUse({ layout, columns }: { layout: boolean; columns: boolean }) {
         <li>
           Red text under Special Requirements means the sandwiches could not be
           read, so the full Rezdy text is shown. Check the booking in Rezdy and
-          tell the lunch place.
+          tell the lunch place. Red text can also mean the guest wrote
+          sandwiches but has no lunch (a tour without lunch, a shuttle, or a No
+          Lunch ticket). The reason is under the red text. Those sandwiches are
+          not counted and are not on the lunch sheet. Check the order.
         </li>
         <li>
           Version (next to Print all buses): General, Lankun, Marcello or West
@@ -3430,12 +3599,35 @@ function hasLunchVendor(d: ManifestData): boolean {
 }
 
 /**
- * 置顶 113「Columns ▾」：这个团 Bus Manifest 显示哪些列（同 Version 下拉的样子、同一套存法）。
- * 勾上 = 显示；点开一个小框勾列，按 Done 收起；改了框变橙、先放在页面上，按页头 Save 才存。没编辑权只看灰字。
+ * G275 下拉里的列序（Annie 11-26 H3 A / H4 A，preview JGCb9SzskKzcFh9fWXr4pU）：照 General 的列序（11-30 起全部列都能勾，没有锁住的）。
+ * 能勾的键和名字照后端 tour.bus_column_options；后端多给了这里没排的键，接在最后。
+ */
+const HIDE_ORDER: string[] = [
+  "order_number",
+  "pickup_time",
+  "pickup_location",
+  "last_name",
+  "first_name",
+  "phone",
+  "pax",
+  "ticket",
+  "lunch",
+  "notes",
+  "assist",
+  "boarding",
+];
+
+/**
+ * G275「Hide columns ▾」（Annie 11-30「隐藏列动手」= 11-26「CAAAA」）：页头一个下拉，勾 = 藏，Lunch 并在里面。
+ * 按团存，屏幕 / 打印 / Excel 一起不出（H1 C）；全部列都能藏（Annie 11-30「把全部列都设为可选隐藏项」，取代 H3 A 的锁 4 列）。
+ * 先选后存：勾了先放在页面上（框变橙），按页头蓝色 Save 才存。只列这个团的版式有的列（没 ASSIST 的团不出 ASSIST、West Rim 没有 ✓）。
+ * 手机上下拉不浮出来，在页头里往下展开占整行（不挡表、不左右晃）。没编辑权只看灰字。
  */
 function ColumnsPicker({
   options,
   hidden,
+  version,
+  assistColumn,
   noLunchVendor,
   readOnly,
   unsaved,
@@ -3443,72 +3635,148 @@ function ColumnsPicker({
 }: {
   options: { key: string; label: string }[];
   hidden: string[];
+  version: ManifestVersion;
+  /** 这个团有没有 ASSIST 列（tour.assist_column）。 */
+  assistColumn: boolean;
   noLunchVendor: boolean;
   readOnly: boolean;
   unsaved: boolean;
   onChange: (hidden: string[]) => void;
 }) {
-  const labels = options
-    .filter((o) => hidden.includes(o.key))
-    .map((o) => o.label);
-  const value = labels.length ? `${labels.join(", ")} hidden` : "All";
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(e: MouseEvent) {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const labelOf = new Map(options.map((o) => [o.key, o.label]));
+  const applies = (key: string) =>
+    (key !== "assist" || assistColumn) &&
+    (key !== "boarding" || version !== "west");
+  const items: { key: string; label: string }[] = [
+    ...HIDE_ORDER.flatMap((key) => {
+      const label = labelOf.get(key);
+      return label !== undefined && applies(key) ? [{ key, label }] : [];
+    }),
+    ...options.filter((o) => !HIDE_ORDER.includes(o.key)),
+  ];
+  const summary =
+    options
+      .filter((o) => hidden.includes(o.key))
+      .map((o) => o.label)
+      .join(", ") || "None";
   if (readOnly)
     return (
       <span data-columns-text className="text-[11.5px] text-[#cbd5e1]">
-        Columns: {value}
+        Hide columns: {summary}
       </span>
     );
-  // 置顶 114（Annie「不要二级菜单，不要隐藏」）：不再点开小框，勾选框直接摊在页头；说明放 title 和 How to use。
   return (
-    <div
-      data-columns-inline
-      role="group"
-      aria-label="Columns for this tour"
-      title="Untick a column to leave it off this tour's Bus Manifest — on screen, when printed and in Excel, for everyone, every day. Press Save at the top to keep it."
-      className={cn(
-        "inline-flex h-7 items-center gap-2 rounded-[8px] border px-2.5 text-[11.5px] text-[#cbd5e1]",
-        unsaved ? "border-[#f59e0b]" : "border-white/[.18]",
-      )}
+    <span
+      ref={wrapRef}
+      data-columns-picker
+      className="relative inline-block max-sm:basis-full"
     >
-      Columns:
-      {options.map((o) => {
-        const noVendor = o.key === "lunch" && noLunchVendor;
-        return (
-          <label
-            key={o.key}
-            className="inline-flex cursor-pointer items-center gap-1 font-semibold text-white"
-            title={
-              noVendor
-                ? "No lunch vendor for this tour, so there is no Lunch column."
-                : undefined
-            }
+      <button
+        type="button"
+        data-columns-button
+        data-phone-keep
+        aria-expanded={open}
+        aria-haspopup="true"
+        title="Tick a column to leave it off this tour's Bus Manifest — on screen, when printed and in Excel, for everyone, every day. Press Save at the top to keep it."
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "inline-flex h-7 max-w-full cursor-pointer items-center gap-1 rounded-[8px] border bg-transparent px-2.5 text-[11.5px] text-[#cbd5e1] max-sm:w-full",
+          unsaved ? "border-[#f59e0b]" : "border-white/[.18]",
+        )}
+      >
+        Hide columns:
+        <b data-columns-summary className="truncate font-semibold text-white">
+          {summary}
+        </b>
+        <span aria-hidden>▾</span>
+        {unsaved ? (
+          <span
+            data-columns-unsaved
+            className="pl-1 text-[10.5px] font-bold text-[#fcd34d]"
           >
-            <input
-              type="checkbox"
-              data-columns-option={o.key}
-              data-phone-keep
-              checked={!hidden.includes(o.key)}
-              onChange={(e) =>
-                onChange(
-                  e.target.checked
-                    ? hidden.filter((k) => k !== o.key)
-                    : [...hidden, o.key],
-                )
-              }
-              className="h-3.5 w-3.5"
-            />
-            {o.label}
-            {noVendor ? (
-              <span
-                data-columns-no-vendor
-                className="font-normal text-[#94a3b8]"
+            Unsaved
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div
+          data-columns-menu
+          role="group"
+          aria-label="Hide columns for this tour"
+          className="absolute top-8 left-0 z-[60] w-[270px] rounded-[8px] border border-white/[.22] bg-[#0f1b2b] px-2.5 py-2 text-left shadow-[0_8px_24px_rgba(0,0,0,.45)] max-sm:static max-sm:mt-1.5 max-sm:w-auto"
+        >
+          <div className="mb-1 text-[11px] text-[#94a3b8]">
+            Tick a column to leave it off this tour&rsquo;s Bus Manifest.
+          </div>
+          {items.map((it) => {
+            const noVendor = it.key === "lunch" && noLunchVendor;
+            return (
+              <label
+                key={it.key}
+                className="flex cursor-pointer items-center gap-[7px] py-[3px] text-[12px] font-semibold text-white"
+                title={
+                  noVendor
+                    ? "No lunch vendor for this tour, so there is no Lunch column."
+                    : undefined
+                }
               >
-                (no lunch vendor)
-              </span>
-            ) : null}
-          </label>
-        );
-      })}
-    </div>
+                <input
+                  type="checkbox"
+                  data-columns-option={it.key}
+                  data-phone-keep
+                  checked={hidden.includes(it.key)}
+                  onChange={(e) =>
+                    onChange(
+                      e.target.checked
+                        ? [...hidden, it.key]
+                        : hidden.filter((k) => k !== it.key),
+                    )
+                  }
+                  className="h-3.5 w-3.5"
+                />
+                {it.label}
+                {noVendor ? (
+                  <span
+                    data-columns-no-vendor
+                    className="text-[11px] font-normal text-[#94a3b8]"
+                  >
+                    (no lunch vendor)
+                  </span>
+                ) : null}
+              </label>
+            );
+          })}
+          <div className="mt-1.5 flex justify-end">
+            <button
+              type="button"
+              data-columns-done
+              data-phone-keep
+              onClick={() => setOpen(false)}
+              className="h-6 cursor-pointer rounded-[6px] border border-[#cbd5e1] bg-paper px-2.5 text-[11px] font-bold text-[#0f172a]"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </span>
   );
 }

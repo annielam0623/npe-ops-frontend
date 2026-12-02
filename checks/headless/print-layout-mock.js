@@ -41,6 +41,18 @@ const DEFAULTS = {
 };
 const KEYS = ["palette", "colours", "ticket_rules", "text", "page_setup"];
 const stored = { bus_manifest: {}, relay_list: {} };
+const AUTO_FIT_DEFAULT = { min_pt: 14, max_pt: 45 };
+let autoFitOn = false;
+/** 同后端 c53674f9 `_patch_auto_fit`：min 10–30、max min–60、步长 0.5；报错原话照后端。 */
+function badAutoFit(v) {
+  if (v === null) return null;
+  const half = (n) => typeof n === "number" && Number.isInteger(n * 2);
+  if (!v || typeof v !== "object") return "Auto fit: send min_pt and max_pt. Reload the page and try again.";
+  if (!half(v.min_pt) || !half(v.max_pt)) return "Auto fit: text sizes go in steps of 0.5 pt.";
+  if (v.min_pt < 10 || v.min_pt > 30 || v.max_pt < v.min_pt || v.max_pt > 60)
+    return "Auto fit: smallest text 10–30 pt, largest from the smallest up to 60 pt.";
+  return null;
+}
 
 function full(page) {
   const s = stored[page];
@@ -52,7 +64,9 @@ function full(page) {
     ticket_rules: page === "bus_manifest" ? (s.ticket_rules ?? null) : null,
     text: s.text ?? {},
     page_setup: s.page_setup ?? null,
-    defaults: DEFAULTS[page],
+    // 打印自动适配（62 契约草案）：ctl.autoFit ⇒ 顶层 auto_fit（存的，没存 = 默认）+ defaults.auto_fit {14, 45}；只 bus_manifest。
+    ...(autoFitOn && page === "bus_manifest" ? { auto_fit: s.auto_fit ?? AUTO_FIT_DEFAULT } : {}),
+    defaults: autoFitOn && page === "bus_manifest" ? { ...DEFAULTS[page], auto_fit: AUTO_FIT_DEFAULT } : DEFAULTS[page],
     boxes,
     ...(page === "bus_manifest" ? { tours: [{ manifest_id: 3, name: "Antelope Canyon" }] } : {}),
   };
@@ -81,6 +95,7 @@ function bad(body) {
 module.exports = async function layoutMock(ctl, p, q, req, res, send, readRaw, entry) {
   if (p !== "/api/settings/print-layout") return false;
   if (!ctl.layout) return send(res, 404, { detail: "Not Found" }), true;
+  autoFitOn = !!ctl.autoFit;
   const page = q.page;
   if (!stored[page]) return send(res, 400, { detail: "page must be bus_manifest or relay_list." }), true;
   if (req.method === "PUT") {
@@ -90,6 +105,14 @@ module.exports = async function layoutMock(ctl, p, q, req, res, send, readRaw, e
     if (ctl.layoutFail) return send(res, 400, { detail: ctl.layoutFail }), true;
     const why = bad(body);
     if (why) return send(res, 400, { detail: why }), true;
+    if ("auto_fit" in body) {
+      if (!autoFitOn || page !== "bus_manifest") return send(res, 400, { detail: "Unknown key: auto_fit." }), true;
+      if (!ctl.superAdmin) return send(res, 403, { detail: "Only a Super Admin can change the auto fit text sizes." }), true;
+      const w = badAutoFit(body.auto_fit);
+      if (w) return send(res, 400, { detail: w }), true;
+      if (body.auto_fit === null) delete stored[page].auto_fit;
+      else stored[page].auto_fit = body.auto_fit;
+    }
     // 同后端 07（4d2331be）：palette / ticket_rules 整张换；colours / text / page_setup 按格合并，null = 那一项回默认。
     if (page === "relay_list" && body.page_setup && "sheets" in body.page_setup) return send(res, 400, { detail: "Page: send margin_mm, paper. Reload the page and try again." }), true;
     for (const k of KEYS) if (k in body) {

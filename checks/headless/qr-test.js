@@ -1,4 +1,4 @@
-// 用 Chrome DevTools 协议驱动 headless Chrome，检查 Content Studio › Team Messages › Driver Quick Replies（G98；7c–e 从 /settings/quick-replies 搬过来）。
+// 用 Chrome DevTools 协议驱动 headless Chrome，检查 Content Studio › Driver & Guide › Quick Replies（G98；7c–e 从 /settings/quick-replies 搬进 Team Messages，12-01 再搬到 Driver & Guide）。
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
@@ -123,7 +123,7 @@ async function main() {
 
 
 // ── Content Studio › Team Messages › Driver Quick Replies（G98；7c–e 搬进 Content Studio，Annie 2026-11-20「7c「A」7d「A」7e「A」| 动手」）──
-const QR = `${APP}/settings/content-studio?module=team&tab=driver-quick-replies`;
+const QR = `${APP}/settings/content-studio?module=dg&tab=quick-replies`;
 const UNSAVED = "You have quick reply changes you haven't saved (order or Bus map). Leave without saving them?";
 const dialog = "document.querySelector('[role=dialog]')";
 const rowOf = (id) => `document.querySelector('li[data-reply-id="${id}"]')`;
@@ -161,8 +161,8 @@ async function run() {
   await goto(`${APP}/settings/quick-replies`);
   await waitFor(rowOf(3), 60000);
   await helpers();
-  check("7c 旧网址 /settings/quick-replies 跳到 Content Studio ?module=team&tab=driver-quick-replies", (await evaluate("return location.pathname + location.search;")) === "/settings/content-studio?module=team&tab=driver-quick-replies", await evaluate("return location.href;"));
-  check("7c 打开的是 Team Messages 的第四个标签 Driver Quick Replies（选中）", await evaluate("const t = [...document.querySelectorAll('[role=tab]')]; return JSON.stringify(t.map(x => x.textContent)) === JSON.stringify(['Driver & Guide SMS', 'Restaurant', 'Schedule Email', 'Driver Quick Replies']) && t[3].getAttribute('aria-selected') === 'true';"));
+  check("7c 旧网址 /settings/quick-replies 跳到 Content Studio ?module=dg&tab=quick-replies（12-01 搬到 Driver & Guide）", (await evaluate("return location.pathname + location.search;")) === "/settings/content-studio?module=dg&tab=quick-replies", await evaluate("return location.href;"));
+  check("打开的是 Driver & Guide 的第三个标签 Quick Replies（选中）", await evaluate("const t = [...document.querySelectorAll('[role=tab]')]; return JSON.stringify(t.map(x => x.textContent)) === JSON.stringify(['Texts', 'Phone Pages', 'Quick Replies']) && t[2].getAttribute('aria-selected') === 'true';"));
   check("7c 侧栏 / 页面上没有 Settings › Driver Quick Replies 的链接", await evaluate("return ![...document.querySelectorAll('a[href]')].some(a => a.getAttribute('href') === '/settings/quick-replies');"));
   check("7c 这个标签不分栏：右边没有模板 Preview", await evaluate("return !document.querySelector('[data-team-preview-pane]') && !document.querySelector('[data-team-panel]');"));
   check("列表按 sort_order、数字写「3 replies · 2 on」", JSON.stringify(await order()) === "[1,2,3]" && (await evaluate("return document.querySelector('[data-quick-reply-count]').textContent.trim() === '3 replies · 2 on';")));
@@ -294,7 +294,7 @@ async function run() {
     "The guest can open the link for 90 minutes after the driver sends it.",
     'Only the "can\'t find you" reply needs it. Untick it to stop adding the link.',
   ]))} && items[8] === 'This used to be its own page, Settings › Driver Quick Replies. The old link now opens this tab.';`), await evaluate("return [...document.querySelectorAll('[data-quick-replies-howto] li')].map((li) => li.textContent).join(' || ');"));
-  check("How to use — Content Studio（整页）加了 Driver Quick Replies 那句", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Content Studio')); return [...d.querySelectorAll('li')].some(li => li.textContent.startsWith('Team Messages › Driver Quick Replies: the one-tap texts drivers can send to a guest.') && li.textContent.includes('the old link opens this tab'));"));
+  check("How to use — Content Studio（整页）有 Driver & Guide › Quick Replies 那句", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Content Studio')); return [...d.querySelectorAll('li')].some(li => li.textContent.startsWith('Driver & Guide › Quick Replies: the one-tap texts drivers can send to a guest.') && li.textContent.includes('the old links open this tab'));"));
 
   // ── 7d A：排序 = 拖 ⠿ 先暂存，按 Save order 才存 ──
   check("7d 每行一个 ⠿ 拖动柄，没有 ↑ ↓ 键", await evaluate("const rows = [...document.querySelectorAll('li[data-reply-id]')]; return rows.every(li => li.querySelector('[data-drag-handle]')?.textContent.trim() === '⠿') && ![...document.querySelectorAll('li[data-reply-id] button')].some(b => ['↑', '↓'].includes(b.textContent.trim()));"));
@@ -316,9 +316,9 @@ async function run() {
   // 有没存的顺序：切标签先问，选留下 ⇒ 还在这个标签、暂存还在
   await dragTo(1, 2);
   await evaluate("window.__asked = 0; window.__askMsg = ''; window.confirm = (m) => { window.__asked++; window.__askMsg = m; return false; };");
-  await evaluate("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent === 'Restaurant').click();");
+  await evaluate("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent === 'Texts').click();");
   await sleep(250);
-  check("7d 有没存的顺序切到别的标签：先问（快捷回复那句），选留下 ⇒ 还在这个标签、顺序暂存还在", (await evaluate("return window.__asked;")) === 1 && (await evaluate("return window.__askMsg;")) === UNSAVED && (await evaluate("return [...document.querySelectorAll('[role=tab]')][3].getAttribute('aria-selected') === 'true';")) && JSON.stringify(await order()) === "[2,1,3,4,5]");
+  check("7d 有没存的顺序切到别的标签：先问（快捷回复那句），选留下 ⇒ 还在这个标签、顺序暂存还在", (await evaluate("return window.__asked;")) === 1 && (await evaluate("return window.__askMsg;")) === UNSAVED && (await evaluate("return [...document.querySelectorAll('[role=tab]')][2].getAttribute('aria-selected') === 'true';")) && JSON.stringify(await order()) === "[2,1,3,4,5]");
   await evaluate("window.__asked = 0; [...document.querySelectorAll('button')].find(b => b.textContent.includes('All modules')).click();");
   await sleep(250);
   check("7d 有没存的顺序点 ← All modules：也先问，选留下 ⇒ 不走", (await evaluate("return window.__asked;")) === 1 && (await evaluate(`return !!${bar};`)));

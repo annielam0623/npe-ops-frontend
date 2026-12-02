@@ -1,5 +1,14 @@
 // 模拟后端：Products 页。控制：POST /__ctl {fail401, staff, failMissing}；GET /__log。
 const http = require("http");
+// G374：每团的票名改名表（manifest_id → rows）。
+const ticketLabels = {
+  1: [
+    { id: 1, source: "Adult +skywalk +Meal Voucher", label: "Premium" },
+    { id: 2, source: "Adult +skywalk +Grab and Go lunch", label: "Sky + GnG" },
+    { id: 3, source: "Adult Premium", label: "Premium" },
+  ],
+};
+let nextTicketId = 10;
 const ctl = { fail401: false, staff: false, failMissing: false, slowNextProductPut: 0, slowNextGroupPut: 0, noRelay: false, relayFail: false, failSection: 0, categories: false, forecastSettings: false, forecastFail: "", g198: false, cfmSections: ["UPPER"], g199: false };
 let busOrder = [];
 // task/relay-print：Short name（团 + 节）。
@@ -68,6 +77,7 @@ const setup = {
 setup.groups.push({ id: 7, display_name: "Private", is_active: true, manifest_color: null, manifest_lunch_note: null,
   guests_per_bus: 54, forecast_split_sections: [], section_order: [], relay_round: "",
   counters: [], extras: [], products: [] });
+const tourLunch = { 1: null, 7: null };
 const entries = [
   { id: 1, entity_id: "10", label: "UAC01", action: "update", before: { internal_name: "", manifest_id: 3, booking_type: null }, after: { internal_name: "UA Bus", manifest_id: 1, booking_type: "bus_tour" }, actor: "annie", actor_name: "Annie Z", created_at: "2026-10-02T16:00:00+00:00" },
 ];
@@ -111,7 +121,25 @@ http.createServer(async (req, res) => {
     const sorted = [...products].map(withGroup).sort((a, b) => (a.group_sort ?? 99) - (b.group_sort ?? 99) || a.product_name.localeCompare(b.product_name));
     // 产品来源标签（后端 95 加 source）：ctl.source ⇒ UAC01 rezdy、UAC02 tripguru、SHT01 both，其余不带（看缺字段不出标签）。
     const SRC = { UAC01: "rezdy", UAC02: "tripguru", SHT01: "both" };
-    return send(res, 200, { products: ctl.source ? sorted.map((x) => (SRC[x.product_code] ? { ...x, source: SRC[x.product_code] } : x)) : sorted });
+    // G381 TripGuru twin（后端 33 草案）：ctl.twin ⇒ UAC01、SHT01 是 TG 产品 UAC02 选项的 Rezdy 别名（SHT01 historical）；
+    // UAC02 是 TG 产品，两个选项：A → UAC01 + PZ81AB（不在 Products、historical）；B → SHT01。其余 twin=null、options=[]。
+    const TWIN = {
+      UAC01: { product_id: "tg-1", product_code: "UAC02", product_name: "ZZ Test TG Antelope", option_id: "opt-a", option_code: "OA", option_name: "ZZ Option A", is_primary: true, historical_order_only: false },
+      SHT01: { product_id: "tg-1", product_code: "UAC02", product_name: "ZZ Test TG Antelope", option_id: "opt-b", option_code: "OB", option_name: "ZZ Option B", is_primary: true, historical_order_only: true, in_products: true },
+      // TG 编码在 Products 里没有行（合同补 in_products）；产品名 / 选项名空着 ⇒ 用 option_code。
+      PFYF01: { product_id: "tg-9", product_code: "PT92S6CJ", product_name: null, option_id: "opt-c", option_code: "OC", option_name: null, is_primary: true, historical_order_only: false, in_products: false },
+    };
+    const OPTS = {
+      UAC02: [
+        { option_id: "opt-a", option_code: "OA", option_name: "ZZ Option A", rezdy: [
+          { product_code: "UAC01", in_products: true, is_primary: true, historical_order_only: false },
+          { product_code: "PZ81AB", in_products: false, is_primary: false, historical_order_only: true }] },
+        { option_id: "opt-b", option_code: "OB", option_name: "ZZ Option B", rezdy: [
+          { product_code: "SHT01", in_products: true, is_primary: true, historical_order_only: true }] },
+      ],
+    };
+    const withTwin = (x) => (ctl.twin ? { ...x, tripguru_twin: TWIN[x.product_code] ?? null, tripguru_options: OPTS[x.product_code] ?? [] } : x);
+    return send(res, 200, { products: (ctl.source ? sorted.map((x) => (SRC[x.product_code] ? { ...x, source: SRC[x.product_code] } : x)) : sorted).map(withTwin) });
   }
   // Categories（后端 G141 实际形状）：清单随 GET /groups 下发（见下）；code 正则同后端；内置四个不能停用；没有删除。
   if (p === `${B}/categories` && req.method === "POST") {
@@ -218,6 +246,38 @@ http.createServer(async (req, res) => {
     return send(res, 200, { success: true, is_active: body.active });
   }
   const S = "/api/settings/manifest-setup";
+  // G374 票名改名表（后端窗口 47 合同 g374-ticket-labels-2026-11-23）：ctl.tickets ⇒ groups[] 带 ticket_labels；默认不带 = 后端没上线（不出这一块）。
+  // 第一个团（Upper Antelope）先有 3 行，其余空；PUT 照合同校验（文字照后端原话）。ctl.ticketFail500 ⇒ 500。
+  if (p === S && ctl.tickets && req.method === "GET")
+    return send(res, 200, { ...setup, groups: setup.groups.map((g) => ({ ...g, ticket_labels: ticketLabels[g.id] ?? [] })) });
+  m = p.match(/^\/api\/settings\/manifest-setup\/groups\/(\d+)\/ticket-labels$/);
+  if (m && req.method === "PUT") {
+    const body = await readBody(req);
+    entry.body = body;
+    if (ctl.ticketFail500) return send(res, 500, { detail: "Could not save. Nothing was changed - try again." });
+    if (!body || !Array.isArray(body.rows)) return send(res, 400, { detail: "The ticket names could not be read. Please reload the page." });
+    const norm = (v) => String(v ?? "").trim().split(/\s+/).filter(Boolean).join(" ");
+    const rows = [];
+    let n = 0;
+    const seen = new Map();
+    for (const r of body.rows) {
+      n++;
+      const source = norm(r.source), label = norm(r.label);
+      if (!source && !label) continue;
+      if (!source) return send(res, 400, { detail: `Ticket name row ${n}: type the original text, or clear the name to show too.` });
+      if (!label) return send(res, 400, { detail: `"${source}": type the name to show.` });
+      if (label.startsWith("=")) return send(res, 400, { detail: `"${label}": the name to show cannot start with =.` });
+      if (source.length > 200) return send(res, 400, { detail: `Ticket name row ${n}: the original text is ${source.length} characters - the limit is 200.` });
+      if (label.length > 60) return send(res, 400, { detail: `Ticket name row ${n}: the name to show is ${label.length} characters - the limit is 60.` });
+      const k = source.toLowerCase().replace(/\s+/g, "");
+      if (seen.has(k)) return send(res, 400, { detail: `"${source}" is listed twice (rows ${seen.get(k)} and ${n}). Keep one.` });
+      seen.set(k, n);
+      rows.push({ source, label });
+    }
+    if (rows.length > 100) return send(res, 400, { detail: "At most 100 ticket names per tour." });
+    ticketLabels[Number(m[1])] = rows.map((r) => ({ id: ++nextTicketId, ...r }));
+    return send(res, 200, { ok: true, rows: ticketLabels[Number(m[1])] });
+  }
   if (ctl.shortReset) {
     shortNames = { group: "Antelope", sections: { LOWER: "Lower", "Canyon X": "" } };
     ctl.shortReset = false;
@@ -244,6 +304,20 @@ http.createServer(async (req, res) => {
     shortNames.sections[body.section] = body.short_name;
     return send(res, 200, { ok: true, section: body.section, short_name: body.short_name });
   }
+  // G333（后端 82f9fec8）：ctl.g333 ⇒ groups[] 带 includes_lunch（tourLunch 存着；null = 没设过）；PUT …/includes-lunch。ctl.tourLunchFail：400 原话。
+  m = p.match(/^\/api\/settings\/manifest-setup\/groups\/(\d+)\/includes-lunch$/);
+  if (m) {
+    const body = await readBody(req);
+    entry.body = body;
+    if (typeof body.includes_lunch !== "boolean") return send(res, 400, { detail: "Tick or untick Includes lunch, then try again." });
+    if (ctl.tourLunchFail) return send(res, 400, { detail: ctl.tourLunchFail });
+    const id = Number(m[1]);
+    if (body.includes_lunch) for (const k of Object.keys(tourLunch)) if (tourLunch[k] === null) tourLunch[k] = false;
+    if (body.includes_lunch || tourLunch[id] !== null) tourLunch[id] = body.includes_lunch;
+    return send(res, 200, { ok: true, includes_lunch: body.includes_lunch });
+  }
+  if (p === S && ctl.g333)
+    return send(res, 200, { ...setup, groups: setup.groups.map((g) => ({ ...g, includes_lunch: tourLunch[g.id] ?? null })) });
   if (p === S) {
     // G198（后端 8a bbf3d08）：groups[] 带 cfm_sections；第一组多几个有名字的节（LOWER / Canyon X 是 tour，PAGE 是班车）。
     if (ctl.g198) {

@@ -24,17 +24,30 @@ import {
  */
 
 export const TEAM_TABS = [
-  "Driver & Guide SMS",
+  // 12-01（Annie 11-26 Q1 B / Q4 A，12-01 选进今天必做 = 动手）：「Driver & Guide SMS」「Driver Quick Replies」
+  // 搬到新卡 Driver & Guide（DG_TABS），Team Messages 只留餐厅和排班邮件。
   "Restaurant",
   "Schedule Email",
-  // 7c–e（Annie 2026-11-20「7c「A」7d「A」7e「A」| 动手」）：原 Settings › Driver Quick Replies 搬进来当第四个标签；
-  // 内容是 components/quick-replies/quick-replies-panel.tsx（自己的接口，不走 template-settings），content-studio-view 直接放它。
-  "Driver Quick Replies",
 ] as const;
-/** 快捷回复标签（网址 ?module=team&tab=driver-quick-replies 打开它，旧的 /settings/quick-replies 跳过来）。 */
-export const QUICK_REPLIES_TAB: TeamTab = "Driver Quick Replies";
-export const QUICK_REPLIES_TAB_SLUG = "driver-quick-replies";
 export type TeamTab = (typeof TEAM_TABS)[number];
+
+/** Content Studio › Driver & Guide 的三个标签（Q4 A：Texts / Phone Pages / Quick Replies）。 */
+export const DG_TABS = ["Texts", "Phone Pages", "Quick Replies"] as const;
+export type DgTab = (typeof DG_TABS)[number];
+/** 司机 / 导游短信（原 Team Messages › Driver & Guide SMS，内容和存法原样搬过来）。 */
+export const DG_TEXTS_TAB = "Texts" satisfies DgTab;
+export const PHONE_PAGES_TAB: DgTab = "Phone Pages";
+/**
+ * 快捷回复标签（7c–e 从 Settings › Driver Quick Replies 搬进 Team Messages，12-01 再搬到 Driver & Guide）。
+ * 内容是 components/quick-replies/quick-replies-panel.tsx（自己的接口）。网址 ?module=dg&tab=quick-replies；
+ * 旧的 ?module=team&tab=driver-quick-replies 和 /settings/quick-replies 也打开它。
+ */
+export const QUICK_REPLIES_TAB: DgTab = "Quick Replies";
+export const QUICK_REPLIES_TAB_SLUG = "quick-replies";
+export const OLD_QUICK_REPLIES_TAB_SLUG = "driver-quick-replies";
+
+/** 文字卡用的标签：Team Messages 两个 + Driver & Guide 的 Texts。 */
+export type TextTab = TeamTab | typeof DG_TEXTS_TAB;
 
 const PREFIX = "tmpl__global__";
 const SMS_LIMIT = 160;
@@ -461,15 +474,13 @@ function GuideNoteLeft({ left }: { left: number }) {
   );
 }
 
-const TAB_HINT: Record<TeamTab, string> = {
-  "Driver & Guide SMS":
+const TAB_HINT: Record<TextTab, string> = {
+  Texts:
     "Sent from Dispatch › Send. Each text must fit in one SMS (160 characters), counted with the real link filled in. SMS can only use plain characters (no emoji, no curly quotes).",
   Restaurant:
     "Sent to the restaurant after a guide changes the lunch order. The same text goes out as an SMS and as the email body. Sandwich names, counts and line order come from the system and are not edited here.",
   "Schedule Email":
     "Emails sent from Schedule. The list of shifts and the link address come from the system. Here you edit the subject and the sentences around them.",
-  "Driver Quick Replies":
-    "One-tap texts relay and tour drivers can send to a guest.",
 };
 
 /** 左边：这个标签页的卡片。 */
@@ -477,7 +488,7 @@ export function TeamMessagesPanel({
   tab,
   studio,
 }: {
-  tab: TeamTab;
+  tab: TextTab;
   studio: Studio;
 }) {
   return (
@@ -485,7 +496,7 @@ export function TeamMessagesPanel({
       <p className="mb-3 text-[12px] text-[#cbd5e1] night:text-white/65">
         {TAB_HINT[tab]}
       </p>
-      {tab === "Driver & Guide SMS"
+      {tab === DG_TEXTS_TAB
         ? SMS_FIELDS.map((f) => (
             <TeamCard key={f.id} field={f} studio={studio} />
           ))
@@ -539,7 +550,7 @@ export function TeamMessagesPreview({
   tab,
   studio,
 }: {
-  tab: TeamTab;
+  tab: TextTab;
   studio: Studio;
 }) {
   const v = (id: string) => fill(studio.draft(PREFIX + id).trim(), SAMPLE);
@@ -549,7 +560,7 @@ export function TeamMessagesPreview({
     </p>
   );
   let body: ReactNode;
-  if (tab === "Driver & Guide SMS") {
+  if (tab === DG_TEXTS_TAB) {
     body = (
       <>
         <div className={BOX} data-team-preview="driver">
@@ -603,9 +614,6 @@ export function TeamMessagesPreview({
         </p>
       </div>
     );
-  } else if (tab === QUICK_REPLIES_TAB) {
-    // 快捷回复没有模板预览：「What the driver sees」就在标签里，右边的 Preview 不放（content-studio-view 用 wide）。
-    return null;
   } else {
     const greet = v("sched_greeting");
     body = (

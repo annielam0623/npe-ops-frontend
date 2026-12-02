@@ -3,15 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useViewOnly } from "@/components/ui/view-only";
+import {
+  isCclRemoved,
+  isKeepPending,
+  markKeep,
+  undoKeep,
+} from "@/lib/ccl-removed";
+
+import { useCclKeep } from "./ccl-keep";
 import { cn } from "@/lib/utils";
 import type { DispatchDay, DispatchPrivateOrder, DispatchRow } from "@/types";
 
 import { RowSave, type UnitSaveState } from "./unit-save";
+import { seatShortHint, seatShortTitle, type SeatShort } from "./seat-short";
 
 import {
   alsoDriving as alsoBy,
   alsoOnVans as alsoOn,
   canRun,
+  cclUnmatchedKept,
   isDriverGuide,
   isRelay,
   META,
@@ -419,9 +429,12 @@ function OrderSelect({
 
 function BusSelect({
   row,
+  bad = false,
   onPick,
 }: {
   row: DispatchRow;
+  /** G388：缺字母 / 字母重复时框标出来（同其他缺项的框）。 */
+  bad?: boolean;
   onPick: (v: string) => void;
 }) {
   return (
@@ -437,7 +450,7 @@ function BusSelect({
         })),
       ]}
       onChange={(next) => onPick(next)}
-      className={selCls(null)}
+      className={selCls(bad ? NEED : null)}
     />
   );
 }
@@ -642,8 +655,43 @@ function Gone({ name, role }: { name: string; role: "driver" | "guide" }) {
   );
 }
 
-/** 框下面那一行：CCL 原来写的是什么；手填的人标 Not in HR。 */
+/**
+ * 框下面：CCL 原文那一行（CclLine），Apply CCL 改版换掉了这一格时再加一行「Changed by CCL: was …」
+ * （Annie「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失」）。琥珀字，同 Gone。存成功就没了。
+ */
 function CclHint({
+  row,
+  field,
+  L,
+}: {
+  row: DispatchRow;
+  field: "driver" | "guide" | "vehicle";
+  L: Lookup;
+}) {
+  const ch = row.ccl_changed?.find((c) => c.field === field);
+  const line = <CclLine row={row} field={field} L={L} />;
+  if (!ch) return line;
+  return (
+    <>
+      {line}
+      <span
+        className="block text-[12.5px] leading-[1.4] font-semibold text-[#8a5a00] [&_b]:font-[650] [&_b]:text-[#8a5a00]"
+        data-ccl-changed={field}
+      >
+        {ch.was ? (
+          <>
+            Changed by CCL: was <b>{ch.was}</b>
+          </>
+        ) : (
+          "Filled by CCL"
+        )}
+      </span>
+    </>
+  );
+}
+
+/** 框下面那一行：CCL 原来写的是什么；手填的人标 Not in HR。 */
+function CclLine({
   row,
   field,
   L,
@@ -660,6 +708,29 @@ function CclHint({
         ? row.guide_typed_name
         : null;
   const nohr = typed ? <Pill tone="bad">Not in HR</Pill> : null;
+  // CCL 改版里这一格空着 / 对不上、存着的留下了（Annie Q3「用A吧」）：橙字，同下面「CCL wrote … - pick …」。
+  const um = cclUnmatchedKept(row, field, L);
+  if (um) {
+    return (
+      <span
+        className="relative pl-[23px] text-[12.5px] leading-[1.4] font-semibold text-[#c2410c] [&_b]:font-[650] [&_b]:text-[#c2410c]"
+        data-ccl={field}
+        data-ccl-unmatched={field}
+      >
+        <WarnIcon />
+        {um.ccl_text ? (
+          <>
+            CCL says <b>{um.ccl_text}</b> — not matched. Kept <b>{um.kept}</b>.
+          </>
+        ) : (
+          <>
+            CCL left the {field} empty — kept <b>{um.kept}</b>.
+          </>
+        )}
+        {nohr ? <> · {nohr}</> : null}
+      </span>
+    );
+  }
   // 旧 `.ccltxt`（灰字，b 深色）/ `.ccltxt.miss`（三角警告 + 橙字）。
   const text = !c
     ? null
@@ -920,6 +991,10 @@ export interface RowProps {
   save?: UnitSaveState;
   /** 这个团还没选 Shuttle 上车点、这是第一台车：值是 Shuttle 客人数，「Add hotel」右边出提示。 */
   shuttleAsk?: number;
+  /** ⑦ 座位不够（Annie 2026-11-27 QS1 A）：卡上琥珀色一条，只提示。只有 Bus 车块用。 */
+  seatShort?: SeatShort;
+  /** G388：这个团我们自己的车 2 台起，这台缺字母 / 字母重复：卡上红字一行、字母下拉框标出来。只标不拦。 */
+  letterIssue?: string;
 }
 
 /** fieldset 去掉浏览器默认的边框、内边距和 min-width（不然窄屏会撑破格子）。 */
@@ -1022,15 +1097,33 @@ export function RelayRow({
     const n = applyField(row, f, v, L);
     if (n) onChange(n);
   };
+  const removed = isCclRemoved(row);
   return (
     <fieldset
       data-idx={idx}
+      data-ccl-removed={removed || undefined}
       disabled={disabled}
       className={cn(
         ROW_RESET,
         "vrow grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)_minmax(0,1.35fr)_150px] items-start gap-[18px] border-b border-[#e5e7eb] py-3.5 last-of-type:border-b-0 max-[860px]:grid-cols-1 max-[860px]:items-stretch max-[860px]:gap-[9px]",
+        removed &&
+          "-mx-[18px] bg-[#fdeceb] px-[18px] shadow-[inset_3px_0_0_#b3261e]",
       )}
     >
+      {removed ? (
+        <CclRemovedStrip
+          onRemove={onRemove}
+          onKeep={() => onChange(markKeep(row))}
+          viewOnly={viewOnly}
+          row
+        />
+      ) : isKeepPending(row) ? (
+        <CclKeptStrip
+          onUndo={() => onChange(undoKeep(row))}
+          viewOnly={viewOnly}
+          row
+        />
+      ) : null}
       <div className={CELL}>
         <div className="flex min-w-0 items-start gap-3.5">
           <Avatar d={drv} ring={ring} />
@@ -1093,6 +1186,94 @@ export function RelayRow({
         </div>
       )}
     </fieldset>
+  );
+}
+
+/** CCL 去掉的车（后端 32）：卡 / 行顶上的红条「CCL removed this car」+ Remove。颜色同 ERRBAR（legacy-styles.ts）。 */
+function CclRemovedStrip({
+  onRemove,
+  onKeep,
+  viewOnly,
+  row = false,
+}: {
+  onRemove: () => void;
+  /** 后端有 Keep（CclKeepContext）才给；按了只在页面上标（先选后存）。 */
+  onKeep?: () => void;
+  viewOnly: boolean;
+  /** Relay 一行（没有卡框）：不要圆角和底线。 */
+  row?: boolean;
+}) {
+  const canKeep = useCclKeep();
+  return (
+    <div
+      data-ccl-removed-strip
+      className={cn(
+        "col-span-full flex flex-wrap items-center gap-2.5 text-[12.5px] font-[650] text-[#b3261e]",
+        row
+          ? "-mb-1.5"
+          : "rounded-t-[10px] border-b border-[rgba(179,38,30,.25)] bg-[#fbdcd9] px-3 py-[7px]",
+      )}
+    >
+      CCL removed this car
+      <button
+        hidden={viewOnly}
+        type="button"
+        data-ccl-removed-remove
+        onClick={onRemove}
+        className="h-[26px] rounded-[7px] border border-[rgba(179,38,30,.35)] bg-paper px-2.5 text-[12px] text-[#b3261e] hover:bg-[#fff5f5]"
+      >
+        Remove
+      </button>
+      {canKeep && onKeep ? (
+        <button
+          hidden={viewOnly}
+          type="button"
+          data-ccl-removed-keep
+          onClick={onKeep}
+          className={KEEP_BTN}
+        >
+          Keep
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Keep 键 / Undo：白底灰边的次要键（不是蓝色提交键，也不是红色）。 */
+const KEEP_BTN =
+  "h-[26px] rounded-[7px] border border-black/20 bg-paper px-2.5 text-[12px] font-[650] text-[#1a1a1a] hover:bg-[#f5f5f3]";
+
+/** 红卡按了 Keep、还没存：不红，顶上一行琥珀字（同 Gone 的色系）+ Undo。按 Save 才真的记下。 */
+function CclKeptStrip({
+  onUndo,
+  viewOnly,
+  row = false,
+}: {
+  onUndo: () => void;
+  viewOnly: boolean;
+  row?: boolean;
+}) {
+  return (
+    <div
+      data-ccl-kept-strip
+      className={cn(
+        "col-span-full flex flex-wrap items-center gap-2.5 text-[12.5px] font-[650] text-[#8a5a00]",
+        row
+          ? "-mb-1.5"
+          : "rounded-t-[10px] border-b border-black/10 px-3 py-[7px]",
+      )}
+    >
+      Kept: CCL removed this car, but it stays. Press Save to keep it.
+      <button
+        hidden={viewOnly}
+        type="button"
+        data-ccl-kept-undo
+        onClick={onUndo}
+        className={KEEP_BTN}
+      >
+        Undo
+      </button>
+    </div>
   );
 }
 
@@ -1232,6 +1413,8 @@ export function VanBlock({
   orders,
   save,
   shuttleAsk,
+  seatShort,
+  letterIssue,
 }: RowProps) {
   const viewOnly = useViewOnly();
   const row = rows[idx];
@@ -1248,25 +1431,42 @@ export function VanBlock({
     !hasDrv && "driver",
     !hasGuide && "guide",
     !row.vehicle_id && "vehicle",
-    !nHotels && "hotel",
+    // 大巴团不提醒酒店（92，Annie 选 A）：Shuttle 站按车另有提示。
+    !nHotels && row.shift !== META.bus_tour_shift && "hotel",
   ].filter(Boolean) as string[];
   const pick =
     (f: "driver" | "vehicle" | "tour" | "guide" | "bus") => (v: string) => {
       const n = applyField(row, f, v, L);
       if (n) onChange(n);
     };
+  const removed = isCclRemoved(row);
   return (
     <fieldset
       data-idx={idx}
+      data-ccl-removed={removed || undefined}
       disabled={disabled}
       className={cn(
         ROW_RESET,
         // ⚠️ 不能 overflow:hidden：Edit 菜单是绝对定位的弹层（同旧页面）。
         "vrow mt-3 grid grid-cols-[92px_minmax(0,1fr)] items-stretch rounded-[10px] border border-[#dfe3e8] max-[860px]:grid-cols-1",
-        notNeeded !== undefined && "bg-[#fff8db] shadow-[0_0_0_2px_#f5c518]",
+        removed
+          ? "bg-[#fdeceb] shadow-[0_0_0_2px_#b3261e]"
+          : notNeeded !== undefined &&
+              "bg-[#fff8db] shadow-[0_0_0_2px_#f5c518]",
       )}
     >
-      {notNeeded !== undefined ? (
+      {removed ? (
+        <CclRemovedStrip
+          onRemove={onRemove}
+          onKeep={() => onChange(markKeep(row))}
+          viewOnly={viewOnly}
+        />
+      ) : isKeepPending(row) ? (
+        <CclKeptStrip
+          onUndo={() => onChange(undoKeep(row))}
+          viewOnly={viewOnly}
+        />
+      ) : notNeeded !== undefined ? (
         <div
           data-not-needed
           className="col-span-full flex flex-wrap items-center gap-2.5 rounded-t-[10px] border-b border-[#f5c518] bg-[#fdf1c4] px-3 py-[7px] text-[12.5px] font-[650] text-[#8a5a00]"
@@ -1395,6 +1595,24 @@ export function VanBlock({
             {save ? <RowSave s={save} /> : null}
           </div>
         </div>
+        {seatShort ? (
+          <div
+            data-seat-short
+            className="mt-2 rounded-[8px] border border-[#e7b75a] bg-[#fdf6e7] px-2.5 py-1.5 text-[12.5px] leading-[1.45] text-[#8a5a00]"
+          >
+            <b className="font-[650]">{seatShortTitle(seatShort)}</b>
+            <br />
+            {seatShortHint(seatShort)}
+          </div>
+        ) : null}
+        {letterIssue ? (
+          <p
+            data-letter-issue
+            className="m-0 mt-2 text-[12.5px] leading-[1.45] font-semibold text-[#b91c1c]"
+          >
+            {letterIssue}
+          </p>
+        ) : null}
         {row.shift !== META.bus_tour_shift ? (
           <div className="flex flex-wrap items-center gap-2 pt-[9px]">
             {orders ? (
@@ -1452,7 +1670,7 @@ export function VanBlock({
             <CclHint row={row} field="vehicle" L={L} />
           </div>
           <div className={VF}>
-            <BusSelect row={row} onPick={pick("bus")} />
+            <BusSelect row={row} bad={!!letterIssue} onPick={pick("bus")} />
           </div>
         </div>
         <div className="border-t-[0.5px] border-dashed border-black/[.08] pt-[7px] pb-0.5">

@@ -58,7 +58,22 @@ export interface PrintLayoutSettings {
     /** 每种单的竖 / 横（Bus Manifest：bus / lunch）；Relay list 的方向照旧在 relay_list 设置里。 */
     sheets: Record<string, Orientation | null>;
   };
+  /**
+   * 打印自动适配的客人字号范围（只 Bus Manifest；Annie 12-01 动手，R1「起点直接用excel的14号」、F3「14是最小字号」）：
+   * 后端 62 契约草案 GET 顶层 auto_fit = {min_pt, max_pt}（defaults 里也有）；PUT 带它只 Super Admin。null = 默认。
+   */
+  auto_fit?: AutoFitRange | null;
 }
+
+/** 自动适配的客人字号范围（pt，步长 0.5）：min 10–30，max min–60。 */
+export interface AutoFitRange {
+  min_pt: number;
+  max_pt: number;
+}
+export const AUTO_FIT_MIN_LO = 10;
+export const AUTO_FIT_MIN_HI = 30;
+export const AUTO_FIT_MAX_HI = 60;
+export const AUTO_FIT_STEP = 0.5;
 
 export interface TextSetting {
   d: number;
@@ -91,6 +106,8 @@ export interface PrintLayoutResponse {
   defaults: PrintLayoutDefaults;
   /** 后端认得的格子（不在里面的前端不出那一行）。 */
   boxes: BoxInfo[];
+  /** 后端有打印自动适配（回了 auto_fit）：默认范围；没有 = 旧后端，Text 页照旧。 */
+  autoFit?: { defaults: AutoFitRange };
 }
 
 /** 接口原样（07 的形状）。 */
@@ -113,10 +130,12 @@ interface ApiLayout {
   ticket_rules?: TicketRule[] | null;
   text?: Record<string, Record<string, TextSetting>> | null;
   page_setup?: ApiPageSetup | null;
+  auto_fit?: AutoFitRange | null;
   defaults?: {
     palette?: string[];
     ticket_rules?: TicketRule[];
     page_setup?: ApiPageSetup;
+    auto_fit?: AutoFitRange | null;
   };
   boxes?: BoxInfo[];
 }
@@ -140,6 +159,8 @@ export interface PrintLayoutPatch {
   ticket_rules?: TicketRule[] | null;
   text?: Record<string, Record<string, TextSetting | null> | null>;
   page_setup?: ApiPageSetup | null;
+  /** 只 Super Admin 能带（别人 403）；null = 回默认。 */
+  auto_fit?: AutoFitRange | null;
 }
 
 const API = "/api/settings/print-layout";
@@ -298,8 +319,53 @@ export function normalize(r: ApiLayout): PrintLayoutResponse {
       sheets: dSheets,
     },
   };
-  return { page: r.page, settings, defaults, boxes };
+  // 打印自动适配（62 草案）：回了 auto_fit（或 defaults.auto_fit）才算有这个功能；坏值当没设。
+  const hasAutoFit = r.auto_fit !== undefined || r.defaults?.auto_fit != null;
+  if (!hasAutoFit) return { page: r.page, settings, defaults, boxes };
+  const ownAutoFit = cleanAutoFit(r.auto_fit);
+  const autoFitDefaults = cleanAutoFit(r.defaults?.auto_fit) ??
+    ownAutoFit ?? { min_pt: 14, max_pt: 45 };
+  // 后端 GET 顶层 auto_fit 永远是合并好的值（没设 = 14 / 45）：跟默认一样 ⇒ 当没设（不出 Reset、不算改动）。
+  settings.auto_fit = ownAutoFit && !same(ownAutoFit, autoFitDefaults) ? ownAutoFit : null;
+  return { page: r.page, settings, defaults, boxes, autoFit: { defaults: autoFitDefaults } };
 }
+
+const onStep = (n: number) => Number.isFinite(n) && Math.abs(n * 2 - Math.round(n * 2)) < 1e-9;
+
+/** 合法的范围（min 10–30、max min–60、步长 0.5）；不合法 = null。 */
+export function cleanAutoFit(v: unknown): AutoFitRange | null {
+  if (!v || typeof v !== "object") return null;
+  const { min_pt, max_pt } = v as AutoFitRange;
+  if (typeof min_pt !== "number" || typeof max_pt !== "number") return null;
+  if (!onStep(min_pt) || !onStep(max_pt)) return null;
+  if (min_pt < AUTO_FIT_MIN_LO || min_pt > AUTO_FIT_MIN_HI) return null;
+  if (max_pt < min_pt || max_pt > AUTO_FIT_MAX_HI) return null;
+  return { min_pt, max_pt };
+}
+
+/** 现在生效的范围：存的，没有就默认。 */
+export function effectiveAutoFit(
+  s: PrintLayoutSettings,
+  r: PrintLayoutResponse,
+): AutoFitRange | null {
+  return r.autoFit ? (s.auto_fit ?? r.autoFit.defaults) : null;
+}
+
+/** 改范围（夹在合法值里）；跟默认一样 ⇒ null（= 回默认）。 */
+export function setAutoFit(
+  s: PrintLayoutSettings,
+  defaults: AutoFitRange,
+  next: AutoFitRange | null,
+): PrintLayoutSettings {
+  if (!next) return { ...s, auto_fit: null };
+  const min = Math.max(AUTO_FIT_MIN_LO, Math.min(AUTO_FIT_MIN_HI, Math.round(next.min_pt * 2) / 2));
+  const max = Math.max(min, Math.min(AUTO_FIT_MAX_HI, Math.round(next.max_pt * 2) / 2));
+  const v = { min_pt: min, max_pt: max };
+  return { ...s, auto_fit: same(v, defaults) ? null : v };
+}
+
+/** 「14」「22.5」：pt 不带多余的 .0。 */
+export const ptText = (n: number) => String(Math.round(n * 2) / 2);
 
 export const EMPTY_SETTINGS: PrintLayoutSettings = {
   palette: null,
@@ -519,6 +585,8 @@ export function buildLayoutPatch(
       sheets[k] = d.page.sheets[k] ?? null;
   if (Object.keys(sheets).length) ps.sheets = sheets;
   if (Object.keys(ps).length) patch.page_setup = ps;
+  // 打印自动适配的范围：改了才带（后端只让 Super Admin 带，别人带了 403）。
+  if (!same(base.auto_fit, d.auto_fit)) patch.auto_fit = d.auto_fit ?? null;
   return Object.keys(patch).length ? patch : null;
 }
 
@@ -549,11 +617,19 @@ export function countChanges(
   if (!same(base.page.margin_mm, d.page.margin_mm)) n++;
   for (const k of keys(base.page.sheets, d.page.sheets))
     if (!same(base.page.sheets[k] ?? null, d.page.sheets[k] ?? null)) n++;
+  if (!same(base.auto_fit, d.auto_fit)) n++;
   return n;
 }
 
-/** Reset all to paper：全部清掉（= 全回默认）。 */
-export const resetAll = (): PrintLayoutSettings => EMPTY_SETTINGS;
+/**
+ * Reset all to paper：全部清掉（= 全回默认）。keep = 不能改的自动适配范围原样留着（不是 Super Admin：PUT 带 auto_fit 会 403）。
+ */
+export const resetAll = (
+  keep?: Pick<PrintLayoutSettings, "auto_fit">,
+): PrintLayoutSettings =>
+  keep && keep.auto_fit !== undefined
+    ? { ...EMPTY_SETTINGS, auto_fit: keep.auto_fit }
+    : EMPTY_SETTINGS;
 
 /** 起点字号的一格（没设 = d 0、粗细照默认）。 */
 export function textOf(

@@ -26,7 +26,13 @@ const ctl = { marks: false, noticeMarks: {}, completed: false, saveErr: "", fail
   // G71 编辑锁：lockOther = {by, since, by_me?}（GET 带 edit_lock；by_me 不为 true 时占的时候 409）；lock409 = 只有占的时候 409（GET 不带）；
   // acquireErr = 占的时候 400 的原话；acquireDelay = 占得慢（ms）；hb409 / save409 / copy409 = 那一步 409；
   // timing = {remind_after_s, auto_save_after_s, heartbeat_every_s}（不设 = GET 不带 edit_timing，页面用 600/300/60）。
-  lockOther: null, lock409: false, acquireErr: "", acquireDelay: 0, hb409: false, save409: false, copy409: false, timing: null };
+  lockOther: null, lock409: false, acquireErr: "", acquireDelay: 0, hb409: false, save409: false, copy409: false, timing: null,
+  // Take over（lock-takeover 2026-11-27）：superAdmin ⇒ GET edit-lock 的 can_take_over；takeOverChanged = {by, since} ⇒ 下一次接手回 409 holder_changed、
+  // 锁换成这个人；hbTaken ⇒ 心跳回 409 lock_taken_over（套两层）。
+  takeOverChanged: null, hbTaken: false,
+  // CCL 去掉的车留着标红（后端 32 暂定契约，Annie 2026-11-27「Q1选B，Q2选A，动手」）：cclKept ⇒ driver-notice / guide-notice 带 ccl_removed[]
+  // （按存着的 ccl_removed 车算），有就 send 回 400 CCL_REMOVED；cclSend400 ⇒ GET 没有、send 时才 400（别人刚存过），之后 GET 也有。
+  cclKept: false, cclSend400: false };
 if (process.env.MOCK_CTL) Object.assign(ctl, JSON.parse(process.env.MOCK_CTL));
 const log = [];
 // G266：ctl.marks 开着时，driver-notice / guide-notice 的 people 每行带 sent_at / sent_by / failed_at（照后端 notice_marks）。
@@ -39,12 +45,15 @@ const row = (o) => ({ id: null, shift: "relay", driver_hr_id: null, vehicle_id: 
   driver_name: null, guide_name: null, driver_typed_name: null, guide_typed_name: null, custom_tour_name: null, location_ids: [], ...o });
 // G82（后端 draft，2026-10-16）：2026-10-23 有 3 张 Rezdy Private 订单、3 台 Private 车。ctl.noG82 = 后端没上线（不带订单字段）。
 const PRIVATE_DAY = "2026-10-23";
+const SEAT_DAY = "2026-11-06";
 const PRIVATE_SEATS = { 11: null, 14: 14, 15: 24, 16: 56 };
 const privateOrders = () => [
   { order_number: "CHDWNB38F", guest_name: "ZZ Test Guest", pax: 4, product: "Private Upper Antelope Canyon", pickup_time: "5:30 AM", pickup_location: "Sunset Station", notes: "Pickup Point: Sunset Station at 6:00AM / Main Valet. ZZ Test wheelchair guest." },
   { order_number: "CHDK70GRP", guest_name: "ZZ Test Group", pax: 70, product: "Private Hoover Dam Tour", pickup_time: "8:00 AM", pickup_location: "Excalibur", notes: "Corporate group, meet in the lobby at 7:45 AM." },
   { order_number: "CHDNOCAR1", guest_name: "ZZ Test Nocar", pax: 6, product: "Private Valley of Fire Tour", pickup_time: "8:15 AM", pickup_location: "Venetian", notes: null, skip_match: true },
 ];
+// Keep 过的车（日期|车号），同后端按车记、跟卡的 id 无关。
+const keptCars = new Set();
 // 每天存的排车
 const saved = {
   // G300：存过的一天，CCL 改版去掉两台 Relay 车——951 有备注（kept_for_note，Apply 不删）、952 没备注（照删）；953 改了司机，备注不动。
@@ -52,6 +61,23 @@ const saved = {
     row({ id: 951, shift: "relay", driver_hr_id: 1, vehicle_id: 10, note: "V please keep these hotels assigned to Bus A", location_ids: [100] }),
     row({ id: 952, shift: "relay_2", driver_hr_id: 2, vehicle_id: 11, location_ids: [101] }),
     row({ id: 953, shift: "relay", driver_hr_id: 4, vehicle_id: 12, note: "ZZ note stays", location_ids: [102] }),
+  ],
+  // CCL 去掉的车（后端 32）：961 Relay、962 West Rim Bus B 被 CCL 去掉（kept ⇒ 留着标红），963 改了司机。
+  "2026-11-04": [
+    row({ id: 961, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100] }),
+    row({ id: 962, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, vehicle_id: 13, bus_label: "B", location_ids: [102] }),
+    row({ id: 963, shift: "relay", driver_hr_id: 4, vehicle_id: 12, location_ids: [101] }),
+    // 964：staff 自己加的、CCL 从没有过（后端 32 removed reason not_in_ccl）⇒ Apply 留着、不红、条上不列。
+    row({ id: 964, shift: "relay_2", driver_hr_id: 5, vehicle_id: null, location_ids: [101] }),
+  ],
+  // CCL 只替换、下面标注（Annie 2026-11-29「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失」+ Q3 A）：
+  // 971 West Rim：导游 PAM → GIA（changed）、司机 JOHNNY 对不上（kept FREDDY）、车空着（kept 2056）；酒店 / 备注 / 座位 / 字母不动。
+  // 972 Relay：车空着 → CCL 填 1328（Filled by CCL）。973 relay_2 staff 自己加的（not_in_ccl）。974 有备注、CCL 去掉（红、留着）。
+  "2026-11-09": [
+    row({ id: 971, shift: "bus_tour", manifest_id: 3, driver_hr_id: 1, guide_hr_id: 6, vehicle_id: 11, bus_label: "B", note: "ZZ Test card note", location_ids: [101, 102], seat_adjustment: -1 }),
+    row({ id: 972, shift: "relay", driver_hr_id: 4, vehicle_id: null, location_ids: [100] }),
+    row({ id: 973, shift: "relay_2", driver_hr_id: 5, vehicle_id: null, location_ids: [101] }),
+    row({ id: 974, shift: "relay", driver_hr_id: 2, vehicle_id: 13, note: "ZZ Test relay note", location_ids: [102] }),
   ],
   "2026-10-05": [
     row({ id: 801, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100, 101] }),
@@ -77,6 +103,14 @@ saved[PRIVATE_DAY] = [
   row({ id: 3001, shift: "private_tour", driver_hr_id: 5, vehicle_id: 14, custom_tour_name: "ZZ Test Charter", order_number: null, order_number_set_by_staff: false }),
   row({ id: 3002, shift: "private_tour", driver_hr_id: 4, vehicle_id: 16, order_number: null, order_number_set_by_staff: false }),
   row({ id: 3003, shift: "private_tour", driver_hr_id: 1, vehicle_id: 15, order_number: null, order_number_set_by_staff: false }),
+];
+// ⑦ Not enough seats：relay 一台（2010，5 座，不出这一条）；West Rim A 少 3 座、B 有 19 空位、C 没填座位数；Hoover 一台少 2 座。
+saved[SEAT_DAY] = [
+  row({ id: 4101, shift: "relay", driver_hr_id: 1, vehicle_id: 20, location_ids: [100] }),
+  row({ id: 4102, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, guide_hr_id: 2, vehicle_id: 17, bus_label: "A", location_ids: [102] }),
+  row({ id: 4103, shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, guide_hr_id: 6, vehicle_id: 18, bus_label: "B", location_ids: [101] }),
+  row({ id: 4104, shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, guide_hr_id: 6, vehicle_id: 10, bus_label: "C", location_ids: [101] }),
+  row({ id: 4105, shift: "bus_tour", manifest_id: 4, driver_hr_id: 3, guide_hr_id: 6, vehicle_id: 19, bus_label: null, location_ids: [100] }),
 ];
 // G71 编辑锁专用：10-20 两轮各一台；10-21 空、照抄 10-20；10-22 只有 1st Round（Copy 1st Round）。
 saved["2026-10-20"] = [
@@ -146,6 +180,16 @@ const pillOrders = [
   ["PD9", "ZZ Test Gray", 2, "Excalibur", null], ["PD10", "ZZ Test Hale", 1, "", null],
 ].map(([order_number, name, pax, hotel, bus], i) => ({ order_number, name, pax, guest_ids: Array.from({ length: pax }, (_, k) => 100 + i * 10 + k), pickup_time: "6:30 AM", pickup_location: hotel || null, auto: bus, bus_label: bus, staff: false, tour_types: [], tour_type: null }));
 function seating(date) {
+  // ⑦ Not enough seats（Annie 2026-11-27 QS1 A）：SEAT_DAY 的座位表。A 17 位（2077 = 14 座）、B 21 位（2088 = 40 座）、C 30 位（768 没填座位数）；Hoover 一台 12 位（2099 = 10 座）。
+  if (date === SEAT_DAY) {
+    const o = (n, label, pax) => ({ order_number: `SS${n}`, name: `ZZ Test Seat ${n}`, pax, guest_ids: [9000 + n], pickup_time: "6:30 AM", pickup_location: "TI", bus_label: label, staff: false, tour_types: [], tour_type: null });
+    const orders = [o(1, "A", 17), o(2, "B", 21), o(3, "C", 30)];
+    const bus = (label, van, seats) => ({ label, van, seats, capacity: seats ?? 54, pax: orders.filter((x) => x.bus_label === label).reduce((n, x) => n + x.pax, 0) });
+    return { run_date: date, tours: [
+      { manifest_id: 3, title: "West Rim Bus Tour", name: "West Rim", uploaded: true, mode: "lettered", guests_per_bus: 54, pax: 68, buses: [bus("A", "2077", 14), bus("B", "2088", 40), bus("C", "768", null)], orders },
+      { manifest_id: 4, title: "Hoover Dam", name: "Hoover Dam", uploaded: true, mode: "single", guests_per_bus: 54, pax: 12, buses: [{ label: null, van: "2099", seats: 10, capacity: 10, pax: 12 }], orders: [] },
+    ] };
+  }
   if (ctl.pillDemo && date === "2026-10-09") {
     const bus = (label, van) => ({ label, van, seats: 14, capacity: 14, pax: pillOrders.filter((o) => o.bus_label === label).reduce((n, o) => n + o.pax, 0) });
     return { run_date: date, tours: [{ manifest_id: 3, title: "West Rim Bus Tour", name: "West Rim", uploaded: true, mode: "lettered", guests_per_bus: 14, pax: 22, buses: [bus("A", "768"), bus("B", "1328")], orders: pillOrders.map(({ auto, ...o }) => o) }] };
@@ -158,7 +202,8 @@ function seating(date) {
       buses: [bus("A", "2056"), bus("B", "")], orders: foOrders.map((o) => { const c = JSON.parse(JSON.stringify(o)); if (c.farm_out) Object.assign(c.farm_out, foProductFields(o)); return c; }) }] };
   }
   if (date !== "2026-10-09") return { run_date: date, tours: [{ manifest_id: 3, title: "West Rim Bus Tour", name: "West Rim", uploaded: false, mode: "lettered", guests_per_bus: 4, pax: 0, buses: [], orders: [] }] };
-  const bus = (label, van) => ({ label, van, seats: 4, capacity: 4, pax: seatOrders.filter((o) => o.bus_label === label).reduce((n, o) => n + o.pax, 0) });
+  // G388：ctl.seatDrivers ⇒ buses[] 带 driver（后端新加；A = FREDDY，B 没排司机 = ""）。
+  const bus = (label, van) => ({ label, van, seats: 4, capacity: 4, pax: seatOrders.filter((o) => o.bus_label === label).reduce((n, o) => n + o.pax, 0), ...(ctl.seatDrivers ? { driver: label === "A" ? "FREDDY" : "" } : {}) });
   return { run_date: date, tours: [
     { manifest_id: 3, title: "West Rim Bus Tour", name: "West Rim", uploaded: true, mode: "lettered", guests_per_bus: 4, pax: 9,
       // foDraft：没字母、没选合作公司的 Farm out 草稿车（后端 draft-save：label null、capacity null、pax 0、排最后）。
@@ -206,6 +251,10 @@ function day(date) {
   const dayRows = (revAuto ? [...saved[date], row({ id: 902, shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, vehicle_id: 12, bus_label: null, location_ids: [102] }),
     row({ id: 903, shift: "private_tour", driver_hr_id: 5, vehicle_id: 14, custom_tour_name: "ZZ Test Charter", order_number: null, order_number_set_by_staff: false })] : (saved[date] ?? [])).map((r) => {
     const c = { ...r };
+    // ⑦ + CCL 红卡：seatRed ⇒ SEAT_DAY 的 Bus A（少 3 座那台）是 CCL 去掉的红卡。
+    if (date === SEAT_DAY && ctl.seatRed && c.id === 4102) c.ccl_removed = true;
+    // Keep（后端 task/ccl-keep）：keepRed ⇒ 2026-11-09 车 1960 那台又是红卡（测 400 / 409 用）；Keep 过的车不红。
+    if (date === "2026-11-09" && ctl.keepRed && c.vehicle_id === 13) c.ccl_removed = true;
     if (date === PRIVATE_DAY && ctl.noG82) { delete c.order_number; delete c.order_number_set_by_staff; }
     return c;
   });
@@ -224,6 +273,7 @@ function day(date) {
     orphans: [], drivers,
     // seats：Settings → Vehicles 填的座位数（2026-10-16 紧急加的字段），没填是 null。1960（id 13）填了 59，专给开车窗那组检查用。
     vehicles: [{ id: 10, van_no: "768", has_tracking: true, seats: null }, { id: 11, van_no: "2056", has_tracking: false, seats: null }, { id: 12, van_no: "1328", has_tracking: true, seats: null }, { id: 13, van_no: "1960", has_tracking: true, seats: 59 },
+      ...(date === SEAT_DAY ? [{ id: 17, van_no: "2077", has_tracking: true, seats: 14 }, { id: 18, van_no: "2088", has_tracking: true, seats: 40 }, { id: 19, van_no: "2099", has_tracking: true, seats: 10 }, { id: 20, van_no: "2010", has_tracking: true, seats: 5 }] : []),
       ...(date === PRIVATE_DAY ? [{ id: 14, van_no: "612", has_tracking: true, seats: 14 }, { id: 15, van_no: "22", has_tracking: true, seats: 24 }, { id: 16, van_no: "41", has_tracking: true, seats: 56 }] : [])],
     // ctl.hotelGroups：后端 21 给每个点带 is_tour_bus / is_shuttle（Add hotel 分 Las Vegas / Shuttle pick up 两组）；默认不带 = 后端还没上。
     locations: ctl.hotelGroups ? [
@@ -286,6 +336,20 @@ const prefills = {
   "2026-11-03": { import_id: 90, title: "NPE 11/3: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
     rows: [row({ shift: "relay", driver_hr_id: 5, vehicle_id: 12, ccl: ccl({ line_id: 390, driver_text: "BRUCE W", vehicle_text: "1328" }) })],
     unread: [], closures: [], changes: [{ kind: "removed", row_id: 951, kept_for_note: true }, { kind: "removed", row_id: 952 }, { kind: "changed", row_id: 953, ccl_row: 0, fields: ["driver"] }] },
+  "2026-11-04": { import_id: 91, title: "NPE 11/4: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
+    rows: [row({ shift: "relay", driver_hr_id: 5, vehicle_id: 12, ccl: ccl({ line_id: 391, driver_text: "BRUCE W", vehicle_text: "1328" }) })],
+    unread: [], closures: [], changes: [{ kind: "removed", row_id: 961, kept: true, reason: "ccl_removed" }, { kind: "removed", row_id: 962, kept: true, reason: "ccl_removed" }, { kind: "removed", row_id: 964, kept: true, reason: "not_in_ccl" }, { kind: "changed", row_id: 963, ccl_row: 0, fields: ["driver"] }] },
+  "2026-11-09": { import_id: 93, title: "NPE 11/9: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
+    rows: [
+      row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: null, guide_hr_id: 2, vehicle_id: null, ccl: ccl({ line_id: 395, driver_text: "JOHNNY", guide_text: "GIA", vehicle_text: "", route_label: "WESTRIM" }) }),
+      row({ shift: "relay", driver_hr_id: 4, vehicle_id: 12, ccl: ccl({ line_id: 396, driver_text: "BOB", vehicle_text: "1328" }) }),
+    ],
+    unread: [], closures: [], changes: [
+      { kind: "changed", row_id: 971, ccl_row: 0, fields: ["guide"], unmatched: [{ field: "driver", ccl_text: "JOHNNY" }, { field: "vehicle", ccl_text: "" }] },
+      { kind: "changed", row_id: 972, ccl_row: 1, fields: ["vehicle"] },
+      { kind: "removed", row_id: 973, kept: true, reason: "not_in_ccl" },
+      { kind: "removed", row_id: 974, kept: true, reason: "ccl_removed", kept_for_note: true },
+    ] },
   // 自动填充 + CCL 确认（Annie 2026-10-11）：没存过的一天，名单要两台、CCL 只给一台 ⇒ CCL 那台填进 A，B 留空（等 farm out）。
   "2026-10-12": { import_id: 79, title: "NPE 10/12:", status: "pending", is_revision: false, raw_content: "NPE 10/12: WEST RIM BRUCE O - 1328", applied: false,
     rows: [row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, vehicle_id: 12, bus_label: "A", location_ids: [101, 102], ccl: ccl({ line_id: 360, driver_text: "BRUCE O", vehicle_text: "1328", route_label: "WESTRIM" }) })],
@@ -407,6 +471,25 @@ http.createServer(async (req, res) => {
         { id: "0-1", at: "2026-10-20T16:00:00+00:00", by: "Max", action: "update", label: "Farm out order ZZ1001", what: "Hotel " + date, from: null, to: null },
       ] });
     }
+  if (p === "/api/dispatch/edit-lock" && req.method === "GET") {
+    const lk = ctl.lockOther ? { by_me: false, last_edit: null, ...ctl.lockOther } : null;
+    return send(res, 200, { edit_lock: lk, can_take_over: !!ctl.superAdmin });
+  }
+  if (p === "/api/dispatch/edit-lock/take-over") {
+    const b = JSON.parse(await readRaw(req)); entry.body = b;
+    if (!ctl.superAdmin) return send(res, 403, { detail: "Only a Super Admin can take over editing." });
+    if (ctl.takeOverChanged) {
+      ctl.lockOther = { ...ctl.takeOverChanged };
+      ctl.takeOverChanged = null;
+      return send(res, 409, { detail: { detail: `${ctl.lockOther.by} is editing this day now. Look again before taking over.`, code: "holder_changed" } });
+    }
+    if (ctl.lockOther && b.holder_since && b.holder_since !== ctl.lockOther.since)
+      return send(res, 409, { detail: { detail: `${ctl.lockOther.by} is editing this day now. Look again before taking over.`, code: "holder_changed" } });
+    const from = ctl.lockOther ? { by: ctl.lockOther.by, since: ctl.lockOther.since, last_edit: ctl.lockOther.last_edit ?? null } : null;
+    ctl.lockOther = null;
+    entry.resp = { token: `tok-${++tokenSeq}`, stale: b.version !== ver(b.date), version: ver(b.date), took_over_from: from, ...(ctl.timing ? { edit_timing: ctl.timing } : {}) };
+    return send(res, 200, entry.resp);
+  }
   if (p === "/api/dispatch/edit-lock") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (ctl.acquireDelay) await new Promise((r) => setTimeout(r, ctl.acquireDelay));
@@ -417,6 +500,7 @@ http.createServer(async (req, res) => {
   }
   if (p === "/api/dispatch/edit-lock/heartbeat") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
+    if (ctl.hbTaken) return send(res, 409, { detail: { detail: "Annie took over editing at 3:30 PM. Your changes that weren't saved were not kept.", code: "lock_taken_over" } });
     if (ctl.hb409) return send(res, 409, { detail: "Your editing session ended (no activity for a while). Reload to see the latest schedule." });
     return send(res, 200, { ok: true });
   }
@@ -437,7 +521,7 @@ http.createServer(async (req, res) => {
     saved[b.date] = [...rest, ...mine];
     bump(b.date);
     const typed = b.rows.map((r) => r.driver_typed_name).filter(Boolean);
-    return send(res, 200, { ok: true, unit: b.unit, saved: b.rows.length, ids: mine.map((r) => r.id), version: ver(b.date), typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}) });
+    return send(res, 200, { ok: true, unit: b.unit, saved: b.rows.length, ids: mine.map((r) => r.id), version: ver(b.date), typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}), ...(ctl.reletter ? { farm_out_relettered: ctl.reletter } : {}) });
   }
   if (p === "/api/dispatch/day" && req.method === "POST") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
@@ -449,7 +533,7 @@ http.createServer(async (req, res) => {
     bump(b.date);
     if (b.ccl_import_id && prefills[b.date]) prefills[b.date].status = "applied";
     const typed = b.rows.map((r) => r.driver_typed_name).filter(Boolean);
-    return send(res, 200, { ok: true, saved: b.rows.length, ccl_applied: !!b.ccl_import_id, typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}) });
+    return send(res, 200, { ok: true, saved: b.rows.length, ccl_applied: !!b.ccl_import_id, typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}), ...(ctl.reletter ? { farm_out_relettered: ctl.reletter } : {}) });
   }
   if (p === "/api/dispatch/copy") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
@@ -481,8 +565,29 @@ http.createServer(async (req, res) => {
     for (const r of free) out.set(r.key, { key: r.key, order_number: null, over_capacity: false });
     return send(res, 200, { matches: [...out.values()], unmatched_orders: unmatched });
   }
+  // Keep（后端 task/ccl-keep 契约第 5 节）：GET 只收 POST 的路由 ⇒ 405（有）；noKeep ⇒ 404（旧后端）。
+  // POST：keep400 ⇒ 400（卡已经不红）；keep409 ⇒ 409（同 Save 的锁）；否则记下这台车，存着的那行不红。
+  if (p === "/api/dispatch/ccl-keep" && req.method === "GET") return ctl.noKeep ? send(res, 404, { detail: "Not Found" }) : send(res, 405, { detail: "Method Not Allowed" });
+  if (p === "/api/dispatch/ccl-keep" && req.method === "POST") {
+    const b = JSON.parse(await readRaw(req)); entry.body = b;
+    if (ctl.noKeep) return send(res, 404, { detail: "Not Found" });
+    if (ctl.keep409) return send(res, 409, { detail: "veronica is editing this day now. Your changes were not saved." });
+    const r = (saved[b.date] ?? []).find((x) => x.id === b.row_id);
+    if (ctl.keep400 || !r || !r.ccl_removed && !(ctl.keepRed && r.vehicle_id === 13)) return send(res, 400, { detail: "This vehicle is not marked as removed by CCL any more. Reload the day." });
+    keptCars.add(`${b.date}|${r.vehicle_id}`);
+    r.ccl_removed = false;
+    return send(res, 200, { ok: true, kept: true });
+  }
   // prefillDelay：CCL 那份晚到（生产上常见：人数卡片、私人团配单先回来，页面已经自动改过行）。
   if (p === "/api/dispatch/imports/day" && ctl.prefillDelay) await new Promise((r) => setTimeout(r, ctl.prefillDelay));
+  // CCL 又把红卡（Bus B 1960）加回来：ctl.cclReAdd = "changed"（契约 ③）| "added"（安全网）| "same"（后端 32：原样加回 ⇒ changed、fields []、带 unmatched 导游）。
+  if (p === "/api/dispatch/imports/day" && q.date === "2026-11-04" && ctl.cclReAdd) {
+    const red = (saved["2026-11-04"] ?? []).find((r) => r.ccl_removed);
+    // bus_label "A" + fields 带 bus_label（changed）：后端 32 aabf8c12 起不再发字母，前端万一收到也不改字母。
+    const back = row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, vehicle_id: 13, bus_label: "A", ccl: ccl({ line_id: 392, driver_text: "BRUCE W", vehicle_text: "1960", route_label: "WESTRIM" }) });
+    return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: { import_id: 92, title: "NPE 11/4: Revision 2", status: "pending", is_revision: true, raw_content: "rev2", applied: false, rows: [back], unread: [], closures: [],
+      changes: ctl.cclReAdd === "added" ? [{ kind: "added", ccl_row: 0 }] : ctl.cclReAdd === "same" ? [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: [], unmatched: [{ field: "guide", ccl_text: "JOHNNY" }] }] : [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: ["driver", "bus_label"] }] } });
+  }
   if (p === "/api/dispatch/imports/day") return send(res, 200, { last_ok: "10/04 02:13 PM", prefill: ctl.hideRev && q.date === "2026-10-07" ? null : (prefills[q.date] ?? null) });
   if (p === "/api/dispatch/imports/pull") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
@@ -574,8 +679,14 @@ http.createServer(async (req, res) => {
     return send(res, 200, { round: b.round, ...(b.tour != null ? { tour: b.tour } : {}), sent: sentNow.length, failed: 0, already_sent: skipped.length, already_sent_orders: skipped, resent, not_on_round: notOnRound, checked_at: "2026-10-05T12:01:00+00:00", blocked_cars: bl, overridden_orders: bl.flatMap((c) => c.overridden_orders).filter((o) => sentNow.includes(o)),
       results: sentNow.map((o) => ({ order: `CHD${o}`, name: "ZZ Test Relay", phone: "+15550000009", pickup_time: "6:15 AM", sms_status: b.send_type === "email" ? "" : "sent:SM1", email_status: b.send_type === "combined" || b.send_type === "email" ? "sent" : "", skipped: false })) });
   }
+  // 后端 32：这一天存着的 CCL 去掉、没处理的车。
+  const cclGone = (date) => !ctl.cclKept ? null : (saved[date] ?? []).filter((r) => r.ccl_removed).map((r) => ({ shift: r.shift === "bus_tour" ? "Bus Tour" : "Morning Relay", tour: r.shift === "bus_tour" ? "West Rim Bus Tour" : null, bus_label: r.bus_label, driver: { 1: "FREDDY", 2: "GIA", 4: "BOB", 5: "BRUCE W" }[r.driver_hr_id] ?? null, van: { 10: "768", 11: "2056", 12: "1328", 13: "1960" }[r.vehicle_id] ?? null }))
+    .concat(ctl.cclSendHit ? [{ shift: "Bus Tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] : []);
+  const cclBlock = (date) => { const g = cclGone(date); if (!g) return null; if (ctl.cclSend400) { ctl.cclSend400 = false; ctl.cclSendHit = true; return true; } return g.length > 0; };
+  // 后端 32 契约原样：{detail:{detail, code, cars}}。
+  const CCL_400 = { detail: { detail: "CCL removed 1 vehicle that is still on Dispatch (red card). Delete it or change it to another vehicle, then send.", code: "CCL_REMOVED", cars: [{ shift: "Bus Tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] } };
   // G215（后端 49c400a）：ctl.driverPage = null（默认，旧后端不带字段）| true | false（司机页开关关着，带后端原文）；ctl.driver400 = 发送时后端拒发。
-  if (p === "/api/dispatch/driver-notice") return send(res, 200, { run_date: q.date, ...(ctl.driverPage == null ? {} : { page_open: ctl.driverPage, page_off_text: DRIVER_PAGE_OFF }), text: `NPE: Your manifest for Mon, Oct 5 is ready. Log in to see your bus and guests: https://confirm.nationalparkexpress.com/driver?date=${q.date}`, last_sent: ctl.driverSentAt ? { at: "2026-10-04T22:00:00+00:00", by: "annie", label: "Texted 1 driver" } : null,
+  if (p === "/api/dispatch/driver-notice") return send(res, 200, { run_date: q.date, ...(cclGone(q.date) ? { ccl_removed: cclGone(q.date) } : {}), ...(ctl.driverPage == null ? {} : { page_open: ctl.driverPage, page_off_text: DRIVER_PAGE_OFF }), text: `NPE: Your manifest for Mon, Oct 5 is ready. Log in to see your bus and guests: https://confirm.nationalparkexpress.com/driver?date=${q.date}`, last_sent: ctl.driverSentAt ? { at: "2026-10-04T22:00:00+00:00", by: "annie", label: "Texted 1 driver" } : null,
     people: [{ key: "hr:1", name: "FREDDY", phone: "+17025550101", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null }] },
              // driverAllOk：GIA 也能发（测收起状态的提示行显示 Last sent，而不是橙字）。
              ctl.driverAllOk
@@ -586,6 +697,7 @@ http.createServer(async (req, res) => {
   if (p === "/api/dispatch/driver-notice/send") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (notToday(b)) return send(res, 400, { detail: NOT_TODAY(b.date) });
+    if (cclBlock(b.date)) return send(res, 400, CCL_400);
     ctl.driverSentAt = true;
     if (ctl.marks && !ctl.driver502 && !ctl.driver400) for (const k of b.recipients || []) ctl.noticeMarks[k] = { sent_at: "2026-10-05T04:53:00+00:00", sent_by: "Annie", failed_at: null };
     if (ctl.driver502) return send(res, 502, { detail: "Bad gateway" });
@@ -601,6 +713,7 @@ http.createServer(async (req, res) => {
     const fixed = `NPE guide ${q.date === "2026-10-05" ? "Mon Oct 5" : q.date}: https://confirm.nationalparkexpress.com/l/<your-link>`;
     return send(res, 200, {
       run_date: q.date,
+      ...(cclGone(q.date) ? { ccl_removed: cclGone(q.date) } : {}),
       ...(ctl.guidePage == null ? {} : { page_open: ctl.guidePage, page_off_text: GUIDE_PAGE_OFF }),
       text: fixed,
       ...(ctl.guideNoExtra ? {} : { preview_text: fixed.replace("<your-link>", "xxxxxxxxxxxxxxxx"), extra_max: GUIDE_EXTRA_MAX }),
@@ -616,6 +729,7 @@ http.createServer(async (req, res) => {
   if (p === "/api/dispatch/guide-notice/send") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (notToday(b)) return send(res, 400, { detail: NOT_TODAY(b.date) });
+    if (cclBlock(b.date)) return send(res, 400, CCL_400);
     if (ctl.guide400) return send(res, 400, { detail: GUIDE_PAGE_OFF });
     // 后端 78 的三种 400 原话（纯字符串）：非 GSM 字符 / 超长 / 换行。
     // 原话照后端 76992dd3 guide_notice.py（1 character / N characters）。
@@ -782,7 +896,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { order_number: n, result: "updated", rezdy_status: "CONFIRMED", message: changed.length ? "Updated from Rezdy." : "Already up to date.", changed, kept: [] });
   }
   if (p === "/api/dispatch/manifest") {
-    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy"];
+    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy", "shuttleOnB", "shuttleUnplaced"];
     if (!keys.some((k) => ctl[k]) || q.tour !== "3") return send(res, 404, { detail: "mock: not found" });
     const gs = (product, pax, loc, id, vegas) => (pax ? [{ id: 1, product, pax, pickup_location: loc, ...(vegas === undefined ? {} : { pickup_location_id: id, pickup_is_vegas: vegas }) }] : []);
     const out = [
@@ -796,7 +910,16 @@ http.createServer(async (req, res) => {
       ...gs("Las Vegas to Grand Canyon South Round-trip Shuttle", ctl.shuttleVegasIn || 0, "Treasure Island", 14, true),
     ];
     const sum = (a) => a.reduce((s, g) => s + g.pax, 0);
-    return send(res, 200, { run_date: q.date, blocks: [{ sections: [{ kind: "tour", pax: 9, guests: gs("West Rim Bus Tour", 9, "Excalibur", 7, false) }, { kind: "outbound", pax: sum(out), guests: out }] }], unplaced: { sections: [{ kind: "inbound", pax: sum(inb), guests: inb }] } });
+    // G388 / 92：按车提示 ⇒ 每台车一块，bus.id = 已保存那台车的行 id（存一次换一次，照当前 saved 取）。
+    //   上面这些都在第一台车（Bus A）那块；ctl.shuttleOnB = Bus B 那块外地站（false）几位；ctl.shuttleUnplaced = 没上车的外地站几位（不提醒）。
+    const ours = (saved[q.date] ?? []).filter((r) => r.shift === "bus_tour" && r.manifest_id === 3 && !r.farm_out);
+    const busOf = (i) => ({ id: ours[i]?.id ?? 0, bus_label: ours[i]?.bus_label ?? null, van: "", seats: null, driver: "", guide: "" });
+    const onB = gs("One-way Shuttle: St. George to Page, Arizona", ctl.shuttleOnB || 0, "St George – Main St", 104, false);
+    const loose = gs("One-way Shuttle: St. George to Page, Arizona", ctl.shuttleUnplaced || 0, "St George – Main St", 104, false);
+    return send(res, 200, { run_date: q.date, blocks: [
+      { bus: busOf(0), bus_key: "A", sections: [{ kind: "tour", pax: 9, guests: gs("West Rim Bus Tour", 9, "Excalibur", 7, false) }, { kind: "outbound", pax: sum(out), guests: out }, { kind: "inbound", pax: sum(inb), guests: inb }] },
+      ...(ours.length > 1 ? [{ bus: busOf(1), bus_key: "B", sections: [{ kind: "outbound", pax: sum(onB), guests: onB }] }] : []),
+    ], unplaced: { sections: [{ kind: "outbound", pax: sum(loose), guests: loose }] } });
   }
   // G290：能不能点 Completed（后端 can_complete = Super Admin 或这天的 Open shift）。ctl.canComplete 没设 ⇒ 跟 superAdmin 一样；
   // ctl.noCanComplete = 旧后端（没有这个键）。ctl.complete403 = POST complete 回 403（后端原话）。

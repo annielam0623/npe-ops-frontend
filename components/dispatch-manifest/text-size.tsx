@@ -319,7 +319,13 @@ export function TextSizeToolbar({
   onDone,
   spacing,
   always = false,
+  pageAuto = false,
 }: {
+  /**
+   * 打印自动适配（Annie 12-01，前端表 F5 A）：整页的字号由系统算 ⇒ Apply To 选 Page 时 Text Size 不出 A− / A+，写「Auto fit」；
+   * 整页粗细（Font Weight）照旧，整列 / 整行照旧加减。只 Bus Manifest、后端回了 auto_fit 才传。
+   */
+  pageAuto?: boolean;
   /** Relay list 的 Spacing（置顶 112）；Bus Manifest 不给。 */
   spacing?: SpacingControl;
   /**
@@ -408,7 +414,17 @@ export function TextSizeToolbar({
         </button>
       </span>
     ) : null;
-  const sizeKeys = (cls: string) => (
+  const autoPage = pageAuto && mode === "page";
+  const sizeKeys = (cls: string) =>
+    autoPage ? (
+      <span
+        data-text-size-auto
+        title="The whole page is sized automatically when you print or download."
+        className="inline-flex h-[24px] items-center px-1 text-[11.5px] font-bold text-[#555]"
+      >
+        Auto fit
+      </span>
+    ) : (
     <span className={SEG}>
       <button
         type="button"
@@ -431,7 +447,7 @@ export function TextSizeToolbar({
         A+
       </button>
     </span>
-  );
+    );
 
   if (narrow)
     // 手机（置顶 114 第 4 版）：照参考图竖排——Apply To｜Text Size + Font Weight｜Spacing + Quick Actions｜Cancel / Done，
@@ -565,12 +581,14 @@ export function TextSizeToolbar({
         <Group icon="size" title="Text Size" name="size">
           <span className="inline-flex items-center gap-2">
             {sizeKeys(CHIP)}
-            <span
-              data-text-size-value
-              className="inline-block min-w-10 text-[10.5px] font-bold text-[#555] tabular-nums"
-            >
-              {any ? (d ? `${d > 0 ? "+" : ""}${d} px` : "Default") : "—"}
-            </span>
+            {autoPage ? null : (
+              <span
+                data-text-size-value
+                className="inline-block min-w-10 text-[10.5px] font-bold text-[#555] tabular-nums"
+              >
+                {any ? (d ? `${d > 0 ? "+" : ""}${d} px` : "Default") : "—"}
+              </span>
+            )}
           </span>
         </Group>
         <Group icon="bold" title="Font Weight" name="weight">

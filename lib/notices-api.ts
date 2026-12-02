@@ -20,6 +20,10 @@ export type NoticeType =
   | "schedule_confirm_declined"
   /** Daily Operation Report 登记后通知负责人（后端设计稿 §6.4，link = /daily-report?id=<id>）。 */
   | "operation_report"
+  /** G398：周二给有 schedule.edit 的人——第 2–4 周有没排班的草稿周（后端 f085f208，link /schedule?week=）。 */
+  | "schedule_empty_week"
+  /** G398：周五给有 schedule.publish 的人——下周还没发布（带没处理的改班申请数、缺口数）。 */
+  | "schedule_publish_reminder"
   /** 旧字符串，后端从没发过这个，留着兼容。 */
   | "schedule_confirm"
   | (string & {});

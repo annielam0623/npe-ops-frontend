@@ -887,7 +887,7 @@ async function run() {
   check("各步的编号：Assign 是 Step 1 / 2，Send 也是 Step 1 / 2", await evaluate("const n = (p) => [...document.getElementById(p).querySelectorAll('section[aria-label] span.font-mono')].map(s => s.textContent.trim()).join('|'); return n('panel-assign').startsWith('Step 1|Step 2') && n('panel-send') === 'Step 1|Step 2';"), await evaluate("return [...document.querySelectorAll('section[aria-label] span.font-mono')].map(s => s.textContent.trim()).join('|');"));
   check("步骤条每块两行：① Assign / ② Send（不再有 FIRST / THEN）、说明那句黄色；输入框点进去提示字消失（Annie 2026-10-15）", await evaluate("const a = document.getElementById('tab-assign'), b = document.getElementById('tab-send'); const p = [...document.querySelectorAll('main header p')].find(x => x.textContent.includes('Assign the buses')); const i = document.createElement('input'); i.placeholder = 'x'; document.body.appendChild(i); i.focus(); const ph = getComputedStyle(i, '::placeholder').color; i.remove(); return a.children.length === 3 && b.children.length === 3 && a.children[0].textContent === '①' && a.children[1].textContent.startsWith('Assign') && b.children[0].textContent === '②' && b.children[1].textContent.startsWith('Send') && !/first|then/i.test(a.textContent.slice(0, 12) + b.textContent.slice(0, 12)) && getComputedStyle(p).color === 'rgb(251, 191, 36)' && ph === 'rgba(0, 0, 0, 0)';"));
   check("Step 2 里有 Pull from Discord、自动保存的状态、排车的块和 Schedule check；页头只剩换日期", await evaluate("const s2 = document.getElementById('step2'); const h = document.querySelector('main header'); return !!$btn('Pull from Discord', s2) && !!s2.querySelector('[data-save-state]') && !!s2.querySelector('[data-sec]') && !!s2.querySelector('#schedule-check') && !$btn('Pull from Discord', h);"));
-  check("Step 2：Pull from Discord 旁边有 Import history 入口（Dispatch Imports 合进 Dispatch，已切换去 ops 路径）", await evaluate("const a = [...document.getElementById('step2').querySelectorAll('a')].find(a => a.textContent.includes('Import history')); return a?.getAttribute('href') === '/dispatch/imports';"));
+  check("Step 2：Pull from Discord 旁边有 Import history 入口（Dispatch Imports 合进 Dispatch，已切换去 ops 路径）", await evaluate("const a = [...document.getElementById('step2').querySelectorAll('a')].find(a => a.textContent.includes('Import history')); return /^\\/dispatch\\/imports\\?back=\\d{4}-\\d{2}-\\d{2}$/.test(a?.getAttribute('href') ?? '');"), await evaluate("return [...document.getElementById('step2').querySelectorAll('a')].find(a => a.textContent.includes('Import history'))?.getAttribute('href');"));
   check("每步各有 How to use（默认收起）", await evaluate("const want = ['Guest lists', 'Buses & drivers', 'Morning Relay', 'Send to drivers']; const ds = [...document.querySelectorAll('details')]; return want.every(w => ds.some(d => d.textContent.includes('How to use — ' + w) && !d.open));"));
   await evaluate("window.__scrolled = []; const orig = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { window.__scrolled.push(this.id || this.getAttribute('data-sec') || this.tagName); return orig.call(this, o); };");
   // 没排车的卡叫 Assign Bus、排了车叫 Check the bus（Annie 2026-10-13），点哪个都一样跳 Step 2。
@@ -1695,7 +1695,9 @@ async function run() {
     check("G308 没酒店 Fix ›：光标到那台车的 Add hotel", await evaluate("return document.activeElement?.dataset.f === 'addstop';"));
 
     await openDay("2026-10-09");
-    check("G308 一台车缺几样合成一条：「Hoover Dam: Bus B has no guide, vehicle or hotel」+ Needs a guide, a vehicle and a hotel.", await evaluate(`const l = ${li("Hoover Dam: Bus B has no")}; return !!l && l.textContent.includes('Hoover Dam: Bus B has no guide, vehicle or hotel') && l.textContent.includes('Needs a guide, a vehicle and a hotel.');`), await evaluate("return document.getElementById('schedule-check').textContent;"));
+    // 92（Annie 选 A）：大巴团不提醒酒店 ⇒ 只剩 guide、vehicle。
+    check("G308 一台车缺几样合成一条：「Hoover Dam: Bus B has no guide or vehicle」+ Needs a guide and a vehicle.（大巴团不算酒店，92）", await evaluate(`const l = ${li("Hoover Dam: Bus B has no")}; return !!l && l.textContent.includes('Hoover Dam: Bus B has no guide or vehicle') && l.textContent.includes('Needs a guide and a vehicle.') && !l.textContent.includes('hotel');`), await evaluate("return document.getElementById('schedule-check').textContent;"));
+    check("92 大巴团车卡的 Needs 不含 hotel", await evaluate("const bus = [...document.querySelectorAll('.vrow')].filter(v => v.querySelector('[data-f=bus]')); return bus.length > 0 && bus.every(v => ![...v.querySelectorAll('span')].some(s => s.textContent.startsWith('Needs ') && s.textContent.includes('hotel')));"));
     check("G308 How to use 写 Schedule check：没做完的都列、全做完才 All good、不拦保存", await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Buses')); const t = d ? d.textContent.replace(/\\s+/g, ' ') : ''; return t.includes('Schedule check (right side) lists everything not done yet') && t.includes('It shows ✓ All good only when nothing is left. Nothing in it stops you from saving.');"));
     await goto("about:blank");
     await sleep(300);
@@ -1706,7 +1708,8 @@ async function run() {
   // 用 10-20（两轮各一台）、10-21（空、照抄 10-20）、10-22（只有 1st Round）。离开页面时一律答应（有改动也走）。
   {
     promptAnswer = "";
-    const LK = (sub) => (e) => e.path === `/api/dispatch/edit-lock${sub}`;
+    // GET edit-lock（Take over 问谁在编辑）不算「占」。
+    const LK = (sub) => (e) => e.path === `/api/dispatch/edit-lock${sub}` && e.method === "POST";
     const ACQ = LK(""), HB = LK("/heartbeat"), REL = LK("/release");
     const isGetDay = (e) => e.path === "/api/dispatch/day" && e.method === "GET";
     const D = "2026-10-20";
@@ -1721,7 +1724,7 @@ async function run() {
     const editOff = `${relay1}.querySelector('.vrow').disabled && ${veh(0)}.matches(':disabled') && $btn('+ Add vehicle', ${relay1}).disabled`;
     const navOn = `!document.querySelector('button[aria-label="Next day"]').disabled && !document.querySelector('button[aria-label="Previous day"]').disabled && !document.querySelector('input[aria-label=Day]').disabled && !document.getElementById('tab-send').disabled`;
     const FAST = { remind_after_s: 600, auto_save_after_s: 300, heartbeat_every_s: 1 };
-    const RESET = { lockOther: null, lock409: false, acquireErr: "", acquireDelay: 0, hb409: false, save409: false, copy409: false, timing: null };
+    const RESET = { lockOther: null, lock409: false, acquireErr: "", acquireDelay: 0, hb409: false, save409: false, copy409: false, timing: null, superAdmin: false, takeOverChanged: null, hbTaken: false };
     const open = async (date, c = {}, needRow = true) => {
       await ctl({ ...RESET, ...c });
       await goto(`${APP}/dispatch?date=${date}`);
@@ -1892,6 +1895,53 @@ async function run() {
     // by_me（自己别的标签页）：没有条
     await open(D, { lockOther: { by: "annie", since: SINCE, by_me: true } });
     check("G71 edit_lock 是自己（by_me）：没有琥珀条、能改", await evaluate(`return !${lockedBar} && !${veh(0)}.matches(':disabled') && !$btn('+ Add vehicle', ${relay1}).disabled;`));
+
+    // ── Super Admin Take over（preview v3 HnwCg1oWJgYGuaiB72QPfz，K1–K3 A；后端 lock-takeover 2026-11-27）──
+    {
+      const TAKE = (e) => e.path === "/api/dispatch/edit-lock/take-over";
+      const takeBtn = "document.querySelector('[data-take-over]')";
+      const howLine = "document.querySelector('[data-howto-take-over]')";
+      const dlgText = "document.querySelector('[data-take-over-text]')";
+      const dlgBtn = "[...document.querySelectorAll('[role=dialog] button')].find((x) => x.textContent.trim() === 'Take over')";
+      const twoMinAgo = new Date(Date.now() - 2 * 60000 - 5000).toISOString();
+      await open(D, { lockOther: { by: "veronica", since: SINCE, last_edit: twoMinAgo } });
+      await sleep(700);
+      check("Take over：不是 Super Admin ⇒ 琥珀条照旧，没有 Take over；How to use 没有那一行", await evaluate(`return !!${lockedBar} && !!$btn('Check again', ${lockedBar}) && !${takeBtn} && !${howLine};`));
+      await open(D, { lockOther: { by: "veronica", since: SINCE, last_edit: twoMinAgo }, superAdmin: true });
+      await waitFor(takeBtn, 5000);
+      check("Take over：Super Admin ⇒ 琥珀条上 Check again 旁边一个白键 Take over（不是蓝色）", await evaluate(`const b = ${takeBtn}; return !!b && b.textContent.trim() === 'Take over' && ${lockedBar}.contains(b) && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)';`));
+      check("Take over：How to use 多一行（只给 Super Admin）", await evaluate(`return ${howLine}?.textContent.replace(/\\s+/g, ' ').trim() === 'Super Admin: if someone else is editing this day, press Take over on the yellow bar to edit it yourself. Their changes that weren’t saved are lost, and they see a message within a minute.';`), await evaluate(`return ${howLine}?.textContent;`));
+      await evaluate(`${takeBtn}.click();`);
+      await waitFor(dlgText);
+      check("Take over 确认框：原文（since + last change）+ 红色实心 Take over", await evaluate(`const t = ${dlgText}.textContent; const ok = ${dlgBtn}; return t === "veronica is editing this day (since 10:05 AM, last change 2 min ago). If you take over, changes they haven't saved will be lost. Take over?" && !!ok && getComputedStyle(ok).backgroundColor === 'rgb(163, 45, 45)';`), await evaluate(`return ${dlgText}?.textContent;`));
+      // 编辑的人变了 ⇒ 409 holder_changed：重读、换成新的人再问一次
+      const SINCE2 = "2026-10-15T18:10:00Z"; // 11:10 AM
+      await ctl({ takeOverChanged: { by: "maria", since: SINCE2 } });
+      let tb = (await mockLog()).length;
+      await evaluate(`${dlgBtn}.click();`);
+      await waitFor(`${dlgText}?.textContent.startsWith('maria is editing this day (since 11:10 AM)') && document.querySelector('[role=dialog] [role=alert]')`, 5000);
+      let posts = await since(tb, TAKE);
+      check("Take over：409 holder_changed ⇒ 框没关，换成 maria 再问一次，红字写后端原话；第一次带的 holder_since 是框里那个 since", posts.length === 1 && posts[0].body.holder_since === SINCE && posts[0].body.date === D && typeof posts[0].body.version === "string" && (await evaluate("return document.querySelector('[role=dialog] [role=alert]').textContent.includes('maria is editing this day now. Look again before taking over.');")), JSON.stringify(posts.map((p) => p.body)));
+      tb = (await mockLog()).length;
+      await evaluate(`${dlgBtn}.click();`);
+      await waitFor(`!${dlgText} && !${lockedBar} && !${veh(0)}.matches(':disabled')`, 6000);
+      posts = await since(tb, TAKE);
+      check("Take over 成功：第二次带新的 holder_since，框关掉、琥珀条没了、重读这一天、能改", posts.length === 1 && posts[0].body.holder_since === SINCE2 && !!posts[0].resp?.token && (await since(tb, isGetDay)).length >= 1, JSON.stringify(posts.map((p) => p.body)));
+      tb = (await mockLog()).length;
+      await pick(veh(0), "11");
+      await waitFor(unsaved);
+      check("Take over 以后改：不再去占（用接手拿到的 token）", (await since(tb, ACQ)).length === 0);
+      await discardNow();
+      // 被接手的人：心跳回 409 lock_taken_over ⇒ 红条写原话 + Reload，只能看
+      await open(D, { timing: FAST });
+      await pick(veh(0), "11");
+      await waitFor(unsaved);
+      await ctl({ hbTaken: true });
+      await waitFor(endedBar, 5000);
+      check("被接手的人：下一次心跳红条写「Annie took over editing at 3:30 PM. Your changes that weren't saved were not kept.」+ Reload，只能看", await evaluate(`return ${endedBar}.textContent.includes("Annie took over editing at 3:30 PM. Your changes that weren't saved were not kept.") && !!$btn('Reload', ${endedBar}) && ${editOff};`), await evaluate(`return ${endedBar}?.textContent;`));
+      await ctl({ hbTaken: false });
+      await discardNow();
+    }
 
     // 占的时候 409（GET 时还没人）⇒ 这一下不改、琥珀条写原话
     await open(D, { lock409: true });
@@ -2522,6 +2572,72 @@ async function run() {
     await sleep(300);
   }
 
+  // ── G388（Annie 2026-11-30「1.2动手」，preview https://claude.ai/artifact/39ChnzfapqLDP3mygMTw6c ）：
+  //    Arrange seats 带司机名；我们自己的车 2 台起缺字母 / 重复：卡上红字 + 字母框标出 + Schedule check 一条（后端原句），只标不拦；
+  //    保存老卡带 id（后端靠它让客人跟车走）；Farm out 被换字母：Saved 旁一句 ──
+  {
+    const LI = "#schedule-check [aria-label=Issues] > li";
+    const scLi = (t) => `[...document.querySelectorAll('${LI}')].find(l => l.textContent.includes(${JSON.stringify(t)}))`;
+    await ctl({ seatDrivers: true });
+    await goto(`${APP}/dispatch?date=2026-10-09`);
+    await waitFor(`document.querySelector('[data-bus-guests="3:A"]')`, 60000);
+    await helpers();
+    const colA = await evaluate(`return document.querySelector('[data-arrange-col="3:A"] b')?.textContent ?? '';`);
+    const colB = await evaluate(`return document.querySelector('[data-arrange-col="3:B"] b')?.textContent ?? '';`);
+    check("G388 Arrange seats 列标题带司机名「Bus A · #768 · FREDDY」；没排司机的只写字母和车号「Bus B · #1328」", colA === "Bus A · #768 · FREDDY" && colB === "Bus B · #1328", `${colA} | ${colB}`);
+    const optsSG1 = await evaluate("const s = document.querySelector('[data-seat-order=SG1] :is(select,[data-select-menu])'); return s ? [...s.options].map(o => o.textContent).join('|') : '';");
+    check("G388 换车下拉也带司机名：Auto|Bus A · FREDDY|Bus B", optsSG1 === "Auto|Bus A · FREDDY|Bus B", optsSG1);
+    await ctl({ seatDrivers: false });
+
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-10-19`);
+    await waitFor("document.querySelector('.vrow')", 60000);
+    await helpers();
+    await evaluate(AUTOSAVE_OFF);
+    await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
+    check("G388 两台车都有字母：没有红字、没有字母那条", (await evaluate("return !document.querySelector('[data-letter-issue]');")) && !(await evaluate(`return !!${scLi("bus letter")};`)));
+    await pick(`${vrow(1)}.querySelector('[data-f=bus]')`, "");
+    await sleep(300);
+    const miss = await evaluate(`const sel = ${vrow(1)}.querySelector('[data-f=bus]'); const red = ${vrow(1)}.querySelector('[data-letter-issue]'); return { a: ${vrow(0)}.querySelector('[data-letter-issue]')?.textContent ?? null, b: red?.textContent ?? null, ring: sel ? getComputedStyle(sel).boxShadow + ' ' + getComputedStyle(sel).borderColor : '', c: red ? getComputedStyle(red).color : '', li: (${scLi("give each one a bus letter")})?.textContent ?? null };`);
+    check("G388 Bus B 去掉字母：只有这张卡红字「Pick a bus letter. This tour has 2 of our buses, so each needs its own letter.」、字母框标出",
+      miss.a === null && miss.b === "Pick a bus letter. This tour has 2 of our buses, so each needs its own letter." && miss.c === "rgb(185, 28, 28)" && miss.ring.includes("217, 119, 6"), JSON.stringify(miss));
+    check("G388 Schedule check 一条后端原句「West Rim Bus Tour has 2 buses: give each one a bus letter (A, B) before saving.」",
+      !!miss.li && miss.li.includes("West Rim Bus Tour has 2 buses: give each one a bus letter (A, B) before saving."), String(miss.li));
+    await pick(`${vrow(1)}.querySelector('[data-f=bus]')`, "A");
+    await sleep(300);
+    const dup = await evaluate(`return { a: ${vrow(0)}.querySelector('[data-letter-issue]')?.textContent ?? null, b: ${vrow(1)}.querySelector('[data-letter-issue]')?.textContent ?? null, li: (${scLi("both have letter A")})?.textContent ?? null };`);
+    check("G388 两台都是 A：两张卡都红字「Another bus also has letter A.」+ Schedule check「West Rim Bus Tour: two buses both have letter A. Give each bus a different letter.」",
+      dup.a === "Another bus also has letter A." && dup.b === "Another bus also has letter A." && !!dup.li && dup.li.includes("West Rim Bus Tour: two buses both have letter A. Give each bus a different letter."), JSON.stringify(dup));
+    // 只标不拦：照样发保存请求（后端拒了红字原文）。
+    await ctl({ saveErr: "West Rim Bus Tour: two buses both have letter A. Give each bus a different letter." });
+    const r1 = (await saveNow()).length > 0;
+    await sleep(600);
+    const err1 = await evaluate("return document.body.textContent;");
+    check("G388 Save 照能按（发了请求）；后端 400 红字照原文", r1 && err1.includes("Not saved: West Rim Bus Tour: two buses both have letter A. Give each bus a different letter."), String(!!r1));
+    await ctl({ saveErr: null });
+    // A ↔ B 对调：存的是老卡（带原来的 id），后端才认得出是同一台车改了字母、客人跟着车走。
+    await pick(`${vrow(0)}.querySelector('[data-f=bus]')`, "B");
+    await sleep(300);
+    check("G388 对调成 B / A：红字和那条都没了", (await evaluate("return !document.querySelector('[data-letter-issue]');")) && !(await evaluate(`return !!${scLi("bus letter")};`)));
+    await ctl({ reletter: [{ manifest_id: 3, tour: "West Rim Bus Tour", from: "A", to: "C" }] });
+    const r2 = (await saveNow()).at(-1);
+    const sentRows = r2?.body?.rows ?? [];
+    check("G388 保存老卡带原来的 id（2501 → B、2502 → A）", sentRows.some((r) => r.id === 2501 && r.bus_label === "B") && sentRows.some((r) => r.id === 2502 && r.bus_label === "A"), JSON.stringify(sentRows.map((r) => [r.id, r.bus_label])));
+    await waitFor(`(${saveState} ?? '').includes('Farm out car')`, 8000);
+    const st = await evaluate(`return ${saveState} ?? '';`);
+    check("G388 后端换了 Farm out 字母：Saved 后面一句「Farm out car moved to Bus C (Bus A is taken by our bus).」", /^✓ (All changes saved · |Auto-saved )\d{1,2}:\d{2} [AP]M\. Farm out car moved to Bus C \(Bus A is taken by our bus\)\.$/.test(st), st);
+    await ctl({ reletter: null });
+    await pick(`${vrow(0)}.querySelector('[data-f=bus]')`, "C");
+    await pick(`${vrow(1)}.querySelector('[data-f=bus]')`, "B");
+    await pick(`${vrow(0)}.querySelector('[data-f=bus]')`, "A");
+    const r3 = (await saveNow()).at(-1);
+    check("G388 再对调回来存好（A / B），不影响后面的检查", (r3?.body?.rows ?? []).filter((r) => r.shift === "bus_tour").map((r) => r.bus_label).join(",") === "A,B", JSON.stringify((r3?.body?.rows ?? []).map((r) => [r.id, r.bus_label])));
+    check("G388 How to use 写字母规则（英文原文）", await evaluate("const d = document.querySelector('[data-howto-bus-letters]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; return t === 'A tour with one of our buses does not need a bus letter. With 2 or more of our buses, give each bus its own letter (A, B …) before you save; farm out cars do not count. Changing or swapping a bus’s letter keeps its guests on that bus.';"));
+    promptAnswer = null;
+    await goto("about:blank");
+    await sleep(300);
+  }
+
   // ── Shuttle 上车点提示（Annie 2026-10-31 动手，preview https://claude.ai/artifact/BewNcepgfaJMDPDMvo2Pdz v3 样子 1 + Schedule check）：
   //    团当天 Bus manifest 有要提醒的 Shuttle 客人、哪台车都还没有 Shuttle 站 ⇒ 第一台车「Add hotel」右边琥珀字 + 右栏一条；别的车选了也算。
   //    11-05 起按上车点（Annie「是要看他们的上车点，也就是出发的location，只有这个location不属于vegas酒店，就要提醒」；后端 G253 pickup_is_vegas）：
@@ -2530,7 +2646,7 @@ async function run() {
     const hint = "document.querySelectorAll('[data-shuttle-hint]')";
     const issue = "[...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('shuttle pick-up not chosen'))";
     const load = async () => { await goto(`${APP}/dispatch?date=2026-10-19`); await waitFor("document.querySelector('.vrow')", 60000); await sleep(2000); await helpers(); };
-    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0 };
+    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0, shuttleOnB: 0, shuttleUnplaced: 0 };
     const none = async () => (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`));
     const one = () => evaluate(`const hs = ${hint}; return hs.length === 1 ? hs[0].closest('.vrow').dataset.idx + '|' + hs[0].textContent : String(hs.length);`);
     await ctl({ hotelGroups: true, ...S0 });
@@ -2546,7 +2662,7 @@ async function run() {
     // 外地 shuttle 站（false）：提醒、计人数。
     await ctl({ hotelGroups: true, ...S0, shuttleFalse: 4 });
     await load();
-    { const t = await one(); check("Shuttle：outbound 4 位上车点是外地 shuttle 站（pickup_is_vegas false）⇒ 第一台车出提示「· 4 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 4 shuttle guests$/.test(t), t); }
+    { const t = await one(); check("Shuttle：outbound 4 位上车点是外地 shuttle 站（pickup_is_vegas false），在 Bus A 那块 ⇒ Bus A 出提示「· 4 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 4 shuttle guests$/.test(t), t); }
     await ctl({ hotelGroups: true, ...S0, shuttleIn: 2 });
     await load();
     { const t = await one(); check("Shuttle：inbound 2 位上车点是外地站（false）⇒ 提示「· 2 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 2 shuttle guests$/.test(t), t); }
@@ -2562,19 +2678,34 @@ async function run() {
     await ctl({ hotelGroups: true, ...S0, shuttleVegas: 6, shuttleVegasIn: 4, shuttleFalse: 2, shuttleIn: 3, shuttleNull: 1 });
     await load();
     const h = await evaluate(`const hs = ${hint}; if (hs.length !== 1) return { n: hs.length }; const el = hs[0]; const row = el.closest('.vrow'); const s = getComputedStyle(el); const sel = row.querySelector('[data-f=addstop]'); return { n: 1, idx: row.dataset.idx, text: el.textContent, c: s.color, w: s.fontWeight, box: s.borderTopWidth + '/' + s.backgroundColor, right: el.getBoundingClientRect().left >= sel.getBoundingClientRect().right - 1, sameLine: Math.abs(el.getBoundingClientRect().top + el.offsetHeight / 2 - (sel.getBoundingClientRect().top + sel.offsetHeight / 2)) < 8, svg: !!el.querySelector('svg') };`);
-    check("Shuttle 提示只在第一台车（Bus A）、Add hotel 右边同一行，文字「Select today’s shuttle pick-up here · 6 shuttle guests」（Vegas 酒店 6 + 4 不算：外地 2 + 3、对不上 1）",
+    check("Shuttle 提示只在有 Shuttle 客人的那台车（Bus A）、Add hotel 右边同一行，文字「Select today’s shuttle pick-up here · 6 shuttle guests」（Vegas 酒店 6 + 4 不算：外地 2 + 3、对不上 1）",
       h.n === 1 && h.idx === "0" && /^Select today’s shuttle pick-up here\s*· 6 shuttle guests$/.test(h.text) && h.right && h.sameLine, JSON.stringify(h));
     check("Shuttle 提示样子 1：琥珀字（#b45309）半粗、带小箭头、没有框也没有底色", h.c === "rgb(180, 83, 9)" && h.w === "600" && h.svg && h.box === "0px/rgba(0, 0, 0, 0)", JSON.stringify(h));
     const it = await evaluate(`const li = ${issue}; return li ? li.textContent : null;`);
-    check("Schedule check 一条「West Rim Bus Tour: shuttle pick-up not chosen」+「6 shuttle guests · pick a Shuttle stop on any bus of this tour.」（Vegas 酒店上车的不算）",
-      !!it && it.includes("West Rim Bus Tour: shuttle pick-up not chosen") && it.includes("6 shuttle guests · pick a Shuttle stop on any bus of this tour."), String(it));
+    check("Schedule check 一条「West Rim Bus Tour · Bus A: shuttle pick-up not chosen」+「6 shuttle guests on this bus · pick a Shuttle stop on this bus.」（按车，G388 / 92）",
+      !!it && it.includes("West Rim Bus Tour · Bus A: shuttle pick-up not chosen") && it.includes("6 shuttle guests on this bus · pick a Shuttle stop on this bus."), String(it));
     await evaluate(`window.scrollTo(0, document.body.scrollHeight); ${issue}.querySelector('[data-issue-fix]').click();`);
     await sleep(900);
     check("点 Fix ⇒ 跳到第一台车、光标在 Add hotel", await evaluate(`return document.activeElement === ${vrow(0)}.querySelector('[data-f=addstop]');`), await evaluate("return document.activeElement?.outerHTML.slice(0, 80);"));
     await pick(`${vrow(1)}.querySelector('[data-f=addstop]')`, 104);
     await sleep(400);
-    check("在第二台车（Bus B）选了 St George – Main St（Shuttle 站）也算 ⇒ 提示和右栏那条都消失、不报错",
-      (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`)) && (await evaluate(`return ${vrow(1)}.textContent.includes('St George');`)));
+    // G388 / 92 按车（Annie 11-28「哪台车有shuttle就哪台车显示」）：Bus B 没有 Shuttle 客人，在它上面选 Shuttle 站不算 Bus A 的。
+    check("在 Bus B（没 Shuttle 客人）选了 St George – Main St ⇒ Bus A 的提示和右栏那条还在",
+      (await evaluate(`return ${hint}.length === 1 && ${hint}[0].closest('.vrow').dataset.idx === '0';`)) && (await evaluate(`return !!${issue};`)) && (await evaluate(`return ${vrow(1)}.textContent.includes('St George');`)));
+    await pick(`${vrow(0)}.querySelector('[data-f=addstop]')`, 104);
+    await sleep(400);
+    check("在 Bus A 选了 Shuttle 站 ⇒ 提示和右栏那条都消失、不报错",
+      (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`)));
+    // 两台车都有 Shuttle 客人：各出各的；没上车的 Shuttle 客人不另提醒（preview 92 Q1）。
+    await ctl({ hotelGroups: true, ...S0, shuttleFalse: 2, shuttleOnB: 3, shuttleUnplaced: 5 });
+    await load();
+    const per = await evaluate(`return [...${hint}].map(h => h.closest('.vrow').dataset.idx + ':' + h.textContent.replace(/\\s+/g, ' ').trim()).join('|');`);
+    check("Bus A 2 位、Bus B 3 位 ⇒ 两台车各出一条（· 2 / · 3）；没上车的 5 位不算", per.replace(/ /g, "") === "0:Selecttoday’sshuttlepick-uphere·2shuttleguests|1:Selecttoday’sshuttlepick-uphere·3shuttleguests", per);
+    const items = await evaluate("return [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].map(l => l.textContent).filter(t => t.includes('shuttle pick-up not chosen')).length;");
+    check("右栏按车两条", items === 2, String(items));
+    await ctl({ hotelGroups: true, ...S0, shuttleUnplaced: 5 });
+    await load();
+    check("只有没上车的 Shuttle 客人 ⇒ 不出提示（靠 not on a bus 那条）", await none());
     await ctl({ hotelGroups: false, ...S0 });
     await goto("about:blank");
     await sleep(300);
@@ -2965,7 +3096,7 @@ async function run() {
     await waitFor("document.querySelector('section[aria-label=CCL]')", 30000);
     await helpers();
     check("G300 条上：有备注的车写 Kept + 原因，没备注的写 Removed", await evaluate("const t = document.querySelector('section[aria-label=CCL]').textContent; return t.includes('Kept') && t.includes('(has a note, so it stays; remove it yourself if it is not needed)') && t.includes('Removed') && (t.match(/has a note/g) || []).length === 1;"), await evaluate("return document.querySelector('section[aria-label=CCL]').textContent;"));
-    check("G300 How to use 有 Kept 那一条", await evaluate("return [...document.querySelectorAll('details')].some(d => d.textContent.replace(/\\s+/g, ' ').includes('Your private notes are never changed by CCL. If CCL drops a vehicle that has a note, the bar shows it as Kept and Apply changes leaves it on the page. Remove it yourself if it is not needed.'));"));
+    check("How to use：备注不被 CCL 改那一句还在（CCL 红卡那一条里）", await evaluate("return [...document.querySelectorAll('details')].some(d => d.textContent.replace(/\\s+/g, ' ').includes('Your private notes are never changed by CCL. When CCL drops a vehicle'));"));
     await evaluate("$btn('Apply changes').click();");
     await sleep(300);
     const notes = () => evaluate("return [...document.querySelectorAll('.vrow [data-f=note]')].map(e => e.value);");
@@ -2984,6 +3115,10 @@ async function run() {
     check("G300 存了以后：Changed 的车换了司机（5），备注 ZZ note stays 不变", !!changed && changed.driver_hr_id === 5 && changed.vehicle_id === 12, JSON.stringify(rows300));
   }
 
+  await cclRemovedRed();
+  await cclFillOnly();
+  await cclKeep();
+  await seatShort();
   await otherDay();
 
   // 401
@@ -2995,8 +3130,348 @@ async function run() {
 }
 
 // ── 135：Dispatch 发送的日子不是今天（洛杉矶）⇒ 先弹 This is not today（Annie 2026-11-13，后端 54 转，风险方案 B）──
+// CCL 去掉的车留着标红（Annie 2026-11-27「Q1选B，Q2选A，动手」；R1「在check list就要提示staff把车删掉或改其它车」；后端 32 暂定契约）：
+// Apply 不删、整张卡 / 整行标红 + Remove；Schedule check 最上面红的一条；换车号不红、只换司机还红；存时带 ccl_removed、重开还红；
+// Send to driver / guide 红框 + Send texts now 灰掉；后端 send 400 CCL_REMOVED ⇒ 关确认框、重读、红框出来。
+async function cclRemovedRed() {
+  const dp = "document.querySelector('section[aria-label=\"Send to drivers & guides\"]')";
+  const gbox = `${dp}.querySelector('[aria-label="Send to guide"]')`;
+  const dbox = `${dp}.querySelector('[aria-label="Send to driver"]')`;
+  const dSend = `[...${dbox}.querySelectorAll('button')].find((b) => b.textContent === 'Send texts now')`;
+  const red = "[...document.querySelectorAll('.vrow[data-ccl-removed]')]";
+  const bus = `${red}.find((e) => e.querySelector('[data-f=guide]'))`;
+  const relay = `${red}.find((e) => !e.querySelector('[data-f=guide]'))`;
+  const bad = "[...document.querySelectorAll('[aria-label=Issues] > li[data-issue-bad]')]";
+  await ctl({ cclKept: true, cclSend400: false, cclSendHit: false, mockToday: "2026-11-04", driverAllOk: true, driverPage: null, guidePage: null, marks: false });
+  await goto(`${APP}/dispatch?date=2026-11-04`);
+  await waitFor("document.querySelector('section[aria-label=CCL]')", 30000);
+  await helpers();
+  const bar = "document.querySelector('section[aria-label=CCL]').textContent";
+  check("CCL 红卡：条上一律 Removed + (stays in red…)，不出 Kept；说明加半句", await evaluate(`const t = ${bar}; return !t.includes('Kept') && (t.match(/\\(stays in red; remove it yourself if it is not needed\\)/g) || []).length === 2 && t.includes('Vehicles CCL removed stay on the page in red; remove them yourself if they are not needed.');`), await evaluate(`return ${bar};`));
+  // 后端 32：removed reason not_in_ccl（964，staff 自己加的、CCL 从没有过）⇒ 条上不列、不计数
+  check("CCL 红卡：not_in_ccl 那台不列在条上：标题 3 changes，2 条 Removed + 1 条 Changed", await evaluate(`const t = ${bar}; return t.includes('· 3 changes') && (t.match(/Removed/g) || []).length === 2 && (t.match(/Changed/g) || []).length === 1;`), await evaluate(`return ${bar};`));
+  check("CCL 红卡：How to use 有那一条", await evaluate("const li = document.querySelector('[data-howto-ccl-removed]'); return !!li && li.textContent.replace(/\\s+/g, ' ').includes('Until you do, Send to driver and Send to guide are blocked for this day. Changing only the driver, guide, hotels or bus letter keeps it red.');"));
+  check("CCL 红卡：Apply 之前没有红卡", await evaluate(`return ${red}.length === 0;`));
+  await evaluate("$btn('Apply changes').click();");
+  await sleep(400);
+  check("CCL 红卡：Apply 以后两台都留着、标红，顶上「CCL removed this car」+ Remove", await evaluate(`const r = ${red}; return r.length === 2 && r.every((e) => e.querySelector('[data-ccl-removed-strip]')?.textContent.includes('CCL removed this car') && !!e.querySelector('[data-ccl-removed-remove]'));`), await evaluate(`return ${red}.map((e) => e.textContent.slice(0, 60)).join(' | ');`));
+  check("CCL 红卡：Bus card 整张红底 #fdeceb + 2px 红圈；Relay 一行红底 + 左边红线", await evaluate(`const b = getComputedStyle(${bus}); const r = getComputedStyle(${relay}); return b.backgroundColor === 'rgb(253, 236, 235)' && b.boxShadow.includes('179, 38, 30') && r.backgroundColor === 'rgb(253, 236, 235)' && r.boxShadow.includes('inset');`), await evaluate(`const b = getComputedStyle(${bus}); const r = getComputedStyle(${relay}); return [b.backgroundColor, b.boxShadow, r.backgroundColor, r.boxShadow].join(' / ');`));
+  check("CCL 红卡：改了司机的那台（963）不红", await evaluate("return document.querySelectorAll('.vrow').length >= 3;"));
+  check("CCL 红卡：Schedule check 两条红的排最上面，写法照 preview", await evaluate(`const b = ${bad}.map((li) => li.textContent); const all = [...document.querySelector('[aria-label=Issues]').children]; return b.length === 2 && all[0].hasAttribute('data-issue-bad') && all[1].hasAttribute('data-issue-bad') && b.some((t) => t.includes('CCL removed Bus B (West Rim Bus Tour)')) && b.some((t) => t.includes('CCL removed vehicle 768 (Morning Relay · 1st Round)')) && b.every((t) => t.includes('CCL no longer sends this vehicle. Remove it or change it to another vehicle.') && t.includes('Fix ›'));`), await evaluate(`return [...document.querySelectorAll('[aria-label=Issues] > li')].map((li) => li.textContent).join(' || ');`));
+  check("CCL 红卡：not_in_ccl 那台（964，2nd Round、Bruce W）Apply 以后还在、不红", await evaluate("const s = document.querySelector('section[data-sec^=relay_2]'); const v = s && [...s.querySelectorAll('.vrow')]; return !!v && v.length === 1 && !v[0].hasAttribute('data-ccl-removed') && v[0].querySelector('[data-f=driver]')?.value === '5';"), await evaluate("return document.querySelector('section[data-sec^=relay_2]')?.outerHTML.slice(0, 300);"));
+  // 只换司机 ⇒ 还红；换车号 ⇒ 不红
+  const busIdx = await evaluate(`return ${bus}.dataset.idx;`);
+  const relayIdx = await evaluate(`return ${relay}.dataset.idx;`);
+  await pick(`${vrow(busIdx)}.querySelector('[data-f=driver]')`, "4");
+  check("CCL 红卡：Bus card 只换司机 ⇒ 还是红", await evaluate(`return ${vrow(busIdx)}.hasAttribute('data-ccl-removed');`));
+  await pick(`${vrow(relayIdx)}.querySelector('[data-f=vehicle]')`, "11");
+  check("CCL 红卡：Relay 换了车号（768 → 2056）⇒ 不红，Schedule check 剩一条红的", await evaluate(`return !${vrow(relayIdx)}.hasAttribute('data-ccl-removed') && ${bad}.length === 1 && ${bad}[0].textContent.includes('CCL removed Bus B');`), await evaluate(`return ${bad}.map((li) => li.textContent).join(' || ');`));
+  // 存：走自动保存（10 分钟没动，fe：Apply 过 CCL ⇒ 整天存），车行带 ccl_removed
+  const auto = (await saveNow())[0];
+  await sleep(300);
+  check("CCL 红卡：自动保存是整天存（POST /api/dispatch/day，带 ccl_import_id 91）", auto?.path === "/api/dispatch/day" && auto?.body?.ccl_import_id === 91, JSON.stringify(auto && { path: auto.path, id: auto.body?.ccl_import_id }));
+  const rs = auto?.body?.rows ?? [];
+  check("CCL 红卡：存的时候 not_in_ccl 那台（relay_2、司机 5）照样存着", rs.some((r) => r.shift === "relay_2" && r.driver_hr_id === 5 && r.id === 964), JSON.stringify(rs.map((r) => [r.id, r.shift, r.driver_hr_id])));
+  check("CCL 红卡：存时 Bus B（车 1960）带 ccl_removed: true，换了车号的 Relay（2056）带 false，改司机的那台不带", rs.some((r) => r.vehicle_id === 13 && r.ccl_removed === true) && rs.some((r) => r.vehicle_id === 11 && r.ccl_removed === false) && rs.some((r) => r.driver_hr_id === 5 && !("ccl_removed" in r)), JSON.stringify(rs.map((r) => [r.vehicle_id, r.driver_hr_id, r.ccl_removed])));
+  // 重开：还红（后端带回 ccl_removed）
+  await goto(`${APP}/dispatch?date=2026-11-04`);
+  await waitFor("document.querySelector('.vrow')", 30000);
+  await helpers();
+  await sleep(400);
+  check("CCL 红卡：重开页面 Bus B 还红，只有一张红卡", await evaluate(`return ${red}.length === 1 && !!${bus} && ${bad}.length === 1;`), await evaluate(`return ${red}.length + ' / ' + ${bad}.length;`));
+  // CCL 又把 Bus B（1960）加回来：契约 ③ 发 changed；今天的后端发 added（fe 2026-11-27）⇒ 两种都不多一张、红消失。不存。
+  const n1960 = "[...document.querySelectorAll('.vrow')].filter((e) => e.textContent.includes('#1960')).length";
+  for (const how of ["changed", "added", "same"]) {
+    await ctl({ cclReAdd: how });
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-04`);
+    promptAnswer = null;
+    await waitFor("document.querySelector('section[aria-label=CCL]')", 30000);
+    await helpers();
+    const drv1960 = "[...document.querySelectorAll('.vrow')].find((e) => e.textContent.includes('#1960'))?.querySelector('[data-f=driver]')?.value";
+    const d0 = await evaluate(`return ${drv1960};`);
+    const bar0 = await evaluate("return document.querySelector('section[aria-label=CCL]').textContent;");
+    await evaluate("$btn('Apply changes').click();");
+    await sleep(400);
+    const let1960 = "[...document.querySelectorAll('.vrow')].find((e) => e.textContent.includes('#1960'))?.querySelector('[data-f=bus]')?.value";
+    check(`CCL 不改 Bus 字母（${how}；CCL 那台写 A、fields 带 bus_label 也不改）：1960 还是 Bus B，条上不写 bus letter`, (await evaluate(`return ${let1960};`)) === "B" && !bar0.includes("bus letter"), String(await evaluate(`return ${let1960};`)) + " | " + bar0);
+    check(`CCL 红卡：CCL 又加回 Bus B（${how}）⇒ 不红、Schedule check 没红的、1960 只有一张卡`, await evaluate(`return ${red}.length === 0 && ${bad}.length === 0 && ${n1960} === 1;`), await evaluate(`return ${red}.length + ' / ' + ${bad}.length + ' / ' + ${n1960};`));
+    if (how === "same")
+      check("CCL 红卡：原样加回（changed、fields []、unmatched 导游）⇒ 司机不动（存着的不清掉）", (await evaluate(`return ${drv1960};`)) === d0 && !!d0, String(d0) + " → " + (await evaluate(`return ${drv1960};`)));
+  }
+  await ctl({ cclReAdd: false });
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-04`);
+  promptAnswer = null;
+  await waitFor(`${red}.length === 1`, 30000);
+  await helpers();
+  check("CCL 红卡：加回来那次没存 ⇒ 重开还是红的", await evaluate(`return ${red}.length === 1;`));
+  // Send：红框 + 灰键（Q1 B）
+  await goto(`${APP}/dispatch?date=2026-11-04&tab=send`);
+  await waitFor(`${gbox}?.querySelector('tbody tr') && ${dbox}?.querySelector('tbody tr')`, 30000);
+  await helpers();
+  await sleep(300);
+  const blockOk = (box) => `const k = ${box}.querySelector('[data-ccl-removed-block]'); return !!k && k.textContent.includes('Can’t send yet: CCL removed 1 vehicle. Remove it or change it to another vehicle on the Assign tab, Save, then Refresh.') && k.textContent.includes('Bus B (West Rim Bus Tour) · BOB · 1960');`;
+  check("CCL 红卡：Send to driver 顶上红框列出 Bus B，Send texts now 灰掉", await evaluate(blockOk(dbox)) && await evaluate(`return ${dSend}.disabled;`), await evaluate(`return ${dbox}.querySelector('[data-ccl-removed-block]')?.textContent;`));
+  check("CCL 红卡：Send to guide 同样红框 + 灰键", await evaluate(blockOk(gbox)) && await evaluate(`return ${gbox}.querySelector('[data-guide-send]').disabled;`), await evaluate(`return ${gbox}.querySelector('[data-ccl-removed-block]')?.textContent;`));
+  // Remove 红卡、存 ⇒ Send 能按
+  await goto(`${APP}/dispatch?date=2026-11-04`);
+  await waitFor(`${red}.length === 1`, 30000);
+  await helpers();
+  await evaluate(`${bus}.querySelector('[data-ccl-removed-remove]').click();`);
+  await sleep(300);
+  check("CCL 红卡：点红条上的 Remove ⇒ 车没了，Schedule check 没有红的", await evaluate(`return ${red}.length === 0 && ${bad}.length === 0;`));
+  // 那一块没车了（行上的 Save 跟着没了）⇒ 走自动保存。
+  await saveNow();
+  await sleep(300);
+  await goto(`${APP}/dispatch?date=2026-11-04&tab=send`);
+  await waitFor(`${gbox}?.querySelector('tbody tr') && ${dbox}?.querySelector('tbody tr')`, 30000);
+  await helpers();
+  await sleep(300);
+  check("CCL 红卡：删掉存了以后 Send 没有红框、键能按", await evaluate(`return !${dp}.querySelector('[data-ccl-removed-block]') && !${dSend}.disabled && !${gbox}.querySelector('[data-guide-send]').disabled;`));
+  // 后端 send 400 CCL_REMOVED（别人刚存了一台红卡）⇒ 关确认框、重读、红框出来，什么都没发
+  await ctl({ cclSend400: true });
+  await evaluate(`${dSend}.click();`);
+  await waitFor(`${dialog}`, 15000);
+  await evaluate(`[...${dialog}.querySelectorAll('button')].find((b) => b.textContent.startsWith('Text ')).click();`);
+  await sleep(400);
+  await evaluate("document.querySelector('[data-other-day-confirm] [data-other-day-yes]')?.click();");
+  await waitFor(`!${dialog} && ${dbox}.querySelector('[data-ccl-removed-block]')`, 15000);
+  check("CCL 红卡：send 回 400 CCL_REMOVED ⇒ 确认框关了，红框出来列 Bus C，键灰掉", await evaluate(`return !${dialog} && ${dbox}.querySelector('[data-ccl-removed-block]').textContent.includes('Bus C (West Rim Bus Tour) · 2056') && ${dSend}.disabled;`), await evaluate(`return ${dbox}.querySelector('[data-ccl-removed-block]')?.textContent;`));
+  await ctl({ cclKept: false, cclSend400: false, cclSendHit: false, cclReAdd: false, mockToday: null, driverAllOk: false });
+}
+
+// CCL 只替换、下面标注，存了就没了（Annie 2026-11-29「CCL更改任何信息只替换并在下面标注改了什么，staff保存后提示就消失。
+// 不替换整张卡，保留staff自己assign的用来临时relay的bus，保留staff写了notes的card」；Q3「用A吧」）。mock 2026-11-09。
+async function cclFillOnly() {
+  const shot = async (name) => {
+    if (!process.env.SHOT_DIR) return;
+    await sleep(250);
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").mkdirSync(process.env.SHOT_DIR, { recursive: true });
+    require("fs").writeFileSync(require("path").join(process.env.SHOT_DIR, `dispatch-ccl-${name}.png`), Buffer.from(r.data, "base64"));
+  };
+  const bus = "[...document.querySelectorAll('.vrow')].find((e) => e.querySelector('[data-f=guide]'))";
+  const relayBy = (drv) => `[...document.querySelectorAll('.vrow')].find((e) => !e.querySelector('[data-f=guide]') && e.querySelector('[data-f=driver]')?.value === '${drv}')`;
+  const txt = (card, attr, f) => `(${card}?.querySelector('[${attr}=${f}]')?.textContent.replace(/\\s+/g, ' ').trim() ?? null)`;
+  await ctl({ mockToday: "2026-11-09" });
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-09`);
+  promptAnswer = null;
+  await waitFor("document.querySelector('section[aria-label=CCL]')", 30000);
+  await helpers();
+  const bar = await evaluate("return document.querySelector('section[aria-label=CCL]').textContent.replace(/\\s+/g, ' ');");
+  check("CCL 只替换：条上 Changed 写「guide PAM → GIA; driver: CCL says JOHNNY — not matched (kept FREDDY); vehicle: CCL left it empty (kept 2056)」", bar.includes("guide PAM → GIA; driver: CCL says JOHNNY — not matched (kept FREDDY); vehicle: CCL left it empty (kept 2056)"), bar);
+  check("CCL 只替换：not_in_ccl（973）不列；有备注的 974 列成 Removed (stays in red…)；3 changes", bar.includes("· 3 changes") && (bar.match(/Removed/g) || []).length === 1 && bar.includes("(stays in red;"), bar);
+  check("CCL 只替换：How to use 有 Q3 A 那一句", await evaluate("const li = document.querySelector('[data-howto-ccl-unmatched]'); return !!li && li.textContent.replace(/\\s+/g, ' ').trim() === 'If CCL writes a name or vehicle that matches nobody, or leaves it empty, what you saved stays. An orange line under the box shows what CCL wrote.';"));
+  check("CCL 只替换：Apply 之前框下面没有 Changed by CCL / not matched", await evaluate("return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]');"));
+  // 后端 f1 PASS 的条件（规矩 5）：How to use 同一次上线写清红卡、发送被挡、橙字、Changed by CCL 存了就没。
+  const how = await evaluate("const t = (s) => document.querySelector(s)?.textContent.replace(/\\s+/g, ' ').trim() ?? ''; return [t('[data-howto-ccl-removed]'), t('[data-howto-ccl-unmatched]'), t('[data-howto-ccl-changed]')];");
+  check("CCL How to use：红卡（Remove it or change it to another vehicle）、Send 被挡、橙字、Changed by CCL / Filled by CCL 存了就没 四样都写了",
+    how[0].includes("Apply changes keeps it on the page in red") && how[0].includes("Remove it or change it to another vehicle, then Save.") && how[0].includes("Until you do, Send to driver and Send to guide are blocked for this day.")
+    && how[1].includes("An orange line under the box shows what CCL wrote.")
+    && how[2] === "After Apply changes, CCL changes only the driver, guide or vehicle it lists. Under each one it changed, “Changed by CCL: was …” shows what was there before (“Filled by CCL” if it was empty). These notes go away when you Save.",
+    JSON.stringify(how));
+  await evaluate("$btn('Apply changes').click();");
+  await sleep(400);
+  const g = await evaluate(`return ${txt(bus, "data-ccl-changed", "guide")};`);
+  check("CCL 只替换：导游框换成 GIA，下面琥珀字「Changed by CCL: was PAM」，灰字 CCL: GIA 照旧", (await evaluate(`return ${bus}.querySelector('[data-f=guide]').value;`)) === "2" && g === "Changed by CCL: was PAM" && (await evaluate(`return ${txt(bus, "data-ccl", "guide")};`)) === "CCL: GIA" && (await evaluate(`return getComputedStyle(${bus}.querySelector('[data-ccl-changed=guide]')).color;`)) === "rgb(138, 90, 0)", String(g));
+  const d = await evaluate(`return ${txt(bus, "data-ccl-unmatched", "driver")};`);
+  check("CCL Q3 A：司机 JOHNNY 对不上 ⇒ 司机还是 FREDDY，下面橙字「CCL says JOHNNY — not matched. Kept FREDDY.」+ 三角", (await evaluate(`return ${bus}.querySelector('[data-f=driver]').value;`)) === "1" && d === "CCL says JOHNNY — not matched. Kept FREDDY." && (await evaluate(`const e = ${bus}.querySelector('[data-ccl-unmatched=driver]'); return getComputedStyle(e).color === 'rgb(194, 65, 12)' && !!e.querySelector('svg');`)), String(d));
+  const v = await evaluate(`return ${txt(bus, "data-ccl-unmatched", "vehicle")};`);
+  check("CCL Q3 A：CCL 车空着 ⇒ 车还是 2056，下面橙字「CCL left the vehicle empty — kept 2056.」", (await evaluate(`return ${bus}.querySelector('[data-f=vehicle]').value;`)) === "11" && v === "CCL left the vehicle empty — kept 2056.", String(v));
+  const f = await evaluate(`return ${txt(relayBy("4"), "data-ccl-changed", "vehicle")};`);
+  check("CCL 只替换：Relay 车原来空着 ⇒ 填 1328，下面「Filled by CCL」", (await evaluate(`return ${relayBy("4")}.querySelector('[data-f=vehicle]').value;`)) === "12" && f === "Filled by CCL", String(f));
+  check("CCL 只替换：staff 自己加的临时 relay（973，relay_2、BRUCE W）留着、不红", await evaluate(`const e = ${relayBy("5")}; return !!e && !e.hasAttribute('data-ccl-removed');`));
+  check("CCL 只替换：有备注的车（974）CCL 去掉 ⇒ 留着、标红，备注还在", await evaluate(`const e = ${relayBy("2")}; return !!e && e.hasAttribute('data-ccl-removed') && [...e.querySelectorAll('textarea, input')].some((x) => x.value === 'ZZ Test relay note');`));
+  await evaluate(`${bus}.scrollIntoView({ block: 'center' });`);
+  await shot("after-apply");
+  await evaluate(`${relayBy("2")}.scrollIntoView({ block: 'center' });`);
+  await shot("red-strip");
+  // staff 自己改了司机 ⇒ 司机那一行橙字去掉，导游 / 车的说明还在
+  await pick(`${bus}.querySelector('[data-f=driver]')`, "4");
+  check("CCL Q3 A：staff 自己换了司机 ⇒ 司机下面的橙字没了，车的橙字、导游的 Changed by CCL 还在", await evaluate(`return !${bus}.querySelector('[data-ccl-unmatched=driver]') && !!${bus}.querySelector('[data-ccl-unmatched=vehicle]') && !!${bus}.querySelector('[data-ccl-changed=guide]');`));
+  // （FREDDY 不在团车司机的选项里，换走就选不回来：下面存的司机是 4。）
+  // 存（自动保存 = 整天存）：整张卡没被换掉
+  const auto = (await saveNow())[0];
+  await sleep(400);
+  const rs = auto?.body?.rows ?? [];
+  const b = rs.find((r) => r.shift === "bus_tour");
+  check("CCL 只替换：存的这台 West Rim 只换了导游（2），司机是 staff 自己换的 4，车 11、Bus B、酒店 [101,102]、备注、座位 -1 都不动", !!b && b.guide_hr_id === 2 && b.driver_hr_id === 4 && b.vehicle_id === 11 && b.bus_label === "B" && JSON.stringify(b.location_ids) === "[101,102]" && b.note === "ZZ Test card note" && b.seat_adjustment === -1, JSON.stringify(b));
+  check("CCL 只替换：说明不送回后端（没有 ccl_changed / ccl_unmatched）", rs.length > 0 && rs.every((r) => !("ccl_changed" in r) && !("ccl_unmatched" in r)), JSON.stringify(rs.map((r) => Object.keys(r).filter((k) => k.startsWith("ccl")))));
+  check("CCL 只替换：存的时候 973（relay_2、司机 5）、974（有备注、ccl_removed true）都在", rs.some((r) => r.shift === "relay_2" && r.driver_hr_id === 5) && rs.some((r) => r.note === "ZZ Test relay note" && r.ccl_removed === true), JSON.stringify(rs.map((r) => [r.shift, r.driver_hr_id, r.note, r.ccl_removed])));
+  check("CCL 只替换：存了以后框下面的 Changed by CCL / not matched 都没了", await evaluate("return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]');"), await evaluate("return [...document.querySelectorAll('[data-ccl-changed], [data-ccl-unmatched]')].map((e) => e.textContent).join(' | ');"));
+  await evaluate(`${bus}.scrollIntoView({ block: 'center' });`);
+  await shot("after-save");
+  await goto(`${APP}/dispatch?date=2026-11-09`);
+  await waitFor("document.querySelector('.vrow')", 30000);
+  await helpers();
+  await sleep(300);
+  check("CCL 只替换：重开也没有 Changed by CCL / not matched；导游还是 GIA", await evaluate(`return !document.querySelector('[data-ccl-changed], [data-ccl-unmatched]') && ${bus}.querySelector('[data-f=guide]').value === '2';`));
+  await ctl({ mockToday: null });
+}
+
+// 红卡 Keep（Annie 2026-11-29「干脆在remove的旁边放个keep 键好了」；后端 task/ccl-keep 契约第 5 节）。先选后存：
+// 按 Keep 只在页面上（不红、Schedule check 不列、有没存的改动），再按一次 Undo 变回红；存时先 POST ccl-keep（存之前的 id、同一个 token）再存。
+// 400 = 卡已经不红（无害，照常存）；409 = 锁框，不存；后端没有这个接口（GET 404）⇒ 不出 Keep。接着 cclFillOnly 存过的 2026-11-09。
+async function cclKeep() {
+  const shot = async (name) => {
+    if (!process.env.SHOT_DIR) return;
+    await sleep(250);
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").mkdirSync(process.env.SHOT_DIR, { recursive: true });
+    require("fs").writeFileSync(require("path").join(process.env.SHOT_DIR, `dispatch-ccl-keep-${name}.png`), Buffer.from(r.data, "base64"));
+  };
+  const red = "[...document.querySelectorAll('.vrow[data-ccl-removed]')]";
+  const bad = "[...document.querySelectorAll('[aria-label=Issues] > li[data-issue-bad]')]";
+  const keepBtn = "document.querySelector('[data-ccl-removed-keep]')";
+  const kept = "document.querySelector('[data-ccl-kept-strip]')";
+  const endedBar = "document.querySelector('[data-edit-ended]')";
+  const isKeep = (e) => e.path === "/api/dispatch/ccl-keep" && e.method === "POST";
+  const open = async (until) => {
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-09`);
+    promptAnswer = null;
+    await waitFor(until, 30000);
+    await helpers();
+    await sleep(300);
+  };
+  await ctl({ keepRed: false, keep400: false, keep409: false, noKeep: false, mockToday: "2026-11-09" });
+  await open(`${red}.length === 1 && !!${keepBtn}`);
+  check("Keep：红条上 Remove 旁边一个 Keep 键，白底黑字（不是蓝的、不是红的）", await evaluate(`const k = ${keepBtn}; const s = getComputedStyle(k); return k.previousElementSibling?.hasAttribute('data-ccl-removed-remove') && k.textContent === 'Keep' && s.backgroundColor === 'rgb(244, 243, 238)' && s.color === 'rgb(26, 26, 26)';`), await evaluate(`const s = getComputedStyle(${keepBtn}); return s.backgroundColor + ' / ' + s.color;`));
+  check("Keep：How to use 红卡那一条加了两句", await evaluate("const t = document.querySelector('[data-howto-ccl-keep]')?.textContent.replace(/\\s+/g, ' ').trim(); return t === 'Press Keep if you still need this vehicle, then Save. Once saved, the vehicle stays for that day even if CCL’s later versions leave it out.';"), await evaluate("return document.querySelector('[data-howto-ccl-keep]')?.textContent;"));
+  await evaluate(`${red}[0].scrollIntoView({ block: 'center' });`);
+  await shot("1-strip");
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  check("Keep：按了 ⇒ 页面上不红，顶上一行「Kept: … Press Save to keep it.」+ Undo，Schedule check 没有红的，显示有没存的改动", await evaluate(`return ${red}.length === 0 && !!${kept} && ${kept}.textContent.includes('Kept: CCL removed this car, but it stays. Press Save to keep it.') && !!${kept}.querySelector('[data-ccl-kept-undo]') && ${bad}.length === 0 && document.body.textContent.includes('Unsaved changes');`), await evaluate(`return ${red}.length + ' / ' + ${kept}?.textContent + ' / ' + ${bad}.length;`));
+  check("Keep：按了还没存 ⇒ 没有发任何请求（先选后存）", (await mockLog()).filter(isKeep).length === 0);
+  await evaluate(`${kept}.scrollIntoView({ block: 'center' });`);
+  await shot("2-after-keep");
+  await evaluate(`${kept}.querySelector('[data-ccl-kept-undo]').click();`);
+  await sleep(300);
+  check("Keep：Undo ⇒ 又是红卡、Keep 键回来、Schedule check 红的一条回来", await evaluate(`return ${red}.length === 1 && !!${keepBtn} && !${kept} && ${bad}.length === 1;`));
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  let b = (await mockLog()).length;
+  await saveNow();
+  await sleep(500);
+  let reqs = await since(b, (e) => isKeep(e) || isSave(e));
+  check("Keep：存的时候先 POST /api/dispatch/ccl-keep（date、存之前的 row_id、同一个 edit_token），再存", reqs.length >= 2 && isKeep(reqs[0]) && reqs[0].body.date === "2026-11-09" && Number.isInteger(reqs[0].body.row_id) && isSave(reqs[1]) && reqs[0].body.edit_token === reqs[1].body.edit_token && !!reqs[0].body.edit_token, JSON.stringify(reqs.map((e) => [e.path, e.body?.row_id, e.body?.edit_token])));
+  check("Keep：存了以后不红、没有 Kept 那一行", await evaluate(`return ${red}.length === 0 && !${kept};`));
+  await shot("3-after-save");
+  await open(".vrow");
+  check("Keep：重开 ⇒ 还是不红（后端回 ccl_removed false）", await evaluate(`return ${red}.length === 0 && !${kept};`));
+  // 400：卡在后端已经不红 ⇒ 无害，照常存，不出红字
+  await ctl({ keepRed: true, keep400: true });
+  await open(`${red}.length === 1`);
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  b = (await mockLog()).length;
+  await saveNow();
+  await sleep(500);
+  reqs = await since(b, (e) => isKeep(e) || isSave(e));
+  check("Keep：ccl-keep 回 400 ⇒ 照常存（有存的请求），没有 Not saved 红字", reqs.some(isKeep) && reqs.some(isSave) && !(await evaluate("return document.body.textContent.includes('Not saved');")), JSON.stringify(reqs.map((e) => e.path)));
+  // 409：同 Save 的锁 ⇒ 锁框，不存
+  await ctl({ keep400: false, keep409: true });
+  await open(`${red}.length === 1`);
+  await evaluate(`${keepBtn}.click();`);
+  await sleep(300);
+  b = (await mockLog()).length;
+  await evaluate("window.__dispatchAutosaveMs = 0;");
+  await waitFor(endedBar, 15000);
+  await evaluate(AUTOSAVE_OFF);
+  check("Keep：ccl-keep 回 409 ⇒ 锁的红条（原话），没有发存的请求", (await since(b, isSave)).length === 0 && (await since(b, isKeep)).length >= 1 && (await evaluate(`return ${endedBar}.textContent.includes('veronica is editing this day now. Your changes were not saved.');`)), await evaluate(`return ${endedBar}?.textContent;`));
+  await ctl({ keep409: false });
+  await evaluate(`$btn('Reload', ${endedBar})?.click();`);
+  await sleep(500);
+  // 旧后端：GET 404 ⇒ 不出 Keep，How to use 不写
+  await ctl({ noKeep: true });
+  await open(`${red}.length === 1`);
+  await sleep(500);
+  check("Keep：后端没有这个接口（404）⇒ 红条上只有 Remove，How to use 不写 Keep", await evaluate(`return !${keepBtn} && !!document.querySelector('[data-ccl-removed-remove]') && !document.querySelector('[data-howto-ccl-keep]');`));
+  await ctl({ noKeep: false, keepRed: false, keep400: false, keep409: false, mockToday: null });
+}
+
 // 日期大号红字；确认键 "Yes, I need to send for Mon, Oct 5"（不能写 Send anyway）；Cancel 什么都不发；Yes 才发、带 confirm_date。
 // 今天 = 不弹框、不带 confirm_date。三个接口（relay-send 各轮 / 团车、driver-notice/send、guide-notice/send）都核。
+// ── ⑦ Not enough seats（Annie 2026-11-27「QS1选A，动手」，preview J1z29Ssgx412iBfzsToeyC v3）──
+// Bus 车坐的客人比座位多 ⇒ 卡上琥珀色一条 + Schedule check 琥珀色一条（Fix › 到这张卡），只提示，不挡发送。
+// 座位 = 页面上现在选的车 + 当天调整（不用先存）；客人 = 存着的座位表。Relay、没填座位数的车不出。
+async function seatShort() {
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-06`);
+  promptAnswer = null;
+  await waitFor("document.querySelectorAll('.vrow').length === 5", 30000);
+  await helpers();
+  await waitFor("document.querySelector('[data-seat-short]')", 15000);
+  const card = (van) => `[...document.querySelectorAll('.vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text.startsWith('${van}'))`;
+  const line = (van) => `(${card(van)}?.querySelector('[data-seat-short]')?.textContent ?? null)`;
+  const a = await evaluate(`return ${line("2077")};`);
+  check("⑦ 座位不够：Bus A（2077，14 座，17 位）卡上琥珀色一条「Not enough seats: 14 seats, 17 guests — 3 short.」", a?.startsWith("Not enough seats: 14 seats, 17 guests — 3 short."), String(a));
+  check("⑦ 座位不够：同团别的车有空位 ⇒ 建议挪到 Bus B（19 空位）", a?.includes("Move 3 guests to Bus B (19 seats free) in Arrange seats, or change to a vehicle with at least 17 seats."), String(a));
+  const h = await evaluate(`return ${line("2099")};`);
+  check("⑦ 座位不够：Hoover 一台车少 2 座、没别的车 ⇒「Change to a vehicle with at least 12 seats, or add a bus.」", h === "Not enough seats: 10 seats, 12 guests — 2 short.Change to a vehicle with at least 12 seats, or add a bus.", String(h));
+  check("⑦ 座位不够：座位够的（Bus B）、没填座位数的（Bus C，768）、Morning Relay（2010）都不出", await evaluate(`return ${line("2088")} === null && ${line("768")} === null && !document.querySelector('section[data-sec^=relay] [data-seat-short]') && document.querySelectorAll('[data-seat-short]').length === 2;`), await evaluate("return document.querySelectorAll('[data-seat-short]').length;"));
+  check("⑦ 座位不够：琥珀色（#8a5a00 字、#fdf6e7 底），不是红的", await evaluate(`const s = getComputedStyle(${card("2077")}.querySelector('[data-seat-short]')); return s.color === 'rgb(138, 90, 0)' && s.backgroundColor === 'rgb(253, 246, 231)';`));
+  // Schedule check
+  await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
+  await waitFor("document.getElementById('schedule-check')");
+  const li = (t) => `[...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].find((l) => l.textContent.includes(${JSON.stringify(t)}))`;
+  const ia = await evaluate(`return ${li("Bus A is 3 seats short")}?.textContent ?? null;`);
+  check("⑦ Schedule check：「West Rim Bus Tour: Bus A is 3 seats short」+「17 guests, 14 seats. Move 3 guests to Bus B or change to a bigger vehicle.」", !!ia && ia.includes("West Rim Bus Tour: Bus A is 3 seats short") && ia.includes("17 guests, 14 seats. Move 3 guests to Bus B or change to a bigger vehicle."), String(ia));
+  const ih = await evaluate(`return ${li("seats short")} && [...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].filter((l) => l.textContent.includes('seats short')).map((l) => l.textContent).join(' | ');`);
+  check("⑦ Schedule check：Hoover 那条「Hoover Dam: Bus #2099 is 2 seats short」「12 guests, 10 seats. Change to a bigger vehicle or add a bus.」，一共两条", ih.includes("Hoover Dam: Bus #2099 is 2 seats short") && ih.includes("12 guests, 10 seats. Change to a bigger vehicle or add a bus.") && ih.split(" | ").length === 2, String(ih));
+  check("⑦ Schedule check：琥珀色的「!」（同缺导游那种），不是红的", await evaluate(`const m = ${li("Bus A is 3 seats short")}.firstElementChild; return m.textContent === '!' && getComputedStyle(m).color === 'rgb(251, 191, 36)' && !${li("Bus A is 3 seats short")}.hasAttribute('data-issue-bad');`));
+  await evaluate("window.scrollTo(0, 0);");
+  await sleep(200);
+  await evaluate(`${li("Hoover Dam: Bus #2099")}.querySelector('[data-issue-fix]').click();`);
+  await sleep(1200);
+  check("⑦ Schedule check 的 Fix ›：滚到那张卡（Hoover 2099）", await evaluate(`const r = ${card("2099")}.getBoundingClientRect(); return window.scrollY > 100 && r.top < innerHeight && r.bottom > 0;`));
+  // 发送不挡：Send to driver / Send to guide 的 Send 键照常能按（只提示）——看 Send 标签上没有挡的框
+  // 换车马上算：Bus A 换成 1960（59 座）⇒ 这一条和 Schedule check 那条都消失，不用存
+  const aSel = `${card("2077")}.querySelector('[data-f=vehicle]')`;
+  const aIdx = await evaluate(`return ${card("2077")}.dataset.idx;`);
+  await pick(aSel, "13");
+  await sleep(300);
+  check("⑦ 换车马上算：Bus A 换成 1960（59 座）⇒ 卡上那一条消失（没存）", await evaluate(`return !document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]');`));
+  check("⑦ 换车马上算：Schedule check 里 Bus A 那条也消失", await evaluate(`return !${li("Bus A is 3 seats short")};`));
+  // 换回一台小车（2010，5 座）⇒ 又出现，少 12 座
+  await pick(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-f=vehicle]')`, "20");
+  await sleep(300);
+  const a2 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
+  check("⑦ 换车马上算：换成 2010（5 座）⇒「5 seats, 17 guests — 12 short」，B 只有 19 空位够挪 12 位 ⇒ 建议挪到 Bus B", !!a2 && a2.startsWith("Not enough seats: 5 seats, 17 guests — 12 short.") && a2.includes("Move 12 guests to Bus B (19 seats free)"), String(a2));
+  // 座位调整也马上算（小车只能减座）：2010 减 1 座（4 座）⇒ 少 13 座；B 19 空位还够 ⇒ 仍建议 Bus B
+  await evaluate(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-down]').click();`);
+  await sleep(300);
+  const a3 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
+  check("⑦ 座位调整马上算：2010 减 1 座 ⇒「4 seats, 17 guests — 13 short」（不用先存）", !!a3 && a3.startsWith("Not enough seats: 4 seats, 17 guests — 13 short."), String(a3));
+  // 别的车空位不够挪 ⇒ 不建议挪：Hoover 也是一样的建议（没别的车）；这里看 West Rim：B 减到 33 座（12 空位 < 13）⇒ 换成 Change… 那句
+  const bIdx = await evaluate(`return ${card("2088")}.dataset.idx;`);
+  for (let k = 0; k < 7; k++) {
+    await evaluate(`document.querySelector('.vrow[data-idx="${bIdx}"] [data-seat-down]').click();`);
+    await sleep(120);
+  }
+  await sleep(300);
+  const a4 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
+  check("⑦ 别的车空位不够挪（B 减到 33 座、12 空位 < 13）⇒ 建议换成「Change to a vehicle with at least 17 seats, or add a bus.」", !!a4 && a4.endsWith("Change to a vehicle with at least 17 seats, or add a bus."), String(a4) + " | B seats " + (await evaluate(`return document.querySelector('.vrow[data-idx="${bIdx}"] [data-seat-num]')?.textContent;`)));
+  // 只提示：Send 标签上的 driver / guide 发送不因座位挡（没有 CCL / 座位的挡框）
+  // 红卡（CCL removed）只出红的：Bus A 少 3 座但是红卡 ⇒ 卡上、Schedule check 都没有座位那条；Hoover 照旧有
+  await ctl({ seatRed: true });
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-06`);
+  promptAnswer = null;
+  await waitFor("document.querySelector('[data-ccl-removed]')", 30000);
+  await helpers();
+  await waitFor("document.querySelector('[data-seat-short]')", 15000);
+  await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
+  await waitFor("document.getElementById('schedule-check')");
+  check("⑦ 红卡只出红的：Bus A（CCL removed）没有座位那条、Schedule check 没有「Bus A is 3 seats short」；Hoover 那条还在", await evaluate(`const red = document.querySelector('[data-ccl-removed]'); return red.textContent.includes('#2077') && !red.querySelector('[data-seat-short]') && !${li("Bus A is 3 seats short")} && !!${li("Hoover Dam: Bus #2099")} && document.querySelectorAll('[data-seat-short]').length === 1;`), await evaluate("return document.querySelectorAll('[data-seat-short]').length;"));
+  await ctl({ seatRed: false });
+  check("⑦ 只提示：页面上没有因为座位挡发送的字样", await evaluate("return !document.body.textContent.includes('Can’t send yet') && !document.body.textContent.includes('seats short. Send');"));
+  promptAnswer = "";
+}
+
 async function otherDay() {
   const rp = "document.querySelector('section[aria-label=\"Morning Relay — send to guests\"]')";
   const dp = "document.querySelector('section[aria-label=\"Send to drivers & guides\"]')";

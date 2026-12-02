@@ -26,6 +26,7 @@ export function FarmOutBlock({
   onChange,
   onRemove,
   save,
+  letterNote,
 }: {
   row: DispatchRow;
   partners: Loaded<FarmOutPartner[]>;
@@ -36,6 +37,8 @@ export function FarmOutBlock({
   onRemove: () => void;
   /** 这台车所在单元的保存状态：Edit 旁边的 Save（Annie 2026-10-29）。 */
   save?: UnitSaveState;
+  /** G388：它的字母跟我们的车撞了（不算台数，存的时候后端换一个空字母）。 */
+  letterNote?: string;
 }) {
   const list = partners.state === "ready" ? partners.data : [];
   const active = list.filter((p) => p.is_active || p.id === row.partner_id);
@@ -104,6 +107,14 @@ export function FarmOutBlock({
             {save ? <RowSave s={save} /> : null}
           </div>
         </div>
+        {letterNote ? (
+          <p
+            data-letter-note
+            className="m-0 pt-2 text-[12px] leading-[1.45] text-[#475569]"
+          >
+            {letterNote}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2.5 pt-[9px] text-[13px]">
           <label
             htmlFor={`fo-partner-${row.bus_label ?? "x"}`}

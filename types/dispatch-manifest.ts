@@ -74,8 +74,10 @@ export interface ManifestGuest {
   ticket: string;
   /** 去掉三明治后的 Special Requirements；notes_check 时是 Rezdy 原文。 */
   notes: string;
-  /** 三明治读不出来：notes 是原文，要人工核对。 */
+  /** 三明治读不出来：notes 是原文，要人工核对。G333 起「不带餐却写了三明治」也是 true（原因在 lunch_note）。 */
   notes_check: boolean;
+  /** G333：这一单不带餐（不含餐的团、shuttle 节、No Lunch 票）却写了三明治 ⇒ 原因一句（英文）；别的情况 null / 没有。 */
+  lunch_note?: string | null;
   /**
    * Special Requirements 可编辑（Annie 2026-10-18）：`notes` 是「有效值」（staff 改过就是改后的）；
    * `notes_edited` = staff 改过（含删空）；`rezdy_notes` = Rezdy 原文（Reset 用）。
@@ -217,6 +219,8 @@ export interface ManifestLunch {
   title?: string;
   /** G199：店名。 */
   restaurant?: string;
+  /** 整团午餐单 M3（Annie 2026-11-25「同意推荐。动手」）：店的 Phone（E.164，空 = ''）。只在没分车那张的屏幕上显示；旧后端没有。 */
+  phone?: string;
   /** title 后端已拼好，例「LOWER 1P - 12 PAX」，照原文显示。 */
   /** color：这一节标题的颜色（后端照纸本午餐单取色，没有 ⇒ 同 Bus Manifest 节色）；没带（旧后端）⇒ 前端按节名找。 */
   sections: {
@@ -241,6 +245,8 @@ export interface ManifestLunchMismatch {
   lunch_text: string;
   bus_label: string;
   tour: string;
+  /** G333：不带餐却写了三明治 ⇒ 原因一句（英文）；其他餐不符 ⇒ null / 没有。 */
+  reason?: string | null;
 }
 
 /** Lankun 版合计一排下面的餐厅块（定 19 / Q30）：店名、Contact 两行、这台车的 B / T / V 合计。 */
@@ -340,6 +346,17 @@ export interface ManifestBlock {
   text_size?: ManifestTextSize;
   /** G197：最近 5 条改动（新的在前）。 */
   text_size_history?: ManifestTextSizeChange[];
+  /**
+   * 打印自动适配（Annie 12-01「要，今天一起做完」，preview T7CHqsFu8ehaWHUS1bNjah v4 / 前端表 F3–F7）：后端给这台车打印 / Excel
+   * 算好的客人字号（pt，步长 0.5）和页数。自己的车才有，Farm out 卡没有；没带 = 后端还没上线（照旧，不出 Auto fit 那一行）。
+   */
+  auto_fit?: ManifestAutoFit | null;
+}
+
+export interface ManifestAutoFit {
+  guest_pt: number;
+  pages: number;
+  one_page: boolean;
 }
 
 export interface ManifestView {
@@ -361,6 +378,8 @@ export interface ManifestView {
     /**
      * 置顶 113（Annie「113全选A，动手」）：这个团 Bus Manifest 藏起来的列键（[] = 都显示），按团存、对所有人一样；
      * 能藏的列在 bus_column_options（今晚只有 lunch）。没带 = 后端没上线，不出 Columns。
+     * G275（后端 87）：键扩成 order_number / first_name / phone / ticket / notes / assist / boarding / lunch；
+     * 打印 / Excel 后端去列，屏幕前端照这份自己去。11-30 起全部列都能藏（加 pickup_time / pickup_location / last_name / pax，后端 7e）。
      */
     bus_hidden_columns?: string[];
     /** 这个团的午餐店（不受藏列影响，后端 3e test_bus_hidden_columns 钉住）：null = 没排午餐店。 */
@@ -397,6 +416,11 @@ export interface ManifestView {
     sections: ManifestSection[];
     totals: ManifestTotals;
     empty_notes: boolean;
+    /**
+     * 整团午餐单 M1（Annie 2026-11-25「同意推荐。动手」）：还没分车的人的午餐单，形状同每车的 lunch。
+     * 一台车都没排时就是整团完整那张。旧后端没有 / 团没设午餐店 ⇒ 不出。
+     */
+    lunch?: ManifestLunch | null;
   };
   totals: ManifestTotals;
   affiliate?: ManifestAffiliate;

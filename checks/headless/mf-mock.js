@@ -25,6 +25,8 @@ const state = {
   version: "general",
 };
 // 三版式的客人字段：CHD3 点了 1 B 2 V、只有 2 人 ⇒ 餐不符；CHD2 读不出 ⇒「-」、不符；CHD9（shuttle）不带餐。
+// G275 后端契约：能藏的列（顺序、名字照契约）。11-30 Annie「把全部列都设为可选隐藏项」⇒ 后端 8b 12 键（12-01 58 转：顺序如下，pax 的名字 "Pax"）；不认得的键 PUT 400。
+const BUS_COLUMN_OPTIONS = [{ key: "order_number", label: "Order Number" }, { key: "pickup_time", label: "Pick-up Time" }, { key: "pickup_location", label: "Pick-up Location" }, { key: "last_name", label: "Last Name" }, { key: "first_name", label: "First Name" }, { key: "phone", label: "Customer Phone" }, { key: "pax", label: "Pax" }, { key: "ticket", label: "Quantities" }, { key: "notes", label: "Special Requirements" }, { key: "assist", label: "ASSIST" }, { key: "boarding", label: "✓" }, { key: "lunch", label: "Lunch" }];
 const BMV = {
   CHD1: { hotel_short: "Excalibur", lunch_slots: ["", "2 T", ""], lunch_mismatch: false },
   CHD2: { hotel_short: "Excalibur", lunch_slots: null, lunch_mismatch: true },
@@ -42,7 +44,7 @@ const bmvGuest = (g0) => {
   const g = ctl.bmv ? { ...g0, pickup_time_short: g0.pickup_time.replace(/\s*[AP]M$/i, ""), ...(BMV[g0.order_number] || {}) } : g0;
   return ctl.g364 ? { ...g, ...g364Of(g.order_number) } : g;
 };
-const mismatchOrders = (gs, label) => ctl.bmvClean ? [] : gs.filter((g) => BMV[g.order_number]?.lunch_mismatch).map((g) => ({ order_number: g.order_number, guest: g.name, pax: g.pax, lunch_text: BMV[g.order_number].lunch_slots ? BMV[g.order_number].lunch_slots.filter(Boolean).join(" ") : "-", bus_label: label, tour: "Antelope Canyon" }));
+const mismatchOrders = (gs, label) => ctl.bmvClean ? [] : gs.filter((g) => BMV[g.order_number]?.lunch_mismatch).map((g) => ({ order_number: g.order_number, guest: g.name, pax: g.pax, lunch_text: BMV[g.order_number].lunch_slots ? BMV[g.order_number].lunch_slots.filter(Boolean).join(" ") : "-", bus_label: label, tour: "Antelope Canyon", ...(g.lunch_note ? { reason: g.lunch_note } : {}) }));
 // 二期（Special Requirements 可编辑）：后端上线后客人才带 notes_edited / rezdy_notes。
 const pub = (g0) => { const g = bmvGuest(g0); return ctl.notesEdit && g._rezdy !== undefined ? { ...g, notes_edited: !!g._edited, rezdy_notes: g._rezdy } : ctl.notesEdit ? { ...g, notes_edited: false, rezdy_notes: g.notes } : g; };
 // canyon: true ⇒ Antelope 三个 canyon（置顶 41 Canyon order）：tour 带 canyon_sections / canyon_pages，两台车按存好的顺序排节；
@@ -113,6 +115,8 @@ function view0() {
       : [{ key: "seats", label: "TOTAL # OF PAX", value: 56, custom: false }, { key: "seats_left", label: "AVAILABLE SEATS LEFT", value: null, custom: false }, { key: "extra", label: "Heli SEATS LEFT", value: 4, custom: true }, { key: "inbound", label: "INBOUND", value: 0, custom: false }, { key: "seats_used", label: "SEATS USED", value: 6, custom: false }, { key: "no_lunch", label: "No Lunch (including shuttle)", value: 2, custom: false }], empty_notes: false,
     ...(ctl.g198 ? { lunch: label === "A" ? { sections: [{ title: "LOWER ANTELOPE 1:00P - 4 PAX", rows: [{ name: "ZZ Test1", pax: 2, turkey: 2, veggie: 0, beef: 0, defaulted: true, ...(ctl.lunchNotes ? { notes: "", notes_check: false } : {}) }, { name: "ZZ Test3", pax: 2, turkey: 1, veggie: 1, beef: 0, defaulted: false, ...(ctl.lunchNotes ? { notes: "NO FETA", notes_check: false } : {}) }, ...(ctl.lunchNotes ? [{ name: "ZZ Test5", pax: 1, turkey: 0, veggie: 0, beef: 0, defaulted: false, notes: "2 turkey?? 1 veg", notes_check: true }] : [])] }], totals: { pax: 4, turkey: 3, veggie: 1, beef: 0 }, note: "(TEXT) POC: ZZ TEST 555-0100\nCALL no later than 7pm, night before  555-0101", title: "NPE Lunch Box - ZZ Test Bee's", restaurant: "ZZ Test Bee's" } : null } : {}),
     ...(ctl.textSize ? { text_size: state.textSize[label], text_size_history: state.textHistory } : {}),
+    // 打印自动适配（62 契约草案）：ctl.autoFit ⇒ A 车一页 22.5pt、B 车 14pt 两页（放不下）。
+    ...(ctl.autoFit ? { auto_fit: label === "A" ? { guest_pt: 22.5, pages: 1, one_page: true } : { guest_pt: 14, pages: 2, one_page: false } } : {}),
     ...(ctl.g364 ? { guest_lunch_differs_orders: differsOrders(gs, label) } : {}),
     ...(ctl.bmv ? { lunch_mismatch_orders: mismatchOrders(gs, label),
       restaurant: state.version === "lankun" ? { name: "ZZ Test Bee's", title: "NPE Lunch Box - ZZ Test Bee's", footer_lines: ["(TEXT) POC: ZZ TEST 555-0100", "CALL no later than 7pm, night before"], totals: { beef: 1, turkey: 2, veggie: 2, total: 5 } } : null } : {}) });
@@ -122,14 +126,16 @@ function view0() {
       ...(ctl.g198 ? { confirm_box: false } : ctl.g198Plain ? { confirm_box: true } : {}),
       ...(ctl.bmv ? { manifest_version: state.version, lunch_column: true } : {}),
       // 置顶 113（后端 3e 建议形状）：ctl.busCols = 新后端；ctl.noVendor = 这个团没排午餐店（Lunch 列本来就没有）。
-      ...(ctl.busCols ? { bus_hidden_columns: state.hiddenCols, bus_column_options: [{ key: "lunch", label: "Lunch" }], lunch_restaurant: ctl.noVendor ? null : { name: "ZZ Test Bee's", footer: "(TEXT) POC: ZZ TEST 555-0100" }, lunch_column: !ctl.noVendor && !state.hiddenCols.includes("lunch") } : {}) },
+      ...(ctl.busCols ? { bus_hidden_columns: state.hiddenCols, bus_column_options: BUS_COLUMN_OPTIONS, lunch_restaurant: ctl.noVendor ? null : { name: "ZZ Test Bee's", footer: "(TEXT) POC: ZZ TEST 555-0100" }, lunch_column: !ctl.noVendor && !state.hiddenCols.includes("lunch") } : {}) },
     shuttle_colors: { outbound: "#f8c9a0", inbound: "#b9d3f0" },
     extra_row_color: "#f8cbad",
     manifest: { id: 12, file_name: "ant.csv", uploaded_at: "2026-10-04T21:14:02+00:00", uploaded_by: "Annie" },
     mode: "lettered", bus_labels: ["A", "B"],
     // g198：A 车多一节没开格的 UPPER（有 Tour time 也不写进标题，heading 照旧），测「没开格的节照旧」。
     blocks: [block(41, "A", onA, ctl.g198 ? [{ key: "UPPER ANTELOPE", kind: "tour", title: "UPPER ANTELOPE", heading: "UPPER ANTELOPE {0}", name: "", pax: 0, color: "#f3dcb4", guests: [], show_cfm: false, cfm_no: null, tour_time: "12:40P", checkin_time: "12:10P" }, shuttle] : [shuttle]), block(42, "B", onB)],
-    unplaced: { sections: un.length ? [sec(un, false)] : [], totals: { pax: un.reduce((a, g) => a + g.pax, 0), guests: un.length, boarded: 0, no_show: 0 }, empty_notes: false },
+    unplaced: { sections: un.length ? [sec(un, false)] : [], totals: { pax: un.reduce((a, g) => a + g.pax, 0), guests: un.length, boarded: 0, no_show: 0 }, empty_notes: false,
+      // 整团午餐单（Annie 2026-11-25「同意推荐。动手」）：ctl.unplacedLunch = 后端给没分车的人也算 lunch（形状同每车）+ 店的 phone；"nophone" = 店没填电话。
+      ...(ctl.unplacedLunch && un.length ? { lunch: { sections: [{ title: "LOWER ANTELOPE 1:00P - 3 PAX", rows: [{ name: "ZZ Test2", pax: 3, turkey: 3, veggie: 0, beef: 0, defaulted: true, notes: "1 Turkey ??", notes_check: true }] }], totals: { pax: 3, turkey: 3, veggie: 0, beef: 0 }, note: "(TEXT) POC: ZZ TEST 555-0100", title: "NPE Lunch Box - ZZ Test Bee's", restaurant: "ZZ Test Bee's", phone: ctl.unplacedLunch === "nophone" ? "" : "+19285550110" } } : {}) },
     totals: ctl.affiliate ? { pax: 14, guests: 6, boarded: 2, no_show: 0, pax_ours: 8, pax_farm_out: 6 } : { pax: 8, guests: 4, boarded: 2, no_show: 0 },
     ...(ctl.affiliate ? { affiliate: { sections: [{ key: "LOWER KEN'S 1:00PM", kind: "tour", title: "LOWER KEN'S 1:00PM", heading: "LOWER KEN'S 1:00PM {6}", pax: 6, color: "#bfe3b0",
       guests: [guest(71, "CHD71", { pax: 2, first_name: "Fran", last_name: "Affil", pickup_time: "7:30 AM", pickup_location: "Paris Las Vegas", bus_label: null }), guest(72, "CHD72", { pax: 4, first_name: "Gale", last_name: "Affil", pickup_time: "7:50 AM", pickup_location: "Venetian", bus_label: null })] }],
@@ -155,7 +161,7 @@ http.createServer(async (req, res) => {
   const p = url.pathname;
   const q = Object.fromEntries(url.searchParams);
   if (p === "/__log") return send(res, 200, log);
-  if (p === "/__ctl") { const b = JSON.parse(await readRaw(req)); if (b.layoutReset) { layoutMock.reset(); relayStore.tour_colors = {}; delete b.layoutReset; } if (b.version) { state.version = b.version; delete b.version; } if (b.hiddenCols) { state.hiddenCols = b.hiddenCols; delete b.hiddenCols; }    if ("staffBoard" in b) { const g = state.guests.find((x) => x.order_number === "CHD3"); if (b.staffBoard) Object.assign(g, { boarding: "no_show", boarding_mark: { value: "no_show", label: "", by: "Lizzie", role: "staff", vehicle: null, at: "2026-10-05T09:15:00-07:00" }, boarding_staff_changed: true, boarding_original: { value: "boarded", label: "", by: "Ana", role: "guide", vehicle: "Bus A (2041)", at: "2026-10-05T07:02:00-07:00" } }); else { g.boarding = "boarded"; delete g.boarding_mark; delete g.boarding_staff_changed; delete g.boarding_original; } delete b.staffBoard; }
+  if (p === "/__ctl") { const b = JSON.parse(await readRaw(req)); if (b.layoutReset) { layoutMock.reset(); relayStore.tour_colors = {}; delete b.layoutReset; } if (b.version) { state.version = b.version; delete b.version; } if (b.hiddenCols) { state.hiddenCols = b.hiddenCols; delete b.hiddenCols; }    if ("g333Note" in b) { const g = state.guests.find((x) => x.order_number === "CHD2"); if (b.g333Note) g.lunch_note = b.g333Note; else delete g.lunch_note; delete b.g333Note; }    if ("staffBoard" in b) { const g = state.guests.find((x) => x.order_number === "CHD3"); if (b.staffBoard) Object.assign(g, { boarding: "no_show", boarding_mark: { value: "no_show", label: "", by: "Lizzie", role: "staff", vehicle: null, at: "2026-10-05T09:15:00-07:00" }, boarding_staff_changed: true, boarding_original: { value: "boarded", label: "", by: "Ana", role: "guide", vehicle: "Bus A (2041)", at: "2026-10-05T07:02:00-07:00" } }); else { g.boarding = "boarded"; delete g.boarding_mark; delete g.boarding_staff_changed; delete g.boarding_original; } delete b.staffBoard; }
  Object.assign(ctl, b); return send(res, 200, ctl); }
   if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("LOGIN"); }
   const entry = { method: req.method, path: p, q };
@@ -309,7 +315,7 @@ http.createServer(async (req, res) => {
     const b = JSON.parse(await readRaw(req)); entry.body = b; entry.method = req.method;
     if (ctl.partner) return send(res, 403, { detail: "Partners can only view." });
     if (ctl.colsFail) return send(res, 400, { detail: ctl.colsFail });
-    const bad = (b.hidden_columns || []).find((c) => c !== "lunch");
+    const bad = (b.hidden_columns || []).find((c) => !BUS_COLUMN_OPTIONS.some((o) => o.key === c));
     if (bad) return send(res, 400, { detail: `${bad} is not a Bus Manifest column that can be hidden.` });
     state.hiddenCols = [...new Set(b.hidden_columns || [])].sort();
     return send(res, 200, { ok: true, hidden_columns: state.hiddenCols });

@@ -74,7 +74,7 @@ function inOrder(replies: QuickReply[], order: number[] | null): QuickReply[] {
 }
 
 /**
- * Content Studio › Team Messages › Driver Quick Replies（7c–e，Annie 2026-11-20「7c「A」7d「A」7e「A」| 动手」，
+ * Content Studio › Driver & Guide › Quick Replies（12-01 从 Team Messages 搬过来；7c–e，Annie 2026-11-20「7c「A」7d「A」7e「A」| 动手」，
  * preview https://claude.ai/artifact/Q5XYrpnniHcacr6pskveXP ）：原来 Settings › Driver Quick Replies 单独一页（G98）搬进来当一个标签，
  * 旧网址跳到这里（7c A）。接口不变（/api/driver-quick-replies，全部 require_admin）。
  * - 排序（7d A）：拖 ⠿（鼠标、手机手指、键盘 ↑↓ 都行）先暂存，行变淡黄，上面黄条「Order changed — not saved」+ 蓝色 Save order / Cancel；

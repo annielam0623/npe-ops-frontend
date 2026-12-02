@@ -63,7 +63,8 @@ function assignedCapacities(
 
 /**
  * 车不够就补开，返回新的整天的行；不用改就返回 null。
- * 要两台以上时每台都要有字母（客人按字母分车）：已有的车没字母就按顺序编上，新开的接着往下编。
+ * 我们自己的车（不含 Farm out）要两台以上时每台都要有字母（G388，Annie 2026-11-30「超过两台车--不含farm out，才需要必须选AB」，
+ * 后端 settle_bus_letters 同一条）：已有的车没字母就按顺序编上，新开的接着往下编；Farm out 车不编、不算台数。
  * CCL 关了的团不补；字母只有 bus_labels 那几个，最多开那么多台。
  */
 export function openWindows(
@@ -99,10 +100,12 @@ export function openWindows(
       if (l) used.add(l);
       return l;
     };
+    const own = mine.filter((r) => !r.farm_out).length + (want - mine.length);
     const lettered = new Map<DispatchRow, DispatchRow>();
-    if (want >= 2) {
+    if (own >= 2) {
       for (const r of mine)
-        if (!r.bus_label) lettered.set(r, { ...r, bus_label: nextLetter() });
+        if (!r.bus_label && !r.farm_out)
+          lettered.set(r, { ...r, bus_label: nextLetter() });
     }
     const added: DispatchRow[] = [];
     for (let i = mine.length; i < want; i++) {
@@ -110,7 +113,7 @@ export function openWindows(
         cloneRow({
           shift: META.bus_tour_shift,
           manifest_id: s.manifest_id,
-          bus_label: want >= 2 ? nextLetter() : null,
+          bus_label: own >= 2 ? nextLetter() : null,
           location_ids: defaultStops(META.bus_tour_shift, s.manifest_id),
         }),
       );

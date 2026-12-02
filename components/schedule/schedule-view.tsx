@@ -25,14 +25,12 @@ import {
 import {
   addScheduleEmployee,
   changesErrorOf,
-  deleteScheduleTimeOff,
   fetchScheduleEmployees,
   saveScheduleEmployeeOrder,
   fetchScheduleSettings,
   fetchScheduleWeek,
   publishScheduleWeek,
   saveScheduleWeekChanges,
-  setScheduleTimeOff,
   updateScheduleEmployee,
 } from "@/lib/schedule-api";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
@@ -112,6 +110,8 @@ import {
   type WeekDraft,
 } from "./week-draft";
 import { WeekGrid } from "./week-grid";
+import { MY_WEEKS_HOW_TO, MyWeeksView } from "./my-weeks-view";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { LeaveDialog } from "@/components/dispatch-manifest/page-save";
 
 type WeekState =
@@ -169,6 +169,22 @@ function weekRangeLabel(weekStart: string): string {
   return `${fmt(start)} – ${fmt(end)}, ${year}`;
 }
 
+/**
+ * G382 搬家（设计第 3 节，Annie 2026-11-25 答 Q1–Q12 / N1–N3；3d 派 6e）：排班 / 批假 / 规则 / 设置全部搬到
+ * Settings › Human Resource › Schedule 总览（53 做）。这页只剩所有人只读看已发布的周 + 页顶一行链接。
+ * true 时：编辑、发布、设置、Add employee 的权限在这页一律当没有；只有 Schedule 一个标签；草稿周对谁都显示「not published」。
+ * 必须跟总览同一次上线（中间不能两边都没有管理键）。
+ */
+const MANAGE_IN_OVERVIEW = true;
+
+/** 这页已经不能改（MANAGE_IN_OVERVIEW）：万一走到改假 / Auto-fill 存的地方，照这句挡下，不直接调改班 / 改假的接口。 */
+const EDIT_IN_OVERVIEW = "Edit the schedule in Human Resource › Schedule.";
+async function refuseAutoFillSave(): Promise<void> {
+  throw new Error(EDIT_IN_OVERVIEW);
+}
+/** 总览页（请假通知给批复人的链接也指向这里，后端 interface.md 第 3 节）。 */
+const OVERVIEW_HREF = "/settings/hr?tab=schedule";
+
 export function ScheduleView() {
   // 只看勾（Annie 2026-11-01「动手」）：除 Super Admin 外只照 /api/me/permissions；Publish anyway 后端仍按角色（admin / SA）。
   const tickPerms = usePermissions();
@@ -196,6 +212,16 @@ export function ScheduleView() {
   /** 拖员工行排的新顺序（在用的人 id，整份），还没存；null = 没动。和这一周的班不一样，换周也留着。 */
   const [orderDraft, setOrderDraft] = useState<number[] | null>(null);
   const [weekStart, setWeekStart] = useState(() => weekStartYmd(laToday()));
+  /**
+   * G398 ②（preview v2 第 3 节）：管理搬到总览后，Schedule 页签一次看四周（GET /api/schedule/my-weeks），不再翻周。
+   * 后端还没有这个接口（404）就照旧一周一周看。focusWeek = 打开时地址栏的 ?week=（通知链接），落在四周里就滚过去。
+   */
+  const [rolling, setRolling] = useState(MANAGE_IN_OVERVIEW);
+  const [focusWeek] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const w = new URLSearchParams(window.location.search).get("week");
+    return isYmd(w) ? weekStartYmd(w) : null;
+  });
   const [week, setWeek] = useState<WeekState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -384,6 +410,14 @@ export function ScheduleView() {
   useEffect(() => {
     if (tab === "leave" && leaveApprover === false && me && !me.is_superadmin)
       window.location.replace("/my-schedule");
+    // G382：批假搬到总览；旧的休假通知链接（/schedule?tab=leave）给批复人跳总览。
+    else if (
+      MANAGE_IN_OVERVIEW &&
+      tab === "leave" &&
+      me &&
+      (me.is_superadmin || leaveApprover === true)
+    )
+      window.location.replace(OVERVIEW_HREF);
   }, [tab, leaveApprover, me]);
 
   // 身份 + 设置 + 名单：和具体哪一周无关，只在打开页面 / 手动重试时加载一次。
@@ -437,7 +471,11 @@ export function ScheduleView() {
       if (!quiet) setWeek({ kind: "loading" });
       try {
         const data = await fetchScheduleWeek(weekStart, signal);
-        if (!signal?.aborted) setWeek({ kind: "ready", week: data });
+        if (signal?.aborted) return;
+        // G382：管理搬到总览后，这页对谁都只看已发布的周（同 staff 现在的样子）。
+        if (MANAGE_IN_OVERVIEW && data.status !== "published")
+          setWeek({ kind: "not_published" });
+        else setWeek({ kind: "ready", week: data });
       } catch (error) {
         if (signal?.aborted) return;
         if (isStatus(error, 401)) redirectToLogin();
@@ -476,22 +514,32 @@ export function ScheduleView() {
 
   const superAdmin = !!me.is_superadmin;
   // 改班、休假、编辑锁：schedule.edit（后端 schedule.py 的 _edit）。
-  const canEdit = byTick(tickPerms, "schedule.edit", {
+  const hasEditTick = byTick(tickPerms, "schedule.edit", {
     superAdmin,
   });
+  // G382：搬到总览后这页不改（MANAGE_IN_OVERVIEW）；有勾的人页顶看到链接。
+  const canEdit = !MANAGE_IN_OVERVIEW && hasEditTick;
   // Add employee：后端要 team.staff_add 和 schedule.edit 两个都有（schedule.py:122）。
   const canAddEmployee =
-    superAdmin ||
-    (tickPerms.can("team.staff_add") && tickPerms.can("schedule.edit"));
+    !MANAGE_IN_OVERVIEW &&
+    (superAdmin ||
+      (tickPerms.can("team.staff_add") && tickPerms.can("schedule.edit")));
   // 排班设置（Working hours、Default shift times）：Team 页的勾 settings.schedule（Annie 2026-11-02「需要加一个可以edit的权限让我来Admin里勾选」；
   // 后端 PUT work-window / shift-types 本来就按这一项查）。有 schedule.edit 没这个勾的排班人能打开、只读；只能看的员工没有这个键。
-  const canChangeSettings = byTick(tickPerms, "settings.schedule", {
-    superAdmin,
-  });
+  const canChangeSettings =
+    !MANAGE_IN_OVERVIEW &&
+    byTick(tickPerms, "settings.schedule", {
+      superAdmin,
+    });
   // Publish / Publish again：schedule.publish（schedule.py:331）。
-  const canPublishTick = byTick(tickPerms, "schedule.publish", {
-    superAdmin,
-  });
+  const canPublishTick =
+    !MANAGE_IN_OVERVIEW &&
+    byTick(tickPerms, "schedule.publish", {
+      superAdmin,
+    });
+  // 页顶「Manage the schedule in …」那一行给能在总览上做事的人（Q6 A：schedule.edit、批假的人、Super Admin）。
+  const showManageLink =
+    MANAGE_IN_OVERVIEW && (hasEditTick || superAdmin || leaveApprover === true);
   const activeEmployees = employees.filter((e) => e.is_active);
   // 当前登录的人在名单里对应谁：按名字对（后端 /api/me 没有邮箱），对上的那一行固定在最上面。
   const meName = me.display_name?.trim().toLowerCase();
@@ -570,26 +618,6 @@ export function ScheduleView() {
       return false;
     }
     return true;
-  }
-
-  /**
-   * 改排班的统一出口：后端的改动接口只返回那一个时段（gaps 要整周重算），所以每次做完都静默重新拉一次
-   * 这一周，页面和空档提示始终跟服务端一致；出错一样重拉，不维护本地乐观状态。
-   */
-  async function runSlotAction(action: () => Promise<unknown>) {
-    setActionError(null);
-    if (!(await guardEdit())) return;
-    try {
-      await action();
-      markEdited();
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        redirectToLogin();
-        return;
-      }
-      setActionError(describeError(error));
-    }
-    await loadWeek(undefined, true);
   }
 
   /**
@@ -672,24 +700,9 @@ export function ScheduleView() {
   async function savePendingLeave(): Promise<string | null> {
     const todo = Object.entries(pendingLeave).filter(([, d]) => d.length);
     if (!todo.length) return null;
-    try {
-      for (const [id, dates] of todo)
-        await setScheduleTimeOff({
-          employee_id: Number(id),
-          dates: [...dates].sort(),
-          kind: "pto",
-          note: null,
-        });
-      setPendingLeave({});
-      await loadWeek(undefined, true);
-      return null;
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        redirectToLogin();
-        return "Please sign in again.";
-      }
-      return `The shifts are saved, but the leave could not be saved: ${describeError(error)}`;
-    }
+    // G382：改排班搬到 HR 总览（MANAGE_IN_OVERVIEW），这页不再直接存假（后端要所有改假的接口都带编辑锁）。
+    setPendingLeave({});
+    return `The shifts are saved, but the leave was not: ${EDIT_IN_OVERVIEW}`;
   }
 
   /** 放弃全部没存的改动，回到已存的样子，放开锁。 */
@@ -768,27 +781,14 @@ export function ScheduleView() {
     const lock = await editLock.ensure();
     if (lock.kind === "busy")
       return `${lock.by ?? "Someone"} is editing this schedule. Please try again later.`;
-    try {
-      await setScheduleTimeOff({
-        employee_id: employeeId,
-        dates: input.dates,
-        kind: input.kind,
-        note: input.note,
-      });
-      markEdited();
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        redirectToLogin();
-        return null;
-      }
-      return describeError(error);
-    }
-    await loadWeek(undefined, true);
-    return null;
+    void employeeId;
+    void input;
+    return EDIT_IN_OVERVIEW;
   }
 
   function handleDeleteTimeOff(id: number) {
-    void runSlotAction(() => deleteScheduleTimeOff(id));
+    void id;
+    setActionError(EDIT_IN_OVERVIEW);
   }
 
   function handleDeleteSlot(slotId: number) {
@@ -1027,15 +1027,18 @@ export function ScheduleView() {
   }
   // Period 标签：开关 schedule_period（默认只 Super Admin）。
   const periodVisible = pageVisibility.visible("schedule_period");
-  const tabs = [
-    "schedule" as const,
-    // 置顶 119（Annie「3个问题都同意A，动手」）：Overview 只看和分析，排在 Schedule 和 Rules 之间。
-    "overview" as const,
-    ...(periodVisible ? (["period"] as const) : []),
-    ...(rules !== null ? (["rules"] as const) : []),
-    // G282 Leave 标签；My schedule 2A（Annie 2026-11-19）起只给批假的人，员工的请假在 My schedule。
-    ...(superAdmin || leaveApprover ? (["leave"] as const) : []),
-  ];
+  const tabs = MANAGE_IN_OVERVIEW
+    ? // G382：Overview 合进总览、Period（Share with staff）/ Rules / 批假都搬过去，这页只剩 Schedule。
+      (["schedule"] as const)
+    : [
+        "schedule" as const,
+        // 置顶 119（Annie「3个问题都同意A，动手」）：Overview 只看和分析，排在 Schedule 和 Rules 之间。
+        "overview" as const,
+        ...(periodVisible ? (["period"] as const) : []),
+        ...(rules !== null ? (["rules"] as const) : []),
+        // G282 Leave 标签；My schedule 2A（Annie 2026-11-19）起只给批假的人，员工的请假在 My schedule。
+        ...(superAdmin || leaveApprover ? (["leave"] as const) : []),
+      ];
 
   // 页签（127，Annie 2026-11-12）：选中的不用蓝底（蓝色只给提交键），白框 + 浅底 + 粗字；键 28px 跟 Relay list 页头一样。
   const tabBar =
@@ -1076,6 +1079,18 @@ export function ScheduleView() {
     <main data-phone-compact className="text-white/90">
       <CenteredPage className="flex flex-col gap-5 max-sm:gap-3">
         <h1 className="sr-only">Staff Schedule</h1>
+        {showManageLink ? (
+          // G382 设计第 3 节 / preview v2 第 3 节：主管打开这页也只是浏览，管理在总览。
+          <div
+            data-manage-link
+            className="rounded-[8px] border border-sky-400/35 bg-sky-400/[.08] px-2.5 py-[7px] text-[12.5px] text-sky-200"
+          >
+            Manage the schedule in{" "}
+            <PageLink href={OVERVIEW_HREF} className="font-bold text-white">
+              Settings › Human Resource › Schedule →
+            </PageLink>
+          </div>
+        ) : null}
 
         {/* Schedule 页签：页签放进 WeekNav 第二行；其他页签：页签一行，Visible to 在右边。 */}
         {!onScheduleTab && (tabBar || visControl) ? (
@@ -1169,13 +1184,14 @@ export function ScheduleView() {
           <>
             <WeekNav
               weekStart={weekStart}
+              rolling={rolling}
               onChange={(next) => void changeWeek(next)}
               canEdit={canEdit}
               myScheduleKey={
                 // My schedule 3A / 5A（Annie 2026-11-19）：第一排最右，白底醒目键；打开正在看的这一周。
                 pageVisibility.visible("schedule_confirm_page") ? (
                   <PageLink
-                    href={`/my-schedule?week=${weekStart}`}
+                    href={rolling ? "/my-schedule" : `/my-schedule?week=${weekStart}`}
                     data-my-schedule-key
                     className={MY_SCHEDULE_KEY}
                   >
@@ -1323,6 +1339,17 @@ export function ScheduleView() {
               </div>
             ) : null}
 
+            {rolling ? (
+              <MyWeeksView
+                employees={orderedEmployees}
+                meId={meEmployee?.id ?? null}
+                settings={settings}
+                confirmVisible={pageVisibility.visible("schedule_confirm_page")}
+                focusWeek={focusWeek}
+                onUnavailable={() => setRolling(false)}
+                onUnauthorized={redirectToLogin}
+              />
+            ) : (
             <WeekBody
               state={week}
               weekStart={weekStart}
@@ -1374,6 +1401,7 @@ export function ScheduleView() {
               // 有没存的改动：Send to confirm 灰着、写 Save first（置顶 12 方案 A）。
               sendBlocked={dirty}
             />
+            )}
 
             {/* 周三确认下周排班的回应（Annie 2026-10-19）：接口没上线 / 这一周没发过确认就整块不显示。 */}
             {canEdit &&
@@ -1477,6 +1505,10 @@ export function ScheduleView() {
                 </div>
               </section>
             ) : null}
+
+            {rolling ? (
+              <HowToUse dark title="How to use — Staff Schedule" items={[...MY_WEEKS_HOW_TO]} />
+            ) : null}
           </>
         )}
       </CenteredPage>
@@ -1488,6 +1520,7 @@ export function ScheduleView() {
           employees={employees}
           settings={settings}
           onClose={() => setAutoFilling(false)}
+          saveWeeks={refuseAutoFillSave}
           onDraftThisWeek={canEdit ? handleAutoFillThisWeek : undefined}
           onDone={(message) => {
             setAutoFilling(false);
@@ -1521,6 +1554,7 @@ export function ScheduleView() {
             ctx: { employees, shiftTypes: settings.shift_types },
           }}
           onClose={() => setPeriodAutoFilling(false)}
+          saveWeeks={refuseAutoFillSave}
           onDone={(message) => {
             setPeriodAutoFilling(false);
             setAutoFillBanner(message);
@@ -1908,6 +1942,7 @@ const HEAD_ICON =
 
 function WeekNav({
   weekStart,
+  rolling = false,
   onChange,
   canEdit,
   onAddEmployee,
@@ -1921,6 +1956,8 @@ function WeekNav({
   myScheduleKey,
 }: {
   weekStart: string;
+  /** G398：一次看四周 ⇒ 不出 ‹ 日期 › This week / Next week（preview v2 第 3 节「不再有 ‹ › 翻周」）。 */
+  rolling?: boolean;
   /** My schedule →（Annie 2026-11-19 3A）：第一排最右。 */
   myScheduleKey?: React.ReactNode;
   onChange: (weekStart: string) => void;
@@ -1948,6 +1985,8 @@ function WeekNav({
   return (
     <div data-schedule-head className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
+        {rolling ? null : (
+        <>
         <button
           type="button"
           aria-label="Previous week"
@@ -1981,6 +2020,8 @@ function WeekNav({
         >
           Next week
         </button>
+        </>
+        )}
         {myScheduleKey ? (
           <span className="ml-auto">{myScheduleKey}</span>
         ) : null}

@@ -1234,6 +1234,134 @@ async function fill(page, label, value) {
     await ctl("reset=1");
   }
 
+  // ── G397 多重身份（Annie 2026-11-30「1.2动手」，preview v1；后端 7e 契约 team-field-roles-2026-11-30.md；mock g397=1）──
+  {
+    const HR_SEL = "[data-also-dialog] button[data-select-menu]";
+    const tags = (who) => page.evaluate((who) => {
+      const tr = [...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(who));
+      return tr ? [...tr.querySelectorAll("[data-field-tag]")].map((x) => x.innerText.trim()) : null;
+    }, who);
+    const hasLink = (who) => page.evaluate((who) => !![...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(who))?.querySelector("[data-also-link]"), who);
+    const openAlso = async (who) => {
+      await page.evaluate((who) => [...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(who)).querySelector("[data-also-link]").click(), who);
+      await page.waitForSelector("[data-also-dialog]", { timeout: 8000 });
+      await page.waitForFunction(() => !document.querySelector("[data-also-dialog]").innerText.includes("Loading HR records"), { timeout: 8000 });
+    };
+    const boxes = () => page.evaluate(() => [...document.querySelectorAll("[data-also-tick]")].map((b) => ({ k: b.dataset.alsoTick, on: b.checked, dis: b.disabled })));
+    const putBodies = async () => (await ctl("log=1")).filter((l) => l.startsWith("PUT ") && l.includes("/field-roles"));
+
+    // 旧后端（没 field_roles）：没有小标、没有链接
+    await ctl("reset=1&g212=1");
+    await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+    await waitText(page, "Grace Liu", 60000);
+    check("G397 old backend: no + tags, no Also works as… link", (await page.$$("[data-field-tag], [data-also-link]")).length === 0);
+
+    await ctl("reset=1&g212=1&g397=1");
+    await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+    await waitText(page, "David H", 60000);
+    check("G397 list: Grace (admin, HR guide) shows + Guide tag", JSON.stringify(await tags("@grace")) === '["+ Guide"]', JSON.stringify(await tags("@grace")));
+    check("G397 list: David H (admin, no HR link) has link, no tags", (await hasLink("@David_H")) && (await tags("@David_H")).length === 0);
+    check("G397 list: Super Admin row (self) also has the link (not tied to can_edit)", await hasLink("@annie"));
+    check("G397 list: driver account / pending invites: no link, no tags",
+      !(await hasLink("@zz.driver")) && (await tags("@zz.driver")).length === 0 &&
+        (await page.evaluate(() => [...document.querySelectorAll("tbody tr")].filter((r) => r.innerText.includes("Pending registration")).every((r) => !r.querySelector("[data-also-link], [data-field-tag]")))));
+    check("G397 How to use (SA) has the Also works as paragraph (English, preview text)", await page.evaluate(() => (document.querySelector("[data-howto-also]")?.textContent || "").replace(/\s+/g, " ").includes("Also works as: some office staff also drive or guide. Click Also works as… under their role, pick their HR record, tick Driver and/or Guide, then click Save.")));
+
+    // David H：没连档案 ⇒ 勾灰 + 提示；下拉 = 没连账号的 + 已连他的（不含连着别人的）
+    await openAlso("@David_H");
+    let dt = await dialogText(page);
+    check("G397 dialog: title + office role line", dt.includes("Also works as — David H") && dt.includes("Admin · keeps this office role"), dt);
+    check("G397 dialog: no HR record ⇒ ticks disabled + 'Pick their HR record first.'", (await boxes()).every((b) => b.dis && !b.on) && dt.includes("Pick their HR record first."));
+    const opts = await page.evaluate((s) => document.querySelector(s).options.map((o) => o.label), HR_SEL);
+    check("G397 dialog: HR options = Choose… + unlinked records only", JSON.stringify(opts) === JSON.stringify(["Choose an HR record…", "David H — Driver + Guide", "Spare Person"]), JSON.stringify(opts));
+    check("G397 dialog: Save disabled until something changes", await page.$eval("[data-also-save]", (b) => b.disabled));
+    await pickSel(page, HR_SEL, "54");
+    await sleep(200);
+    check("G397 dialog: after picking a record the ticks are enabled", (await boxes()).every((b) => !b.dis));
+    await page.click('[data-also-tick="driver"]');
+    // 关框有改动 ⇒ 先问
+    await page.click("[data-also-dialog] button[aria-label='Close']");
+    await page.waitForSelector("[data-also-ask]", { timeout: 4000 }).catch(() => {});
+    check("G397 dialog: close with changes ⇒ 'Discard your changes?' (no PUT yet)", ((await page.$eval("[data-also-ask]", (x) => x.innerText).catch(() => "")) || "").includes("Discard your changes?") && (await putBodies()).length === 0);
+    await click(page, "Keep editing", "dialog");
+    await click(page, "Save", "dialog");
+    await page.waitForSelector("[data-also-saved]", { timeout: 8000 }).catch(() => {});
+    const savedColor = await page.$eval("[data-also-saved]", (x) => getComputedStyle(x).color).catch(() => "");
+    const pb = await putBodies();
+    check("G397 save: PUT /api/team/members/77/field-roles {hr_profile_id:54, driver:true, guide:false}", pb.length === 1 && pb[0] === 'PUT /api/team/members/77/field-roles {"hr_profile_id":54,"driver":true,"guide":false}', JSON.stringify(pb));
+    check("G397 save: green Saved, dialog stays open", savedColor === "rgb(21, 128, 61)" && !!(await page.$("[data-also-dialog]")), savedColor);
+    check("G397 save: row tag updates to + Driver without reload", JSON.stringify(await tags("@David_H")) === '["+ Driver"]', JSON.stringify(await tags("@David_H")));
+    // 两个都取消 ⇒ 黄框；Discard 关框不存
+    await page.click('[data-also-tick="driver"]');
+    await sleep(150);
+    check("G397 dialog: neither ticked ⇒ yellow note about clearing Position", ((await page.$eval("[data-also-clearing]", (x) => x.innerText).catch(() => "")) || "").includes("With neither ticked, saving clears the Position on this HR record and unlinks it."));
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("[data-also-ask]", { timeout: 4000 });
+    await page.click("[data-also-discard]");
+    await page.waitForFunction(() => !document.querySelector("[data-also-dialog]"), { timeout: 4000 });
+    check("G397 dialog: Discard closes without saving", (await putBodies()).length === 1 && JSON.stringify(await tags("@David_H")) === '["+ Driver"]');
+
+    // 400 原句红字
+    await openAlso("@grace");
+    check("G397 dialog: linked person ⇒ their record preselected, Guide ticked", (await page.$eval(HR_SEL, (b) => b.dataset.value)) === "58" && JSON.stringify(await boxes()) === JSON.stringify([{ k: "driver", on: false, dis: false }, { k: "guide", on: true, dis: false }]));
+    await ctl("frfail=1");
+    await page.click('[data-also-tick="driver"]');
+    await click(page, "Save", "dialog");
+    await page.waitForSelector("[data-also-error]", { timeout: 8000 }).catch(() => {});
+    const errEl = await page.$eval("[data-also-error]", (x) => ({ t: x.innerText, c: getComputedStyle(x).color })).catch(() => null);
+    check("G397 save 400: backend sentence in red, as is", !!errEl && errEl.t === 'That HR record is already linked to another login account ("jlee2"). Unlink it there first.' && errEl.c === "rgb(185, 28, 28)", JSON.stringify(errEl));
+    check("G397 save 400: tag unchanged", JSON.stringify(await tags("@grace")) === '["+ Guide"]');
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("[data-also-ask]", { timeout: 4000 }).catch(() => {});
+    await page.click("[data-also-discard]").catch(() => {});
+    await page.waitForFunction(() => !document.querySelector("[data-also-dialog]"), { timeout: 4000 });
+
+    // 停用的账号勾选 ⇒ 7e 原句（不靠 frfail，走 mock 的真分支）
+    await openAlso("@uma");
+    await pickSel(page, HR_SEL, "56");
+    await page.click('[data-also-tick="driver"]');
+    await click(page, "Save", "dialog");
+    await page.waitForSelector("[data-also-error]", { timeout: 8000 }).catch(() => {});
+    check("G397 save 400 (disabled account): 7e sentence shown as is", (await page.$eval("[data-also-error]", (x) => x.innerText).catch(() => "")) === "This login account is disabled. Re-enable it first.");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("[data-also-ask]", { timeout: 4000 }).catch(() => {});
+    await page.click("[data-also-discard]").catch(() => {});
+    await page.waitForFunction(() => !document.querySelector("[data-also-dialog]"), { timeout: 4000 });
+
+    // Super Admin 给自己设 ⇒ 刷新后侧栏底部出 Guide page
+    check("G397 sidebar: no field pages yet ⇒ nothing extra", (await page.$$("[data-field-page]")).length === 0);
+    await openAlso("@annie");
+    await pickSel(page, HR_SEL, "56");
+    await page.click('[data-also-tick="guide"]');
+    await click(page, "Save", "dialog");
+    await page.waitForSelector("[data-also-saved]", { timeout: 8000 }).catch(() => {});
+    check("G397 SA row: can open and save (PUT 200), tag + Guide", JSON.stringify(await tags("@annie")) === '["+ Guide"]', JSON.stringify(await tags("@annie")));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitText(page, "Grace Liu", 60000);
+    // 侧栏默认收着：点开（名字卡、Sign out 也只在打开的侧栏里）。
+    await sleep(500);
+    await page.evaluate(() => document.querySelector('nav[aria-label="Main"] button[aria-label="Open menu"]')?.click());
+    await page.waitForSelector("[data-field-page]", { timeout: 8000 }).catch(() => {});
+    const fp = await page.$$eval("[data-field-page]", (as) => as.map((a) => ({ k: a.dataset.fieldPage, href: a.getAttribute("href"), t: a.innerText.trim(), target: a.getAttribute("target") })));
+    check("G397 sidebar: Guide page › under the name card, same tab, href /guide", fp.length >= 1 && fp.every((x) => x.href === "/guide" && x.t.includes("Guide page ›") && !x.target), JSON.stringify(fp));
+    check("G397 sidebar: link sits between the name card and Sign out", await page.evaluate(() => {
+      const a = document.querySelector("[data-field-page]");
+      const so = a && [...a.parentElement.querySelectorAll("a")].find((x) => x.getAttribute("href") === "/auth/logout");
+      return !!so && !!(a.compareDocumentPosition(so) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+
+    // admin：只看小标，没有链接；自己连着 guide ⇒ 侧栏 Guide page
+    await ctl("viewer=admin");
+    await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+    await waitText(page, "David H", 60000);
+    await sleep(500);
+    await page.evaluate(() => document.querySelector('nav[aria-label="Main"] button[aria-label="Open menu"]')?.click());
+    await page.waitForSelector("[data-field-page]", { timeout: 8000 }).catch(() => {});
+    check("G397 admin: tags shown, no Also works as… link anywhere", JSON.stringify(await tags("@David_H")) === '["+ Driver"]' && (await page.$$("[data-also-link]")).length === 0);
+    check("G397 admin: own field page (Guide) in sidebar", await page.$$eval("[data-field-page]", (as) => as.length >= 1 && as.every((a) => a.getAttribute("href") === "/guide")));
+    await ctl("reset=1");
+  }
+
   check("no page errors", consoleErrors.length === 0, consoleErrors.join(" | "));
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASS");

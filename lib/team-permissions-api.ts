@@ -2,9 +2,12 @@ import { apiFetch } from "@/lib/api-client";
 import { ApiError } from "@/types";
 import type {
   AccountType,
+  FieldRolesInput,
+  FieldRolesResult,
   NewTeamAccount,
   NewTeamInvite,
   TeamCatalog,
+  TeamHrCandidate,
   TeamInviteResult,
   TeamMember,
   TeamMemberDetail,
@@ -113,6 +116,35 @@ export function saveTeamContact(
   return apiFetch<void>(`/api/team/members/${id}/contact`, {
     method: "PUT",
     body: contact,
+  });
+}
+
+/**
+ * G397「Also works as」小框的 HR record 下拉（只有 Super Admin，其余 403）：还没连账号的 HR 档案 + 已连这个人的那份，按名字排。
+ * 只做外勤的司机 / 导游账号、不是 Team 页上的账号 ⇒ 404 Member not found。
+ */
+export function fetchHrCandidates(
+  id: number,
+  signal?: AbortSignal,
+): Promise<TeamHrCandidate[]> {
+  return apiFetch<TeamHrCandidate[]>(`/api/team/members/${id}/hr-candidates`, {
+    cache: "no-store",
+    signal,
+  });
+}
+
+/**
+ * G397：办公室账号另外也是司机 / 导游（只有 Super Admin）。勾了 ⇒ 连上那份档案、Position 设成 driver / guide / both；
+ * 都不勾 ⇒ 那份档案 Position 清空并断开。400 的 detail 是一句英文，原样显示（partner / 没选档案 / 档案没了 / 档案已连别人）。
+ */
+export function saveFieldRoles(
+  id: number,
+  input: FieldRolesInput,
+): Promise<FieldRolesResult> {
+  return apiFetch<FieldRolesResult>(`/api/team/members/${id}/field-roles`, {
+    method: "PUT",
+    cache: "no-store",
+    body: input,
   });
 }
 

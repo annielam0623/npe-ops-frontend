@@ -758,7 +758,8 @@ function HowToUse() {
         number of guests, Bus A takes South. If a side does not fit on its bus,
         the extra orders go to a middle bus first, then to the other bus. Auto
         never splits an order: guests who still do not fit stay in Not on a bus
-        for you to place. Not set counts as Flexible.
+        for you to place. Not set counts as Flexible. Antelope is split by
+        canyon instead (Upper, Lower, Canyon X).
       </li>
       <li>
         <b>Pickup point (live tracking)</b>: click ✏ Edit on a hotel. In Google

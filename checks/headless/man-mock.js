@@ -393,6 +393,12 @@ function adminFeePage(url, date) {
   return [200, { date, tab: "admin_fee", is_admin: ctl.role === "admin", tabs, pills, pill, catalog: ADMIN_FEE_CATALOG, groups: GROUPS, default_fields: ADMIN_FEE_DEFAULTS, fields, denied: [], unknown: [], sections: [], rows }];
 }
 
+/** 明天、后天、大后天（洛杉矶日期）。 */
+function unsentDays() {
+  const [y, m, d] = today.split("-").map(Number);
+  return [1, 2, 3].map((n) => new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10));
+}
+
 function page(url) {
   const date = url.searchParams.get("date") || today;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [400, { detail: "Bad date" }];
@@ -402,7 +408,8 @@ function page(url) {
   const isAdmin = ctl.role === "admin";
   // 后端 639b41b（2026-10-11）起 Money 组所有 staff 都能看；moneyAdminOnly 模拟旧行为，用来测「存着但没权限」的提示。
   const moneyOpen = isAdmin || !ctl.moneyAdminOnly;
-  const dayRows = date === today ? allRows() : [];
+  // G380 截图：ctl.unsentFuture 开着时明天 / 后天 / 大后天也有同样的行（Q1 只算这三天）。
+  const dayRows = date === today || (ctl.unsentFuture && unsentDays().includes(date)) ? allRows() : [];
   const tabRows = dayRows.filter((r) => r.tab === tab);
   const pillKeys = [...new Set(tabRows.map((r) => r.pill))].sort((a, b) =>
     a.endsWith(":none") ? 1 : b.endsWith(":none") ? -1 : PILL_LABEL[a].localeCompare(PILL_LABEL[b]),
@@ -429,7 +436,8 @@ function page(url) {
       const key = rowKey(r, date);
       const c = cfm.get(key);
       const all = { ...r.v, order_number: r.order_number, staff_cfm: c?.confirmation_no ?? null, staff_cfm_by: c?.updated_by ?? null, staff_cfm_at: c?.updated_at ?? null,
-        sent_tour_at: sentTour.get(key) ?? null, sent_tickets_at: sentTickets.get(key) ?? null,
+        // ctl.sentPreset：这些单的团确认当作已经发过（11-24 有 NEW 的小节置顶检查用）。
+        sent_tour_at: sentTour.get(key) ?? (ctl.sentPreset?.includes(r.order_number) ? "2026-11-23T10:00:00+00:00" : null), sent_tickets_at: sentTickets.get(key) ?? null,
         sent_tour_by: sentTour.has(key) ? "ZZ Test Staff" : null, sent_tickets_by: sentTickets.has(key) ? "ZZ Test Staff" : null,
         special_requirements: G364[r.order_number]?.sr ?? null,
         guest_pickup_time: minus15(r.v.pickup_time, r.order_number), bus_tour_type: ctl.busTour[r.order_number] ?? "",
@@ -446,6 +454,8 @@ function page(url) {
         ...(ctl.g364 && r.tab === "bus"
           ? (() => { const g = G364[r.order_number]; return { guest_lunch: g?.guest_lunch ?? null, manifest_lunch: g?.manifest_lunch ?? null, guest_lunch_differs: !!g?.guest_lunch_differs }; })()
           : {}),
+        // G333 (backend 82f9fec8): ctl.g333 => Bus rows carry lunch_no_booked / lunch_note; CHD1001 = booked without lunch but wrote sandwiches.
+        ...(ctl.g333 && r.tab === "bus" ? (r.order_number === "CHD1001" ? { lunch_no_booked: true, lunch_note: "Booked without lunch, but Special requirements ask for 2 T. Check the order." } : { lunch_no_booked: false, lunch_note: null }) : {}),
         ...(ctl.mismatch ? { cfm_mismatch: mismatchOf(r.order_number, key) } : {}),
         // 产品名标红：ctl.productDiffers = { 订单号: 大多数产品的主要文字 }；开着时每行都带两个键，不在里面的 false / null；没设 = 旧后端，不带。
         ...(ctl.productDiffers
@@ -622,6 +632,27 @@ http
       if (cfmNo) sectionCfm.set(k, { cfm_no: cfmNo, updated_by: "ZZ Test", updated_at: new Date().toISOString() });
       else sectionCfm.delete(k);
       return send(res, 200, { ok: true, tour_date: body.tour_date, manifest_id: 3, section: body.section, cfm_no: cfmNo });
+    }
+    // G380：GET /api/manifests/unsent（后端 1e 03e9a574 合同）。ctl.unsent = 几单（0–5，默认 0）；ctl.unsent403 = 没有发送权限（partner 也 403）。
+    // 团期都用 today（mock 只有今天有行），点了能跳到真行、勾上。
+    if (p === "/api/manifests/unsent") {
+      if (ctl.partner || ctl.unsent403) return send(res, 403, { detail: "You do not have permission to do this." });
+      // G380 跳日期后红框没了（Annie 2026-11-25）：ctl.unsent500 = 重拉时后端出错 / 超时（Railway 502 等）。
+      if (ctl.unsent500) return send(res, 500, { detail: "Internal Server Error" });
+      const POOL = [["CHD1003", "bus", "g:7"], ["CHD2001", "tickets", "t:antelope"], ["CHD1001", "bus", "g:3"], ["CHD1004", "bus", "g:none"], ["CHD2002", "tickets", "t:none"]];
+      // ctl.unsentFuture：团期轮流放在明天 / 后天 / 大后天（同生产 Q1）；不开时都放今天（检查套用）。
+      // G380 分标签：ctl.unsentList = [[单号, tab, pill, 隔几天]…] 自定义（同一单号 + 团期在两颗胶囊里也能造）。
+      const list = ctl.unsentList || POOL.slice(0, Math.min(ctl.unsent || 0, POOL.length));
+      const orders = list.map(([o, tab, pill, plus], i) => {
+        const r = ROWS.find((x) => x.order_number === o);
+        const d = plus ? unsentDays()[plus - 1] : ctl.unsentFuture ? unsentDays()[i % 3] : today;
+        return { order_number: o, tour_date: d, tab, pill, pill_label: PILL_LABEL[pill], product: r.v.product, pax: r.v.pax,
+          booked_at: `2026-11-24T1${i}:05:00+00:00`, row_keys: [rowKey(r, d)] };
+      });
+      const pills = [...new Map(orders.map((o) => [`${o.tour_date}|${o.tab}|${o.pill}`, { date: o.tour_date, tab: o.tab, pill: o.pill }])).values()];
+      // count 同后端 summarize：Bus + Tickets 合计，同一「单号 + 团期」只算一张。
+      const count = new Set(orders.map((o) => `${o.order_number}|${o.tour_date}`)).size;
+      return send(res, 200, { dates: ctl.unsentFuture ? unsentDays() : [today], count, orders, pills });
     }
     if (p === "/api/manifests") {
       if (ctl.fail) return send(res, 500, { detail: "Internal Server Error" });
@@ -812,7 +843,8 @@ http
     if (p === "/api/manifests/cfm" && req.method === "PUT") {
       const body = await readBody(req);
       entry.body = body;
-      const r = ROWS.find((x) => x.order_number === body.order_number && x.product_code === body.product_code);
+      // 页面上看得到的行都能存（同后端；以前只找 ROWS，rezdyTix 的 CHD2005 等存不了、回 404）。
+      const r = allRows().find((x) => x.order_number === body.order_number && x.product_code === body.product_code);
       if (!r || body.tour_date !== today || ctl.cfm404) return send(res, 404, { detail: "Not found in Rezdy" });
       const no = String(body.confirmation_no ?? "").trim();
       if (no.length > 100) return send(res, 400, { detail: "Too long" });

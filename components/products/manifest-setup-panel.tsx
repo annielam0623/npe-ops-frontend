@@ -11,10 +11,12 @@ import {
   saveBusSectionOrder,
   saveSectionOrder,
   saveManifestExtras,
+  saveManifestTicketLabels,
   saveManifestGroup,
   saveManifestSection,
   saveGroupShortName,
   saveRelayRound,
+  saveTourLunch,
   saveSectionShortName,
   saveSectionTourType,
 } from "@/lib/products-api";
@@ -53,6 +55,7 @@ import {
 import { useTick } from "@/lib/use-tick";
 import type {
   ManifestExtra,
+  ManifestTicketLabel,
   ManifestSectionKind,
   ManifestSetup,
   ManifestSetupGroup,
@@ -150,7 +153,17 @@ export function ManifestSetupPanel({
   function replaceGroup(next: ManifestSetupGroup) {
     setData((d) =>
       d
-        ? { ...d, groups: d.groups.map((g) => (g.id === next.id ? next : g)) }
+        ? {
+            ...d,
+            groups: d.groups.map((g) =>
+              g.id === next.id
+                ? next
+                : // G333：勾上一个团的 Includes lunch ⇒ 后端写了名单 ⇒ 其他「没设过」的团变成「没勾」（同旧页 saveTourLunch）。
+                  next.includes_lunch === true && g.includes_lunch === null
+                  ? { ...g, includes_lunch: false }
+                  : g,
+            ),
+          }
         : d,
     );
   }
@@ -165,7 +178,7 @@ export function ManifestSetupPanel({
   }
 
   // 手机上标题后的灰字收进「i」（Annie 2026-11-01 手机版规则）。
-  const headInfo = usePhoneInfo("About Bus Manifest setup");
+  const headInfo = usePhoneInfo("About Bus Manifest setup", { onPaper: true });
   // 大项折叠（Annie 2026-11-21「动手」）：默认收起；收起只藏，不卸载（没存的改动不丢）。跳到 Forecast 那一项时自动展开。
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -267,6 +280,29 @@ const toExtraDrafts = (list: ManifestExtra[]): ExtraDraft[] => [
   { key: ++extraKey, id: null, name: "", seats: "" },
 ];
 
+/**
+ * G374 票名改名表的一行草稿。加行用表下面的「+ Add ticket name」（Annie 2026-11-23「A动手」：
+ * 灰绿 Add 键，不再自动留一行空的）。
+ */
+interface TicketDraft {
+  key: number;
+  source: string;
+  label: string;
+}
+let ticketKey = 0;
+const emptyTicket = (): TicketDraft => ({
+  key: ++ticketKey,
+  source: "",
+  label: "",
+});
+const toTicketDrafts = (list: ManifestTicketLabel[]): TicketDraft[] =>
+  list.map((t) => ({ key: ++ticketKey, source: t.source, label: t.label }));
+/** 后端一个团最多 100 行（合同 g374-ticket-labels-2026-11-23）。 */
+const MAX_TICKET_ROWS = 100;
+/** 先加在页面上、按 Save 才存的 Add：灰绿 #6b8e74 白字（Annie 2026-10-30）。 */
+const TICKET_ADD_CLASS =
+  "cursor-pointer rounded-[6px] border border-[#6b8e74] bg-[#6b8e74] px-2.5 py-[3px] text-[12px] font-semibold text-white hover:bg-[#5d7d66] disabled:cursor-not-allowed disabled:opacity-50";
+
 /** 产品的 Type 下拉的值：挂了 Extra 的是 "extra:<id>"，否则是 kind（同旧页面 typeValue）。 */
 const typeValue = (p: ManifestSetupProduct) =>
   p.manifest_extra_id !== null
@@ -312,6 +348,8 @@ function GroupEditor({
   const [orderEdit, setOrderEdit] = useState<string | null>(null);
   const [busOrderEdit, setBusOrderEdit] = useState<string | null>(null);
   const [relayEdit, setRelayEdit] = useState<string | null>(null);
+  /** G333 Includes lunch（Annie 2026-11-27 Q1 B：先选后存）：null = 没动。 */
+  const [tourLunchEdit, setTourLunchEdit] = useState<boolean | null>(null);
   const [cfmEdit, setCfmEdit] = useState<string[] | null>(null);
   const [tourTypeEdits, setTourTypeEdits] = useState<Record<string, string>>(
     {},
@@ -331,6 +369,13 @@ function GroupEditor({
     [group.extras],
   );
   const [extrasEdit, setExtrasEdit] = useState<ExtraDraft[] | null>(null);
+  /** G374 票名改名表（旧后端没带 ticket_labels ⇒ 不出这一块）。 */
+  const ticketMode = group.ticket_labels !== undefined;
+  const savedTickets = useMemo(
+    () => toTicketDrafts(group.ticket_labels ?? []),
+    [group.ticket_labels],
+  );
+  const [ticketsEdit, setTicketsEdit] = useState<TicketDraft[] | null>(null);
 
   /** 存着的颜色（"" = 默认灰）。 */
   const savedColorValue = group.manifest_color ?? "";
@@ -342,8 +387,10 @@ function GroupEditor({
   const order = orderEdit ?? (group.section_order ?? []).join(", ");
   const busOrder = busOrderEdit ?? (group.bus_section_order ?? []).join(", ");
   const relay = relayEdit ?? group.relay_round ?? "";
+  const tourLunch = tourLunchEdit ?? group.includes_lunch === true;
   const cfmOn = cfmEdit ?? group.cfm_sections ?? [];
   const extras = extrasEdit ?? savedExtras;
+  const tickets = ticketsEdit ?? savedTickets;
   /** 左边指到 / Tab 到的那项设置：右边地图上对应那块亮起来（反过来指右边也一样）。 */
   const [zone, setZone] = useState<MapZone | null>(null);
   /** 示意图默认收起（Annie 2026-10-19：Bus Manifest 设置合并），点开才显示。 */
@@ -564,6 +611,31 @@ function GroupEditor({
     },
   });
 
+  // G333「Includes lunch」（后端 82f9fec8；Annie 2026-11-27「其他同意推荐，动手」= Q1 B 先选后存，不照旧页勾了马上存）。
+  const tourLunchBlock = useBlockSave({
+    id: sid("tourlunch"),
+    label: label("Includes lunch"),
+    dirty: tourLunch !== (group.includes_lunch === true),
+    draftKey: String(tourLunch),
+    auto: true,
+    doSave: async () => {
+      try {
+        const d = await saveTourLunch(group.id, tourLunch);
+        const was = groupRef.current.includes_lunch;
+        // 没设过时存「没勾」：后端什么都没写（旧页 code-reviewer CR-3），照旧算没设过。
+        onGroupChange({
+          ...groupRef.current,
+          includes_lunch:
+            was === null && !d.includes_lunch ? null : d.includes_lunch,
+        });
+        setTourLunchEdit(null);
+        return null;
+      } catch (e) {
+        return failText(e);
+      }
+    },
+  });
+
   // Extra 整组保存（同旧页面 saveExtras）：有一行只填了名字或座位就不存、红字说明；
   // 名字和座位都清空的那一行 = 删掉它，挂着它的产品后端会变回普通 Tour。
   const extraRows = extras.map((d) => ({
@@ -608,6 +680,49 @@ function GroupEditor({
         groupRef.current = next;
         onGroupChange(next);
         setExtrasEdit(null);
+        return null;
+      } catch (e) {
+        return failText(e);
+      }
+    },
+  });
+
+  // G374 票名改名表整张保存（Annie 2026-11-23「同意，动手」，后端窗口 47 合同）：整张表按显示顺序 PUT；
+  // 全清空 = {rows: []}。检查都在后端，400 的 detail 原样标红。
+  // 中间两格都空的行照送（后端跳过它，但「row N」按送来的行数，这样和页面上的第几行对得上）；
+  // 末尾空着的行（刚加还没填）不送，也不算改动。
+  const ticketAll = tickets.map((t) => ({
+    source: t.source.trim(),
+    label: t.label.trim(),
+  }));
+  let ticketEnd = ticketAll.length;
+  while (
+    ticketEnd > 0 &&
+    !ticketAll[ticketEnd - 1].source &&
+    !ticketAll[ticketEnd - 1].label
+  )
+    ticketEnd--;
+  const ticketSend = ticketAll.slice(0, ticketEnd);
+  const ticketRows = ticketSend.filter((t) => t.source || t.label);
+  const ticketsDirty =
+    ticketMode &&
+    JSON.stringify(ticketRows.map((t) => [t.source, t.label])) !==
+      JSON.stringify(
+        (group.ticket_labels ?? []).map((t) => [t.source, t.label]),
+      );
+  const ticketsBlock = useBlockSave({
+    id: sid("tickets"),
+    label: label("Ticket names"),
+    dirty: ticketsDirty,
+    draftKey: JSON.stringify(ticketRows),
+    auto: true,
+    doSave: async () => {
+      try {
+        const d = await saveManifestTicketLabels(group.id, ticketSend);
+        const next = { ...groupRef.current, ticket_labels: d.rows };
+        groupRef.current = next;
+        onGroupChange(next);
+        setTicketsEdit(null);
         return null;
       } catch (e) {
         return failText(e);
@@ -1376,10 +1491,65 @@ function GroupEditor({
             <SaveControl block={extrasBlock} />
           </MapField>
 
+          {ticketMode ? (
+            <MapField
+              {...field("tickets")}
+              sub
+              title="Ticket names on the Bus Manifest"
+              hint="Type the ticket exactly as the Bus Manifest shows it today in Original text, and what you want instead in Name to show. Spaces and capitals do not matter. Tickets not listed show as they are. Counts at the bottom do not change. Rows with the same name share the colour of the top one, so use ↑ ↓ to change the order. Click + Add ticket name to add one, Remove to take one off, then click Save."
+            >
+              <TicketNamesTable
+                rows={tickets}
+                saved={group.ticket_labels ?? []}
+                disabled={ticketsBlock.state.kind === "saving"}
+                onChange={setTicketsEdit}
+              />
+              <SaveControl block={ticketsBlock} />
+            </MapField>
+          ) : null}
+
+          {group.includes_lunch !== undefined ? (
+            // G333（preview Nu5iBNZDo9NqVyqyPxVXRf ①）：每个团一个勾，放在 Lunch vendor 上面，地图上同 Lunch 那块。
+            <MapField
+              {...field("lunch")}
+              title="Includes lunch"
+              hint="Tick it for a tour that includes lunch (for example Antelope Canyon, South Rim, Bryce & Zion). Guests in its tour sections then count in LUNCH and get a sandwich on the lunch sheet. Shuttle sections and tickets that say No Lunch get no lunch. Leave it unticked for a tour without lunch (West Rim, Hoover Dam). Click Save to keep it."
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <label
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] px-0.5 text-[13px] font-semibold",
+                    tourLunchBlock.dirty && CHANGED_RING,
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    data-tour-lunch
+                    checked={tourLunch}
+                    disabled={tourLunchBlock.state.kind === "saving"}
+                    onChange={(event) => setTourLunchEdit(event.target.checked)}
+                  />
+                  Includes lunch
+                </label>
+                {group.includes_lunch === null && !tourLunchBlock.dirty ? (
+                  <span
+                    data-tour-lunch-unset
+                    className="text-[12px] text-[#6b7280] night:text-white/50"
+                  >
+                    Not set yet: lunch still follows the ticket and product
+                    name.
+                  </span>
+                ) : null}
+                <SaveControl block={tourLunchBlock} />
+              </div>
+            </MapField>
+          ) : null}
+
           {restaurantMode ? (
             // G199（preview 第 4 版 ③）：只读一行，改在 Supplier › Restaurant。
             <MapField
               {...field("lunch")}
+              sub={group.includes_lunch !== undefined}
               title="Lunch vendor"
               hint="The lunch sheet prints only for a tour with a lunch vendor. Its name and contact lines are kept in Supplier › Restaurant."
             >
@@ -1404,6 +1574,7 @@ function GroupEditor({
           ) : (
             <MapField
               {...field("lunch")}
+              sub={group.includes_lunch !== undefined}
               title="Lunch sheet line"
               hint="Printed at the bottom of this tour's lunch sheet (the sandwich order sheet), for example who to text about sandwiches. Up to two lines. Leave it empty and this tour prints no lunch sheet."
             >
@@ -1636,6 +1807,34 @@ function GroupEditor({
             and the Driver and Guide pages; empty keeps the earliest pickup
             first.
           </li>
+          {group.includes_lunch !== undefined ? (
+            // G333：后端 75 原文；Q1 B 先选后存 ⇒ 「It saves right away and Saved shows next to it.」换成「Click Save to keep it.」
+            <li data-howto-tour-lunch>
+              Includes lunch: tick it for a tour that includes lunch (for
+              example Antelope Canyon, South Rim, Bryce &amp; Zion). Click Save
+              to keep it. Guests in its tour sections then count in LUNCH, get a
+              sandwich on the lunch sheet (Turkey if they wrote none) and show
+              on the driver and guide lunch. Shuttle sections and tickets that
+              say No Lunch get no lunch. Leave it unticked for a tour without
+              lunch (West Rim, Hoover Dam). Meal and Grab and Go tickets on West
+              Rim are still counted in their own boxes at the bottom of the Bus
+              Manifest.
+            </li>
+          ) : null}
+          {group.ticket_labels !== undefined ? (
+            // G374（Annie 2026-11-23「同意，动手」）：第一句照后端窗口 47 建议的原文。
+            <li data-howto-ticket-labels>
+              Ticket names on the Bus Manifest: type the ticket exactly as the
+              Bus Manifest shows it today in Original text, and what you want
+              instead in Name to show. Spaces and capitals do not matter.
+              Tickets not listed show as they are. Counts at the bottom do not
+              change. Rows with the same name share the colour of the top one,
+              so use ↑ ↓ to change the order. Click + Add ticket name to add
+              one, Remove to take one off, then click Save. The Bus Manifest,
+              its printout and Excel, and the Driver and Guide pages all show
+              the new name.
+            </li>
+          ) : null}
           <li>
             Settings for other pages (open the box under Lunch{" "}
             {restaurantMode ? "vendor" : "sheet line"}). Guests per bus: how
@@ -1897,5 +2096,158 @@ function SectionRow({
         ) : null}
       </td>
     </tr>
+  );
+}
+
+/**
+ * G374 票名改名表：Original text | Name to show | ↑ ↓ | Remove；表下面「+ Add ticket name」加一行空的。
+ * 改动都只在页面上（加行、↑↓ 换顺序、Remove 拿掉一行、打字），按这一项的 Save 才 PUT 整张表。
+ * 同名的几行在 Bus Manifest 上用最上面那行的颜色，所以顺序要保留、可以挪。
+ */
+function TicketNamesTable({
+  rows,
+  saved,
+  disabled,
+  onChange,
+}: {
+  rows: TicketDraft[];
+  saved: ManifestTicketLabel[];
+  disabled: boolean;
+  onChange: (rows: TicketDraft[]) => void;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  /** 刚加的那行：画出来以后把光标放进它的 Original text。 */
+  const focusKey = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusKey.current === null) return;
+    boxRef.current
+      ?.querySelector<HTMLInputElement>(
+        `[data-ticket-key="${focusKey.current}"] input`,
+      )
+      ?.focus();
+    focusKey.current = null;
+  }, [rows]);
+  const set = (key: number, patch: Partial<TicketDraft>) =>
+    onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...rows];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    onChange(next);
+  };
+  const add = () => {
+    const row = emptyTicket();
+    focusKey.current = row.key;
+    onChange([...rows, row]);
+  };
+  return (
+    <div ref={boxRef}>
+      <div className="overflow-x-auto">
+        <table
+          data-ticket-labels
+          className="w-full border-collapse text-[12.5px]"
+        >
+          <thead>
+            <tr>
+              <th className={TH}>Original text</th>
+              <th className={TH}>Name to show</th>
+              <th className={cn(TH, "w-[1%]")}>
+                <span className="sr-only">Order and remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const was = saved[i];
+              const changed =
+                !was ||
+                was.source !== r.source.trim() ||
+                was.label !== r.label.trim();
+              const ring = changed && CHANGED_RING;
+              return (
+                <tr key={r.key} data-ticket-row={i} data-ticket-key={r.key}>
+                  <td className={cn(TD, "min-w-[180px]")}>
+                    <input
+                      type="text"
+                      aria-label={`Original text, row ${i + 1}`}
+                      value={r.source}
+                      maxLength={200}
+                      placeholder="Adult +skywalk +Meal Voucher"
+                      disabled={disabled}
+                      onChange={(e) => set(r.key, { source: e.target.value })}
+                      className={cn(INPUT, "w-full", ring)}
+                    />
+                  </td>
+                  <td className={cn(TD, "min-w-[120px]")}>
+                    <input
+                      type="text"
+                      aria-label={`Name to show, row ${i + 1}`}
+                      value={r.label}
+                      maxLength={60}
+                      placeholder="Premium"
+                      disabled={disabled}
+                      onChange={(e) => set(r.key, { label: e.target.value })}
+                      className={cn(INPUT, "w-full", ring)}
+                    />
+                  </td>
+                  <td className={cn(TD, "whitespace-nowrap")}>
+                    <span className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-ticket-up
+                        aria-label={`Move row ${i + 1} up`}
+                        disabled={disabled || i === 0}
+                        onClick={() => move(i, -1)}
+                        className={cn(BUTTON, "h-7 px-2")}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        data-ticket-down
+                        aria-label={`Move row ${i + 1} down`}
+                        disabled={disabled || i === rows.length - 1}
+                        onClick={() => move(i, 1)}
+                        className={cn(BUTTON, "h-7 px-2")}
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        data-ticket-remove
+                        aria-label={`Remove row ${i + 1}`}
+                        disabled={disabled}
+                        onClick={() =>
+                          onChange(rows.filter((x) => x.key !== r.key))
+                        }
+                        className={cn(
+                          BUTTON,
+                          "h-7 px-2 text-[#b3261e] night:text-red-300",
+                        )}
+                      >
+                        Remove
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        data-ticket-add
+        disabled={disabled || rows.length >= MAX_TICKET_ROWS}
+        title={
+          rows.length >= MAX_TICKET_ROWS
+            ? "At most 100 ticket names per tour."
+            : undefined
+        }
+        onClick={add}
+        className={cn(TICKET_ADD_CLASS, "mt-2")}
+      >
+        + Add ticket name
+      </button>
+    </div>
   );
 }

@@ -120,10 +120,45 @@ async function main() {
   }
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} passed`);
+  if (skipped.length) console.log(skipped.length + " old sections SKIP (leave approval moved to the overview, listed above with SKIP)");
   process.exit(failed.length ? 1 : 0);
 }
 
 
+
+// ── G382 搬家（设计第 3 节，6e schedule-view.tsx MANAGE_IN_OVERVIEW = true）：批假从 Staff Schedule › Leave 搬到
+// Settings › HR › Schedule 总览（LeaveRequestDialog，检查 = g382-leave-test.js + g382ov-test.js）。开关打开时批复人那段改查新行为，
+// 旧的批 / 拒 / 队列检查逐段 SKIP（不删，开关关回去还能跑）。员工的 My leave、Team 页照旧。（e2 2026-11-26）
+const READ_ONLY = /const MANAGE_IN_OVERVIEW = true;/.test(
+  require("fs").readFileSync(path.join(__dirname, "../../components/schedule/schedule-view.tsx"), "utf8"),
+);
+const skipped = [];
+function skip(name, why) {
+  skipped.push({ name, why });
+  console.log(`SKIP  ${name}  → ${why}`);
+}
+const MOVED = "leave approval moved to the overview (G382 §3); covered by g382-leave-test / g382ov-test";
+async function approverReadOnly() {
+  await ctl({ reset: true, viewer: "approver", sch: { role: "admin", meName: "Tessa" } });
+  await openSchedule();
+  await waitFor("document.querySelector('[data-manage-link]')", 20000);
+  const tabs = await evaluate("return $t('[role=tab]');");
+  check("G382 · 批复人：Staff Schedule 没有 Leave 标签（批假在总览）", !tabs.some((t) => t.startsWith("Leave")), JSON.stringify(tabs));
+  check("G382 · 批复人（没有 schedule.edit 也算）：页顶有「Manage the schedule in Settings › Human Resource › Schedule →」，链到 /settings/hr?tab=schedule",
+    await evaluate("const l = document.querySelector('[data-manage-link]'); return !!l && l.querySelector('a')?.getAttribute('href') === '/settings/hr?tab=schedule';"),
+    await evaluate("return document.querySelector('[data-manage-link]')?.outerHTML ?? 'none';"));
+  check("G382 · 批复人：Staff Schedule 上没有待批队列 / Approve / Reject", await evaluate("return !document.querySelector('[data-leave-view]') && !document.querySelector('[data-leave-queue]') && !document.querySelector('[data-leave-approve]');"));
+  await goto(`${APP}/schedule?tab=leave`);
+  check("G382 · 批复人点旧的休假通知 /schedule?tab=leave ⇒ 跳总览 /settings/hr?tab=schedule",
+    await waitFor("location.pathname === '/settings/hr' && location.search === '?tab=schedule'", 20000), await evaluate("return location.href;").catch(() => ""));
+  for (const s of [
+    "批复人 Leave · N waiting 标签",
+    "待批三条、You are their manager、Handled 列表、自己的请假链 My schedule",
+    "那天有班红框 + Approve 灰（Q7 B）、How to use 红框那句",
+    "Approve / Reject（理由框、带 note）、批后进 Handled、绿字 emailed",
+    "别人先批了 409 原话、后端 400 原话留在那一行",
+  ]) skip(s, MOVED);
+}
 
 // ───────────── G282 Leave（leave-mock.js）─────────────
 const text = () => evaluate("return document.body.innerText;");
@@ -196,6 +231,14 @@ async function run() {
   await sleep(200);
   check("超过 31 天：红字", (await evaluate("return document.querySelector('[data-leave-form-msg]')?.textContent || '';")).includes("up to 31 days"));
 
+  // G382 Q7 B / Q8（Annie「Personal算Leave，所以把personal换成Leave」）：Type 下拉读后端类别表（只要在用的），personal 显示 Leave。
+  const kindOpts = await evaluate("return (await $selOptions(document.querySelector('#leave-kind'))).map((o) => o.value + '=' + o.label).join(',');");
+  check("G382 · Type 下拉读类别表（?active=1）：PTO / Sick / Leave / Bereavement，停用的 Jury duty 不出，没有 Personal",
+    kindOpts === "pto=PTO,sick=Sick,personal=Leave,bereavement=Bereavement" && (await mockLog()).some((l) => l.op === "categories" && l.active === "1"), kindOpts);
+  check("G382 · 我的申请 Type 列：personal 那条写 Leave（行上 kind_label），不写 Personal",
+    await evaluate("const tr = document.querySelector(\"[data-leave-mine='2']\"); return !!tr && tr.innerText.includes('Leave') && !document.querySelector('[data-leave-section=my-leave]').innerText.includes('Personal');"),
+    await evaluate("return document.querySelector(\"[data-leave-mine='2']\")?.innerText ?? 'none';"));
+
   // 发一条
   await setField("#leave-from", "2026-12-10");
   await setField("#leave-to", "2026-12-11");
@@ -230,6 +273,13 @@ async function run() {
   check("撤回撞上已批：红字后端原话 + 状态变 Approved", (await text()).includes("This request was already approved by Tessa."));
   await ctl({ race: false });
 
+  // G382：读不到类别表（500）⇒ 下拉用兜底 PTO / Sick / Leave，照样能发
+  await ctl({ catFail: true });
+  await openMyLeave();
+  const fallbackOpts = await evaluate("return (await $selOptions(document.querySelector('#leave-kind'))).map((o) => o.value + '=' + o.label).join(',');");
+  check("G382 · 读不到类别表：Type 下拉用兜底 PTO / Sick / Leave（没有 Personal）", fallbackOpts === "pto=PTO,sick=Sick,personal=Leave", fallbackOpts);
+  await ctl({ catFail: false });
+
   // 不在排班名单上
   await ctl({ notOnSchedule: true });
   await openMyLeave();
@@ -237,6 +287,8 @@ async function run() {
   await ctl({ notOnSchedule: false });
 
   // ── 批复人 Tessa ──
+  if (READ_ONLY) await approverReadOnly();
+  else {
   await ctl({ reset: true, viewer: "approver", sch: { role: "admin", meName: "Tessa" } });
   await openSchedule();
   await waitFor("$t('[role=tab]').some(t => t.includes('waiting'))");
@@ -284,6 +336,7 @@ async function run() {
   await waitFor("document.querySelector(\"[data-leave-decide-error='12']\")");
   check("后端 400 原话红字留在那一行（页面打开后才排的班）", (await evaluate("const e = document.querySelector(\"[data-leave-decide-error='12']\"); return e.className.includes('red') ? e.textContent : '';")).includes("before approving") && !(await evaluate("return !!document.querySelector(\"[data-leave-done='12']\");")));
   await ctl({ failDecide: "" });
+  }
 
   // ── 手机 ──
   await ctl({ reset: true, viewer: "staff", sch: { role: "staff", meName: "Nadia" } });
@@ -296,10 +349,13 @@ async function run() {
   check("手机：说明收进 i", await evaluate("return !!document.querySelector('[data-leave-section=my-leave] [data-phone-info]');"));
   check("手机：My leave requests 是卡片，不是表格", (await evaluate(`return ${visible("[data-leave-mine-card]")};`)) && !(await evaluate(`return ${visible("[data-leave-mine]")};`)));
   check("手机：整页不左右晃", await evaluate("return document.documentElement.scrollWidth <= window.innerWidth + 1;"));
+  if (READ_ONLY) skip("手机（批复人）：待批卡片 + 红框、整页不晃", MOVED);
+  else {
   await ctl({ viewer: "approver", sch: { role: "admin", meName: "Tessa" } });
   await openLeave();
   check("手机：待批也是卡片，红框照出", (await evaluate(`return ${visible("[data-leave-queue-card]")};`)) && (await evaluate("return !!document.querySelector(\"[data-leave-queue-card='11'] [data-leave-shift-warn=block]\");")));
   check("手机（批复人）：整页不左右晃", await evaluate("return document.documentElement.scrollWidth <= window.innerWidth + 1;"));
+  }
   await cdp("Emulation.clearDeviceMetricsOverride");
 
   // ── Team 页：Manager + Reporting lines ──
@@ -324,6 +380,12 @@ async function run() {
   await waitFor("(document.querySelector('[data-team-lead-msg]')?.textContent || '').includes('Pick an active')");
   check("存失败：红字后端原话", await evaluate("const m = document.querySelector('[data-team-lead-msg]'); return m.className.includes('#c0392b');"));
   await ctl({ failLead: false });
+  // 422 的数组 detail 也写成人话（Annie 2026-11-25：线上只看到「Request failed (422).」）
+  await ctl({ fail422: true });
+  await click("[data-team-lead-save]");
+  await waitFor("(document.querySelector('[data-team-lead-msg]')?.textContent || '').includes('422')");
+  check("存失败 422：红字写出哪一格（path request_id: Field required），不只是 Request failed (422).", (await evaluate("return document.querySelector('[data-team-lead-msg]').textContent;")) === "Request failed (422 Unprocessable Entity): path request_id: Field required." || (await evaluate("return document.querySelector('[data-team-lead-msg]').textContent;")) === "Request failed (422): path request_id: Field required.", await evaluate("return document.querySelector('[data-team-lead-msg]').textContent;"));
+  await ctl({ fail422: false });
 
   // 成员弹窗：Manager 下拉（Super Admin），跟弹窗同一个 Save，Manager 变了才单独 PUT
   const clickRowBtn = (label, scope) => evaluate(`const tr = [...document.querySelectorAll('tr')].find(t => t.innerText.includes(${JSON.stringify(scope)})); const b = tr && [...tr.querySelectorAll('button')].find(b => b.innerText.replace(/\\s+/g,' ').trim() === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true;`);

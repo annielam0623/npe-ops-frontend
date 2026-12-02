@@ -74,19 +74,30 @@ import {
 import {
   BroadcastSlotCard,
   LinesCard,
+  PhoneFieldCard,
   PickupOrderCard,
   PrepStepsCard,
   type Studio,
   TextFieldCard,
 } from "./studio-cards";
 import {
+  DG_TABS,
+  DG_TEXTS_TAB,
+  OLD_QUICK_REPLIES_TAB_SLUG,
+  PHONE_PAGES_TAB,
   QUICK_REPLIES_TAB,
   QUICK_REPLIES_TAB_SLUG,
   TEAM_TABS,
   TeamMessagesPanel,
   TeamMessagesPreview,
-  type TeamTab,
+  type TextTab,
 } from "./team-messages";
+import {
+  PHONE_PAGES_UNSAVED,
+  PhonePagesPanel,
+  PhonePagesPreview,
+  usePhonePages,
+} from "./phone-pages";
 import {
   QUICK_REPLIES_UNSAVED,
   QuickRepliesPanel,
@@ -94,7 +105,7 @@ import {
 import { TcGuestEditor } from "./tc-guest-editor";
 import { TixTourPicker } from "./tix-tour-picker";
 
-type Module = "tc" | "tix" | "bc" | "fo" | "shuttle" | "team";
+type Module = "tc" | "tix" | "bc" | "fo" | "shuttle" | "team" | "dg";
 
 /** 票的图标：线条图标，浅灰色（Annie 2026-10-16：不要红色的 🎟️ 表情符号）。 */
 function TicketIcon() {
@@ -179,9 +190,21 @@ const MODULES: {
     icon: "🧑‍✈️",
     title: "Team Messages",
     tag: "SMS / Email",
-    text: "Manage the texts we send to our own team and partners: the driver and guide texts from Dispatch, the lunch update to restaurants, the schedule emails, and the drivers' quick replies to guests.",
+    // 12-01：司机 / 导游短信和快捷回复搬到下面的 Driver & Guide，这里只留餐厅和排班邮件（preview v3）。
+    text: "Manage the texts we send to restaurants and the schedule emails.",
     tabs: [...TEAM_TABS],
     accent: "#eab308",
+  },
+  {
+    // Annie 2026-11-26「你在content studio把司机和Diver的单独拿出来」「不用分两张，就用Driver&GUide」（Q1 B、Q4 A），
+    // 12-01 选进今天必做 = 动手；preview v3 https://claude.ai/artifact/VNRUkpatMq8Nfx1G5Q69mV 。
+    key: "dg",
+    icon: "📱",
+    title: "Driver & Guide",
+    tag: "SMS / Phone pages",
+    text: "Manage what drivers and guides get from Dispatch: the text with their link, what their phone page shows, and the drivers' quick replies to guests.",
+    tabs: [...DG_TABS],
+    accent: "#14b8a6",
   },
 ];
 
@@ -231,20 +254,23 @@ export function ContentStudioView() {
   const [qrDirty, setQrDirty] = useState(false);
   const redirectingRef = useRef(false);
 
-  // 网址直接打开某个标签（7c A：旧的 /settings/quick-replies 跳到 ?module=team&tab=driver-quick-replies）。
+  // 网址直接打开快捷回复标签：?module=dg&tab=quick-replies；旧的 ?module=team&tab=driver-quick-replies
+  // （7c A，/settings/quick-replies 跳的就是它）12-01 搬家后也打开 Driver & Guide › Quick Replies。
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (
-      q.get("module") === "team" &&
-      q.get("tab") === QUICK_REPLIES_TAB_SLUG
+      (q.get("module") === "dg" && q.get("tab") === QUICK_REPLIES_TAB_SLUG) ||
+      (q.get("module") === "team" &&
+        q.get("tab") === OLD_QUICK_REPLIES_TAB_SLUG)
     ) {
-      setModule("team");
-      setTab(TEAM_TABS.indexOf(QUICK_REPLIES_TAB));
+      setModule("dg");
+      setTab(DG_TABS.indexOf(QUICK_REPLIES_TAB));
     }
   }, []);
-  /** 快捷回复有没存的改动：问一句，留下 = false。 */
+  /** 快捷回复 / Phone Pages 有没存的改动：问一句，留下 = false。 */
   const leaveQuickReplies = () =>
-    !qrDirty || window.confirm(QUICK_REPLIES_UNSAVED);
+    (!qrDirty || window.confirm(QUICK_REPLIES_UNSAVED)) &&
+    (!pagesDirty || window.confirm(PHONE_PAGES_UNSAVED));
 
   const redirectToLogin = useCallback(() => {
     if (!redirectingRef.current) {
@@ -259,6 +285,13 @@ export function ContentStudioView() {
       m.key !== "shuttle" || pageVisibility.visible("content_studio_shuttle"),
   );
   const shuttle = useShuttleData(module === "shuttle", redirectToLogin);
+  // Phone Pages：打开 Driver & Guide 才读；暂存的勾在这里（切标签、回模块网格也不丢，没存的离开要问）。
+  const [pagesOpened, setPagesOpened] = useState(false);
+  useEffect(() => {
+    if (module === "dg") setPagesOpened(true);
+  }, [module]);
+  const phonePages = usePhonePages(pagesOpened, redirectToLogin);
+  const pagesDirty = phonePages.dirtyTours.length > 0;
 
   // 全部按照勾选（Annie 2026-10-30 置顶 10c）：开关开着按勾（settings.content，同后端接口），关着照旧；Super Admin 全过。
   const tickPerms = usePermissions();
@@ -368,14 +401,14 @@ export function ContentStudioView() {
   ).length;
   // 有没存的改动时离开页面先提醒（旧页面没有）。
   useEffect(() => {
-    if (!dirtyCount) return;
+    if (!dirtyCount && !pagesDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirtyCount]);
+  }, [dirtyCount, pagesDirty]);
 
   useLeaveGuard(
-    dirtyCount > 0,
+    dirtyCount > 0 || pagesDirty,
     "You have unsaved changes in Content Studio. Leave without saving?",
   );
 
@@ -424,11 +457,15 @@ export function ContentStudioView() {
       wide={
         (module === "tc" && tabName === "Guest Page") ||
         // 快捷回复没有模板预览（What the driver sees 在标签里），不分栏。
-        (module === "team" && tabName === QUICK_REPLIES_TAB)
+        (module === "dg" && tabName === QUICK_REPLIES_TAB)
       }
       preview={
-        module === "team" ? (
-          <TeamMessagesPreview tab={tabName as TeamTab} studio={studio} />
+        // 快捷回复没有模板预览（What the driver sees 在标签里），右边不放（上面 wide）。
+        module === "dg" && tabName === QUICK_REPLIES_TAB ? null : module ===
+            "dg" && tabName === PHONE_PAGES_TAB ? (
+          <PhonePagesPreview pp={phonePages} />
+        ) : module === "team" || module === "dg" ? (
+          <TeamMessagesPreview tab={tabName as TextTab} studio={studio} />
         ) : module === "shuttle" && shuttleReady ? (
           <ShuttlePreview
             tab={tabName as ShuttleTab}
@@ -536,15 +573,22 @@ export function ContentStudioView() {
             </div>
           ) : null}
 
-          {module === "team" && tabName === QUICK_REPLIES_TAB ? (
+          {module === "dg" && tabName === QUICK_REPLIES_TAB ? (
             <QuickRepliesPanel
               onDirtyChange={setQrDirty}
               onUnauthorized={redirectToLogin}
             />
+          ) : module === "dg" && tabName === PHONE_PAGES_TAB ? (
+            <PhonePagesPanel pp={phonePages} />
+          ) : module === "dg" ? (
+            <TeamMessagesPanel tab={DG_TEXTS_TAB} studio={studio} />
           ) : module === "team" ? (
-            <TeamMessagesPanel tab={tabName as TeamTab} studio={studio} />
+            <TeamMessagesPanel tab={tabName as TextTab} studio={studio} />
           ) : null}
-          {module !== "bc" && module !== "team" && tabName === "Global" ? (
+          {module !== "bc" &&
+          module !== "team" &&
+          module !== "dg" &&
+          tabName === "Global" ? (
             <section>
               {/* .global-toggle-bar */}
               <button
@@ -709,6 +753,8 @@ function FieldBlock({
     <>
       {field.type === "dynamic_lines" ? (
         <LinesCard field={field} studio={studio} global={global} />
+      ) : field.type === "phone" ? (
+        <PhoneFieldCard field={field} studio={studio} global={global} />
       ) : (
         <TextFieldCard field={field} studio={studio} global={global} />
       )}
@@ -1063,6 +1109,9 @@ const HOW_TO_ITEMS = [
   "Tickets Reminder → ✎ Edit tour: tick No Cfm # needed for a tour whose guests don't get a confirmation number (for example the two Hogan Upper Antelope tours). Its orders are sent without a Cfm #, and the reminder email shows the check-in instructions instead. Click Save.",
   "Tour Confirmation → Guest Page: the page is drawn exactly as guests see it. Click Edit, then click any outlined text to change it in the small box and click Apply. Amber outlines are shared by all tours. + Add line adds up to 2 lines to a part (this tour only or all tours); ↑↓ changes the order of the pick-up steps. Click Save once to store every change; Discard throws them away. List view shows the same text as a list.",
   "The sample uses the tour bus departure stop with this tour's real pickup time. Pick another place in Sample pickup to see its directions and map, or Show as variable to see which parts change for each guest (purple tags). The choice is not saved.",
-  "Team Messages: texts to drivers, guides, restaurants and staff. Driver and guide texts must fit in one SMS with the link filled in, keep exactly one {link}, and use plain characters only. Subjects, the texts and link text can't be empty; the other lines can be left empty to drop them.",
-  "Team Messages › Driver Quick Replies: the one-tap texts drivers can send to a guest. Add, edit, switch off or delete a reply there; drag ⠿ to change the order and press Save order. It has its own How to use and Action Log under the list. It used to be Settings › Driver Quick Replies; the old link opens this tab.",
+  "Tour Confirmation → Global → Guest text / WhatsApp number: the number guests text or WhatsApp for help. It appears in the morning pickup SMS, the morning email footer and the guest Bus Tracker. Leave it empty to hide that line. Click Save on the card.",
+  "Team Messages: the lunch update to restaurants and the schedule emails. Subjects and link text can't be empty; the other lines can be left empty to drop them.",
+  "Driver & Guide › Texts: the texts drivers and guides get from Dispatch › Send. Each must fit in one SMS with the link filled in, keep exactly one {link}, and use plain characters only.",
+  "Driver & Guide › Phone Pages: choose a tour and a page (Guide page or Driver & Guide), untick what you don't want on the guest cards, then press Save. It applies to that tour every day. Pax, relay ✓ / ✗, unread guest texts and all buttons always stay; relay pickups always show everything. Drivers with a separate guide on board see numbers only, so there is nothing to set for them. This does not change the Bus manifest, its print or Excel.",
+  "Driver & Guide › Quick Replies: the one-tap texts drivers can send to a guest. Add, edit, switch off or delete a reply there; drag ⠿ to change the order and press Save order. It has its own How to use and Action Log under the list. It used to be Settings › Driver Quick Replies, then Team Messages › Driver Quick Replies; the old links open this tab.",
 ];

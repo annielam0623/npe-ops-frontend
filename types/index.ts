@@ -8,7 +8,7 @@ export {
 } from "./api";
 export type { ActionLogPage, ActionLogRow } from "./action-log";
 export type { QuickReply } from "./quick-replies";
-export type { CurrentUser } from "./auth";
+export type { CurrentUser, FieldPage, FieldRole } from "./auth";
 export type {
   ImportCommitResult,
   ImportPreviewResponse,
@@ -38,7 +38,25 @@ export type {
   ReportStatus,
   ReportType,
 } from "./daily-report";
-export type { AllowedUser } from "./daily-report";
+export type {
+  AllowedUser,
+  ContactMethod,
+  NoShowClientDetails,
+  NoShowContact,
+  NoShowContactInput,
+  NoShowDecision,
+  NoShowPrefill,
+  NoShowPrefillDay,
+  NoShowReason,
+  NoShowRescheduled,
+  NoShowReportedBy,
+  NoShowServerDetails,
+  OrderContext,
+  OrderContextMark,
+  OrderReport,
+  ReportDetails,
+} from "./daily-report";
+export { NO_SHOW_SERVER_KEYS } from "./daily-report";
 export type {
   BugTaskCreate,
   BugTaskList,
@@ -67,6 +85,7 @@ export type {
 } from "./dashboard";
 export type {
   ManifestExtra,
+  ManifestTicketLabel,
   ManifestSectionKind,
   ManifestSetup,
   ManifestSetupGroup,
@@ -77,6 +96,9 @@ export type {
   ProductBulkResult,
   ProductCreateInput,
   ProductGroup,
+  TripGuruOption,
+  TripGuruRezdyCode,
+  TripGuruTwin,
   ProductGroups,
   ProductLogEntry,
   ProductUpdateInput,
@@ -180,12 +202,16 @@ export type { CreateTeamResult, Team, TeamInput } from "./teams";
 export type {
   AccountType,
   Duty,
+  FieldRolesInput,
+  FieldRolesResult,
   NewTeamAccount,
   NewTeamInvite,
   PermItem,
   PermModule,
   TeamCatalog,
   TeamContactInput,
+  TeamHrCandidate,
+  TeamHrProfile,
   TeamInviteResult,
   TeamMember,
   TeamMemberContact,
@@ -253,6 +279,7 @@ export type {
   ManifestTextLayer,
   ManifestTextSize,
   ManifestTextSizeChange,
+  ManifestAutoFit,
   ManifestTotals,
   ManifestVersion,
   ManifestView,
@@ -264,6 +291,7 @@ export type {
   DispatchImports,
 } from "./dispatch-imports";
 export type {
+  CclUnmatched,
   DispatchCcl,
   DispatchChange,
   DispatchClosure,
@@ -416,6 +444,8 @@ export type {
   ScheduleEmployeesResponse,
   ScheduleOk,
   ScheduleGap,
+  ScheduleGapReason,
+  ScheduleViolation,
   ScheduleNotified,
   SchedulePublishBlockedError,
   SchedulePublishResult,

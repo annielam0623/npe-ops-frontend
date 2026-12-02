@@ -432,12 +432,28 @@ http
     if (p === "/__sends") return send(res, 200, sendLog);
     if (p === "/__ctl") {
       Object.assign(ctl, await readBody(req));
+      // G382（6e 2026-11-25）：ctl.g382Seed = 周日 "YYYY-MM-DD" ⇒ 那周已发布：Anita 周一 Mid + 2–4 PM 按小时请假（PTO），
+      // Lizzie 周二整天 Sick（带 kind_label）；下一周是草稿。用来查 Staff Schedule 搬家后的只读样子（g382-staff-test.js）。
+      if (ctl.g382Seed) {
+        const w = ctl.g382Seed;
+        setWeek(w, "published", [slot(addDays(w, 1), "mid", "08:00", "17:00", 5), slot(addDays(w, 1), "close", "16:00", "21:30", 2)], { at: "2026-11-22T17:00:00+00:00", by: 1 });
+        setWeek(addDays(w, 7), "draft", [slot(addDays(w, 8), "open", "02:00", "10:00", 1)]);
+        timeOff.push({ id: nextTimeOffId++, employee_id: 5, date: addDays(w, 1), kind: "pto", kind_label: "PTO", start_time: "14:00", end_time: "16:00", note: null });
+        timeOff.push({ id: nextTimeOffId++, employee_id: 2, date: addDays(w, 2), kind: "sick", kind_label: "Sick", start_time: null, end_time: null, note: null });
+        delete ctl.g382Seed;
+      }
       // G298（2026-11-19）：ctl.futurePublished = "YYYY-MM-DD" ⇒ 那周是已发布、还没开始、从上周复制来的（员工去 Your schedule 换班那行字）。
       if (ctl.futurePublished) {
         const fw = ctl.futurePublished;
         setWeek(fw, "published", [slot(fw, "open", "02:00", "10:00", 1), slot(fw, "mid", "10:00", "18:00", 4)], { at: "2026-11-18T17:12:00+00:00", by: 1 });
         weeks.get(fw).copied_from = addDays(fw, -7);
         delete ctl.futurePublished;
+      }
+      // G382 搬家后 Staff Schedule 只读、草稿周看不到（e2 2026-11-26）：ctl.publishAs = "YYYY-MM-DD" ⇒ 那周原样改成已发布（不查空档），给只读检查用。
+      if (ctl.publishAs) {
+        const w = weeks.get(ctl.publishAs);
+        if (w) Object.assign(w, { status: "published", published_at: "2026-10-03T22:00:00+00:00", published_by: 1 });
+        delete ctl.publishAs;
       }
       // ctl.resetShiftTypes：班次类型回到种子的 Open / Mid / Close（置顶 85 的用例加过、改过之后）。
       if (ctl.resetShiftTypes) {
@@ -489,6 +505,9 @@ http
     // 只看勾（2026-11-01）：没设 tick 时按角色标准回（同后端开关关着、标准内全勾）。
     if (p === "/api/me/permissions") return send(res, 200, permsBody(ctl.role));
     if (p === "/api/me") return send(res, 200, meFor(ctl.role));
+    // G398（g398-staff-test.js）：ctl.myWeeks = [...] ⇒ GET /api/schedule/my-weeks 原样回 {weeks}；没设 = 404（后端还没有，页面照旧一周一周看）。
+    if (p === "/api/schedule/my-weeks" && req.method === "GET")
+      return ctl.myWeeks ? send(res, 200, { weeks: ctl.myWeeks }) : send(res, 404, { detail: "Not Found" });
 
     // ── 排班按周编辑占用（Annie 2026-10-19「动手改才提示」；后端排班还没有这组接口，形状照 Dispatch 的 edit-lock）──
     // ctl.lockMode：""（默认）= 接口没上线(404)；"ok" = 占得到；"busy" = 别人在改(409，detail 写谁)。

@@ -23,8 +23,10 @@ import { mainManifestGuestLunchNote } from "@/lib/guest-lunch";
 import { isYmd, laToday, shiftYmd } from "@/lib/la-date";
 import {
   fetchManifestPage,
+  fetchUnsentOrders,
   type ManifestSearchEntry,
   saveManifestCfm,
+  type UnsentOrders,
 } from "@/lib/manifests-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
@@ -88,6 +90,8 @@ import {
   WAIVER_OFF,
   withWaiverColumn,
   withBookedOrder,
+  withNewestTickets,
+  withNewSectionsFirst,
   withTicketSessions,
   rememberMarkChoice,
   withMarkColumns,
@@ -99,6 +103,7 @@ import {
 } from "./config";
 import { NoteInput } from "./note-cell";
 import { StaffNoteCell } from "./staff-note-cell";
+import { UnsentAlert, unsentForTab } from "./unsent-alert";
 import { FieldPicker } from "./field-picker";
 import { ManifestSearch } from "./manifest-search";
 import { SectionCfm } from "./section-cfm";
@@ -111,6 +116,8 @@ import {
 } from "./send-dialogs";
 
 const NO_KEYS: ReadonlySet<string> = new Set();
+/** G380：有没发新单的胶囊用的红（同 Dashboard 红气泡 #dc3545）。 */
+const UNSENT_RED = "#dc3545";
 
 type LoadState =
   | { kind: "loading" }
@@ -222,6 +229,10 @@ export function ManifestsView() {
   const scrolledToRef = useRef<string | null>(null);
   /** 置顶 51 B：?row= 带来的行，这一页拿到后用一次（预勾 + 去掉网址里的 row / tick）。 */
   const jumpRef = useRef<{ rows: string[]; tick: boolean } | null>(null);
+  /** G380：Notice 链接带来的 ?order=（只有单号）：这一页拿到后找这单的行，标黄、滚到、勾上，用一次。 */
+  const orderJumpRef = useRef<string | null>(null);
+  /** G380 未发新单（GET /api/manifests/unsent）；null = 没有 / 读不到 / 没有发送权限，什么都不出。 */
+  const [unsent, setUnsent] = useState<UnsentOrders | null>(null);
   const redirectingRef = useRef(false);
   /** 上一次返回已经满足的请求：后端换了胶囊（我们没指定 / 指定的当天不存在）时不再重拉一次。 */
   const satisfiedRef = useRef("");
@@ -248,6 +259,8 @@ export function ManifestsView() {
       setHighlight(rows[0]);
       scrolledToRef.current = null;
     }
+    const order = (params.get("order") ?? "").trim();
+    if (order && !rows.length) orderJumpRef.current = order;
   }, []);
 
   // 这个标签存的列（每个标签只拉一次）；这颗胶囊有自己的一套就用自己的（置顶 71）。
@@ -338,6 +351,47 @@ export function ManifestsView() {
     redirectToLogin,
   ]);
 
+  // G380：打开页面、换日期 / 标签 / 团、发完一批（onSent 会加 reloadKey）各读一次，不定时刷。
+  // 只给能发团确认 / 门票提醒的人（manifests.send，partner 后端 403）；读不到不挡页面，提醒就不出。
+  useEffect(() => {
+    if (!date || noConfirm) {
+      setUnsent(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetchUnsentOrders(controller.signal)
+      .then((res) => setUnsent(res))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isStatus(error, 401)) {
+          redirectToLogin();
+          setUnsent(null);
+        } else if (isStatus(error, 403)) {
+          // 没有发送权限：什么都不出。
+          setUnsent(null);
+        }
+        // 其他出错（500 / 502 / 网络断、超时）：保留上一次读到的（Annie 2026-11-25「Tickets 点红框里的日子跳过去后，
+        // 红框和红胶囊都没了」——名单本来就不随日期 / 标签 / 团变，跳过去只是重读一次；以前一出错就清空，红框、红胶囊全藏）。
+        // 第一次就读不到 = 本来就是 null，照旧不出；样子不变，不加提示文字。
+      });
+    return () => controller.abort();
+  }, [date, tab, pill, reloadKey, noConfirm, redirectToLogin]);
+
+  /**
+   * G380 B+C（preview QPjDQxqRiDcsZg331EbbZr 题 2 A）：点红框里的日期 ⇒ 跳到那天，
+   * 打开那天这个标签里第一张新单（orders 已按下单时间排好）所在的团胶囊，不勾选。
+   */
+  function jumpToUnsentDay(day: string) {
+    const first = tabUnsent?.orders.find((o) => o.tour_date === day);
+    if (!first || day === date) return;
+    setViewHidden(false);
+    setPendingSend(null);
+    setSelected(new Set());
+    setHighlight(null);
+    setDate(day);
+    setPill(first.pill);
+  }
+
   function changeDate(next: string) {
     if (!isYmd(next) || next === date) return;
     setDate(next);
@@ -384,10 +438,10 @@ export function ManifestsView() {
    * （不是整批清掉——预览 https://claude.ai/artifact/3sj1zArf7UxBTDdR1pyAc2 的 skipAndSend 就是这么演示的，Annie 看过同意）。
    * 弹窗自己留着显示结果。
    */
-  function onSent() {
+  function onSent(sent: readonly { row_key: string }[] = pickedRows) {
     setSelected((prev) => {
       const next = new Set(prev);
-      for (const r of pickedRows) next.delete(r.row_key);
+      for (const r of sent) next.delete(r.row_key);
       return next;
     });
     setPendingSend(null);
@@ -589,6 +643,8 @@ export function ManifestsView() {
     );
   }
 
+  // 每行最近一次存 Cfm # 的编号：连着存两次时，先回来的旧结果不盖掉新的。
+  const cfmFlagSeq = useRef(new Map<string, number>());
   function onCfmSaved(rowKey: string, values: ManifestRow["values"]) {
     setData((d) =>
       d
@@ -602,6 +658,44 @@ export function ManifestsView() {
           }
         : d,
     );
+    // 太短 / 跟产品不符这两个标记是后端按当时的号算的（manifest_list.cfm_value()：staff 号非空用它，否则用 Rezdy 号）。
+    // 存完号不跟着换，红框就一直写旧原因、要刷新才对（2026-11-26 AACT CHDL19M5H / CHDE5CPNW 清空误填的 3 位号后仍写
+    // too short）。存好后在后台重读这一页，只换这一行的 cfm_short / cfm_mismatch，不出 Loading、别的格不动。
+    if (!date) return;
+    const seq = (cfmFlagSeq.current.get(rowKey) ?? 0) + 1;
+    cfmFlagSeq.current.set(rowKey, seq);
+    fetchManifestPage({
+      date,
+      tab,
+      pill,
+      fields: requestFields(reqSaved, tab),
+      includeHidden: showHidden,
+    })
+      .then((page) => {
+        if (cfmFlagSeq.current.get(rowKey) !== seq) return;
+        const fresh = page.rows.find((r) => r.row_key === rowKey);
+        if (!fresh) return;
+        setData((d) =>
+          d
+            ? {
+                ...d,
+                rows: d.rows.map((r) =>
+                  r.row_key === rowKey
+                    ? {
+                        ...r,
+                        cfm_short: fresh.cfm_short,
+                        cfm_mismatch: fresh.cfm_mismatch,
+                      }
+                    : r,
+                ),
+              }
+            : d,
+        );
+      })
+      .catch((error: unknown) => {
+        // 读不到：标记照旧（真发送时后端会按当时的号重判），只有 401 去登录。
+        if (isStatus(error, 401)) redirectToLogin();
+      });
   }
 
   const today = date ? laToday() : "";
@@ -658,11 +752,11 @@ export function ManifestsView() {
     ? null
     : shownBase.tab === "tickets"
       ? ticketView === "session"
-        ? withTicketSessions(shownBase)
-        : shownBase
-      : busView === "order"
-        ? withBookedOrder(shownBase)
-        : shownBase;
+        ? withTicketSessions(withNewestTickets(shownBase))
+        : withNewestTickets(shownBase)
+      : withNewSectionsFirst(
+          busView === "order" ? withBookedOrder(shownBase) : shownBase,
+        );
   // 搜索跳过来的行到了：滚到屏幕中间（每次跳转只滚一次，后面重拉不再拽视线）。
   const highlightShown =
     !!highlight && !!shown?.rows.some((r) => r.row_key === highlight);
@@ -701,6 +795,39 @@ export function ManifestsView() {
     url.searchParams.delete("tick");
     replaceUrl(url);
   }, [shown, noSend, tabSendable]);
+  // G380：?order=<单号>（Notice「New order · not sent」的链接）：这一页里找这单的行，同点红框里那一单。
+  // 这一页没有这单（已经发了 / 挪走了）就只把 order 从网址去掉，不另提示。
+  const pageReady = !!shown && state === null;
+  useEffect(() => {
+    const order = orderJumpRef.current;
+    if (!order || !shown || !pageReady) return;
+    orderJumpRef.current = null;
+    const want = order.toUpperCase();
+    const here = shown.rows.filter(
+      (r) => r.order_number.toUpperCase() === want,
+    );
+    if (here.length) {
+      setHighlight(here[0].row_key);
+      scrolledToRef.current = null;
+      if (!noSend && tabSendable)
+        setSelected(new Set(here.filter(canSend).map((r) => r.row_key)));
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("order");
+    replaceUrl(url);
+  }, [shown, pageReady, noSend, tabSendable]);
+  /** G380 Q2：这一天这个标签里要变红的胶囊（有没发的新单）。 */
+  const redPills = new Set(
+    (unsent?.pills ?? [])
+      .filter((p) => !!shown && p.date === shown.date && p.tab === shown.tab)
+      .map((p) => p.pill),
+  );
+  /** G380 分标签：红框只算、只列当前标签的单（Admin fee 不出）。 */
+  const tabUnsent = unsentForTab(unsent, tab);
+  /** G380 B：这一天有要变红的胶囊的标签（标签红点）。 */
+  const unsentTabs = new Set<string>(
+    (unsent?.pills ?? []).filter((p) => p.date === date).map((p) => p.tab),
+  );
   const currentPill = shown?.pills.find((p) => p.key === shown.pill);
   // 置顶 74：Waiver link 列这一页有要 waiver 的单才自动出（题 1 A），☰ Columns 里关掉就不加。
   // 150 Notes：默认放最后，☰ Columns 里关掉就不加（withNoteColumn）。
@@ -740,6 +867,10 @@ export function ManifestsView() {
           canSend(r) &&
           softBlocks(r, tab).length === 0,
       )
+    : [];
+  // Send message 不看 Cfm # / waiver（后端 broadcast 不查，这些只跟门票提醒有关）：勾了、能发的行全发（Annie 12-02 后端提）。
+  const messageRows = shown
+    ? shown.rows.filter((r) => selected.has(r.row_key) && canSend(r))
     : [];
   const pickedPax = pickedRows.reduce((n, r) => n + paxOf(r), 0);
   const pickedOrders = new Set(pickedRows.map((r) => r.order_number)).size;
@@ -822,10 +953,11 @@ export function ManifestsView() {
   /** Send reminder / Send message / Send tour confirmation 的统一入口。 */
   function requestSend(kind: SendKind) {
     if (kind === "message" ? noMessage : noConfirm) return;
-    if (missingPicked.length) {
+    if (kind !== "message" && missingPicked.length) {
       setPendingSend(kind);
       return;
     }
+    setPendingSend(null); // 先点了 Send reminder 出了红条、再点 Send message ⇒ 红条收掉
     setSendDialog(kind);
   }
 
@@ -1000,6 +1132,14 @@ export function ManifestsView() {
                     >
                       {data ? `${t.orders} · ${t.pax} pax${unknownPax(t)}` : ""}
                     </span>
+                    {/* G380 B（题 1 A）：这一天这个标签有要变红的胶囊 ⇒ 标签名后面一个小红点（不写数字）。 */}
+                    {unsentTabs.has(t.key) ? (
+                      <span
+                        data-unsent-tab-dot
+                        title="New orders not sent on this tab"
+                        className="inline-block size-2 shrink-0 self-center rounded-full bg-[#dc3545] shadow-[0_0_0_2px_rgba(220,53,69,.25)]"
+                      />
+                    ) : null}
                   </button>
                 );
               })}
@@ -1042,20 +1182,31 @@ export function ManifestsView() {
                     // 团色认 Settings → Products → Manifest setup（G142，`p.color`）；没配颜色时按团名猜
                     // （Antelope 紫、West 橙、Bryce 蓝、South Rim 绿，lib/tour-colors.ts），和 Dispatch 团卡片统一；其他和「还没分组」灰色。
                     // Tickets 不用团色（团色是给 bus 流程的）：回到 10-14 之前的白色胶囊（Annie 2026-11-22 P-Q1 选 A）。
-                    data-tour-color={tab === "tickets" ? undefined : ""}
+                    data-tour-color={
+                      tab === "tickets" && !redPills.has(p.key) ? undefined : ""
+                    }
+                    // G380 Q2（Annie「在其他团上的话，这个团的胶囊就变红色」）：有没发的新单 ⇒ 胶囊变红（Tickets 也是）。
+                    data-unsent-pill={redPills.has(p.key) ? "" : undefined}
+                    title={
+                      redPills.has(p.key)
+                        ? "New orders not sent on this tour"
+                        : undefined
+                    }
                     style={
-                      tab === "tickets"
-                        ? undefined
-                        : ({
-                            "--c": p.key.endsWith(":none")
-                              ? OTHER_TOUR_COLOR
-                              : resolveTourColor(p.color, p.label),
-                          } as CSSProperties)
+                      redPills.has(p.key)
+                        ? ({ "--c": UNSENT_RED } as CSSProperties)
+                        : tab === "tickets"
+                          ? undefined
+                          : ({
+                              "--c": p.key.endsWith(":none")
+                                ? OTHER_TOUR_COLOR
+                                : resolveTourColor(p.color, p.label),
+                            } as CSSProperties)
                     }
                     className={cn(
                       // Annie 2026-10-14：像游戏里的按钮——平涂（中间不做高光）、有厚度（底下一道同色系的阴影边），悬停微微抬起，选中是「按下去」的样子（颜色更深、加粗）。黑字。
                       "rounded-[8px] border px-3.5 py-[5px] text-[12.5px] font-semibold whitespace-nowrap text-[#1a1a1a] transition-[transform,box-shadow,background] duration-100",
-                      tab === "tickets"
+                      tab === "tickets" && !redPills.has(p.key)
                         ? p.key === shown.pill
                           ? "translate-y-[3px] border-[#8f8c82] bg-linear-to-b from-[#dedcd3] to-[#d3d0c6] font-bold shadow-[inset_0_2px_3px_rgba(0,0,0,.22),0_0_0_#a9a69c] night:border-white/70 night:bg-white/[.14] night:bg-none night:text-white"
                           : "border-[#b5b2a8] bg-linear-to-b from-paper to-[#e8e6de] shadow-[0_3px_0_#a9a69c,0_4px_7px_rgba(0,0,0,.28)] hover:-translate-y-px hover:shadow-[0_4px_0_#a9a69c,0_6px_9px_rgba(0,0,0,.3)] active:translate-y-[3px] active:shadow-[0_0_0_#a9a69c] night:border-white/15 night:bg-white/[.04] night:bg-none night:text-white/70 night:hover:border-white/10 night:hover:bg-white/[.08] night:hover:text-white"
@@ -1064,7 +1215,10 @@ export function ManifestsView() {
                           : "border-[color-mix(in_srgb,var(--c)_60%,#b5b2a8)] bg-[color-mix(in_srgb,var(--c)_30%,var(--paper))] shadow-[0_3px_0_color-mix(in_srgb,var(--c)_70%,#555),0_4px_7px_rgba(0,0,0,.28)] hover:-translate-y-px hover:shadow-[0_4px_0_color-mix(in_srgb,var(--c)_70%,#555),0_6px_9px_rgba(0,0,0,.3)] active:translate-y-[3px] active:shadow-none night:border-white/15 night:bg-white/[.04] night:text-white/70 night:hover:border-white/10 night:hover:bg-white/[.08] night:hover:text-white",
                       p.key.endsWith(":none") &&
                         p.key !== shown.pill &&
+                        !redPills.has(p.key) &&
                         "border-dashed",
+                      redPills.has(p.key) &&
+                        "border-[#dc3545]! border-[1.5px] text-[#7a2424] night:border-rose-400/70! night:bg-rose-400/20 night:text-rose-100",
                     )}
                   >
                     {p.label}{" "}
@@ -1178,6 +1332,21 @@ export function ManifestsView() {
               </div>
             ) : null}
 
+            {/* G380：勾选条不出的时候（Admin fee、这一团没有单、看隐藏行）和手机上（勾选条没勾时藏起来）单独一行，放在表格上面。 */}
+            <UnsentAlert
+              data={tabUnsent}
+              currentDate={date}
+              onPickDay={jumpToUnsentDay}
+              className={cn(
+                "mb-3 w-full",
+                !noSend &&
+                  tabSendable &&
+                  !seeingHidden &&
+                  !!shown?.rows.length &&
+                  "sm:hidden",
+              )}
+            />
+
             {!noSend &&
             tabSendable &&
             !seeingHidden &&
@@ -1203,6 +1372,16 @@ export function ManifestsView() {
                   {foldedPicked.orders
                     ? ` (${foldedPicked.orders} in ${foldedPicked.groups === 1 ? "a collapsed group" : "collapsed groups"})`
                     : ""}
+                </span>
+                {/* G380：电脑上放在勾选条中间那块空白（「N orders selected」和发送键之间，Annie 画红框的位置）。 */}
+                {/* 占住中间的空，单子多时红框在里面折行，不把发送键挤到第二行。 */}
+                <span className="flex min-w-0 flex-1 justify-center max-sm:hidden">
+                  <UnsentAlert
+                    data={tabUnsent}
+                    currentDate={date}
+                    onPickDay={jumpToUnsentDay}
+                    className="min-w-0"
+                  />
                 </span>
                 {noConfirm ? null : (
                   <button
@@ -1263,10 +1442,11 @@ export function ManifestsView() {
                   <span className="max-w-[60ch]">
                     <b>{missingPicked.length}</b>{" "}
                     {missingPicked.length === 1 ? "order" : "orders"} selected{" "}
-                    {missingPicked.length === 1 ? "has" : "have"} no Cfm # yet,
-                    so {missingPicked.length === 1 ? "it" : "they"} cannot be
-                    sent: {missingPicked.map((r) => r.order_number).join(", ")}.
-                    Fill it in, or skip and send the rest.
+                    {missingPicked.length === 1 ? "has" : "have"} no Cfm # yet:{" "}
+                    {missingPicked.map((r) => r.order_number).join(", ")}. Fill{" "}
+                    {missingPicked.length === 1 ? "it" : "them"} in, skip{" "}
+                    {missingPicked.length === 1 ? "it" : "them"} and send the
+                    rest, or Send anyway (the Cfm # is left blank).
                   </span>
                 ) : (
                   // 置顶 74：缺 Cfm # / 缺 waiver link 合成一条，逐单写缺什么。
@@ -1331,17 +1511,17 @@ export function ManifestsView() {
               <p className="mb-2 text-[12.5px] font-medium text-[#ba7517] night:text-amber-300">
                 <PhoneOneLine>
                   Orders without a Cfm # or a waiver link, or with a Cfm # under
-                  6 digits, will be stopped when you send. Click the cell to
-                  fill one in anytime.
+                  6 digits, are stopped when you send; you can still Send
+                  anyway. Click the cell to fill one in anytime.
                   {anyMismatch ? ` ${MISMATCH_HINT}` : ""}
                 </PhoneOneLine>
               </p>
             ) : !noConfirm && !seeingHidden && anyMissingCfm ? (
               <p className="mb-2 text-[12.5px] font-medium text-[#ba7517] night:text-amber-300">
                 <PhoneOneLine>
-                  Orders without a Cfm #, or with one under 6 digits, will be
-                  skipped when you send. Click the Cfm # cell to fill one in
-                  anytime.
+                  Orders without a Cfm #, or with one under 6 digits, are
+                  stopped when you send; you can still Send anyway. Click the
+                  Cfm # cell to fill one in anytime.
                   {anyMismatch ? ` ${MISMATCH_HINT}` : ""}
                 </PhoneOneLine>
               </p>
@@ -1520,9 +1700,9 @@ export function ManifestsView() {
         {sendDialog === "message" && shown ? (
           <MessageDialog
             date={shown.date}
-            rows={pickedRows}
+            rows={messageRows}
             onClose={() => setSendDialog(null)}
-            onSent={onSent}
+            onSent={() => onSent(messageRows)}
             onUnauthorized={redirectToLogin}
           />
         ) : null}
@@ -1535,7 +1715,7 @@ export function ManifestsView() {
             sections={shown.sections ?? []}
             pillLabel={currentPill?.label ?? ""}
             onClose={() => setSendDialog(null)}
-            onSent={onSent}
+            onSent={() => onSent()}
             onUnauthorized={redirectToLogin}
           />
         ) : null}
@@ -1824,10 +2004,14 @@ function ManifestTable({
     // 看不到钱的人不标（标了就等于告诉他没收齐款）。
     const unpaidFee =
       seeMoney && !canSend(r) && Number(r.values.total_due ?? 0) !== 0;
+    // G333（Annie 2026-11-20「这个订单在main manifest里标红，并在餐上写原因」，11-27「动手」）：不带餐却写了三明治 ⇒ 整行同样的淡红。
+    const noLunchBooked = r.lunch_no_booked === true;
     return (
       <tr
         key={r.row_key}
         data-row={r.row_key}
+        data-no-lunch-booked={noLunchBooked ? "" : undefined}
+        title={noLunchBooked && r.lunch_note ? r.lunch_note : undefined}
         data-highlight={r.row_key === highlight ? "" : undefined}
         className={cn(
           "border-b-[0.5px] border-black/[.06] align-middle last:border-b-0 night:border-white/[.06]",
@@ -1835,7 +2019,7 @@ function ManifestTable({
             ? "bg-[#fff3cd] hover:bg-[#ffecb3] night:bg-amber-400/15 night:hover:bg-amber-400/20"
             : sentTickets
               ? "bg-[#fff8e1] hover:bg-[#fff3cd] night:bg-amber-400/[.06] night:hover:bg-amber-400/10"
-              : missingCfm || unpaidFee
+              : missingCfm || unpaidFee || noLunchBooked
                 ? "bg-[#fdeceb] hover:bg-[#fbdedb] night:bg-rose-400/10 night:hover:bg-rose-400/15"
                 : "hover:bg-[#fafaf8] night:hover:bg-white/[.03]",
         )}
@@ -1855,12 +2039,12 @@ function ManifestTable({
               onChange={(e) => onToggle([r.row_key], e.target.checked)}
             />
             {/* 还没发过的门票单在框旁边标 NEW（Annie 2026-11-21「还没有的订单在打勾的框旁边加个tag，new」；「全部同意推荐，new的样式选B,动手」）：
-                浅绿底深绿字、方角；Bus Tours 也加（「T-Q3 Bus Tours 要不要也加 NEW  要」）。
+                方角；2026-11-25 改成实心琥珀黄 + 深字（Annie「把new这个tag换个颜色吧，比如黄色」「B动手」，preview QZf9XiUVY5b44uMvnSoFms），打印也带颜色；Bus Tours 也加（「T-Q3 Bus Tours 要不要也加 NEW  要」）。
                 判断同表头 unsent 框：Tickets 看 sent_tickets_at、Bus 看 sent_tour_at；Admin fee 不标；不能撑宽勾选列。 */}
             {(tab === "tickets" || tab === "bus") && !sentAt(r, tab) ? (
               <span
                 data-new-tag
-                className="ml-1 rounded-[3px] bg-[#e3f1e6] px-1 text-[9.5px] leading-[15px] font-bold tracking-[.04em] whitespace-nowrap text-[#2f6b3f] night:bg-emerald-400/15 night:text-emerald-300"
+                className="ml-1 rounded-[3px] bg-[#f5b301] px-1 text-[9.5px] leading-[15px] font-bold tracking-[.04em] whitespace-nowrap text-[#2b1d00] [-webkit-print-color-adjust:exact] [print-color-adjust:exact] night:bg-[#fbbf24] night:text-[#1a1200]"
               >
                 NEW
               </span>
@@ -2380,6 +2564,18 @@ function Cell({
   fieldKey: string;
 }) {
   const text = formatValue(field, row.values[fieldKey], row);
+  // G333：不带餐却写了三明治 ⇒ Special requirements 原文下面一行红字原因，在 G364 橙字上面。
+  const noLunch =
+    fieldKey === "special_requirements" &&
+    row.lunch_no_booked === true &&
+    row.lunch_note ? (
+      <span
+        data-no-lunch-why
+        className="mt-0.5 block max-w-xs min-w-48 text-[11.5px] leading-[1.35] whitespace-normal text-[#c00000] night:text-red-300"
+      >
+        {row.lunch_note}
+      </span>
+    ) : null;
   // G364 Q1 A：Special requirements 格下面一行橙字（只在后端说不一样的单；这一列关了就不出）。
   const guestLunch =
     fieldKey === "special_requirements" &&
@@ -2396,6 +2592,7 @@ function Cell({
     return (
       <>
         <span className="text-[#1a1a1a] night:text-white/25">—</span>
+        {noLunch}
         {guestLunch}
       </>
     );
@@ -2406,13 +2603,14 @@ function Cell({
         className={cn(
           long
             ? "block max-w-xs min-w-48 [overflow-wrap:anywhere] whitespace-pre-line"
-            : guestLunch
+            : guestLunch || noLunch
               ? "block whitespace-nowrap"
               : "whitespace-nowrap",
         )}
       >
         {text}
       </span>
+      {noLunch}
       {guestLunch}
     </>
   );
@@ -2642,7 +2840,10 @@ function ManifestsHowToUse() {
           picked … — check Rezdy&rdquo; under Special requirements means the
           guest picked a different lunch in the tour confirmation, so the lunch
           in Rezdy is probably wrong. Check it and fix Special Requirements in
-          Rezdy.
+          Rezdy. A light red row with a red reason under Special requirements
+          means the guest wrote sandwiches but has no lunch (a tour without
+          lunch, a shuttle, or a No Lunch ticket). Those sandwiches are not
+          counted. Check the order.
         </>,
         <>
           Click <b>☰ Columns</b> to choose which fields to show. Every field
@@ -2677,7 +2878,7 @@ function ManifestsHowToUse() {
           Tick orders. Tick a section header to select that section, or{" "}
           <b>ALL</b> at the top left of the table to select everyone. Tick{" "}
           <b>unsent</b> under it to select only the orders not sent yet;
-          untick it to clear them. Orders not sent yet show a green{" "}
+          untick it to clear them. Orders not sent yet show a yellow{" "}
           <b>NEW</b> tag next to their box. A group with sections set in
           Settings → Products → Manifest setup (for
           example UPPER / LOWER / X for Antelope) is split into those sections.
@@ -2837,18 +3038,39 @@ function ManifestsHowToUse() {
         </>,
         <>
           On <b>Tickets</b>, switch between <b>By order time</b> (the
-          default: one list, no groups, in the order the bookings came in;
-          orders already sent go to the bottom) and <b>By session</b> (grouped
-          by start time). Ticked orders stay ticked when you switch. This
+          default: one list, no groups, newest booking first; orders
+          already sent go to the bottom) and <b>By session</b> (grouped by
+          start time; newest booking first in each group). Ticked orders stay ticked when you switch. This
           computer remembers your choice.
         </>,
         <>
           On <b>Bus Tours</b> and <b>Admin fees</b>, switch between{" "}
           <b>By pickup time</b> (the default: earliest pickup first) and{" "}
-          <b>By order time</b> (in the order the bookings came in; orders with
-          no booking time go last). Sections stay the same in both views.
+          <b>By order time</b> (newest booking first; orders with no booking
+          time go last). Sections stay the same in both views.
           Ticked orders stay ticked when you switch. This computer remembers
           your choice.
+        </>,
+        // G380 未发新单提醒（Annie 2026-11-23 答 8 题）。
+        <>
+          <b>New orders not sent</b>: a red box in the bar above the list shows
+          orders for the next 3 days (tomorrow, the day after and the day after
+          that) that came in after their tour was last sent as a batch and have
+          not been sent yet. Bus Tour and Tickets each count only their own
+          orders; the admin fee tab shows no box. The box shows a red number
+          with how many, followed by each day that has such orders and how many
+          are on it, for example Thu Nov 26 (1). The day you are looking at is
+          in bold; click another day to open it at the first tour with a new
+          order. A red dot on Bus Tour or Tickets means that tab has such orders
+          on the day you are looking at, and the tours with them have red pills;
+          click a red pill to find them. The box goes away once they are sent.
+          Reservations team staff on shift can also get a Notice for each one.
+        </>,
+        // 有 NEW 的小节置顶（Annie 2026-11-24「只要有新单的小节，连小节和新单一起置顶」「动手」）。
+        <>
+          On <b>Bus Tours</b>, sections with <b>NEW</b> orders (not sent yet)
+          move to the top of the list, with the NEW orders first in them. Once
+          they are sent, the section goes back to its usual place.
         </>,
       ]}
     />
