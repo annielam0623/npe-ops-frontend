@@ -324,7 +324,9 @@ const relayRound1 = () => (ctl.relayOnlyBad ? ["R6"] : ["R1", "R2", "R3", ...(ct
 // G368（后端 2c 契约 2026-12-02）：ctl.g368Guide ⇒ 团车被挡的原因换成缺导游（后端原话）；
 // ctl.incomplete = [车…] ⇒ driver-notice / guide-notice 带 incomplete[]，send 回 400 DISPATCH_INCOMPLETE（外层包 detail，同 CCL_REMOVED）。
 const G368_GUIDE = "Bus 1841 has no guide (pick a guide or Driver & Guide)";
-const G368_400 = (cars) => ({ detail: { detail: "Some vehicles are missing a driver, bus number or guide. Nothing was sent. Fill them in on Dispatch and send again.", code: "DISPATCH_INCOMPLETE", vehicles: cars } });
+// 2c 更正（按车挡人）：ctl.incompletePeople = { "<people key>": [车…] } ⇒ 那一行 can_send false、why「Vehicle not complete: …」、blocked_vehicles。
+const g368Why = (cars) => "Vehicle not complete: " + cars.map((c) => `${c.bus_label ? `Bus ${c.bus_label}` : c.van ? `Bus ${c.van}` : "a vehicle"} — ${c.labels.join("; ")}`).join("; ");
+const g368People = (people) => people.map((p) => { const cars = ctl.incompletePeople?.[p.key]; return cars ? { ...p, can_send: p.can_send ? false : p.can_send, why: p.can_send ? g368Why(cars) : p.why, blocked_vehicles: cars } : { ...p, blocked_vehicles: [] }; });
 const BAD_CAR_1 = { car_id: 803, car: "Relay car 2103", problems: ["Relay car 2103 has no pickup stop"] };
 const BAD_CAR_2 = { car_id: 802, car: "Relay car #802", problems: ["Relay car #802 has no driver"] };
 const blockedCars = (round) => (round === "relay" && (ctl.relayBlocked || ctl.relayOnlyBad) ? [{ ...BAD_CAR_1, orders: ["R6"] }] : []).concat(round === "relay_2" && ctl.relayBlocked ? [{ ...BAD_CAR_2, orders: [] }] : []).concat(round === "tour_car" && ctl.tourCarBlocked ? [{ car_id: 804, car: "Bus 1841", problems: [ctl.g368Guide ? G368_GUIDE : "Bus 1841 has no driver"], ...(ctl.g368Guide ? { missing: ["guide"] } : {}), orders: ["HD1", "HD2"] }] : [])
@@ -691,23 +693,22 @@ http.createServer(async (req, res) => {
   const CCL_400 = { detail: { detail: "CCL removed 1 vehicle that is still on Dispatch (red card). Delete it or change it to another vehicle, then send.", code: "CCL_REMOVED", cars: [{ shift: "Bus Tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] } };
   // G215（后端 49c400a）：ctl.driverPage = null（默认，旧后端不带字段）| true | false（司机页开关关着，带后端原文）；ctl.driver400 = 发送时后端拒发。
   if (p === "/api/dispatch/driver-notice") return send(res, 200, { run_date: q.date, ...(ctl.incomplete ? { incomplete: ctl.incomplete } : {}), ...(cclGone(q.date) ? { ccl_removed: cclGone(q.date) } : {}), ...(ctl.driverPage == null ? {} : { page_open: ctl.driverPage, page_off_text: DRIVER_PAGE_OFF }), text: `NPE: Your manifest for Mon, Oct 5 is ready. Log in to see your bus and guests: https://confirm.nationalparkexpress.com/driver?date=${q.date}`, last_sent: ctl.driverSentAt ? { at: "2026-10-04T22:00:00+00:00", by: "annie", label: "Texted 1 driver" } : null,
-    people: [{ key: "hr:1", name: "FREDDY", phone: "+17025550101", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null }] },
+    people: g368People([{ key: "hr:1", name: "FREDDY", phone: "+17025550101", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null }] },
              // driverAllOk：GIA 也能发（测收起状态的提示行显示 Last sent，而不是橙字）。
              ctl.driverAllOk
                ? { key: "hr:2", name: "GIA", phone: "+17025550103", can_send: true, why: "", cars: [{ shift: "bus_tour", van: "2056", tour: "West Rim Bus Tour" }] }
                : { key: "hr:2", name: "GIA", phone: "", can_send: false, why: "No mobile number in Human Resource", cars: [{ shift: "bus_tour", van: "2056", tour: "West Rim Bus Tour" }] },
              // driverAlt：排车存过之后多了一位能发的司机（测 Send texts now 先重读名单）。
-             ...(ctl.driverAlt ? [{ key: "typed:PAM", name: "PAM", phone: "+17025550102", can_send: true, why: "", cars: [{ shift: "relay_2", van: "1328", tour: null }] }] : [])] });
+             ...(ctl.driverAlt ? [{ key: "typed:PAM", name: "PAM", phone: "+17025550102", can_send: true, why: "", cars: [{ shift: "relay_2", van: "1328", tour: null }] }] : [])]) });
   if (p === "/api/dispatch/driver-notice/send") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (notToday(b)) return send(res, 400, { detail: NOT_TODAY(b.date) });
     if (cclBlock(b.date)) return send(res, 400, CCL_400);
-    if (ctl.incomplete?.length) return send(res, 400, G368_400(ctl.incomplete));
     ctl.driverSentAt = true;
     if (ctl.marks && !ctl.driver502 && !ctl.driver400) for (const k of b.recipients || []) ctl.noticeMarks[k] = { sent_at: "2026-10-05T04:53:00+00:00", sent_by: "Annie", failed_at: null };
     if (ctl.driver502) return send(res, 502, { detail: "Bad gateway" });
     if (ctl.driver400) return send(res, 400, { detail: DRIVER_PAGE_OFF });
-    return send(res, 200, { sent: ["FREDDY"], failed: ctl.driverFail ? [{ name: "BOB", error: "Twilio 21211" }] : [],
+    return send(res, 200, { sent: ["FREDDY"], failed: ctl.driverFail ? [{ name: "BOB", error: "Twilio 21211" }] : [], ...(ctl.sendBlocked ? { blocked: ctl.sendBlocked } : {}),
       // 置顶 109 Q6：新后端多一个 no_contact（HR 里有、但没号码）。
       ...(ctl.noticeNoContact ? { no_contact: [{ name: "GIA", why: "No number" }] } : {}) });
   }
@@ -724,19 +725,18 @@ http.createServer(async (req, res) => {
       text: fixed,
       ...(ctl.guideNoExtra ? {} : { preview_text: fixed.replace("<your-link>", "xxxxxxxxxxxxxxxx"), extra_max: GUIDE_EXTRA_MAX }),
       last_sent: ctl.guideSentAt ? { at: "2026-10-05T13:05:00+00:00", by: "annie", label: "Texted 2 guides for 2026-10-05" } : null,
-      people: [
+      people: g368People([
         { key: "hr:21", name: "KEVIN", phone: "+17025550141", can_send: true, why: "", cars: [{ van: "2041", tour: "Antelope Canyon" }, { van: "2042", tour: "Antelope Canyon" }] },
         { key: "hr:22", name: "MARIA", phone: "+17025550177", can_send: true, why: "", cars: [{ van: "2051", tour: "Grand Canyon South Rim" }] },
         { key: "typed:SAM", name: "SAM", phone: "", can_send: false, why: "Typed in by hand, not in HR", cars: [{ van: "2070", tour: "West Rim" }] },
         ...(ctl.guideAlt ? [{ key: "hr:23", name: "JASON", phone: "+17255550108", can_send: true, why: "", cars: [{ van: "2063", tour: "Zion & Bryce" }] }] : []),
-      ],
+      ]),
     });
   }
   if (p === "/api/dispatch/guide-notice/send") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (notToday(b)) return send(res, 400, { detail: NOT_TODAY(b.date) });
     if (cclBlock(b.date)) return send(res, 400, CCL_400);
-    if (ctl.incomplete?.length) return send(res, 400, G368_400(ctl.incomplete));
     if (ctl.guide400) return send(res, 400, { detail: GUIDE_PAGE_OFF });
     // 后端 78 的三种 400 原话（纯字符串）：非 GSM 字符 / 超长 / 换行。
     // 原话照后端 76992dd3 guide_notice.py（1 character / N characters）。
@@ -744,12 +744,15 @@ http.createServer(async (req, res) => {
     if (b.extra != null && b.extra.includes("\n")) return send(res, 400, { detail: "Keep your note on one line." });
     ctl.guideSentAt = true;
     const names = { "hr:21": "KEVIN", "hr:22": "MARIA", "hr:23": "JASON" };
-    const sent = (b.recipients || []).map((k) => names[k]).filter(Boolean);
+    // G368：ctl.sendBlocked = 发送那一刻才发现车不齐的人 ⇒ 不算进 sent，之后 GET 也标出他们。
+    const blockedKeys = new Set((ctl.sendBlocked || []).map((x) => x.key));
+    for (const x of ctl.sendBlocked || []) ctl.incompletePeople = { ...(ctl.incompletePeople || {}), [x.key]: x.vehicles };
+    const sent = (b.recipients || []).filter((k) => !blockedKeys.has(k)).map((k) => names[k]).filter(Boolean);
     if (ctl.marks) (b.recipients || []).forEach((k, i) => { if (ctl.guideFail && i === 0) ctl.noticeMarks[k] = { ...(ctl.noticeMarks[k] || { sent_at: null, sent_by: "" }), failed_at: "2026-10-05T05:02:00+00:00" }; else ctl.noticeMarks[k] = { sent_at: "2026-10-05T04:55:00+00:00", sent_by: "Annie", failed_at: null }; });
     if (ctl.guideFail) return send(res, 200, { sent: sent.slice(1), failed: [{ name: sent[0], error: "Carrier rejected the number" }] });
     // 置顶 109 Q6：新后端多一个 no_contact（HR 里有、但没号码）。
     if (ctl.noticeNoContact) return send(res, 200, { sent: sent.slice(1), failed: [], no_contact: [{ name: sent[0], why: "No number" }] });
-    return send(res, 200, { sent, failed: [] });
+    return send(res, 200, { sent, failed: [], ...(ctl.sendBlocked ? { blocked: ctl.sendBlocked } : {}) });
   }
   // Farm out（G40）：形状照后端真代码（2026-10-17 核对：routers/farm_out*.py、docs 第八节）。ctl.farmOut 开着才有，关着 404。
   // 真后端：GET 结算价 / 上车点 / 时刻表是 admin；这里的模拟用户当 admin 用，不单独模拟 403。

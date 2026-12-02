@@ -1,16 +1,16 @@
 /**
  * G368 Dispatch 必填（后端 2c 契约 docs/interfaces/g368-dispatch-required-2026-12-02.md）：
- * - 一台车 = Dispatch 上存了的一行，Farm out 不查。Morning Relay 要司机 + Bus #；Bus Tour / Private Tour 再要导游（或 Driver & Guide）。
+ * - 一台车 = Dispatch 上存了的一行，Farm out 不查。Morning Relay 要司机 + Bus #；Bus Tour 再要导游（或 Driver & Guide）。
  *   导游栏空着以前默认算 Driver & Guide，现在算缺导游。
- * - driver-notice / guide-notice 的 GET 带 `incomplete[]`：有 ⇒ Send texts now 灰掉、出红框（同 CCL 红卡的做法）。
- * - send 时后端硬挡整天：400 `{detail: {detail, code: "DISPATCH_INCOMPLETE", vehicles}}`，没有 Send anyway。
+ * - 司机 / 导游通知按车挡人（2c 更正，d6：「按车挡、别的车照发」，没有 Send anyway）：GET 带 `incomplete[]`（出红框列车），
+ *   people[] 里在不齐车上的人 can_send = false、why 写原因、blocked_vehicles 列车；别的人照常能勾能发。
+ *   send 照旧 200，多 `blocked[]` = 这次勾了但没发的人。
+ * - Private Tour 暂时不查导游（后端开关，d6 在问 Annie）。
  * - 客人早班短信（relay-send）照旧按车软挡：blocked_cars 多一个 `missing`，problems 是后端原话，前端照写。
  */
-export const DISPATCH_INCOMPLETE_CODE = "DISPATCH_INCOMPLETE";
-
 export type IncompleteMissing = "driver" | "bus_no" | "guide";
 
-/** driver-notice / guide-notice 的 `incomplete[]`、400 DISPATCH_INCOMPLETE 的 `vehicles[]` 里一台不齐的车。 */
+/** driver-notice / guide-notice 的 `incomplete[]`、people[].blocked_vehicles、send 的 blocked[].vehicles 里一台不齐的车。 */
 export interface IncompleteCar {
   assignment_id: number;
   shift: string;
@@ -45,6 +45,23 @@ export function incompleteCarText(c: IncompleteCar): string {
   return c.labels.length ? `${head} — ${c.labels.join("; ")}` : head;
 }
 
+/** 红框的话（第一句加粗）。 */
 export function incompleteSendText(n: number): string {
-  return `Can’t send yet: ${n} vehicle${n === 1 ? " is" : "s are"} missing a driver, bus number or guide. Fill ${n === 1 ? "it" : "them"} in on the Assign tab, Save, then Refresh.`;
+  const it = n === 1 ? "it" : "them";
+  return `${n} vehicle${n === 1 ? " is" : "s are"} missing a driver, bus number or guide. The drivers and guides on ${it} won’t be texted until you fill ${it} in on the Assign tab, Save, then Refresh. Everyone else is texted as usual.`;
+}
+
+/** send 返回的 blocked[] 里一位（这次勾了、在不齐的车上、没发）。 */
+export interface BlockedPerson {
+  key: string;
+  name: string;
+  /** 后端原话：Vehicle not complete: Bus 2621 — No guide (pick a guide or Driver & Guide)。 */
+  why: string;
+  vehicles: IncompleteCar[];
+}
+
+/** 发送结果里没发的人（红字）；没有 = null。 */
+export function blockedLine(list: BlockedPerson[] | undefined): string | null {
+  if (!list?.length) return null;
+  return `Not texted: ${list.map((p) => `${p.name} (${p.why})`).join(", ")}.`;
 }

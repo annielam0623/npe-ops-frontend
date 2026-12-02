@@ -46,7 +46,7 @@ import {
   type CclRemovedCar,
 } from "@/lib/ccl-removed";
 import {
-  DISPATCH_INCOMPLETE_CODE,
+  blockedLine,
   incompleteCarText,
   incompleteSendText,
   type IncompleteCar,
@@ -689,8 +689,6 @@ export function RelayPanel({
       if (fresh.page_open === false) return;
       // CCL 去掉、还没处理的车（Q1 B）：红框跟着出来，不弹确认框。
       if (fresh.ccl_removed?.length) return;
-      // G368：有车缺司机 / Bus # / 导游：红框跟着出来，不弹确认框。
-      if (fresh.incomplete?.length) return;
       const canSend = fresh.people.filter((p) => p.can_send).length;
       if (!canSend) {
         setDriverError(
@@ -732,11 +730,14 @@ export function RelayPanel({
       const res = await sendDriverNotice(date, keys, confirmDateField(date));
       setConfirm(null);
       setDriverNoContact(noContactLine(res));
-      if (res.failed.length) {
-        setDriverError(
-          `Not delivered to: ${res.failed.map((f) => `${f.name} (${f.error})`).join(", ")}`,
-        );
-      }
+      // G368：勾了但车不齐、没发的人（发送那一刻才发现，例如别人刚改过）也写进红字。
+      const notSent = [
+        res.failed.length
+          ? `Not delivered to: ${res.failed.map((f) => `${f.name} (${f.error})`).join(", ")}`
+          : null,
+        blockedLine(res.blocked),
+      ].filter(Boolean);
+      if (notSent.length) setDriverError(notSent.join(" "));
       await loadDrivers(true);
       return { status: "ok" };
     } catch (e) {
@@ -745,12 +746,8 @@ export function RelayPanel({
         return { status: "redirecting" };
       }
       // 后端挡下（CCL 去掉的车还没处理，Q1 B）：关掉确认框、重读名单，红框出来。
-      // 后端挡下（CCL 去掉的车还没处理，Q1 B；G368 有车缺司机 / Bus # / 导游）：关掉确认框、重读名单，红框出来。
-      if (
-        isStatus(e, 400) &&
-        (errorCode(e) === CCL_REMOVED_CODE ||
-          errorCode(e) === DISPATCH_INCOMPLETE_CODE)
-      ) {
+      // 后端挡下（CCL 去掉的车还没处理，Q1 B）：关掉确认框、重读名单，红框出来。
+      if (isStatus(e, 400) && errorCode(e) === CCL_REMOVED_CODE) {
         setConfirm(null);
         await loadDrivers(true);
         return { status: "ok" };
@@ -955,11 +952,12 @@ export function RelayPanel({
             </li>
             {/* G368（后端 2c 契约 2026-12-02）：缺司机 / Bus # / 导游整天不发。 */}
             <li data-howto-incomplete>
-              Every vehicle needs a driver and a bus number. Bus Tour and
-              Private Tour vehicles also need a guide; if the driver guides too,
-              pick Driver &amp; Guide. An empty guide box counts as no guide.
-              Until they are filled in, a red box lists the vehicles and Send
-              texts now stays grey: no driver or guide is texted for that day.
+              Every vehicle needs a driver and a bus number, and a Bus Tour
+              vehicle also needs a guide; if the driver guides too, pick Driver
+              &amp; Guide. An empty guide box counts as no guide. A red box lists
+              the vehicles that aren&rsquo;t complete. The drivers and guides on
+              them can&rsquo;t be ticked and aren&rsquo;t texted until you fill
+              them in; everyone else is texted as usual.
             </li>
             <li>You can only send for today or tomorrow.</li>
             <li data-howto-other-day>
@@ -1022,7 +1020,6 @@ export function RelayPanel({
                   disabled={
                     pageOff ||
                     driverCclGone.length > 0 ||
-                    driverIncomplete.length > 0 ||
                     !picked.length ||
                     checkingDrivers ||
                     disabled ||
@@ -1149,9 +1146,9 @@ export function RelayPanel({
               The guests are listed from the saved schedule and today&rsquo;s
               tour manifests. Check Need a look, then Preview & send for the 1st
               or 2nd Round. Click Refresh after changing the Assign tab. A car
-              needs a driver, a bus number and at least one pickup stop (a Tour
-              bus pick up car also needs a guide or Driver &amp; Guide), or its
-              guests are not sent the reminder.
+              needs a driver, a bus number and at least one pickup stop (a Bus
+              Tour car also needs a guide or Driver &amp; Guide), or its guests
+              are not sent the reminder.
             </li>
             <li>
               Need a look: no car stops at that hotel, the hotel name was not
@@ -1687,7 +1684,6 @@ function GuideBox({
       onLoaded(fresh);
       if (fresh.page_open === false) return;
       if (fresh.ccl_removed?.length) return;
-      if (fresh.incomplete?.length) return;
       const can = fresh.people.filter((p) => p.can_send);
       if (!can.length) {
         setError(
@@ -1733,11 +1729,13 @@ function GuideBox({
           ? `✓ Texted ${plural(res.sent.length, "guide")}: ${res.sent.join(", ")}.`
           : null,
       );
-      setError(
+      const notSent = [
         res.failed.length
           ? `Not delivered to: ${res.failed.map((f) => `${f.name} (${f.error})`).join(", ")}`
           : null,
-      );
+        blockedLine(res.blocked),
+      ].filter(Boolean);
+      setError(notSent.length ? notSent.join(" ") : null);
       await load(true);
       return { status: "ok" };
     } catch (e) {
@@ -1745,11 +1743,7 @@ function GuideBox({
         onUnauthorized();
         return { status: "redirecting" };
       }
-      if (
-        isStatus(e, 400) &&
-        (errorCode(e) === CCL_REMOVED_CODE ||
-          errorCode(e) === DISPATCH_INCOMPLETE_CODE)
-      ) {
+      if (isStatus(e, 400) && errorCode(e) === CCL_REMOVED_CODE) {
         setConfirm(null);
         await load(true);
         return { status: "ok" };
@@ -1807,7 +1801,6 @@ function GuideBox({
               disabled={
                 pageOff ||
                 cclGone.length > 0 ||
-                incomplete.length > 0 ||
                 extraBlocked ||
                 !picked.length ||
                 checking ||
@@ -2014,8 +2007,8 @@ function CclRemovedBlock({ cars }: { cars: CclRemovedCar[] }) {
 }
 
 /**
- * G368：Send to driver / guide 顶上的红框，样子同 CclRemovedBlock：这一天有车缺司机 / Bus # / 导游 ⇒ 列出来、Send texts now 灰掉。
- * 后端 send 也拒（400 DISPATCH_INCOMPLETE，lib/dispatch-incomplete.ts）。
+ * G368：Send to driver / guide 顶上的红框，样子同 CclRemovedBlock：这一天有车缺司机 / Bus # / 导游 ⇒ 列出来。
+ * 只挡这些车上的人（表里 Can text? 写原因、不能勾），别人照发（lib/dispatch-incomplete.ts）。
  */
 function IncompleteBlock({ cars }: { cars: IncompleteCar[] }) {
   if (!cars.length) return null;
