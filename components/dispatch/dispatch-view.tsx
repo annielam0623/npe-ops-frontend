@@ -3814,8 +3814,9 @@ function HowToUse({
           Before you send, fill in every vehicle: a driver and a bus number, and
           for a Bus Tour a guide. If the driver also guides, pick Driver &amp;
           Guide; an empty guide box no longer counts as Driver &amp; Guide. A
-          vehicle that isn&rsquo;t complete gets no texts: not its driver, not
-          its guide, not its guests. Farm out cars are not checked.
+          vehicle that isn&rsquo;t complete: its driver and guide are not
+          texted, and its guests&rsquo; reminder is held until you fill it in
+          or press Send anyway. Farm out cars are not checked.
         </li>
         <li>
           &quot;Not on a bus&quot; (orange) lists orders with no room. Drag an
