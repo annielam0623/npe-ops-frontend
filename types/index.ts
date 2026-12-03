@@ -127,6 +127,7 @@ export type {
   OrderRefreshResult,
   OrderRow,
   OrderMirror,
+  PickupCheck,
 } from "./orders";
 export type {
   ChannelStats,

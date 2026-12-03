@@ -1363,6 +1363,21 @@ async function run() {
   await evaluate("$btn('Cancel', $dialog().lastElementChild).click();");
   await waitFor("!$dialog()");
 
+  // ── tg-order-fields Q4 A（Annie 2026-12-02「动手」）：TripGuru 行接客时间对不上 ⇒ 时间格照红色 Cfm #：红底白字，停 / 点看后端原句 ──
+  {
+    const TIP = "TripGuru's pickup time (6:50 AM) doesn't match ours (7:00 AM). Check it in TripGuru.";
+    await ctl({ tgCheck: { CHD1001: { kind: "mismatch", tg_time: "6:50 AM", our_time: "7:00 AM", text: TIP } } });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+    await waitFor("$box('CHD1001')?.closest('tr').querySelector('[data-tg-pickup-check]')");
+    const cell = "$box('CHD1001').closest('tr').querySelector('[data-tg-pickup-check]')";
+    check("TG 红时间：有 tg_pickup_check 的行 Pickup 时间格红底白字、写原来的时间，title 是后端原句", await evaluate(`const c = ${cell}; const st = getComputedStyle(c); return c.dataset.tgPickupCheck === 'mismatch' && c.textContent === '7:00 AM' && st.backgroundColor === 'rgb(217, 83, 79)' && st.color === 'rgb(255, 255, 255)' && c.title === ${JSON.stringify(TIP)};`), await evaluate(`return ${cell}?.outerHTML;`));
+    await evaluate(`${cell}.click();`);
+    check("TG 红时间：点一下（手机）在格子下面展开同一句，再点收起", (await waitFor(`$box('CHD1001').closest('tr').querySelector('[data-tg-pickup-check-tip]')?.textContent === ${JSON.stringify(TIP)}`)) && (await evaluate(`${cell}.click(); return 1;`)) && (await waitFor("!$box('CHD1001').closest('tr').querySelector('[data-tg-pickup-check-tip]')")));
+    check("TG 红时间：没有 tg_pickup_check 的行（CHD1002）照旧没有红格", await evaluate("return !$box('CHD1002').closest('tr').querySelector('[data-tg-pickup-check]') && $box('CHD1002').closest('tr').textContent.includes('7:15 AM');"));
+    check("TG 红时间：How to use 加了一句", await evaluate("return document.body.textContent.includes('A red Pickup time on a TripGuru order means');"));
+    await ctl({ tgCheck: null });
+  }
+
   // ── G245（置顶 82，Annie「羚羊谷，请动手」）：Rezdy 的 Cfm # 跟产品不符 ⇒ 那一格红底白字、停上去 / 点一下出原因；发送时硬拦 ──
   {
     const TIP = "Wrong Cfm # for this product — Rezdy has it under Antelope Canyon X Confirmation #: 387826855. Fix it in Rezdy.";

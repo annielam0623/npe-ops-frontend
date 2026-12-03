@@ -558,6 +558,31 @@ async function timetableChecks() {
   check("上传只解析、没存（还没 apply）", (await calls("POST", /timetable\/apply$/)).length === applyBefore);
   await evaluate("$btn('Discard').click(); return 1;");
   check("Discard：黄框消失、仍没 apply", (await waitFor("!document.querySelector('[data-upload-box]')")) && (await calls("POST", /timetable\/apply$/)).length === applyBefore);
+
+  // 146：上传收照片 / PDF（Q3 A），键名改、超 10 MB 前端拦、照片在黄框里显示（Q2 / Q7 只本地 blob）
+  check("146 上传键改名「⬆ Upload file or photo」、不是蓝色", await evaluate("const b = $btn('⬆ Upload file or photo'); return !!b && $bg(b) !== 'rgb(59, 130, 246)' && !$txt().includes('Upload CSV / xlsx');"));
+  check("146 accept 收 Excel / CSV / jpg / png / heic / PDF", await evaluate("const a = document.querySelector('input[type=file]').accept; return ['.csv','.xlsx','.pdf','.jpg','.jpeg','.png','.heic'].every(x => a.split(',').includes(x));"));
+  check("146 How to use 第 3 条换成新文字", await evaluate("return $txt().includes('reads a partner') && $txt().includes('check every orange cell against the photo') && $txt().includes('tick Remember');"));
+  const parseBefore = (await calls("POST", /timetable\/parse$/)).length;
+  const bigJpg = path.join(os.tmpdir(), "fo-settings-test-big.jpg");
+  fs.writeFileSync(bigJpg, Buffer.alloc(10 * 1024 * 1024 + 1, 0));
+  await uploadFile(bigJpg);
+  check("146 照片超 10 MB：红字报错、没发 parse", (await waitFor("$txt().includes('can be up to 10 MB')")) && (await calls("POST", /timetable\/parse$/)).length === parseBefore && !(await evaluate("return !!document.querySelector('[data-upload-box]');")));
+  const pngFile = path.join(os.tmpdir(), "fo-settings-test-photo.png");
+  fs.writeFileSync(pngFile, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64"));
+  await uploadFile(pngFile);
+  check("146 传照片：发 parse、报错消失、黄框左边显示这张照片（blob，不上传别处）", (await waitFor("document.querySelector('[data-upload-box] [data-photo-pane] img')")) && (await evaluate("const i = document.querySelector('[data-photo-pane] img'); return i.src.startsWith('blob:') && !$txt().includes('can be up to 10 MB');")) && (await lastCall("POST", /timetable\/parse$/))?.rawText.includes("fo-settings-test-photo.png"));
+  const heic = path.join(os.tmpdir(), "fo-settings-test-photo.heic");
+  fs.writeFileSync(heic, Buffer.from("heic"));
+  await uploadFile(heic);
+  check("146 heic：浏览器显示不了，写「check against the photo on your phone」", await waitFor("document.querySelector('[data-photo-pane]') && document.querySelector('[data-photo-pane]').textContent.includes('check against the photo on your phone') && !document.querySelector('[data-photo-pane] img')"));
+  await evaluate("$btn('Discard').click(); return 1;");
+  await waitFor("!document.querySelector('[data-upload-box]')");
+  await uploadFile(csv);
+  await waitFor("document.querySelector('[data-upload-box]')");
+  check("146 CSV 上传：黄框里没有照片栏", await evaluate("return !document.querySelector('[data-photo-pane]');"));
+  await evaluate("$btn('Discard').click(); return 1;");
+  await waitFor("!document.querySelector('[data-upload-box]')");
   await uploadFile(csv);
   await waitFor("document.querySelector('[data-upload-box]')");
   await evaluate("$btn('Apply to Partner A').click(); return 1;");
@@ -565,6 +590,90 @@ async function timetableChecks() {
   const applyBody = (await lastCall("POST", /timetable\/apply$/))?.body;
   check("apply 请求带 parse 返回的整张 parsed", Object.entries(applyBody?.parsed?.cells ?? {}).some(([k, v]) => /^new\d+_10$/.test(k) && v === "06:55") && applyBody.parsed.hotels.some((h) => h.hotel_name === "Wynn" && h.id === null));
   check("格子换成 apply 之后的表（含新酒店 Wynn）", await evaluate("return !!$byLabel('Wynn West Rim departure') && $byLabel('Wynn West Rim departure').value === '6:55 AM' && $byLabel('Bellagio West Rim departure').value === '6:45 AM';"));
+  check("146 CSV 的 apply 只带 parsed + source table（没在面板里对过名字 ⇒ 不带 format / remember）", applyBody && !("format" in applyBody) && !("remember" in applyBody) && applyBody.source === "table", JSON.stringify(applyBody && Object.keys(applyBody)));
+
+  // ── CR-1（后端 7d code review）：Excel / CSV 来源要对名字时，面板没有 Remember；Apply 不带 format / remember ──
+  await ctl({ tableNeedsMatch: true });
+  await uploadFile(csv);
+  check("CR-1 CSV 要对名字：出对照面板，Bryce Canyon 预填 Skip，没有 Remember this for … 勾选", (await waitFor("document.querySelector('[data-match-panel]')")) && (await evaluate("const b = document.querySelector('[data-upload-box]'); return $selValue($byLabel('Match for tour Bryce Canyon')) === 'skip' && !b.textContent.includes('Remember this for') && ![...b.querySelectorAll('input[type=checkbox]')].some(i => i.parentElement.textContent.includes('Remember'));")), await evaluate("return document.querySelector('[data-upload-box]')?.textContent.slice(0, 300);"));
+  await evaluate("$btn('Read with these matches').click(); return 1;");
+  await waitFor("!document.querySelector('[data-match-panel]') && !!$btn('Apply to Partner A')");
+  await evaluate("$btn('Apply to Partner A').click(); return 1;");
+  await waitFor("!document.querySelector('[data-upload-box]')");
+  const cr1 = (await lastCall("POST", /timetable\/apply$/))?.body;
+  check("CR-1 CSV 对过名字再 Apply：请求不带 remember、不带 format（不把预填的 Skip 记成这家的格式），source 是 table（不是 rematch 的 null）", !!cr1 && !("remember" in cr1) && !("format" in cr1) && cr1.source === "table", JSON.stringify(cr1 && Object.keys(cr1)) + " " + cr1?.source);
+  await ctl({ tableNeedsMatch: false });
+
+  // ── 146 合同 v1：照片第一次上传 ⇒ 对照面板 → rematch → 核对（橙格可改）→ Apply 带 format + remember ──
+  await ctl({ parseDelay: 1500, parseError: null });
+  const decPng = path.join(os.tmpdir(), "fo-settings-test-ctour-dec.png");
+  fs.copyFileSync(pngFile, decPng);
+  await uploadFile(decPng);
+  check("146 照片读的时候：「Reading the photo… this can take up to a minute.」", await waitFor("$txt().includes('Reading the photo… this can take up to a minute.')"));
+  await ctl({ parseDelay: 0 });
+  check("146 第一次（没记住格式）⇒ 黄框是对照面板：标题 match the columns first、说明、照片在左、没有 Apply", (await waitFor("document.querySelector('[data-match-panel]')")) && (await evaluate("const b = document.querySelector('[data-upload-box]'); const t = b.textContent; return t.includes('Uploaded “fo-settings-test-ctour-dec.png” — match the columns first') && t.includes(\"next time Partner A's files are read the same way\") && !!b.querySelector('[data-photo-pane] img') && !$btn('Apply to Partner A', b) && !document.querySelector('[data-reading-photo]');")));
+  check("146 方向：系统猜「Tours down the side」+ our guess — check + we turn it for you", await evaluate("return $selValue($byLabel('Layout')) === 'tours_down' && $txt().includes('our guess — check') && $txt().includes('we turn it for you');"));
+  check("146 每个名字一行：行 / 列标对；猜的预选好标 closest name — check，一样的 ✓ same name，没猜到 Choose one（红）", await evaluate("const r = (k) => document.querySelector('[data-match-row=\"' + k + '\"]'); return r('tours:GCW-DLX').textContent.includes('Row “GCW-DLX”') && $selValue($byLabel('Match for tour GCW-DLX')) === 't10' && r('tours:GCW-DLX').textContent.includes('closest name — check') && r('hotels:Venetian').textContent.includes('Column “Venetian”') && r('hotels:Venetian').textContent.includes('✓ same name') && r('tours:SEDONA').textContent.includes('Choose one') && r('hotels:Linq Hotel').textContent.includes('Choose one');"));
+  check("146 团的选项 = 我们的团 + Skip；酒店的选项 = 这家的上车点 + New hotel “名字” + Skip", await evaluate("const t = (await $selOptions($byLabel('Match for tour SEDONA'))).map(o => o.label); const h = (await $selOptions($byLabel('Match for hotel Linq Hotel'))).map(o => o.label); return t.includes('West Rim') && t.includes('Zion') && t.includes(\"— Skip (we don't farm this out)\") && h.includes('Bellagio') && h.includes('Wynn') && h.includes('+ New hotel “Linq Hotel”') && h.includes('— Skip');"));
+  check("146 Remember 默认勾上；Read with these matches / Discard 都不是蓝色", await evaluate("const b = document.querySelector('[data-upload-box]'); const cb = [...b.querySelectorAll('input[type=checkbox]')].find(i => i.parentElement.textContent.includes('Remember this for Partner A')); return !!cb && cb.checked && $bg($btn('Read with these matches', b)) !== 'rgb(59, 130, 246)' && $bg($btn('Discard', b)) !== 'rgb(59, 130, 246)';"));
+  const rematchBefore = (await calls("POST", /timetable\/rematch$/)).length;
+  await evaluate("$btn('Read with these matches').click(); return 1;");
+  check("146 还有没选的：红字 Choose a match for every tour and hotel name, or Skip it.，没发 rematch", (await waitFor("$txt().includes('Choose a match for every tour and hotel name, or Skip it.')")) && (await calls("POST", /timetable\/rematch$/)).length === rematchBefore);
+  await evaluate("await $sel($byLabel('Match for tour SEDONA'), 'skip'); await $sel($byLabel('Match for hotel Linq Hotel'), 'new'); return 1;");
+  check("146 选了以后红字消失", await waitFor("!$txt().includes('Choose a match for every tour')"));
+  await evaluate("$btn('Read with these matches').click(); return 1;");
+  check("146 rematch 后变成核对表（照片还在左边）", await waitFor("document.querySelector('[data-check-grid]') && document.querySelector('[data-upload-box] [data-photo-pane] img')"));
+  const rm = (await lastCall("POST", /timetable\/rematch$/))?.body;
+  check("146 rematch 请求：grid 原样（rows / cols / cells / unclear）+ format 只有 orientation 和 name / match（不带 status）", rm && JSON.stringify(rm.grid.rows) === JSON.stringify(["GCW-DLX", "ZION AM", "SEDONA"]) && rm.grid.cells[0][1] === "06:45" && rm.grid.unclear[0][1] === true && rm.format.orientation === "tours_down" && rm.format.tours[2].match.skip === true && rm.format.hotels[2].match.new === true && [...rm.format.tours, ...rm.format.hotels].every((n) => Object.keys(n).sort().join() === "match,name"), JSON.stringify(rm));
+  check("146 核对表：标题 Read from photo、照片说明、对照行 · Change matches、新酒店 Linq Hotel", await evaluate("const t = document.querySelector('[data-upload-box]').textContent; return t.includes('Read from photo “fo-settings-test-ctour-dec.png” — not saved yet') && t.includes('Times were read from a picture.') && document.querySelector('[data-format-line]').textContent.includes('Read with the matches you chose (tours down the side, 5 names matched)') && !!$btn('Change matches') && t.includes('Linq Hotel') && t.includes('new hotel');"));
+  check("146 看不清的格子标橙、能改（Venetian / West Rim = 6:45 AM ?）+ 橙色说明", await evaluate("const td = document.querySelector('[data-unclear=\"102_10\"]'); return !!td && getComputedStyle(td).backgroundColor === 'rgb(255, 226, 184)' && td.querySelector('input').value === '6:45 AM' && $txt().includes('Orange = hard to read in the photo.');"));
+  const applyBefore2 = (await calls("POST", /timetable\/apply$/)).length;
+  await evaluate("await $set(document.querySelector('[data-unclear=\"102_10\"] input'), '7:4x'); return 1;");
+  await evaluate("$btn('Apply to Partner A').click(); return 1;");
+  check("146 橙格写错：红字 is not a time，没发 apply", (await waitFor("$txt().includes('\"7:4x\" is not a time.')")) && (await calls("POST", /timetable\/apply$/)).length === applyBefore2);
+  await evaluate("await $set(document.querySelector('[data-unclear=\"102_10\"] input'), '7:40'); return 1;");
+  await evaluate("$btn('Apply to Partner A').click(); return 1;");
+  check("146 Apply：黄框消失、✓ Applied", await waitFor("!document.querySelector('[data-upload-box]') && $txt().includes('✓ Applied')"));
+  const ap = (await lastCall("POST", /timetable\/apply$/))?.body;
+  check("146 apply 请求：改过的橙格写进 parsed.cells（07:40）+ format（不带 status）+ remember true + source image（parse 那次的，rematch 回 null 不用）", ap && ap.parsed.cells["102_10"] === "07:40" && ap.remember === true && ap.source === "image" && ap.format.orientation === "tours_down" && ap.format.hotels[2].match.new === true && ap.format.tours[2].match.skip === true && [...ap.format.tours, ...ap.format.hotels].every((n) => !("status" in n)), JSON.stringify(ap));
+  check("146 Apply 后表里多了 Linq Hotel、Venetian West Rim = 7:40 AM", await waitFor("$byLabel('Linq Hotel West Rim departure') && $byLabel('Venetian West Rim departure').value === '7:40 AM'"));
+
+  // 下次：记住的格式 + 文件里多了一个新名字 ⇒ 只问那一个
+  const janPng = path.join(os.tmpdir(), "fo-settings-test-ctour-jan.png");
+  fs.copyFileSync(pngFile, janPng);
+  await uploadFile(janPng);
+  check("146 记住格式后再传：只问新名字「1 new name in the file: “BRYCE-ZION” — match it below.」，其他 ✓ saved", (await waitFor("document.querySelector('[data-match-panel]')")) && (await evaluate("const r = (k) => document.querySelector('[data-match-row=\"' + k + '\"]'); return $txt().includes('1 new name in the file: “BRYCE-ZION” — match it below.') && r('tours:GCW-DLX').textContent.includes('✓ saved') && r('hotels:Linq Hotel').textContent.includes('✓ saved') && r('tours:BRYCE-ZION').textContent.includes('Choose one');")));
+  await evaluate("await $sel($byLabel('Match for tour BRYCE-ZION'), 'skip'); return 1;");
+  await evaluate("const cb = [...document.querySelectorAll('[data-upload-box] input[type=checkbox]')][0]; cb.click(); return 1;");
+  await evaluate("$btn('Read with these matches').click(); return 1;");
+  await waitFor("document.querySelector('[data-check-grid]')");
+  await evaluate("$btn('Change matches').click(); return 1;");
+  check("146 Change matches：回到对照面板，刚才选的还在（BRYCE-ZION = Skip）、Remember 仍是没勾", (await waitFor("document.querySelector('[data-match-panel]')")) && (await evaluate("return $selValue($byLabel('Match for tour BRYCE-ZION')) === 'skip' && ![...document.querySelectorAll('[data-upload-box] input[type=checkbox]')][0].checked;")));
+  await evaluate("$btn('Read with these matches').click(); return 1;");
+  await waitFor("document.querySelector('[data-check-grid]')");
+  await evaluate("$btn('Apply to Partner A').click(); return 1;");
+  await waitFor("!document.querySelector('[data-upload-box]')");
+  check("146 Remember 取消勾 ⇒ apply 带 remember false", (await lastCall("POST", /timetable\/apply$/))?.body?.remember === false);
+
+  // 记住的格式、没有新名字 ⇒ 直接核对表；Change matches 里换方向 ⇒ 名字换边、要重选
+  await uploadFile(decPng);
+  check("146 全部认得（saved）⇒ 不出面板，直接核对表：Read with Partner A's saved format", (await waitFor("document.querySelector('[data-check-grid]')")) && (await evaluate("return document.querySelector('[data-format-line]').textContent.includes(\"Read with Partner A's saved format (tours down the side\") && !document.querySelector('[data-match-panel]');")));
+  await evaluate("$btn('Change matches').click(); return 1;");
+  await waitFor("document.querySelector('[data-match-panel]')");
+  await evaluate("await $sel($byLabel('Layout'), 'hotels_down'); return 1;");
+  check("146 换方向：团改成表头那一行（Column “Bellagio S. Lobby”…）、酒店改成第一列，都要重选；没有 we turn it", await evaluate("const r = (k) => document.querySelector('[data-match-row=\"' + k + '\"]'); return !!r('tours:Bellagio S. Lobby') && r('tours:Bellagio S. Lobby').textContent.includes('Column “Bellagio S. Lobby”') && r('tours:Bellagio S. Lobby').textContent.includes('Choose one') && r('hotels:GCW-DLX').textContent.includes('Row “GCW-DLX”') && !$txt().includes('we turn it for you');"));
+  const applyBefore3 = (await calls("POST", /timetable\/apply$/)).length;
+  await evaluate("$btn('Discard').click(); return 1;");
+  check("146 Discard：黄框消失、没 apply（没记住）", (await waitFor("!document.querySelector('[data-upload-box]')")) && (await calls("POST", /timetable\/apply$/)).length === applyBefore3);
+
+  // 后端报错原样显示（合同 v1 英文原文）
+  await ctl({ parseError: { status: 503, detail: "Reading photos is not set up yet. Upload Excel or CSV for now." } });
+  await uploadFile(decPng);
+  check("146 503 没配读图：红框原样显示后端原文，不出黄框", (await waitFor("$txt().includes('Reading photos is not set up yet. Upload Excel or CSV for now.')")) && !(await evaluate("return !!document.querySelector('[data-upload-box]');")));
+  await ctl({ parseError: { status: 400, detail: "No timetable was found in this file. Check that the times are in it and try again." } });
+  await uploadFile(decPng);
+  check("146 400 原文显示（No timetable was found…）", await waitFor("$txt().includes('No timetable was found in this file.') && !$txt().includes('Reading photos is not set up yet')"));
+  await ctl({ parseError: null });
 
   // 换公司
   await open(URL_B, "document.querySelector('[data-timetable]')");

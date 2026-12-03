@@ -457,6 +457,8 @@ function page(url) {
         // G333 (backend 82f9fec8): ctl.g333 => Bus rows carry lunch_no_booked / lunch_note; CHD1001 = booked without lunch but wrote sandwiches.
         ...(ctl.g333 && r.tab === "bus" ? (r.order_number === "CHD1001" ? { lunch_no_booked: true, lunch_note: "Booked without lunch, but Special requirements ask for 2 T. Check the order." } : { lunch_no_booked: false, lunch_note: null }) : {}),
         ...(ctl.mismatch ? { cfm_mismatch: mismatchOf(r.order_number, key) } : {}),
+        // tg-order-fields（后端 355d177e）：ctl.tgCheck = { 订单号: pickup_check 对象 }；开着时每行都带 tg_pickup_check（不在里面 = null）。
+        ...(ctl.tgCheck ? { tg_pickup_check: ctl.tgCheck[r.order_number] ?? null } : {}),
         // 产品名标红：ctl.productDiffers = { 订单号: 大多数产品的主要文字 }；开着时每行都带两个键，不在里面的 false / null；没设 = 旧后端，不带。
         ...(ctl.productDiffers
           ? { product_differs: r.order_number in ctl.productDiffers, product_majority: ctl.productDiffers[r.order_number] ?? null }

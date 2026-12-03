@@ -67,6 +67,13 @@ export function useSendTourOrder(
 export const PICKUP_MISSING_TEXT =
   "Pickup location is missing. Add the pickup location to this order in Rezdy, then click Refresh from Rezdy. You can send the tour confirmation once this message is gone.";
 
+/**
+ * TripGuru 单在 Rezdy 里改不到，也没有 Refresh from Rezdy 键（tg-order-fields，后端契约建议的原句，Annie 2026-12-02「动手」）。
+ * 酒店在 TripGuru 补上后下次同步自动带过来，红字自己消失。
+ */
+export const PICKUP_MISSING_TEXT_TRIPGURU =
+  "Pickup location is missing in TripGuru. Fix it in TripGuru; it updates here automatically.";
+
 export function SendTourButton({
   busy,
   date,
@@ -108,14 +115,19 @@ export function SendTourButton({
 }
 
 /** 订单号下面的红字提醒：缺什么、怎么改；补好、Refresh 后自动消失。 */
-export function PickupMissingAlert() {
+export function PickupMissingAlert({
+  tripguru = false,
+}: {
+  /** TripGuru 单：叫人去 TripGuru 改（Rezdy 单照旧）。 */
+  tripguru?: boolean;
+}) {
   return (
     <div
       role="alert"
       data-order-pickup-missing
       className="mt-3 mb-3 rounded-[10px] border border-[#f5c2c0] bg-[#fdecec] px-4 py-2.5 text-[13px] font-semibold text-[#A32D2D] night:border-red-400/30 night:bg-red-400/10 night:text-red-300"
     >
-      ⚠️ {PICKUP_MISSING_TEXT}
+      ⚠️ {tripguru ? PICKUP_MISSING_TEXT_TRIPGURU : PICKUP_MISSING_TEXT}
     </div>
   );
 }

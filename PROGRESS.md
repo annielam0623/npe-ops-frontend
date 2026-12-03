@@ -6,6 +6,46 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-03（周四）前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；只分工和汇报，不写代码；14:30 下班）
+- 开工：origin/main 477f550e（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 38.4 / 61.8 GB，node 0、chrome 50。在线：前端 npe-ops-frontend-2f [ac1e5a]（新开，未派工）、后端 npe-confirmation-service-46 [4db86a]。
+- 7 天清单（11-26 至 12-02，Annie 提过、没做完）已列给 Annie：① G368 Dispatch 必填 / 发送硬挡（前端 task/g368-fe 22537660、后端 a6d27904 已上，等对 preview v3 说「动手」）② TG 15 分钟差（红格时间和原句「ours」可能差 15 分钟，改后端句子 / 只标 Departure time / 照现在）③ 146 Farm out 照片上传 How to use 一句（原文在家里 11 窗口，PROGRESS 没记全文）④ G395 补 1–8 月单（等她 dry_run=true 试跑）。另请她线上验 12-02 上 main 的 7 件。等她选今天做哪几件。
+## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
+
+### 一、今天上 main 的，等 Annie 线上验收
+| 件 | 前端 SHA | 后端 | 验收看 |
+|---|---|---|---|
+| G399 打印自动缩放 | a4963775 | be044651 | 打印页 |
+| Tickets：没 Cfm 也能 Send message + 改字 | 414ba120 / f829253b | — | Main manifest › Tickets |
+| My schedule 4 个 bug | 369bc7f2 | — | 默认本周、SAT 不截、换周键、手机时间键 |
+| G398 计划周不能确认 | 51b17c6c | 570a3296 | 计划周出蓝框、只读 |
+| Forecast Bus Tour / Ticket 标签 | fa715456、cd45df93 | 8796b80f、6b003c8f | 7 Days Forecast → Ticket，先点 Refresh；拉座位前剩余位为「—」 |
+| 146 Farm out 时刻表照片上传（含 CR-1：Excel / CSV 不出 Remember、apply 带 source） | 8969699e | 51504ebe | 传 HEIC、JPG 各一张试读，**点 Discard，不点 Apply** |
+| TG 订单补齐（4 题都按推荐；检查：orders 197/197、man 648/648、nav 40/40、tsc / eslint / build 过、无 CRLF 整文件 diff） | a5f567e5，合并 36610c4a | 355d177e | 订单页 Sale price / Commission / Receivable、红字、Meeting point；Main manifest 红格 |
+
+### 二、明天要给 Annie 看的
+- **TG 的 15 分钟差**（ae 按最保守做法实现，写进交接）：
+  - 后端拿 TG 时间和借来的 Rezdy 原时间比，也就是 Departure time，不减 15。Main manifest 的 Pickup time 列是客人接客时间（减 15）。
+  - 所以红格里的时间可能和原句里的「ours」差 15 分钟。
+  - ae 把 Pickup time 和 Departure time 两列都标红，原句照后端不改。
+  - 请 Annie 看要不要改后端句子，或者只标 Departure time。
+- TG 后端红字原句（app/services/tg_pickup.py 113-119）：
+  - mismatch：「TripGuru's pickup time (4:50 AM) doesn't match ours (5:05 AM). Check it in TripGuru.」
+  - conflict：「Rezdy orders for this tour and hotel have different pickup times; using the earliest (4:20 AM). Please check.」
+- TG 其他记录：
+  - How to use 新加的 TG 那句放在列表最后，避免旧检查按编号对不上。
+  - 有一项旧检查原来写死「Sale price USD 199.50」，前面的检查已经把这单改成 150，ae 改为只看有没有金额。
+- pickup-move.tsx:272「Pickup is still empty in Rezdy」碰不到 TG 单：那是 11-18 至 11-22 的一次性黄框，已过期，标了「过后删除」。不改。
+
+### 三、还在等
+- **G368 Dispatch 必填**：后端 a6d27904 已上。前端 task/g368-fe 22537660 检查过了（da G368 段 11/11、fod 67/67），等 Annie 对 v3 https://claude.ai/artifact/GgVaoBcojxfWLQW2i1QQ2M 说「动手」。今晚的「写完直接推」不算 G368 的动手。推之前 11 要单独整套跑一遍 da。
+- 📌 146 How to use 一句（见置顶）。
+- G395：Annie 自己先 dry_run=true 试跑，再 dry_run=false。
+
+### 四、窗口
+- 前端 ae [262daf]：TG 已上 main 36610c4a，待命。
+- 前端 11 [d5d4a4]：做完 G398、146，G368 分支待命。
+- 后端：d6 主、2c、7d。
+
 ## 2026-12-02（周三）前端主窗口 `前端主窗口-71`[a8b942]（家里 AnniesPC；只分工和汇报，不写代码）
 - 开工：origin/main 6a483921（主目录 main 干净）。资源：空闲内存 8.6 / 31.7 GB，node 1、chrome 25（紧，工作窗口 ≤2）。在线：后端主窗口-d6 [ed5a07]、7d [34c8d8]、2c [0d9d36]；前端 ae [262daf] 待命。
 - 7 天清单（11-25 至 12-01，Annie 提过、没做完）已列给 Annie：① G395 补 1–8 月单（等她试跑，G399 已部署可开始）② G368 发送硬挡 / 导游必填（停在 86 方案 v2，等动手）③ Bus manifest 直接给 Excel + 页面上编辑（11-25 原话，只记录，方向未定）④ 146 Farm out 时刻表照片上传（F14 读图收费方案，等动手 / 先不做）⑤ My schedule 页面 preview（11-26 要看，e2 出过，等她看）⑥ Antelope 午餐单屏幕上不见（11-25，停在请她点 View only 核打印页有没有，后来是否解决未核）。等她选。
@@ -34,6 +74,42 @@
 - 146 契约补两点（d6 发 11）：新 400「That photo is too large to read. Take a screenshot or a smaller photo and try again.」（超 4000 万像素）；Excel / CSV grid 含 Skip 行和没对上的列、跟 format 一一对齐。形状不变。
 - G403 后端（7d 抄送）：origin/main 8796b80f。60-day 暂不出票务行（开关 FORECAST_TICKET_ROW_IN_BUS_BLOCK 关），快照项带 kind:"ticket"；接口更正在后端 docs/interfaces/forecast-lower-tkt-2026-12-02.md。前端 Ticket 标签仍等 tickets-60-day 可读后自动对全员放开。
 - G368 后端上 main：合并 a6d27904，关包 7257fff4（2c 已发 11）。前端 task/g368-fe a525e2d9 仍等 Annie 对 preview v3 说「动手」。
+- G398 计划周后端上 main：合并 570a3296，关包 2ef5fa86。71 已叫 11 合 task/my-schedule-plan-week。
+  - 11 已推 main 51b17c6c。
+  - 计划周显示蓝框「This week is still a plan and may change, so it can't be confirmed yet.」，只读、没有按键；写入 409 照旧红字。
+  - 检查：msf 18/18、sc 64/64、tsc / eslint / build 过、CRLF 0。等 Annie 线上验收。
+- G368 前端（11）：
+  - 已照后端 a6d27904 核过字段；da 加了 G368 检查；fod How-to 序号改到第 10 条；合最新 main 后 tsc / eslint 过。
+  - da 整套超时，正在放宽时限重跑。
+  - 等 Annie「动手」才推。
+- tickets-60-day 后端上 main：合并 6b003c8f，关包 6609e580。71 叫 ae 对照核 ops 上的 Ticket 标签（cd45df93），不一致按 bug 修。
+  - ae 核过（看了后端 forecast_tickets.py 和 router），字段一致，前端不改。
+  - 后端部署后接口回 200，Ticket 标签自动对全员放开、去掉 SOON。
+  - 等 Annie 线上验收：7 Days Forecast → Ticket，先点 Refresh；第一次拉座位前剩余位显示「—」。
+- 146 CR-1（7d 问）：Excel / CSV（source table）上传时，对照面板也显示 Remember（默认勾），Apply 会带 remember:true，后端预填的 skip:true 会被永久记成 Skip。
+  - 定两边都改：后端 7d 对 table 来源忽略 remember；前端 11 在 146 分支里，table 来源不显示 Remember、不带 remember，并补检查。
+  - 7d 契约补：apply 请求体加 source，取最初 parse 回的 source，不取 rematch 的 null。
+  - 后端只在 source 为 image / pdf_text 时记住，不带 source ⇒ 不记。
+  - 已转 11；7d 本地已改，等最终审查 + Annie release 后推。
+  - 11 已改，推到分支 4e6112aa：table 不出 Remember、不带 format / remember；apply 一律带 source。
+  - 检查：fo-settings 181/181、nav 40/40、tsc / eslint / build 过、CRLF 0。
+  - 等 7d 后端 SHA + 71 go。
+  - 7d：146 后端上 main 51504ebe（含 CR-1 兜底）。71 已对 11 说 go。How to use 那句等 Annie 定了另改。
+  - 11 推 main 8969699e：契约核过；fo-settings 181/181、nav 40/40、tsc / eslint / build 过、CRLF 0。
+  - 等 Annie 线上验收：后端 d6 请人在线上传一张 HEIC、一张 JPG 试读，只读不点 Apply 就不写库。
+- G368 前端 task/g368-fe 22537660：da 的 G368 段 11/11、fod 67/67。等 Annie「动手」后，整套 da 单独跑一遍再推。
+- TG 订单补齐后端上 main：合并 355d177e，关包 f9ab825e（2c 发给了 11，71 改归 ae）。
+  - ae 只读核契约、找 conflict 原句、核 pickup-move 会不会碰到 TG 单。
+  - 等 Annie 答 4 题 + 「动手」。
+  - Annie 原话「TG 4题都按推荐，动手」。preview https://claude.ai/artifact/3CAXYhhpE5a36gEzKqLk4m
+  - 四题都选 A：
+    - Q1：Total 改名 Sale price，加 Commission / Receivable。
+    - Q2：Pickup 行红字。
+    - Q3：Meeting point 一行。
+    - Q4：Main manifest 红底白字格。
+  - 缺地点文字按来源改 3 处。已派 ae 开工，做完直接推 main。
+  - Annie 原话「然后就不用问我了，写完直接推上去，我睡觉了」⇒ 已转 ae：检查过就推 main，不再问她。
+  - G368 没有「动手」，不算在内，仍不推；146 How to use 那句也不动。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
@@ -3000,12 +3076,10 @@ D. 已完成、待从置顶移走：
 
 ## 📌 等 Annie 确认（置顶；答了才移走，移到当天记录里并写上原话）
 
-### TG 订单补齐 preview 4 题（12-02，ae 做；https://claude.ai/artifact/3CAXYhhpE5a36gEzKqLk4m ；分支 task/tg-order-fields-fe 空）
-- TG-Q1 价格卡售价：A Total 改名 Sale price，虚线下加 Commission / Receivable（推荐）/ B 不改名只加两项 / C 不改名加三项。
-- TG-Q2 接客时间对不上的红字：A Product 卡 Pickup 行时间变红 + 下面红色小字原句（推荐）/ B 订单号下红框。
-- TG-Q3 pickup_instructions：A Location 下加一行「Meeting point」，有才出（推荐）/ B 酒店名下灰色小字。
-- TG-Q4 Main manifest TG Pickup time：A 照红色 Cfm # 红底白字、停 / 点看原句（推荐）/ B 红字 + 原句写格下。
-- 不用选：缺地点文字按来源改 3 处（send-tour-confirmation.tsx:67-68、order-detail-view.tsx:414、:1558-1568 How to use），不改 4 处；dispatch/pickup-move.tsx:272 未核。等 Annie 答 + 「动手」+ 后端 SHA。
+### 146 Timetable How to use 一句（12-02）
+- 146 Timetable How to use 那一条：Excel / CSV 已不显示 Remember，原句「tick Remember and their next file is read the same way」对表格不准。
+  - 建议改为「…match their tour and hotel names to ours (and say which way round the table is). For a photo or PDF, tick Remember and their next one is read the same way.」
+  - 等 Annie 定（146 已上 main 8969699e，这句没动）。
 
 ### 138. 导游 / 司机兼导游工资（Payroll）页（11-13，25 转 Annie 今天定的；前端没开始）
 - 后端 WIP：task/guide-payroll 4fb7f66d（没上 main，迁移和审核都没做完，家里今晚接着做）；接口 docs/interfaces/guide-payroll-2026-11-13.md（那个分支上）。前端先用 mock，等 25 发 main SHA。

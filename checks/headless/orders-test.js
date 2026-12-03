@@ -558,6 +558,7 @@ async function refreshChecks() {
   await goto(`${APP}/orders/NPE-ZZ1002`);
   await waitFor("document.querySelector('[data-tripguru-items]')", 30000);
   check("G280 详情：没有内部备注（null）⇒ 不出 Internal note 卡", await evaluate("return !document.querySelector('[data-tripguru-internal-note]') && ![...document.querySelectorAll('main h2, main h3, main [class*=uppercase]')].some(x => x.textContent.trim().toUpperCase() === 'INTERNAL NOTE (TRIPGURU)');"));
+  await tgOrderFields();
   // 同 Rezdy 规矩：没勾 See prices 看不到价格；partner 看不到内部备注
   await ctl({ staffPerms: ["orders.view"] });
   await goto(`${APP}/orders/NPE-ZZ1001`);
@@ -569,6 +570,48 @@ async function refreshChecks() {
   check("G280 partner：不出 Internal note（只给员工）", await evaluate("return !document.querySelector('[data-tripguru-internal-note]');"));
   await ctl({ partner: null, staffPerms: null, tripguru: false });
   await g297();
+}
+
+// ── tg-order-fields（后端 355d177e，Annie 2026-12-02 TG 4 题「都按推荐，动手」）──
+async function tgOrderFields() {
+  const price = "const c = $card('Price'); return { sale: c.querySelector('[data-order-sale-price]')?.textContent, com: c.querySelector('[data-order-commission]')?.textContent, rec: c.querySelector('[data-order-receivable]')?.textContent, total: [...c.querySelectorAll('span')].some(s => s.textContent.trim() === 'Total'), dashed: !!c.querySelector('[data-order-price-extra]') && getComputedStyle(c.querySelector('[data-order-price-extra]')).borderTopStyle === 'dashed' };";
+  // Q1 A：TG 有佣金
+  await goto(`${APP}/orders/NPE-ZZ2001`);
+  await waitFor("document.querySelector('[data-order-pickup-check]')", 30000);
+  await helpers();
+  await evaluate(SEL);
+  let p = await evaluate(price);
+  check("TG 价格 Q1 A：Total 改名 Sale price（不再有 Total），虚线下 Commission USD 24.80、Receivable USD 99.20", p.sale === "USD 124.00" && p.com === "USD 24.80" && p.rec === "USD 99.20" && !p.total && p.dashed, JSON.stringify(p));
+  // Q2 A：mismatch
+  const pc = await evaluate("const e = document.querySelector('[data-order-pickup-check]'); const t = e.querySelector('[data-order-pickup-check-text]'); return { kind: e.dataset.orderPickupCheck, time: e.firstElementChild.textContent, timeColor: getComputedStyle(e.firstElementChild).color, text: t?.textContent, color: t && getComputedStyle(t).color, row: e.closest('div')?.firstElementChild?.textContent };");
+  check("TG 接客时间 Q2 A：mismatch ⇒ Product 卡 Pickup 行时间红字 5:05 AM，下面红色小字写后端原句", pc.kind === "mismatch" && pc.time === "5:05 AM" && pc.timeColor === "rgb(163, 45, 45)" && pc.text === "TripGuru's pickup time (4:50 AM) doesn't match ours (5:05 AM). Check it in TripGuru." && pc.color === "rgb(163, 45, 45)", JSON.stringify(pc));
+  // Q3 A：Meeting point，纯文本（<b> 原样显示，不当 HTML）
+  const mp = await evaluate("const e = document.querySelector('[data-order-meeting-point]'); const row = e?.closest('div'); const prev = row?.previousElementSibling; return { text: e?.textContent, html: !!e?.querySelector('b'), key: row?.firstElementChild?.textContent, prevKey: prev?.firstElementChild?.textContent };");
+  check("TG 集合说明 Q3 A：Location 下面一行 Meeting point，纯文本显示（<b> 不当 HTML）", mp.key === "Meeting point" && mp.prevKey === "Location" && mp.text === "Meet outside the Tour and Travel Lobby Entrance by rideshare pickup area. <b>ZZ</b>" && !mp.html, JSON.stringify(mp));
+  // TG 没佣金 + conflict + 没说明
+  await goto(`${APP}/orders/NPE-ZZ2002`);
+  await waitFor("document.querySelector('[data-order-pickup-check]')", 30000);
+  await helpers();
+  await evaluate(SEL);
+  p = await evaluate(price);
+  check("TG 价格：没佣金 ⇒ Commission 写「—」（不是 0），Receivable USD 149.00", p.sale === "USD 149.00" && p.com === "—" && p.rec === "USD 149.00", JSON.stringify(p));
+  check("TG 接客时间：conflict ⇒ 红字写后端原句", await evaluate("const e = document.querySelector('[data-order-pickup-check]'); return e.dataset.orderPickupCheck === 'conflict' && e.querySelector('[data-order-pickup-check-text]').textContent === 'Rezdy orders for this tour and hotel have different pickup times; using the earliest (4:20 AM). Please check.';"));
+  check("TG 集合说明空 ⇒ 不出 Meeting point 行", await evaluate("return !document.querySelector('[data-order-meeting-point]') && !document.querySelector('main').textContent.includes('Meeting point');"));
+  // 第 4 块：TG 酒店空着 ⇒ 叫人去 TripGuru 改
+  await goto(`${APP}/orders/NPE-ZZ2003`);
+  await waitFor("document.querySelector('[data-order-pickup-missing]')", 30000);
+  const tm = await evaluate("return { alert: document.querySelector('[data-order-pickup-missing]').textContent, loc: document.querySelector('[data-order-location-missing]')?.textContent, check: !!document.querySelector('[data-order-pickup-check]'), howto: document.querySelector('main').textContent.includes('For a TripGuru order, fix the pickup location in TripGuru; it updates here automatically.') };");
+  check("TG 缺地点：订单号下面红框「Pickup location is missing in TripGuru…」，Location 写 Missing — fix it in TripGuru；没有 pickup_check 不出红时间；How to use 加了 TripGuru 那句", tm.alert === "⚠️ Pickup location is missing in TripGuru. Fix it in TripGuru; it updates here automatically." && tm.loc === "Missing — fix it in TripGuru" && !tm.check && tm.howto, JSON.stringify(tm));
+  // Rezdy 单：Commission 来自订单，Receivable 恒 —；没有 pickup_check
+  await goto(`${APP}/orders/CHDTESTORDER1`);
+  await waitFor("!!$card('Price')", 30000);
+  await helpers();
+  await evaluate(SEL);
+  p = await evaluate(price);
+  check("Rezdy 价格：Sale price 有值（前面的检查已存成 150），Commission USD 20.00，Receivable「—」；没有红时间、没有 Meeting point", /^USD \d+\.\d\d$/.test(p.sale || "") && p.com === "USD 20.00" && p.rec === "—" && !p.total && (await evaluate("return !document.querySelector('[data-order-pickup-check]') && !document.querySelector('[data-order-meeting-point]');")), JSON.stringify(p));
+  await evaluate("$btn('Edit', $card('Price')).click();");
+  check("Rezdy 价格编辑框：第一格也叫 Sale price", await evaluate("return [...$card('Price').querySelectorAll('label')].some(l => l.textContent.trim().startsWith('Sale price')) && ![...$card('Price').querySelectorAll('label')].some(l => l.textContent.trim().startsWith('Total'));"));
+  await evaluate("$btn('Cancel', $card('Price')).click();");
 }
 
 // ── G297：Order 页「Send tour confirmation」──

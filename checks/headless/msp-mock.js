@@ -56,6 +56,8 @@ function week(wk) {
   if (status === "published") { if (today >= wk) { open = false; reason = "started"; } }
   else if (today >= wk) { open = false; reason = "started"; }
   else if (fri && today > addDays(wk, -3)) { open = false; reason = "past_deadline"; }
+  // G398（后端 2c 2026-12-02）：没发布、排第 3 周及以后 = 计划周，只读。
+  else if (wk >= W3) { open = false; reason = "plan_week"; }
   const base = wk === W1 ? 100 : wk === W2 ? 200 : 300;
   return {
     week_start: wk, week_status: status, person: { employee_id: ME, name: "Nadia" }, deadline: deadline(wk), open, closed_reason: reason,
@@ -88,6 +90,12 @@ http.createServer(async (req, res) => {
     if (!wk) return send(res, 422, { detail: [{ type: "missing", loc: ["query", "week"], msg: "Field required", input: null }] });
     const w = week(wk);
     return w ? send(res, 200, w) : send(res, 404, { detail: "This week's schedule isn't ready yet." });
+  }
+  // 计划周写入一律 409（撤回不挡）。
+  const wm = /^\/api\/schedule\/confirmation\/(accept|changes)$/.exec(p);
+  if (wm && req.method === "POST") {
+    const b = JSON.parse(buf.toString() || "{}");
+    if ((b.week_start || url.searchParams.get("week")) >= W3) return send(res, 409, { detail: "This week is still a plan and may change, so it can't be confirmed yet." });
   }
   const up = http.request({ host: "127.0.0.1", port: UP, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${UP}` } }, (r) => {
     res.writeHead(r.statusCode, r.headers);

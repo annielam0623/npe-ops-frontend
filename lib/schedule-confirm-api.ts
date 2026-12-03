@@ -95,7 +95,11 @@ export interface ConfirmRequest {
   after_publish?: boolean;
 }
 
-export type ClosedReason = "past_deadline" | "published" | "started";
+/**
+ * plan_week（G398 后端 2c，2026-12-02）：没发布、在四周页上排第 3 周及以后的周（同 my-weeks 的 stage "plan"），只读；
+ * 员工写入一律 409「This week is still a plan and may change, so it can't be confirmed yet.」（撤回自己的请求不挡）。
+ */
+export type ClosedReason = "past_deadline" | "published" | "started" | "plan_week";
 
 export interface MyConfirmation {
   /** 这一周周日，YYYY-MM-DD。 */

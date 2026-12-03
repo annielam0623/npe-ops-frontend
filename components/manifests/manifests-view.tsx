@@ -50,6 +50,7 @@ import type {
   ManifestRow,
   ManifestTab,
   ManifestTabKey,
+  PickupCheck,
 } from "@/types";
 
 import { CfmUploadPanel } from "./cfm-upload-panel";
@@ -2101,6 +2102,11 @@ function ManifestTable({
               />
             ) : k === REZDY_CFM_KEY && cfmMismatch(r, tab) ? (
               <CfmMismatchCell row={r} />
+            ) : TG_PICKUP_KEYS.has(k) && r.tg_pickup_check ? (
+              <TgPickupCheckCell
+                check={r.tg_pickup_check}
+                text={String(r.values[k] ?? "")}
+              />
             ) : k === NOTE_KEY && Array.isArray(r.staff_notes) ? (
               <StaffNoteCell
                 row={r}
@@ -2654,6 +2660,49 @@ function CfmMismatchCell({ row }: { row: ManifestRow }) {
   );
 }
 
+/**
+ * tg-order-fields（Annie 2026-12-02 Q4 A「动手」）：TripGuru 行的接客时间对不上 / 有冲突 ⇒ 时间格照红色 Cfm # 的样子：
+ * 红底白字，停鼠标看后端原句，手机上点一下在格子下面展开。Pickup time（客人接客时间）和 Departure time（后端比的就是这个）都标。
+ * 原句是后端给的纯文本，照原样显示。
+ */
+const TG_PICKUP_KEYS = new Set(["guest_pickup_time", "pickup_time"]);
+
+function TgPickupCheckCell({
+  check,
+  text,
+}: {
+  check: PickupCheck;
+  text: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="inline-flex flex-col items-start gap-0.5">
+      <button
+        type="button"
+        data-tg-pickup-check={check.kind}
+        title={check.text}
+        aria-label={`${text || "—"} — ${check.text}`}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((o) => !o);
+        }}
+        className="cursor-help rounded-[4px] bg-[#d9534f] px-1.5 py-px font-bold whitespace-nowrap text-white"
+      >
+        {text || "—"}
+      </button>
+      {open ? (
+        <span
+          data-tg-pickup-check-tip
+          className="block max-w-[260px] text-[11px] leading-snug whitespace-normal text-[#a32d2d] night:text-red-300"
+        >
+          {check.text}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /** G245 Q2 A：表格上方黄字的半句（Annie 要去 Rezdy 改，所以两种改法都写）。 */
 const MISMATCH_HINT =
   "Orders with a red Cfm # can't be sent until the Cfm # is fixed in Rezdy or in the Cfm # cell.";
@@ -3071,6 +3120,13 @@ function ManifestsHowToUse() {
           On <b>Bus Tours</b>, sections with <b>NEW</b> orders (not sent yet)
           move to the top of the list, with the NEW orders first in them. Once
           they are sent, the section goes back to its usual place.
+        </>,
+        // tg-order-fields Q4 A（Annie 2026-12-02「动手」）。
+        <>
+          A red Pickup time on a TripGuru order means TripGuru&apos;s pickup
+          time doesn&apos;t match ours, or our Rezdy orders for that tour and
+          hotel have different times. Hover over it (tap on a phone) to see
+          why, then check it in TripGuru.
         </>,
       ]}
     />
