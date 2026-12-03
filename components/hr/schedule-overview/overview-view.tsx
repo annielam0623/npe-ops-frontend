@@ -181,7 +181,9 @@ function isBlocking(v: ScheduleViolation): boolean {
 export function ScheduleOverview() {
   const today = laToday();
   const thisWeek = weekStartYmd(today);
-  const [from, setFrom] = useState(() => addDaysYmd(thisWeek, -7));
+  // Annie 2026-12-03「在staff schedule里，最上面一张卡显示的应该是本周的若不是过去的」：打开就从本周开始（第 1–4 周），
+  // 不再从上周开始（fc4b6f9b 的默认值）；看上周点 ‹。Today 键同样回到本周。
+  const [from, setFrom] = useState(() => thisWeek);
   const [count, setCount] = useState<number>(4);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [reload, setReload] = useState(0);
@@ -906,7 +908,7 @@ export function ScheduleOverview() {
             <button type="button" aria-label="Later" className={cn(HR_BTN_CLASS, BTN_SM)} onClick={() => go(addDaysYmd(from, 7))}>
               ›
             </button>
-            <button type="button" className={cn(HR_BTN_CLASS, BTN_SM, "max-sm:hidden")} onClick={() => go(addDaysYmd(thisWeek, -7))}>
+            <button type="button" className={cn(HR_BTN_CLASS, BTN_SM, "max-sm:hidden")} onClick={() => go(thisWeek)}>
               Today
             </button>
             <span className="inline-flex overflow-hidden rounded-[7px] border border-black/20" role="group" aria-label="Weeks shown">
@@ -1158,10 +1160,15 @@ export function ScheduleOverview() {
             personName={nameOf(dialog.employeeId)}
             shiftTypes={shiftTypes}
             onClose={close}
-            onApply={(v) => {
+            weekDays={Array.from({ length: 7 }, (_, i) => addDaysYmd(w, i))}
+            onApply={(v, dates) => {
               close();
               if (s) void edit([w], (d) => editSlot(d, s.key, v));
-              else void edit([w], (d) => addSlot(d, { ...v, date: dialog.date, employee_id: dialog.employeeId }));
+              // 照旧 Add shift：选了几天就加几个班（同一周，都只进草稿，页底 Save 才存）。
+              else
+                void edit([w], (d) =>
+                  dates.reduce((acc, date) => addSlot(acc, { ...v, date, employee_id: dialog.employeeId }), d),
+                );
             }}
             onDelete={s ? () => { close(); void edit([w], (d) => deleteSlot(d, s.key)); } : undefined}
             onAddLeave={
@@ -1187,6 +1194,17 @@ export function ScheduleOverview() {
               void edit([weekStartYmd(entry.date)], (d) => setOff(d, { ...entry, kind_label: null }), {
                 leaveOnly: true,
               });
+              return null;
+            }}
+            weekDays={ex ? undefined : Array.from({ length: 7 }, (_, i) => addDaysYmd(weekStartYmd(dialog.date), i))}
+            onSubmitMany={(entries) => {
+              close();
+              // 照旧 Day off「Add N days off」：一次录几天（同一周，进草稿）。
+              void edit(
+                [weekStartYmd(dialog.date)],
+                (d) => entries.reduce((acc, e) => setOff(acc, { ...e, kind_label: null }), d),
+                { leaveOnly: true },
+              );
               return null;
             }}
             onDelete={
