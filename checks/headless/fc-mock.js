@@ -469,6 +469,42 @@ function canyonPayload() {
   };
 }
 
+// ── Ticket 标签（GET /api/forecast/tickets-60-day，前端提议的契约）。ctl.tickets："" ⇒ 404；"live" ⇒ Lower 一个产品三场；"empty" ⇒ 没产品。──
+// 三场 08:00 / 10:30 / 13:00，每天 [sold, left]：今天（i=1）[14,6] [20,0] [14,6] ⇒ 合计 48 / 12；
+// i=2 超卖 [20,-1] [22,-2] [19,0] ⇒ 61 / -3；i=3 Rezdy 没数据（left 全 null）；i=4 1:00 PM 剩 3（黄）；其它 [10,10]。
+// 点过 Refresh（ticketState.refreshed）以后 as_of 变 18:30Z。
+const ticketState = { refreshed: false };
+function ticketPayload() {
+  const plan = (i) =>
+    i === 1 ? [[14, 6], [20, 0], [14, 6]]
+    : i === 2 ? [[20, -1], [22, -2], [19, 0]]
+    : i === 3 ? [[5, null], [6, null], [7, null]]
+    : i === 4 ? [[10, 10], [10, 10], [17, 3]]
+    : [[10, 10], [10, 10], [10, 10]];
+  const times = ["08:00", "10:30", "13:00"];
+  const sessions = times.map((time, k) => ({
+    time,
+    sold: DAYS.map((_, i) => plan(i)[k][0]),
+    left: DAYS.map((_, i) => plan(i)[k][1]),
+  }));
+  return {
+    today: TODAY,
+    days: DAYS,
+    as_of: ticketState.refreshed ? "2026-10-09T18:30:00+00:00" : "2026-10-09T12:00:03+00:00",
+    never_synced: false,
+    low_max: 5,
+    products: ctl.tickets === "empty" ? [] : [{
+      product_code: "P0JEQM",
+      name: "Lower Antelope (Ken's)",
+      total: {
+        sold: DAYS.map((_, i) => plan(i).reduce((a, x) => a + x[0], 0)),
+        left: DAYS.map((_, i) => (plan(i).some((x) => x[1] === null) ? null : plan(i).reduce((a, x) => a + x[1], 0))),
+      },
+      sessions,
+    }],
+  };
+}
+
 http
   .createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
@@ -491,6 +527,10 @@ http
     if (ctl.pwdChange) return send(res, 403, { detail: "Password change required" });
     if (ctl.forbid) return send(res, 403, { detail: "Staff access required" });
 
+    // Ticket 标签：后端没上线时只有 Super Admin 看得到（带 SOON）。
+    if (ctl.superAdmin && p === "/api/me") {
+      return send(res, 200, { id: 1, username: "zzadmin", display_name: "ZZ Test Admin", initials: "ZA", role: "admin", is_admin: true, is_superadmin: true, is_supervisor: false });
+    }
     // 员工权限（staff_permissions 总开关开着时）：ctl.perms = 勾了的项（null = 关着 / 后端没有这些接口，照旧 404）。
     if (ctl.perms && p === "/api/me") {
       return send(res, 200, { id: 7, username: "zzccl", display_name: "ZZ Test CCL", initials: "ZC", role: ctl.partner ? "partner" : "staff", is_admin: false, is_superadmin: false, is_supervisor: false });
@@ -511,8 +551,17 @@ http
       if (!ctl.canyon) return send(res, 404, { detail: "Not Found" });
       return send(res, 200, canyonPayload());
     }
+    if (p === "/api/forecast/tickets-60-day" && req.method === "GET") {
+      if (!ctl.tickets) return send(res, 404, { detail: "Not Found" });
+      return send(res, 200, ticketPayload());
+    }
     if (p === "/api/forecast/canyon-availability/refresh" && req.method === "POST") {
-      if (!ctl.canyon) return send(res, 404, { detail: "Not Found" });
+      if (!ctl.canyon && !ctl.tickets) return send(res, 404, { detail: "Not Found" });
+      // Ticket 标签上点的 Refresh（canyon 没开）：只记 Ticket 自己的「拉过」，不动 Bus Tour 那边的 canyon 状态。
+      if (!ctl.canyon) {
+        ticketState.refreshed = true;
+        return send(res, 200, canyonPayload());
+      }
       if (ctl.canyonRefreshFail) return send(res, 400, { detail: "Rezdy is not responding. Try again in a minute." });
       canyonState.refreshed = true;
       ctl.canyon = "live";
@@ -546,7 +595,13 @@ http
     }
     if (p === "/api/forecast/60-day") {
       if (ctl.error) return send(res, 500, { detail: "Internal Server Error" });
-      return send(res, 200, payload());
+      const body = payload();
+      // 后端开关 FORECAST_TICKET_ROW_IN_BUS_BLOCK 打开时 60-day 会带门票行：Bus Tour 标签不画它（Annie「2拿掉」）。
+      if (ctl.ticketRowInBus) {
+        const b = body.blocks.find((x) => x.manifest_id === 11);
+        if (b) b.rows = [...b.rows, { label: "Lower TKT", kind: "ticket", values: DAYS.map(() => 7) }];
+      }
+      return send(res, 200, body);
     }
     if (p === "/api/forecast/guide-plan" && req.method === "POST") {
       const b = JSON.parse(await readRaw(req));

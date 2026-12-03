@@ -10,6 +10,7 @@ import type {
   ForecastGuidePlanInput,
   ForecastGuidePlanResult,
   ForecastSettings,
+  TicketForecast,
 } from "@/types";
 
 /** GET /api/forecast/60-day，require_staff（所有 staff，不是 admin-only）。 */
@@ -175,6 +176,16 @@ export function refreshCanyonSnapshot(): Promise<CanyonSnapshot> {
   return apiFetch<CanyonSnapshot>("/api/forecast/canyon-availability/refresh", {
     method: "POST",
     cache: "no-store",
+  });
+}
+
+/** GET /api/forecast/tickets-60-day：Ticket 标签（门票按 session 的卖出 / 剩余，60 天）。后端没上线是 404。 */
+export function fetchTicketForecast(
+  signal?: AbortSignal,
+): Promise<TicketForecast> {
+  return apiFetch<TicketForecast>("/api/forecast/tickets-60-day", {
+    cache: "no-store",
+    signal,
   });
 }
 

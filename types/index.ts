@@ -403,6 +403,10 @@ export type {
   ForecastRowKind,
   ForecastUnassignedProduct,
   ForecastVehicleTier,
+  TicketForecast,
+  TicketForecastLine,
+  TicketForecastProduct,
+  TicketForecastSession,
 } from "./forecast";
 export type {
   WorkspaceColleague,

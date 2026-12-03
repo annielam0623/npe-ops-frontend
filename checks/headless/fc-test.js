@@ -153,6 +153,87 @@ async function run() {
   await openPage(`${APP}/forecast`);
   check("标题", await evaluate("return document.querySelector('h1').textContent === '7 Days Forecast';"));
 
+  // ── Ticket 标签（Annie 2026-12-02「1A 2拿掉 3沿用， 7 days 默认打开时Bus页面。 动手」）──
+  {
+    const tab = (k) => `document.querySelector('[data-forecast-tab="${k}"]')`;
+    const tcell = (kind, day, session) => `document.querySelector('tr[data-ticket-product="P0JEQM"][data-kind="${kind}"]${session ? `[data-session="${session}"]` : ""} td[data-day="${day}"]')`;
+    const ttext = (kind, day, session) => evaluate(`return ${tcell(kind, day, session)}.textContent.trim();`);
+    const tstate = (kind, day, session) => evaluate(`return ${tcell(kind, day, session)}.querySelector('[data-sold-avail]').dataset.state;`);
+    await sleep(800);
+    check(
+      "Ticket：后端没上线、不是 Super Admin ⇒ 没有 Ticket 标签（也不出只有一个的标签条），Bus Tour 照旧",
+      await evaluate(`return !document.querySelector('[role=tablist][aria-label="Forecast type"]') && !document.querySelector('[data-forecast-tab]') && !!document.querySelector('[data-forecast-grid]');`),
+    );
+    await ctl({ superAdmin: true });
+    await openPage(`${APP}/forecast`);
+    await waitFor(tab("ticket"));
+    check(
+      "Ticket：后端没上线、Super Admin ⇒ 有 Ticket 标签、带 SOON；默认是 Bus Tour",
+      await evaluate(`return ${tab("bus")}.getAttribute('aria-selected') === 'true' && ${tab("ticket")}.getAttribute('aria-selected') === 'false' && ${tab("bus")}.textContent === 'Bus Tour' && ${tab("ticket")}.textContent === 'TicketSOON' && !!document.querySelector('[data-forecast-grid]') && !document.querySelector('[data-ticket-view]');`),
+    );
+    const before = (await mockLog()).length;
+    await evaluate(`${tab("ticket")}.click(); return true;`);
+    await waitFor("document.querySelector('[data-ticket-missing]')");
+    check(
+      "Ticket：后端没上线（404）⇒ 一句 Ticket numbers are not available yet.，Bus Tour 的表不显示",
+      await evaluate(`return document.querySelector('[data-ticket-missing]').textContent === 'Ticket numbers are not available yet.' && !document.querySelector('[data-forecast-grid]') && ${tab("ticket")}.getAttribute('aria-selected') === 'true';`),
+    );
+    check("Ticket：点标签读 GET /api/forecast/tickets-60-day", (await since(before, (e) => e.path === "/api/forecast/tickets-60-day")).length === 1);
+    await ctl({ tickets: "live", superAdmin: false });
+    await openPage(`${APP}/forecast`);
+    await waitFor(tab("ticket"));
+    check(
+      "Ticket：后端上线 ⇒ 员工也有 Ticket 标签、没有 SOON；默认仍是 Bus Tour",
+      await evaluate(`return ${tab("ticket")}.textContent === 'Ticket' && ${tab("bus")}.getAttribute('aria-selected') === 'true' && !!document.querySelector('[data-forecast-grid]');`),
+    );
+    await evaluate(`${tab("ticket")}.click(); return true;`);
+    await waitFor("document.querySelector('[data-ticket-grid]')");
+    check(
+      "Ticket：Lower 一块，粗体汇总行在上，下面三场按时间（8:00 AM / 10:30 AM / 1:00 PM）",
+      await evaluate(`const rows = [...document.querySelectorAll('tr[data-ticket-product="P0JEQM"]')]; return rows.length === 4 && rows[0].dataset.kind === 'total' && rows[0].querySelector('td').textContent === "Lower Antelope (Ken's)" && rows.slice(1).map(r => r.querySelector('td').textContent).join('|') === '8:00 AM|10:30 AM|1:00 PM';`),
+    );
+    check(
+      "Ticket：日期横排 60 天，今天那列标 Today",
+      await evaluate(`const ths = [...document.querySelectorAll('[data-ticket-grid] th[data-day]')]; return ths.length === 60 && document.querySelector('[data-ticket-grid] th[data-day="${TODAY}"]').textContent.includes('Today');`),
+    );
+    check(
+      "Ticket：今天 汇总 48 / 12（浅蓝），10:30 AM 20 / 0（红）",
+      (await ttext("total", TODAY)) === "48 / 12" && (await tstate("total", TODAY)) === "normal" && (await ttext("session", TODAY, "10:30")) === "20 / 0" && (await tstate("session", TODAY, "10:30")) === "full",
+      `${await ttext("total", TODAY)} ${await ttext("session", TODAY, "10:30")}`,
+    );
+    check(
+      "Ticket：超卖显示负数、红色（汇总 61 / -3，8:00 AM 20 / -1）",
+      (await ttext("total", DAYS[2])) === "61 / -3" && (await tstate("total", DAYS[2])) === "full" && (await ttext("session", DAYS[2], "08:00")) === "20 / -1" && (await tstate("session", DAYS[2], "08:00")) === "full",
+    );
+    check(
+      "Ticket：Rezdy 没数据 ⇒「—」，带鼠标提示",
+      (await ttext("total", DAYS[3])) === "18 / —" && (await evaluate(`return ${tcell("session", DAYS[3], "13:00")}.querySelector('[data-avail]').title === 'No seat data from Rezdy for that day';`)),
+      await ttext("total", DAYS[3]),
+    );
+    check("Ticket：剩 1–5 黄色（1:00 PM 剩 3）", (await ttext("session", DAYS[4], "13:00")) === "17 / 3" && (await tstate("session", DAYS[4], "13:00")) === "low");
+    check(
+      "Ticket：没有 Bus Tour 的选项（车型颜色、Hide rows），有自己的 How to use，页头说明换成门票",
+      await evaluate(`return ![...document.querySelectorAll('label')].some(l => l.textContent.includes('Hide rows')) && [...document.querySelectorAll('details summary')].some(s => s.textContent.includes('How to use — Ticket')) && document.querySelector('header p').textContent.includes('One block per ticket product');`),
+    );
+    const beforeRefresh = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-ticket-refresh]').click(); return true;");
+    await waitFor("document.querySelector('[data-ticket-updated]').textContent.includes('11:30 AM')", 8000);
+    check(
+      "Ticket：点 Refresh ⇒ POST 拉 Rezdy 一次、重读这页，时间更新（LA 11:30 AM）",
+      (await since(beforeRefresh, (e) => e.method === "POST" && e.path === "/api/forecast/canyon-availability/refresh")).length === 1 &&
+        (await since(beforeRefresh, (e) => e.path === "/api/forecast/tickets-60-day")).length === 1 &&
+        (await evaluate("return document.querySelector('[data-ticket-updated]').textContent.includes('11:30 AM');")),
+    );
+    await ctl({ ticketRowInBus: true });
+    await openPage(`${APP}/forecast`);
+    check(
+      "Bus Tour：重新打开回到 Bus Tour；60-day 带了门票行也不画（「2拿掉」）",
+      await evaluate(`return ${tab("bus")}.getAttribute('aria-selected') === 'true' && !!document.querySelector('[data-forecast-grid]') && ![...document.querySelectorAll('[data-forecast-grid] tr')].some(r => r.textContent.includes('Lower TKT'));`),
+    );
+    await ctl({ ticketRowInBus: false, tickets: "" });
+    await openPage(`${APP}/forecast`);
+  }
+
   // ── 今天高亮（today 是 days[1]，不是 index 0——不能是前端写死的）──
   check(
     "今天那一列表头标 Today、带高亮属性",
