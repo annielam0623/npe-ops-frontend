@@ -23,6 +23,7 @@
 - ✅ **TG 只标 Departure time 上 main 79e95eac**（2f，功能 21ec5a96；依据「TG的对齐Rezdy」+「1、2 动手」）：TG_PICKUP_KEYS 只留 pickup_time；How to use 一句改成 "A red Departure time on a TripGuru order means …"；订单页不改（后端 orders.py:1091 本来就是 Rezdy 原值）。man 649/649、orders 197/197、nav 40/40、tsc / eslint / build 过、没有 CR。📌 Annie 线上验：Main manifest › Bus，时间对不上的 TG 单只有 Departure time 红。
 - G368（2f）：已对过后端 main 字段，da 模拟句改成后端 blocked_why() 的写法（只动检查），在跑整套 da。
 - 61 两件：先 G408 样稿，再只收 CSV（task/upload-csv-only，worktree C:\Code\ops-wt-61-csv 已建）。
+- 📌 **G408 样稿 v1**（61）https://claude.ai/artifact/NNbPNU1EmeVk8SyDMBPSY5 ：列表（电脑 / 手机）、新建弹窗、详情和评论（附评论 / 附件拆分表：Trello 新开 /api/bug-reports/cards…，Task Board 和 ClickUp 的接口不动）、History（ClickUp）只读页 /bug-reports/history、数据流、已定 12 条。⚠️ 未核：61 和 05 连的 Trello 账号都看不到 Daily Task 看板，标签、成员、列名都是假的。已转 46。两题等 Annie：Q1 看板上的标签谁来建（A 后端第一次用到时自动建，英文名 P0…P3、6 个 Workstream、「Reason: …」9 个（推荐）/ B Annie 手建 / C 原因用中文）；Q2 ClickUp 里没关的旧单（A 不搬，History 加一句 "Still need one fixed? Report it again on the Bug Reports page."（推荐）/ B 每张旧单加「Copy to Trello」键 / C 只显示）。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
