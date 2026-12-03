@@ -3626,8 +3626,8 @@ async function g368() {
   const RED = "2 vehicles are missing a driver, bus number or guide. The drivers and guides on them won’t be texted until you fill them in on the Assign tab, Save, then Refresh. Everyone else is texted as usual.";
   check("G368 两张表顶上都出红框：原文、第一句加粗、列出 2 台车（Bus B 缺导游、Bus A 缺车号）", await evaluate(`return [${dbox}, ${gbox}].every((b) => { const k = b.querySelector('[data-incomplete-block]'); const t = k.textContent.replace(/\\s+/g, ' '); const li = [...k.querySelectorAll('li')].map((l) => l.textContent); return t.includes(${JSON.stringify(RED)}) && k.querySelector('b').textContent === '2 vehicles are missing a driver, bus number or guide.' && li.length === 2 && li[0].includes('Bus B') && li[0].includes('No guide (pick a guide or Driver & Guide)') && li[1].includes('Bus A') && li[1].includes('No bus number'); });`), await evaluate(`return ${dbox}.querySelector('[data-incomplete-block]')?.textContent;`));
   check("G368 红框样子同 CCL 红框（role=alert，红字）", await evaluate(`const a = ${dbox}.querySelector('[data-incomplete-block] [role=alert]'); return !!a && getComputedStyle(a).color !== 'rgb(26, 26, 26)';`));
-  check("G368 司机表：GIA 不能勾、Can text? 写后端原话；FREDDY 照常能勾；Send texts now 能点（只挡这台车上的人）", await evaluate(`const g = ${row(dbox, "GIA")}, f = ${row(dbox, "FREDDY")}; return g.querySelector('input[type=checkbox]').disabled && !g.querySelector('input[type=checkbox]').checked && g.textContent.includes('Vehicle not complete: Bus B — No guide (pick a guide or Driver & Guide)') && !f.querySelector('input[type=checkbox]').disabled && f.querySelector('input[type=checkbox]').checked && !$btn('Send texts now', ${dbox}).disabled;`), await evaluate(`return ${dbox}.textContent;`));
-  check("G368 导游表：KEVIN 不能勾、写 Vehicle not complete: Bus A — No bus number；MARIA 能勾；Send texts now 能点", await evaluate(`const k = ${row(gbox, "KEVIN")}, m = ${row(gbox, "MARIA")}; return k.querySelector('input[type=checkbox]').disabled && k.textContent.includes('Vehicle not complete: Bus A — No bus number') && !m.querySelector('input[type=checkbox]').disabled && !${gbox}.querySelector('[data-guide-send]').disabled;`), await evaluate(`return ${gbox}.textContent;`));
+  check("G368 司机表：GIA 不能勾、Can text? 写后端原话；FREDDY 照常能勾；Send texts now 能点（只挡这台车上的人）", await evaluate(`const g = ${row(dbox, "GIA")}, f = ${row(dbox, "FREDDY")}; return g.querySelector('input[type=checkbox]').disabled && !g.querySelector('input[type=checkbox]').checked && g.textContent.includes('Vehicle not complete: Bus 2056 — No guide (pick a guide or Driver & Guide)') && !f.querySelector('input[type=checkbox]').disabled && f.querySelector('input[type=checkbox]').checked && !$btn('Send texts now', ${dbox}).disabled;`), await evaluate(`return ${dbox}.textContent;`));
+  check("G368 导游表：KEVIN 不能勾、写 Vehicle not complete: Bus Tour #902 — No bus number；MARIA 能勾；Send texts now 能点", await evaluate(`const k = ${row(gbox, "KEVIN")}, m = ${row(gbox, "MARIA")}; return k.querySelector('input[type=checkbox]').disabled && k.textContent.includes('Vehicle not complete: Bus Tour #902 — No bus number') && !m.querySelector('input[type=checkbox]').disabled && !${gbox}.querySelector('[data-guide-send]').disabled;`), await evaluate(`return ${gbox}.textContent;`));
 
   // ② 司机发送：请求只带能发的人（FREDDY），不带 GIA
   let b0 = (await mockLog()).length;
@@ -3639,7 +3639,7 @@ async function g368() {
   check("G368 Send to driver：只送 FREDDY（hr:1），不送被挡的 GIA；没有 send_anyway", JSON.stringify(ds?.recipients) === '["hr:1"]' && !("send_anyway" in (ds || {})), JSON.stringify(ds));
 
   // ③ 导游发送那一刻后端才挡 KEVIN（别人刚改过车）：200 + blocked[] ⇒ 红字 Not texted: KEVIN (…).；MARIA 照发
-  await ctl({ incompletePeople: { "hr:2": [BUS_B] }, sendBlocked: [{ key: "hr:21", name: "KEVIN", why: "Vehicle not complete: Bus A — No bus number", vehicles: [BUS_A] }] });
+  await ctl({ incompletePeople: { "hr:2": [BUS_B] }, sendBlocked: [{ key: "hr:21", name: "KEVIN", why: "Vehicle not complete: Bus Tour #902 — No bus number", vehicles: [BUS_A] }] });
   await evaluate(`$btn('↻ Refresh', ${dp}).click();`);
   await waitFor(`!${row(gbox, "KEVIN")}.querySelector('input[type=checkbox]').disabled`, 10000);
   b0 = (await mockLog()).length;
@@ -3650,7 +3650,7 @@ async function g368() {
   await waitFor(`!!${dp}.querySelector('[data-guide-error]')?.textContent.includes('Not texted: KEVIN')`, 10000);
   const gs = (await since(b0, (e) => e.path === "/api/dispatch/guide-notice/send"))[0]?.body;
   check("G368 Send to guide：勾了 KEVIN、MARIA 都送上去（由后端挡）", JSON.stringify((gs?.recipients || []).slice().sort()) === '["hr:21","hr:22"]', JSON.stringify(gs));
-  check("G368 发送结果：Send to guide 上面的红字（同别的导游发送报错）写 Not texted: KEVIN (Vehicle not complete: Bus A — No bus number).", await evaluate(`const a = ${dp}.querySelector('[data-guide-error]'); return !!a && a.textContent.includes('Not texted: KEVIN (Vehicle not complete: Bus A — No bus number).') && getComputedStyle(a).color !== 'rgb(21, 128, 61)';`), await evaluate(`return ${gbox}.textContent;`));
+  check("G368 发送结果：Send to guide 上面的红字（同别的导游发送报错）写 Not texted: KEVIN (Vehicle not complete: Bus Tour #902 — No bus number).", await evaluate(`const a = ${dp}.querySelector('[data-guide-error]'); return !!a && a.textContent.includes('Not texted: KEVIN (Vehicle not complete: Bus Tour #902 — No bus number).') && getComputedStyle(a).color !== 'rgb(21, 128, 61)';`), await evaluate(`return ${gbox}.textContent;`));
   await ctl({ sendBlocked: null });
 
   // ④ 全部齐了：没有红框

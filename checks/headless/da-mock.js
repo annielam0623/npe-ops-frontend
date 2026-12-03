@@ -325,7 +325,8 @@ const relayRound1 = () => (ctl.relayOnlyBad ? ["R6"] : ["R1", "R2", "R3", ...(ct
 // ctl.incomplete = [车…] ⇒ driver-notice / guide-notice 带 incomplete[]（按车挡人，不回 400；ctl.sendBlocked ⇒ send 200 带 blocked[]）。
 const G368_GUIDE = "Bus 1841 has no guide (pick a guide or Driver & Guide)";
 // 2c 更正（按车挡人）：ctl.incompletePeople = { "<people key>": [车…] } ⇒ 那一行 can_send false、why「Vehicle not complete: …」、blocked_vehicles。
-const g368Why = (cars) => "Vehicle not complete: " + cars.map((c) => `${c.bus_label ? `Bus ${c.bus_label}` : c.van ? `Bus ${c.van}` : "a vehicle"} — ${c.labels.join("; ")}`).join("; ");
+// 同后端 dispatch_required.blocked_why()：有车号写 Bus <车号>，没有写 <shift_name> #<id>；几项缺用「, 」，几台车用「; 」。
+const g368Why = (cars) => "Vehicle not complete: " + cars.map((c) => `${c.van ? `Bus ${c.van}` : `${c.shift_name} #${c.assignment_id}`} — ${c.labels.join(", ")}`).join("; ");
 const g368People = (people) => people.map((p) => { const cars = ctl.incompletePeople?.[p.key]; return cars ? { ...p, can_send: p.can_send ? false : p.can_send, why: p.can_send ? g368Why(cars) : p.why, blocked_vehicles: cars } : { ...p, blocked_vehicles: [] }; });
 const BAD_CAR_1 = { car_id: 803, car: "Relay car 2103", problems: ["Relay car 2103 has no pickup stop"] };
 const BAD_CAR_2 = { car_id: 802, car: "Relay car #802", problems: ["Relay car #802 has no driver"] };
