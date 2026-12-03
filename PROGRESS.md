@@ -41,6 +41,7 @@
 - Sales Report How to use 补两句（46 转，Annie 今天定）：① Wannar、Go City、Jolly K 这类 Rezdy + TripGuru 两边都卖的代理商，按 agent 看时合成一行，用 Rezdy 名字；② TG 单没写 agent 的单独一行「Not recorded (TripGuru)」，不算 Direct；Rezdy 单没写的照旧算 Direct。派 2f：task/sales-howto-tg-agent，英文照后端旧页一字不差，等后端 v192 / v193 推完的 SHA 再合 main。
 - G408：61 照契约对好字段；评论和附件不配对（先传到卡片再发评论，只有文件时写「📎 Uploaded N file(s)」），de 同意、契约已改。后端写完（pytest 5203 passed），在审查。
 - Sales Report How to use（2f）**task/sales-howto-tg-agent @ bd16cd6d**（未合）：② 照后端本地 9b3758e5 sales_report.html:90 原句（还没推到 origin）；① 后端没有原文，2f 写稿 "An agent that sells on both Rezdy and TripGuru (Wannar, Go City, Jolly K) shows as one row, under its Rezdy name (for example WANNAR TRAVEL INC.)." 已问 46 要原文。sales 83/83、nav 40，tsc / eslint / build 过。等后端原文 + v192 / v193 的 SHA。worktree C:\Code\ops-wt-2f-sales。
+  - 后端 ① 原文（bb task/tg-pack-full sales_report.html:90，还没推）："An agent that sells through both Rezdy and TripGuru (for example Wannar) shows as one row under its Rezdy name." 已叫 2f 照这句一字不差地换。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
