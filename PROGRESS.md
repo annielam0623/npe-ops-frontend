@@ -2999,6 +2999,13 @@ D. 已完成、待从置顶移走：
 
 ## 📌 等 Annie 确认（置顶；答了才移走，移到当天记录里并写上原话）
 
+### TG 订单补齐 preview 4 题（12-02，ae 做；https://claude.ai/artifact/3CAXYhhpE5a36gEzKqLk4m ；分支 task/tg-order-fields-fe 空）
+- TG-Q1 价格卡售价：A Total 改名 Sale price，虚线下加 Commission / Receivable（推荐）/ B 不改名只加两项 / C 不改名加三项。
+- TG-Q2 接客时间对不上的红字：A Product 卡 Pickup 行时间变红 + 下面红色小字原句（推荐）/ B 订单号下红框。
+- TG-Q3 pickup_instructions：A Location 下加一行「Meeting point」，有才出（推荐）/ B 酒店名下灰色小字。
+- TG-Q4 Main manifest TG Pickup time：A 照红色 Cfm # 红底白字、停 / 点看原句（推荐）/ B 红字 + 原句写格下。
+- 不用选：缺地点文字按来源改 3 处（send-tour-confirmation.tsx:67-68、order-detail-view.tsx:414、:1558-1568 How to use），不改 4 处；dispatch/pickup-move.tsx:272 未核。等 Annie 答 + 「动手」+ 后端 SHA。
+
 ### 138. 导游 / 司机兼导游工资（Payroll）页（11-13，25 转 Annie 今天定的；前端没开始）
 - 后端 WIP：task/guide-payroll 4fb7f66d（没上 main，迁移和审核都没做完，家里今晚接着做）；接口 docs/interfaces/guide-payroll-2026-11-13.md（那个分支上）。前端先用 mock，等 25 发 main SHA。
 - Annie 定的：发薪周期 1–15 号、16 号–月底；美元；所有金额都能改。每团费用（导游 / 司机兼导游）：South Rim 230/250、Antelope 230/280、BZ 230/250、West Rim 200/260、Hoover 120/120、VOF half 120/120、VOF full 160/160、Death Valley 200/200。Private Tour：手填小费，付给导游（或司机兼导游）。「ANT relay」：每个 Antelope 团一个勾，+$66（能改）。一天两个团 = 两份费。页面放 Settings › Human Resource，Working Record 旁边。
