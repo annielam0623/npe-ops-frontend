@@ -322,7 +322,7 @@ const relayIsSent = (o) => ["R2", "R3"].includes(o) || (o === "R5" && ctl.relayE
 // relayBlocked：1st Round 多一台缺接客站点的车（带 R6），2nd Round 的空车缺司机；relayOnlyBad：1st Round 只有这台坏车（整轮发不出去）。
 const relayRound1 = () => (ctl.relayOnlyBad ? ["R6"] : ["R1", "R2", "R3", ...(ctl.relayExtra ? ["R4", "R5"] : []), ...(ctl.relayHotels ? ["R7", "R8", "R10", "R11"] : []), ...(ctl.relayBlocked ? ["R6"] : [])]);
 // G368（后端 2c 契约 2026-12-02）：ctl.g368Guide ⇒ 团车被挡的原因换成缺导游（后端原话）；
-// ctl.incomplete = [车…] ⇒ driver-notice / guide-notice 带 incomplete[]，send 回 400 DISPATCH_INCOMPLETE（外层包 detail，同 CCL_REMOVED）。
+// ctl.incomplete = [车…] ⇒ driver-notice / guide-notice 带 incomplete[]（按车挡人，不回 400；ctl.sendBlocked ⇒ send 200 带 blocked[]）。
 const G368_GUIDE = "Bus 1841 has no guide (pick a guide or Driver & Guide)";
 // 2c 更正（按车挡人）：ctl.incompletePeople = { "<people key>": [车…] } ⇒ 那一行 can_send false、why「Vehicle not complete: …」、blocked_vehicles。
 const g368Why = (cars) => "Vehicle not complete: " + cars.map((c) => `${c.bus_label ? `Bus ${c.bus_label}` : c.van ? `Bus ${c.van}` : "a vehicle"} — ${c.labels.join("; ")}`).join("; ");

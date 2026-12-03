@@ -950,7 +950,7 @@ export function RelayPanel({
               Guides: you can add a short line after the link. It must fit in
               one text message and use plain English letters.
             </li>
-            {/* G368（后端 2c 契约 2026-12-02）：缺司机 / Bus # / 导游整天不发。 */}
+            {/* G368（后端 2c 契约 2026-12-02）：缺司机 / Bus # / 导游的车上的人不发，别人照发。 */}
             <li data-howto-incomplete>
               Every vehicle needs a driver and a bus number, and a Bus Tour
               vehicle also needs a guide; if the driver guides too, pick Driver
