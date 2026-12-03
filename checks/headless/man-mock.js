@@ -138,6 +138,21 @@ const BASE_CATALOG = [
   // 后端 auto-send（2026-10-15）：产品默认的 tour type 键，没配是 ""。Send tour confirmation 弹窗补拉它来预填。
   { key: "bus_tour_type", label: "Bus tour type", group: "ours", type: "text" },
 ];
+// G405 Rezdy 第 2 段（后端 bacf5f8b，docs/interfaces/g405-rezdy-manifest-columns-2026-12-03.md）：ctl.g405 开着 = 新后端，
+// 目录多三项（other_phone 在 phone 后；pickup_address / pickup_instructions 在 pickup_location 后），行数据多同名键，没有 ⇒ ""。
+const G405_FIELDS = {
+  phone: [{ key: "other_phone", label: "Other phone", group: "guest", type: "text" }],
+  pickup_location: [
+    { key: "pickup_address", label: "Pickup address", group: "trip", type: "text" },
+    { key: "pickup_instructions", label: "Pickup instructions", group: "trip", type: "text" },
+  ],
+};
+const G405_LONG = "Meet the driver at the north valet entrance next to the taxi line. Look for the white NPE bus with the green logo; the driver holds a sign with your name. Please be there 10 minutes early.";
+const G405_V = {
+  CHD1001: { other_phone: "+15550009001", pickup_address: "3730 Las Vegas Blvd S, Las Vegas, NV 89158", pickup_instructions: G405_LONG },
+  CHD1002: { other_phone: "", pickup_address: "3000 Las Vegas Blvd S, Las Vegas, NV 89109", pickup_instructions: "" },
+};
+const withG405 = (cat) => cat.flatMap((f) => [f, ...(G405_FIELDS[f.key] ?? [])]);
 // G364: ctl.g364 on = new backend (Bus rows carry guest_lunch / manifest_lunch / guest_lunch_differs; catalog has Special requirements).
 // CHD1001 guest picked 1 T 1 V, Rezdy says 2 Turkey => differs; CHD1002 same; other Bus rows guest_lunch null. Tickets rows: no keys.
 const SPECIAL_REQ = { key: "special_requirements", label: "Special requirements", group: "booking", type: "text" };
@@ -421,7 +436,7 @@ function page(url) {
   const questions = [];
   if (tabRows.some((r) => "q:0123456789" in r.v)) questions.push(BUS_QUESTION);
   if (tabRows.some((r) => "pq:abcdef0123" in r.v)) questions.push(PAX_QUESTION);
-  const catalog = [...BASE_CATALOG, ...(ctl.g364 ? [SPECIAL_REQ] : []), ...(ctl.minus15 ? [GUEST_PICKUP] : []), ...(ctl.waiver ? WAIVER_FIELDS : []), ...questions, ...(moneyOpen ? MONEY : [])];
+  const catalog = [...(ctl.g405 ? withG405(BASE_CATALOG) : BASE_CATALOG), ...(ctl.g364 ? [SPECIAL_REQ] : []), ...(ctl.minus15 ? [GUEST_PICKUP] : []), ...(ctl.waiver ? WAIVER_FIELDS : []), ...questions, ...(moneyOpen ? MONEY : [])];
   const known = new Set(catalog.map((f) => f.key));
   const moneyKeys = new Set(MONEY.map((f) => f.key));
   const asked_fields = url.searchParams.get("fields");
@@ -435,7 +450,7 @@ function page(url) {
     .map((r) => {
       const key = rowKey(r, date);
       const c = cfm.get(key);
-      const all = { ...r.v, order_number: r.order_number, staff_cfm: c?.confirmation_no ?? null, staff_cfm_by: c?.updated_by ?? null, staff_cfm_at: c?.updated_at ?? null,
+      const all = { ...r.v, ...(ctl.g405 ? { other_phone: "", pickup_address: "", pickup_instructions: "", ...G405_V[r.order_number] } : {}), order_number: r.order_number, staff_cfm: c?.confirmation_no ?? null, staff_cfm_by: c?.updated_by ?? null, staff_cfm_at: c?.updated_at ?? null,
         // ctl.sentPreset：这些单的团确认当作已经发过（11-24 有 NEW 的小节置顶检查用）。
         sent_tour_at: sentTour.get(key) ?? (ctl.sentPreset?.includes(r.order_number) ? "2026-11-23T10:00:00+00:00" : null), sent_tickets_at: sentTickets.get(key) ?? null,
         sent_tour_by: sentTour.has(key) ? "ZZ Test Staff" : null, sent_tickets_by: sentTickets.has(key) ? "ZZ Test Staff" : null,
