@@ -16,6 +16,7 @@
 - ⚠️ 更正：46 原以为 Annie 的「1-4」答的是后端清单（1 G405、2 G408、3 G406、4 G395），后来核实是答前端清单，后端清单 Annie 还没回 ⇒ **G408 不在今天必做里**。46 请前端照样出样稿（样稿不用「动手」），要 Annie 再开一个前端窗口，已告诉她这件不急。
 - ✅ Annie（原话，在后端主窗口 46 说的，46 转来）「1-7今天做完，今天下班时间是6pm，请转告大家」⇒ 后端清单 1–7 今天必做：G405、G408、G406、G395、G402，Annie 自己做两件（打开 schedule_confirm_config；Team 页把 David H 账号 77 连到 HR 档案 54），还有前端 G400 和 G368 ⇒ **G408 样稿今天必出**，请 Annie 再开一个前端窗口。G400 前端 12-01 已上 main e503dad2（核过在 origin/main 上），后端待办里写的「待合」是旧的，已告诉 46。今天公司电脑 17:45 开始收尾，17:55 前推完、写好交接，18:00 停（已转 2f）。
 - ✅ Annie（原话）「1、2 动手」⇒ ① G368（preview v3，task/g368-fe）② TG 只标 Departure time（task/tg-red-departure-only）可以推 main。已转 2f：合最新 main、跑套、无 CRLF，过了直接推，报 SHA。
+- ✅ Annie（原话）「你帮我把三个上传发送的端口都禁止excel表格上传，只能上传csv」（05 读作动手）⇒ 三个入口只收 .csv：Tour confirmation 上传（tour-lane.tsx:493-497）、Morning Pickup › Send（morning-send-view.tsx:142、:298-302）、Tickets 上传（upload-form.tsx:89-93、tickets-send-view.tsx:146）；How to use 去掉 .xlsx 的几句。前端暂用的红字："Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel."（等后端定稿）。后端要一起改（send.py:363、:1287，notifications.py:249 收到 .xlsx 回 400），已转 46。前端排给 2f，在 G368 / TG 之后（新窗口来了就改派）。顺带：以前 .xlsx 的 Pickup Time 照原样用、不减 15，以后只收 CSV，一律减 15。不动 Cfm # / waiver / 批量导入 / Farm out 时刻表。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
