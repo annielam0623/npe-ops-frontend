@@ -172,10 +172,9 @@ export function TrelloComments({
   return (
     <div className="grid min-w-0 items-start gap-4 min-[901px]:grid-cols-[1fr_280px]">
       <div className="min-w-0">
-        {latest ? (
-          <CommentCard comment={latest} wide />
-        ) : null}
+        {/* 12-03 Annie 截图：最新一条放在 Comment History 标题下面（不在标题上面）。 */}
         <div className={PANEL_LABEL_CLASS}>{text.history}</div>
+        {latest ? <CommentCard comment={latest} wide /> : null}
         <div className="flex min-w-0 flex-wrap gap-2.5 pb-2">
           {state.kind === "loading" ? (
             <span className={hint}>{text.loading}</span>
