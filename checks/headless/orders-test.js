@@ -568,7 +568,9 @@ async function refreshChecks() {
   await goto(`${APP}/orders/NPE-ZZ1001`);
   await waitFor("document.querySelector('[data-tripguru-items]')", 30000);
   check("G280 partner：不出 Internal note（只给员工）", await evaluate("return !document.querySelector('[data-tripguru-internal-note]');"));
-  await ctl({ partner: null, staffPerms: null, tripguru: false });
+  await ctl({ partner: null, staffPerms: null });
+  await g405Details();
+  await ctl({ partner: null, staffPerms: null, tripguru: false, tgBlock: false });
   await g297();
 }
 
@@ -906,3 +908,45 @@ main().catch((e) => {
   console.error(e);
   process.exit(2);
 });
+
+// ── G405 TripGuru details（Annie 2026-12-03「TripGuru 样稿动手」，样稿 9DBQ1Mzh6dzmYkeii9VRbs；后端 79a871b2）──
+async function g405Details() {
+  await ctl({ tripguru: true, tgBlock: true });
+  await goto(`${APP}/orders/NPE-ZZ1001`);
+  await waitFor("document.querySelector('[data-tripguru-details]')", 30000);
+  const card = "document.querySelector('[data-tripguru-details]').closest('section')";
+  const txt = await evaluate(`return ${card}.innerText.replace(/\\n+/g, ' | ');`);
+  check("G405 有 tripguru 块：出一块 TRIPGURU DETAILS，原来的 Items / Internal note (TripGuru) 卡不出", await evaluate(`return ${card}.getAttribute('aria-label') === 'TripGuru details' && !document.querySelector('[data-tripguru-items]') && !document.querySelector('[data-tripguru-internal-note]');`));
+  check("G405 整行宽：TripGuru details 跟卡片网格一样宽", await evaluate(`const c = ${card}.getBoundingClientRect(); const g = ${card}.parentElement.getBoundingClientRect(); return Math.abs(c.width - g.width) < 2;`), await evaluate(`return [${card}.getBoundingClientRect().width, ${card}.parentElement.getBoundingClientRect().width].join(' / ');`));
+  check("G405 整单：TripGuru order ID、Reseller reference、Origin、Channel、Payment collection、Created / Updated（洛杉矶）、Internal note", ["TripGuru order ID | 7f3c2a91-1b0e-4c55-9d2e-6a1f0c8e44b2", "Reseller reference | W-20261203-118", "Origin | supplier", "Channel | api", "Payment collection | FULL_AGENT", "Created in TripGuru | Dec 3, 2026, 10:20 AM", "Updated in TripGuru | Dec 3, 2026, 10:24 AM"].every((x) => txt.includes(x)) && txt.includes("Internal note | Guest asked for 2:00 PM slot; <b>agent</b> paid."), txt);
+  check("G405 纯文本：internal_note 里的 <b> 原样写出来，不变成粗体", await evaluate(`return !${card}.querySelector('b') && ${card}.textContent.includes('<b>agent</b>');`));
+  check("G405 项目 1：Item 1 of 2、产品、Confirmed、Option 名字 + 代码、Date、Starts 带时区、Adult × 3、Ticket status、接客三行", ["Item 1 of 2", "Lower Antelope Canyon Admission Ticket", "Confirmed", "Option | Ken's Tours (KEN_S_TOURS)", "Date | Dec 24, 2026", "Starts | 2:00 PM (America/Phoenix)", "Quantities | Adult × 3", "Ticket status | issued", "Pickup | Wynn Hotel", "Address | 3131 S Las Vegas Blvd, Las Vegas, NV 89109", "Instructions | Wait at the north entrance."].every((x) => txt.includes(x)), txt);
+  check("G405 项目 1 价格：Item sale amount、单价表、Pricing model、Contract sale、Supplier net、Reseller margin (TripGuru)、Catalog retail", ["Item sale amount | USD 327.00", "USD 109.00", "Pricing model | netRate", "Contract sale | USD 327.00", "Supplier net | USD 240.00", "Reseller margin (TripGuru) | USD 87.00", "Catalog retail | USD 327.00"].every((x) => txt.includes(x)), txt);
+  check("G405 不重复：块里没有 Commission（commission_amount 12.5 不出）、没有 Wannar Travel（= Agent）、没有整单 411", !/Commission/i.test(txt) && !txt.includes("12.50") && !txt.includes("Wannar Travel") && !txt.includes("411"), txt);
+  check("G405 题目照列、没答 ⇒「—」；参与人表（名字、邮箱、答案；空的人一行「—」）", txt.includes("Antelope Confirmation # | —") && txt.includes("TT # | —") && txt.includes("Passport name: LILY ZZ") && (await evaluate(`return ${card}.querySelectorAll('[data-tripguru-guests] tbody tr').length === 2;`)), txt);
+  check("G405 项目 2：Extras Parking pass × 1；pickup = null ⇒ Pickup —；commercial = null ⇒ TripGuru pricing —；没有题目 / 参与人 ⇒ —", ["Item 2 of 2", "Horseshoe Bend Entry", "Extras | Parking pass × 1", "Ticket status | —", "Pickup | —", "Questions | —", "TripGuru pricing | —", "Guests | —"].every((x) => txt.includes(x)), txt);
+  check("G405 Product 卡：2 products in this order … See TripGuru details below", await evaluate("return document.querySelector('main').textContent.includes('2 products in this order — the card above shows the first one. See TripGuru details and Raw TripGuru items below.');"), await evaluate("return [...document.querySelectorAll('section')].find((x) => x.getAttribute('aria-label') === 'Product')?.innerText;"));
+  check("G405 How to use：TripGuru 那条换成新句（看得到价格的版本）", await evaluate("return document.body.textContent.includes('Orders from TripGuru open read-only. TripGuru details shows everything TripGuru sent for this order: each product with its status, option, start time, quantities, extras, pickup, booking questions, guests and TripGuru prices, plus the internal note, which is never shown to guests. A dash means TripGuru did not send it.') && !document.body.textContent.includes('Items shows each product with its');"));
+  check("G405 电脑：两个项目都展开", await evaluate(`return [...${card}.querySelectorAll('[data-tripguru-item]')].every((it) => it.lastElementChild.getBoundingClientRect().height > 0);`));
+  // 手机 390：第一个项目展开，第二个收起，点标题展开；整页不左右晃
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await goto(`${APP}/orders/NPE-ZZ1001`);
+  await waitFor("document.querySelector('[data-tripguru-details]')", 30000);
+  const ph = await evaluate(`const its = [...document.querySelectorAll('[data-tripguru-item]')]; const h = (it) => it.lastElementChild.getBoundingClientRect().height; return { a: h(its[0]), b: h(its[1]), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth };`);
+  check("G405 手机：第一个项目展开、第二个收起；整页不左右晃", ph.a > 0 && ph.b === 0 && ph.sw <= ph.vw, JSON.stringify(ph));
+  await evaluate("document.querySelector('[data-tripguru-item=\"2\"] button').click();");
+  check("G405 手机：点 Item 2 标题展开", await waitFor("document.querySelector('[data-tripguru-item=\"2\"]').lastElementChild.getBoundingClientRect().height > 0", 3000));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  // 没勾 money_view：后端去掉代理商 / 付款方 / 价格 ⇒ 这些行不画；Internal note 照出
+  await ctl({ staffPerms: ["orders.view"] });
+  await goto(`${APP}/orders/NPE-ZZ1001`);
+  await waitFor("document.querySelector('[data-tripguru-details]')", 30000);
+  const nm = await evaluate(`return ${card}.innerText.replace(/\\n+/g, ' | ');`);
+  check("G405 没勾 money_view：没有 Reseller reference / Payment collection / Channel / Price (TripGuru) 一栏，不画一排「—」；Internal note 照出；How to use 去掉 and TripGuru prices", (!nm.includes("Reseller reference") && !nm.includes("Payment collection") && !nm.includes("Channel") && !/price \(tripguru\)/i.test(nm) && !nm.includes("USD") && nm.includes("Internal note | Guest asked") && (await evaluate("return document.body.textContent.includes('booking questions and guests, plus the internal note') && !document.body.textContent.includes('and TripGuru prices');"))), nm);
+  // partner：再没有 Internal note
+  await ctl({ staffPerms: null, partner: ["orders.view"] });
+  await goto(`${APP}/orders/NPE-ZZ1001`);
+  await waitFor("document.querySelector('[data-tripguru-details]')", 30000);
+  const pt = await evaluate(`return ${card}.innerText.replace(/\\n+/g, ' | ');`);
+  check("G405 partner：没有 Internal note / Reseller reference / Payment collection / 价格；项目照出", !pt.includes("Internal note") && !pt.includes("Reseller reference") && !pt.includes("Payment collection") && !/price \(tripguru\)/i.test(pt) && pt.includes("Option | Ken's Tours (KEN_S_TOURS)"), pt);
+}
