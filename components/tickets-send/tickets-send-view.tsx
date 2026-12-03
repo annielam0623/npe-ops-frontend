@@ -11,7 +11,11 @@ import {
   type ApplyState,
 } from "@/components/ui/upload-compare-panel";
 import { describeError, isStatus } from "@/lib/api-errors";
-import { CSV_ONLY_MESSAGE, isCsvFile } from "@/lib/csv-only";
+import {
+  CSV_NO_FILE_MESSAGE,
+  CSV_ONLY_MESSAGE,
+  isCsvFile,
+} from "@/lib/csv-only";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { chunk, SEND_BATCH_SIZE } from "@/lib/send-batches";
@@ -143,7 +147,7 @@ export function TicketsSendView() {
 
   function handleUpload() {
     setUploadError(null);
-    if (!file) return setUploadError("Please select a manifest file (.csv).");
+    if (!file) return setUploadError(CSV_NO_FILE_MESSAGE);
     if (!isCsvFile(file)) return setUploadError(CSV_ONLY_MESSAGE);
     if (!tourType) return setUploadError("Please select a tour type.");
     if (!serviceDate) return setUploadError("Please select a service date.");

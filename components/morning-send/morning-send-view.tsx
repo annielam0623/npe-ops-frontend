@@ -19,7 +19,12 @@ import type { ActionResult } from "@/components/ui/action-result";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MessagePreviewPanel } from "@/components/ui/message-preview-panel";
 import { describeError, isStatus } from "@/lib/api-errors";
-import { CSV_ONLY_ACCEPT, CSV_ONLY_MESSAGE, isCsvFile } from "@/lib/csv-only";
+import {
+  CSV_NO_FILE_MESSAGE,
+  CSV_ONLY_ACCEPT,
+  CSV_ONLY_MESSAGE,
+  isCsvFile,
+} from "@/lib/csv-only";
 import {
   fetchMorningMessagePreview,
   previewMorningManifest,
@@ -140,7 +145,7 @@ export function MorningSendView() {
   async function handleUpload() {
     setUploadError(null);
     if (!file) {
-      setUploadError("Please select a .csv file.");
+      setUploadError(CSV_NO_FILE_MESSAGE);
       return;
     }
     if (!isCsvFile(file)) {

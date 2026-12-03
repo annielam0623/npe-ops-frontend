@@ -170,6 +170,13 @@ async function run() {
   await waitFor("[...document.querySelectorAll('select, [data-select-menu]')].some((s) => [...s.options].some((o) => o.value === 'zz_test_new_tour'))", 10000);
   check("G190：Content Studio 新建、已填齐的团接在 Tour Type 下拉 Other 组最后，现有分组不变", await evaluate("const s = [...document.querySelectorAll('select, [data-select-menu]')].find((x) => [...x.options].some((o) => o.value === 'upper_antelope_tsosie')); if (!s) return false; const g = (await $selGroups(s)).filter((x) => x.group); const other = g.find(x => x.group === 'Other'); const last = other.options[other.options.length - 1]; return g.map(x => x.group).join('|') === 'Upper Antelope Canyon|Lower Antelope Canyon|Other' && last.value === 'zz_test_new_tour' && last.label === 'ZZ Test New Tour' && g[0].options.length === 6;"));
   check("上传页：文件框只收 .csv、有 How to use、页面上不提 .xlsx", await evaluate("return document.querySelector('input[type=file]').accept === '.csv' && document.body.textContent.includes('Manifest (.csv)') && !document.body.textContent.includes('.xlsx') && document.body.textContent.includes('How to use — Tickets Reminder');"));
+  {
+    // 没选文件：三个入口同一句
+    const b1 = (await mockLog()).length;
+    await evaluate("[...document.querySelectorAll('form [type=submit]')].find(b => b.textContent.includes('Upload & Preview')).click();");
+    await sleep(300);
+    check("没选文件：提示 Please select a .csv file.，不发请求", await evaluate("return document.body.textContent.includes('Please select a .csv file.');") && (await since(b1, (e) => e.path.includes("preview"))).length === 0);
+  }
   // 「改回」（Annie 2026-10-20，审计 #16）：How to use 一字不差照旧 send_tickets.html。
   {
     const pre = `const d = [...document.querySelectorAll('details')].find(x => x.querySelector('summary')?.textContent.includes('How to use — Tickets Reminder')); const n = (e) => e.textContent.replace(/\\s+/g, ' ').trim(); const t = n(d); `;

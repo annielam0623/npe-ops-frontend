@@ -204,7 +204,7 @@ async function run() {
   check("View Tracking（已切换）→ ops 新 tracking 页", await evaluate("return [...document.querySelectorAll('a')].find(a => a.textContent === 'View Tracking').getAttribute('href') === '/tour-confirmation/tracking';"));
   await evaluate(`$btn('📂 Upload & Preview').click();`);
   await sleep(200);
-  check("没选文件：提示，不发请求", await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('Please select a CSV file.');`) && (await since(before, (e) => e.path.endsWith("/preview"))).length === 0);
+  check("没选文件：提示，不发请求", await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('Please select a .csv file.');`) && (await since(before, (e) => e.path.endsWith("/preview"))).length === 0);
   await fill("tour_confirmation", "grand_canyon_west", DATE);
   await waitFor("document.body.textContent.includes('SMS for grand_canyon_west 2026-10-10')");
   // 只收 CSV（Annie 2026-12-03）：选了 .xlsx 马上红字，点 Upload 也不发请求

@@ -1028,6 +1028,14 @@ async function run() {
     await waitFor("document.querySelector('input[type=file]')");
     check("上传框只收 .csv（accept=.csv、标签 Manifest (.csv)、页面上不提 .xlsx）", await evaluate("return document.querySelector('input[type=file]').accept === '.csv' && document.body.textContent.includes('Manifest (.csv)') && !document.body.textContent.includes('.xlsx');"));
     {
+      // 没选文件：三个入口同一句
+      const b1 = (await mockLog()).length;
+      await helpers();
+      await evaluate("$btn('📂 Upload & Preview').click();");
+      await sleep(300);
+      check("没选文件：提示 Please select a .csv file.，不发请求", await evaluate("return document.body.textContent.includes('Please select a .csv file.');") && (await mockLog()).slice(b1).filter((e) => e.path.includes("preview")).length === 0);
+    }
+    {
       // 只收 CSV（Annie 2026-12-03）：选了 .xlsx 马上红字，点 Upload 不发请求
       await helpers();
       const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });

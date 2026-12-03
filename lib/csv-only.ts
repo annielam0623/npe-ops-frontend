@@ -9,6 +9,9 @@ export const CSV_ONLY_ACCEPT = ".csv";
 export const CSV_ONLY_MESSAGE =
   "Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.";
 
+/** 没选文件时的提示，三个入口同一句（「改一种发送的要求，所有页面改成一样」）。 */
+export const CSV_NO_FILE_MESSAGE = "Please select a .csv file.";
+
 /** 按扩展名判断（大小写都算）。 */
 export function isCsvFile(file: File | null | undefined): boolean {
   return !!file && /\.csv$/i.test(file.name);
