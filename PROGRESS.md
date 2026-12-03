@@ -33,6 +33,7 @@
   - ✅ Annie（原话）「不需要写原因了，越简单越好」⇒ Bug reason 确定去掉；样稿照越简单越好，已转 61。
   - Annie（原话）「就是bug描述，本来正确的样子应该是什么，上链接，上图片」⇒ 新建弹窗不用五段了，只留 Description / What it should look like / Link / Images，再加 Urgent 勾选和一个标签。05 定：标题自动取描述第一行加【Bug】；负责人不放进新建弹窗，到 Trello 上指派（依据「越简单越好」）。已转 61。
   - 📌 **G408 样稿 v3**（61，同一个链接 NNbPNU1EmeVk8SyDMBPSY5）：新建弹窗 = Description（必填，第一行当卡名，截到 80 字，加【Bug】）/ What it should look like（选填）/ Link（一个框，一行一个网址）/ Images（点选、拖进来、Ctrl+V 粘贴）+ Workstream 6 个 + Urgent 勾；Reported by 自动带；不放负责人和截止日。卡正文三段 + 图片作附件。题目：Q1 只剩 A 后端自动建 7 个标签（推荐）/ B Annie 手建；Q2 不变。等 Annie 答 +「动手」。
+  - Annie（原话）「在trello assign了负责人之后这里可以体现出来么，提交人就直接用staff在ops的名字就好了」⇒ Reported by 固定用 ops 登录名、不能改；负责人从 Trello 卡片成员实时读，ops 列表 / 详情显示的是 Trello 上的名字。派 61 出 v4。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
