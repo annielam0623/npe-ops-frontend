@@ -42,6 +42,8 @@
 - G408：61 照契约对好字段；评论和附件不配对（先传到卡片再发评论，只有文件时写「📎 Uploaded N file(s)」），de 同意、契约已改。后端写完（pytest 5203 passed），在审查。
 - Sales Report How to use（2f）**task/sales-howto-tg-agent @ bd16cd6d**（未合）：② 照后端本地 9b3758e5 sales_report.html:90 原句（还没推到 origin）；① 后端没有原文，2f 写稿 "An agent that sells on both Rezdy and TripGuru (Wannar, Go City, Jolly K) shows as one row, under its Rezdy name (for example WANNAR TRAVEL INC.)." 已问 46 要原文。sales 83/83、nav 40，tsc / eslint / build 过。等后端原文 + v192 / v193 的 SHA。worktree C:\Code\ops-wt-2f-sales。
   - 后端 ① 原文（bb task/tg-pack-full sales_report.html:90，还没推）："An agent that sells through both Rezdy and TripGuru (for example Wannar) shows as one row under its Rezdy name." 已叫 2f 照这句一字不差地换。
+- G408 前端（61）**task/g408-bug-trello @ b01d9885**（未合）：/bug-reports 换成 Trello 页（v5 + de 契约）；/bug-reports/history = 原来的 ClickUp 页改成只读；task-comments 加 readOnly（Task Board 不变）。bugt 56、bugs 19、bugs401 1、tb 28、nav 40，tsc / eslint / build 过。等后端 SHA。
+  - 📌 问 Annie：lib/page-switch.ts:81-83 的 SWITCHED 特意不含 /bug-reports（10-11「主业务上线以后再做」），staff 从侧栏点 Bug Reports 还是进旧 confirm 页（ClickUp，还会往 ClickUp 建单）⇒ 推荐上线时一起切（A），旧 confirm 页由后端停用或跳到 ops；B 先只给 SA 看新页，staff 照旧用 ClickUp。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
