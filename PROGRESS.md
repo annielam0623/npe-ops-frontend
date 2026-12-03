@@ -34,6 +34,14 @@
 - 146 契约补两点（d6 发 11）：新 400「That photo is too large to read. Take a screenshot or a smaller photo and try again.」（超 4000 万像素）；Excel / CSV grid 含 Skip 行和没对上的列、跟 format 一一对齐。形状不变。
 - G403 后端（7d 抄送）：origin/main 8796b80f。60-day 暂不出票务行（开关 FORECAST_TICKET_ROW_IN_BUS_BLOCK 关），快照项带 kind:"ticket"；接口更正在后端 docs/interfaces/forecast-lower-tkt-2026-12-02.md。前端 Ticket 标签仍等 tickets-60-day 可读后自动对全员放开。
 - G368 后端上 main：合并 a6d27904，关包 7257fff4（2c 已发 11）。前端 task/g368-fe a525e2d9 仍等 Annie 对 preview v3 说「动手」。
+- G398 计划周后端上 main：合并 570a3296，关包 2ef5fa86。71 已叫 11 合 task/my-schedule-plan-week。
+  - 11 已推 main 51b17c6c。
+  - 计划周显示蓝框「This week is still a plan and may change, so it can't be confirmed yet.」，只读、没有按键；写入 409 照旧红字。
+  - 检查：msf 18/18、sc 64/64、tsc / eslint / build 过、CRLF 0。等 Annie 线上验收。
+- G368 前端（11）：
+  - 已照后端 a6d27904 核过字段；da 加了 G368 检查；fod How-to 序号改到第 10 条；合最新 main 后 tsc / eslint 过。
+  - da 整套超时，正在放宽时限重跑。
+  - 等 Annie「动手」才推。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
