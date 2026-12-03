@@ -58,6 +58,16 @@
   - 11 推 main 8969699e：契约核过；fo-settings 181/181、nav 40/40、tsc / eslint / build 过、CRLF 0。
   - 等 Annie 线上验收：后端 d6 请人在线上传一张 HEIC、一张 JPG 试读，只读不点 Apply 就不写库。
 - G368 前端 task/g368-fe 22537660：da 的 G368 段 11/11、fod 67/67。等 Annie「动手」后，整套 da 单独跑一遍再推。
+- TG 订单补齐后端上 main：合并 355d177e，关包 f9ab825e（2c 发给了 11，71 改归 ae）。
+  - ae 只读核契约、找 conflict 原句、核 pickup-move 会不会碰到 TG 单。
+  - 等 Annie 答 4 题 + 「动手」。
+  - Annie 原话「TG 4题都按推荐，动手」。preview https://claude.ai/artifact/3CAXYhhpE5a36gEzKqLk4m
+  - 四题都选 A：
+    - Q1：Total 改名 Sale price，加 Commission / Receivable。
+    - Q2：Pickup 行红字。
+    - Q3：Meeting point 一行。
+    - Q4：Main manifest 红底白字格。
+  - 缺地点文字按来源改 3 处。已派 ae 开工，做完直接推 main。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
@@ -3024,15 +3034,10 @@ D. 已完成、待从置顶移走：
 
 ## 📌 等 Annie 确认（置顶；答了才移走，移到当天记录里并写上原话）
 
-### TG 订单补齐 preview 4 题（12-02，ae 做；https://claude.ai/artifact/3CAXYhhpE5a36gEzKqLk4m ；分支 task/tg-order-fields-fe 空）
-- TG-Q1 价格卡售价：A Total 改名 Sale price，虚线下加 Commission / Receivable（推荐）/ B 不改名只加两项 / C 不改名加三项。
-- TG-Q2 接客时间对不上的红字：A Product 卡 Pickup 行时间变红 + 下面红色小字原句（推荐）/ B 订单号下红框。
-- TG-Q3 pickup_instructions：A Location 下加一行「Meeting point」，有才出（推荐）/ B 酒店名下灰色小字。
-- TG-Q4 Main manifest TG Pickup time：A 照红色 Cfm # 红底白字、停 / 点看原句（推荐）/ B 红字 + 原句写格下。
-- （另一件）146 Timetable How to use 那一条：Excel / CSV 已不显示 Remember，原句「tick Remember and their next file is read the same way」对表格不准。
+### 146 Timetable How to use 一句（12-02）
+- 146 Timetable How to use 那一条：Excel / CSV 已不显示 Remember，原句「tick Remember and their next file is read the same way」对表格不准。
   - 建议改为「…match their tour and hotel names to ours (and say which way round the table is). For a photo or PDF, tick Remember and their next one is read the same way.」
-  - 等 Annie 定（11 分支 task/farm-out-photo-upload 4e6112aa，没动这句）。
-- 不用选：缺地点文字按来源改 3 处（send-tour-confirmation.tsx:67-68、order-detail-view.tsx:414、:1558-1568 How to use），不改 4 处；dispatch/pickup-move.tsx:272 未核。等 Annie 答 + 「动手」+ 后端 SHA。
+  - 等 Annie 定（146 已上 main 8969699e，这句没动）。
 
 ### 138. 导游 / 司机兼导游工资（Payroll）页（11-13，25 转 Annie 今天定的；前端没开始）
 - 后端 WIP：task/guide-payroll 4fb7f66d（没上 main，迁移和审核都没做完，家里今晚接着做）；接口 docs/interfaces/guide-payroll-2026-11-13.md（那个分支上）。前端先用 mock，等 25 发 main SHA。
