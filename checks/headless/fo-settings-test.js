@@ -562,7 +562,7 @@ async function timetableChecks() {
   // 146：上传收照片 / PDF（Q3 A），键名改、超 10 MB 前端拦、照片在黄框里显示（Q2 / Q7 只本地 blob）
   check("146 上传键改名「⬆ Upload file or photo」、不是蓝色", await evaluate("const b = $btn('⬆ Upload file or photo'); return !!b && $bg(b) !== 'rgb(59, 130, 246)' && !$txt().includes('Upload CSV / xlsx');"));
   check("146 accept 收 Excel / CSV / jpg / png / heic / PDF", await evaluate("const a = document.querySelector('input[type=file]').accept; return ['.csv','.xlsx','.pdf','.jpg','.jpeg','.png','.heic'].every(x => a.split(',').includes(x));"));
-  check("146 How to use 第 3 条换成新文字", await evaluate("return $txt().includes('reads a partner') && $txt().includes('check every orange cell against the photo') && $txt().includes('tick Remember');"));
+  check("146 How to use 第 3 条换成新文字", await evaluate("return $txt().includes('reads a partner') && $txt().includes('check every orange cell against the photo') && $txt().includes('which way round the table is). For a photo or PDF, tick Remember and their next one is read the same way. A photo is read automatically') && !$txt().includes('their next file is read the same way');"));
   const parseBefore = (await calls("POST", /timetable\/parse$/)).length;
   const bigJpg = path.join(os.tmpdir(), "fo-settings-test-big.jpg");
   fs.writeFileSync(bigJpg, Buffer.alloc(10 * 1024 * 1024 + 1, 0));
