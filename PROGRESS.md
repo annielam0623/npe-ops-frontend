@@ -33,6 +33,7 @@
   - ✅ **Forecast Bus Tour / Ticket 标签上 main fa715456**（ae，task/forecast-ticket-tab）：每次打开 Bus Tour；Ticket 60 天表、每产品一块、粗体合计 + 每 session 一行（8:00 AM）、卖出 / 剩余（≤0 红、1–5 黄、null —）、Refresh、自己的 How to use；Bus Tour 不画 kind "ticket" 行。后端 tickets-60-day 没上前：Ticket 标签只 SA 见 + SOON，员工无标签条；读得到后自动对所有人放开。fc 213/213（+14）、nav 40；tsc / eslint 0 error / build；无 CR。旧 task/g403-forecast-lower-tkt 作废。2c 最终字段跟草稿 3 处不同：无 low_max、name "Lower TKT"、sessions 可有 time:null（排最后）⇒ 71 定：黄 1–5 照 Bus 现有默认（Annie「3沿用」），time null 标「No start time」；ae 对齐合 main 后 2c 再推。⇒ ✅ ae 对齐上 main cd45df93 / 合并 16a7d6a2（fc 213、nav 40；tsc / eslint / build），已回 2c，等 2c 推后端。⚠️ 后端上线时字段名若跟 ae 草稿不同，员工会马上看到 ⇒ 2c 上 main 前先把字段发 ae 对齐。
 - 146 契约补两点（d6 发 11）：新 400「That photo is too large to read. Take a screenshot or a smaller photo and try again.」（超 4000 万像素）；Excel / CSV grid 含 Skip 行和没对上的列、跟 format 一一对齐。形状不变。
 - G403 后端（7d 抄送）：origin/main 8796b80f。60-day 暂不出票务行（开关 FORECAST_TICKET_ROW_IN_BUS_BLOCK 关），快照项带 kind:"ticket"；接口更正在后端 docs/interfaces/forecast-lower-tkt-2026-12-02.md。前端 Ticket 标签仍等 tickets-60-day 可读后自动对全员放开。
+- G368 后端上 main：合并 a6d27904，关包 7257fff4（2c 已发 11）。前端 task/g368-fe a525e2d9 仍等 Annie 对 preview v3 说「动手」。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
