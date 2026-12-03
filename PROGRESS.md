@@ -13,6 +13,7 @@
 - 派 **2f** [ac1e5a]：① task/g368-fe 合最新 main、单独跑整套 da + fod / nav / tsc / eslint / build，推分支；② task/tg-red-departure-only（manifests-view.tsx:2668 TG_PICKUP_KEYS 只留 pickup_time，检查跟着改）。都不合 main，等 Annie「动手」。
 - 已告诉后端主窗口-46 [4db86a]：Annie 今天试跑 G395，跑的时候先别部署（进度只在内存里）；TG 只标 Departure time，后端不改。③ 146 How to use 那句：原文在家里 11 窗口，已请 Annie 贴过来。
 - 后端 46 补来两件（前端原来没有记录，7 天清单漏了）：**G408 Bug Reports 从 ClickUp 换成 Trello**（Annie 12-02 晚和 claude-c2 谈定；Trello「Daily Task」看板，只读【Bug】开头的卡；页面上新建 = 在 Trello 建卡，分五段；三列 待办 / 进行中 / 完成；P0–P3 / 原因 / Workstream 用标签；ClickUp 旧单只留一个只读 History 入口；Task Board 不动；后端 app/routers/bug_reports.py，前端 lib/bug-reports-api.ts）⇒ 前端先出样稿（新建弹窗、列表、History 入口），已问 Annie 今天做不做。**G406 客人邮件回复进系统**：卡在 Microsoft 转发，要 Annie 自己去设，前端不动。上线当天提醒 Annie 在 Railway 填 TRELLO_*（别赶在 G395 跑的时候）。
+- ⚠️ 更正：46 原以为 Annie 的「1-4」答的是后端清单（1 G405、2 G408、3 G406、4 G395），后来核实是答前端清单，后端清单 Annie 还没回 ⇒ **G408 不在今天必做里**。46 请前端照样出样稿（样稿不用「动手」），要 Annie 再开一个前端窗口，已告诉她这件不急。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
