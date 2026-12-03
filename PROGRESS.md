@@ -28,6 +28,7 @@
 - ⚠️ G395 顺序改了（46 转，Annie 已确认，G395 还没跑）：先执行 v192（G405 Rezdy 数据库改动）→ 后端推 G405 → 部署完 → Annie 再跑 dry_run=true，然后 dry_run=false（历史单走新收单代码，同一单第二项不丢；部署会清掉试跑结果）。46 通知「可以开始跑 G395」之前，她要跑就拦下。只收 CSV 的后端也排在 G395 跑完之后。
 - 只收 CSV 前端（61）**task/upload-csv-only @ 78aaf0c3**（没合 main）：三个入口 accept=".csv"、标签「Manifest (.csv)」；选了非 .csv 前端先挡，显示定稿原句（lib/csv-only.ts）；How to use 删了 .xlsx 两句，补「Only CSV files can be uploaded.」；只给 .xlsx 用的分支留着，只改了注释。tour 79、mt 337、tsend 64、tk 164、nav 40，tsc / eslint / build 过，没有 CR。05 叫它把三页不一样的「没选文件」提示统一成「Please select a .csv file.」。等后端 0a 的 SHA（在 G405 推完、G395 跑完之后）。
   - 61 统一「没选文件」提示 ⇒ **f38d9ce1**（CSV_NO_FILE_MESSAGE「Please select a .csv file.」）；tour 79、mt 338、tsend 65。0a 后端挡六个口（400 同一句，按文件名 + xlsx/zip/xls 签名判）；05 核过 ops 只调其中四个（tour preview、morning preview + /send/morning-pickup、tickets check-duplicates），前端分支全覆盖，其他上传不是发送入口。等 0a 的 SHA。
+- 61 交接：① 只收 CSV worktree C:\Code\ops-wt-61-csv；0a SHA 到了以后：核后端原句和 lib/csv-only.ts 一字不差 → 合最新 main → 重跑 tour / mt / tsend / tk / nav + tsc / eslint / build → 主窗口说推再推。② G408 没开分支；Annie 答 Q1 / Q2 +「动手」、46 出契约以后，拉 task/g408-bug-trello：新开 lib/bug-reports-trello-api.ts 和一个 Trello 用的评论组件；lib/bug-reports-api.ts、task-comments.tsx 留给 Task Board / History（加只读开关）；新加 /bug-reports/history。未核：Daily Task 实际的标签、成员、列名（46 在问 Annie 的 key 是哪个 Trello 账号建的）。61 待命。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
