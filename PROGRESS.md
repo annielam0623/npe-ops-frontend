@@ -46,6 +46,11 @@
   - ae 核过（看了后端 forecast_tickets.py 和 router），字段一致，前端不改。
   - 后端部署后接口回 200，Ticket 标签自动对全员放开、去掉 SOON。
   - 等 Annie 线上验收：7 Days Forecast → Ticket，先点 Refresh；第一次拉座位前剩余位显示「—」。
+- 146 CR-1（7d 问）：Excel / CSV（source table）上传时，对照面板也显示 Remember（默认勾），Apply 会带 remember:true，后端预填的 skip:true 会被永久记成 Skip。
+  - 定两边都改：后端 7d 对 table 来源忽略 remember；前端 11 在 146 分支里，table 来源不显示 Remember、不带 remember，并补检查。
+  - 7d 契约补：apply 请求体加 source，取最初 parse 回的 source，不取 rematch 的 null。
+  - 后端只在 source 为 image / pdf_text 时记住，不带 source ⇒ 不记。
+  - 已转 11；7d 本地已改，等最终审查 + Annie release 后推。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
