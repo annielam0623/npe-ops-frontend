@@ -86,6 +86,13 @@ export interface OrderStaffNotes {
   products: StaffNoteProduct[];
   /** 最新在前。 */
   notes: StaffNote[];
+  /**
+   * tg-pack-full（后端 bb 8f6bce4a，契约「GET /api/staff-notes」节）：问的是配上一张 Rezdy 单的 TripGuru 单 ⇒
+   * products / notes 是那张 Rezdy 单的，这里是 Rezdy 单号（一个字符串）；order_number 仍是问的那个。没配上 ⇒ 没有。
+   * 前端暂不用它显示：订单页的「from CHDxxx」用订单详情的 counted_as（同一个值，页面已经读了）；
+   * 对话框只从 Main manifest / Tracking 的行打开，配上的 TG 单不在那些车道里。
+   */
+  counted_as?: string;
 }
 
 /** 一单的 ★ Note + 产品（给 product_code ⇒ 这个产品的 + 整单的）。404 = 不在 Order List。 */

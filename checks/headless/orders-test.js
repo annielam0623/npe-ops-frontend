@@ -975,6 +975,7 @@ async function tgPackFull(cellOf) {
   await waitFor(`${CARD}.querySelector('[data-staff-note-added]')`, 8000);
   const saved = await evaluate(`const e = ${CARD}.querySelector('[data-staff-note-added]'); return { t: e.textContent, c: getComputedStyle(e).color, listed: ${CARD}.textContent.includes('ZZ Test refiled note') };`);
   const post = (await mockLog()).filter((e) => e.path === "/api/staff-notes" && e.method === "POST").pop();
+  check("tg-pack-full ★ Notes 的产品读 GET（配上的 TG 单 ⇒ Rezdy 单的产品）：POST 带 Rezdy 单的产品 UAC01", post?.body?.product_code === "UAC01", JSON.stringify(post?.body));
   check("tg-pack-full 存 note：POST 带 TG 单号；回来带 refiled_from ⇒ 绿字「Saved on CHDSN2, where this booking is handled.」，这条出现在 ★ Notes 里", post?.body?.order_number === "NPE-ZZ1001" && saved.t === "Saved on CHDSN2, where this booking is handled." && saved.c === "rgb(31, 122, 58)" && saved.listed, JSON.stringify({ saved, post: post?.body }));
   await ctl({ refileFail: true });
   await typeNote("ZZ Test refile fails");

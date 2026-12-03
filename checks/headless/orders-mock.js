@@ -98,7 +98,6 @@ function withStaffNotes(id, body) {
 // 列表行和详情都带 counted_as；只有一张时详情的 activity_log / staff_notes 读那张 Rezdy 单；
 // 在 TG 单上 POST note ⇒ 存到 Rezdy 单、回 refiled_from；ctl.refileFail ⇒ 400 契约原句。
 const routed = (id) => (ctl.countedAs?.[id]?.length === 1 ? ctl.countedAs[id][0] : null);
-staffNotes.SN_ORDERS["NPE-ZZ1001"] = { products: [{ code: "GCW01", name: "Grand Canyon West Rim Bus Tour" }], notes: [] };
 detail.CHDSN2.activity_log = [{ id: 7101, event_type: "sent", detail: "ZZ Rezdy activity: tour confirmation sent", actor: "ZZ Test Staff", actor_type: "staff", created_at: "12/22/2026 4:12 PM" }];
 
 function send(res, status, body) {
@@ -183,6 +182,12 @@ http.createServer(async (req, res) => {
   log.push(entry);
   if (ctl.fail401) return send(res, 401, { detail: "Authentication required" });
   if (staffPerm(ctl, p, res, send)) return; // 10c：模拟员工权限总开关开着的员工 / Super Admin（staff-perm-mock.js）
+  // GET（契约「GET /api/staff-notes」）：配上一张的 TG 单 ⇒ 那张 Rezdy 单的产品和 notes + counted_as（字符串）。
+  if (ctl.countedAs && ctl.sn && p === "/api/staff-notes" && req.method === "GET" && routed(url.searchParams.get("order_number"))) {
+    const on = url.searchParams.get("order_number");
+    const o = staffNotes.SN_ORDERS[routed(on)];
+    return send(res, 200, { order_number: on, products: o.products, notes: o.notes, counted_as: routed(on) });
+  }
   if (ctl.countedAs && ctl.sn && p === "/api/staff-notes" && req.method === "POST") {
     const body = await readBody(req);
     entry.body = body;
@@ -190,7 +195,8 @@ http.createServer(async (req, res) => {
     if (!to) return send(res, 404, { detail: "mock: not a paired TripGuru order" });
     if (ctl.refileFail) return send(res, 400, { detail: `This TripGuru booking is handled on Rezdy order ${to}. Open ${to} and add the note there.` });
     const o = staffNotes.SN_ORDERS[to];
-    const n = { id: 9900 + o.notes.length, order_number: to, refiled_from: body.order_number, product_code: o.products[0].code, product_name: o.products[0].name, body: String(body.body).trim(), source: body.source, author: { username: "zzstaff", display_name: "ZZ Test Staff" }, created_at: new Date().toISOString(), mentions: [], mention_teams: [] };
+    const prod = o.products.find((x) => x.code === body.product_code) ?? o.products[0];
+    const n = { id: 9900 + o.notes.length, order_number: to, refiled_from: body.order_number, product_code: prod.code, product_name: prod.name, body: String(body.body).trim(), source: body.source, author: { username: "zzstaff", display_name: "ZZ Test Staff" }, created_at: new Date().toISOString(), mentions: [], mention_teams: [] };
     o.notes.unshift(n);
     return send(res, 201, { note: n });
   }
