@@ -18,6 +18,8 @@
 - ✅ Annie（原话）「1、2 动手」⇒ ① G368（preview v3，task/g368-fe）② TG 只标 Departure time（task/tg-red-departure-only）可以推 main。已转 2f：合最新 main、跑套、无 CRLF，过了直接推，报 SHA。
 - ✅ Annie（原话）「你帮我把三个上传发送的端口都禁止excel表格上传，只能上传csv」（05 读作动手）⇒ 三个入口只收 .csv：Tour confirmation 上传（tour-lane.tsx:493-497）、Morning Pickup › Send（morning-send-view.tsx:142、:298-302）、Tickets 上传（upload-form.tsx:89-93、tickets-send-view.tsx:146）；How to use 去掉 .xlsx 的几句。前端暂用的红字："Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel."（等后端定稿）。后端要一起改（send.py:363、:1287，notifications.py:249 收到 .xlsx 回 400），已转 46。前端排给 2f，在 G368 / TG 之后（新窗口来了就改派）。顺带：以前 .xlsx 的 Pickup Time 照原样用、不减 15，以后只收 CSV，一律减 15。不动 Cfm # / waiver / 批量导入 / Farm out 时刻表。
   - 46：后端由 **0a** 做（排在 G405 TG 送审后），三个接口 + 旧 confirm 页面重新 grep 列全；原句照 05 建议的定稿；推 main 同样等 G395 跑完，SHA 发 05。已转 2f。
+- 新窗口 **npe-ops-frontend-61** [374a19] 报到 ⇒ 派 G408 样稿（列表 / 新建弹窗 / 详情和评论拆分 / History 入口，电脑 + 手机，写数据流和「已定 + 依据」），后端看 bug_reports.py / clickup.py。样稿出来转 Annie 和 46。
+- Annie 问「要我给你一个酒店的pick up time表格吗」⇒ 05 回：今天的几件都不需要。这张表能用的地方是 TG 单在同团同酒店找不到 Rezdy 单时，拿它当备用时间（现在这种单接客时间空着、进 Need a look）。用不用要她定；要用就是新功能，先出 preview，后端还要有地方存（12-02 原来的 ④「Pickup Locations 加接客时间编辑」没做）。只记录。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
