@@ -17,7 +17,7 @@
 | G398 计划周不能确认 | 51b17c6c | 570a3296 | 计划周出蓝框、只读 |
 | Forecast Bus Tour / Ticket 标签 | fa715456、cd45df93 | 8796b80f、6b003c8f | 7 Days Forecast → Ticket，先点 Refresh；拉座位前剩余位为「—」 |
 | 146 Farm out 时刻表照片上传（含 CR-1：Excel / CSV 不出 Remember、apply 带 source） | 8969699e | 51504ebe | 传 HEIC、JPG 各一张试读，**点 Discard，不点 Apply** |
-| TG 订单补齐（4 题都按推荐） | ae 在推，SHA 见下 | 355d177e | 订单页 Sale price / Commission / Receivable、红字、Meeting point；Main manifest 红格 |
+| TG 订单补齐（4 题都按推荐；检查：orders 197/197、man 648/648、nav 40/40、tsc / eslint / build 过、无 CRLF 整文件 diff） | a5f567e5，合并 36610c4a | 355d177e | 订单页 Sale price / Commission / Receivable、红字、Meeting point；Main manifest 红格 |
 
 ### 二、明天要给 Annie 看的
 - **TG 的 15 分钟差**（ae 按最保守做法实现，写进交接）：
@@ -28,6 +28,9 @@
 - TG 后端红字原句（app/services/tg_pickup.py 113-119）：
   - mismatch：「TripGuru's pickup time (4:50 AM) doesn't match ours (5:05 AM). Check it in TripGuru.」
   - conflict：「Rezdy orders for this tour and hotel have different pickup times; using the earliest (4:20 AM). Please check.」
+- TG 其他记录：
+  - How to use 新加的 TG 那句放在列表最后，避免旧检查按编号对不上。
+  - 有一项旧检查原来写死「Sale price USD 199.50」，前面的检查已经把这单改成 150，ae 改为只看有没有金额。
 - pickup-move.tsx:272「Pickup is still empty in Rezdy」碰不到 TG 单：那是 11-18 至 11-22 的一次性黄框，已过期，标了「过后删除」。不改。
 
 ### 三、还在等
@@ -36,7 +39,7 @@
 - G395：Annie 自己先 dry_run=true 试跑，再 dry_run=false。
 
 ### 四、窗口
-- 前端 ae [262daf]：做 TG，推完报 SHA。
+- 前端 ae [262daf]：TG 已上 main 36610c4a，待命。
 - 前端 11 [d5d4a4]：做完 G398、146，G368 分支待命。
 - 后端：d6 主、2c、7d。
 
