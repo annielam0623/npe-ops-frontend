@@ -595,7 +595,8 @@ export function ReportView() {
           "Numbers follow the Main Manifest split: shuttles count under their Bus Tour line, and Roundtrip shuttles have their own row. CHD is the admin fee part (Main Manifest's Admin fee tab); fees with no tour date count on the order date.",
           "Not on Main Manifest: bookings for products that Main Manifest does not show (for example a group with a custom category). They still count in the totals. This part only appears when it has bookings.",
           "Orders are counted once per row, so the rows under a line do not add up to the line (an order with two items counts once). Do not add them up by hand. Pax and $ do add up.",
-          "A row is hidden only when its Orders, Pax and $ are all 0. Agents are sorted by $, highest first. No agent shows as Direct.",
+          "A row is hidden only when its Orders, Pax and $ are all 0. Agents are sorted by $, highest first. A Rezdy booking with no agent shows as Direct; a TripGuru booking with no agent shows as Not recorded (TripGuru).",
+          "An agent that sells on both Rezdy and TripGuru (Wannar, Go City, Jolly K) shows as one row, under its Rezdy name (for example WANNAR TRAVEL INC.).",
           "Click ⬇ Export CSV to download every row of the current view as one file (opens in Excel). Collapsed rows are included.",
         ]}
       />
