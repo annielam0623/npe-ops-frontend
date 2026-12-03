@@ -36,6 +36,7 @@
   - Annie（原话）「在trello assign了负责人之后这里可以体现出来么，提交人就直接用staff在ops的名字就好了」⇒ Reported by 固定用 ops 登录名、不能改；负责人从 Trello 卡片成员实时读，ops 列表 / 详情显示的是 Trello 上的名字。派 61 出 v4。
   - Annie（原话）「第三天就可以标红了」⇒ 05 的读法：没进「完成」的卡，按 LA 日期提交当天算第 1 天，第 3 天起标红，卡上写「Open N days」；从 Trello 卡的创建时间算，History 不标红。已转 61，放进 v4，请她纠正。
   - 📌 G408 样稿 **v5**（同一个链接）：v4 = Reported by 用 ops 名字、不能改，Assignee 从 Trello 卡片成员读；v5 = 第三天标红（左边红边 + 「Open N days」变红，数字卡加「Open 3+ days」；现在是 days > 7 才红（bug-card.tsx），改成第 3 天）。Q1 / Q2 同 v3，等 Annie 答 +「动手」。
+  - ✅ Annie（原话）「Q1 A，Q2 A，动手」⇒ G408 照 v5 做：后端自动建 7 个标签；ClickUp 旧单不搬，History 加一句。已请 46 派后端出契约（v5 要点全发过去了）；61 开工 task/g408-bug-trello，先对 mock，契约到了再对字段。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
