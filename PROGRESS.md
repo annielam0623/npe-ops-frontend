@@ -40,6 +40,7 @@
   - G408 后端契约（后端 de [fc21b5]）：后端 origin task/g408-trello-bugs @ bbd97710 docs/interfaces/g408-trello-bugs-2026-12-03.md。/api/bug-reports/cards…（bugs.use）：列表、meta、单张、新建、评论、附件上传、附件下载代理；状态按列的位置定（第一列 to_do / 最后一列 done / 中间 in_progress）；卡带 created_at（UTC，前端换成 LA 算标红）；新建只传 {description, expected, links, workstream, urgent}；评论「名字: 」前缀由服务端加；附件要走下载代理；History 沿用 ClickUp 三个 GET；缺 TRELLO_* 回 503。已转 61。后端实现还在写。
 - Sales Report How to use 补两句（46 转，Annie 今天定）：① Wannar、Go City、Jolly K 这类 Rezdy + TripGuru 两边都卖的代理商，按 agent 看时合成一行，用 Rezdy 名字；② TG 单没写 agent 的单独一行「Not recorded (TripGuru)」，不算 Direct；Rezdy 单没写的照旧算 Direct。派 2f：task/sales-howto-tg-agent，英文照后端旧页一字不差，等后端 v192 / v193 推完的 SHA 再合 main。
 - G408：61 照契约对好字段；评论和附件不配对（先传到卡片再发评论，只有文件时写「📎 Uploaded N file(s)」），de 同意、契约已改。后端写完（pytest 5203 passed），在审查。
+- Sales Report How to use（2f）**task/sales-howto-tg-agent @ bd16cd6d**（未合）：② 照后端本地 9b3758e5 sales_report.html:90 原句（还没推到 origin）；① 后端没有原文，2f 写稿 "An agent that sells on both Rezdy and TripGuru (Wannar, Go City, Jolly K) shows as one row, under its Rezdy name (for example WANNAR TRAVEL INC.)." 已问 46 要原文。sales 83/83、nav 40，tsc / eslint / build 过。等后端原文 + v192 / v193 的 SHA。worktree C:\Code\ops-wt-2f-sales。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
