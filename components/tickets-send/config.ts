@@ -140,7 +140,7 @@ export interface BlockCheckRow {
   pax_ok?: boolean;
 }
 
-/** Rezdy CSV 的行带 pax / pax_ok / qty_label；.xlsx 的行没有。 */
+/** Rezdy CSV 的行带 pax / pax_ok / qty_label；旧的 .xlsx 行没有（2026-12-03 起只收 CSV，后端收到 .xlsx 回 400；下面给 .xlsx 行的分支没删，留作兜底）。 */
 export function isCsvRow(row: { pax?: number }): boolean {
   return row.pax !== undefined;
 }

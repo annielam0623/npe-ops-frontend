@@ -22,7 +22,7 @@ export function fetchMorningMessagePreview(
   );
 }
 
-/** 上传 manifest（.csv 或 .xlsx）：解析文件，并标出今天（洛杉矶）已经发过的订单。不发送任何东西。 */
+/** 上传 manifest（只收 .csv，2026-12-03 起；页面先挡 .xlsx，后端也回 400）：解析文件，并标出今天（洛杉矶）已经发过的订单。不发送任何东西。 */
 export function previewMorningManifest(file: File): Promise<MorningPreview> {
   const form = new FormData();
   form.append("file", file);
