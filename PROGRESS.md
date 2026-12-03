@@ -42,6 +42,10 @@
   - 已照后端 a6d27904 核过字段；da 加了 G368 检查；fod How-to 序号改到第 10 条；合最新 main 后 tsc / eslint 过。
   - da 整套超时，正在放宽时限重跑。
   - 等 Annie「动手」才推。
+- tickets-60-day 后端上 main：合并 6b003c8f，关包 6609e580。71 叫 ae 对照核 ops 上的 Ticket 标签（cd45df93），不一致按 bug 修。
+  - ae 核过（看了后端 forecast_tickets.py 和 router），字段一致，前端不改。
+  - 后端部署后接口回 200，Ticket 标签自动对全员放开、去掉 SOON。
+  - 等 Annie 线上验收：7 Days Forecast → Ticket，先点 Refresh；第一次拉座位前剩余位显示「—」。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
