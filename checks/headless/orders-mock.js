@@ -20,7 +20,8 @@ const detail = {
     guest: { name: "ZZ Test Guest", email: "zz@x", phone: "+1555", pax: 2 },
     product: { code: "UAC01", name: "Upper Antelope", type: "upper_antelope", tour_date: "10/05/2026", tour_time: "", pickup_time: "7:00 AM", pickup_location: "Aria", item_count: 2 },
     ops: { driver: "Bob", vehicle_no: "B1", driver_phone: "", agent_name: "Viator", confirmation_no: "C-1", tt_number: "", lunch_turkey: 1, lunch_veggie: 1, lunch_beef: 0 },
-    price: { total_amount: 199.5, currency: "USD", total_paid: 199.5, total_due: 0, overridden: true },
+    // tg-order-fields（后端 355d177e）：Rezdy 单 commission = 订单 commission，receivable 恒 null。
+    price: { total_amount: 199.5, currency: "USD", total_paid: 199.5, total_due: 0, overridden: true, sale_amount: 199.5, commission: 20, receivable: null },
     items_detail: [{ productName: "Upper Antelope", quantities: [{ optionLabel: "Adult", optionPrice: 99.75, value: 2 }], participants: [{ fields: [{ label: "Ticket Barcode", value: "ABCDEF123456" }, { label: "Name", value: "ZZ" }] }] }],
     order_detail: { resellerName: "Viator", commission: 20, paymentOption: "CC", resellerReference: "V-1", sourceChannel: "API", resellerComments: "<b>hi</b>" },
     special_requirements: "", notes: "", created_at: "10/1/2026", updated_at: "10/2/2026",
@@ -54,6 +55,26 @@ detail["NPE-ZZ1001"] = {
 };
 // 没有内部备注（internalNote null）⇒ 详情不出 Internal note 卡。
 detail["NPE-ZZ1002"] = { ...detail["NPE-ZZ1001"], order_number: "NPE-ZZ1002", status: "pending", order_detail: { ...detail["NPE-ZZ1001"].order_detail, orderNumber: "NPE-ZZ1002", supplier: { internalNote: null } } };
+// tg-order-fields（后端 355d177e，文字照 app/services/tg_pickup.py pickup_check 原句）：
+// ZZ2001 = TG 有佣金 + 时间对不上 + 集合说明（带一段 HTML，看是不是当纯文本）；ZZ2002 = TG 没佣金 + 冲突、没说明；ZZ2003 = TG 酒店空着。
+const TG_BASE = detail["NPE-ZZ1001"];
+detail["NPE-ZZ2001"] = {
+  ...TG_BASE, order_number: "NPE-ZZ2001",
+  product: { ...TG_BASE.product, pickup_time: "5:05 AM", pickup_location: "The STRAT Hotel", pickup_instructions: "Meet outside the Tour and Travel Lobby Entrance by rideshare pickup area. <b>ZZ</b>" },
+  pickup_check: { kind: "mismatch", tg_time: "4:50 AM", our_time: "5:05 AM", text: "TripGuru's pickup time (4:50 AM) doesn't match ours (5:05 AM). Check it in TripGuru." },
+  price: { total_amount: 124, currency: "USD", total_paid: 124, total_due: 0, overridden: false, sale_amount: 124, commission: 24.8, receivable: 99.2 },
+};
+detail["NPE-ZZ2002"] = {
+  ...TG_BASE, order_number: "NPE-ZZ2002",
+  product: { ...TG_BASE.product, pickup_time: "4:20 AM", pickup_location: "Excalibur Hotel", pickup_instructions: "" },
+  pickup_check: { kind: "conflict", tg_time: null, our_time: "4:20 AM", text: "Rezdy orders for this tour and hotel have different pickup times; using the earliest (4:20 AM). Please check." },
+  price: { total_amount: 149, currency: "USD", total_paid: 149, total_due: 0, overridden: false, sale_amount: 149, commission: null, receivable: 149 },
+};
+detail["NPE-ZZ2003"] = {
+  ...TG_BASE, order_number: "NPE-ZZ2003",
+  product: { ...TG_BASE.product, pickup_time: "", pickup_location: "", pickup_instructions: "" },
+  pickup_check: null,
+};
 
 // Farm out（G40）：查单时两套上车资料；lead_with 由后端定（partner = 通知发出后到发车后 1 小时）。
 const FV = { partner_pickup: { hotel: "Bellagio South Tour Lobby", checkin_time: "06:40", depart_time: "06:50" }, notice_sent_at: null, notice_sent_by: null };

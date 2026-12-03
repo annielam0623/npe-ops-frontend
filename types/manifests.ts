@@ -1,6 +1,7 @@
 import type { OutcomeFields } from "@/lib/send-outcome";
 import type { StaffNote } from "@/lib/staff-notes-api";
 import type { LunchCounts } from "./dispatch-manifest";
+import type { PickupCheck } from "./orders";
 /**
  * Manifests 页（`GET /api/manifests`，后端 `task/manifests-fields` 的接口契约 A–D，提交 04f3fa0）。
  * 标签 / 胶囊 / 字段目录全由后端下发，前端不写死；字段键跨天稳定，账号里存的列选择就存这些键。
@@ -97,6 +98,11 @@ export interface ManifestRow {
    * 有值时不能发（手动、自动都挡，不能 Send anyway）。旧后端没有这个键。
    */
   cfm_mismatch?: { other_label: string; other_value: string } | null;
+  /**
+   * tg-order-fields（后端 355d177e，Annie 2026-12-02 Q4 A「动手」）：TripGuru 行的接客时间红标（同订单页 pickup_check）；
+   * 非 TG 行 / 没问题 / 旧后端 ⇒ null 或没有。有值时 Pickup time 格红底白字，停 / 点看 text。
+   */
+  tg_pickup_check?: PickupCheck | null;
   /**
    * 门票 Cfm # 规则（后端 51ffe2ca，Annie 2026-11-06「全按推荐，动手」）：这个门票团不需要 Cfm #
    * （tix_tour_types.skip_confirmation_no，Hogan 两个团）⇒ 没号 / 号短都不挡。旧后端没有 ⇒ 当 false。

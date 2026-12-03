@@ -41,6 +41,7 @@ import type {
   DayOfTourLeg,
   OrderDetail,
   OrderPatch,
+  PickupCheck,
   TrackingMark,
   TrackingMarkCol,
 } from "@/types";
@@ -344,7 +345,7 @@ function OrderBody({
         ) : null}
       </header>
       {refresh ? <RefreshResultCard state={refresh.state} /> : null}
-      {hotelMissing ? <PickupMissingAlert /> : null}
+      {hotelMissing ? <PickupMissingAlert tripguru={tripguru} /> : null}
       {/* 置顶 51 B：一点跳到 Main manifest 的那一单（标黄、预勾）；行尾是 Send tour confirmation（见上）。 */}
       <ManifestLinks
         order={o}
@@ -403,7 +404,17 @@ function OrderBody({
               ["Type", type],
               ["Tour date", u("Tour date", o.product.tour_date)],
               ["Tour time", o.product.tour_time],
-              ["Pickup", u("Pickup", o.product.pickup_time)],
+              [
+                "Pickup",
+                o.pickup_check ? (
+                  <PickupCheckValue
+                    time={o.product.pickup_time}
+                    check={o.pickup_check}
+                  />
+                ) : (
+                  u("Pickup", o.product.pickup_time)
+                ),
+              ],
               [
                 "Location",
                 hotelMissing ? (
@@ -411,12 +422,29 @@ function OrderBody({
                     data-order-location-missing
                     className="font-semibold text-[#A32D2D] night:text-red-300"
                   >
-                    Missing — add it in Rezdy
+                    {tripguru
+                      ? "Missing — fix it in TripGuru"
+                      : "Missing — add it in Rezdy"}
                   </span>
                 ) : (
                   u("Location", o.product.pickup_location)
                 ),
               ],
+              // tg-order-fields Q3 A：TripGuru 的集合说明，有内容才出这一行；纯文本。
+              ...(o.product.pickup_instructions?.trim()
+                ? ([
+                    [
+                      "Meeting point",
+                      <span
+                        key="meeting-point"
+                        data-order-meeting-point
+                        className="whitespace-pre-line"
+                      >
+                        {o.product.pickup_instructions.trim()}
+                      </span>,
+                    ],
+                  ] as [string, unknown][])
+                : []),
               ...(o.product.item_count > 1
                 ? ([
                     [
@@ -613,6 +641,32 @@ function Updated({ tip, children }: { tip: string; children: unknown }) {
   );
 }
 
+/**
+ * tg-order-fields Q2 A（Annie 2026-12-02「动手」）：TripGuru 单接客时间对不上 / 有冲突 ⇒ 时间红字，
+ * 下面一行红色小字写后端原句（纯文本，照原样）。对上了以后后端给 null，这行自己消失。
+ */
+function PickupCheckValue({
+  time,
+  check,
+}: {
+  time: string;
+  check: PickupCheck;
+}) {
+  return (
+    <span data-order-pickup-check={check.kind}>
+      <span className="font-semibold text-[#A32D2D] night:text-red-300">
+        {show(time)}
+      </span>
+      <span
+        data-order-pickup-check-text
+        className="mt-0.5 block text-[11.5px] leading-snug font-semibold text-[#A32D2D] night:text-red-300"
+      >
+        {check.text}
+      </span>
+    </span>
+  );
+}
+
 function Rows({ rows }: { rows: [string, unknown][] }) {
   return (
     <div>
@@ -743,7 +797,7 @@ function PriceCard({
         <div>
           {(
             [
-              ["total_amount", "Total"],
+              ["total_amount", "Sale price"],
               ["total_paid", "Paid"],
               ["total_due", "Balance"],
             ] as const
@@ -803,8 +857,12 @@ function PriceCard({
         </div>
       ) : (
         <div>
-          <OdRow k="Total">
-            <span className="text-[17px] font-semibold text-[#1a1a1a] tabular-nums night:text-white/90">
+          {/* tg-order-fields Q1 A（Annie 2026-12-02「动手」）：Total 改名 Sale price（= 后端 sale_amount），所有订单都改。 */}
+          <OdRow k="Sale price">
+            <span
+              data-order-sale-price
+              className="text-[17px] font-semibold text-[#1a1a1a] tabular-nums night:text-white/90"
+            >
               {money(p.total_amount, p.currency)}
             </span>
           </OdRow>
@@ -819,6 +877,22 @@ function PriceCard({
             </span>
           </OdRow>
           <Rows rows={[["Currency", p.currency]]} />
+          {/* 虚线下 Commission / Receivable：后端拿不到 ⇒ null ⇒「—」，不是 0（Rezdy 单 Receivable 恒为 —）。 */}
+          <div
+            data-order-price-extra
+            className="mt-1 border-t border-dashed border-black/25 pt-1 night:border-white/25"
+          >
+            <OdRow k="Commission">
+              <span data-order-commission className="font-medium tabular-nums">
+                {money(p.commission ?? null, p.currency)}
+              </span>
+            </OdRow>
+            <OdRow k="Receivable">
+              <span data-order-receivable className="font-medium tabular-nums">
+                {money(p.receivable ?? null, p.currency)}
+              </span>
+            </OdRow>
+          </div>
         </div>
       )}
       {confirm ? (
@@ -1562,9 +1636,11 @@ function HowToUse({
             email, for the tour date of this order. If the pickup location is
             missing, a red message says what to fix and the button stays grey:
             add the pickup location to the order in Rezdy, then click Refresh
-            from Rezdy. When the red message is gone, click Send tour
-            confirmation. Once it is sent, the Pickup location missing notice
-            goes away for everyone. If it is not sent, the reason shows in red.
+            from Rezdy. For a TripGuru order, fix the pickup location in
+            TripGuru; it updates here automatically. When the red message is
+            gone, click Send tour confirmation. Once it is sent, the Pickup
+            location missing notice goes away for everyone. If it is not sent,
+            the reason shows in red.
           </li>
         ) : null}
         <li>

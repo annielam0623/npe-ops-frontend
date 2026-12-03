@@ -84,6 +84,17 @@ export interface OrderListQuery {
 
 export type OrderSource = "rezdy" | "tripguru";
 
+/**
+ * tg-order-fields（后端 355d177e，app/services/tg_pickup.py pickup_check）：TripGuru 单接客时间的红标，订单页和 Main Manifest 共用。
+ * mismatch = TG 的时间跟借来的 Rezdy 时间不一样；conflict = 同团同酒店的 Rezdy 单时间不一致、用了最早的。text = 后端英文原句，纯文本显示。
+ */
+export interface PickupCheck {
+  kind: "mismatch" | "conflict";
+  tg_time: string | null;
+  our_time: string | null;
+  text: string;
+}
+
 export interface OrderDetail {
   order_number: string;
   status: string;
@@ -125,8 +136,12 @@ export interface OrderDetail {
     tour_time: string;
     pickup_time: string;
     pickup_location: string;
+    /** tg-order-fields（后端 355d177e）：TripGuru 的集合说明，只在订单页显示（Meeting point）；Rezdy 单 / 没有 ⇒ ""。纯文本渲染。 */
+    pickup_instructions?: string;
     item_count: number;
   };
+  /** tg-order-fields：TripGuru 单接客时间的红标；没有 / Rezdy 单 ⇒ null（旧后端不带）。 */
+  pickup_check?: PickupCheck | null;
   ops: {
     driver: string;
     vehicle_no: string;
@@ -144,6 +159,14 @@ export interface OrderDetail {
     total_paid: number | null;
     total_due: number | null;
     overridden: boolean;
+    /**
+     * tg-order-fields（Annie 2026-12-02「最好能显示售价，commission和应收金额」）：sale_amount 同 total_amount；
+     * commission：TG = 各项佣金之和，Rezdy = 订单 commission；receivable：TG = financials.receivableAmount，Rezdy 恒 null。
+     * null ⇒「—」，不是 0。partner 收到的 commission / receivable 是 null。
+     */
+    sale_amount?: number | null;
+    commission?: number | null;
+    receivable?: number | null;
   };
   /** Rezdy 原始数据（只读展示）。 */
   items_detail: unknown;
