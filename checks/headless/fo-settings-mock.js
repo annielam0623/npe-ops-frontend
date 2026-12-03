@@ -373,6 +373,12 @@ http
           if (needs) return send(res, 200, { source: "image", grid, format, needs_match: true, diff: null, parsed: null });
           return send(res, 200, { source: "image", grid, format, needs_match: false, ...buildFromGrid(pid, grid, format) });
         }
+        // CR-1：ctl.tableNeedsMatch ⇒ Excel / CSV 也要对名字：后端把没对上的团预填成 Skip（staff 没选过）。
+        if (ctl.tableNeedsMatch) {
+          const grid = { rows: ["Bellagio"], cols: ["West Rim", "Bryce Canyon"], cells: [["06:45", "07:10"]], unclear: [[false, false]] };
+          const format = { orientation: "hotels_down", orientation_status: "saved", tours: [{ name: "West Rim", match: { manifest_id: 10 }, status: "exact" }, { name: "Bryce Canyon", match: { skip: true }, status: "guess" }], hotels: [{ name: "Bellagio", match: { location_id: 101 }, status: "exact" }] };
+          return send(res, 200, { source: "table", grid, format, needs_match: true, diff: null, parsed: null });
+        }
         // 固定的解析结果：Bellagio / West Rim 06:50→06:45，新酒店 Wynn，一个对不上的团名。
         const wynn = { id: null, hotel_name: "Wynn" };
         const base = timetableOf(pid);

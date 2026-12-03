@@ -157,10 +157,13 @@ export function rematchPartnerTimetable(
 /**
  * Apply：用 parse / rematch 返回的 `parsed`（页面上改过的格子直接改在 cells 里）整表替换。
  * 146：remember = true 带 format ⇒ 后端跟时刻表同一个事务记住这家的格式（Apply 失败 / Discard 不记）。
+ * source 一律带最初 parse 回的那个（rematch 回 null，不能用）：后端只在 image / pdf_text 时记格式，
+ * table 或不带 source ⇒ 忽略 remember（7d 契约补充 2026-12-02）。
  */
 export async function applyPartnerTimetable(
   id: number,
   parsed: FarmOutTimetable,
+  source: FarmOutTimetableParse["source"],
   remember?: { format: FarmOutUploadFormat; remember: boolean },
 ): Promise<FarmOutTimetable> {
   const r = await apiFetch<{ timetable: FarmOutTimetable }>(
@@ -170,6 +173,7 @@ export async function applyPartnerTimetable(
       body: remember
         ? {
             parsed,
+            source,
             format: {
               orientation: remember.format.orientation,
               tours: remember.format.tours.map(({ name, match }) => ({
@@ -183,7 +187,7 @@ export async function applyPartnerTimetable(
             },
             remember: remember.remember,
           }
-        : { parsed },
+        : { parsed, source },
     },
   );
   return r.timetable;

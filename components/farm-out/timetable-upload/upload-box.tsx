@@ -62,7 +62,8 @@ export function uploadFromParse(
     diff: res.diff,
     parsed: res.parsed,
     edits: {},
-    remember: true,
+    // CR-1：Excel / CSV 的格式不记（后端预填的 Skip 不是 staff 选的，记了以后这一列就永远不读）。
+    remember: res.source !== "table",
     rematched: false,
     matchError: null,
   };
@@ -380,16 +381,19 @@ function MatchPanel({
             </tbody>
           </table>
         </div>
-        <label className="mt-1.5 flex items-center gap-1.5 text-[12px]">
-          <input
-            type="checkbox"
-            checked={upload.remember}
-            onChange={(e) =>
-              onChange({ ...upload, remember: e.target.checked })
-            }
-          />
-          Remember this for {partnerName}
-        </label>
+        {/* CR-1（后端 7d code review）：Excel / CSV 不出 Remember，只有照片 / PDF 能记格式。 */}
+        {upload.source !== "table" ? (
+          <label className="mt-1.5 flex items-center gap-1.5 text-[12px]">
+            <input
+              type="checkbox"
+              checked={upload.remember}
+              onChange={(e) =>
+                onChange({ ...upload, remember: e.target.checked })
+              }
+            />
+            Remember this for {partnerName}
+          </label>
+        ) : null}
       </div>
       {upload.matchError ? (
         <div role="alert" className="mt-1.5 text-[12px] text-[#A32D2D]">

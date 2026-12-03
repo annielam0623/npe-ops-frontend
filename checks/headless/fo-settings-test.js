@@ -590,7 +590,19 @@ async function timetableChecks() {
   const applyBody = (await lastCall("POST", /timetable\/apply$/))?.body;
   check("apply 请求带 parse 返回的整张 parsed", Object.entries(applyBody?.parsed?.cells ?? {}).some(([k, v]) => /^new\d+_10$/.test(k) && v === "06:55") && applyBody.parsed.hotels.some((h) => h.hotel_name === "Wynn" && h.id === null));
   check("格子换成 apply 之后的表（含新酒店 Wynn）", await evaluate("return !!$byLabel('Wynn West Rim departure') && $byLabel('Wynn West Rim departure').value === '6:55 AM' && $byLabel('Bellagio West Rim departure').value === '6:45 AM';"));
-  check("146 CSV 的 apply 照旧只带 parsed（没在面板里对过名字 ⇒ 不带 format / remember）", applyBody && !("format" in applyBody) && !("remember" in applyBody));
+  check("146 CSV 的 apply 只带 parsed + source table（没在面板里对过名字 ⇒ 不带 format / remember）", applyBody && !("format" in applyBody) && !("remember" in applyBody) && applyBody.source === "table", JSON.stringify(applyBody && Object.keys(applyBody)));
+
+  // ── CR-1（后端 7d code review）：Excel / CSV 来源要对名字时，面板没有 Remember；Apply 不带 format / remember ──
+  await ctl({ tableNeedsMatch: true });
+  await uploadFile(csv);
+  check("CR-1 CSV 要对名字：出对照面板，Bryce Canyon 预填 Skip，没有 Remember this for … 勾选", (await waitFor("document.querySelector('[data-match-panel]')")) && (await evaluate("const b = document.querySelector('[data-upload-box]'); return $selValue($byLabel('Match for tour Bryce Canyon')) === 'skip' && !b.textContent.includes('Remember this for') && ![...b.querySelectorAll('input[type=checkbox]')].some(i => i.parentElement.textContent.includes('Remember'));")), await evaluate("return document.querySelector('[data-upload-box]')?.textContent.slice(0, 300);"));
+  await evaluate("$btn('Read with these matches').click(); return 1;");
+  await waitFor("!document.querySelector('[data-match-panel]') && !!$btn('Apply to Partner A')");
+  await evaluate("$btn('Apply to Partner A').click(); return 1;");
+  await waitFor("!document.querySelector('[data-upload-box]')");
+  const cr1 = (await lastCall("POST", /timetable\/apply$/))?.body;
+  check("CR-1 CSV 对过名字再 Apply：请求不带 remember、不带 format（不把预填的 Skip 记成这家的格式），source 是 table（不是 rematch 的 null）", !!cr1 && !("remember" in cr1) && !("format" in cr1) && cr1.source === "table", JSON.stringify(cr1 && Object.keys(cr1)) + " " + cr1?.source);
+  await ctl({ tableNeedsMatch: false });
 
   // ── 146 合同 v1：照片第一次上传 ⇒ 对照面板 → rematch → 核对（橙格可改）→ Apply 带 format + remember ──
   await ctl({ parseDelay: 1500, parseError: null });
@@ -623,7 +635,7 @@ async function timetableChecks() {
   await evaluate("$btn('Apply to Partner A').click(); return 1;");
   check("146 Apply：黄框消失、✓ Applied", await waitFor("!document.querySelector('[data-upload-box]') && $txt().includes('✓ Applied')"));
   const ap = (await lastCall("POST", /timetable\/apply$/))?.body;
-  check("146 apply 请求：改过的橙格写进 parsed.cells（07:40）+ format（不带 status）+ remember true", ap && ap.parsed.cells["102_10"] === "07:40" && ap.remember === true && ap.format.orientation === "tours_down" && ap.format.hotels[2].match.new === true && ap.format.tours[2].match.skip === true && [...ap.format.tours, ...ap.format.hotels].every((n) => !("status" in n)), JSON.stringify(ap));
+  check("146 apply 请求：改过的橙格写进 parsed.cells（07:40）+ format（不带 status）+ remember true + source image（parse 那次的，rematch 回 null 不用）", ap && ap.parsed.cells["102_10"] === "07:40" && ap.remember === true && ap.source === "image" && ap.format.orientation === "tours_down" && ap.format.hotels[2].match.new === true && ap.format.tours[2].match.skip === true && [...ap.format.tours, ...ap.format.hotels].every((n) => !("status" in n)), JSON.stringify(ap));
   check("146 Apply 后表里多了 Linq Hotel、Venetian West Rim = 7:40 AM", await waitFor("$byLabel('Linq Hotel West Rim departure') && $byLabel('Venetian West Rim departure').value === '7:40 AM'"));
 
   // 下次：记住的格式 + 文件里多了一个新名字 ⇒ 只问那一个

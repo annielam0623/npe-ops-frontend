@@ -311,7 +311,9 @@ export function TimetableView({ partnerId: fixedId }: { partnerId: number }) {
       const saved = await applyPartnerTimetable(
         partnerId,
         { ...upload.parsed, cells },
-        upload.rematched
+        upload.source,
+        // CR-1：Excel / CSV 来源不带 format / remember（不记格式）。
+        upload.rematched && upload.source !== "table"
           ? { format: upload.format, remember: upload.remember }
           : undefined,
       );
