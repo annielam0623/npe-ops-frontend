@@ -46,6 +46,7 @@
   - 📌 问 Annie：lib/page-switch.ts:81-83 的 SWITCHED 特意不含 /bug-reports（10-11「主业务上线以后再做」），staff 从侧栏点 Bug Reports 还是进旧 confirm 页（ClickUp，还会往 ClickUp 建单）⇒ 推荐上线时一起切（A），旧 confirm 页由后端停用或跳到 ops；B 先只给 SA 看新页，staff 照旧用 ClickUp。
   - 契约加一条（SA-1）：Link 每行都要 http(s)://，不然 400 {err, bad:[...]}；返回的链接只会是 http(s)。已转 61：提交前就挡，红字照后端 err 原句，href 也只放 http(s)，加检查。后端 G408 审完，排在 G405 TG 后推 main。
 - **G405 TG 后端上 main 79a871b2**（46 转）：TG 单的 agent、Cfm # / TT #、下单 / 更新时间、Main manifest 几列、Booking questions 都有值了（前端不改）；Sales Report 里 TG 单没有 agent 的显示「Not recorded (TripGuru)」（② 那句在 origin 上了，① 等 bb 的包 + v193）。契约 origin/main docs/interfaces/g405-tg-order-fields-2026-12-03.md。前端要做：订单页 TG 单加一块「TripGuru details」（GET orders/{n} 顶层 tripguru）+ How to use 一句 ⇒ 新的界面，先出样稿，派 2f。⚠️ reseller_margin_amount 不能标成 Commission。
+- tg-pack-full（46 转，后端 bb，契约 C:\Code\npe-confirmation-service-tg-pack-full\docs\interfaces\tg-pack-full-2026-12-03.md，还没推）：Annie 原话「在order list里应该全部保留，然后TG这里应该标注mirror Rzdy的哪个订单号，然后进main manifest的是rezdy那张单，所有的查询和修改都走rezdy的张单的路径」「同一张单只能算一次业绩，只能取一条通道的数」。新字段 counted_as。前端 5 件：Mirror 格「Counted on CHDxxx」、TG 订单页顶上提示 +「Open CHDxxx」、搜索 Rezdy 卡排前、note 改存到 Rezdy 单后的提示、How to use 一句（英文照契约）。界面有变 ⇒ 跟 G405 TripGuru details 合成一份样稿，派 2f。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
