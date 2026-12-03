@@ -519,7 +519,10 @@ export function ConfirmView({
         ? `The deadline (${deadline}) has passed. If you didn't reply, this schedule counts as confirmed. Ask your supervisor for changes.`
         : data.closed_reason === "published"
           ? "This week is published, so requests are closed. Ask your supervisor."
-          : !data.open
+          : data.closed_reason === "plan_week"
+            ? // G398 计划周（Annie 11-30「下周待确认，然后还有两周是计划--未确认」；后端 2c 原句，同 409）。
+              "This week is still a plan and may change, so it can't be confirmed yet."
+            : !data.open
             ? "This week has started, so requests are closed."
             : null;
     const peerAsks = data.requests_for_me.filter(

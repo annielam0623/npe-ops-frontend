@@ -99,6 +99,11 @@ const OVERFLOW = `(() => {
     await settled(page);
     const nav = await navWeek(page);
     check(`⑤ ${wk} 那周：换周键在，写 ${label}`, !!nav && nav.includes(label), String(nav));
+    if (wk === W3) {
+      t = await page.evaluate(() => document.querySelector("main").innerText);
+      const btns = await page.evaluate(() => !!document.querySelector("[data-confirm-accept]") || !!document.querySelector("[data-confirm-send]"));
+      check("G398 第 3 周（计划周，plan_week）：蓝框写后端原句，只读，没有 Looks good / Send my changes", t.includes("This week is still a plan and may change, so it can't be confirmed yet.") && !t.includes("This week has started") && !btns, t.slice(0, 300));
+    }
     if (wk === W4) {
       t = await page.evaluate(() => document.querySelector("main").innerText);
       check("⑤ 第 4 周内容区照旧「Nothing to confirm right now.」", t.includes("Nothing to confirm right now."));

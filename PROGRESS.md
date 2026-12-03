@@ -20,6 +20,43 @@
 - d6：G368 后端改派 **2c**（不另开窗口），契约 docs/interfaces/g368-dispatch-required-2026-12-02.md 直接发 11 抄 71；146 后端 7d（G403 后）。待转：TripGuru 单的 Location「Missing — add it in Rezdy」和发送红条 PICKUP_MISSING_TEXT（send-tour-confirmation.tsx:67-68、order-detail-view.tsx:414）不分来源，等 Annie 对 TripGuru 方案动手后 d6 正式转前端改字。
 - 146：后端 7d 已把契约 v1 未写死部分的定法（报错 5 句、Excel / CSV 行为不变、加 source / grid / format + 记住的对照、rematch 不调 AI 不写库、apply 同事务存对照）发 11 核，形状照 v1。
 - ✅ **Tickets Send message 不被 Cfm 拦 + 改字上 main f829253b**（ae；414ba120 bug 修：messageRows = 勾了且 canSend，不看 softBlocks，message 直接开弹窗；f829253b 改字，依据「改字动手」）。三句最终英文：红条「1 order selected has no Cfm # yet: CHD2002. Fill it in, skip it and send the rest, or Send anyway (the Cfm # is left blank).」（多单 orders / have / them）；黄字「Orders without a Cfm #, or with one under 6 digits, are stopped when you send; you can still Send anyway. Click the Cfm # cell to fill one in anytime.」；含 waiver「Orders without a Cfm # or a waiver link, or with a Cfm # under 6 digits, are stopped when you send; you can still Send anyway. Click the cell to fill one in anytime.」。tsc / eslint 0 error / build；man 644/644（+2）、nav 40/40；无 CR。留着没改：发送条「N orders selected」只勾没号的单时仍写 0（照原设计，缺号的不算勾着）。📌 Annie 线上验。ae 接着做 G403。
+- ae 交 G403 前端 **task/g403-forecast-lower-tkt @ 7ae9d792**（未合 main，对 mock）：ticket kind、canyon.ts 配对不分大小写、ticket 不夹 0、A0 null「—」、antelopeRank ticket=7（防「Lower」字样排进团里）、ticket 不进 Total / 颜色 / allotments；黄色 1–low_max 沿用现有规则。How to use 新句「In Antelope Canyon, Lower TKT (under Inbound shuttle) shows Ken’s Lower Antelope tickets: sold / seats left across all of that day’s sessions. A minus number in red means oversold; a — means Rezdy had no seat data that day. It is not counted in the bold total.」fc 206/206（+7）、nav 40/40；tsc / eslint 0 error / build；无 CR。等后端 7d 上 main（v189 等 Annie 执行）。
+- 📌 11 交 ⑤ My schedule 现状 preview https://claude.ai/artifact/MjjUAfXsDArzkwYRU6kfJM（main b8533206 真代码 + mock，电脑 1280 / 手机 390，源 task/my-schedule-preview-v2 cff5fa3d）。发现：① 不带 ?week= 进 /my-schedule 红字 422（后端 schedule.py:898 week 必填，前端只在网址有 week 才带）——侧栏、四周页头两入口都中；② 1280 下 SAT 列被切；④ 第 3 周计划周在 My schedule 也要确认（confirmation_state 不看发没发，services/schedule.py:2641），跟四周页「Plan · may change」、Annie 11-30「下周待确认，然后还有两周是计划--未确认」不符；⑤ 第 4 周没数据时换周键消失；⑧ 手机四周页时间文字溢出。⇒ ①②⑤⑧ 按只修 bug 派 11（task/my-schedule-fixes，先于 146）；④ 转 d6 后端定。⇒ d6 同意（依 Annie 11-30 原话），派后端 2c（排 G368 后）：没发过确认的草稿周 confirmation_state 回不可确认（新 closed_reason）、写入也拒；字段直接发 11 抄 71。
+- ✅ **My schedule 4 个 bug 上 main 369bc7f2**（11，task/my-schedule-fixes；confirm-view.tsx、week-grid.tsx）：① 不带 week 默认本周 weekStartYmd(laToday())；② 电脑每天 ≥72px、最小 650px，SAT 完整；⑤ 换周键常驻；⑧ 真因是手机全站按钮规则把班格时间 <button> 放大到 13px，加 data-phone-keep 回 10.5px（共用组件，admin Staff Schedule 手机周表也一起回到 10.5px）。msf 17/17（反向验证抓得到）、sc 64、sch 82、g398-staff 14、g382-staff 14、nav 40、leave 54；tsc / eslint 0 error / build；无 CR。📌 Annie 线上验：侧栏 My schedule 直接出本周；手机 Staff Schedule 时间字不压格。11 接着 146（已合最新 main 976c4091 推分支，跑套中；后端报错原句 / 字段核过一致）。
+- 11：146 分支合最新 main = 80af87fb（fo-settings 179、nav 40、tsc / eslint / build），等后端 7d 上 main。fod 原本 66/67：G388 2280486f 在 How to use 加了 bus letters 一条，Send farm out notice 从第 8 条变第 9 条，检查写死 index 7 ⇒ 只改检查 **58e1abe2 上 main**（fod 67/67、nav 40），页面文字没变、有依据（Annie「1.2动手」）。
+- G368 后端契约（2c，task/g368-dispatch-v2 docs/interfaces/g368-dispatch-required-2026-12-02.md，未上 main）已发 11：客人早班短信按车软挡、可逐单 Send anyway，blocked_cars 加 missing 代码；司机 / 导游通知当天有车不齐整批不发，400 DISPATCH_INCOMPLETE + vehicles，预览加 incomplete。11 查全部发送入口，界面有变先 preview。
+- 📌 11 交 G368 前端 preview https://claude.ai/artifact/GgVaoBcojxfWLQW2i1QQ2M（task/g368-fe b97c3ef0 未合 main）：客人早班短信样子不变（车头红字后端原句）；Send to driver / guide 两表顶上红框 + Send texts now 变灰（照 CCL 红卡），400 DISPATCH_INCOMPLETE 关框重读；Morning Pickup 上传发送不变；Schedule check 已有不改。How to use 三段英文（原文在回复 / preview 第 4 节）。⚠️ 行为变：空的 guide 格不再当 Driver & Guide。等 Annie「动手」。⇒ 2c 更正契约：司机 / 导游通知按车挡人（预览 people[] can_send / why / blocked_vehicles，发送 200 + blocked[]，别人照发，无 Send anyway），Private Tour 暂不查导游 ⇒ 11 更新 preview（同链接），v1 作废。⇒ v2（task/g368-fe 126ba4cd）：不齐的车上司机 / 导游行灰、不能勾，其余照发；红框列车；发送结果「Not texted: …」；Private Tour 不查导游。71 改一句客人软挡说法。已给 Annie，等「动手」。
+- 2c：计划周不能确认契约——GET confirmation 计划周（没发布、第 3 周起）open=false、closed_reason="plan_week"；写入 409「This week is still a plan and may change, so it can't be confirmed yet.」；按位置判（同四周页），不按 sent_at（d6 定：按 sent_at 周三前连下周都挡）。派 11 task/my-schedule-plan-week：照现有蓝框样子显示原句、只读，等后端 main 再合（只修 bug，不 preview）。⇒ 11 **task/my-schedule-plan-week @ 413dd811**（原来 plan_week 被当成「已开始」显示错句，现显示后端原句）；msf 18/18、sc 64；等 2c 上 main。
+- ⚠️ G403 改需求：Annie（原话，在 ae 窗口）「调整一下，开个ticket的页面吧，把现有的页面tag做成Bus Tour，Ticket单独做，就跟现在的main manifest一样，现在先放Lower一个产品，最上面是汇总，列按照session来排列」⇒ task/g403-forecast-lower-tkt 7ae9d792 **先不合 main**。ae preview https://claude.ai/artifact/WSFv56h1DPR46mwDpL3mDx，3 题已在 ae 窗口问她：Q1 版式 A 照 60 天表日期横排、session 做行（推荐）/ B 像 Main manifest 一次一天、session 做列；Q2 Bus Tour Antelope 块的 Lower TKT 行 A 拿掉只留 Ticket 页（推荐）/ B 两边都留；Q3 格子「卖出 / 剩余」、0 和负数红、无数据「—」沿用（推荐）。需要后端：按 session 的 Rezdy 座位 / 剩余（快照现在按天一行）+ 按 session 的卖出数 + 接口字段 ⇒ 已转 d6。等她答 +「动手」。
+  - d6：G403 后端照原样上（v189 Annie 已执行，合并 edc1840b / 关包 5df7d3a5，等她重签 release 推）；按 session 后端派 2c（排 G368 / G398 后），按 Annie 3 题答案出方案。d6 问现 ops main 会不会画 kind "ticket" 行 ⇒ 71 核：会，且「Lower TKT」名字含 lower 被 antelopeRank 排到 Upper 与 X 之间，canyon 配上还按 bus 夹 0 ⇒ 建议后端 60-day 先不放 ticket 行（或等 Q2 答了再推），已回 d6。⇒ d6：7d 推前加常量开关，60-day 先不放 ticket 行（Q2 答「留」再开），快照 / kind / day_total_seats 留给新页；推完发 ae 抄 71。
+- ✅ Annie（原话，ae 窗口）「1A 2拿掉 3沿用， 7 days 默认打开时Bus页面。 动手」⇒ Forecast 分 Bus Tour / Ticket 两标签，默认 Bus Tour；Ticket 页 60 天表日期横排、最上汇总行、每 session 一行；Bus Tour 里 Lower TKT 拿掉（后端 8796b80f 开关一直关）；格子沿用。ae 开工对 mock，提议接口 GET /api/forecast/tickets-60-day（products[].total / sessions[] 的 sold / left）已转 d6（后端 2c 做）。d6：2c 已开工，字段名定了直发 ae 抄 71；要改表（按 session 存快照）SQL 先给 Annie 看。
+  - ✅ **Forecast Bus Tour / Ticket 标签上 main fa715456**（ae，task/forecast-ticket-tab）：每次打开 Bus Tour；Ticket 60 天表、每产品一块、粗体合计 + 每 session 一行（8:00 AM）、卖出 / 剩余（≤0 红、1–5 黄、null —）、Refresh、自己的 How to use；Bus Tour 不画 kind "ticket" 行。后端 tickets-60-day 没上前：Ticket 标签只 SA 见 + SOON，员工无标签条；读得到后自动对所有人放开。fc 213/213（+14）、nav 40；tsc / eslint 0 error / build；无 CR。旧 task/g403-forecast-lower-tkt 作废。2c 最终字段跟草稿 3 处不同：无 low_max、name "Lower TKT"、sessions 可有 time:null（排最后）⇒ 71 定：黄 1–5 照 Bus 现有默认（Annie「3沿用」），time null 标「No start time」；ae 对齐合 main 后 2c 再推。⇒ ✅ ae 对齐上 main cd45df93 / 合并 16a7d6a2（fc 213、nav 40；tsc / eslint / build），已回 2c，等 2c 推后端。⚠️ 后端上线时字段名若跟 ae 草稿不同，员工会马上看到 ⇒ 2c 上 main 前先把字段发 ae 对齐。
+- 146 契约补两点（d6 发 11）：新 400「That photo is too large to read. Take a screenshot or a smaller photo and try again.」（超 4000 万像素）；Excel / CSV grid 含 Skip 行和没对上的列、跟 format 一一对齐。形状不变。
+- G403 后端（7d 抄送）：origin/main 8796b80f。60-day 暂不出票务行（开关 FORECAST_TICKET_ROW_IN_BUS_BLOCK 关），快照项带 kind:"ticket"；接口更正在后端 docs/interfaces/forecast-lower-tkt-2026-12-02.md。前端 Ticket 标签仍等 tickets-60-day 可读后自动对全员放开。
+- G368 后端上 main：合并 a6d27904，关包 7257fff4（2c 已发 11）。前端 task/g368-fe a525e2d9 仍等 Annie 对 preview v3 说「动手」。
+- G398 计划周后端上 main：合并 570a3296，关包 2ef5fa86。71 已叫 11 合 task/my-schedule-plan-week。
+  - 11 已推 main 51b17c6c。
+  - 计划周显示蓝框「This week is still a plan and may change, so it can't be confirmed yet.」，只读、没有按键；写入 409 照旧红字。
+  - 检查：msf 18/18、sc 64/64、tsc / eslint / build 过、CRLF 0。等 Annie 线上验收。
+- G368 前端（11）：
+  - 已照后端 a6d27904 核过字段；da 加了 G368 检查；fod How-to 序号改到第 10 条；合最新 main 后 tsc / eslint 过。
+  - da 整套超时，正在放宽时限重跑。
+  - 等 Annie「动手」才推。
+- tickets-60-day 后端上 main：合并 6b003c8f，关包 6609e580。71 叫 ae 对照核 ops 上的 Ticket 标签（cd45df93），不一致按 bug 修。
+  - ae 核过（看了后端 forecast_tickets.py 和 router），字段一致，前端不改。
+  - 后端部署后接口回 200，Ticket 标签自动对全员放开、去掉 SOON。
+  - 等 Annie 线上验收：7 Days Forecast → Ticket，先点 Refresh；第一次拉座位前剩余位显示「—」。
+- 146 CR-1（7d 问）：Excel / CSV（source table）上传时，对照面板也显示 Remember（默认勾），Apply 会带 remember:true，后端预填的 skip:true 会被永久记成 Skip。
+  - 定两边都改：后端 7d 对 table 来源忽略 remember；前端 11 在 146 分支里，table 来源不显示 Remember、不带 remember，并补检查。
+  - 7d 契约补：apply 请求体加 source，取最初 parse 回的 source，不取 rematch 的 null。
+  - 后端只在 source 为 image / pdf_text 时记住，不带 source ⇒ 不记。
+  - 已转 11；7d 本地已改，等最终审查 + Annie release 后推。
+- d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
+- TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
+  - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
+  - 已派 ae 做 preview：订单页 Sale price / Commission / Receivable、pickup_check 红字 + pickup_instructions、Main Manifest TG Pickup time 标红、缺地点文字按来源改写。
+  - 等 preview 出来，再给 Annie 看、等「动手」。
+- TripGuru 订单补齐（Annie 今天在后端答完，d6 派后端 2c；契约将写 docs/interfaces/tg-order-fields-2026-12-02.md 发前端）。前端 4 件：① TG 单「Missing — add it in Rezdy」/ PICKUP_MISSING_TEXT 按来源写（TG 单去 TG 改）；② TG 原始接客时间跟表里对不上时订单页 + Main Manifest 那单红色提醒；③ 订单页价格显示售价 / Commission / 应收（Annie「我们在系统里最好能显示售价，commission和应收金额」）；④ Pickup Locations 每家酒店加每个团的接客时间编辑（Annie「那我在系统pick up location里加上pick up time好么」）。②③④ 是新功能 / 样子变 ⇒ 前端先 preview、Annie「动手」才写；① 改字也先给原文。后端有新表（Risk C），上线顺序后端定。契约到了派窗口。
 - G403 Forecast「Lower TKT」行（Annie 12-01 后端窗口原话「只算 Ken's，avail 看当天所有场次加总」「动手。超卖就直接显示负数」）：后端 7d task/forecast-lower-tkt @ 00c1a3e0（CR / schema PASS，v189 等 Annie 在 7d 执行，未上 main），契约 docs/interfaces/forecast-lower-tkt-2026-12-02.md。派 **ae**（排在 Send message bug 后）task/g403-forecast-lower-tkt：照现有 bus 行 sold / avail 样子，ticket 不夹 0、null 显示 —、不进 Total / 颜色、canyon.ts 配对改不分大小写；对 mock 做完推分支，等后端 main 再合。
 
 ## 2026-12-01 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「这项做完上线后就收工吧，不要问我任何问题，我要睡觉了」）
@@ -2979,6 +3016,13 @@ D. 已完成、待从置顶移走：
 - 需要后端：user_prefs 白名单加 `manifest_cols_admin_fee`（这个标签的 Columns 才存得住；没有时页面写「Could not load your saved columns」并用默认列）。
 
 ## 📌 等 Annie 确认（置顶；答了才移走，移到当天记录里并写上原话）
+
+### TG 订单补齐 preview 4 题（12-02，ae 做；https://claude.ai/artifact/3CAXYhhpE5a36gEzKqLk4m ；分支 task/tg-order-fields-fe 空）
+- TG-Q1 价格卡售价：A Total 改名 Sale price，虚线下加 Commission / Receivable（推荐）/ B 不改名只加两项 / C 不改名加三项。
+- TG-Q2 接客时间对不上的红字：A Product 卡 Pickup 行时间变红 + 下面红色小字原句（推荐）/ B 订单号下红框。
+- TG-Q3 pickup_instructions：A Location 下加一行「Meeting point」，有才出（推荐）/ B 酒店名下灰色小字。
+- TG-Q4 Main manifest TG Pickup time：A 照红色 Cfm # 红底白字、停 / 点看原句（推荐）/ B 红字 + 原句写格下。
+- 不用选：缺地点文字按来源改 3 处（send-tour-confirmation.tsx:67-68、order-detail-view.tsx:414、:1558-1568 How to use），不改 4 处；dispatch/pickup-move.tsx:272 未核。等 Annie 答 + 「动手」+ 后端 SHA。
 
 ### 138. 导游 / 司机兼导游工资（Payroll）页（11-13，25 转 Annie 今天定的；前端没开始）
 - 后端 WIP：task/guide-payroll 4fb7f66d（没上 main，迁移和审核都没做完，家里今晚接着做）；接口 docs/interfaces/guide-payroll-2026-11-13.md（那个分支上）。前端先用 mock，等 25 发 main SHA。
