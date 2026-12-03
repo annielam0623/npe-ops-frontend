@@ -44,6 +44,7 @@
   - 后端 ① 原文（bb task/tg-pack-full sales_report.html:90，还没推）："An agent that sells through both Rezdy and TripGuru (for example Wannar) shows as one row under its Rezdy name." 已叫 2f 照这句一字不差地换。 ⇒ 2f **462fae7f**（对过后端 tg-pack-full 一字不差；sales 83、nav 40，tsc / eslint / build 过），等后端 SHA。
 - G408 前端（61）**task/g408-bug-trello @ b01d9885**（未合）：/bug-reports 换成 Trello 页（v5 + de 契约）；/bug-reports/history = 原来的 ClickUp 页改成只读；task-comments 加 readOnly（Task Board 不变）。bugt 56、bugs 19、bugs401 1、tb 28、nav 40，tsc / eslint / build 过。等后端 SHA。
   - 📌 问 Annie：lib/page-switch.ts:81-83 的 SWITCHED 特意不含 /bug-reports（10-11「主业务上线以后再做」），staff 从侧栏点 Bug Reports 还是进旧 confirm 页（ClickUp，还会往 ClickUp 建单）⇒ 推荐上线时一起切（A），旧 confirm 页由后端停用或跳到 ops；B 先只给 SA 看新页，staff 照旧用 ClickUp。
+  - 契约加一条（SA-1）：Link 每行都要 http(s)://，不然 400 {err, bad:[...]}；返回的链接只会是 http(s)。已转 61：提交前就挡，红字照后端 err 原句，href 也只放 http(s)，加检查。后端 G408 审完，排在 G405 TG 后推 main。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
