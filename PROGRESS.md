@@ -20,6 +20,9 @@
   - 46：后端由 **0a** 做（排在 G405 TG 送审后），三个接口 + 旧 confirm 页面重新 grep 列全；原句照 05 建议的定稿；推 main 同样等 G395 跑完，SHA 发 05。已转 2f。
 - 新窗口 **npe-ops-frontend-61** [374a19] 报到 ⇒ 派 G408 样稿（列表 / 新建弹窗 / 详情和评论拆分 / History 入口，电脑 + 手机，写数据流和「已定 + 依据」），后端看 bug_reports.py / clickup.py。样稿出来转 Annie 和 46。
 - Annie 问「要我给你一个酒店的pick up time表格吗」⇒ 05 回：今天的几件都不需要。这张表能用的地方是 TG 单在同团同酒店找不到 Rezdy 单时，拿它当备用时间（现在这种单接客时间空着、进 Need a look）。用不用要她定；要用就是新功能，先出 preview，后端还要有地方存（12-02 原来的 ④「Pickup Locations 加接客时间编辑」没做）。只记录。
+- ✅ **TG 只标 Departure time 上 main 79e95eac**（2f，功能 21ec5a96；依据「TG的对齐Rezdy」+「1、2 动手」）：TG_PICKUP_KEYS 只留 pickup_time；How to use 一句改成 "A red Departure time on a TripGuru order means …"；订单页不改（后端 orders.py:1091 本来就是 Rezdy 原值）。man 649/649、orders 197/197、nav 40/40、tsc / eslint / build 过、没有 CR。📌 Annie 线上验：Main manifest › Bus，时间对不上的 TG 单只有 Departure time 红。
+- G368（2f）：已对过后端 main 字段，da 模拟句改成后端 blocked_why() 的写法（只动检查），在跑整套 da。
+- 61 两件：先 G408 样稿，再只收 CSV（task/upload-csv-only，worktree C:\Code\ops-wt-61-csv 已建）。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
