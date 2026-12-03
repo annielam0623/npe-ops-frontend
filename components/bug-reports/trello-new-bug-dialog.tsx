@@ -13,7 +13,11 @@ import {
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 
-import { TRELLO_WORKSTREAMS } from "./trello-config";
+import {
+  badLinkLines,
+  linkRuleError,
+  TRELLO_WORKSTREAMS,
+} from "./trello-config";
 
 const INPUT =
   "box-border block w-full rounded-[6px] border border-[#e2e8f0] night:border-white/10 bg-paper night:bg-white/[.04] px-2.5 py-2 text-[13px] text-[#0f172a] night:text-white/90 disabled:bg-[#f8fafc] night:disabled:bg-white/[.04]";
@@ -91,6 +95,13 @@ export function TrelloNewBugDialog({
       setError("Please describe the bug.");
       return;
     }
+    if (!createdIdRef.current) {
+      const bad = badLinkLines(links);
+      if (bad.length) {
+        setError(linkRuleError(bad));
+        return;
+      }
+    }
     setError(null);
     try {
       let id = createdIdRef.current;
@@ -137,7 +148,12 @@ export function TrelloNewBugDialog({
         onUnauthorized();
         return;
       }
-      setError(`Save failed: ${describeTrelloError(e)}. Please tell Max.`);
+      // 400（填的内容不对，例如 Link）：照后端原句，自己改了再存；其余是系统问题，请告诉 Max。
+      setError(
+        isStatus(e, 400)
+          ? describeTrelloError(e)
+          : `Save failed: ${describeTrelloError(e)}. Please tell Max.`,
+      );
     } finally {
       setBusy(null);
     }

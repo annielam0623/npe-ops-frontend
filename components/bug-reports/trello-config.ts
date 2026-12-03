@@ -98,6 +98,23 @@ export function titleFromDescription(description: string): string {
     : first;
 }
 
+/** 后端 400 的原句（契约 §3.4，SA-1 防 javascript: 链接）；前端先挡用同一句。 */
+export const LINK_RULE_MESSAGE =
+  "Each Link line must be a web address starting with http:// or https://";
+
+/** Link 框里不合格的行（非空、不是 http:// 或 https:// 开头）。 */
+export function badLinkLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !/^https?:\/\/\S/i.test(l));
+}
+
+/** 红字：原句 + 不合格的那几行。 */
+export function linkRuleError(bad: string[]): string {
+  return `${LINK_RULE_MESSAGE}. Not valid: ${bad.join(", ")}`;
+}
+
 export const formatCreated = (iso: string) => {
   const t = Date.parse(iso);
   return Number.isNaN(t)

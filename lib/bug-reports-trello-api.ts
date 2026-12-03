@@ -157,6 +157,7 @@ export function describeTrelloError(error: unknown): string {
   if (error instanceof ApiError) {
     const body = error.body as {
       err?: string;
+      bad?: string[];
       missing?: string[];
       upstream_status?: number;
       upstream_err?: string;
@@ -168,6 +169,8 @@ export function describeTrelloError(error: unknown): string {
         ? `Trello returned ${body.upstream_status ?? error.status}: ${body.upstream_err}`
         : `Trello returned ${body.upstream_status}`;
     }
+    if (body?.err && body.bad?.length)
+      return `${body.err}. Not valid: ${body.bad.join(", ")}`;
     if (body?.err) return body.err;
   }
   return describeError(error);

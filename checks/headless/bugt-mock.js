@@ -1,7 +1,7 @@
 // 模拟后端：G408 Bug Reports（Trello「Daily Task」看板），照后端契约 docs/interfaces/g408-trello-bugs-2026-12-03.md。
 // 控制：POST /__ctl {fail401, unconfigured, failList, failUpload, failComment, meDelay}；GET /__log。
 const http = require("http");
-const ctl = { fail401: false, unconfigured: false, failList: false, failUpload: false, failComment: false, meDelay: 0 };
+const ctl = { fail401: false, unconfigured: false, failList: false, failUpload: false, failComment: false, meDelay: 0, rejectLink: "" };
 const log = [];
 const DAY = 86_400_000;
 const now = Date.now();
@@ -68,6 +68,8 @@ http.createServer(async (req, res) => {
     const body = JSON.parse(utf8(await raw(req)));
     entry.body = body;
     if (!String(body.description || "").trim()) return send(res, 400, { err: "Please describe the bug." });
+    const bad = String(body.links || "").split("\n").map((l) => l.trim()).filter((l) => l && (!/^https?:\/\//i.test(l) || l === ctl.rejectLink));
+    if (bad.length) return send(res, 400, { err: "Each Link line must be a web address starting with http:// or https://", bad });
     if (body.description === "BAD") return send(res, 502, { err: "Trello upstream error", where: "create card", upstream_status: 401, upstream_err: "invalid token" });
     const first = body.description.split("\n").find((l) => l.trim()).trim().slice(0, 80);
     const c = card({ id: ID(next++), title: first, status: "to_do", urgent: !!body.urgent, workstreams: body.workstream ? [body.workstream] : [], reported_by: "ZZ Tester", created_at: iso(Date.now()), description: body.description, expected: body.expected || "", links: String(body.links || "").split("\n").map((l) => l.trim()).filter(Boolean) });

@@ -253,6 +253,17 @@ async function run() {
   const tas = `[...${dialog}.querySelectorAll('textarea')]`;
   await evaluate(`$setValue(${tas}[0], 'ZZ Test new bug line one\\nmore detail');`);
   await evaluate(`$setValue(${tas}[1], 'ZZ should be right');`);
+  await evaluate(`$setValue(${tas}[2], 'https://a.test/1\\njavascript:alert(1)\\nwww.x.com');`);
+  before = (await mockLog()).length;
+  await evaluate(`$btn('Save', ${dialog}).click();`);
+  await sleep(150);
+  check("Link 不是 http(s) 开头：存之前就挡，红字照后端原句列出那几行，不发请求", (await evaluate(`return ${dialog}.querySelector('[role=alert]').textContent;`)) === "Each Link line must be a web address starting with http:// or https://. Not valid: javascript:alert(1), www.x.com" && (await since(before, (e) => e.method === "POST")).length === 0);
+  await ctl({ rejectLink: "https://a.test/blocked" });
+  await evaluate(`$setValue(${tas}[2], 'https://a.test/blocked');`);
+  await evaluate(`$btn('Save', ${dialog}).click();`);
+  await waitFor(`(${dialog}.querySelector('[role=alert]')?.textContent || '').includes('Not valid')`);
+  check("后端回 400：显示原句和 bad 里的行（不写 Please tell Max）", (await evaluate(`return ${dialog}.querySelector('[role=alert]').textContent;`)) === "Each Link line must be a web address starting with http:// or https://. Not valid: https://a.test/blocked");
+  await ctl({ rejectLink: "" });
   await evaluate(`$setValue(${tas}[2], 'https://a.test/1\\nhttps://a.test/2');`);
   await evaluate(`await $sel(${dialog}.querySelector('[aria-label=Workstream]'), 'Transport');`);
   await evaluate(`${dialog}.querySelector('input[aria-label=Urgent]').click();`);
