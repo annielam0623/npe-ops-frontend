@@ -2662,10 +2662,12 @@ function CfmMismatchCell({ row }: { row: ManifestRow }) {
 
 /**
  * tg-order-fields（Annie 2026-12-02 Q4 A「动手」）：TripGuru 行的接客时间对不上 / 有冲突 ⇒ 时间格照红色 Cfm # 的样子：
- * 红底白字，停鼠标看后端原句，手机上点一下在格子下面展开。Pickup time（客人接客时间）和 Departure time（后端比的就是这个）都标。
+ * 红底白字，停鼠标看后端原句，手机上点一下在格子下面展开。
+ * 只标 Departure time（pickup_time = Rezdy 原值，Annie 2026-12-03「TG的对齐Rezdy」）：后端 tg_pickup.py 拿 TG 原值跟借来的
+ * Rezdy 原值比、不减 15，原句里的「ours」就是这一格的数；Pickup time（guest_pickup_time，减 15）照 Rezdy 单一样正常显示。
  * 原句是后端给的纯文本，照原样显示。
  */
-const TG_PICKUP_KEYS = new Set(["guest_pickup_time", "pickup_time"]);
+const TG_PICKUP_KEYS = new Set(["pickup_time"]);
 
 function TgPickupCheckCell({
   check,
@@ -3123,10 +3125,10 @@ function ManifestsHowToUse() {
         </>,
         // tg-order-fields Q4 A（Annie 2026-12-02「动手」）。
         <>
-          A red Pickup time on a TripGuru order means TripGuru&apos;s pickup
-          time doesn&apos;t match ours, or our Rezdy orders for that tour and
-          hotel have different times. Hover over it (tap on a phone) to see
-          why, then check it in TripGuru.
+          A red Departure time on a TripGuru order means TripGuru&apos;s
+          pickup time doesn&apos;t match ours, or our Rezdy orders for that
+          tour and hotel have different times. Hover over it (tap on a phone)
+          to see why, then check it in TripGuru.
         </>,
       ]}
     />

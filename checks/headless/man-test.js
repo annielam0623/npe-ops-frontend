@@ -1374,7 +1374,16 @@ async function run() {
     await evaluate(`${cell}.click();`);
     check("TG 红时间：点一下（手机）在格子下面展开同一句，再点收起", (await waitFor(`$box('CHD1001').closest('tr').querySelector('[data-tg-pickup-check-tip]')?.textContent === ${JSON.stringify(TIP)}`)) && (await evaluate(`${cell}.click(); return 1;`)) && (await waitFor("!$box('CHD1001').closest('tr').querySelector('[data-tg-pickup-check-tip]')")));
     check("TG 红时间：没有 tg_pickup_check 的行（CHD1002）照旧没有红格", await evaluate("return !$box('CHD1002').closest('tr').querySelector('[data-tg-pickup-check]') && $box('CHD1002').closest('tr').textContent.includes('7:15 AM');"));
-    check("TG 红时间：How to use 加了一句", await evaluate("return document.body.textContent.includes('A red Pickup time on a TripGuru order means');"));
+    check("TG 红时间：How to use 写 Departure time", await evaluate("return document.body.textContent.includes('A red Departure time on a TripGuru order means') && !document.body.textContent.includes('A red Pickup time on a TripGuru order');"));
+    // TG 对齐 Rezdy（Annie 2026-12-03「TG的对齐Rezdy」）：Pickup time（guest_pickup_time，减 15）和 Departure time（pickup_time）两列都开着时，只红 Departure time
+    // minus15 从上面（减 15 上线后）起一直开着；列设置先记下，查完放回去
+    const savedCols = (await (await fetch(`${MOCK}/api/user-prefs/manifest_cols_bus`)).json()).value;
+    await fetch(`${MOCK}/api/user-prefs/manifest_cols_bus`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: JSON.stringify({ shared: ["order_number", "guest_name", "pax", "guest_pickup_time", "pickup_time", "pickup_location"], pages: {} }) }) });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+    await waitFor("$box('CHD1001')?.closest('tr').textContent.includes('6:45 AM')");
+    const two = await evaluate("const tr = $box('CHD1001').closest('tr'); const reds = [...tr.querySelectorAll('[data-tg-pickup-check]')]; return { reds: reds.map((c) => c.textContent), guest: tr.textContent.includes('6:45 AM'), heads: $heads() };");
+    check("TG 对齐 Rezdy：两列都开时只有 Departure time（7:00 AM，同原句 ours）红，Pickup time 6:45 AM 照常显示不红", two.reds.length === 1 && two.reds[0] === "7:00 AM" && two.guest, JSON.stringify(two));
+    await fetch(`${MOCK}/api/user-prefs/manifest_cols_bus`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: savedCols }) });
     await ctl({ tgCheck: null });
   }
 
