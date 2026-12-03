@@ -39,8 +39,9 @@ const DEFAULT_LOW_MAX = 5;
 // 「卖出 / 剩余」两个数，比 Bus Tour 的数字格宽一点。
 const TICKET_DAY_COL_WIDTH = Math.max(DAY_COL_WIDTH, 84);
 
-/** "08:00" / "13:30" → "8:00 AM" / "1:30 PM"；读不懂原样返回。 */
-export function formatSessionTime(hhmm: string): string {
+/** "08:00" / "13:30" → "8:00 AM" / "1:30 PM"；null（订单没有开始时间）→ "No start time"；读不懂原样返回。 */
+export function formatSessionTime(hhmm: string | null): string {
+  if (hhmm === null) return "No start time";
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
   if (!m) return hhmm;
   const h = Number(m[1]);
@@ -326,31 +327,34 @@ function ProductBlock({
           </td>
         ))}
       </tr>
-      {sessions.map((s) => (
-        <tr
-          key={s.time}
-          data-ticket-product={code}
-          data-kind="session"
-          data-session={s.time}
-        >
-          <td
-            className="sticky left-0 z-10 border-t border-white/10 py-1 pr-2 pl-3 leading-tight text-white sm:pl-6 sm:text-[15px] sm:font-semibold"
-            style={{ backgroundColor: SUB_ROW_BG }}
+      {[...sessions]
+        // 后端已按时间排；没开始时间的那行保证在最后（2c 契约）。
+        .sort((a, b) => Number(a.time === null) - Number(b.time === null))
+        .map((s) => (
+          <tr
+            key={s.time ?? "none"}
+            data-ticket-product={code}
+            data-kind="session"
+            data-session={s.time ?? "none"}
           >
-            {formatSessionTime(s.time)}
-          </td>
-          {days.map((day, i) => (
             <td
-              key={day}
-              data-day={day}
-              className={`border-t border-white/10 py-1 text-center text-white tabular-nums ${colLine(day === today)}`}
+              className="sticky left-0 z-10 border-t border-white/10 py-1 pr-2 pl-3 leading-tight text-white sm:pl-6 sm:text-[15px] sm:font-semibold"
               style={{ backgroundColor: SUB_ROW_BG }}
             >
-              <TicketCell line={s} index={i} lowMax={lowMax} />
+              {formatSessionTime(s.time)}
             </td>
-          ))}
-        </tr>
-      ))}
+            {days.map((day, i) => (
+              <td
+                key={day}
+                data-day={day}
+                className={`border-t border-white/10 py-1 text-center text-white tabular-nums ${colLine(day === today)}`}
+                style={{ backgroundColor: SUB_ROW_BG }}
+              >
+                <TicketCell line={s} index={i} lowMax={lowMax} />
+              </td>
+            ))}
+          </tr>
+        ))}
     </>
   );
 }
@@ -368,7 +372,8 @@ function TicketHowToUse() {
         </li>
         <li>
           The bold first row is the whole day (all sessions together); each row
-          underneath is one session by start time.
+          underneath is one session by start time. Orders with no start time are
+          in the last row, <b>No start time</b>.
         </li>
         <li>
           Each cell is <b>sold / seats left</b>. Sold counts confirmed ticket

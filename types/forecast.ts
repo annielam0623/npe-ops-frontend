@@ -389,8 +389,8 @@ export interface TicketForecastLine {
 }
 
 export interface TicketForecastSession extends TicketForecastLine {
-  /** 洛杉矶本地 24 小时 "HH:MM"。 */
-  time: string;
+  /** 洛杉矶本地 24 小时 "HH:MM"；null = 订单没有开始时间（排最后，显示 No start time，left 全 null）。 */
+  time: string | null;
 }
 
 export interface TicketForecastProduct {
@@ -398,7 +398,7 @@ export interface TicketForecastProduct {
   name: string;
   /** 当天全部场次合计（最上面的粗体汇总行）。 */
   total: TicketForecastLine;
-  /** 按时间排。 */
+  /** 按时间排，time null 的那行在最后。 */
   sessions: TicketForecastSession[];
 }
 
@@ -407,7 +407,10 @@ export interface TicketForecast {
   days: string[];
   as_of: string | null;
   never_synced: boolean;
-  /** 剩余 1..low_max 黄色；没给按 5（同 canyon-availability）。 */
+  /**
+   * 剩余 1..low_max 黄色。后端（2c 12-02 定稿）不给这个字段 ⇒ 前端按 Bus Tour 现有阈值 5（71 定：「3沿用」= 照 Bus 格子规则，黄色照留）；
+   * 后端将来给了才覆盖。
+   */
   low_max?: number;
   products: TicketForecastProduct[];
 }

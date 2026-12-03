@@ -189,28 +189,28 @@ async function run() {
     await evaluate(`${tab("ticket")}.click(); return true;`);
     await waitFor("document.querySelector('[data-ticket-grid]')");
     check(
-      "Ticket：Lower 一块，粗体汇总行在上，下面三场按时间（8:00 AM / 10:30 AM / 1:00 PM）",
-      await evaluate(`const rows = [...document.querySelectorAll('tr[data-ticket-product="P0JEQM"]')]; return rows.length === 4 && rows[0].dataset.kind === 'total' && rows[0].querySelector('td').textContent === "Lower Antelope (Ken's)" && rows.slice(1).map(r => r.querySelector('td').textContent).join('|') === '8:00 AM|10:30 AM|1:00 PM';`),
+      "Ticket：Lower TKT 一块，粗体汇总行在上，下面三场按时间，没开始时间的排最后（No start time）",
+      await evaluate(`const rows = [...document.querySelectorAll('tr[data-ticket-product="P0JEQM"]')]; return rows.length === 5 && rows[0].dataset.kind === 'total' && rows[0].querySelector('td').textContent === "Lower TKT" && rows.slice(1).map(r => r.querySelector('td').textContent).join('|') === '8:00 AM|10:30 AM|1:00 PM|No start time';`),
     );
     check(
       "Ticket：日期横排 60 天，今天那列标 Today",
       await evaluate(`const ths = [...document.querySelectorAll('[data-ticket-grid] th[data-day]')]; return ths.length === 60 && document.querySelector('[data-ticket-grid] th[data-day="${TODAY}"]').textContent.includes('Today');`),
     );
     check(
-      "Ticket：今天 汇总 48 / 12（浅蓝），10:30 AM 20 / 0（红）",
-      (await ttext("total", TODAY)) === "48 / 12" && (await tstate("total", TODAY)) === "normal" && (await ttext("session", TODAY, "10:30")) === "20 / 0" && (await tstate("session", TODAY, "10:30")) === "full",
+      "Ticket：今天 汇总 50 / 12（含没时间的 2 位，浅蓝），10:30 AM 20 / 0（红）；No start time 行 2 / —",
+      (await ttext("session", TODAY, "none")) === "2 / —" && (await ttext("total", TODAY)) === "50 / 12" && (await tstate("total", TODAY)) === "normal" && (await ttext("session", TODAY, "10:30")) === "20 / 0" && (await tstate("session", TODAY, "10:30")) === "full",
       `${await ttext("total", TODAY)} ${await ttext("session", TODAY, "10:30")}`,
     );
     check(
-      "Ticket：超卖显示负数、红色（汇总 61 / -3，8:00 AM 20 / -1）",
-      (await ttext("total", DAYS[2])) === "61 / -3" && (await tstate("total", DAYS[2])) === "full" && (await ttext("session", DAYS[2], "08:00")) === "20 / -1" && (await tstate("session", DAYS[2], "08:00")) === "full",
+      "Ticket：超卖显示负数、红色（汇总 63 / -3，8:00 AM 20 / -1）",
+      (await ttext("total", DAYS[2])) === "63 / -3" && (await tstate("total", DAYS[2])) === "full" && (await ttext("session", DAYS[2], "08:00")) === "20 / -1" && (await tstate("session", DAYS[2], "08:00")) === "full",
     );
     check(
       "Ticket：Rezdy 没数据 ⇒「—」，带鼠标提示",
-      (await ttext("total", DAYS[3])) === "18 / —" && (await evaluate(`return ${tcell("session", DAYS[3], "13:00")}.querySelector('[data-avail]').title === 'No seat data from Rezdy for that day';`)),
+      (await ttext("total", DAYS[3])) === "20 / —" && (await evaluate(`return ${tcell("session", DAYS[3], "13:00")}.querySelector('[data-avail]').title === 'No seat data from Rezdy for that day';`)),
       await ttext("total", DAYS[3]),
     );
-    check("Ticket：剩 1–5 黄色（1:00 PM 剩 3）", (await ttext("session", DAYS[4], "13:00")) === "17 / 3" && (await tstate("session", DAYS[4], "13:00")) === "low");
+    check("Ticket：后端不给 low_max 也照 Bus 阈值，剩 1–5 黄色（1:00 PM 剩 3）", (await ttext("session", DAYS[4], "13:00")) === "17 / 3" && (await tstate("session", DAYS[4], "13:00")) === "low");
     check(
       "Ticket：没有 Bus Tour 的选项（车型颜色、Hide rows），有自己的 How to use，页头说明换成门票",
       await evaluate(`return ![...document.querySelectorAll('label')].some(l => l.textContent.includes('Hide rows')) && [...document.querySelectorAll('details summary')].some(s => s.textContent.includes('How to use — Ticket')) && document.querySelector('header p').textContent.includes('One block per ticket product');`),

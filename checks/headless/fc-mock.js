@@ -482,22 +482,25 @@ function ticketPayload() {
     : i === 4 ? [[10, 10], [10, 10], [17, 3]]
     : [[10, 10], [10, 10], [10, 10]];
   const times = ["08:00", "10:30", "13:00"];
-  const sessions = times.map((time, k) => ({
+  const timed = times.map((time, k) => ({
     time,
     sold: DAYS.map((_, i) => plan(i)[k][0]),
     left: DAYS.map((_, i) => plan(i)[k][1]),
   }));
+  // 订单没有开始时间的那行（2c 契约）：故意放在最前面，页面要把它排到最后；每天卖 2、left 全 null，算进汇总的 sold。
+  const noTime = { time: null, sold: DAYS.map(() => 2), left: DAYS.map(() => null) };
+  const sessions = [noTime, ...timed];
   return {
     today: TODAY,
     days: DAYS,
     as_of: ticketState.refreshed ? "2026-10-09T18:30:00+00:00" : "2026-10-09T12:00:03+00:00",
     never_synced: false,
-    low_max: 5,
+    // 后端定稿不给 low_max（前端按 5）。
     products: ctl.tickets === "empty" ? [] : [{
       product_code: "P0JEQM",
-      name: "Lower Antelope (Ken's)",
+      name: "Lower TKT",
       total: {
-        sold: DAYS.map((_, i) => plan(i).reduce((a, x) => a + x[0], 0)),
+        sold: DAYS.map((_, i) => plan(i).reduce((a, x) => a + x[0], 0) + 2),
         left: DAYS.map((_, i) => (plan(i).some((x) => x[1] === null) ? null : plan(i).reduce((a, x) => a + x[1], 0))),
       },
       sessions,
