@@ -54,6 +54,9 @@
   - 11 已改，推到分支 4e6112aa：table 不出 Remember、不带 format / remember；apply 一律带 source。
   - 检查：fo-settings 181/181、nav 40/40、tsc / eslint / build 过、CRLF 0。
   - 等 7d 后端 SHA + 71 go。
+  - 7d：146 后端上 main 51504ebe（含 CR-1 兜底）。71 已对 11 说 go。How to use 那句等 Annie 定了另改。
+  - 11 推 main 8969699e：契约核过；fo-settings 181/181、nav 40/40、tsc / eslint / build 过、CRLF 0。
+  - 等 Annie 线上验收：后端 d6 请人在线上传一张 HEIC、一张 JPG 试读，只读不点 Apply 就不写库。
 - G368 前端 task/g368-fe 22537660：da 的 G368 段 11/11、fod 67/67。等 Annie「动手」后，整套 da 单独跑一遍再推。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
