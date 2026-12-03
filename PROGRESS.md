@@ -36,6 +36,15 @@
   - Annie（原话）「在trello assign了负责人之后这里可以体现出来么，提交人就直接用staff在ops的名字就好了」⇒ Reported by 固定用 ops 登录名、不能改；负责人从 Trello 卡片成员实时读，ops 列表 / 详情显示的是 Trello 上的名字。派 61 出 v4。
   - Annie（原话）「第三天就可以标红了」⇒ 05 的读法：没进「完成」的卡，按 LA 日期提交当天算第 1 天，第 3 天起标红，卡上写「Open N days」；从 Trello 卡的创建时间算，History 不标红。已转 61，放进 v4，请她纠正。
   - 📌 G408 样稿 **v5**（同一个链接）：v4 = Reported by 用 ops 名字、不能改，Assignee 从 Trello 卡片成员读；v5 = 第三天标红（左边红边 + 「Open N days」变红，数字卡加「Open 3+ days」；现在是 days > 7 才红（bug-card.tsx），改成第 3 天）。Q1 / Q2 同 v3，等 Annie 答 +「动手」。
+  - ✅ Annie（原话）「Q1 A，Q2 A，动手」⇒ G408 照 v5 做：后端自动建 7 个标签；ClickUp 旧单不搬，History 加一句。已请 46 派后端出契约（v5 要点全发过去了）；61 开工 task/g408-bug-trello，先对 mock，契约到了再对字段。
+  - G408 后端契约（后端 de [fc21b5]）：后端 origin task/g408-trello-bugs @ bbd97710 docs/interfaces/g408-trello-bugs-2026-12-03.md。/api/bug-reports/cards…（bugs.use）：列表、meta、单张、新建、评论、附件上传、附件下载代理；状态按列的位置定（第一列 to_do / 最后一列 done / 中间 in_progress）；卡带 created_at（UTC，前端换成 LA 算标红）；新建只传 {description, expected, links, workstream, urgent}；评论「名字: 」前缀由服务端加；附件要走下载代理；History 沿用 ClickUp 三个 GET；缺 TRELLO_* 回 503。已转 61。后端实现还在写。
+- Sales Report How to use 补两句（46 转，Annie 今天定）：① Wannar、Go City、Jolly K 这类 Rezdy + TripGuru 两边都卖的代理商，按 agent 看时合成一行，用 Rezdy 名字；② TG 单没写 agent 的单独一行「Not recorded (TripGuru)」，不算 Direct；Rezdy 单没写的照旧算 Direct。派 2f：task/sales-howto-tg-agent，英文照后端旧页一字不差，等后端 v192 / v193 推完的 SHA 再合 main。
+- G408：61 照契约对好字段；评论和附件不配对（先传到卡片再发评论，只有文件时写「📎 Uploaded N file(s)」），de 同意、契约已改。后端写完（pytest 5203 passed），在审查。
+- Sales Report How to use（2f）**task/sales-howto-tg-agent @ bd16cd6d**（未合）：② 照后端本地 9b3758e5 sales_report.html:90 原句（还没推到 origin）；① 后端没有原文，2f 写稿 "An agent that sells on both Rezdy and TripGuru (Wannar, Go City, Jolly K) shows as one row, under its Rezdy name (for example WANNAR TRAVEL INC.)." 已问 46 要原文。sales 83/83、nav 40，tsc / eslint / build 过。等后端原文 + v192 / v193 的 SHA。worktree C:\Code\ops-wt-2f-sales。
+  - 后端 ① 原文（bb task/tg-pack-full sales_report.html:90，还没推）："An agent that sells through both Rezdy and TripGuru (for example Wannar) shows as one row under its Rezdy name." 已叫 2f 照这句一字不差地换。 ⇒ 2f **462fae7f**（对过后端 tg-pack-full 一字不差；sales 83、nav 40，tsc / eslint / build 过），等后端 SHA。
+- G408 前端（61）**task/g408-bug-trello @ b01d9885**（未合）：/bug-reports 换成 Trello 页（v5 + de 契约）；/bug-reports/history = 原来的 ClickUp 页改成只读；task-comments 加 readOnly（Task Board 不变）。bugt 56、bugs 19、bugs401 1、tb 28、nav 40，tsc / eslint / build 过。等后端 SHA。
+  - 📌 问 Annie：lib/page-switch.ts:81-83 的 SWITCHED 特意不含 /bug-reports（10-11「主业务上线以后再做」），staff 从侧栏点 Bug Reports 还是进旧 confirm 页（ClickUp，还会往 ClickUp 建单）⇒ 推荐上线时一起切（A），旧 confirm 页由后端停用或跳到 ops；B 先只给 SA 看新页，staff 照旧用 ClickUp。
+  - 契约加一条（SA-1）：Link 每行都要 http(s)://，不然 400 {err, bad:[...]}；返回的链接只会是 http(s)。已转 61：提交前就挡，红字照后端 err 原句，href 也只放 http(s)，加检查。后端 G408 审完，排在 G405 TG 后推 main。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
