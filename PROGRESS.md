@@ -51,6 +51,10 @@
   - 7d 契约补：apply 请求体加 source，取最初 parse 回的 source，不取 rematch 的 null。
   - 后端只在 source 为 image / pdf_text 时记住，不带 source ⇒ 不记。
   - 已转 11；7d 本地已改，等最终审查 + Annie release 后推。
+  - 11 已改，推到分支 4e6112aa：table 不出 Remember、不带 format / remember；apply 一律带 source。
+  - 检查：fo-settings 181/181、nav 40/40、tsc / eslint / build 过、CRLF 0。
+  - 等 7d 后端 SHA + 71 go。
+- G368 前端 task/g368-fe 22537660：da 的 G368 段 11/11、fod 67/67。等 Annie「动手」后，整套 da 单独跑一遍再推。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
@@ -3022,6 +3026,9 @@ D. 已完成、待从置顶移走：
 - TG-Q2 接客时间对不上的红字：A Product 卡 Pickup 行时间变红 + 下面红色小字原句（推荐）/ B 订单号下红框。
 - TG-Q3 pickup_instructions：A Location 下加一行「Meeting point」，有才出（推荐）/ B 酒店名下灰色小字。
 - TG-Q4 Main manifest TG Pickup time：A 照红色 Cfm # 红底白字、停 / 点看原句（推荐）/ B 红字 + 原句写格下。
+- （另一件）146 Timetable How to use 那一条：Excel / CSV 已不显示 Remember，原句「tick Remember and their next file is read the same way」对表格不准。
+  - 建议改为「…match their tour and hotel names to ours (and say which way round the table is). For a photo or PDF, tick Remember and their next one is read the same way.」
+  - 等 Annie 定（11 分支 task/farm-out-photo-upload 4e6112aa，没动这句）。
 - 不用选：缺地点文字按来源改 3 处（send-tour-confirmation.tsx:67-68、order-detail-view.tsx:414、:1558-1568 How to use），不改 4 处；dispatch/pickup-move.tsx:272 未核。等 Annie 答 + 「动手」+ 后端 SHA。
 
 ### 138. 导游 / 司机兼导游工资（Payroll）页（11-13，25 转 Annie 今天定的；前端没开始）
