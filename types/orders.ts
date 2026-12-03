@@ -50,6 +50,8 @@ export interface OrderRow {
    * Mirror：另一个渠道的孪生单（Rezdy 行给 TripGuru 单号，TripGuru 行给 Rezdy 单号）；没有 = []，按单号排。
    * 后端 95（95281e41）：新后端每行都有这个键；旧后端没有 ⇒ Orders 页不出 Mirror 列。缓存 60 秒；查不到 = []。
    */
+  /** tg-pack-full：TripGuru 行配上的 Rezdy 单号；Mirror 格写「Counted on CHDxxx」。没有 / Rezdy 行 ⇒ []。 */
+  counted_as?: string[];
   mirror?: OrderMirror[];
 }
 
@@ -148,6 +150,12 @@ export interface OrderDetail {
    * 值是 null = TG 没给，或这个人没权限看（后端按 partner / money_view 已经藏好）。外来文字，按纯文本渲染。
    */
   tripguru?: TripGuruBlock | null;
+  /**
+   * tg-pack-full（后端 bb，docs/interfaces/tg-pack-full-2026-12-03.md）：TripGuru 单配上的 Rezdy 单号（通常一张）；
+   * Rezdy 单 / 没配上 ⇒ []。只有一张时 activity_log、booking_notes、staff_notes、生命周期、day_of_tour、farm_out_view、
+   * operation_reports、manifest_links 都是那张 Rezdy 单的。旧后端没有 ⇒ undefined。
+   */
+  counted_as?: string[];
   ops: {
     driver: string;
     vehicle_no: string;

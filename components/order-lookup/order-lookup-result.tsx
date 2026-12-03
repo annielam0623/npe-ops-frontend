@@ -100,6 +100,10 @@ type State =
       agentRef?: string;
       /** 搜索那一行带的 Mirror（订单详情没带时用）。 */
       mirror?: OrderMirror[];
+      /**
+       * tg-pack-full（契约第 3 条）：打开的是配上 Rezdy 单的 TripGuru 单 ⇒ 那几张 Rezdy 单的卡排在前面，TripGuru 卡在后面。
+       */
+      paired?: LookupResult[];
     };
 
 /** 置顶 75：这一行是靠 agent reference 对上的 ⇒ 号码（后端没给就用输入的）；否则 undefined。 */
@@ -167,9 +171,16 @@ export function useOrderLookup(onUnauthorized: () => void) {
     mirror?: OrderMirror[],
   ): Promise<State> {
     const result = await lookupOrder(orderNumber, signal);
-    return result
-      ? { kind: "ready", result, back, agentRef, mirror }
-      : { kind: "not-found", query: orderNumber };
+    if (!result) return { kind: "not-found", query: orderNumber };
+    const counted =
+      result.order.source === "tripguru" ? (result.order.counted_as ?? []) : [];
+    // 配上的 Rezdy 单一张张查（查不到的跳过，不挡 TripGuru 卡）。
+    const paired = (
+      await Promise.all(
+        counted.map((n) => lookupOrder(n, signal).catch(() => null)),
+      )
+    ).filter((r): r is LookupResult => r !== null);
+    return { kind: "ready", result, back, agentRef, mirror, paired };
   }
 
   function search(input: string) {
@@ -272,6 +283,15 @@ export function LookupBody({
               Found by agent reference: {state.agentRef}
             </p>
           ) : null}
+          {state.paired?.map((r) => (
+            <div
+              key={r.order.order_number}
+              data-lookup-paired={r.order.order_number}
+              className="mb-4 border-b border-white/10 pb-4"
+            >
+              <LookupResultView result={r} />
+            </div>
+          ))}
           <LookupResultView result={state.result} rowMirror={state.mirror} />
         </>
       );

@@ -38,6 +38,8 @@ import { cn } from "@/lib/utils";
 import { PageLink } from "@/components/ui/page-link";
 import { OrderStaffNotesCard } from "@/components/staff-notes/order-staff-notes-card";
 import { TripGuruDetails } from "./tripguru-details";
+import { FromOrderTag, routedFrom } from "./from-order-tag";
+import { PhoneOneLine } from "@/components/ui/phone";
 import type {
   DayOfTourLeg,
   OrderDetail,
@@ -276,6 +278,9 @@ function OrderBody({
   // G405（Annie 2026-12-03「TripGuru 样稿动手」）：后端给了 tripguru 块 ⇒ 一块整行宽的 TripGuru details，取代 Items / Internal note 卡；
   // 旧后端没有这个键 ⇒ 照旧出那两张卡。
   const tgBlock = tripguru && o.tripguru ? o.tripguru : null;
+  // tg-pack-full（Annie 2026-12-03「TripGuru 样稿动手」）：配上一张 Rezdy 单 ⇒ Activity / Chat / ★ Notes / 生命周期 / Day of tour 是那张的，标「from CHDxxx」。
+  const from = routedFrom(o);
+  const countedAs = tripguru ? (o.counted_as ?? []) : [];
   const sendDate = sendTour
     ? sendDateFor(sendTour.urlDate, o.product.tour_date)
     : null;
@@ -350,6 +355,7 @@ function OrderBody({
       </header>
       {refresh ? <RefreshResultCard state={refresh.state} /> : null}
       {hotelMissing ? <PickupMissingAlert tripguru={tripguru} /> : null}
+      {countedAs.length ? <CountedAsNotice orders={countedAs} /> : null}
       {/* 置顶 51 B：一点跳到 Main manifest 的那一单（标黄、预勾）；行尾是 Send tour confirmation（见上）。 */}
       <ManifestLinks
         order={o}
@@ -471,8 +477,9 @@ function OrderBody({
         {o.day_of_tour && !partner ? (
           <DayOfTourCard
             legs={o.day_of_tour}
-            orderNumber={o.order_number}
+            orderNumber={from ?? o.order_number}
             tourDate={o.product.tour_date}
+            from={from}
           />
         ) : null}
         {/* TripGuru 的代理商现在是空的（后端：等第一张 TEST 单看到真实数据再接），不出 Agent 卡。 */}
@@ -529,11 +536,15 @@ function OrderBody({
             notes={staffNotes}
             readOnly={bodyPerms.isPartner}
             onUnauthorized={onUnauthorized}
+            from={from}
           />
         ) : null}
         {/* 订单生命周期（Annie 2026-11-18 题 1 A：Activity 卡上面；开关 order_lifecycle，partner 不出）。 */}
-        {partner ? null : <LifecycleCard order={o} />}
-        <Card title="Activity">
+        {partner ? null : <LifecycleCard order={o} from={from} />}
+        <Card
+          title="Activity"
+          actions={from ? <FromOrderTag orderNumber={from} /> : undefined}
+        >
           {o.activity_log.length ? (
             <ul>
               {o.activity_log.map((a) => (
@@ -572,8 +583,60 @@ function OrderBody({
           <RawBlock title={`Raw ${raw} order`} value={o.order_detail} />
         </>
       )}
-      {canChat ? <OrderChatHistory order={o} guestOnly={!!staffNotes} /> : null}
+      {canChat ? (
+        <OrderChatHistory order={o} guestOnly={!!staffNotes} from={from} />
+      ) : null}
     </>
+  );
+}
+
+/**
+ * tg-pack-full（契约 docs/interfaces/tg-pack-full-2026-12-03.md 第 2 条，英文一字不差；样稿 9DBQ1Mzh6dzmYkeii9VRbs 2.2）：
+ * TripGuru 单配上 Rezdy 单 ⇒ 订单号下面黄框（全站提醒用黄框）。一张：句子 + 蓝色实心「Open CHDxxx」（同「Open in Main manifest →」，
+ * CLAUDE.md 跳到订单所在处的键用蓝色实心的例外）；几张：句子里的单号是能点的灰色单号标签，不放键，staff 自己挑。
+ */
+function CountedAsNotice({ orders }: { orders: string[] }) {
+  const one = orders.length === 1 ? orders[0] : null;
+  return (
+    <div
+      data-counted-as
+      className="mt-2 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-[#f0d080] bg-[#fff8e1] px-4 py-2.5 text-[13px] text-[#7C4A00] night:border-amber-300/30 night:bg-amber-300/10 night:text-amber-200"
+    >
+      <PhoneOneLine className="min-w-0 flex-1">
+        {one ? (
+          <span data-counted-as-text>
+            Same booking as {one}. It is handled there: Main Manifest, notes,
+            sending.
+          </span>
+        ) : (
+          <span data-counted-as-text>
+            This booking matches more than one Rezdy order:{" "}
+            {orders.map((n, i) => (
+              <span key={n}>
+                {i ? ", " : ""}
+                <PageLink
+                  href={`/orders/${encodeURIComponent(n)}`}
+                  data-counted-as-link={n}
+                  className="inline-block rounded-[10px] bg-[#f1efe8] px-[7px] py-0.5 text-[11px] font-medium text-[#1a1a1a] no-underline hover:underline night:bg-white/[.08] night:text-white/85"
+                >
+                  {n}
+                </PageLink>
+              </span>
+            ))}
+            . Open the one that is handled.
+          </span>
+        )}
+      </PhoneOneLine>
+      {one ? (
+        <PageLink
+          href={`/orders/${encodeURIComponent(one)}`}
+          data-counted-as-open={one}
+          className="inline-flex h-[30px] items-center rounded-[8px] border border-[#3b82f6] bg-[#3b82f6] px-3 text-[12.5px] font-bold whitespace-nowrap text-white no-underline hover:border-[#2563eb] hover:bg-[#2563eb]"
+        >
+          Open {one}
+        </PageLink>
+      ) : null}
+    </div>
   );
 }
 
@@ -1413,10 +1476,13 @@ function DayOfTourCard({
   legs,
   orderNumber,
   tourDate,
+  from,
 }: {
   legs: DayOfTourLeg[];
   orderNumber: string;
   tourDate: string;
+  /** tg-pack-full：读的是这张 Rezdy 单 ⇒ 标题旁「from CHDxxx」。 */
+  from?: string | null;
 }) {
   const sorted = [...legs].sort(
     (a, b) =>
@@ -1436,13 +1502,16 @@ function DayOfTourCard({
     <Card
       title="Day of tour"
       actions={
-        <PageLink
+        <>
+          {from ? <FromOrderTag orderNumber={from} /> : null}
+          <PageLink
           href={trackingHref}
           data-day-of-tour-open
           className="ml-auto text-[11.5px] font-normal tracking-normal text-[#6b7280] normal-case underline night:text-white/55"
         >
           Open in Morning Tracking →
-        </PageLink>
+          </PageLink>
+        </>
       }
     >
       <div data-day-of-tour>
@@ -1667,6 +1736,12 @@ function HowToUse({
           {money
             ? "Orders from TripGuru open read-only. TripGuru details shows everything TripGuru sent for this order: each product with its status, option, start time, quantities, extras, pickup, booking questions, guests and TripGuru prices, plus the internal note, which is never shown to guests. A dash means TripGuru did not send it."
             : "Orders from TripGuru open read-only. TripGuru details shows everything TripGuru sent for this order: each product with its status, option, start time, quantities, extras, pickup, booking questions and guests, plus the internal note, which is never shown to guests. A dash means TripGuru did not send it."}
+        </li>
+        {/* tg-pack-full：契约原文（docs/interfaces/tg-pack-full-2026-12-03.md 第 5 条），前后端一字不差。 */}
+        <li>
+          A TripGuru booking that is the same as a Rezdy booking shows
+          &quot;Counted on CHDxxx&quot;. Open the Rezdy booking to work on it:
+          notes, Main Manifest and sending all use that one.
         </li>
         <li>
           Ticket barcodes are hidden; click show to see one.

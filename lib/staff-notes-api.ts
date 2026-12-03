@@ -31,6 +31,11 @@ export interface StaffNoteTeamMention {
 export interface StaffNote {
   id: number;
   order_number?: string;
+  /**
+   * tg-pack-full（后端 bb）：在 TripGuru 单上写的 note 存到了配上的 Rezdy 单 ⇒ 这里是那张 TripGuru 单号，
+   * order_number 是 Rezdy 单号。没配上 / 别的单 ⇒ 没有这个键。
+   */
+  refiled_from?: string;
   /** null = 整单的（旧数据 / 没分产品），每个产品行都出、标「Order note」。 */
   product_code: string | null;
   product_name?: string | null;

@@ -570,7 +570,9 @@ async function refreshChecks() {
   check("G280 partner：不出 Internal note（只给员工）", await evaluate("return !document.querySelector('[data-tripguru-internal-note]');"));
   await ctl({ partner: null, staffPerms: null });
   await g405Details();
-  await ctl({ partner: null, staffPerms: null, tripguru: false, tgBlock: false });
+  await ctl({ partner: null, staffPerms: null, tgBlock: false });
+  await tgPackFull(cellOf);
+  await ctl({ partner: null, staffPerms: null, tripguru: false, tgBlock: false, countedAs: null, mirror: false, sn: false, refileFail: false });
   await g297();
 }
 
@@ -949,4 +951,45 @@ async function g405Details() {
   await waitFor("document.querySelector('[data-tripguru-details]')", 30000);
   const pt = await evaluate(`return ${card}.innerText.replace(/\\n+/g, ' | ');`);
   check("G405 partner：没有 Internal note / Reseller reference / Payment collection / 价格；项目照出", !pt.includes("Internal note") && !pt.includes("Reseller reference") && !pt.includes("Payment collection") && !/price \(tripguru\)/i.test(pt) && pt.includes("Option | Ken's Tours (KEN_S_TOURS)"), pt);
+}
+
+// ── tg-pack-full（Annie 2026-12-03「TripGuru 样稿动手」；契约 docs/interfaces/tg-pack-full-2026-12-03.md，英文一字不差）──
+async function tgPackFull(cellOf) {
+  await ctl({ tripguru: true, mirror: true, sn: true, countedAs: { "NPE-ZZ1001": ["CHDSN2"], "NPE-ZZ1002": ["CHDZZ2", "CHDZZ4"] } });
+  await goto(`${APP}/orders`);
+  await waitFor("document.querySelector('[data-counted-on]')", 30000);
+  check("tg-pack-full Order List：配上一张的 TG 行 Mirror 格「Counted on CHDSN2」，单号能点去 /orders/CHDSN2", (await evaluate(`return ${cellOf("NPE-ZZ1001", "Mirror")};`)) === "Counted on CHDSN2" && (await evaluate("return [...document.querySelectorAll('[data-counted-on] a')].some((a) => a.getAttribute('href') === '/orders/CHDSN2');")), await evaluate(`return ${cellOf("NPE-ZZ1001", "Mirror")};`));
+  check("tg-pack-full Order List：配上两张写「Counted on CHDZZ2, CHDZZ4」；Rezdy 行 CHDZZ2 照旧写 NPE-ZZ1001", (await evaluate(`return ${cellOf("NPE-ZZ1002", "Mirror")};`)) === "Counted on CHDZZ2, CHDZZ4" && (await evaluate("const tr = [...document.querySelectorAll('tbody tr')].find((r) => r.querySelector('[data-mirror-cell]') && [...r.children].some((c) => c.textContent.trim() === 'CHDZZ2')); return tr?.querySelector('[data-mirror-cell]').textContent.trim();")) === "NPE-ZZ1001", await evaluate(`return ${cellOf("NPE-ZZ1002", "Mirror")};`));
+  // 订单页：一张
+  await goto(`${APP}/orders/NPE-ZZ1001`);
+  await waitFor("document.querySelector('[data-counted-as]')", 30000);
+  const one = await evaluate("const b = document.querySelector('[data-counted-as]'); const k = b.querySelector('[data-counted-as-open]'); return { text: b.querySelector('[data-counted-as-text]').textContent.replace(/\\s+/g, ' ').trim(), key: k?.textContent, href: k?.getAttribute('href'), bg: k ? getComputedStyle(k).backgroundColor : '', boxBg: getComputedStyle(b).backgroundColor, beforeManifest: !document.querySelector('[data-manifest-links]') || !!(b.compareDocumentPosition(document.querySelector('main h1')) & Node.DOCUMENT_POSITION_PRECEDING) };");
+  check("tg-pack-full 订单页一张：黄框「Same booking as CHDSN2. It is handled there: Main Manifest, notes, sending.」+ 蓝色实心「Open CHDSN2」去 /orders/CHDSN2", one.text === "Same booking as CHDSN2. It is handled there: Main Manifest, notes, sending." && one.key === "Open CHDSN2" && one.href === "/orders/CHDSN2" && one.bg === "rgb(59, 130, 246)" && one.boxBg === "rgb(255, 248, 225)", JSON.stringify(one));
+  check("tg-pack-full 订单页：Activity 标「from CHDSN2」、写的是 Rezdy 单的记录；★ Notes 也标", await evaluate("const a = [...document.querySelectorAll('section')].find((x) => x.getAttribute('aria-label') === 'Activity'); const n = document.querySelector('[data-staff-notes-card]'); return a.querySelector('[data-from-order]')?.textContent === 'from CHDSN2' && a.textContent.includes('ZZ Rezdy activity') && n?.querySelector('[data-from-order]')?.textContent === 'from CHDSN2';"));
+  check("tg-pack-full 订单页：顶上的 Guest / Product 卡不标 from", await evaluate("return ['Guest', 'Product'].every((t) => ![...document.querySelectorAll('section')].find((x) => x.getAttribute('aria-label') === t).querySelector('[data-from-order]'));"));
+  check("tg-pack-full How to use 加了契约那句（原文）", await evaluate("return document.body.textContent.includes('A TripGuru booking that is the same as a Rezdy booking shows \"Counted on CHDxxx\". Open the Rezdy booking to work on it: notes, Main Manifest and sending all use that one.');"));
+  // 存 note：存到 Rezdy 单 ⇒ 绿字契约原句
+  await helpers();
+  await typeNote("ZZ Test refiled note");
+  await evaluate(`${CARD}.querySelector('[data-staff-note-add]').click();`);
+  await waitFor(`${CARD}.querySelector('[data-staff-note-added]')`, 8000);
+  const saved = await evaluate(`const e = ${CARD}.querySelector('[data-staff-note-added]'); return { t: e.textContent, c: getComputedStyle(e).color, listed: ${CARD}.textContent.includes('ZZ Test refiled note') };`);
+  const post = (await mockLog()).filter((e) => e.path === "/api/staff-notes" && e.method === "POST").pop();
+  check("tg-pack-full 存 note：POST 带 TG 单号；回来带 refiled_from ⇒ 绿字「Saved on CHDSN2, where this booking is handled.」，这条出现在 ★ Notes 里", post?.body?.order_number === "NPE-ZZ1001" && saved.t === "Saved on CHDSN2, where this booking is handled." && saved.c === "rgb(31, 122, 58)" && saved.listed, JSON.stringify({ saved, post: post?.body }));
+  await ctl({ refileFail: true });
+  await typeNote("ZZ Test refile fails");
+  await evaluate(`${CARD}.querySelector('[data-staff-note-add]').click();`);
+  await waitFor(`${CARD}.querySelector('[role=alert]')`, 8000);
+  check("tg-pack-full 存 note 400：红字照后端原句", await evaluate(`return ${CARD}.querySelector('[role=alert]').textContent.includes('This TripGuru booking is handled on Rezdy order CHDSN2. Open CHDSN2 and add the note there.');`), await evaluate(`return ${CARD}.querySelector('[role=alert]')?.textContent;`));
+  await ctl({ refileFail: false });
+  // 订单页：几张
+  await goto(`${APP}/orders/NPE-ZZ1002`);
+  await waitFor("document.querySelector('[data-counted-as]')", 30000);
+  const many = await evaluate("const b = document.querySelector('[data-counted-as]'); return { text: b.querySelector('[data-counted-as-text]').textContent.replace(/\\s+/g, ' ').trim(), key: !!b.querySelector('[data-counted-as-open]'), links: [...b.querySelectorAll('[data-counted-as-link]')].map((a) => a.getAttribute('href')), from: !!document.querySelector('[data-from-order]') };");
+  check("tg-pack-full 订单页几张：「This booking matches more than one Rezdy order: CHDZZ2, CHDZZ4. Open the one that is handled.」，单号能点、没有蓝键；别的卡不标 from", many.text === "This booking matches more than one Rezdy order: CHDZZ2, CHDZZ4. Open the one that is handled." && !many.key && JSON.stringify(many.links) === JSON.stringify(["/orders/CHDZZ2", "/orders/CHDZZ4"]) && !many.from, JSON.stringify(many));
+  // Rezdy 单页面不出黄框
+  await goto(`${APP}/orders/CHDSN2`);
+  await waitFor("document.querySelector('main h1')", 30000);
+  await sleep(500);
+  check("tg-pack-full Rezdy 单页面（CHDSN2）：没有黄框、没有 from", await evaluate("return !document.querySelector('[data-counted-as]') && !document.querySelector('[data-from-order]');"));
 }

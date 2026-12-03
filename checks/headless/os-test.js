@@ -746,6 +746,17 @@ async function run() {
     await ctl({ mirror: false });
   }
 
+  // ── tg-pack-full 契约第 3 条：搜 NPE- 单号、有 counted_as ⇒ Rezdy 单的卡在前，TripGuru 卡在后 ──
+  await ctl({ tgPair: true });
+  await openDashboard();
+  await search("NPE-ZZPAIR1", "document.querySelectorAll('[data-lookup-order]').length === 2");
+  const pairOrder = await evaluate("return [...document.querySelectorAll('[data-lookup-order]')].map((x) => x.textContent.includes('NPE-ZZPAIR1') ? 'NPE-ZZPAIR1' : x.textContent.includes('ZZTEST1') ? 'ZZTEST1' : '?');");
+  check("tg-pack-full 搜索：搜 NPE-ZZPAIR1（counted_as ZZTEST1）⇒ 两张卡，Rezdy 的 ZZTEST1 在前、TripGuru 的在后", JSON.stringify(pairOrder) === JSON.stringify(["ZZTEST1", "NPE-ZZPAIR1"]), JSON.stringify(pairOrder));
+  await openDashboard();
+  await search("ZZTEST1", "document.querySelector('[data-lookup-order]')");
+  check("tg-pack-full 搜索：搜 Rezdy 单 ZZTEST1 ⇒ 只有一张卡（不带 TripGuru 那张）", (await evaluate("return document.querySelectorAll('[data-lookup-order]').length;")) === 1);
+  await ctl({ tgPair: false });
+
   // ── 401 跳登录 ──
   await openDashboard();
   await ctl({ unauth: true });

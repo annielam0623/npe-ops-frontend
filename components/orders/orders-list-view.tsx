@@ -723,7 +723,7 @@ function OrderTableRow({
       </td>
       {showMirror ? (
         <td className="px-2.5 py-[7px]" data-mirror-cell>
-          <MirrorLinks mirror={r.mirror} />
+          <MirrorLinks mirror={r.mirror} countedAs={r.counted_as} />
         </td>
       ) : null}
       <td className="px-2.5 py-[7px] text-[11px] whitespace-nowrap sm:max-xl:whitespace-normal">

@@ -45,14 +45,50 @@ export function mirrorTitle(m: OrderMirror): string {
 
 export function MirrorLinks({
   mirror,
+  countedAs,
   dark = false,
   className,
 }: {
+  /**
+   * tg-pack-full（契约第 1 条，英文一字不差）：TripGuru 行配上的 Rezdy 单 ⇒「Counted on CHDxxx」（几张「Counted on CHDxxx, CHDyyy」），
+   * 单号照旧是能点的灰色标签（打开那单）。没有 ⇒ 照旧显示 mirror。
+   */
+  countedAs?: readonly string[];
   mirror: readonly OrderMirror[] | undefined;
   /** 深色底（顶栏搜索的结果卡）。 */
   dark?: boolean;
   className?: string;
 }) {
+  if (countedAs?.length)
+    return (
+      <span
+        data-counted-on
+        className={cn(
+          "text-[11px]",
+          dark ? "text-white/60" : "text-[#475569] night:text-white/55",
+          className,
+        )}
+      >
+        Counted on{" "}
+        {countedAs.map((n, i) => (
+          <span key={n}>
+            {i ? ", " : ""}
+            <Link
+              href={`/orders/${encodeURIComponent(n)}`}
+              data-mirror-link={n}
+              title={`Rezdy order ${n} — open its order details`}
+              onClick={(e) => e.stopPropagation()}
+              className={cn(
+                "inline-block w-fit rounded-[10px] px-[7px] py-0.5 text-[11px] font-medium whitespace-nowrap no-underline hover:underline",
+                dark ? TONE.rezdy.dark : TONE.rezdy.light,
+              )}
+            >
+              {n}
+            </Link>
+          </span>
+        ))}
+      </span>
+    );
   if (!mirror || mirror.length === 0)
     return (
       <span
