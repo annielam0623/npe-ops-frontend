@@ -146,7 +146,8 @@ async function run() {
   check("侧栏（已切换）：Manifests 链到 ops 新页面（不带域名、不标 old ↗）", await evaluate(`const a = [...${nav}.querySelectorAll('a')].find(a => a.textContent.startsWith('Manifests')); return a.getAttribute('href') === '/manifests' && !a.textContent.includes('old ↗') && ![...${nav}.querySelectorAll('a')].some(x => /^https?:/.test(x.getAttribute('href')));`));
   check("My schedule 3A · 侧栏 Staff Schedule 下面缩进一项 My schedule（普通菜单项），链到 /my-schedule", await evaluate(`const sub = ${nav}.querySelector('[data-nav-sub=my_schedule]'); const a = sub && sub.querySelector('a'); const prev = sub && sub.previousElementSibling; return !!a && a.getAttribute('href') === '/my-schedule' && a.textContent.startsWith('My schedule') && !!prev && prev.textContent.includes('Staff Schedule') && getComputedStyle(sub).paddingLeft === '16px';`), await evaluate(`return ${nav}.querySelector('[data-nav-sub=my_schedule]')?.outerHTML ?? 'none';`));
   check("7 Days Forecast（已切换）：去 ops 的 /forecast", await evaluate(`const a = [...${nav}.querySelectorAll('a')].find(a => a.textContent.startsWith('7 Days')); return a?.getAttribute('href') === '/forecast';`));
-  check("Bug Reports（没切换，挂起）：还去同一个网址下的旧页面", await evaluate(`const a = [...${nav}.querySelectorAll('a')].find(a => a.textContent.startsWith('Bug Reports')); return a?.getAttribute('href') === '/admin/system/bug-reports';`));
+  // Bug Reports 2026-12-03 切换（G408 Trello，Annie「你恢复正确的设置把」）。
+  check("Bug Reports（已切换）：链到 ops 新页面 /bug-reports", await evaluate(`const a = [...${nav}.querySelectorAll('a')].find(a => a.textContent.startsWith('Bug Reports')); return a?.getAttribute('href') === '/bug-reports';`), await evaluate(`return [...${nav}.querySelectorAll('a')].find(a => a.textContent.startsWith('Bug Reports'))?.getAttribute('href');`));
   // General 现在仅 Super Admin 可见（Annie 2026-10-26）：admin 的 Settings 里不再有这一项。
   check("admin：Settings 里没有 General（仅 Super Admin 可见）", await evaluate(`return ![...${nav}.querySelectorAll('div')].some(s => s.textContent === 'GeneralComing soon') && ![...${nav}.querySelectorAll('a')].some(a => a.textContent.startsWith('General'));`), await evaluate(`return ${nav}.textContent.includes('General');`));
   check("Sign out 走站内代理（不是旧后台域名）", await evaluate(`return [...${nav}.querySelectorAll('a')].find(a => a.textContent === 'Sign out').getAttribute('href') === '/auth/logout';`));
@@ -161,12 +162,16 @@ async function run() {
   }
   // ── 分批切换：ops 自己没有的路径原样转给后端，同一个网址、同一个登录（Annie 2026-10-10）──
   let fromLog = (await mockLog()).length;
-  // 没切换的 Bug Reports 拿来测「旧页面经 ops 打开」；已切换的 HR 旧路径跳新页面。
-  const page = await fetch(`${APP}/admin/system/bug-reports`, { headers: { cookie: "session=zz-ops-login" }, redirect: "manual" });
+  // 对照表里没有的旧路径（/admin/system/legacy-only）拿来测「旧页面经 ops 打开」（Bug Reports 2026-12-03 切了，不能再用它）；已切换的 HR 旧路径跳新页面。
+  const page = await fetch(`${APP}/admin/system/legacy-only`, { headers: { cookie: "session=zz-ops-login" }, redirect: "manual" });
   const css = await fetch(`${APP}/static/admin.css`, { redirect: "manual" });
   const legacyLog = (await mockLog()).slice(fromLog);
-  check("旧后台页面经 ops 打开：内容是后端给的、网址不变（不跳 confirm）", page.status === 200 && (await page.text()).includes("LEGACY BUGS") && legacyLog.some((e) => e.path === "/admin/system/bug-reports"), String(page.status));
-  check("登录 cookie 原样带给后端（不用再登录一次）", legacyLog.find((e) => e.path === "/admin/system/bug-reports")?.cookie === "session=zz-ops-login", JSON.stringify(legacyLog));
+  check("旧后台页面经 ops 打开：内容是后端给的、网址不变（不跳 confirm）", page.status === 200 && (await page.text()).includes("LEGACY PAGE") && legacyLog.some((e) => e.path === "/admin/system/legacy-only"), String(page.status));
+  check("登录 cookie 原样带给后端（不用再登录一次）", legacyLog.find((e) => e.path === "/admin/system/legacy-only")?.cookie === "session=zz-ops-login", JSON.stringify(legacyLog));
+  const bugOld = await fetch(`${APP}/admin/system/bug-reports`, { redirect: "manual" });
+  check("Bug Reports 已切换：旧路径 /admin/system/bug-reports 307 跳 /bug-reports", bugOld.status === 307 && bugOld.headers.get("location") === "/bug-reports", `${bugOld.status} ${bugOld.headers.get("location")}`);
+  const bugHist = await fetch(`${APP}/bug-reports/history`, { redirect: "manual" });
+  check("Bug Reports History：/bug-reports/history 不被跳走（不是 3xx）", bugHist.status < 300 || bugHist.status >= 400 ? !String(bugHist.headers.get("location") || "") : false, `${bugHist.status} ${bugHist.headers.get("location")}`);
   const hrOld = await fetch(`${APP}/admin/settings/hr`, { redirect: "manual" });
   check("已切换的旧路径（HR）：307 跳 ops 新页面", hrOld.status === 307 && hrOld.headers.get("location") === "/settings/hr", `${hrOld.status} ${hrOld.headers.get("location")}`);
   check("旧页面的样式文件也经 ops 拿到", css.status === 200 && (await css.text()).includes("color:red") && (css.headers.get("content-type") || "").includes("text/css"));
