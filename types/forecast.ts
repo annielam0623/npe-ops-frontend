@@ -377,3 +377,40 @@ export interface CanyonSnapshot {
   low_max: number;
   products: CanyonProduct[];
 }
+
+// ── 7 Days Forecast › Ticket 标签（Annie 2026-12-02「1A 2拿掉 3沿用… 动手」，preview WSFv56h1DPR46mwDpL3mDx）──
+// GET /api/forecast/tickets-60-day（前端提议的契约，等后端定字段名）。卖出 = Main manifest 已确认门票人数（按 session 开始时间分），
+// 剩余 = 后端按 estimate_ticket 算好（A0 −（现在卖出 − S0），不超过座位数，不夹 0 ⇒ 超卖是负数）。
+
+/** 一行 60 天：sold 每天卖出几位；left 剩几位，null = 没拉过 / Rezdy 那天那场没数据（显示「—」）。 */
+export interface TicketForecastLine {
+  sold: number[];
+  left: (number | null)[];
+}
+
+export interface TicketForecastSession extends TicketForecastLine {
+  /** 洛杉矶本地 24 小时 "HH:MM"；null = 订单没有开始时间（排最后，显示 No start time，left 全 null）。 */
+  time: string | null;
+}
+
+export interface TicketForecastProduct {
+  product_code: string;
+  name: string;
+  /** 当天全部场次合计（最上面的粗体汇总行）。 */
+  total: TicketForecastLine;
+  /** 按时间排，time null 的那行在最后。 */
+  sessions: TicketForecastSession[];
+}
+
+export interface TicketForecast {
+  today: string;
+  days: string[];
+  as_of: string | null;
+  never_synced: boolean;
+  /**
+   * 剩余 1..low_max 黄色。后端（2c 12-02 定稿）不给这个字段 ⇒ 前端按 Bus Tour 现有阈值 5（71 定：「3沿用」= 照 Bus 格子规则，黄色照留）；
+   * 后端将来给了才覆盖。
+   */
+  low_max?: number;
+  products: TicketForecastProduct[];
+}

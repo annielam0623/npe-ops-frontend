@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { SoonTag } from "@/components/nav/app-frame";
 import { DarkPanel, plex } from "@/components/ui/dark-page";
 import { ErrorBanner } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
@@ -13,9 +14,11 @@ import {
   fetchForecast60Day,
   fetchForecastHistory,
   fetchForecastHistoryDates,
+  fetchTicketForecast,
   refreshCanyonSnapshot,
   saveForecastCell,
 } from "@/lib/forecast-api";
+import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePermissions } from "@/lib/staff-permissions";
 import type {
@@ -37,11 +40,33 @@ import { daysBefore, MAX_DAYS_BACK, mergePastDays } from "./history-merge";
 import { HowToUse } from "./how-to-use";
 import { Legend } from "./legend";
 import { ForecastReadOnly } from "./read-only";
+import { TicketView } from "./ticket-view";
 import { UnassignedBanner } from "./unassigned-banner";
 
 // 旧版「30 Days Forecast」（单一总数 + 图表）已推翻重做（Annie 2026-10-09）：照 CCL 自己那张调度表的样子，
 // 按巴士团路线分块、60 天、Driver / Guide 行可排导游。旧 GET /api/forecast/30-day 还在，这页不再用。
 // 旧后台没有这一页，是全新功能，CLAUDE.md 已定的规则：没有旧页面可比对时照本项目已经定下的深色风格做。
+
+/**
+ * 页面两个标签（Annie 2026-12-02「把现有的页面tag做成Bus Tour，Ticket单独做」「7 days 默认打开时Bus页面」）：
+ * Bus Tour = 原来这一页；Ticket = 门票按 session（ticket-view.tsx）。每次打开都是 Bus Tour，不记上次的。
+ */
+type PageTab = "bus" | "ticket";
+const PAGE_TABS: { key: PageTab; label: string }[] = [
+  { key: "bus", label: "Bus Tour" },
+  { key: "ticket", label: "Ticket" },
+];
+
+/** 门票行（kind "ticket"）只在 Ticket 标签显示（Annie「2拿掉」）：后端万一在 60-day 里带了，也不画进 Bus Tour。 */
+function withoutTicketRows(data: Forecast60Day): Forecast60Day {
+  return {
+    ...data,
+    blocks: data.blocks.map((b) => ({
+      ...b,
+      rows: b.rows.filter((r) => (r.kind as string) !== "ticket"),
+    })),
+  };
+}
 
 type ViewState =
   | { kind: "loading" }
@@ -110,6 +135,26 @@ export function ForecastView() {
   }, []);
   const readOnly =
     !perms.can("forecast.edit") || perms.partnerLacks("forecast.edit");
+  const [pageTab, setPageTab] = useState<PageTab>("bus");
+  // 没做好的模块只给 Super Admin、挂 SOON（Annie 2026-10-26）：后端 tickets-60-day 没上线（读不到）时 Ticket 标签
+  // 只有 Super Admin 看得到、带 SOON；后端上线（读到了）就所有能进这页的人都看得到，不用前端再改。
+  const { isSuperAdmin } = usePageVisibility();
+  const [ticketLive, setTicketLive] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchTicketForecast(controller.signal).then(
+      () => {
+        if (!controller.signal.aborted) setTicketLive(true);
+      },
+      () => {
+        // 404 / 读失败：当没上线。
+      },
+    );
+    return () => controller.abort();
+  }, []);
+  const pageTabs = PAGE_TABS.filter(
+    (t) => t.key !== "ticket" || ticketLive || isSuperAdmin,
+  );
   const [view, setView] = useState<ViewState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [colorByVehicle, setColorByVehicle] = useState(true);
@@ -189,7 +234,7 @@ export function ForecastView() {
     fetchForecast60Day(controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) {
-          setView({ kind: "ready", data });
+          setView({ kind: "ready", data: withoutTicketRows(data) });
         }
       },
       (error: unknown) => {
@@ -212,7 +257,9 @@ export function ForecastView() {
     try {
       const data = await fetchForecast60Day();
       setView((prev) =>
-        prev.kind === "ready" ? { kind: "ready", data } : prev,
+        prev.kind === "ready"
+          ? { kind: "ready", data: withoutTicketRows(data) }
+          : prev,
       );
     } catch {
       // 存已经成功了；重拉失败就保留现在的表，staff 刷新页面即可。
@@ -464,14 +511,67 @@ export function ForecastView() {
           </div>
           {/* 不限宽：一行放得下就不折（Annie 2026-10-13，全站页头说明同一规矩）。 */}
           <p className="mt-2 text-sm leading-[1.65] text-white max-sm:hidden">
-            One block per bus tour route, next 60 days starting today (Los
-            Angeles time) — same shape as Canyon Coach Lines&rsquo; own dispatch
-            sheet.
+            {pageTab === "ticket" ? (
+              <>
+                One block per ticket product, next 60 days starting today (Los
+                Angeles time), one row per session.
+              </>
+            ) : (
+              <>
+                One block per bus tour route, next 60 days starting today (Los
+                Angeles time) — same shape as Canyon Coach Lines&rsquo; own
+                dispatch sheet.
+              </>
+            )}
           </p>
         </header>
 
-        {view.kind === "loading" ? <DarkPanel>Loading...</DarkPanel> : null}
-        {view.kind === "forbidden" ? (
+        {/* 照 Main manifest 的黄框标签（选中的黄框 + 浅黄底 + 底边黄条）。只剩 Bus Tour 一个时不出标签。 */}
+        {pageTabs.length < 2 ? null : (
+          <div
+            role="tablist"
+            aria-label="Forecast type"
+            className="-mt-2 flex flex-wrap"
+          >
+            {pageTabs.map((t, n) => {
+              const on = t.key === pageTab;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  data-forecast-tab={t.key}
+                  aria-selected={on}
+                  onClick={() => setPageTab(t.key)}
+                  className={cn(
+                    "-ml-px border px-4 py-[7px] text-[14px] font-semibold transition-colors first:ml-0",
+                    n === 0 && "rounded-l-[10px]",
+                    n === pageTabs.length - 1 && "rounded-r-[10px]",
+                    on
+                      ? "relative z-[1] border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-2px_0_#fbbf24]"
+                      : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07]",
+                  )}
+                >
+                  {t.label}
+                  {t.key === "ticket" && !ticketLive ? (
+                    <span className="ml-2 align-middle">
+                      <SoonTag />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {pageTab === "ticket" ? (
+          <TicketView readOnly={readOnly} onUnauthorized={redirectToLogin} />
+        ) : null}
+
+        {pageTab !== "bus" ? null : view.kind === "loading" ? (
+          <DarkPanel>Loading...</DarkPanel>
+        ) : null}
+        {pageTab === "bus" && view.kind === "forbidden" ? (
           <DarkPanel>
             <p className="font-semibold">Staff access required</p>
             <p className="mt-1 text-white">
@@ -479,7 +579,7 @@ export function ForecastView() {
             </p>
           </DarkPanel>
         ) : null}
-        {view.kind === "error" ? (
+        {pageTab === "bus" && view.kind === "error" ? (
           <ErrorBanner
             dark
             actionLabel="Retry"
@@ -489,7 +589,7 @@ export function ForecastView() {
           </ErrorBanner>
         ) : null}
 
-        {data ? (
+        {pageTab === "bus" && data ? (
           <>
             {data.updated_by ? (
               // CCL 表顶上的 Updated by（G63）：最后一个改手写格子的人。

@@ -988,8 +988,8 @@ function sortSubRows(
   return [...rows].sort((a, b) => antelopeRank(a) - antelopeRank(b));
 }
 
-/** 窄屏（手机）判断，跟着窗口宽度变。服务端渲染时按宽屏算。 */
-function useIsPhone(): boolean {
+/** 窄屏（手机）判断，跟着窗口宽度变。服务端渲染时按宽屏算。Ticket 标签（ticket-view）也用。 */
+export function useIsPhone(): boolean {
   const [isPhone, setIsPhone] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia(PHONE_QUERY);
