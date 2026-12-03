@@ -840,6 +840,7 @@ async function run() {
       orig(ev);
     };
     const DIR = __dirname.replace(/\\/g, "/");
+    require("fs").writeFileSync(`${DIR}/morning-zz.csv`, "Order Number\nM01\n");
     require("fs").writeFileSync(`${DIR}/morning-zz.xlsx`, "not really xlsx");
     const sends = async (from) => (await mockLog()).slice(from).filter((e) => e.path === "/send/morning-pickup");
     const stats = "return [...document.querySelectorAll('main section [data-stat]')].map(e => e.textContent).join('|');";
@@ -849,7 +850,7 @@ async function run() {
       await helpers();
       const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
       const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
-      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.xlsx`] });
+      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
       await sleep(200);
       await evaluate("$btn('📂 Upload & Preview').click();");
       await waitFor("!!$btn('✉️ Send to Selected') && !$btn('✉️ Send to Selected').disabled");
@@ -874,7 +875,7 @@ async function run() {
         await helpers();
         const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
         const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
-        await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.xlsx`] });
+        await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
         await sleep(200);
         await evaluate("$btn('📂 Upload & Preview').click();");
         await waitFor("!!$btn('✉️ Send to Selected')");
@@ -1025,12 +1026,25 @@ async function run() {
     await ctl({ morningGuard: true, morningSentSince: ["M02"] });
     await goto(`${APP}/morning-pickup/send`);
     await waitFor("document.querySelector('input[type=file]')");
-    check("上传框 accept=.csv,.xlsx", (await evaluate("return document.querySelector('input[type=file]').accept;")) === ".csv,.xlsx");
+    check("上传框只收 .csv（accept=.csv、标签 Manifest (.csv)、页面上不提 .xlsx）", await evaluate("return document.querySelector('input[type=file]').accept === '.csv' && document.body.textContent.includes('Manifest (.csv)') && !document.body.textContent.includes('.xlsx');"));
     {
+      // 只收 CSV（Annie 2026-12-03）：选了 .xlsx 马上红字，点 Upload 不发请求
       await helpers();
       const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
       const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
       await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.xlsx`] });
+      await sleep(200);
+      check("只收 CSV：选了 .xlsx 马上出红字原句", await evaluate("return document.body.textContent.includes('Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.');"));
+      const b0 = (await mockLog()).length;
+      await evaluate("$btn('📂 Upload & Preview').click();");
+      await sleep(300);
+      check("只收 CSV：.xlsx 点 Upload & Preview 不发请求", (await mockLog()).slice(b0).filter((e) => e.path.includes("preview")).length === 0 && await evaluate("return !$btn('✉️ Send to Selected');"));
+    }
+    {
+      await helpers();
+      const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
+      const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
+      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
       await sleep(200);
       await evaluate("$btn('📂 Upload & Preview').click();");
       await waitFor("!!$btn('✉️ Send to Selected')");
@@ -1072,7 +1086,7 @@ async function run() {
       await helpers();
       const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
       const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
-      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.xlsx`] });
+      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
       await sleep(200);
       await evaluate("$btn('📂 Upload & Preview').click();");
       await waitFor("!!$btn('✉️ Send to Selected')");
@@ -1130,7 +1144,7 @@ async function run() {
       await helpers();
       const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
       const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
-      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.xlsx`] });
+      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
       await sleep(200);
       await evaluate("$btn('📂 Upload & Preview').click();");
       await waitFor("!!$btn('✉️ Send to Selected')");
@@ -1208,7 +1222,7 @@ async function run() {
       {
         const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
         const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
-        await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.xlsx`] });
+        await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
       }
       await sleep(200);
       await evaluate("$btn('📂 Upload & Preview').click();");

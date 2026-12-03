@@ -20,6 +20,7 @@ import {
   type ApplyState,
 } from "@/components/ui/upload-compare-panel";
 import { describeError, isStatus } from "@/lib/api-errors";
+import { CSV_ONLY_ACCEPT, CSV_ONLY_MESSAGE, isCsvFile } from "@/lib/csv-only";
 import { chunk, SEND_BATCH_SIZE } from "@/lib/send-batches";
 import {
   applyTourUpload,
@@ -160,7 +161,8 @@ export function TourLaneSection({
 
   function handleUpload() {
     setUploadError(null);
-    if (!file) return setUploadError("Please select a CSV or Excel file.");
+    if (!file) return setUploadError("Please select a CSV file.");
+    if (!isCsvFile(file)) return setUploadError(CSV_ONLY_MESSAGE);
     if (!tourType) return setUploadError("Please select a tour type.");
     if (!tourDate) return setUploadError("Please select a tour date.");
     const p = filenameProblems(file.name, option, tourDate);
@@ -490,12 +492,18 @@ export function TourLaneSection({
             ) : null}
             <div className={FORM_ROW}>
               <label className={FORM_GROUP}>
-                Manifest (.csv or .xlsx)
+                Manifest (.csv)
                 <input
                   key={fileKey}
                   type="file"
-                  accept=".csv,.xlsx"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  accept={CSV_ONLY_ACCEPT}
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    setFile(picked);
+                    setUploadError(
+                      picked && !isCsvFile(picked) ? CSV_ONLY_MESSAGE : null,
+                    );
+                  }}
                   className={INPUT}
                 />
               </label>

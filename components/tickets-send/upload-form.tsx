@@ -12,6 +12,7 @@ import {
 } from "./legacy-ui";
 import { useTourTypeGroups } from "./use-tour-type-groups";
 import { usePhoneInfo } from "@/components/ui/phone";
+import { CSV_ONLY_ACCEPT } from "@/lib/csv-only";
 import { cn } from "@/lib/utils";
 import { SelectMenu } from "@/components/ui/select-menu";
 
@@ -86,11 +87,11 @@ export function UploadForm({
       </div>
       <div className={FORM_ROW}>
         <label className={FORM_GROUP}>
-          Manifest (.csv or .xlsx)
+          Manifest (.csv)
           <input
             key={fileInputKey}
             type="file"
-            accept=".csv,.xlsx"
+            accept={CSV_ONLY_ACCEPT}
             onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
             className={input}
           />
