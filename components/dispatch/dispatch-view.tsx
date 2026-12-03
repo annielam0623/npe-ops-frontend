@@ -3809,6 +3809,15 @@ function HowToUse({
           Morning Relay: pick each car&rsquo;s hotels in Add hotel. 2nd Round:
           Copy 1st Round copies the cars, drivers and hotels.
         </li>
+        {/* G368（后端 2c 契约 2026-12-02）：导游空着不再算 Driver & Guide。 */}
+        <li data-howto-required>
+          Before you send, fill in every vehicle: a driver and a bus number, and
+          for a Bus Tour a guide. If the driver also guides, pick Driver &amp;
+          Guide; an empty guide box no longer counts as Driver &amp; Guide. A
+          vehicle that isn&rsquo;t complete: its driver and guide are not
+          texted, and its guests&rsquo; reminder is held until you fill it in
+          or press Send anyway. Farm out cars are not checked.
+        </li>
         <li>
           &quot;Not on a bus&quot; (orange) lists orders with no room. Drag an
           order onto another bus of the tour, or pick the bus in its list.

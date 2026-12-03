@@ -1,6 +1,11 @@
 import type { DriverFollowed } from "@/lib/driver-follow";
 import { apiFetch } from "@/lib/api-client";
 import { cclRemovedPayload, type CclRemovedCar } from "@/lib/ccl-removed";
+import type {
+  BlockedPerson,
+  IncompleteCar,
+  IncompleteMissing,
+} from "@/lib/dispatch-incomplete";
 import { ApiError } from "@/types";
 import type {
   DispatchCopyResult,
@@ -340,6 +345,8 @@ export interface RelayBlockedCar {
   orders: string[];
   /** G129：这一次被 `send_anyway` 覆盖、照发的订单号（`orders` 现在只含仍然被挡的）；预览接口永远是 []。 */
   overridden_orders?: string[];
+  /** G368：缺什么（driver / bus_no / guide）；没站点的 relay 车没有代码。旧后端不带。 */
+  missing?: IncompleteMissing[];
 }
 
 export interface RelayPull {
@@ -526,6 +533,8 @@ export interface NoticeSendResult {
   sent: string[];
   failed: { name: string; error: string }[];
   no_contact?: { name: string; why: string }[];
+  /** G368：这次勾了、但在缺司机 / Bus # / 导游的车上，没发的人（后端原话 why）。旧后端没有。 */
+  blocked?: BlockedPerson[];
 }
 
 /** 没联系方式的人那一句（灰字）；没有 = null。 */
@@ -549,14 +558,18 @@ export interface DriverNotice {
   last_sent: { at: string; by: string; label: string } | null;
   /** CCL 去掉、还没处理的车（后端 32）：有 ⇒ Send texts now 灰掉、出红框，后端 send 回 400 CCL_REMOVED。旧后端不带。 */
   ccl_removed?: CclRemovedCar[];
+  /** G368：缺司机 / Bus # / 导游的车：有 ⇒ 出红框列车；车上的人 people[].can_send = false（why 写原因），别人照发。旧后端不带。 */
+  incomplete?: IncompleteCar[];
   people: {
     /** 这一行的稳定 id（`hr:<id>` 或 `typed:<名字>`）：挑着发给谁靠它，不靠数组下标（后端 2026-10-10 `8cdacda`）。 */
     key: string;
     name: string;
     phone: string;
     can_send: boolean;
-    /** 发不了的原因（没手机号、HR 没连登录账号等）。 */
+    /** 发不了的原因（没手机号、HR 没连登录账号等；G368 车不齐：Vehicle not complete: …）。 */
     why: string;
+    /** G368：这个人在哪几台不齐的车上（没有 = []；旧后端不带）。 */
+    blocked_vehicles?: IncompleteCar[];
     /**
      * G266（后端 60963f35，Annie「G266 Dispatch同意推荐，动手」）：这一天最近一次发成功的时间（UTC ISO），没发过 = null；
      * sent_by 发的人（没发过 = ""）；failed_at 最近一次失败、且晚于最近一次成功时才有（页面照写 Not sent，不另外显示）。
@@ -613,6 +626,8 @@ export interface GuideNotice {
   last_sent: { at: string; by: string; label: string } | null;
   /** 同 DriverNotice.ccl_removed。 */
   ccl_removed?: CclRemovedCar[];
+  /** 同 DriverNotice.incomplete。 */
+  incomplete?: IncompleteCar[];
   people: {
     key: string;
     name: string;

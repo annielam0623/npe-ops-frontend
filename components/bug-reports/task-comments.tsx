@@ -74,10 +74,13 @@ export function TaskComments({
   prefix = "",
   marker = "📅",
   markTone = "green",
+  readOnly = false,
   onUnauthorized,
   onOpenImage,
 }: {
   taskId: string;
+  /** 只读（Bug Reports › History 的 ClickUp 旧单）：只看评论，不显示发评论的表单。 */
+  readOnly?: boolean;
   text: CommentText;
   /** 发出去的评论前面加的标记（Task Board 是「🧩 」）。 */
   prefix?: string;
@@ -199,7 +202,12 @@ export function TaskComments({
 
   return (
     // 版式照旧页面的 .expand-grid：左边最新一条 + 评论历史，右边 280px 的发表评论（.form-col）。
-    <div className="grid min-w-0 items-start gap-4 min-[901px]:grid-cols-[1fr_280px]">
+    <div
+      className={cn(
+        "grid min-w-0 items-start gap-4",
+        !readOnly && "min-[901px]:grid-cols-[1fr_280px]",
+      )}
+    >
       <div className="min-w-0">
         {latest && state.kind === "ready" ? (
           <CommentCard
@@ -239,6 +247,7 @@ export function TaskComments({
           )}
         </div>
       </div>
+      {readOnly ? null : (
       <div className="rounded-[10px] border border-[#e2e8f0] bg-paper p-3 night:border-white/10 night:bg-white/[.04]">
         <div className={PANEL_LABEL_CLASS}>{text.addComment}</div>
         <div className="mb-2">
@@ -306,6 +315,7 @@ export function TaskComments({
           </p>
         ) : null}
       </div>
+      )}
     </div>
   );
 }

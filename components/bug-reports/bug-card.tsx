@@ -36,11 +36,14 @@ export function BugCard({
   open,
   now,
   who,
+  readOnly = false,
   onToggle,
   onUnauthorized,
   onOpenImage,
 }: {
   task: ClickUpTask;
+  /** History（ClickUp 旧单，只读）：天数不标红、不能发评论。 */
+  readOnly?: boolean;
   text: Text;
   open: boolean;
   now: number;
@@ -53,7 +56,7 @@ export function BugCard({
   const reason = getReason(task);
   const workstream = getWorkstream(task);
   const days = daysSince(task.date_created, now);
-  const urgent = days > 7 && !isClosed(task);
+  const urgent = !readOnly && days > 7 && !isClosed(task);
   const assignees = task.assignees ?? [];
   const link = safeUrl(task.url);
   const status = task.status?.status ?? "";
@@ -177,6 +180,7 @@ export function BugCard({
             taskId={task.id}
             text={text}
             who={who}
+            readOnly={readOnly}
             onUnauthorized={onUnauthorized}
             onOpenImage={onOpenImage}
           />

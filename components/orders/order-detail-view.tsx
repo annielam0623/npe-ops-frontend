@@ -37,6 +37,7 @@ import { useTick } from "@/lib/use-tick";
 import { cn } from "@/lib/utils";
 import { PageLink } from "@/components/ui/page-link";
 import { OrderStaffNotesCard } from "@/components/staff-notes/order-staff-notes-card";
+import { TripGuruDetails } from "./tripguru-details";
 import type {
   DayOfTourLeg,
   OrderDetail,
@@ -272,6 +273,9 @@ function OrderBody({
   // G280：TripGuru 来的单（后端 26fdfa29）：只读，order_detail / items_detail 是 TripGuru 的键名。
   const tripguru = o.source === "tripguru";
   const raw = tripguru ? "TripGuru" : "Rezdy";
+  // G405（Annie 2026-12-03「TripGuru 样稿动手」）：后端给了 tripguru 块 ⇒ 一块整行宽的 TripGuru details，取代 Items / Internal note 卡；
+  // 旧后端没有这个键 ⇒ 照旧出那两张卡。
+  const tgBlock = tripguru && o.tripguru ? o.tripguru : null;
   const sendDate = sendTour
     ? sendDateFor(sendTour.urlDate, o.product.tour_date)
     : null;
@@ -449,7 +453,7 @@ function OrderBody({
                 ? ([
                     [
                       "Items",
-                      `${o.product.item_count} products in this order — the card above shows the first one. See ${tripguru ? "Items" : "Ticket Breakdown"}${partner || !seeMoney ? "" : ` and Raw ${raw} items`} below.`,
+                      `${o.product.item_count} products in this order — the card above shows the first one. See ${tgBlock ? "TripGuru details" : tripguru ? "Items" : "Ticket Breakdown"}${partner || !seeMoney ? "" : ` and Raw ${raw} items`} below.`,
                     ],
                   ] as [string, unknown][])
                 : []),
@@ -475,12 +479,21 @@ function OrderBody({
         {partner || !seeMoney || tripguru ? null : (
           <AgentCard detail={o.order_detail} />
         )}
-        {tripguru ? (
+        {tgBlock ? (
+          <Card title="TripGuru details" className="col-span-full">
+            <TripGuruDetails
+              block={tgBlock}
+              partner={partner}
+              seeMoney={seeMoney}
+              money={(v) => money(v, o.price?.currency ?? "")}
+            />
+          </Card>
+        ) : tripguru ? (
           <TripGuruItemsCard items={o.items_detail} />
         ) : (
           <TicketsCard items={o.items_detail} prices={seeMoney} />
         )}
-        {tripguru && !partner && tgInternalNote(o.order_detail) ? (
+        {tripguru && !tgBlock && !partner && tgInternalNote(o.order_detail) ? (
           <InternalNoteCard note={tgInternalNote(o.order_detail) ?? ""} />
         ) : null}
         <Card title="Notes">
@@ -568,15 +581,21 @@ function Card({
   title,
   actions,
   children,
+  className,
 }: {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
+  /** 例：TripGuru details 整行宽（col-span-full）。 */
+  className?: string;
 }) {
   return (
     <section
       aria-label={title}
-      className="rounded-[10px] border-[0.5px] border-black/10 bg-paper px-4 py-3.5 night:border-white/10 night:bg-white/[.04]"
+      className={cn(
+        "min-w-0 rounded-[10px] border-[0.5px] border-black/10 bg-paper px-4 py-3.5 night:border-white/10 night:bg-white/[.04]",
+        className,
+      )}
     >
       {/* .od-card h3；按钮放在右边（.od-actions） */}
       <h3 className="mb-2.5 flex items-center gap-2 text-[11px] font-semibold tracking-[0.6px] text-[#1d4ed8] uppercase night:text-[#93c5fd]">
@@ -1643,10 +1662,11 @@ function HowToUse({
             the reason shows in red.
           </li>
         ) : null}
+        {/* G405（Annie 2026-12-03「TripGuru 样稿动手」）：样稿 1.6 原文；没有 money_view 去掉「 and TripGuru prices」。 */}
         <li>
-          Orders from TripGuru open read-only. Items shows each product with its
-          option, date, quantities and booking fields; Internal note (TripGuru)
-          is TripGuru&apos;s note for staff and is never shown to guests.
+          {money
+            ? "Orders from TripGuru open read-only. TripGuru details shows everything TripGuru sent for this order: each product with its status, option, start time, quantities, extras, pickup, booking questions, guests and TripGuru prices, plus the internal note, which is never shown to guests. A dash means TripGuru did not send it."
+            : "Orders from TripGuru open read-only. TripGuru details shows everything TripGuru sent for this order: each product with its status, option, start time, quantities, extras, pickup, booking questions and guests, plus the internal note, which is never shown to guests. A dash means TripGuru did not send it."}
         </li>
         <li>
           Ticket barcodes are hidden; click show to see one.

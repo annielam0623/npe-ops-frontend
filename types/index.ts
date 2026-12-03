@@ -128,6 +128,8 @@ export type {
   OrderRow,
   OrderMirror,
   PickupCheck,
+  TripGuruBlock,
+  TripGuruItem,
 } from "./orders";
 export type {
   ChannelStats,

@@ -38,7 +38,8 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | 套 | 页面 |
 | --- | --- |
 | blog | /broadcasting-log |
-| bugs、bugs401 | /bug-reports |
+| bugt | /bug-reports（G408 Trello：列表、第三天标红、新建、详情、评论、手机） |
+| bugs、bugs401 | /bug-reports/history（ClickUp 旧单只读）；bugs401 也看 /bug-reports 未登录跳转 |
 | catchup | /send-log、/order-log 日期范围、门票列设置 |
 | cs | /settings/content-studio |
 | dr | dashboard 改版阶段一：侧栏（收起 / 平铺 / 拖拽 / 钉住）、My shortcuts、Messages 每窗两张、Forms、占位页、Settings → Navigation |

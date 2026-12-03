@@ -142,6 +142,12 @@ export interface OrderDetail {
   };
   /** tg-order-fields：TripGuru 单接客时间的红标；没有 / Rezdy 单 ⇒ null（旧后端不带）。 */
   pickup_check?: PickupCheck | null;
+  /**
+   * G405（后端 79a871b2，docs/interfaces/g405-tg-order-fields-2026-12-03.md 第 2 节）：TripGuru 单的结构化信息，
+   * 「TripGuru details」块读它。Rezdy 单 ⇒ null；旧后端没有这个键 ⇒ undefined（照旧出 Items / Internal note 卡）。
+   * 值是 null = TG 没给，或这个人没权限看（后端按 partner / money_view 已经藏好）。外来文字，按纯文本渲染。
+   */
+  tripguru?: TripGuruBlock | null;
   ops: {
     driver: string;
     vehicle_no: string;
@@ -308,4 +314,69 @@ export interface OrderRefreshResult {
   changed: { field: string; before: string | null; after: string | null }[];
   /** Rezdy 那项是空的、Order List 保留原值的字段（例 ["Phone"]）。 */
   kept: string[];
+}
+
+/** G405：订单详情顶层 `tripguru` 里的一项（整单全部项目都在 items 里）。 */
+export interface TripGuruItem {
+  item_id: string | null;
+  status: string | null;
+  ticket_status: string | null;
+  product_code: string | null;
+  product_name: string | null;
+  option_code: string | null;
+  option_name: string | null;
+  session_id: string | null;
+  service_date: string | null;
+  /** 这一项自己时区的当地时间，例「2026-12-24 2:00 PM」。 */
+  starts_local: string | null;
+  timezone: string | null;
+  units: { label: string | null; quantity: number | null }[];
+  extras: { name: string | null; quantity: string | null }[];
+  /** TG 没给接客 ⇒ null。 */
+  pickup: {
+    name: string | null;
+    address: string | null;
+    instructions: string | null;
+    pickup_instructions: string | null;
+  } | null;
+  sale_amount: number | null;
+  unit_items: {
+    name: string | null;
+    code: string | null;
+    unit_amount: number | null;
+    sale_amount: number | null;
+  }[];
+  /** partner / 没勾 money_view ⇒ null。reseller_margin_amount 不能叫 Commission（Wannar 算不算佣金 Annie 没定）。 */
+  commercial: {
+    pricing_model: string | null;
+    contract_sale_amount: number | null;
+    supplier_net_amount: number | null;
+    reseller_margin_amount: number | null;
+    catalog_retail_amount: number | null;
+    commission_amount: number | null;
+  } | null;
+  booking_fields: { label: string; value: string | null }[];
+  participants: {
+    first_name: string | null;
+    last_name: string | null;
+    email: string | null;
+    phone: string | null;
+    booking_fields: { label: string; value: string | null }[];
+  }[];
+}
+
+/** G405：订单详情顶层 `tripguru`。 */
+export interface TripGuruBlock {
+  order_id: string | null;
+  origin: string | null;
+  channel: string | null;
+  reseller_name: string | null;
+  reseller_reference: string | null;
+  collection_policy: string | null;
+  internal_note: string | null;
+  order_sale_amount: number | null;
+  /** ISO UTC（可能带微秒）。 */
+  created_at: string | null;
+  updated_at: string | null;
+  items: TripGuruItem[];
 }
