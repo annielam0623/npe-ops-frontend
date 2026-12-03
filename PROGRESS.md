@@ -9,6 +9,9 @@
 ## 2026-12-03（周四）前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 477f550e（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 38.4 / 61.8 GB，node 0、chrome 50。在线：前端 npe-ops-frontend-2f [ac1e5a]（新开，未派工）、后端 npe-confirmation-service-46 [4db86a]。
 - 7 天清单（11-26 至 12-02，Annie 提过、没做完）已列给 Annie：① G368 Dispatch 必填 / 发送硬挡（前端 task/g368-fe 22537660、后端 a6d27904 已上，等对 preview v3 说「动手」）② TG 15 分钟差（红格时间和原句「ours」可能差 15 分钟，改后端句子 / 只标 Departure time / 照现在）③ 146 Farm out 照片上传 How to use 一句（原文在家里 11 窗口，PROGRESS 没记全文）④ G395 补 1–8 月单（等她 dry_run=true 试跑）。另请她线上验 12-02 上 main 的 7 件。等她选今天做哪几件。
+- ✅ Annie（原话）「1-4，TG的对齐Rezdy」⇒ 1–4 今天必做（过 21:30 也做完）。05 查 tg_pickup.py：后端比的是 Rezdy 原值（= Main manifest Departure time，pickup_time），原句里「ours」就是这个数；Pickup time（guest_pickup_time）是减 15 后的值 ⇒「对齐 Rezdy」读作只标 Departure time 红，后端、原句都不改（已在回复里写明，请她纠正）。选项答了不等于动手 ⇒ 已问她 ①G368、②TG 是否现在动手。
+- 派 **2f** [ac1e5a]：① task/g368-fe 合最新 main、单独跑整套 da + fod / nav / tsc / eslint / build，推分支；② task/tg-red-departure-only（manifests-view.tsx:2668 TG_PICKUP_KEYS 只留 pickup_time，检查跟着改）。都不合 main，等 Annie「动手」。
+- 已告诉后端主窗口-46 [4db86a]：Annie 今天试跑 G395，跑的时候先别部署（进度只在内存里）；TG 只标 Departure time，后端不改。③ 146 How to use 那句：原文在家里 11 窗口，已请 Annie 贴过来。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
