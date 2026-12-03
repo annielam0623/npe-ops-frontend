@@ -30,6 +30,7 @@
   - 61 统一「没选文件」提示 ⇒ **f38d9ce1**（CSV_NO_FILE_MESSAGE「Please select a .csv file.」）；tour 79、mt 338、tsend 65。0a 后端挡六个口（400 同一句，按文件名 + xlsx/zip/xls 签名判）；05 核过 ops 只调其中四个（tour preview、morning preview + /send/morning-pickup、tickets check-duplicates），前端分支全覆盖，其他上传不是发送入口。等 0a 的 SHA。
 - 61 交接：① 只收 CSV worktree C:\Code\ops-wt-61-csv；0a SHA 到了以后：核后端原句和 lib/csv-only.ts 一字不差 → 合最新 main → 重跑 tour / mt / tsend / tk / nav + tsc / eslint / build → 主窗口说推再推。② G408 没开分支；Annie 答 Q1 / Q2 +「动手」、46 出契约以后，拉 task/g408-bug-trello：新开 lib/bug-reports-trello-api.ts 和一个 Trello 用的评论组件；lib/bug-reports-api.ts、task-comments.tsx 留给 Task Board / History（加只读开关）；新加 /bug-reports/history。未核：Daily Task 实际的标签、成员、列名（46 在问 Annie 的 key 是哪个 Trello 账号建的）。61 待命。
 - Annie（原话，对 G408 样稿，非动手）「调整一下，不需要级别了，只有一个加Urgent勾选就好了。然后标签用Hotel，Tour， Ticket，Transport，OA，Financial」⇒ 去掉 P0–P3，换成一个 Urgent 勾选；Workstream 换成 Hotel / Tour / Ticket / Transport / OA / Financial；05 读作 Bug reason 标签也不要了（写进「已定 + 依据」，请她纠正）。Q1 改成 7 个标签谁来建。派 61 出 v2（同一个链接）。
+  - ✅ Annie（原话）「不需要写原因了，越简单越好」⇒ Bug reason 确定去掉；样稿照越简单越好，已转 61。
 ## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
