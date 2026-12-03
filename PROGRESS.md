@@ -6,6 +6,40 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-02 晚 收工交接：前端主窗口 `前端主窗口-71`[a8b942]（家里；Annie「然后就不用问我了，写完直接推上去，我睡觉了」「做完就自己写交接收工」）
+
+### 一、今天上 main 的，等 Annie 线上验收
+| 件 | 前端 SHA | 后端 | 验收看 |
+|---|---|---|---|
+| G399 打印自动缩放 | a4963775 | be044651 | 打印页 |
+| Tickets：没 Cfm 也能 Send message + 改字 | 414ba120 / f829253b | — | Main manifest › Tickets |
+| My schedule 4 个 bug | 369bc7f2 | — | 默认本周、SAT 不截、换周键、手机时间键 |
+| G398 计划周不能确认 | 51b17c6c | 570a3296 | 计划周出蓝框、只读 |
+| Forecast Bus Tour / Ticket 标签 | fa715456、cd45df93 | 8796b80f、6b003c8f | 7 Days Forecast → Ticket，先点 Refresh；拉座位前剩余位为「—」 |
+| 146 Farm out 时刻表照片上传（含 CR-1：Excel / CSV 不出 Remember、apply 带 source） | 8969699e | 51504ebe | 传 HEIC、JPG 各一张试读，**点 Discard，不点 Apply** |
+| TG 订单补齐（4 题都按推荐） | ae 在推，SHA 见下 | 355d177e | 订单页 Sale price / Commission / Receivable、红字、Meeting point；Main manifest 红格 |
+
+### 二、明天要给 Annie 看的
+- **TG 的 15 分钟差**（ae 按最保守做法实现，写进交接）：
+  - 后端拿 TG 时间和借来的 Rezdy 原时间比，也就是 Departure time，不减 15。Main manifest 的 Pickup time 列是客人接客时间（减 15）。
+  - 所以红格里的时间可能和原句里的「ours」差 15 分钟。
+  - ae 把 Pickup time 和 Departure time 两列都标红，原句照后端不改。
+  - 请 Annie 看要不要改后端句子，或者只标 Departure time。
+- TG 后端红字原句（app/services/tg_pickup.py 113-119）：
+  - mismatch：「TripGuru's pickup time (4:50 AM) doesn't match ours (5:05 AM). Check it in TripGuru.」
+  - conflict：「Rezdy orders for this tour and hotel have different pickup times; using the earliest (4:20 AM). Please check.」
+- pickup-move.tsx:272「Pickup is still empty in Rezdy」碰不到 TG 单：那是 11-18 至 11-22 的一次性黄框，已过期，标了「过后删除」。不改。
+
+### 三、还在等
+- **G368 Dispatch 必填**：后端 a6d27904 已上。前端 task/g368-fe 22537660 检查过了（da G368 段 11/11、fod 67/67），等 Annie 对 v3 https://claude.ai/artifact/GgVaoBcojxfWLQW2i1QQ2M 说「动手」。今晚的「写完直接推」不算 G368 的动手。推之前 11 要单独整套跑一遍 da。
+- 📌 146 How to use 一句（见置顶）。
+- G395：Annie 自己先 dry_run=true 试跑，再 dry_run=false。
+
+### 四、窗口
+- 前端 ae [262daf]：做 TG，推完报 SHA。
+- 前端 11 [d5d4a4]：做完 G398、146，G368 分支待命。
+- 后端：d6 主、2c、7d。
+
 ## 2026-12-02（周三）前端主窗口 `前端主窗口-71`[a8b942]（家里 AnniesPC；只分工和汇报，不写代码）
 - 开工：origin/main 6a483921（主目录 main 干净）。资源：空闲内存 8.6 / 31.7 GB，node 1、chrome 25（紧，工作窗口 ≤2）。在线：后端主窗口-d6 [ed5a07]、7d [34c8d8]、2c [0d9d36]；前端 ae [262daf] 待命。
 - 7 天清单（11-25 至 12-01，Annie 提过、没做完）已列给 Annie：① G395 补 1–8 月单（等她试跑，G399 已部署可开始）② G368 发送硬挡 / 导游必填（停在 86 方案 v2，等动手）③ Bus manifest 直接给 Excel + 页面上编辑（11-25 原话，只记录，方向未定）④ 146 Farm out 时刻表照片上传（F14 读图收费方案，等动手 / 先不做）⑤ My schedule 页面 preview（11-26 要看，e2 出过，等她看）⑥ Antelope 午餐单屏幕上不见（11-25，停在请她点 View only 核打印页有没有，后来是否解决未核）。等她选。
@@ -68,6 +102,8 @@
     - Q3：Meeting point 一行。
     - Q4：Main manifest 红底白字格。
   - 缺地点文字按来源改 3 处。已派 ae 开工，做完直接推 main。
+  - Annie 原话「然后就不用问我了，写完直接推上去，我睡觉了」⇒ 已转 ae：检查过就推 main，不再问她。
+  - G368 没有「动手」，不算在内，仍不推；146 How to use 那句也不动。
 - d6 排后端上 main 顺序：G368 → plan week → Ticket sessions → 146 → TG 订单字段，每个 SHA 发 11 和 71。
 - TripGuru 订单补齐：契约在后端 origin/task/tg-order-fields 的 docs/interfaces/tg-order-fields-2026-12-02.md（后端未上 main）。
   - 后端定为借同团同酒店 Rezdy 单的接客时间，所以原 ④「Pickup Locations 加接客时间编辑」不做。
