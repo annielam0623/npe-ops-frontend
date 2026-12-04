@@ -734,17 +734,28 @@ async function run() {
       if (/^Create draft/.test(label)) break;
       await sleep(300);
     }
-    await waitFor(`!(${dlgSel}) || /Nothing was created/.test(${dlgSel}?.textContent || '')`, 20000);
+    // B 组 31：Create draft 只放进页面草稿（先选后存），没调存的接口；绿字横幅 + Not saved yet；按 Save 才一次 range/changes（带 token）。
+    await waitFor(`!(${dlgSel})`, 20000);
+    const put = (await mockLog()).slice(before);
+    const banner = await evaluate("return document.querySelector('[data-ov-banner]')?.textContent.trim() ?? '';");
+    const unsaved = await evaluate(`return !!document.querySelector('${SEL.unsaved}');`);
+    const savesBefore = put.filter((l) => l.path === "/api/schedule/range/changes").length;
+    const b2 = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}')?.click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 15000);
     const log = (await mockLog()).slice(before);
     const bad = log.filter((l) => /\/slots(\/|$)|\/api\/schedule\/time-off/.test(l.path));
-    const saves = log.filter((l) => l.path === "/api/schedule/range/changes");
+    const saves = (await mockLog()).slice(b2).filter((l) => l.path === "/api/schedule/range/changes");
     const locks = log.filter((l) => /\/edit-lock$/.test(l.path) && l.method === "POST").map((l) => l.path.split("/")[4]);
     const tokOk = saves.every((s) => (s.body?.weeks ?? []).every((w) => typeof w.lock_token === "string" && locks.includes(w.week_start)));
-    const err = await evaluate(`const t = ${dlgSel}?.textContent ?? ''; const i = t.indexOf('Nothing was created'); return i < 0 ? null : t.slice(Math.max(0, i - 400), i);`);
-    check("Auto-fill：先占每一周的锁、经 range/changes 存（带 lock token）；不调 slots/bulk、不调 PUT time-off",
-      // 照上一周抄可能碰上 mock 的休息规则（409 rule_violation）：那也是经 range/changes 存、框里写后端原话 + 逐条列出，算对。
-      bad.length === 0 && saves.length === 1 && tokOk && (!err || /This change breaks a schedule rule, so it wasn't saved\.\n• /.test(err)),
-      JSON.stringify({ bad: bad.map((l) => l.path), saves: saves.map((s) => ({ weeks: s.body?.weeks, ops: s.body?.ops?.length })), locks, err }));
+    const err = await evaluate("return document.querySelector('[data-ov-save-error]')?.textContent ?? null;");
+    check("Auto-fill：先放进页面草稿、不存（横幅「Put N shifts on the schedule. Click Save to keep them.」）；按 Save 才经 range/changes 存（带 lock token）；不调 slots/bulk、不调 PUT time-off",
+      // 照上一周抄可能碰上 mock 的休息规则（409 rule_violation）：那也是经 range/changes 存、红字写后端原话，算对。
+      savesBefore === 0 && unsaved && /^Put \d+ shifts? on the schedule\. Click Save to keep them\./.test(banner) &&
+        bad.length === 0 && saves.length === 1 && tokOk && (!err || /schedule rule/.test(err)),
+      JSON.stringify({ savesBefore, unsaved, banner, bad: bad.map((l) => l.path), saves: saves.map((s) => ({ weeks: s.body?.weeks, ops: s.body?.ops?.length })), locks, err }));
+    await evaluate("document.querySelector('[data-ov-discard]')?.click(); [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Back to edit')?.click(); return 1;");
+    await sleep(300);
   });
   check("源码里没有直接改班 / 改假的调用（/slots、/api/schedule/time-off；后端要所有这些接口都带编辑锁）", (() => {
     const fs = require("fs"), path = require("path");
