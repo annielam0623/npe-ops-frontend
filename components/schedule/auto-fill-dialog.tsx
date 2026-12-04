@@ -187,6 +187,8 @@ export function AutoFillDialog({
   const titleId = useId();
   const pressedOnBackdropRef = useRef(false);
   const [weeksCount, setWeeksCount] = useState<1 | 4>(1);
+  /** 总览（period）里排几周：默认页面上从本周起的全部，可以改少（同旧「Which weeks」，B 组 32）。 */
+  const [periodCount, setPeriodCount] = useState(period?.weeks ?? 1);
   const [mode, setMode] = useState<Mode>("replace");
   // 按基础周排（Annie 2026-11-02「用上周的排班为基数，来自动排班，遵守定好的这些role，然后把整个月的班都排出来」）：
   // 默认基础周 = 上周、从下周起排 4 周（preview https://claude.ai/artifact/L3gCgqBPvDLBxAC2ToDVxp 题 ① ② 推荐）。
@@ -249,7 +251,7 @@ export function AutoFillDialog({
       ? baseStart
       : weekStart;
   const targetCount = period
-    ? period.weeks
+    ? Math.min(Math.max(1, periodCount), period.weeks)
     : fill === "base"
       ? baseCount
       : weeksCount;
@@ -645,7 +647,7 @@ export function AutoFillDialog({
           {step.kind === "preview"
             ? `Preview · ${rangeText(firstWeek, targetCount)}`
             : period
-              ? `Auto-fill ${rangeText(period.start, period.weeks)}`
+              ? `Auto-fill ${rangeText(period.start, targetCount)}`
               : "Auto-fill schedule"}
         </h2>
 
@@ -750,6 +752,28 @@ export function AutoFillDialog({
                   Weekend rotation. Weeks that already have shifts keep them and
                   only the empty days are filled.
                 </p>
+              </div>
+            ) : null}
+            {period && period.weeks > 1 ? (
+              // B 组 32：总览里也能选排几周（旧 /schedule 有 This week / Next 4 weeks）。
+              <div className="flex flex-col gap-1.5" data-period-weeks>
+                <span className="text-[12px] font-medium text-white/75">
+                  Which weeks
+                </span>
+                <div className="flex flex-wrap gap-2" role="radiogroup">
+                  {Array.from({ length: period.weeks }, (_, i) => i + 1).map(
+                    (n) => (
+                      <Pill
+                        key={n}
+                        active={targetCount === n}
+                        onClick={() => setPeriodCount(n)}
+                      >
+                        {n === 1 ? "This week" : `${n} weeks`} ·{" "}
+                        {rangeText(period.start, n)}
+                      </Pill>
+                    ),
+                  )}
+                </div>
               </div>
             ) : null}
             {period ? (

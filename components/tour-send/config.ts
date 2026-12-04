@@ -86,7 +86,7 @@ export function mtlvLabel(raw: TourManifestRow["mtlv_promo"]): string {
   return !Number.isNaN(n) && n > 0 ? `🎫 ${n}` : "";
 }
 
-/** 预览里的人数：CSV 算出的人数（算不出 ?），.xlsx 原值。 */
+/** 预览里的人数：CSV 算出的人数（算不出 ?）；旧的 .xlsx 行用原值（2026-12-03 起只收 CSV，后端收到 .xlsx 回 400；下面给 .xlsx 行的分支没删，留作兜底）。 */
 export function paxText(row: TourManifestRow): string {
   if (!isCsvRow(row)) return String(row.quantities ?? "");
   return row.pax_ok ? String(row.pax) : "?";
@@ -94,7 +94,7 @@ export function paxText(row: TourManifestRow): string {
 
 /**
  * 预览行 → 发给后端的一位客人。发送（两块）和 Apply 共用这一份（同旧页面 toGuest）。
- * CSV 送 Quantities 原文（服务端算人数、算不出整批拦），不能当 1（Annie 2026-10-02）；.xlsx 缺省 1。
+ * CSV 送 Quantities 原文（服务端算人数、算不出整批拦），不能当 1（Annie 2026-10-02）；旧的 .xlsx 行缺省 1（2026-12-03 起只收 CSV，后端收到 .xlsx 回 400；下面给 .xlsx 行的分支没删，留作兜底）。
  */
 export function toGuest(row: TourManifestRow): TourGuest {
   const parts = (row.name || "").split(" ");

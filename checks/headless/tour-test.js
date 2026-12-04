@@ -193,7 +193,7 @@ async function run() {
     check("How to use（Last Minute）：Click Send Last Minute and keep the page open…；Error Handling 用 click Cancel", await evaluate(pre.replace('Tour Confirmation', 'Last Minute Order') + "return t.includes('Click Send Last Minute and keep the page open until the results appear. Click View this send to open this send in the Send Log.') && t.includes('then click Cancel and upload the file again: orders already sent are skipped and never sent twice.') && t.includes('do not click Send again');"));
   }
   check("团型下拉来自接口（按顺序、下拉文字）", await evaluate(`return [...${lane("tour_confirmation")}.querySelector('select, [data-select-menu]').options].map(o => o.value + ':' + o.text).join('|') === ':— Select tour type —|upper_antelope:Upper Antelope Canyon Bus Tour|grand_canyon_west:Grand Canyon West Rim Bus Tour|hoover_dam:Hoover Dam Tour';`));
-  check("两块：General Order Confirmation、⚡ Last Minute Order（红字说明）、各自 How to use、文件框收 .csv / .xlsx", await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('General Order Confirmation') && ${lane("last_minute")}.textContent.includes('⚡ Last Minute Order') && ${lane("last_minute")}.textContent.includes('skip reconfirmation') && document.body.textContent.includes('How to use — Tour Confirmation') && document.body.textContent.includes('How to use — Last Minute Order') && document.querySelector('[data-lane=tour_confirmation] input[type=file]').accept === '.csv,.xlsx';`));
+  check("两块：General Order Confirmation、⚡ Last Minute Order（红字说明）、各自 How to use、文件框只收 .csv", await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('General Order Confirmation') && ${lane("last_minute")}.textContent.includes('⚡ Last Minute Order') && ${lane("last_minute")}.textContent.includes('skip reconfirmation') && document.body.textContent.includes('How to use — Tour Confirmation') && document.body.textContent.includes('How to use — Last Minute Order') && document.querySelector('[data-lane=tour_confirmation] input[type=file]').accept === '.csv' && ${lane("tour_confirmation")}.textContent.includes('Manifest (.csv)') && !document.body.textContent.includes('.xlsx');`));
   // dashboard 改版：侧栏默认收起，先展开。
   await evaluate("document.querySelector('nav[aria-label=Main] button[aria-label=\"Open menu\"]')?.click();");
   await waitFor("document.querySelector('nav[aria-label=Main]').dataset.state === 'open'");
@@ -204,9 +204,20 @@ async function run() {
   check("View Tracking（已切换）→ ops 新 tracking 页", await evaluate("return [...document.querySelectorAll('a')].find(a => a.textContent === 'View Tracking').getAttribute('href') === '/tour-confirmation/tracking';"));
   await evaluate(`$btn('📂 Upload & Preview').click();`);
   await sleep(200);
-  check("没选文件：提示，不发请求", await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('Please select a CSV or Excel file.');`) && (await since(before, (e) => e.path.endsWith("/preview"))).length === 0);
+  check("没选文件：提示，不发请求", await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('Please select a .csv file.');`) && (await since(before, (e) => e.path.endsWith("/preview"))).length === 0);
   await fill("tour_confirmation", "grand_canyon_west", DATE);
   await waitFor("document.body.textContent.includes('SMS for grand_canyon_west 2026-10-10')");
+  // 只收 CSV（Annie 2026-12-03）：选了 .xlsx 马上红字，点 Upload 也不发请求
+  require("fs").writeFileSync(`${DIR}/west-${DATE}.xlsx`, "not really xlsx");
+  await setFile(`[data-lane="tour_confirmation"] input[type=file]`, `west-${DATE}.xlsx`);
+  await sleep(200);
+  check("只收 CSV：选了 .xlsx 马上出红字原句", await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.');`));
+  {
+    const b0 = (await mockLog()).length;
+    await evaluate(`${lane("tour_confirmation")}.querySelector('form [type=submit]').click();`);
+    await sleep(300);
+    check("只收 CSV：.xlsx 点 Upload & Preview 不发请求、红字还在", (await since(b0, (e) => e.path.endsWith("/preview"))).length === 0 && await evaluate(`return ${lane("tour_confirmation")}.textContent.includes('Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.');`));
+  }
   check("选好团和日期：消息预览自动出来", await evaluate("return document.body.textContent.includes('SMS for grand_canyon_west 2026-10-10');"));
 
   // 文件名不符

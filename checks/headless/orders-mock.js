@@ -119,6 +119,44 @@ function forPartner(d) {
 }
 // 题 8（后端 36 task/agent-view）：没勾 orders.money_view ⇒ 详情 price = null、ops.agent_name = ""、去掉代理商 / 付款 / 金额；列表 agent_name「—」。
 // ctl.keepMoney = true ⇒ 模拟旧后端（照样给），看前端自己藏不藏。
+// G405（后端 79a871b2，docs/interfaces/g405-tg-order-fields-2026-12-03.md 第 2 节）：ctl.tgBlock ⇒ NPE- 单的详情带顶层 tripguru。
+// 两个项目：第 1 项全有；第 2 项 pickup / commercial = null、没有题目和参与人。internal_note 带一段 HTML，看是不是按纯文本显示。
+const TG_BLOCK = {
+  order_id: "7f3c2a91-1b0e-4c55-9d2e-6a1f0c8e44b2", origin: "supplier", channel: "api",
+  reseller_name: "Wannar Travel", reseller_reference: "W-20261203-118", collection_policy: "FULL_AGENT",
+  internal_note: "Guest asked for 2:00 PM slot; <b>agent</b> paid.", order_sale_amount: 411.0,
+  created_at: "2026-12-03T18:20:08.629335Z", updated_at: "2026-12-03T18:24:00Z",
+  items: [
+    { item_id: "it-1", status: "confirmed", ticket_status: "issued", product_code: "PHSU5Q6F", product_name: "Lower Antelope Canyon Admission Ticket",
+      option_code: "KEN_S_TOURS", option_name: "Ken's Tours", session_id: "s-1", service_date: "2026-12-24", starts_local: "2026-12-24 2:00 PM", timezone: "America/Phoenix",
+      units: [{ label: "Adult", quantity: 3 }], extras: [],
+      pickup: { name: "Wynn Hotel", address: "3131 S Las Vegas Blvd, Las Vegas, NV 89109", instructions: "Wait at the north entrance.", pickup_instructions: null },
+      sale_amount: 327.0, unit_items: [{ name: "Adult", code: "ADULT", unit_amount: 109.0, sale_amount: 327.0 }],
+      commercial: { pricing_model: "netRate", contract_sale_amount: 327.0, supplier_net_amount: 240.0, reseller_margin_amount: 87.0, catalog_retail_amount: 327.0, commission_amount: 12.5 },
+      booking_fields: [{ label: "Antelope Confirmation #", value: null }, { label: "TT #", value: null }],
+      participants: [
+        { first_name: "Lily", last_name: "ZZ Test", email: "azhou@nationalparkexpress.com", phone: "+15550109001", booking_fields: [{ label: "Passport name", value: "LILY ZZ" }] },
+        { first_name: null, last_name: null, email: null, phone: null, booking_fields: [] },
+      ] },
+    { item_id: "it-2", status: "confirmed", ticket_status: null, product_code: "HSB9K2", product_name: "Horseshoe Bend Entry",
+      option_code: "GENERAL", option_name: "General", session_id: "s-2", service_date: "2026-12-24", starts_local: "2026-12-24 4:30 PM", timezone: "America/Phoenix",
+      units: [{ label: "Adult", quantity: 3 }], extras: [{ name: "Parking pass", quantity: "1" }], pickup: null,
+      sale_amount: 84.0, unit_items: [{ name: "Adult", code: "ADULT", unit_amount: 28.0, sale_amount: 84.0 }], commercial: null,
+      booking_fields: [], participants: [] },
+  ],
+};
+// 同后端 orders.py：partner / 没勾 money_view 都去掉 PARTNER_HIDDEN（代理商、付款方、commercial）；没勾 money_view 另去 channel / pricing；
+// internalNote 只对 partner 去（PARTNER_ONLY_HIDDEN）。
+function tgBlockFor() {
+  let b = TG_BLOCK;
+  const noMoney = lacksMoney();
+  if (ctl.partner || noMoney)
+    b = { ...b, reseller_name: null, reseller_reference: null, collection_policy: null, items: b.items.map((it) => ({ ...it, commercial: null })) };
+  if (noMoney)
+    b = { ...b, channel: null, order_sale_amount: null, items: b.items.map((it) => ({ ...it, sale_amount: null, unit_items: [] })) };
+  if (ctl.partner) b = { ...b, internal_note: null };
+  return b;
+}
 function lacksMoney() {
   if (ctl.keepMoney) return false;
   const ticks = ctl.staffPerms || ctl.partner;
@@ -195,6 +233,7 @@ http.createServer(async (req, res) => {
       empty: [],
     };
     if (ctl.dayOfTour) ml.day_of_tour = DOT[ctl.dayOfTour];
+    if (ctl.tgBlock && d && d.source === "tripguru") { ml.tripguru = tgBlockFor(); ml.product = { ...d.product, item_count: 2 }; }
     if (req.method === "GET") return d ? send(res, 200, withStaffNotes(id, { ...(lacksMoney() ? { ...forPartner(d), price: null } : ctl.partner ? forPartner(d) : d), ...ml })) : send(res, 404, { detail: "Order not found" });
     const body = await readBody(req);
     entry.body = body;

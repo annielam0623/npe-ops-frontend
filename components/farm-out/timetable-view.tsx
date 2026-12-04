@@ -660,8 +660,9 @@ function HowToUse() {
         Download as CSV saves the table shown, which is also a blank template
         for a new partner. <b>Upload file or photo</b> reads a partner&apos;s
         own Excel, CSV, PDF, photo or screenshot. The first time, match their
-        tour and hotel names to ours (and say which way round the table is);
-        tick Remember and their next file is read the same way. A photo is read
+        tour and hotel names to ours (and say which way round the table is).
+        For a photo or PDF, tick Remember and their next one is read the same
+        way. A photo is read
         automatically: check every orange cell against the photo. Nothing is
         saved until you click Apply, which replaces this partner&apos;s whole
         table; Discard drops the file.

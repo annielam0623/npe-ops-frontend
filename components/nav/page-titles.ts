@@ -22,6 +22,7 @@ const PAGE_TITLES: readonly [prefix: string, title: string][] = [
   ["/sales-report", "Sales Report"],
   ["/ops-summary", "Operations Summary"],
   ["/promotion-stats", "Promotion Stats — MTLV"],
+  ["/bug-reports/history", "Bug History"],
   ["/bug-reports", "Bug Reports"],
   ["/task-board", "Task Board"],
   ["/settings/products", "Products"],

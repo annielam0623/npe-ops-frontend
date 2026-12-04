@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { HowToUse } from "@/components/ui/how-to-use";
@@ -78,8 +79,12 @@ const EMPTY_FILTERS: Filters = {
 /** 筛选下拉（旧页面 .br-filters select）；第一项本身就写着「所有优先级」这类名字。 */
 const SELECT = cn(TOOLBAR_INPUT_CLASS, "cursor-pointer");
 
-export function BugReportsView() {
-  const [lang, setLang] = useState<Lang>("zh");
+/**
+ * ClickUp 的 Bug Reports。G408 起主页换成 Trello（trello-bug-reports-view.tsx），这一页只当
+ * /bug-reports/history 用：history = 只读（没有新建、不能评论、天数不标红），实时读 ClickUp。
+ */
+export function BugReportsView({ history = false }: { history?: boolean }) {
+  const [lang, setLang] = useState<Lang>(history ? "en" : "zh");
   const text = TEXT[lang];
   const [state, setState] = useState<LoadState>({
     kind: "loading",
@@ -255,9 +260,25 @@ export function BugReportsView() {
     // 照旧页面 bug_reports.html：内容区不加外框，各块之间靠下边距（16 / 20px）。
     <main className="text-stone-800 night:text-white/90">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className={HEADER_TITLE_CLASS}>Bug Reports</span>
-          <span className={HEADER_SUB_CLASS}>{text.pageSub}</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {history ? (
+            <Link
+              href="/bug-reports"
+              className="text-[12.5px] text-[#93c5fd] no-underline hover:underline"
+            >
+              {lang === "zh" ? "← 返回 Bug Reports" : "← Back to Bug Reports"}
+            </Link>
+          ) : null}
+          <span className={HEADER_TITLE_CLASS}>
+            {history ? "Bug History" : "Bug Reports"}
+          </span>
+          <span className={HEADER_SUB_CLASS}>
+            {history
+              ? lang === "zh"
+                ? "ClickUp 旧 bug · 只读"
+                : "Old bugs from ClickUp · read only"
+              : text.pageSub}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -267,6 +288,7 @@ export function BugReportsView() {
           >
             {text.langButton}
           </button>
+          {history ? null : (
           <button
             type="button"
             disabled={state.kind !== "ready"}
@@ -275,6 +297,7 @@ export function BugReportsView() {
           >
             {text.newBug}
           </button>
+          )}
           <button
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}
@@ -293,6 +316,16 @@ export function BugReportsView() {
         </Panel>
       ) : (
         <>
+          {history ? (
+            <p
+              data-history-banner
+              className="mb-4 rounded-[10px] border border-[#cbd5e1] bg-[#f1f5f9] px-3 py-2 text-[12.5px] text-[#334155] night:border-white/10 night:bg-white/[.04] night:text-white/70"
+            >
+              These are the bugs reported before we moved to Trello. They are
+              read only here. Still need one fixed? Report it again on the Bug
+              Reports page.
+            </p>
+          ) : null}
           <section
             aria-label="Summary"
             className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
@@ -550,6 +583,7 @@ export function BugReportsView() {
                     open={open.has(task.id)}
                     now={now}
                     who={who || text.unknownUser}
+                    readOnly={history}
                     onToggle={() =>
                       setOpen((s) => {
                         const next = new Set(s);
@@ -569,10 +603,28 @@ export function BugReportsView() {
       )}
       <HowToUse
         title={
-          lang === "zh" ? "使用说明 — Bug Reports" : "How to use — Bug Reports"
+          history
+            ? lang === "zh"
+              ? "使用说明 — Bug History"
+              : "How to use — Bug History"
+            : lang === "zh"
+              ? "使用说明 — Bug Reports"
+              : "How to use — Bug Reports"
         }
         items={
-          lang === "zh"
+          history
+            ? lang === "zh"
+              ? [
+                  "这里是搬到 Trello 以前在 ClickUp 报的 bug，每次打开都从 ClickUp 读，只能看，不能改、不能评论。",
+                  "点数字卡片、状态按钮、搜索框和下拉框筛选；点一条 bug 展开看描述和评论；在 ClickUp 查看 ↗ 打开原条目。",
+                  "还要修的，到 Bug Reports 页点 ＋ 新建 Bug 重新报一次。",
+                ]
+              : [
+                  "These are the bugs reported in ClickUp before the move to Trello. They are read from ClickUp each time you open this page and are read only: no changes, no comments.",
+                  "Use the number cards, status buttons, search box and drop-downs to filter. Click a bug to see its description and comments. View in ClickUp ↗ opens it in ClickUp.",
+                  "Still need one fixed? Go to Bug Reports and report it again with ＋ New Bug.",
+                ]
+            : lang === "zh"
             ? [
                 "点数字卡片筛选，再点一次取消；点状态按钮筛选，点「全部」取消。也可以用搜索框和下拉框。",
                 "点一条 bug 展开，看描述和评论；在 ClickUp 查看 ↗ 打开原条目。",
@@ -589,7 +641,11 @@ export function BugReportsView() {
               ]
         }
         warning={
-          lang === "zh"
+          history
+            ? lang === "zh"
+              ? "「连接失败」是没取到数据，不是没有 bug：点刷新数据。"
+              : "Connection failed means nothing was loaded, not that there are no bugs: click Refresh."
+            : lang === "zh"
             ? "「连接失败」是没取到数据，不是没有 bug：点刷新数据。只有附件上传失败时 bug 已经建好，不要重复提交。"
             : "Connection failed means nothing was loaded, not that there are no bugs: click Refresh. If only an attachment fails, the bug is already saved: do not submit again."
         }
