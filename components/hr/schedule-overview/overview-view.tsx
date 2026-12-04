@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SchedulePendingChange } from "@/types";
 import { TimeEditPopup } from "@/components/schedule/time-edit-popup";
 import { pushRecentShift, readRecentShifts, type RecentShift } from "@/lib/schedule-recent";
-import { hoursOfSettings } from "@/lib/schedule-work-hours";
+import { hoursOfSettings, sameEveryDay } from "@/lib/schedule-work-hours";
 
 import {
   AddLeaveDialog,
@@ -39,7 +39,7 @@ import {
 } from "@/lib/edit-lock-takeover";
 import { leaveNotPast, notPastGaps, notPastViolations, requestsNotPast } from "@/lib/schedule-past";
 import { fetchCurrentUser } from "@/lib/auth-api";
-import { laToday, weekStartYmd } from "@/lib/la-date";
+import { laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import {
@@ -81,6 +81,8 @@ import type { RangeOp, ScheduleRange } from "@/types/schedule-overview";
 
 import { AlertBars } from "./alert-bars";
 import { DayTimelineCard } from "./day-timeline-card";
+import { GapSummary } from "./gap-summary";
+import { countsForCoverage, liveGaps, type LiveGaps } from "./live-gaps";
 import { ResponsesCards } from "./responses-cards";
 import {
   confirmWednesday,
@@ -400,6 +402,21 @@ export function ScheduleOverview() {
     });
   }, [base, draft]);
 
+  // 对照表 16 / 17（照旧 SV:940-1000、week-draft.ts:344-380）：改过的周照页面上的班当场算空档，没改的周用后端的；
+  // 这次改动新造成的空档记到造成它的那张卡上。测试的人 / 不算人头的人不算覆盖（range 的 is_test / counts_for_coverage）。
+  const hoursOf = useMemo(() => (settings ? hoursOfSettings(settings) : null), [settings]);
+  const liveGapsOf = useMemo<LiveGaps | null>(() => {
+    const rg = load.kind === "ready" ? load.range : null;
+    if (!rg || !hoursOf) return null;
+    const weeksList = Array.from({ length: rg.weeks }, (_, i) => addDaysYmd(rg.from, i * 7));
+    const skip = new Set(rg.employees.filter((e) => !countsForCoverage(e)).map((e) => e.id));
+    // 只留洛杉矶「现在」起的将来那部分（同后端 future_gaps）。
+    const now = { date: laToday(), minute: laMinuteOfDay() };
+    return liveGaps(weeksList, base, draft, rg.gaps, hoursOf, skip, now);
+  }, [load, base, draft, hoursOf]);
+  /** 点 Publish 旁边的「Gap: …」⇒ 下面 Day timeline 跳到那一天（同旧 jumpToDay）。 */
+  const [timelineJump, setTimelineJump] = useState<{ date: string; n: number } | null>(null);
+
   const reloadRange = useCallback(() => setReload((n) => n + 1), []);
 
   // A 组 54：已发布的周每人「N changes / Sent to X」+ 格子琥珀框；读 GET /api/schedule/weeks/{week} 的 pending_changes（同 Send to confirm 弹窗）。
@@ -657,7 +674,7 @@ export function ScheduleOverview() {
   };
 
   const dialogData = (useDraft: boolean): LeaveDialogData => ({
-    employees: (range?.employees ?? []).map((e) => ({ ...e, email: "" }) as ScheduleEmployee),
+    employees: (range?.employees ?? []).map((e) => ({ ...e, email: e.email ?? "" }) as ScheduleEmployee),
     slots: useDraft ? draft.slots.map(toSlot) : (range?.slots ?? []),
     timeOff: useDraft ? draft.timeOff.map(toOff) : (range?.time_off ?? []),
     shiftTypes: settings?.shift_types ?? [],
@@ -942,7 +959,14 @@ export function ScheduleOverview() {
 
   const r = load.range;
   // 过去的问题不提醒（Annie 2026-11-27「动手」）：只滤显示，保存 / 发布照旧（lib/schedule-past.ts）。
-  const shownGaps = notPastGaps(r.gaps, today);
+  // 16：有没存的改动的周照页面上算（liveGapsOf），存的时候以后端为准。
+  const shownGaps = notPastGaps(liveGapsOf?.gaps ?? r.gaps, today);
+  const gapCards = new Map<Key, ScheduleGap[]>();
+  for (const [k, list] of liveGapsOf?.byCard ?? []) {
+    const left = notPastGaps(list, today);
+    if (left.length) gapCards.set(k, left);
+  }
+  const gapsByDay = !!settings && !sameEveryDay(settings);
   const shownViolations = notPastViolations(r.violations, today);
   const weeks = Array.from({ length: r.weeks }, (_, i) => addDaysYmd(r.from, i * 7));
   const end = addDaysYmd(r.from, r.weeks * 7 - 1);
@@ -1269,6 +1293,7 @@ export function ScheduleOverview() {
                 slots={draft.slots}
                 timeOff={draft.timeOff}
                 gaps={shownGaps}
+                gapCards={gapCards}
                 violations={shownViolations.filter(isBlocking)}
                 pending={pending}
                 shiftTypes={shiftTypes}
@@ -1304,6 +1329,14 @@ export function ScheduleOverview() {
                 actions={
                   canEdit ? (
                     <>
+                      {/* 50 后半（照旧 SV:2103-2190）：Publish 左边写哪天哪段没人，点了跳到 Day timeline 那一天。 */}
+                      <GapSummary
+                        gaps={shownGaps.filter((g) => weekStartYmd(g.date) === w)}
+                        publishedWithGaps={published && (info?.published_with_gaps ?? true)}
+                        hoursOf={hoursOf}
+                        byDay={gapsByDay}
+                        onJump={(date) => setTimelineJump((j) => ({ date, n: (j?.n ?? 0) + 1 }))}
+                      />
                       {published ? (
                         <button type="button" data-ov-edit data-ov-send={w} className={cn(HR_BTN_CLASS, BTN_XS)} onClick={() => afterSave(() => setDialog({ kind: "send", week: w }))}>
                           Send to confirm
@@ -1457,6 +1490,7 @@ export function ScheduleOverview() {
         gaps={shownGaps}
         settings={settings}
         canEdit={canEdit}
+        jump={timelineJump}
       />
 
       <details className={HR_CARD_CLASS} data-how-to-use>
@@ -1697,6 +1731,28 @@ export function ScheduleOverview() {
                       .map((x) => `${x.from.name}: ${requestLine(x, shiftTypes)}`)
               }
             />
+            {(() => {
+              // 49（照旧 SV:966-970、1693-1704）：这周排了班、名单里没有邮箱的人发布时收不到邮件（只提醒，不拦发布）。
+              // 旧后端 range 不带 email（undefined）时不列，免得把所有人都列进来。
+              if (published) return null;
+              const onWeek = new Set(
+                range.slots.filter((s) => weekStartYmd(s.date) === dialog.week).map((s) => s.employee_id),
+              );
+              const names = range.employees
+                .filter((e) => onWeek.has(e.id) && e.email !== undefined && !e.email?.trim())
+                .map((e) => e.name);
+              if (!names.length) return null;
+              return (
+                <p
+                  data-publish-no-email
+                  className="mt-3 rounded-[8px] border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-[#92400e]"
+                >
+                  {names.length} {names.length === 1 ? "person" : "people"} scheduled this week{" "}
+                  {names.length === 1 ? "has" : "have"} no email and won&apos;t be emailed: {names.join(", ")}. Add their email
+                  under Employees first.
+                </p>
+              );
+            })()}
           </ConfirmDialog>
         );
       }

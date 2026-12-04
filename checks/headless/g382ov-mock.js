@@ -66,6 +66,7 @@ function reset() {
   Object.assign(ctl, {
     meName: null,
     people: {},
+    empFlags: {},
     pending: {},
     unsent: undefined,
     forceStale: false,
@@ -345,7 +346,8 @@ function rangeBody(from, weeks) {
       published_at: weekStatus(w) === "published" ? (ctl.publishedAt || null) : null,
       has_unsent_changes: weekStatus(w) === "published" && canEdit() && ctl.unsent === true,
     })),
-    employees: empOrder.map((id) => ({ id, name: NAMES[id], is_active: true })),
+    // 后端 hr-schedule-range-fields（51f92354）：ctl.empFlags[id] = { email, is_test, counts_for_coverage } 原样并进去（不给就照旧只有三个键）。
+    employees: empOrder.map((id) => ({ id, name: NAMES[id], is_active: true, ...((ctl.empFlags || {})[id] || {}) })),
     slots: state.slots.filter((s) => inRange(s.date)),
     time_off: state.time_off.filter((t) => inRange(t.date)).map(timeOffOut),
     // 过去的问题不提醒（2026-11-27）：ctl.extraViolations / extraGaps 原样加进去（模拟后端还没滤过去的时候）。
@@ -416,7 +418,7 @@ http
       if (b.reset) reset();
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
