@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { sectionQuery } from "@/lib/schedule-sections-api";
 import { ApiError } from "@/types";
 
 /**
@@ -79,20 +80,25 @@ export function splitMissed(r: {
 export function previewPeriodShare(
   start: string,
   weeks: number,
+  /** G411：只发这一组的人；不传 = Reservation Team。 */
+  section?: string,
 ): Promise<PeriodSharePreview> {
   return apiFetch<PeriodSharePreview>("/api/schedule/period/share", {
     method: "POST",
     body: { start, weeks, dry_run: true },
+    query: sectionQuery(section),
   });
 }
 
 export function sendPeriodShare(
   start: string,
   weeks: number,
+  section?: string,
 ): Promise<PeriodShareResult> {
   return apiFetch<PeriodShareResult>("/api/schedule/period/share", {
     method: "POST",
     body: { start, weeks, dry_run: false },
+    query: sectionQuery(section),
   });
 }
 

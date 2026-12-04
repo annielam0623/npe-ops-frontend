@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { sectionQuery } from "@/lib/schedule-sections-api";
 import type {
   RangeChangesBody,
   RangeChangesResult,
@@ -16,20 +17,27 @@ export function fetchScheduleRange(
   from: string,
   weeks: number,
   signal?: AbortSignal,
+  /** G411：组的 key（只回这组的人、周、请求）；"all" = 所有组（每个员工 / 请求带 section）；不传 = Reservation Team。 */
+  section?: string,
 ): Promise<ScheduleRange> {
   return apiFetch<ScheduleRange>("/api/schedule/range", {
-    query: { from, weeks },
+    query: { from, weeks, ...sectionQuery(section) },
     cache: "no-store",
     signal,
   });
 }
 
-/** 跨周一次保存（schedule.edit）：一个事务，全成或全不成；有新违规 409 rule_violation，没有绕过的参数（Q4 A）。 */
+/**
+ * 跨周一次保存（schedule.edit）：一个事务，全成或全不成；有新违规 409 rule_violation，没有绕过的参数（Q4 A）。
+ * G411：后端按每个员工所属的组校验并落到那一组的周（后端方案第 3 节）；页面照样带上当前组（没排人的班靠它落组，锁也按组）。
+ */
 export function saveScheduleRange(
   body: RangeChangesBody,
+  section?: string,
 ): Promise<RangeChangesResult> {
   return apiFetch<RangeChangesResult>("/api/schedule/range/changes", {
     method: "POST",
     body,
+    query: sectionQuery(section),
   });
 }

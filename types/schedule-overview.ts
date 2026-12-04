@@ -30,6 +30,8 @@ export interface OverviewWeekInfo {
   published_at?: string | null;
   /** 发布以后又改过、还没重新发布（没有 schedule.edit 的人恒 false）；旧后端没有。 */
   has_unsent_changes?: boolean;
+  /** G411：range 用 section=all 时每组各一行、带组 key；只问一组时可能没有。 */
+  section?: string;
 }
 
 /** 2.1 employees 一行（已按 sort_order、名字排好，含停用的人）。 */
@@ -43,10 +45,18 @@ export interface OverviewEmployee {
   is_test?: boolean;
   /** false ⇒ 标「Not counted」、卡片变淡，不算空档覆盖（键名照旧接口，不是 counts_toward_coverage）。 */
   counts_for_coverage?: boolean;
+  /** G411：所属组的 key；旧后端没有 = Reservation Team。 */
+  section?: string;
 }
 
-/** 2.1 change_requests 每周一项 = GET weeks/{w}/confirmations 那一份 + week_start。 */
-export type OverviewChangeRequests = WeekConfirmations & { week_start: string };
+/**
+ * 2.1 change_requests 每周一项 = GET weeks/{w}/confirmations 那一份 + week_start。
+ * G411：section=all 时每组每周一项，带 section。
+ */
+export type OverviewChangeRequests = WeekConfirmations & {
+  week_start: string;
+  section?: string;
+};
 
 /** GET /api/schedule/range?from=&weeks= 的回包。 */
 export interface ScheduleRange {

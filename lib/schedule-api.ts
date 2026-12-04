@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 import { shareRequest } from "@/lib/shared-request";
+import { sectionQuery } from "@/lib/schedule-sections-api";
 import { rememberShiftTypeColors } from "@/lib/schedule-shift-colors";
 import { ApiError } from "@/types";
 import type {
@@ -20,12 +21,15 @@ import type {
 } from "@/types";
 
 /** 工作时段 + 班次类型；所有登录用户都能读，写只有 superadmin（后端挡，前端按 403 隐藏改的入口）。 */
+// G411：下面带 `section?` 的函数都是 query ?section=<key>（lib/schedule-sections-api.ts）；不传 = 后端默认 Reservation Team。
 export async function fetchScheduleSettings(
   signal?: AbortSignal,
+  section?: string,
 ): Promise<ScheduleSettings> {
   const settings = await apiFetch<ScheduleSettings>("/api/settings/schedule", {
     cache: "no-store",
     signal,
+    query: sectionQuery(section),
   });
   // 格子按班次类型存的颜色画（置顶 85）：读到就记下，各处画卡片时按 key 查。
   rememberShiftTypeColors(settings.shift_types);
@@ -34,10 +38,12 @@ export async function fetchScheduleSettings(
 
 export function updateWorkWindow(
   input: ScheduleWorkWindowInput,
+  section?: string,
 ): Promise<ScheduleSettings> {
   return apiFetch<ScheduleSettings>("/api/settings/schedule/work-window", {
     method: "PUT",
     body: input,
+    query: sectionQuery(section),
   });
 }
 
@@ -47,10 +53,12 @@ export function updateWorkWindow(
  */
 export function updateWorkHours(
   input: ScheduleWorkHours,
+  section?: string,
 ): Promise<ScheduleWorkHours> {
   return apiFetch<ScheduleWorkHours>("/api/settings/schedule/work-hours", {
     method: "PUT",
     body: input,
+    query: sectionQuery(section),
   });
 }
 
@@ -58,15 +66,26 @@ export async function fetchScheduleEmployees(
   signal?: AbortSignal,
   /** supervisor 及以上才能要已停用的人（后端对别人会忽略这个参数）。 */
   includeInactive = false,
+  section?: string,
 ): Promise<ScheduleEmployee[]> {
   const result = await apiFetch<ScheduleEmployeesResponse>(
-    `/api/schedule/employees${includeInactive ? "?include_inactive=1" : ""}`,
-    { cache: "no-store", signal },
+    "/api/schedule/employees",
+    {
+      cache: "no-store",
+      signal,
+      query: {
+        ...(includeInactive ? { include_inactive: 1 } : {}),
+        ...sectionQuery(section),
+      },
+    },
   );
   return result.employees;
 }
 
-/** 改名字 / 邮箱 / 停用（supervisor 及以上）；邮箱改了后端会重新按邮箱对登录账号。 */
+/**
+ * 改名字 / 邮箱 / 停用（supervisor 及以上）；邮箱改了后端会重新按邮箱对登录账号。
+ * G411 换组：body 带 `section`（新组的 key）；原组本周起还有班 ⇒ 409 has_future_shifts（futureShiftsErrorOf 读）。
+ */
 export function updateScheduleEmployee(
   id: number,
   input: ScheduleEmployeeUpdate,
@@ -83,10 +102,15 @@ export function updateScheduleEmployee(
  */
 export async function saveScheduleEmployeeOrder(
   employeeIds: number[],
+  section?: string,
 ): Promise<ScheduleEmployee[]> {
   const result = await apiFetch<ScheduleEmployeesResponse>(
     "/api/schedule/employees/order",
-    { method: "PUT", body: { employee_ids: employeeIds } },
+    {
+      method: "PUT",
+      body: { employee_ids: employeeIds },
+      query: sectionQuery(section),
+    },
   );
   return result.employees;
 }
@@ -94,10 +118,12 @@ export async function saveScheduleEmployeeOrder(
 /** admin / supervisor 加人；重名不挡（同名同姓现实里会有），后端只按 id 认人。 */
 export function addScheduleEmployee(
   input: ScheduleEmployeeInput,
+  section?: string,
 ): Promise<ScheduleEmployee> {
   return apiFetch<ScheduleEmployee>("/api/schedule/employees", {
     method: "POST",
     body: input,
+    query: sectionQuery(section),
   });
 }
 
@@ -110,10 +136,12 @@ export function addScheduleEmployee(
 export function fetchScheduleWeek(
   weekStart: string,
   signal?: AbortSignal,
+  section?: string,
 ): Promise<ScheduleWeek> {
   return apiFetch<ScheduleWeek>(`/api/schedule/weeks/${weekStart}`, {
     cache: "no-store",
     signal,
+    query: sectionQuery(section),
   });
 }
 
@@ -133,10 +161,12 @@ export interface ShiftTypeInput {
  */
 export function createShiftType(
   input: ShiftTypeInput & { key: string },
+  section?: string,
 ): Promise<ScheduleShiftType> {
   return apiFetch<ScheduleShiftType>("/api/settings/schedule/shift-types", {
     method: "POST",
     body: input,
+    query: sectionQuery(section),
   });
 }
 
@@ -144,10 +174,11 @@ export function createShiftType(
 export function updateShiftType(
   key: string,
   input: ShiftTypeInput & { is_active: boolean },
+  section?: string,
 ): Promise<ScheduleShiftType> {
   return apiFetch<ScheduleShiftType>(
     `/api/settings/schedule/shift-types/${encodeURIComponent(key)}`,
-    { method: "PUT", body: input },
+    { method: "PUT", body: input, query: sectionQuery(section) },
   );
 }
 
@@ -185,15 +216,16 @@ export function shiftTypeKeyFor(
  */
 export function publishScheduleWeek(
   weekStart: string,
-  opts: { allowGaps?: boolean } = {},
+  opts: { allowGaps?: boolean; section?: string } = {},
 ): Promise<SchedulePublishResult> {
   // Publish anyway（Annie 2026-10-29 Q1：admin 及以上）：带 allow_gaps，有空档也发布；权限后端再判一次。
   // 形状照 preview https://claude.ai/artifact/CJaXdFkBS5S4g97gjtxuD8 「需要后端」B1，后端定稿后核对。
+  const query = sectionQuery(opts.section);
   return apiFetch<SchedulePublishResult>(
     `/api/schedule/weeks/${weekStart}/publish`,
     opts.allowGaps
-      ? { method: "POST", body: { allow_gaps: true } }
-      : { method: "POST" },
+      ? { method: "POST", body: { allow_gaps: true }, query }
+      : { method: "POST", query },
   );
 }
 
@@ -210,10 +242,11 @@ export function saveScheduleWeekChanges(
     base_version: string | null;
     ops: ScheduleWeekOp[];
   },
+  section?: string,
 ): Promise<ScheduleWeekChangesResult> {
   return apiFetch<ScheduleWeekChangesResult>(
     `/api/schedule/weeks/${weekStart}/changes`,
-    { method: "POST", body },
+    { method: "POST", body, query: sectionQuery(section) },
   );
 }
 
@@ -246,10 +279,11 @@ export function changesErrorOf(
 export function sendScheduleChanges(
   weekStart: string,
   employeeId: number,
+  section?: string,
 ): Promise<ScheduleSendChangesResult> {
   return apiFetch<ScheduleSendChangesResult>(
     `/api/schedule/weeks/${weekStart}/employees/${employeeId}/send-changes`,
-    { method: "POST" },
+    { method: "POST", query: sectionQuery(section) },
   );
 }
 
