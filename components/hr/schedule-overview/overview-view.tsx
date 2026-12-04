@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TimeEditPopup } from "@/components/schedule/time-edit-popup";
 import { pushRecentShift, readRecentShifts, type RecentShift } from "@/lib/schedule-recent";
 import { hoursOfSettings } from "@/lib/schedule-work-hours";
 
@@ -238,6 +239,8 @@ export function ScheduleOverview() {
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [fullEmployees, setFullEmployees] = useState<ScheduleEmployee[] | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  /** A 组 9：点卡片上的时间开的小窗（照旧 week-grid 的 timeEdit）。 */
+  const [timeEdit, setTimeEdit] = useState<{ key: Key; anchor: HTMLElement | null } | null>(null);
   const pageVisibility = usePageVisibility();
 
   const redirectToLogin = useCallback(() => {
@@ -1197,6 +1200,7 @@ export function ScheduleOverview() {
                 removed={removedSlots}
                 ghosts={ghostSlots}
                 onRemove={(key) => void edit(weeksOfSlotChange(draft, key), (d) => deleteSlot(d, key))}
+                onTime={(key, anchor) => setTimeEdit({ key, anchor })}
                 onUndo={(key) => {
                   const orig = base.slots.find((x) => x.key === key);
                   if (orig) void edit([weekStartYmd(orig.date)], (d) => ({ ...d, slots: [...d.slots, orig] }));
@@ -1314,6 +1318,29 @@ export function ScheduleOverview() {
       </details>
 
       {renderDialog()}
+      {timeEdit
+        ? (() => {
+            const ts = draft.slots.find((x) => x.key === timeEdit.key);
+            if (!ts) return null;
+            const typeLabel = shiftTypes.find((t) => t.key === ts.shift_type)?.label ?? ts.shift_type;
+            return (
+              <TimeEditPopup
+                key={String(ts.key)}
+                anchor={timeEdit.anchor}
+                title={`${nameOf(ts.employee_id) ?? "Unassigned"} · ${dayLabel(ts.date)} · ${typeLabel}`}
+                start={ts.start_time}
+                end={ts.end_time}
+                onDone={(start, end) => {
+                  setTimeEdit(null);
+                  // 照旧 schedule-view.tsx:804：改了时间也记进这个人的 Recent。
+                  if (ts.employee_id != null) pushRecentShift(ts.employee_id, { type: ts.shift_type, start, end });
+                  void edit([weekStartYmd(ts.date)], (d) => editSlot(d, ts.key, { start_time: start, end_time: end }));
+                }}
+                onClose={() => setTimeEdit(null)}
+              />
+            );
+          })()
+        : null}
     </div>
   );
 

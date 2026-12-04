@@ -96,6 +96,8 @@ export interface WeekBlockProps {
   ghosts?: DraftSlot[];
   onRemove?: (key: Key) => void;
   onUndo?: (key: Key) => void;
+  /** A 组 9（照旧 week-grid 的 onStartEdit）：点卡片上的时间 ⇒ 贴着卡片的改时间小窗（time-edit-popup.tsx）。 */
+  onTime?: (key: Key, anchor: HTMLElement | null) => void;
 }
 
 export function WeekBlock(p: WeekBlockProps) {
@@ -192,8 +194,19 @@ export function WeekBlock(p: WeekBlockProps) {
         </span>
         <span
           data-ov-time
+          role={p.canEdit && p.onTime ? "button" : undefined}
+          tabIndex={p.canEdit && p.onTime ? 0 : undefined}
+          title={p.canEdit && p.onTime ? "Change the time" : undefined}
+          onClick={(e) => {
+            if (!p.canEdit || !p.onTime) return;
+            e.stopPropagation();
+            p.onTime(s.key, (e.currentTarget as HTMLElement).closest("[data-ov-shift]") as HTMLElement | null);
+          }}
           style={{ "--tlen": (time.length * 0.55).toFixed(2) } as CSSProperties}
-          className="overflow-hidden font-mono text-[clamp(6px,calc(100cqi/var(--tlen)),10.5px)] font-semibold whitespace-nowrap"
+          className={cn(
+            "overflow-hidden font-mono text-[clamp(6px,calc(100cqi/var(--tlen)),10.5px)] font-semibold whitespace-nowrap",
+            p.canEdit && p.onTime && "cursor-pointer hover:underline",
+          )}
         >
           {time}
         </span>

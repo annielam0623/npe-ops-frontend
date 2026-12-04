@@ -489,6 +489,32 @@ async function run() {
     const mark = await evaluate(`return document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"] [data-ov-shift] [data-ov-mark]')?.textContent.trim();`);
     check("A14：新加的班标 new", mark === "new", String(mark));
   });
+  // ── A 组 9（照旧 time-edit-popup.tsx）：点卡片上的时间 ⇒ 贴着卡片的小窗；改过点外面问 Done / Discard ──
+  await maybe("A9：点卡片上的时间 ⇒ 改时间小窗；改了点外面 ⇒ Unsaved changes + Done / Discard；Done ⇒ 卡片换成新时间、标 time，不调接口", async () => {
+    await openOverview();
+    const key = await evaluate("const c = [...document.querySelectorAll('[data-ov-week] [data-ov-cell] [data-ov-shift]')].find((x) => !x.querySelector('[data-ov-mark]')); return c?.dataset.ovShift ?? null;");
+    if (!key) return check("A9：找到一张没改过的班", false, "none");
+    const before = (await mockLog()).length;
+    await evaluate(`document.querySelector('[data-ov-shift="${key}"] [data-ov-time]').click(); return 1;`);
+    const opened = await waitFor("document.querySelector('[data-time-popup]')", 5000);
+    const shiftDlg = await evaluate("return !!document.querySelector('[data-ov-types]');");
+    await evaluate("await $setValue(document.querySelector('[data-time-popup] input[aria-label=\"Start time\"]'), '6:30 AM'); return 1;");
+    await sleep(150);
+    await evaluate("document.querySelector('[data-time-popup-backdrop]').click(); return 1;");
+    const asked = await waitFor("document.querySelector('[data-time-popup-unsaved]')", 3000);
+    const btns = await evaluate("return [document.querySelector('[data-time-popup-done]')?.textContent.trim(), document.querySelector('[data-time-popup-cancel]')?.textContent.trim()];");
+    await evaluate("document.querySelector('[data-time-popup-done]').click(); return 1;");
+    await waitFor("!document.querySelector('[data-time-popup]')", 3000);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')`, 5000);
+    const m = await evaluate(`return { time: document.querySelector('[data-ov-shift="${key}"] [data-ov-time]').textContent, mark: document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')?.textContent.trim() };`);
+    const w = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+    check("A9：点卡片上的时间 ⇒ 改时间小窗；改了点外面 ⇒ Unsaved changes + Done / Discard；Done ⇒ 卡片换成新时间、标 time，不调接口",
+      opened && !shiftDlg && asked && btns[0] === "Done" && btns[1] === "Discard" && m.time.startsWith("6:30") && m.mark?.includes("time") && w.length === 0,
+      JSON.stringify({ key, opened, shiftDlg, asked, btns, m, writes: w.length }));
+    // 收拾：丢掉这次没存的改动，后面的检查从干净的草稿开始。
+    await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
+    await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
+  });
   await maybe("409 rule_violation：出「Can’t save: rule problems」框，列后端原话，只有 Back to edit；没存", async () => {
     const pick = await pickRestBreak();
     if (!pick) throw new Error("no Close → next-day Open/Mid pair in the draft weeks");
