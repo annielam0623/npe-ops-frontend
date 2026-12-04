@@ -1178,6 +1178,10 @@ export function ScheduleOverview() {
                 ghosts={ghostSlots}
                 onRemove={(key) => void edit(weeksOfSlotChange(draft, key), (d) => deleteSlot(d, key))}
                 onTime={(key, anchor) => setTimeEdit({ key, anchor })}
+                onNote={(key, note) => {
+                  const ns = draft.slots.find((x) => x.key === key);
+                  if (ns) void edit([weekStartYmd(ns.date)], (d) => editSlot(d, key, { note }));
+                }}
                 onUndo={(key) => {
                   const orig = base.slots.find((x) => x.key === key);
                   if (orig) void edit([weekStartYmd(orig.date)], (d) => ({ ...d, slots: [...d.slots, orig] }));
