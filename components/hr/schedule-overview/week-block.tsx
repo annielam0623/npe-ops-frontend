@@ -56,7 +56,14 @@ export interface WeekBlockProps {
   week: string;
   info: OverviewWeekInfo | undefined;
   today: string;
+  /** 已排好：自己那一行在最前（同旧 /schedule SV:549-553）。 */
   employees: OverviewEmployee[];
+  /** 当前登录的人对应哪个员工：那一行高亮（同旧 WG:644）。 */
+  meId?: number | null;
+  /** 有 Max people 规则、能改时：点列头日期开单日例外（同旧 WG:366）。 */
+  onDayRule?: (date: string) => void;
+  /** 每天的单日 / 日期段例外：列头灰字「max 2 today」。 */
+  exceptionsByDate?: ReadonlyMap<string, { label: string | null; max: number }[]>;
   slots: DraftSlot[];
   timeOff: DraftOff[];
   gaps: ScheduleGap[];
@@ -361,10 +368,32 @@ export function WeekBlock(p: WeekBlockProps) {
                 d === p.today && "rounded-[5px] bg-[#eef6ff]",
               )}
             >
-              {DAYS[i]}
-              <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">
-                {md(d)}
-              </small>
+              {p.onDayRule ? (
+                // 同旧 /schedule（WG:366-382）：点日期 ⇒ 这一天某个班允许 2 个人（Rules 的同一份 exceptions）。
+                <button
+                  type="button"
+                  data-day-rule={d}
+                  onClick={() => p.onDayRule?.(d)}
+                  title="Allow 2 people on a shift this day"
+                  className="mx-auto block cursor-pointer rounded px-1 uppercase hover:bg-black/[.05]"
+                >
+                  {DAYS[i]}
+                  <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">{md(d)}</small>
+                </button>
+              ) : (
+                <>
+                  {DAYS[i]}
+                  <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">
+                    {md(d)}
+                  </small>
+                </>
+              )}
+              {(p.exceptionsByDate?.get(d) ?? []).map((x, k) => (
+                // 同旧 WG:393-402：例外的日子灰字小标「max 2 today」。
+                <div key={k} data-day-exception={d} className="mt-0.5 text-[10.5px] font-normal tracking-normal text-[#64748b] normal-case">
+                  {x.label ? `${x.label} ` : ""}max {x.max} today
+                </div>
+              ))}
             </div>
           ))}
           {p.canEdit || unassigned.length ? (
@@ -376,7 +405,7 @@ export function WeekBlock(p: WeekBlockProps) {
             </>
           ) : null}
           {people.map((e) => (
-            <Row key={e.id} name={e.name}>
+            <Row key={e.id} name={e.name} mine={e.id === p.meId}>
               {dates.map((d) => cell(e.id, d))}
             </Row>
           ))}
@@ -422,10 +451,16 @@ export function WeekBlock(p: WeekBlockProps) {
   );
 }
 
-function Row({ name, children }: { name: string; children: ReactNode }) {
+function Row({ name, mine = false, children }: { name: string; mine?: boolean; children: ReactNode }) {
   return (
     <>
-      <div className="sticky left-0 z-[2] flex items-center truncate bg-white pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]">
+      <div
+        data-me-row={mine || undefined}
+        className={cn(
+          "sticky left-0 z-[2] flex items-center truncate pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]",
+          mine ? "bg-[#e8f1fb]" : "bg-white",
+        )}
+      >
         {name}
       </div>
       {children}

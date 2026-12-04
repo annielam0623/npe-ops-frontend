@@ -459,9 +459,11 @@ function ArrowIcon({ d }: { d: string }) {
   );
 }
 
+// 分组标题放大 + 黄色（Annie 2026-12-03 看样稿 https://claude.ai/artifact/Uot2tZcuKDkwfGZRWEMc26
+// 「同意推荐，东搜」：B 13px + #fcd34d，大写照旧，字距 .09em → .06em）。
 function GroupLabel({ children }: { children: ReactNode }) {
   return (
-    <div className="px-1.5 text-[10.5px] font-bold tracking-[.09em] text-white/60 uppercase">
+    <div className="px-1.5 text-[13px] font-bold tracking-[.06em] text-[#fcd34d] uppercase">
       {children}
     </div>
   );
