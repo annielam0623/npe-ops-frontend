@@ -1247,6 +1247,22 @@ async function bGroupChecks() {
     check("B 55 没回过 Looks good 的人：没有那句提醒", await evaluate("return !document.querySelector('[data-answer-reset-note]');"));
     await evaluate(cancel);
   });
+
+  // 32 Auto-fill 能选排几周
+  await ctl({ reset: true, viewer: "editor", rules: [] });
+  if (!(await openOverview())) return;
+  await maybe("B 32 Auto-fill 有「Which weeks」：默认全部，点 This week 只排一周（标题跟着变）", async () => {
+    await evaluate("document.querySelector('[data-ov-autofill]').click(); return 1;");
+    await waitFor("document.querySelector('[data-period-weeks]')", 15000);
+    const m0 = await evaluate("const g = document.querySelector('[data-period-weeks]'); const pills = [...g.querySelectorAll('button')]; const h = g.closest('[role=dialog]')?.querySelector('h2')?.textContent; return { n: pills.length, labels: pills.map((b) => b.textContent.replace(/\\s+/g, ' ').trim()), h };");
+    await evaluate("[...document.querySelectorAll('[data-period-weeks] button')][0].click(); return 1;");
+    await sleep(300);
+    const h1 = await evaluate("return document.querySelector('[data-period-weeks]').closest('[role=dialog]')?.querySelector('h2')?.textContent;");
+    check("B 32 Auto-fill 有「Which weeks」：默认全部，点 This week 只排一周（标题跟着变）",
+      m0.n >= 2 && m0.labels[0].startsWith("This week · ") && m0.labels[1].startsWith("2 weeks · ") && h1 !== m0.h && h1 === `Auto-fill ${m0.labels[0].slice("This week · ".length)}`, JSON.stringify({ m0, h1 }));
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+    await sleep(300);
+  });
 }
 
 main().catch((e) => {
