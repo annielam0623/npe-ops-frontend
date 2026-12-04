@@ -168,6 +168,37 @@ async function run() {
   check("标题、人数：三节 Drivers — 1 / Guides — 1 / Position not set — 1", await evaluate("return document.body.textContent.includes('Drivers — 1') && document.body.textContent.includes('Guides — 1') && document.body.textContent.includes('Position not set — 1') && document.body.textContent.includes('Driver and guide records');"));
   // 置顶 86 题 1 / 2 A：People 改名 Profile；Drivers（driver、both）在上、Guides 在下、Position 没填 / 不认识的最下
   check("86 页签改名 Profile（没有 People 了）", await evaluate("const t = [...document.querySelectorAll('[role=tab]')].map(b => b.textContent.trim()); return t[0] === 'Profile' && !t.includes('People');"), await evaluate("return [...document.querySelectorAll('[role=tab]')].map(b => b.textContent.trim()).join('|');"));
+  // HR 标签上色（Annie 2026-12-04「payroll用B，schedule用C，working record不要颜色吧，把4个tag的字体都设置成粗体」+「动手」，preview KyrSw6r75kxMhSmrmQUVjY）。
+  {
+    const tabInfo = "return Object.fromEntries([...document.querySelectorAll('[role=tablist] [data-hr-tab]')].map(b => { const s = getComputedStyle(b); return [b.dataset.hrTab, { w: s.fontWeight, bg: s.backgroundColor, c: s.color, sel: b.getAttribute('aria-selected') }]; }));";
+    let t = await evaluate(tabInfo);
+    check("HR 标签：四个都粗体（700）", Object.keys(t).length >= 2 && Object.values(t).every((x) => x.w === "700"), JSON.stringify(t));
+    check("HR 标签：Profile 选中照旧黑底白字；Schedule 没选中 = 淡橙底 #f8f0ea + 橙字 #94603f",
+      t.people?.bg === "rgb(26, 26, 26)" && t.people?.c === "rgb(255, 255, 255)" && t.schedule?.bg === "rgb(248, 240, 234)" && t.schedule?.c === "rgb(148, 96, 63)", JSON.stringify(t));
+    if (t.payroll) check("HR 标签：Payroll 没选中 = 淡蓝底 #e3eaf0 + 灰蓝字 #435a6e", t.payroll.bg === "rgb(227, 234, 240)" && t.payroll.c === "rgb(67, 90, 110)", JSON.stringify(t.payroll));
+    // 没上色的标签照旧 bg-paper（#f4f3ee）黑字。
+    if (t.record) check("HR 标签：Working Record 没选中不上色（照旧 paper 底黑字）", t.record.bg === "rgb(244, 243, 238)" && t.record.c === "rgb(26, 26, 26)", JSON.stringify(t.record));
+    await evaluate("document.querySelector('[data-hr-tab=schedule]').click();");
+    await sleep(300);
+    t = await evaluate(tabInfo);
+    check("HR 标签：Schedule 选中 = 橙实底 #c99a7a + 深字 #2b2b2b；Profile 回到没选中（照旧 paper 底）", t.schedule?.sel === "true" && t.schedule.bg === "rgb(201, 154, 122)" && t.schedule.c === "rgb(43, 43, 43)" && t.people.bg === "rgb(244, 243, 238)", JSON.stringify(t));
+    if (t.payroll) {
+      await evaluate("document.querySelector('[data-hr-tab=payroll]').click();");
+      await sleep(300);
+      t = await evaluate(tabInfo);
+      check("HR 标签：Payroll 选中 = 灰蓝实底 #5f778d + 白字（不是提交蓝 #3b82f6）", t.payroll.sel === "true" && t.payroll.bg === "rgb(95, 119, 141)" && t.payroll.c === "rgb(255, 255, 255)", JSON.stringify(t.payroll));
+    }
+    // 手机 390px：标签换行、整页不左右晃。
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(600);
+    check("HR 标签 手机 390px：标签行可换行（flex-wrap），所有标签都在屏幕内，页面不左右晃",
+      await evaluate("const l = document.querySelector('[role=tablist]'); return getComputedStyle(l).flexWrap === 'wrap' && [...l.querySelectorAll('[data-hr-tab]')].every(b => b.getBoundingClientRect().right <= innerWidth) && document.documentElement.scrollWidth <= innerWidth + 1;"),
+      await evaluate("return [...document.querySelectorAll('[role=tablist] [data-hr-tab]')].map(b => b.dataset.hrTab + ':' + Math.round(b.getBoundingClientRect().right)).join(' ') + ' sw=' + document.documentElement.scrollWidth;"));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await sleep(300);
+    await evaluate("document.querySelector('[data-hr-tab=people]').click();");
+    await sleep(300);
+  }
   check("86 三节的先后：Drivers → Guides → Position not set", await evaluate("return [...document.querySelectorAll('[data-hr-section]')].map(s => s.dataset.hrSection).join(',') === 'drivers,guides,unset';"));
   check("86 Alice（Driver）在 Drivers、Bob（Guide）在 Guides、Carl（没认的 position）在 Position not set", await evaluate("const sec = (n) => [...document.querySelectorAll('[data-hr-section] tbody tr')].find(tr => tr.textContent.includes(n))?.closest('[data-hr-section]').dataset.hrSection; return sec('Alice Driver') === 'drivers' && sec('Bob Guide') === 'guides' && sec('Carl Unknown') === 'unset';"));
   check("86 Reset columns 只在第一节、说明写 Driver and Driver + Guide / Guide only", await evaluate("const ss = [...document.querySelectorAll('[data-hr-section]')]; return ss[0].textContent.includes('Reset columns') && !ss[1].textContent.includes('Reset columns') && ss[0].textContent.includes('Driver and Driver + Guide') && ss[1].textContent.includes('Guide only');"));

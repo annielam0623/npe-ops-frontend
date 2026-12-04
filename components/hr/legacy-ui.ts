@@ -16,7 +16,7 @@ export const HR_CARD_TITLE_CLASS =
   "text-[13px] font-semibold text-[#1a1a1a] night:text-white/90";
 
 // cn 只拼字符串、不做 Tailwind 合并：颜色不能在两处都写，所以三种按钮各给一套颜色。
-const HR_BTN_BASE =
+export const HR_BTN_BASE =
   "cursor-pointer rounded-[7px] border-[0.5px] px-[13px] py-[7px] text-[12.5px] disabled:cursor-not-allowed disabled:opacity-50";
 /** .btn */
 export const HR_BTN_CLASS = cn(
