@@ -17,6 +17,7 @@ import {
 } from "@/components/tickets-send/legacy-ui";
 import type { ActionResult } from "@/components/ui/action-result";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { PhoneOneLine } from "@/components/ui/phone";
 import { describeError, errorCode, isStatus } from "@/lib/api-errors";
 import { driverFollowedText } from "@/lib/driver-follow";
 import {
@@ -954,10 +955,10 @@ export function RelayPanel({
             <li data-howto-incomplete>
               Every vehicle needs a driver and a bus number, and a Bus Tour
               vehicle also needs a guide; if the driver guides too, pick Driver
-              &amp; Guide. An empty guide box counts as no guide. A red box lists
-              the vehicles that aren&rsquo;t complete. The drivers and guides on
-              them can&rsquo;t be ticked and aren&rsquo;t texted until you fill
-              them in; everyone else is texted as usual.
+              &amp; Guide. An empty guide box counts as no guide. A red box
+              lists the vehicles that aren&rsquo;t complete. The drivers and
+              guides on them can&rsquo;t be ticked and aren&rsquo;t texted until
+              you fill them in; everyone else is texted as usual.
             </li>
             <li>You can only send for today or tomorrow.</li>
             <li data-howto-other-day>
@@ -1137,6 +1138,16 @@ export function RelayPanel({
           </span>
         </div>
 
+        {/* 第 7 件 ①（Annie 2026-12-04「改完动手」）：勾的意思写明白，三轮共用一句；手机一行 + More。 */}
+        <p data-relay-tick-note className="m-0 text-[13px] text-[#e2e8f0]">
+          <PhoneOneLine>
+            Ticked guests get the morning pickup reminder (text and email) when
+            you click Preview &amp; send. Nothing goes out until you confirm in
+            the preview. Untick anyone who should not get it. Guests already
+            sent are not ticked: tick Send anyway to send it again.
+          </PhoneOneLine>
+        </p>
+
         <details className={RP_HOWTO}>
           <summary className={HOWTO_SUMMARY}>
             📖 How to use — Morning Relay
@@ -1144,16 +1155,25 @@ export function RelayPanel({
           <ol className={HOWTO_OL}>
             <li>
               The guests are listed from the saved schedule and today&rsquo;s
-              tour manifests. Check Need a look, then Preview & send for the 1st
-              or 2nd Round. Click Refresh after changing the Assign tab. A car
-              needs a driver, a bus number and at least one pickup stop (a Bus
-              Tour car also needs a guide or Driver &amp; Guide), or its guests
-              are not sent the reminder.
+              tour manifests. First fix the guests in Need a look at the top,
+              then Preview &amp; send for the 1st or 2nd Round — only ticked
+              guests are sent. Click Refresh after changing the Assign tab. A
+              car needs a driver, a bus number and at least one pickup stop (a
+              Bus Tour car also needs a guide or Driver &amp; Guide), or its
+              guests are not sent the reminder.
             </li>
-            <li>
-              Need a look: no car stops at that hotel, the hotel name was not
-              recognised, or the Rezdy time could not be read. Fix it on the
-              Assign tab and save; the list loads again.
+            <li data-howto-need-look>
+              Need a look: these guests will NOT get the reminder until the
+              problem is fixed. The What to do column says what to fix for each
+              guest. No car at the hotel: add the hotel to a car of that round
+              on the Assign tab and Save; the list loads again. Hotel not
+              recognised: add the spelling to that hotel&rsquo;s Aliases in
+              Settings › Pickup Locations, then click Refresh here; if the guest
+              wrote a place we don&rsquo;t pick up from, call the guest and
+              correct the pickup location on the booking in Rezdy. Pickup time
+              missing: correct the pickup time on the booking in Rezdy. After a
+              change in Rezdy, reload the Dispatch page so the guest list syncs
+              again from Main manifest.
             </li>
             <li>
               Tour bus pick up is sent one tour at a time. Each tour has its own
@@ -1202,6 +1222,42 @@ export function RelayPanel({
 
         {data ? (
           <>
+            {/* 第 7 件 ⑤（Annie 2026-12-04「Need a look的位置太底了…应该在发送之前解决…放在最高处。改完动手」）：
+                整块挪到各轮框上面；② 每单加 What to do；⑥ 0 单收成一行（框头 Nothing to check.，不出空表）。
+                Send 标签最顶上的 G307 提醒（dispatch-view）照旧：只写单数 + View ›，不列单，不重复。 */}
+            <Box
+              label="Need a look"
+              title="Need a look"
+              sub={
+                data.need_a_look.length
+                  ? `${plural(data.need_a_look.length, "order")} · these guests will not get the reminder until you fix what the last column says`
+                  : "Nothing to check."
+              }
+              phoneSub={
+                data.need_a_look.length
+                  ? `${plural(data.need_a_look.length, "order")} · not sent until fixed`
+                  : undefined
+              }
+            >
+              {data.need_a_look.length ? (
+                <>
+                  <div className="max-sm:hidden">
+                    <Table
+                      head={[...GUEST_HEAD.slice(0, 6), "Why", "What to do"]}
+                    >
+                      {data.need_a_look.map((g, i) => (
+                        <GuestRow key={i} g={g} why={g.reason} todo />
+                      ))}
+                    </Table>
+                  </div>
+                  <div data-need-look-cards className="sm:hidden">
+                    {data.need_a_look.map((g, i) => (
+                      <NeedLookCard key={i} g={g} />
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </Box>
             {ROUNDS.map(([code, label]) => {
               const cars = data.rounds[code] ?? [];
               const all = cars.flatMap((b) => b.guests);
@@ -1220,7 +1276,7 @@ export function RelayPanel({
                   key={code}
                   label={roundTitle(code)}
                   title={roundTitle(code)}
-                  sub={`${plural(all.length, "order")}, ${paxOf(all)} pax · ${waiting} not sent yet`}
+                  sub={`${plural(all.length, "order")}, ${paxOf(all)} pax · ${waiting} not sent the morning reminder yet`}
                   action={
                     <span className="flex flex-wrap items-center gap-2.5">
                       {code === "relay_2" && onCopyFirstRound ? (
@@ -1376,21 +1432,6 @@ export function RelayPanel({
                 </Box>
               );
             })}
-            <Box
-              label="Need a look"
-              title="Need a look"
-              sub={plural(data.need_a_look.length, "order")}
-            >
-              {data.need_a_look.length ? (
-                <Table head={[...GUEST_HEAD.slice(0, 6), "Why"]}>
-                  {data.need_a_look.map((g, i) => (
-                    <GuestRow key={i} g={g} why={g.reason} />
-                  ))}
-                </Table>
-              ) : (
-                <p className={RP_EMPTY}>Nothing to check.</p>
-              )}
-            </Box>
             {data.departure ? (
               <p className={cn(RP_SUB, "m-0")}>
                 {plural(data.departure, "order")} board at the tour bus
@@ -2031,14 +2072,17 @@ function Box({
   label,
   title,
   sub,
+  phoneSub,
   action,
   children,
 }: {
   label: string;
   title: string;
   sub: string;
+  /** 手机上换一句短的（< 640px）；不给就照 sub。 */
+  phoneSub?: string;
   action?: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
     <div
@@ -2047,9 +2091,30 @@ function Box({
       // 旧 `.rp-box`：白框，头 = 粗体标题 + 灰字 + 右边按钮。
       className="max-w-full overflow-hidden rounded-xl border-[0.5px] border-black/10 bg-paper text-[#1a1a1a]"
     >
-      <div className="flex flex-wrap items-center gap-3 border-b border-[#e5e7eb] bg-paper px-[18px] py-3">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-3 bg-paper px-[18px] py-3",
+          children ? "border-b border-[#e5e7eb]" : null,
+        )}
+      >
         <b className="text-[15px] text-[#111827]">{title}</b>
-        <span className="text-[12.5px] text-[#1a1a1a]">{sub}</span>
+        {phoneSub ? (
+          <>
+            <span
+              data-box-sub
+              className="text-[12.5px] text-[#1a1a1a] max-sm:hidden"
+            >
+              {sub}
+            </span>
+            <span className="text-[12.5px] text-[#1a1a1a] sm:hidden">
+              {phoneSub}
+            </span>
+          </>
+        ) : (
+          <span data-box-sub className="text-[12.5px] text-[#1a1a1a]">
+            {sub}
+          </span>
+        )}
         {action ? <span className="ml-auto">{action}</span> : null}
       </div>
       {children}
@@ -2584,14 +2649,98 @@ function CarRows({
   );
 }
 
-/** Need a look 的行没有 pick（不发，最后一格写原因）；两轮的行有勾选框和 Send anyway。 */
+/**
+ * 第 7 件 ②（Annie 2026-12-04 同意 preview 的英文）：Need a look 每种原因该做什么。
+ * 按后端原句对（app/services/relay_pull.py:49-55 REASON_*，不用后端改）；对不上的（后端以后加了新原因）写 Ask the office manager.
+ * 依据：No car → Assign 的 Add hotel（vehicle-row.tsx）、存好 Send 自动重读；No hotel → Settings › Pickup Locations 的 Aliases
+ * （pickup_lookup.py 只认清单 + Aliases，每次 relay-pull 现读）；No time / 地点 = Rezdy 原值（dispatch_sync.py），Send 的 Refresh 不重新同步。
+ */
+const WHAT_TO_DO: Record<string, { desk: React.ReactNode; phone: string }> = {
+  "No relay car stops at this hotel in this round": {
+    desk: (
+      <>
+        <b>Assign tab:</b> add this hotel to a Morning Relay car of this
+        tour&rsquo;s round (Add hotel), then <b>Save</b>. The list reloads and
+        the guest moves into that car.
+      </>
+    ),
+    phone:
+      "Assign tab: add this hotel to a car of this round (Add hotel), then Save.",
+  },
+  "Pickup location does not match a hotel": {
+    desk: (
+      <>
+        If it is one of our hotels spelled differently:{" "}
+        <b>Settings › Pickup Locations</b>, edit that hotel, add this spelling
+        to <b>Aliases</b>, Save, then click <b>↻ Refresh</b> here. If it is not
+        a hotel we pick up from: call the guest, then correct the pickup
+        location on the booking <b>in Rezdy</b> and reload this page.
+      </>
+    ),
+    phone:
+      "Our hotel spelled differently? Add it to Aliases in Settings › Pickup Locations, then Refresh. Otherwise call the guest and fix the hotel in Rezdy.",
+  },
+  "Pickup time could not be worked out from the time in Rezdy": {
+    desk: (
+      <>
+        The booking has no pickup time in Rezdy (or it is not a time like 5:05
+        AM). Correct the pickup time on the booking <b>in Rezdy</b>, then{" "}
+        <b>reload this page</b> so the guest list syncs again from Main
+        manifest.
+      </>
+    ),
+    phone:
+      "No pickup time in Rezdy. Fix it on the booking in Rezdy, then reload this page.",
+  },
+  "This tour's Tour bus pick up round could not be matched to a car": {
+    desk: (
+      <>
+        This should not happen. Report it in <b>Bug Reports</b> with the order
+        number. Until it is fixed this guest does not get the reminder.
+      </>
+    ),
+    phone: "Should not happen: report it in Bug Reports with the order number.",
+  },
+};
+const WHAT_TO_DO_OTHER = "Ask the office manager.";
+
+function whatToDo(reason: string | null | undefined) {
+  return WHAT_TO_DO[(reason ?? "").trim()] ?? null;
+}
+
+/** 手机上的 Need a look：每单一张小卡，Why 下面接 What to do。 */
+function NeedLookCard({ g }: { g: RelayGuest & { reason: string } }) {
+  const todo = whatToDo(g.reason);
+  return (
+    <div
+      data-order={g.order_number}
+      className="border-b border-[#eef2f7] px-2.5 py-2 text-[12.5px] last:border-b-0"
+    >
+      <div className="flex justify-between gap-2">
+        <span className="font-semibold tabular-nums">{g.order_number}</span>
+        <span>
+          {g.pickup_time || "—"} · {g.pax ?? 0} pax
+        </span>
+      </div>
+      {g.pickup_location} · {g.name}
+      <div className="text-[12px] text-[#8a5a00]">{g.reason}</div>
+      <div data-what-to-do className="mt-0.5 text-[12px] text-[#1a1a1a]">
+        <b>What to do:</b> {todo ? todo.phone : WHAT_TO_DO_OTHER}
+      </div>
+    </div>
+  );
+}
+
+/** Need a look 的行没有 pick（不发，Why 格写原因、todo 再加 What to do 格）；两轮的行有勾选框和 Send anyway。 */
 function GuestRow({
   g,
   why,
+  todo,
   pick,
 }: {
   g: RelayGuest;
   why?: string;
+  todo?: boolean;
   pick?: Pick;
 }) {
   const sent = !!pick && g.sent && pickable(g);
@@ -2637,6 +2786,14 @@ function GuestRow({
           <Status g={g} />
         </td>
       )}
+      {todo ? (
+        <td
+          data-what-to-do
+          className={cn(TD, RP_PAD, "min-w-[260px] text-[12px] text-[#1a1a1a]")}
+        >
+          {whatToDo(why)?.desk ?? WHAT_TO_DO_OTHER}
+        </td>
+      ) : null}
       {pick ? (
         <td className={cn(TD, RP_PAD)}>
           {sent ? (

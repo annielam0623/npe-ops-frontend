@@ -44,6 +44,7 @@ import { HRLog } from "./hr-log";
 import { ScheduleOverview } from "./schedule-overview";
 import { ImportPanel } from "./import-panel";
 import {
+  HR_BTN_BASE,
   HR_BTN_CLASS,
   HR_BTN_PRIMARY_CLASS,
   HR_BTN_SAVE_CLASS,
@@ -626,7 +627,12 @@ export function HRView() {
       {view.kind === "schedule_only" ? (
         <>
           <div role="tablist" className="mb-4 flex gap-2">
-            <button type="button" role="tab" aria-selected className={HR_BTN_PRIMARY_CLASS}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected
+              className={HR_BTN_PRIMARY_CLASS}
+            >
               Schedule
             </button>
           </div>
@@ -650,13 +656,16 @@ export function HRView() {
         </ErrorBanner>
       ) : (
         <>
-          <div role="tablist" className="mb-4 flex gap-2">
+          {/* Annie 2026-12-04「payroll用B，schedule用C，working record不要颜色吧，把4个tag的字体都设置成粗体」+「动手」
+              （preview KyrSw6r75kxMhSmrmQUVjY）；手机上一排放不下（约 454px > 338px）⇒ flex-wrap。 */}
+          <div role="tablist" className="mb-4 flex flex-wrap gap-2">
             <button
               type="button"
               role="tab"
               aria-selected={tab === "people"}
+              data-hr-tab="people"
               onClick={() => setTab("people")}
-              className={tab === "people" ? HR_BTN_PRIMARY_CLASS : HR_BTN_CLASS}
+              className={hrTabClass("people", tab)}
             >
               Profile
             </button>
@@ -664,10 +673,9 @@ export function HRView() {
               type="button"
               role="tab"
               aria-selected={tab === "schedule"}
+              data-hr-tab="schedule"
               onClick={() => setTab("schedule")}
-              className={
-                tab === "schedule" ? HR_BTN_PRIMARY_CLASS : HR_BTN_CLASS
-              }
+              className={hrTabClass("schedule", tab)}
             >
               Schedule
             </button>
@@ -678,9 +686,7 @@ export function HRView() {
                 aria-selected={tab === "record"}
                 data-hr-tab="record"
                 onClick={() => setTab("record")}
-                className={
-                  tab === "record" ? HR_BTN_PRIMARY_CLASS : HR_BTN_CLASS
-                }
+                className={hrTabClass("record", tab)}
               >
                 Working Record
                 {pageVisibility.visibilityOf("hr_working_record") ===
@@ -698,9 +704,7 @@ export function HRView() {
                 aria-selected={tab === "payroll"}
                 data-hr-tab="payroll"
                 onClick={() => setTab("payroll")}
-                className={
-                  tab === "payroll" ? HR_BTN_PRIMARY_CLASS : HR_BTN_CLASS
-                }
+                className={hrTabClass("payroll", tab)}
               >
                 Payroll
               </button>
@@ -968,6 +972,30 @@ export function HRView() {
       ) : null}
     </main>
   );
+}
+
+/**
+ * HR 页头四个标签（Annie 2026-12-04 preview KyrSw6r75kxMhSmrmQUVjY「动手」）：
+ * Schedule 莫兰蒂橙（C：选中实底深字）、Payroll 莫兰蒂灰蓝（B：选中实底白字，不是提交蓝 #3b82f6）；
+ * Profile / Working Record 不上色（照旧白底 / 黑底）。四个都粗体——只加在这一排，HR_BTN_BASE 不动。
+ * cn 不合并 Tailwind 类：上色的两个不叠 HR_BTN_CLASS / PRIMARY，用 HR_BTN_BASE + 自己一套颜色（night 照现在只在不上色的两个上有）。
+ */
+const HR_TAB_COLOR: Record<string, { on: string; off: string }> = {
+  schedule: {
+    on: "border-[#c99a7a] bg-[#c99a7a] text-[#2b2b2b] hover:bg-[#bf8e6d]",
+    off: "border-[#c99a7a] bg-[#f8f0ea] text-[#94603f] hover:bg-[#f2e5da]",
+  },
+  payroll: {
+    on: "border-[#5f778d] bg-[#5f778d] text-white hover:bg-[#566c80]",
+    off: "border-[#5f778d] bg-[#e3eaf0] text-[#435a6e] hover:bg-[#d7e1e9]",
+  },
+};
+
+function hrTabClass(id: string, current: string): string {
+  const on = id === current;
+  const c = HR_TAB_COLOR[id];
+  if (c) return cn(HR_BTN_BASE, on ? c.on : c.off, "font-bold");
+  return cn(on ? HR_BTN_PRIMARY_CLASS : HR_BTN_CLASS, "font-bold");
 }
 
 function BannerLine({
