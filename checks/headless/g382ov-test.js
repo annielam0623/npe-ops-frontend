@@ -1254,6 +1254,14 @@ async function bGroupChecks() {
     people: { "2026-11-22": [{ employee_id: 3, answer: "accepted" }, { employee_id: 2, answer: "no_answer" }] },
   });
   if (!(await openOverview())) return;
+  // A 组 54（照旧 week-grid.tsx:695-730、:759-793）：周卡上每人名字下面「N changes」/ 淡黄「Sent to X 时间」；改过还没发给本人的格子琥珀框
+  await maybe("A54 周卡每人一行：Lizzie 名字下「2 changes」、Nadia 淡黄「Sent to ZZ Test Nadia …」；改过的格子琥珀框，没改的没有", async () => {
+    await waitFor("document.querySelector('[data-ov-week=\"2026-11-22\"] [data-ov-person-changes=\"2\"]')", 8000);
+    const m = await evaluate("const W = document.querySelector('[data-ov-week=\"2026-11-22\"]'); const ch = (k) => W.querySelector('[data-ov-cell=\"' + k + '\"]')?.hasAttribute('data-ov-changed') ?? null; const tag = W.querySelector('[data-ov-person-sent=\"3\"]'); return { changes: W.querySelector('[data-ov-person-changes=\"2\"]')?.textContent.trim(), sent: tag?.textContent.trim(), sentBg: tag ? getComputedStyle(tag).backgroundColor : null, c26: ch('2|2026-11-26'), c27: ch('2|2026-11-27'), n27: ch('3|2026-11-27'), c25: ch('2|2026-11-25'), outline: getComputedStyle(W.querySelector('[data-ov-cell=\"2|2026-11-26\"]')).outlineStyle };");
+    check("A54 周卡每人一行：Lizzie 名字下「2 changes」、Nadia 淡黄「Sent to ZZ Test Nadia …」；改过的格子琥珀框，没改的没有",
+      m.changes === "2 changes" && /^Sent to ZZ Test Nadia \d{1,2}:\d{2} [AP]M$/.test(m.sent ?? "") && m.sentBg === "rgb(250, 238, 218)" && m.c26 === true && m.c27 === true && m.n27 === true && m.c25 === false && m.outline === "solid",
+      JSON.stringify(m));
+  });
   await maybe("B 54 Send to confirm 每人一行：没发过「2 changes」+ Send to confirm；发过淡黄「Sent to X 时间」+ Send again", async () => {
     await evaluate("document.querySelector('[data-ov-send=\"2026-11-22\"]')?.click(); return 1;");
     await waitFor("document.querySelectorAll('[data-ov-send-row]').length === 2", 8000);
@@ -1298,6 +1306,31 @@ async function bGroupChecks() {
     await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
     await sleep(300);
   });
+
+  // 43 占着锁 15 分钟没动手、也没有没存的改动 ⇒ 自动放开（检查里改成 2 秒）；有没存的改动不放
+  await ctl({ reset: true, viewer: "editor", rules: [] });
+  if (!(await openOverview())) return;
+  await evaluate("window.__scheduleIdleExitS = 2; return 1;");
+  const mv43 = await pickDraftMove();
+  await maybe("B 43 有没存的改动：过了时限也不放锁", async () => {
+    const before = (await mockLog()).length;
+    await drag(`[data-ov-shift="${mv43.key}"]`, `[data-ov-cell="null|${mv43.date}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await sleep(3500);
+    const rel = (await mockLog()).slice(before).filter((l) => /\/edit-lock\/release$/.test(l.path));
+    const took = (await mockLog()).slice(before).filter((l) => /\/edit-lock$/.test(l.path) && l.method === "POST");
+    check("B 43 有没存的改动：过了时限也不放锁", took.length >= 1 && rel.length === 0, JSON.stringify({ took: took.length, rel: rel.length }));
+  });
+  await maybe("B 43 改回原样（没有没存的改动）、过了时限没动手 ⇒ 自动放锁", async () => {
+    const before = (await mockLog()).length;
+    await drag(`[data-ov-shift="${mv43.key}"]`, `[data-ov-cell="${mv43.emp}|${mv43.date}"]`);
+    const clean = await waitFor(`!document.querySelector('${SEL.unsaved}')`, 8000);
+    const ok = await waitFor("true", 100);
+    await sleep(3500);
+    const rel = (await mockLog()).slice(before).filter((l) => /\/edit-lock\/release$/.test(l.path));
+    check("B 43 改回原样（没有没存的改动）、过了时限没动手 ⇒ 自动放锁", clean && ok && rel.length >= 1, JSON.stringify({ clean, rel: rel.map((l) => l.path) }));
+  });
+  await evaluate("window.__scheduleIdleExitS = undefined; return 1;");
 }
 
 main().catch((e) => {

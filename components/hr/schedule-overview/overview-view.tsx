@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { SchedulePendingChange } from "@/types";
 import { TimeEditPopup } from "@/components/schedule/time-edit-popup";
 import { pushRecentShift, readRecentShifts, type RecentShift } from "@/lib/schedule-recent";
 import { hoursOfSettings } from "@/lib/schedule-work-hours";
@@ -248,7 +249,7 @@ export function ScheduleOverview() {
     if (typeof window !== "undefined")
       window.location.href = buildLegacyLoginRedirectUrl(window.location.href);
   }, []);
-  const locks = useRangeLocks(redirectToLogin, (detail) => setLost(detail));
+  const locks = useRangeLocks(redirectToLogin, (detail) => setLost(detail), () => dirtyRef.current);
   /** G398 ① 打开就往下排：结果几行字（绿 / 黄 / 红），排好的第 4 周不在眼前时给「Show week 4 ›」。 */
   const [roll, setRoll] = useState<{ running: boolean; lines: RollLine[]; week4: string | null }>({
     running: false,
@@ -377,6 +378,27 @@ export function ScheduleOverview() {
   }, [base, draft]);
 
   const reloadRange = useCallback(() => setReload((n) => n + 1), []);
+
+  // A 组 54：已发布的周每人「N changes / Sent to X」+ 格子琥珀框；读 GET /api/schedule/weeks/{week} 的 pending_changes（同 Send to confirm 弹窗）。
+  // 页面数据换了（读到新范围 / Save 以后 base 变了）就重读；发送弹窗关了也重读（sendTick）。
+  const [pendingByWeek, setPendingByWeek] = useState<Map<string, SchedulePendingChange[]>>(new Map());
+  const [sendTick, setSendTick] = useState(0);
+  const loadedRange = load.kind === "ready" ? load.range : null;
+  useEffect(() => {
+    if (!loadedRange?.can_edit) return;
+    const ac = new AbortController();
+    const pub = loadedRange.weeks_info.filter((x) => x.status === "published").map((x) => x.week_start);
+    Promise.all(
+      pub.map((w) =>
+        fetchScheduleWeek(w, ac.signal)
+          .then((wk) => [w, wk.pending_changes ?? []] as const)
+          .catch(() => [w, [] as SchedulePendingChange[]] as const),
+      ),
+    ).then((rows) => {
+      if (!ac.signal.aborted) setPendingByWeek(new Map(rows));
+    });
+    return () => ac.abort();
+  }, [loadedRange, base, sendTick]);
 
   /**
    * G398 ① admin 打开就往下排（preview v2 第 4 节）：本周起 4 周里没发布、一个人都没排上的周，「上一周为底 + Rules」排成草稿，
@@ -1179,6 +1201,7 @@ export function ScheduleOverview() {
                 ghosts={ghostSlots}
                 onRemove={(key) => void edit(weeksOfSlotChange(draft, key), (d) => deleteSlot(d, key))}
                 onTime={(key, anchor) => setTimeEdit({ key, anchor })}
+                pendingChanges={published ? pendingByWeek.get(w) : undefined}
                 onNote={(key, note) => {
                   const ns = draft.slots.find((x) => x.key === key);
                   if (ns) void edit([weekStartYmd(ns.date)], (d) => editSlot(d, key, { note }));
@@ -1558,7 +1581,10 @@ export function ScheduleOverview() {
             week={dialog.week}
             employees={range.employees}
             answers={new Map((range.change_requests.find((c) => c.week_start === dialog.week)?.people ?? []).map((p) => [p.employee_id, p.answer]))}
-            onClose={close}
+            onClose={() => {
+              close();
+              setSendTick((n) => n + 1); // 周卡上的「Sent to X」跟着更新（A 组 54）
+            }}
             onUnauthorized={redirectToLogin}
           />
         );
