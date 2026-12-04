@@ -257,6 +257,19 @@ http
           return ctl.noMoney ? rec : { ...rec, reseller_reference: ref || "—", matched_agent_ref: byRef && !byCol };
         })
         .filter(Boolean);
+      // tg-both-numbers（契约 docs/interfaces/tg-both-numbers-2026-12-04.md 第 2 节）：ctl.bothNumbers（要和 tgPair 一起开）⇒
+      // ZZTEST1 ↔ NPE-ZZPAIR1 是同一单（两边都带 mirror）；q 只对上其中一张时，另一张也回来，带 matched_by_mirror: true，别的行 false。
+      if (ctl.bothNumbers) {
+        const PAIR = { ZZTEST1: { order_number: "NPE-ZZPAIR1", source: "tripguru" }, "NPE-ZZPAIR1": { order_number: "ZZTEST1", source: "rezdy" } };
+        const withPair = (rec, byMirror) => ({ ...rec, mirror: PAIR[rec.order_number] ? [PAIR[rec.order_number]] : [], matched_by_mirror: byMirror });
+        const got = new Set(hits.map((h) => h.order_number));
+        const extra = hits
+          .map((h) => PAIR[h.order_number]?.order_number)
+          .filter((n) => n && !got.has(n))
+          .map((n) => withPair(rows.find((r) => r.rec.order_number === n).rec, true));
+        const all = [...hits.map((h) => withPair(h, false)), ...extra];
+        return send(res, 200, { total: all.length, page: 1, pages: 1, records: all });
+      }
       return send(res, 200, { total: hits.length, page: 1, pages: 1, records: hits });
     }
     const m = /^\/api\/operations\/orders\/([^/]+)$/.exec(p);

@@ -47,6 +47,11 @@ export interface OrderRow {
   /** 这一行是靠 agent reference 对上的（后端标；没权限的人永远不会是 true）。 */
   matched_agent_ref?: boolean;
   /**
+   * tg-both-numbers（后端 5c，契约 docs/interfaces/tg-both-numbers-2026-12-04.md 第 2 节）：true = 这一行不是 q 直接对上的，
+   * 是 q 对上的那张单的 TG ↔ Rezdy 同一单（order_mirror 配对，同 Mirror 列）被一起带出来的。旧后端没有这个键。
+   */
+  matched_by_mirror?: boolean;
+  /**
    * Mirror：另一个渠道的孪生单（Rezdy 行给 TripGuru 单号，TripGuru 行给 Rezdy 单号）；没有 = []，按单号排。
    * 后端 95（95281e41）：新后端每行都有这个键；旧后端没有 ⇒ Orders 页不出 Mirror 列。缓存 60 秒；查不到 = []。
    */

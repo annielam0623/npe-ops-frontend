@@ -983,6 +983,18 @@ async function tgPackFull(cellOf) {
   await waitFor(`${CARD}.querySelector('[role=alert]')`, 8000);
   check("tg-pack-full 存 note 400：红字照后端原句", await evaluate(`return ${CARD}.querySelector('[role=alert]').textContent.includes('This TripGuru booking is handled on Rezdy order CHDSN2. Open CHDSN2 and add the note there.');`), await evaluate(`return ${CARD}.querySelector('[role=alert]')?.textContent;`));
   await ctl({ refileFail: false });
+  // tg-both-numbers（契约第 3 节）：GET /api/staff-notes 的 counted_as 变成列表 ⇒ ★ Notes 照样读到 Rezdy 单的产品、照样能存。
+  await ctl({ countedAsList: true });
+  await goto(`${APP}/orders/NPE-ZZ1001`);
+  await waitFor("document.querySelector('[data-counted-as]')", 30000);
+  await helpers();
+  const listFrom = (await mockLog()).length;
+  await typeNote("ZZ Test counted_as list");
+  await evaluate(`${CARD}.querySelector('[data-staff-note-add]').click();`);
+  await waitFor(`${CARD}.querySelector('[data-staff-note-added]') || ${CARD}.querySelector('[role=alert]')`, 8000);
+  const listPost = (await mockLog()).slice(listFrom).filter((e) => e.path === "/api/staff-notes" && e.method === "POST").pop();
+  check("tg-both-numbers：GET /api/staff-notes 的 counted_as 是列表 [CHDSN2] ⇒ ★ Notes 照样带 Rezdy 单的产品 UAC01 存，绿字 Saved on CHDSN2", listPost?.body?.product_code === "UAC01" && (await evaluate(`return ${CARD}.querySelector('[data-staff-note-added]')?.textContent;`)) === "Saved on CHDSN2, where this booking is handled.", JSON.stringify(listPost?.body));
+  await ctl({ countedAsList: false });
   // 订单页：几张
   await goto(`${APP}/orders/NPE-ZZ1002`);
   await waitFor("document.querySelector('[data-counted-as]')", 30000);

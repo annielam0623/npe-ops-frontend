@@ -141,12 +141,32 @@ export async function searchOrders(
       signal,
       SEARCH_PAGE_SIZE,
     );
+    // 置顶 75：后端标了 matched_agent_ref 的（按 agent reference 对上）也留下。
+    // 144：只认原样输入那一次；退到纯数字 / 后 4 位的那几次，agent ref 只是含那一段，不算。
+    const direct = new Set(
+      page.records
+        .filter(
+          (r) =>
+            r.matched_by_mirror !== true &&
+            (hit(r, q) || (term === q && r.matched_agent_ref === true)),
+        )
+        .map((r) => r.order_number),
+    );
+    // tg-both-numbers（契约第 2 节）：同一单的另一个号（matched_by_mirror）也留下，但它的配对单要在上面留下的里面
+    // （退到后 4 位那几次带出来的、配对单又被筛掉的，不留）。顺序照后端（新的在前）。
+    const pairOf = (r: OrderRow) => [
+      ...(r.mirror ?? []).map((m) => m.order_number),
+      ...(r.counted_as ?? []),
+    ];
+    const kept = page.records.filter((r) => direct.has(r.order_number));
     const seen = new Set<string>();
     const orders = page.records.filter((r) => {
-      // 置顶 75：后端标了 matched_agent_ref 的（按 agent reference 对上）也留下。
-      // 144：只认原样输入那一次；退到纯数字 / 后 4 位的那几次，agent ref 只是含那一段，不算。
-      const byAgentRef = term === q && r.matched_agent_ref === true;
-      if (!(hit(r, q) || byAgentRef) || seen.has(r.order_number)) return false;
+      const ok =
+        direct.has(r.order_number) ||
+        (r.matched_by_mirror === true &&
+          (pairOf(r).some((n) => direct.has(n)) ||
+            kept.some((k) => pairOf(k).includes(r.order_number))));
+      if (!ok || seen.has(r.order_number)) return false;
       seen.add(r.order_number);
       return true;
     });
