@@ -277,6 +277,37 @@ export function ScheduleOverview() {
     return out;
   }, [base, draft]);
 
+  // A 组 10 / 14（照旧 week-grid.tsx markWords）：卡片右上角写没存的改动；删掉的灰着可以 Undo；挪走的原位置留影子。
+  const slotMarks = useMemo(() => {
+    const b = new Map(base.slots.map((s) => [s.key, s]));
+    const out = new Map<Key, string[]>();
+    for (const s of draft.slots) {
+      const o = b.get(s.key);
+      if (!o) {
+        out.set(s.key, ["new"]);
+        continue;
+      }
+      const w = [
+        o.employee_id !== s.employee_id || o.date !== s.date ? "moved" : "",
+        o.start_time !== s.start_time || o.end_time !== s.end_time ? "time" : "",
+        (o.note ?? null) !== (s.note ?? null) ? "note" : "",
+      ].filter(Boolean);
+      if (w.length) out.set(s.key, w);
+    }
+    return out;
+  }, [base, draft]);
+  const removedSlots = useMemo(() => {
+    const keys = new Set(draft.slots.map((s) => s.key));
+    return base.slots.filter((s) => !keys.has(s.key));
+  }, [base, draft]);
+  const ghostSlots = useMemo(() => {
+    const now = new Map(draft.slots.map((s) => [s.key, s]));
+    return base.slots.filter((s) => {
+      const n = now.get(s.key);
+      return n && (n.employee_id !== s.employee_id || n.date !== s.date);
+    });
+  }, [base, draft]);
+
   const reloadRange = useCallback(() => setReload((n) => n + 1), []);
 
   /**
@@ -1076,6 +1107,14 @@ export function ScheduleOverview() {
                 categories={categories}
                 canEdit={editable}
                 changedKeys={changedKeys}
+                marks={slotMarks}
+                removed={removedSlots}
+                ghosts={ghostSlots}
+                onRemove={(key) => void edit(weeksOfSlotChange(draft, key), (d) => deleteSlot(d, key))}
+                onUndo={(key) => {
+                  const orig = base.slots.find((x) => x.key === key);
+                  if (orig) void edit([weekStartYmd(orig.date)], (d) => ({ ...d, slots: [...d.slots, orig] }));
+                }}
                 actions={
                   canEdit ? (
                     <>
