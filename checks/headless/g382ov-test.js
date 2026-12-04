@@ -1414,7 +1414,7 @@ async function bGroupChecks() {
   if (!(await openOverview())) return;
   await maybe("W2 22 名字下面：Veronica「Test」，Anita「Not counted」，别人没有；Anita 的卡变淡（虚线）", async () => {
     const m = await evaluate(`const wk = document.querySelector('[data-ov-week="${W2}"]');
-      const tags = [...wk.querySelectorAll('[data-ov-emp-tag]')].map((t) => ({ who: t.parentElement.firstElementChild.textContent.trim(), t: t.textContent.trim() }));
+      const tags = [...wk.querySelectorAll('[data-ov-emp-tag]')].map((t) => ({ who: (t.parentElement.querySelector('span.truncate')?.textContent ?? '').trim(), t: t.textContent.trim() }));
       const anita = [...wk.querySelectorAll('[data-ov-cell^="5|"] [data-ov-shift]')];
       const other = [...wk.querySelectorAll('[data-ov-cell^="2|"] [data-ov-shift]')];
       return { tags, anita: anita.length, faded: anita.filter((s) => s.hasAttribute('data-ov-not-counted')).length, op: anita[0] ? getComputedStyle(anita[0]).opacity : null, other: other.filter((s) => s.hasAttribute('data-ov-not-counted')).length };`);
