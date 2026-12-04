@@ -2208,6 +2208,7 @@ async function run() {
   await busViewChecks();
   await guestLunchChecks();
   await noLunchChecks();
+  await g405ColumnChecks();
   await unsentChecks();
 
   // ── 未登录：跳 ops 自己的登录页带 next ──
@@ -2540,6 +2541,55 @@ async function busViewChecks() {
   check("旧后端没有 booked_at：By order time 照后端原序、页面照常", (await evaluate(seq)) === "CHD1001,CHD1002", await evaluate(seq));
   await evaluate("localStorage.removeItem('ops.manifests.busView.v1'); return true;");
   await ctl({ sections: false, prefs: { bus: null, tickets: null } });
+}
+
+// ── G405 Rezdy 第 2 段（后端 bacf5f8b 契约 g405-rezdy-manifest-columns-2026-12-03）：目录多 Other phone / Pickup address /
+//    Pickup instructions 三个可选列，默认不显示；前端照目录出，不改组件。──
+async function g405ColumnChecks() {
+  const BUS = `${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`;
+  const NEW = ["Other phone", "Pickup address", "Pickup instructions"];
+  const cell = (o, col) => `(() => { const tr = $box('${o}')?.closest('tr'); const i = $heads().indexOf('${col}'); return tr && i >= 0 ? tr.querySelectorAll('td')[i + 2] : null; })()`;
+  await ctl({ role: "staff", sessions: false, rezdyTix: false, cfmMix: false, sections: false, g364: false, g333: false, g405: true, prefs: { bus: null, tickets: null } });
+  await openPage(BUS);
+  await waitFor(`$box('CHD1001')`, 20000);
+  await sleep(300);
+  check("G405 默认列不变：三列默认不显示", await evaluate(`const h = $heads(); return ${JSON.stringify(NEW)}.every(x => !h.includes(x)) && h.includes('Pickup location');`), await evaluate("return $heads().join('|');"));
+  await evaluate("$btn('☰ Columns').click();");
+  await waitFor("$dialog()");
+  const pick = await evaluate("const sec = (n) => [...$dialog().querySelector(`section[aria-label=\"${n}\"]`).querySelectorAll('label')].map(l => ({ t: l.textContent.trim(), on: l.querySelector('input').checked })); return { guest: sec('Guest'), trip: sec('Trip') };");
+  const names = (s) => s.map((x) => x.t);
+  const after = (s, a, b) => names(s).indexOf(b) === names(s).indexOf(a) + 1;
+  check("G405 ☰ Columns：Other phone 在 Guest 组、紧跟 Phone 后面", after(pick.guest, "Phone", "Other phone"), names(pick.guest).join("|"));
+  check("G405 ☰ Columns：Pickup address、Pickup instructions 在 Trip 组、紧跟 Pickup location 后面", after(pick.trip, "Pickup location", "Pickup address") && after(pick.trip, "Pickup address", "Pickup instructions"), names(pick.trip).join("|"));
+  check("G405 ☰ Columns：三列默认没勾", [...pick.guest, ...pick.trip].filter((x) => NEW.includes(x.t)).every((x) => !x.on));
+  await evaluate("$tick('Other phone', true); $tick('Pickup address', true); $tick('Pickup instructions', true);");
+  await evaluate("$btn('Apply for all', $dialog()).click();");
+  await waitFor("!$dialog()");
+  await waitFor("$heads().includes('Pickup instructions')", 20000);
+  await sleep(300);
+  const h = await evaluate("return $heads();");
+  check("G405 勾上后表头有三列（列名照目录）", NEW.every((x) => h.includes(x)), h.join("|"));
+  const txt = (o, col) => evaluate(`return ${cell(o, col)}?.textContent.trim() ?? null;`);
+  check("G405 值照行数据显示：CHD1001 Other phone / Pickup address",
+    (await txt("CHD1001", "Other phone")) === "+15550009001" && (await txt("CHD1001", "Pickup address")) === "3730 Las Vegas Blvd S, Las Vegas, NV 89158");
+  const empty = [await txt("CHD1002", "Other phone"), await txt("CHD1002", "Pickup instructions")];
+  check("G405 空串显示「—」（CHD1002 Other phone、Pickup instructions）", empty.every((x) => x === "—"), JSON.stringify(empty));
+  const long = await evaluate(`const s = ${cell("CHD1001", "Pickup instructions")}?.querySelector('span'); if (!s) return null; const r = s.getBoundingClientRect(); return { w: r.width, h: r.height, lh: parseFloat(getComputedStyle(s).lineHeight) || 20, full: s.textContent.startsWith('Meet the driver') && s.textContent.endsWith('10 minutes early.') };`);
+  check("G405 很长的 Pickup instructions：全文显示、在格子里换行（不超过 320px 宽）", long && long.full && long.w <= 321 && long.h > long.lh * 1.5, JSON.stringify(long));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await openPage(BUS);
+  await waitFor(`$box('CHD1001')`, 20000);
+  await sleep(500);
+  check("G405 手机 390px：三列都开着、长说明在，整页不左右晃（表格自己滑）", await evaluate("return $heads().includes('Pickup instructions') && document.documentElement.scrollWidth <= window.innerWidth + 1;"));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
+  // 旧后端（目录、行上都没有这三个键）：存着的列名照旧不出、页面照常。
+  await ctl({ g405: false });
+  await openPage(BUS);
+  await waitFor(`$box('CHD1001')`, 20000);
+  await sleep(300);
+  check("G405 旧后端没有这三个键 ⇒ 不出这三列、页面照常", await evaluate(`const h = $heads(); return ${JSON.stringify(NEW)}.every(x => !h.includes(x)) && !document.body.textContent.includes('Something went wrong');`));
+  await ctl({ g405: false, prefs: { bus: null, tickets: null } });
 }
 
 // ── G364 Q1 A（Annie 2026-11-19「动手」，preview DvpZMobvhQz74oWUsm1psL 第 7 版）：后端 guest_lunch_differs = true ⇒
