@@ -16,6 +16,7 @@ import { dayLabel } from "@/lib/schedule-leave";
 import { cn } from "@/lib/utils";
 import type { ScheduleShiftType } from "@/types";
 
+import { DayPicker, toggleIn } from "./day-picker";
 import type { DraftSlot } from "./draft";
 
 /*
@@ -34,19 +35,26 @@ export function ShiftDialog({
   onDelete,
   onAddLeave,
   onClose,
+  weekDays,
 }: {
   /** 有 = 改这个班；没有 = 在 date 加一个。 */
   slot?: DraftSlot | null;
   date: string;
   personName: string | null;
   shiftTypes: ScheduleShiftType[];
-  onApply: (v: Pick<DraftSlot, "shift_type" | "start_time" | "end_time" | "note">) => void;
+  /** dates = 选了的那几天（加班时可多选，改已有的班时只有 date 那天）。 */
+  onApply: (v: Pick<DraftSlot, "shift_type" | "start_time" | "end_time" | "note">, dates: string[]) => void;
   onDelete?: () => void;
   /** 有 = 显示「Add leave instead」（人格子，不是 Unassigned）。 */
   onAddLeave?: () => void;
   onClose: () => void;
+  /** 这一周的 7 天：有 = 加班时出「Days」一排，可以一次加几天（照旧 Add shift 弹窗）；改已有的班不出。 */
+  weekDays?: readonly string[];
 }) {
   const titleId = useId();
+  const [days, setDays] = useState<Set<string>>(() => new Set([date]));
+  const multi = !slot && !!weekDays?.length;
+  const chosen = multi ? weekDays!.filter((d) => days.has(d)) : [date];
   const active = shiftTypes.filter((t) => t.is_active || t.key === slot?.shift_type);
   const first = active[0];
   const [type, setType] = useState(slot?.shift_type ?? first?.key ?? "");
@@ -67,10 +75,11 @@ export function ShiftDialog({
 
   const apply = () => {
     if (!type) return setError("Pick a shift type.");
+    if (!chosen.length) return setError("Pick at least one day.");
     if (!/^\d\d:\d\d$/.test(start) || !/^\d\d:\d\d$/.test(end)) return setError("Enter a start and end time.");
     if (end <= start) return setError("The end time must be after the start time.");
     const clean = note.replace(/[\r\n\t]+/g, " ").trim();
-    onApply({ shift_type: type, start_time: start, end_time: end, note: clean || null });
+    onApply({ shift_type: type, start_time: start, end_time: end, note: clean || null }, chosen);
   };
 
   return (
@@ -89,7 +98,7 @@ export function ShiftDialog({
             Cancel
           </button>
           <button type="button" className={BTN_GREEN} onClick={apply} data-ov-apply-shift>
-            {slot ? "Change" : "Add"}
+            {slot ? "Change" : chosen.length > 1 ? `Add ${chosen.length} shifts` : "Add"}
           </button>
         </>
       }
@@ -131,6 +140,7 @@ export function ShiftDialog({
           onChange={(e) => setNote(e.target.value)}
         />
       </div>
+      {multi ? <DayPicker days={weekDays!} picked={days} onToggle={(d) => setDays((p) => toggleIn(p, d))} /> : null}
       <div className={HINT}>Nothing is saved until you press Save at the bottom of the page.</div>
       <ErrorBox text={error} />
     </LeaveDialogShell>
