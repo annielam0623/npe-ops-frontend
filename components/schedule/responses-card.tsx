@@ -8,6 +8,14 @@ import {
   useState,
 } from "react";
 
+import {
+  CARD as LIGHT_SHIFT_CARD,
+} from "@/components/hr/schedule-overview/week-block";
+import {
+  HR_BTN_SAVE_CLASS,
+  HR_CARD_CLASS,
+  HR_CARD_HEADER_CLASS,
+} from "@/components/hr/legacy-ui";
 import { DARK_PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { describeError, isStatus } from "@/lib/api-errors";
@@ -23,6 +31,7 @@ import {
   type WeekConfirmations,
 } from "@/lib/schedule-confirm-api";
 import { swapRestProblem } from "@/lib/schedule-swap-rest";
+import { shiftColorOf } from "@/lib/schedule-shift-colors";
 import { formatRange } from "@/lib/schedule-time";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
@@ -78,10 +87,79 @@ function md(ymd: string): string {
 
 /** 同线上周表（week-grid.tsx）：130px 人名列 + 7 天。 */
 const COLS = "grid-cols-[130px_repeat(7,minmax(118px,1fr))]";
-const REQ_CARD =
-  "border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] text-[#fde68a]";
 const SMALL_BTN =
   "cursor-pointer rounded-[5px] border px-2 py-px text-[10.5px] font-semibold disabled:opacity-50";
+
+/**
+ * 颜色两套：dark = 旧 Staff Schedule 页（原样不动）；light = HR › Schedule 总览的白卡片
+ *（2026-12-03 把 Responses 卡搬进总览，对照表 56，「以前的所有功能都必须保留」），night: 是全深色主题下的样子。
+ */
+const TONES = {
+  dark: {
+    card: CARD,
+    header: CARD_HEADER,
+    title: "text-[14px] font-semibold text-white",
+    muted: MUTED,
+    line: "border-white/10",
+    h3: "text-white",
+    th: "text-white/55",
+    td: "text-white/75",
+    warn: "text-amber-200",
+    bad: "text-red-300",
+    badAlert: "text-red-200",
+    good: "text-emerald-300",
+    faint: "text-white/50",
+    btn: "border-white/40 text-white",
+    approveOn: "border-emerald-300 bg-emerald-400/20 text-emerald-200",
+    declineOn: "border-red-300 bg-red-400/15 text-red-200",
+    save: DARK_PRIMARY_BUTTON_CLASS,
+    unsaved: "text-amber-200",
+    accepted: "bg-emerald-400/15 text-emerald-300",
+    noAnswer: "bg-white/10 text-white/65",
+    gridHead: "text-white/90",
+    gridSub: "text-white/80",
+    nameCell: "bg-[#0b1727] text-white",
+    cell: "bg-white/[.03]",
+    req: "border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] text-[#fde68a]",
+    link: "text-sky-300",
+    shift: (k: string | null) => shiftCardClass(k),
+  },
+  light: {
+    card: HR_CARD_CLASS,
+    header: HR_CARD_HEADER_CLASS,
+    title: "text-[13px] font-semibold text-[#1a1a1a] night:text-white/90",
+    muted: "text-[#475569] night:text-white/55",
+    line: "border-black/[.08] night:border-white/10",
+    h3: "text-[#1a1a1a] night:text-white",
+    th: "text-[#64748b] night:text-white/55",
+    td: "text-[#334155] night:text-white/75",
+    warn: "text-[#92400e] night:text-amber-200",
+    bad: "text-[#b91c1c] night:text-red-300",
+    badAlert: "text-[#b91c1c] night:text-red-200",
+    good: "text-[#15803d] night:text-emerald-300",
+    faint: "text-[#64748b] night:text-white/50",
+    btn: "border-black/25 bg-paper text-[#1a1a1a] night:border-white/40 night:bg-transparent night:text-white",
+    approveOn:
+      "border-[#15803d] bg-[#dcfce7] text-[#15803d] night:border-emerald-300 night:bg-emerald-400/20 night:text-emerald-200",
+    declineOn:
+      "border-[#b91c1c] bg-[#fee2e2] text-[#b91c1c] night:border-red-300 night:bg-red-400/15 night:text-red-200",
+    save: HR_BTN_SAVE_CLASS,
+    // 没存的一律红字（Annie 2026-10-29「成功的用绿色，失败的用红色」；总览的 Not saved yet 也是红字）。
+    unsaved: "font-semibold text-[#b91c1c] night:text-red-300",
+    accepted:
+      "bg-[#dcfce7] text-[#15803d] night:bg-emerald-400/15 night:text-emerald-300",
+    noAnswer:
+      "bg-black/[.06] text-[#475569] night:bg-white/10 night:text-white/65",
+    gridHead: "text-[#1a1a1a] night:text-white/90",
+    gridSub: "text-[#475569] night:text-white/80",
+    nameCell: "bg-black/[.04] text-[#1a1a1a] night:bg-[#0b1727] night:text-white",
+    cell: "bg-black/[.03] night:bg-white/[.03]",
+    req: "border-amber-500/70 bg-[#fef3c7] text-[#78350f] night:border-[rgba(250,204,21,.5)] night:bg-[rgba(253,224,71,.28)] night:text-[#fde68a]",
+    link: "text-[#1d4ed8] night:text-sky-300",
+    shift: (k: string | null) => LIGHT_SHIFT_CARD[shiftColorOf(k)],
+  },
+};
+type Tone = (typeof TONES)["dark"];
 
 /** 还在走的请求：等对方（awaiting_peer）、等排班的人（pending）。 */
 const OPEN_STATUSES = new Set(["awaiting_peer", "pending"]);
@@ -122,7 +200,10 @@ export function ResponsesCard({
   onAnswers,
   onOpenRequests,
   published = false,
+  tone = "dark",
 }: {
+  /** 卡片底色：dark = 旧 Staff Schedule 页（默认）；light = HR › Schedule 总览的白卡片。 */
+  tone?: "dark" | "light";
   weekStart: string;
   /**
    * G298 / 前端 142（Annie 2026-11-18「1A 2A 3B 4A 5A 6A，动手」）：已发布的周 = 员工发布后换班。
@@ -153,6 +234,7 @@ export function ResponsesCard({
   beforeEdit?: () => Promise<boolean>;
   onEdited?: () => void;
 }) {
+  const t: Tone = TONES[tone];
   const [data, setData] = useState<WeekConfirmations | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -360,7 +442,7 @@ export function ResponsesCard({
 
   if (error)
     return (
-      <p role="alert" className={cn("text-[12.5px]", MUTED)}>
+      <p role="alert" className={cn("text-[12.5px]", t.muted)}>
         Could not load the schedule responses: {error}
       </p>
     );
@@ -445,9 +527,7 @@ export function ResponsesCard({
           onClick={() => toggle(r.id, "approve")}
           className={cn(
             SMALL_BTN,
-            st === "approve"
-              ? "border-emerald-300 bg-emerald-400/20 text-emerald-200"
-              : "border-white/40 text-white",
+            st === "approve" ? t.approveOn : t.btn,
           )}
         >
           {st === "approve" ? "✓ Approve" : "Approve"}
@@ -460,9 +540,7 @@ export function ResponsesCard({
           onClick={() => toggle(r.id, "decline")}
           className={cn(
             SMALL_BTN,
-            st === "decline"
-              ? "border-red-300 bg-red-400/15 text-red-200"
-              : "border-white/40 text-white",
+            st === "decline" ? t.declineOn : t.btn,
           )}
         >
           {st === "decline" ? "✕ Decline" : "Decline"}
@@ -493,24 +571,24 @@ export function ResponsesCard({
           data-decline={r.id}
           disabled={busyId === r.id}
           onClick={() => void act(r.id, declineRequest)}
-          className={cn(SMALL_BTN, "border-white/40 text-white")}
+          className={cn(SMALL_BTN, t.btn)}
         >
           Decline
         </button>
       </span>
     ) : r.status === "awaiting_peer" ? (
-      <span className="text-[10.5px] font-semibold text-amber-200">
+      <span className={cn("text-[10.5px] font-semibold", t.warn)}>
         Waiting for {r.peer?.name}
       </span>
     ) : null;
 
   return (
-    <section className={CARD} data-responses>
-      <div className={CARD_HEADER}>
-        <h2 className="text-[14px] font-semibold text-white">
+    <section className={t.card} data-responses>
+      <div className={t.header}>
+        <h2 className={t.title}>
           Responses · week of {weekStart.slice(5).replace("-", "/")}
         </h2>
-        <span className={cn(MUTED, "text-[12px]")} data-responses-meta>
+        <span className={cn(t.muted, "text-[12px]")} data-responses-meta>
           {data.sent_at ? `Sent ${when(data.sent_at)} · ` : ""}
           {deadline
             ? data.past_deadline
@@ -524,24 +602,24 @@ export function ResponsesCard({
         </span>
       </div>
       {data.empty_draft ? (
-        <p className="px-4 pt-3 text-[13px] text-amber-200" data-empty-draft>
+        <p className={cn("px-4 pt-3 text-[13px]", t.warn)} data-empty-draft>
           Wednesday&apos;s confirmation wasn&apos;t sent because the draft was
           empty.
         </p>
       ) : null}
       {swaps.length ? (
-        <div className="border-b border-white/10" data-swap-requests>
-          <h3 className="px-4 pt-3 text-[13px] font-semibold text-white">
+        <div className={cn("border-b", t.line)} data-swap-requests>
+          <h3 className={cn("px-4 pt-3 text-[13px] font-semibold", t.h3)}>
             Swap requests
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-[13px]">
               <thead>
-                <tr className="text-left text-[11px] tracking-[.04em] text-white/55 uppercase">
-                  <th className="border-b border-white/10 px-3 py-2">Swap</th>
-                  <th className="border-b border-white/10 px-3 py-2">Status</th>
-                  <th className="border-b border-white/10 px-3 py-2">Asked</th>
-                  <th className="border-b border-white/10 px-3 py-2">
+                <tr className={cn("text-left text-[11px] tracking-[.04em] uppercase", t.th)}>
+                  <th className={cn("border-b px-3 py-2", t.line)}>Swap</th>
+                  <th className={cn("border-b px-3 py-2", t.line)}>Status</th>
+                  <th className={cn("border-b px-3 py-2", t.line)}>Asked</th>
+                  <th className={cn("border-b px-3 py-2", t.line)}>
                     <span className="sr-only">Approve or decline</span>
                   </th>
                 </tr>
@@ -551,27 +629,27 @@ export function ResponsesCard({
                   const blocked = r.status === "pending" ? restFor(r) : null;
                   return (
                     <tr key={r.id} data-swap-row={r.status} data-swap-id={r.id}>
-                      <td className="border-b border-white/10 px-3 py-2">
+                      <td className={cn("border-b px-3 py-2", t.line)}>
                         {swapLine(r)}
                       </td>
-                      <td className="border-b border-white/10 px-3 py-2">
-                        <span className={statusClass(r)}>{statusText(r)}</span>
+                      <td className={cn("border-b px-3 py-2", t.line)}>
+                        <span className={statusClass(r, t)}>{statusText(r)}</span>
                         {blocked ? (
                           <div
                             role="alert"
                             data-rest-blocked
-                            className="mt-0.5 text-[12px] font-semibold text-red-300"
+                            className={cn("mt-0.5 text-[12px] font-semibold", t.bad)}
                           >
                             {blocked}
                           </div>
                         ) : null}
                       </td>
-                      <td className="border-b border-white/10 px-3 py-2 text-[12px] text-white/55">
+                      <td className={cn("border-b px-3 py-2 text-[12px]", t.line, t.muted)}>
                         {when(r.created_at)}
                       </td>
-                      <td className="border-b border-white/10 px-3 py-2">
+                      <td className={cn("border-b px-3 py-2", t.line)}>
                         {r.status === "awaiting_peer" ? (
-                          <span className="text-[12px] text-white/50">
+                          <span className={cn("text-[12px]", t.faint)}>
                             Not yours to approve yet
                           </span>
                         ) : (
@@ -588,7 +666,7 @@ export function ResponsesCard({
             <div className="flex flex-wrap items-center gap-2.5 px-4 py-2.5">
               {staged.size ? (
                 <span
-                  className="text-[12.5px] text-amber-200"
+                  className={cn("text-[12.5px]", t.unsaved)}
                   data-swap-unsaved
                 >
                   {staged.size} change{staged.size === 1 ? "" : "s"}, not saved
@@ -599,7 +677,7 @@ export function ResponsesCard({
                 <span
                   role="status"
                   data-swap-saved
-                  className="text-[12.5px] font-semibold text-emerald-300"
+                  className={cn("text-[12.5px] font-semibold", t.good)}
                 >
                   ✓ Saved · {savedAt}
                 </span>
@@ -610,7 +688,7 @@ export function ResponsesCard({
                 data-swap-save
                 disabled={!staged.size || saving}
                 onClick={() => void save()}
-                className={DARK_PRIMARY_BUTTON_CLASS}
+                className={t.save}
               >
                 {saving ? "Saving…" : "Save"}
               </button>
@@ -621,7 +699,7 @@ export function ResponsesCard({
               key={e}
               role="alert"
               data-swap-save-error
-              className="px-4 pb-2 text-[13px] text-red-300"
+              className={cn("px-4 pb-2 text-[13px]", t.bad)}
             >
               Not saved: {e}
             </p>
@@ -636,14 +714,14 @@ export function ResponsesCard({
       >
         <table className="w-full border-collapse text-[13px]">
           <thead>
-            <tr className="text-left text-[11px] tracking-[.04em] text-white/55 uppercase">
-              <th className="border-b border-white/10 px-3 py-2">Person</th>
-              <th className="border-b border-white/10 px-3 py-2">Answer</th>
-              <th className="border-b border-white/10 px-3 py-2">
+            <tr className={cn("text-left text-[11px] tracking-[.04em] uppercase", t.th)}>
+              <th className={cn("border-b px-3 py-2", t.line)}>Person</th>
+              <th className={cn("border-b px-3 py-2", t.line)}>Answer</th>
+              <th className={cn("border-b px-3 py-2", t.line)}>
                 What they asked
               </th>
               {canEdit ? (
-                <th className="border-b border-white/10 px-3 py-2">
+                <th className={cn("border-b px-3 py-2", t.line)}>
                   <span className="sr-only">History</span>
                 </th>
               ) : null}
@@ -665,13 +743,14 @@ export function ResponsesCard({
                   shiftLabel={typeLabel}
                   onUnauthorized={onUnauthorized}
                   reloadKey={reloadKey + historyBump}
+                  t={t}
                 >
-                  <td className="border-b border-white/10 px-3 py-2">
+                  <td className={cn("border-b px-3 py-2", t.line)}>
                     {p.name}
                   </td>
-                  <td className="border-b border-white/10 px-3 py-2">
+                  <td className={cn("border-b px-3 py-2", t.line)}>
                     {p.answer === "accepted" ? (
-                      <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11.5px] font-semibold text-emerald-300">
+                      <span className={cn("rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", t.accepted)}>
                         Accepted
                       </span>
                     ) : p.answer === "wants_changes" ? (
@@ -679,24 +758,24 @@ export function ResponsesCard({
                         Wants changes
                       </span>
                     ) : p.answer === "counted_accepted" ? (
-                      <span className="text-[12px] text-white/55">
+                      <span className={cn("text-[12px]", t.muted)}>
                         No answer — counted as Looks good
                       </span>
                     ) : (
-                      <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-white/65">
+                      <span className={cn("rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", t.noAnswer)}>
                         No answer yet
                       </span>
                     )}{" "}
-                    <span className="text-[12px] text-white/55">
+                    <span className={cn("text-[12px]", t.muted)}>
                       {when(p.answered_at)}
                     </span>
                   </td>
-                  <td className="border-b border-white/10 px-3 py-2 text-white/75">
+                  <td className={cn("border-b px-3 py-2", t.line, t.td)}>
                     {mine.length
                       ? mine.map((r) => (
                           <div key={r.id} data-asked={r.status}>
                             {requestText(r)}:{" "}
-                            <span className={statusClass(r)}>
+                            <span className={statusClass(r, t)}>
                               {statusText(r)}
                             </span>
                           </div>
@@ -710,23 +789,23 @@ export function ResponsesCard({
         </table>
       </div>
       {actionError ? (
-        <p role="alert" className="px-4 pb-2 text-[13px] text-red-200">
+        <p role="alert" className={cn("px-4 pb-2 text-[13px]", t.badAlert)}>
           {actionError}
         </p>
       ) : null}
       {view.open ? (
         <div className="overflow-x-auto p-3" data-responses-grid>
           <div className={cn("grid min-w-[960px] gap-[2px]", COLS)}>
-            <div className="pb-1.5 pl-2 text-[11px] font-bold tracking-[.06em] text-white/90 uppercase">
+            <div className={cn("pb-1.5 pl-2 text-[11px] font-bold tracking-[.06em] uppercase", t.gridHead)}>
               Staff
             </div>
             {dates.map((d, i) => (
               <div
                 key={d}
-                className="pb-1.5 text-center text-[11px] font-bold tracking-[.06em] text-white/90 uppercase"
+                className={cn("pb-1.5 text-center text-[11px] font-bold tracking-[.06em] uppercase", t.gridHead)}
               >
                 {DAY_LABELS[i]}
-                <small className="block font-mono text-[10px] tracking-normal text-white/80">
+                <small className={cn("block font-mono text-[10px] tracking-normal", t.gridSub)}>
                   {md(d)}
                 </small>
               </div>
@@ -741,6 +820,7 @@ export function ResponsesCard({
                 extras={view.extras}
                 typeLabel={typeLabel}
                 buttons={buttons}
+                t={t}
               />
             ))}
           </div>
@@ -749,7 +829,7 @@ export function ResponsesCard({
       {swaps.length ? (
         <div className="px-4 pb-3">
           <HowToUse
-            dark
+            dark={tone === "dark"}
             title="How to use — Swap requests"
             items={[
               "Swaps your staff asked for in published weeks show here and as yellow split cells on the table below.",
@@ -778,7 +858,9 @@ function ResponsesRow({
   extras,
   typeLabel,
   buttons,
+  t,
 }: {
+  t: Tone;
   employee: ScheduleEmployee;
   dates: string[];
   slots: ScheduleSlot[];
@@ -789,7 +871,7 @@ function ResponsesRow({
 }) {
   return (
     <>
-      <div className="flex items-center gap-[7px] rounded-[6px] bg-[#0b1727] p-2 text-[16px] font-bold text-white">
+      <div className={cn("flex items-center gap-[7px] rounded-[6px] p-2 text-[16px] font-bold", t.nameCell)}>
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
           style={{ background: personDotColor(employee.id) }}
@@ -805,7 +887,7 @@ function ResponsesRow({
           <div
             key={date}
             data-rcell={`${employee.id}|${date}`}
-            className="flex min-h-16 flex-col gap-[3px] rounded-[6px] bg-white/[.03] p-[3px]"
+            className={cn("flex min-h-16 flex-col gap-[3px] rounded-[6px] p-[3px]", t.cell)}
           >
             {own.map((s) => {
               const m = marks.get(s.id);
@@ -821,7 +903,7 @@ function ResponsesRow({
                       <div
                         className={cn(
                           "flex flex-col justify-center rounded-[6px] border px-1.5 py-1",
-                          REQ_CARD,
+                          t.req,
                         )}
                       >
                         <small className="text-[10px] font-bold">
@@ -832,7 +914,7 @@ function ResponsesRow({
                       <div
                         className={cn(
                           "flex flex-col justify-center rounded-[6px] border px-1.5 py-1",
-                          shiftCardClass(s.shift_type),
+                          t.shift(s.shift_type),
                         )}
                       >
                         <small className="text-[10px] font-bold">
@@ -843,7 +925,7 @@ function ResponsesRow({
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-1">
                       {m.split.request.status === "pending" ? (
-                        <span className="text-[10.5px] font-semibold text-emerald-300">
+                        <span className={cn("text-[10.5px] font-semibold", t.good)}>
                           {m.split.request.peer_timed_out
                             ? `${m.split.request.peer?.name} didn't reply`
                             : `${m.split.request.peer?.name} agreed`}
@@ -858,7 +940,7 @@ function ResponsesRow({
                   key={s.id}
                   className={cn(
                     "flex flex-1 flex-col justify-center gap-px rounded-[6px] border px-2 py-1",
-                    shiftCardClass(s.shift_type),
+                    t.shift(s.shift_type),
                     m?.ghost && "border-dashed opacity-40",
                   )}
                 >
@@ -878,7 +960,7 @@ function ResponsesRow({
                   data-req-card={c.request?.status ?? "swap"}
                   className={cn(
                     "flex flex-1 flex-col justify-center gap-px rounded-[6px] border px-2 py-1",
-                    REQ_CARD,
+                    t.req,
                   )}
                 >
                   <b className="text-[12.5px]">{typeLabel(c.shiftType)}</b>
@@ -928,12 +1010,12 @@ function statusText(r: ConfirmRequest): string {
   }
 }
 
-function statusClass(r: ConfirmRequest): string {
-  if (r.status === "approved") return "font-semibold text-emerald-300";
+function statusClass(r: ConfirmRequest, t: Tone): string {
+  if (r.status === "approved") return cn("font-semibold", t.good);
   if (r.status === "declined" || r.status === "peer_declined")
-    return "font-semibold text-red-300";
-  if (r.status === "closed" || r.status === "withdrawn") return "text-white/50";
-  return "font-semibold text-amber-200";
+    return cn("font-semibold", t.bad);
+  if (r.status === "closed" || r.status === "withdrawn") return t.faint;
+  return cn("font-semibold", t.warn);
 }
 
 /**
@@ -950,7 +1032,9 @@ function ResponseRow({
   onUnauthorized,
   reloadKey,
   children,
+  t,
 }: {
+  t: Tone;
   weekStart: string;
   employeeId: number;
   name: string;
@@ -985,14 +1069,14 @@ function ResponseRow({
       <tr data-response={employeeId}>
         {children}
         {withHistory ? (
-          <td className="border-b border-white/10 px-3 py-2 text-right whitespace-nowrap">
+          <td className={cn("border-b px-3 py-2 text-right whitespace-nowrap", t.line)}>
             {show && (counted || state.kind !== "loading") ? (
               <button
                 type="button"
                 data-history-toggle={employeeId}
                 aria-expanded={open}
                 onClick={() => setOpen((o) => !o)}
-                className="cursor-pointer text-[12.5px] text-sky-300 underline"
+                className={cn("cursor-pointer text-[12.5px] underline", t.link)}
               >
                 {open
                   ? "Hide history"
@@ -1004,7 +1088,7 @@ function ResponseRow({
       </tr>
       {show && open ? (
         <tr data-history-row={employeeId}>
-          <td colSpan={4} className="border-b border-white/10 px-3 pb-3">
+          <td colSpan={4} className={cn("border-b px-3 pb-3", t.line)}>
             {state.kind === "error" ? (
               <HistoryError message={state.message} />
             ) : state.kind === "ready" ? (

@@ -408,6 +408,8 @@ http
     if (p === "/__ctl" && method === "POST") {
       const b = (await readBody(req)) || {};
       if (b.reset) reset();
+      // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
+      if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
       for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
@@ -699,6 +701,14 @@ http
         }
       }
       return send(res, 200, { request: { ...r, kind_label: catLabel(r.kind) } });
+    }
+
+    // 总览的 Responses 卡（对照表 56）：GET weeks/{w}/confirmations，跟 range 的 change_requests 同一份；没建的周 404。
+    const cfm = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})\/confirmations$/.exec(p);
+    if (cfm && method === "GET") {
+      if (!canEdit()) return send(res, 403, { detail: "You don't have permission." });
+      const one = changeRequestsOut([cfm[1]])[0];
+      return one ? send(res, 200, one) : send(res, 404, { detail: "Not found" });
     }
 
     // 改班 / 换班请求批 / 拒（批改班要 schedule.edit）

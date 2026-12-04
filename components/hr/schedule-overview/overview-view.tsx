@@ -79,6 +79,7 @@ import type { RangeOp, ScheduleRange } from "@/types/schedule-overview";
 
 import { AlertBars } from "./alert-bars";
 import { DayTimelineCard } from "./day-timeline-card";
+import { ResponsesCards } from "./responses-cards";
 import {
   confirmWednesday,
   isEmptyDraft,
@@ -1323,6 +1324,30 @@ export function ScheduleOverview() {
           </div>
         ) : null}
       </section>
+
+      {/* 旧 Staff Schedule 的 Responses 卡（对照表 56，同旧页：能改排班 + My schedule 页开着才出）：组件在 responses-cards.tsx。 */}
+      {canEdit && pageVisibility.visible("schedule_confirm_page") ? (
+        <ResponsesCards
+          range={r}
+          weeks={weeks}
+          shiftTypes={shiftTypes}
+          beforeEdit={async (w) => {
+            if (dirty) {
+              setEditError("Save or discard your schedule changes first, then approve or decline the request.");
+              return false;
+            }
+            const res = await locks.ensure([w]);
+            if (!res.ok) {
+              setEditError(res.detail);
+              if (res.busy && res.week) void offerTakeOver(res.week);
+              return false;
+            }
+            return true;
+          }}
+          onChanged={reloadRange}
+          onUnauthorized={redirectToLogin}
+        />
+      ) : null}
 
       {/* 旧 Staff Schedule 的 Day timeline（对照表 57 / 58）：组件在 day-timeline-card.tsx。 */}
       <DayTimelineCard
