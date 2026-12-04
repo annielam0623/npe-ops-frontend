@@ -75,21 +75,27 @@ export interface DiffResult {
   weeks: Set<string>;
   /** 有班 op 的周：要占编辑锁、带 base_version（只录 / 删假的周不查，后端 86 11-26）。 */
   slotWeeks: Set<string>;
+  /** A 组 15：每个 op 是哪张卡 / 哪条假（同 ops 的下标）；后端 400 op_index ⇒ 标红那一张（照旧 week-draft.ts）。 */
+  keys: Key[];
 }
 
 /** 草稿跟读来的数据比，算出 ops。 */
 export function diffDraft(base: Draft, cur: Draft): DiffResult {
   const ops: RangeOp[] = [];
+  const keys: Key[] = [];
   const weeks = new Set<string>();
   const slotWeeks = new Set<string>();
+  let cur_key: Key = "";
   const slotOp = (op: ScheduleWeekOp, date: string) => {
     ops.push(op);
+    keys.push(cur_key);
     const w = weekStartYmd(date);
     weeks.add(w);
     slotWeeks.add(w);
   };
   const curById = new Map(cur.slots.map((s) => [s.key, s]));
   for (const b of base.slots) {
+    cur_key = b.key;
     const c = curById.get(b.key);
     if (!c) {
       slotOp({ op: "delete", slot: b.key }, b.date);
@@ -112,13 +118,17 @@ export function diffDraft(base: Draft, cur: Draft): DiffResult {
       slotOp({ op: "note", slot: b.key, note: c.note }, b.date);
   }
   for (const c of cur.slots)
-    if (typeof c.key === "string") slotOp(createOp(c, c.key), c.date);
+    if (typeof c.key === "string") {
+      cur_key = c.key;
+      slotOp(createOp(c, c.key), c.date);
+    }
 
   const offById = new Map(cur.timeOff.map((t) => [t.key, t]));
   for (const b of base.timeOff) {
     const c = offById.get(b.key);
     if (!c) {
       ops.push({ op: "time_off_delete", id: b.key as number });
+      keys.push(b.key);
       weeks.add(weekStartYmd(b.date));
     } else if (
       c.kind !== b.kind ||
@@ -128,15 +138,17 @@ export function diffDraft(base: Draft, cur: Draft): DiffResult {
     ) {
       // 同一人同一天已有假 ⇒ time_off_set 改成这一条（2.2）。
       ops.push(offSet(c));
+      keys.push(c.key);
       weeks.add(weekStartYmd(c.date));
     }
   }
   for (const c of cur.timeOff)
     if (typeof c.key === "string") {
       ops.push(offSet(c));
+      keys.push(c.key);
       weeks.add(weekStartYmd(c.date));
     }
-  return { ops, weeks, slotWeeks };
+  return { ops, weeks, slotWeeks, keys };
 }
 
 function createOp(s: DraftSlot, ref: string): ScheduleWeekOp {

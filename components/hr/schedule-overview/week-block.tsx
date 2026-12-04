@@ -106,6 +106,8 @@ export interface WeekBlockProps {
    * 已发布的周，每人名字下面写「N changes」或淡黄「Sent to X 时间」；改过、还没发给本人确认的格子加琥珀框。
    */
   pendingChanges?: SchedulePendingChange[];
+  /** A 组 15：上次 Save 后端 400 op_index 指出的那张卡：标红（照旧 week-grid 的 error）。 */
+  errorKey?: Key | null;
 }
 
 export function WeekBlock(p: WeekBlockProps) {
@@ -171,7 +173,9 @@ export function WeekBlock(p: WeekBlockProps) {
           p.canEdit && "cursor-grab",
           p.changedKeys.has(s.key) && "border-dashed",
           bad && "outline-2 outline-offset-1 outline-orange-600",
+          p.errorKey != null && p.errorKey === s.key && "border-red-500 ring-2 ring-red-500/70",
         )}
+        {...(p.errorKey != null && p.errorKey === s.key ? { "data-ov-error": "" } : {})}
         {...(bad ? { "data-ov-bad": "" } : {})}
       >
         {bad ? (

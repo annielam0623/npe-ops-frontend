@@ -507,6 +507,8 @@ http
         ...idx.filter(([, op]) => op.op === "time_off_set"),
       ];
       for (const [i, op] of ordered) {
+        // A 组 15：备注里有 ZZBAD ⇒ 400 带 op_index（同后端 schedule.py:1493 DetailError，op_index = 整批第几条）。
+        if (op.op === "note" && String(op.note || "").includes("ZZBAD")) return send(res, 400, { detail: `Change ${i + 1}: ZZ bad note.`, op_index: i });
         if (op.op === "time_off_delete") {
           if (typeof op.id !== "number") return send(res, 400, { detail: `Change ${i}: id must be a number.` });
           const k = off.findIndex((t) => t.id === op.id);

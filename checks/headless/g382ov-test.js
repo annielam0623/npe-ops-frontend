@@ -539,6 +539,27 @@ async function run() {
     await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
     await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
   });
+  // ── A 组 15（照旧 schedule-view.tsx:683）：Save 400 op_index ⇒ 那张卡标红 ──
+  await maybe("A15：Save 被后端 400 拒（带 op_index）⇒ 红字原话 + 出错的那张卡标红；再改一下红框就清掉", async () => {
+    await openOverview();
+    const key = await evaluate("const c = [...document.querySelectorAll('[data-ov-week] [data-ov-cell] [data-ov-shift]')].find((x) => x.querySelector('[data-ov-add-note]') && !x.querySelector('[data-ov-mark]')); return c?.dataset.ovShift ?? null;");
+    if (!key) return check("A15：找到一张没备注的班", false, "none");
+    await evaluate(`document.querySelector('[data-ov-add-note="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input')`, 3000);
+    await evaluate(`const i = document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input'); await $setValue(i, 'ZZBAD note'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1;`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 3000);
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-save-error]')", 8000);
+    const m = await evaluate(`return { err: document.querySelector('[data-ov-save-error]')?.textContent.trim(), red: document.querySelector('[data-ov-shift="${key}"]')?.hasAttribute('data-ov-error'), others: document.querySelectorAll('[data-ov-error]').length };`);
+    await evaluate(`document.querySelector('[data-ov-note="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input')`, 3000);
+    await evaluate(`const i = document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input'); await $setValue(i, 'ZZ ok note'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1;`);
+    await sleep(300);
+    const cleared = await evaluate("return document.querySelectorAll('[data-ov-error]').length === 0;");
+    check("A15：Save 被后端 400 拒（带 op_index）⇒ 红字原话 + 出错的那张卡标红；再改一下红框就清掉", (m.err ?? "").includes("ZZ bad note") && m.red && m.others === 1 && cleared, JSON.stringify({ key, m, cleared }));
+    await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
+    await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
+  });
   await maybe("409 rule_violation：出「Can’t save: rule problems」框，列后端原话，只有 Back to edit；没存", async () => {
     const pick = await pickRestBreak();
     if (!pick) throw new Error("no Close → next-day Open/Mid pair in the draft weeks");

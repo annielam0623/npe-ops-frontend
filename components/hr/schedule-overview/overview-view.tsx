@@ -243,6 +243,8 @@ export function ScheduleOverview() {
   const [moreOpen, setMoreOpen] = useState(false);
   /** A 组 9：点卡片上的时间开的小窗（照旧 week-grid 的 timeEdit）。 */
   const [timeEdit, setTimeEdit] = useState<{ key: Key; anchor: HTMLElement | null } | null>(null);
+  /** A 组 15：Save 400 op_index 指出的那张卡（标红）；再改动或存好就清掉。 */
+  const [errorKey, setErrorKey] = useState<Key | null>(null);
   const pageVisibility = usePageVisibility();
 
   const redirectToLogin = useCallback(() => {
@@ -606,6 +608,7 @@ export function ScheduleOverview() {
   ): Promise<boolean> => {
     if (lost) return false;
     setEditError(null);
+    setErrorKey(null);
     setTakeOverOf(null);
     if (!opts?.leaveOnly) {
       const err = await buildWeeks(weeks);
@@ -762,6 +765,12 @@ export function ScheduleOverview() {
       if (isStatus(error, 401)) {
         redirectToLogin();
         return false;
+      }
+      // A 组 15（照旧 schedule-view.tsx:683）：400 带 op_index ⇒ 标红那张卡（op_index 是整批 ops 的第几条，后端 schedule.py:1677）。
+      if (error instanceof ApiError) {
+        const body = error.body as { op_index?: unknown; detail?: { op_index?: unknown } } | null;
+        const idx = typeof body?.op_index === "number" ? body.op_index : typeof body?.detail === "object" && body.detail && typeof body.detail.op_index === "number" ? body.detail.op_index : null;
+        setErrorKey(idx != null ? (diff.keys[idx] ?? null) : null);
       }
       if (errorCode(error) === LOCK_TAKEN_OVER) {
         loseEditing(describeError(error));
@@ -1202,6 +1211,7 @@ export function ScheduleOverview() {
                 onRemove={(key) => void edit(weeksOfSlotChange(draft, key), (d) => deleteSlot(d, key))}
                 onTime={(key, anchor) => setTimeEdit({ key, anchor })}
                 pendingChanges={published ? pendingByWeek.get(w) : undefined}
+                errorKey={errorKey}
                 onNote={(key, note) => {
                   const ns = draft.slots.find((x) => x.key === key);
                   if (ns) void edit([weekStartYmd(ns.date)], (d) => editSlot(d, key, { note }));
