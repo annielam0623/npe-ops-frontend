@@ -83,6 +83,8 @@ export type OverviewLeaveRequest = Omit<LeaveQueueItem, "kind" | "shifts"> & {
   end_time?: string | null;
   /** 按小时的：批了会空出来的那段（已发布 / 草稿都算）。 */
   would_gap?: ScheduleGap[] | null;
+  /** G411：range 用 section=all 时带员工所属组的 key（还有 employee_id）。 */
+  section?: string;
   shifts?:
     | (NonNullable<LeaveQueueItem["shifts"]>[number] & {
         slot_id?: number;
