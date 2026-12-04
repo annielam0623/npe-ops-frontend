@@ -1719,6 +1719,8 @@ export function ScheduleView() {
       {settingsOpen ? (
         <ScheduleSettingsDialog
           settings={settings}
+          section={secKey ? { key: secKey, label: sect.labelOf(secKey) } : undefined}
+          onRenamed={() => void sect.reload()}
           canChange={canChangeSettings}
           rules={rules}
           ruleCtx={{ employees, shiftTypes: settings.shift_types }}
