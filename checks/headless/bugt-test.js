@@ -212,6 +212,11 @@ async function run() {
   check("图片走下载代理（同源 /api/…/download）", await evaluate(`return $card('${C1}').querySelector('[data-bug-detail] img').getAttribute('src') === '/api/bug-reports/cards/6750a1b2c3d4e5f6a7b8c901/attachments/a1/download';`));
   check("链接附件用 external_url", await evaluate(`return [...$card('${C1}').querySelectorAll('[data-bug-detail] a')].some(a => a.textContent.includes('Spec') && a.href === 'https://example.test/spec');`));
   check("评论：最新一条在前（服务端已带名字）", await evaluate(`return $card('${C1}').querySelector('[data-comment]').textContent.includes('Kevin W: Fixing the parser.') && $card('${C1}').textContent.includes('Lisa C: Screenshot attached.');`));
+  {
+    const all = await evaluate(`return [...$card('${C1}').querySelectorAll('[data-comment]')].map(d => d.lastElementChild.textContent);`);
+    check("评论作者：Trello 里直接写的补「full_name: 」；ops 发的不重复加；拿不到名字照原样（05 12-03 定）",
+      all.includes("ZZ Trello User: Showed up!") && all.includes("Kevin W: Fixing the parser.") && all.includes("No name on this one") && !all.some((t) => t.includes("NPE Ops Bot")), JSON.stringify(all));
+  }
   check('评论：最新一条在 Comment History 标题下面（12-03 Annie 截图）', await evaluate(`const c = $card('${C1}'); const h = [...c.querySelectorAll('div')].find(d => d.textContent.trim() === 'Comment History' && !d.children.length); const first = c.querySelector('[data-comment]'); return !!h && !!first && !!(h.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING);`));
   await evaluate(`$card('${C1}').querySelector('[data-bug-detail] img').closest('button').click();`);
   await waitFor(dialog);

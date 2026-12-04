@@ -7,6 +7,7 @@ import {
   describeTrelloError,
   fetchTrelloComments,
   postTrelloComment,
+  commentDisplayText,
   type TrelloComment,
   uploadTrelloAttachment,
 } from "@/lib/bug-reports-trello-api";
@@ -291,7 +292,7 @@ function CommentCard({
             })}
       </div>
       <div className="text-[12px] leading-[1.6] [overflow-wrap:anywhere] whitespace-pre-wrap text-[#1a1a1a] night:text-white/75">
-        {c.text}
+        {commentDisplayText(c)}
       </div>
     </div>
   );

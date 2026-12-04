@@ -65,9 +65,24 @@ export interface TrelloBugDetail extends TrelloBug {
 
 export interface TrelloComment {
   id: string;
-  /** 正文（服务端已加「名字: 」）。 */
+  /** 正文（经 ops 发的，服务端已加「名字: 」；直接在 Trello 里写的没有）。 */
   text: string;
   created_at: string;
+  /** 写这条评论的 Trello 账号（ops 发的都是同一个公用账号）。 */
+  trello_member?: { full_name?: string | null; username?: string | null } | null;
+}
+
+/** 已经是「名字: 」开头（ops 发的，服务端加的；名字不含换行、冒号，最长 60 字）。 */
+const NAME_PREFIX = /^[^\s:][^:\n]{0,59}: /;
+
+/**
+ * 显示用的正文（05 2026-12-03 定）：直接在 Trello 里写的评论没有「名字: 」，前面补「<Trello full_name>: 」，
+ * 跟 ops 发的一样；已经有前缀的、拿不到 full_name 的照原样。
+ */
+export function commentDisplayText(c: TrelloComment): string {
+  const name = c.trello_member?.full_name?.trim();
+  if (!name || NAME_PREFIX.test(c.text)) return c.text;
+  return `${name}: ${c.text}`;
 }
 
 export interface NewTrelloBug {

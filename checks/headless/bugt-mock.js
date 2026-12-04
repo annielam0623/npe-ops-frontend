@@ -24,8 +24,11 @@ const attachments = {
 };
 const comments = {
   [ID(1)]: [
-    { id: "k2", text: "Kevin W: Fixing the parser.", created_at: iso(now - 3600_000) },
-    { id: "k1", text: "Lisa C: Screenshot attached.", created_at: iso(now - 2 * DAY) },
+    { id: "k2", text: "Kevin W: Fixing the parser.", created_at: iso(now - 3600_000), trello_member: { full_name: "NPE Ops Bot", username: "npeops" } },
+    { id: "k1", text: "Lisa C: Screenshot attached.", created_at: iso(now - 2 * DAY), trello_member: { full_name: "NPE Ops Bot", username: "npeops" } },
+    // 直接在 Trello 里写的（没有「名字: 」）：一条有 full_name，一条拿不到。
+    { id: "k0", text: "Showed up!", created_at: iso(now - 2 * DAY - 60_000), trello_member: { full_name: "ZZ Trello User", username: "zztrello" } },
+    { id: "kz", text: "No name on this one", created_at: iso(now - 2 * DAY - 120_000), trello_member: { full_name: "", username: "" } },
   ],
 };
 // 1×1 PNG
