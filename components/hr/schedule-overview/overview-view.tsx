@@ -64,7 +64,7 @@ import {
 } from "@/lib/schedule-leave-api";
 import { fetchScheduleRange, saveScheduleRange } from "@/lib/schedule-overview-api";
 import { fetchScheduleRules, saveScheduleRules } from "@/lib/schedule-rules-api";
-import { ALL_SECTIONS, RESERVATION_SECTION } from "@/lib/schedule-sections-api";
+import { ALL_SECTIONS, futureShiftsErrorOf, RESERVATION_SECTION } from "@/lib/schedule-sections-api";
 import { useScheduleSection, type ScheduleSectionState } from "@/lib/use-schedule-section";
 import { exceptionsOn, type Rule } from "@/lib/schedule-engine";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
@@ -2015,11 +2015,12 @@ function OverviewSection({
             </div>
             <RulesView
               onPaper
+              sectionLabel={sect.current?.label}
               rules={rules}
               ctx={{ employees: fullEmployees, shiftTypes }}
               canEdit={canEdit}
               onSave={async (next) => {
-                const saved = await saveScheduleRules(next);
+                const saved = await saveScheduleRules(next, section);
                 setRules(saved.rules);
                 reloadRange();
                 return saved.rules;
@@ -2030,6 +2031,7 @@ function OverviewSection({
       case "leave-types":
         return (
           <LeaveTypesDialog
+            shared={!!sect.sections}
             categories={categories}
             onClose={close}
             onSaved={(next) => setCategories(next)}
@@ -2042,7 +2044,7 @@ function OverviewSection({
             rules={rules}
             shiftTypes={settings?.shift_types ?? []}
             onSave={async (next) => {
-              const saved = await saveScheduleRules(next);
+              const saved = await saveScheduleRules(next, section);
               setRules(saved.rules);
               reloadRange();
               return saved.rules;
@@ -2053,10 +2055,11 @@ function OverviewSection({
       case "add-employee":
         return (
           <AddEmployeeDialog
+            sectionLabel={sect.current?.label}
             onClose={close}
             onSubmit={async (input) => {
               try {
-                const created = await addScheduleEmployee(input);
+                const created = await addScheduleEmployee(input, section);
                 setFullEmployees((prev) => (prev ? [...prev, created] : prev));
                 close();
                 reloadRange();
@@ -2075,13 +2078,15 @@ function OverviewSection({
         return fullEmployees ? (
           <EmployeesDialog
             employees={fullEmployees}
+            section={sect.current ?? undefined}
+            sections={sect.sections ?? undefined}
             onClose={() => {
               close();
               reloadRange();
             }}
             onAdd={async (input) => {
               try {
-                const created = await addScheduleEmployee(input);
+                const created = await addScheduleEmployee(input, section);
                 setFullEmployees((prev) => [...(prev ?? []), created]);
                 return { status: "ok" };
               } catch (error) {
@@ -2095,9 +2100,14 @@ function OverviewSection({
             onUpdate={async (id, input) => {
               try {
                 const updated = await updateScheduleEmployee(id, input);
-                setFullEmployees((prev) => (prev ?? []).map((e) => (e.id === id ? updated : e)));
+                // G411 ④：换到别的组 ⇒ 从本组名单拿掉（排班表 reloadRange 时跟着变）。
+                const moved = !!section && !!input.section && input.section !== section;
+                setFullEmployees((prev) => (moved ? (prev ?? []).filter((e) => e.id !== id) : (prev ?? []).map((e) => (e.id === id ? updated : e))));
                 return { status: "ok" };
               } catch (error) {
+                // G411 ④：本组本周起还有班 ⇒ 后端 409 has_future_shifts，弹窗里出红框（样稿 ④ 原句）。
+                const future = futureShiftsErrorOf(error);
+                if (future) return { status: "future_shifts", info: future };
                 if (isStatus(error, 401)) {
                   redirectToLogin();
                   return { status: "redirecting" };
@@ -2111,6 +2121,8 @@ function OverviewSection({
         return settings ? (
           <ScheduleSettingsDialog
             settings={settings}
+            section={sect.current ?? undefined}
+            onRenamed={() => void sect.reload()}
             canChange={r.can_manage_leave_types}
             rules={rules}
             ruleCtx={{ employees: fullEmployees ?? [], shiftTypes }}
