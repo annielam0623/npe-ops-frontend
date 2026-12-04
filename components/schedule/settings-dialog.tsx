@@ -92,7 +92,8 @@ export function ScheduleSettingsDialog({
   // 后端带了 work_hours（v144）才能按天设。
   const byDaySupported = !!settings.work_hours;
   const savedDays = weekDays(settings);
-  const savedSame = sameEveryDay(settings);
+  // G411：Same every day 表示不了 Off 的日子（Admin 组刚建好 7 天全 Off，后端仍可能回 same_every_day=true）⇒ 有 Off 的就按天显示，不然一打开就算「改过」。
+  const savedSame = sameEveryDay(settings) && !savedDays.some((d) => d.off);
   const [start, setStart] = useState(settings.work_window.start_time);
   const [end, setEnd] = useState(settings.work_window.end_time);
   const [same, setSame] = useState(savedSame);
@@ -241,7 +242,7 @@ export function ScheduleSettingsDialog({
       if (hoursOk) {
         setStart(fresh.work_window.start_time);
         setEnd(fresh.work_window.end_time);
-        setSame(sameEveryDay(fresh));
+        setSame(sameEveryDay(fresh) && !weekDays(fresh).some((d) => d.off));
         setDays(weekDays(fresh));
       }
       const next = rowsOf(fresh.shift_types);

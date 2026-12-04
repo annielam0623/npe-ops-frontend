@@ -1664,7 +1664,7 @@ async function g411Checks() {
     const ok = await waitFor("document.querySelector('[data-section-name-input]')", 10000);
     const m = await evaluate(`const d = document.querySelector('[data-schedule-settings]'); return {
       title: d?.querySelector('[data-settings-section-title]')?.textContent ?? '', name: d?.querySelector('[data-section-name-input]')?.value ?? '',
-      off: d?.querySelector('[data-settings-hours-all-off]')?.textContent ?? '', none: d?.querySelector('[data-settings-no-shift-types]')?.innerText ?? '',
+      off: d?.querySelector('[data-settings-hours-all-off]')?.textContent.trim() ?? '', none: d?.querySelector('[data-settings-no-shift-types]')?.innerText ?? '',
       shared: d?.querySelector('[data-settings-confirm-shared]')?.textContent ?? '' };`);
     check("G411 ③ Admin 组 ⚙ Settings：标题「· Admin - Office staff」、最上面 Section name、7 天都 Off 那句、没有班次类型那句、Staff confirmation 写 Shared by both sections",
       ok && /Admin - Office staff/.test(m.title) && m.name === "Admin - Office staff" &&

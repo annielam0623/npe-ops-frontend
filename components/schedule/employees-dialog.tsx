@@ -7,6 +7,7 @@ import {
   DARK_PRIMARY_BUTTON_CLASS,
   DARK_SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/buttons";
+import { SelectMenu } from "@/components/ui/select-menu";
 import type { FutureShiftsError, ScheduleSection } from "@/lib/schedule-sections-api";
 import { cn } from "@/lib/utils";
 import type {
@@ -327,19 +328,15 @@ function EditRow({
         className={cn(INPUT, "w-full")}
       />
       {section && sections ? (
-        <select
+        <SelectMenu
           aria-label="Section"
           data-employee-section={employee.id}
+          tone="dark"
           value={moveTo}
-          onChange={(event) => setMoveTo(event.target.value)}
+          onChange={setMoveTo}
+          options={sections.map((x) => ({ value: x.key, label: x.label }))}
           className={cn(INPUT, "w-full")}
-        >
-          {sections.map((x) => (
-            <option key={x.key} value={x.key}>
-              {x.label}
-            </option>
-          ))}
-        </select>
+        />
       ) : null}
       <span className="flex gap-1.5">
         <button
