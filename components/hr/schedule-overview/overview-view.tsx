@@ -37,6 +37,7 @@ import {
   takeOverScheduleLock,
   type EditLockHolder,
 } from "@/lib/edit-lock-takeover";
+import { gapDayLabel, gapRange } from "@/lib/schedule-gaps";
 import { leaveNotPast, notPastGaps, notPastViolations, requestsNotPast } from "@/lib/schedule-past";
 import { fetchCurrentUser } from "@/lib/auth-api";
 import { laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
@@ -83,6 +84,7 @@ import { AlertBars } from "./alert-bars";
 import { DayTimelineCard } from "./day-timeline-card";
 import { GapSummary } from "./gap-summary";
 import { countsForCoverage, liveGaps, type LiveGaps } from "./live-gaps";
+import { weekChecks } from "./week-checks";
 import { ResponsesCards } from "./responses-cards";
 import {
   confirmWednesday,
@@ -263,6 +265,8 @@ export function ScheduleOverview() {
   const [timeEdit, setTimeEdit] = useState<{ key: Key; anchor: HTMLElement | null } | null>(null);
   /** A 组 15：Save 400 op_index 指出的那张卡（标红）；再改动或存好就清掉。 */
   const [errorKey, setErrorKey] = useState<Key | null>(null);
+  /** 40（照旧 SV:1001-1016、1848-1860）：上次 Save 被 409 coverage_gap 拒时后端列的空档；再改页面也留着，直到下次 Save / Discard。 */
+  const [rejectedGaps, setRejectedGaps] = useState<ScheduleGap[] | null>(null);
   /** 对照表 20：拖过还没存的员工顺序（在用的人的 id，新顺序）；null = 没拖过。按 Save 才存（同旧 SV:561-605）。 */
   const [orderDraft, setOrderDraft] = useState<number[] | null>(null);
   /** 对照表 13：手机上点选中的那张卡（再点格子挪过去）。 */
@@ -721,6 +725,7 @@ export function ScheduleOverview() {
     locks.forgetAll();
     setLost(null);
     setDraft(base);
+    setRejectedGaps(null);
     setSave({ kind: "idle" });
     setEditError(null);
     reloadRange();
@@ -800,6 +805,7 @@ export function ScheduleOverview() {
   const saveSlots = async (): Promise<boolean> => {
     if (!range) return false;
     setSave({ kind: "saving" });
+    setRejectedGaps(null);
     // SA-3：先给每个占着的周心跳一次、等回来；被接手 / 已结束 ⇒ 不存（电脑睡了很久醒来马上 Save，后端认不出来）。
     const v = await locks.verify();
     if (!v.ok) {
@@ -856,7 +862,11 @@ export function ScheduleOverview() {
         return false;
       }
       const e = leaveErrorOf(error, describeError(error));
-      if (e.code === "rule_violation") {
+      if (e.code === "coverage_gap" && Array.isArray(e.gaps) && e.gaps.length) {
+        // 40：照旧 /schedule 的写法——「Not saved: 原话 Nothing was saved; …」，下面逐段写哪天几点、是哪个改动造成的（见 rejectedLines）。
+        setRejectedGaps(e.gaps as ScheduleGap[]);
+        setSave({ kind: "error", text: `Not saved: ${e.detail} Nothing was saved; your changes are still on the page.` });
+      } else if (e.code === "rule_violation") {
         setSave({ kind: "error", text: "Not saved: your changes break a schedule rule." });
         setDialog({
           kind: "rule-box",
@@ -877,6 +887,7 @@ export function ScheduleOverview() {
 
   const discard = () => {
     setDraft(base);
+    setRejectedGaps(null);
     setOrderDraft(null);
     setPicked(null);
     locks.releaseAll();
@@ -960,7 +971,17 @@ export function ScheduleOverview() {
   const r = load.range;
   // 过去的问题不提醒（Annie 2026-11-27「动手」）：只滤显示，保存 / 发布照旧（lib/schedule-past.ts）。
   // 16：有没存的改动的周照页面上算（liveGapsOf），存的时候以后端为准。
-  const shownGaps = notPastGaps(liveGapsOf?.gaps ?? r.gaps, today);
+  // 40：被 409 coverage_gap 拒时后端列的那几段也并进来（周表、Publish 旁、Day timeline 跟着标），两边算得不一样也不会漏。
+  const liveList = liveGapsOf?.gaps ?? r.gaps;
+  const shownGaps = notPastGaps(
+    [
+      ...liveList,
+      ...(dirty && rejectedGaps ? rejectedGaps : []).filter(
+        (g) => !liveList.some((b) => b.date === g.date && b.start_time === g.start_time && b.end_time === g.end_time),
+      ),
+    ].sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)),
+    today,
+  );
   const gapCards = new Map<Key, ScheduleGap[]>();
   for (const [k, list] of liveGapsOf?.byCard ?? []) {
     const left = notPastGaps(list, today);
@@ -995,6 +1016,18 @@ export function ScheduleOverview() {
   };
   const tapToMove = isPhone && editable;
   const nameOf = (id: number | null) => (id == null ? null : (r.employees.find((e) => e.id === id)?.name ?? null));
+  // 40：「Sat 11/07, 2:00–3:00 AM is not covered — caused by your change to ZZ Test Veronica's Open shift.」（同旧 gapCauseIds：库里原来有人、跟这段有交集、现在被删 / 挪走 / 改了时间；只改备注的不算）。
+  const rejectedLines = (dirty && rejectedGaps ? rejectedGaps : []).map((g) => {
+    const now = new Map(draft.slots.map((s) => [s.key, s]));
+    const causes = base.slots
+      .filter((o) => {
+        if (o.employee_id == null || o.date !== g.date || !(o.start_time < g.end_time && g.start_time < o.end_time)) return false;
+        const c = now.get(o.key);
+        return !c || c.employee_id !== o.employee_id || c.date !== o.date || c.start_time !== o.start_time || c.end_time !== o.end_time;
+      })
+      .map((o) => `${nameOf(o.employee_id) ?? "Someone"}'s ${shiftTypes.find((t) => t.key === o.shift_type)?.label ?? o.shift_type} shift`);
+    return `${gapDayLabel(g.date)}, ${gapRange(g)} is not covered${causes.length ? ` — caused by your change to ${causes.join(" and ")}` : ""}.`;
+  });
   // 列头单日例外（同旧 /schedule：rule-checks.ts exceptionByDate + day-rule-dialog）。
   const onRules = (rules ?? []).filter((x) => x.enabled);
   const exceptionsByDate = new Map<string, { label: string | null; max: number }[]>();
@@ -1294,6 +1327,7 @@ export function ScheduleOverview() {
                 timeOff={draft.timeOff}
                 gaps={shownGaps}
                 gapCards={gapCards}
+                checks={canEdit ? weekChecks(rules, w, draft.slots, r.employees, shiftTypes) : undefined}
                 violations={shownViolations.filter(isBlocking)}
                 pending={pending}
                 shiftTypes={shiftTypes}
@@ -1419,6 +1453,7 @@ export function ScheduleOverview() {
             ) : save.kind === "error" ? (
               <div ref={saveErrorRef} role="alert" className="text-[12px] font-semibold whitespace-pre-line text-[#b91c1c]" data-ov-save-error>
                 {save.text}
+                {rejectedLines.length ? <RejectedGapList lines={rejectedLines} /> : null}
                 {save.stale ? (
                   <span className="mt-1.5 flex flex-wrap justify-end gap-2">
                     <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} onClick={discard} data-ov-stale-reload>
@@ -1429,6 +1464,13 @@ export function ScheduleOverview() {
                     </button>
                   </span>
                 ) : null}
+              </div>
+            ) : null}
+            {save.kind !== "error" && save.kind !== "saving" && rejectedLines.length ? (
+              // 40（照旧 SV:1848-1860）：红字收起以后（又改了页面），被拒的那几段照样留着，直到下次 Save / Discard。
+              <div role="alert" data-save-rejected className="basis-full text-right text-[12px] font-semibold text-[#b91c1c]">
+                Your last Save was refused because of these gaps. Fix them, then click Save again.
+                <RejectedGapList lines={rejectedLines} />
               </div>
             ) : null}
             {dirty ? (
@@ -1947,6 +1989,17 @@ function weekTwoNote(
   return wed >= today
     ? `Goes out for confirmation ${shortDay(wed)}, 9:00 AM.`
     : `Not sent for confirmation on ${shortDay(wed)}.`;
+}
+
+/** 40：被拒的空档逐段一行（照旧 SV RejectedGapList）。 */
+function RejectedGapList({ lines }: { lines: string[] }) {
+  return (
+    <ul data-rejected-gaps className="mt-1 list-disc pl-5 text-left font-normal whitespace-normal">
+      {lines.map((line, i) => (
+        <li key={i}>{line}</li>
+      ))}
+    </ul>
+  );
 }
 
 function Legend() {
