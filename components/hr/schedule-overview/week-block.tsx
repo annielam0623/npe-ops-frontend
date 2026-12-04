@@ -51,6 +51,11 @@ export function addDaysYmd(ymd: string, n: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+/** 51：发布时间，同旧 /schedule 写法（en-US、洛杉矶时间，如「12/3/2026, 6:02:00 PM」）；读不出就不写。 */
+export function publishedAt(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
+}
 export const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
 
 export interface WeekBlockProps {
@@ -108,12 +113,33 @@ export interface WeekBlockProps {
   pendingChanges?: SchedulePendingChange[];
   /** A 组 15：上次 Save 后端 400 op_index 指出的那张卡：标红（照旧 week-grid 的 error）。 */
   errorKey?: Key | null;
+  /**
+   * 对照表 20（照旧 schedule-view.tsx:561-605、week-grid.tsx:459-492 / 583-670）：拖名字格左边的 ⠿ 排员工顺序，
+   * 放下前后画蓝线；拖过还没存的行琥珀框。只给能改排班的人；自己那一行固定最上面、不拖也不当落点；手机上不拖（旧题 ⑤A）。
+   */
+  reorder?: {
+    canDrag: (id: number) => boolean;
+    moved: ReadonlySet<number>;
+    onReorder: (dragId: number, targetId: number, after: boolean) => void;
+  };
+  /**
+   * 对照表 13（照旧 week-grid.tsx:194-206、:560-566 的点选换人；12-03 交接定只在手机上）：
+   * 传了 onPick ⇒ 手机点选模式：点卡片 = 选中 / 再点取消；选中后点格子 = 挪到那一格（同拖）。电脑上不传，点卡片照旧开弹窗。
+   */
+  picked?: Key | null;
+  onPick?: (key: Key | null) => void;
 }
+
+/** 拖员工行用的 dataTransfer 类型（跟拖班的 text/x-ov-slot 分开，格子不接它）。 */
+const ROW_MIME = "text/x-ov-row";
 
 export function WeekBlock(p: WeekBlockProps) {
   const dates = DAYS.map((_, i) => addDaysYmd(p.week, i));
   const [over, setOver] = useState<string | null>(null);
   const [noting, setNoting] = useState<Key | null>(null);
+  // 20：正拖着哪一行、放下落在哪一行的前 / 后（蓝线）。
+  const [rowDrag, setRowDrag] = useState<number | null>(null);
+  const [rowDrop, setRowDrop] = useState<{ id: number; after: boolean } | null>(null);
   const changeOf = (emp: number) => p.pendingChanges?.find((c) => c.employee_id === emp);
   const changedCell = (emp: number | null, date: string) =>
     emp != null && !!changeOf(emp)?.items.some((i) => i.date === date);
@@ -130,10 +156,12 @@ export function WeekBlock(p: WeekBlockProps) {
   const label = (k: string) => p.shiftTypes.find((t) => t.key === k)?.label ?? k;
   const catLabel = (o: DraftOff) => o.kind_label || leaveCategoryLabel(p.categories, o.kind);
   const status = p.info?.status ?? "draft";
+  // 后端 51f92354 range 每周加的两个字段（契约 docs/interfaces/hr-schedule-range-fields-2026-12-03.md）；没带 = 不显示。
+  const weekMeta = (p.info ?? {}) as { published_at?: string | null; has_unsent_changes?: boolean };
 
   const drop = (emp: number | null, date: string) => ({
     onDragOver: (e: React.DragEvent) => {
-      if (!p.canEdit) return;
+      if (!p.canEdit || e.dataTransfer.types.includes(ROW_MIME)) return;
       e.preventDefault();
       setOver(`${emp}|${date}`);
     },
@@ -164,8 +192,11 @@ export function WeekBlock(p: WeekBlockProps) {
         }}
         onClick={(e) => {
           e.stopPropagation();
-          if (p.canEdit) p.onShift(s.key);
+          if (!p.canEdit) return;
+          if (p.onPick) p.onPick(p.picked === s.key ? null : s.key);
+          else p.onShift(s.key);
         }}
+        {...(p.onPick && p.picked === s.key ? { "data-ov-picked": "" } : {})}
         title={bad ? bad.join("\n") : `${label(s.shift_type)} ${time}${s.note ? ` · ${s.note}` : ""}`}
         className={cn(
           "group/card relative @container flex flex-1 flex-col justify-center rounded-[6px] border px-2 py-1 leading-tight",
@@ -174,6 +205,7 @@ export function WeekBlock(p: WeekBlockProps) {
           p.changedKeys.has(s.key) && "border-dashed",
           bad && "outline-2 outline-offset-1 outline-orange-600",
           p.errorKey != null && p.errorKey === s.key && "border-red-500 ring-2 ring-red-500/70",
+          p.onPick && p.picked === s.key && "ring-2 ring-sky-500",
         )}
         {...(p.errorKey != null && p.errorKey === s.key ? { "data-ov-error": "" } : {})}
         {...(bad ? { "data-ov-bad": "" } : {})}
@@ -287,8 +319,16 @@ export function WeekBlock(p: WeekBlockProps) {
         key={key}
         {...drop(emp, date)}
         onClick={() => {
-          if (p.canEdit) p.onCell(emp, date);
+          if (!p.canEdit) return;
+          // 13：手机上选中了一张卡 ⇒ 点格子 = 挪过去（同拖）；挪完取消选中。
+          if (p.onPick && p.picked != null) {
+            p.onMove(p.picked, emp, date);
+            p.onPick(null);
+            return;
+          }
+          p.onCell(emp, date);
         }}
+        {...(p.onPick && p.picked != null ? { "data-ov-target": "" } : {})}
         {...(p.canEdit ? { "data-ov-add-leave": "", "data-ov-cell": key } : {})}
         {...(changedCell(emp, date) ? { "data-ov-changed": "" } : {})}
         className={cn(
@@ -296,6 +336,7 @@ export function WeekBlock(p: WeekBlockProps) {
           isToday && "bg-[#eef6ff]",
           changedCell(emp, date) && "outline-2 outline-offset-[-2px] outline-amber-500",
           over === key && "ring-2 ring-[#3b82f6]",
+          p.onPick && p.picked != null && "outline-1 outline-offset-[-1px] outline-dashed outline-sky-500/60",
           p.canEdit && "cursor-pointer",
         )}
       >
@@ -405,7 +446,12 @@ export function WeekBlock(p: WeekBlockProps) {
         </b>
         {status === "published" ? (
           <span className="text-[11px] font-semibold text-[#15803d]" data-ov-status>
-            Published{p.roll ? ` · staff see: ${p.roll.staffSee}` : ""}
+            Published
+            {/* 对照表 51（照旧 schedule-view.tsx:1447-1453）：发布时间，洛杉矶时间、同旧页写法。 */}
+            {weekMeta.published_at ? (
+              <span data-ov-published-at> · {publishedAt(weekMeta.published_at)}</span>
+            ) : null}
+            {p.roll ? ` · staff see: ${p.roll.staffSee}` : ""}
           </span>
         ) : (
           <span className="text-[11px] font-semibold text-[#92400e]" data-ov-status>
@@ -415,6 +461,12 @@ export function WeekBlock(p: WeekBlockProps) {
         {gaps.length ? (
           <span className="text-[11px] font-semibold text-[#b91c1c]">
             · {gaps.length} {gaps.length === 1 ? "gap" : "gaps"}
+          </span>
+        ) : null}
+        {/* 对照表 52（照旧 schedule-view.tsx:1455-1465，Annie 10-29「改完再发」）：已发布的周存过改动、还没 Publish again。只给能改的人看。 */}
+        {p.canEdit && status === "published" && weekMeta.has_unsent_changes ? (
+          <span data-unsent-changes className="text-[11px] font-semibold text-[#92400e]">
+            Changes are not sent until you publish again.
           </span>
         ) : null}
         {p.actions ? <span className="ml-auto flex flex-wrap items-center gap-2">{p.actions}</span> : null}
@@ -477,8 +529,33 @@ export function WeekBlock(p: WeekBlockProps) {
           {people.map((e) => (
             <Row
               key={e.id}
+              id={e.id}
               name={e.name}
               mine={e.id === p.meId}
+              reorder={
+                p.reorder && p.canEdit
+                  ? {
+                      canDrag: p.reorder.canDrag(e.id),
+                      dragging: rowDrag === e.id,
+                      dropLine: rowDrop?.id === e.id && rowDrag !== e.id ? (rowDrop.after ? "after" : "before") : null,
+                      moved: p.reorder.moved.has(e.id),
+                      onDragStart: () => setRowDrag(e.id),
+                      onDragEnd: () => {
+                        setRowDrag(null);
+                        setRowDrop(null);
+                      },
+                      onDragOver: (after) => {
+                        if (p.reorder!.canDrag(e.id)) setRowDrop({ id: e.id, after });
+                      },
+                      onDrop: (dragId, after) => {
+                        setRowDrag(null);
+                        setRowDrop(null);
+                        if (!p.reorder!.canDrag(e.id) || dragId === e.id) return;
+                        p.reorder!.onReorder(dragId, e.id, after);
+                      },
+                    }
+                  : undefined
+              }
               tag={(() => {
                 const c = changeOf(e.id);
                 if (!c || !c.items.length) return null;
@@ -538,20 +615,101 @@ export function WeekBlock(p: WeekBlockProps) {
   );
 }
 
-function Row({ name, mine = false, tag, children }: { name: string; mine?: boolean; tag?: ReactNode; children: ReactNode }) {
+interface RowReorder {
+  canDrag: boolean;
+  dragging: boolean;
+  /** 放下后落在这一行的前面 / 后面：画一条蓝线。 */
+  dropLine: "before" | "after" | null;
+  moved: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDragOver: (after: boolean) => void;
+  onDrop: (dragId: number, after: boolean) => void;
+}
+
+function Row({
+  id,
+  name,
+  mine = false,
+  tag,
+  reorder,
+  children,
+}: {
+  id: number;
+  name: string;
+  mine?: boolean;
+  tag?: ReactNode;
+  reorder?: RowReorder;
+  children: ReactNode;
+}) {
+  const line = (
+    <div data-row-drop-line aria-hidden className="col-span-full -my-[1px] h-[3px] rounded-full bg-[#3b82f6]" />
+  );
+  const lower = (e: React.DragEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientY > r.top + r.height / 2;
+  };
   return (
     <>
+      {reorder?.dropLine === "before" ? line : null}
       <div
         data-me-row={mine || undefined}
+        data-person-row={id}
+        data-row-moved={reorder?.moved || undefined}
+        onDragOver={
+          reorder
+            ? (e) => {
+                if (!e.dataTransfer.types.includes(ROW_MIME)) return;
+                e.preventDefault();
+                reorder.onDragOver(lower(e));
+              }
+            : undefined
+        }
+        onDrop={
+          reorder
+            ? (e) => {
+                const dragId = Number(e.dataTransfer.getData(ROW_MIME));
+                if (!dragId) return;
+                e.preventDefault();
+                reorder.onDrop(dragId, lower(e));
+              }
+            : undefined
+        }
         className={cn(
           "sticky left-0 z-[2] flex min-w-0 flex-col justify-center pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]",
           mine ? "bg-[#e8f1fb]" : "bg-white",
+          reorder?.dragging && "opacity-40",
+          reorder?.moved && "rounded-[5px] ring-1 ring-amber-500",
         )}
       >
-        <span className="truncate">{name}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          {reorder ? (
+            reorder.canDrag ? (
+              // 拖动把手（照旧 week-grid.tsx:650-669）：按住上下拖；手机上不拖。
+              <span
+                data-row-handle={id}
+                draggable
+                title="Drag to change the order"
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(ROW_MIME, String(id));
+                  e.dataTransfer.effectAllowed = "move";
+                  reorder.onDragStart();
+                }}
+                onDragEnd={reorder.onDragEnd}
+                className="w-2.5 shrink-0 cursor-grab text-[12px] leading-none tracking-[-2px] text-black/35 select-none hover:text-[#3b82f6] active:cursor-grabbing max-sm:hidden"
+              >
+                ⠿
+              </span>
+            ) : (
+              <span aria-hidden className="w-2.5 shrink-0 max-sm:hidden" />
+            )
+          ) : null}
+          <span className="truncate">{name}</span>
+        </span>
         {tag ? <span className="truncate">{tag}</span> : null}
       </div>
       {children}
+      {reorder?.dropLine === "after" ? line : null}
     </>
   );
 }

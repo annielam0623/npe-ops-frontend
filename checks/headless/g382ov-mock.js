@@ -58,8 +58,11 @@ const bumpVer = () => new Date(Date.UTC(2026, 10, 26, 12, 0, ++verN)).toISOStrin
 const log = [];
 const ctl = {};
 
+// 对照表 20：员工顺序（PUT /api/schedule/employees/order 改它，range 照它排）。
+let empOrder = [];
 function reset() {
   nextId = 500;
+  empOrder = Object.values(EMP);
   Object.assign(ctl, {
     meName: null,
     people: {},
@@ -338,8 +341,11 @@ function rangeBody(from, weeks) {
       status: weekStatus(w),
       version: state.weeks[w]?.version ?? null,
       published_with_gaps: false,
+      // 后端 51f92354（契约 hr-schedule-range-fields-2026-12-03）：发布时间；改了还没 Publish again。没发布 / 没 edit 恒 false。
+      published_at: weekStatus(w) === "published" ? (ctl.publishedAt || null) : null,
+      has_unsent_changes: weekStatus(w) === "published" && canEdit() && ctl.unsent === true,
     })),
-    employees: Object.values(EMP).map((id, i) => ({ id, name: NAMES[id], is_active: true })),
+    employees: empOrder.map((id) => ({ id, name: NAMES[id], is_active: true })),
     slots: state.slots.filter((s) => inRange(s.date)),
     time_off: state.time_off.filter((t) => inRange(t.date)).map(timeOffOut),
     // 过去的问题不提醒（2026-11-27）：ctl.extraViolations / extraGaps 原样加进去（模拟后端还没滤过去的时候）。
@@ -410,7 +416,7 @@ http
       if (b.reset) reset();
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -430,6 +436,16 @@ http
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || weekday(from) !== 0) return send(res, 400, { detail: 'from must be a Sunday ("YYYY-MM-DD").' });
       if (!Number.isInteger(weeks) || weeks < 1 || weeks > 8) return send(res, 400, { detail: "weeks must be a number from 1 to 8." });
       return send(res, 200, rangeBody(from, weeks));
+    }
+
+    // 对照表 20：员工排序（后端 schedule.py reorder_employees：全部在用的人、新顺序）。
+    if (p === "/api/schedule/employees/order" && method === "PUT") {
+      if (!canEdit()) return send(res, 403, { detail: "You don't have permission to edit the schedule." });
+      const ids = body && body.employee_ids;
+      if (!Array.isArray(ids) || ids.length !== empOrder.length || !empOrder.every((id) => ids.includes(id)))
+        return send(res, 400, { detail: "Send every active employee once, in the new order." });
+      empOrder = ids.slice();
+      return send(res, 200, { employees: empOrder.map((id, i) => ({ id, name: NAMES[id], is_active: true, sort_order: i + 1 })) });
     }
 
     // 2.2 跨周一次保存
