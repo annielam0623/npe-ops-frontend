@@ -16,6 +16,7 @@ import {
   updateWorkHours,
   updateWorkWindow,
 } from "@/lib/schedule-api";
+import { renameScheduleSection } from "@/lib/schedule-sections-api";
 import type { Rule } from "@/lib/schedule-engine";
 import { formatClock } from "@/lib/schedule-time";
 import {
@@ -62,9 +63,18 @@ export function ScheduleSettingsDialog({
   ruleCtx,
   onSaved,
   onClose,
+  section,
+  onRenamed,
 }: {
   settings: ScheduleSettings;
   canChange: boolean;
+  /**
+   * G411（样稿 C7geTZhFNN3WRnE7rW4xaX ③，Annie 2026-12-04「G411 确认，动手」）：当前这一组。传了 ⇒ 标题带组名、最上面 Section name、
+   * 工作时间 / 班次类型都读写这一组（?section=），Staff confirmation 写明两组共用。不传 = 今天的样子（旧后端 / 旧页面）。
+   */
+  section?: { key: string; label: string };
+  /** 组名改好了（PUT /api/schedule/sections/{key} 成功）：切换键、标题跟着换。 */
+  onRenamed?: (label: string) => void;
   /** 停用提醒用（还有开着的规则用这个班次类型）；读不到 = 不提醒。 */
   rules: Rule[] | null;
   ruleCtx: DescribeContext;
@@ -88,6 +98,10 @@ export function ScheduleSettingsDialog({
   const [same, setSame] = useState(savedSame);
   const [days, setDays] = useState<DayHours[]>(savedDays);
   const [rows, setRows] = useState<ShiftTypeRow[]>(() => rowsOf(types));
+  // G411 ③ Section name：跟这个弹窗的 Save 一起存（先选后存）；有 Settings: Schedule 才能改（同 canChange，后端也按 settings.schedule 查）。
+  const [savedLabel, setSavedLabel] = useState(section?.label ?? "");
+  const [label, setLabel] = useState(section?.label ?? "");
+  const sectionKey = section?.key;
   const [errorIds, setErrorIds] = useState<Set<string>>(new Set());
   const [state, setState] = useState<
     | { kind: "idle" }
@@ -120,16 +134,22 @@ export function ScheduleSettingsDialog({
   const setDay = (i: number, patch: Partial<DayHours>) =>
     setDays((cur) => cur.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const typeParts = unsavedShiftTypeParts(rows, types);
-  const dirty = canChange && (hoursDirty || typeParts.length > 0);
+  const labelDirty = !!section && label.trim() !== savedLabel;
+  const dirty = canChange && (labelDirty || hoursDirty || typeParts.length > 0);
   useLeaveGuard(dirty, "You have unsaved schedule settings.");
 
-  const unsaved = [hoursDirty ? "working hours changed" : null, ...typeParts]
+  const unsaved = [
+    labelDirty ? "section name changed" : null,
+    hoursDirty ? "working hours changed" : null,
+    ...typeParts,
+  ]
     .filter(Boolean)
     .join(", ");
 
   async function save(): Promise<boolean> {
     // 名字空着 / 重名 / 默认时间只填一个：页面上先挡，一样都不存。
     const invalid = validateShiftTypes(rows, types);
+    if (labelDirty && !label.trim()) invalid.unshift(["section-name", "Section name can’t be empty."]);
     if (invalid.length) {
       setErrorIds(new Set(invalid.map(([id]) => id)));
       setState({ kind: "error", lines: invalid.map(([, l]) => l) });
@@ -139,10 +159,20 @@ export function ScheduleSettingsDialog({
     setState({ kind: "saving" });
     const lines: string[] = [];
     let hoursOk = true;
+    if (section && labelDirty) {
+      try {
+        const renamed = await renameScheduleSection(section.key, label.trim());
+        setSavedLabel(renamed.label);
+        setLabel(renamed.label);
+        onRenamed?.(renamed.label);
+      } catch (err) {
+        lines.push(`Section name not saved — ${describeError(err)}`);
+      }
+    }
     if (hoursDirty) {
       try {
-        if (byDaySupported) await updateWorkHours(draftHours());
-        else await updateWorkWindow({ start_time: start, end_time: end });
+        if (byDaySupported) await updateWorkHours(draftHours(), sectionKey);
+        else await updateWorkWindow({ start_time: start, end_time: end }, sectionKey);
       } catch (err) {
         hoursOk = false;
         lines.push(`Working hours not saved — ${describeError(err)}`);
@@ -176,7 +206,7 @@ export function ScheduleSettingsDialog({
         )
           continue;
         try {
-          await updateShiftType(saved.key, { ...input, is_active: r.active });
+          await updateShiftType(saved.key, { ...input, is_active: r.active }, sectionKey);
         } catch (err) {
           failedTypes.add(r.id);
           lines.push(
@@ -188,10 +218,10 @@ export function ScheduleSettingsDialog({
       const key = shiftTypeKeyFor(input.label, taken);
       taken.push(key);
       try {
-        await createShiftType({ ...input, key });
+        await createShiftType({ ...input, key }, sectionKey);
         // 新加时就不勾 Active 的：后端 POST 不收 is_active，建好再停用。
         if (!r.active)
-          await updateShiftType(key, { ...input, is_active: false });
+          await updateShiftType(key, { ...input, is_active: false }, sectionKey);
       } catch (err) {
         failedTypes.add(r.id);
         lines.push(
@@ -201,7 +231,7 @@ export function ScheduleSettingsDialog({
     }
     let fresh: ScheduleSettings | null = null;
     try {
-      fresh = await fetchScheduleSettings();
+      fresh = await fetchScheduleSettings(undefined, sectionKey);
       onSaved(fresh);
     } catch (err) {
       lines.push(describeError(err));
@@ -274,6 +304,9 @@ export function ScheduleSettingsDialog({
         <div className="flex items-center justify-between gap-3 pb-2">
           <h2 id={titleId} className="text-[16px] font-semibold text-white">
             Schedule settings
+            {section ? (
+              <span data-settings-section-title> · {savedLabel || section.label}</span>
+            ) : null}
           </h2>
           <button
             type="button"
@@ -284,6 +317,34 @@ export function ScheduleSettingsDialog({
             ×
           </button>
         </div>
+
+        {section ? (
+          // G411 ③：组名（排班页、邮件、员工页上都用这个名字）。跟下面一起按 Save 存。
+          <section data-settings-section-name className="border-t border-white/10 py-3">
+            <h3 className="text-[13.5px] font-semibold text-white">Section name</h3>
+            <p className="mt-0.5 mb-2 text-[12.5px] text-white/75">
+              The name shown on the schedule, in emails and on staff pages.
+            </p>
+            {canChange ? (
+              <input
+                aria-label="Section name"
+                data-section-name-input
+                value={label}
+                maxLength={60}
+                onChange={(e) => {
+                  setLabel(e.target.value);
+                  if (state.kind === "error") setState({ kind: "idle" });
+                }}
+                className={cn(
+                  "w-full max-w-[320px] rounded-[6px] border bg-[#0b1727] px-2 py-1 text-[13px] text-white",
+                  errorIds.has("section-name") ? "border-red-400" : "border-white/20",
+                )}
+              />
+            ) : (
+              <p className="text-[13px] text-white/85">{savedLabel}</p>
+            )}
+          </section>
+        ) : null}
 
         <section data-settings-hours className="border-t border-white/10 py-3">
           <h3 className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
@@ -296,6 +357,13 @@ export function ScheduleSettingsDialog({
             )}
           >
             Gaps are checked inside these hours.
+            {section && savedDays.every((d) => d.off) ? (
+              // G411 ③：Admin 组刚建好时工作时间全是 Off（后端方案第 2 节），写清楚现在不查空档。
+              <span data-settings-hours-all-off>
+                {" "}
+                All days are Off for this section until you set them, so no gaps are checked yet.
+              </span>
+            ) : null}
           </p>
           {canChange ? (
             <>
@@ -455,6 +523,12 @@ export function ScheduleSettingsDialog({
               buttons in Add shift.
             </p>
           </div>
+          {section && types.length === 0 ? (
+            // G411 ③：Admin 组从零开始建班次类型，不替 Annie 预填。
+            <p data-settings-no-shift-types className="mb-2 text-[12.5px] text-[#fcd34d]">
+              No shift types in this section yet.{canChange ? " Click + Add shift type to make the first one (for example Office 9–5)." : ""}
+            </p>
+          ) : null}
           {canChange ? (
             <ShiftTypesEditor
               rows={rows}
@@ -496,6 +570,9 @@ export function ScheduleSettingsDialog({
               confirmInfo.hide,
             )}
           >
+            {section ? (
+              <span data-settings-confirm-shared>Shared by both sections. </span>
+            ) : null}
             The Wednesday reminder and the staff confirm page are turned on and
             off in Settings › Notifications.
           </p>

@@ -51,6 +51,8 @@ interface LeaveTypesDialogProps {
   /** 存好以后的整份（总览换掉自己的 categories）。 */
   onSaved: (categories: LeaveCategory[]) => void;
   onClose: () => void;
+  /** G411（样稿已定表，后端 b8 12-04：请假类别不分组）：排班分了组时写一句两组共用同一份。 */
+  shared?: boolean;
 }
 
 /**
@@ -61,6 +63,7 @@ export function LeaveTypesDialog({
   categories,
   onSaved,
   onClose,
+  shared,
 }: LeaveTypesDialogProps) {
   const titleId = useId();
   const [rows, setRows] = useState<Row[]>(() => rowsOf(categories));
@@ -185,6 +188,11 @@ export function LeaveTypesDialog({
         </>
       }
     >
+      {shared ? (
+        <p data-types-shared className="mb-2 text-[12.5px] text-[#475569] night:text-white/70">
+          Leave types: shared by both sections
+        </p>
+      ) : null}
       <table className={MINI_TABLE}>
         <thead>
           <tr>
