@@ -1105,6 +1105,7 @@ async function run() {
 
   await bGroupChecks();
   await responsesCardChecks();
+  await g411Checks();
 
   // ── 手机 390 ──（带 roll=1：绿字那一行也不能撑宽页面）
   await ctl({ reset: true, viewer: "editor", canPublish: true });
@@ -1643,6 +1644,119 @@ async function bGroupChecks() {
     const all = await evaluate("return [...document.querySelectorAll('[data-ov-week]')].map((w) => w.querySelector('[data-ov-status]')?.parentElement?.textContent || '').join(' | ');");
     check("W1 52 只读的人（approver）看不到「Changes are not sent…」，发布时间照写", all.includes("6:02:00 PM") && !all.includes("not sent until"), all);
   });
+}
+
+// ── G411（94）：⚙ Settings / Rules / Employees / + Add employee / Leave types 按当前组
+//    （样稿 C7geTZhFNN3WRnE7rW4xaX ③④，Annie 12-03「所有的功能都一样，就是规则空下来我来填」、12-04「G411 确认，动手」）。
+async function g411Checks() {
+  const ADMIN = `${PAGE}&section=admin_office`;
+  const dlg = (sel) => `document.querySelector('${sel}')?.closest('[role=dialog]')`;
+  const clickEdit = (label) => evaluate(`[...document.querySelectorAll('button[data-ov-edit]')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.click(); return 1;`);
+  const closeDialogs = () => evaluate(`document.querySelectorAll('[role=dialog] button[aria-label="Close"]').forEach((b) => b.click()); return 1;`);
+
+  await ctl({ reset: true, viewer: "editor", canPublish: true, canManageLeaveTypes: true, g411: { on: true } });
+  if (!(await openOverview(ADMIN))) return check("G411 Admin 组打开总览", false, "overview did not load");
+
+  await maybe("G411 ③ Admin 组 ⚙ Settings：标题「· Admin - Office staff」、最上面 Section name、7 天都 Off 那句、没有班次类型那句、Staff confirmation 写 Shared by both sections", async () => {
+    await clickEdit("⚙ Settings");
+    const ok = await waitFor("document.querySelector('[data-section-name-input]')", 10000);
+    const m = await evaluate(`const d = document.querySelector('[data-schedule-settings]'); return {
+      title: d?.querySelector('[data-settings-section-title]')?.textContent ?? '', name: d?.querySelector('[data-section-name-input]')?.value ?? '',
+      off: d?.querySelector('[data-settings-hours-all-off]')?.textContent ?? '', none: d?.querySelector('[data-settings-no-shift-types]')?.innerText ?? '',
+      shared: d?.querySelector('[data-settings-confirm-shared]')?.textContent ?? '' };`);
+    check("G411 ③ Admin 组 ⚙ Settings：标题「· Admin - Office staff」、最上面 Section name、7 天都 Off 那句、没有班次类型那句、Staff confirmation 写 Shared by both sections",
+      ok && /Admin - Office staff/.test(m.title) && m.name === "Admin - Office staff" &&
+        m.off === "All days are Off for this section until you set them, so no gaps are checked yet." &&
+        /^No shift types in this section yet\./.test(m.none) && /Click \+ Add shift type/.test(m.none) && /^Shared by both sections\./.test(m.shared), JSON.stringify(m));
+  });
+  await maybe("G411 ③ 组名清空按 Save：红字 Section name can’t be empty.，没发请求", async () => {
+    const from = (await mockLog()).length;
+    await evaluate(`await $setValue(document.querySelector('[data-section-name-input]'), ''); return 1;`);
+    await evaluate(`document.querySelector('[data-schedule-settings] [data-settings-save]').click(); return 1;`);
+    const ok = await waitFor(`document.querySelector('[data-schedule-settings] [data-settings-error]')?.textContent.includes('Section name can’t be empty.')`, 5000);
+    const w = (await mockLog()).slice(from).filter((l) => l.method === "PUT");
+    check("G411 ③ 组名清空按 Save：红字 Section name can’t be empty.，没发请求", ok && w.length === 0, JSON.stringify(w));
+  });
+  await maybe("G411 ③ 改组名「ZZ Test Office」按 Save：PUT /api/schedule/sections/admin_office {label}，绿字 Saved，标题跟着变", async () => {
+    const from = (await mockLog()).length;
+    await evaluate(`await $setValue(document.querySelector('[data-section-name-input]'), 'ZZ Test Office'); return 1;`);
+    await waitFor(`!!document.querySelector('[data-schedule-settings] [data-settings-unsaved]')`, 5000);
+    await evaluate(`document.querySelector('[data-schedule-settings] [data-settings-save]').click(); return 1;`);
+    const ok = await waitFor(`!!document.querySelector('[data-schedule-settings] [data-settings-saved]')`, 8000);
+    const w = (await mockLog()).slice(from).filter((l) => l.method === "PUT");
+    const title = await waitFor(`/ZZ Test Office/.test(document.querySelector('[data-settings-section-title]')?.textContent ?? '')`, 5000);
+    check("G411 ③ 改组名「ZZ Test Office」按 Save：PUT /api/schedule/sections/admin_office {label}，绿字 Saved，标题跟着变",
+      ok && title && w.length === 1 && w[0].path === "/api/schedule/sections/admin_office" && w[0].body?.label === "ZZ Test Office", JSON.stringify(w));
+    await ctl({ g411: { sections: [{ key: "reservation_team", label: "Reservation Team", sort_order: 1, is_active: true }, { key: "admin_office", label: "Admin - Office staff", sort_order: 2, is_active: true }] } });
+    await closeDialogs();
+  });
+
+  await openOverview(ADMIN);
+  await maybe("G411 ③ Admin 组 Rules：标题「Rules · Admin - Office staff」，没有规则写「No rules for Admin - Office staff yet. Click + Add rule…」", async () => {
+    await clickEdit("Rules");
+    const ok = await waitFor("document.querySelector('[data-rules-section]')", 10000);
+    const m = await evaluate(`const v = document.querySelector('[data-rules-view]'); return { sec: v?.querySelector('[data-rules-section]')?.textContent ?? '', t: v?.innerText ?? '' };`);
+    check("G411 ③ Admin 组 Rules：标题「Rules · Admin - Office staff」，没有规则写「No rules for Admin - Office staff yet. Click + Add rule…」",
+      ok && /Admin - Office staff/.test(m.sec) && m.t.includes("No rules for Admin - Office staff yet. Click + Add rule to add one. Rules only use people and shift types from this section."), JSON.stringify(m));
+    await closeDialogs();
+  });
+  await maybe("G411 ③ Admin 组 + Add employee：标题带组名；加「ZZ Test Office」进 Admin 组（Reservation 名单里没有）", async () => {
+    await evaluate(`document.querySelector('[data-ov-add-employee]').click(); return 1;`);
+    const ok = await waitFor("document.querySelector('[data-add-employee-section]')", 8000);
+    const t = await evaluate(`return document.querySelector('[data-add-employee-section]')?.textContent ?? '';`);
+    await evaluate(`const d = document.querySelector('[data-add-employee-section]').closest('[role=dialog]'); await $setValue(d.querySelector('input'), 'ZZ Test Office'); $btn('Add', d.querySelector('form') ?? d)?.click(); return 1;`);
+    await waitFor("!document.querySelector('[data-add-employee-section]')", 8000);
+    const admin = await (await fetch(`${MOCK}/api/schedule/employees?section=admin_office`)).json();
+    const resv = await (await fetch(`${MOCK}/api/schedule/employees?section=reservation_team`)).json();
+    check("G411 ③ Admin 组 + Add employee：标题带组名；加「ZZ Test Office」进 Admin 组（Reservation 名单里没有）",
+      ok && /Admin - Office staff/.test(t) && admin.employees.some((e) => e.name === "ZZ Test Office") && !resv.employees.some((e) => e.name === "ZZ Test Office"), JSON.stringify({ t, admin: admin.employees.map((e) => e.name) }));
+  });
+  await maybe("G411 Leave types 弹窗写「Leave types: shared by both sections」", async () => {
+    await clickEdit("Leave types");
+    const ok = await waitFor("document.querySelector('[data-types-shared]')", 8000);
+    const t = await evaluate(`return document.querySelector('[data-types-shared]')?.textContent ?? '';`);
+    check("G411 Leave types 弹窗写「Leave types: shared by both sections」", ok && /Leave types: shared by both sections/.test(t), t);
+    await closeDialogs();
+  });
+
+  // ④ 换组：ZZ Test Veronica 本周起还有 Reservation 的班 ⇒ 409 红框；ZZ Test Lizzie 没有 ⇒ 换过去、名单里不见了。
+  await ctl({ reset: true, viewer: "editor", canPublish: true, g411: { on: true, futureShifts: { 1: [{ week_start: "2026-12-06", dates: ["2026-12-06", "2026-12-08"] }, { week_start: "2026-12-13", dates: ["2026-12-15"] }] } } });
+  await openOverview(`${PAGE}&section=reservation_team`);
+  const editTo = async (id, to) => {
+    await evaluate(`$btn('Edit', document.querySelector('[data-employee-row="${id}"]')).click(); return 1;`);
+    await waitFor(`document.querySelector('[data-employee-section="${id}"]')`, 5000);
+    await evaluate(`await $setValue(document.querySelector('[data-employee-section="${id}"]'), ${JSON.stringify(to)}); return 1;`);
+    await evaluate(`$btn('Save', document.querySelector('[data-employee-edit="${id}"]')).click(); return 1;`);
+  };
+  await maybe("G411 ④ Employees：标题带组名、写怎么换组；Edit 里有 Section 下拉", async () => {
+    await clickEdit("Employees");
+    const ok = await waitFor("document.querySelector('[data-employees-section]')", 10000);
+    const m = await evaluate(`return { sec: document.querySelector('[data-employees-section]')?.textContent ?? '', note: document.querySelector('[data-employees-move-note]')?.textContent ?? '' };`);
+    check("G411 ④ Employees：标题带组名、写怎么换组；Edit 里有 Section 下拉",
+      ok && /Reservation Team/.test(m.sec) && m.note.includes("Each person is in one section. To move someone, click Edit and change Section."), JSON.stringify(m));
+  });
+  await maybe("G411 ④ 本周起还有班的人换组 ⇒ 409，红框照样稿 ④ 逐周写日子和怎么办，人留在本组", async () => {
+    const from = (await mockLog()).length;
+    await editTo(1, "admin_office");
+    const ok = await waitFor("document.querySelector('[data-future-shifts]')", 8000);
+    const m = await evaluate(`const b = document.querySelector('[data-future-shifts]'); return { t: b?.innerText ?? '', weeks: [...(b?.querySelectorAll('[data-future-week]') ?? [])].map((l) => l.textContent.trim()), bg: b ? getComputedStyle(b).backgroundColor : '' };`);
+    const put = (await mockLog()).slice(from).find((l) => l.path === "/api/schedule/employees/1");
+    check("G411 ④ 本周起还有班的人换组 ⇒ 409，红框照样稿 ④ 逐周写日子和怎么办，人留在本组",
+      ok && put?.body?.section === "admin_office" &&
+        m.t.startsWith("Can’t move ZZ Test Veronica to Admin - Office staff yet. ZZ Test Veronica still has shifts in Reservation Team from this week on:") &&
+        JSON.stringify(m.weeks) === JSON.stringify(["Week of Dec 6: Sun Dec 6, Tue Dec 8", "Week of Dec 13: Tue Dec 15"]) &&
+        m.t.includes("What to do: close this box, delete these shifts in Reservation Team or drag them to someone else, and press Save.") &&
+        m.t.includes("Past shifts stay in Reservation Team.") && m.bg === "rgb(254, 242, 242)", JSON.stringify({ m, body: put?.body }));
+  });
+  await maybe("G411 ④ 没有以后的班的人换组：PUT {section: admin_office} 成功，从 Reservation 名单里拿掉", async () => {
+    await evaluate(`$btn('Cancel', document.querySelector('[data-employee-edit="1"]'))?.click(); return 1;`);
+    await editTo(2, "admin_office");
+    const gone = await waitFor(`!document.querySelector('[data-employee-row="2"]') && !document.querySelector('[data-employee-edit="2"]')`, 8000);
+    const admin = await (await fetch(`${MOCK}/api/schedule/employees?section=admin_office`)).json();
+    check("G411 ④ 没有以后的班的人换组：PUT {section: admin_office} 成功，从 Reservation 名单里拿掉", gone && admin.employees.some((e) => e.id === 2), JSON.stringify(admin.employees.map((e) => e.name)));
+    await closeDialogs();
+  });
+  await ctl({ reset: true });
 }
 
 main().catch((e) => {
