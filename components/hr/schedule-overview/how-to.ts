@@ -1,5 +1,16 @@
 // G382 总览 How to use（系统文字英文；原文照 preview v3 第 1 节 / 第 1b 节，Annie 2026-11-26 同意）。
 
+/**
+ * G411 样稿 ⑦（https://claude.ai/artifact/C7geTZhFNN3WRnE7rW4xaX ，Annie 2026-12-04「G411 确认，动手」）：有两个以上的组时放最前面。
+ * 组名照后端 sections（改了名跟着变）；两组时原句是「…two sections: Reservation Team and Admin - Office staff.」。
+ */
+export function howToSections(sections: readonly { label: string }[]): string {
+  const names = sections.map((s) => s.label);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
+  const count = names.length === 2 ? "two" : String(names.length);
+  return `The schedule has ${count} sections: ${list}. Pick one at the top. Everything on the page (people, rules, shift types, working hours, Publish, Send to confirm and Save) is for that section only. Each person is in one section; to move someone, open Employees, click Edit and change Section (they can’t have shifts from this week on in the old section).`;
+}
+
 export const HOW_TO_USE: readonly string[] = [
   "This is the live schedule for several weeks in a row, one week under another. Pick 2, 4, 6 or 8 weeks. When the window is narrow, the times get smaller so each week still fits.",
   "Drag a shift to another person or day (also across weeks). Click an empty cell to add a shift or leave. Nothing is saved until you press Save.",
