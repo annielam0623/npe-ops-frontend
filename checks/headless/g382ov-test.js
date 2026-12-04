@@ -1083,6 +1083,7 @@ async function run() {
   });
 
   await bGroupChecks();
+  await responsesCardChecks();
 
   // ── 手机 390 ──（带 roll=1：绿字那一行也不能撑宽页面）
   await ctl({ reset: true, viewer: "editor", canPublish: true });
@@ -1096,6 +1097,50 @@ async function run() {
     check("手机 390：没有横向滚动条、How to use 在最底", m.sw <= m.cw && m.how && m.howBottom >= m.maxBottom - 1, JSON.stringify(m));
   });
   await cdp("Emulation.clearDeviceMetricsOverride");
+}
+
+// ── 56 Responses 卡（旧 Staff Schedule 搬来，Annie 2026-12-03「以前的所有功能都必须保留」；05 派 b2）──
+// 做法全照旧卡：草稿周的请求 Approve / Decline 点了就存（05 定不改）；发布后的换班先暂存按 Save（旧页 sch 套在测）。
+async function responsesCardChecks() {
+  const SEED_MOVE = [{ week_start: "2026-11-29", id: 85, kind: "move", status: "pending", from: { employee_id: 4, name: "ZZ Test Jing" }, my_slot: { id: 99901, date: "2026-12-04", shift_type: "close", start_time: "13:00", end_time: "21:30" }, their_slot: null, peer: null, date: "2026-12-05", shift_type: "close", peer_timed_out: false, created_at: "2026-11-24T18:00:00+00:00", decided_at: null }];
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [],
+    people: { "2026-11-29": [{ employee_id: 4, answer: "wants_changes" }, { employee_id: 2, answer: "no_answer" }] }, seedChange: SEED_MOVE });
+  if (!(await openOverview())) return;
+  await maybe("56 Responses 卡：发过确认的周（11/22 已发布）和有回应的周（11/29）各一张浅色卡，每人 Answer、What they asked；没发过、没人回的周不出", async () => {
+    await waitFor("document.querySelector('[data-responses] [data-approve]')", 8000);
+    const m = await evaluate(`const cards = [...document.querySelectorAll('[data-responses]')]; const c = cards.find((x) => x.querySelector('h2')?.textContent.includes('11/29'));
+      const row = (id) => c?.querySelector('[data-response="' + id + '"]')?.textContent.replace(/\\s+/g, ' ').trim();
+      return { n: cards.length, weeks: cards.map((x) => x.querySelector('h2')?.textContent.trim()), title: c?.querySelector('h2')?.textContent.trim(), jing: row(4), lizzie: row(2),
+        bg: c ? getComputedStyle(c).backgroundColor : null, ref: getComputedStyle(document.querySelector('[data-how-to-use]')).backgroundColor,
+        approve: !!c?.querySelector('[data-approve="85"]') };`);
+    check("56 Responses 卡：发过确认的周（11/22 已发布）和有回应的周（11/29）各一张浅色卡，每人 Answer、What they asked；没发过、没人回的周不出",
+      m.n === 2 && m.weeks.join("|") === "Responses · week of 11/22|Responses · week of 11/29" && m.title === "Responses · week of 11/29" && /Wants changes/.test(m.jing ?? "") && /Waiting for you|agreed/.test(m.jing ?? "") && /No answer yet/.test(m.lizzie ?? "") && m.bg === m.ref && m.approve,
+      JSON.stringify(m));
+  });
+  await maybe("56 草稿周请求：Approve 点了就存（POST approve 一次），整段重读后这条不在了", async () => {
+    const before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-responses] [data-approve=\"85\"]')?.click(); return 1;");
+    await waitFor("!document.querySelector('[data-approve=\"85\"]')", 8000);
+    const posts = (await mockLog()).slice(before).filter((x) => x.method === "POST" && /confirmation-requests\/85\/approve$/.test(x.path));
+    const bar = await evaluate("return document.querySelector('[data-ov-change-requests]')?.textContent ?? '';");
+    check("56 草稿周请求：Approve 点了就存（POST approve 一次），整段重读后这条不在了", posts.length === 1 && /Shift change requests · 1/.test(bar), JSON.stringify({ posts: posts.length, bar }));
+  });
+  await maybe("56 有没存的排班改动时点 Approve：拦下、红框说先存，不调接口", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [],
+      people: { "2026-11-29": [{ employee_id: 4, answer: "wants_changes" }] }, seedChange: SEED_MOVE });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await waitFor("document.querySelector('[data-responses] [data-approve=\"85\"]')", 8000);
+    const mv = await pickDraftMove();
+    if (!mv) throw new Error("no draft-week shift to move");
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    if (!(await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000))) throw new Error("draft change did not show");
+    const before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-responses] [data-approve=\"85\"]')?.click(); return 1;");
+    await sleep(600);
+    const posts = (await mockLog()).slice(before).filter((x) => /confirmation-requests/.test(x.path));
+    const err = await evaluate("return document.querySelector('[data-ov-edit-error]')?.textContent ?? '';");
+    check("56 有没存的排班改动时点 Approve：拦下、红框说先存，不调接口", posts.length === 0 && /Save or discard your schedule changes first/.test(err), JSON.stringify({ posts: posts.length, err }));
+  });
 }
 
 // ── B 组（Annie 2026-12-03「以前的所有功能都必须保留」；05 派 61）：旧 /schedule 搬漏的发布框 / 保存 / 名单 / 列头例外 ──
