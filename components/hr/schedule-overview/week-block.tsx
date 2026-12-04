@@ -8,7 +8,8 @@ import type { LeaveCategory, OverviewLeaveRequest } from "@/lib/schedule-leave-a
 import { leaveCategoryLabel } from "@/lib/schedule-leave-api";
 import { shiftColorOf, type ShiftColor } from "@/lib/schedule-shift-colors";
 import { cn } from "@/lib/utils";
-import type { ScheduleGap, ScheduleShiftType, ScheduleViolation } from "@/types";
+import { sentTime } from "@/components/schedule/send-changes-dialog";
+import type { ScheduleGap, SchedulePendingChange, ScheduleShiftType, ScheduleViolation } from "@/types";
 import type { OverviewEmployee, OverviewWeekInfo } from "@/types/schedule-overview";
 
 import type { DraftOff, DraftSlot, Key } from "./draft";
@@ -100,12 +101,20 @@ export interface WeekBlockProps {
   onTime?: (key: Key, anchor: HTMLElement | null) => void;
   /** A 组 8（照旧 week-grid.tsx:1068-1193）：卡片上直接改备注；null = 删掉备注。只改草稿，页底 Save 才存。 */
   onNote?: (key: Key, note: string | null) => void;
+  /**
+   * A 组 54（照旧 week-grid.tsx:695-730、:759-793，同 61 的 Send to confirm 弹窗 8c09f52e，读同一份 GET /api/schedule/weeks/{week} 的 pending_changes）：
+   * 已发布的周，每人名字下面写「N changes」或淡黄「Sent to X 时间」；改过、还没发给本人确认的格子加琥珀框。
+   */
+  pendingChanges?: SchedulePendingChange[];
 }
 
 export function WeekBlock(p: WeekBlockProps) {
   const dates = DAYS.map((_, i) => addDaysYmd(p.week, i));
   const [over, setOver] = useState<string | null>(null);
   const [noting, setNoting] = useState<Key | null>(null);
+  const changeOf = (emp: number) => p.pendingChanges?.find((c) => c.employee_id === emp);
+  const changedCell = (emp: number | null, date: string) =>
+    emp != null && !!changeOf(emp)?.items.some((i) => i.date === date);
   const inWeek = (d: string) => d >= dates[0] && d <= dates[6];
   const slots = p.slots.filter((s) => inWeek(s.date));
   const people = p.employees.filter(
@@ -277,9 +286,11 @@ export function WeekBlock(p: WeekBlockProps) {
           if (p.canEdit) p.onCell(emp, date);
         }}
         {...(p.canEdit ? { "data-ov-add-leave": "", "data-ov-cell": key } : {})}
+        {...(changedCell(emp, date) ? { "data-ov-changed": "" } : {})}
         className={cn(
           "flex min-h-[46px] min-w-0 flex-col gap-[2px] rounded-[5px]",
           isToday && "bg-[#eef6ff]",
+          changedCell(emp, date) && "outline-2 outline-offset-[-2px] outline-amber-500",
           over === key && "ring-2 ring-[#3b82f6]",
           p.canEdit && "cursor-pointer",
         )}
@@ -460,7 +471,24 @@ export function WeekBlock(p: WeekBlockProps) {
             </>
           ) : null}
           {people.map((e) => (
-            <Row key={e.id} name={e.name} mine={e.id === p.meId}>
+            <Row
+              key={e.id}
+              name={e.name}
+              mine={e.id === p.meId}
+              tag={(() => {
+                const c = changeOf(e.id);
+                if (!c || !c.items.length) return null;
+                return c.sent_at ? (
+                  <span data-ov-person-sent={e.id} className="rounded-md bg-[#FAEEDA] px-1.5 py-px text-[10px] font-normal whitespace-nowrap text-[#BA7517]">
+                    Sent to {e.name} {sentTime(c.sent_at)}
+                  </span>
+                ) : (
+                  <span data-ov-person-changes={e.id} className="text-[10px] font-semibold whitespace-nowrap text-[#BA7517]">
+                    {c.items.length} {c.items.length === 1 ? "change" : "changes"}
+                  </span>
+                );
+              })()}
+            >
               {dates.map((d) => cell(e.id, d))}
             </Row>
           ))}
@@ -506,17 +534,18 @@ export function WeekBlock(p: WeekBlockProps) {
   );
 }
 
-function Row({ name, mine = false, children }: { name: string; mine?: boolean; children: ReactNode }) {
+function Row({ name, mine = false, tag, children }: { name: string; mine?: boolean; tag?: ReactNode; children: ReactNode }) {
   return (
     <>
       <div
         data-me-row={mine || undefined}
         className={cn(
-          "sticky left-0 z-[2] flex items-center truncate pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]",
+          "sticky left-0 z-[2] flex min-w-0 flex-col justify-center pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]",
           mine ? "bg-[#e8f1fb]" : "bg-white",
         )}
       >
-        {name}
+        <span className="truncate">{name}</span>
+        {tag ? <span className="truncate">{tag}</span> : null}
       </div>
       {children}
     </>
@@ -545,7 +574,7 @@ function NoteEditor({
     return () => document.removeEventListener("click", onOutsideClick);
   }, []);
   const save = () => {
-    const t = value.replace(/[ -]/g, " ").trim();
+    const t = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
     onSave(t === "" ? null : t);
   };
   return (
