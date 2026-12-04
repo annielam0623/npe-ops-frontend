@@ -1544,6 +1544,7 @@ export function ScheduleView() {
         <SharePeriodDialog
           start={period.start}
           weeks={period.weeks}
+          section={secKey}
           onClose={() => {
             setSharingPeriod(false);
             setPeriodReload((n) => n + 1);

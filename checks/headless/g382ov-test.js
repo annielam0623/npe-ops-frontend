@@ -181,7 +181,8 @@ async function openRules() {
 }
 async function openOverview(url = PAGE) {
   await goto(url);
-  const ok = await waitFor(`document.querySelector('${SEL.root}') && document.querySelectorAll('${SEL.week}').length > 0`, 30000);
+  // G411：没人的组（Admin 一开始）不出周块，只出「No one in … yet.」框，也算打开了。
+  const ok = await waitFor(`document.querySelector('${SEL.root}') && (document.querySelectorAll('${SEL.week}').length > 0 || document.querySelector('[data-ov-section-empty]'))`, 30000);
   if (ok) await helpers();
   return ok;
 }
@@ -1106,6 +1107,7 @@ async function run() {
   await bGroupChecks();
   await responsesCardChecks();
   await g411Checks();
+  await g411SwitchChecks();
 
   // ── 手机 390 ──（带 roll=1：绿字那一行也不能撑宽页面）
   await ctl({ reset: true, viewer: "editor", canPublish: true });
@@ -1755,6 +1757,117 @@ async function g411Checks() {
     const admin = await (await fetch(`${MOCK}/api/schedule/employees?section=admin_office`)).json();
     check("G411 ④ 没有以后的班的人换组：PUT {section: admin_office} 成功，从 Reservation 名单里拿掉", gone && admin.employees.some((e) => e.id === 2), JSON.stringify(admin.employees.map((e) => e.name)));
     await closeDialogs();
+  });
+  await ctl({ reset: true });
+}
+
+// ── G411（d9）：总览最上面的组切换（样稿 C7geTZhFNN3WRnE7rW4xaX ①⑦、Annie 12-04 Q1 A「顶上切换，一次看一组」）。
+//    默认顺序：网址 ?section= → 这台电脑上次看的 → 本人所在组 → Reservation；换组写网址 + localStorage；每个接口带 section。
+async function g411SwitchChecks() {
+  const reads = async () => (await fetch(`${MOCK}/__g411reads`)).json();
+  const pressed = () => evaluate(`return document.querySelector('[data-ov-section][aria-pressed=true]')?.dataset.ovSection ?? null;`);
+  const clearChoice = async () => {
+    await goto(PAGE);
+    await evaluate(`localStorage.removeItem('schedule.section'); return 1;`);
+  };
+
+  await ctl({ reset: true, viewer: "editor", canPublish: true });
+  await maybe("G411 后端没有组（g411 关）：不出组切换", async () => {
+    await clearChoice();
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const has = await evaluate(`return !!document.querySelector('[data-ov-sections]');`);
+    check("G411 后端没有组（g411 关）：不出组切换", !has, String(has));
+  });
+
+  await ctl({ reset: true, viewer: "editor", canPublish: true, g411: { on: true } });
+  await maybe("G411 ① 网址和这台电脑都没选过、本人不在名单：默认 Reservation Team，range 带 section=reservation_team；第二个键是 Admin - Office staff", async () => {
+    await clearChoice();
+    await ctl({ g411: { reads: [] } });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const on = await pressed();
+    const labels = await evaluate(`return [...document.querySelectorAll('[data-ov-section]')].map((b) => b.childNodes[0]?.textContent.trim());`);
+    const r = await reads();
+    const ok = on === "reservation_team" && JSON.stringify(labels) === JSON.stringify(["Reservation Team", "Admin - Office staff"]) &&
+      r.some((x) => /^\/api\/schedule\/range\?.*section=reservation_team/.test(x)) && r.some((x) => /^\/api\/schedule\/range\?.*section=all/.test(x));
+    check("G411 ① 网址和这台电脑都没选过、本人不在名单：默认 Reservation Team，range 带 section=reservation_team；第二个键是 Admin - Office staff", ok, JSON.stringify({ on, labels, r: r.filter((x) => /range/.test(x)) }));
+  });
+  await maybe("G411 ⑦ How to use 第一条写两组、一次看一组", async () => {
+    const t = await evaluate(`return document.querySelector('${SEL.howTo}')?.textContent ?? '';`);
+    check("G411 ⑦ How to use 第一条写两组、一次看一组", t.includes("The schedule has two sections: Reservation Team and Admin - Office staff. Pick one at the top."), t.slice(0, 200));
+  });
+  await maybe("G411 Admin 组没人：不出周块，出「No one in Admin - Office staff yet.」和没有规则 / 班次类型那句", async () => {
+    await goto(`${PAGE}&section=admin_office`);
+    const ok = await waitFor(`document.querySelector('[data-ov-section-empty]')`, 20000);
+    const m = await evaluate(`return { t: document.querySelector('[data-ov-section-empty]')?.innerText ?? '', weeks: document.querySelectorAll('${SEL.week}').length };`);
+    check("G411 Admin 组没人：不出周块，出「No one in Admin - Office staff yet.」和没有规则 / 班次类型那句",
+      ok && m.weeks === 0 && m.t.startsWith("No one in Admin - Office staff yet. Click + Add employee to add people to this section.") &&
+        m.t.includes("To move someone from Reservation Team, open Employees in Reservation Team and change their Section.") &&
+        m.t.includes("This section has no rules, no shift types and no working hours yet"), JSON.stringify(m));
+  });
+
+  // ZZ Test Nadia（3）在 Admin 组，她有一条待批的请假 ⇒ 在 Reservation 看时 Admin 键写「· 1 waiting」。
+  await ctl({ reset: true, viewer: "editor", canPublish: true, g411: { on: true, sectionOf: { 3: "admin_office" } } });
+  await maybe("G411 ① 另一组有待批的请假：Admin 键写「· 1 waiting」，当前组的键不写", async () => {
+    await clearChoice();
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const ok = await waitFor(`document.querySelector('[data-ov-section="admin_office"] [data-ov-section-waiting]')`, 10000);
+    const m = await evaluate(`return { admin: document.querySelector('[data-ov-section="admin_office"]')?.textContent ?? '', resv: document.querySelector('[data-ov-section="reservation_team"]')?.textContent ?? '' };`);
+    check("G411 ① 另一组有待批的请假：Admin 键写「· 1 waiting」，当前组的键不写", ok && m.admin === "Admin - Office staff · 1 waiting" && m.resv === "Reservation Team", JSON.stringify(m));
+  });
+  await maybe("G411 ① 点 Admin：网址带 section=admin_office、这台电脑记住，range 带 section=admin_office，名单只有 Admin 的人", async () => {
+    await ctl({ g411: { reads: [] } });
+    await evaluate(`document.querySelector('[data-ov-section="admin_office"]').click(); return 1;`);
+    const ok = await waitFor(`document.querySelector('[data-ov-section="admin_office"]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('${SEL.week}').length > 0`, 15000);
+    const m = await evaluate(`return { url: location.search, store: localStorage.getItem('schedule.section'),
+      emps: [...new Set([...document.querySelectorAll('${SEL.cell}')].map((c) => c.dataset.ovCell.split('|')[0]).filter((e) => e !== 'null'))] };`);
+    const r = await reads();
+    check("G411 ① 点 Admin：网址带 section=admin_office、这台电脑记住，range 带 section=admin_office，名单只有 Admin 的人",
+      ok && /section=admin_office/.test(m.url) && m.store === "admin_office" && JSON.stringify(m.emps) === JSON.stringify(["3"]) &&
+        r.some((x) => /^\/api\/schedule\/range\?.*section=admin_office/.test(x)), JSON.stringify({ m, r: r.filter((x) => /range/.test(x)) }));
+  });
+  await maybe("G411 Admin 组里改动：编辑锁带 section=admin_office；有没存的改动时换组先问「Save your changes first?」", async () => {
+    await helpers();
+    const from = (await mockLog()).length;
+    const mv = await pickDraftMove();
+    if (!mv) throw new Error("no draft shift to move in Admin");
+    const d = await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await sleep(800);
+    const lock = (await mockLog()).slice(from).filter((l) => /\/edit-lock/.test(l.path) && l.method === "POST");
+    await evaluate(`document.querySelector('[data-ov-section="reservation_team"]').click(); return 1;`);
+    const ask = await waitFor(`document.querySelector('${SEL.askSave}')`, 5000);
+    const still = await pressed();
+    check("G411 Admin 组里改动：编辑锁带 section=admin_office；有没存的改动时换组先问「Save your changes first?」",
+      d === "ok" && lock.length > 0 && lock.every((l) => /section=admin_office/.test(l.query || "")) && ask && still === "admin_office",
+      JSON.stringify({ d, lock: lock.map((l) => l.path + (l.query || "")), ask, still }));
+  });
+  await maybe("G411 Admin 组 Save：写请求（range save）带 section=admin_office", async () => {
+    // 关掉问框，回到页面上按 Save。
+    await evaluate(`document.querySelectorAll('[role=dialog] button[aria-label="Close"]').forEach((b) => b.click()); return 1;`);
+    await waitFor(`!document.querySelector('${SEL.askSave}')`, 5000);
+    const from = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}')`, 10000);
+    const w = await writes(from);
+    check("G411 Admin 组 Save：写请求（range save）带 section=admin_office", w.length > 0 && w.every((l) => /section=admin_office/.test(l.query || "")), JSON.stringify(w.map((l) => l.method + " " + l.path + (l.query || ""))));
+  });
+  await maybe("G411 ① 重新打开不带 section：用这台电脑上次看的 Admin", async () => {
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const on = await pressed();
+    check("G411 ① 重新打开不带 section：用这台电脑上次看的 Admin", on === "admin_office", String(on));
+  });
+  await maybe("G411 ① 网址的 section 比这台电脑记的优先", async () => {
+    if (!(await openOverview(`${PAGE}&section=reservation_team`))) throw new Error("overview did not open");
+    const on = await pressed();
+    check("G411 ① 网址的 section 比这台电脑记的优先", on === "reservation_team", String(on));
+  });
+  await maybe("G411 ① 都没选过、本人（viewer 名字对上 ZZ Test Nadia）在 Admin：默认 Admin，不记进这台电脑", async () => {
+    await clearChoice();
+    await ctl({ meName: "ZZ Test Nadia" });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const ok = await waitFor(`document.querySelector('[data-ov-section="admin_office"]')?.getAttribute('aria-pressed') === 'true'`, 10000);
+    const store = await evaluate(`return localStorage.getItem('schedule.section');`);
+    check("G411 ① 都没选过、本人（viewer 名字对上 ZZ Test Nadia）在 Admin：默认 Admin，不记进这台电脑", ok && store === null, JSON.stringify({ on: await pressed(), store }));
   });
   await ctl({ reset: true });
 }

@@ -2139,6 +2139,7 @@ function OverviewSection({
           <SharePeriodDialog
             start={autoStart}
             weeks={autoWeeks}
+            section={section}
             onClose={close}
             onUnauthorized={redirectToLogin}
           />

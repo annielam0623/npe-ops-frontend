@@ -69,6 +69,9 @@ function g411Reset() {
     sections: [{ key: "reservation_team", label: "Reservation Team", sort_order: 1, is_active: true }, { key: "admin_office", label: "Admin - Office staff", sort_order: 2, is_active: true }],
     sectionOf: {},
     added: [],
+    reads: [],
+    mySection: null,
+    adminChange: [],
     futureShifts: {},
     admin: { same: true, days: Array.from({ length: 7 }, () => ({ start_time: "09:00", end_time: "17:00", off: true })), shift_types: [], rules: { version: 1, rules: [], updated_at: null, updated_by: null } },
   });
@@ -440,8 +443,10 @@ http
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
+    // G411（d9）：组打开时记下的 GET（path + query）。
+    if (p === "/__g411reads") return send(res, 200, g411.reads);
     const body = method === "GET" ? null : await readBody(req);
-    if (method !== "GET") log.push({ op: p.split("/").slice(3).join("/"), method, path: p, body });
+    if (method !== "GET") log.push({ op: p.split("/").slice(3).join("/"), method, path: p, body, query: url.search });
     for (const [pat, status] of Object.entries(ctl.fail || {})) {
       const [m, re] = pat.split(" ");
       if (m === method && new RegExp(re).test(p)) return send(res, status, { detail: "ZZ Test: the server had a problem." });
@@ -516,6 +521,46 @@ http
           A.shift_types.push(t);
           return send(res, 200, t);
         }
+      }
+    }
+
+    // ── G411（d9 这一段）：组列表、range 按 ?section= 分、section=all 每人 / 每条请求带 section。
+    //   g411.mySection = GET sections 回的 my_section；g411.sectionOf[员工 id] = 那人在哪组（94 那段换组也改它）。
+    //   g411.reads 记 GET 的 path + query（测「读接口带 section」）；写请求的 query 记在 /__log 的 query 里。
+    if (g411.on) {
+      if (method === "GET") g411.reads.push(p + url.search);
+      if (p === "/api/schedule/sections" && method === "GET")
+        return send(res, 200, { sections: g411.sections, my_section: g411.mySection ?? null });
+      if (p === "/api/schedule/range" && method === "GET" && canSee()) {
+        const from = url.searchParams.get("from") || "";
+        const weeks = Number(url.searchParams.get("weeks") || 4);
+        const want = url.searchParams.get("section") || "reservation_team";
+        const secOf = (id) => g411.sectionOf[id] || "reservation_team";
+        const b = rangeBody(from, weeks);
+        const extra = g411.added.map((e) => ({ id: e.id, name: e.name, is_active: true }));
+        const emps = [...b.employees, ...extra].map((e) => ({ ...e, section: secOf(e.id) }));
+        if (want === "all")
+          return send(res, 200, {
+            ...b,
+            weeks_info: g411.sections.flatMap((s) => b.weeks_info.map((w) => ({ ...w, section: s.key }))),
+            employees: emps,
+            leave_requests: b.leave_requests.map((r) => ({ ...r, section: secOf(r.employee_id) })),
+            change_requests: b.change_requests
+              .map((c) => ({ ...c, section: "reservation_team" }))
+              .concat((g411.adminChange || []).length ? [{ week_start: from, section: "admin_office", sent_at: null, deadline: null, past_deadline: false, empty_draft: false, people: [], requests: g411.adminChange }] : []),
+          });
+        const mineIds = new Set(emps.filter((e) => e.section === want).map((e) => e.id));
+        const mineOnly = (x) => x.employee_id == null ? want === "reservation_team" : mineIds.has(x.employee_id);
+        return send(res, 200, {
+          ...b,
+          employees: emps.filter((e) => mineIds.has(e.id)),
+          slots: b.slots.filter(mineOnly),
+          time_off: b.time_off.filter(mineOnly),
+          gaps: want === "reservation_team" ? b.gaps : [],
+          violations: want === "reservation_team" ? b.violations : [],
+          leave_requests: b.leave_requests.filter(mineOnly),
+          change_requests: want === "reservation_team" ? b.change_requests : [],
+        });
       }
     }
 
