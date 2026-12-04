@@ -277,6 +277,42 @@ async function run() {
     await sleep(300);
   });
 
+  // ── Day timeline（旧 Staff Schedule 搬来，对照表 57 / 58；Annie 2026-12-03「以前的所有功能都必须保留」）──
+  await maybe("Day timeline：周表下面一张同色的浅色卡片，Working hours 一行、4 个周键、7 个日期键，默认今天（11/25），有 now 竖线和人的时间条", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]'); if (!c) return null;
+      const wk = [...document.querySelectorAll('${SEL.week}')].pop();
+      const on = c.querySelector('[data-day-tab][aria-selected="true"]');
+      return { below: !!wk && c.getBoundingClientRect().top > wk.getBoundingClientRect().bottom, title: c.querySelector('h2')?.textContent ?? '',
+        hours: c.querySelector('[data-working-hours]')?.textContent ?? '', weeks: c.querySelectorAll('[data-ov-tl-week]').length,
+        tabs: c.querySelectorAll('[data-day-tab]').length, on: on?.dataset.dayTab, rows: c.querySelectorAll('[data-timeline-row]').length,
+        now: !!c.querySelector('[data-now-line]'), bg: getComputedStyle(c).backgroundColor, ref: getComputedStyle(document.querySelector('[data-how-to-use]')).backgroundColor,
+        name: getComputedStyle(c.querySelector('[data-timeline-row] > div') || c).color };`);
+    check("Day timeline：周表下面一张同色的浅色卡片，Working hours 一行、4 个周键、7 个日期键，默认今天（11/25），有 now 竖线和人的时间条",
+      !!m && m.below && /Day timeline/.test(m.title) && /^Working hours .+ — gaps are checked inside these hours\.$/.test(m.hours.trim()) && m.weeks === 4 && m.tabs === 7 && m.on === "2026-11-25" && m.rows > 0 && m.now && m.bg === m.ref && m.name !== "rgba(255, 255, 255, 0.7)",
+      JSON.stringify(m));
+  });
+  await maybe("Day timeline：有空档的周键 / 日期键带红点；点那天 ⇒ 红色 Nobody 行 + 「Gaps on 那天: Nobody on …」", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]');
+      const wk = c.querySelector('[data-ov-tl-week][data-has-gap]'); if (!wk) return { wk: null };
+      wk.click(); await new Promise((r) => setTimeout(r, 300));
+      const day = c.querySelector('[data-day-tab][data-has-gap]'); if (!day) return { wk: wk.dataset.ovTlWeek, day: null };
+      day.click(); await new Promise((r) => setTimeout(r, 300));
+      return { wk: wk.dataset.ovTlWeek, day: day.dataset.dayTab, sel: c.querySelector('[data-day-tab][aria-selected="true"]')?.dataset.dayTab,
+        nobody: c.querySelectorAll('[data-nobody-row]').length, line: c.querySelector('[data-gaps-line]')?.textContent ?? '' };`);
+    check("Day timeline：有空档的周键 / 日期键带红点；点那天 ⇒ 红色 Nobody 行 + 「Gaps on 那天: Nobody on …」",
+      !!m.wk && !!m.day && m.sel === m.day && m.nobody > 0 && /Gaps on .+: .*Nobody on/.test(m.line), JSON.stringify(m));
+  });
+  await maybe("Day timeline 手机 390：Working hours 收进「i」，点 i 才出；整页不左右晃", async () => {
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(500);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]'); const h = () => c.querySelector('[data-working-hours]');
+      const before = h().getClientRects().length; c.querySelector('[data-phone-info]').click(); await new Promise((r) => setTimeout(r, 200));
+      return { before, after: h().getClientRects().length, wide: document.documentElement.scrollWidth - window.innerWidth };`);
+    check("Day timeline 手机 390：Working hours 收进「i」，点 i 才出；整页不左右晃", m.before === 0 && m.after > 0 && m.wide <= 0, JSON.stringify(m));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await sleep(300);
+  });
+
   // ── 先选后存 ──
   let moved = null;
   await maybe("拖班只改草稿，没调接口；红字 Not saved yet: 1 change (1 shift moved)", async () => {
@@ -796,6 +832,13 @@ async function run() {
   await maybe("can_edit=false：没有任何编辑键、没有 Save、只有 Leave requests 能点、没有 Shift change requests 栏", async () => {
     const m = await evaluate(`return { edit: document.querySelectorAll('${SEL.editKey}').length, save: !!document.querySelector('${SEL.save}'), leave: !!document.querySelector('${SEL.leaveReqs}'), change: !!document.querySelector('${SEL.changeReqs}'), cells: document.querySelectorAll('${SEL.cell}').length, viewOnly: document.querySelector('[data-ov-view-only]')?.textContent ?? '' };`);
     check("can_edit=false：没有任何编辑键、没有 Save、只有 Leave requests 能点、没有 Shift change requests 栏", m.edit === 0 && !m.save && m.leave && !m.change && m.cells === 0 && /View only/.test(m.viewOnly), JSON.stringify(m));
+  });
+  await maybe("can_edit=false：Day timeline 照样有，但没有 Working hours 一行、红点、Nobody 行、Gaps 一句（同旧页 showGaps）", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]'); if (!c) return null;
+      return { rows: c.querySelectorAll('[data-day-tab]').length, hours: !!c.querySelector('[data-working-hours]'), dots: c.querySelectorAll('[data-has-gap]').length,
+        nobody: c.querySelectorAll('[data-nobody-row]').length, gaps: !!c.querySelector('[data-gaps-line]') };`);
+    check("can_edit=false：Day timeline 照样有，但没有 Working hours 一行、红点、Nobody 行、Gaps 一句（同旧页 showGaps）",
+      !!m && m.rows === 7 && !m.hours && m.dots === 0 && m.nobody === 0 && !m.gaps, JSON.stringify(m));
   });
 
   // ── Settings › Rules 弹窗：浅色底板上的字看得清（Annie 2026-11-27「检查所有浅色底板，这个是staff schedule的rules」）──

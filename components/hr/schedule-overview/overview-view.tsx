@@ -77,6 +77,7 @@ import { ApiError } from "@/types";
 import type { RangeOp, ScheduleRange } from "@/types/schedule-overview";
 
 import { AlertBars } from "./alert-bars";
+import { DayTimelineCard } from "./day-timeline-card";
 import {
   confirmWednesday,
   isEmptyDraft,
@@ -1299,6 +1300,17 @@ export function ScheduleOverview() {
           </div>
         ) : null}
       </section>
+
+      {/* 旧 Staff Schedule 的 Day timeline（对照表 57 / 58）：组件在 day-timeline-card.tsx。 */}
+      <DayTimelineCard
+        from={r.from}
+        weeks={r.weeks}
+        employees={r.employees}
+        slots={draft.slots.map(toSlot)}
+        gaps={shownGaps}
+        settings={settings}
+        canEdit={canEdit}
+      />
 
       <details className={HR_CARD_CLASS} data-how-to-use>
         <summary className="cursor-pointer px-3.5 py-2.5 text-[13px] font-semibold">How to use</summary>
