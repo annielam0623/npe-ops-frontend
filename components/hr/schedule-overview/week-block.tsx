@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { clock, clockRange } from "@/lib/schedule-leave";
 import type { LeaveCategory, OverviewLeaveRequest } from "@/lib/schedule-leave-api";
@@ -98,11 +98,14 @@ export interface WeekBlockProps {
   onUndo?: (key: Key) => void;
   /** A 组 9（照旧 week-grid 的 onStartEdit）：点卡片上的时间 ⇒ 贴着卡片的改时间小窗（time-edit-popup.tsx）。 */
   onTime?: (key: Key, anchor: HTMLElement | null) => void;
+  /** A 组 8（照旧 week-grid.tsx:1068-1193）：卡片上直接改备注；null = 删掉备注。只改草稿，页底 Save 才存。 */
+  onNote?: (key: Key, note: string | null) => void;
 }
 
 export function WeekBlock(p: WeekBlockProps) {
   const dates = DAYS.map((_, i) => addDaysYmd(p.week, i));
   const [over, setOver] = useState<string | null>(null);
+  const [noting, setNoting] = useState<Key | null>(null);
   const inWeek = (d: string) => d >= dates[0] && d <= dates[6];
   const slots = p.slots.filter((s) => inWeek(s.date));
   const people = p.employees.filter(
@@ -143,7 +146,7 @@ export function WeekBlock(p: WeekBlockProps) {
         key={s.key}
         data-ov-shift={s.key}
         {...(p.canEdit ? { "data-ov-edit": "" } : {})}
-        draggable={p.canEdit}
+        draggable={p.canEdit && noting !== s.key}
         onDragStart={(e) => {
           e.dataTransfer.setData("text/x-ov-slot", String(s.key));
           e.dataTransfer.effectAllowed = "move";
@@ -154,7 +157,7 @@ export function WeekBlock(p: WeekBlockProps) {
         }}
         title={bad ? bad.join("\n") : `${label(s.shift_type)} ${time}${s.note ? ` · ${s.note}` : ""}`}
         className={cn(
-          "relative @container flex flex-1 flex-col justify-center rounded-[6px] border px-2 py-1 leading-tight",
+          "group/card relative @container flex flex-1 flex-col justify-center rounded-[6px] border px-2 py-1 leading-tight",
           CARD[shiftColorOf(s.shift_type)],
           p.canEdit && "cursor-grab",
           p.changedKeys.has(s.key) && "border-dashed",
@@ -210,7 +213,46 @@ export function WeekBlock(p: WeekBlockProps) {
         >
           {time}
         </span>
-        {s.note ? <span className="truncate text-[10px] opacity-75">{s.note}</span> : null}
+        {p.canEdit && p.onNote && noting === s.key ? (
+          <NoteEditor
+            initial={s.note ?? ""}
+            onSave={(note) => {
+              p.onNote!(s.key, note);
+              setNoting(null);
+            }}
+            onCancel={() => setNoting(null)}
+          />
+        ) : s.note ? (
+          p.canEdit && p.onNote ? (
+            <button
+              type="button"
+              data-ov-note={s.key}
+              title="Edit note"
+              onClick={(e) => {
+                e.stopPropagation();
+                setNoting(s.key);
+              }}
+              className="w-fit max-w-full cursor-text truncate text-left text-[10px] opacity-75 hover:underline"
+            >
+              {s.note}
+            </button>
+          ) : (
+            <span className="truncate text-[10px] opacity-75">{s.note}</span>
+          )
+        ) : p.canEdit && p.onNote ? (
+          // 没有备注：悬停（或聚焦）这张卡才出现「+ note」，手机没有悬停就一直淡淡地显示（照旧）。
+          <button
+            type="button"
+            data-ov-add-note={s.key}
+            onClick={(e) => {
+              e.stopPropagation();
+              setNoting(s.key);
+            }}
+            className="w-fit cursor-pointer text-left text-[10px] leading-tight opacity-0 transition-opacity group-hover/card:opacity-60 hover:underline focus:opacity-100 [@media(hover:none)]:opacity-50"
+          >
+            + note
+          </button>
+        ) : null}
       </div>
     );
   };
@@ -478,5 +520,68 @@ function Row({ name, mine = false, children }: { name: string; mine?: boolean; c
       </div>
       {children}
     </>
+  );
+}
+
+/** 改备注的小输入框（照旧 week-grid.tsx NoteEditor，浅色）：Enter / Done 放到草稿上，Esc / Cancel / 点外面 = 不改；清空再 Done = 删掉备注。 */
+function NoteEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (note: string | null) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cancel = useRef(onCancel);
+  cancel.current = onCancel;
+  useEffect(() => {
+    function onOutsideClick(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) cancel.current();
+    }
+    document.addEventListener("click", onOutsideClick);
+    return () => document.removeEventListener("click", onOutsideClick);
+  }, []);
+  const save = () => {
+    const t = value.replace(/[ -]/g, " ").trim();
+    onSave(t === "" ? null : t);
+  };
+  return (
+    <div ref={rootRef} onClick={(e) => e.stopPropagation()} className="flex flex-col gap-1" data-ov-note-editor>
+      <input
+        type="text"
+        autoFocus
+        aria-label="Note"
+        value={value}
+        maxLength={120}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            save();
+          } else if (e.key === "Escape") onCancel();
+        }}
+        className="w-full rounded border border-black/25 bg-white px-1.5 py-0.5 text-[11px] text-[#1a1a1a]"
+      />
+      <div className="flex gap-1">
+        <button
+          type="button"
+          data-ov-note-done
+          onClick={save}
+          className="cursor-pointer rounded border border-black/20 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#1a1a1a] hover:bg-black/5"
+        >
+          Done
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="cursor-pointer rounded border border-black/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#1a1a1a]/75 hover:bg-red-500/10 hover:text-red-700"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }

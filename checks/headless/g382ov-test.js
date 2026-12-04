@@ -479,6 +479,30 @@ async function run() {
     await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
     await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
   });
+  // ── A 组 8（照旧 week-grid.tsx:1068-1193）：卡片上直接改备注 ──
+  await maybe("A8：没备注的卡有「+ note」；点了出输入框，打字按 Enter ⇒ 卡片写上备注、标 note，不调接口；点备注再清空 Done ⇒ 备注没了", async () => {
+    await openOverview();
+    const key = await evaluate("const c = [...document.querySelectorAll('[data-ov-week] [data-ov-cell] [data-ov-shift]')].find((x) => x.querySelector('[data-ov-add-note]') && !x.querySelector('[data-ov-mark]')); return c?.dataset.ovShift ?? null;");
+    if (!key) return check("A8：找到一张没备注的班", false, "none");
+    const before = (await mockLog()).length;
+    await evaluate(`document.querySelector('[data-ov-add-note="${key}"]').click(); return 1;`);
+    const opened = await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input')`, 3000);
+    const dlg = await evaluate("return !!document.querySelector('[data-ov-types]');");
+    await evaluate(`const i = document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input'); await $setValue(i, 'ZZ Test note on card'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-note="${key}"]')`, 3000);
+    const m0 = await evaluate(`return { note: document.querySelector('[data-ov-note="${key}"]')?.textContent, mark: document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')?.textContent.trim() };`);
+    await evaluate(`document.querySelector('[data-ov-note="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input')`, 3000);
+    await evaluate(`await $setValue(document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input'), ''); document.querySelector('[data-ov-shift="${key}"] [data-ov-note-done]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-add-note="${key}"]')`, 3000);
+    const m1 = await evaluate(`return { note: !!document.querySelector('[data-ov-note="${key}"]'), mark: document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')?.textContent.trim() ?? null };`);
+    const w = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+    check("A8：没备注的卡有「+ note」；点了出输入框，打字按 Enter ⇒ 卡片写上备注、标 note，不调接口；点备注再清空 Done ⇒ 备注没了",
+      opened && !dlg && m0.note === "ZZ Test note on card" && m0.mark === "note" && !m1.note && m1.mark === null && w.length === 0,
+      JSON.stringify({ key, opened, dlg, m0, m1, writes: w.length }));
+    await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
+    await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
+  });
   await maybe("409 rule_violation：出「Can’t save: rule problems」框，列后端原话，只有 Back to edit；没存", async () => {
     const pick = await pickRestBreak();
     if (!pick) throw new Error("no Close → next-day Open/Mid pair in the draft weeks");
