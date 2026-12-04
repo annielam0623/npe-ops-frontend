@@ -331,7 +331,7 @@ async function run() {
     const post = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
     const creates = (post[0]?.body?.ops ?? []).filter((o) => o.op === "create");
     check("Add shift 一次几天：点空格 ⇒ 弹窗有 Days 一排（7 天，点的那天已选）；再选两天 ⇒ 键写 Add 3 shifts；加进草稿 3 个班，Save 一次发 3 个 create",
-      d0.n === 7 && d0.on.join(",") === a && d0.first === `Sun ${row.week.slice(5).replace("-", "/")}` && label === "Add 3 shifts" && unsaved === "Not saved yet · 3 changes" && noWrite && post.length === 1 && creates.length === 3 && creates.map((o) => o.date).sort().join(",") === [a, b2, c].join(",") && creates.every((o) => String(o.employee_id) === row.emp),
+      d0.n === 7 && d0.on.join(",") === a && d0.first === `Sun ${row.week.slice(5).replace("-", "/")}` && label === "Add 3 shifts" && unsaved === "Not saved yet: 3 changes (3 shifts added)" && noWrite && post.length === 1 && creates.length === 3 && creates.map((o) => o.date).sort().join(",") === [a, b2, c].join(",") && creates.every((o) => String(o.employee_id) === row.emp),
       JSON.stringify({ row, d0, label, unsaved, noWrite, creates }));
   });
   await maybe("改已有的班：不出 Days 一排", async () => {
