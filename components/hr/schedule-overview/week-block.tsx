@@ -15,6 +15,7 @@ import type { OverviewEmployee, OverviewWeekInfo } from "@/types/schedule-overvi
 import { gapSentence } from "@/components/schedule/week-draft";
 
 import type { DraftOff, DraftSlot, Key } from "./draft";
+import type { WeekChecks } from "./week-checks";
 
 /*
  * 一周一块（N2，Annie：「就像现在的schedule example里那样一周周地竖排下来就好了。当半屏时就缩小时间的显示就好了」）。
@@ -77,6 +78,8 @@ export interface WeekBlockProps {
   gaps: ScheduleGap[];
   /** 17（照旧 week-grid.tsx:977-978、1055-1062）：这次改动新造成的空档，记在造成它的卡上（红框 + 「This leaves a … gap」）。 */
   gapCards?: ReadonlyMap<Key, ScheduleGap[]>;
+  /** 26 / 23（照旧 rule-checks.ts，week-checks.ts）：超人数上限的日子 / 卡，超每周工时的人。只给能改排班的人传。 */
+  checks?: WeekChecks;
   violations: ScheduleViolation[];
   pending: OverviewLeaveRequest[];
   shiftTypes: ScheduleShiftType[];
@@ -190,6 +193,7 @@ export function WeekBlock(p: WeekBlockProps) {
     const bad = badSlots.get(s.key);
     const gapNote = p.gapCards?.get(s.key);
     const faded = s.employee_id != null && notCounted.has(s.employee_id);
+    const overCap = !!p.checks?.overKeys.has(s.key);
     return (
       <div
         key={s.key}
@@ -214,6 +218,8 @@ export function WeekBlock(p: WeekBlockProps) {
           p.canEdit && "cursor-grab",
           p.changedKeys.has(s.key) && "border-dashed",
           bad && "outline-2 outline-offset-1 outline-orange-600",
+          // 26（照旧 WG:980）：落在超人数格子里的班琥珀框（有后端违规的橙框优先）。
+          !bad && overCap && "outline-2 outline-offset-1 outline-[#f59e0b]",
           p.errorKey != null && p.errorKey === s.key && "border-red-500 ring-2 ring-red-500/70",
           faded && "border-dashed opacity-55",
           // 造成空档：红的优先于改动的虚线和变淡（同旧卡片）。
@@ -221,6 +227,7 @@ export function WeekBlock(p: WeekBlockProps) {
           p.onPick && p.picked === s.key && "ring-2 ring-sky-500",
         )}
         {...(faded ? { "data-ov-not-counted": "" } : {})}
+        {...(overCap ? { "data-slot-over-cap": "" } : {})}
         {...(gapNote?.length ? { "data-ov-gap-card": "" } : {})}
         {...(p.errorKey != null && p.errorKey === s.key ? { "data-ov-error": "" } : {})}
         {...(bad ? { "data-ov-bad": "" } : {})}
@@ -545,6 +552,18 @@ export function WeekBlock(p: WeekBlockProps) {
                   {x.label ? `${x.label} ` : ""}max {x.max} today
                 </div>
               ))}
+              {(p.checks?.overByDate.get(d) ?? []).map((o) => (
+                // 26（照旧 WG:421-434）：这天这个班的人数超了 Max people on a shift。后端存的时候会拦（故意的），这里改的时候就标出来。
+                <div
+                  key={o.type}
+                  data-over-cap={`${d}|${o.type}`}
+                  title="More people on this shift than the Max people on a shift rule allows."
+                  className="mt-0.5 flex items-center justify-center gap-1 text-[10.5px] font-semibold tracking-normal text-[#b45309] normal-case"
+                >
+                  <span aria-hidden className="inline-block size-2 rounded-full bg-[#f59e0b]" />
+                  {o.label} {o.count} (max {o.max})
+                </div>
+              ))}
             </div>
           ))}
           {p.canEdit || unassigned.length ? (
@@ -574,6 +593,18 @@ export function WeekBlock(p: WeekBlockProps) {
                         Not counted
                       </span>
                     ) : null}
+                  </span>
+                ) : null
+              }
+              hours={
+                // 23（照旧 WG:686-694）：超了 Rules 里的每周工时提醒，只提醒、照样能存能发布（后端也只提醒）。
+                p.checks?.overHours.has(e.id) ? (
+                  <span
+                    data-over-hours={e.id}
+                    title="Over the weekly hours alert in the Rules. You can still save and publish."
+                    className="truncate text-[11px] font-semibold text-[#b45309]"
+                  >
+                    {p.checks.overHours.get(e.id)} h this week
                   </span>
                 ) : null
               }
@@ -677,6 +708,7 @@ function Row({
   name,
   mine = false,
   flags,
+  hours,
   tag,
   reorder,
   children,
@@ -686,6 +718,8 @@ function Row({
   mine?: boolean;
   /** 22：名字下面一行 Test / Not counted（照旧 week-grid.tsx:679-685）。 */
   flags?: ReactNode;
+  /** 23：「N h this week」（照旧 week-grid.tsx:686-694）。 */
+  hours?: ReactNode;
   tag?: ReactNode;
   reorder?: RowReorder;
   children: ReactNode;
@@ -755,6 +789,7 @@ function Row({
           <span className="truncate">{name}</span>
         </span>
         {flags}
+        {hours}
         {tag ? <span className="truncate">{tag}</span> : null}
       </div>
       {children}

@@ -1448,6 +1448,58 @@ async function bGroupChecks() {
     await sleep(300);
   });
   await ctl({ empFlags: {} });
+  // ── 收尾（94）：23「N h this week」、26 超人数上限琥珀提示、40 409 coverage_gap 逐段写 ──
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [
+    { id: "m1", type: "max_per_shift_day", enabled: true, params: { max: 1 } },
+    { id: "h1", type: "weekly_hours_alert", enabled: true, params: { hours: 20 } },
+  ] });
+  if (!(await openOverview())) return;
+  await maybe("收尾 23 超每周工时提醒的人：名字下琥珀字「N h this week」，悬停写 You can still save and publish", async () => {
+    const ok = await waitFor(`document.querySelector('[data-ov-week="2026-11-29"] [data-over-hours]')`, 8000);
+    const m = await evaluate(`const e = document.querySelector('[data-ov-week="2026-11-29"] [data-over-hours]'); return { t: e?.textContent.trim(), title: e?.title };`);
+    check("收尾 23 超每周工时提醒的人：名字下琥珀字「N h this week」，悬停写 You can still save and publish", ok && /^\d+(\.\d+)? h this week$/.test(m.t || "") && /You can still save and publish/.test(m.title || ""), JSON.stringify(m));
+  });
+  await maybe("收尾 26 把 12/1 的 Open 拖给 12/2 别人 ⇒ 12/2 列头「Open 2 (max 1)」，两张 Open 卡琥珀框（没存也标）", async () => {
+    const mv = await evaluate(`const wk = document.querySelector('[data-ov-week="2026-11-29"]');
+      const open = (d) => [...wk.querySelectorAll('[data-ov-cell$="|' + d + '"]:not([data-ov-cell^="null"]) [data-ov-shift]')].find((s) => /^Open/.test(s.textContent.trim()));
+      const a = open('2026-12-01'), b = open('2026-12-02'); if (!a || !b) return null;
+      const bEmp = b.closest('[data-ov-cell]').dataset.ovCell.split('|')[0];
+      const target = [...wk.querySelectorAll('[data-ov-cell$="|2026-12-02"]')].find((c) => !c.dataset.ovCell.startsWith('null') && !c.dataset.ovCell.startsWith(bEmp + '|'));
+      return { key: a.dataset.ovShift, other: b.dataset.ovShift, to: target.dataset.ovCell };`);
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="${mv.to}"]`);
+    const ok = await waitFor(`document.querySelector('[data-over-cap="2026-12-02|open"]')`, 5000);
+    const m = await evaluate(`return { head: document.querySelector('[data-over-cap="2026-12-02|open"]')?.textContent.trim(),
+      a: document.querySelector('[data-ov-shift="${mv.key}"]')?.hasAttribute('data-slot-over-cap'), b: document.querySelector('[data-ov-shift="${mv.other}"]')?.hasAttribute('data-slot-over-cap'),
+      n: document.querySelectorAll('[data-slot-over-cap]').length };`);
+    check("收尾 26 把 12/1 的 Open 拖给 12/2 别人 ⇒ 12/2 列头「Open 2 (max 1)」，两张 Open 卡琥珀框（没存也标）", ok && m.head === "Open 2 (max 1)" && m.a && m.b && m.n === 2, JSON.stringify({ mv, m }));
+    await evaluate(`document.querySelector('[data-ov-discard]')?.click(); return 1;`);
+    await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
+  });
+
+  // 40：已发布的周删掉一个 Open ⇒ 后端（mock）409 coverage_gap
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [] });
+  if (!(await openOverview())) return;
+  const pubOpen = await evaluate(`const wk = document.querySelector('[data-ov-week="2026-11-22"]');
+    const s = [...wk.querySelectorAll('[data-ov-cell$="|2026-11-27"]:not([data-ov-cell^="null"]) [data-ov-shift]')].find((x) => /^Open/.test(x.textContent.trim()));
+    return s ? s.dataset.ovShift : null;`);
+  await maybe("收尾 40 已发布的周删 Fri 11/27 Open、Save 被 409 coverage_gap 拒 ⇒ 红字照旧 + 逐段「Fri 11/27, 2:00–8:00 AM is not covered — caused by your change to ZZ Test …'s Open shift.」", async () => {
+    await evaluate(`document.querySelector('[data-ov-remove="${pubOpen}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-removed="${pubOpen}"]')`, 5000);
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    const ok = await waitFor("document.querySelector('[data-ov-save-error] [data-rejected-gaps]')", 8000);
+    const m = await evaluate(`const e = document.querySelector('[data-ov-save-error]'); return { head: e?.firstChild?.textContent ?? '', lines: [...(e?.querySelectorAll('[data-rejected-gaps] li') ?? [])].map((l) => l.textContent.trim()) };`);
+    check("收尾 40 已发布的周删 Fri 11/27 Open、Save 被 409 coverage_gap 拒 ⇒ 红字照旧 + 逐段「Fri 11/27, 2:00–8:00 AM is not covered — caused by your change to ZZ Test …'s Open shift.」",
+      ok && /^Not saved: .+ Nothing was saved; your changes are still on the page\.$/.test(m.head) && m.lines.length === 1 && /^Fri 11\/27, 2:00–8:00 AM is not covered — caused by your change to ZZ Test \w+'s Open shift\.$/.test(m.lines[0]), JSON.stringify(m));
+  });
+  await maybe("收尾 40 又改了页面（红字收起）⇒「Your last Save was refused because of these gaps…」那几段照样留着；Discard 就没了", async () => {
+    const mv = await pickDraftMove();
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    const ok = await waitFor("document.querySelector('[data-save-rejected] [data-rejected-gaps] li')", 5000);
+    const t = await evaluate("return document.querySelector('[data-save-rejected]')?.firstChild?.textContent.trim() ?? '';");
+    await evaluate(`document.querySelector('[data-ov-discard]')?.click(); return 1;`);
+    const gone = await waitFor("!document.querySelector('[data-save-rejected]') && !document.querySelector('[data-rejected-gaps]')", 5000);
+    check("收尾 40 又改了页面（红字收起）⇒「Your last Save was refused because of these gaps…」那几段照样留着；Discard 就没了", ok && t === "Your last Save was refused because of these gaps. Fix them, then click Save again." && gone, JSON.stringify({ ok, t, gone }));
+  });
 
   // ── W1 20（照旧 SV:561-605）：拖名字格左边的 ⠿ 排员工顺序；先暂存，页底 Save 才 PUT /api/schedule/employees/order ──
   const rowIds = () => evaluate("return [...document.querySelector('[data-ov-week] ').querySelectorAll('[data-person-row]')].map((r) => Number(r.dataset.personRow));");
