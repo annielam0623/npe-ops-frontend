@@ -20,7 +20,7 @@ import { DayRuleDialog, dayRuleTarget } from "@/components/schedule/day-rule-dia
 import { EmployeesDialog } from "@/components/schedule/employees-dialog";
 import { type PublishNotice, publishNotice } from "@/components/schedule/publish-notice";
 import { RulesView } from "@/components/schedule/rules-view";
-import { SendChangesDialog } from "@/components/schedule/send-changes-dialog";
+import { SendChangesDialog, sentTime } from "@/components/schedule/send-changes-dialog";
 import { ScheduleSettingsDialog } from "@/components/schedule/settings-dialog";
 import { SharePeriodDialog } from "@/components/schedule/share-period-dialog";
 import type { ActionResult } from "@/components/ui/action-result";
@@ -1469,7 +1469,15 @@ export function ScheduleOverview() {
         );
       }
       case "send":
-        return <SendPanel week={dialog.week} employees={range.employees} onClose={close} onUnauthorized={redirectToLogin} />;
+        return (
+          <SendPanel
+            week={dialog.week}
+            employees={range.employees}
+            answers={new Map((range.change_requests.find((c) => c.week_start === dialog.week)?.people ?? []).map((p) => [p.employee_id, p.answer]))}
+            onClose={close}
+            onUnauthorized={redirectToLogin}
+          />
+        );
       case "auto-fill":
         return settings && fullEmployees ? (
           <AutoFillDialog
@@ -1753,11 +1761,14 @@ function AskSave({
 function SendPanel({
   week,
   employees,
+  answers,
   onClose,
   onUnauthorized,
 }: {
   week: string;
   employees: { id: number; name: string }[];
+  /** 这一周周三确认的回应（员工 id → answer）；「accepted」= Looks good，发送会重置（同旧 SV:1595-1597）。 */
+  answers: ReadonlyMap<number, string>;
   onClose: () => void;
   onUnauthorized: () => void;
 }) {
@@ -1793,6 +1804,7 @@ function SendPanel({
         weekLabel={`${md(week)} – ${md(addDaysYmd(week, 6))}, ${week.slice(0, 4)}`}
         employee={sendingEmp}
         change={sendingChange}
+        answeredLooksGood={answers.get(sendingEmp.id) === "accepted"}
         onClose={() => setSending(null)}
         onSent={() => setN((x) => x + 1)}
         onUnauthorized={onUnauthorized}
@@ -1817,10 +1829,22 @@ function SendPanel({
       {changes.length ? (
         <ul className="grid gap-1.5" data-ov-send-list>
           {changes.map((c) => (
-            <li key={c.employee_id} className="flex items-center justify-between gap-2">
-              <span>{employees.find((e) => e.id === c.employee_id)?.name ?? `#${c.employee_id}`}</span>
+            <li key={c.employee_id} className="flex flex-wrap items-center justify-between gap-2" data-ov-send-row={c.employee_id}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {employees.find((e) => e.id === c.employee_id)?.name ?? `#${c.employee_id}`}
+                {/* 同旧 /schedule 每人一行（WG:695-730）：发过 = 淡黄「Sent to X 时间」，没发 = 「N changes」。 */}
+                {c.sent_at ? (
+                  <span data-ov-sent-tag className="rounded-md bg-[#FAEEDA] px-1.5 py-px text-[11px] whitespace-nowrap text-[#BA7517]">
+                    Sent to {employees.find((e) => e.id === c.employee_id)?.name ?? c.name} {sentTime(c.sent_at)}
+                  </span>
+                ) : (
+                  <span data-ov-change-count className="text-[11px] font-semibold whitespace-nowrap text-[#BA7517]">
+                    {c.items.length} {c.items.length === 1 ? "change" : "changes"}
+                  </span>
+                )}
+              </span>
               <button type="button" className={BTN_BLUE} onClick={() => setSending(c.employee_id)}>
-                Send…
+                {c.sent_at ? "Send again" : "Send to confirm"}
               </button>
             </li>
           ))}
