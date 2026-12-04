@@ -37,7 +37,11 @@ export function useRangeLocks(
   onLost?: (detail: string) => void,
   /** 有没存的改动：有就不自动放开（同旧 use-schedule-edit-lock.ts，不自动存）。 */
   isDirty?: () => boolean,
+  /** G411：当前组的 key（锁按 (组, 周)）；页面换组时整个总览重新挂载，所以这里不会变。 */
+  section?: string,
 ) {
+  const sec = useRef(section);
+  sec.current = section;
   /** week → token；null = 接口没有，当占到了。 */
   const held = useRef(new Map<string, string | null>());
   const unauthorized = useRef(onUnauthorized);
@@ -57,7 +61,7 @@ export function useRangeLocks(
     for (const w of weeks) {
       if (held.current.has(w)) continue;
       try {
-        const r = await acquireScheduleLock(w);
+        const r = await acquireScheduleLock(w, sec.current);
         held.current.set(w, r.token);
       } catch (error) {
         if (isLockUnavailable(error)) {
@@ -92,14 +96,14 @@ export function useRangeLocks(
   }, []);
 
   const releaseAll = useCallback(() => {
-    for (const [w, t] of held.current) if (t) void releaseScheduleLock(w, t).catch(() => {});
+    for (const [w, t] of held.current) if (t) void releaseScheduleLock(w, t, sec.current).catch(() => {});
     held.current.clear();
   }, []);
 
   /** G398 自动排：存完只放这一周（页面上别的周可能正有人在改）。 */
   const release = useCallback((w: string) => {
     const t = held.current.get(w);
-    if (t) void releaseScheduleLock(w, t).catch(() => {});
+    if (t) void releaseScheduleLock(w, t, sec.current).catch(() => {});
     held.current.delete(w);
   }, []);
 
@@ -114,7 +118,7 @@ export function useRangeLocks(
     const results = await Promise.all(
       list.map(async ([w, t]) => {
         try {
-          await scheduleLockHeartbeat(w, t, true);
+          await scheduleLockHeartbeat(w, t, true, sec.current);
           return null;
         } catch (error) {
           return { w, error };
@@ -142,7 +146,7 @@ export function useRangeLocks(
       editedSinceBeat.current = false;
       for (const [w, t] of map)
         if (t)
-          void scheduleLockHeartbeat(w, t, edited).catch((error) => {
+          void scheduleLockHeartbeat(w, t, edited, sec.current).catch((error) => {
             if (!isStatus(error, 409) || map.get(w) !== t) return;
             map.delete(w);
             // 被 Super Admin 接手：告诉页面（只能看）。别的 409 = 编辑已结束，下次动手再占（照旧）。
@@ -156,11 +160,11 @@ export function useRangeLocks(
       const v = (window as { __scheduleIdleExitS?: unknown }).__scheduleIdleExitS;
       const limit = (typeof v === "number" && v >= 0 ? v : IDLE_EXIT_S) * 1000;
       if (Date.now() - lastEdit.current < limit) return;
-      for (const [w, t] of map) if (t) void releaseScheduleLock(w, t).catch(() => {});
+      for (const [w, t] of map) if (t) void releaseScheduleLock(w, t, sec.current).catch(() => {});
       map.clear();
     }, 1000);
     const leave = () => {
-      for (const [w, t] of map) if (t) releaseScheduleLockOnLeave(w, t);
+      for (const [w, t] of map) if (t) releaseScheduleLockOnLeave(w, t, sec.current);
     };
     window.addEventListener("pagehide", leave);
     return () => {
