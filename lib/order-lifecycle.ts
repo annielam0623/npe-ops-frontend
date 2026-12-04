@@ -357,8 +357,10 @@ export type SendModule =
 export const ORDER_SENDS_LIMIT = 10;
 
 /**
- * 这单最近的发送记录：send-log 按单号是「包含」匹配，这里再按单号精确过滤（大小写不分）。不带日期 = 全部日期。
- * ⚠️ 后端精确匹配之前，一个单号是另一个单号的一段时（例 ZZTEST1 / ZZTEST10），10 条里可能混进别的单。
+ * 这单最近的发送记录：send-log 带 order_exact = 后端按单号整串相等查（order-lifecycle-b1），不带日期 = 全部日期。
+ * G409 tg-shared-records（后端 8ba10243，Annie 2026-12-03「所有的查询和修改都走rezdy的张单的路径」）：
+ * 后端同时带回同一单另一个单号（TripGuru NPE-… ↔ Rezdy）的发送记录 ⇒ 前端不再按「单号 == 查的那个」过滤，
+ * 否则配对单那边的记录会被丢掉。精确与否全交给后端（以前那层「保险」过滤就是它丢的记录）。
  */
 export async function fetchOrderSends(
   orderNumber: string,
@@ -367,7 +369,6 @@ export async function fetchOrderSends(
   const page = await apiFetch<SendLogPage>("/api/notifications/send-log", {
     cache: "no-store",
     signal,
-    // order_exact：bf 合同草稿（后端精确匹配）；旧后端不认这个参数，下面照样精确过滤当保险。
     query: {
       order_number: orderNumber,
       order_exact: true,
@@ -375,10 +376,7 @@ export async function fetchOrderSends(
       page_size: ORDER_SENDS_LIMIT,
     },
   });
-  const want = orderNumber.trim().toUpperCase();
-  return page.rows.filter(
-    (r) => (r.order_number || "").trim().toUpperCase() === want,
-  );
+  return page.rows;
 }
 
 export interface SentSummary {
