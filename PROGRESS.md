@@ -33,6 +33,7 @@
 - G395：Annie 等后端通知「可以开始跑」再跑；只收 CSV、G405 已推，现在只差后端放行。
 - G408：b4 推 confirm 旧 Bug Reports 页跳转后核一下。
 - 新（46 转，Annie 原话）「在Schedule里帮我多加一个section，Admin - Office staff，之前的那个叫Reservation Team」⇒ 05 查：前端整个仓库都没有「Reservation Team」，也没有按组分块（week-block.tsx:393 每周一张平铺名单，按 sort_order）；后端 schedule_employees 也没有「组」。⇒ 是新功能（后端加组 + Coverage / 规则分不分组；前端周表、Day timeline、Auto-fill、发布、Send to confirm 跟着分），先由后端出方案，前端出样稿给 Annie，她「动手」才做。已建议请 Annie 截图指一下「Reservation Team」在哪看到的。 ⇒ 46：「Reservation Team」就是她对现在这张表的叫法。Annie（原话）「所有的功能都一样，就是规则空下来我来填」⇒ 两个 section 功能全一样（周表、Day timeline、Auto-fill、发布、Send to confirm、换班、请假都分 section），规则每个 section 一套、新的空着她自己填，一个员工只属于一个 section，Coverage / 空档按 section 算（Max 判断，她没反对）。后端登记 **G411**，今晚家里出方案 + 契约，前端出样稿，一起给 Annie 做一次开工确认（已定的不再问）。⚠️ 样稿要建在排班补旧功能之后的 main 上（今天 A / B 组都已上）。
+- Annie（原话，截图 7 Days Forecast 页头）「这里排列又松散又丑，你能不能调整一下合理利用一下空间」⇒ 改样子，先出样稿（参照 Tour Tracking 顶部压缩那套；功能一个不少；Refresh 保留蓝色）。派 b2，17:55 前报链接或做到哪，做不完明天接着做。
 
 ### 三、窗口
 - 前端：2f [ac1e5a]、61 [374a19]、b2 [083c60] 都交了交接，worktree 都干净（C:\Code\ops-wt-2f-* / ops-wt-61-* / ops-wt-b2-*）。
