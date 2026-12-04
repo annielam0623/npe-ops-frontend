@@ -60,6 +60,21 @@ const ctl = {};
 
 // 对照表 20：员工顺序（PUT /api/schedule/employees/order 改它，range 照它排）。
 let empOrder = [];
+// G411（94）：两组。Admin 一开始规则空、7 天 Off、没有班次类型（Annie 12-03「规则空下来我来填」）。
+const g411 = {};
+function g411Reset() {
+  Object.keys(g411).forEach((k) => delete g411[k]);
+  Object.assign(g411, {
+    on: false,
+    sections: [{ key: "reservation_team", label: "Reservation Team", sort_order: 1, is_active: true }, { key: "admin_office", label: "Admin - Office staff", sort_order: 2, is_active: true }],
+    sectionOf: {},
+    added: [],
+    futureShifts: {},
+    admin: { same: true, days: Array.from({ length: 7 }, () => ({ start_time: "09:00", end_time: "17:00", off: true })), shift_types: [], rules: { version: 1, rules: [], updated_at: null, updated_by: null } },
+  });
+}
+g411Reset();
+
 function reset() {
   nextId = 500;
   empOrder = Object.values(EMP);
@@ -416,6 +431,9 @@ http
     if (p === "/__ctl" && method === "POST") {
       const b = (await readBody(req)) || {};
       if (b.reset) reset();
+      // G411（94）：自己那份状态。
+      if (b.reset) g411Reset();
+      if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
       for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags"]) if (k in b) ctl[k] = b[k];
@@ -429,6 +447,77 @@ http
       if (m === method && new RegExp(re).test(p)) return send(res, status, { detail: "ZZ Test: the server had a problem." });
     }
     if (body === undefined) return send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+
+    // ── G411（94 这一段）：两组分开的设置 / 规则 / 员工，改组名，员工换组 409 has_future_shifts。
+    //   打开：POST /__ctl {g411: {on: true, futureShifts: {<员工 id>: [{week_start, dates}]}}}；{reset: true} 清回原样。
+    //   组列表放在 g411.sections（d9 那段 GET /api/schedule/sections 读它），PUT sections/{key} 改这里的 label。
+    if (g411.on) {
+      const sec = url.searchParams.get("section") || "reservation_team";
+      const secOf = (id) => g411.sectionOf[id] || "reservation_team";
+      const secM = /^\/api\/schedule\/sections\/([a-z_]+)$/.exec(p);
+      if (secM && method === "PUT") {
+        const s = g411.sections.find((x) => x.key === secM[1]);
+        if (!s) return send(res, 404, { detail: "Section not found." });
+        const label = String(body?.label || "").trim();
+        if (!label) return send(res, 400, { detail: "label cannot be blank." });
+        s.label = label;
+        return send(res, 200, s);
+      }
+      if (p === "/api/schedule/employees" && method === "GET") {
+        const all = [...Object.values(EMP).map((id) => ({ id, name: NAMES[id] })), ...g411.added];
+        return send(res, 200, { employees: all.filter((e) => secOf(e.id) === sec).map((e, i) => ({ id: e.id, name: e.name, email: e.email ?? `zztest${e.id}@example.com`, is_active: true, sort_order: i + 1, section: secOf(e.id) })) });
+      }
+      if (p === "/api/schedule/employees" && method === "POST") {
+        const e = { id: 900 + g411.added.length, name: String(body?.name || "").trim(), email: String(body?.email || "").trim() };
+        if (!e.name) return send(res, 400, { detail: "Name is required." });
+        g411.added.push(e);
+        g411.sectionOf[e.id] = sec;
+        return send(res, 200, { ...e, is_active: true, sort_order: 99, section: sec });
+      }
+      const empM = /^\/api\/schedule\/employees\/(\d+)$/.exec(p);
+      if (empM && method === "PUT") {
+        const id = Number(empM[1]);
+        const name = NAMES[id] ?? g411.added.find((e) => e.id === id)?.name;
+        if (!name) return send(res, 404, { detail: "Employee not found." });
+        if (body?.section !== undefined && body.section !== secOf(id)) {
+          const from = g411.sections.find((x) => x.key === secOf(id));
+          const to = g411.sections.find((x) => x.key === body.section);
+          if (!to) return send(res, 400, { detail: "Unknown section." });
+          const weeks = (g411.futureShifts || {})[id];
+          if (weeks && weeks.length)
+            return send(res, 409, {
+              detail: `Can't move ${name} to ${to.label} yet. ${name} still has shifts in ${from.label} from this week on. Delete them or give them to someone else, then try again.`,
+              code: "has_future_shifts", employee: { id, name }, from_section: { key: from.key, label: from.label }, to_section: { key: to.key, label: to.label }, weeks,
+            });
+          g411.sectionOf[id] = body.section;
+        }
+        return send(res, 200, { id, name: body?.name ?? name, email: body?.email ?? `zztest${id}@example.com`, is_active: body?.is_active ?? true, section: secOf(id) });
+      }
+      if (sec === "admin_office") {
+        const A = g411.admin;
+        const payload = () => ({
+          work_window: { start_time: A.days[0].start_time, end_time: A.days[0].end_time },
+          work_hours: { same_every_day: A.same, days: A.days.map((d, weekday) => ({ weekday, ...d })) },
+          shift_types: A.shift_types,
+        });
+        if (p === "/api/settings/schedule" && method === "GET") return send(res, 200, payload());
+        if (p === "/api/schedule/rules" && method === "GET") return send(res, 200, A.rules);
+        if (p === "/api/schedule/rules" && method === "PUT") {
+          A.rules = { version: 1, rules: body?.rules || [], updated_at: "2026-12-04T10:00:00", updated_by: 1 };
+          return send(res, 200, A.rules);
+        }
+        if (p === "/api/settings/schedule/work-hours" && method === "PUT") {
+          A.days = [...body.days].sort((x, y) => x.weekday - y.weekday).map((d) => ({ start_time: d.start_time ?? "09:00", end_time: d.end_time ?? "17:00", off: !!d.off }));
+          A.same = !!body.same_every_day;
+          return send(res, 200, payload().work_hours);
+        }
+        if (p === "/api/settings/schedule/shift-types" && method === "POST") {
+          const t = { key: String(body.key).toLowerCase(), label: body.label, sort_order: body.sort_order ?? A.shift_types.length + 1, is_active: true, default_start_time: body.default_start_time ?? null, default_end_time: body.default_end_time ?? null, color: body.color ?? "grey" };
+          A.shift_types.push(t);
+          return send(res, 200, t);
+        }
+      }
+    }
 
     // 2.1 总览
     if (p === "/api/schedule/range" && method === "GET") {
