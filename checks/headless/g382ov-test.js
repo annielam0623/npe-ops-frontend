@@ -1119,6 +1119,46 @@ async function bGroupChecks() {
     check("B 27 点列头日期开单日例外的框（同旧 day-rule-dialog）", ok && (await evaluate("return document.querySelectorAll('[data-day-rule]').length === 28;")));
     await evaluate(cancel);
   });
+
+  // 54 / 55 Send to confirm：每人「N changes」/「Sent to X 时间」+ Send to confirm / Send again；Looks good 的人发送框提醒会重置
+  const item = (date) => ({ date, before: "Open 6:00 AM – 2:00 PM", after: "Mid 10:00 AM – 6:00 PM" });
+  await ctl({
+    reset: true, viewer: "editor", canPublish: true, rules: [],
+    pending: { "2026-11-22": [
+      { employee_id: 2, name: "ZZ Test Lizzie", items: [item("2026-11-26"), item("2026-11-27")], sent_at: null, sent_by: null, has_login: true },
+      { employee_id: 3, name: "ZZ Test Nadia", items: [item("2026-11-27")], sent_at: "2026-11-24T18:05:00+00:00", sent_by: "ZZ Test", has_login: true },
+    ] },
+    people: { "2026-11-22": [{ employee_id: 3, answer: "accepted" }, { employee_id: 2, answer: "no_answer" }] },
+  });
+  if (!(await openOverview())) return;
+  await maybe("B 54 Send to confirm 每人一行：没发过「2 changes」+ Send to confirm；发过淡黄「Sent to X 时间」+ Send again", async () => {
+    await evaluate("document.querySelector('[data-ov-send=\"2026-11-22\"]')?.click(); return 1;");
+    await waitFor("document.querySelectorAll('[data-ov-send-row]').length === 2", 8000);
+    const m = await evaluate("const row = (id) => document.querySelector('[data-ov-send-row=\"' + id + '\"]'); const f = (id) => ({ text: row(id)?.textContent.replace(/\\s+/g, ' ').trim(), btn: row(id)?.querySelector('button')?.textContent.trim() }); return { l: f(2), n: f(3), tag: !!row(3)?.querySelector('[data-ov-sent-tag]') };");
+    check("B 54 Send to confirm 每人一行：没发过「2 changes」+ Send to confirm；发过淡黄「Sent to X 时间」+ Send again",
+      m.l.text.startsWith("ZZ Test Lizzie2 changes") && m.l.btn === "Send to confirm" && m.tag && /^ZZ Test NadiaSent to ZZ Test Nadia \d{1,2}:\d{2}\s[AP]M/.test(m.n.text) && m.n.btn === "Send again", JSON.stringify(m));
+  });
+  await maybe("B 55 发给回过 Looks good 的人：发送框提醒「… answered Looks good before. Sending this resets the answer …」", async () => {
+    await evaluate("document.querySelector('[data-ov-send-row=\"3\"] button')?.click(); return 1;");
+    const ok = await waitFor("document.querySelector('[data-answer-reset-note]')", 8000);
+    const t = await evaluate("return document.querySelector('[data-answer-reset-note]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '';");
+    check("B 55 发给回过 Looks good 的人：发送框提醒「… answered Looks good before. Sending this resets the answer …」", ok && t.startsWith("ZZ Test Nadia answered Looks good before. Sending this resets the answer to No answer"), t);
+    await evaluate(cancel);
+    await sleep(300);
+  });
+  await maybe("B 55 没回过 Looks good 的人：没有那句提醒", async () => {
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => /^(Close|Cancel)$/.test(b.textContent.trim()))?.click(); return 1;");
+    await sleep(300);
+    if (!(await evaluate("return !!document.querySelector('[data-ov-send-row=\"2\"]');"))) {
+      await evaluate("document.querySelector('[data-ov-send=\"2026-11-22\"]')?.click(); return 1;");
+      await waitFor("document.querySelector('[data-ov-send-row=\"2\"]')", 8000);
+    }
+    await evaluate("document.querySelector('[data-ov-send-row=\"2\"] button')?.click(); return 1;");
+    await waitFor("[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes('ZZ Test Lizzie'))", 8000);
+    await sleep(300);
+    check("B 55 没回过 Looks good 的人：没有那句提醒", await evaluate("return !document.querySelector('[data-answer-reset-note]');"));
+    await evaluate(cancel);
+  });
 }
 
 main().catch((e) => {

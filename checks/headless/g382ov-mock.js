@@ -62,6 +62,8 @@ function reset() {
   nextId = 500;
   Object.assign(ctl, {
     meName: null,
+    people: {},
+    pending: {},
     unsent: undefined,
     forceStale: false,
     extraViolations: [],
@@ -175,7 +177,8 @@ function changeRequestsOut(wkList) {
       empty_draft: false,
       // G398：ctl.confirmMeta[w] 盖 sent_at / deadline / empty_draft（测第 2 周那一行）。
       ...((ctl.confirmMeta || {})[w] || {}),
-      people: [],
+      // B 组 55：ctl.people[w] = [{employee_id, answer}]（accepted = Looks good）。
+      people: ((ctl.people || {})[w]) || [],
       requests: state.change_requests.filter((r) => r.week_start === w).map(({ week_start, ...r }) => r),
     }));
 }
@@ -405,7 +408,7 @@ http
     if (p === "/__ctl" && method === "POST") {
       const b = (await readBody(req)) || {};
       if (b.reset) reset();
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "noDefaultOpen"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -800,6 +803,8 @@ http
         published_with_gaps: false,
         // B 组：ctl.unsent = true / false ⇒ 带 has_unsent_changes（「Nothing has changed since the last publish」那句）。
         ...(ctl.unsent === undefined ? {} : { has_unsent_changes: ctl.unsent }),
+        // B 组 54：ctl.pending[w] = pending_changes（Send to confirm 那张单）。
+        ...((ctl.pending || {})[w] ? { pending_changes: ctl.pending[w] } : {}),
         slots: state.slots.filter((x) => weekOf(x.date) === w),
         time_off: state.time_off.filter((t) => weekOf(t.date) === w).map(timeOffOut),
         gaps: gapsFor(state.slots, state.time_off, rangeDates(w, 1)),
