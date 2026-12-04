@@ -51,6 +51,11 @@ export function addDaysYmd(ymd: string, n: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+/** 51：发布时间，同旧 /schedule 写法（en-US、洛杉矶时间，如「12/3/2026, 6:02:00 PM」）；读不出就不写。 */
+export function publishedAt(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
+}
 export const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
 
 export interface WeekBlockProps {
@@ -151,6 +156,8 @@ export function WeekBlock(p: WeekBlockProps) {
   const label = (k: string) => p.shiftTypes.find((t) => t.key === k)?.label ?? k;
   const catLabel = (o: DraftOff) => o.kind_label || leaveCategoryLabel(p.categories, o.kind);
   const status = p.info?.status ?? "draft";
+  // 后端 51f92354 range 每周加的两个字段（契约 docs/interfaces/hr-schedule-range-fields-2026-12-03.md）；没带 = 不显示。
+  const weekMeta = (p.info ?? {}) as { published_at?: string | null; has_unsent_changes?: boolean };
 
   const drop = (emp: number | null, date: string) => ({
     onDragOver: (e: React.DragEvent) => {
@@ -439,7 +446,12 @@ export function WeekBlock(p: WeekBlockProps) {
         </b>
         {status === "published" ? (
           <span className="text-[11px] font-semibold text-[#15803d]" data-ov-status>
-            Published{p.roll ? ` · staff see: ${p.roll.staffSee}` : ""}
+            Published
+            {/* 对照表 51（照旧 schedule-view.tsx:1447-1453）：发布时间，洛杉矶时间、同旧页写法。 */}
+            {weekMeta.published_at ? (
+              <span data-ov-published-at> · {publishedAt(weekMeta.published_at)}</span>
+            ) : null}
+            {p.roll ? ` · staff see: ${p.roll.staffSee}` : ""}
           </span>
         ) : (
           <span className="text-[11px] font-semibold text-[#92400e]" data-ov-status>
@@ -449,6 +461,12 @@ export function WeekBlock(p: WeekBlockProps) {
         {gaps.length ? (
           <span className="text-[11px] font-semibold text-[#b91c1c]">
             · {gaps.length} {gaps.length === 1 ? "gap" : "gaps"}
+          </span>
+        ) : null}
+        {/* 对照表 52（照旧 schedule-view.tsx:1455-1465，Annie 10-29「改完再发」）：已发布的周存过改动、还没 Publish again。只给能改的人看。 */}
+        {p.canEdit && status === "published" && weekMeta.has_unsent_changes ? (
+          <span data-unsent-changes className="text-[11px] font-semibold text-[#92400e]">
+            Changes are not sent until you publish again.
           </span>
         ) : null}
         {p.actions ? <span className="ml-auto flex flex-wrap items-center gap-2">{p.actions}</span> : null}
