@@ -466,7 +466,7 @@ async function run() {
   await waitFor(`${rp}.querySelector('[aria-label="Need a look"]') && ${dp}.textContent.includes('selected.') && ${dp}.querySelector('[aria-label="Send to guide"]')`);
   check("send-auto-open：切到 Send 就列好司机、导游两张表、Morning Relay 客人（三份各取 1 次，没点任何键）", (await sendReads(bSend)) === "1,1,1", await sendReads(bSend));
   check("send-auto-open：两个键都叫 ↻ Refresh、白底（不是蓝色）；没有 Check the list / Pull from manifests", await evaluate(`const w = 'rgb(255, 255, 255)'; const a = ${dp}.querySelector('[data-refresh-lists]'); const b = ${rp}.querySelector('[data-refresh-guests]'); const t = document.getElementById('panel-send').textContent; return a.textContent.trim() === '↻ Refresh' && b.textContent.trim() === '↻ Refresh' && getComputedStyle(a).backgroundColor === w && getComputedStyle(b).backgroundColor === w && !$btn('Check the list') && !$btn('Pull from manifests') && !t.includes('Pull from manifests') && !t.includes('Check the list');`));
-  check("send-auto-open：How to use 换成新的两句（题 9）", await evaluate(`const t = document.getElementById('panel-send').textContent.replace(/\\s+/g, ' '); return t.includes('The drivers and the guides are listed in two tables. Each table has its own Send texts now. Click Refresh to read the lists again.') && t.includes('The guests are listed from the saved schedule and today’s tour manifests. Check Need a look, then Preview & send for the 1st or 2nd Round. Click Refresh after changing the Assign tab.');`));
+  check("send-auto-open：How to use 换成新的两句（题 9）", await evaluate(`const t = document.getElementById('panel-send').textContent.replace(/\\s+/g, ' '); return t.includes('The drivers and the guides are listed in two tables. Each table has its own Send texts now. Click Refresh to read the lists again.') && t.includes('The guests are listed from the saved schedule and today’s tour manifests. First fix the guests in Need a look at the top, then Preview & send for the 1st or 2nd Round — only ticked guests are sent. Click Refresh after changing the Assign tab.');`));
   const bBack = (await mockLog()).length;
   await evaluate(`${tabBtn("assign")}.click();`);
   await waitFor(`!${panel("assign")}.hidden`);
@@ -510,7 +510,7 @@ async function run() {
     check("Pull：按这天拉、两轮标题和时间来自接口", pulls[0]?.q.date === "2026-10-05" && txt.includes('1st Round · 4:30 - 5:15 AM') && txt.includes('2nd Round · 5:40 - 6:30 AM'), `pulls=${JSON.stringify(pulls)} text=${txt.slice(0, 600)}`);
   }
   // G61（2026-10-15）：Text 列改名 Status；没发过的空着（不再有 Not sent 胶囊），发过的黄标签「Sent by 谁 on 时间」，改过的另写 Changed after sent: …
-  check("1st Round：车行、3 单 6 pax、1 单没发；表头 Status；没发过的空着、发过的黄标签 + Changed after sent（写改了什么）/ No show", await evaluate(`const t = ${rp}.textContent; const box = ${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]'); const heads = [...box.querySelectorAll('thead th')].map(th => th.textContent.trim()); const r = (o) => box.querySelector('tr[data-order="' + o + '"]'); return t.includes('768 · FREDDY · 3 orders, 6 pax') && t.includes('3 orders, 6 pax · 1 not sent yet') && heads.includes('Status') && !heads.includes('Text') && !/Not sent/.test(t) && !r('R1').querySelector('[data-sent-label]') && r('R2').querySelector('[data-sent-label]').textContent === 'Sent by veronica on Oct 5, 4:30 AM' && r('R2').querySelector('[data-changed]').textContent === 'Changed after sent: pickup time 4:45 AM → 5:00 AM' && r('R3').textContent.includes('No show') && !r('R3').querySelector('[data-sent-label]');`), await evaluate(`return ${rp}.textContent;`));
+  check("1st Round：车行、3 单 6 pax、1 单没发；表头 Status；没发过的空着、发过的黄标签 + Changed after sent（写改了什么）/ No show", await evaluate(`const t = ${rp}.textContent; const box = ${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]'); const heads = [...box.querySelectorAll('thead th')].map(th => th.textContent.trim()); const r = (o) => box.querySelector('tr[data-order="' + o + '"]'); return t.includes('768 · FREDDY · 3 orders, 6 pax') && t.includes('3 orders, 6 pax · 1 not sent the morning reminder yet') && heads.includes('Status') && !heads.includes('Text') && !/Not sent/.test(t) && !r('R1').querySelector('[data-sent-label]') && r('R2').querySelector('[data-sent-label]').textContent === 'Sent by veronica on Oct 5, 4:30 AM' && r('R2').querySelector('[data-changed]').textContent === 'Changed after sent: pickup time 4:45 AM → 5:00 AM' && r('R3').textContent.includes('No show') && !r('R3').querySelector('[data-sent-label]');`), await evaluate(`return ${rp}.textContent;`));
   check("2nd Round：没车写 No vehicle · No driver、发送键灰掉", await evaluate(`const box = ${rp}.querySelector('[aria-label="2nd Round · 5:40 - 6:30 AM"]'); return box.textContent.includes('No vehicle · No driver') && $btn('Preview & send', box).disabled;`));
   check("No tracking：旧后端（车上没有 has_tracking）车头不标", await evaluate(`return !${rp}.querySelector('[data-no-tracking]');`));
   await ctl({ relayNoTracking: true });
@@ -533,6 +533,32 @@ async function run() {
   await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
   await waitFor(`!${rp}.querySelector('[data-driver-followed]')`);
   check("Need a look 写原因；出发点上车的单数", await evaluate(`const t = ${rp}.textContent; return t.includes('Pickup time could not be worked out from the time in Rezdy') && t.includes('4 orders board at the tour bus departure point');`));
+  // 第 7 件（Annie 2026-12-04「第七件可以，但是Need a look的位置太底了…应该像F1那会儿一样放在最高处。改完动手」；preview WwaPaPKHHbGFvitAR9pSyf）。
+  {
+    const nl = `${rp}.querySelector('[aria-label="Need a look"]')`;
+    const flat = (s) => `${s}.textContent.replace(/\\s+/g, ' ').trim()`;
+    check("第 7 件 ⑤：Need a look 在各轮框上面（Refresh、勾选说明、How to use 之后，1st Round 之前）",
+      await evaluate(`const n = ${nl}, r1 = ${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]'), tick = ${rp}.querySelector('[data-relay-tick-note]'), how = [...${rp}.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Morning Relay')); const F = Node.DOCUMENT_POSITION_FOLLOWING; return !!n && !!r1 && !!tick && !!how && (tick.compareDocumentPosition(how) & F) && (how.compareDocumentPosition(n) & F) && (n.compareDocumentPosition(r1) & F);`));
+    check("第 7 件 ③：Need a look 框头原文", (await evaluate(`return ${flat(`${nl}.querySelector('[data-box-sub]')`)};`)) === "1 order · these guests will not get the reminder until you fix what the last column says");
+    check("第 7 件 ②：表头多一列 What to do；接客时间读不出那单写原文",
+      await evaluate(`const heads = [...${nl}.querySelectorAll('thead th')].map(th => th.textContent.trim()); const td = ${nl}.querySelector('tr[data-order="R9"] [data-what-to-do]'); return heads.join('|') === 'Order #|Pickup|Location|Guest|Pax|Tour|Why|What to do' && !!td && td.textContent.replace(/\\s+/g, ' ').trim() === 'The booking has no pickup time in Rezdy (or it is not a time like 5:05 AM). Correct the pickup time on the booking in Rezdy, then reload this page so the guest list syncs again from Main manifest.';`),
+      await evaluate(`return ${nl}.textContent;`));
+    check("第 7 件 ②：What to do 黑字、不是蓝色键", await evaluate(`const td = ${nl}.querySelector('[data-what-to-do]'); return getComputedStyle(td).color === 'rgb(26, 26, 26)' && !td.querySelector('button');`));
+    check("第 7 件 ①：勾选说明原文（三轮共用一句）",
+      (await evaluate(`return ${flat(`${rp}.querySelector('[data-relay-tick-note] [data-phone-oneline] > span')`)};`)) === "Ticked guests get the morning pickup reminder (text and email) when you click Preview & send. Nothing goes out until you confirm in the preview. Untick anyone who should not get it. Guests already sent are not ticked: tick Send anyway to send it again." && (await evaluate(`return ${rp}.querySelectorAll('[data-relay-tick-note]').length;`)) === 1);
+    check("第 7 件 ④：How to use 第 1 条改位置说法、第 2 条原文",
+      await evaluate(`const how = [...${rp}.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Morning Relay')); const li = [...how.querySelectorAll('li')].map(l => l.textContent.replace(/\\s+/g, ' ').trim()); return li[0].includes('First fix the guests in Need a look at the top, then Preview & send for the 1st or 2nd Round — only ticked guests are sent.') && !li[0].includes('Check Need a look') && li[1] === "Need a look: these guests will NOT get the reminder until the problem is fixed. The What to do column says what to fix for each guest. No car at the hotel: add the hotel to a car of that round on the Assign tab and Save; the list loads again. Hotel not recognised: add the spelling to that hotel’s Aliases in Settings › Pickup Locations, then click Refresh here; if the guest wrote a place we don’t pick up from, call the guest and correct the pickup location on the booking in Rezdy. Pickup time missing: correct the pickup time on the booking in Rezdy. After a change in Rezdy, reload the Dispatch page so the guest list syncs again from Main manifest.";`));
+    // 手机：卡片（Why 下面接 What to do）、框头短句、勾选说明一行 + More、不左右晃。
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(600);
+    check("第 7 件 手机：Need a look 每单一张卡，Why 下面 What to do 短句；表格藏起；框头「1 order · not sent until fixed」",
+      await evaluate(`const n = ${nl}; const c = n.querySelector('[data-need-look-cards] [data-order="R9"]'); const tbl = n.querySelector('table'); const subs = [...n.querySelectorAll('span')].filter(s => s.offsetParent && s.textContent.trim() === '1 order · not sent until fixed'); return !!c && c.offsetParent !== null && (!tbl || tbl.offsetParent === null) && c.querySelector('[data-what-to-do]').textContent.replace(/\\s+/g, ' ').trim() === 'What to do: No pickup time in Rezdy. Fix it on the booking in Rezdy, then reload this page.' && subs.length === 1;`),
+      await evaluate(`return ${nl}.innerText;`));
+    check("第 7 件 手机：勾选说明收成一行 + More；不左右晃",
+      await evaluate(`const t = ${rp}.querySelector('[data-relay-tick-note] [data-phone-oneline]'); return !!t && t.getAttribute('data-phone-oneline') === 'closed' && t.getBoundingClientRect().height < 30 && document.documentElement.scrollWidth <= innerWidth + 1;`));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await sleep(400);
+  }
   // task/relay-print（Annie：「排完relay并保存了以后，应该加一个按键显示这些relay的list」）：📋 Relay list 新标签打开；车头 Print 只看这一台。
   await evaluate("window.__opens = []; window.open = (u) => { window.__opens.push(String(u)); return null; };");
   // 置顶 70（Annie「Relay List  动手」）：整份的 Relay List 键挪到 Assign 顶上统计条旁，Send 页不再有。
@@ -1653,6 +1679,9 @@ async function run() {
       await waitFor(nlBox, 20000);
       await sleep(1200);
       check("G307 0 单：没有提醒；Need a look 那一块照旧在", await evaluate(`return !${al} && !!${nlBox};`));
+      check("第 7 件 ⑥ 0 单：Need a look 收成一行（框头 Nothing to check.，没有表、没有卡片）",
+        await evaluate(`const b = ${nlBox}; return b.textContent.replace(/\\s+/g, '') === 'NeedalookNothingtocheck.' && !b.querySelector('table') && !b.querySelector('[data-need-look-cards]') && b.getBoundingClientRect().height < 60;`),
+        await evaluate(`return ${nlBox}.textContent + ' h=' + ${nlBox}.getBoundingClientRect().height;`));
       // 后端 PASS 时提：处理完单、面板重拉（↻ Refresh）以后，提醒和 Schedule check 的数跟着变，减到 0 不出。
       const alText = `${al}?.querySelector('span').textContent.replace(/\\s+/g, ' ').trim() || ''`;
       const scText = "document.getElementById('schedule-check')?.textContent || ''";
