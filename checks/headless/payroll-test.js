@@ -128,6 +128,13 @@ async function run() {
   // ② Super Admin：期间页
   await ctl({ superadmin: true });
   check("Super Admin：Payroll 页签、打开是 Nov 1–15, 2026", await openPayroll());
+  // HR 标签上色（Annie 2026-12-04「payroll用B…把4个tag的字体都设置成粗体」+「动手」）：Payroll 选中 = 灰蓝实底 #5f778d 白字粗体。
+  {
+    const st = await evaluate(`const s = getComputedStyle(${TAB}); return [s.backgroundColor, s.color, s.fontWeight].join('|');`);
+    check("HR 标签：Payroll 选中 = 灰蓝实底 #5f778d + 白字 + 粗体（不是提交蓝 #3b82f6）", st === "rgb(95, 119, 141)|rgb(255, 255, 255)|700", st);
+    const rec = await evaluate(`const b = document.querySelector('[data-hr-tab="record"]'); if (!b) return 'none'; const s = getComputedStyle(b); return [s.backgroundColor, s.color, s.fontWeight].join('|');`);
+    if (rec !== "none") check("HR 标签：Working Record 没选中不上色（paper 底黑字）+ 粗体", rec === "rgb(244, 243, 238)|rgb(26, 26, 26)|700", rec);
+  }
   check("页头：Counted through Tue, Nov 10", (await text(q("[data-payroll]"))).includes("Counted through Tue, Nov 10"));
   // 期间箭头在日期两边（Annie 2026-11-16「一般不是日期在中间，箭头在两边么」）：‹ 日期 ›，键照 Staff Schedule 的周切换
   check("页头：‹ Nov 1–15, 2026 ›——日期在两个箭头中间，后面才是 · Counted through", await evaluate(`const p = ${q("[data-payroll-prev]")}, d = ${q("[data-payroll-period]")}, n = ${q("[data-payroll-next]")}; const F = Node.DOCUMENT_POSITION_FOLLOWING; return p.nextElementSibling === d && d.nextElementSibling === n && p.getBoundingClientRect().right <= d.getBoundingClientRect().left && d.getBoundingClientRect().right <= n.getBoundingClientRect().left && !!(n.compareDocumentPosition([...document.querySelectorAll('[data-payroll] span')].find((s) => s.textContent.includes('Counted through'))) & F);`));
