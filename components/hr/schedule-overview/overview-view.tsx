@@ -778,6 +778,7 @@ function OverviewSection({
     shiftTypes: settings?.shift_types ?? [],
     categories,
     weekStatusOf,
+    section,
   });
 
   /** 别人占着这一周：问后端能不能接手（只有 Super Admin 是 true），能就在红框里出 Take over。 */

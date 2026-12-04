@@ -34,6 +34,7 @@ import {
   updateScheduleEmployee,
 } from "@/lib/schedule-api";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
+import { useScheduleSection } from "@/lib/use-schedule-section";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { byTick } from "@/lib/by-tick";
@@ -196,6 +197,13 @@ export function ScheduleView() {
   >("loading");
   const [meErrorMessage, setMeErrorMessage] = useState("");
 
+  // G411：这页只看本人所在的组（管理在 HR 总览，那里有组切换）。后端 sections 回 my_section；
+  // 不是排班员工 / 旧后端 ⇒ 不带 section（= Reservation Team，同今天）。名单、设置、规则、周都按这组读。
+  const sect = useScheduleSection();
+  const secReady = sect.ready;
+  const secKey = sect.sections?.length ? (sect.mine ?? undefined) : undefined;
+  const secLabel =
+    (sect.sections?.length ?? 0) > 1 && secKey ? sect.labelOf(secKey) : undefined;
   const [settings, setSettings] = useState<ScheduleSettings | null>(null);
   // 名单一律按名字排（Day timeline、Employees 窗口、Auto-fill 等照旧按名字，题 ⑦B）；排班表那一张另按 sort_order 排。
   const [employees, setEmployeesRaw] = useState<ScheduleEmployee[]>([]);
@@ -423,7 +431,7 @@ export function ScheduleView() {
   // 身份 + 设置 + 名单：和具体哪一周无关，只在打开页面 / 手动重试时加载一次。
   useEffect(() => {
     // 权限读完再拉名单（停用的人要不要一起拉看 schedule.edit 的勾）。
-    if (!tickPerms.ready) return;
+    if (!tickPerms.ready || !secReady) return;
     const controller = new AbortController();
     const { signal } = controller;
     setMeError("loading");
@@ -432,18 +440,19 @@ export function ScheduleView() {
         const user = await fetchCurrentUser(signal);
         if (signal.aborted) return;
         const [scheduleSettings, scheduleEmployees] = await Promise.all([
-          fetchScheduleSettings(signal),
+          fetchScheduleSettings(signal, secKey),
           // 停用的人：后端按 schedule.edit 给（64 2026-11-01）。
           fetchScheduleEmployees(
             signal,
             byTick(tickPermsRef.current, "schedule.edit", {
               superAdmin: !!user.is_superadmin,
             }),
+            secKey,
           ),
         ]);
         if (signal.aborted) return;
         try {
-          const doc = await fetchScheduleRules(signal);
+          const doc = await fetchScheduleRules(signal, secKey);
           if (!signal.aborted) setRules(doc.rules);
         } catch {
           if (!signal.aborted) setRules(null);
@@ -464,13 +473,13 @@ export function ScheduleView() {
       }
     })();
     return () => controller.abort();
-  }, [reloadKey, redirectToLogin, tickPerms.ready, setEmployees]);
+  }, [reloadKey, redirectToLogin, tickPerms.ready, setEmployees, secReady, secKey]);
 
   const loadWeek = useCallback(
     async (signal?: AbortSignal, quiet = false) => {
       if (!quiet) setWeek({ kind: "loading" });
       try {
-        const data = await fetchScheduleWeek(weekStart, signal);
+        const data = await fetchScheduleWeek(weekStart, signal, secKey);
         if (signal?.aborted) return;
         // G382：管理搬到总览后，这页对谁都只看已发布的周（同 staff 现在的样子）。
         if (MANAGE_IN_OVERVIEW && data.status !== "published")
@@ -483,7 +492,7 @@ export function ScheduleView() {
         else setWeek({ kind: "error", message: describeError(error) });
       }
     },
-    [weekStart, redirectToLogin],
+    [weekStart, redirectToLogin, secKey],
   );
 
   useEffect(() => {
@@ -1346,6 +1355,7 @@ export function ScheduleView() {
                 settings={settings}
                 confirmVisible={pageVisibility.visible("schedule_confirm_page")}
                 focusWeek={focusWeek}
+                sectionLabel={secLabel}
                 onUnavailable={() => setRolling(false)}
                 onUnauthorized={redirectToLogin}
               />

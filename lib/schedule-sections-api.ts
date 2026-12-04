@@ -36,15 +36,29 @@ function isMissing(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 405 || error.status === 501);
 }
 
-/** 所有组，按 sort_order。旧后端 ⇒ null。回包是数组或 {sections: [...]} 都收（契约到了再定一种）。 */
-export async function fetchScheduleSections(signal?: AbortSignal): Promise<ScheduleSection[] | null> {
+export interface ScheduleSectionsInfo {
+  /** 按 sort_order。 */
+  sections: ScheduleSection[];
+  /**
+   * 看的人自己在哪一组（排班名单里按登录账号对上的员工；不是排班员工 = null）。
+   * 前端要后端加（d9 2026-12-04）：/schedule 和四周页只看本人那组，名单和班次类型要按这组读；旧回包没有 = null。
+   */
+  mine: string | null;
+}
+
+/** 所有组 + 本人所在组。旧后端 ⇒ null。回包是数组或 {sections: [...], my_section} 都收（契约到了再定一种）。 */
+export async function fetchScheduleSections(signal?: AbortSignal): Promise<ScheduleSectionsInfo | null> {
   try {
-    const res = await apiFetch<ScheduleSection[] | { sections: ScheduleSection[] }>("/api/schedule/sections", {
-      cache: "no-store",
-      signal,
-    });
+    const res = await apiFetch<ScheduleSection[] | { sections: ScheduleSection[]; my_section?: string | null }>(
+      "/api/schedule/sections",
+      { cache: "no-store", signal },
+    );
     const list = Array.isArray(res) ? res : (res?.sections ?? []);
-    return [...list].filter((s) => s.is_active !== false).sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label));
+    const sections = [...list]
+      .filter((s) => s.is_active !== false)
+      .sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label));
+    const mine = Array.isArray(res) ? null : (res?.my_section ?? null);
+    return { sections, mine: mine && sections.some((s) => s.key === mine) ? mine : null };
   } catch (error) {
     if (isMissing(error)) return null;
     throw error;

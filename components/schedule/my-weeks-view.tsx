@@ -48,9 +48,12 @@ export function MyWeeksView({
   settings,
   confirmVisible,
   focusWeek,
+  sectionLabel,
   onUnavailable,
   onUnauthorized,
 }: {
+  /** G411 样稿 ⑤：有两个以上的组时，本人所在组的名字，写在页头那句前面；没有 = 不写（同今天）。 */
+  sectionLabel?: string;
   employees: ScheduleEmployee[];
   meId: number | null;
   settings: ScheduleSettings;
@@ -111,6 +114,11 @@ export function MyWeeksView({
   return (
     <div data-my-weeks className="flex flex-col gap-3">
       <div className="text-[12.5px] text-white/75">
+        {sectionLabel ? (
+          <b className="text-white" data-my-weeks-section>
+            {sectionLabel}.{" "}
+          </b>
+        ) : null}
         <span className={info.hide} data-my-weeks-intro>
           Your next 4 weeks. Week 1 is final, week 2 is waiting for your confirmation, weeks 3 and 4 are a plan and may
           still change.

@@ -62,6 +62,8 @@ export interface ScheduleSectionState {
   setSection: (key: string) => void;
   /** 改名以后重读组列表（Settings 弹窗的 onRenamed 里调）。 */
   reload: () => Promise<void>;
+  /** 看的人自己在哪一组（后端 my_section；不是排班员工 / 旧回包 = null）。 */
+  mine: string | null;
   /** 组 key → 名字；找不到回 key。 */
   labelOf: (key: string | undefined) => string;
 }
@@ -72,6 +74,7 @@ export interface ScheduleSectionState {
  */
 export function useScheduleSection(ownSection?: string): ScheduleSectionState {
   const [sections, setSections] = useState<ScheduleSection[] | null>(null);
+  const [mine, setMine] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const ownRef = useRef(ownSection);
@@ -81,9 +84,10 @@ export function useScheduleSection(ownSection?: string): ScheduleSectionState {
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const list = await fetchScheduleSections(signal);
+      const info = await fetchScheduleSections(signal);
       if (signal?.aborted) return;
-      setSections(list);
+      setSections(info?.sections ?? null);
+      setMine(info?.mine ?? null);
     } catch {
       if (signal?.aborted) return;
       // 读不到组列表：当旧后端处理（不分组），不挡排班页。
@@ -106,10 +110,10 @@ export function useScheduleSection(ownSection?: string): ScheduleSectionState {
     const url = readUrl();
     const stored = readStore();
     const fallback = valid(RESERVATION_SECTION) ? RESERVATION_SECTION : sections[0].key;
-    const pick = valid(url) ? url! : valid(stored) ? stored! : valid(ownRef.current) ? ownRef.current! : fallback;
+    const pick = valid(url) ? url! : valid(stored) ? stored! : valid(ownRef.current) ? ownRef.current! : valid(mine) ? mine! : fallback;
     byDefault.current = !valid(url) && !valid(stored);
     setChosen(pick);
-  }, [sections, chosen]);
+  }, [sections, chosen, mine]);
 
   // 本人所在组往往要等 section=all 那次读回来才知道：还是默认选的、本人不在这组 ⇒ 切过去一次（不记进这台电脑）。
   useEffect(() => {
@@ -150,5 +154,6 @@ export function useScheduleSection(ownSection?: string): ScheduleSectionState {
     setSection,
     reload,
     labelOf,
+    mine,
   };
 }
