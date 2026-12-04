@@ -26,6 +26,10 @@ export interface OverviewWeekInfo {
   /** 还没建的周 = null；要改这一周先 GET weeks/{w} 建出来。 */
   version: string | null;
   published_with_gaps: boolean;
+  /** 后端 hr-schedule-range-fields（2026-12-03，后端 main 51f92354）：没发布 / 没建的周 null；旧后端没有。 */
+  published_at?: string | null;
+  /** 发布以后又改过、还没重新发布（没有 schedule.edit 的人恒 false）；旧后端没有。 */
+  has_unsent_changes?: boolean;
 }
 
 /** 2.1 employees 一行（已按 sort_order、名字排好，含停用的人）。 */
@@ -33,6 +37,12 @@ export interface OverviewEmployee {
   id: number;
   name: string;
   is_active: boolean;
+  /** 后端 hr-schedule-range-fields（2026-12-03）：空 / null ⇒ 发布框列为「排了班但没邮箱」；旧后端没有。 */
+  email?: string | null;
+  /** 测试用的人 ⇒ 名字下标「Test」，不算空档覆盖。 */
+  is_test?: boolean;
+  /** false ⇒ 标「Not counted」、卡片变淡，不算空档覆盖（键名照旧接口，不是 counts_toward_coverage）。 */
+  counts_for_coverage?: boolean;
 }
 
 /** 2.1 change_requests 每周一项 = GET weeks/{w}/confirmations 那一份 + week_start。 */

@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DayTimeline } from "@/components/schedule/day-timeline";
 import type { LaNow } from "@/components/schedule/week-draft";
 import { HR_CARD_CLASS, HR_CARD_HEADER_CLASS, HR_CARD_TITLE_CLASS } from "@/components/hr/legacy-ui";
 import { usePhoneInfo } from "@/components/ui/phone";
 import { laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
-import { fetchScheduleEmployees } from "@/lib/schedule-api";
 import { hoursOfSettings, workHoursSummary } from "@/lib/schedule-work-hours";
 import { cn } from "@/lib/utils";
 import type { OverviewEmployee } from "@/types/schedule-overview";
@@ -19,7 +18,7 @@ import { addDaysYmd, md } from "./week-block";
  * 总览里的 Day timeline（旧 Staff Schedule schedule-view.tsx:1428-1505 搬过来，Annie 2026-12-03「以前的所有功能都必须保留」，对照表 57 / 58）：
  * 按天的时间轴、空档那天多一行红色 Nobody、日期键上的红点、「Gaps on 这天」+「Other days」、Overlap、不算人头的人另列、
  * now 竖线；能改排班的人卡片头上写「Working hours … — gaps are checked inside these hours」。
- * 数据全部来自总览已经读到的 range（slots 用页面上的草稿，跟周表一样；gaps 是后端算的、已滤掉过去的）和 Schedule settings；
+ * 数据全部来自总览已经读到的 range（slots 用页面上的草稿，跟周表一样；gaps 改过的周照页面当场算、没改的周是后端算的，已滤掉过去的——live-gaps.ts）和 Schedule settings；
  * 不存任何东西。总览一次看几周，所以多一排「周」键，有空档的周带红点。
  */
 
@@ -53,6 +52,7 @@ export function DayTimelineCard({
   gaps,
   settings,
   canEdit,
+  jump,
 }: {
   from: string;
   weeks: number;
@@ -61,6 +61,8 @@ export function DayTimelineCard({
   gaps: ScheduleGap[];
   settings: ScheduleSettings | null;
   canEdit: boolean;
+  /** 跳到某一天（n 每次加一，同一天也能再跳）。 */
+  jump?: { date: string; n: number } | null;
 }) {
   const now = useLaNow();
   const info = usePhoneInfo("About Day timeline", { onPaper: true });
@@ -72,26 +74,29 @@ export function DayTimelineCard({
   const date = picked && inRange(picked) ? picked : inRange(now.date) ? now.date : addDaysYmd(from, 1);
   const week = weekStartYmd(date);
 
-  // range 的人只有 id / 名字 / 在不在职；「算不算值班人头」「测试的人」要读员工名单（能改排班的人才用得着，同旧页 showGaps）。
-  const [flags, setFlags] = useState<Map<number, ScheduleEmployee> | null>(null);
-  useEffect(() => {
-    if (!canEdit) return;
-    const ac = new AbortController();
-    fetchScheduleEmployees(ac.signal)
-      .then((list) => setFlags(new Map(list.map((e) => [e.id, e]))))
-      .catch(() => {});
-    return () => ac.abort();
-  }, [canEdit]);
+  // 「算不算值班人头」「测试的人」直接读 range 员工的 is_test / counts_for_coverage（后端 51f92354），不再另读 GET /api/schedule/employees。
   const people = useMemo<ScheduleEmployee[]>(
     () =>
       employees
         .filter((e) => e.is_active)
-        .map((e) => {
-          const f = flags?.get(e.id);
-          return { ...e, email: "", is_test: f?.is_test, counts_for_coverage: f?.counts_for_coverage };
-        }),
-    [employees, flags],
+        .map((e) => ({
+          id: e.id,
+          name: e.name,
+          is_active: e.is_active,
+          email: e.email ?? "",
+          is_test: e.is_test,
+          counts_for_coverage: e.counts_for_coverage,
+        }) as ScheduleEmployee),
+    [employees],
   );
+
+  // 点 Publish 旁边的「Gap: …」跳过来（50 后半，同旧 jumpToDay）：选那一天，卡片滚到眼前。
+  const rootRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!jump) return;
+    setPicked(jump.date);
+    rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [jump]);
 
   const weekGaps = gaps.filter((g) => weekStartYmd(g.date) === week);
   const gapWeeks = new Set(gaps.map((g) => weekStartYmd(g.date)));
@@ -101,7 +106,7 @@ export function DayTimelineCard({
   );
 
   return (
-    <section className={HR_CARD_CLASS} data-ov-day-timeline>
+    <section ref={rootRef} className={HR_CARD_CLASS} data-ov-day-timeline>
       <div className={HR_CARD_HEADER_CLASS}>
         <div className="min-w-0">
           <h2 className={HR_CARD_TITLE_CLASS}>

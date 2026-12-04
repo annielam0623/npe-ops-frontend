@@ -12,6 +12,8 @@ import { sentTime } from "@/components/schedule/send-changes-dialog";
 import type { ScheduleGap, SchedulePendingChange, ScheduleShiftType, ScheduleViolation } from "@/types";
 import type { OverviewEmployee, OverviewWeekInfo } from "@/types/schedule-overview";
 
+import { gapSentence } from "@/components/schedule/week-draft";
+
 import type { DraftOff, DraftSlot, Key } from "./draft";
 
 /*
@@ -68,6 +70,8 @@ export interface WeekBlockProps {
   slots: DraftSlot[];
   timeOff: DraftOff[];
   gaps: ScheduleGap[];
+  /** 17（照旧 week-grid.tsx:977-978、1055-1062）：这次改动新造成的空档，记在造成它的卡上（红框 + 「This leaves a … gap」）。 */
+  gapCards?: ReadonlyMap<Key, ScheduleGap[]>;
   violations: ScheduleViolation[];
   pending: OverviewLeaveRequest[];
   shiftTypes: ScheduleShiftType[];
@@ -127,6 +131,10 @@ export function WeekBlock(p: WeekBlockProps) {
   const badSlots = new Map<Key, string[]>();
   for (const v of p.violations)
     for (const id of v.slot_ids ?? []) badSlots.set(id, [...(badSlots.get(id) ?? []), v.message]);
+  // 22（照旧 week-grid.tsx:187-192、679-685、970）：不算人头的人（不含测试的人，他们有 Test 标签）只给能改排班的人标，卡片变淡。
+  const notCounted = new Set(
+    p.canEdit ? p.employees.filter((e) => !e.is_test && e.counts_for_coverage === false).map((e) => e.id) : [],
+  );
   const label = (k: string) => p.shiftTypes.find((t) => t.key === k)?.label ?? k;
   const catLabel = (o: DraftOff) => o.kind_label || leaveCategoryLabel(p.categories, o.kind);
   const status = p.info?.status ?? "draft";
@@ -152,6 +160,8 @@ export function WeekBlock(p: WeekBlockProps) {
   const shiftCard = (s: DraftSlot) => {
     const time = `${clock(s.start_time)} – ${clock(s.end_time)}`;
     const bad = badSlots.get(s.key);
+    const gapNote = p.gapCards?.get(s.key);
+    const faded = s.employee_id != null && notCounted.has(s.employee_id);
     return (
       <div
         key={s.key}
@@ -174,7 +184,12 @@ export function WeekBlock(p: WeekBlockProps) {
           p.changedKeys.has(s.key) && "border-dashed",
           bad && "outline-2 outline-offset-1 outline-orange-600",
           p.errorKey != null && p.errorKey === s.key && "border-red-500 ring-2 ring-red-500/70",
+          faded && "border-dashed opacity-55",
+          // 造成空档：红的优先于改动的虚线和变淡（同旧卡片）。
+          gapNote?.length && "border-2 border-solid border-red-500 bg-red-100 text-red-900 opacity-100",
         )}
+        {...(faded ? { "data-ov-not-counted": "" } : {})}
+        {...(gapNote?.length ? { "data-ov-gap-card": "" } : {})}
         {...(p.errorKey != null && p.errorKey === s.key ? { "data-ov-error": "" } : {})}
         {...(bad ? { "data-ov-bad": "" } : {})}
       >
@@ -226,6 +241,11 @@ export function WeekBlock(p: WeekBlockProps) {
         >
           {time}
         </span>
+        {gapNote?.length ? (
+          <span data-gap-note className="text-[10.5px] leading-tight font-bold text-[#b91c1c]">
+            {gapSentence(gapNote)}
+          </span>
+        ) : null}
         {p.canEdit && p.onNote && noting === s.key ? (
           <NoteEditor
             initial={s.note ?? ""}
@@ -306,8 +326,12 @@ export function WeekBlock(p: WeekBlockProps) {
             <div
               key={`del-${r.key}`}
               data-ov-removed={r.key}
+              {...(p.gapCards?.get(r.key)?.length ? { "data-ov-gap-card": "" } : {})}
               onClick={(e) => e.stopPropagation()}
-              className="flex flex-1 flex-col justify-center rounded-[6px] border border-dashed border-amber-500/80 bg-black/[.03] px-2 py-1 leading-tight text-[#1a1a1a]/45"
+              className={cn(
+                "flex flex-1 flex-col justify-center rounded-[6px] border border-dashed border-amber-500/80 bg-black/[.03] px-2 py-1 leading-tight text-[#1a1a1a]/45",
+                p.gapCards?.get(r.key)?.length && "border-2 border-solid border-red-500 bg-red-50",
+              )}
             >
               <span className="flex items-center justify-between gap-1">
                 <b className="text-[12.5px] line-through">{label(r.shift_type)}</b>
@@ -324,6 +348,11 @@ export function WeekBlock(p: WeekBlockProps) {
                 ) : null}
               </span>
               <span className="font-mono text-[10.5px] line-through">{clock(r.start_time)} – {clock(r.end_time)}</span>
+              {p.gapCards?.get(r.key)?.length ? (
+                <span data-gap-note className="text-[10.5px] leading-tight font-bold text-[#b91c1c]">
+                  {gapSentence(p.gapCards.get(r.key)!)}
+                </span>
+              ) : null}
             </div>
           ))}
         {(p.ghosts ?? [])
@@ -479,6 +508,22 @@ export function WeekBlock(p: WeekBlockProps) {
               key={e.id}
               name={e.name}
               mine={e.id === p.meId}
+              flags={
+                e.is_test || notCounted.has(e.id) ? (
+                  <span data-ov-emp-tag className="flex flex-wrap gap-1">
+                    {e.is_test ? (
+                      <span data-test-tag className="rounded bg-black/[.06] px-1 text-[10px] font-semibold text-[#475569]">
+                        Test
+                      </span>
+                    ) : null}
+                    {notCounted.has(e.id) ? (
+                      <span data-not-counted-tag className="rounded bg-amber-100 px-1 text-[10px] font-semibold whitespace-nowrap text-amber-800">
+                        Not counted
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null
+              }
               tag={(() => {
                 const c = changeOf(e.id);
                 if (!c || !c.items.length) return null;
@@ -538,7 +583,20 @@ export function WeekBlock(p: WeekBlockProps) {
   );
 }
 
-function Row({ name, mine = false, tag, children }: { name: string; mine?: boolean; tag?: ReactNode; children: ReactNode }) {
+function Row({
+  name,
+  mine = false,
+  flags,
+  tag,
+  children,
+}: {
+  name: string;
+  mine?: boolean;
+  /** 22：名字下面一行 Test / Not counted（照旧 week-grid.tsx:679-685）。 */
+  flags?: ReactNode;
+  tag?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <>
       <div
@@ -549,6 +607,7 @@ function Row({ name, mine = false, tag, children }: { name: string; mine?: boole
         )}
       >
         <span className="truncate">{name}</span>
+        {flags}
         {tag ? <span className="truncate">{tag}</span> : null}
       </div>
       {children}
