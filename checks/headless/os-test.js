@@ -561,6 +561,13 @@ async function run() {
     const cc = await ev(factOf("Ticket Reminder", "Contact changed"));
     check("生命周期 · 门票 Contact changed：Yes（黄）+ 说明", cc && /^Yes ?After the reminder was sent\. Send it again from Main manifest\.$/.test(cc.text) && cc.color === "rgb(251, 191, 36)", JSON.stringify(cc));
     check("生命周期 · 没改动的单：没有 Changes 块、Changes 写 None", (await ev(fieldOf("Changes"))) === "None" && !(await evaluate(`return !!document.querySelector('[data-lookup-block="changes"]');`)));
+    // G409 tg-shared-records：后端 order_exact 同时带回配对单号（TripGuru NPE-… ↔ Rezdy）的发送记录，前端不能按「单号 == 查的那个」丢掉。
+    await ctl({ sa: true, lifeVis: null, lifeVisible: false, pairSend: true });
+    await openDashboard();
+    await search("ZZTEST1", `document.querySelector('[data-lane="Tour Confirmation"] [data-fact="Last Minute"] dd') && !document.querySelector('[data-lane="Tour Confirmation"] [data-fact="Last Minute"] dd').textContent.includes('…')`);
+    const pairLm = await ev(factOf("Tour Confirmation", "Last Minute"));
+    check("G409 · 配对单号 NPE-ZZPAIR1 上的 Last Minute 发送（后端 order_exact 带回）照样算这单的：10/19/2026 3:00 PM by pairside", pairLm && /^10\/19\/2026 3:00 PM ?by pairside · Delivered$/.test(pairLm.text), JSON.stringify(pairLm));
+    await ctl({ pairSend: false });
     // 开关开给员工（visible_to_me true）：员工也看得到。
     await ctl({ sa: false, lifeVis: "staff", lifeVisible: true });
     await openDashboard();

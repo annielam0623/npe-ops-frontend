@@ -218,7 +218,10 @@ http
       // 同后端：sent_at 新 → 旧，按 page_size 截。
       // order_exact=true（bf 合同草稿）⇒ 精确匹配；ctl.containsOnly 模拟还没上的后端（照旧「包含」）。
       const exact = url.searchParams.get("order_exact") === "true" && !ctl.containsOnly;
-      const matched = all.filter((r) => (exact ? r.order_number.toUpperCase() === q : r.order_number.toUpperCase().includes(q))).sort((a, b) => b.sent_at.localeCompare(a.sent_at));
+      // G409 tg-shared-records：order_exact 时后端同时带回配对单号的记录（ctl.pairSend ⇒ NPE-ZZPAIR1 ↔ ZZTEST1 上多一条 Last Minute）。
+      if (ctl.pairSend) all.push({ first_name: "ZZ", last_name: "Test", email: "", phone: "", tour_type: "", error_msg: null, mtlv_eligible: false, sent_at: "2026-10-19T22:00:00Z", module: "last_minute", order_number: "NPE-ZZPAIR1", tour_date: "2026-10-20", sent_by: "pairside", sms_status: "delivered", email_status: "" });
+      const aliases = q === "ZZTEST1" || q === "NPE-ZZPAIR1" ? ["ZZTEST1", "NPE-ZZPAIR1"] : [q];
+      const matched = all.filter((r) => (exact ? aliases.includes(r.order_number.toUpperCase()) : r.order_number.toUpperCase().includes(q))).sort((a, b) => b.sent_at.localeCompare(a.sent_at));
       const rows = matched.slice(0, Number(url.searchParams.get("page_size")) || 100);
       return send(res, 200, { total: matched.length, page: 1, stats: {}, rows });
     }
