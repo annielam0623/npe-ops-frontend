@@ -17,6 +17,7 @@ import {
   noticeUrgent,
   noticeLinkLabel,
   noticeHref,
+  noticeCanGotIt,
 } from "./notice-panel";
 
 /** 历史只看最近 30 天（Annie 2026-10-25 同意预览：弹窗、最近 30 天）。 */
@@ -217,7 +218,7 @@ function HistoryRow({
             {noticeLinkLabel(notice)}
           </PageLink>
         ) : null}
-        {!notice.is_read && notice.actions.length === 0 ? (
+        {!notice.is_read && noticeCanGotIt(notice) ? (
           <button
             type="button"
             onClick={() => onGotIt(notice)}

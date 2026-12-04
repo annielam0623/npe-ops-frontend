@@ -12,7 +12,6 @@ import type { TasksModel } from "@/components/tasks/tasks-section";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
   fetchNotices,
-  markAllNoticesRead,
   markNoticeRead,
   type ApiNotice,
 } from "@/lib/notices-api";
@@ -22,7 +21,7 @@ import type { DailyTask } from "@/types";
 
 import { POLL_INTERVAL_MS } from "./config";
 import { NoticeHistory } from "./notice-history";
-import { NoticePanel } from "./notice-panel";
+import { NoticePanel, noticeCanGotIt, noticeIsSend } from "./notice-panel";
 import type { BlockGate } from "./widget-gates";
 import { setVisibleInterval } from "@/lib/visible-poll";
 
@@ -142,7 +141,10 @@ function useApiNotices(onUnauthorized: () => void) {
           (n) =>
             !n.is_read &&
             // 同事发来的站内消息（type message）没读就一直在，不只今天的（Annie「Q2 A 在notice里」）。
-            (n.type === "message" || (n.actions.length === 0 && isToday(n))),
+            // 发送类（unsent_order / pickup_missing）也一样：没发出去就一直在，只靠后端发送成功后清（Annie 2026-12-04）。
+            (n.type === "message" ||
+              noticeIsSend(n) ||
+              (n.actions.length === 0 && isToday(n))),
         ),
       );
       setAvailable(true);
@@ -173,9 +175,18 @@ function useApiNotices(onUnauthorized: () => void) {
     [load, onUnauthorized],
   );
 
+  // Mark all as read 不碰发送类（Annie 2026-12-04「只有订单被发了以后才能从notice消掉」）：后端 /read-all 不分类型，
+  // 所以不调它，改为把没读的、能 Got it 的逐条标已读（同面板外以前的没读的，也在这 200 条里）。
   const markAllRead = useCallback(() => {
-    setSchedule([]);
-    markAllNoticesRead().catch((error) => {
+    setSchedule((prev) => prev.filter((n) => !noticeCanGotIt(n)));
+    (async () => {
+      const unread = await fetchNotices(undefined, { limit: 200 });
+      await Promise.all(
+        unread
+          .filter((n) => !n.is_read && noticeCanGotIt(n))
+          .map((n) => markNoticeRead(n.id)),
+      );
+    })().catch((error) => {
       if (isStatus(error, 401)) onUnauthorized();
       else void load();
     });
