@@ -15,6 +15,7 @@
 - 7 天清单（11-27 至 12-03，Annie 提过、没做完）已列给 Annie：① 排班旧功能补回（22/49/51/52 等后端 range 字段；20、16/17、50 后半、13 手机点选、9 小窗浅色）② G405 Rezdy 第 2 段（Manifests 三列 f2674126 等后端；订单页 / other_phone 搜索等契约）③ G411 排班加「Admin - Office staff」组（等后端方案 + 前端样稿）④ G412 Forecast › Ticket 负数（后端查快照；前端查 Sold 删除线）⑤ G395（Annie 跑，等后端放行）⑥ G408 旧 confirm 页跳转上线后核 ⑦ Dispatch 发送区「not sent yet」字样改不改。
 - ✅ Annie（原话）「1-7全部」⇒ 1–7 今天必做（过 21:30 也做完）。⑦ 要她先定字样（已问，见下）；③ 先样稿、她「动手」才写；⑤ 前端只盯后端放行。要 3 个工作窗口：W1 排班 20 / 13 / 9 → 51 / 52；W2 排班 16 / 17 / 50 后半 → 22 / 49；W3 G405 三列 + other_phone、G412 删除线、G408 核对、G411 样稿。已请 Annie 开（空闲内存 44.6 GB）。
 - ⑦ 现在（components/dispatch/relay-panel.tsx:1223）：Morning Relay 每一轮框头写「N orders, N pax · N not sent yet」，「not sent yet」= 还没收到当天早班接客提醒的单（短信 / 邮件，不是 tour confirmation）；司机 / 导游框是「Not sent yet for this day.」（:1007、:1787）。问 Annie：A 照现在 / B（推荐）客人那行改成「N morning reminders not sent yet」，司机 / 导游不改。
+  - Annie（原话）「第七件这里，我需要知道你打勾和need a look的目的是什么，不管做任何提醒，你需要告诉这个人它该采取什么样的行动」⇒ A / B 作废，改成：这块所有提示都要写「该做什么」。84 查：① 打勾 = 这次按 Preview & send 会发早班接客提醒的客人；没发过的默认全勾（relay-panel.tsx:404-431，同旧页），发过的不勾、要重发勾 Send anyway；页面上除了 How to use 没有一句说明。② Need a look = 没法排进任何一台车、**这次不会发**的单；Why 列是后端原因（relay_pull.py:49-55 四句），只说毛病、不说怎么办；「怎么办」只在 How to use 第 2 条一句笼统的「Fix it on the Assign tab and save」。⇒ 要出 preview：框头 / 表上方一句说明勾的意思；Need a look 每种原因配「What to do」。四种原因各自怎么修（尤其地址认不出、Rezdy 时间读不出、Tour car 没配）**未核**，preview 前派工作窗口查清。另问 Annie 这条「提醒要写该做什么」要不要写进工作规则（全站）。
 
 ## 2026-12-03 收工交接：前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；Annie「今天下班时间是6pm」）
 
