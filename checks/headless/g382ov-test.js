@@ -1352,6 +1352,102 @@ async function bGroupChecks() {
     check("B 43 改回原样（没有没存的改动）、过了时限没动手 ⇒ 自动放锁", clean && ok && rel.length >= 1, JSON.stringify({ clean, rel: rel.map((l) => l.path) }));
   });
   await evaluate("window.__scheduleIdleExitS = undefined; return 1;");
+  // ── W2（94）：16 / 17 当场重算空档、50 后半 Publish 旁的空档、22 Test / Not counted、49 没邮箱、Day timeline 读 range 的 counts_for_coverage ──
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [] });
+  if (!(await openOverview())) return;
+  const W2 = "2026-11-29";
+  const gapSet = (w) => evaluate(`return [...document.querySelectorAll('[data-ov-week="${w}"] [data-ov-gap]')].map((g) => g.dataset.ovGap).sort();`);
+  const gaps0 = await gapSet(W2);
+  const openKey = await evaluate(`const c = document.querySelector('[data-ov-week="${W2}"] [data-ov-cell$="|2026-12-01"]:not([data-ov-cell^="null"]) [data-ov-shift]');
+    const all = [...document.querySelectorAll('[data-ov-week="${W2}"] [data-ov-cell$="|2026-12-01"] [data-ov-shift]')];
+    const o = all.find((s) => /^Open/.test(s.textContent.trim()) && !s.closest('[data-ov-cell^="null"]'));
+    return o ? o.dataset.ovShift : null;`);
+  await maybe("W2 16 删掉 Tue 12/1 的 Open（没存）⇒ 这一周当场多一段空档 2:00–8:00，其余空档跟后端一样", async () => {
+    await evaluate(`document.querySelector('[data-ov-remove="${openKey}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-removed="${openKey}"]')`, 5000);
+    await sleep(300);
+    const g1 = await gapSet(W2);
+    const want = [...gaps0, "2026-12-01 02:00"].sort();
+    check("W2 16 删掉 Tue 12/1 的 Open（没存）⇒ 这一周当场多一段空档 2:00–8:00，其余空档跟后端一样", !!openKey && JSON.stringify(g1) === JSON.stringify(want), JSON.stringify({ openKey, gaps0, g1 }));
+  });
+  await maybe("W2 17 造成空档的那张卡标红，写「This leaves a 6 hour gap (2:00 – 8:00 AM).」", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-removed="${openKey}"]');
+      return { red: c?.hasAttribute('data-ov-gap-card'), note: c?.querySelector('[data-gap-note]')?.textContent.trim(), others: document.querySelectorAll('[data-ov-gap-card]').length };`);
+    check("W2 17 造成空档的那张卡标红，写「This leaves a 6 hour gap (2:00 – 8:00 AM).」", m.red && m.note === "This leaves a 6 hour gap (2:00 – 8:00 AM)." && m.others === 1, JSON.stringify(m));
+  });
+  await maybe("W2 50 Publish 左边写「Gap(s): Tue 12/01 · nobody 2:00–8:00 AM (working hours start 2:00 AM)」", async () => {
+    const t = await evaluate(`return document.querySelector('[data-ov-week="${W2}"] [data-gap-summary]')?.innerText.replace(/\\s+/g, ' ').trim() ?? '';`);
+    check("W2 50 Publish 左边写「Gap(s): Tue 12/01 · nobody 2:00–8:00 AM (working hours start 2:00 AM)」", /^Gaps?:/.test(t) && /Tue 12\/01 · nobody 2:00–8:00 AM ?\(working hours start 2:00 AM\)/.test(t), t);
+  });
+  await maybe("W2 50 点「Tue 12/01 · nobody …」⇒ Day timeline 选中 12/01", async () => {
+    await evaluate(`document.querySelector('[data-ov-week="${W2}"] [data-gap-link="2026-12-01"]').click(); return 1;`);
+    const ok = await waitFor(`document.querySelector('[data-ov-day-timeline] [data-day-tab][aria-selected="true"]')?.dataset.dayTab === '2026-12-01'`, 5000);
+    check("W2 50 点「Tue 12/01 · nobody …」⇒ Day timeline 选中 12/01", ok);
+  });
+  await maybe("W2 16 / 17 Undo ⇒ 空档和红卡都没了，回到后端那份", async () => {
+    await evaluate(`document.querySelector('[data-ov-undo="${openKey}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-shift="${openKey}"]')`, 5000);
+    await sleep(300);
+    const g2 = await gapSet(W2);
+    const red = await evaluate("return document.querySelectorAll('[data-ov-gap-card]').length;");
+    check("W2 16 / 17 Undo ⇒ 空档和红卡都没了，回到后端那份", JSON.stringify(g2) === JSON.stringify(gaps0) && red === 0, JSON.stringify({ g2, red }));
+  });
+  await maybe("W2 17 拖走（换给 Unassigned）也算：原来那张卡标红", async () => {
+    await drag(`[data-ov-shift="${openKey}"]`, `[data-ov-cell="null|2026-12-01"]`);
+    await sleep(500);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-shift="${openKey}"]'); return { red: c?.hasAttribute('data-ov-gap-card'), un: !!c?.closest('[data-ov-cell^="null"]') };`);
+    check("W2 17 拖走（换给 Unassigned）也算：原来那张卡标红", m.red && m.un, JSON.stringify(m));
+    await drag(`[data-ov-shift="${openKey}"]`, `[data-ov-cell$="|2026-12-01"]:not([data-ov-cell^="null"])`);
+  });
+
+  // 22 / 49 / Day timeline：range 员工带 email / is_test / counts_for_coverage（后端 51f92354）
+  await ctl({
+    reset: true, viewer: "editor", canPublish: true, rules: [],
+    empFlags: {
+      1: { email: "zztest1@example.com", is_test: true, counts_for_coverage: true },
+      2: { email: "", is_test: false, counts_for_coverage: true },
+      3: { email: null, is_test: false, counts_for_coverage: true },
+      4: { email: "zztest4@example.com", is_test: false, counts_for_coverage: true },
+      5: { email: "zztest5@example.com", is_test: false, counts_for_coverage: false },
+    },
+  });
+  if (!(await openOverview())) return;
+  await maybe("W2 22 名字下面：Veronica「Test」，Anita「Not counted」，别人没有；Anita 的卡变淡（虚线）", async () => {
+    const m = await evaluate(`const wk = document.querySelector('[data-ov-week="${W2}"]');
+      const tags = [...wk.querySelectorAll('[data-ov-emp-tag]')].map((t) => ({ who: (t.parentElement.querySelector('span.truncate')?.textContent ?? '').trim(), t: t.textContent.trim() }));
+      const anita = [...wk.querySelectorAll('[data-ov-cell^="5|"] [data-ov-shift]')];
+      const other = [...wk.querySelectorAll('[data-ov-cell^="2|"] [data-ov-shift]')];
+      return { tags, anita: anita.length, faded: anita.filter((s) => s.hasAttribute('data-ov-not-counted')).length, op: anita[0] ? getComputedStyle(anita[0]).opacity : null, other: other.filter((s) => s.hasAttribute('data-ov-not-counted')).length };`);
+    const v = m.tags.find((x) => x.who.startsWith("ZZ Test Veronica"));
+    const a = m.tags.find((x) => x.who.startsWith("ZZ Test Anita"));
+    check("W2 22 名字下面：Veronica「Test」，Anita「Not counted」，别人没有；Anita 的卡变淡（虚线）",
+      m.tags.length === 2 && v?.t === "Test" && a?.t === "Not counted" && m.anita > 0 && m.faded === m.anita && m.op === "0.55" && m.other === 0, JSON.stringify(m));
+  });
+  await maybe("W2 Day timeline 读 range 的 counts_for_coverage：不再多读 GET /api/schedule/employees；Anita 不在时间条里、底下灰字列出", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]');
+      return { reads: performance.getEntriesByType('resource').filter((e) => /\\/api\\/schedule\\/employees(\\?|$)/.test(e.name)).length,
+        notShown: c.querySelector('[data-not-shown]')?.textContent ?? '', rows: [...c.querySelectorAll('[data-timeline-row]')].map((r) => r.dataset.timelineRow) };`);
+    check("W2 Day timeline 读 range 的 counts_for_coverage：不再多读 GET /api/schedule/employees；Anita 不在时间条里、底下灰字列出",
+      m.reads === 0 && m.notShown.includes("ZZ Test Anita") && !m.rows.includes("5"), JSON.stringify(m));
+  });
+  await maybe("W2 49 草稿周 Publish 框：「2 people scheduled this week have no email and won't be emailed: ZZ Test Lizzie, ZZ Test Nadia. Add their email under Employees first.」", async () => {
+    await evaluate(`document.querySelector('[data-ov-publish="${W2}"]').click(); return 1;`);
+    const ok = await waitFor("document.querySelector('[data-publish-no-email]')", 8000);
+    const t = await evaluate("return document.querySelector('[data-publish-no-email]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '';");
+    check("W2 49 草稿周 Publish 框：「2 people scheduled this week have no email and won't be emailed: ZZ Test Lizzie, ZZ Test Nadia. Add their email under Employees first.」",
+      ok && t === "2 people scheduled this week have no email and won't be emailed: ZZ Test Lizzie, ZZ Test Nadia. Add their email under Employees first.", t);
+    await evaluate(cancel);
+    await sleep(300);
+  });
+  await maybe("W2 49 已发布的周（Publish again）不出没邮箱那句（同旧页）", async () => {
+    await evaluate("document.querySelector('[data-ov-publish=\"2026-11-22\"]').click(); return 1;");
+    await waitFor("[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes('Publish again the week'))", 8000);
+    await sleep(500);
+    check("W2 49 已发布的周（Publish again）不出没邮箱那句（同旧页）", await evaluate("return !document.querySelector('[data-publish-no-email]');"));
+    await evaluate(cancel);
+    await sleep(300);
+  });
+  await ctl({ empFlags: {} });
 
   // ── W1 20（照旧 SV:561-605）：拖名字格左边的 ⠿ 排员工顺序；先暂存，页底 Save 才 PUT /api/schedule/employees/order ──
   const rowIds = () => evaluate("return [...document.querySelector('[data-ov-week] ').querySelectorAll('[data-person-row]')].map((r) => Number(r.dataset.personRow));");
