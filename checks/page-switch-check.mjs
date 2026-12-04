@@ -9,16 +9,17 @@ function check(name, ok, detail = "") {
 }
 const j = (v) => JSON.stringify(v);
 
-// ── 现在的清单（2026-10-12 Annie 定全部切换，只留挂起的 Bug Reports）──
+// ── 现在的清单（2026-10-12 Annie 定全部切换；Bug Reports 2026-12-03 也切了，G408「你恢复正确的设置把」）──
 check(
-  "现在的清单：对照表里除 Bug Reports 外全部切换",
-  j(SWITCHED) === j(MIGRATED_PAGES.map((p) => p.ops).filter((p) => p !== "/bug-reports")),
+  "现在的清单：对照表里全部切换（含 Bug Reports）",
+  j(SWITCHED) === j(MIGRATED_PAGES.map((p) => p.ops)),
   j(SWITCHED),
 );
 const now = makeSwitch(SWITCHED);
 check("现在：首页进 ops 的 /dashboard", now.redirects()[0].destination === "/dashboard");
 check("现在：旧 dashboard 路径跳新页面", now.redirects().some((x) => x.source === "/admin/dashboard" && x.destination === "/dashboard"));
-check("现在：Bug Reports 还去旧页面、旧路径不跳", now.pageHref("/bug-reports") === "/admin/system/bug-reports" && !now.redirects().some((x) => x.source === "/admin/system/bug-reports"));
+check("现在：Bug Reports 去 ops 新页面；旧路径 /admin/system/bug-reports 跳 /bug-reports（307）", now.pageHref("/bug-reports") === "/bug-reports" && now.redirects().some((x) => x.source === "/admin/system/bug-reports" && x.destination === "/bug-reports" && x.permanent === false), j(now.redirects().filter((x) => x.destination.startsWith("/bug-reports"))));
+check("现在：没有哪条跳转的 source 是 ops 的 /bug-reports…（History 页 /bug-reports/history 不会被跳走）", !now.redirects().some((x) => x.source.startsWith("/bug-reports")));
 
 // ── 清单为空（分批切换刚上线时的样子）──
 const none = makeSwitch([]);

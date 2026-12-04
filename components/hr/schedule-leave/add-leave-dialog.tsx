@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { DayPicker, toggleIn } from "@/components/hr/schedule-overview/day-picker";
 
 import { cleanNote } from "@/components/schedule/add-shift-dialog";
 import { dayLabel, hourlyError, isHourly } from "@/lib/schedule-leave";
@@ -48,6 +49,12 @@ interface AddLeaveDialogProps {
   /** 改已有的假时可以删（直接存，红键）。 */
   onDelete?: (timeOff: ScheduleTimeOff) => Promise<string | null>;
   onClose: () => void;
+  /**
+   * 这一周的 7 天 + 一次交几天：有 = 新录假时出「Days」一排，可以一次录几天（照旧 Add shift 弹窗的 Day off「Add N days off」，
+   * Annie 2026-12-03「以前的所有功能都必须保留」）；改已有的假不出。给了它就用 onSubmitMany 交，不走 onSubmit。
+   */
+  weekDays?: readonly string[];
+  onSubmitMany?: (entries: LeaveEntry[]) => Promise<string | null> | string | null;
 }
 
 /**
@@ -63,6 +70,8 @@ export function AddLeaveDialog({
   onSubmit,
   onDelete,
   onClose,
+  weekDays,
+  onSubmitMany,
 }: AddLeaveDialogProps) {
   const titleId = useId();
   const person = data.employees.find((e) => e.id === employeeId);
@@ -77,34 +86,49 @@ export function AddLeaveDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const shiftsThatDay = data.slots.filter(
-    (s) => s.employee_id === employeeId && s.date === date,
-  );
+  const [days, setDays] = useState<Set<string>>(() => new Set([date]));
+  const multi = !existing && !!weekDays?.length && !!onSubmitMany;
+  const chosen = multi ? weekDays!.filter((d) => days.has(d)) : [date];
+
   const timeErr = hours ? hourlyError(start, end) : null;
+  // 选了的每一天都查（多选时同一句、写哪一天）。
+  const shiftDay = chosen.find((d) =>
+    data.slots.some((s) => s.employee_id === employeeId && s.date === d),
+  );
   const dayBlocked =
-    !hours && shiftsThatDay.length > 0
-      ? `${person?.name ?? "This person"} has a shift on ${dayLabel(date)}. Move or delete the shift first, or add leave by the hour.`
+    !hours && shiftDay
+      ? `${person?.name ?? "This person"} has a shift on ${dayLabel(shiftDay)}. Move or delete the shift first, or add leave by the hour.`
       : null;
-  const takenByOther =
-    !existing &&
-    data.timeOff.some((t) => t.employee_id === employeeId && t.date === date)
-      ? "There is already leave on this day. One leave per person per day."
-      : null;
-  const problem = timeErr ?? dayBlocked ?? takenByOther;
+  const takenDay = existing
+    ? undefined
+    : chosen.find((d) =>
+        data.timeOff.some((t) => t.employee_id === employeeId && t.date === d),
+      );
+  const takenByOther = takenDay
+    ? chosen.length > 1
+      ? `There is already leave on ${dayLabel(takenDay)}. One leave per person per day.`
+      : "There is already leave on this day. One leave per person per day."
+    : null;
+  const noDay = chosen.length ? null : "Pick at least one day.";
+  const problem = timeErr ?? noDay ?? dayBlocked ?? takenByOther;
 
   async function submit() {
     if (problem || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const msg = await onSubmit({
+      const entryFor = (d: string): LeaveEntry => ({
         employee_id: employeeId,
-        date,
+        date: d,
         kind,
         start_time: hours ? start : null,
         end_time: hours ? end : null,
         note: note.trim() || null,
       });
+      const msg =
+        multi && onSubmitMany
+          ? await onSubmitMany(chosen.map(entryFor))
+          : await onSubmit(entryFor(date));
       if (msg) setError(msg);
     } catch (e) {
       setError(leaveErrorText(e, "Couldn't save the leave. Try again."));
@@ -128,7 +152,11 @@ export function AddLeaveDialog({
   }
 
   const name = person?.name ?? "Unknown";
-  const submitLabel = existing ? "Update" : "Add";
+  const submitLabel = existing
+    ? "Update"
+    : chosen.length > 1
+      ? `Add ${chosen.length} days off`
+      : "Add";
   return (
     <LeaveDialogShell
       titleId={titleId}
@@ -216,6 +244,13 @@ export function AddLeaveDialog({
           </>
         ) : null}
       </div>
+      {multi ? (
+        <DayPicker
+          days={weekDays!}
+          picked={days}
+          onToggle={(d) => setDays((p) => toggleIn(p, d))}
+        />
+      ) : null}
       <div className={HINT}>One leave per person per day. Half-hour steps.</div>
       <div className="grid gap-[3px]">
         <label className={LABEL} htmlFor={`${titleId}-note`}>

@@ -74,7 +74,7 @@ export const TEXT = {
     open: "Open",
     search: "Search bug title, assignee...",
     showing: (n: number, t: number) => `Showing ${n} / ${t}`,
-    days: (d: number) => `${d} days`,
+    days: (d: number) => `${d} day${d === 1 ? "" : "s"}`,
     created: (d: string) => `Created: ${d}`,
     viewClickup: "View in ClickUp ↗",
     description: "Bug 描述 / Description",

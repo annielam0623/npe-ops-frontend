@@ -136,8 +136,8 @@ const SEL = {
   time: "[data-ov-time]", // 班上的时间字
   alerts: "[data-ov-alert]", // 页顶提醒栏
   save: "[data-ov-save]", // 蓝色 Save
-  unsaved: "[data-ov-unsaved]", // 红字 Not saved yet · N changes
-  saved: "[data-ov-saved]", // 绿字 Saved
+  unsaved: "[data-ov-unsaved]", // 红字 Not saved yet: N changes (按种类)
+  saved: "[data-ov-saved]", // 绿字 ✓ Saved · 时间
   ruleBox: "[data-ov-rule-problems]", // 「Can’t save: rule problems」框（内容；键在框的底栏）
   editKey: "[data-ov-edit]", // 任何编辑键
   shift: "[data-ov-shift]", // 一个班（data-ov-shift=<slot key>）
@@ -260,9 +260,9 @@ async function run() {
   if (!(await openOverview())) skipAll = true;
 
   // ── 版面 ──
-  await maybe("4 周 = 4 块往下排，每块 7 列（Nov 15 – Dec 12）", async () => {
+  await maybe("4 周 = 4 块往下排，每块 7 列，从本周开始（Nov 22 – Dec 19；Annie 2026-12-03「最上面一张卡显示的应该是本周的」）", async () => {
     const m = await evaluate(`const w = [...document.querySelectorAll('${SEL.week}')]; return { n: w.length, cols: w.map((x) => x.querySelectorAll('${SEL.dayCol}').length), down: w.every((x, i) => i === 0 || x.getBoundingClientRect().top > w[i - 1].getBoundingClientRect().top), weeks: w.map((x) => x.dataset.ovWeek) };`);
-    check("4 周 = 4 块往下排，每块 7 列（Nov 15 – Dec 12）", m.n === 4 && m.cols.every((c) => c === 7) && m.down && m.weeks.join(",") === "2026-11-15,2026-11-22,2026-11-29,2026-12-06", JSON.stringify(m));
+    check("4 周 = 4 块往下排，每块 7 列，从本周开始（Nov 22 – Dec 19；Annie 2026-12-03「最上面一张卡显示的应该是本周的」）", m.n === 4 && m.cols.every((c) => c === 7) && m.down && m.weeks.join(",") === "2026-11-22,2026-11-29,2026-12-06,2026-12-13", JSON.stringify(m));
   });
   await maybe("页顶 4 条提醒栏", async () => {
     const n = await evaluate(`return document.querySelectorAll('${SEL.alerts}').length;`);
@@ -277,9 +277,45 @@ async function run() {
     await sleep(300);
   });
 
+  // ── Day timeline（旧 Staff Schedule 搬来，对照表 57 / 58；Annie 2026-12-03「以前的所有功能都必须保留」）──
+  await maybe("Day timeline：周表下面一张同色的浅色卡片，Working hours 一行、4 个周键、7 个日期键，默认今天（11/25），有 now 竖线和人的时间条", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]'); if (!c) return null;
+      const wk = [...document.querySelectorAll('${SEL.week}')].pop();
+      const on = c.querySelector('[data-day-tab][aria-selected="true"]');
+      return { below: !!wk && c.getBoundingClientRect().top > wk.getBoundingClientRect().bottom, title: c.querySelector('h2')?.textContent ?? '',
+        hours: c.querySelector('[data-working-hours]')?.textContent ?? '', weeks: c.querySelectorAll('[data-ov-tl-week]').length,
+        tabs: c.querySelectorAll('[data-day-tab]').length, on: on?.dataset.dayTab, rows: c.querySelectorAll('[data-timeline-row]').length,
+        now: !!c.querySelector('[data-now-line]'), bg: getComputedStyle(c).backgroundColor, ref: getComputedStyle(document.querySelector('[data-how-to-use]')).backgroundColor,
+        name: getComputedStyle(c.querySelector('[data-timeline-row] > div') || c).color };`);
+    check("Day timeline：周表下面一张同色的浅色卡片，Working hours 一行、4 个周键、7 个日期键，默认今天（11/25），有 now 竖线和人的时间条",
+      !!m && m.below && /Day timeline/.test(m.title) && /^Working hours .+ — gaps are checked inside these hours\.$/.test(m.hours.trim()) && m.weeks === 4 && m.tabs === 7 && m.on === "2026-11-25" && m.rows > 0 && m.now && m.bg === m.ref && m.name !== "rgba(255, 255, 255, 0.7)",
+      JSON.stringify(m));
+  });
+  await maybe("Day timeline：有空档的周键 / 日期键带红点；点那天 ⇒ 红色 Nobody 行 + 「Gaps on 那天: Nobody on …」", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]');
+      const wk = c.querySelector('[data-ov-tl-week][data-has-gap]'); if (!wk) return { wk: null };
+      wk.click(); await new Promise((r) => setTimeout(r, 300));
+      const day = c.querySelector('[data-day-tab][data-has-gap]'); if (!day) return { wk: wk.dataset.ovTlWeek, day: null };
+      day.click(); await new Promise((r) => setTimeout(r, 300));
+      return { wk: wk.dataset.ovTlWeek, day: day.dataset.dayTab, sel: c.querySelector('[data-day-tab][aria-selected="true"]')?.dataset.dayTab,
+        nobody: c.querySelectorAll('[data-nobody-row]').length, line: c.querySelector('[data-gaps-line]')?.textContent ?? '' };`);
+    check("Day timeline：有空档的周键 / 日期键带红点；点那天 ⇒ 红色 Nobody 行 + 「Gaps on 那天: Nobody on …」",
+      !!m.wk && !!m.day && m.sel === m.day && m.nobody > 0 && /Gaps on .+: .*Nobody on/.test(m.line), JSON.stringify(m));
+  });
+  await maybe("Day timeline 手机 390：Working hours 收进「i」，点 i 才出；整页不左右晃", async () => {
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(500);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]'); const h = () => c.querySelector('[data-working-hours]');
+      const before = h().getClientRects().length; c.querySelector('[data-phone-info]').click(); await new Promise((r) => setTimeout(r, 200));
+      return { before, after: h().getClientRects().length, wide: document.documentElement.scrollWidth - window.innerWidth };`);
+    check("Day timeline 手机 390：Working hours 收进「i」，点 i 才出；整页不左右晃", m.before === 0 && m.after > 0 && m.wide <= 0, JSON.stringify(m));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await sleep(300);
+  });
+
   // ── 先选后存 ──
   let moved = null;
-  await maybe("拖班只改草稿，没调接口；红字 Not saved yet · 1 change", async () => {
+  await maybe("拖班只改草稿，没调接口；红字 Not saved yet: 1 change (1 shift moved)", async () => {
     moved = await pickDraftMove();
     if (!moved) throw new Error("no draft-week shift to move");
     const before = (await mockLog()).length;
@@ -288,7 +324,7 @@ async function run() {
     const text = await evaluate(`return document.querySelector('${SEL.unsaved}')?.textContent ?? '';`);
     const where = await evaluate(`return document.querySelector('[data-ov-shift="${moved.key}"]')?.closest('${SEL.cell}')?.dataset.ovCell ?? '';`);
     const w = await writes(before);
-    check("拖班只改草稿，没调接口；红字 Not saved yet · 1 change", r === "ok" && shown && text === "Not saved yet · 1 change" && where === `null|${moved.date}` && w.length === 0, JSON.stringify({ r, text, where, writes: w.map((x) => x.method + " " + x.path), moved }));
+    check("拖班只改草稿，没调接口；红字 Not saved yet: 1 change (1 shift moved)", r === "ok" && shown && text === "Not saved yet: 1 change (1 shift moved)" && where === `null|${moved.date}` && w.length === 0, JSON.stringify({ r, text, where, writes: w.map((x) => x.method + " " + x.path), moved }));
   });
   await maybe("按 Save 才发一次 range/changes（weeks + ops，assign 给 Unassigned，base_version 字符串），绿字 Saved", async () => {
     const before = (await mockLog()).length;
@@ -301,8 +337,207 @@ async function run() {
       Array.isArray(b?.weeks) && Array.isArray(b?.ops) &&
       b.ops.length === 1 && b.ops[0].op === "assign" && b.ops[0].employee_id == null && String(b.ops[0].slot) === String(moved?.key) &&
       b.weeks.some((w) => typeof w.base_version === "string" && typeof w.lock_token === "string") &&
-      (await evaluate(`const s = document.querySelector('${SEL.saved}'); return !!s && s.textContent.trim() === 'Saved' && getComputedStyle(s).color === 'rgb(21, 128, 61)' && !document.querySelector('${SEL.unsaved}');`));
+      (await evaluate(`const s = document.querySelector('${SEL.saved}'); return !!s && /^✓ Saved · \\d{1,2}:\\d{2}\\s[AP]M$/.test(s.textContent.trim()) && getComputedStyle(s).color === 'rgb(21, 128, 61)' && !document.querySelector('${SEL.unsaved}');`));
     check("按 Save 才发一次 range/changes（weeks + ops，assign 给 Unassigned，base_version 字符串），绿字 Saved", ok, JSON.stringify(posts).slice(0, 400));
+  });
+
+  // ── Add shift / Add leave 一次几天（Annie 2026-12-03「原来可以选择一周那几天执行这个shift的选项怎么没有了」「以前的所有功能都必须保留」）──
+  // 照旧 Add shift 弹窗（components/schedule/add-shift-dialog.tsx）的 Days 一排：默认选中点的那天，多选 ⇒「Add N shifts」/「Add N days off」。
+  // 在眼前能改的周里找一个人，这一周有 n 格空着（没班、没假）：{ emp, week, dates }（日子按先后）。
+  const emptyRow = async (n) =>
+    evaluate(`for (const W of document.querySelectorAll('[data-ov-week]')) { const by = {}; for (const c of W.querySelectorAll('[data-ov-cell]')) { const [e, d] = c.dataset.ovCell.split('|'); if (e === 'null') continue; if (!c.querySelector('[data-ov-shift]') && !c.querySelector('[data-ov-leave]')) (by[e] = by[e] || []).push(d); } for (const [e, ds] of Object.entries(by)) if (ds.length >= ${n}) return { emp: e, week: W.dataset.ovWeek, dates: ds.sort().slice(0, ${n}) }; } return null;`);
+  const dayBtn = (d) => `document.querySelector('[data-ov-days] [data-day="${d}"]')`;
+  await maybe("Add shift 一次几天：点空格 ⇒ 弹窗有 Days 一排（7 天，点的那天已选）；再选两天 ⇒ 键写 Add 3 shifts；加进草稿 3 个班，Save 一次发 3 个 create", async () => {
+    const row = await emptyRow(3);
+    if (!row) return check("Add shift 一次几天：找到一个人这一周有 3 格空着", false, "no empty row");
+    const [a, b2, c] = row.dates;
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${a}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-days]')", 5000);
+    const d0 = await evaluate("const b = [...document.querySelectorAll('[data-ov-days] [data-day]')]; return { n: b.length, on: b.filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.dataset.day), first: b[0]?.textContent.trim() };");
+    await evaluate(`${dayBtn(b2)}.click(); ${dayBtn(c)}.click(); return 1;`);
+    await sleep(150);
+    const label = await evaluate("return document.querySelector('[data-ov-apply-shift]').textContent.trim();");
+    const before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-ov-apply-shift]').click(); return 1;");
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 5000);
+    const unsaved = await evaluate(`return document.querySelector('${SEL.unsaved}')?.textContent.trim();`);
+    const noWrite = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes").length === 0;
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 10000);
+    const post = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+    const creates = (post[0]?.body?.ops ?? []).filter((o) => o.op === "create");
+    check("Add shift 一次几天：点空格 ⇒ 弹窗有 Days 一排（7 天，点的那天已选）；再选两天 ⇒ 键写 Add 3 shifts；加进草稿 3 个班，Save 一次发 3 个 create",
+      d0.n === 7 && d0.on.join(",") === a && d0.first === `Sun ${row.week.slice(5).replace("-", "/")}` && label === "Add 3 shifts" && unsaved === "Not saved yet: 3 changes (3 shifts added)" && noWrite && post.length === 1 && creates.length === 3 && creates.map((o) => o.date).sort().join(",") === [a, b2, c].join(",") && creates.every((o) => String(o.employee_id) === row.emp),
+      JSON.stringify({ row, d0, label, unsaved, noWrite, creates }));
+  });
+  await maybe("改已有的班：不出 Days 一排", async () => {
+    const key = await evaluate("return document.querySelector('[data-ov-week] [data-ov-cell] [data-ov-shift]')?.dataset.ovShift ?? null;");
+    await evaluate(`document.querySelector('[data-ov-shift="${key}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-apply-shift]')", 5000);
+    const r = await evaluate("return { days: !!document.querySelector('[data-ov-days]'), label: document.querySelector('[data-ov-apply-shift]').textContent.trim() };");
+    await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+    await sleep(200);
+    check("改已有的班：不出 Days 一排（键照旧 Change）", !r.days && r.label === "Change", JSON.stringify(r));
+  });
+  await maybe("Add leave 一次几天：Add shift 里点 Add leave ⇒ 也有 Days 一排；选两天 ⇒ Add 2 days off；Save 发 2 个 time_off_set", async () => {
+    const row = await emptyRow(2);
+    if (!row) return check("Add leave 一次几天：找到一个人这一周有 2 格空着", false, "no empty row");
+    const [a, b2] = row.dates;
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${a}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-to-leave]')", 5000);
+    await evaluate("document.querySelector('[data-ov-to-leave]').click(); return 1;");
+    await waitFor("document.querySelector('[data-add-leave]') && document.querySelector('[data-ov-days]')", 5000);
+    const on0 = await evaluate("return [...document.querySelectorAll('[data-ov-days] [aria-pressed=true]')].map((x) => x.dataset.day).join(',');");
+    await evaluate(`${dayBtn(b2)}.click(); return 1;`);
+    await sleep(150);
+    const label = await evaluate("return document.querySelector('[data-add-leave]').textContent.trim();");
+    const before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-add-leave]').click(); return 1;");
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 5000);
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 10000);
+    const post = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+    const offs = (post[0]?.body?.ops ?? []).filter((o) => o.op === "time_off_set");
+    check("Add leave 一次几天：Add shift 里点 Add leave ⇒ 也有 Days 一排；选两天 ⇒ Add 2 days off；Save 发 2 个 time_off_set",
+      on0 === a && label === "Add 2 days off" && post.length === 1 && offs.length === 2 && offs.map((o) => o.date).sort().join(",") === [a, b2].join(","),
+      JSON.stringify({ row, on0, label, offs, n: post.length }));
+  });
+  // ── A 组 2 / 3 / 4 / 5 / 11（照旧 Add shift 弹窗；Annie「以前的所有功能都必须保留」）──
+  const dlgStart = "document.querySelector('[role=dialog] input[aria-label=\"Start\"]')";
+  const dlgEnd = "document.querySelector('[role=dialog] input[aria-label=\"End\"]')";
+  const closeDlg = () => evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+  await maybe("A3 / A4 / A5：班次是彩色按钮（不是下拉）；时间是自制的 TimePicker（不是浏览器的 type=time）；Open 没默认时间 ⇒ 用当天 Working hours 2:00 AM – 9:30 PM；点 Mid ⇒ 8:00 AM – 4:30 PM", async () => {
+    await ctl({ noDefaultOpen: true });
+    await openOverview();
+    const row = await emptyRow(1);
+    if (!row) return check("A3/A4/A5：找到一个空格", false, "no empty row");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-types]')", 5000);
+    const m0 = await evaluate(`const d = document.querySelector('[data-ov-types]').closest('[role=dialog]') || document; const bs = [...document.querySelectorAll('[data-ov-types] [role=radio]')]; return { types: bs.map((b) => b.textContent.trim()), on: bs.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent.trim()), select: !!d.querySelector('select'), nativeTime: !!document.querySelector('input[type=time]'), startType: ${dlgStart}?.type, start: ${dlgStart}?.value, end: ${dlgEnd}?.value };`);
+    await evaluate("document.querySelector('[data-ov-type=\"mid\"]').click(); return 1;");
+    await sleep(150);
+    const m1 = await evaluate(`return { start: ${dlgStart}?.value, end: ${dlgEnd}?.value, on: document.querySelector('[data-ov-type=\"mid\"]').getAttribute('aria-checked') };`);
+    await closeDlg();
+    await ctl({ noDefaultOpen: false });
+    check("A3 / A4 / A5：班次是彩色按钮（不是下拉）；时间是自制的 TimePicker（不是浏览器的 type=time）；Open 没默认时间 ⇒ 用当天 Working hours 2:00 AM – 9:30 PM；点 Mid ⇒ 8:00 AM – 4:30 PM",
+      m0.types.join(",") === "Open,Mid,Close" && m0.on.join(",") === "Open" && !m0.select && !m0.nativeTime && m0.startType === "text" && m0.start === "2:00 AM" && m0.end === "9:30 PM" && m1.on === "true" && m1.start === "8:00 AM" && m1.end === "4:30 PM",
+      JSON.stringify({ m0, m1 }));
+  });
+  await maybe("A11：结束不晚于开始 ⇒ 只出黄字 End isn't after start，照样能加（后端当跨夜班）", async () => {
+    await openOverview();
+    const row = await emptyRow(1);
+    if (!row) return check("A11：找到一个空格", false, "no empty row");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-types]')", 5000);
+    await evaluate("document.querySelector('[data-ov-type=\"close\"]').click(); return 1;");
+    await evaluate(`await $setValue(${dlgEnd}, '1:00 AM'); return 1;`);
+    await sleep(200);
+    const warn = await evaluate("return document.querySelector('[data-ov-time-warn]')?.textContent.trim() ?? null;");
+    await evaluate("document.querySelector('[data-ov-apply-shift]').click(); return 1;");
+    const closed = await waitFor("!document.querySelector('[data-ov-types]')", 3000);
+    const err = await evaluate("return document.querySelector('[role=dialog] [role=alert]')?.textContent ?? null;");
+    const added = await waitFor(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"] [data-ov-shift]')`, 5000);
+    check("A11：结束不晚于开始 ⇒ 只出黄字 End isn't after start，照样能加（后端当跨夜班）", warn === "End isn't after start" && closed && !err && added, JSON.stringify({ warn, closed, err, added }));
+  });
+  await maybe("A2：有班的人加班 ⇒ 上面一排 Recent（这一周他的班），点一下填上班次和时间", async () => {
+    await openOverview();
+    const row = await evaluate(`for (const W of document.querySelectorAll('[data-ov-week]')) { const by = {}; const has = {}; for (const c of W.querySelectorAll('[data-ov-cell]')) { const [e, d] = c.dataset.ovCell.split('|'); if (e === 'null') continue; if (c.querySelector('[data-ov-shift]')) has[e] = 1; else if (!c.querySelector('[data-ov-leave]')) (by[e] = by[e] || []).push(d); } for (const [e, ds] of Object.entries(by)) if (has[e]) return { emp: e, date: ds[0] }; } return null;`);
+    if (!row) return check("A2：找到一个这周有班、也有空格的人", false, "none");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.date}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-types]')", 5000);
+    const r0 = await evaluate("const b = [...document.querySelectorAll('[data-ov-recents] [data-recent-shift]')]; return b.map((x) => x.textContent.trim());");
+    let after = null;
+    if (r0.length) {
+      await evaluate("document.querySelector('[data-ov-recents] [data-recent-shift]').click(); return 1;");
+      await sleep(150);
+      after = await evaluate(`const on = document.querySelector('[data-ov-types] [aria-checked=true]')?.textContent.trim(); return on + ' · ' + ${dlgStart}.value + ' – ' + ${dlgEnd}.value;`);
+    }
+    await closeDlg();
+    check("A2：有班的人加班 ⇒ 上面一排 Recent（这一周他的班），点一下填上班次和时间", r0.length >= 1 && after === r0[0], JSON.stringify({ row, r0, after }));
+  });
+  // ── A 组 10 / 14（照旧 week-grid.tsx：删班先灰着可以 Undo；卡片标 moved / time / new / note，原位置留虚线影子）──
+  await maybe("A10：点卡片上的 × ⇒ 先灰着划线（不马上没了），红字 1 change；点 Undo ⇒ 回来，没有改动", async () => {
+    await openOverview();
+    const key = await evaluate("const c = [...document.querySelectorAll('[data-ov-week] [data-ov-cell] [data-ov-shift]')].find((x) => !x.querySelector('[data-ov-mark]')); return c?.dataset.ovShift ?? null;");
+    if (!key) return check("A10：找到一张没改过的班", false, "none");
+    await evaluate(`document.querySelector('[data-ov-remove="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-removed="${key}"]')`, 5000);
+    const m0 = await evaluate(`return { removed: !!document.querySelector('[data-ov-removed="${key}"]'), card: !!document.querySelector('[data-ov-shift="${key}"]'), strike: getComputedStyle(document.querySelector('[data-ov-removed="${key}"] b')).textDecorationLine, unsaved: document.querySelector('${SEL.unsaved}')?.textContent.trim() };`);
+    await evaluate(`document.querySelector('[data-ov-undo="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"]')`, 5000);
+    const m1 = await evaluate(`return { removed: !!document.querySelector('[data-ov-removed="${key}"]'), card: !!document.querySelector('[data-ov-shift="${key}"]'), unsaved: !!document.querySelector('${SEL.unsaved}') };`);
+    check("A10：点卡片上的 × ⇒ 先灰着划线（不马上没了），红字 1 change；点 Undo ⇒ 回来，没有改动", m0.removed && !m0.card && m0.strike.includes("line-through") && m0.unsaved === "Not saved yet: 1 change (1 shift removed)" && !m1.removed && m1.card && !m1.unsaved, JSON.stringify({ key, m0, m1 }));
+  });
+  await maybe("A14：拖到 Unassigned ⇒ 卡片标 moved、原来那格留虚线影子；拖回去 ⇒ 标记和影子都没了", async () => {
+    const pick = await evaluate("for (const c of document.querySelectorAll('[data-ov-week] [data-ov-cell]')) { const [e, d] = c.dataset.ovCell.split('|'); if (e === 'null') continue; const sh = c.querySelector('[data-ov-shift]'); if (sh && !sh.querySelector('[data-ov-mark]') && document.querySelector('[data-ov-cell=\"null|' + d + '\"]')) return { key: sh.dataset.ovShift, emp: e, date: d }; } return null;");
+    if (!pick) return check("A14：找到一张能拖的班", false, "none");
+    await drag(`[data-ov-shift="${pick.key}"]`, `[data-ov-cell="null|${pick.date}"]`);
+    await waitFor(`document.querySelector('[data-ov-cell="null|${pick.date}"] [data-ov-shift="${pick.key}"]')`, 5000);
+    const m0 = await evaluate(`return { mark: document.querySelector('[data-ov-shift="${pick.key}"] [data-ov-mark]')?.textContent.trim(), ghost: !!document.querySelector('[data-ov-cell="${pick.emp}|${pick.date}"] [data-ov-ghost="${pick.key}"]') };`);
+    await drag(`[data-ov-shift="${pick.key}"]`, `[data-ov-cell="${pick.emp}|${pick.date}"]`);
+    await waitFor(`document.querySelector('[data-ov-cell="${pick.emp}|${pick.date}"] [data-ov-shift="${pick.key}"]')`, 5000);
+    const m1 = await evaluate(`return { mark: !!document.querySelector('[data-ov-shift="${pick.key}"] [data-ov-mark]'), ghost: !!document.querySelector('[data-ov-ghost]') };`);
+    check("A14：拖到 Unassigned ⇒ 卡片标 moved、原来那格留虚线影子；拖回去 ⇒ 标记和影子都没了", m0.mark === "moved" && m0.ghost && !m1.mark && !m1.ghost, JSON.stringify({ pick, m0, m1 }));
+  });
+  await maybe("A14：新加的班标 new", async () => {
+    const row = await emptyRow(1);
+    if (!row) return check("A14 new：找到一个空格", false, "none");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-apply-shift]')", 5000);
+    await evaluate("document.querySelector('[data-ov-apply-shift]').click(); return 1;");
+    await waitFor(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"] [data-ov-shift] [data-ov-mark]')`, 5000);
+    const mark = await evaluate(`return document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"] [data-ov-shift] [data-ov-mark]')?.textContent.trim();`);
+    check("A14：新加的班标 new", mark === "new", String(mark));
+  });
+  // ── A 组 9（照旧 time-edit-popup.tsx）：点卡片上的时间 ⇒ 贴着卡片的小窗；改过点外面问 Done / Discard ──
+  await maybe("A9：点卡片上的时间 ⇒ 改时间小窗；改了点外面 ⇒ Unsaved changes + Done / Discard；Done ⇒ 卡片换成新时间、标 time，不调接口", async () => {
+    await openOverview();
+    const key = await evaluate("const c = [...document.querySelectorAll('[data-ov-week] [data-ov-cell] [data-ov-shift]')].find((x) => !x.querySelector('[data-ov-mark]')); return c?.dataset.ovShift ?? null;");
+    if (!key) return check("A9：找到一张没改过的班", false, "none");
+    const before = (await mockLog()).length;
+    await evaluate(`document.querySelector('[data-ov-shift="${key}"] [data-ov-time]').click(); return 1;`);
+    const opened = await waitFor("document.querySelector('[data-time-popup]')", 5000);
+    const shiftDlg = await evaluate("return !!document.querySelector('[data-ov-types]');");
+    await evaluate("await $setValue(document.querySelector('[data-time-popup] input[aria-label=\"Start time\"]'), '6:30 AM'); return 1;");
+    await sleep(150);
+    await evaluate("document.querySelector('[data-time-popup-backdrop]').click(); return 1;");
+    const asked = await waitFor("document.querySelector('[data-time-popup-unsaved]')", 3000);
+    const btns = await evaluate("return [document.querySelector('[data-time-popup-done]')?.textContent.trim(), document.querySelector('[data-time-popup-cancel]')?.textContent.trim()];");
+    await evaluate("document.querySelector('[data-time-popup-done]').click(); return 1;");
+    await waitFor("!document.querySelector('[data-time-popup]')", 3000);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')`, 5000);
+    const m = await evaluate(`return { time: document.querySelector('[data-ov-shift="${key}"] [data-ov-time]').textContent, mark: document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')?.textContent.trim() };`);
+    const w = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+    check("A9：点卡片上的时间 ⇒ 改时间小窗；改了点外面 ⇒ Unsaved changes + Done / Discard；Done ⇒ 卡片换成新时间、标 time，不调接口",
+      opened && !shiftDlg && asked && btns[0] === "Done" && btns[1] === "Discard" && m.time.startsWith("6:30") && m.mark?.includes("time") && w.length === 0,
+      JSON.stringify({ key, opened, shiftDlg, asked, btns, m, writes: w.length }));
+    // 收拾：丢掉这次没存的改动，后面的检查从干净的草稿开始。
+    await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
+    await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
+  });
+  // ── A 组 8（照旧 week-grid.tsx:1068-1193）：卡片上直接改备注 ──
+  await maybe("A8：没备注的卡有「+ note」；点了出输入框，打字按 Enter ⇒ 卡片写上备注、标 note，不调接口；点备注再清空 Done ⇒ 备注没了", async () => {
+    await openOverview();
+    const key = await evaluate("const c = [...document.querySelectorAll('[data-ov-week] [data-ov-cell] [data-ov-shift]')].find((x) => x.querySelector('[data-ov-add-note]') && !x.querySelector('[data-ov-mark]')); return c?.dataset.ovShift ?? null;");
+    if (!key) return check("A8：找到一张没备注的班", false, "none");
+    const before = (await mockLog()).length;
+    await evaluate(`document.querySelector('[data-ov-add-note="${key}"]').click(); return 1;`);
+    const opened = await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input')`, 3000);
+    const dlg = await evaluate("return !!document.querySelector('[data-ov-types]');");
+    await evaluate(`const i = document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input'); await $setValue(i, 'ZZ Test note on card'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-note="${key}"]')`, 3000);
+    const m0 = await evaluate(`return { note: document.querySelector('[data-ov-note="${key}"]')?.textContent, mark: document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')?.textContent.trim() };`);
+    await evaluate(`document.querySelector('[data-ov-note="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input')`, 3000);
+    await evaluate(`await $setValue(document.querySelector('[data-ov-shift="${key}"] [data-ov-note-editor] input'), ''); document.querySelector('[data-ov-shift="${key}"] [data-ov-note-done]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-add-note="${key}"]')`, 3000);
+    const m1 = await evaluate(`return { note: !!document.querySelector('[data-ov-note="${key}"]'), mark: document.querySelector('[data-ov-shift="${key}"] [data-ov-mark]')?.textContent.trim() ?? null };`);
+    const w = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+    check("A8：没备注的卡有「+ note」；点了出输入框，打字按 Enter ⇒ 卡片写上备注、标 note，不调接口；点备注再清空 Done ⇒ 备注没了",
+      opened && !dlg && m0.note === "ZZ Test note on card" && m0.mark === "note" && !m1.note && m1.mark === null && w.length === 0,
+      JSON.stringify({ key, opened, dlg, m0, m1, writes: w.length }));
+    await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
+    await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
   });
   await maybe("409 rule_violation：出「Can’t save: rule problems」框，列后端原话，只有 Back to edit；没存", async () => {
     const pick = await pickRestBreak();
@@ -403,7 +638,7 @@ async function run() {
     const ops = (body?.ops || []).map((o) => o.op + (o.date ? "@" + o.date : ""));
     check("没建的周：第一次改班先 GET weeks/{w} 建周（复制上一周的班、不带人），改动叠在上面；Save 一次存成",
       before0 === 0 && r === "ok" && builtLog.length === 1 && builtLog[0].path === "/api/schedule/weeks/2026-12-13" &&
-        after.unassigned > 0 && after.moved === 1 && after.unsaved === "Not saved yet · 2 changes" &&
+        after.unassigned > 0 && after.moved === 1 && after.unsaved === "Not saved yet: 2 changes (1 shift added · 1 shift removed)" &&
         post.length === 1 && typeof wk?.base_version === "string" && ops.includes("create@2026-12-13") && ops.includes("delete") && ops.length === 2 && saved,
       JSON.stringify({ before0, r, builtLog: builtLog.length, after, ops, wk, saved }));
   });
@@ -499,17 +734,28 @@ async function run() {
       if (/^Create draft/.test(label)) break;
       await sleep(300);
     }
-    await waitFor(`!(${dlgSel}) || /Nothing was created/.test(${dlgSel}?.textContent || '')`, 20000);
+    // B 组 31：Create draft 只放进页面草稿（先选后存），没调存的接口；绿字横幅 + Not saved yet；按 Save 才一次 range/changes（带 token）。
+    await waitFor(`!(${dlgSel})`, 20000);
+    const put = (await mockLog()).slice(before);
+    const banner = await evaluate("return document.querySelector('[data-ov-banner]')?.textContent.trim() ?? '';");
+    const unsaved = await evaluate(`return !!document.querySelector('${SEL.unsaved}');`);
+    const savesBefore = put.filter((l) => l.path === "/api/schedule/range/changes").length;
+    const b2 = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}')?.click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 15000);
     const log = (await mockLog()).slice(before);
     const bad = log.filter((l) => /\/slots(\/|$)|\/api\/schedule\/time-off/.test(l.path));
-    const saves = log.filter((l) => l.path === "/api/schedule/range/changes");
+    const saves = (await mockLog()).slice(b2).filter((l) => l.path === "/api/schedule/range/changes");
     const locks = log.filter((l) => /\/edit-lock$/.test(l.path) && l.method === "POST").map((l) => l.path.split("/")[4]);
     const tokOk = saves.every((s) => (s.body?.weeks ?? []).every((w) => typeof w.lock_token === "string" && locks.includes(w.week_start)));
-    const err = await evaluate(`const t = ${dlgSel}?.textContent ?? ''; const i = t.indexOf('Nothing was created'); return i < 0 ? null : t.slice(Math.max(0, i - 400), i);`);
-    check("Auto-fill：先占每一周的锁、经 range/changes 存（带 lock token）；不调 slots/bulk、不调 PUT time-off",
-      // 照上一周抄可能碰上 mock 的休息规则（409 rule_violation）：那也是经 range/changes 存、框里写后端原话 + 逐条列出，算对。
-      bad.length === 0 && saves.length === 1 && tokOk && (!err || /This change breaks a schedule rule, so it wasn't saved\.\n• /.test(err)),
-      JSON.stringify({ bad: bad.map((l) => l.path), saves: saves.map((s) => ({ weeks: s.body?.weeks, ops: s.body?.ops?.length })), locks, err }));
+    const err = await evaluate("return document.querySelector('[data-ov-save-error]')?.textContent ?? null;");
+    check("Auto-fill：先放进页面草稿、不存（横幅「Put N shifts on the schedule. Click Save to keep them.」）；按 Save 才经 range/changes 存（带 lock token）；不调 slots/bulk、不调 PUT time-off",
+      // 照上一周抄可能碰上 mock 的休息规则（409 rule_violation）：那也是经 range/changes 存、红字写后端原话，算对。
+      savesBefore === 0 && unsaved && /^Put \d+ shifts? on the schedule\. Click Save to keep them\./.test(banner) &&
+        bad.length === 0 && saves.length === 1 && tokOk && (!err || /schedule rule/.test(err)),
+      JSON.stringify({ savesBefore, unsaved, banner, bad: bad.map((l) => l.path), saves: saves.map((s) => ({ weeks: s.body?.weeks, ops: s.body?.ops?.length })), locks, err }));
+    await evaluate("document.querySelector('[data-ov-discard]')?.click(); [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Back to edit')?.click(); return 1;");
+    await sleep(300);
   });
   check("源码里没有直接改班 / 改假的调用（/slots、/api/schedule/time-off；后端要所有这些接口都带编辑锁）", (() => {
     const fs = require("fs"), path = require("path");
@@ -598,6 +844,13 @@ async function run() {
     const m = await evaluate(`return { edit: document.querySelectorAll('${SEL.editKey}').length, save: !!document.querySelector('${SEL.save}'), leave: !!document.querySelector('${SEL.leaveReqs}'), change: !!document.querySelector('${SEL.changeReqs}'), cells: document.querySelectorAll('${SEL.cell}').length, viewOnly: document.querySelector('[data-ov-view-only]')?.textContent ?? '' };`);
     check("can_edit=false：没有任何编辑键、没有 Save、只有 Leave requests 能点、没有 Shift change requests 栏", m.edit === 0 && !m.save && m.leave && !m.change && m.cells === 0 && /View only/.test(m.viewOnly), JSON.stringify(m));
   });
+  await maybe("can_edit=false：Day timeline 照样有，但没有 Working hours 一行、红点、Nobody 行、Gaps 一句（同旧页 showGaps）", async () => {
+    const m = await evaluate(`const c = document.querySelector('[data-ov-day-timeline]'); if (!c) return null;
+      return { rows: c.querySelectorAll('[data-day-tab]').length, hours: !!c.querySelector('[data-working-hours]'), dots: c.querySelectorAll('[data-has-gap]').length,
+        nobody: c.querySelectorAll('[data-nobody-row]').length, gaps: !!c.querySelector('[data-gaps-line]') };`);
+    check("can_edit=false：Day timeline 照样有，但没有 Working hours 一行、红点、Nobody 行、Gaps 一句（同旧页 showGaps）",
+      !!m && m.rows === 7 && !m.hours && m.dots === 0 && m.nobody === 0 && !m.gaps, JSON.stringify(m));
+  });
 
   // ── Settings › Rules 弹窗：浅色底板上的字看得清（Annie 2026-11-27「检查所有浅色底板，这个是staff schedule的rules」）──
   // 以前弹窗是浅色 bg-paper、里面的 RulesView 是深色外框的白字 ⇒ 规则名、说明、Edit / Delete、标题都几乎看不见。
@@ -672,8 +925,14 @@ async function run() {
     check("过去的问题不提醒 · 卡片 ! 和橙框：过去那对的两张没有；跨天那对（昨天 + 今天）和以后那张有", !bad.includes(String(past[0].id)) && !bad.includes(String(past[1].id)) && bad.includes(String(yest.id)) && bad.includes(String(tod.id)) && bad.includes(String(fut.id)), JSON.stringify({ bad, past: past.map((s) => s.id), yest: yest.id, tod: tod.id, fut: fut.id }));
     const gapsText = await evaluate(`return document.querySelector('[data-ov-gaps]')?.textContent ?? '';`);
     check("过去的问题不提醒 · Gaps：只多以后那个（+1），11/20 那个不出", (await countOf("[data-ov-gaps]")) === gaps0 + 1 && !/11\/20/.test(gapsText) && /11\/27/.test(gapsText), `${gaps0} → ${await countOf("[data-ov-gaps]")} · ${gapsText}`);
+    // 默认从本周开始（2026-12-03），上周不在眼前 ⇒ 点 ‹ 翻到上周再看，看完翻回来。
+    await evaluate(`document.querySelector('button[aria-label="Earlier"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-week="2026-11-15"]')`, 10000);
+    await sleep(300);
     const pastWeekGaps = await evaluate(`return document.querySelector('[data-ov-week="2026-11-15"]')?.textContent.includes('3:00') ?? null;`);
-    check("过去的问题不提醒 · 过去那周的 Gaps 行没有 11/20 那个", pastWeekGaps === false, String(pastWeekGaps));
+    check("过去的问题不提醒 · 过去那周的 Gaps 行没有 11/20 那个（点 ‹ 翻到上周看）", pastWeekGaps === false, String(pastWeekGaps));
+    await evaluate(`document.querySelector('button[aria-label="Later"]').click(); return 1;`);
+    await waitFor(`!document.querySelector('[data-ov-week="2026-11-15"]')`, 10000);
     await ctl({ extraViolations: [], extraGaps: [] });
   });
 
@@ -738,29 +997,28 @@ async function run() {
       JSON.stringify(m),
     );
   });
-  await maybe("G398 绿字原文 + 颜色 + Show week 4 ›（第 4 周不在默认 4 周里）", async () => {
+  await maybe("G398 绿字原文 + 颜色；第 4 周就在默认 4 周里 ⇒ 不出 Show week 4 ›", async () => {
     const m = await evaluate(`const e = ${rollLine("ok")}; const wrap = e?.closest('[data-phone-oneline]'); return { t: e?.textContent.trim(), c: wrap ? getComputedStyle(wrap).color : null, show: !!document.querySelector('[data-ov-roll-show4]') };`);
     check(
-      "G398 绿字原文 + 颜色 + Show week 4 ›（第 4 周不在默认 4 周里）",
-      m.t === "Auto-filled 1 empty week as a draft: Dec 13 – Dec 19 (week 4). Check it, then it goes out for confirmation on Wednesday Dec 9. Show week 4 ›" && m.c === "rgb(74, 222, 128)" && m.show,
+      "G398 绿字原文 + 颜色；第 4 周就在默认 4 周里 ⇒ 不出 Show week 4 ›",
+      m.t === "Auto-filled 1 empty week as a draft: Dec 13 – Dec 19 (week 4). Check it, then it goes out for confirmation on Wednesday Dec 9." && m.c === "rgb(74, 222, 128)" && !m.show,
       JSON.stringify(m),
     );
   });
-  await maybe("G398 每周标签：Week 1 · This week / Published · staff see: Final；Week 2 · Next week / Draft · staff see: Waiting for confirmation + 「Goes out for confirmation Wed Nov 25, 9:00 AM.」；上一周没标签", async () => {
+  await maybe("G398 每周标签：Week 1 · This week / Published · staff see: Final；Week 2 · Next week / Draft · staff see: Waiting for confirmation + 「Goes out for confirmation Wed Nov 25, 9:00 AM.」；默认 4 张卡 = 第 1–4 周，没有上一周", async () => {
     const m = await evaluate(`const out = {}; for (const w of document.querySelectorAll('[data-ov-week]')) out[w.dataset.ovWeek] = { tag: w.querySelector('[data-ov-roll-tag]')?.textContent.trim() ?? null, st: w.querySelector('[data-ov-status]')?.textContent.trim(), note: w.querySelector('[data-ov-week-note]')?.textContent.trim() ?? null }; return out;`);
     const ok =
-      m["2026-11-15"]?.tag === null && m["2026-11-15"]?.st === "Published" &&
+      !m["2026-11-15"] && m["2026-12-13"]?.tag === "Week 4" &&
       m["2026-11-22"]?.tag === "Week 1 · This week" && m["2026-11-22"]?.st === "Published · staff see: Final" && m["2026-11-22"]?.note === null &&
       m["2026-11-29"]?.tag === "Week 2 · Next week" && m["2026-11-29"]?.st === "Draft · staff see: Waiting for confirmation" && m["2026-11-29"]?.note === "Goes out for confirmation Wed Nov 25, 9:00 AM." &&
       m["2026-12-06"]?.tag === "Week 3" && m["2026-12-06"]?.st === "Draft · staff see: Plan" && m["2026-12-06"]?.note === null;
-    check("G398 每周标签：Week 1 · This week / Published · staff see: Final；Week 2 · Next week / Draft · staff see: Waiting for confirmation + 「Goes out for confirmation Wed Nov 25, 9:00 AM.」；上一周没标签", ok, JSON.stringify(m));
+    check("G398 每周标签：Week 1 · This week / Published · staff see: Final；Week 2 · Next week / Draft · staff see: Waiting for confirmation + 「Goes out for confirmation Wed Nov 25, 9:00 AM.」；默认 4 张卡 = 第 1–4 周，没有上一周", ok, JSON.stringify(m));
   });
-  await maybe("G398 点 Show week 4 › 往后挪一周：看到 Week 4 · Draft · staff see: Plan，班已排上人", async () => {
-    await evaluate(`document.querySelector('[data-ov-roll-show4]').click(); return 1;`);
+  await maybe("G398 第 4 周默认就在眼前（不用点 Show week 4 ›）：Week 4 · Draft · staff see: Plan，班已排上人", async () => {
     await waitFor(`document.querySelector('[data-ov-week="${W4}"]')`, 10000);
     await sleep(300);
     const m = await evaluate(`const w = document.querySelector('[data-ov-week="${W4}"]'); return { tag: w?.querySelector('[data-ov-roll-tag]')?.textContent.trim(), st: w?.querySelector('[data-ov-status]')?.textContent.trim(), people: w ? [...w.querySelectorAll('[data-ov-cell^="null|"] [data-ov-shift]')].length : -1, shifts: w ? w.querySelectorAll('[data-ov-shift]').length : -1 };`);
-    check("G398 点 Show week 4 › 往后挪一周：看到 Week 4 · Draft · staff see: Plan，班已排上人", m.tag === "Week 4" && m.st === "Draft · staff see: Plan" && m.shifts > 0 && m.people === 0, JSON.stringify(m));
+    check("G398 第 4 周默认就在眼前（不用点 Show week 4 ›）：Week 4 · Draft · staff see: Plan，班已排上人", m.tag === "Week 4" && m.st === "Draft · staff see: Plan" && m.shifts > 0 && m.people === 0, JSON.stringify(m));
   });
   await maybe("G398 再打开：第 4 周已有人 ⇒ 不再排、不出字", async () => {
     rollFrom = (await mockLog()).length;
@@ -824,6 +1082,9 @@ async function run() {
     check("G398 只能批假的人（approver）打开：不排、不占锁、没有第 2 周那一行", log.length === 0 && note === 0, JSON.stringify({ log: log.map((l) => l.path), note }));
   });
 
+  await bGroupChecks();
+  await responsesCardChecks();
+
   // ── 手机 390 ──（带 roll=1：绿字那一行也不能撑宽页面）
   await ctl({ reset: true, viewer: "editor", canPublish: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -836,6 +1097,207 @@ async function run() {
     check("手机 390：没有横向滚动条、How to use 在最底", m.sw <= m.cw && m.how && m.howBottom >= m.maxBottom - 1, JSON.stringify(m));
   });
   await cdp("Emulation.clearDeviceMetricsOverride");
+}
+
+// ── 56 Responses 卡（旧 Staff Schedule 搬来，Annie 2026-12-03「以前的所有功能都必须保留」；05 派 b2）──
+// 做法全照旧卡：草稿周的请求 Approve / Decline 点了就存（05 定不改）；发布后的换班先暂存按 Save（旧页 sch 套在测）。
+async function responsesCardChecks() {
+  const SEED_MOVE = [{ week_start: "2026-11-29", id: 85, kind: "move", status: "pending", from: { employee_id: 4, name: "ZZ Test Jing" }, my_slot: { id: 99901, date: "2026-12-04", shift_type: "close", start_time: "13:00", end_time: "21:30" }, their_slot: null, peer: null, date: "2026-12-05", shift_type: "close", peer_timed_out: false, created_at: "2026-11-24T18:00:00+00:00", decided_at: null }];
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [],
+    people: { "2026-11-29": [{ employee_id: 4, answer: "wants_changes" }, { employee_id: 2, answer: "no_answer" }] }, seedChange: SEED_MOVE });
+  if (!(await openOverview())) return;
+  await maybe("56 Responses 卡：发过确认的周（11/22 已发布）和有回应的周（11/29）各一张浅色卡，每人 Answer、What they asked；没发过、没人回的周不出", async () => {
+    await waitFor("document.querySelector('[data-responses] [data-approve]')", 8000);
+    const m = await evaluate(`const cards = [...document.querySelectorAll('[data-responses]')]; const c = cards.find((x) => x.querySelector('h2')?.textContent.includes('11/29'));
+      const row = (id) => c?.querySelector('[data-response="' + id + '"]')?.textContent.replace(/\\s+/g, ' ').trim();
+      return { n: cards.length, weeks: cards.map((x) => x.querySelector('h2')?.textContent.trim()), title: c?.querySelector('h2')?.textContent.trim(), jing: row(4), lizzie: row(2),
+        bg: c ? getComputedStyle(c).backgroundColor : null, ref: getComputedStyle(document.querySelector('[data-how-to-use]')).backgroundColor,
+        approve: !!c?.querySelector('[data-approve="85"]') };`);
+    check("56 Responses 卡：发过确认的周（11/22 已发布）和有回应的周（11/29）各一张浅色卡，每人 Answer、What they asked；没发过、没人回的周不出",
+      m.n === 2 && m.weeks.join("|") === "Responses · week of 11/22|Responses · week of 11/29" && m.title === "Responses · week of 11/29" && /Wants changes/.test(m.jing ?? "") && /Waiting for you|agreed/.test(m.jing ?? "") && /No answer yet/.test(m.lizzie ?? "") && m.bg === m.ref && m.approve,
+      JSON.stringify(m));
+  });
+  await maybe("56 草稿周请求：Approve 点了就存（POST approve 一次），整段重读后这条不在了", async () => {
+    const before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-responses] [data-approve=\"85\"]')?.click(); return 1;");
+    await waitFor("!document.querySelector('[data-approve=\"85\"]')", 8000);
+    const posts = (await mockLog()).slice(before).filter((x) => x.method === "POST" && /confirmation-requests\/85\/approve$/.test(x.path));
+    const bar = await evaluate("return document.querySelector('[data-ov-change-requests]')?.textContent ?? '';");
+    check("56 草稿周请求：Approve 点了就存（POST approve 一次），整段重读后这条不在了", posts.length === 1 && /Shift change requests · 1/.test(bar), JSON.stringify({ posts: posts.length, bar }));
+  });
+  await maybe("56 有没存的排班改动时点 Approve：拦下、红框说先存，不调接口", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [],
+      people: { "2026-11-29": [{ employee_id: 4, answer: "wants_changes" }] }, seedChange: SEED_MOVE });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await waitFor("document.querySelector('[data-responses] [data-approve=\"85\"]')", 8000);
+    const mv = await pickDraftMove();
+    if (!mv) throw new Error("no draft-week shift to move");
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    if (!(await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000))) throw new Error("draft change did not show");
+    const before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-responses] [data-approve=\"85\"]')?.click(); return 1;");
+    await sleep(600);
+    const posts = (await mockLog()).slice(before).filter((x) => /confirmation-requests/.test(x.path));
+    const err = await evaluate("return document.querySelector('[data-ov-edit-error]')?.textContent ?? '';");
+    check("56 有没存的排班改动时点 Approve：拦下、红框说先存，不调接口", posts.length === 0 && /Save or discard your schedule changes first/.test(err), JSON.stringify({ posts: posts.length, err }));
+  });
+}
+
+// ── B 组（Annie 2026-12-03「以前的所有功能都必须保留」；05 派 61）：旧 /schedule 搬漏的发布框 / 保存 / 名单 / 列头例外 ──
+async function bGroupChecks() {
+  const cancel = "[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;";
+
+  // 21 自己那一行在最上面、高亮
+  await ctl({ reset: true, viewer: "editor", canPublish: true, meName: "ZZ Test Lizzie" });
+  if (!(await openOverview())) return;
+  await maybe("B 21 自己那一行（按名字对上）在每周最上面、高亮", async () => {
+    const m = await evaluate(`const w = document.querySelector('[data-ov-week="2026-11-29"]'); const top = (id) => w.querySelector('[data-ov-cell^="' + id + '|"]')?.getBoundingClientRect().top ?? 1e9; const me = w.querySelector('[data-me-row]'); return { me: me?.textContent.trim(), bg: me ? getComputedStyle(me).backgroundColor : null, first: [1, 3, 4, 5].every((id) => top(2) < top(id)), rows: document.querySelectorAll('[data-me-row]').length };`);
+    check("B 21 自己那一行（按名字对上）在每周最上面、高亮", m.me === "ZZ Test Lizzie" && m.first && m.bg === "rgb(232, 241, 251)" && m.rows === 4, JSON.stringify(m));
+  });
+
+  // 25 单独的 + Add employee
+  await maybe("B 25 工具条有单独的「+ Add employee」，点了开加人的框", async () => {
+    await evaluate("document.querySelector('[data-ov-add-employee]')?.click(); return 1;");
+    const ok = await waitFor("[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes('Add employee') && d.querySelector('input'))", 5000);
+    check("B 25 工具条有单独的「+ Add employee」，点了开加人的框", ok);
+    await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 1;");
+    await evaluate(cancel);
+    await sleep(300);
+  });
+
+  // 47 发布框：没处理完的请求
+  await maybe("B 47 第一次 Publish：发布框列出没处理完的请求（发布会关掉并告诉本人）", async () => {
+    await evaluate("document.querySelector('[data-ov-publish=\"2026-11-29\"]')?.click(); return 1;");
+    await waitFor("document.querySelector('[data-publish-open-requests]')", 8000);
+    const t = await evaluate("return document.querySelector('[data-publish-open-requests]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '';");
+    check("B 47 第一次 Publish：发布框列出没处理完的请求（发布会关掉并告诉本人）", t.startsWith("1 request is still open. Publishing closes it and tells each person:") && t.includes("ZZ Test Jing: ⇄") && t.includes("ZZ Test Anita"), t);
+    await evaluate(cancel);
+    await sleep(300);
+  });
+
+  // 48 Publish again：整周没变
+  await ctl({ unsent: false });
+  await maybe("B 48 Publish again 整周没变：「Nothing has changed since the last publish, so no one will be notified.」", async () => {
+    await evaluate("document.querySelector('[data-ov-publish=\"2026-11-22\"]')?.click(); return 1;");
+    const ok = await waitFor("document.querySelector('[data-publish-nothing-changed]')?.textContent.includes('Nothing has changed since the last publish, so no one will be notified.')", 8000);
+    const noOpen = await evaluate("return !document.querySelector('[data-publish-open-requests]');");
+    check("B 48 Publish again 整周没变：「Nothing has changed since the last publish, so no one will be notified.」", ok && noOpen);
+    await evaluate(cancel);
+    await sleep(300);
+  });
+  await ctl({ unsent: true });
+  await maybe("B 48 改过没发（has_unsent_changes = true）⇒ 不出那句", async () => {
+    await evaluate("document.querySelector('[data-ov-publish=\"2026-11-22\"]')?.click(); return 1;");
+    await waitFor("[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes('Publish again the week'))", 8000);
+    await sleep(800);
+    check("B 48 改过没发（has_unsent_changes = true）⇒ 不出那句", await evaluate("return !document.querySelector('[data-publish-nothing-changed]');"));
+    await evaluate(cancel);
+    await sleep(300);
+  });
+
+  // 36 / 38 / 39 / 37 保存栏（rules 清空：别让前面段落留下的规则先拦下这次保存）
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [], ruleViolationAtSave: false });
+  if (!(await openOverview())) return;
+  await evaluate("window.__scheduleIdleRemindS = 1; return 1;");
+  const mv = await pickDraftMove();
+  await maybe("B 38 没存满 10 分钟（检查里改成 1 秒）出提醒，不自动存", async () => {
+    const before = (await mockLog()).length;
+    await drag(`[data-ov-shift="${mv.key}"]`, `[data-ov-cell="null|${mv.date}"]`);
+    const ok = await waitFor("document.querySelector('[data-ov-idle-nudge]')", 6000);
+    const t = await evaluate("return document.querySelector('[data-ov-idle-nudge]')?.textContent ?? '';");
+    const w = await writes(before);
+    check("B 38 没存满 10 分钟（检查里改成 1 秒）出提醒，不自动存", ok && t === "You haven't saved for 10 minutes. Click Save to keep your changes; they are not saved automatically." && w.length === 0, JSON.stringify({ t, w: w.length }));
+  });
+  await ctl({ forceStale: true });
+  await maybe("B 39 409 stale：红字 + Reload (drop my changes) / Keep editing；Keep editing 改动还在", async () => {
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    const ok = await waitFor("document.querySelector('[data-ov-stale-reload]') && document.querySelector('[data-ov-stale-keep]')", 10000);
+    const t = await evaluate("return document.querySelector('[data-ov-save-error]')?.textContent ?? document.querySelector('[data-ov-saved]')?.textContent ?? document.querySelector('[data-ov-unsaved]')?.textContent ?? 'none';");
+    if (!ok) throw new Error(`no stale keys: ${t}`);
+    await evaluate("document.querySelector('[data-ov-stale-keep]').click(); return 1;");
+    await sleep(300);
+    const kept = await evaluate(`return !document.querySelector('[data-ov-save-error]') && !!document.querySelector('${SEL.unsaved}');`);
+    check("B 39 409 stale：红字 + Reload (drop my changes) / Keep editing；Keep editing 改动还在", ok && t.includes("Someone else changed this week.") && t.includes("Nothing was saved; your changes are still on the page.") && kept, JSON.stringify({ ok, t, kept }));
+  });
+  await maybe("B 39 Reload (drop my changes) = 丢掉改动、重读", async () => {
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-stale-reload]')", 10000);
+    await evaluate("document.querySelector('[data-ov-stale-reload]').click(); return 1;");
+    const ok = await waitFor(`!document.querySelector('${SEL.unsaved}') && !document.querySelector('[data-ov-save-error]')`, 8000);
+    check("B 39 Reload (drop my changes) = 丢掉改动、重读", ok);
+  });
+  await ctl({ forceStale: false });
+
+  // 27 / 28 列头单日例外
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [{ id: "m1", type: "max_per_shift_day", enabled: true, params: { max: 1, exceptions: [{ from: "2026-11-30", max: 2, shift_type: "close" }] } }] });
+  if (!(await openOverview())) return;
+  await maybe("B 28 例外的日子列头灰字「… max 2 today」", async () => {
+    const ok = await waitFor("document.querySelector('[data-day-exception=\"2026-11-30\"]')", 10000);
+    const t = await evaluate("return document.querySelector('[data-day-exception=\"2026-11-30\"]')?.textContent.trim() ?? '';");
+    check("B 28 例外的日子列头灰字「… max 2 today」", ok && /max 2 today$/.test(t), t);
+  });
+  await maybe("B 27 点列头日期开单日例外的框（同旧 day-rule-dialog）", async () => {
+    await evaluate("document.querySelector('[data-day-rule=\"2026-12-01\"]')?.click(); return 1;");
+    const ok = await waitFor("document.querySelector('[role=dialog]')?.textContent.includes('2')", 5000);
+    check("B 27 点列头日期开单日例外的框（同旧 day-rule-dialog）", ok && (await evaluate("return document.querySelectorAll('[data-day-rule]').length === 28;")));
+    await evaluate(cancel);
+  });
+
+  // 54 / 55 Send to confirm：每人「N changes」/「Sent to X 时间」+ Send to confirm / Send again；Looks good 的人发送框提醒会重置
+  const item = (date) => ({ date, before: "Open 6:00 AM – 2:00 PM", after: "Mid 10:00 AM – 6:00 PM" });
+  await ctl({
+    reset: true, viewer: "editor", canPublish: true, rules: [],
+    pending: { "2026-11-22": [
+      { employee_id: 2, name: "ZZ Test Lizzie", items: [item("2026-11-26"), item("2026-11-27")], sent_at: null, sent_by: null, has_login: true },
+      { employee_id: 3, name: "ZZ Test Nadia", items: [item("2026-11-27")], sent_at: "2026-11-24T18:05:00+00:00", sent_by: "ZZ Test", has_login: true },
+    ] },
+    people: { "2026-11-22": [{ employee_id: 3, answer: "accepted" }, { employee_id: 2, answer: "no_answer" }] },
+  });
+  if (!(await openOverview())) return;
+  await maybe("B 54 Send to confirm 每人一行：没发过「2 changes」+ Send to confirm；发过淡黄「Sent to X 时间」+ Send again", async () => {
+    await evaluate("document.querySelector('[data-ov-send=\"2026-11-22\"]')?.click(); return 1;");
+    await waitFor("document.querySelectorAll('[data-ov-send-row]').length === 2", 8000);
+    const m = await evaluate("const row = (id) => document.querySelector('[data-ov-send-row=\"' + id + '\"]'); const f = (id) => ({ text: row(id)?.textContent.replace(/\\s+/g, ' ').trim(), btn: row(id)?.querySelector('button')?.textContent.trim() }); return { l: f(2), n: f(3), tag: !!row(3)?.querySelector('[data-ov-sent-tag]') };");
+    check("B 54 Send to confirm 每人一行：没发过「2 changes」+ Send to confirm；发过淡黄「Sent to X 时间」+ Send again",
+      m.l.text.startsWith("ZZ Test Lizzie2 changes") && m.l.btn === "Send to confirm" && m.tag && /^ZZ Test NadiaSent to ZZ Test Nadia \d{1,2}:\d{2}\s[AP]M/.test(m.n.text) && m.n.btn === "Send again", JSON.stringify(m));
+  });
+  await maybe("B 55 发给回过 Looks good 的人：发送框提醒「… answered Looks good before. Sending this resets the answer …」", async () => {
+    await evaluate("document.querySelector('[data-ov-send-row=\"3\"] button')?.click(); return 1;");
+    const ok = await waitFor("document.querySelector('[data-answer-reset-note]')", 8000);
+    const t = await evaluate("return document.querySelector('[data-answer-reset-note]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '';");
+    check("B 55 发给回过 Looks good 的人：发送框提醒「… answered Looks good before. Sending this resets the answer …」", ok && t.startsWith("ZZ Test Nadia answered Looks good before. Sending this resets the answer to No answer"), t);
+    await evaluate(cancel);
+    await sleep(300);
+  });
+  await maybe("B 55 没回过 Looks good 的人：没有那句提醒", async () => {
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => /^(Close|Cancel)$/.test(b.textContent.trim()))?.click(); return 1;");
+    await sleep(300);
+    if (!(await evaluate("return !!document.querySelector('[data-ov-send-row=\"2\"]');"))) {
+      await evaluate("document.querySelector('[data-ov-send=\"2026-11-22\"]')?.click(); return 1;");
+      await waitFor("document.querySelector('[data-ov-send-row=\"2\"]')", 8000);
+    }
+    await evaluate("document.querySelector('[data-ov-send-row=\"2\"] button')?.click(); return 1;");
+    await waitFor("[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes('ZZ Test Lizzie'))", 8000);
+    await sleep(300);
+    check("B 55 没回过 Looks good 的人：没有那句提醒", await evaluate("return !document.querySelector('[data-answer-reset-note]');"));
+    await evaluate(cancel);
+  });
+
+  // 32 Auto-fill 能选排几周
+  await ctl({ reset: true, viewer: "editor", rules: [] });
+  if (!(await openOverview())) return;
+  await maybe("B 32 Auto-fill 有「Which weeks」：默认全部，点 This week 只排一周（标题跟着变）", async () => {
+    await evaluate("document.querySelector('[data-ov-autofill]').click(); return 1;");
+    await waitFor("document.querySelector('[data-period-weeks]')", 15000);
+    const m0 = await evaluate("const g = document.querySelector('[data-period-weeks]'); const pills = [...g.querySelectorAll('button')]; const h = g.closest('[role=dialog]')?.querySelector('h2')?.textContent; return { n: pills.length, labels: pills.map((b) => b.textContent.replace(/\\s+/g, ' ').trim()), h };");
+    await evaluate("[...document.querySelectorAll('[data-period-weeks] button')][0].click(); return 1;");
+    await sleep(300);
+    const h1 = await evaluate("return document.querySelector('[data-period-weeks]').closest('[role=dialog]')?.querySelector('h2')?.textContent;");
+    check("B 32 Auto-fill 有「Which weeks」：默认全部，点 This week 只排一周（标题跟着变）",
+      m0.n >= 2 && m0.labels[0].startsWith("This week · ") && m0.labels[1].startsWith("2 weeks · ") && h1 !== m0.h && h1 === `Auto-fill ${m0.labels[0].slice("This week · ".length)}`, JSON.stringify({ m0, h1 }));
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+    await sleep(300);
+  });
 }
 
 main().catch((e) => {

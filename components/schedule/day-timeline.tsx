@@ -22,6 +22,61 @@ import type {
 
 import { DAY_LABELS } from "./config";
 
+/**
+ * 颜色两套：dark = 旧 Staff Schedule 页（深色卡片，原样不动）；light = HR › Schedule 总览的白卡片
+ *（2026-12-03 把 Day timeline 搬进总览，「以前的所有功能都必须保留」），night: 是全深色主题下的样子。
+ */
+const TONES = {
+  dark: {
+    axisLabel: "text-white/55",
+    nowLabel: "bg-[#111a2a] text-amber-300",
+    hourLine: "bg-white/[.07]",
+    dotRing: "ring-[#111a2a]",
+    track: "bg-white/[.04]",
+    nowLine: "bg-amber-400",
+    tabOn: "border-sky-400/50 bg-sky-400/15 text-sky-300",
+    tabOff: "border-white/10 bg-white/[.03] text-white/55 hover:bg-white/[.06]",
+    empty: "text-white/40",
+    red: "text-red-300",
+    redBar: "bg-red-500/45 ring-1 ring-red-400/70",
+    name: "text-white/70",
+    bar: "bg-sky-400/40",
+    faint: "text-white/40",
+    strong: "text-white/70",
+    none: "text-white/35",
+    overlap: "text-sky-300",
+    muted: "text-white/45",
+    ok: "text-emerald-300",
+    redLink: "text-red-200 decoration-red-400/60",
+  },
+  light: {
+    axisLabel: "text-[#64748b] night:text-white/55",
+    nowLabel: "bg-paper text-[#b45309] night:bg-[#111a2a] night:text-amber-300",
+    hourLine: "bg-black/[.07] night:bg-white/[.07]",
+    dotRing: "ring-white night:ring-[#111a2a]",
+    track: "bg-black/[.04] night:bg-white/[.04]",
+    nowLine: "bg-amber-500 night:bg-amber-400",
+    tabOn:
+      "border-[#1a1a1a] bg-[#1a1a1a] text-white night:border-white/40 night:bg-white/15",
+    tabOff:
+      "border-black/15 bg-paper text-[#475569] hover:bg-[#f4f4f2] night:border-white/10 night:bg-white/[.03] night:text-white/55 night:hover:bg-white/[.06]",
+    empty: "text-[#64748b] night:text-white/40",
+    red: "text-[#b91c1c] night:text-red-300",
+    redBar:
+      "bg-red-500/35 ring-1 ring-red-500/70 night:bg-red-500/45 night:ring-red-400/70",
+    name: "text-[#334155] night:text-white/70",
+    bar: "bg-sky-500/45 night:bg-sky-400/40",
+    faint: "text-[#64748b] night:text-white/40",
+    strong: "text-[#334155] night:text-white/70",
+    none: "text-[#94a3b8] night:text-white/35",
+    overlap: "text-[#0369a1] night:text-sky-300",
+    muted: "text-[#64748b] night:text-white/45",
+    ok: "text-[#15803d] night:text-emerald-300",
+    redLink: "text-[#991b1b] decoration-red-400/60 night:text-red-200",
+  },
+} as const;
+type Tone = (typeof TONES)["dark"] | (typeof TONES)["light"];
+
 interface DayTimelineProps {
   weekStart: string;
   slots: ScheduleSlot[];
@@ -44,6 +99,8 @@ interface DayTimelineProps {
   shiftTypes?: ScheduleShiftType[];
   /** 洛杉矶的此刻（日期 + 第几分钟）：看的是今天时画一条「now」竖线。 */
   now?: { date: string; minute: number };
+  /** 卡片底色：dark = 旧 Staff Schedule 页（默认）；light = HR › Schedule 总览的白卡片。 */
+  tone?: "dark" | "light";
 }
 
 function percentOf(min: number, startMin: number, endMin: number): number {
@@ -93,7 +150,9 @@ function AxisRow({
   windowStart,
   windowEnd,
   nowMin,
+  t,
 }: {
+  t: Tone;
   stepHours: number;
   className: string;
   windowStart: number;
@@ -143,8 +202,10 @@ function AxisRow({
     return () => ro.disconnect();
   }, [ticksKey, windowStart, windowEnd, nowMin]);
 
-  const label =
-    "font-mono text-[10.5px] leading-4 whitespace-nowrap text-white/55";
+  const label = cn(
+    "font-mono text-[10.5px] leading-4 whitespace-nowrap",
+    t.axisLabel,
+  );
   return (
     <div
       ref={rowRef}
@@ -179,7 +240,10 @@ function AxisRow({
       {nowMin != null ? (
         <span
           data-now-label
-          className="absolute -translate-x-1/2 bg-[#111a2a] px-1 font-mono text-[10.5px] leading-4 font-bold whitespace-nowrap text-amber-300"
+          className={cn(
+            "absolute -translate-x-1/2 px-1 font-mono text-[10.5px] leading-4 font-bold whitespace-nowrap",
+            t.nowLabel,
+          )}
           style={{ left: `${percentOf(nowMin, windowStart, windowEnd)}%` }}
         >
           now {axisLabel(nowMin)}
@@ -190,7 +254,15 @@ function AxisRow({
 }
 
 /** 每一行底下每小时一条淡竖线，对着上面的刻度看。 */
-function HourLines({ startMin, endMin }: { startMin: number; endMin: number }) {
+function HourLines({
+  startMin,
+  endMin,
+  t,
+}: {
+  startMin: number;
+  endMin: number;
+  t: Tone;
+}) {
   const lines: number[] = [];
   for (let m = Math.ceil((startMin + 1) / 60) * 60; m < endMin; m += 60)
     lines.push(m);
@@ -201,7 +273,7 @@ function HourLines({ startMin, endMin }: { startMin: number; endMin: number }) {
           key={m}
           aria-hidden
           data-hour-line
-          className="absolute inset-y-0 w-px bg-white/[.07]"
+          className={cn("absolute inset-y-0 w-px", t.hourLine)}
           style={{ left: `${percentOf(m, startMin, endMin)}%` }}
         />
       ))}
@@ -231,7 +303,9 @@ export function DayTimeline({
   showGaps = true,
   shiftTypes = [],
   now,
+  tone = "dark",
 }: DayTimelineProps) {
+  const t: Tone = TONES[tone];
   const dates = DAY_LABELS.map((_, i) => shiftYmd(weekStart, i));
   const [internalDate, setInternalDate] = useState(defaultDate ?? dates[1]);
   const date = selectedDate ?? internalDate;
@@ -277,14 +351,19 @@ export function DayTimeline({
       ? now.minute
       : null;
   const track = (inner: React.ReactNode) => (
-    <div className="relative h-5 flex-1 rounded-[4px] bg-white/[.04]">
-      {axisOk ? <HourLines startMin={windowStart} endMin={windowEnd} /> : null}
+    <div className={cn("relative h-5 flex-1 rounded-[4px]", t.track)}>
+      {axisOk ? (
+        <HourLines startMin={windowStart} endMin={windowEnd} t={t} />
+      ) : null}
       {inner}
       {nowMin != null ? (
         <span
           aria-hidden
           data-now-line
-          className="absolute -inset-y-0.5 w-0.5 rounded-[1px] bg-amber-400"
+          className={cn(
+            "absolute -inset-y-0.5 w-0.5 rounded-[1px]",
+            t.nowLine,
+          )}
           style={{ left: `${percentOf(nowMin, windowStart, windowEnd)}%` }}
         />
       ) : null}
@@ -298,6 +377,7 @@ export function DayTimeline({
       windowStart={windowStart}
       windowEnd={windowEnd}
       nowMin={nowMin}
+      t={t}
     />
   );
 
@@ -322,14 +402,17 @@ export function DayTimeline({
               title={hasGap ? "This day has a gap in coverage" : undefined}
               className={cn(
                 "relative cursor-pointer rounded-[7px] border px-2.5 py-1 text-[12px] font-medium transition",
-                d === date
-                  ? "border-sky-400/50 bg-sky-400/15 text-sky-300"
-                  : "border-white/10 bg-white/[.03] text-white/55 hover:bg-white/[.06]",
+                d === date ? t.tabOn : t.tabOff,
               )}
             >
               {DAY_LABELS[i]} {d.slice(5).replace("-", "/")}
               {hasGap ? (
-                <RedDot className="absolute -top-1 -right-1 size-2.5 ring-2 ring-[#111a2a]" />
+                <RedDot
+                  className={cn(
+                    "absolute -top-1 -right-1 size-2.5 ring-2",
+                    t.dotRing,
+                  )}
+                />
               ) : null}
             </button>
           );
@@ -337,7 +420,7 @@ export function DayTimeline({
       </div>
 
       {bars.length === 0 && nobodyRows.length === 0 ? (
-        <p className="text-[13px] text-white/40">
+        <p className={cn("text-[13px]", t.empty)}>
           Nobody is scheduled with usable times on this day.
         </p>
       ) : (
@@ -365,19 +448,32 @@ export function DayTimeline({
                 data-nobody-row
                 className="flex items-center gap-2"
               >
-                <div className="w-[88px] shrink-0 truncate text-[12px] font-semibold text-red-300">
+                <div
+                  className={cn(
+                    "w-[88px] shrink-0 truncate text-[12px] font-semibold",
+                    t.red,
+                  )}
+                >
                   Nobody
                 </div>
                 {track(
                   <div
-                    className="absolute top-0 h-full rounded-[4px] bg-red-500/45 ring-1 ring-red-400/70"
+                    className={cn(
+                      "absolute top-0 h-full rounded-[4px]",
+                      t.redBar,
+                    )}
                     style={{
                       left: `${Math.max(0, left)}%`,
                       width: `${Math.max(0, Math.min(100, width))}%`,
                     }}
                   />,
                 )}
-                <div className="w-[128px] shrink-0 text-right text-[11px] text-red-300">
+                <div
+                  className={cn(
+                    "w-[128px] shrink-0 text-right text-[11px]",
+                    t.red,
+                  )}
+                >
                   {formatClock(minutesToHHMM(g.startMin))} –{" "}
                   {formatClock(minutesToHHMM(g.endMin))}
                 </div>
@@ -402,12 +498,17 @@ export function DayTimeline({
                 data-timeline-row={bar.employee.id}
                 className="flex items-center gap-2"
               >
-                <div className="w-[88px] shrink-0 truncate text-[12px] text-white/70">
+                <div
+                  className={cn(
+                    "w-[88px] shrink-0 truncate text-[12px]",
+                    t.name,
+                  )}
+                >
                   {bar.employee.name}
                 </div>
                 {track(
                   <div
-                    className="absolute top-0 h-full rounded-[4px] bg-sky-400/40"
+                    className={cn("absolute top-0 h-full rounded-[4px]", t.bar)}
                     style={{
                       left: `${Math.max(0, left)}%`,
                       width: `${Math.max(0, Math.min(100, width))}%`,
@@ -415,7 +516,12 @@ export function DayTimeline({
                     title={`${formatClock(bar.slot.start_time)} – ${formatClock(bar.slot.end_time)}`}
                   />,
                 )}
-                <div className="w-[128px] shrink-0 text-right text-[11px] text-white/40">
+                <div
+                  className={cn(
+                    "w-[128px] shrink-0 text-right text-[11px]",
+                    t.faint,
+                  )}
+                >
                   {formatClock(bar.slot.start_time)} –{" "}
                   {formatClock(bar.slot.end_time)}
                 </div>
@@ -427,12 +533,12 @@ export function DayTimeline({
 
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-[12px]">
         <div>
-          <span className="font-semibold text-white/70">Overlap: </span>
+          <span className={cn("font-semibold", t.strong)}>Overlap: </span>
           {overlaps.length === 0 ? (
-            <span className="text-white/35">none</span>
+            <span className={t.none}>none</span>
           ) : (
             overlaps.map((o, i) => (
-              <span key={i} className="text-sky-300">
+              <span key={i} className={t.overlap}>
                 {o.employeeA.name} + {o.employeeB.name}{" "}
                 {formatClock(minutesToHHMM(o.startMin))}–
                 {formatClock(minutesToHHMM(o.endMin))}
@@ -444,24 +550,24 @@ export function DayTimeline({
         {showGaps ? (
           <div data-gaps-line>
             {/* 说清楚是哪一天（Annie：别让人去找问题在哪里）：只写「none」会被当成整周都没问题。 */}
-            <span className="font-semibold text-white/70">
+            <span className={cn("font-semibold", t.strong)}>
               {byDate ? `Gaps on ${gapDayLabel(date)}: ` : "Gaps: "}
             </span>
             {dayHours.off ? (
-              <span data-no-coverage className="text-white/45">
+              <span data-no-coverage className={t.muted}>
                 none — no coverage needed on this day
               </span>
             ) : gaps.length === 0 ? (
-              <span className="text-emerald-300">
+              <span className={t.ok}>
                 {byDate ? "none" : "none — fully covered"}
               </span>
             ) : (
               gaps.map((g, i) => (
-                <span key={i} className="text-red-300">
+                <span key={i} className={t.red}>
                   Nobody on {formatClock(minutesToHHMM(g.startMin))}–
                   {formatClock(minutesToHHMM(g.endMin))}
                   {g.gap ? (
-                    <span data-gap-reason className="text-white/45">
+                    <span data-gap-reason className={t.muted}>
                       {" "}
                       ({gapReason(g.gap, slots, shiftTypes)})
                     </span>
@@ -471,14 +577,17 @@ export function DayTimeline({
               ))
             )}
             {otherDays.length ? (
-              <span data-other-days className="ml-3 text-red-300">
+              <span data-other-days className={cn("ml-3", t.red)}>
                 · Other days:{" "}
                 {otherDays.map((d, i) => (
                   <span key={d}>
                     <button
                       type="button"
                       onClick={() => select(d)}
-                      className="cursor-pointer font-semibold text-red-200 underline decoration-red-400/60 underline-offset-2"
+                      className={cn(
+                        "cursor-pointer font-semibold underline underline-offset-2",
+                        t.redLink,
+                      )}
                     >
                       {gapDayLabel(d)} ›
                     </button>
@@ -490,7 +599,7 @@ export function DayTimeline({
           </div>
         ) : null}
         {notShown.length ? (
-          <div data-not-shown className="text-white/45">
+          <div data-not-shown className={t.muted}>
             Not shown (don&apos;t count toward coverage):{" "}
             {notShown
               .map(

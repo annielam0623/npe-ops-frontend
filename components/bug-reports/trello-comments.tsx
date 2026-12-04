@@ -7,6 +7,7 @@ import {
   describeTrelloError,
   fetchTrelloComments,
   postTrelloComment,
+  commentDisplayText,
   type TrelloComment,
   uploadTrelloAttachment,
 } from "@/lib/bug-reports-trello-api";
@@ -172,10 +173,9 @@ export function TrelloComments({
   return (
     <div className="grid min-w-0 items-start gap-4 min-[901px]:grid-cols-[1fr_280px]">
       <div className="min-w-0">
-        {latest ? (
-          <CommentCard comment={latest} wide />
-        ) : null}
+        {/* 12-03 Annie 截图：最新一条放在 Comment History 标题下面（不在标题上面）。 */}
         <div className={PANEL_LABEL_CLASS}>{text.history}</div>
+        {latest ? <CommentCard comment={latest} wide /> : null}
         <div className="flex min-w-0 flex-wrap gap-2.5 pb-2">
           {state.kind === "loading" ? (
             <span className={hint}>{text.loading}</span>
@@ -292,7 +292,7 @@ function CommentCard({
             })}
       </div>
       <div className="text-[12px] leading-[1.6] [overflow-wrap:anywhere] whitespace-pre-wrap text-[#1a1a1a] night:text-white/75">
-        {c.text}
+        {commentDisplayText(c)}
       </div>
     </div>
   );

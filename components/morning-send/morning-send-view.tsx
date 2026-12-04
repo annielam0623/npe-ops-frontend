@@ -20,6 +20,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MessagePreviewPanel } from "@/components/ui/message-preview-panel";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
+  CSV_NO_FILE_MESSAGE,
+  CSV_ONLY_ACCEPT,
+  CSV_ONLY_MESSAGE,
+  isCsvFile,
+} from "@/lib/csv-only";
+import {
   fetchMorningMessagePreview,
   previewMorningManifest,
   sendMorningBatch,
@@ -139,7 +145,11 @@ export function MorningSendView() {
   async function handleUpload() {
     setUploadError(null);
     if (!file) {
-      setUploadError("Please select a .csv or .xlsx file.");
+      setUploadError(CSV_NO_FILE_MESSAGE);
+      return;
+    }
+    if (!isCsvFile(file)) {
+      setUploadError(CSV_ONLY_MESSAGE);
       return;
     }
     setUploading(true);
@@ -295,12 +305,18 @@ export function MorningSendView() {
             </h2>
             <div className={FORM_ROW}>
               <label className={FORM_GROUP}>
-                Manifest (.csv or .xlsx)
+                Manifest (.csv)
                 <input
                   key={fileInputKey}
                   type="file"
-                  accept=".csv,.xlsx"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  accept={CSV_ONLY_ACCEPT}
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    setFile(picked);
+                    setUploadError(
+                      picked && !isCsvFile(picked) ? CSV_ONLY_MESSAGE : null,
+                    );
+                  }}
                   className={inputClass("blue")}
                 />
               </label>
@@ -452,9 +468,9 @@ function MorningHowToUse() {
       }
     >
       <li>
-        Export the manifest from Rezdy for today&apos;s tours. Upload it as .csv
-        or .xlsx. Either way it needs the columns below, including Driver and
-        Bus#.
+        Export the manifest from Rezdy for today&apos;s tours as a .csv file.
+        Only CSV files can be uploaded. It needs the columns below, including
+        Driver and Bus#.
       </li>
       <li>
         Do not remove or rename any header row. The following columns must be
@@ -468,10 +484,8 @@ function MorningHowToUse() {
       </li>
       {/* 后端 2026-10-08 `f83d270` / `95e5606`（pickup-offset）：这一条和最后两条照旧页面改。 */}
       <li>
-        Pickup Time: for a .csv file, the system automatically subtracts 15
-        minutes from the Pickup Time before it is saved or sent to the guest.
-        For an .xlsx file, Pickup Time is used exactly as typed — type the time
-        you want the guest to see.
+        Pickup Time: the system automatically subtracts 15 minutes from the
+        Pickup Time before it is saved or sent to the guest.
       </li>
       <li>
         Click Upload &amp; Preview. Guests are grouped by pickup location for

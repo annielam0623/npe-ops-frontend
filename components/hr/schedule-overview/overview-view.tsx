@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TimeEditPopup } from "@/components/schedule/time-edit-popup";
+import { pushRecentShift, readRecentShifts, type RecentShift } from "@/lib/schedule-recent";
+import { hoursOfSettings } from "@/lib/schedule-work-hours";
 
 import {
   AddLeaveDialog,
@@ -12,11 +15,13 @@ import {
 import { BTN_BLUE, BTN_PLAIN, LeaveDialogShell } from "@/components/hr/schedule-leave/ui";
 import { ShiftChangeRequestDialog } from "@/components/hr/schedule-requests";
 import { HR_BTN_CLASS, HR_CARD_CLASS } from "@/components/hr/legacy-ui";
+import { AddEmployeeDialog } from "@/components/schedule/add-employee-dialog";
 import { AutoFillDialog, type AutoFillWeekSave } from "@/components/schedule/auto-fill-dialog";
+import { DayRuleDialog, dayRuleTarget } from "@/components/schedule/day-rule-dialog";
 import { EmployeesDialog } from "@/components/schedule/employees-dialog";
 import { type PublishNotice, publishNotice } from "@/components/schedule/publish-notice";
 import { RulesView } from "@/components/schedule/rules-view";
-import { SendChangesDialog } from "@/components/schedule/send-changes-dialog";
+import { SendChangesDialog, sentTime } from "@/components/schedule/send-changes-dialog";
 import { ScheduleSettingsDialog } from "@/components/schedule/settings-dialog";
 import { SharePeriodDialog } from "@/components/schedule/share-period-dialog";
 import type { ActionResult } from "@/components/ui/action-result";
@@ -56,7 +61,7 @@ import {
 } from "@/lib/schedule-leave-api";
 import { fetchScheduleRange, saveScheduleRange } from "@/lib/schedule-overview-api";
 import { fetchScheduleRules, saveScheduleRules } from "@/lib/schedule-rules-api";
-import type { Rule } from "@/lib/schedule-engine";
+import { exceptionsOn, type Rule } from "@/lib/schedule-engine";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 import type {
@@ -72,6 +77,8 @@ import { ApiError } from "@/types";
 import type { RangeOp, ScheduleRange } from "@/types/schedule-overview";
 
 import { AlertBars } from "./alert-bars";
+import { DayTimelineCard } from "./day-timeline-card";
+import { ResponsesCards } from "./responses-cards";
 import {
   confirmWednesday,
   isEmptyDraft,
@@ -140,6 +147,8 @@ type Dialog =
   | { kind: "rules" }
   | { kind: "leave-types" }
   | { kind: "employees" }
+  | { kind: "add-employee" }
+  | { kind: "day-rule"; date: string }
   | { kind: "settings" }
   | { kind: "share" }
   | null;
@@ -149,8 +158,29 @@ type RollLine = { tone: "ok" | "warn" | "bad"; text: string };
 type SaveState =
   | { kind: "idle" }
   | { kind: "saving" }
-  | { kind: "saved" }
-  | { kind: "error"; text: string };
+  | { kind: "saved"; at: number }
+  | { kind: "error"; text: string; stale?: boolean };
+
+/** 10 分钟没存只出提醒、不自动存（同旧 /schedule，B9 Q4）。检查脚本可以设 window.__scheduleIdleRemindS 改短。 */
+const IDLE_REMIND_S = 10 * 60;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** 「3 changes (1 shift added · 1 shift moved · 1 time changed)」：照旧 /schedule 的 summaryOf（week-draft.ts），按 op 种类数。 */
+function unsavedSummary(ops: readonly RangeOp[]): string {
+  const c = { create: 0, assign: 0, time: 0, note: 0, delete: 0, time_off_set: 0, time_off_delete: 0 };
+  for (const o of ops) c[o.op]++;
+  const parts = [
+    c.create ? plural(c.create, "shift added", "shifts added") : "",
+    c.assign ? plural(c.assign, "shift moved", "shifts moved") : "",
+    c.time ? plural(c.time, "time changed", "times changed") : "",
+    c.note ? plural(c.note, "note changed", "notes changed") : "",
+    c.delete ? plural(c.delete, "shift removed", "shifts removed") : "",
+    c.time_off_set ? plural(c.time_off_set, "time off set", "time off set") : "",
+    c.time_off_delete ? plural(c.time_off_delete, "time off removed", "time off removed") : "",
+  ].filter(Boolean);
+  return `${plural(ops.length, "change", "changes")} (${parts.join(" · ")})`;
+}
 
 const toSlot = (s: Draft["slots"][number]): ScheduleSlot => ({
   id: typeof s.key === "number" ? s.key : -Number(String(s.key).slice(1)) || -1,
@@ -181,7 +211,9 @@ function isBlocking(v: ScheduleViolation): boolean {
 export function ScheduleOverview() {
   const today = laToday();
   const thisWeek = weekStartYmd(today);
-  const [from, setFrom] = useState(() => addDaysYmd(thisWeek, -7));
+  // Annie 2026-12-03「在staff schedule里，最上面一张卡显示的应该是本周的若不是过去的」：打开就从本周开始（第 1–4 周），
+  // 不再从上周开始（fc4b6f9b 的默认值）；看上周点 ‹。Today 键同样回到本周。
+  const [from, setFrom] = useState(() => thisWeek);
   const [count, setCount] = useState<number>(4);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [reload, setReload] = useState(0);
@@ -196,6 +228,8 @@ export function ScheduleOverview() {
   const [editError, setEditError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  /** 当前登录的人（按名字对员工名单，同旧 /schedule：/api/me 没有邮箱）。 */
+  const [meName, setMeName] = useState<string | null>(null);
   /**
    * Super Admin 接手（preview v3 第 3 节，K1 A）：动手改时别人占着那一周 ⇒ 红框里多一个白键 Take over（后端 can_take_over 说了算）。
    * lost = 自己的编辑被接手 / 存之前核对时已结束（SA-3）：红框写后端原话 + Reload，整页只能看。
@@ -206,6 +240,8 @@ export function ScheduleOverview() {
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [fullEmployees, setFullEmployees] = useState<ScheduleEmployee[] | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  /** A 组 9：点卡片上的时间开的小窗（照旧 week-grid 的 timeEdit）。 */
+  const [timeEdit, setTimeEdit] = useState<{ key: Key; anchor: HTMLElement | null } | null>(null);
   const pageVisibility = usePageVisibility();
 
   const redirectToLogin = useCallback(() => {
@@ -251,6 +287,7 @@ export function ScheduleOverview() {
       .catch(() => {});
     fetchCurrentUser(ac.signal)
       .then((me) => {
+        setMeName(me.display_name?.trim().toLowerCase() || null);
         setIsAdmin(me.is_admin === true || me.is_superadmin === true);
         setIsSuperAdmin(me.is_superadmin === true);
       })
@@ -264,6 +301,41 @@ export function ScheduleOverview() {
   const editable = canEdit && !lost;
   const diff = useMemo(() => diffDraft(base, draft), [base, draft]);
   const dirty = diff.ops.length > 0;
+  // 10 分钟没存：只提醒，不自动存、不放开锁（同旧 /schedule）。草稿每变一次重新计时。
+  const lastChangeRef = useRef(0);
+  const [idleNudge, setIdleNudge] = useState(false);
+  useEffect(() => {
+    lastChangeRef.current = Date.now();
+    setIdleNudge(false);
+  }, [draft]);
+  useEffect(() => {
+    if (!dirty) {
+      setIdleNudge(false);
+      return;
+    }
+    const id = setInterval(() => {
+      const v = (window as { __scheduleIdleRemindS?: unknown }).__scheduleIdleRemindS;
+      const limit = (typeof v === "number" && v >= 0 ? v : IDLE_REMIND_S) * 1000;
+      if (Date.now() - lastChangeRef.current >= limit) setIdleNudge(true);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [dirty]);
+  // 存失败：红字滚到屏幕中间（Save 在页面最下面，人常常在上面的周卡那里看不到）。
+  const saveErrorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (save.kind === "error") saveErrorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [save]);
+  // 列头「max 2 today」和点日期开单日例外要规则：能改的人打开就读一次（读不到就不出，不报错）。
+  useEffect(() => {
+    if (!canEdit || rules) return;
+    let live = true;
+    fetchScheduleRules()
+      .then((doc) => live && setRules((cur) => cur ?? doc.rules))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [canEdit, rules]);
   const changedKeys = useMemo(() => {
     const out = new Set<Key>();
     const b = new Map(base.slots.map((s) => [s.key, s]));
@@ -271,6 +343,37 @@ export function ScheduleOverview() {
     const bo = new Map(base.timeOff.map((t) => [t.key, t]));
     for (const t of draft.timeOff) if (JSON.stringify(bo.get(t.key)) !== JSON.stringify(t)) out.add(t.key);
     return out;
+  }, [base, draft]);
+
+  // A 组 10 / 14（照旧 week-grid.tsx markWords）：卡片右上角写没存的改动；删掉的灰着可以 Undo；挪走的原位置留影子。
+  const slotMarks = useMemo(() => {
+    const b = new Map(base.slots.map((s) => [s.key, s]));
+    const out = new Map<Key, string[]>();
+    for (const s of draft.slots) {
+      const o = b.get(s.key);
+      if (!o) {
+        out.set(s.key, ["new"]);
+        continue;
+      }
+      const w = [
+        o.employee_id !== s.employee_id || o.date !== s.date ? "moved" : "",
+        o.start_time !== s.start_time || o.end_time !== s.end_time ? "time" : "",
+        (o.note ?? null) !== (s.note ?? null) ? "note" : "",
+      ].filter(Boolean);
+      if (w.length) out.set(s.key, w);
+    }
+    return out;
+  }, [base, draft]);
+  const removedSlots = useMemo(() => {
+    const keys = new Set(draft.slots.map((s) => s.key));
+    return base.slots.filter((s) => !keys.has(s.key));
+  }, [base, draft]);
+  const ghostSlots = useMemo(() => {
+    const now = new Map(draft.slots.map((s) => [s.key, s]));
+    return base.slots.filter((s) => {
+      const n = now.get(s.key);
+      return n && (n.employee_id !== s.employee_id || n.date !== s.date);
+    });
   }, [base, draft]);
 
   const reloadRange = useCallback(() => setReload((n) => n + 1), []);
@@ -478,22 +581,26 @@ export function ScheduleOverview() {
     weeks: string[],
     change: (d: Draft) => Draft,
     opts?: { leaveOnly?: boolean },
-  ) => {
-    if (lost) return;
+  ): Promise<boolean> => {
+    if (lost) return false;
     setEditError(null);
     setTakeOverOf(null);
     if (!opts?.leaveOnly) {
       const err = await buildWeeks(weeks);
-      if (err) return setEditError(err);
+      if (err) {
+        setEditError(err);
+        return false;
+      }
     }
     const r = await locks.ensure(weeks);
     if (!r.ok) {
       setEditError(r.detail);
       if (r.busy && r.week) void offerTakeOver(r.week);
-      return;
+      return false;
     }
     setDraft((d) => change(d));
     if (save.kind !== "saving") setSave({ kind: "idle" });
+    return true;
   };
 
   const weekInfo = (w: string) => range?.weeks_info.find((x) => x.week_start === w);
@@ -557,66 +664,39 @@ export function ScheduleOverview() {
   };
 
   /**
-   * Auto-fill 排出来的周（Take over 那次改的）：跟手动改一样先占每一周的锁，再经 range/changes 一次存（带 token），
-   * 不再直接调 slots/bulk / PUT time-off。Replace = 删掉这一周现在的全部班（照原来 bulk 的 replace）。失败抛英文原话。
+   * Auto-fill 排出来的周（B 组 31，Annie 2026-10-29「先选后存」/ 12-03「以前的所有功能都必须保留」）：
+   * 跟旧 /schedule 一样先放进页面上的草稿，按 Save 才存（不再直接调 range/changes）。
+   * 走 edit()：没建的周先建、先占每一周的锁，再改草稿。Replace = 草稿里删掉这一周现在的全部班。
+   * Leave 记成 PTO、整天；那天这个人还留着班（Add to them）的不放，跟旧的一样在提示里写出来。
    */
+  const autoFillPut = useRef<{ shifts: number; leaveSkipped: string[] } | null>(null);
   const saveAutoFill = async (items: AutoFillWeekSave[]): Promise<void> => {
     if (lost) throw new Error(lost);
     const weeks = [...new Set(items.map((i) => i.weekStart))].sort();
-    const v = await locks.verify();
-    if (!v.ok) {
-      loseEditing(v.detail);
-      throw new Error(v.detail);
-    }
-    const r = await locks.ensure(weeks);
-    if (!r.ok) {
-      if (r.busy && r.week) {
-        setEditError(r.detail);
-        void offerTakeOver(r.week);
+    const apply = (d0: Draft, skipped?: string[]): Draft => {
+      let d = d0;
+      for (const it of items) {
+        if (it.replace) d = { ...d, slots: d.slots.filter((s) => weekStartYmd(s.date) !== it.weekStart) };
+        for (const s of it.create)
+          d = addSlot(d, { date: s.date, shift_type: s.type, start_time: s.start, end_time: s.end, employee_id: s.employeeId, note: null });
       }
-      throw new Error(r.detail);
-    }
-    try {
-      const fresh = new Map<string, { version: string | null; slotIds: number[] }>();
-      for (const w of weeks) {
-        const wk = await fetchScheduleWeek(w);
-        fresh.set(w, { version: wk.version ?? null, slotIds: wk.slots.map((s) => s.id) });
-      }
-      const ops: RangeOp[] = [];
-      items.forEach((it, n) => {
-        if (it.replace) for (const id of fresh.get(it.weekStart)?.slotIds ?? []) ops.push({ op: "delete", slot: id });
-        it.create.forEach((s, i) =>
-          ops.push({
-            op: "create",
-            ref: `af${n}-${i}`,
-            date: s.date,
-            shift_type: s.type,
-            start_time: s.start,
-            end_time: s.end,
-            employee_id: s.employeeId,
-            note: null,
-          }),
-        );
-      });
-      // Leave 放在班的后面（同一人同一天不能既有班又有休假：先删旧班）。
       for (const it of items)
         for (const [id, dates] of Object.entries(it.leave))
-          for (const date of [...dates].sort())
-            ops.push({ op: "time_off_set", employee_id: Number(id), date, kind: "pto", start_time: null, end_time: null, note: null });
-      if (!ops.length) return;
-      await saveScheduleRange({
-        weeks: weeks.map((w) => ({ week_start: w, lock_token: locks.token(w), base_version: fresh.get(w)?.version ?? null })),
-        ops,
-      });
-      locks.releaseAll();
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        redirectToLogin();
-        throw new Error("Please sign in again.");
-      }
-      if (errorCode(error) === LOCK_TAKEN_OVER) loseEditing(describeError(error));
-      throw new Error(leaveErrorText(error, describeError(error)));
-    }
+          for (const date of [...dates].sort()) {
+            if (d.slots.some((s) => s.employee_id === Number(id) && s.date === date)) {
+              skipped?.push(`${range?.employees.find((e) => e.id === Number(id))?.name ?? `#${id}`} ${dayLabel(date)}`);
+              continue;
+            }
+            d = setOff(d, { employee_id: Number(id), date, kind: "pto", start_time: null, end_time: null, note: null });
+          }
+      return d;
+    };
+    const leaveSkipped: string[] = [];
+    apply(draft, leaveSkipped);
+    const ok = await edit(weeks, (d) => apply(d));
+    // edit() 没改（别人占着 / 建周失败）：页顶红框已经写了原因；弹窗这边报错、不关。
+    if (!ok) throw new Error("Auto-fill was not put on the page. See the message at the top of the page.");
+    autoFillPut.current = { shifts: items.reduce((n, it) => n + it.create.length, 0), leaveSkipped };
   };
 
   // ---- Save ----
@@ -653,7 +733,7 @@ export function ScheduleOverview() {
       for (const [w, out] of Object.entries(res.weeks ?? {})) locks.adopt(w, out.lock_token);
       for (const [w, t] of Object.entries(res.lock_tokens ?? {})) locks.adopt(w, t);
       locks.releaseAll();
-      setSave({ kind: "saved" });
+      setSave({ kind: "saved", at: Date.now() });
       reloadRange();
       return true;
     } catch (error) {
@@ -682,13 +762,12 @@ export function ScheduleOverview() {
           other: notPastViolations(range.violations ?? [], today).filter((v) => !isBlocking(v)),
         });
       } else {
-        setSave({
-          kind: "error",
-          text:
-            e.code === "stale"
-              ? `${e.detail} Press Discard to load the latest, then make your change again.`
-              : leaveErrorText(error, describeError(error)),
-        });
+        // 409 stale：照旧 /schedule 给两个键 Reload (drop my changes) / Keep editing（SV:1826-1845）。
+        setSave(
+          e.code === "stale"
+            ? { kind: "error", text: `${e.detail} Nothing was saved; your changes are still on the page.`, stale: true }
+            : { kind: "error", text: leaveErrorText(error, describeError(error)) },
+        );
       }
       return false;
     }
@@ -787,10 +866,43 @@ export function ScheduleOverview() {
   const shiftTypes = settings?.shift_types ?? [];
   const canPublish = r.can_publish;
   const showShare = canPublish && pageVisibility.visible("schedule_period");
+  // 自己那一行固定在最上面并高亮（同旧 /schedule SV:549-553、WG:644）：按名字对，对不上就照存好的顺序。
+  const meEmployee = meName ? r.employees.find((e) => e.is_active && e.name.trim().toLowerCase() === meName) : undefined;
+  const rowEmployees = meEmployee ? [meEmployee, ...r.employees.filter((e) => e.id !== meEmployee.id)] : r.employees;
   const nameOf = (id: number | null) => (id == null ? null : (r.employees.find((e) => e.id === id)?.name ?? null));
+  // 列头单日例外（同旧 /schedule：rule-checks.ts exceptionByDate + day-rule-dialog）。
+  const onRules = (rules ?? []).filter((x) => x.enabled);
+  const exceptionsByDate = new Map<string, { label: string | null; max: number }[]>();
+  for (const w of weeks)
+    for (let i = 0; i < 7; i++) {
+      const d = addDaysYmd(w, i);
+      const list = exceptionsOn(onRules, d).map((x) => ({
+        label: x.shift_type ? (shiftTypes.find((t) => t.key === x.shift_type)?.label ?? x.shift_type) : null,
+        max: x.max,
+      }));
+      if (list.length) exceptionsByDate.set(d, list);
+    }
+  const onDayRule = editable && rules && dayRuleTarget(rules) ? (date: string) => setDialog({ kind: "day-rule", date }) : undefined;
   const unsavedN = diff.ops.length;
   const autoStart = r.from < thisWeek ? thisWeek : r.from;
   const autoWeeks = Math.max(1, Math.round((Date.parse(end) - Date.parse(autoStart)) / 864e5 / 7 + 1 / 7));
+
+  /** 照旧 week-grid.tsx:1217-1235：这一周这个人的班 + 这台浏览器记住的，去重、最多 8 个。 */
+  const recentsFor = (emp: number, week: string): RecentShift[] => {
+    const end7 = addDaysYmd(week, 7);
+    const fromWeek = draft.slots
+      .filter((x) => x.employee_id === emp && x.date >= week && x.date < end7)
+      .map((x) => ({ type: x.shift_type, start: x.start_time, end: x.end_time }));
+    const seen = new Set<string>();
+    return [...fromWeek, ...readRecentShifts(emp)]
+      .filter((r) => {
+        const k = `${r.type}|${r.start}|${r.end}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 8);
+  };
 
   const go = (nextFrom: string, nextCount = count) =>
     afterSave(() => {
@@ -810,6 +922,10 @@ export function ScheduleOverview() {
       ) : null}
       <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} data-ov-edit onClick={() => void openWith("employees")}>
         Employees
+      </button>
+      {/* 同旧 /schedule 工具条的单独「+ Add employee」键（SV:1228-1230、2071-2079）。 */}
+      <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} data-ov-edit data-ov-add-employee onClick={() => { setMoreOpen(false); setDialog({ kind: "add-employee" }); }}>
+        + Add employee
       </button>
       <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} data-ov-edit onClick={() => void openWith("settings")}>
         ⚙ Settings
@@ -906,7 +1022,7 @@ export function ScheduleOverview() {
             <button type="button" aria-label="Later" className={cn(HR_BTN_CLASS, BTN_SM)} onClick={() => go(addDaysYmd(from, 7))}>
               ›
             </button>
-            <button type="button" className={cn(HR_BTN_CLASS, BTN_SM, "max-sm:hidden")} onClick={() => go(addDaysYmd(thisWeek, -7))}>
+            <button type="button" className={cn(HR_BTN_CLASS, BTN_SM, "max-sm:hidden")} onClick={() => go(thisWeek)}>
               Today
             </button>
             <span className="inline-flex overflow-hidden rounded-[7px] border border-black/20" role="group" aria-label="Weeks shown">
@@ -1045,7 +1161,10 @@ export function ScheduleOverview() {
                     : undefined
                 }
                 today={today}
-                employees={r.employees}
+                employees={rowEmployees}
+                meId={meEmployee?.id ?? null}
+                onDayRule={onDayRule}
+                exceptionsByDate={exceptionsByDate}
                 slots={draft.slots}
                 timeOff={draft.timeOff}
                 gaps={shownGaps}
@@ -1055,6 +1174,19 @@ export function ScheduleOverview() {
                 categories={categories}
                 canEdit={editable}
                 changedKeys={changedKeys}
+                marks={slotMarks}
+                removed={removedSlots}
+                ghosts={ghostSlots}
+                onRemove={(key) => void edit(weeksOfSlotChange(draft, key), (d) => deleteSlot(d, key))}
+                onTime={(key, anchor) => setTimeEdit({ key, anchor })}
+                onNote={(key, note) => {
+                  const ns = draft.slots.find((x) => x.key === key);
+                  if (ns) void edit([weekStartYmd(ns.date)], (d) => editSlot(d, key, { note }));
+                }}
+                onUndo={(key) => {
+                  const orig = base.slots.find((x) => x.key === key);
+                  if (orig) void edit([weekStartYmd(orig.date)], (d) => ({ ...d, slots: [...d.slots, orig] }));
+                }}
                 actions={
                   canEdit ? (
                     <>
@@ -1103,16 +1235,32 @@ export function ScheduleOverview() {
               <span className="text-[12px] text-[#475569]">Saving…</span>
             ) : save.kind === "saved" && !dirty ? (
               <span className="text-[12px] font-semibold text-[#15803d]" data-ov-saved>
-                Saved
+                ✓ Saved ·{" "}
+                {new Date(save.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" })}
               </span>
             ) : save.kind === "error" ? (
-              <span role="alert" className="text-[12px] font-semibold whitespace-pre-line text-[#b91c1c]" data-ov-save-error>
+              <div ref={saveErrorRef} role="alert" className="text-[12px] font-semibold whitespace-pre-line text-[#b91c1c]" data-ov-save-error>
                 {save.text}
-              </span>
+                {save.stale ? (
+                  <span className="mt-1.5 flex flex-wrap justify-end gap-2">
+                    <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} onClick={discard} data-ov-stale-reload>
+                      Reload (drop my changes)
+                    </button>
+                    <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} onClick={() => setSave({ kind: "idle" })} data-ov-stale-keep>
+                      Keep editing
+                    </button>
+                  </span>
+                ) : null}
+              </div>
             ) : null}
             {dirty ? (
               <span className="text-[12px] font-semibold text-[#b91c1c]" data-ov-unsaved>
-                Not saved yet · {unsavedN} {unsavedN === 1 ? "change" : "changes"}
+                Not saved yet: {unsavedSummary(diff.ops)}
+              </span>
+            ) : null}
+            {dirty && idleNudge ? (
+              <span className="basis-full text-right text-[12px] font-semibold text-[#b91c1c]" data-ov-idle-nudge>
+                You haven&apos;t saved for 10 minutes. Click Save to keep your changes; they are not saved automatically.
               </span>
             ) : null}
             <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} disabled={!dirty || save.kind === "saving" || !!lost} onClick={discard} data-ov-discard>
@@ -1131,6 +1279,41 @@ export function ScheduleOverview() {
         ) : null}
       </section>
 
+      {/* 旧 Staff Schedule 的 Responses 卡（对照表 56，同旧页：能改排班 + My schedule 页开着才出）：组件在 responses-cards.tsx。 */}
+      {canEdit && pageVisibility.visible("schedule_confirm_page") ? (
+        <ResponsesCards
+          range={r}
+          weeks={weeks}
+          shiftTypes={shiftTypes}
+          beforeEdit={async (w) => {
+            if (dirty) {
+              setEditError("Save or discard your schedule changes first, then approve or decline the request.");
+              return false;
+            }
+            const res = await locks.ensure([w]);
+            if (!res.ok) {
+              setEditError(res.detail);
+              if (res.busy && res.week) void offerTakeOver(res.week);
+              return false;
+            }
+            return true;
+          }}
+          onChanged={reloadRange}
+          onUnauthorized={redirectToLogin}
+        />
+      ) : null}
+
+      {/* 旧 Staff Schedule 的 Day timeline（对照表 57 / 58）：组件在 day-timeline-card.tsx。 */}
+      <DayTimelineCard
+        from={r.from}
+        weeks={r.weeks}
+        employees={r.employees}
+        slots={draft.slots.map(toSlot)}
+        gaps={shownGaps}
+        settings={settings}
+        canEdit={canEdit}
+      />
+
       <details className={HR_CARD_CLASS} data-how-to-use>
         <summary className="cursor-pointer px-3.5 py-2.5 text-[13px] font-semibold">How to use</summary>
         <ul className="list-disc px-8 pb-3 text-[12.5px]">
@@ -1141,6 +1324,29 @@ export function ScheduleOverview() {
       </details>
 
       {renderDialog()}
+      {timeEdit
+        ? (() => {
+            const ts = draft.slots.find((x) => x.key === timeEdit.key);
+            if (!ts) return null;
+            const typeLabel = shiftTypes.find((t) => t.key === ts.shift_type)?.label ?? ts.shift_type;
+            return (
+              <TimeEditPopup
+                key={String(ts.key)}
+                anchor={timeEdit.anchor}
+                title={`${nameOf(ts.employee_id) ?? "Unassigned"} · ${dayLabel(ts.date)} · ${typeLabel}`}
+                start={ts.start_time}
+                end={ts.end_time}
+                onDone={(start, end) => {
+                  setTimeEdit(null);
+                  // 照旧 schedule-view.tsx:804：改了时间也记进这个人的 Recent。
+                  if (ts.employee_id != null) pushRecentShift(ts.employee_id, { type: ts.shift_type, start, end });
+                  void edit([weekStartYmd(ts.date)], (d) => editSlot(d, ts.key, { start_time: start, end_time: end }));
+                }}
+                onClose={() => setTimeEdit(null)}
+              />
+            );
+          })()
+        : null}
     </div>
   );
 
@@ -1158,10 +1364,20 @@ export function ScheduleOverview() {
             personName={nameOf(dialog.employeeId)}
             shiftTypes={shiftTypes}
             onClose={close}
-            onApply={(v) => {
+            weekDays={Array.from({ length: 7 }, (_, i) => addDaysYmd(w, i))}
+            recents={dialog.employeeId != null && !s ? recentsFor(dialog.employeeId, w) : []}
+            dayHours={settings ? hoursOfSettings(settings)(dialog.date) : null}
+            onApply={(v, dates) => {
               close();
+              // 照旧（schedule-view.tsx:745 / :804）：加班 / 改班记进这个人的 Recent（这台浏览器）。
+              const emp = s ? s.employee_id : dialog.employeeId;
+              if (emp != null) pushRecentShift(emp, { type: v.shift_type, start: v.start_time, end: v.end_time });
               if (s) void edit([w], (d) => editSlot(d, s.key, v));
-              else void edit([w], (d) => addSlot(d, { ...v, date: dialog.date, employee_id: dialog.employeeId }));
+              // 照旧 Add shift：选了几天就加几个班（同一周，都只进草稿，页底 Save 才存）。
+              else
+                void edit([w], (d) =>
+                  dates.reduce((acc, date) => addSlot(acc, { ...v, date, employee_id: dialog.employeeId }), d),
+                );
             }}
             onDelete={s ? () => { close(); void edit([w], (d) => deleteSlot(d, s.key)); } : undefined}
             onAddLeave={
@@ -1187,6 +1403,17 @@ export function ScheduleOverview() {
               void edit([weekStartYmd(entry.date)], (d) => setOff(d, { ...entry, kind_label: null }), {
                 leaveOnly: true,
               });
+              return null;
+            }}
+            weekDays={ex ? undefined : Array.from({ length: 7 }, (_, i) => addDaysYmd(weekStartYmd(dialog.date), i))}
+            onSubmitMany={(entries) => {
+              close();
+              // 照旧 Day off「Add N days off」：一次录几天（同一周，进草稿）。
+              void edit(
+                [weekStartYmd(dialog.date)],
+                (d) => entries.reduce((acc, e) => setOff(acc, { ...e, kind_label: null }), d),
+                { leaveOnly: true },
+              );
               return null;
             }}
             onDelete={
@@ -1309,12 +1536,32 @@ export function ScheduleOverview() {
               {published
                 ? "People whose shifts or time off changed since the last publish will get a system notification and an email. People who can edit the schedule (except you) get a notice listing the changes. No one else is notified. This can't be undone."
                 : "Everyone scheduled this week will get a system notification and an email. This can't be undone."}
+              {weekGaps.length ? " Publishing with a gap is written in the Action Log." : ""}
             </p>
+            <PublishNotes
+              week={dialog.week}
+              published={published}
+              openLines={
+                published
+                  ? []
+                  : requestsNotPast(range.change_requests.filter((c) => c.week_start === dialog.week).flatMap((c) => c.requests ?? []), today)
+                      .filter((x) => x.status === "pending" || x.status === "awaiting_peer")
+                      .map((x) => `${x.from.name}: ${requestLine(x, shiftTypes)}`)
+              }
+            />
           </ConfirmDialog>
         );
       }
       case "send":
-        return <SendPanel week={dialog.week} employees={range.employees} onClose={close} onUnauthorized={redirectToLogin} />;
+        return (
+          <SendPanel
+            week={dialog.week}
+            employees={range.employees}
+            answers={new Map((range.change_requests.find((c) => c.week_start === dialog.week)?.people ?? []).map((p) => [p.employee_id, p.answer]))}
+            onClose={close}
+            onUnauthorized={redirectToLogin}
+          />
+        );
       case "auto-fill":
         return settings && fullEmployees ? (
           <AutoFillDialog
@@ -1329,10 +1576,19 @@ export function ScheduleOverview() {
             }}
             onClose={close}
             saveWeeks={saveAutoFill}
-            onDone={(message) => {
+            onDone={() => {
+              // B 组 31：排出来的只在页面上（草稿），不重读（重读会冲掉草稿）。字照旧 /schedule 的「Put N shifts on this week. Click Save to keep them.」。
+              const put = autoFillPut.current;
+              autoFillPut.current = null;
               close();
-              setBanner({ tone: "ok", text: message });
-              reloadRange();
+              const n = put?.shifts ?? 0;
+              const skipped = put?.leaveSkipped.length
+                ? ` Leave not saved because the shift there was kept: ${put.leaveSkipped.join(", ")}. Remove that shift, then add the leave on the schedule.`
+                : "";
+              setBanner({
+                tone: "ok",
+                text: `Put ${n} shift${n === 1 ? "" : "s"} on the schedule. Click Save to keep them.${skipped} Nothing is published and nobody was notified.`,
+              });
             }}
           />
         ) : null;
@@ -1367,6 +1623,42 @@ export function ScheduleOverview() {
             categories={categories}
             onClose={close}
             onSaved={(next) => setCategories(next)}
+          />
+        );
+      case "day-rule":
+        return rules && dayRuleTarget(rules) ? (
+          <DayRuleDialog
+            date={dialog.date}
+            rules={rules}
+            shiftTypes={settings?.shift_types ?? []}
+            onSave={async (next) => {
+              const saved = await saveScheduleRules(next);
+              setRules(saved.rules);
+              reloadRange();
+              return saved.rules;
+            }}
+            onClose={close}
+          />
+        ) : null;
+      case "add-employee":
+        return (
+          <AddEmployeeDialog
+            onClose={close}
+            onSubmit={async (input) => {
+              try {
+                const created = await addScheduleEmployee(input);
+                setFullEmployees((prev) => (prev ? [...prev, created] : prev));
+                close();
+                reloadRange();
+                return { status: "ok" };
+              } catch (error) {
+                if (isStatus(error, 401)) {
+                  redirectToLogin();
+                  return { status: "redirecting" };
+                }
+                return { status: "error", message: describeError(error) };
+              }
+            }}
           />
         );
       case "employees":
@@ -1562,11 +1854,14 @@ function AskSave({
 function SendPanel({
   week,
   employees,
+  answers,
   onClose,
   onUnauthorized,
 }: {
   week: string;
   employees: { id: number; name: string }[];
+  /** 这一周周三确认的回应（员工 id → answer）；「accepted」= Looks good，发送会重置（同旧 SV:1595-1597）。 */
+  answers: ReadonlyMap<number, string>;
   onClose: () => void;
   onUnauthorized: () => void;
 }) {
@@ -1602,6 +1897,7 @@ function SendPanel({
         weekLabel={`${md(week)} – ${md(addDaysYmd(week, 6))}, ${week.slice(0, 4)}`}
         employee={sendingEmp}
         change={sendingChange}
+        answeredLooksGood={answers.get(sendingEmp.id) === "accepted"}
         onClose={() => setSending(null)}
         onSent={() => setN((x) => x + 1)}
         onUnauthorized={onUnauthorized}
@@ -1626,15 +1922,82 @@ function SendPanel({
       {changes.length ? (
         <ul className="grid gap-1.5" data-ov-send-list>
           {changes.map((c) => (
-            <li key={c.employee_id} className="flex items-center justify-between gap-2">
-              <span>{employees.find((e) => e.id === c.employee_id)?.name ?? `#${c.employee_id}`}</span>
+            <li key={c.employee_id} className="flex flex-wrap items-center justify-between gap-2" data-ov-send-row={c.employee_id}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {employees.find((e) => e.id === c.employee_id)?.name ?? `#${c.employee_id}`}
+                {/* 同旧 /schedule 每人一行（WG:695-730）：发过 = 淡黄「Sent to X 时间」，没发 = 「N changes」。 */}
+                {c.sent_at ? (
+                  <span data-ov-sent-tag className="rounded-md bg-[#FAEEDA] px-1.5 py-px text-[11px] whitespace-nowrap text-[#BA7517]">
+                    Sent to {employees.find((e) => e.id === c.employee_id)?.name ?? c.name} {sentTime(c.sent_at)}
+                  </span>
+                ) : (
+                  <span data-ov-change-count className="text-[11px] font-semibold whitespace-nowrap text-[#BA7517]">
+                    {c.items.length} {c.items.length === 1 ? "change" : "changes"}
+                  </span>
+                )}
+              </span>
               <button type="button" className={BTN_BLUE} onClick={() => setSending(c.employee_id)}>
-                Send…
+                {c.sent_at ? "Send again" : "Send to confirm"}
               </button>
             </li>
           ))}
         </ul>
       ) : null}
     </LeaveDialogShell>
+  );
+}
+
+/** 一条改班 / 换班请求写成一行（同旧 /schedule 的 responses-card.tsx requestText）。 */
+function requestLine(r: ConfirmRequest, shiftTypes: readonly { key: string; label: string }[]): string {
+  const type = (k: string | null) => (k ? (shiftTypes.find((t) => t.key === k)?.label ?? k) : "");
+  const slot = (s: ConfirmRequest["my_slot"]) => (s ? `${dayLabel(s.date)} ${type(s.shift_type)}` : "");
+  const day = (d: string | null) => (d ? dayLabel(d) : "");
+  return r.kind === "swap"
+    ? `⇄ ${slot(r.my_slot)} ↔ ${r.peer?.name ?? ""}'s ${slot(r.their_slot)}`
+    : r.kind === "move"
+      ? `→ ${slot(r.my_slot)} to ${day(r.date)}`
+      : `+ ${day(r.date)} ${type(r.shift_type)} (extra shift)`;
+}
+
+/**
+ * 发布框里旧 /schedule 有的两条（SV:1659-1692）：
+ * - 第一次 Publish：还没处理完的请求（发布会关掉并告诉本人）；
+ * - Publish again：整周没变 ⇒「Nothing has changed since the last publish, so no one will be notified.」
+ *   （has_unsent_changes 只在单周 GET weeks/{w} 里有；range 没带，打开时读一次，这一周已经建过、不会新建。）
+ */
+function PublishNotes({ week, published, openLines }: { week: string; published: boolean; openLines: readonly string[] }) {
+  const [unsent, setUnsent] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!published) return;
+    const controller = new AbortController();
+    fetchScheduleWeek(week, controller.signal)
+      .then((w) => {
+        if (!controller.signal.aborted) setUnsent(w.has_unsent_changes ?? null);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [week, published]);
+  const box = "mt-3 rounded-[8px] border border-[#f5d58a] bg-[#fdf6e3] px-3 py-2 text-[13px] text-[#7a5410] night:border-amber-300/30 night:bg-amber-300/10 night:text-amber-100";
+  return (
+    <>
+      {openLines.length ? (
+        <div data-publish-open-requests className={box}>
+          <p>
+            {openLines.length} {openLines.length === 1 ? "request is still open" : "requests are still open"}. Publishing closes{" "}
+            {openLines.length === 1 ? "it" : "them"} and tells each person:
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {openLines.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {published && unsent === false ? (
+        <p data-publish-nothing-changed className="mt-3 font-semibold text-[#BA7517] night:text-amber-200">
+          Nothing has changed since the last publish, so no one will be notified.
+        </p>
+      ) : null}
+    </>
   );
 }
