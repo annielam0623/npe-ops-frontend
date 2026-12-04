@@ -430,7 +430,7 @@ async function run() {
     await evaluate(`document.querySelector('[data-ov-undo="${key}"]').click(); return 1;`);
     await waitFor(`document.querySelector('[data-ov-shift="${key}"]')`, 5000);
     const m1 = await evaluate(`return { removed: !!document.querySelector('[data-ov-removed="${key}"]'), card: !!document.querySelector('[data-ov-shift="${key}"]'), unsaved: !!document.querySelector('${SEL.unsaved}') };`);
-    check("A10：点卡片上的 × ⇒ 先灰着划线（不马上没了），红字 1 change；点 Undo ⇒ 回来，没有改动", m0.removed && !m0.card && m0.strike.includes("line-through") && m0.unsaved === "Not saved yet · 1 change" && !m1.removed && m1.card && !m1.unsaved, JSON.stringify({ key, m0, m1 }));
+    check("A10：点卡片上的 × ⇒ 先灰着划线（不马上没了），红字 1 change；点 Undo ⇒ 回来，没有改动", m0.removed && !m0.card && m0.strike.includes("line-through") && m0.unsaved === "Not saved yet: 1 change (1 shift removed)" && !m1.removed && m1.card && !m1.unsaved, JSON.stringify({ key, m0, m1 }));
   });
   await maybe("A14：拖到 Unassigned ⇒ 卡片标 moved、原来那格留虚线影子；拖回去 ⇒ 标记和影子都没了", async () => {
     const pick = await evaluate("for (const c of document.querySelectorAll('[data-ov-week] [data-ov-cell]')) { const [e, d] = c.dataset.ovCell.split('|'); if (e === 'null') continue; const sh = c.querySelector('[data-ov-shift]'); if (sh && !sh.querySelector('[data-ov-mark]') && document.querySelector('[data-ov-cell=\"null|' + d + '\"]')) return { key: sh.dataset.ovShift, emp: e, date: d }; } return null;");
