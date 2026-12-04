@@ -6,6 +6,12 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-04（周五）前端主窗口 `npe-ops-frontend-84`[b04281]（公司电脑；只分工和汇报，不写代码；14:30 下班）
+- 开工：origin/main ffb8d5b2（05 的交接），主目录干净，今天分支 task/progress-1204-84。资源：空闲内存 44.6 / 61.8 GB，node 0、chrome 40。在线：后端 npe-confirmation-service-b8 [8454e0]；前端只有本窗口。
+- 后端 origin/main 455eec31（12-03c 交接）：昨晚家里**没有落地**新包 ⇒ b4 三件（G408 旧页 2cf9ba11 / 32ea4ba1、G405 Manifest 三列 task/g405-rezdy-2、排班 range 字段 1b85fcbf）都还没上 main。后端新登记 G411（Schedule 加「Admin - Office staff」section，业务已定：两组功能一样、规则各一套、新组规则 Annie 自己填；下一步后端方案 + 前端样稿）、G412（7 Days Forecast › Ticket 负数，后端查快照）。
+- ✅ Annie（原话）「从今天起，写交接之前自己把trello和网页更新一下-写到工作日志里」⇒ 写进 CLAUDE.md「下班交接」第 3 条：交接前主窗口更新 Trello「NPE Operation System」https://trello.com/b/FOCBHF3u/npe-operation-system 和概览网页 https://claude.ai/artifact/3GzA8Kv4o8pojxoGsQMj4F （先重读、不覆盖后端的改动），交接里写一行「Trello / 概览网页：…」。两处本窗口都能读到（看板 board id 6ae8c165…，网页 public）。
+- 7 天清单（11-27 至 12-03，Annie 提过、没做完）已列给 Annie，等她选今天做哪几件（见当天回复）。
+
 ## 2026-12-03 收工交接：前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；Annie「今天下班时间是6pm」）
 
 ### 一、今天上 main 的，等 Annie 线上验收（看法见下面当天记录各条 📌）

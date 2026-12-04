@@ -208,6 +208,14 @@
 
 1. 把未完成的工作提交并推到 `task/<页面名>` 分支；
 2. 在 PROGRESS.md 写清做到哪一步、下一步是什么。
+3. **写交接之前，主窗口自己更新 Trello 看板和概览网页**（Annie 2026-12-04，原话：「从今天起，写交接之前自己把trello和网页更新一下-写到工作日志里」）：
+   - Trello「NPE Operation System」https://trello.com/b/FOCBHF3u/npe-operation-system （给老板 David 看）：一件事一张卡，
+     列的流向 明天计划 → 进行中 → 今日完成（【MM/DD 新上线】）→ 测试中（【上线 MM/DD｜测试开始 MM/DD】）→ 已上线；
+     等 Annie 的卡放「进行中」标【等 Annie】；标题「名称｜内容」1–3 句。把前端当天上 main 的、新开的、卡住的都对上。
+   - 概览网页 https://claude.ai/artifact/3GzA8Kv4o8pojxoGsQMj4F （public，跟看板同样的列）：改之前先 read_artifact 重读，
+     后端主窗口也在改这一页，不要覆盖别人的改动；照看板同步。
+   - 后端主窗口也会更新这两处：先看看板 / 网页上已经有没有，有就补齐，不重复建卡。
+   - 交接里写一行「**Trello / 概览网页**：改了什么」（没改也写「没动」和原因）。
 
 ## PROGRESS.md
 
