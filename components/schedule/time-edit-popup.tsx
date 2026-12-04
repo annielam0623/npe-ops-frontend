@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { BTN_GREEN, BTN_PLAIN, YELLOW } from "@/components/hr/schedule-leave/ui";
 import { DARK_SECONDARY_BUTTON_CLASS } from "@/components/ui/buttons";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +11,34 @@ import { TimePicker } from "./time-picker";
 /** Done 只把时间放到页面上（不是提交，所以不用蓝色；Annie 2026-10-11 蓝色只给提交键）。 */
 const DONE_BUTTON_CLASS =
   "rounded-md border border-white bg-white px-4 py-2 text-sm font-semibold text-[#0b1727] hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * 两种配色（12-03 交接「9 的小窗放在浅色总览上颜色不对」，同 Day timeline / Responses 卡的 tone="light"）：
+ * dark = 旧 /schedule 深色周表（不变）；light = HR › Schedule 总览的白卡片，键照总览改班弹窗（Done 灰绿 = 只放到页面上，Cancel 白）。
+ */
+const TONES = {
+  dark: {
+    box: "border-white/25 bg-[#0b1727] text-white shadow-[0_10px_30px_rgba(0,0,0,.55)]",
+    title: "text-white",
+    label: "text-white/70",
+    unsaved:
+      "rounded-[8px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.14)] px-3 py-2 text-[12.5px] text-[#fde68a]",
+    hint: "text-white/55",
+    done: cn(DONE_BUTTON_CLASS, "flex-1"),
+    cancel: cn(DARK_SECONDARY_BUTTON_CLASS, "flex-1"),
+    saveWhere: "Click Save at the top to save the week.",
+  },
+  light: {
+    box: "border-black/15 bg-white text-[#1a1a1a] shadow-[0_10px_30px_rgba(0,0,0,.25)]",
+    title: "text-[#1a1a1a]",
+    label: "text-[#475569] font-bold",
+    unsaved: YELLOW,
+    hint: "text-[#475569]",
+    done: cn(BTN_GREEN, "flex-1 justify-center"),
+    cancel: cn(BTN_PLAIN, "flex-1 justify-center"),
+    saveWhere: "Click Save at the bottom of the schedule to save it.",
+  },
+} as const;
 
 /**
  * 改一个班的时间（Annie 2026-10-29 A8「需要在改时间的小页面上设置save，不要再点其他地方，根本点不了」；
@@ -26,6 +55,7 @@ export function TimeEditPopup({
   end: initialEnd,
   onDone,
   onClose,
+  tone = "dark",
 }: {
   /** 被点的那张卡片（量位置用）。 */
   anchor: HTMLElement | null;
@@ -35,7 +65,9 @@ export function TimeEditPopup({
   end: string;
   onDone: (start: string, end: string) => void;
   onClose: () => void;
+  tone?: "dark" | "light";
 }) {
+  const t = TONES[tone];
   const [start, setStart] = useState(initialStart);
   const [end, setEnd] = useState(initialEnd);
   const [asking, setAsking] = useState(false);
@@ -94,11 +126,11 @@ export function TimeEditPopup({
           }
         }}
         style={place ?? { left: 16, top: 80 }}
-        className="fixed z-[61] flex w-[300px] flex-col gap-2.5 rounded-[10px] border border-white/25 bg-[#0b1727] p-3 text-white shadow-[0_10px_30px_rgba(0,0,0,.55)]"
+        className={cn("fixed z-[61] flex w-[300px] flex-col gap-2.5 rounded-[10px] border p-3", t.box)}
       >
-        <div className="text-[13px] font-semibold text-white">{title}</div>
+        <div className={cn("text-[13px] font-semibold", t.title)}>{title}</div>
         <div className="flex gap-3">
-          <div className="flex flex-col gap-1 text-[11.5px] text-white/70">
+          <div className={cn("flex flex-col gap-1 text-[11.5px]", t.label)}>
             Start
             <span className="flex flex-col">
               <TimePicker
@@ -109,10 +141,11 @@ export function TimeEditPopup({
                   setAsking(false);
                 }}
                 inline
+                tone={tone}
               />
             </span>
           </div>
-          <div className="flex flex-col gap-1 text-[11.5px] text-white/70">
+          <div className={cn("flex flex-col gap-1 text-[11.5px]", t.label)}>
             End
             <span className="flex flex-col">
               <TimePicker
@@ -123,6 +156,7 @@ export function TimeEditPopup({
                   setAsking(false);
                 }}
                 inline
+                tone={tone}
               />
             </span>
           </div>
@@ -130,15 +164,14 @@ export function TimeEditPopup({
         {asking ? (
           <div
             data-time-popup-unsaved
-            className="rounded-[8px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.14)] px-3 py-2 text-[12.5px] text-[#fde68a]"
+            className={t.unsaved}
           >
             Unsaved changes. Click Done to put the new time on the schedule, or
             Discard to keep the old one.
           </div>
         ) : null}
-        <p className="text-[11px] text-white/55">
-          Done puts the new time on the schedule. Click Save at the top to save
-          the week.
+        <p className={cn("text-[11px]", t.hint)}>
+          Done puts the new time on the schedule. {t.saveWhere}
         </p>
         <div className="flex gap-2">
           <button
@@ -146,7 +179,7 @@ export function TimeEditPopup({
             data-time-popup-done
             disabled={!ready}
             onClick={done}
-            className={cn(DONE_BUTTON_CLASS, "flex-1")}
+            className={t.done}
           >
             Done
           </button>
@@ -154,7 +187,7 @@ export function TimeEditPopup({
             type="button"
             data-time-popup-cancel
             onClick={onClose}
-            className={cn(DARK_SECONDARY_BUTTON_CLASS, "flex-1")}
+            className={t.cancel}
           >
             {asking ? "Discard" : "Cancel"}
           </button>
