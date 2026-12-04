@@ -73,7 +73,7 @@ function g411Reset() {
     mySection: null,
     adminChange: [],
     futureShifts: {},
-    admin: { same: true, days: Array.from({ length: 7 }, () => ({ start_time: "09:00", end_time: "17:00", off: true })), shift_types: [], rules: { version: 1, rules: [], updated_at: null, updated_by: null } },
+    admin: { same: false /* 契约 §3：7 天全 Off ⇒ same_every_day false */, days: Array.from({ length: 7 }, () => ({ start_time: "09:00", end_time: "17:00", off: true })), shift_types: [], rules: { version: 1, rules: [], updated_at: null, updated_by: null } },
   });
 }
 g411Reset();
@@ -466,7 +466,8 @@ http
         const label = String(body?.label || "").trim();
         if (!label) return send(res, 400, { detail: "label cannot be blank." });
         s.label = label;
-        return send(res, 200, s);
+        // 契约 §2（8f schedule-sections-2026-12-04）：回 {"section": {key, label, sort_order}}。
+        return send(res, 200, { section: s });
       }
       if (p === "/api/schedule/employees" && method === "GET") {
         const all = [...Object.values(EMP).map((id) => ({ id, name: NAMES[id] })), ...g411.added];
@@ -517,8 +518,18 @@ http
           return send(res, 200, payload().work_hours);
         }
         if (p === "/api/settings/schedule/shift-types" && method === "POST") {
-          const t = { key: String(body.key).toLowerCase(), label: body.label, sort_order: body.sort_order ?? A.shift_types.length + 1, is_active: true, default_start_time: body.default_start_time ?? null, default_end_time: body.default_end_time ?? null, color: body.color ?? "grey" };
+          // 契约 §3：Admin 组新建 key 自动加 s2_。
+          const raw = String(body.key).toLowerCase();
+          const t = { key: raw.startsWith("s2_") ? raw : `s2_${raw}`.slice(0, 20), label: body.label, sort_order: body.sort_order ?? A.shift_types.length + 1, is_active: true, default_start_time: body.default_start_time ?? null, default_end_time: body.default_end_time ?? null, color: body.color ?? "grey" };
           A.shift_types.push(t);
+          return send(res, 200, t);
+        }
+        // 改 / 停用 Admin 组的班次类型：只认后端回的 key（s2_…），送没前缀的 key ⇒ 404（同后端）。
+        const stM = /^\/api\/settings\/schedule\/shift-types\/([a-z0-9_]+)$/.exec(p);
+        if (stM && method === "PUT") {
+          const t = A.shift_types.find((x) => x.key === stM[1]);
+          if (!t) return send(res, 404, { detail: `Shift type "${stM[1]}" does not exist.` });
+          for (const k of ["label", "sort_order", "is_active", "default_start_time", "default_end_time", "color"]) if (body?.[k] !== undefined) t[k] = body[k];
           return send(res, 200, t);
         }
       }

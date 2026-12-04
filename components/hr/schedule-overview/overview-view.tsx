@@ -1658,6 +1658,7 @@ function OverviewSection({
       {/* 旧 Staff Schedule 的 Responses 卡（对照表 56，同旧页：能改排班 + My schedule 页开着才出）：组件在 responses-cards.tsx。 */}
       {canEdit && pageVisibility.visible("schedule_confirm_page") ? (
         <ResponsesCards
+          section={section}
           range={r}
           weeks={weeks}
           shiftTypes={shiftTypes}
@@ -1976,6 +1977,7 @@ function OverviewSection({
       case "auto-fill":
         return settings && fullEmployees ? (
           <AutoFillDialog
+            section={section}
             weekStart={autoStart}
             rules={(rules ?? []).filter((x) => x.enabled)}
             employees={fullEmployees}

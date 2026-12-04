@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { sectionQuery } from "@/lib/schedule-sections-api";
 import type {
   ScheduleHistory,
   ScheduleHistoryEvent,
@@ -14,10 +15,12 @@ export async function fetchPersonHistory(
   weekStart: string,
   employeeId: number,
   signal?: AbortSignal,
+  /** G411：后端按 ?section= 读那一组（不带 = Reservation Team）。 */
+  section?: string,
 ): Promise<ScheduleHistory> {
   const h = await apiFetch<ScheduleHistory>(
     `/api/schedule/weeks/${weekStart}/employees/${employeeId}/history`,
-    { cache: "no-store", signal },
+    { cache: "no-store", signal, query: sectionQuery(section) },
   );
   return { ...h, events: (h.events ?? []).map(normalizeEvent) };
 }

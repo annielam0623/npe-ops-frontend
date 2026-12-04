@@ -371,6 +371,8 @@ export function usePersonHistory(
   onUnauthorized: () => void,
   enabled = true,
   reloadKey = 0,
+  /** G411：这一组（不带 = Reservation Team）。 */
+  section?: string,
 ): HistoryState {
   const [state, setState] = useState<HistoryState>({ kind: "loading" });
   const unauthRef = useRef(onUnauthorized);
@@ -379,7 +381,7 @@ export function usePersonHistory(
     if (!enabled) return;
     const c = new AbortController();
     setState({ kind: "loading" });
-    fetchPersonHistory(weekStart, employeeId, c.signal)
+    fetchPersonHistory(weekStart, employeeId, c.signal, section)
       .then((h) => setState({ kind: "ready", events: h.events }))
       .catch((e: unknown) => {
         if (c.signal.aborted) return;
@@ -389,7 +391,7 @@ export function usePersonHistory(
         else setState({ kind: "error", message: describeError(e) });
       });
     return () => c.abort();
-  }, [weekStart, employeeId, enabled, reloadKey]);
+  }, [weekStart, employeeId, enabled, reloadKey, section]);
   return state;
 }
 
@@ -414,6 +416,7 @@ export function PersonHistory({
   shiftLabel,
   onUnauthorized,
   reloadKey = 0,
+  section,
 }: {
   weekStart: string;
   employeeId: number;
@@ -421,6 +424,8 @@ export function PersonHistory({
   shiftLabel?: (key: string) => string;
   onUnauthorized: () => void;
   reloadKey?: number;
+  /** G411：这一组（不带 = Reservation Team）。 */
+  section?: string;
 }) {
   const state = usePersonHistory(
     weekStart,
@@ -428,6 +433,7 @@ export function PersonHistory({
     onUnauthorized,
     true,
     reloadKey,
+    section,
   );
   if (state.kind === "hidden") return null;
   if (state.kind === "error") return <HistoryError message={state.message} />;

@@ -129,7 +129,10 @@ export function OverviewView({
   shiftTypes,
   rules,
   onUnauthorized,
+  section,
 }: {
+  /** G411：读哪一组的周（不带 = Reservation Team）。 */
+  section?: string;
   /** 排班页现在看的那一周（周日）。 */
   initialStart: string;
   /** 排班表里的人（已按页面顺序排好、只含在职的）。 */
@@ -152,6 +155,7 @@ export function OverviewView({
         const prev = await fetchScheduleWeek(
           shiftYmd(start, -7),
           controller.signal,
+          section,
         ).catch((e: unknown) => {
           if (isStatus(e, 401)) throw e;
           return null;
@@ -159,7 +163,11 @@ export function OverviewView({
         const weeks: ScheduleWeek[] = [];
         for (let i = 0; i < count; i++)
           weeks.push(
-            await fetchScheduleWeek(shiftYmd(start, i * 7), controller.signal),
+            await fetchScheduleWeek(
+              shiftYmd(start, i * 7),
+              controller.signal,
+              section,
+            ),
           );
         if (!controller.signal.aborted) setLoad({ kind: "ready", prev, weeks });
       } catch (error) {
@@ -172,7 +180,7 @@ export function OverviewView({
       }
     })();
     return () => controller.abort();
-  }, [start, count, onUnauthorized]);
+  }, [start, count, onUnauthorized, section]);
 
   const typeOf = (key: string) => shiftTypes.find((t) => t.key === key);
   const labelOf = (key: string) => typeOf(key)?.label ?? key;

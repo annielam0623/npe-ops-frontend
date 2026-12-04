@@ -1124,6 +1124,7 @@ export function ScheduleView() {
           />
         ) : tab === "overview" ? (
           <OverviewView
+            section={secKey}
             initialStart={weekStart}
             employees={orderedEmployees.filter((e) => e.is_active)}
             shiftTypes={settings.shift_types}
@@ -1149,6 +1150,7 @@ export function ScheduleView() {
               </div>
             ) : null}
             <PeriodView
+              section={secKey}
               employees={orderedEmployees}
               canEdit={canEdit}
               start={period.start}
@@ -1418,6 +1420,7 @@ export function ScheduleView() {
             readyWeek &&
             pageVisibility.visible("schedule_confirm_page") ? (
               <ResponsesCard
+                section={secKey}
                 weekStart={weekStart}
                 canEdit={canEdit}
                 employees={activeEmployees}
@@ -1525,6 +1528,7 @@ export function ScheduleView() {
 
       {autoFilling && rules !== null ? (
         <AutoFillDialog
+          section={secKey}
           weekStart={weekStart}
           rules={rules.filter((r) => r.enabled)}
           employees={employees}
@@ -1555,6 +1559,7 @@ export function ScheduleView() {
 
       {periodAutoFilling && rules !== null ? (
         <AutoFillDialog
+          section={secKey}
           weekStart={period.start}
           rules={rules.filter((r) => r.enabled)}
           employees={employees}

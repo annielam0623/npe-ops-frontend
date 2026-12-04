@@ -183,7 +183,9 @@ export function ScheduleSettingsDialog({
     const failedTypes = new Set<string>();
     const sorts = sortOrders(rows, types);
     const byKey = new Map(types.map((t) => [t.key, t]));
-    const taken = types.map((t) => t.key);
+    // G411 契约 §3：Admin 组新建的 key 后端自动加「s<组 id>_」（Open → s2_open）。查重时把已有 key 去掉这个前缀也算进去，
+    // 免得送 open、后端拼成已有的 s2_open 撞车。只用来起 key，不用前缀判断是哪一组。
+    const taken = types.flatMap((t) => [t.key, t.key.replace(/^s\d+_/, "")]);
     for (const r of rows) {
       const saved = r.key ? byKey.get(r.key) : undefined;
       const sort = sorts.get(r.id) ?? 0;
@@ -219,10 +221,15 @@ export function ScheduleSettingsDialog({
       const key = shiftTypeKeyFor(input.label, taken);
       taken.push(key);
       try {
-        await createShiftType({ ...input, key }, sectionKey);
+        const created = await createShiftType({ ...input, key }, sectionKey);
         // 新加时就不勾 Active 的：后端 POST 不收 is_active，建好再停用。
+        // 用后端回的 key（Admin 组会加 s2_ 前缀，契约 §3），不用自己送的那个。
         if (!r.active)
-          await updateShiftType(key, { ...input, is_active: false }, sectionKey);
+          await updateShiftType(
+            created?.key || key,
+            { ...input, is_active: false },
+            sectionKey,
+          );
       } catch (err) {
         failedTypes.add(r.id);
         lines.push(

@@ -171,7 +171,7 @@ const employees = [
 // G411（94）：两组的状态。Admin 一开始规则空、7 天 Off、没有班次类型（Annie 12-03「规则空下来我来填」）。
 const g411 = {
   sections: [{ key: "reservation_team", label: "Reservation Team", sort_order: 1, is_active: true }, { key: "admin_office", label: "Admin - Office staff", sort_order: 2, is_active: true }],
-  admin: { same: true, days: Array.from({ length: 7 }, () => ({ start_time: "09:00", end_time: "17:00", off: true })), shift_types: [], rules: { version: 1, rules: [], updated_at: null, updated_by: null } },
+  admin: { same: false /* 契约 §3：7 天全 Off ⇒ same_every_day false */, days: Array.from({ length: 7 }, () => ({ start_time: "09:00", end_time: "17:00", off: true })), shift_types: [], rules: { version: 1, rules: [], updated_at: null, updated_by: null } },
 };
 
 let nextSlotId = 100;
@@ -524,7 +524,8 @@ http
         if (label.length > 60) return send(res, 400, { detail: "label must be at most 60 characters." });
         if (ctl.renameFail) return send(res, 500, { detail: "Mock failure." });
         s.label = label;
-        return send(res, 200, s);
+        // 契约 §2（8f schedule-sections-2026-12-04）：回 {"section": {key, label, sort_order}}。
+        return send(res, 200, { section: s });
       }
       if (p === "/api/schedule/employees" && req.method === "GET") {
         const all = url.searchParams.get("include_inactive") === "1" && ctl.role !== "staff";
@@ -594,7 +595,9 @@ http
             return send(res, 200, payload());
           }
           if (p === "/api/settings/schedule/shift-types" && req.method === "POST") {
-            const key = String(b.key || "").trim().toLowerCase();
+            // 契约 §3：Admin 组新建 key 自动加 s2_（已带就不重复加），超 20 截短。
+            const raw = String(b.key || "").trim().toLowerCase();
+            const key = raw && !raw.startsWith("s2_") ? `s2_${raw}`.slice(0, 20) : raw;
             const label = String(b.label || "").trim();
             if (!key || !label) return send(res, 400, { detail: "key and label are required." });
             if (A.shift_types.some((t) => t.key === key)) return send(res, 400, { detail: `Shift type "${key}" already exists.` });

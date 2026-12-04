@@ -65,12 +65,16 @@ export async function fetchScheduleSections(signal?: AbortSignal): Promise<Sched
   }
 }
 
-/** 改组的显示名字（settings.schedule 权限；后端写 action_log）。 */
-export function renameScheduleSection(key: string, label: string): Promise<ScheduleSection> {
-  return apiFetch<ScheduleSection>(`/api/schedule/sections/${encodeURIComponent(key)}`, {
-    method: "PUT",
-    body: { label },
-  });
+/**
+ * 改组的显示名字（settings.schedule 权限；后端写 action_log）。
+ * 契约 §2：回包是 {"section": {key, label, sort_order}}；平铺的也收（防后端以后改）。
+ */
+export async function renameScheduleSection(key: string, label: string): Promise<ScheduleSection> {
+  const res = await apiFetch<ScheduleSection | { section: ScheduleSection }>(
+    `/api/schedule/sections/${encodeURIComponent(key)}`,
+    { method: "PUT", body: { label } },
+  );
+  return res && "section" in res && res.section && typeof res.section === "object" ? res.section : (res as ScheduleSection);
 }
 
 /** 员工换组被挡（409 code has_future_shifts）：detail 是样稿 ④ 的英文原句，weeks 列原组本周起还有班的周和日期。 */

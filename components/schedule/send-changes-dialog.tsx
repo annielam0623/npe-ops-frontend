@@ -194,6 +194,7 @@ export function SendChangesDialog({
             name={name}
             onUnauthorized={onUnauthorized}
             reloadKey={result?.kind === "ok" ? 1 : 0}
+            section={section}
           />
         </div>
         {noEmail ? (

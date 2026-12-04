@@ -1687,9 +1687,29 @@ async function g411Checks() {
     const ok = await waitFor(`!!document.querySelector('[data-schedule-settings] [data-settings-saved]')`, 8000);
     const w = (await mockLog()).slice(from).filter((l) => l.method === "PUT");
     const title = await waitFor(`/ZZ Test Office/.test(document.querySelector('[data-settings-section-title]')?.textContent ?? '')`, 5000);
-    check("G411 ③ 改组名「ZZ Test Office」按 Save：PUT /api/schedule/sections/admin_office {label}，绿字 Saved，标题跟着变",
-      ok && title && w.length === 1 && w[0].path === "/api/schedule/sections/admin_office" && w[0].body?.label === "ZZ Test Office", JSON.stringify(w));
+    // 契约 §2 回包 {"section": {...}}：存好以后名字格照回包的 label（以前当平铺读会变空）。
+    const nameAfter = await evaluate("return document.querySelector('[data-section-name-input]')?.value ?? null;");
+    check("G411 ③ 改组名「ZZ Test Office」按 Save：PUT /api/schedule/sections/admin_office {label}，绿字 Saved，标题跟着变；回包 {section:{…}} 读对，名字格还是 ZZ Test Office",
+      ok && title && nameAfter === "ZZ Test Office" && w.length === 1 && w[0].path === "/api/schedule/sections/admin_office" && w[0].body?.label === "ZZ Test Office", JSON.stringify({ w, nameAfter }));
     await ctl({ g411: { sections: [{ key: "reservation_team", label: "Reservation Team", sort_order: 1, is_active: true }, { key: "admin_office", label: "Admin - Office staff", sort_order: 2, is_active: true }] } });
+    await closeDialogs();
+  });
+  // 契约 §3：Admin 组新建班次 key 后端加 s2_（Open → s2_open）。新加时不勾 Active ⇒ 建好再停用，要用回包的 s2_ key。
+  await openOverview(ADMIN);
+  await maybe("G411 ③ Admin 组新加班次「Open」不勾 Active 按 Save：POST 带 section=admin_office，停用的 PUT 打到 s2_open（后端回的 key），绿字 Saved", async () => {
+    await clickEdit("⚙ Settings");
+    await waitFor("document.querySelector('[data-schedule-settings] [data-add-shift-type]')", 10000);
+    const from = (await mockLog()).length;
+    await evaluate(`document.querySelector('[data-schedule-settings] [data-add-shift-type]').click(); return 1;`);
+    await waitFor(`!!document.querySelector('[data-schedule-settings] [data-shift-type-row][data-new]')`, 5000);
+    await evaluate(`const r = document.querySelector('[data-schedule-settings] [data-shift-type-row][data-new]'); await $setValue(r.querySelector('input[data-shift-type-name]'), 'Open'); const a = r.querySelector('input[data-shift-type-active]'); if (a.checked) a.click(); return 1;`);
+    await evaluate(`document.querySelector('[data-schedule-settings] [data-settings-save]').click(); return 1;`);
+    const ok = await waitFor(`!!document.querySelector('[data-schedule-settings] [data-settings-saved]')`, 8000);
+    const w = (await mockLog()).slice(from).filter((l) => (l.method === "POST" || l.method === "PUT") && l.path.startsWith("/api/settings/schedule/shift-types"));
+    const err = await evaluate("return document.querySelector('[data-schedule-settings] [data-settings-error]')?.textContent ?? '';");
+    check("G411 ③ Admin 组新加班次「Open」不勾 Active 按 Save：POST 带 section=admin_office，停用的 PUT 打到 s2_open（后端回的 key），绿字 Saved",
+      ok && !err && w.length === 2 && w[0].method === "POST" && /section=admin_office/.test(w[0].query || "") && w[1].method === "PUT" && w[1].path === "/api/settings/schedule/shift-types/s2_open",
+      JSON.stringify({ w: w.map((l) => [l.method, l.path, l.query]), err }));
     await closeDialogs();
   });
 
@@ -1824,6 +1844,10 @@ async function g411SwitchChecks() {
     check("G411 ① 点 Admin：网址带 section=admin_office、这台电脑记住，range 带 section=admin_office，名单只有 Admin 的人",
       ok && /section=admin_office/.test(m.url) && m.store === "admin_office" && JSON.stringify(m.emps) === JSON.stringify(["3"]) &&
         r.some((x) => /^\/api\/schedule\/range\?.*section=admin_office/.test(x)), JSON.stringify({ m, r: r.filter((x) => /range/.test(x)) }));
+    // Responses 卡（weeks/{w}/confirmations）也按组读：后端按 ?section= 回那一组的回应（routers/schedule.py 全局 _section_param）。
+    const cf = (await reads()).filter((x) => /\/confirmations/.test(x));
+    check("G411 ① Admin 组的 Responses 卡：读 weeks/{w}/confirmations 都带 section=admin_office（不读成 Reservation 的回应）",
+      cf.length > 0 && cf.every((x) => /section=admin_office/.test(x)), JSON.stringify(cf));
   });
   await maybe("G411 Admin 组里改动：编辑锁带 section=admin_office；有没存的改动时换组先问「Save your changes first?」", async () => {
     await helpers();
