@@ -48,6 +48,7 @@ import {
   fetchScheduleSettings,
   fetchScheduleWeek,
   publishScheduleWeek,
+  saveScheduleEmployeeOrder,
   updateScheduleEmployee,
 } from "@/lib/schedule-api";
 import type { ConfirmRequest } from "@/lib/schedule-confirm-api";
@@ -64,6 +65,7 @@ import { fetchScheduleRange, saveScheduleRange } from "@/lib/schedule-overview-a
 import { fetchScheduleRules, saveScheduleRules } from "@/lib/schedule-rules-api";
 import { exceptionsOn, type Rule } from "@/lib/schedule-engine";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { useIsPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import type {
   ScheduleEmployee,
@@ -183,6 +185,20 @@ function unsavedSummary(ops: readonly RangeOp[]): string {
   return `${plural(ops.length, "change", "changes")} (${parts.join(" · ")})`;
 }
 
+/**
+ * 对照表 20：在用的人按 `order`（id 新顺序）重新排，停用的人留在原来的位置（range 的员工按 sort_order 排，含停用的）。
+ * order 里没有的在用的人（别人刚加的）排在最后。
+ */
+export function placeOrder<T extends { id: number; is_active: boolean }>(list: readonly T[], order: readonly number[]): T[] {
+  const byId = new Map(list.map((e) => [e.id, e]));
+  const active = [
+    ...order.map((id) => byId.get(id)).filter((e): e is T => !!e && e.is_active),
+    ...list.filter((e) => e.is_active && !order.includes(e.id)),
+  ];
+  let i = 0;
+  return list.map((e) => (e.is_active ? active[i++] : e));
+}
+
 const toSlot = (s: Draft["slots"][number]): ScheduleSlot => ({
   id: typeof s.key === "number" ? s.key : -Number(String(s.key).slice(1)) || -1,
   date: s.date,
@@ -245,6 +261,11 @@ export function ScheduleOverview() {
   const [timeEdit, setTimeEdit] = useState<{ key: Key; anchor: HTMLElement | null } | null>(null);
   /** A 组 15：Save 400 op_index 指出的那张卡（标红）；再改动或存好就清掉。 */
   const [errorKey, setErrorKey] = useState<Key | null>(null);
+  /** 对照表 20：拖过还没存的员工顺序（在用的人的 id，新顺序）；null = 没拖过。按 Save 才存（同旧 SV:561-605）。 */
+  const [orderDraft, setOrderDraft] = useState<number[] | null>(null);
+  /** 对照表 13：手机上点选中的那张卡（再点格子挪过去）。 */
+  const [picked, setPicked] = useState<Key | null>(null);
+  const isPhone = useIsPhone();
   const pageVisibility = usePageVisibility();
 
   const redirectToLogin = useCallback(() => {
@@ -303,7 +324,7 @@ export function ScheduleOverview() {
   /** 编辑被接手 / 已结束：格子拖不动、点不开，Save / Discard 灰掉，直到 Reload。 */
   const editable = canEdit && !lost;
   const diff = useMemo(() => diffDraft(base, draft), [base, draft]);
-  const dirty = diff.ops.length > 0;
+  const dirty = diff.ops.length > 0 || orderDraft != null;
   // 10 分钟没存：只提醒，不自动存、不放开锁（同旧 /schedule）。草稿每变一次重新计时。
   const lastChangeRef = useRef(0);
   const [idleNudge, setIdleNudge] = useState(false);
@@ -725,9 +746,42 @@ export function ScheduleOverview() {
   };
 
   // ---- Save ----
+  /** 页底 Save：先存班（range/changes），再存员工顺序（同旧 SV saveAll:598-604）。 */
   const doSave = async (): Promise<boolean> => {
     if (!range || !dirty) return true;
     if (lost) return false;
+    if (diff.ops.length && !(await saveSlots())) return false;
+    return saveOrder();
+  };
+
+  /** 存员工顺序（PUT /api/schedule/employees/order，全公司一份，不占周锁、不动周的 version）。 */
+  const saveOrder = async (): Promise<boolean> => {
+    if (!orderDraft) return true;
+    setSave({ kind: "saving" });
+    try {
+      const saved = await saveScheduleEmployeeOrder(orderDraft);
+      const rank = new Map(saved.map((e, i) => [e.id, i]));
+      // 页面上的名单马上照存好的顺序排（不用等重读）；停用的人照旧排在后面。
+      setLoad((l) =>
+        l.kind !== "ready"
+          ? l
+          : { kind: "ready", range: { ...l.range, employees: placeOrder(l.range.employees, saved.filter((e) => rank.has(e.id)).map((e) => e.id)) } },
+      );
+      setOrderDraft(null);
+      setSave({ kind: "saved", at: Date.now() });
+      return true;
+    } catch (error) {
+      if (isStatus(error, 401)) {
+        redirectToLogin();
+        return false;
+      }
+      setSave({ kind: "error", text: `Staff order not saved: ${describeError(error)}` });
+      return false;
+    }
+  };
+
+  const saveSlots = async (): Promise<boolean> => {
+    if (!range) return false;
     setSave({ kind: "saving" });
     // SA-3：先给每个占着的周心跳一次、等回来；被接手 / 已结束 ⇒ 不存（电脑睡了很久醒来马上 Save，后端认不出来）。
     const v = await locks.verify();
@@ -806,6 +860,8 @@ export function ScheduleOverview() {
 
   const discard = () => {
     setDraft(base);
+    setOrderDraft(null);
+    setPicked(null);
     locks.releaseAll();
     setSave({ kind: "idle" });
     setEditError(null);
@@ -899,7 +955,21 @@ export function ScheduleOverview() {
   const showShare = canPublish && pageVisibility.visible("schedule_period");
   // 自己那一行固定在最上面并高亮（同旧 /schedule SV:549-553、WG:644）：按名字对，对不上就照存好的顺序。
   const meEmployee = meName ? r.employees.find((e) => e.is_active && e.name.trim().toLowerCase() === meName) : undefined;
-  const rowEmployees = meEmployee ? [meEmployee, ...r.employees.filter((e) => e.id !== meEmployee.id)] : r.employees;
+  // 对照表 20：拖过没存的顺序先排上（只排在用的人，停用的留在原位）。
+  const ordered = orderDraft ? placeOrder(r.employees, orderDraft) : r.employees;
+  const rowEmployees = meEmployee ? [meEmployee, ...ordered.filter((e) => e.id !== meEmployee.id)] : ordered;
+  const savedActive = r.employees.filter((e) => e.is_active).map((e) => e.id);
+  const movedRows = new Set(orderDraft ? orderDraft.filter((id, i) => savedActive[i] !== id) : []);
+  /** 拖员工行：dragId 放到 targetId 前面（after = 后面）。拖回原样就当没改（照旧 SV:561-569）。 */
+  const handleReorder = (dragId: number, targetId: number, after: boolean) => {
+    const ids = (orderDraft ?? savedActive).filter((id) => id !== dragId);
+    const at = ids.indexOf(targetId);
+    if (at < 0) return;
+    ids.splice(after ? at + 1 : at, 0, dragId);
+    setOrderDraft(ids.every((id, i) => id === savedActive[i]) ? null : ids);
+    if (save.kind !== "saving") setSave({ kind: "idle" });
+  };
+  const tapToMove = isPhone && editable;
   const nameOf = (id: number | null) => (id == null ? null : (r.employees.find((e) => e.id === id)?.name ?? null));
   // 列头单日例外（同旧 /schedule：rule-checks.ts exceptionByDate + day-rule-dialog）。
   const onRules = (rules ?? []).filter((x) => x.enabled);
@@ -914,7 +984,7 @@ export function ScheduleOverview() {
       if (list.length) exceptionsByDate.set(d, list);
     }
   const onDayRule = editable && rules && dayRuleTarget(rules) ? (date: string) => setDialog({ kind: "day-rule", date }) : undefined;
-  const unsavedN = diff.ops.length;
+  const unsavedN = diff.ops.length + (orderDraft ? 1 : 0);
   const autoStart = r.from < thisWeek ? thisWeek : r.from;
   const autoWeeks = Math.max(1, Math.round((Date.parse(end) - Date.parse(autoStart)) / 864e5 / 7 + 1 / 7));
 
@@ -1212,6 +1282,17 @@ export function ScheduleOverview() {
                 onTime={(key, anchor) => setTimeEdit({ key, anchor })}
                 pendingChanges={published ? pendingByWeek.get(w) : undefined}
                 errorKey={errorKey}
+                reorder={
+                  editable
+                    ? {
+                        canDrag: (id) => id !== meEmployee?.id && savedActive.includes(id),
+                        moved: movedRows,
+                        onReorder: handleReorder,
+                      }
+                    : undefined
+                }
+                picked={tapToMove ? picked : null}
+                onPick={tapToMove ? setPicked : undefined}
                 onNote={(key, note) => {
                   const ns = draft.slots.find((x) => x.key === key);
                   if (ns) void edit([weekStartYmd(ns.date)], (d) => editSlot(d, key, { note }));
@@ -1260,6 +1341,37 @@ export function ScheduleOverview() {
           })}
         </div>
 
+        {tapToMove && picked != null && draft.slots.some((x) => x.key === picked)
+          ? (() => {
+              const ps = draft.slots.find((x) => x.key === picked)!;
+              return (
+                // 对照表 13（照旧 week-grid.tsx:560-566 那句，手机上贴在屏幕底部，选了卡往下滑也看得到）。
+                <div
+                  data-ov-pick-bar
+                  className="fixed inset-x-0 bottom-0 z-[50] flex flex-wrap items-center gap-2 border-t border-sky-200 bg-[#f0f9ff] px-3 py-2 text-[12.5px] text-[#0c4a6e] shadow-[0_-4px_12px_rgba(0,0,0,.12)]"
+                >
+                  <span className="min-w-0 flex-1">
+                    Shift selected ({nameOf(ps.employee_id) ?? "Unassigned"} · {dayLabel(ps.date)}) — tap a cell to move it there, or tap the shift again to cancel.
+                  </span>
+                  <button
+                    type="button"
+                    data-ov-pick-edit
+                    className={cn(HR_BTN_CLASS, BTN_SM)}
+                    onClick={() => {
+                      setPicked(null);
+                      setDialog({ kind: "shift", key: ps.key, employeeId: ps.employee_id, date: ps.date });
+                    }}
+                  >
+                    Edit shift
+                  </button>
+                  <button type="button" data-ov-pick-cancel className={cn(HR_BTN_CLASS, BTN_SM)} onClick={() => setPicked(null)}>
+                    Cancel
+                  </button>
+                </div>
+              );
+            })()
+          : null}
+
         <Legend />
 
         {canEdit ? (
@@ -1288,7 +1400,7 @@ export function ScheduleOverview() {
             ) : null}
             {dirty ? (
               <span className="text-[12px] font-semibold text-[#b91c1c]" data-ov-unsaved>
-                Not saved yet: {unsavedSummary(diff.ops)}
+                Not saved yet: {[diff.ops.length ? unsavedSummary(diff.ops) : "", orderDraft ? "staff order changed" : ""].filter(Boolean).join(" · ")}
               </span>
             ) : null}
             {dirty && idleNudge ? (
@@ -1376,6 +1488,7 @@ export function ScheduleOverview() {
                   void edit([weekStartYmd(ts.date)], (d) => editSlot(d, ts.key, { start_time: start, end_time: end }));
                 }}
                 onClose={() => setTimeEdit(null)}
+                tone="light"
               />
             );
           })()
@@ -1519,6 +1632,8 @@ export function ScheduleOverview() {
             onCancel={close}
             onDiscard={() => {
               setDraft(base);
+              setOrderDraft(null);
+              setPicked(null);
               locks.releaseAll();
               setSave({ kind: "idle" });
               const then = dialog.then;

@@ -58,8 +58,11 @@ const bumpVer = () => new Date(Date.UTC(2026, 10, 26, 12, 0, ++verN)).toISOStrin
 const log = [];
 const ctl = {};
 
+// 对照表 20：员工顺序（PUT /api/schedule/employees/order 改它，range 照它排）。
+let empOrder = [];
 function reset() {
   nextId = 500;
+  empOrder = Object.values(EMP);
   Object.assign(ctl, {
     meName: null,
     people: {},
@@ -339,7 +342,7 @@ function rangeBody(from, weeks) {
       version: state.weeks[w]?.version ?? null,
       published_with_gaps: false,
     })),
-    employees: Object.values(EMP).map((id, i) => ({ id, name: NAMES[id], is_active: true })),
+    employees: empOrder.map((id) => ({ id, name: NAMES[id], is_active: true })),
     slots: state.slots.filter((s) => inRange(s.date)),
     time_off: state.time_off.filter((t) => inRange(t.date)).map(timeOffOut),
     // 过去的问题不提醒（2026-11-27）：ctl.extraViolations / extraGaps 原样加进去（模拟后端还没滤过去的时候）。
@@ -430,6 +433,16 @@ http
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || weekday(from) !== 0) return send(res, 400, { detail: 'from must be a Sunday ("YYYY-MM-DD").' });
       if (!Number.isInteger(weeks) || weeks < 1 || weeks > 8) return send(res, 400, { detail: "weeks must be a number from 1 to 8." });
       return send(res, 200, rangeBody(from, weeks));
+    }
+
+    // 对照表 20：员工排序（后端 schedule.py reorder_employees：全部在用的人、新顺序）。
+    if (p === "/api/schedule/employees/order" && method === "PUT") {
+      if (!canEdit()) return send(res, 403, { detail: "You don't have permission to edit the schedule." });
+      const ids = body && body.employee_ids;
+      if (!Array.isArray(ids) || ids.length !== empOrder.length || !empOrder.every((id) => ids.includes(id)))
+        return send(res, 400, { detail: "Send every active employee once, in the new order." });
+      empOrder = ids.slice();
+      return send(res, 200, { employees: empOrder.map((id, i) => ({ id, name: NAMES[id], is_active: true, sort_order: i + 1 })) });
     }
 
     // 2.2 跨周一次保存
