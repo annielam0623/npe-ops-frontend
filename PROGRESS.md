@@ -11,6 +11,7 @@
 - 后端 origin/main 455eec31（12-03c 交接）：昨晚家里**没有落地**新包 ⇒ b4 三件（G408 旧页 2cf9ba11 / 32ea4ba1、G405 Manifest 三列 task/g405-rezdy-2、排班 range 字段 1b85fcbf）都还没上 main。后端新登记 G411（Schedule 加「Admin - Office staff」section，业务已定：两组功能一样、规则各一套、新组规则 Annie 自己填；下一步后端方案 + 前端样稿）、G412（7 Days Forecast › Ticket 负数，后端查快照）。
 - ✅ Annie（原话）「从今天起，写交接之前自己把trello和网页更新一下-写到工作日志里」⇒ 写进 CLAUDE.md「下班交接」第 3 条：交接前主窗口更新 Trello「NPE Operation System」https://trello.com/b/FOCBHF3u/npe-operation-system 和概览网页 https://claude.ai/artifact/3GzA8Kv4o8pojxoGsQMj4F （先重读、不覆盖后端的改动），交接里写一行「Trello / 概览网页：…」。两处本窗口都能读到（看板 board id 6ae8c165…，网页 public）。
 - 后端 b8 回：b4 三件都审完、没有 migration，等今天落地（g408-old-page-redirect @ 32ea4ba1、g405-rezdy-2 @ 1285355d、hr-schedule-range-fields @ 1b85fcbf），落地后发 main SHA。Trello / 网页规则后端要 Annie 在后端那边亲自确认才写进后端 CLAUDE.md；后端的卡后端自己放，不动前端的卡。
+- Annie（原话，截图 ops /guide/preview?hr_id=56 左上角 NPE GUIDE）「我要增加功能：任何页面，点击NPE logo的时候可以直接跳转到Dashboard」⇒ 84 查：ops 自己的页面**已经是这样**（components/nav/app-frame.tsx:148-153 窄条、:296-300 侧栏，useHomeHref :672-678：有 dashboard.view 回 /dashboard，没有的回 Team 设的首页，partner 回 partner 首页）。点不了的是后端模板：司机 / 导游页 app/templates/field/base.html:56-57（`<span class="logo">NPE</span>`，/driver/preview、/guide/preview、两个选人页、司机 / 导游自己手机上的页都用它）；旧后台 app/templates/base.html:458 sidebar-logo 也是纯文字（未核：现在还有哪些旧页经 ops 打得开）。⇒ 改的是后端，前端不用改。已问 Annie 一题（司机 / 导游自己的页要不要也能点）+ 是否动手；没「动手」不派。
 - 7 天清单（11-27 至 12-03，Annie 提过、没做完）已列给 Annie，等她选今天做哪几件（见当天回复）。
 
 ## 2026-12-03 收工交接：前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；Annie「今天下班时间是6pm」）
