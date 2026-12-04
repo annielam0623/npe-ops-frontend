@@ -197,13 +197,16 @@ export function useOrderLookup(onUnauthorized: () => void) {
           undefined,
           exact.mirror,
         );
-      if (orders.length === 1)
+      // tg-both-numbers：带出来的同一单另一个号不算「几张对得上」；直接对上的只有一张 ⇒ 照旧直接打开
+      // （TripGuru 单的卡会带上配对的 Rezdy 卡，Rezdy 单的卡有 Mirror 格）。
+      const direct = orders.filter((o) => o.matched_by_mirror !== true);
+      if (direct.length === 1)
         return open(
-          orders[0].order_number,
+          direct[0].order_number,
           signal,
           undefined,
-          agentRefOf(orders[0], query),
-          orders[0].mirror,
+          agentRefOf(direct[0], query),
+          direct[0].mirror,
         );
       // 列表里没有的单号（极少）：照旧按单号直接查一次。
       if (orders.length === 0) return open(query, signal);

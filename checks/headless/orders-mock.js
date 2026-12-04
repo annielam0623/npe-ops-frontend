@@ -186,7 +186,8 @@ http.createServer(async (req, res) => {
   if (ctl.countedAs && ctl.sn && p === "/api/staff-notes" && req.method === "GET" && routed(url.searchParams.get("order_number"))) {
     const on = url.searchParams.get("order_number");
     const o = staffNotes.SN_ORDERS[routed(on)];
-    return send(res, 200, { order_number: on, products: o.products, notes: o.notes, counted_as: routed(on) });
+    // tg-both-numbers（契约第 3 节）：ctl.countedAsList ⇒ 新后端，counted_as 是列表。
+    return send(res, 200, { order_number: on, products: o.products, notes: o.notes, counted_as: ctl.countedAsList ? [routed(on)] : routed(on) });
   }
   if (ctl.countedAs && ctl.sn && p === "/api/staff-notes" && req.method === "POST") {
     const body = await readBody(req);

@@ -755,7 +755,21 @@ async function run() {
   await openDashboard();
   await search("ZZTEST1", "document.querySelector('[data-lookup-order]')");
   check("tg-pack-full 搜索：搜 Rezdy 单 ZZTEST1 ⇒ 只有一张卡（不带 TripGuru 那张）", (await evaluate("return document.querySelectorAll('[data-lookup-order]').length;")) === 1);
-  await ctl({ tgPair: false });
+
+  // ── tg-both-numbers（契约 docs/interfaces/tg-both-numbers-2026-12-04.md 第 2 节）：matched_by_mirror 的行也留下 ──
+  await ctl({ tgPair: true, bothNumbers: true });
+  await openDashboard();
+  await search("+1 555 0177", "document.querySelectorAll('[data-lookup-order]').length === 2");
+  const bn1 = await evaluate("return { cards: [...document.querySelectorAll('[data-lookup-order]')].map((x) => x.textContent.includes('NPE-ZZPAIR1') ? 'NPE-ZZPAIR1' : x.textContent.includes('ZZTEST1') ? 'ZZTEST1' : '?'), list: !!document.querySelector('[data-match-list]') };");
+  check("tg-both-numbers：电话只对上 TripGuru 单、后端带出同一单 ZZTEST1（matched_by_mirror）⇒ 不算两张，照旧直接打开：Rezdy 卡在前、TG 卡在后，不出名单", JSON.stringify(bn1) === JSON.stringify({ cards: ["ZZTEST1", "NPE-ZZPAIR1"], list: false }), JSON.stringify(bn1));
+  await openDashboard();
+  await search("+1 555 0100", "document.querySelector('[data-match-list]')");
+  const bn2 = await evaluate("const r = document.querySelector('[data-match=\"NPE-ZZPAIR1\"]'); return { pair: !!r, mirror: r?.querySelector('[data-mirror-cell]')?.textContent.trim(), z1: document.querySelector('[data-match=\"ZZTEST1\"] [data-mirror-cell]')?.textContent.trim() };");
+  check("tg-both-numbers：好几张对上 + 后端带出 TG 单 NPE-ZZPAIR1（电话不同）⇒ 名单里留下它，Mirror 格写 ZZTEST1；ZZTEST1 那行 Mirror 写 NPE-ZZPAIR1", JSON.stringify(bn2) === JSON.stringify({ pair: true, mirror: "ZZTEST1", z1: "NPE-ZZPAIR1" }), JSON.stringify(bn2));
+  await openDashboard();
+  await search("9990177", "document.querySelector('[data-lookup-note]')?.textContent.includes('No order matches')");
+  check("tg-both-numbers：电话退到后 4 位才对上 TG 单（被筛掉）⇒ 带出来的 ZZTEST1 也不留，No order matches", await evaluate("return $txt().includes('No order matches “9990177”') && !document.querySelector('[data-match-list]');"));
+  await ctl({ tgPair: false, bothNumbers: false });
 
   // ── 401 跳登录 ──
   await openDashboard();
