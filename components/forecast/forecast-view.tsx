@@ -159,6 +159,8 @@ export function ForecastView() {
   const [reloadKey, setReloadKey] = useState(0);
   const [colorByVehicle, setColorByVehicle] = useState(true);
   const [hideZero, setHideZero] = useState(false);
+  // 页头说明收进 i（样稿 A）：点开才出。
+  const [infoOpen, setInfoOpen] = useState(false);
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
   const [cellTarget, setCellTarget] = useState<CellTarget | null>(null);
   // 表上存了一处就 +1：Action Log 展开着就重拉。
@@ -498,19 +500,71 @@ export function ForecastView() {
         "text-[#f8fafc] [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-[#06101c] [&:fullscreen]:p-6",
       )}
     >
-      <div className="relative flex flex-col gap-6">
-        <header>
-          <span className="text-xs font-medium tracking-[.08em] text-white uppercase max-sm:hidden">
-            Operations
-          </span>
-          {/* 手机版（Annie 2026-10-16）：标题 + 右上角 Refresh（就是 Antelope seats 那个 Refresh，下面绝对定位到这里）→ 颜色说明 → 表格；其余选项收起。 */}
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="mt-1 text-[28px] leading-[1.1] font-bold tracking-[-.03em] max-sm:mt-0 md:text-[34px]">
-              7 Days Forecast
-            </h1>
-          </div>
-          {/* 不限宽：一行放得下就不折（Annie 2026-10-13，全站页头说明同一规矩）。 */}
-          <p className="mt-2 text-sm leading-[1.65] text-white max-sm:hidden">
+      {/* 页头压紧（Annie 2026-12-03 看样稿 https://claude.ai/artifact/7RNy6ZBfiGhksE2P9WJof9 选 A：「我同意推荐，但是可以想推荐的这样的行距么，
+          现在是各行之前行距太大了」「动手」）：第 1 行 标题 + 标签 + i（说明收进 i）；第 2 行 图例在左，Updated by / seats 时间 / Refresh /
+          两个开关 / Full screen 在右，窄屏自动折行。OPERATIONS 小字拿掉；行距统一 10px，不再用 gap-6 + 负 margin。
+          手机：标签 + i + Refresh 一行（大标题不出，顶栏有页名）。 */}
+      <div className="relative flex flex-col gap-2.5">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-[22px] leading-[1.15] font-bold tracking-[-.02em] max-sm:hidden">
+            7 Days Forecast
+          </h1>
+          {/* 照 Main manifest 的黄框标签（选中的黄框 + 浅黄底 + 底边黄条）。只剩 Bus Tour 一个时不出标签。 */}
+          {pageTabs.length < 2 ? null : (
+            <div
+              role="tablist"
+              aria-label="Forecast type"
+              className="flex flex-wrap"
+            >
+              {pageTabs.map((t, n) => {
+                const on = t.key === pageTab;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    data-forecast-tab={t.key}
+                    aria-selected={on}
+                    onClick={() => setPageTab(t.key)}
+                    className={cn(
+                      "-ml-px border px-[11px] py-1 text-[12.5px] font-semibold transition-colors first:ml-0",
+                      n === 0 && "rounded-l-[5px]",
+                      n === pageTabs.length - 1 && "rounded-r-[5px]",
+                      on
+                        ? "relative z-[1] border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-2px_0_#fbbf24]"
+                        : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07]",
+                    )}
+                  >
+                    {t.label}
+                    {t.key === "ticket" && !ticketLive ? (
+                      <span className="ml-2 align-middle">
+                        <SoonTag />
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label="About this page"
+            aria-expanded={infoOpen}
+            data-forecast-info
+            onClick={() => setInfoOpen((o) => !o)}
+            className={cn(
+              "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-[#7ab3e0] font-serif text-[12px] leading-none font-bold italic",
+              infoOpen ? "bg-[#7ab3e0] text-[#0b1626]" : "text-[#7ab3e0]",
+            )}
+          >
+            i
+          </button>
+          <p
+            className={cn(
+              "basis-full text-[13px] leading-[1.6] text-white/85",
+              !infoOpen && "hidden",
+            )}
+          >
             {pageTab === "ticket" ? (
               <>
                 One block per ticket product, next 60 days starting today (Los
@@ -525,44 +579,6 @@ export function ForecastView() {
             )}
           </p>
         </header>
-
-        {/* 照 Main manifest 的黄框标签（选中的黄框 + 浅黄底 + 底边黄条）。只剩 Bus Tour 一个时不出标签。 */}
-        {pageTabs.length < 2 ? null : (
-          <div
-            role="tablist"
-            aria-label="Forecast type"
-            className="-mt-2 flex flex-wrap"
-          >
-            {pageTabs.map((t, n) => {
-              const on = t.key === pageTab;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  role="tab"
-                  data-forecast-tab={t.key}
-                  aria-selected={on}
-                  onClick={() => setPageTab(t.key)}
-                  className={cn(
-                    "-ml-px border px-4 py-[7px] text-[14px] font-semibold transition-colors first:ml-0",
-                    n === 0 && "rounded-l-[10px]",
-                    n === pageTabs.length - 1 && "rounded-r-[10px]",
-                    on
-                      ? "relative z-[1] border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-2px_0_#fbbf24]"
-                      : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07]",
-                  )}
-                >
-                  {t.label}
-                  {t.key === "ticket" && !ticketLive ? (
-                    <span className="ml-2 align-middle">
-                      <SoonTag />
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         {pageTab === "ticket" ? (
           <TicketView readOnly={readOnly} onUnauthorized={redirectToLogin} />
@@ -591,82 +607,90 @@ export function ForecastView() {
 
         {pageTab === "bus" && data ? (
           <>
-            {data.updated_by ? (
-              // CCL 表顶上的 Updated by（G63）：最后一个改手写格子的人。
-              <div className="-mt-3 text-[12.5px] text-[#cbd5e1] max-sm:hidden">
-                <span data-updated-by className="text-white">
-                  Updated by {data.updated_by.name} ·{" "}
-                  {formatMetaTime(data.updated_by.at)}
-                </span>
-              </div>
-            ) : null}
-
-            {canyon ? (
-              <div
-                data-canyon-bar
-                className="-mt-1 flex flex-wrap items-center gap-3 text-[12.5px] text-white max-sm:contents"
-              >
-                <span data-canyon-updated className="max-sm:hidden">
-                  Antelope seats:{" "}
-                  {canyon.never_synced || !canyon.as_of
-                    ? "not synced yet"
-                    : `updated ${formatCanyonTime(canyon.as_of)}`}{" "}
-                  · estimate
-                </span>
-                {readOnly ? null : (
-                  <button
-                    type="button"
-                    data-canyon-refresh
-                    onClick={handleRefreshCanyon}
-                    disabled={canyonBusy}
-                    className="cursor-pointer rounded-md border border-[#3b82f6] bg-[#3b82f6] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-60 max-sm:absolute max-sm:top-0 max-sm:right-0"
-                  >
-                    {canyonBusy ? "Refreshing…" : "Refresh"}
-                  </button>
-                )}
-                {canyonError ? (
-                  <span
-                    role="alert"
-                    data-canyon-error
-                    className="text-[#fca5a5]"
-                  >
-                    {canyonError}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              data-forecast-toolbar
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+            >
               {colorByVehicle && data.vehicle_tiers.length ? (
                 <Legend tiers={data.vehicle_tiers} />
               ) : null}
-              {/* 颜色说明在左、两个选项在右（Annie 2026-10-13 要求对调）；ml-auto：颜色说明不显示时选项也靠右。 */}
-              <div className="ml-auto flex flex-wrap items-center gap-4 text-sm max-sm:hidden">
+              {/* 颜色说明在左、其余在右（Annie 2026-10-13）；ml-auto：颜色说明不显示时也靠右。 */}
+              <div className="ml-auto flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[12.5px]">
+                {data.updated_by ? (
+                  // CCL 表顶上的 Updated by（G63）：最后一个改手写格子的人。
+                  <span
+                    data-updated-by
+                    className="text-[#cbd5e1] max-sm:hidden"
+                  >
+                    Updated by {data.updated_by.name} ·{" "}
+                    {formatMetaTime(data.updated_by.at)}
+                  </span>
+                ) : null}
+                {canyon ? (
+                  <span
+                    data-canyon-bar
+                    className="inline-flex flex-wrap items-center gap-2.5 text-white max-sm:contents"
+                  >
+                    {data.updated_by ? <Sep /> : null}
+                    <span
+                      data-canyon-updated
+                      className="text-[#cbd5e1] max-sm:hidden"
+                    >
+                      Antelope seats:{" "}
+                      {canyon.never_synced || !canyon.as_of
+                        ? "not synced yet"
+                        : `updated ${formatCanyonTime(canyon.as_of)}`}{" "}
+                      · estimate
+                    </span>
+                    {readOnly ? null : (
+                      <button
+                        type="button"
+                        data-canyon-refresh
+                        onClick={handleRefreshCanyon}
+                        disabled={canyonBusy}
+                        className="cursor-pointer rounded-[5px] border border-[#3b82f6] bg-[#3b82f6] px-2.5 py-[3px] text-[12px] font-semibold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-60 max-sm:absolute max-sm:top-0 max-sm:right-0"
+                      >
+                        {canyonBusy ? "Refreshing…" : "Refresh"}
+                      </button>
+                    )}
+                    {canyonError ? (
+                      <span
+                        role="alert"
+                        data-canyon-error
+                        className="text-[#fca5a5]"
+                      >
+                        {canyonError}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
+                {/* 两个开关：小长方形（照 Tour Tracking 已定的压法），亮着 = 勾上；不用蓝。里面仍是 checkbox。手机上照旧不显示。 */}
+                <Sep />
                 {data.vehicle_tiers.length ? (
-                  <label className="inline-flex items-center gap-2 text-white">
+                  <label className={cn(TOGGLE, colorByVehicle && TOGGLE_ON)}>
                     <input
                       type="checkbox"
                       checked={colorByVehicle}
                       onChange={(e) => setColorByVehicle(e.target.checked)}
-                      className="h-3.5 w-3.5 accent-sky-500"
+                      className="sr-only"
                     />
-                    Color totals by vehicle
+                    {colorByVehicle ? "✓ " : ""}Color totals by vehicle
                   </label>
                 ) : null}
-                <label className="inline-flex items-center gap-2 text-white">
+                <label className={cn(TOGGLE, hideZero && TOGGLE_ON)}>
                   <input
                     type="checkbox"
                     checked={hideZero}
                     onChange={(e) => setHideZero(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-sky-500"
+                    className="sr-only"
                   />
-                  Hide rows that are all 0
+                  {hideZero ? "✓ " : ""}Hide rows that are all 0
                 </label>
                 {canFullscreen ? (
                   <button
                     type="button"
                     onClick={toggleFullscreen}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-2.5 py-1 text-white hover:bg-white/10 hover:text-white"
+                    className={cn(TOGGLE, "cursor-pointer")}
                   >
                     <span aria-hidden>{isFullscreen ? "✕" : "⛶"}</span>
                     {isFullscreen ? "Exit full screen" : "Full screen"}
@@ -757,4 +781,13 @@ export function ForecastView() {
       ) : null}
     </main>
   );
+}
+
+/** 页头第 2 行的小长方形开关（Annie 2026-11-17 Tour Tracking「你把胶囊改成小长方形替代椭圆吧」）。 */
+const TOGGLE =
+  "inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-white/20 px-2 py-[3px] text-[12.5px] text-white select-none hover:bg-white/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-400 max-sm:hidden";
+const TOGGLE_ON = "border-white/45 bg-white/10";
+
+function Sep() {
+  return <span aria-hidden className="h-4 w-px bg-white/15 max-sm:hidden" />;
 }

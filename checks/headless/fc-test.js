@@ -409,7 +409,7 @@ async function run() {
   // 样式（Annie 2026-10-13）：分项行文字和数字高亮白；Driver / Guide 左对齐（10-13 晚，原来居中）；图例文字高亮白；有内容的那几天列加宽
   check("分项行文字和数字是高亮白（text-white，不是 /70）", await evaluate(`const r = ${subRows(3)}[0]; return [...r.children].every(td => td.className.split(' ').includes('text-white'));`));
   check("Driver / Guide 标签和上面的分项行一样左对齐（Annie 2026-10-13 晚，取代居中）", await evaluate(`const c = document.querySelector('tr[data-kind=crew] td'); const s = ${subRows(3)}[0].children[0]; return getComputedStyle(c).textAlign === 'left' && getComputedStyle(c).paddingLeft === getComputedStyle(s).paddingLeft;`));
-  check("页头说明不限宽，1440 宽下一行放下", await evaluate(`const p = document.querySelector('main header p'); return getComputedStyle(p).maxWidth === 'none' && p.getClientRects().length === 1 && p.offsetHeight < 30;`), await evaluate(`return document.querySelector('main header p').offsetHeight;`));
+  check("页头说明收进 i（样稿 A）：默认不出，点 i 才出；不限宽，1440 宽下一行放下", await evaluate(`const p = document.querySelector('main header p'); const hid = p.getClientRects().length === 0; document.querySelector('[data-forecast-info]').click(); await new Promise((r) => setTimeout(r, 150)); if (!hid) return false; return getComputedStyle(p).maxWidth === 'none' && p.getClientRects().length === 1 && p.offsetHeight < 30;`), await evaluate(`return document.querySelector('main header p').offsetHeight;`));
   check("Full screen 键：浏览器支持全屏时显示，放在两个选项后面", await evaluate(`const b = [...document.querySelectorAll('button')].find(e => e.textContent.includes('Full screen')); return !document.fullscreenEnabled || (!!b && b.closest('div').textContent.includes('Hide rows that are all 0'));`), await evaluate(`return String(document.fullscreenEnabled);`));
   check("图例文字高亮白（text-white，不是 /60）", await evaluate(`const s = [...document.querySelectorAll('span')].find(e => e.textContent.trim() === 'Sprinter (≤ 20)'); return !!s && getComputedStyle(s).color === 'rgb(255, 255, 255)';`));
   check("有 Driver / Guide 内容的那天列加宽（150），没内容但有 Max allotments 的 88（G63；后端没上线时 74 见后面）", await evaluate(`const cols = [...document.querySelectorAll('colgroup col')].slice(1).map(c => parseInt(c.style.width)); return cols[4] === 150 && cols[1] === 88;`), await evaluate(`return [...document.querySelectorAll('colgroup col')].map(c => c.style.width).join(',');`));
@@ -907,8 +907,8 @@ async function run() {
   await waitFor("document.querySelector('table')");
   await sleep(800);
   check(
-    "手机：页头只留标题，Operations / 说明 / Updated by 不显示，页面上只有一个 Refresh（Antelope 那个），在标题右边",
-    await evaluate(`const vis = (e) => !!e && e.getBoundingClientRect().width > 0; const h1 = document.querySelector('h1'); const btns = [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('Refresh')); const btn = btns[0]; return btns.length === 1 && btn.hasAttribute('data-canyon-refresh') && vis(h1) && vis(btn) && btn.getBoundingClientRect().left > h1.getBoundingClientRect().right && !vis(document.querySelector('[data-updated-by]')) && ![...document.querySelectorAll('main > div > header > span, main > div > header > p')].some(vis);`),
+    "手机（样稿 A，Annie 2026-12-03「动手」）：页头只留标签 + i，大标题 / 说明 / Updated by 不显示，页面上只有一个 Refresh（Antelope 那个），在标签右边、同一行",
+    await evaluate(`const vis = (e) => !!e && e.getBoundingClientRect().width > 0; const h1 = document.querySelector('h1'); const tabs = document.querySelector('[role=tablist][aria-label="Forecast type"]') || document.querySelector('[data-forecast-info]'); const btns = [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('Refresh')); const btn = btns[0]; const tr = tabs.getBoundingClientRect(), br = btn.getBoundingClientRect(); return btns.length === 1 && btn.hasAttribute('data-canyon-refresh') && !vis(h1) && vis(tabs) && vis(document.querySelector('[data-forecast-info]')) && vis(btn) && br.left > tr.right && Math.abs(br.top - tr.top) < 16 && !vis(document.querySelector('[data-updated-by]')) && !vis(document.querySelector('header p'));`),
   );
   check(
     "手机：Color totals / Hide rows / Full screen 收起",
@@ -933,8 +933,8 @@ async function run() {
   await goto(`${APP}/forecast`);
   await waitFor("document.querySelector('table')");
   check(
-    "电脑宽度：页头说明还在、没有 data-lead",
-    await evaluate(`const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Refresh')); return document.querySelector('header p').getBoundingClientRect().width > 0 && !document.querySelector('[data-lead]') && (!btn || btn.getBoundingClientRect().width === 0);`),
+    "电脑宽度：页头说明还在（收在 i 里）、没有 data-lead",
+    await evaluate(`const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Refresh')); return !!document.querySelector('[data-forecast-info]') && document.querySelector('header p').textContent.includes('One block per') && !document.querySelector('[data-lead]') && (!btn || btn.getBoundingClientRect().width === 0);`),
   );
 
   // ── Antelope 剩余座位（后端快照 bbff78d）+ 2026-10-16 版式：销售 / 剩余、Session 行、居中、每列细线 ──
