@@ -27,7 +27,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
  * 同 Dashboard 每个班的色调，调灰、调淡给白底用；底 / 边框 / 字照 preview 色值表，字对底都 ≥ 4.5:1。
  * 只改这一页（C3 A）：Dashboard、My schedule、旧周表（components/schedule/config.ts）不动。
  */
-const CARD: Record<ShiftColor, string> = {
+export const CARD: Record<ShiftColor, string> = {
   open: "border-[#8fa894] bg-[#d5e0d6] text-[#2f4634]",
   mid: "border-[#8aa0b4] bg-[#d3dde6] text-[#2b3e50]",
   close: "border-[#a08fb0] bg-[#ddd5e3] text-[#43345a]",
