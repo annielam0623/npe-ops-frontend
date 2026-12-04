@@ -92,8 +92,13 @@ detail.CHDSN2 = { ...detail.CHDTESTORDER1, order_number: "CHDSN2", editable: fal
 // 后端 c76644da（orders.py:935）：新后端每单都带 staff_notes（没有 = []）；partner 也带（只读，Annie 2026-11-22「partner 都能看」）。
 function withStaffNotes(id, body) {
   if (!ctl.sn) return body;
-  return { ...body, staff_notes: staffNotes.SN_ORDERS[id]?.notes ?? [] };
+  return { ...body, staff_notes: staffNotes.SN_ORDERS[routed(id) ?? id]?.notes ?? [] };
 }
+// tg-pack-full（后端 bb，docs/interfaces/tg-pack-full-2026-12-03.md）：ctl.countedAs = { "NPE-…": ["CHD…", …] }。
+// 列表行和详情都带 counted_as；只有一张时详情的 activity_log / staff_notes 读那张 Rezdy 单；
+// 在 TG 单上 POST note ⇒ 存到 Rezdy 单、回 refiled_from；ctl.refileFail ⇒ 400 契约原句。
+const routed = (id) => (ctl.countedAs?.[id]?.length === 1 ? ctl.countedAs[id][0] : null);
+detail.CHDSN2.activity_log = [{ id: 7101, event_type: "sent", detail: "ZZ Rezdy activity: tour confirmation sent", actor: "ZZ Test Staff", actor_type: "staff", created_at: "12/22/2026 4:12 PM" }];
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -177,6 +182,24 @@ http.createServer(async (req, res) => {
   log.push(entry);
   if (ctl.fail401) return send(res, 401, { detail: "Authentication required" });
   if (staffPerm(ctl, p, res, send)) return; // 10c：模拟员工权限总开关开着的员工 / Super Admin（staff-perm-mock.js）
+  // GET（契约「GET /api/staff-notes」）：配上一张的 TG 单 ⇒ 那张 Rezdy 单的产品和 notes + counted_as（字符串）。
+  if (ctl.countedAs && ctl.sn && p === "/api/staff-notes" && req.method === "GET" && routed(url.searchParams.get("order_number"))) {
+    const on = url.searchParams.get("order_number");
+    const o = staffNotes.SN_ORDERS[routed(on)];
+    return send(res, 200, { order_number: on, products: o.products, notes: o.notes, counted_as: routed(on) });
+  }
+  if (ctl.countedAs && ctl.sn && p === "/api/staff-notes" && req.method === "POST") {
+    const body = await readBody(req);
+    entry.body = body;
+    const to = routed(body.order_number);
+    if (!to) return send(res, 404, { detail: "mock: not a paired TripGuru order" });
+    if (ctl.refileFail) return send(res, 400, { detail: `This TripGuru booking is handled on Rezdy order ${to}. Open ${to} and add the note there.` });
+    const o = staffNotes.SN_ORDERS[to];
+    const prod = o.products.find((x) => x.code === body.product_code) ?? o.products[0];
+    const n = { id: 9900 + o.notes.length, order_number: to, refiled_from: body.order_number, product_code: prod.code, product_name: prod.name, body: String(body.body).trim(), source: body.source, author: { username: "zzstaff", display_name: "ZZ Test Staff" }, created_at: new Date().toISOString(), mentions: [], mention_teams: [] };
+    o.notes.unshift(n);
+    return send(res, 201, { note: n });
+  }
   if (await staffNotes(ctl, req, url, res, send, readBody, log)) return;
   const q = url.searchParams;
   if (ctl.partner && p === "/api/me") {
@@ -201,6 +224,7 @@ http.createServer(async (req, res) => {
     if (ctl.partner || lacksMoney()) records = records.map((r) => ({ ...r, agent_name: "—" }));
     // Mirror（占位形状，等后端 95 合同）：ctl.mirror ⇒ 每行带 mirror（另一个渠道的孪生单；没有 = []）。
     if (ctl.mirror) records = records.map((r) => ({ ...r, mirror: MIRROR[r.order_number] ?? [] }));
+    if (ctl.countedAs) records = records.map((r) => ({ ...r, counted_as: ctl.countedAs[r.order_number] ?? [] }));
     return send(res, 200, { total: rows.length, page, pages: Math.ceil(rows.length / 50), records });
   }
   if (p === "/api/operations/orders/export") {
@@ -233,6 +257,11 @@ http.createServer(async (req, res) => {
       empty: [],
     };
     if (ctl.dayOfTour) ml.day_of_tour = DOT[ctl.dayOfTour];
+    if (ctl.countedAs && d) {
+      ml.counted_as = ctl.countedAs[id] ?? [];
+      const r = routed(id);
+      if (r && detail[r]) ml.activity_log = detail[r].activity_log;
+    }
     if (ctl.tgBlock && d && d.source === "tripguru") { ml.tripguru = tgBlockFor(); ml.product = { ...d.product, item_count: 2 }; }
     if (req.method === "GET") return d ? send(res, 200, withStaffNotes(id, { ...(lacksMoney() ? { ...forPartner(d), price: null } : ctl.partner ? forPartner(d) : d), ...ml })) : send(res, 404, { detail: "Order not found" });
     const body = await readBody(req);

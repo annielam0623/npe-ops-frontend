@@ -251,7 +251,7 @@ export function ScheduleOverview() {
     if (typeof window !== "undefined")
       window.location.href = buildLegacyLoginRedirectUrl(window.location.href);
   }, []);
-  const locks = useRangeLocks(redirectToLogin, (detail) => setLost(detail));
+  const locks = useRangeLocks(redirectToLogin, (detail) => setLost(detail), () => dirtyRef.current);
   /** G398 ① 打开就往下排：结果几行字（绿 / 黄 / 红），排好的第 4 周不在眼前时给「Show week 4 ›」。 */
   const [roll, setRoll] = useState<{ running: boolean; lines: RollLine[]; week4: string | null }>({
     running: false,

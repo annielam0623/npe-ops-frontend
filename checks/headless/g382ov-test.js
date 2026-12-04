@@ -1327,6 +1327,31 @@ async function bGroupChecks() {
     await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
     await sleep(300);
   });
+
+  // 43 占着锁 15 分钟没动手、也没有没存的改动 ⇒ 自动放开（检查里改成 2 秒）；有没存的改动不放
+  await ctl({ reset: true, viewer: "editor", rules: [] });
+  if (!(await openOverview())) return;
+  await evaluate("window.__scheduleIdleExitS = 2; return 1;");
+  const mv43 = await pickDraftMove();
+  await maybe("B 43 有没存的改动：过了时限也不放锁", async () => {
+    const before = (await mockLog()).length;
+    await drag(`[data-ov-shift="${mv43.key}"]`, `[data-ov-cell="null|${mv43.date}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    await sleep(3500);
+    const rel = (await mockLog()).slice(before).filter((l) => /\/edit-lock\/release$/.test(l.path));
+    const took = (await mockLog()).slice(before).filter((l) => /\/edit-lock$/.test(l.path) && l.method === "POST");
+    check("B 43 有没存的改动：过了时限也不放锁", took.length >= 1 && rel.length === 0, JSON.stringify({ took: took.length, rel: rel.length }));
+  });
+  await maybe("B 43 改回原样（没有没存的改动）、过了时限没动手 ⇒ 自动放锁", async () => {
+    const before = (await mockLog()).length;
+    await drag(`[data-ov-shift="${mv43.key}"]`, `[data-ov-cell="${mv43.emp}|${mv43.date}"]`);
+    const clean = await waitFor(`!document.querySelector('${SEL.unsaved}')`, 8000);
+    const ok = await waitFor("true", 100);
+    await sleep(3500);
+    const rel = (await mockLog()).slice(before).filter((l) => /\/edit-lock\/release$/.test(l.path));
+    check("B 43 改回原样（没有没存的改动）、过了时限没动手 ⇒ 自动放锁", clean && ok && rel.length >= 1, JSON.stringify({ clean, rel: rel.map((l) => l.path) }));
+  });
+  await evaluate("window.__scheduleIdleExitS = undefined; return 1;");
 }
 
 main().catch((e) => {
