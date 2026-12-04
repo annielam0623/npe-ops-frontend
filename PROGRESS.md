@@ -20,6 +20,7 @@
 | tg-pack-full（TG 配 Rezdy） | 60b029be | f0944447 |
 | Sales Report How to use 两句 | 7ef82c5f | 后端 main |
 | 侧栏分组标题 13px #fcd34d | 68b7a1fa | — |
+| 7 Days Forecast 页头压紧（A） | 7a1e2778 | — |
 | 排班总览从本周开始 + 补旧功能 A 组（1、18、2、3、4、5、11、10、14、9、8、54、15） | 9c72b2a6 … ccfdb0bd | — |
 | 排班补旧功能 B 组（36–39、47、48、50 前半、21、25、27、28、54 弹窗、55、32、31、43）、57 / 58 Day timeline、56 Responses 卡 | 11361d6e … 1197b1b4、8ffaec95、87f18d7c | — |
 
@@ -33,7 +34,7 @@
 - G395：Annie 等后端通知「可以开始跑」再跑；只收 CSV、G405 已推，现在只差后端放行。
 - G408：b4 推 confirm 旧 Bug Reports 页跳转后核一下。
 - 新（46 转，Annie 原话）「在Schedule里帮我多加一个section，Admin - Office staff，之前的那个叫Reservation Team」⇒ 05 查：前端整个仓库都没有「Reservation Team」，也没有按组分块（week-block.tsx:393 每周一张平铺名单，按 sort_order）；后端 schedule_employees 也没有「组」。⇒ 是新功能（后端加组 + Coverage / 规则分不分组；前端周表、Day timeline、Auto-fill、发布、Send to confirm 跟着分），先由后端出方案，前端出样稿给 Annie，她「动手」才做。已建议请 Annie 截图指一下「Reservation Team」在哪看到的。 ⇒ 46：「Reservation Team」就是她对现在这张表的叫法。Annie（原话）「所有的功能都一样，就是规则空下来我来填」⇒ 两个 section 功能全一样（周表、Day timeline、Auto-fill、发布、Send to confirm、换班、请假都分 section），规则每个 section 一套、新的空着她自己填，一个员工只属于一个 section，Coverage / 空档按 section 算（Max 判断，她没反对）。后端登记 **G411**，今晚家里出方案 + 契约，前端出样稿，一起给 Annie 做一次开工确认（已定的不再问）。⚠️ 样稿要建在排班补旧功能之后的 main 上（今天 A / B 组都已上）。
-- Annie（原话，截图 7 Days Forecast 页头）「这里排列又松散又丑，你能不能调整一下合理利用一下空间」⇒ 改样子，先出样稿（参照 Tour Tracking 顶部压缩那套；功能一个不少；Refresh 保留蓝色）。派 b2，17:55 前报链接或做到哪，做不完明天接着做。 ⇒ 📌 **样稿**（b2）https://claude.ai/artifact/7RNy6ZBfiGhksE2P9WJof9 ：现在各块之间是 gap-6 + 负 margin（forecast-view.tsx:501-676）。Q1 A 两行（推荐：标题 22px + i + 标签 / 图例 + Updated by + Antelope seats + 蓝色 Refresh + 两个开关 + Full screen；OPERATIONS 拿掉、说明收进 i）/ B 三行 / C 一行（不推荐）。Bus Tour、Ticket 两个标签都用同一种。等 Annie 选 +「动手」。未核：顶栏 pageTitleFor 在 /forecast 显示什么。 Annie（原话）「我同意推荐，但是可以想推荐的这样的行距么，现在是各行之前行距太大了」⇒ 选 A，行距照 A（两行之间约 8–10px，现在是 24px）；「同意」不算动手，已问她是否现在动手。 ✅ Annie（原话）「动手」⇒ 派 b2 task/forecast-header-compact，照 A 做，检查过直接推。
+- Annie（原话，截图 7 Days Forecast 页头）「这里排列又松散又丑，你能不能调整一下合理利用一下空间」⇒ 改样子，先出样稿（参照 Tour Tracking 顶部压缩那套；功能一个不少；Refresh 保留蓝色）。派 b2，17:55 前报链接或做到哪，做不完明天接着做。 ⇒ 📌 **样稿**（b2）https://claude.ai/artifact/7RNy6ZBfiGhksE2P9WJof9 ：现在各块之间是 gap-6 + 负 margin（forecast-view.tsx:501-676）。Q1 A 两行（推荐：标题 22px + i + 标签 / 图例 + Updated by + Antelope seats + 蓝色 Refresh + 两个开关 + Full screen；OPERATIONS 拿掉、说明收进 i）/ B 三行 / C 一行（不推荐）。Bus Tour、Ticket 两个标签都用同一种。等 Annie 选 +「动手」。未核：顶栏 pageTitleFor 在 /forecast 显示什么。 Annie（原话）「我同意推荐，但是可以想推荐的这样的行距么，现在是各行之前行距太大了」⇒ 选 A，行距照 A（两行之间约 8–10px，现在是 24px）；「同意」不算动手，已问她是否现在动手。 ✅ Annie（原话）「动手」⇒ 派 b2 task/forecast-header-compact，照 A 做，检查过直接推。 ⇒ ✅ **上 main 7a1e2778**（b2）：标题 22px + 小长方形标签 + i（说明收进去，OPERATIONS 拿掉）；第 2 行图例 + Updated by + seats + 蓝 Refresh + 两个开关（小长方形）+ Full screen；整列行距 10px；Ticket 同样。1280 宽时第 2 行会折成两行（表格前 3 行，原来 6–7 行）。fc 213（改了 3 项旧检查：说明默认不出、手机 Refresh 位置）、nav 42，tsc / eslint / build 过。📌 Annie 线上看：/forecast 两个标签，点 i 看说明。
 
 ### 三、窗口
 - 前端：2f [ac1e5a]、61 [374a19]、b2 [083c60] 都交了交接，worktree 都干净（C:\Code\ops-wt-2f-* / ops-wt-61-* / ops-wt-b2-*）。
