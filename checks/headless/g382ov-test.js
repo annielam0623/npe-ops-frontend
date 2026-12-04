@@ -1448,6 +1448,126 @@ async function bGroupChecks() {
     await sleep(300);
   });
   await ctl({ empFlags: {} });
+
+  // ── W1 20（照旧 SV:561-605）：拖名字格左边的 ⠿ 排员工顺序；先暂存，页底 Save 才 PUT /api/schedule/employees/order ──
+  const rowIds = () => evaluate("return [...document.querySelector('[data-ov-week] ').querySelectorAll('[data-person-row]')].map((r) => Number(r.dataset.personRow));");
+  await ctl({ reset: true, viewer: "editor", rules: [] });
+  if (!(await openOverview())) return;
+  await maybe("W1 20 拖员工排序：拖了先排在页面上（琥珀框、Not saved yet 写 staff order changed、不调接口）；Save ⇒ PUT employees/order 新顺序、绿字 Saved、琥珀框没了", async () => {
+    const ids0 = await rowIds();
+    const before = (await mockLog()).length;
+    const r = await drag(`[data-row-handle="${ids0[2]}"]`, `[data-person-row="${ids0[0]}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 5000);
+    const ids1 = await rowIds();
+    const unsaved = await evaluate(`return document.querySelector('${SEL.unsaved}')?.textContent || '';`);
+    const moved = await evaluate("return document.querySelectorAll('[data-ov-week] [data-row-moved]').length;");
+    const w0 = (await writes(before)).length;
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    const saved = await waitFor(`document.querySelector('${SEL.saved}')`, 8000);
+    const puts = (await writes(before)).filter((l) => l.path === "/api/schedule/employees/order");
+    const ranges = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+    const ids2 = await rowIds();
+    const movedAfter = await evaluate("return document.querySelectorAll('[data-row-moved]').length;");
+    const want = [ids0[2], ids0[0], ids0[1], ...ids0.slice(3)];
+    check("W1 20 拖员工排序：拖了先排在页面上（琥珀框、Not saved yet 写 staff order changed、不调接口）；Save ⇒ PUT employees/order 新顺序、绿字 Saved、琥珀框没了",
+      r === "ok" && JSON.stringify(ids1) === JSON.stringify(want) && /staff order changed/.test(unsaved) && moved >= 1 && w0 === 0 &&
+        saved && puts.length === 1 && JSON.stringify(puts[0].body.employee_ids) === JSON.stringify(want) && ranges.length === 0 &&
+        JSON.stringify(ids2) === JSON.stringify(want) && movedAfter === 0,
+      JSON.stringify({ r, ids0, ids1, unsaved, moved, w0, saved, puts: puts.map((p) => p.body), ranges: ranges.length, ids2, movedAfter }));
+  });
+  await maybe("W1 20 拖了再 Discard ⇒ 回到存好的顺序、不调接口", async () => {
+    const ids0 = await rowIds();
+    const before = (await mockLog()).length;
+    await drag(`[data-row-handle="${ids0[3]}"]`, `[data-person-row="${ids0[1]}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 5000);
+    await evaluate("document.querySelector('[data-ov-discard]').click(); return 1;");
+    await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
+    await sleep(500);
+    const ids1 = await rowIds();
+    const puts = (await writes(before)).filter((l) => l.path === "/api/schedule/employees/order");
+    check("W1 20 拖了再 Discard ⇒ 回到存好的顺序、不调接口", JSON.stringify(ids1) === JSON.stringify(ids0) && puts.length === 0, JSON.stringify({ ids0, ids1, puts: puts.length }));
+  });
+  await maybe("W1 20 拖班卡到名字格不算排序；拖员工行到格子里不挪班", async () => {
+    const ids0 = await rowIds();
+    const before = (await mockLog()).length;
+    const cell = await evaluate("return document.querySelector('[data-ov-week] [data-ov-cell]')?.dataset.ovCell;");
+    await drag(`[data-row-handle="${ids0[2]}"]`, `[data-ov-cell="${cell}"]`);
+    await sleep(400);
+    const dirty = await evaluate(`return !!document.querySelector('${SEL.unsaved}');`);
+    check("W1 20 拖班卡到名字格不算排序；拖员工行到格子里不挪班", !dirty && (await writes(before)).length === 0, JSON.stringify({ dirty }));
+  });
+
+  // ── W1 9：改时间小窗在浅色总览上用浅色（白底、Done 灰绿、Cancel 白），句子说 Save 在下面 ──
+  await maybe("W1 9 改时间小窗浅色：白底深字、Done 灰绿 #6b8e74、提示写 Save at the bottom", async () => {
+    await openOverview();
+    const key = await evaluate("return document.querySelector('[data-ov-week] [data-ov-cell] [data-ov-shift]')?.dataset.ovShift ?? null;");
+    await evaluate(`document.querySelector('[data-ov-shift="${key}"] [data-ov-time]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-time-popup]')", 5000);
+    const st = await evaluate(`
+      const box = document.querySelector('[data-time-popup]');
+      return { bg: getComputedStyle(box).backgroundColor, ink: getComputedStyle(box).color,
+        done: getComputedStyle(document.querySelector('[data-time-popup-done]')).backgroundColor,
+        text: box.textContent };`);
+    await evaluate("document.querySelector('[data-time-popup-cancel]').click(); return 1;");
+    await waitFor("!document.querySelector('[data-time-popup]')", 3000);
+    check("W1 9 改时间小窗浅色：白底深字、Done 灰绿 #6b8e74、提示写 Save at the bottom",
+      st.bg === "rgb(255, 255, 255)" && st.ink === "rgb(26, 26, 26)" && st.done === "rgb(107, 142, 116)" && /Save at the bottom/.test(st.text),
+      JSON.stringify(st));
+  });
+
+  // ── W1 13（照旧 week-grid 点选换人；只在手机上）：点卡片 = 选中（不开弹窗），点格子 = 挪过去 ──
+  await ctl({ reset: true, viewer: "editor", rules: [] });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  try {
+    if (!(await openOverview())) return;
+    const mv = await pickDraftMove();
+    await maybe("W1 13 手机：点卡片 ⇒ 选中（不开弹窗、底部提示条）；再点同一天 Unassigned 那格 ⇒ 班挪过去、标 moved、不调接口", async () => {
+      const before = (await mockLog()).length;
+      const handleShown = await evaluate("const h = document.querySelector('[data-row-handle]'); return h ? getComputedStyle(h).display !== 'none' : false;");
+      await evaluate(`document.querySelector('[data-ov-shift="${mv.key}"]').click(); return 1;`);
+      await sleep(300);
+      const dlg = await evaluate("return !!document.querySelector('[data-ov-types]') || !!document.querySelector('[data-ov-apply-shift]');");
+      const picked = await evaluate(`return document.querySelector('[data-ov-shift="${mv.key}"]')?.hasAttribute('data-ov-picked');`);
+      const bar = await evaluate("return document.querySelector('[data-ov-pick-bar]')?.textContent || '';");
+      await evaluate(`document.querySelector('[data-ov-cell="null|${mv.date}"]').click(); return 1;`);
+      const moved = await waitFor(`document.querySelector('[data-ov-cell="null|${mv.date}"] [data-ov-shift="${mv.key}"]')`, 5000);
+      const mark = await evaluate(`return document.querySelector('[data-ov-shift="${mv.key}"] [data-ov-mark]')?.textContent || '';`);
+      const barGone = await evaluate("return !document.querySelector('[data-ov-pick-bar]');");
+      const w = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
+      check("W1 13 手机：点卡片 ⇒ 选中（不开弹窗、底部提示条）；再点同一天 Unassigned 那格 ⇒ 班挪过去、标 moved、不调接口",
+        !handleShown && !dlg && picked && /tap a cell to move it/.test(bar) && moved && /moved/.test(mark) && barGone && w.length === 0,
+        JSON.stringify({ mv, handleShown, dlg, picked, bar, moved, mark, barGone, w: w.length }));
+      await evaluate("document.querySelector('[data-ov-discard]')?.click(); return 1;");
+      await waitFor(`!document.querySelector('${SEL.unsaved}')`, 5000);
+    });
+    await maybe("W1 13 手机：选中后点提示条 Edit shift ⇒ 开改班弹窗；Cancel ⇒ 取消选中", async () => {
+      await sleep(500);
+      await evaluate(`document.querySelector('[data-ov-shift="${mv.key}"]').click(); return 1;`);
+      await waitFor("document.querySelector('[data-ov-pick-bar]')", 3000);
+      await evaluate("document.querySelector('[data-ov-pick-cancel]').click(); return 1;");
+      await sleep(200);
+      const cancelled = await evaluate("return !document.querySelector('[data-ov-pick-bar]') && !document.querySelector('[data-ov-picked]');");
+      await evaluate(`document.querySelector('[data-ov-shift="${mv.key}"]').click(); return 1;`);
+      await waitFor("document.querySelector('[data-ov-pick-edit]')", 3000);
+      await evaluate("document.querySelector('[data-ov-pick-edit]').click(); return 1;");
+      const dlg = await waitFor("document.querySelector('[data-ov-apply-shift]')", 5000);
+      await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+      await sleep(300);
+      check("W1 13 手机：选中后点提示条 Edit shift ⇒ 开改班弹窗；Cancel ⇒ 取消选中", cancelled && dlg, JSON.stringify({ cancelled, dlg }));
+    });
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await maybe("W1 13 电脑：点卡片照旧开改班弹窗，不选中", async () => {
+    await openOverview();
+    const key = await evaluate("return document.querySelector('[data-ov-week] [data-ov-cell] [data-ov-shift]')?.dataset.ovShift ?? null;");
+    await evaluate(`document.querySelector('[data-ov-shift="${key}"]').click(); return 1;`);
+    const dlg = await waitFor("document.querySelector('[data-ov-apply-shift]')", 5000);
+    const picked = await evaluate("return !!document.querySelector('[data-ov-picked]') || !!document.querySelector('[data-ov-pick-bar]');");
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+    await sleep(300);
+    check("W1 13 电脑：点卡片照旧开改班弹窗，不选中", dlg && !picked, JSON.stringify({ dlg, picked }));
+  });
 }
 
 main().catch((e) => {
