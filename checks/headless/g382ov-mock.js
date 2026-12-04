@@ -61,6 +61,11 @@ const ctl = {};
 function reset() {
   nextId = 500;
   Object.assign(ctl, {
+    meName: null,
+    people: {},
+    pending: {},
+    unsent: undefined,
+    forceStale: false,
     extraViolations: [],
     extraGaps: [],
     extraLeave: [],
@@ -172,7 +177,8 @@ function changeRequestsOut(wkList) {
       empty_draft: false,
       // G398：ctl.confirmMeta[w] 盖 sent_at / deadline / empty_draft（测第 2 周那一行）。
       ...((ctl.confirmMeta || {})[w] || {}),
-      people: [],
+      // B 组 55：ctl.people[w] = [{employee_id, answer}]（accepted = Looks good）。
+      people: ((ctl.people || {})[w]) || [],
       requests: state.change_requests.filter((r) => r.week_start === w).map(({ week_start, ...r }) => r),
     }));
 }
@@ -402,7 +408,7 @@ http
     if (p === "/__ctl" && method === "POST") {
       const b = (await readBody(req)) || {};
       if (b.reset) reset();
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "noDefaultOpen"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -484,7 +490,8 @@ http
         const cur = state.weeks[w.week_start];
         // 后端：没建过的周带班的 op → 404（range/changes 不建周，要先 GET weeks/{w}）。
         if (!cur) return send(res, 404, { detail: "This week doesn't exist yet. Reload the page." });
-        if (w.base_version !== cur.version)
+        // B 组：ctl.forceStale ⇒ 当成别人刚改过这一周（409 stale）。
+        if (w.base_version !== cur.version || ctl.forceStale)
           return conflict(res, "Someone else changed this week. Reload to see the latest.", "stale", { week_start: w.week_start, version: cur.version });
       }
       const idx = ops.map((op, i) => [i, op]);
@@ -713,7 +720,7 @@ http
     //         approver = Team lead（只有 schedule.view，没有 settings.hr.view）；hrview = 只有 settings.hr.view；none = 都没有。
     if (p === "/api/me" && method === "GET") {
       const ed = ctl.viewer === "editor";
-      return send(res, 200, { id: 1, username: "zztest", display_name: ctl.viewer === "approver" ? "ZZ Test Mia" : "ZZ Test", initials: "ZT", role: ed ? "supervisor" : "staff", is_admin: false, is_superadmin: !!ctl.superAdmin, is_supervisor: ed });
+      return send(res, 200, { id: 1, username: "zztest", display_name: ctl.meName || (ctl.viewer === "approver" ? "ZZ Test Mia" : "ZZ Test"), initials: "ZT", role: ed ? "supervisor" : "staff", is_admin: false, is_superadmin: !!ctl.superAdmin, is_supervisor: ed });
     }
     if (p === "/api/me/permissions" && method === "GET") {
       const codes = {
@@ -794,6 +801,10 @@ http
         version: state.weeks[w].version,
         copied_from: state.weeks[w].copied_from ?? null,
         published_with_gaps: false,
+        // B 组：ctl.unsent = true / false ⇒ 带 has_unsent_changes（「Nothing has changed since the last publish」那句）。
+        ...(ctl.unsent === undefined ? {} : { has_unsent_changes: ctl.unsent }),
+        // B 组 54：ctl.pending[w] = pending_changes（Send to confirm 那张单）。
+        ...((ctl.pending || {})[w] ? { pending_changes: ctl.pending[w] } : {}),
         slots: state.slots.filter((x) => weekOf(x.date) === w),
         time_off: state.time_off.filter((t) => weekOf(t.date) === w).map(timeOffOut),
         gaps: gapsFor(state.slots, state.time_off, rangeDates(w, 1)),

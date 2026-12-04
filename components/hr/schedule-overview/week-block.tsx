@@ -56,7 +56,14 @@ export interface WeekBlockProps {
   week: string;
   info: OverviewWeekInfo | undefined;
   today: string;
+  /** 已排好：自己那一行在最前（同旧 /schedule SV:549-553）。 */
   employees: OverviewEmployee[];
+  /** 当前登录的人对应哪个员工：那一行高亮（同旧 WG:644）。 */
+  meId?: number | null;
+  /** 有 Max people 规则、能改时：点列头日期开单日例外（同旧 WG:366）。 */
+  onDayRule?: (date: string) => void;
+  /** 每天的单日 / 日期段例外：列头灰字「max 2 today」。 */
+  exceptionsByDate?: ReadonlyMap<string, { label: string | null; max: number }[]>;
   slots: DraftSlot[];
   timeOff: DraftOff[];
   gaps: ScheduleGap[];
@@ -79,6 +86,16 @@ export interface WeekBlockProps {
   onLeave: (off: DraftOff) => void;
   onPending: (r: OverviewLeaveRequest) => void;
   onFill: (gap: ScheduleGap) => void;
+  /**
+   * Annie 2026-12-03「以前的所有功能都必须保留」（61 对照表 A 组 10 / 14，照旧 week-grid.tsx:883-892、985-1023）：
+   * marks = 没存的改动写在卡片右上角（new / moved / time / note）；removed = 草稿里删掉的班（灰着、划线、可以 Undo）；
+   * ghosts = 挪走的班在原来那格留一个虚线影子。
+   */
+  marks?: ReadonlyMap<Key, string[]>;
+  removed?: DraftSlot[];
+  ghosts?: DraftSlot[];
+  onRemove?: (key: Key) => void;
+  onUndo?: (key: Key) => void;
 }
 
 export function WeekBlock(p: WeekBlockProps) {
@@ -148,7 +165,31 @@ export function WeekBlock(p: WeekBlockProps) {
             !
           </span>
         ) : null}
-        <b className="text-[12.5px] max-sm:text-[11.5px]">{label(s.shift_type)}</b>
+        <span className="flex items-center justify-between gap-1">
+          <b className="text-[12.5px] max-sm:text-[11.5px]">{label(s.shift_type)}</b>
+          <span className="flex items-center gap-0.5">
+            {p.marks?.get(s.key)?.length ? (
+              <span data-ov-mark className="rounded bg-amber-200/80 px-1 text-[9.5px] font-bold text-amber-900">
+                {p.marks.get(s.key)!.join(" · ")}
+              </span>
+            ) : null}
+            {p.canEdit && p.onRemove ? (
+              <button
+                type="button"
+                data-ov-remove={s.key}
+                title="Remove this shift"
+                aria-label="Remove this shift"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  p.onRemove!(s.key);
+                }}
+                className="cursor-pointer rounded px-1 text-[13px] leading-none opacity-60 hover:bg-red-500/15 hover:text-red-700 hover:opacity-100"
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
+        </span>
         <span
           data-ov-time
           style={{ "--tlen": (time.length * 0.55).toFixed(2) } as CSSProperties}
@@ -189,6 +230,44 @@ export function WeekBlock(p: WeekBlockProps) {
         )}
       >
         {mine.map(shiftCard)}
+        {(p.removed ?? [])
+          .filter((r) => r.employee_id === emp && r.date === date)
+          .map((r) => (
+            <div
+              key={`del-${r.key}`}
+              data-ov-removed={r.key}
+              onClick={(e) => e.stopPropagation()}
+              className="flex flex-1 flex-col justify-center rounded-[6px] border border-dashed border-amber-500/80 bg-black/[.03] px-2 py-1 leading-tight text-[#1a1a1a]/45"
+            >
+              <span className="flex items-center justify-between gap-1">
+                <b className="text-[12.5px] line-through">{label(r.shift_type)}</b>
+                {p.canEdit && p.onUndo ? (
+                  <button
+                    type="button"
+                    data-ov-undo={r.key}
+                    title="Put this shift back"
+                    onClick={() => p.onUndo!(r.key)}
+                    className="cursor-pointer rounded px-1 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-200/60"
+                  >
+                    Undo
+                  </button>
+                ) : null}
+              </span>
+              <span className="font-mono text-[10.5px] line-through">{clock(r.start_time)} – {clock(r.end_time)}</span>
+            </div>
+          ))}
+        {(p.ghosts ?? [])
+          .filter((g) => g.employee_id === emp && g.date === date)
+          .map((g) => (
+            <div
+              key={`ghost-${g.key}`}
+              data-ov-ghost={g.key}
+              aria-hidden
+              className="flex flex-1 items-center rounded-[6px] border border-dashed border-black/30 px-2 py-1 text-[10.5px] leading-tight text-[#1a1a1a]/40"
+            >
+              {label(g.shift_type)} · moved
+            </div>
+          ))}
         {off && !hourlyOff ? (
           <button
             type="button"
@@ -289,10 +368,32 @@ export function WeekBlock(p: WeekBlockProps) {
                 d === p.today && "rounded-[5px] bg-[#eef6ff]",
               )}
             >
-              {DAYS[i]}
-              <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">
-                {md(d)}
-              </small>
+              {p.onDayRule ? (
+                // 同旧 /schedule（WG:366-382）：点日期 ⇒ 这一天某个班允许 2 个人（Rules 的同一份 exceptions）。
+                <button
+                  type="button"
+                  data-day-rule={d}
+                  onClick={() => p.onDayRule?.(d)}
+                  title="Allow 2 people on a shift this day"
+                  className="mx-auto block cursor-pointer rounded px-1 uppercase hover:bg-black/[.05]"
+                >
+                  {DAYS[i]}
+                  <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">{md(d)}</small>
+                </button>
+              ) : (
+                <>
+                  {DAYS[i]}
+                  <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">
+                    {md(d)}
+                  </small>
+                </>
+              )}
+              {(p.exceptionsByDate?.get(d) ?? []).map((x, k) => (
+                // 同旧 WG:393-402：例外的日子灰字小标「max 2 today」。
+                <div key={k} data-day-exception={d} className="mt-0.5 text-[10.5px] font-normal tracking-normal text-[#64748b] normal-case">
+                  {x.label ? `${x.label} ` : ""}max {x.max} today
+                </div>
+              ))}
             </div>
           ))}
           {p.canEdit || unassigned.length ? (
@@ -304,7 +405,7 @@ export function WeekBlock(p: WeekBlockProps) {
             </>
           ) : null}
           {people.map((e) => (
-            <Row key={e.id} name={e.name}>
+            <Row key={e.id} name={e.name} mine={e.id === p.meId}>
               {dates.map((d) => cell(e.id, d))}
             </Row>
           ))}
@@ -350,10 +451,16 @@ export function WeekBlock(p: WeekBlockProps) {
   );
 }
 
-function Row({ name, children }: { name: string; children: ReactNode }) {
+function Row({ name, mine = false, children }: { name: string; mine?: boolean; children: ReactNode }) {
   return (
     <>
-      <div className="sticky left-0 z-[2] flex items-center truncate bg-white pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]">
+      <div
+        data-me-row={mine || undefined}
+        className={cn(
+          "sticky left-0 z-[2] flex items-center truncate pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]",
+          mine ? "bg-[#e8f1fb]" : "bg-white",
+        )}
+      >
         {name}
       </div>
       {children}
