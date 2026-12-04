@@ -86,6 +86,16 @@ export interface WeekBlockProps {
   onLeave: (off: DraftOff) => void;
   onPending: (r: OverviewLeaveRequest) => void;
   onFill: (gap: ScheduleGap) => void;
+  /**
+   * Annie 2026-12-03「以前的所有功能都必须保留」（61 对照表 A 组 10 / 14，照旧 week-grid.tsx:883-892、985-1023）：
+   * marks = 没存的改动写在卡片右上角（new / moved / time / note）；removed = 草稿里删掉的班（灰着、划线、可以 Undo）；
+   * ghosts = 挪走的班在原来那格留一个虚线影子。
+   */
+  marks?: ReadonlyMap<Key, string[]>;
+  removed?: DraftSlot[];
+  ghosts?: DraftSlot[];
+  onRemove?: (key: Key) => void;
+  onUndo?: (key: Key) => void;
 }
 
 export function WeekBlock(p: WeekBlockProps) {
@@ -155,7 +165,31 @@ export function WeekBlock(p: WeekBlockProps) {
             !
           </span>
         ) : null}
-        <b className="text-[12.5px] max-sm:text-[11.5px]">{label(s.shift_type)}</b>
+        <span className="flex items-center justify-between gap-1">
+          <b className="text-[12.5px] max-sm:text-[11.5px]">{label(s.shift_type)}</b>
+          <span className="flex items-center gap-0.5">
+            {p.marks?.get(s.key)?.length ? (
+              <span data-ov-mark className="rounded bg-amber-200/80 px-1 text-[9.5px] font-bold text-amber-900">
+                {p.marks.get(s.key)!.join(" · ")}
+              </span>
+            ) : null}
+            {p.canEdit && p.onRemove ? (
+              <button
+                type="button"
+                data-ov-remove={s.key}
+                title="Remove this shift"
+                aria-label="Remove this shift"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  p.onRemove!(s.key);
+                }}
+                className="cursor-pointer rounded px-1 text-[13px] leading-none opacity-60 hover:bg-red-500/15 hover:text-red-700 hover:opacity-100"
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
+        </span>
         <span
           data-ov-time
           style={{ "--tlen": (time.length * 0.55).toFixed(2) } as CSSProperties}
@@ -196,6 +230,44 @@ export function WeekBlock(p: WeekBlockProps) {
         )}
       >
         {mine.map(shiftCard)}
+        {(p.removed ?? [])
+          .filter((r) => r.employee_id === emp && r.date === date)
+          .map((r) => (
+            <div
+              key={`del-${r.key}`}
+              data-ov-removed={r.key}
+              onClick={(e) => e.stopPropagation()}
+              className="flex flex-1 flex-col justify-center rounded-[6px] border border-dashed border-amber-500/80 bg-black/[.03] px-2 py-1 leading-tight text-[#1a1a1a]/45"
+            >
+              <span className="flex items-center justify-between gap-1">
+                <b className="text-[12.5px] line-through">{label(r.shift_type)}</b>
+                {p.canEdit && p.onUndo ? (
+                  <button
+                    type="button"
+                    data-ov-undo={r.key}
+                    title="Put this shift back"
+                    onClick={() => p.onUndo!(r.key)}
+                    className="cursor-pointer rounded px-1 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-200/60"
+                  >
+                    Undo
+                  </button>
+                ) : null}
+              </span>
+              <span className="font-mono text-[10.5px] line-through">{clock(r.start_time)} – {clock(r.end_time)}</span>
+            </div>
+          ))}
+        {(p.ghosts ?? [])
+          .filter((g) => g.employee_id === emp && g.date === date)
+          .map((g) => (
+            <div
+              key={`ghost-${g.key}`}
+              data-ov-ghost={g.key}
+              aria-hidden
+              className="flex flex-1 items-center rounded-[6px] border border-dashed border-black/30 px-2 py-1 text-[10.5px] leading-tight text-[#1a1a1a]/40"
+            >
+              {label(g.shift_type)} · moved
+            </div>
+          ))}
         {off && !hourlyOff ? (
           <button
             type="button"

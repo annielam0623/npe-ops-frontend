@@ -419,6 +419,40 @@ async function run() {
     await closeDlg();
     check("A2：有班的人加班 ⇒ 上面一排 Recent（这一周他的班），点一下填上班次和时间", r0.length >= 1 && after === r0[0], JSON.stringify({ row, r0, after }));
   });
+  // ── A 组 10 / 14（照旧 week-grid.tsx：删班先灰着可以 Undo；卡片标 moved / time / new / note，原位置留虚线影子）──
+  await maybe("A10：点卡片上的 × ⇒ 先灰着划线（不马上没了），红字 1 change；点 Undo ⇒ 回来，没有改动", async () => {
+    await openOverview();
+    const key = await evaluate("const c = [...document.querySelectorAll('[data-ov-week] [data-ov-cell] [data-ov-shift]')].find((x) => !x.querySelector('[data-ov-mark]')); return c?.dataset.ovShift ?? null;");
+    if (!key) return check("A10：找到一张没改过的班", false, "none");
+    await evaluate(`document.querySelector('[data-ov-remove="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-removed="${key}"]')`, 5000);
+    const m0 = await evaluate(`return { removed: !!document.querySelector('[data-ov-removed="${key}"]'), card: !!document.querySelector('[data-ov-shift="${key}"]'), strike: getComputedStyle(document.querySelector('[data-ov-removed="${key}"] b')).textDecorationLine, unsaved: document.querySelector('${SEL.unsaved}')?.textContent.trim() };`);
+    await evaluate(`document.querySelector('[data-ov-undo="${key}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-shift="${key}"]')`, 5000);
+    const m1 = await evaluate(`return { removed: !!document.querySelector('[data-ov-removed="${key}"]'), card: !!document.querySelector('[data-ov-shift="${key}"]'), unsaved: !!document.querySelector('${SEL.unsaved}') };`);
+    check("A10：点卡片上的 × ⇒ 先灰着划线（不马上没了），红字 1 change；点 Undo ⇒ 回来，没有改动", m0.removed && !m0.card && m0.strike.includes("line-through") && m0.unsaved === "Not saved yet: 1 change (1 shift removed)" && !m1.removed && m1.card && !m1.unsaved, JSON.stringify({ key, m0, m1 }));
+  });
+  await maybe("A14：拖到 Unassigned ⇒ 卡片标 moved、原来那格留虚线影子；拖回去 ⇒ 标记和影子都没了", async () => {
+    const pick = await evaluate("for (const c of document.querySelectorAll('[data-ov-week] [data-ov-cell]')) { const [e, d] = c.dataset.ovCell.split('|'); if (e === 'null') continue; const sh = c.querySelector('[data-ov-shift]'); if (sh && !sh.querySelector('[data-ov-mark]') && document.querySelector('[data-ov-cell=\"null|' + d + '\"]')) return { key: sh.dataset.ovShift, emp: e, date: d }; } return null;");
+    if (!pick) return check("A14：找到一张能拖的班", false, "none");
+    await drag(`[data-ov-shift="${pick.key}"]`, `[data-ov-cell="null|${pick.date}"]`);
+    await waitFor(`document.querySelector('[data-ov-cell="null|${pick.date}"] [data-ov-shift="${pick.key}"]')`, 5000);
+    const m0 = await evaluate(`return { mark: document.querySelector('[data-ov-shift="${pick.key}"] [data-ov-mark]')?.textContent.trim(), ghost: !!document.querySelector('[data-ov-cell="${pick.emp}|${pick.date}"] [data-ov-ghost="${pick.key}"]') };`);
+    await drag(`[data-ov-shift="${pick.key}"]`, `[data-ov-cell="${pick.emp}|${pick.date}"]`);
+    await waitFor(`document.querySelector('[data-ov-cell="${pick.emp}|${pick.date}"] [data-ov-shift="${pick.key}"]')`, 5000);
+    const m1 = await evaluate(`return { mark: !!document.querySelector('[data-ov-shift="${pick.key}"] [data-ov-mark]'), ghost: !!document.querySelector('[data-ov-ghost]') };`);
+    check("A14：拖到 Unassigned ⇒ 卡片标 moved、原来那格留虚线影子；拖回去 ⇒ 标记和影子都没了", m0.mark === "moved" && m0.ghost && !m1.mark && !m1.ghost, JSON.stringify({ pick, m0, m1 }));
+  });
+  await maybe("A14：新加的班标 new", async () => {
+    const row = await emptyRow(1);
+    if (!row) return check("A14 new：找到一个空格", false, "none");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-apply-shift]')", 5000);
+    await evaluate("document.querySelector('[data-ov-apply-shift]').click(); return 1;");
+    await waitFor(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"] [data-ov-shift] [data-ov-mark]')`, 5000);
+    const mark = await evaluate(`return document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"] [data-ov-shift] [data-ov-mark]')?.textContent.trim();`);
+    check("A14：新加的班标 new", mark === "new", String(mark));
+  });
   await maybe("409 rule_violation：出「Can’t save: rule problems」框，列后端原话，只有 Back to edit；没存", async () => {
     const pick = await pickRestBreak();
     if (!pick) throw new Error("no Close → next-day Open/Mid pair in the draft weeks");
