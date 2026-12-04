@@ -12,7 +12,9 @@
 - ✅ Annie（原话）「从今天起，写交接之前自己把trello和网页更新一下-写到工作日志里」⇒ 写进 CLAUDE.md「下班交接」第 3 条：交接前主窗口更新 Trello「NPE Operation System」https://trello.com/b/FOCBHF3u/npe-operation-system 和概览网页 https://claude.ai/artifact/3GzA8Kv4o8pojxoGsQMj4F （先重读、不覆盖后端的改动），交接里写一行「Trello / 概览网页：…」。两处本窗口都能读到（看板 board id 6ae8c165…，网页 public）。
 - 后端 b8 回：b4 三件都审完、没有 migration，等今天落地（g408-old-page-redirect @ 32ea4ba1、g405-rezdy-2 @ 1285355d、hr-schedule-range-fields @ 1b85fcbf），落地后发 main SHA。Trello / 网页规则后端要 Annie 在后端那边亲自确认才写进后端 CLAUDE.md；后端的卡后端自己放，不动前端的卡。
 - Annie（原话，截图 ops /guide/preview?hr_id=56 左上角 NPE GUIDE）「我要增加功能：任何页面，点击NPE logo的时候可以直接跳转到Dashboard」⇒ 84 查：ops 自己的页面**已经是这样**（components/nav/app-frame.tsx:148-153 窄条、:296-300 侧栏，useHomeHref :672-678：有 dashboard.view 回 /dashboard，没有的回 Team 设的首页，partner 回 partner 首页）。点不了的是后端模板：司机 / 导游页 app/templates/field/base.html:56-57（`<span class="logo">NPE</span>`，/driver/preview、/guide/preview、两个选人页、司机 / 导游自己手机上的页都用它）；旧后台 app/templates/base.html:458 sidebar-logo 也是纯文字（未核：现在还有哪些旧页经 ops 打得开）。⇒ 改的是后端，前端不用改。已问 Annie 一题（司机 / 导游自己的页要不要也能点）+ 是否动手；没「动手」不派。
-- 7 天清单（11-27 至 12-03，Annie 提过、没做完）已列给 Annie，等她选今天做哪几件（见当天回复）。
+- 7 天清单（11-27 至 12-03，Annie 提过、没做完）已列给 Annie：① 排班旧功能补回（22/49/51/52 等后端 range 字段；20、16/17、50 后半、13 手机点选、9 小窗浅色）② G405 Rezdy 第 2 段（Manifests 三列 f2674126 等后端；订单页 / other_phone 搜索等契约）③ G411 排班加「Admin - Office staff」组（等后端方案 + 前端样稿）④ G412 Forecast › Ticket 负数（后端查快照；前端查 Sold 删除线）⑤ G395（Annie 跑，等后端放行）⑥ G408 旧 confirm 页跳转上线后核 ⑦ Dispatch 发送区「not sent yet」字样改不改。
+- ✅ Annie（原话）「1-7全部」⇒ 1–7 今天必做（过 21:30 也做完）。⑦ 要她先定字样（已问，见下）；③ 先样稿、她「动手」才写；⑤ 前端只盯后端放行。要 3 个工作窗口：W1 排班 20 / 13 / 9 → 51 / 52；W2 排班 16 / 17 / 50 后半 → 22 / 49；W3 G405 三列 + other_phone、G412 删除线、G408 核对、G411 样稿。已请 Annie 开（空闲内存 44.6 GB）。
+- ⑦ 现在（components/dispatch/relay-panel.tsx:1223）：Morning Relay 每一轮框头写「N orders, N pax · N not sent yet」，「not sent yet」= 还没收到当天早班接客提醒的单（短信 / 邮件，不是 tour confirmation）；司机 / 导游框是「Not sent yet for this day.」（:1007、:1787）。问 Annie：A 照现在 / B（推荐）客人那行改成「N morning reminders not sent yet」，司机 / 导游不改。
 
 ## 2026-12-03 收工交接：前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；Annie「今天下班时间是6pm」）
 
