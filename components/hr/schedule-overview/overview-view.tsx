@@ -40,7 +40,7 @@ import {
 import { gapDayLabel, gapRange } from "@/lib/schedule-gaps";
 import { leaveNotPast, notPastGaps, notPastViolations, requestsNotPast } from "@/lib/schedule-past";
 import { fetchCurrentUser } from "@/lib/auth-api";
-import { laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
+import { isYmd, laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import {
@@ -241,7 +241,11 @@ export function ScheduleOverview() {
   const thisWeek = weekStartYmd(today);
   // Annie 2026-12-03「在staff schedule里，最上面一张卡显示的应该是本周的若不是过去的」：打开就从本周开始（第 1–4 周），
   // 不再从上周开始（fc4b6f9b 的默认值）；看上周点 ‹。Today 键同样回到本周。换组时日期不变。
-  const [from, setFrom] = useState(() => thisWeek);
+  // G411 (a)：从 /schedule?section=别组&week=… 跳来的（或通知链接）⇒ 从网址那一周开始；没有 / 不合法照旧本周。
+  const [from, setFrom] = useState(() => {
+    const w = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("week");
+    return isYmd(w) ? weekStartYmd(w) : thisWeek;
+  });
   const [count, setCount] = useState<number>(4);
   const [meName, setMeName] = useState<string | null>(null);
   const [all, setAll] = useState<ScheduleRange | null>(null);

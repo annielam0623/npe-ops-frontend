@@ -144,8 +144,8 @@ async function approverReadOnly() {
   await waitFor("document.querySelector('[data-manage-link]')", 20000);
   const tabs = await evaluate("return $t('[role=tab]');");
   check("G382 · 批复人：Staff Schedule 没有 Leave 标签（批假在总览）", !tabs.some((t) => t.startsWith("Leave")), JSON.stringify(tabs));
-  check("G382 · 批复人（没有 schedule.edit 也算）：页顶有「Manage the schedule in Settings › Human Resource › Schedule →」，链到 /settings/hr?tab=schedule",
-    await evaluate("const l = document.querySelector('[data-manage-link]'); return !!l && l.querySelector('a')?.getAttribute('href') === '/settings/hr?tab=schedule';"),
+  check("G382 · 批复人（没有 schedule.edit 也算）：页顶有「Manage the schedule in Settings › Human Resource › Schedule →」，链到 /settings/hr?tab=schedule&week=本周（G411 (a) 带上周）",
+    await evaluate("const l = document.querySelector('[data-manage-link]'); return !!l && /^\\/settings\\/hr\\?tab=schedule&week=\\d{4}-\\d{2}-\\d{2}$/.test(l.querySelector('a')?.getAttribute('href') ?? '');"),
     await evaluate("return document.querySelector('[data-manage-link]')?.outerHTML ?? 'none';"));
   check("G382 · 批复人：Staff Schedule 上没有待批队列 / Approve / Reject", await evaluate("return !document.querySelector('[data-leave-view]') && !document.querySelector('[data-leave-queue]') && !document.querySelector('[data-leave-approve]');"));
   await goto(`${APP}/schedule?tab=leave`);

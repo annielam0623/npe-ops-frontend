@@ -35,6 +35,7 @@ import {
 } from "@/lib/schedule-api";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useScheduleSection } from "@/lib/use-schedule-section";
+import { RESERVATION_SECTION } from "@/lib/schedule-sections-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { byTick } from "@/lib/by-tick";
@@ -185,6 +186,13 @@ async function refuseAutoFillSave(): Promise<void> {
 }
 /** 总览页（请假通知给批复人的链接也指向这里，后端 interface.md 第 3 节）。 */
 const OVERVIEW_HREF = "/settings/hr?tab=schedule";
+/** G411 (a)：总览照网址选组（use-schedule-section 的 ?section=）和起始周（?week=）。 */
+function overviewHref(section: string | undefined, week: string): string {
+  const q = new URLSearchParams({ tab: "schedule" });
+  if (section) q.set("section", section);
+  q.set("week", week);
+  return `/settings/hr?${q.toString()}`;
+}
 
 export function ScheduleView() {
   // 只看勾（Annie 2026-11-01「动手」）：除 Super Admin 外只照 /api/me/permissions；Publish anyway 后端仍按角色（admin / SA）。
@@ -427,6 +435,40 @@ export function ScheduleView() {
     )
       window.location.replace(OVERVIEW_HREF);
   }, [tab, leaveApprover, me]);
+
+  // G411 (a)（84 2026-12-04）：链接带别组的 ?section=（后端 §7 给 Supervisor / Super Admin 的链接）⇒
+  // 能在总览管排班的人（同页顶链接：schedule.edit、批假的人、Super Admin）跳总览，组和周照链接；
+  // 别人照旧看本人组，不跳。本人组 = my_section，没有 = Reservation Team（同 secKey 不带 section）。
+  const [urlSection] = useState<string | null>(() =>
+    typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("section"),
+  );
+  useEffect(() => {
+    if (!MANAGE_IN_OVERVIEW || !urlSection || !secReady || !me || !tickPerms.ready)
+      return;
+    if (!sect.sections?.some((s) => s.key === urlSection)) return;
+    if (urlSection === (secKey ?? RESERVATION_SECTION)) return;
+    const sa = !!me.is_superadmin;
+    const canManage =
+      sa ||
+      byTick(tickPerms, "schedule.edit", { superAdmin: sa }) ||
+      leaveApprover === true;
+    if (!canManage) return;
+    window.location.replace(
+      overviewHref(urlSection, focusWeek ?? weekStart),
+    );
+  }, [
+    urlSection,
+    secReady,
+    sect.sections,
+    secKey,
+    me,
+    tickPerms,
+    leaveApprover,
+    focusWeek,
+    weekStart,
+  ]);
 
   // 身份 + 设置 + 名单：和具体哪一周无关，只在打开页面 / 手动重试时加载一次。
   useEffect(() => {
@@ -1095,7 +1137,15 @@ export function ScheduleView() {
             className="rounded-[8px] border border-sky-400/35 bg-sky-400/[.08] px-2.5 py-[7px] text-[12.5px] text-sky-200"
           >
             Manage the schedule in{" "}
-            <PageLink href={OVERVIEW_HREF} className="font-bold text-white">
+            <PageLink
+              href={overviewHref(
+                sect.sections?.length
+                  ? (secKey ?? RESERVATION_SECTION)
+                  : undefined,
+                weekStart,
+              )}
+              className="font-bold text-white"
+            >
               Settings › Human Resource › Schedule →
             </PageLink>
           </div>

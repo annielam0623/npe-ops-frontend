@@ -1827,6 +1827,15 @@ async function g411SwitchChecks() {
 
   // ZZ Test Nadia（3）在 Admin 组，她有一条待批的请假 ⇒ 在 Reservation 看时 Admin 键写「· 1 waiting」。
   await ctl({ reset: true, viewer: "editor", canPublish: true, g411: { on: true, sectionOf: { 3: "admin_office" } } });
+  // G411 (a)：/schedule?section=别组&week=… 给能管排班的人跳到这里（sch-test 查跳转）；总览照网址选组和起始周。
+  await maybe("G411 (a) 打开 /settings/hr?tab=schedule&section=admin_office&week=2026-11-25：选中 Admin 组，第一块周是 11/22（那一周的周日）", async () => {
+    await clearChoice();
+    if (!(await openOverview(`${PAGE}&section=admin_office&week=2026-11-25`))) throw new Error("overview did not open");
+    await waitFor(`document.querySelector('${SEL.week}')`, 10000);
+    const m = await evaluate(`return { on: document.querySelector('[data-ov-section][aria-pressed=true]')?.dataset.ovSection ?? null, first: document.querySelector('${SEL.week}')?.dataset.ovWeek ?? null, store: localStorage.getItem('schedule.section') };`);
+    check("G411 (a) 打开 /settings/hr?tab=schedule&section=admin_office&week=2026-11-25：选中 Admin 组，第一块周是 11/22（那一周的周日）；不记进这台电脑",
+      m.on === "admin_office" && m.first === "2026-11-22" && m.store === null, JSON.stringify(m));
+  });
   await maybe("G411 ① 另一组有待批的请假：Admin 键写「· 1 waiting」，当前组的键不写", async () => {
     await clearChoice();
     if (!(await openOverview())) throw new Error("overview did not open");

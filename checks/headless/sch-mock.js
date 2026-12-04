@@ -502,7 +502,7 @@ http
       res.setHeader("Content-Type", "text/html");
       return res.end("LOGIN");
     }
-    const entry = { method: req.method, path: p };
+    const entry = { method: req.method, path: p, query: url.search };
     log.push(entry);
     if (ctl.fail401) return send(res, 401, { detail: "Authentication required" });
     // ── G411（94）：两组（Reservation Team / Admin - Office staff）。ctl.sections = true 时打开（= 后端上了 sections）。
@@ -511,7 +511,7 @@ http
     if (ctl.sections) {
       const sec = url.searchParams.get("section") || "reservation_team";
       const secOf = (e) => e.section || "reservation_team";
-      if (p === "/api/schedule/sections" && req.method === "GET") return send(res, 200, { sections: g411.sections });
+      if (p === "/api/schedule/sections" && req.method === "GET") return send(res, 200, { sections: g411.sections, my_section: ctl.mySection ?? null });
       const secMatch = /^\/api\/schedule\/sections\/([a-z_]+)$/.exec(p);
       if (secMatch && req.method === "PUT") {
         if (!holds("settings.schedule")) return send(res, 403, { detail: "You don't have permission: Settings: Schedule work window and shift types." });
