@@ -63,6 +63,7 @@ function order(on, over = {}) {
     ...over,
   };
 }
+const TG_PAIR = order("NPE-ZZPAIR1", { source: "tripguru", status: "confirmed", counted_as: ["ZZTEST1"], guest: { name: "ZZ Pair Guest", email: "zzpair@example.com", phone: "+1 555 0177", pax: 2 } });
 const ORDERS = {
   ZZTEST1: order("ZZTEST1", {
     order_detail: { dateCreated: "2026-10-01T16:57:02Z" },
@@ -228,10 +229,12 @@ http
     if (p === "/api/broadcasting-log") return send(res, 200, { rows: [] });
 
     // 订单列表搜索（同后端 _SEARCH_COLS：单号、名、姓、邮箱、电话、产品名逐列 ILIKE）。
+    // tg-pack-full（契约 docs/interfaces/tg-pack-full-2026-12-03.md）：ctl.tgPair ⇒ 多一张 TripGuru 单 NPE-ZZPAIR1，counted_as = [ZZTEST1]。
+    const ALL = ctl.tgPair ? { ...ORDERS, [TG_PAIR.order_number]: TG_PAIR } : ORDERS;
     if (p === "/api/operations/orders") {
       if (ctl.unauth) return send(res, 401, { detail: "Not authenticated" });
       const q = (url.searchParams.get("q") || "").toLowerCase();
-      const rows = Object.values(ORDERS).map((o) => {
+      const rows = Object.values(ALL).map((o) => {
         const [first, ...rest] = o.guest.name.split(" ");
         return {
           cols: [o.order_number, first, rest.join(" "), o.guest.email, o.guest.phone, o.product.name],
@@ -240,6 +243,7 @@ http
             product_name: o.product.name, product_type: o.booking_type, tour_date: o.product.tour_date, pickup_time: o.product.pickup_time || "—",
             pickup_location: o.product.pickup_location || "—", quantities: "2", agent_name: "Viator", source: "rezdy",
             created_at: "10/1/2026 9:00 AM", updated_at: "10/1/2026 9:00 AM", status: o.status,
+            ...(o.counted_as ? { source: o.source, counted_as: o.counted_as } : {}),
           },
         };
       });
@@ -260,8 +264,8 @@ http
       if (ctl.unauth) return send(res, 401, { detail: "Not authenticated" });
       const on = decodeURIComponent(m[1]);
       if (on === "ZZFAIL") return send(res, 500, { detail: "mock order failure" });
-      if (!ORDERS[on]) return send(res, 404, { detail: "Order not found" });
-      let o = { ...ORDERS[on], ...(ctl.hold && on === "ZZTEST2" ? { status: "On Hold" } : {}) };
+      if (!ALL[on]) return send(res, 404, { detail: "Order not found" });
+      let o = { ...ALL[on], ...(ctl.hold && on === "ZZTEST2" ? { status: "On Hold" } : {}) };
       // Mirror：订单详情顶层也带（后端 95 合同）。
       if (ctl.mirror) o = { ...o, mirror: MIRROR[on] ?? [] };
       // 第 4 件：ctl.lunchCase 改 ZZTEST1 客人选的餐 / Bus 的餐（默认 = 客人 2 Turkey、Bus 1 Turkey 1 Veggie ⇒ 不一样、出橙字）。

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FromOrderTag } from "@/components/orders/from-order-tag";
 
 import { usePhoneInfo } from "@/components/ui/phone";
 import { isStatus } from "@/lib/api-errors";
@@ -59,11 +60,14 @@ export function OrderStaffNotesCard({
   notes: initial,
   readOnly = false,
   onUnauthorized,
+  from,
 }: {
   order: OrderDetail;
   notes: readonly StaffNote[];
   readOnly?: boolean;
   onUnauthorized: () => void;
+  /** tg-pack-full：读的是这张 Rezdy 单 ⇒ 标题旁「from CHDxxx」。 */
+  from?: string | null;
 }) {
   const directory = useMentionDirectory(!readOnly);
   const info = usePhoneInfo("About ★ Notes", { onPaper: true });
@@ -91,6 +95,7 @@ export function OrderStaffNotesCard({
     >
       <h3 className="mb-2.5 flex items-center text-[11px] font-semibold tracking-[0.6px] text-[#1d4ed8] uppercase night:text-[#93c5fd]">
         ★ Notes
+        {from ? <FromOrderTag orderNumber={from} /> : null}
         {info.button}
       </h3>
       <p

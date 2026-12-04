@@ -190,9 +190,10 @@ export function TicketView({
   const tableWidth = firstColWidth + data.days.length * TICKET_DAY_COL_WIDTH;
 
   return (
-    <div className="flex flex-col gap-4" data-ticket-view>
-      <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-white">
-        <span data-ticket-updated className="max-sm:hidden">
+    <div className="flex flex-col gap-2.5" data-ticket-view>
+      {/* 页头压紧（样稿 A，Annie 2026-12-03「动手」）：seats 时间 + Refresh 靠右一行，小长方形 Refresh 照旧蓝色。 */}
+      <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-2 text-[12.5px] text-white">
+        <span data-ticket-updated className="text-[#cbd5e1] max-sm:hidden">
           Ticket seats:{" "}
           {data.never_synced || !data.as_of
             ? "not synced yet"
@@ -205,7 +206,7 @@ export function TicketView({
             data-ticket-refresh
             onClick={handleRefresh}
             disabled={busy}
-            className="cursor-pointer rounded-md border border-[#3b82f6] bg-[#3b82f6] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-60"
+            className="cursor-pointer rounded-[5px] border border-[#3b82f6] bg-[#3b82f6] px-2.5 py-[3px] text-[12px] font-semibold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy ? "Refreshing…" : "Refresh"}
           </button>

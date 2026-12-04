@@ -150,7 +150,12 @@ export function StaffNoteList({
 type AddState =
   | { kind: "idle" }
   | { kind: "saving" }
-  | { kind: "added"; notified: string | null }
+  | {
+      kind: "added";
+      notified: string | null;
+      /** tg-pack-full：存到了这张 Rezdy 单（回来带 refiled_from）。 */
+      savedOn: string | null;
+    }
   | { kind: "error"; text: string };
 
 /** 后端 404 = 这单不在 Order List；400 等照后端英文原话，前面加「Not saved.」（5e 2026-11-21）。 */
@@ -228,7 +233,11 @@ export function StaffNoteComposer({
       const note = await createStaffNote(input);
       setText("");
       setPicked([]);
-      setState({ kind: "added", notified: notifiedLine(note) });
+      setState({
+        kind: "added",
+        notified: notifiedLine(note),
+        savedOn: note.refiled_from ? (note.order_number ?? null) : null,
+      });
       onAdded(note);
     } catch (e) {
       if (isStatus(e, 401)) {
@@ -290,7 +299,11 @@ export function StaffNoteComposer({
             data-staff-note-added
             className="text-[12px] font-semibold text-[#1f7a3a] night:text-emerald-300"
           >
-            Added.{state.notified ? ` ${state.notified}` : ""}
+            {/* tg-pack-full 契约第 4 条原文：存到了配上的 Rezdy 单。 */}
+            {state.savedOn
+              ? `Saved on ${state.savedOn}, where this booking is handled.`
+              : "Added."}
+            {state.notified ? ` ${state.notified}` : ""}
           </span>
         ) : null}
         <span

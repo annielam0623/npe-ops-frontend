@@ -29,10 +29,14 @@ export type LockResult =
   | { ok: false; detail: string; week?: string; busy?: boolean };
 
 const HEARTBEAT_MS = 60_000;
+/** 最后一次动手之后多久自动放开（让别人能改）；同旧 /schedule 和 Dispatch 的 15 分钟（B 组 43）。 */
+const IDLE_EXIT_S = 15 * 60;
 
 export function useRangeLocks(
   onUnauthorized: () => void,
   onLost?: (detail: string) => void,
+  /** 有没存的改动：有就不自动放开（同旧 use-schedule-edit-lock.ts，不自动存）。 */
+  isDirty?: () => boolean,
 ) {
   /** week → token；null = 接口没有，当占到了。 */
   const held = useRef(new Map<string, string | null>());
@@ -40,8 +44,16 @@ export function useRangeLocks(
   unauthorized.current = onUnauthorized;
   const lost = useRef(onLost);
   lost.current = onLost;
+  const dirty = useRef(isDirty);
+  dirty.current = isDirty;
+  /** 最后一次动手（占锁 / 改草稿都算）。 */
+  const lastEdit = useRef(0);
+  /** 上次心跳之后有没有动过手（心跳的 edited，同旧的）。 */
+  const editedSinceBeat = useRef(false);
 
   const ensure = useCallback(async (weeks: string[]): Promise<LockResult> => {
+    lastEdit.current = Date.now();
+    editedSinceBeat.current = true;
     for (const w of weeks) {
       if (held.current.has(w)) continue;
       try {
@@ -126,21 +138,34 @@ export function useRangeLocks(
   useEffect(() => {
     const map = held.current;
     const timer = window.setInterval(() => {
+      const edited = editedSinceBeat.current || !!dirty.current?.();
+      editedSinceBeat.current = false;
       for (const [w, t] of map)
         if (t)
-          void scheduleLockHeartbeat(w, t, true).catch((error) => {
+          void scheduleLockHeartbeat(w, t, edited).catch((error) => {
             if (!isStatus(error, 409) || map.get(w) !== t) return;
             map.delete(w);
             // 被 Super Admin 接手：告诉页面（只能看）。别的 409 = 编辑已结束，下次动手再占（照旧）。
             if (errorCode(error) === LOCK_TAKEN_OVER) lost.current?.(describeError(error));
           });
     }, HEARTBEAT_MS);
+    // B 组 43：每秒看一次：占着、15 分钟没动手、也没有没存的改动 ⇒ 放开（同旧 use-schedule-edit-lock.ts:136-148）。
+    // 检查脚本可以设 window.__scheduleIdleExitS 改短。
+    const idle = window.setInterval(() => {
+      if (!map.size || dirty.current?.()) return;
+      const v = (window as { __scheduleIdleExitS?: unknown }).__scheduleIdleExitS;
+      const limit = (typeof v === "number" && v >= 0 ? v : IDLE_EXIT_S) * 1000;
+      if (Date.now() - lastEdit.current < limit) return;
+      for (const [w, t] of map) if (t) void releaseScheduleLock(w, t).catch(() => {});
+      map.clear();
+    }, 1000);
     const leave = () => {
       for (const [w, t] of map) if (t) releaseScheduleLockOnLeave(w, t);
     };
     window.addEventListener("pagehide", leave);
     return () => {
       window.clearInterval(timer);
+      window.clearInterval(idle);
       window.removeEventListener("pagehide", leave);
       leave();
       map.clear();

@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import { FromOrderTag } from "@/components/orders/from-order-tag";
 
 import { PageLink } from "@/components/ui/page-link";
 import { usePhoneCollapse } from "@/components/ui/phone";
@@ -129,7 +130,14 @@ function replyTone(status: string): "good" | "bad" | "warn" | "muted" {
         : "warn";
 }
 
-export function LifecycleCard({ order }: { order: OrderDetail }) {
+export function LifecycleCard({
+  order,
+  from,
+}: {
+  order: OrderDetail;
+  /** tg-pack-full：读的是这张 Rezdy 单 ⇒ 标题旁「from CHDxxx」。 */
+  from?: string | null;
+}) {
   const { on, sends } = useOrderLifecycle(order.order_number);
   const [all, setAll] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
@@ -156,6 +164,7 @@ export function LifecycleCard({ order }: { order: OrderDetail }) {
     >
       <h3 className="mb-2.5 text-[11px] font-semibold tracking-[0.6px] text-[#1d4ed8] uppercase night:text-[#93c5fd]">
         Order lifecycle
+        {from ? <FromOrderTag orderNumber={from} /> : null}
       </h3>
       <dl className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-5 gap-y-2 max-sm:grid-cols-2">
         <DField label="Booked" sub={bookedAt(order) ? "In Rezdy" : undefined}>
@@ -602,8 +611,11 @@ function chatLines(order: OrderDetail, date: string | null): ChatModule[] {
 export function OrderChatHistory({
   order,
   guestOnly = false,
+  from,
 }: {
   order: OrderDetail;
+  /** tg-pack-full：读的是这张 Rezdy 单 ⇒ 标题旁「from CHDxxx」。 */
+  from?: string | null;
   /** ★ Note 打通（Q5 B）：订单页有「★ Notes」卡时，这里只放客人对话。 */
   guestOnly?: boolean;
 }) {
@@ -633,6 +645,7 @@ export function OrderChatHistory({
         >
           Chat history
         </button>
+        {from ? <FromOrderTag orderNumber={from} /> : null}
         {collapse.caret}
         <span className="ml-auto flex flex-wrap gap-3">
           {date

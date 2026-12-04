@@ -1,14 +1,15 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { clock, clockRange } from "@/lib/schedule-leave";
 import type { LeaveCategory, OverviewLeaveRequest } from "@/lib/schedule-leave-api";
 import { leaveCategoryLabel } from "@/lib/schedule-leave-api";
 import { shiftColorOf, type ShiftColor } from "@/lib/schedule-shift-colors";
 import { cn } from "@/lib/utils";
-import type { ScheduleGap, ScheduleShiftType, ScheduleViolation } from "@/types";
+import { sentTime } from "@/components/schedule/send-changes-dialog";
+import type { ScheduleGap, SchedulePendingChange, ScheduleShiftType, ScheduleViolation } from "@/types";
 import type { OverviewEmployee, OverviewWeekInfo } from "@/types/schedule-overview";
 
 import type { DraftOff, DraftSlot, Key } from "./draft";
@@ -27,7 +28,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
  * 同 Dashboard 每个班的色调，调灰、调淡给白底用；底 / 边框 / 字照 preview 色值表，字对底都 ≥ 4.5:1。
  * 只改这一页（C3 A）：Dashboard、My schedule、旧周表（components/schedule/config.ts）不动。
  */
-const CARD: Record<ShiftColor, string> = {
+export const CARD: Record<ShiftColor, string> = {
   open: "border-[#8fa894] bg-[#d5e0d6] text-[#2f4634]",
   mid: "border-[#8aa0b4] bg-[#d3dde6] text-[#2b3e50]",
   close: "border-[#a08fb0] bg-[#ddd5e3] text-[#43345a]",
@@ -56,7 +57,14 @@ export interface WeekBlockProps {
   week: string;
   info: OverviewWeekInfo | undefined;
   today: string;
+  /** 已排好：自己那一行在最前（同旧 /schedule SV:549-553）。 */
   employees: OverviewEmployee[];
+  /** 当前登录的人对应哪个员工：那一行高亮（同旧 WG:644）。 */
+  meId?: number | null;
+  /** 有 Max people 规则、能改时：点列头日期开单日例外（同旧 WG:366）。 */
+  onDayRule?: (date: string) => void;
+  /** 每天的单日 / 日期段例外：列头灰字「max 2 today」。 */
+  exceptionsByDate?: ReadonlyMap<string, { label: string | null; max: number }[]>;
   slots: DraftSlot[];
   timeOff: DraftOff[];
   gaps: ScheduleGap[];
@@ -79,11 +87,36 @@ export interface WeekBlockProps {
   onLeave: (off: DraftOff) => void;
   onPending: (r: OverviewLeaveRequest) => void;
   onFill: (gap: ScheduleGap) => void;
+  /**
+   * Annie 2026-12-03「以前的所有功能都必须保留」（61 对照表 A 组 10 / 14，照旧 week-grid.tsx:883-892、985-1023）：
+   * marks = 没存的改动写在卡片右上角（new / moved / time / note）；removed = 草稿里删掉的班（灰着、划线、可以 Undo）；
+   * ghosts = 挪走的班在原来那格留一个虚线影子。
+   */
+  marks?: ReadonlyMap<Key, string[]>;
+  removed?: DraftSlot[];
+  ghosts?: DraftSlot[];
+  onRemove?: (key: Key) => void;
+  onUndo?: (key: Key) => void;
+  /** A 组 9（照旧 week-grid 的 onStartEdit）：点卡片上的时间 ⇒ 贴着卡片的改时间小窗（time-edit-popup.tsx）。 */
+  onTime?: (key: Key, anchor: HTMLElement | null) => void;
+  /** A 组 8（照旧 week-grid.tsx:1068-1193）：卡片上直接改备注；null = 删掉备注。只改草稿，页底 Save 才存。 */
+  onNote?: (key: Key, note: string | null) => void;
+  /**
+   * A 组 54（照旧 week-grid.tsx:695-730、:759-793，同 61 的 Send to confirm 弹窗 8c09f52e，读同一份 GET /api/schedule/weeks/{week} 的 pending_changes）：
+   * 已发布的周，每人名字下面写「N changes」或淡黄「Sent to X 时间」；改过、还没发给本人确认的格子加琥珀框。
+   */
+  pendingChanges?: SchedulePendingChange[];
+  /** A 组 15：上次 Save 后端 400 op_index 指出的那张卡：标红（照旧 week-grid 的 error）。 */
+  errorKey?: Key | null;
 }
 
 export function WeekBlock(p: WeekBlockProps) {
   const dates = DAYS.map((_, i) => addDaysYmd(p.week, i));
   const [over, setOver] = useState<string | null>(null);
+  const [noting, setNoting] = useState<Key | null>(null);
+  const changeOf = (emp: number) => p.pendingChanges?.find((c) => c.employee_id === emp);
+  const changedCell = (emp: number | null, date: string) =>
+    emp != null && !!changeOf(emp)?.items.some((i) => i.date === date);
   const inWeek = (d: string) => d >= dates[0] && d <= dates[6];
   const slots = p.slots.filter((s) => inWeek(s.date));
   const people = p.employees.filter(
@@ -124,7 +157,7 @@ export function WeekBlock(p: WeekBlockProps) {
         key={s.key}
         data-ov-shift={s.key}
         {...(p.canEdit ? { "data-ov-edit": "" } : {})}
-        draggable={p.canEdit}
+        draggable={p.canEdit && noting !== s.key}
         onDragStart={(e) => {
           e.dataTransfer.setData("text/x-ov-slot", String(s.key));
           e.dataTransfer.effectAllowed = "move";
@@ -135,12 +168,14 @@ export function WeekBlock(p: WeekBlockProps) {
         }}
         title={bad ? bad.join("\n") : `${label(s.shift_type)} ${time}${s.note ? ` · ${s.note}` : ""}`}
         className={cn(
-          "relative @container flex flex-1 flex-col justify-center rounded-[6px] border px-2 py-1 leading-tight",
+          "group/card relative @container flex flex-1 flex-col justify-center rounded-[6px] border px-2 py-1 leading-tight",
           CARD[shiftColorOf(s.shift_type)],
           p.canEdit && "cursor-grab",
           p.changedKeys.has(s.key) && "border-dashed",
           bad && "outline-2 outline-offset-1 outline-orange-600",
+          p.errorKey != null && p.errorKey === s.key && "border-red-500 ring-2 ring-red-500/70",
         )}
+        {...(p.errorKey != null && p.errorKey === s.key ? { "data-ov-error": "" } : {})}
         {...(bad ? { "data-ov-bad": "" } : {})}
       >
         {bad ? (
@@ -148,15 +183,89 @@ export function WeekBlock(p: WeekBlockProps) {
             !
           </span>
         ) : null}
-        <b className="text-[12.5px] max-sm:text-[11.5px]">{label(s.shift_type)}</b>
+        <span className="flex items-center justify-between gap-1">
+          <b className="text-[12.5px] max-sm:text-[11.5px]">{label(s.shift_type)}</b>
+          <span className="flex items-center gap-0.5">
+            {p.marks?.get(s.key)?.length ? (
+              <span data-ov-mark className="rounded bg-amber-200/80 px-1 text-[9.5px] font-bold text-amber-900">
+                {p.marks.get(s.key)!.join(" · ")}
+              </span>
+            ) : null}
+            {p.canEdit && p.onRemove ? (
+              <button
+                type="button"
+                data-ov-remove={s.key}
+                title="Remove this shift"
+                aria-label="Remove this shift"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  p.onRemove!(s.key);
+                }}
+                className="cursor-pointer rounded px-1 text-[13px] leading-none opacity-60 hover:bg-red-500/15 hover:text-red-700 hover:opacity-100"
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
+        </span>
         <span
           data-ov-time
+          role={p.canEdit && p.onTime ? "button" : undefined}
+          tabIndex={p.canEdit && p.onTime ? 0 : undefined}
+          title={p.canEdit && p.onTime ? "Change the time" : undefined}
+          onClick={(e) => {
+            if (!p.canEdit || !p.onTime) return;
+            e.stopPropagation();
+            p.onTime(s.key, (e.currentTarget as HTMLElement).closest("[data-ov-shift]") as HTMLElement | null);
+          }}
           style={{ "--tlen": (time.length * 0.55).toFixed(2) } as CSSProperties}
-          className="overflow-hidden font-mono text-[clamp(6px,calc(100cqi/var(--tlen)),10.5px)] font-semibold whitespace-nowrap"
+          className={cn(
+            "overflow-hidden font-mono text-[clamp(6px,calc(100cqi/var(--tlen)),10.5px)] font-semibold whitespace-nowrap",
+            p.canEdit && p.onTime && "cursor-pointer hover:underline",
+          )}
         >
           {time}
         </span>
-        {s.note ? <span className="truncate text-[10px] opacity-75">{s.note}</span> : null}
+        {p.canEdit && p.onNote && noting === s.key ? (
+          <NoteEditor
+            initial={s.note ?? ""}
+            onSave={(note) => {
+              p.onNote!(s.key, note);
+              setNoting(null);
+            }}
+            onCancel={() => setNoting(null)}
+          />
+        ) : s.note ? (
+          p.canEdit && p.onNote ? (
+            <button
+              type="button"
+              data-ov-note={s.key}
+              title="Edit note"
+              onClick={(e) => {
+                e.stopPropagation();
+                setNoting(s.key);
+              }}
+              className="w-fit max-w-full cursor-text truncate text-left text-[10px] opacity-75 hover:underline"
+            >
+              {s.note}
+            </button>
+          ) : (
+            <span className="truncate text-[10px] opacity-75">{s.note}</span>
+          )
+        ) : p.canEdit && p.onNote ? (
+          // 没有备注：悬停（或聚焦）这张卡才出现「+ note」，手机没有悬停就一直淡淡地显示（照旧）。
+          <button
+            type="button"
+            data-ov-add-note={s.key}
+            onClick={(e) => {
+              e.stopPropagation();
+              setNoting(s.key);
+            }}
+            className="w-fit cursor-pointer text-left text-[10px] leading-tight opacity-0 transition-opacity group-hover/card:opacity-60 hover:underline focus:opacity-100 [@media(hover:none)]:opacity-50"
+          >
+            + note
+          </button>
+        ) : null}
       </div>
     );
   };
@@ -181,14 +290,54 @@ export function WeekBlock(p: WeekBlockProps) {
           if (p.canEdit) p.onCell(emp, date);
         }}
         {...(p.canEdit ? { "data-ov-add-leave": "", "data-ov-cell": key } : {})}
+        {...(changedCell(emp, date) ? { "data-ov-changed": "" } : {})}
         className={cn(
           "flex min-h-[46px] min-w-0 flex-col gap-[2px] rounded-[5px]",
           isToday && "bg-[#eef6ff]",
+          changedCell(emp, date) && "outline-2 outline-offset-[-2px] outline-amber-500",
           over === key && "ring-2 ring-[#3b82f6]",
           p.canEdit && "cursor-pointer",
         )}
       >
         {mine.map(shiftCard)}
+        {(p.removed ?? [])
+          .filter((r) => r.employee_id === emp && r.date === date)
+          .map((r) => (
+            <div
+              key={`del-${r.key}`}
+              data-ov-removed={r.key}
+              onClick={(e) => e.stopPropagation()}
+              className="flex flex-1 flex-col justify-center rounded-[6px] border border-dashed border-amber-500/80 bg-black/[.03] px-2 py-1 leading-tight text-[#1a1a1a]/45"
+            >
+              <span className="flex items-center justify-between gap-1">
+                <b className="text-[12.5px] line-through">{label(r.shift_type)}</b>
+                {p.canEdit && p.onUndo ? (
+                  <button
+                    type="button"
+                    data-ov-undo={r.key}
+                    title="Put this shift back"
+                    onClick={() => p.onUndo!(r.key)}
+                    className="cursor-pointer rounded px-1 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-200/60"
+                  >
+                    Undo
+                  </button>
+                ) : null}
+              </span>
+              <span className="font-mono text-[10.5px] line-through">{clock(r.start_time)} – {clock(r.end_time)}</span>
+            </div>
+          ))}
+        {(p.ghosts ?? [])
+          .filter((g) => g.employee_id === emp && g.date === date)
+          .map((g) => (
+            <div
+              key={`ghost-${g.key}`}
+              data-ov-ghost={g.key}
+              aria-hidden
+              className="flex flex-1 items-center rounded-[6px] border border-dashed border-black/30 px-2 py-1 text-[10.5px] leading-tight text-[#1a1a1a]/40"
+            >
+              {label(g.shift_type)} · moved
+            </div>
+          ))}
         {off && !hourlyOff ? (
           <button
             type="button"
@@ -289,10 +438,32 @@ export function WeekBlock(p: WeekBlockProps) {
                 d === p.today && "rounded-[5px] bg-[#eef6ff]",
               )}
             >
-              {DAYS[i]}
-              <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">
-                {md(d)}
-              </small>
+              {p.onDayRule ? (
+                // 同旧 /schedule（WG:366-382）：点日期 ⇒ 这一天某个班允许 2 个人（Rules 的同一份 exceptions）。
+                <button
+                  type="button"
+                  data-day-rule={d}
+                  onClick={() => p.onDayRule?.(d)}
+                  title="Allow 2 people on a shift this day"
+                  className="mx-auto block cursor-pointer rounded px-1 uppercase hover:bg-black/[.05]"
+                >
+                  {DAYS[i]}
+                  <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">{md(d)}</small>
+                </button>
+              ) : (
+                <>
+                  {DAYS[i]}
+                  <small className="block font-mono text-[10px] font-medium tracking-normal normal-case">
+                    {md(d)}
+                  </small>
+                </>
+              )}
+              {(p.exceptionsByDate?.get(d) ?? []).map((x, k) => (
+                // 同旧 WG:393-402：例外的日子灰字小标「max 2 today」。
+                <div key={k} data-day-exception={d} className="mt-0.5 text-[10.5px] font-normal tracking-normal text-[#64748b] normal-case">
+                  {x.label ? `${x.label} ` : ""}max {x.max} today
+                </div>
+              ))}
             </div>
           ))}
           {p.canEdit || unassigned.length ? (
@@ -304,7 +475,24 @@ export function WeekBlock(p: WeekBlockProps) {
             </>
           ) : null}
           {people.map((e) => (
-            <Row key={e.id} name={e.name}>
+            <Row
+              key={e.id}
+              name={e.name}
+              mine={e.id === p.meId}
+              tag={(() => {
+                const c = changeOf(e.id);
+                if (!c || !c.items.length) return null;
+                return c.sent_at ? (
+                  <span data-ov-person-sent={e.id} className="rounded-md bg-[#FAEEDA] px-1.5 py-px text-[10px] font-normal whitespace-nowrap text-[#BA7517]">
+                    Sent to {e.name} {sentTime(c.sent_at)}
+                  </span>
+                ) : (
+                  <span data-ov-person-changes={e.id} className="text-[10px] font-semibold whitespace-nowrap text-[#BA7517]">
+                    {c.items.length} {c.items.length === 1 ? "change" : "changes"}
+                  </span>
+                );
+              })()}
+            >
               {dates.map((d) => cell(e.id, d))}
             </Row>
           ))}
@@ -350,13 +538,83 @@ export function WeekBlock(p: WeekBlockProps) {
   );
 }
 
-function Row({ name, children }: { name: string; children: ReactNode }) {
+function Row({ name, mine = false, tag, children }: { name: string; mine?: boolean; tag?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="sticky left-0 z-[2] flex items-center truncate bg-white pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]">
-        {name}
+      <div
+        data-me-row={mine || undefined}
+        className={cn(
+          "sticky left-0 z-[2] flex min-w-0 flex-col justify-center pl-1.5 text-[12.5px] font-bold text-[#1a1a1a] max-sm:text-[11.5px]",
+          mine ? "bg-[#e8f1fb]" : "bg-white",
+        )}
+      >
+        <span className="truncate">{name}</span>
+        {tag ? <span className="truncate">{tag}</span> : null}
       </div>
       {children}
     </>
+  );
+}
+
+/** 改备注的小输入框（照旧 week-grid.tsx NoteEditor，浅色）：Enter / Done 放到草稿上，Esc / Cancel / 点外面 = 不改；清空再 Done = 删掉备注。 */
+function NoteEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (note: string | null) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cancel = useRef(onCancel);
+  cancel.current = onCancel;
+  useEffect(() => {
+    function onOutsideClick(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) cancel.current();
+    }
+    document.addEventListener("click", onOutsideClick);
+    return () => document.removeEventListener("click", onOutsideClick);
+  }, []);
+  const save = () => {
+    const t = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+    onSave(t === "" ? null : t);
+  };
+  return (
+    <div ref={rootRef} onClick={(e) => e.stopPropagation()} className="flex flex-col gap-1" data-ov-note-editor>
+      <input
+        type="text"
+        autoFocus
+        aria-label="Note"
+        value={value}
+        maxLength={120}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            save();
+          } else if (e.key === "Escape") onCancel();
+        }}
+        className="w-full rounded border border-black/25 bg-white px-1.5 py-0.5 text-[11px] text-[#1a1a1a]"
+      />
+      <div className="flex gap-1">
+        <button
+          type="button"
+          data-ov-note-done
+          onClick={save}
+          className="cursor-pointer rounded border border-black/20 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#1a1a1a] hover:bg-black/5"
+        >
+          Done
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="cursor-pointer rounded border border-black/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#1a1a1a]/75 hover:bg-red-500/10 hover:text-red-700"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }

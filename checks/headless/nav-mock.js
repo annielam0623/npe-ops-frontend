@@ -12,7 +12,8 @@ http.createServer(async (req, res) => {
   if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("LOGIN"); }
   log.push({ method: req.method, path: p, cookie: req.headers.cookie || "" });
   // 旧后台的页面 / 样式 / 表单提交（分批切换：ops 自己没有的路径原样转过来）。
-  if (p === "/admin/system/bug-reports") { res.setHeader("Content-Type", "text/html"); return res.end('<link rel="stylesheet" href="/static/admin.css"><h1>LEGACY BUGS</h1>'); }
+  // 对照表里没有的旧后台页面（测「旧页面经 ops 打开」）；Bug Reports 2026-12-03 切换后不再拿它测。
+  if (p === "/admin/system/legacy-only") { res.setHeader("Content-Type", "text/html"); return res.end('<link rel="stylesheet" href="/static/admin.css"><h1>LEGACY PAGE</h1>'); }
   if (p === "/admin/settings/hr") { res.setHeader("Content-Type", "text/html"); return res.end('<link rel="stylesheet" href="/static/admin.css"><h1>LEGACY HR</h1>'); }
   if (p === "/static/admin.css") { res.setHeader("Content-Type", "text/css"); return res.end("h1{color:red}"); }
   if (p === "/admin/settings/hr/save" && req.method === "POST") { res.setHeader("Set-Cookie", "flash=saved; Path=/; HttpOnly"); res.statusCode = 303; res.setHeader("Location", "/admin/settings/hr"); return res.end(); }
