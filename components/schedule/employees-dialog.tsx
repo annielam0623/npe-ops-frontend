@@ -7,6 +7,7 @@ import {
   DARK_PRIMARY_BUTTON_CLASS,
   DARK_SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/buttons";
+import type { FutureShiftsError, ScheduleSection } from "@/lib/schedule-sections-api";
 import { cn } from "@/lib/utils";
 import type {
   ScheduleEmployee,
@@ -16,14 +17,28 @@ import type {
 
 import { INPUT, personDotColor } from "./config";
 
+/**
+ * G411 ④：换组被后端 409 has_future_shifts 拦下 ⇒ 调用方把 futureShiftsErrorOf(error) 的结果原样交回来，弹窗里出红框。
+ */
+export type EmployeeUpdateResult =
+  | ActionResult
+  | { status: "future_shifts"; info: FutureShiftsError };
+
 interface EmployeesDialogProps {
   employees: ScheduleEmployee[];
   onAdd: (input: ScheduleEmployeeInput) => Promise<ActionResult>;
   onUpdate: (
     id: number,
     input: ScheduleEmployeeUpdate,
-  ) => Promise<ActionResult>;
+  ) => Promise<EmployeeUpdateResult>;
   onClose: () => void;
+  /**
+   * G411（样稿 C7geTZhFNN3WRnE7rW4xaX ④，Annie 2026-12-04「G411 确认，动手」）：当前这一组 + 全部组。
+   * 传了 ⇒ 标题「Employees · 组名」，名单由调用方只给这一组的人，Edit 里多一个 Section 下拉（换组 = PUT 带 section）。
+   * 不传 = 今天的样子。
+   */
+  section?: { key: string; label: string };
+  sections?: ScheduleSection[];
 }
 
 /**
@@ -36,11 +51,16 @@ export function EmployeesDialog({
   onAdd,
   onUpdate,
   onClose,
+  section,
+  sections,
 }: EmployeesDialogProps) {
   const titleId = useId();
   const pressedOnBackdropRef = useRef(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** G411 ④：换组被拦（有本周及以后的班）——红框跟在那一行下面，写清楚哪几周哪几天、该怎么做。 */
+  const [blocked, setBlocked] = useState<{ id: number; info: FutureShiftsError } | null>(null);
+  const movable = !!section && (sections?.length ?? 0) > 1;
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -50,9 +70,18 @@ export function EmployeesDialog({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  async function run(action: () => Promise<ActionResult>): Promise<boolean> {
+  async function run(
+    action: () => Promise<EmployeeUpdateResult>,
+    id?: number,
+  ): Promise<boolean> {
     setError(null);
+    setBlocked(null);
     const result = await action();
+    if (result.status === "future_shifts") {
+      if (id != null) setBlocked({ id, info: result.info });
+      else setError(result.info.detail);
+      return false;
+    }
     if (result.status === "error") {
       setError(result.message);
       return false;
@@ -85,6 +114,7 @@ export function EmployeesDialog({
         <div className="flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-[16px] font-semibold text-white">
             Employees
+            {section ? <span data-employees-section> · {section.label}</span> : null}
           </h2>
           <button
             type="button"
@@ -101,6 +131,13 @@ export function EmployeesDialog({
           the schedule; past shifts stay. Untick &ldquo;Counts toward
           coverage&rdquo; for someone whose shifts shouldn&apos;t fill a gap
           &mdash; their shifts still show and they still get notices.
+          {movable ? (
+            <span data-employees-move-note>
+              {" "}
+              Each person is in one section. To move someone, click Edit and
+              change Section.
+            </span>
+          ) : null}
         </p>
 
         {error ? (
@@ -112,18 +149,25 @@ export function EmployeesDialog({
         <div className="flex flex-col">
           {employees.map((e) =>
             editingId === e.id ? (
-              <EditRow
-                key={e.id}
-                employee={e}
-                onSave={async (input) => {
-                  const ok = await run(() => onUpdate(e.id, input));
-                  if (ok) setEditingId(null);
-                }}
-                onCancel={() => {
-                  setError(null);
-                  setEditingId(null);
-                }}
-              />
+              <div key={e.id} className="contents">
+                <EditRow
+                  employee={e}
+                  section={movable ? section : undefined}
+                  sections={movable ? sections : undefined}
+                  onSave={async (input) => {
+                    const ok = await run(() => onUpdate(e.id, input), e.id);
+                    if (ok) setEditingId(null);
+                  }}
+                  onCancel={() => {
+                    setError(null);
+                    setBlocked(null);
+                    setEditingId(null);
+                  }}
+                />
+                {blocked?.id === e.id ? (
+                  <FutureShiftsBox info={blocked.info} />
+                ) : null}
+              </div>
             ) : (
               <div
                 key={e.id}
@@ -223,10 +267,15 @@ export function EmployeesDialog({
 
 function EditRow({
   employee,
+  section,
+  sections,
   onSave,
   onCancel,
 }: {
   employee: ScheduleEmployee;
+  /** G411 ④：传了 ⇒ 多一个 Section 下拉（默认当前组；改了才带 section）。 */
+  section?: { key: string; label: string };
+  sections?: ScheduleSection[];
   onSave: (input: ScheduleEmployeeUpdate) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -234,13 +283,18 @@ function EditRow({
   const emailId = useId();
   const [name, setName] = useState(employee.name);
   const [email, setEmail] = useState(employee.email ?? "");
+  const [moveTo, setMoveTo] = useState(section?.key ?? "");
   const [saving, setSaving] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
     setSaving(true);
-    await onSave({ name: name.trim(), email: email.trim() });
+    await onSave({
+      name: name.trim(),
+      email: email.trim(),
+      ...(section && moveTo && moveTo !== section.key ? { section: moveTo } : {}),
+    });
     setSaving(false);
   }
 
@@ -249,7 +303,10 @@ function EditRow({
       noValidate
       onSubmit={submit}
       data-employee-edit={employee.id}
-      className="grid grid-cols-[150px_1fr_auto] items-center gap-2.5 border-t border-white/10 py-1.5 max-sm:grid-cols-1"
+      className={cn(
+        "grid items-center gap-2.5 border-t border-white/10 py-1.5 max-sm:grid-cols-1",
+        section ? "grid-cols-[150px_1fr_170px_auto]" : "grid-cols-[150px_1fr_auto]",
+      )}
     >
       <input
         id={nameId}
@@ -269,6 +326,21 @@ function EditRow({
         onChange={(event) => setEmail(event.target.value)}
         className={cn(INPUT, "w-full")}
       />
+      {section && sections ? (
+        <select
+          aria-label="Section"
+          data-employee-section={employee.id}
+          value={moveTo}
+          onChange={(event) => setMoveTo(event.target.value)}
+          className={cn(INPUT, "w-full")}
+        >
+          {sections.map((x) => (
+            <option key={x.key} value={x.key}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
       <span className="flex gap-1.5">
         <button
           type="submit"
@@ -287,6 +359,45 @@ function EditRow({
         </button>
       </span>
     </form>
+  );
+}
+
+const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "2026-12-06" ⇒ "Dec 6"；带星期 ⇒ "Sun Dec 6"。 */
+function dayText(ymd: string, withWeekday = false): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const md = `${MON3[m - 1]} ${d}`;
+  return withWeekday ? `${WD3[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${md}` : md;
+}
+
+/**
+ * G411 ④ 换组被拦的红框（样稿原句）：谁、从哪组到哪组、本周起还有哪几周哪几天的班、该怎么做。
+ * 后端 409 has_future_shifts 带了 employee / from_section / to_section / weeks 就照这些拼；缺了就只写后端原话 detail。
+ */
+function FutureShiftsBox({ info }: { info: FutureShiftsError }) {
+  const who = info.employee?.name;
+  const from = info.from_section?.label;
+  const to = info.to_section?.label;
+  const weeks = info.weeks ?? [];
+  if (!who || !from || !to || !weeks.length)
+    return (
+      <div role="alert" data-future-shifts className="my-1 rounded-[7px] border border-[#f87171] bg-[#fef2f2] px-2.5 py-2 text-[12.5px] text-[#991b1b]">
+        {info.detail}
+      </div>
+    );
+  return (
+    <div role="alert" data-future-shifts className="my-1 rounded-[7px] border border-[#f87171] bg-[#fef2f2] px-2.5 py-2 text-[12.5px] text-[#991b1b]">
+      <b>Can&rsquo;t move {who} to {to} yet.</b> {who} still has shifts in {from} from this week on:
+      <ul className="my-1 list-disc pl-5">
+        {weeks.map((w) => (
+          <li key={w.week_start} data-future-week={w.week_start}>
+            Week of {dayText(w.week_start)}: {w.dates.map((d) => dayText(d, true)).join(", ")}
+          </li>
+        ))}
+      </ul>
+      What to do: close this box, delete these shifts in {from} or drag them to someone else, and press Save. If a week is published, press Publish again (or Send to confirm) so staff see the change. Then come back here and change {who}&rsquo;s Section again. Past shifts stay in {from}.
+    </div>
   );
 }
 
