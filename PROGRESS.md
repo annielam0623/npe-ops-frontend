@@ -19,7 +19,7 @@
 
 ### 二、没做完 / 等着
 - **发送类 Notice 去掉 Got it**（Annie「把got it取消」「只有订单被发了以后才能从notice消掉」）：1a 没推 main，在 **task/notice-no-gotit @ 07a451ec**。已做：发送类 = unsent_order（后端 unsent_orders.py:44）+ pickup_missing（pickup_notice.py:32），这两类在面板 / 历史都不出 Got it；Mark all as read 不再调 /api/notices/read-all（后端 notices.py:93 不分类型全标已读），改成逐条 POST /{id}/read 能 Got it 的；发送类不受「只放今天」限制，没发就一直留着。tsc / eslint 过、nav 42、tasks 201/202（139 Daily task list 一项疑似机器忙，上一轮过）；**build 失败**（和 dev server 同时跑，原因没确认）。**下一个窗口**：单独重跑 build + tasks，过了合最新 main、推 main。Won't send preview 草稿在 1a 本地 C:\Users\annzh\AppData\Local\Temp\claude\s\593530146968\scratchpad\wont-send-preview\index.html（没发布，等 Annie A / B）。后端 read-all 跳过发送类、3 天内按团期放回（Annie 批了，SQL 先给她看）在 b8 的 G414，今晚家里做。
-- **Won't send**：Annie 的「只有订单被发了以后才能从notice消掉」跟 ② Won't send、③ 取消单自动清冲突，已问她一次（A 两条保留〔推荐〕/ B 都拿掉）；没答之前 preview 停、后端不做死。
+- **Won't send**：✅ Annie（原话）「A，两条都保留」⇒ Won't send（填原因清掉）和取消单自动清都保留；「只有发了才消掉」指 Got it / Read all 不能清。已转 b8。下一个窗口：把 1a 本地的 Won't send preview 草稿（路径见上一条）发布成 artifact 给 Annie 看，契约到了再写代码。
 - **G411 两组排班**：前端 task/g411-sections @ cbdb2d74 好了（对过契约，检查全过），**等后端上 main**（Annie 已执行 v194 → 后端审完推 + release.py → Annie 执行 v195），后端 SHA 到了：合最新 main、重跑 g382ov / sch / g382-staff / g398-staff / g382-leave / hr / nav + tsc / eslint / build、推。Downloads 表第 3 题（/schedule 要不要也加切换）没答，现在做的是 A。
 - **Downloads 表** C:\Users\annzh\Downloads\Annie_待答题_2026-12-04_前端表.xlsx：1 NPE 标志动手、2「提醒写该做什么」写不写进规则、3 G411 /schedule 切换。不在回复里重复问（Annie 12-04 新规则，见 CLAUDE.md）。
 - G412 删除线：要 Annie 发截图，不发就不查。G405 订单页 other_phone：等后端契约。G395：等后端放行。
