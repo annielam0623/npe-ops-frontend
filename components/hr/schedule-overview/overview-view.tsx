@@ -581,22 +581,26 @@ export function ScheduleOverview() {
     weeks: string[],
     change: (d: Draft) => Draft,
     opts?: { leaveOnly?: boolean },
-  ) => {
-    if (lost) return;
+  ): Promise<boolean> => {
+    if (lost) return false;
     setEditError(null);
     setTakeOverOf(null);
     if (!opts?.leaveOnly) {
       const err = await buildWeeks(weeks);
-      if (err) return setEditError(err);
+      if (err) {
+        setEditError(err);
+        return false;
+      }
     }
     const r = await locks.ensure(weeks);
     if (!r.ok) {
       setEditError(r.detail);
       if (r.busy && r.week) void offerTakeOver(r.week);
-      return;
+      return false;
     }
     setDraft((d) => change(d));
     if (save.kind !== "saving") setSave({ kind: "idle" });
+    return true;
   };
 
   const weekInfo = (w: string) => range?.weeks_info.find((x) => x.week_start === w);
@@ -660,66 +664,39 @@ export function ScheduleOverview() {
   };
 
   /**
-   * Auto-fill 排出来的周（Take over 那次改的）：跟手动改一样先占每一周的锁，再经 range/changes 一次存（带 token），
-   * 不再直接调 slots/bulk / PUT time-off。Replace = 删掉这一周现在的全部班（照原来 bulk 的 replace）。失败抛英文原话。
+   * Auto-fill 排出来的周（B 组 31，Annie 2026-10-29「先选后存」/ 12-03「以前的所有功能都必须保留」）：
+   * 跟旧 /schedule 一样先放进页面上的草稿，按 Save 才存（不再直接调 range/changes）。
+   * 走 edit()：没建的周先建、先占每一周的锁，再改草稿。Replace = 草稿里删掉这一周现在的全部班。
+   * Leave 记成 PTO、整天；那天这个人还留着班（Add to them）的不放，跟旧的一样在提示里写出来。
    */
+  const autoFillPut = useRef<{ shifts: number; leaveSkipped: string[] } | null>(null);
   const saveAutoFill = async (items: AutoFillWeekSave[]): Promise<void> => {
     if (lost) throw new Error(lost);
     const weeks = [...new Set(items.map((i) => i.weekStart))].sort();
-    const v = await locks.verify();
-    if (!v.ok) {
-      loseEditing(v.detail);
-      throw new Error(v.detail);
-    }
-    const r = await locks.ensure(weeks);
-    if (!r.ok) {
-      if (r.busy && r.week) {
-        setEditError(r.detail);
-        void offerTakeOver(r.week);
+    const apply = (d0: Draft, skipped?: string[]): Draft => {
+      let d = d0;
+      for (const it of items) {
+        if (it.replace) d = { ...d, slots: d.slots.filter((s) => weekStartYmd(s.date) !== it.weekStart) };
+        for (const s of it.create)
+          d = addSlot(d, { date: s.date, shift_type: s.type, start_time: s.start, end_time: s.end, employee_id: s.employeeId, note: null });
       }
-      throw new Error(r.detail);
-    }
-    try {
-      const fresh = new Map<string, { version: string | null; slotIds: number[] }>();
-      for (const w of weeks) {
-        const wk = await fetchScheduleWeek(w);
-        fresh.set(w, { version: wk.version ?? null, slotIds: wk.slots.map((s) => s.id) });
-      }
-      const ops: RangeOp[] = [];
-      items.forEach((it, n) => {
-        if (it.replace) for (const id of fresh.get(it.weekStart)?.slotIds ?? []) ops.push({ op: "delete", slot: id });
-        it.create.forEach((s, i) =>
-          ops.push({
-            op: "create",
-            ref: `af${n}-${i}`,
-            date: s.date,
-            shift_type: s.type,
-            start_time: s.start,
-            end_time: s.end,
-            employee_id: s.employeeId,
-            note: null,
-          }),
-        );
-      });
-      // Leave 放在班的后面（同一人同一天不能既有班又有休假：先删旧班）。
       for (const it of items)
         for (const [id, dates] of Object.entries(it.leave))
-          for (const date of [...dates].sort())
-            ops.push({ op: "time_off_set", employee_id: Number(id), date, kind: "pto", start_time: null, end_time: null, note: null });
-      if (!ops.length) return;
-      await saveScheduleRange({
-        weeks: weeks.map((w) => ({ week_start: w, lock_token: locks.token(w), base_version: fresh.get(w)?.version ?? null })),
-        ops,
-      });
-      locks.releaseAll();
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        redirectToLogin();
-        throw new Error("Please sign in again.");
-      }
-      if (errorCode(error) === LOCK_TAKEN_OVER) loseEditing(describeError(error));
-      throw new Error(leaveErrorText(error, describeError(error)));
-    }
+          for (const date of [...dates].sort()) {
+            if (d.slots.some((s) => s.employee_id === Number(id) && s.date === date)) {
+              skipped?.push(`${range?.employees.find((e) => e.id === Number(id))?.name ?? `#${id}`} ${dayLabel(date)}`);
+              continue;
+            }
+            d = setOff(d, { employee_id: Number(id), date, kind: "pto", start_time: null, end_time: null, note: null });
+          }
+      return d;
+    };
+    const leaveSkipped: string[] = [];
+    apply(draft, leaveSkipped);
+    const ok = await edit(weeks, (d) => apply(d));
+    // edit() 没改（别人占着 / 建周失败）：页顶红框已经写了原因；弹窗这边报错、不关。
+    if (!ok) throw new Error("Auto-fill was not put on the page. See the message at the top of the page.");
+    autoFillPut.current = { shifts: items.reduce((n, it) => n + it.create.length, 0), leaveSkipped };
   };
 
   // ---- Save ----
@@ -1599,10 +1576,19 @@ export function ScheduleOverview() {
             }}
             onClose={close}
             saveWeeks={saveAutoFill}
-            onDone={(message) => {
+            onDone={() => {
+              // B 组 31：排出来的只在页面上（草稿），不重读（重读会冲掉草稿）。字照旧 /schedule 的「Put N shifts on this week. Click Save to keep them.」。
+              const put = autoFillPut.current;
+              autoFillPut.current = null;
               close();
-              setBanner({ tone: "ok", text: message });
-              reloadRange();
+              const n = put?.shifts ?? 0;
+              const skipped = put?.leaveSkipped.length
+                ? ` Leave not saved because the shift there was kept: ${put.leaveSkipped.join(", ")}. Remove that shift, then add the leave on the schedule.`
+                : "";
+              setBanner({
+                tone: "ok",
+                text: `Put ${n} shift${n === 1 ? "" : "s"} on the schedule. Click Save to keep them.${skipped} Nothing is published and nobody was notified.`,
+              });
             }}
           />
         ) : null;
