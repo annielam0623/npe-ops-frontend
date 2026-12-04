@@ -6,6 +6,37 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-03 收工交接：前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；Annie「今天下班时间是6pm」）
+
+### 一、今天上 main 的，等 Annie 线上验收（看法见下面当天记录各条 📌）
+| 件 | 前端 SHA | 后端 |
+|---|---|---|
+| G368 Dispatch 必填 / 发送硬挡 | 6e5c31ff | a6d27904 |
+| TG 只标 Departure time（对齐 Rezdy） | 79e95eac | — |
+| 146 Timetable How to use 一句 | d444101c | — |
+| 三个上传发送页只收 CSV | 9bd1c4fe | bef53de5 |
+| G408 Bug Reports 换 Trello + 侧栏切换 + 两处小修 + 评论作者 | 87a89c4e、e3ba4f70、3e3a3332、87d2f4e2 | 4960b4c3（旧 confirm 页跳转 b4 还没推） |
+| G405 TripGuru details | 78239111 | 79a871b2 |
+| tg-pack-full（TG 配 Rezdy） | 60b029be | f0944447 |
+| Sales Report How to use 两句 | 7ef82c5f | 后端 main |
+| 侧栏分组标题 13px #fcd34d | 68b7a1fa | — |
+| 排班总览从本周开始 + 补旧功能 A 组（1、18、2、3、4、5、11、10、14、9、8、54、15） | 9c72b2a6 … ccfdb0bd | — |
+| 排班补旧功能 B 组（36–39、47、48、50 前半、21、25、27、28、54 弹窗、55、32、31、43）、57 / 58 Day timeline、56 Responses 卡 | 11361d6e … 1197b1b4、8ffaec95、87f18d7c | — |
+
+### 二、明天接着做（Annie「以前的所有功能都必须保留」，照旧搬，不 preview；表见当天「排班旧功能对照」条）
+- 等后端 range 字段上 main（今晚家里落地，契约 origin/task/hr-schedule-range-fields @ 1b85fcbf，键名 is_test / **counts_for_coverage** / email、weeks_info published_at / has_unsent_changes）：22、49、51、52；Day timeline 改读 counts_for_coverage。
+- 20 拖员工排序（旧 SV:561-605）、16 / 17 当场重算空档（week-draft.ts:344-380）、50 后半（SV:2101-2190）。
+- 13 点选换人：05 定——**只在手机上**点卡片 = 选中、再点格子换人（旧做法就是给不能拖的时候用的）；电脑上点卡片照旧开弹窗、拖照旧。依据：旧功能保留 + 不改 Annie 同意过的电脑上的点法。
+- 9 的改时间小窗用的是旧的深色 time-edit-popup，放在浅色总览上颜色不对 ⇒ 加 light 配色（同 Day timeline / Responses 的 tone="light" 做法），算 bug。
+- G405 Manifests 三列：task/g405-manifest-cols @ f2674126（只有检查），等后端 g405-rezdy-2 上 main。
+- G405 Rezdy 第 2 段订单页 / 搜索 other_phone：等后端正式契约（46 预告见当天记录）。
+- G395：Annie 等后端通知「可以开始跑」再跑；只收 CSV、G405 已推，现在只差后端放行。
+- G408：b4 推 confirm 旧 Bug Reports 页跳转后核一下。
+
+### 三、窗口
+- 前端：2f [ac1e5a]、61 [374a19]、b2 [083c60] 都交了交接，worktree 都干净（C:\Code\ops-wt-2f-* / ops-wt-61-* / ops-wt-b2-*）。
+- 后端主窗口 46 [4db86a] 已收工，后端交接 80678799。
+- 提醒：本机 worktree 是 CRLF，提交前查暂存里没有 CR（2f 交接里有查法）。
 ## 2026-12-03（周四）前端主窗口 `npe-ops-frontend-05`[084cbb]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 477f550e（主目录 detached 干净；main 在 ops-74 worktree）。资源：空闲内存 38.4 / 61.8 GB，node 0、chrome 50。在线：前端 npe-ops-frontend-2f [ac1e5a]（新开，未派工）、后端 npe-confirmation-service-46 [4db86a]。
 - 7 天清单（11-26 至 12-02，Annie 提过、没做完）已列给 Annie：① G368 Dispatch 必填 / 发送硬挡（前端 task/g368-fe 22537660、后端 a6d27904 已上，等对 preview v3 说「动手」）② TG 15 分钟差（红格时间和原句「ours」可能差 15 分钟，改后端句子 / 只标 Departure time / 照现在）③ 146 Farm out 照片上传 How to use 一句（原文在家里 11 窗口，PROGRESS 没记全文）④ G395 补 1–8 月单（等她 dry_run=true 试跑）。另请她线上验 12-02 上 main 的 7 件。等她选今天做哪几件。
@@ -86,6 +117,7 @@
 - 🌙 **61 交接**：B 组还没做的——a. 22 / 49 / 51 / 52 等后端 range 字段上 main（51 / 52 改周标题条，跟 2f 错开）；b. 20 拖员工排序（等 2f 名字格合进 main；旧 SV:561-605，PUT /api/schedule/employees/order）；c. 16 / 17 当场重算空档（旧 week-draft.ts:344-380、SV:940-1000）；d. 50 后半（SV:2101-2190）。G405 Manifests 三列 task/g405-manifest-cols @ f2674126 只有检查，等后端 g405-rezdy-2 上 main。worktree C:\Code\ops-wt-61-*（都干净，可删可复用）。
 - ✅ **tg-pack-full 前端上 main 60b029be**（b2 接 2f 的 d3f7b5e6；依据「TripGuru 样稿动手」；后端 f0944447）：5 句英文逐字对上；counted_as 列表 / 字符串两种类型都对；只有一张时才标「from CHDxxx」；refiled_from、400 原句照后端。orders 224、os 181、man 649、nav 42，tsc / eslint / build 过。📌 Annie 线上验：Order List 里 TG 行写「Counted on CHDxxx」；TG 单顶上黄框 + 蓝「Open CHDxxx」；卡片标题旁灰字「from CHDxxx」；ZZ Test 的 TG 单写 note 出「Saved on CHD…」；顶栏搜 NPE- 单号 Rezdy 卡在前。
 - ✅ **Sales Report How to use 上 main 7ef82c5f**（b2 接 2f 的 462fae7f）：两句跟后端 sales_report.html:90 逐字一样。sales 83、nav 42。📌 Annie 线上看：Sales Report 页最下面展开 How to use。worktree C:\Code\ops-wt-b2-sales / -tgpack / -navlabel / -schedule-*。
+- ✅ **排班 A 组收尾**（2f，最新 ccfdb0bd）：d77cd259 A9 改时间小窗（用旧的深色 time-edit-popup，颜色待改）、230c086e A8 卡片上改备注、817df2d9 A54 周卡每人「N changes / Sent to」+ 琥珀框（读 weeks/{w} 的 pending_changes）、ccfdb0bd A15 op_index 标红。g382ov 79、tsc / build 过。A13 没做（点卡片现在开弹窗，旧的是选中）⇒ 05 定只在手机上点卡片 = 选中，见收工交接。
 - 新窗口 **npe-ops-frontend-b2** [083c60] 报到 ⇒ 派侧栏分组标题放大 + 变黄样稿（app-frame.tsx:462-468 GroupLabel；字号 12 / 13 / 14 × 几种黄，电脑 + 手机），只出样稿。已叫它另开 worktree，不在主目录动。后端 b4 做完旧页跳转后接排班两件（46 转）。
 - 后端 b4 核清（后端 main 2ba86f93）：range/changes 对上限类的新违规回 409 rule_violation 拦下（min_rest、after_shift、cannot_work、max_days_on_shift、max_per_shift_day、days_per_week 上限；admin 也拦，Annie 11-25 G382 Q4 A，故意的）；每周工时、「至少几天」只提醒；已发布周造出新空档照旧回 409 coverage_gap；保存成功时也带 violations。⇒ 26 拦是故意的，但列头 / 卡片琥珀提示照样补；23 照旧只提醒；40 照旧逐段写。已转 61。员工字段 b4 在做。 61 要再加：range 的 weeks_info 每行加 published_at、has_unsent_changes（形状照单周 weeks/{w} :889-894），用于 51 / 52 / 48，已转 46 交给 b4；字段来之前发布框先单独 GET weeks/{w}。
 - 📌 **侧栏分组标题样稿**（b2）https://claude.ai/artifact/Uot2tZcuKDkwfGZRWEMc26 ：GroupLabel 一处，电脑侧栏和手机抽屉一起变（app-frame.tsx:327 / :344 / :367 三处用）。Q1 字号 A 12 / B 13（推荐）/ C 14px；颜色 #fcd34d（推荐）/ #facc15 / #fbbf24（跟 My Workspace 的颜色点同色，不推荐）；推荐 B + #fcd34d，字距收到 .06em。等 Annie 选 +「动手」，b2 改一行。worktree C:\Code\ops-wt-b2-navlabel。 ⇒ ✅ Annie（原话，在 b2 窗口）「同意推荐，东搜」（东搜 = 动手）⇒ **上 main 68b7a1fa**（功能 004d6499）：GroupLabel 13px + #fcd34d，大写照旧，字距 .06em。nav 42/42（推了以后补跑的），tsc / eslint / build 过。b2 待命。 ⇒ b2 接排班 57 / 58 Day timeline（从 61 的 B 组拿出来），task/schedule-day-timeline。
