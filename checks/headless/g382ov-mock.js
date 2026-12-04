@@ -341,6 +341,9 @@ function rangeBody(from, weeks) {
       status: weekStatus(w),
       version: state.weeks[w]?.version ?? null,
       published_with_gaps: false,
+      // 后端 51f92354（契约 hr-schedule-range-fields-2026-12-03）：发布时间；改了还没 Publish again。没发布 / 没 edit 恒 false。
+      published_at: weekStatus(w) === "published" ? (ctl.publishedAt || null) : null,
+      has_unsent_changes: weekStatus(w) === "published" && canEdit() && ctl.unsent === true,
     })),
     employees: empOrder.map((id) => ({ id, name: NAMES[id], is_active: true })),
     slots: state.slots.filter((s) => inRange(s.date)),
@@ -413,7 +416,7 @@ http
       if (b.reset) reset();
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);

@@ -1472,6 +1472,29 @@ async function bGroupChecks() {
     await sleep(300);
     check("W1 13 电脑：点卡片照旧开改班弹窗，不选中", dlg && !picked, JSON.stringify({ dlg, picked }));
   });
+
+  // ── W1 51 / 52（照旧 schedule-view.tsx:1447-1465）：已发布的周标题写发布时间；存过改动没 Publish again 写琥珀字提醒 ──
+  const headOf = (w) => evaluate(`return document.querySelector('[data-ov-week="${w}"] [data-ov-status]')?.parentElement?.textContent || '';`);
+  await maybe("W1 51 / 52 已发布的周：Published · 发布时间（洛杉矶）；has_unsent_changes ⇒「Changes are not sent until you publish again.」；草稿周都没有", async () => {
+    await ctl({ reset: true, viewer: "editor", rules: [], publishedAt: "2026-11-21T02:02:00+00:00", unsent: true });
+    await openOverview();
+    const weeks = await evaluate("return [...document.querySelectorAll('[data-ov-week]')].map((w) => ({ w: w.dataset.ovWeek, pub: /Published/.test(w.querySelector('[data-ov-status]')?.textContent || '') }));");
+    const pub = weeks.find((x) => x.pub), draft = weeks.find((x) => !x.pub);
+    const hp = pub ? await headOf(pub.w) : "", hd = draft ? await headOf(draft.w) : "";
+    await ctl({ reset: true, viewer: "editor", rules: [], publishedAt: "2026-11-21T02:02:00+00:00", unsent: false });
+    await openOverview();
+    const hp2 = pub ? await headOf(pub.w) : "";
+    check("W1 51 / 52 已发布的周：Published · 发布时间（洛杉矶）；has_unsent_changes ⇒「Changes are not sent until you publish again.」；草稿周都没有",
+      !!pub && !!draft && hp.includes("Published · 11/20/2026, 6:02:00 PM") && hp.includes("Changes are not sent until you publish again.") &&
+        !/6:02:00 PM|not sent until/.test(hd) && hp2.includes("6:02:00 PM") && !hp2.includes("not sent until"),
+      JSON.stringify({ weeks, hp, hd, hp2 }));
+  });
+  await maybe("W1 52 只读的人（approver）看不到「Changes are not sent…」，发布时间照写", async () => {
+    await ctl({ reset: true, viewer: "approver", publishedAt: "2026-11-21T02:02:00+00:00", unsent: true });
+    await openOverview();
+    const all = await evaluate("return [...document.querySelectorAll('[data-ov-week]')].map((w) => w.querySelector('[data-ov-status]')?.parentElement?.textContent || '').join(' | ');");
+    check("W1 52 只读的人（approver）看不到「Changes are not sent…」，发布时间照写", all.includes("6:02:00 PM") && !all.includes("not sent until"), all);
+  });
 }
 
 main().catch((e) => {
