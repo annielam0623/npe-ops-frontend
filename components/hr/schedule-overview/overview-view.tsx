@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pushRecentShift, readRecentShifts, type RecentShift } from "@/lib/schedule-recent";
+import { hoursOfSettings } from "@/lib/schedule-work-hours";
 
 import {
   AddLeaveDialog,
@@ -872,6 +874,23 @@ export function ScheduleOverview() {
   const autoStart = r.from < thisWeek ? thisWeek : r.from;
   const autoWeeks = Math.max(1, Math.round((Date.parse(end) - Date.parse(autoStart)) / 864e5 / 7 + 1 / 7));
 
+  /** 照旧 week-grid.tsx:1217-1235：这一周这个人的班 + 这台浏览器记住的，去重、最多 8 个。 */
+  const recentsFor = (emp: number, week: string): RecentShift[] => {
+    const end7 = addDaysYmd(week, 7);
+    const fromWeek = draft.slots
+      .filter((x) => x.employee_id === emp && x.date >= week && x.date < end7)
+      .map((x) => ({ type: x.shift_type, start: x.start_time, end: x.end_time }));
+    const seen = new Set<string>();
+    return [...fromWeek, ...readRecentShifts(emp)]
+      .filter((r) => {
+        const k = `${r.type}|${r.start}|${r.end}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 8);
+  };
+
   const go = (nextFrom: string, nextCount = count) =>
     afterSave(() => {
       setFrom(nextFrom);
@@ -1262,8 +1281,13 @@ export function ScheduleOverview() {
             shiftTypes={shiftTypes}
             onClose={close}
             weekDays={Array.from({ length: 7 }, (_, i) => addDaysYmd(w, i))}
+            recents={dialog.employeeId != null && !s ? recentsFor(dialog.employeeId, w) : []}
+            dayHours={settings ? hoursOfSettings(settings)(dialog.date) : null}
             onApply={(v, dates) => {
               close();
+              // 照旧（schedule-view.tsx:745 / :804）：加班 / 改班记进这个人的 Recent（这台浏览器）。
+              const emp = s ? s.employee_id : dialog.employeeId;
+              if (emp != null) pushRecentShift(emp, { type: v.shift_type, start: v.start_time, end: v.end_time });
               if (s) void edit([w], (d) => editSlot(d, s.key, v));
               // 照旧 Add shift：选了几天就加几个班（同一周，都只进草稿，页底 Save 才存）。
               else

@@ -366,6 +366,59 @@ async function run() {
       on0 === a && label === "Add 2 days off" && post.length === 1 && offs.length === 2 && offs.map((o) => o.date).sort().join(",") === [a, b2].join(","),
       JSON.stringify({ row, on0, label, offs, n: post.length }));
   });
+  // ── A 组 2 / 3 / 4 / 5 / 11（照旧 Add shift 弹窗；Annie「以前的所有功能都必须保留」）──
+  const dlgStart = "document.querySelector('[role=dialog] input[aria-label=\"Start\"]')";
+  const dlgEnd = "document.querySelector('[role=dialog] input[aria-label=\"End\"]')";
+  const closeDlg = () => evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+  await maybe("A3 / A4 / A5：班次是彩色按钮（不是下拉）；时间是自制的 TimePicker（不是浏览器的 type=time）；Open 没默认时间 ⇒ 用当天 Working hours 2:00 AM – 9:30 PM；点 Mid ⇒ 8:00 AM – 4:30 PM", async () => {
+    await ctl({ noDefaultOpen: true });
+    await openOverview();
+    const row = await emptyRow(1);
+    if (!row) return check("A3/A4/A5：找到一个空格", false, "no empty row");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-types]')", 5000);
+    const m0 = await evaluate(`const d = document.querySelector('[data-ov-types]').closest('[role=dialog]') || document; const bs = [...document.querySelectorAll('[data-ov-types] [role=radio]')]; return { types: bs.map((b) => b.textContent.trim()), on: bs.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent.trim()), select: !!d.querySelector('select'), nativeTime: !!document.querySelector('input[type=time]'), startType: ${dlgStart}?.type, start: ${dlgStart}?.value, end: ${dlgEnd}?.value };`);
+    await evaluate("document.querySelector('[data-ov-type=\"mid\"]').click(); return 1;");
+    await sleep(150);
+    const m1 = await evaluate(`return { start: ${dlgStart}?.value, end: ${dlgEnd}?.value, on: document.querySelector('[data-ov-type=\"mid\"]').getAttribute('aria-checked') };`);
+    await closeDlg();
+    await ctl({ noDefaultOpen: false });
+    check("A3 / A4 / A5：班次是彩色按钮（不是下拉）；时间是自制的 TimePicker（不是浏览器的 type=time）；Open 没默认时间 ⇒ 用当天 Working hours 2:00 AM – 9:30 PM；点 Mid ⇒ 8:00 AM – 4:30 PM",
+      m0.types.join(",") === "Open,Mid,Close" && m0.on.join(",") === "Open" && !m0.select && !m0.nativeTime && m0.startType === "text" && m0.start === "2:00 AM" && m0.end === "9:30 PM" && m1.on === "true" && m1.start === "8:00 AM" && m1.end === "4:30 PM",
+      JSON.stringify({ m0, m1 }));
+  });
+  await maybe("A11：结束不晚于开始 ⇒ 只出黄字 End isn't after start，照样能加（后端当跨夜班）", async () => {
+    await openOverview();
+    const row = await emptyRow(1);
+    if (!row) return check("A11：找到一个空格", false, "no empty row");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-types]')", 5000);
+    await evaluate("document.querySelector('[data-ov-type=\"close\"]').click(); return 1;");
+    await evaluate(`await $setValue(${dlgEnd}, '1:00 AM'); return 1;`);
+    await sleep(200);
+    const warn = await evaluate("return document.querySelector('[data-ov-time-warn]')?.textContent.trim() ?? null;");
+    await evaluate("document.querySelector('[data-ov-apply-shift]').click(); return 1;");
+    const closed = await waitFor("!document.querySelector('[data-ov-types]')", 3000);
+    const err = await evaluate("return document.querySelector('[role=dialog] [role=alert]')?.textContent ?? null;");
+    const added = await waitFor(`document.querySelector('[data-ov-cell="${row.emp}|${row.dates[0]}"] [data-ov-shift]')`, 5000);
+    check("A11：结束不晚于开始 ⇒ 只出黄字 End isn't after start，照样能加（后端当跨夜班）", warn === "End isn't after start" && closed && !err && added, JSON.stringify({ warn, closed, err, added }));
+  });
+  await maybe("A2：有班的人加班 ⇒ 上面一排 Recent（这一周他的班），点一下填上班次和时间", async () => {
+    await openOverview();
+    const row = await evaluate(`for (const W of document.querySelectorAll('[data-ov-week]')) { const by = {}; const has = {}; for (const c of W.querySelectorAll('[data-ov-cell]')) { const [e, d] = c.dataset.ovCell.split('|'); if (e === 'null') continue; if (c.querySelector('[data-ov-shift]')) has[e] = 1; else if (!c.querySelector('[data-ov-leave]')) (by[e] = by[e] || []).push(d); } for (const [e, ds] of Object.entries(by)) if (has[e]) return { emp: e, date: ds[0] }; } return null;`);
+    if (!row) return check("A2：找到一个这周有班、也有空格的人", false, "none");
+    await evaluate(`document.querySelector('[data-ov-cell="${row.emp}|${row.date}"]').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-types]')", 5000);
+    const r0 = await evaluate("const b = [...document.querySelectorAll('[data-ov-recents] [data-recent-shift]')]; return b.map((x) => x.textContent.trim());");
+    let after = null;
+    if (r0.length) {
+      await evaluate("document.querySelector('[data-ov-recents] [data-recent-shift]').click(); return 1;");
+      await sleep(150);
+      after = await evaluate(`const on = document.querySelector('[data-ov-types] [aria-checked=true]')?.textContent.trim(); return on + ' · ' + ${dlgStart}.value + ' – ' + ${dlgEnd}.value;`);
+    }
+    await closeDlg();
+    check("A2：有班的人加班 ⇒ 上面一排 Recent（这一周他的班），点一下填上班次和时间", r0.length >= 1 && after === r0[0], JSON.stringify({ row, r0, after }));
+  });
   await maybe("409 rule_violation：出「Can’t save: rule problems」框，列后端原话，只有 Back to edit；没存", async () => {
     const pick = await pickRestBreak();
     if (!pick) throw new Error("no Close → next-day Open/Mid pair in the draft weeks");
