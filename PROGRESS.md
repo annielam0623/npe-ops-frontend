@@ -32,6 +32,7 @@
 - G405 Rezdy 第 2 段订单页 / 搜索 other_phone：等后端正式契约（46 预告见当天记录）。
 - G395：Annie 等后端通知「可以开始跑」再跑；只收 CSV、G405 已推，现在只差后端放行。
 - G408：b4 推 confirm 旧 Bug Reports 页跳转后核一下。
+- 新（46 转，Annie 原话）「在Schedule里帮我多加一个section，Admin - Office staff，之前的那个叫Reservation Team」⇒ 05 查：前端整个仓库都没有「Reservation Team」，也没有按组分块（week-block.tsx:393 每周一张平铺名单，按 sort_order）；后端 schedule_employees 也没有「组」。⇒ 是新功能（后端加组 + Coverage / 规则分不分组；前端周表、Day timeline、Auto-fill、发布、Send to confirm 跟着分），先由后端出方案，前端出样稿给 Annie，她「动手」才做。已建议请 Annie 截图指一下「Reservation Team」在哪看到的。
 
 ### 三、窗口
 - 前端：2f [ac1e5a]、61 [374a19]、b2 [083c60] 都交了交接，worktree 都干净（C:\Code\ops-wt-2f-* / ops-wt-61-* / ops-wt-b2-*）。
