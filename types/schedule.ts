@@ -75,6 +75,8 @@ export interface ScheduleEmployee {
    * 只排班表那一张照这个排，别处（Day timeline、Dashboard、Employees 窗口）照旧按名字（题 ⑦B）。没带 = 按名字。
    */
   sort_order?: number | null;
+  /** G411：所属组的 key（reservation_team / admin_office）；旧后端没有 = Reservation Team。 */
+  section?: string;
 }
 
 /** PUT /api/schedule/employees/{id} 的请求体（supervisor 及以上）：没传的字段不动；email 传空字符串 = 清掉。 */
@@ -84,6 +86,8 @@ export interface ScheduleEmployeeUpdate {
   is_active?: boolean;
   is_test?: boolean;
   counts_for_coverage?: boolean;
+  /** G411 换组：新组的 key；原组本周起还有班 ⇒ 409 has_future_shifts（lib/schedule-sections-api.ts futureShiftsErrorOf）。 */
+  section?: string;
 }
 
 /** GET /api/schedule/employees 的返回体（包了一层）。 */

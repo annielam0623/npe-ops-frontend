@@ -230,8 +230,8 @@ async function runReadOnly() {
   await waitFor(`${cell("1|2026-10-04")}?.querySelector('[data-slot-id]')`, 20000);
   await helpers();
 
-  check("G382 · supervisor：页顶「Manage the schedule in Settings › Human Resource › Schedule →」，链到 /settings/hr?tab=schedule",
-    await evaluate("const l = document.querySelector('[data-manage-link]'); return !!l && l.textContent.includes('Manage the schedule in Settings › Human Resource › Schedule →') && l.querySelector('a')?.getAttribute('href') === '/settings/hr?tab=schedule';"),
+  check("G382 · supervisor：页顶「Manage the schedule in Settings › Human Resource › Schedule →」，链到 /settings/hr?tab=schedule&week=2026-10-04（G411 (a) 带上这一周；旧后端没有组 ⇒ 不带 section）",
+    await evaluate("const l = document.querySelector('[data-manage-link]'); return !!l && l.textContent.includes('Manage the schedule in Settings › Human Resource › Schedule →') && l.querySelector('a')?.getAttribute('href') === '/settings/hr?tab=schedule&week=2026-10-04';"),
     await evaluate("return document.querySelector('[data-manage-link]')?.outerHTML ?? 'none';"));
   // Day timeline 上「Working hours … — gaps are checked inside these hours.」只给能改排班的人（schedule-view.tsx canEdit），空档搬到总览 ⇒ 只读页没有。
   check("G382 · 只读：Day timeline 上没有「Working hours … gaps are checked」那句（空档在总览）", !(await evaluate("return !!document.querySelector('[data-working-hours]');")));
@@ -352,6 +352,44 @@ async function runReadOnly() {
   check("127：Visible to 没有单独占一行（只在页头里）", head.loneVis === 0, JSON.stringify(head));
   check("电脑：没有 ⋯", !head.phoneMore, JSON.stringify(head));
   await cdp("Emulation.clearDeviceMetricsOverride");
+
+  // ── G411 (a)（84 2026-12-04）：/schedule?section=别组 ⇒ 能在总览管排班的人跳总览（组、周照链接）；本人组 / 没权不跳 ──
+  const pathOf = () => evaluate("return location.pathname + location.search;");
+  const settled = async () => {
+    await waitFor("location.pathname !== '/schedule' || (!!document.querySelector('[data-schedule-head]') && !document.body.innerText.includes('Loading'))", 30000);
+    await sleep(1500);
+  };
+  await ctl({ role: "supervisor", meName: "", sections: true, mySection: null });
+  await goto(`${APP}/schedule?week=2026-10-07&section=admin_office`);
+  const jumped = await waitFor("location.pathname === '/settings/hr'", 30000);
+  const jq = new URLSearchParams((await evaluate("return location.search;")) || "");
+  check("G411 (a) · 排班人（schedule.edit）点带别组的链接 /schedule?week=2026-10-07&section=admin_office ⇒ 跳 /settings/hr?tab=schedule&section=admin_office&week=2026-10-04（周落到周日）",
+    jumped && jq.get("tab") === "schedule" && jq.get("section") === "admin_office" && jq.get("week") === "2026-10-04", await pathOf());
+  await openPage(`${APP}/schedule?week=2026-10-07&section=reservation_team`);
+  await settled();
+  check("G411 (a) · 排班人不在任何组（= Reservation Team）点 section=reservation_team 的链接：不跳，留在 /schedule",
+    (await evaluate("return location.pathname;")) === "/schedule", await pathOf());
+  check("G411 (a) · 页顶 Manage 链接带上当前组和周：/settings/hr?tab=schedule&section=reservation_team&week=2026-10-04",
+    (await evaluate("return document.querySelector('[data-manage-link] a')?.getAttribute('href');")) === "/settings/hr?tab=schedule&section=reservation_team&week=2026-10-04",
+    await evaluate("return document.querySelector('[data-manage-link] a')?.getAttribute('href') ?? 'none';"));
+  await ctl({ mySection: "admin_office" });
+  await openPage(`${APP}/schedule?week=2026-10-07&section=admin_office`);
+  await settled();
+  check("G411 (a) · 本人组（my_section = admin_office）的链接：不跳，留在 /schedule",
+    (await evaluate("return location.pathname;")) === "/schedule", await pathOf());
+  check("G411 (a) · 本人在 Admin 组：Manage 链接 = /settings/hr?tab=schedule&section=admin_office&week=2026-10-04",
+    (await evaluate("return document.querySelector('[data-manage-link] a')?.getAttribute('href');")) === "/settings/hr?tab=schedule&section=admin_office&week=2026-10-04",
+    await evaluate("return document.querySelector('[data-manage-link] a')?.getAttribute('href') ?? 'none';"));
+  await ctl({ role: "staff", meName: "Jing", mySection: null });
+  const logFrom = (await (await fetch(`${MOCK}/__log`)).json()).length;
+  await openPage(`${APP}/schedule?week=2026-10-07&section=admin_office`);
+  await settled();
+  check("G411 (a) · 没权的员工（没有 schedule.edit、不批假）点别组的链接：不跳，照旧看本人组",
+    (await evaluate("return location.pathname;")) === "/schedule" && !(await evaluate("return !!document.querySelector('[data-manage-link]');")), await pathOf());
+  const schReads = (await (await fetch(`${MOCK}/__log`)).json()).slice(logFrom).filter((e) => e.path.startsWith("/api/schedule/") && e.path !== "/api/schedule/sections");
+  check("G411 (a) · 员工那一页读排班都不带 section=admin_office（看的是本人组）",
+    schReads.length > 0 && !schReads.some((e) => String(e.query || "").includes("admin_office")), JSON.stringify(schReads.map((e) => e.path + (e.query || "")).slice(0, 8)));
+  await ctl({ role: "supervisor", meName: "", sections: false, mySection: null });
 
   // 401：跳旧后台登录页。
   await ctl({ fail401: true, role: "superadmin" });

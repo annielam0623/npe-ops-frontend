@@ -42,7 +42,8 @@ const addDays = (ymd, n) => {
   let t = await page.evaluate(() => document.body.innerText);
   check("supervisor: manage link", !!(await page.$("[data-manage-link]")) && t.includes("Manage the schedule in Settings › Human Resource › Schedule →"));
   const href = await page.$eval("[data-manage-link] a", (a) => a.getAttribute("href"));
-  check("manage link href", href === "/settings/hr?tab=schedule", href);
+  // G411 (a)：链接带上这一周（这里没有组 ⇒ 不带 section）。
+  check("manage link href", href === `/settings/hr?tab=schedule&week=${W}`, href);
   const tabs = await page.$$eval('[role="tab"]', (b) => b.map((x) => x.textContent));
   check(
     "no Overview / Period / Rules / Leave tabs",

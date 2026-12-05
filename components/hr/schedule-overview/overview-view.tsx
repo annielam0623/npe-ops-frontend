@@ -40,7 +40,7 @@ import {
 import { gapDayLabel, gapRange } from "@/lib/schedule-gaps";
 import { leaveNotPast, notPastGaps, notPastViolations, requestsNotPast } from "@/lib/schedule-past";
 import { fetchCurrentUser } from "@/lib/auth-api";
-import { laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
+import { isYmd, laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import {
@@ -64,6 +64,8 @@ import {
 } from "@/lib/schedule-leave-api";
 import { fetchScheduleRange, saveScheduleRange } from "@/lib/schedule-overview-api";
 import { fetchScheduleRules, saveScheduleRules } from "@/lib/schedule-rules-api";
+import { ALL_SECTIONS, futureShiftsErrorOf, RESERVATION_SECTION } from "@/lib/schedule-sections-api";
+import { useScheduleSection, type ScheduleSectionState } from "@/lib/use-schedule-section";
 import { exceptionsOn, type Rule } from "@/lib/schedule-engine";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { useIsPhone } from "@/lib/phone";
@@ -112,7 +114,7 @@ import {
   setOff,
   weeksOfSlotChange,
 } from "./draft";
-import { HOW_TO_USE, HOW_TO_USE_APPROVER, HOW_TO_USE_ROLL, HOW_TO_USE_TAKE_OVER } from "./how-to";
+import { HOW_TO_USE, HOW_TO_USE_APPROVER, HOW_TO_USE_ROLL, HOW_TO_USE_TAKE_OVER, howToSections } from "./how-to";
 import { ShiftDialog } from "./shift-dialog";
 import { useRangeLocks } from "./use-range-locks";
 import { addDaysYmd, md, WeekBlock } from "./week-block";
@@ -229,13 +231,102 @@ function isBlocking(v: ScheduleViolation): boolean {
   return (v as ScheduleViolation & { blocking?: boolean }).blocking !== false;
 }
 
+/**
+ * G411（Annie 2026-12-04「G411 确认，动手」，Q1 A；样稿 https://claude.ai/artifact/C7geTZhFNN3WRnE7rW4xaX ①）：
+ * 外层管日期范围、顶上的组切换和切换键上的「· N waiting」；内层（OverviewSection）按组 key 重新挂载，
+ * 每组各自的草稿、锁、Publish、自动补空周，跟今天的页面一样。旧后端没有组 ⇒ 不出切换、不带 section。
+ */
 export function ScheduleOverview() {
   const today = laToday();
   const thisWeek = weekStartYmd(today);
   // Annie 2026-12-03「在staff schedule里，最上面一张卡显示的应该是本周的若不是过去的」：打开就从本周开始（第 1–4 周），
-  // 不再从上周开始（fc4b6f9b 的默认值）；看上周点 ‹。Today 键同样回到本周。
-  const [from, setFrom] = useState(() => thisWeek);
+  // 不再从上周开始（fc4b6f9b 的默认值）；看上周点 ‹。Today 键同样回到本周。换组时日期不变。
+  // G411 (a)：从 /schedule?section=别组&week=… 跳来的（或通知链接）⇒ 从网址那一周开始；没有 / 不合法照旧本周。
+  const [from, setFrom] = useState(() => {
+    const w = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("week");
+    return isYmd(w) ? weekStartYmd(w) : thisWeek;
+  });
   const [count, setCount] = useState<number>(4);
+  const [meName, setMeName] = useState<string | null>(null);
+  const [all, setAll] = useState<ScheduleRange | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const ac = new AbortController();
+    fetchCurrentUser(ac.signal)
+      .then((me) => setMeName(me.display_name?.trim().toLowerCase() || null))
+      .catch(() => {});
+    return () => ac.abort();
+  }, []);
+  // 本人所在组（第一次打开、网址和这台电脑都没选过时用）：按名字对，同内层的 meEmployee。
+  const own = meName ? all?.employees.find((e) => e.is_active && e.name.trim().toLowerCase() === meName)?.section : undefined;
+  const sect = useScheduleSection(own);
+  const multi = (sect.sections?.length ?? 0) > 1;
+  // 所有组一次读（section=all），只用来数每组等人处理的请假 / 换班请求、找本人所在组；读不到就不标。
+  useEffect(() => {
+    if (!multi) return;
+    const ac = new AbortController();
+    fetchScheduleRange(from, count, ac.signal, ALL_SECTIONS)
+      .then((r) => !ac.signal.aborted && setAll(r))
+      .catch(() => {});
+    return () => ac.abort();
+  }, [multi, from, count, tick]);
+  const waiting = useMemo(() => {
+    const out = new Map<string, number>();
+    if (!all) return out;
+    const secOf = new Map(all.employees.map((e) => [e.id, e.section ?? RESERVATION_SECTION]));
+    const add = (k: string | undefined) => k && out.set(k, (out.get(k) ?? 0) + 1);
+    for (const x of leaveNotPast(all.leave_requests, today))
+      if (x.status === "pending") add(x.section ?? (x.employee_id != null ? secOf.get(x.employee_id) : undefined));
+    for (const c of all.change_requests)
+      for (const x of requestsNotPast(c.requests ?? [], today))
+        if (x.status === "pending" || x.status === "awaiting_peer") add(c.section);
+    return out;
+  }, [all, today]);
+  if (!sect.ready)
+    return (
+      <div className="px-1 py-6 text-[13px] text-white/70" data-ov-sections-loading>
+        Loading…
+      </div>
+    );
+  return (
+    <OverviewSection
+      key={sect.key ?? "-"}
+      section={sect.key}
+      sect={sect}
+      waiting={waiting}
+      from={from}
+      count={count}
+      onRange={(f, c) => {
+        setFrom(f);
+        setCount(c);
+      }}
+      onChanged={() => setTick((n) => n + 1)}
+    />
+  );
+}
+
+function OverviewSection({
+  section,
+  sect,
+  waiting,
+  from,
+  count,
+  onRange,
+  onChanged,
+}: {
+  /** 当前组的 key，所有接口都带；旧后端 undefined。 */
+  section: string | undefined;
+  sect: ScheduleSectionState;
+  /** 组 key → 等人处理的请假 + 换班请求数（切换键上的「· N waiting」）。 */
+  waiting: ReadonlyMap<string, number>;
+  from: string;
+  count: number;
+  onRange: (from: string, count: number) => void;
+  /** 存好 / 处理了请求 ⇒ 外层重数「· N waiting」。 */
+  onChanged: () => void;
+}) {
+  const today = laToday();
+  const thisWeek = weekStartYmd(today);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [reload, setReload] = useState(0);
   const [settings, setSettings] = useState<ScheduleSettings | null>(null);
@@ -278,7 +369,7 @@ export function ScheduleOverview() {
     if (typeof window !== "undefined")
       window.location.href = buildLegacyLoginRedirectUrl(window.location.href);
   }, []);
-  const locks = useRangeLocks(redirectToLogin, (detail) => setLost(detail), () => dirtyRef.current);
+  const locks = useRangeLocks(redirectToLogin, (detail) => setLost(detail), () => dirtyRef.current, section);
   /** G398 ① 打开就往下排：结果几行字（绿 / 黄 / 红），排好的第 4 周不在眼前时给「Show week 4 ›」。 */
   const [roll, setRoll] = useState<{ running: boolean; lines: RollLine[]; week4: string | null }>({
     running: false,
@@ -291,7 +382,7 @@ export function ScheduleOverview() {
   useEffect(() => {
     const ac = new AbortController();
     setLoad((l) => (l.kind === "ready" ? l : { kind: "loading" }));
-    fetchScheduleRange(from, count, ac.signal)
+    fetchScheduleRange(from, count, ac.signal, section)
       .then((range) => {
         if (ac.signal.aborted) return;
         const d = draftFrom(range.slots, range.time_off);
@@ -307,11 +398,11 @@ export function ScheduleOverview() {
         setLoad({ kind: "error", detail: describeError(error) });
       });
     return () => ac.abort();
-  }, [from, count, reload, redirectToLogin]);
+  }, [from, count, reload, redirectToLogin, section]);
 
   useEffect(() => {
     const ac = new AbortController();
-    fetchScheduleSettings(ac.signal).then(setSettings).catch(() => {});
+    fetchScheduleSettings(ac.signal, section).then(setSettings).catch(() => {});
     fetchLeaveCategories({ signal: ac.signal })
       .then((c) => c.length && setCategories(c))
       .catch(() => {});
@@ -323,7 +414,7 @@ export function ScheduleOverview() {
       })
       .catch(() => {});
     return () => ac.abort();
-  }, []);
+  }, [section]);
 
   const range = load.kind === "ready" ? load.range : null;
   const canEdit = !!range?.can_edit;
@@ -359,13 +450,13 @@ export function ScheduleOverview() {
   useEffect(() => {
     if (!canEdit || rules) return;
     let live = true;
-    fetchScheduleRules()
+    fetchScheduleRules(undefined, section)
       .then((doc) => live && setRules((cur) => cur ?? doc.rules))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [canEdit, rules]);
+  }, [canEdit, rules, section]);
   const changedKeys = useMemo(() => {
     const out = new Set<Key>();
     const b = new Map(base.slots.map((s) => [s.key, s]));
@@ -421,7 +512,14 @@ export function ScheduleOverview() {
   /** 点 Publish 旁边的「Gap: …」⇒ 下面 Day timeline 跳到那一天（同旧 jumpToDay）。 */
   const [timelineJump, setTimelineJump] = useState<{ date: string; n: number } | null>(null);
 
-  const reloadRange = useCallback(() => setReload((n) => n + 1), []);
+  const changedRef = useRef(onChanged);
+  useEffect(() => {
+    changedRef.current = onChanged;
+  });
+  const reloadRange = useCallback(() => {
+    setReload((n) => n + 1);
+    changedRef.current();
+  }, []);
 
   // A 组 54：已发布的周每人「N changes / Sent to X」+ 格子琥珀框；读 GET /api/schedule/weeks/{week} 的 pending_changes（同 Send to confirm 弹窗）。
   // 页面数据换了（读到新范围 / Save 以后 base 变了）就重读；发送弹窗关了也重读（sendTick）。
@@ -434,7 +532,7 @@ export function ScheduleOverview() {
     const pub = loadedRange.weeks_info.filter((x) => x.status === "published").map((x) => x.week_start);
     Promise.all(
       pub.map((w) =>
-        fetchScheduleWeek(w, ac.signal)
+        fetchScheduleWeek(w, ac.signal, section)
           .then((wk) => [w, wk.pending_changes ?? []] as const)
           .catch(() => [w, [] as SchedulePendingChange[]] as const),
       ),
@@ -442,7 +540,7 @@ export function ScheduleOverview() {
       if (!ac.signal.aborted) setPendingByWeek(new Map(rows));
     });
     return () => ac.abort();
-  }, [loadedRange, base, sendTick]);
+  }, [loadedRange, base, sendTick, section]);
 
   /**
    * G398 ① admin 打开就往下排（preview v2 第 4 节）：本周起 4 周里没发布、一个人都没排上的周，「上一周为底 + Rules」排成草稿，
@@ -458,16 +556,16 @@ export function ScheduleOverview() {
     try {
       // 先 GET 建周（没建过的周后端照上一周复制班、不带人）。
       const weeksNow: ScheduleWeek[] = [];
-      for (const w of targets) weeksNow.push(await fetchScheduleWeek(w));
+      for (const w of targets) weeksNow.push(await fetchScheduleWeek(w, undefined, section));
       if (!weeksNow.some(isEmptyDraft)) return;
       setRoll((x) => ({ ...x, running: true }));
       const [employees, rulesDoc, st] = await Promise.all([
-        fetchScheduleEmployees(),
-        fetchScheduleRules().catch(() => ({ rules: [] as Rule[] })),
-        fetchScheduleSettings(),
+        fetchScheduleEmployees(undefined, false, section),
+        fetchScheduleRules(undefined, section).catch(() => ({ rules: [] as Rule[] })),
+        fetchScheduleSettings(undefined, section),
       ]);
       const history: ScheduleWeek[] = [];
-      for (let i = ROLL_HISTORY; i >= 1; i--) history.push(await fetchScheduleWeek(addDaysYmd(thisWeek, -i * 7)));
+      for (let i = ROLL_HISTORY; i >= 1; i--) history.push(await fetchScheduleWeek(addDaysYmd(thisWeek, -i * 7), undefined, section));
       const plans = planRoll({ history, targets: weeksNow, employees, rules: rulesDoc.rules, settings: st });
       const filled: { w: string; n: number }[] = [];
       for (const p of plans) {
@@ -480,7 +578,7 @@ export function ScheduleOverview() {
           }
           let who = "someone else";
           try {
-            const s = await fetchScheduleLockStatus(p.weekStart);
+            const s = await fetchScheduleLockStatus(p.weekStart, section);
             if (s.edit_lock?.by) who = s.edit_lock.by;
           } catch {
             // 读不到是谁：写 someone else。
@@ -510,7 +608,7 @@ export function ScheduleOverview() {
           await saveScheduleRange({
             weeks: [{ week_start: p.weekStart, lock_token: locks.token(p.weekStart), base_version: p.version }],
             ops,
-          });
+          }, section);
           filled.push({ w: p.weekStart, n: p.position });
         } catch (error) {
           if (isStatus(error, 401)) return redirectToLogin();
@@ -598,8 +696,8 @@ export function ScheduleOverview() {
     if (!need.length) return null;
     let fresh: ScheduleRange;
     try {
-      for (const w of need) await fetchScheduleWeek(w);
-      fresh = await fetchScheduleRange(range.from, range.weeks);
+      for (const w of need) await fetchScheduleWeek(w, undefined, section);
+      fresh = await fetchScheduleRange(range.from, range.weeks, undefined, section);
     } catch (error) {
       if (isStatus(error, 401)) {
         redirectToLogin();
@@ -684,12 +782,13 @@ export function ScheduleOverview() {
     shiftTypes: settings?.shift_types ?? [],
     categories,
     weekStatusOf,
+    section,
   });
 
   /** 别人占着这一周：问后端能不能接手（只有 Super Admin 是 true），能就在红框里出 Take over。 */
   const offerTakeOver = async (week: string) => {
     try {
-      const s = await fetchScheduleLockStatus(week);
+      const s = await fetchScheduleLockStatus(week, section);
       if (s.can_take_over && s.edit_lock && !s.edit_lock.by_me) setTakeOverOf({ week, holder: s.edit_lock });
     } catch (error) {
       if (isStatus(error, 401)) redirectToLogin();
@@ -701,7 +800,7 @@ export function ScheduleOverview() {
   const offerTakeOverAny = async (weeks: string[]) => {
     for (const w of weeks) {
       try {
-        const s = await fetchScheduleLockStatus(w);
+        const s = await fetchScheduleLockStatus(w, section);
         if (s.edit_lock && !s.edit_lock.by_me) {
           if (s.can_take_over) setTakeOverOf({ week: w, holder: s.edit_lock });
           return;
@@ -781,7 +880,7 @@ export function ScheduleOverview() {
     if (!orderDraft) return true;
     setSave({ kind: "saving" });
     try {
-      const saved = await saveScheduleEmployeeOrder(orderDraft);
+      const saved = await saveScheduleEmployeeOrder(orderDraft, section);
       const rank = new Map(saved.map((e, i) => [e.id, i]));
       // 页面上的名单马上照存好的顺序排（不用等重读）；停用的人照旧排在后面。
       setLoad((l) =>
@@ -831,7 +930,7 @@ export function ScheduleOverview() {
           base_version: weekInfo(w)?.version ?? null,
         })),
         ops: diff.ops,
-      });
+      }, section);
       for (const [w, out] of Object.entries(res.weeks ?? {})) locks.adopt(w, out.lock_token);
       for (const [w, t] of Object.entries(res.lock_tokens ?? {})) locks.adopt(w, t);
       locks.releaseAll();
@@ -899,7 +998,7 @@ export function ScheduleOverview() {
   // ---- 发布 ----
   const doPublish = async (week: string, allowGaps: boolean): Promise<ActionResult> => {
     try {
-      const result = await publishScheduleWeek(week, { allowGaps });
+      const result = await publishScheduleWeek(week, { allowGaps, section });
       setNotice(publishNotice(result));
       setDialog(null);
       reloadRange();
@@ -927,13 +1026,13 @@ export function ScheduleOverview() {
   // ---- 老功能要的完整员工名单 / 规则（打开时才读） ----
   const needEmployees = async () => {
     if (fullEmployees) return fullEmployees;
-    const list = await fetchScheduleEmployees();
+    const list = await fetchScheduleEmployees(undefined, false, section);
     setFullEmployees(list);
     return list;
   };
   const needRules = async () => {
     if (rules) return rules;
-    const doc = await fetchScheduleRules();
+    const doc = await fetchScheduleRules(undefined, section);
     setRules(doc.rules);
     return doc.rules;
   };
@@ -992,6 +1091,10 @@ export function ScheduleOverview() {
   const weeks = Array.from({ length: r.weeks }, (_, i) => addDaysYmd(r.from, i * 7));
   const end = addDaysYmd(r.from, r.weeks * 7 - 1);
   // 过去的请求不列、不计数（Annie 2026-11-27「P1选A，动手」）：请假看 date_to，改班看它的日子。
+  const multiSection = (sect.sections?.length ?? 0) > 1;
+  /** G411 样稿 ①：这组还没有人 ⇒ 不画空周表，写一句该做什么。 */
+  const emptySection = multiSection && !r.employees.some((e) => e.is_active);
+  const otherLabels = (sect.sections ?? []).filter((s) => s.key !== section).map((s) => s.label);
   const pending = leaveNotPast(r.leave_requests, today).filter((x) => x.status === "pending");
   const changeRequests = requestsNotPast(r.change_requests.flatMap((c) => c.requests ?? []), today)
     .filter((x) => x.status === "pending" || x.status === "awaiting_peer");
@@ -1063,10 +1166,7 @@ export function ScheduleOverview() {
   };
 
   const go = (nextFrom: string, nextCount = count) =>
-    afterSave(() => {
-      setFrom(nextFrom);
-      setCount(nextCount);
-    });
+    afterSave(() => onRange(nextFrom, nextCount));
 
   const secondary = canEdit ? (
     <>
@@ -1169,6 +1269,43 @@ export function ScheduleOverview() {
       ) : null}
 
       <section className={HR_CARD_CLASS}>
+        {multiSection ? (
+          // G411 样稿 ①：日期那一行上面一条组切换，一次看一组；别的组有等人处理的请假 / 换班请求 ⇒「· N waiting」。
+          // 有没存的改动先问存不存（同换日期）。手机上占满一行、两个键平分。
+          <div
+            data-ov-sections
+            className="flex flex-wrap items-center gap-2 border-b-[0.5px] border-black/[.08] bg-[#fafaf9] px-3.5 py-2 max-sm:px-2 night:bg-white/[.03]"
+          >
+            <span className="text-[12px] font-semibold text-[#475569] max-sm:hidden night:text-white/60">Section</span>
+            <span role="group" aria-label="Section" className="inline-flex overflow-hidden rounded-[7px] border border-black/20 max-sm:flex max-sm:w-full">
+              {(sect.sections ?? []).map((s) => {
+                const on = s.key === section;
+                const n = on ? 0 : (waiting.get(s.key) ?? 0);
+                return (
+                  <button
+                    key={s.key}
+                    type="button"
+                    aria-pressed={on}
+                    data-ov-section={s.key}
+                    onClick={() => (on ? undefined : afterSave(() => sect.setSection(s.key)))}
+                    className={cn(
+                      "cursor-pointer border-l border-black/10 px-3 py-1 text-[12.5px] font-semibold first:border-l-0 max-sm:flex-1 max-sm:py-2",
+                      on ? "bg-[#f1f1ef] shadow-[inset_0_-2px_0_#1a1a1a]" : "bg-white",
+                    )}
+                  >
+                    {s.label}
+                    {n ? (
+                      <span data-ov-section-waiting className="text-[#b45309]">
+                        {" "}
+                        · {n} waiting
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </span>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-b-[0.5px] border-black/[.08] px-3.5 py-2.5 max-sm:px-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" aria-label="Earlier" className={cn(HR_BTN_CLASS, BTN_SM)} onClick={() => go(addDaysYmd(from, -7))}>
@@ -1281,10 +1418,10 @@ export function ScheduleOverview() {
             scope="week"
             holder={takingOver.holder}
             take={async (holderSince) => {
-              const r = await takeOverScheduleLock(takingOver.week, holderSince);
+              const r = await takeOverScheduleLock(takingOver.week, holderSince, section);
               locks.take(takingOver.week, r.token);
             }}
-            reread={() => fetchScheduleLockStatus(takingOver.week)}
+            reread={() => fetchScheduleLockStatus(takingOver.week, section)}
             onTaken={() => {
               setTakingOver(null);
               setTakeOverOf(null);
@@ -1302,8 +1439,31 @@ export function ScheduleOverview() {
           />
         ) : null}
 
+        {emptySection ? (
+          <div
+            data-ov-section-empty
+            className="mx-3.5 my-3 rounded-[8px] border border-dashed border-black/25 px-3 py-2.5 text-[12.5px] text-[#334155] max-sm:mx-2 night:border-white/25 night:text-white/80"
+          >
+            <b>No one in {sect.current?.label ?? "this section"} yet.</b>
+            {canEdit ? (
+              <>
+                {" "}
+                Click + Add employee to add people to this section.
+                {otherLabels.length
+                  ? ` To move someone from ${otherLabels.join(" or ")}, open Employees in ${otherLabels.join(" or ")} and change their Section.`
+                  : null}
+                {!shiftTypes.length ? (
+                  <>
+                    <br />
+                    This section has no rules, no shift types and no working hours yet, so nothing is checked for gaps. Set them up in Rules and ⚙ Settings.
+                  </>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        ) : null}
         <div className="grid gap-3 px-3.5 pb-3 max-sm:px-2">
-          {weeks.map((w) => {
+          {(emptySection ? [] : weeks).map((w) => {
             const info = weekInfo(w);
             const published = info?.status === "published";
             const lab = rollLabel(w, thisWeek, published);
@@ -1502,6 +1662,7 @@ export function ScheduleOverview() {
       {/* 旧 Staff Schedule 的 Responses 卡（对照表 56，同旧页：能改排班 + My schedule 页开着才出）：组件在 responses-cards.tsx。 */}
       {canEdit && pageVisibility.visible("schedule_confirm_page") ? (
         <ResponsesCards
+          section={section}
           range={r}
           weeks={weeks}
           shiftTypes={shiftTypes}
@@ -1538,7 +1699,11 @@ export function ScheduleOverview() {
       <details className={HR_CARD_CLASS} data-how-to-use>
         <summary className="cursor-pointer px-3.5 py-2.5 text-[13px] font-semibold">How to use</summary>
         <ul className="list-disc px-8 pb-3 text-[12.5px]">
-          {[...(canEdit ? [...HOW_TO_USE, ...HOW_TO_USE_ROLL] : HOW_TO_USE_APPROVER), ...(canEdit && isSuperAdmin ? HOW_TO_USE_TAKE_OVER : [])].map((t) => (
+          {[
+            ...(multiSection ? [howToSections(sect.sections ?? [])] : []),
+            ...(canEdit ? [...HOW_TO_USE, ...HOW_TO_USE_ROLL] : HOW_TO_USE_APPROVER),
+            ...(canEdit && isSuperAdmin ? HOW_TO_USE_TAKE_OVER : []),
+          ].map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
@@ -1763,6 +1928,7 @@ export function ScheduleOverview() {
               {weekGaps.length ? " Publishing with a gap is written in the Action Log." : ""}
             </p>
             <PublishNotes
+              section={section}
               week={dialog.week}
               published={published}
               openLines={
@@ -1801,6 +1967,7 @@ export function ScheduleOverview() {
       case "send":
         return (
           <SendPanel
+            section={section}
             week={dialog.week}
             employees={range.employees}
             answers={new Map((range.change_requests.find((c) => c.week_start === dialog.week)?.people ?? []).map((p) => [p.employee_id, p.answer]))}
@@ -1814,6 +1981,7 @@ export function ScheduleOverview() {
       case "auto-fill":
         return settings && fullEmployees ? (
           <AutoFillDialog
+            section={section}
             weekStart={autoStart}
             rules={(rules ?? []).filter((x) => x.enabled)}
             employees={fullEmployees}
@@ -1854,11 +2022,12 @@ export function ScheduleOverview() {
             </div>
             <RulesView
               onPaper
+              sectionLabel={sect.current?.label}
               rules={rules}
               ctx={{ employees: fullEmployees, shiftTypes }}
               canEdit={canEdit}
               onSave={async (next) => {
-                const saved = await saveScheduleRules(next);
+                const saved = await saveScheduleRules(next, section);
                 setRules(saved.rules);
                 reloadRange();
                 return saved.rules;
@@ -1869,6 +2038,7 @@ export function ScheduleOverview() {
       case "leave-types":
         return (
           <LeaveTypesDialog
+            shared={!!sect.sections}
             categories={categories}
             onClose={close}
             onSaved={(next) => setCategories(next)}
@@ -1881,7 +2051,7 @@ export function ScheduleOverview() {
             rules={rules}
             shiftTypes={settings?.shift_types ?? []}
             onSave={async (next) => {
-              const saved = await saveScheduleRules(next);
+              const saved = await saveScheduleRules(next, section);
               setRules(saved.rules);
               reloadRange();
               return saved.rules;
@@ -1892,10 +2062,11 @@ export function ScheduleOverview() {
       case "add-employee":
         return (
           <AddEmployeeDialog
+            sectionLabel={sect.current?.label}
             onClose={close}
             onSubmit={async (input) => {
               try {
-                const created = await addScheduleEmployee(input);
+                const created = await addScheduleEmployee(input, section);
                 setFullEmployees((prev) => (prev ? [...prev, created] : prev));
                 close();
                 reloadRange();
@@ -1914,13 +2085,15 @@ export function ScheduleOverview() {
         return fullEmployees ? (
           <EmployeesDialog
             employees={fullEmployees}
+            section={sect.current ?? undefined}
+            sections={sect.sections ?? undefined}
             onClose={() => {
               close();
               reloadRange();
             }}
             onAdd={async (input) => {
               try {
-                const created = await addScheduleEmployee(input);
+                const created = await addScheduleEmployee(input, section);
                 setFullEmployees((prev) => [...(prev ?? []), created]);
                 return { status: "ok" };
               } catch (error) {
@@ -1934,9 +2107,14 @@ export function ScheduleOverview() {
             onUpdate={async (id, input) => {
               try {
                 const updated = await updateScheduleEmployee(id, input);
-                setFullEmployees((prev) => (prev ?? []).map((e) => (e.id === id ? updated : e)));
+                // G411 ④：换到别的组 ⇒ 从本组名单拿掉（排班表 reloadRange 时跟着变）。
+                const moved = !!section && !!input.section && input.section !== section;
+                setFullEmployees((prev) => (moved ? (prev ?? []).filter((e) => e.id !== id) : (prev ?? []).map((e) => (e.id === id ? updated : e))));
                 return { status: "ok" };
               } catch (error) {
+                // G411 ④：本组本周起还有班 ⇒ 后端 409 has_future_shifts，弹窗里出红框（样稿 ④ 原句）。
+                const future = futureShiftsErrorOf(error);
+                if (future) return { status: "future_shifts", info: future };
                 if (isStatus(error, 401)) {
                   redirectToLogin();
                   return { status: "redirecting" };
@@ -1950,6 +2128,8 @@ export function ScheduleOverview() {
         return settings ? (
           <ScheduleSettingsDialog
             settings={settings}
+            section={sect.current ?? undefined}
+            onRenamed={() => void sect.reload()}
             canChange={r.can_manage_leave_types}
             rules={rules}
             ruleCtx={{ employees: fullEmployees ?? [], shiftTypes }}
@@ -1965,6 +2145,7 @@ export function ScheduleOverview() {
           <SharePeriodDialog
             start={autoStart}
             weeks={autoWeeks}
+            section={section}
             onClose={close}
             onUnauthorized={redirectToLogin}
           />
@@ -2117,6 +2298,7 @@ function SendPanel({
   answers,
   onClose,
   onUnauthorized,
+  section,
 }: {
   week: string;
   employees: { id: number; name: string }[];
@@ -2124,6 +2306,8 @@ function SendPanel({
   answers: ReadonlyMap<number, string>;
   onClose: () => void;
   onUnauthorized: () => void;
+  /** G411 当前组的 key；旧后端 undefined。 */
+  section?: string;
 }) {
   const [data, setData] = useState<ScheduleWeek | null>(null);
   const [full, setFull] = useState<ScheduleEmployee[]>([]);
@@ -2133,7 +2317,7 @@ function SendPanel({
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
-    Promise.all([fetchScheduleWeek(week), fetchScheduleEmployees()])
+    Promise.all([fetchScheduleWeek(week, undefined, section), fetchScheduleEmployees(undefined, false, section)])
       .then(([w, list]) => {
         if (!mounted.current) return;
         setData(w);
@@ -2146,7 +2330,7 @@ function SendPanel({
     return () => {
       mounted.current = false;
     };
-  }, [week, n, onUnauthorized]);
+  }, [week, n, onUnauthorized, section]);
   const changes = data?.pending_changes ?? [];
   const sendingEmp = full.find((e) => e.id === sending);
   const sendingChange = changes.find((c) => c.employee_id === sending);
@@ -2161,6 +2345,7 @@ function SendPanel({
         onClose={() => setSending(null)}
         onSent={() => setN((x) => x + 1)}
         onUnauthorized={onUnauthorized}
+        section={section}
       />
     );
   return (
@@ -2225,18 +2410,29 @@ function requestLine(r: ConfirmRequest, shiftTypes: readonly { key: string; labe
  * - Publish again：整周没变 ⇒「Nothing has changed since the last publish, so no one will be notified.」
  *   （has_unsent_changes 只在单周 GET weeks/{w} 里有；range 没带，打开时读一次，这一周已经建过、不会新建。）
  */
-function PublishNotes({ week, published, openLines }: { week: string; published: boolean; openLines: readonly string[] }) {
+function PublishNotes({
+  week,
+  published,
+  openLines,
+  section,
+}: {
+  week: string;
+  published: boolean;
+  openLines: readonly string[];
+  /** G411 当前组的 key。 */
+  section?: string;
+}) {
   const [unsent, setUnsent] = useState<boolean | null>(null);
   useEffect(() => {
     if (!published) return;
     const controller = new AbortController();
-    fetchScheduleWeek(week, controller.signal)
+    fetchScheduleWeek(week, controller.signal, section)
       .then((w) => {
         if (!controller.signal.aborted) setUnsent(w.has_unsent_changes ?? null);
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [week, published]);
+  }, [week, published, section]);
   const box = "mt-3 rounded-[8px] border border-[#f5d58a] bg-[#fdf6e3] px-3 py-2 text-[13px] text-[#7a5410] night:border-amber-300/30 night:bg-amber-300/10 night:text-amber-100";
   return (
     <>

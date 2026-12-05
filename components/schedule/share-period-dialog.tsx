@@ -55,11 +55,14 @@ function md(ymd: string): string {
 export function SharePeriodDialog({
   start,
   weeks,
+  section,
   onClose,
   onUnauthorized,
 }: {
   start: string;
   weeks: number;
+  /** G411：只发这一组的人（?section=）；不传 = 今天的样子。 */
+  section?: string;
   onClose: () => void;
   onUnauthorized: () => void;
 }) {
@@ -69,7 +72,7 @@ export function SharePeriodDialog({
 
   useEffect(() => {
     let alive = true;
-    previewPeriodShare(start, weeks)
+    previewPeriodShare(start, weeks, section)
       .then((preview) => {
         if (alive)
           setStep({ kind: "ready", preview, sending: false, error: null });
@@ -83,12 +86,12 @@ export function SharePeriodDialog({
     return () => {
       alive = false;
     };
-  }, [start, weeks, onUnauthorized]);
+  }, [start, weeks, section, onUnauthorized]);
 
   async function send(preview: PeriodSharePreview) {
     setStep({ kind: "ready", preview, sending: true, error: null });
     try {
-      const result = await sendPeriodShare(start, weeks);
+      const result = await sendPeriodShare(start, weeks, section);
       setStep({ kind: "done", result });
     } catch (e) {
       if (isStatus(e, 401)) return onUnauthorized();

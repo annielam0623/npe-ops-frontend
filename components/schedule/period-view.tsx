@@ -76,7 +76,10 @@ export function PeriodView({
   onShare,
   autoFillBlocked,
   onUnauthorized,
+  section,
 }: {
+  /** G411：读哪一组的周和回应（不带 = Reservation Team）。 */
+  section?: string;
   /** 排班页的人（已按排班页顺序、只含在职的）。 */
   employees: ScheduleEmployee[];
   canEdit: boolean;
@@ -106,7 +109,11 @@ export function PeriodView({
         const list: ScheduleWeek[] = [];
         for (let i = 0; i < weeks; i++) {
           list.push(
-            await fetchScheduleWeek(shiftYmd(start, i * 7), controller.signal),
+            await fetchScheduleWeek(
+              shiftYmd(start, i * 7),
+              controller.signal,
+              section,
+            ),
           );
         }
         // 确认情况：已发布的周逐周读 /weeks/{week}/confirmations（后端 33：不另开整段接口）；读不到就不出这一列。
@@ -119,6 +126,7 @@ export function PeriodView({
               const c = await fetchWeekConfirmations(
                 w.week_start,
                 controller.signal,
+                section,
               );
               for (const p of c.people) {
                 answers.set(p.employee_id, [
@@ -146,7 +154,7 @@ export function PeriodView({
       }
     })();
     return () => controller.abort();
-  }, [start, weeks, reloadKey, retry, canEdit, onUnauthorized]);
+  }, [start, weeks, reloadKey, retry, canEdit, onUnauthorized, section]);
 
   const thisWeek = weekStartYmd(laToday());
 

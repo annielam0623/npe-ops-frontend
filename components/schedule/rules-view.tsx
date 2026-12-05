@@ -40,6 +40,11 @@ interface RulesViewProps {
    * 浅色时照其他白卡片弹窗的字色（深字 #1a1a1a、次要灰 #475569、SECONDARY_BUTTON_CLASS），night: 照旧深色。
    */
   onPaper?: boolean;
+  /**
+   * G411（样稿 C7geTZhFNN3WRnE7rW4xaX ③）：当前这一组的名字。传了 ⇒ 标题「Rules · 组名」，没有规则时写清楚去哪加；
+   * 规则本身、ctx（人和班次）由调用方按组给（?section=）。不传 = 今天的样子。
+   */
+  sectionLabel?: string;
 }
 
 /** 深色外框（默认）/ 浅色底板（onPaper）两套字色；浅色那套带 night:，全深色主题下跟深色一样。 */
@@ -88,6 +93,7 @@ export function RulesView({
   canEdit,
   onSave,
   onPaper,
+  sectionLabel,
 }: RulesViewProps) {
   const tone = TONE[onPaper ? "paper" : "dark"];
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
@@ -124,7 +130,10 @@ export function RulesView({
     <section className={tone.card} data-rules-view>
       <div className={tone.header}>
         <div>
-          <h2 className={cn("text-[14px] font-semibold", tone.title)}>Rules</h2>
+          <h2 className={cn("text-[14px] font-semibold", tone.title)}>
+            Rules
+            {sectionLabel ? <span data-rules-section> · {sectionLabel}</span> : null}
+          </h2>
           <p className={cn(tone.muted, "text-[12px]")}>
             Auto-fill follows these rules when it schedules a week.
             {canEdit ? "" : " Only supervisors and admins can change them."}
@@ -155,7 +164,9 @@ export function RulesView({
       <div className="flex flex-col px-4 py-2">
         {ordered.length === 0 ? (
           <p className={cn("py-6 text-center text-[13px]", tone.empty)}>
-            No rules yet. {canEdit ? "Add the first rule to start." : ""}
+            {sectionLabel
+              ? `No rules for ${sectionLabel} yet.${canEdit ? " Click + Add rule to add one. Rules only use people and shift types from this section." : ""}`
+              : `No rules yet. ${canEdit ? "Add the first rule to start." : ""}`}
           </p>
         ) : (
           ordered.map((rule) => (

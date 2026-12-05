@@ -32,6 +32,8 @@ export interface LeaveDialogData {
    * 不在页面已读的几周里 ⇒ null（请假框自己用 GET range?weeks=1 只读去查，不建周）。
    */
   weekStatusOf: (date: string) => "draft" | "published" | null;
+  /** G411：总览当前组的 key（请假框只读查别的周时带上）；旧后端 undefined。 */
+  section?: string;
 }
 
 export function shiftLabelOf(types: ScheduleShiftType[], key: string): string {

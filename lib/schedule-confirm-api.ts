@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { sectionQuery } from "@/lib/schedule-sections-api";
 import { rememberShiftTypeColors } from "@/lib/schedule-shift-colors";
 import { ApiError } from "@/types";
 
@@ -258,13 +259,15 @@ export function isSwapWeek(
  */
 export const SWAP_APPROVER = "Tessa";
 
+/** G411：后端按 ?section= 读那一组那一周的回应（不带 = Reservation Team）。 */
 export function fetchWeekConfirmations(
   weekStart: string,
   signal?: AbortSignal,
+  section?: string,
 ): Promise<WeekConfirmations> {
   return apiFetch<WeekConfirmations>(
     `/api/schedule/weeks/${weekStart}/confirmations`,
-    { cache: "no-store", signal },
+    { cache: "no-store", signal, query: sectionQuery(section) },
   );
 }
 
