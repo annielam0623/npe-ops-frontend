@@ -391,6 +391,28 @@ async function run() {
   }
   check("G297：别的 Notice 标签照旧黄字、没有红边", await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('Accident logged')); return !!li && !li.dataset.noticeUrgent && getComputedStyle(li.querySelector('p')).color === 'rgb(251, 191, 36)';`));
 
+  // ── G414：发送类按后端 can_got_it 判断（voice_resend 不再出 Got it，后端对它的 /read 回 409）；旧回包没有字段时退回名单 ──
+  for (const flags of [true, false]) {
+    await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, g414Notices: true, g414Flags: flags });
+    await goto(`${APP}/dashboard`);
+    await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('ZZTESTVOICE1')`);
+    await helpers();
+    await evaluate(`const b = [...${NOTICE}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Show all'); if (b) b.click();`);
+    await sleep(150);
+    const g = await evaluate(`const got = (t) => { const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes(t)); return li ? [...li.querySelectorAll('button')].some(b => b.textContent.trim() === 'Got it') : null; };
+      return { voice: got('ZZTESTVOICE1'), future: got('ZZ future send notice'), phone: got('ZZ phone invalid notice') };`);
+    if (flags) {
+      check("G414 有 can_got_it：voice_resend 没有 Got it、后端标发送类的新类型也没有、phone_invalid（can_got_it true）照旧有 Got it", g.voice === false && g.future === false && g.phone === true, JSON.stringify(g));
+      const from3 = (await mockLog()).length;
+      await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
+      await sleep(700);
+      const posts = await since(from3, (e) => e.method === "POST" && e.path.startsWith("/api/notices/"));
+      check("G414：Mark all as read 不碰 can_got_it false 的（没有 /71/read、/72/read），phone_invalid 照常标", !posts.some((e) => e.path === "/api/notices/71/read" || e.path === "/api/notices/72/read") && posts.some((e) => e.path === "/api/notices/73/read"), JSON.stringify(posts.map((e) => e.path)));
+    } else {
+      check("G414 旧回包（没有 can_got_it）：voice_resend 按名单没有 Got it，不认识的类型有 Got it，phone_invalid 有 Got it", g.voice === false && g.future === true && g.phone === true, JSON.stringify(g));
+    }
+  }
+
   // ── G398：给排班的人的两种提醒（后端 f085f208）：标签有名字，链接 Open the schedule → 去 HR › Schedule 总览，title + body 照后端 ──
   await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, g398Notices: true });
   await goto(`${APP}/dashboard`);

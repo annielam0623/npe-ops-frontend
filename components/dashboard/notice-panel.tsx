@@ -87,10 +87,12 @@ export function mentionDetailLine(notice: ApiNotice): string | null {
 /**
  * 发送类提醒（Annie 2026-12-04「把got it取消」「只有订单被发了以后才能从notice消掉」）：没有 Got it，
  * Mark all as read 也不碰，只靠后端发送成功后清（pickup_notice.py resolve / unsent_orders.py resolve_sent）。
- * 后端 category：unsent_order（unsent_orders.py:44）、pickup_missing（pickup_notice.py:32）。
+ * 后端 G414（notice-send-wont-send-2026-12-04.md）每条带 can_got_it：false = 发送类（现在是 pickup_missing、
+ * unsent_order、voice_resend），按它判断，不写死类型。旧回包没有这个字段时退回下面的名单。
  */
-const SEND_NOTICES = new Set(["unsent_order", "pickup_missing"]);
+const SEND_NOTICES = new Set(["unsent_order", "pickup_missing", "voice_resend"]);
 export function noticeIsSend(notice: ApiNotice): boolean {
+  if (typeof notice.can_got_it === "boolean") return !notice.can_got_it;
   return SEND_NOTICES.has(notice.type);
 }
 
