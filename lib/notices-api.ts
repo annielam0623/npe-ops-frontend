@@ -44,6 +44,10 @@ export interface ApiNotice {
   link: string | null;
   /** 这条支持的按钮；A 期恒为 []，B 期交接是 ["accept","decline"]（有按钮时不能 Got it）。 */
   actions: string[];
+  /** G414：false = 发送类，没有 Got it（后端对它的 /read 回 409）。旧回包没有 = undefined。 */
+  can_got_it?: boolean;
+  /** G414：true = 还开着的发送类，可以 Won't send。旧回包没有 = undefined。 */
+  can_wont_send?: boolean;
 }
 
 /** 后端一条通知的原样（真实字段 + 旧草案字段，都可能缺）。 */
@@ -61,6 +65,8 @@ interface WireNotice {
   read_at?: string | null;
   ref?: ApiNotice["ref"];
   actions?: string[];
+  can_got_it?: boolean;
+  can_wont_send?: boolean;
 }
 
 interface NoticeList {
@@ -103,6 +109,8 @@ export async function fetchNotices(
     ref: item.ref ?? null,
     link: item.href ?? item.link ?? null,
     actions: item.actions ?? [],
+    ...(typeof item.can_got_it === "boolean" ? { can_got_it: item.can_got_it } : {}),
+    ...(typeof item.can_wont_send === "boolean" ? { can_wont_send: item.can_wont_send } : {}),
   }));
 }
 

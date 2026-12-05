@@ -408,6 +408,11 @@ function noticesWire(list, url) {
       if ("link" in n) o.href = n.link;
       // DG-4（后端 21，98 2026-11-01 转）：每条都带 ref——消息类是 {kind: "message", message_id, …}（Reply 用），其余一律 null。
       o.ref = n.type === "message" || n.type === "mention" ? n.ref : null;
+      // G414（后端 3438d893）：每条带 can_got_it / can_wont_send；ctl.g414Flags 关着 = 旧回包没有这两个字段。
+      if (ctl.g414Flags) {
+        o.can_got_it = "can_got_it" in n ? n.can_got_it : true;
+        o.can_wont_send = "can_wont_send" in n ? n.can_wont_send : false;
+      }
       return o;
     }),
   };
@@ -603,6 +608,17 @@ http
         ];
       }
       if (ctl.pickupNotice) items = [{ id: 97, type: "pickup_missing", title: "Pickup location missing: CHDZZ8J8VYD", body: "The tour confirmation for CHDZZ8J8VYD (Fri Nov 13, 2026) was not sent: the pickup location is empty in Rezdy. Add the pickup location to the order in Rezdy, click Refresh from Rezdy on the order, then click Send tour confirmation.<b>x</b>", created_at: new Date(Date.now() - 120 * 1000).toISOString(), is_read: false, read_at: null, ref: null, link: "/orders/CHDZZ8J8VYD?tour_date=2026-11-13" }, ...items];
+      // G414：ctl.g414Notices ⇒ voice_resend（发送类，后端标 can_got_it false）+ 一种前端不认识、后端标发送类的 + phone_invalid（照旧 Got it）。
+      if (ctl.g414Notices) {
+        const at = new Date(Date.now() - 100 * 1000).toISOString();
+        const base = { is_read: false, read_at: null, ref: null, created_at: at };
+        items = [
+          { ...base, id: 71, type: "voice_resend", title: "Phone AI: resend confirmation for ZZTESTVOICE1", body: "A guest called the phone AI about ZZTESTVOICE1. This notice goes away by itself once it has been sent.", link: "/orders/ZZTESTVOICE1?tour_date=2026-12-05", can_got_it: false, can_wont_send: true },
+          { ...base, id: 72, type: "zz_future_send", title: "ZZ future send notice", body: "ZZ backend says send-type.", link: null, can_got_it: false, can_wont_send: true },
+          { ...base, id: 73, type: "phone_invalid", title: "ZZ phone invalid notice", body: "ZZ keeps Got it.", link: null, can_got_it: true, can_wont_send: false },
+          ...items,
+        ];
+      }
       // ★ Note @（后端合同 v1 第 4 点 + 5e 2026-11-21：ref 加 guest_name / tour_date / source）：ctl.mentionNotices ⇒ 三条 mention。
       if (ctl.mentionNotices) {
         const at = new Date(Date.now() - 60 * 1000).toISOString();
