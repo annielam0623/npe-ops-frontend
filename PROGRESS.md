@@ -6,6 +6,19 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-04 夜（家里续做）：前端主窗口-84 [b5b686]
+
+- Annie（原话）「继续工作到10：30」「我把公司电脑带回家了，继续工作」。窗口重启后名字：84 [b5b686]、1a、94、ae（= npe-ops-frontend-46）、d9。
+- ✅ **G411 上 main d7b845d5**（94 推，源 task/g411-sections @ 59d4bc04）：b8 确认 Annie 已执行 v195（~20:55 PT，Admin 设置 1 行 + 7 天 Off，Reservation 不变，旧唯一约束已删）。tsc 0、eslint 0 错、build 过；sch 89、g382-staff 14、g398-staff 14、g382-leave 77；g382ov / hr / nav 在 dev 模式 122/125、62/63、2/4（nav 那 2 项 main 上 dev 模式也不过），改用 next build + start 重跑 125 / 142 / 42 全过。📌 Annie 线上看：Settings › Human Resource 总览顶上 Reservation Team / Admin - Office staff 切换，Admin 组在 ⚙ Settings 填工作时间 / 班次、Rules 填规则。
+- ✅ **发送类 Notice 去掉 Got it 上 main 1153e837**（1a，源 07a451ec）：build 单独跑过、tasks 202/202（139 下午是偶发）、nav 42、tsc / eslint 过。unsent_order / pickup_missing 不出 Got it，Mark all as read 不清它们。
+- ✅ **voice_resend Got it 报错热修 上 main cee98fe2**（1a，修 bf641a5b）：后端 G414 上线后（后端 main **3438d893**）发送类多了 voice_resend，点 Got it 回 409 ⇒ 前端改读后端 can_got_it（没有这字段时退回本地名单，已含 voice_resend）。属只修 bug、样子不变（坏键消失），依据「把got it取消」。tasks 205（新 3 条）、nav 42、tsc / build 过。
+- ✅ **Relay preview 上 main 6c671048**（ae / 46，源 task/relay-preview；Annie 在 ae 窗口原话「动手」）：da 785、nav 42、rp 23（新套）、rl 166，tsc / eslint / build 过，没有 CR。中途 94 和 ae 同时在一个 worktree 跑检查撞车（94 关了 ae 的进程），84 定由 ae 跑完，94 停手。📌 Annie 线上看：Dispatch › Assign 顶上统计条、黄色「📋 Relay List」左边白底「Relay preview」，新标签按轮、按酒店，不写司机 / 车号。
+- **Won't send（G414）**：后端 41 已上线 3438d893（GET /api/notices 带 can_got_it / can_wont_send；POST /{id}/wont-send 必填原因、清所有人的；/read 对发送类回 409；read-all 跳过发送类；取消单自动清）。契约摘要 C:\Users\annzh\AppData\Local\Temp\claude\s\546686531913\scratchpad\g414_wont_send_contract.md。preview（1a）https://claude.ai/artifact/UZJWepBZJJDj7ZwioZDwJf
+  - Annie（原话）「won't send还是只能admin点好了」⇒ 只有 admin / superadmin（前端 is_admin || is_superadmin）。41 提的后端做法：非 admin POST 回 403「Only an admin can mark a notice as Won't send.」，can_wont_send 对非 admin 一律 false；**41 等 Annie 动手才改**。preview v3 加了员工看到的样子 + How to use 第 3 句。
+  - Annie（原话，直接对 1a）「不要黄字说明」⇒ preview v4：发送类卡片去掉黄字「该做什么」那行（admin 和员工都去掉）；「ask an admin」只留在 How to use 第 3 句。
+  - **等 Annie「动手」**：动手后 41 改只给 admin，1a 写 Won't send 键 + 对话框 + How to use，前后端都上了、检查过再推。
+- 窗口：1a（Won't send）、94 / d9 待命、ae 做完。
+
 ## 2026-12-04 晚补充交接（前端主窗口-84 [3e677c]；14:30 后 b8 转 Annie「做完再收工」，Annie 后在 ae 窗口说「收工」）
 
 - **Relay preview**（新功能，b8 转 Annie 要求；Annie 在 ae 窗口原话「动手」）：Dispatch › Assign 统计条黄色 Relay List 左边加白底「Relay preview」键（手机写 Preview），新标签开 /dispatch/relay-preview?date=，每轮一张，用正式车单 relay-list.css，灰抬头「PREVIEW · 轮名 · 时段」，不写司机 / 车号，底部团色条带人数，Need a look 两轮合一块，折叠 How to use，只读。后端 a2 接口 GET /api/dispatch/relay-preview 已上后端 main **e13d7736**（代码 764f8a1b），契约 C:\Users\annzh\AppData\Local\Temp\claude\s\546686531913\scratchpad\relay_preview_contract.md。preview https://claude.ai/artifact/TxMM36Ja9bXDhVBHH9dCoU（已按后端代码改：没 relay 车停的客人进酒店表，Need a look 只剩时间读不出 / 酒店配不上）。
