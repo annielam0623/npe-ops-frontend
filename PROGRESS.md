@@ -6,6 +6,37 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-04 晚补充交接（前端主窗口-84 [3e677c]；14:30 后 b8 转 Annie「做完再收工」，Annie 后在 ae 窗口说「收工」）
+
+- **Relay preview**（新功能，b8 转 Annie 要求；Annie 在 ae 窗口原话「动手」）：Dispatch › Assign 统计条黄色 Relay List 左边加白底「Relay preview」键（手机写 Preview），新标签开 /dispatch/relay-preview?date=，每轮一张，用正式车单 relay-list.css，灰抬头「PREVIEW · 轮名 · 时段」，不写司机 / 车号，底部团色条带人数，Need a look 两轮合一块，折叠 How to use，只读。后端 a2 接口 GET /api/dispatch/relay-preview 已上后端 main **e13d7736**（代码 764f8a1b），契约 C:\Users\annzh\AppData\Local\Temp\claude\s\546686531913\scratchpad\relay_preview_contract.md。preview https://claude.ai/artifact/TxMM36Ja9bXDhVBHH9dCoU（已按后端代码改：没 relay 车停的客人进酒店表，Need a look 只剩时间读不出 / 酒店配不上）。
+  - 代码在 **task/relay-preview @ aa53fff1**（worktree C:\Code\npe-ops-frontend-relay-preview，已含 main 80840136），**没合 main**。tsc 0、eslint 0 错、build 过、新 rp 套 23/23；da 跑到 259 PASS / 0 FAIL 时停（Annie 说收工）。
+  - **下一步**：合最新 main，跑 `SUITE_TIMEOUT_S=1200 node run-all.js da nav rp rl`，全过再推 main。
+- **G411**：后端已上 main **d1607556**（合并 18f3191e，8f）。前端 **task/g411-sections @ 59d4bc04**（1a，已合 main）：tsc / eslint / build 过，g382ov 125、sch 89、g382-staff 14、g398-staff 14、g382-leave 77、hr 142、nav 42，契约逐条对过。**没推 main**：等 b8 确认部署好 + Annie 执行 v195（v195 前 Admin 组能看、存会红字报错、不写数据）。v195 后合最新 main、推。
+- 窗口：ae [c36ac3]（Relay preview，已停）、1a（G411，等 v195）。
+- **Trello / 概览网页**：Trello 进行中加「Relay preview」卡、改「Staff Schedule 分两组」卡（后端已上线、等 v195）；概览网页进行中同步加 Relay preview + 补上午漏的 NPE 标志卡（42 → 44），改 Staff Schedule 分两组那张。
+
+## 2026-12-04 收工交接：前端主窗口 `npe-ops-frontend-84`（后改名 前端主窗口-84 [3e677c]；公司电脑，14:30 下班）
+
+### 一、今天上 main 的，等 Annie 线上验收（看法见下面当天记录各条 📌）
+| 件 | 前端 SHA | 后端 |
+|---|---|---|
+| ⑦ Morning Relay 提示写「该做什么」+ Need a look 挪到最上面 | f9e96cea | — |
+| ① 排班旧功能 58 项全部补齐（W1 aa335034 / 685a0fcf；W2 84fd619e；23/26/40 a002323c） | a002323c 为最后一批 | 51f92354 |
+| ② G405 Manifests 三列 | 3d5cd6b2 | 3e931f7f |
+| G409 tg-both-numbers（搜索留配对行）、tg-shared-records（发送记录不丢） | 416e97a4、b8d3b91c | f2911373、e275e030、ac5cd25f |
+| HR 页头标签上色（Schedule C 橙、Payroll B 蓝、四个粗体） | ace4cd21 | — |
+
+### 二、没做完 / 等着
+- **发送类 Notice 去掉 Got it**（Annie「把got it取消」「只有订单被发了以后才能从notice消掉」）：1a 没推 main，在 **task/notice-no-gotit @ 07a451ec**。已做：发送类 = unsent_order（后端 unsent_orders.py:44）+ pickup_missing（pickup_notice.py:32），这两类在面板 / 历史都不出 Got it；Mark all as read 不再调 /api/notices/read-all（后端 notices.py:93 不分类型全标已读），改成逐条 POST /{id}/read 能 Got it 的；发送类不受「只放今天」限制，没发就一直留着。tsc / eslint 过、nav 42、tasks 201/202（139 Daily task list 一项疑似机器忙，上一轮过）；**build 失败**（和 dev server 同时跑，原因没确认）。**下一个窗口**：单独重跑 build + tasks，过了合最新 main、推 main。Won't send preview 草稿在 1a 本地 C:\Users\annzh\AppData\Local\Temp\claude\s\593530146968\scratchpad\wont-send-preview\index.html（没发布，等 Annie A / B）。后端 read-all 跳过发送类、3 天内按团期放回（Annie 批了，SQL 先给她看）在 b8 的 G414，今晚家里做。
+- **Won't send**：✅ Annie（原话）「A，两条都保留」⇒ Won't send（填原因清掉）和取消单自动清都保留；「只有发了才消掉」指 Got it / Read all 不能清。已转 b8。下一个窗口：把 1a 本地的 Won't send preview 草稿（路径见上一条）发布成 artifact 给 Annie 看，契约到了再写代码。
+- **G411 两组排班**：前端 task/g411-sections @ cbdb2d74 好了（对过契约，检查全过），**等后端上 main**（Annie 已执行 v194 → 后端审完推 + release.py → Annie 执行 v195），后端 SHA 到了：合最新 main、重跑 g382ov / sch / g382-staff / g398-staff / g382-leave / hr / nav + tsc / eslint / build、推。Downloads 表第 3 题（/schedule 要不要也加切换）没答，现在做的是 A。
+- **Downloads 表** C:\Users\annzh\Downloads\Annie_待答题_2026-12-04_前端表.xlsx：1 NPE 标志动手、2「提醒写该做什么」写不写进规则、3 G411 /schedule 切换。不在回复里重复问（Annie 12-04 新规则，见 CLAUDE.md）。
+- G412 删除线：要 Annie 发截图，不发就不查。G405 订单页 other_phone：等后端契约。G395：等后端放行。
+
+### 三、窗口
+- 前端：1a [c83f4e]（Got it 那件）；d9、94 已关（worktree C:\Code\ops-wt-d9-* / ops-wt-94-sched-w2 干净）。后端主窗口 b8 [8454e0]、41（已收工）、8f（G411）、5c。
+- **Trello / 概览网页**：Trello 今日完成加 4 张前端卡（Morning Relay、排班补齐、Manifest 三列 + TG/Rezdy、HR 标签上色），进行中加【等 Annie】NPE 标志一张；概览网页今日完成同步加 4 张（6 → 10）。没动：NPE 标志那张没加进网页「进行中」（时间不够），下个主窗口补；昨天的「今日完成」挪「测试中」后端在管，前端没动。
+
 ## 2026-12-04（周五）前端主窗口 `npe-ops-frontend-84`[b04281]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main ffb8d5b2（05 的交接），主目录干净，今天分支 task/progress-1204-84。资源：空闲内存 44.6 / 61.8 GB，node 0、chrome 40。在线：后端 npe-confirmation-service-b8 [8454e0]；前端只有本窗口。
 - 后端 origin/main 455eec31（12-03c 交接）：昨晚家里**没有落地**新包 ⇒ b4 三件（G408 旧页 2cf9ba11 / 32ea4ba1、G405 Manifest 三列 task/g405-rezdy-2、排班 range 字段 1b85fcbf）都还没上 main。后端新登记 G411（Schedule 加「Admin - Office staff」section，业务已定：两组功能一样、规则各一套、新组规则 Annie 自己填；下一步后端方案 + 前端样稿）、G412（7 Days Forecast › Ticket 负数，后端查快照）。
