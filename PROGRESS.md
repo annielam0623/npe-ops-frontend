@@ -16,8 +16,9 @@
 - **Won't send（G414）**：后端 41 已上线 3438d893（GET /api/notices 带 can_got_it / can_wont_send；POST /{id}/wont-send 必填原因、清所有人的；/read 对发送类回 409；read-all 跳过发送类；取消单自动清）。契约摘要 C:\Users\annzh\AppData\Local\Temp\claude\s\546686531913\scratchpad\g414_wont_send_contract.md。preview（1a）https://claude.ai/artifact/UZJWepBZJJDj7ZwioZDwJf
   - Annie（原话）「won't send还是只能admin点好了」⇒ 只有 admin / superadmin（前端 is_admin || is_superadmin）。41 提的后端做法：非 admin POST 回 403「Only an admin can mark a notice as Won't send.」，can_wont_send 对非 admin 一律 false；**41 等 Annie 动手才改**。preview v3 加了员工看到的样子 + How to use 第 3 句。
   - Annie（原话，直接对 1a）「不要黄字说明」⇒ preview v4：发送类卡片去掉黄字「该做什么」那行（admin 和员工都去掉）；「ask an admin」只留在 How to use 第 3 句。
-  - **等 Annie「动手」**：动手后 41 改只给 admin，1a 写 Won't send 键 + 对话框 + How to use，前后端都上了、检查过再推。
-- 窗口：1a（Won't send）、94 / d9 待命、ae 做完。
+  - ❌ Annie（原话，直接对 1a）「不需要won't send」⇒ Won't send 不做：前端不加键 / 对话框，preview 作废；41 的「只给 admin」不用改（已转 41 / b8）；后端线上 POST /wont-send 和 can_wont_send 前端不用，删不删后端定。留下的：发送类提醒没有 Got it，订单发了或取消了才消失。preview 里没做的两样（voice_resend 改名「Phone AI · resend」/「Open order →」、Notice 面板 How to use）Annie 要了再各自 preview + 动手。
+- 窗口：1a、94、d9 待命，ae 做完。
+- **Trello / 概览网页**：Trello 把 Relay preview、Staff Schedule 分两组、发送类 Notice 去掉 Got it（写明 Won't send 不做）三张卡改成【12/04 新上线】挪进今日完成；概览网页同步：今日完成加这三张（11 → 14），进行中去掉对应三张（43 → 40）；后端已挪的 antelope@ 卡没动。
 
 ## 2026-12-04 晚补充交接（前端主窗口-84 [3e677c]；14:30 后 b8 转 Annie「做完再收工」，Annie 后在 ae 窗口说「收工」）
 
