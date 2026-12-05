@@ -143,7 +143,7 @@ export function LeaveRequestDialog({
     (async () => {
       try {
         for (const w of unknownKey.split(",")) {
-          const r = await fetchScheduleRange(w, 1, ac.signal);
+          const r = await fetchScheduleRange(w, 1, ac.signal, data.section);
           if (ac.signal.aborted) return;
           const st = r.weeks_info[0]?.status === "published" ? "published" : "draft";
           setWeekSt((m) => ({ ...m, [w]: st }));
@@ -158,7 +158,7 @@ export function LeaveRequestDialog({
       }
     })();
     return () => ac.abort();
-  }, [unknownKey]);
+  }, [unknownKey, data.section]);
   const weekErrText = unknownKey && weekErr?.key === unknownKey ? weekErr.text : null;
   const statusPending = unknownWeeks.length > 0 && !weekErrText;
   const published = dates.some((d) => statusOf(d) === "published");

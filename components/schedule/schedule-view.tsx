@@ -34,6 +34,8 @@ import {
   updateScheduleEmployee,
 } from "@/lib/schedule-api";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
+import { useScheduleSection } from "@/lib/use-schedule-section";
+import { RESERVATION_SECTION } from "@/lib/schedule-sections-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { byTick } from "@/lib/by-tick";
@@ -184,6 +186,13 @@ async function refuseAutoFillSave(): Promise<void> {
 }
 /** 总览页（请假通知给批复人的链接也指向这里，后端 interface.md 第 3 节）。 */
 const OVERVIEW_HREF = "/settings/hr?tab=schedule";
+/** G411 (a)：总览照网址选组（use-schedule-section 的 ?section=）和起始周（?week=）。 */
+function overviewHref(section: string | undefined, week: string): string {
+  const q = new URLSearchParams({ tab: "schedule" });
+  if (section) q.set("section", section);
+  q.set("week", week);
+  return `/settings/hr?${q.toString()}`;
+}
 
 export function ScheduleView() {
   // 只看勾（Annie 2026-11-01「动手」）：除 Super Admin 外只照 /api/me/permissions；Publish anyway 后端仍按角色（admin / SA）。
@@ -196,6 +205,13 @@ export function ScheduleView() {
   >("loading");
   const [meErrorMessage, setMeErrorMessage] = useState("");
 
+  // G411：这页只看本人所在的组（管理在 HR 总览，那里有组切换）。后端 sections 回 my_section；
+  // 不是排班员工 / 旧后端 ⇒ 不带 section（= Reservation Team，同今天）。名单、设置、规则、周都按这组读。
+  const sect = useScheduleSection();
+  const secReady = sect.ready;
+  const secKey = sect.sections?.length ? (sect.mine ?? undefined) : undefined;
+  const secLabel =
+    (sect.sections?.length ?? 0) > 1 && secKey ? sect.labelOf(secKey) : undefined;
   const [settings, setSettings] = useState<ScheduleSettings | null>(null);
   // 名单一律按名字排（Day timeline、Employees 窗口、Auto-fill 等照旧按名字，题 ⑦B）；排班表那一张另按 sort_order 排。
   const [employees, setEmployeesRaw] = useState<ScheduleEmployee[]>([]);
@@ -420,10 +436,44 @@ export function ScheduleView() {
       window.location.replace(OVERVIEW_HREF);
   }, [tab, leaveApprover, me]);
 
+  // G411 (a)（84 2026-12-04）：链接带别组的 ?section=（后端 §7 给 Supervisor / Super Admin 的链接）⇒
+  // 能在总览管排班的人（同页顶链接：schedule.edit、批假的人、Super Admin）跳总览，组和周照链接；
+  // 别人照旧看本人组，不跳。本人组 = my_section，没有 = Reservation Team（同 secKey 不带 section）。
+  const [urlSection] = useState<string | null>(() =>
+    typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("section"),
+  );
+  useEffect(() => {
+    if (!MANAGE_IN_OVERVIEW || !urlSection || !secReady || !me || !tickPerms.ready)
+      return;
+    if (!sect.sections?.some((s) => s.key === urlSection)) return;
+    if (urlSection === (secKey ?? RESERVATION_SECTION)) return;
+    const sa = !!me.is_superadmin;
+    const canManage =
+      sa ||
+      byTick(tickPerms, "schedule.edit", { superAdmin: sa }) ||
+      leaveApprover === true;
+    if (!canManage) return;
+    window.location.replace(
+      overviewHref(urlSection, focusWeek ?? weekStart),
+    );
+  }, [
+    urlSection,
+    secReady,
+    sect.sections,
+    secKey,
+    me,
+    tickPerms,
+    leaveApprover,
+    focusWeek,
+    weekStart,
+  ]);
+
   // 身份 + 设置 + 名单：和具体哪一周无关，只在打开页面 / 手动重试时加载一次。
   useEffect(() => {
     // 权限读完再拉名单（停用的人要不要一起拉看 schedule.edit 的勾）。
-    if (!tickPerms.ready) return;
+    if (!tickPerms.ready || !secReady) return;
     const controller = new AbortController();
     const { signal } = controller;
     setMeError("loading");
@@ -432,18 +482,19 @@ export function ScheduleView() {
         const user = await fetchCurrentUser(signal);
         if (signal.aborted) return;
         const [scheduleSettings, scheduleEmployees] = await Promise.all([
-          fetchScheduleSettings(signal),
+          fetchScheduleSettings(signal, secKey),
           // 停用的人：后端按 schedule.edit 给（64 2026-11-01）。
           fetchScheduleEmployees(
             signal,
             byTick(tickPermsRef.current, "schedule.edit", {
               superAdmin: !!user.is_superadmin,
             }),
+            secKey,
           ),
         ]);
         if (signal.aborted) return;
         try {
-          const doc = await fetchScheduleRules(signal);
+          const doc = await fetchScheduleRules(signal, secKey);
           if (!signal.aborted) setRules(doc.rules);
         } catch {
           if (!signal.aborted) setRules(null);
@@ -464,13 +515,13 @@ export function ScheduleView() {
       }
     })();
     return () => controller.abort();
-  }, [reloadKey, redirectToLogin, tickPerms.ready, setEmployees]);
+  }, [reloadKey, redirectToLogin, tickPerms.ready, setEmployees, secReady, secKey]);
 
   const loadWeek = useCallback(
     async (signal?: AbortSignal, quiet = false) => {
       if (!quiet) setWeek({ kind: "loading" });
       try {
-        const data = await fetchScheduleWeek(weekStart, signal);
+        const data = await fetchScheduleWeek(weekStart, signal, secKey);
         if (signal?.aborted) return;
         // G382：管理搬到总览后，这页对谁都只看已发布的周（同 staff 现在的样子）。
         if (MANAGE_IN_OVERVIEW && data.status !== "published")
@@ -483,7 +534,7 @@ export function ScheduleView() {
         else setWeek({ kind: "error", message: describeError(error) });
       }
     },
-    [weekStart, redirectToLogin],
+    [weekStart, redirectToLogin, secKey],
   );
 
   useEffect(() => {
@@ -1086,7 +1137,15 @@ export function ScheduleView() {
             className="rounded-[8px] border border-sky-400/35 bg-sky-400/[.08] px-2.5 py-[7px] text-[12.5px] text-sky-200"
           >
             Manage the schedule in{" "}
-            <PageLink href={OVERVIEW_HREF} className="font-bold text-white">
+            <PageLink
+              href={overviewHref(
+                sect.sections?.length
+                  ? (secKey ?? RESERVATION_SECTION)
+                  : undefined,
+                weekStart,
+              )}
+              className="font-bold text-white"
+            >
               Settings › Human Resource › Schedule →
             </PageLink>
           </div>
@@ -1115,6 +1174,7 @@ export function ScheduleView() {
           />
         ) : tab === "overview" ? (
           <OverviewView
+            section={secKey}
             initialStart={weekStart}
             employees={orderedEmployees.filter((e) => e.is_active)}
             shiftTypes={settings.shift_types}
@@ -1140,6 +1200,7 @@ export function ScheduleView() {
               </div>
             ) : null}
             <PeriodView
+              section={secKey}
               employees={orderedEmployees}
               canEdit={canEdit}
               start={period.start}
@@ -1346,6 +1407,7 @@ export function ScheduleView() {
                 settings={settings}
                 confirmVisible={pageVisibility.visible("schedule_confirm_page")}
                 focusWeek={focusWeek}
+                sectionLabel={secLabel}
                 onUnavailable={() => setRolling(false)}
                 onUnauthorized={redirectToLogin}
               />
@@ -1408,6 +1470,7 @@ export function ScheduleView() {
             readyWeek &&
             pageVisibility.visible("schedule_confirm_page") ? (
               <ResponsesCard
+                section={secKey}
                 weekStart={weekStart}
                 canEdit={canEdit}
                 employees={activeEmployees}
@@ -1515,6 +1578,7 @@ export function ScheduleView() {
 
       {autoFilling && rules !== null ? (
         <AutoFillDialog
+          section={secKey}
           weekStart={weekStart}
           rules={rules.filter((r) => r.enabled)}
           employees={employees}
@@ -1534,6 +1598,7 @@ export function ScheduleView() {
         <SharePeriodDialog
           start={period.start}
           weeks={period.weeks}
+          section={secKey}
           onClose={() => {
             setSharingPeriod(false);
             setPeriodReload((n) => n + 1);
@@ -1544,6 +1609,7 @@ export function ScheduleView() {
 
       {periodAutoFilling && rules !== null ? (
         <AutoFillDialog
+          section={secKey}
           weekStart={period.start}
           rules={rules.filter((r) => r.enabled)}
           employees={employees}
@@ -1708,6 +1774,8 @@ export function ScheduleView() {
       {settingsOpen ? (
         <ScheduleSettingsDialog
           settings={settings}
+          section={secKey ? { key: secKey, label: sect.labelOf(secKey) } : undefined}
+          onRenamed={() => void sect.reload()}
           canChange={canChangeSettings}
           rules={rules}
           ruleCtx={{ employees, shiftTypes: settings.shift_types }}

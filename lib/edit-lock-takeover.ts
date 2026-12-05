@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { sectionQuery } from "@/lib/schedule-sections-api";
 import type { DispatchEditTiming } from "@/types";
 
 /*
@@ -50,18 +51,25 @@ export function takeOverDispatchLock(
 }
 
 // ── 排班（一周一把锁）──
-export function fetchScheduleLockStatus(week: string): Promise<EditLockStatus> {
+/** G411：锁按 (组, 周)；section 不传 = Reservation Team。 */
+export function fetchScheduleLockStatus(
+  week: string,
+  section?: string,
+): Promise<EditLockStatus> {
   return apiFetch<EditLockStatus>(`/api/schedule/weeks/${week}/edit-lock`, {
     cache: "no-store",
+    query: sectionQuery(section),
   });
 }
 
 export function takeOverScheduleLock(
   week: string,
   holderSince: string,
+  section?: string,
 ): Promise<{ token: string; heartbeat_every_s?: number }> {
   return apiFetch(`/api/schedule/weeks/${week}/edit-lock/take-over`, {
     method: "POST",
     body: { holder_since: holderSince },
+    query: sectionQuery(section),
   });
 }

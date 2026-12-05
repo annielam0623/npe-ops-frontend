@@ -144,6 +144,8 @@ interface AutoFillDialogProps {
    * 不出「Which weeks」/ 基础周的起止选择；多一张规则清单，取消勾选的这一次不执行（不改 Rules 标签）。
    */
   period?: { start: string; weeks: number; ctx: DescribeContext };
+  /** G411：读哪一组的周（不带 = Reservation Team）。 */
+  section?: string;
 }
 
 function planOf(week: ScheduleWeek, employees: ScheduleEmployee[]): WeekPlan {
@@ -181,7 +183,10 @@ export function AutoFillDialog({
   saveWeeks,
   onDraftThisWeek,
   period,
+  section,
 }: AutoFillDialogProps) {
+  /** G411：这一组的一周（Admin 组不读 Reservation 的班）。 */
+  const readWeek = (ws: string) => fetchScheduleWeek(ws, undefined, section);
   /** Period 模式下这一次不执行的规则（rules 里的下标）；Shift times 不能取消。 */
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
   const titleId = useId();
@@ -287,12 +292,12 @@ export function AutoFillDialog({
       setStep({ kind: "loading", text: "Checking the weeks…" });
       const history: WeekPlan[] = [];
       for (let i = HISTORY_WEEKS; i >= 1; i--) {
-        const w = await fetchScheduleWeek(shiftYmd(firstWeek, -i * 7));
+        const w = await readWeek(shiftYmd(firstWeek, -i * 7));
         history.push(planOf(w, active));
       }
       const weeks: WeekInfo[] = [];
       for (const ws of targets) {
-        const w = await fetchScheduleWeek(ws);
+        const w = await readWeek(ws);
         weeks.push({
           weekStart: ws,
           published: w.status === "published",
@@ -305,7 +310,7 @@ export function AutoFillDialog({
       // 置顶 117：先出 Leave 那一步（已存的休假先列出来、点日期标新的 Leave），再排。
       const base =
         fill === "base"
-          ? planOf(await fetchScheduleWeek(baseWeek), active)
+          ? planOf(await readWeek(baseWeek), active)
           : null;
       setStep({ kind: "leave", weeks, history, base });
     } catch (error) {
@@ -958,12 +963,12 @@ export function AutoFillDialog({
       setStep({ kind: "loading", text: "Trying another arrangement…" });
       const history: WeekPlan[] = [];
       for (let i = HISTORY_WEEKS; i >= 1; i--) {
-        const w = await fetchScheduleWeek(shiftYmd(firstWeek, -i * 7));
+        const w = await readWeek(shiftYmd(firstWeek, -i * 7));
         history.push(planOf(w, active));
       }
       const weeks: WeekInfo[] = [];
       for (const ws of targets) {
-        const w = await fetchScheduleWeek(ws);
+        const w = await readWeek(ws);
         weeks.push({
           weekStart: ws,
           published: w.status === "published",
@@ -974,7 +979,7 @@ export function AutoFillDialog({
         });
       }
       if (fill === "base") {
-        const base = planOf(await fetchScheduleWeek(baseWeek), active);
+        const base = planOf(await readWeek(baseWeek), active);
         runBase(weeks, history, base, from.seed + 1);
       } else runEngine(weeks, history, mode, from.seed + 1);
     } catch (error) {

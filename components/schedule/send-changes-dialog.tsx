@@ -59,7 +59,10 @@ export function SendChangesDialog({
   onClose,
   onSent,
   onUnauthorized,
+  section,
 }: {
+  /** G411 当前组的 key；旧 /schedule、旧后端不传。 */
+  section?: string;
   weekStart: string;
   /** 例「Nov 1 – 7, 2026」。 */
   weekLabel: string;
@@ -92,7 +95,7 @@ export function SendChangesDialog({
     setBusy(true);
     setResult(null);
     try {
-      const r = await sendScheduleChanges(weekStart, employee.id);
+      const r = await sendScheduleChanges(weekStart, employee.id, section);
       setResult({
         kind: "ok",
         at: r.sent_at,
@@ -191,6 +194,7 @@ export function SendChangesDialog({
             name={name}
             onUnauthorized={onUnauthorized}
             reloadKey={result?.kind === "ok" ? 1 : 0}
+            section={section}
           />
         </div>
         {noEmail ? (

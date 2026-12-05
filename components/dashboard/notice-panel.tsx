@@ -84,6 +84,21 @@ export function mentionDetailLine(notice: ApiNotice): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
+/**
+ * 发送类提醒（Annie 2026-12-04「把got it取消」「只有订单被发了以后才能从notice消掉」）：没有 Got it，
+ * Mark all as read 也不碰，只靠后端发送成功后清（pickup_notice.py resolve / unsent_orders.py resolve_sent）。
+ * 后端 category：unsent_order（unsent_orders.py:44）、pickup_missing（pickup_notice.py:32）。
+ */
+const SEND_NOTICES = new Set(["unsent_order", "pickup_missing"]);
+export function noticeIsSend(notice: ApiNotice): boolean {
+  return SEND_NOTICES.has(notice.type);
+}
+
+/** 这条能不能用 Got it 关掉：有按钮要点的（B 期交接）和发送类都不能。 */
+export function noticeCanGotIt(notice: ApiNotice): boolean {
+  return notice.actions.length === 0 && !noticeIsSend(notice);
+}
+
 /** 要马上处理的类型：标签红字、卡片左边一条红边。 */
 export function noticeUrgent(notice: ApiNotice): boolean {
   return notice.type === "pickup_missing";
@@ -327,7 +342,8 @@ export function NoticePanel({
           {gate?.staffSwitch}
           <span>
             <span data-notice-count>{items.length} new</span>
-            {schedule.length > 0 ? (
+            {/* 发送类 Mark all as read 清不掉：只剩发送类时不出这个键。 */}
+            {schedule.some(noticeCanGotIt) ? (
               <>
                 {" · "}
                 <button
@@ -511,8 +527,8 @@ function ScheduleRow({
             {noticeLinkLabel(notice)}
           </PageLink>
         ) : null}
-        {/* 有按钮要点的（B 期交接）不能用 Got it 关掉。 */}
-        {notice.actions.length === 0 ? (
+        {/* 有按钮要点的（B 期交接）、发送类不能用 Got it 关掉。 */}
+        {noticeCanGotIt(notice) ? (
           <button
             type="button"
             onClick={() => onGotIt(notice)}

@@ -19,7 +19,10 @@ export function ResponsesCards({
   beforeEdit,
   onChanged,
   onUnauthorized,
+  section,
 }: {
+  /** G411：当前组（不带 = Reservation Team）。 */
+  section?: string;
   range: ScheduleRange;
   weeks: string[];
   shiftTypes: ScheduleShiftType[];
@@ -37,6 +40,7 @@ export function ResponsesCards({
         <ResponsesCard
           key={w}
           tone="light"
+          section={section}
           weekStart={w}
           canEdit
           employees={employees}

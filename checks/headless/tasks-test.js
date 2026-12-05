@@ -327,7 +327,8 @@ async function run() {
   from = (await mockLog()).length;
   await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
   await sleep(500);
-  check("Mark all as read：调 POST /api/notices/read-all；排班提醒清空，待接受的交接还在（只能 Accept）", (await since(from, (e) => e.method === "POST" && e.path === "/api/notices/read-all")).length === 1 && (await evaluate(`const t = ${NOTICE}.textContent; return !t.includes('Schedule') && t.includes('Handover') && t.includes('1 new') && !t.includes('Mark all as read') && !!${NOTICE}.querySelector('[data-check-history]');`)));
+  // Annie 2026-12-04「只有订单被发了以后才能从notice消掉」：后端 read-all 不分类型，前端不再调它，改为逐条标能 Got it 的。
+  check("Mark all as read：不调 /api/notices/read-all，逐条 POST /api/notices/{id}/read；排班提醒清空，待接受的交接还在（只能 Accept）", (await since(from, (e) => e.method === "POST" && e.path === "/api/notices/read-all")).length === 0 && (await since(from, (e) => e.method === "POST" && e.path.startsWith("/api/notices/") && e.path.endsWith("/read"))).length >= 1 && (await evaluate(`const t = ${NOTICE}.textContent; return !t.includes('Schedule') && t.includes('Handover') && t.includes('1 new') && !t.includes('Mark all as read') && !!${NOTICE}.querySelector('[data-check-history]');`)));
 
   // ── 交接超过 24 小时不显示（Annie 2026-10-25「交接就是24小时内的」）；今天什么都没有：No new notices today. + Check history ──
   await ctl({ handoverAgeH: 25 }); // 先设好：reset 时按它重建交接
@@ -374,8 +375,20 @@ async function run() {
   await helpers();
   const pm = await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('CHDZZ8J8VYD')); if (!li) return null; const kind = li.querySelector('p'); const a = [...li.querySelectorAll('a')].find(x => x.textContent.includes('Open order')); const cs = getComputedStyle(li);
     return { urgent: li.dataset.noticeUrgent, kind: kind.textContent, kindColor: getComputedStyle(kind).color, left: cs.borderLeftWidth + ' ' + cs.borderLeftColor, href: a?.getAttribute('href'), gotIt: [...li.querySelectorAll('button')].some(b => b.textContent.trim() === 'Got it') };`);
-  check("G297 pickup_missing：标签 Pickup location missing 红字、左边 3px 红边、Open order → 去 /orders/CHDZZ8J8VYD?tour_date=2026-11-13、有 Got it", !!pm && pm.urgent === "true" && /pickup location missing/i.test(pm.kind) && pm.kindColor === "rgb(248, 113, 113)" && pm.left === "3px rgb(248, 113, 113)" && pm.href === "/orders/CHDZZ8J8VYD?tour_date=2026-11-13" && pm.gotIt, JSON.stringify(pm));
+  check("G297 pickup_missing：标签 Pickup location missing 红字、左边 3px 红边、Open order → 去 /orders/CHDZZ8J8VYD?tour_date=2026-11-13、没有 Got it（发送类只靠发出去才消，Annie 2026-12-04「把got it取消」）", !!pm && pm.urgent === "true" && /pickup location missing/i.test(pm.kind) && pm.kindColor === "rgb(248, 113, 113)" && pm.left === "3px rgb(248, 113, 113)" && pm.href === "/orders/CHDZZ8J8VYD?tour_date=2026-11-13" && !pm.gotIt, JSON.stringify(pm));
   check("G297：title / body 当纯文本显示（body 里的 <b>x</b> 原样显示成文字，不变粗体）", await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('CHDZZ8J8VYD')); return li.textContent.includes('Pickup location missing: CHDZZ8J8VYD') && li.textContent.includes('click Send tour confirmation.<b>x</b>') && !li.querySelector('b');`));
+  {
+    const from2 = (await mockLog()).length;
+    await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
+    await sleep(700);
+    const posts = await since(from2, (e) => e.method === "POST" && e.path.startsWith("/api/notices/"));
+    const m = await evaluate(`const lis = [...${NOTICE}.querySelectorAll('li')]; return { n: lis.filter(l => l.dataset.noticeKind !== 'handover').length, pm: lis.some(l => l.textContent.includes('CHDZZ8J8VYD')), mark: ${NOTICE}.textContent.includes('Mark all as read'), count: ${NOTICE}.querySelector('[data-notice-count]')?.textContent };`);
+    check("发送类 pickup_missing：Mark all as read 之后还在（没有 POST /api/notices/97/read、没调 read-all），别的清掉；只剩发送类时不出 Mark all as read",
+      m.pm && m.n === 1 && !m.mark && !posts.some((e) => e.path === "/api/notices/97/read" || e.path === "/api/notices/read-all") && posts.length >= 1, JSON.stringify({ m, posts: posts.map((e) => e.path) }));
+    await goto(`${APP}/dashboard`);
+    await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('CHDZZ8J8VYD')`);
+    await helpers();
+  }
   check("G297：别的 Notice 标签照旧黄字、没有红边", await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('Accident logged')); return !!li && !li.dataset.noticeUrgent && getComputedStyle(li.querySelector('p')).color === 'rgb(251, 191, 36)';`));
 
   // ── G398：给排班的人的两种提醒（后端 f085f208）：标签有名字，链接 Open the schedule → 去 HR › Schedule 总览，title + body 照后端 ──

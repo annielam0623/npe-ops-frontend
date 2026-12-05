@@ -201,7 +201,10 @@ export function ResponsesCard({
   onOpenRequests,
   published = false,
   tone = "dark",
+  section,
 }: {
+  /** G411：读哪一组的回应和记录（不带 = Reservation Team）。 */
+  section?: string;
   /** 卡片底色：dark = 旧 Staff Schedule 页（默认）；light = HR › Schedule 总览的白卡片。 */
   tone?: "dark" | "light";
   weekStart: string;
@@ -262,7 +265,7 @@ export function ResponsesCard({
   const load = useCallback(
     async (signal?: AbortSignal) => {
       try {
-        const res = await fetchWeekConfirmations(weekStart, signal);
+        const res = await fetchWeekConfirmations(weekStart, signal, section);
         if (signal?.aborted) return;
         // 过去的改班请求不列、不计数（Annie 2026-11-27「P1选A，动手」）；已决定 / 已关的照旧。
         setData({ ...res, requests: requestsNotPast(res.requests ?? [], laToday()) });
@@ -276,7 +279,7 @@ export function ResponsesCard({
         else setError(describeError(e));
       }
     },
-    [weekStart, onUnauthorized],
+    [weekStart, onUnauthorized, section],
   );
 
   useEffect(() => {
@@ -743,6 +746,7 @@ export function ResponsesCard({
                   shiftLabel={typeLabel}
                   onUnauthorized={onUnauthorized}
                   reloadKey={reloadKey + historyBump}
+                  section={section}
                   t={t}
                 >
                   <td className={cn("border-b px-3 py-2", t.line)}>
@@ -1033,8 +1037,10 @@ function ResponseRow({
   reloadKey,
   children,
   t,
+  section,
 }: {
   t: Tone;
+  section?: string;
   weekStart: string;
   employeeId: number;
   name: string;
@@ -1055,6 +1061,7 @@ function ResponseRow({
     onUnauthorized,
     withHistory && (!counted || open),
     reloadKey,
+    section,
   );
   const show = withHistory && state.kind !== "hidden";
   const n = counted

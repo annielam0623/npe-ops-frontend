@@ -15,12 +15,15 @@ import { INPUT } from "./config";
 interface AddEmployeeDialogProps {
   onSubmit: (input: ScheduleEmployeeInput) => Promise<ActionResult>;
   onClose: () => void;
+  /** G411（样稿已定表）：加的人直接进当前这组，不另外问；标题写是哪一组。调用方 POST 时带 section。 */
+  sectionLabel?: string;
 }
 
 // 不走共用 Modal，理由同 cell-editor-dialog.tsx：这页一直是深色，不是靠 night: 切换的。
 export function AddEmployeeDialog({
   onSubmit,
   onClose,
+  sectionLabel,
 }: AddEmployeeDialogProps) {
   const titleId = useId();
   const nameId = useId();
@@ -86,6 +89,7 @@ export function AddEmployeeDialog({
             className="mb-4 text-[16px] font-semibold text-white"
           >
             Add employee
+            {sectionLabel ? <span data-add-employee-section> · {sectionLabel}</span> : null}
           </h2>
 
           <label

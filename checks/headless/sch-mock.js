@@ -168,6 +168,12 @@ const employees = [
   { id: 5, name: "Anita", email: "anita@nationalparkexpress.com", is_active: true, sort_order: 5 },
 ];
 
+// G411（94）：两组的状态。Admin 一开始规则空、7 天 Off、没有班次类型（Annie 12-03「规则空下来我来填」）。
+const g411 = {
+  sections: [{ key: "reservation_team", label: "Reservation Team", sort_order: 1, is_active: true }, { key: "admin_office", label: "Admin - Office staff", sort_order: 2, is_active: true }],
+  admin: { same: false /* 契约 §3：7 天全 Off ⇒ same_every_day false */, days: Array.from({ length: 7 }, () => ({ start_time: "09:00", end_time: "17:00", off: true })), shift_types: [], rules: { version: 1, rules: [], updated_at: null, updated_by: null } },
+};
+
 let nextSlotId = 100;
 // 整周 Save（G218）：每周一个 version，时段一改就变；changesLog 记每次 POST …/changes 的 body（GET /__changes 读）。
 let versionSeq = 0;
@@ -496,9 +502,119 @@ http
       res.setHeader("Content-Type", "text/html");
       return res.end("LOGIN");
     }
-    const entry = { method: req.method, path: p };
+    const entry = { method: req.method, path: p, query: url.search };
     log.push(entry);
     if (ctl.fail401) return send(res, 401, { detail: "Authentication required" });
+    // ── G411（94）：两组（Reservation Team / Admin - Office staff）。ctl.sections = true 时打开（= 后端上了 sections）。
+    //   ?section=admin_office 的设置 / 规则 / 员工各自一份；不带 section = Reservation（照旧那份）。
+    //   改名 PUT /api/schedule/sections/{key}；员工换组 PUT employees/{id} {section}，本组本周起还有班 ⇒ 409 has_future_shifts（照后端方案）。
+    if (ctl.sections) {
+      const sec = url.searchParams.get("section") || "reservation_team";
+      const secOf = (e) => e.section || "reservation_team";
+      if (p === "/api/schedule/sections" && req.method === "GET") return send(res, 200, { sections: g411.sections, my_section: ctl.mySection ?? null });
+      const secMatch = /^\/api\/schedule\/sections\/([a-z_]+)$/.exec(p);
+      if (secMatch && req.method === "PUT") {
+        if (!holds("settings.schedule")) return send(res, 403, { detail: "You don't have permission: Settings: Schedule work window and shift types." });
+        const b = await readBody(req);
+        entry.body = b;
+        const s = g411.sections.find((x) => x.key === secMatch[1]);
+        if (!s) return send(res, 404, { detail: "Section not found." });
+        const label = String(b.label || "").trim();
+        if (!label) return send(res, 400, { detail: "label cannot be blank." });
+        if (label.length > 60) return send(res, 400, { detail: "label must be at most 60 characters." });
+        if (ctl.renameFail) return send(res, 500, { detail: "Mock failure." });
+        s.label = label;
+        // 契约 §2（8f schedule-sections-2026-12-04）：回 {"section": {key, label, sort_order}}。
+        return send(res, 200, { section: s });
+      }
+      if (p === "/api/schedule/employees" && req.method === "GET") {
+        const all = url.searchParams.get("include_inactive") === "1" && ctl.role !== "staff";
+        const byOrder = (a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || a.name.localeCompare(b.name) || a.id - b.id;
+        return send(res, 200, { employees: employees.filter((e) => secOf(e) === sec && (all || e.is_active)).sort(byOrder) });
+      }
+      if (p === "/api/schedule/employees" && req.method === "POST" && sec !== "reservation_team") {
+        if (ctl.role === "staff") return send(res, 403, { detail: "Only an admin or supervisor can add employees." });
+        const b = await readBody(req);
+        entry.body = b;
+        const name = String(b.name || "").trim();
+        if (!name) return send(res, 400, { detail: "Name is required." });
+        const created = { id: nextEmployeeId++, name, email: String(b.email || "").trim(), is_active: true, section: sec, sort_order: Math.max(0, ...employees.map((e) => e.sort_order ?? 0)) + 1 };
+        employees.push(created);
+        return send(res, 200, created);
+      }
+      const em = /^\/api\/schedule\/employees\/(\d+)$/.exec(p);
+      if (em && req.method === "PUT" && ctl.role !== "staff") {
+        const b = await readBody(req);
+        req.g411Body = b;
+        const e = employees.find((x) => x.id === Number(em[1]));
+        if (e && b.section !== undefined && b.section !== secOf(e)) {
+          const from = g411.sections.find((x) => x.key === secOf(e));
+          const to = g411.sections.find((x) => x.key === b.section);
+          if (!to) return send(res, 400, { detail: "Unknown section." });
+          const since = ctl.futureFrom || "0000-00-00";
+          const byWeek = new Map();
+          for (const [ws, w] of weeks) for (const s of w.slots) if (s.employee_id === e.id && s.date >= since) byWeek.set(ws, [...(byWeek.get(ws) || []), s.date]);
+          if (byWeek.size) {
+            const list = [...byWeek].sort(([a], [b2]) => (a < b2 ? -1 : 1)).map(([week_start, ds]) => ({ week_start, dates: [...new Set(ds)].sort() }));
+            return send(res, 409, {
+              detail: `Can't move ${e.name} to ${to.label} yet. ${e.name} still has shifts in ${from.label} from this week on. Delete them or give them to someone else, then try again.`,
+              code: "has_future_shifts", employee: { id: e.id, name: e.name },
+              from_section: { key: from.key, label: from.label }, to_section: { key: to.key, label: to.label }, weeks: list,
+            });
+          }
+          e.section = b.section;
+          e.sort_order = Math.max(0, ...employees.map((x) => x.sort_order ?? 0)) + 1;
+        }
+        // 其余字段照下面原来那段处理（body 已读，交给它）。
+      }
+      if (sec === "admin_office") {
+        const A = g411.admin;
+        const payload = () => ({
+          work_window: A.days[0].off ? { start_time: "09:00", end_time: "17:00" } : { start_time: A.days[0].start_time, end_time: A.days[0].end_time },
+          work_hours: { same_every_day: A.same, days: A.days.map((d, weekday) => ({ weekday, ...d })) },
+          shift_types: [...A.shift_types].sort((a, b) => a.sort_order - b.sort_order || (a.key < b.key ? -1 : 1)),
+        });
+        if (p === "/api/settings/schedule" && req.method === "GET") return send(res, 200, payload());
+        if (p === "/api/schedule/rules" && req.method === "GET") return send(res, 200, A.rules);
+        if (p.startsWith("/api/settings/schedule/") || p === "/api/schedule/rules") {
+          if (!holds("settings.schedule") && p !== "/api/schedule/rules") return send(res, 403, { detail: "You don't have permission: Settings: Schedule work window and shift types." });
+          const b = await readBody(req);
+          entry.body = b;
+          if (p === "/api/schedule/rules" && req.method === "PUT") {
+            A.rules = { version: 1, rules: b.rules || [], updated_at: new Date().toISOString().slice(0, 19), updated_by: 1 };
+            return send(res, 200, A.rules);
+          }
+          if (p === "/api/settings/schedule/work-hours" && req.method === "PUT") {
+            A.days = [...b.days].sort((x, y) => x.weekday - y.weekday).map((d) => ({ start_time: d.start_time ?? "09:00", end_time: d.end_time ?? "17:00", off: !!d.off }));
+            A.same = !!b.same_every_day;
+            return send(res, 200, payload().work_hours);
+          }
+          if (p === "/api/settings/schedule/work-window" && req.method === "PUT") {
+            A.days = A.days.map(() => ({ start_time: b.start_time, end_time: b.end_time, off: false }));
+            A.same = true;
+            return send(res, 200, payload());
+          }
+          if (p === "/api/settings/schedule/shift-types" && req.method === "POST") {
+            // 契约 §3：Admin 组新建 key 自动加 s2_（已带就不重复加），超 20 截短。
+            const raw = String(b.key || "").trim().toLowerCase();
+            const key = raw && !raw.startsWith("s2_") ? `s2_${raw}`.slice(0, 20) : raw;
+            const label = String(b.label || "").trim();
+            if (!key || !label) return send(res, 400, { detail: "key and label are required." });
+            if (A.shift_types.some((t) => t.key === key)) return send(res, 400, { detail: `Shift type "${key}" already exists.` });
+            const t = { key, label, sort_order: b.sort_order ?? 0, is_active: true, default_start_time: b.default_start_time ?? null, default_end_time: b.default_end_time ?? null, ...(b.color ? { color: b.color } : {}) };
+            A.shift_types.push(t);
+            return send(res, 200, t);
+          }
+          const stm = /^\/api\/settings\/schedule\/shift-types\/([a-z0-9_]+)$/.exec(p);
+          if (stm && req.method === "PUT") {
+            const t = A.shift_types.find((x) => x.key === stm[1]);
+            if (!t) return send(res, 404, { detail: `Shift type "${stm[1]}" does not exist.` });
+            for (const k of ["label", "sort_order", "is_active", "default_start_time", "default_end_time", "color"]) if (b[k] !== undefined) t[k] = b[k];
+            return send(res, 200, t);
+          }
+        }
+      }
+    }
     // 全部按照勾选（置顶 10c）：ctl.tick = { switchOn, codes } 时回员工权限总开关和我的勾；没有 tick 照旧（接口 404 = 开关关着）。
     if (ctl.tick && p === "/api/settings/dashboard-widgets") return send(res, 200, { readable: true, widgets: [{ key: "staff_permissions", label: "Staff permissions (ops gating)", visibility: ctl.tick.switchOn ? "staff" : "super_admin_only", default: "super_admin_only", visible_to_me: !!ctl.tick.switchOn }] });
     if (ctl.tick && p === "/api/me/permissions") return send(res, 200, { is_superadmin: false, permissions: ctl.tick.codes.map((code) => ({ code, module: code.split(".")[0], wired: true })), default_home: "/dashboard" });
@@ -829,7 +945,7 @@ http
     const empMatch = /^\/api\/schedule\/employees\/(\d+)$/.exec(p);
     if (empMatch && req.method === "PUT") {
       if (ctl.role === "staff") return send(res, 403, { detail: "Only an admin or supervisor can edit employees." });
-      const b = await readBody(req);
+      const b = req.g411Body || (await readBody(req));
       entry.body = b;
       const e = employees.find((x) => x.id === Number(empMatch[1]));
       if (!e) return send(res, 404, { detail: "Employee not found." });
