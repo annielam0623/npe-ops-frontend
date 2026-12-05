@@ -2704,6 +2704,18 @@ export function DispatchView() {
                         />
                       ))}
                     </div>
+                    {/* Relay preview（Annie 2026-12-04「动手」，preview https://claude.ai/artifact/TxMM36Ja9bXDhVBHH9dCoU）：
+                        紧挨 Relay List 左边；白底（不是提交键不用蓝，黄色留给 Relay List）。新标签打开，有没存的改动先问存不存。 */}
+                    <button
+                      type="button"
+                      data-relay-preview
+                      disabled={navDisabled}
+                      onClick={() => relayList.openPreview()}
+                      className="inline-flex flex-none items-center gap-1.5 rounded-[14px] border border-black/25 bg-paper px-5 text-[16px] font-bold whitespace-nowrap text-[#111] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 max-sm:rounded-[10px] max-sm:px-2.5 max-sm:py-0 max-sm:text-[13px]"
+                    >
+                      <span className="max-sm:hidden">Relay preview</span>
+                      <span className="sm:hidden">Preview</span>
+                    </button>
                     <button
                       type="button"
                       data-relay-list

@@ -431,6 +431,52 @@ export function fetchRelayPull(date: string): Promise<RelayPull> {
   });
 }
 
+// ── Relay preview（Annie 2026-12-04「动手」；后端 a2 e13d7736 GET /api/dispatch/relay-preview）──────────
+
+/**
+ * 一家酒店：这一轮在这里上车的客人（后端按最早接客时间排好酒店，酒店里按时间、再按名字）。
+ * 客人 = 这一轮 relay 车上的 + 这家酒店这一轮还没 relay 车停的（后端 relay_preview.py）。
+ */
+export interface RelayPreviewHotel {
+  location_id: number | null;
+  hotel: string;
+  hotel_short: string;
+  first_pickup: string;
+  pax: number;
+  /** 同 relay-pull 的客人行。 */
+  guests: RelayGuest[];
+}
+
+/** 一轮（relay / relay_2）：不写司机、不写车号，抬头灰色（color）。 */
+export interface RelayPreviewRound {
+  round: string;
+  name: string;
+  when: string;
+  color: string;
+  guest_count: number;
+  pax: number;
+  hotels: RelayPreviewHotel[];
+  /** 底部色条：团简称 + 字母、团色、人数（不写司机 / 车号）。 */
+  bus_bars: { text: string; color: string | null; pax: number }[];
+  /** 这一轮接客时间读不出 / 酒店配不上的客人：单独列，不进 hotels（没 relay 车停的酒店的客人在 hotels 里）。 */
+  need_a_look: (RelayGuest & { reason: string; round?: string | null })[];
+}
+
+export interface RelayPreview {
+  run_date: string;
+  checked_at?: string;
+  /** 永远两轮，顺序 relay、relay_2。 */
+  rounds: RelayPreviewRound[];
+}
+
+/** Relay preview（只读：Main manifest → relay-pull 的客人按酒店排好；不写库、不发东西）。 */
+export function fetchRelayPreview(date: string): Promise<RelayPreview> {
+  return apiFetch<RelayPreview>(`${API}/relay-preview`, {
+    cache: "no-store",
+    query: { date },
+  });
+}
+
 /**
  * Relay list 下载 Excel（置顶 92 Q8 A：一张单一个工作表，颜色 / 字号 / 纸张 / 方向照页面；后端 07 生成）。
  * 带 car（页面 &car=）只出那一台车那张。

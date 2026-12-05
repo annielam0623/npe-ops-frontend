@@ -9,10 +9,15 @@ export function relayListUrl(date: string, car: number | null): string {
   return `/dispatch/relay-list?date=${date}${car ? `&car=${car}` : ""}`;
 }
 
+/** Relay preview 的地址（Annie 2026-12-04「动手」）：每轮按酒店排的客人，不写司机 / 车号。 */
+export function relayPreviewUrl(date: string): string {
+  return `/dispatch/relay-preview?date=${date}`;
+}
+
 /**
- * 打开 Relay list（新标签）：有没存的改动先问要不要存（Relay list 显示的是已保存的排车）。
- * Assign 顶上统计条旁的 Relay List 键（置顶 70，Annie 2026-11-03「动手」）和 Send 页车头的 Print 共用。
- * 返回 open(car) 和要放进页面的确认框（没开时是 null）。
+ * 打开 Relay list / Relay preview（新标签）：有没存的改动先问要不要存（两页显示的都是已保存的排车）。
+ * Assign 顶上统计条旁的 Relay preview、Relay List 键（置顶 70，Annie 2026-11-03「动手」）和 Send 页车头的 Print 共用。
+ * 返回 open(car)、openPreview() 和要放进页面的确认框（没开时是 null）。
  */
 export function useRelayListOpener({
   date,
@@ -24,25 +29,29 @@ export function useRelayListOpener({
   /** 存这一天；存好返回 true。没有 = 只读，不问、直接打开已保存的。 */
   onSave?: () => Promise<boolean>;
 }) {
-  /** undefined = 没开；null = 整份；数字 = 只看这台车。 */
-  const [ask, setAsk] = useState<number | null | undefined>(undefined);
+  /** null = 没开；url = 存好后打开哪一页，what = 确认框里写的页名。 */
+  const [ask, setAsk] = useState<{ url: string; what: string } | null>(null);
 
-  function open(car: number | null) {
+  function go(url: string, what: string) {
     if (dirty && onSave) {
-      setAsk(car);
+      setAsk({ url, what });
       return;
     }
-    window.open(relayListUrl(date, car), "_blank", "noopener,noreferrer");
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  const open = (car: number | null) =>
+    go(relayListUrl(date, car), "Relay list");
+  const openPreview = () => go(relayPreviewUrl(date), "Relay preview");
+
   const dialog =
-    ask !== undefined && onSave ? (
+    ask && onSave ? (
       <ConfirmDialog
-        title="Save before opening the Relay list?"
+        title={`Save before opening the ${ask.what}?`}
         confirmLabel="Save and open"
         submit
         busyLabel="Saving…"
-        onClose={() => setAsk(undefined)}
+        onClose={() => setAsk(null)}
         onConfirm={async () => {
           // 先在点击里开好新标签（存完再开会被浏览器当成弹窗拦掉），存好了再把地址填进去。
           const tab = window.open("about:blank", "_blank");
@@ -55,21 +64,20 @@ export function useRelayListOpener({
                 "Could not save. Fix the problems shown on Assign, then try again.",
             };
           }
-          const url = relayListUrl(date, ask);
           if (tab) {
             tab.opener = null;
-            tab.location.href = url;
-          } else window.open(url, "_blank", "noopener,noreferrer");
-          setAsk(undefined);
+            tab.location.href = ask.url;
+          } else window.open(ask.url, "_blank", "noopener,noreferrer");
+          setAsk(null);
           return { status: "ok" };
         }}
       >
         <p>
-          The Relay list shows the saved schedule. You have changes on Assign
+          The {ask.what} shows the saved schedule. You have changes on Assign
           that are not saved yet.
         </p>
       </ConfirmDialog>
     ) : null;
 
-  return { open, dialog };
+  return { open, openPreview, dialog };
 }
