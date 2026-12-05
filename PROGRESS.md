@@ -6,6 +6,15 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-04 晚补充交接（前端主窗口-84 [3e677c]；14:30 后 b8 转 Annie「做完再收工」，Annie 后在 ae 窗口说「收工」）
+
+- **Relay preview**（新功能，b8 转 Annie 要求；Annie 在 ae 窗口原话「动手」）：Dispatch › Assign 统计条黄色 Relay List 左边加白底「Relay preview」键（手机写 Preview），新标签开 /dispatch/relay-preview?date=，每轮一张，用正式车单 relay-list.css，灰抬头「PREVIEW · 轮名 · 时段」，不写司机 / 车号，底部团色条带人数，Need a look 两轮合一块，折叠 How to use，只读。后端 a2 接口 GET /api/dispatch/relay-preview 已上后端 main **e13d7736**（代码 764f8a1b），契约 C:\Users\annzh\AppData\Local\Temp\claude\s\546686531913\scratchpad\relay_preview_contract.md。preview https://claude.ai/artifact/TxMM36Ja9bXDhVBHH9dCoU（已按后端代码改：没 relay 车停的客人进酒店表，Need a look 只剩时间读不出 / 酒店配不上）。
+  - 代码在 **task/relay-preview @ aa53fff1**（worktree C:\Code\npe-ops-frontend-relay-preview，已含 main 80840136），**没合 main**。tsc 0、eslint 0 错、build 过、新 rp 套 23/23；da 跑到 259 PASS / 0 FAIL 时停（Annie 说收工）。
+  - **下一步**：合最新 main，跑 `SUITE_TIMEOUT_S=1200 node run-all.js da nav rp rl`，全过再推 main。
+- **G411**：后端已上 main **d1607556**（合并 18f3191e，8f）。前端 **task/g411-sections @ 59d4bc04**（1a，已合 main）：tsc / eslint / build 过，g382ov 125、sch 89、g382-staff 14、g398-staff 14、g382-leave 77、hr 142、nav 42，契约逐条对过。**没推 main**：等 b8 确认部署好 + Annie 执行 v195（v195 前 Admin 组能看、存会红字报错、不写数据）。v195 后合最新 main、推。
+- 窗口：ae [c36ac3]（Relay preview，已停）、1a（G411，等 v195）。
+- **Trello / 概览网页**：Trello 进行中加「Relay preview」卡、改「Staff Schedule 分两组」卡（后端已上线、等 v195）；概览网页进行中同步加 Relay preview + 补上午漏的 NPE 标志卡（42 → 44），改 Staff Schedule 分两组那张。
+
 ## 2026-12-04 收工交接：前端主窗口 `npe-ops-frontend-84`（后改名 前端主窗口-84 [3e677c]；公司电脑，14:30 下班）
 
 ### 一、今天上 main 的，等 Annie 线上验收（看法见下面当天记录各条 📌）
