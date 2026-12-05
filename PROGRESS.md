@@ -18,6 +18,7 @@
   - Annie（原话，直接对 1a）「不要黄字说明」⇒ preview v4：发送类卡片去掉黄字「该做什么」那行（admin 和员工都去掉）；「ask an admin」只留在 How to use 第 3 句。
   - ❌ Annie（原话，直接对 1a）「不需要won't send」⇒ Won't send 不做：前端不加键 / 对话框，preview 作废；41 的「只给 admin」不用改（已转 41 / b8）；后端线上 POST /wont-send 和 can_wont_send 前端不用，删不删后端定。留下的：发送类提醒没有 Got it，订单发了或取消了才消失。preview 里没做的两样（voice_resend 改名「Phone AI · resend」/「Open order →」、Notice 面板 How to use）Annie 要了再各自 preview + 动手。
 - 窗口：1a、94、d9 待命，ae 做完。
+- **G405 订单页（下一个主窗口派）**：b8 转，后端上 main **d49f66bb**（合并 55968e4a），契约后端 docs/interfaces/g405-order-page-2026-12-04.md。新字段：订单页 items[]、guest.other_phone、product.pickup_address（含 TG）、booking_fields；Order List 每条带 other_phone。5c 请求：顶栏搜索按 other_phone 也算电话命中。已知问题 G421（other_phone 跟主电话只差 +1 时重复）等 Annie。Annie 12-05 在 5c 窗口批了 G405（后端）。前端订单页加显示 = 改样子 ⇒ 先 preview、Annie「动手」再写；搜索按 other_phone 命中是功能扩展，也一起放进 preview。12-04 夜已过 Annie 说的 22:30，没派。
 - **Trello / 概览网页**：Trello 把 Relay preview、Staff Schedule 分两组、发送类 Notice 去掉 Got it（写明 Won't send 不做）三张卡改成【12/04 新上线】挪进今日完成；概览网页同步：今日完成加这三张（11 → 14），进行中去掉对应三张（43 → 40）；后端已挪的 antelope@ 卡没动。
 
 ## 2026-12-04 晚补充交接（前端主窗口-84 [3e677c]；14:30 后 b8 转 Annie「做完再收工」，Annie 后在 ae 窗口说「收工」）
