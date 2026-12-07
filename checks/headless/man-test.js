@@ -473,6 +473,7 @@ async function run() {
   await evaluate("document.querySelector('[data-export-cancel]').click();");
   await waitFor("!document.querySelector('[data-export-dialog]')");
   check("Export 框：Cancel 关框、不下载、页面日期不变", await evaluate(`return window.__blob === null && document.querySelector('input[type=date]').value === '${today}';`));
+  check("How to use 写了 Export 起止日期那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Manifests')); return d.textContent.includes('Pick From and To to export up to one year in one file; each row then starts with its tour date. While it loads you can press Cancel.') && !d.textContent.includes('you see right now');"));
 
   // ── Tickets 标签：各存各的列；胶囊按 tour type；start_time 原样 ──
   await ctl({ prefs: { bus: null, tickets: null } });

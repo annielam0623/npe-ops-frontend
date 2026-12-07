@@ -3050,8 +3050,10 @@ function ManifestsHowToUse() {
           Booking questions and most Trip / Booking fields are empty for it.
         </>,
         <>
-          <b>↓ Export CSV</b> downloads the rows and columns you see right now
-          (this tab and pill only).
+          <b>↓ Export CSV</b> downloads the rows and columns you see (this tab
+          and pill only). Pick From and To to export up to one year in one file;
+          each row then starts with its tour date. While it loads you can press
+          Cancel.
         </>,
         <>
           <b>Show hidden rows</b> (next to Export CSV): shows the orders this
