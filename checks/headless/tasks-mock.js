@@ -507,6 +507,48 @@ http
       });
     }
 
+    // ── G411 Dashboard 分两组（dbsec 套）：ctl.sections 开着 = 后端上了组（契约 docs/interfaces/schedule-sections-2026-12-04.md）。
+    //   ctl.mySection = GET sections 的 my_section；ctl.adminEmpty = Admin 组没有在职的人；
+    //   ctl.adminWeek = "published"（默认）| "hidden"（员工看不到的草稿，visible:false）| "nextHidden"（只有下周起是 visible:false）。
+    //   Admin 组：Annie（21，周一到周五 Office）、ZZ Test Eva（22，每天 Half day）、ZZ Test Office（23，is_test，每天 Office，不该出现）。
+    if (ctl.sections) {
+      const sec = url.searchParams.get("section");
+      if (p === "/api/schedule/sections") return send(res, 200, { sections: [{ key: "reservation_team", label: "Reservation Team", sort_order: 1 }, { key: "admin_office", label: "Admin - Office staff", sort_order: 2 }], my_section: ctl.mySection ?? null });
+      if (sec === "admin_office" && p === "/api/settings/schedule") return send(res, 200, { work_window: { start_time: "09:00", end_time: "17:30" }, section: "admin_office", shift_types: [{ key: "s2_office", label: "Office", sort_order: 1, is_active: true, color: "teal" }, { key: "s2_half", label: "Half day", sort_order: 2, is_active: true, color: "amber" }] });
+      if (sec === "admin_office" && p === "/api/schedule/employees") return send(res, 200, { employees: ctl.adminEmpty ? [] : [{ id: 22, name: "ZZ Test Eva", email: "", is_active: true, section: "admin_office" }, { id: 21, name: "Annie", email: "", is_active: true, section: "admin_office" }, { id: 23, name: "ZZ Test Office", email: "", is_active: true, is_test: true, section: "admin_office" }] });
+      const wa = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})$/.exec(p);
+      if (wa && sec === "all") {
+        const days = [0, 1, 2, 3, 4, 5, 6].map((i) => new Date(Date.parse(wa[1]) + i * 86400000).toISOString().slice(0, 10));
+        let id = 900;
+        const res1 = days.flatMap((date, i) => [
+          { id: id++, date, shift_type: "open", start_time: "02:00", end_time: "10:00", employee_id: i % 2 ? 4 : 1, section: "reservation_team" },
+          { id: id++, date, shift_type: "mid", start_time: "09:30", end_time: "17:30", employee_id: 2, section: "reservation_team" },
+          { id: id++, date, shift_type: "close", start_time: "13:30", end_time: "21:30", employee_id: i % 3 ? 3 : 5, section: "reservation_team" },
+        ]);
+        const adm = ctl.adminEmpty ? [] : days.flatMap((date, i) => [
+          ...(i >= 1 && i <= 5 ? [{ id: id++, date, shift_type: "s2_office", start_time: "09:00", end_time: "17:30", employee_id: 21, section: "admin_office" }] : []),
+          { id: id++, date, shift_type: "s2_half", start_time: "09:00", end_time: "13:00", employee_id: 22, section: "admin_office" },
+          { id: id++, date, shift_type: "s2_office", start_time: "09:00", end_time: "17:30", employee_id: 23, section: "admin_office" },
+        ]);
+        const thisWeek = Date.parse(wa[1]) <= Date.now();
+        const admHidden = ctl.adminWeek === "hidden" || (ctl.adminWeek === "nextHidden" && !thisWeek);
+        const base = { week_start: wa[1], status: "published", published_at: "2026-10-16T18:00:00+00:00", published_by: 1, copied_from: null, gaps: [], time_off: [] };
+        const resSlots = res1.map(({ section, ...s }) => s);
+        return send(res, 200, {
+          section: "all",
+          week_start: wa[1],
+          sections: [
+            { ...base, section: "reservation_team", visible: true, slots: resSlots },
+            admHidden ? { section: "admin_office", visible: false } : { ...base, section: "admin_office", visible: true, slots: adm.map(({ section, ...s }) => s) },
+          ],
+          slots: [...res1, ...(admHidden ? [] : adm)],
+          time_off: [],
+          gaps: [],
+          violations: [],
+        });
+      }
+    }
+
     // 排班块（Dashboard 最底部，整周）：本周（按请求的周）给一份已发布的排班；下下周以后没发布。
     if (p === "/api/settings/schedule") return send(res, 200, { work_window: { start_time: "02:00", end_time: "21:30" }, shift_types: [{ key: "open", label: "Open", sort_order: 1, is_active: true }, { key: "mid", label: "Mid", sort_order: 2, is_active: true }, { key: "close", label: "Close", sort_order: 3, is_active: true }] });
     if (p === "/api/schedule/employees") return send(res, 200, { employees: [["Veronica", 1], ["Lizzie", 2], ["Nadia", 3], ["Jing", 4], ["Anita", 5]].map(([name, id]) => ({ id, name, email: name.toLowerCase() + "@nationalparkexpress.com", is_active: true })).concat(ctl.testPerson ? [{ id: 7, name: "ZZ Test Person", email: "zztest@example.test", is_active: true, is_test: true }] : []) });

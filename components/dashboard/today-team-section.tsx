@@ -10,21 +10,24 @@ import {
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchCurrentUser } from "@/lib/auth-api";
 import { laToday, weekStartYmd } from "@/lib/la-date";
-import {
-  dashboardScheduleEmployees,
-  dashboardScheduleSettings,
-  dashboardScheduleWeek,
-} from "@/lib/schedule-api";
 import { formatClock } from "@/lib/schedule-time";
 import {
   fetchTeamPeople,
   personName,
   type TeamPerson,
 } from "@/lib/team-messages-api";
-import { sortByName } from "@/lib/schedule-timeline";
 import { cn } from "@/lib/utils";
-import type { ScheduleEmployee, ScheduleSettings, ScheduleWeek } from "@/types";
+import type { ScheduleEmployee, ScheduleWeek } from "@/types";
 
+import {
+  loadGroupWeeks,
+  loadScheduleGroups,
+  notPublishedLine,
+  type GroupWeeks,
+  type ScheduleGroup,
+  type ScheduleGroups,
+} from "./schedule-groups";
+import { GroupHeading } from "./schedule-section";
 import { TeamMessageDialog } from "./team-message-dialog";
 import { setVisibleInterval } from "@/lib/visible-poll";
 
@@ -34,13 +37,13 @@ const PEOPLE_POLL_MS = 60_000;
 type State =
   | { kind: "loading" }
   | { kind: "hidden" }
-  | { kind: "not_published" }
   | { kind: "error"; message: string }
   | {
       kind: "ready";
-      settings: ScheduleSettings;
-      employees: ScheduleEmployee[];
-      week: ScheduleWeek;
+      /** G411：按组（自己那组在前）；名单已滤掉不在职 / is_test、按名字排。 */
+      groups: ScheduleGroups;
+      /** 每组这一周（只含这组的班）；没发布 = null。 */
+      weeks: GroupWeeks;
       meName: string | null;
     };
 
@@ -100,27 +103,23 @@ export function TodayTeamSection({
     setState({ kind: "loading" });
     (async () => {
       try {
-        const [me, settings, employees, week] = await Promise.all([
+        // G411：按组读（schedule-groups.ts，和整周 Schedule 共用一份）。草稿当「还没发布」，按组判断。
+        // 旧后端（不分组）读周 403 时照以前整块不画（forbidden: "throw"）。
+        const [me, groups] = await Promise.all([
           fetchCurrentUser(signal),
-          dashboardScheduleSettings(signal),
-          dashboardScheduleEmployees(signal),
-          dashboardScheduleWeek(weekStartYmd(today), signal),
+          loadScheduleGroups(signal),
         ]);
+        const weeks = await loadGroupWeeks(
+          groups,
+          weekStartYmd(today),
+          signal,
+          "throw",
+        );
         if (signal.aborted) return;
-        // 主管读没人排过的周后端会顺手建草稿：Dashboard 只给看已发布的。
-        if (week.status !== "published") {
-          setState({ kind: "not_published" });
-          return;
-        }
         setState({
           kind: "ready",
-          settings,
-          // 测试用的人（is_test，Annie 2026-10-30「不要把这两个人显示在dashbroad里」）：后端没滤也不出。
-          // 按名字排：接口按排班表的 sort_order 排，Dashboard 照旧按名字（Annie 11-02 拖行题 ⑦B）。
-          employees: sortByName(
-            employees.filter((e) => e.is_active && !e.is_test),
-          ),
-          week,
+          groups,
+          weeks,
           meName: me.display_name?.trim().toLowerCase() ?? null,
         });
       } catch (error) {
@@ -167,10 +166,6 @@ export function TodayTeamSection({
       </div>
       {state.kind === "loading" ? (
         <p className="text-[12.5px] text-white/60">Loading…</p>
-      ) : state.kind === "not_published" ? (
-        <p className="text-[13px] text-white/70">
-          Today&apos;s schedule hasn&apos;t been published yet.
-        </p>
       ) : state.kind === "error" ? (
         <p className="text-[12.5px] text-[#fca5a5]">
           Could not load today&apos;s team: {state.message}{" "}
@@ -183,17 +178,43 @@ export function TodayTeamSection({
           </button>
         </p>
       ) : (
-        <TeamRows
-          state={state}
-          today={today}
-          accounts={messagingOn ? people : null}
-          onPick={setWriteTo}
-        />
+        // G411 已定 1：按组分两段（自己那组在前）；只有一组时不出组名，同以前。
+        state.groups.groups.map((g, i) => {
+          const week = state.weeks.get(g.key) ?? null;
+          return (
+            <div key={g.key ?? "default"} data-team-group={g.key ?? undefined}>
+              {state.groups.showHeadings ? (
+                <GroupHeading group={g} first={i === 0} />
+              ) : null}
+              {week ? (
+                <TeamRows
+                  group={g}
+                  week={week}
+                  meName={state.meName}
+                  today={today}
+                  accounts={messagingOn ? people : null}
+                  onPick={setWriteTo}
+                />
+              ) : (
+                <p data-not-published className="text-[13px] text-white/70">
+                  {notPublishedLine(g, state.groups.showHeadings, "today")}
+                </p>
+              )}
+            </div>
+          );
+        })
       )}
       {messagingOn && people ? (
         <OnlineNow
           people={people}
-          scheduled={state.kind === "ready" ? state.employees : []}
+          scheduled={
+            state.kind === "ready"
+              ? // 上面列了行的人不重复（没发布的组没列行，照以前算进 Online now）。
+                state.groups.groups.flatMap((g) =>
+                  state.weeks.get(g.key) ? g.employees : [],
+                )
+              : []
+          }
           staffSwitch={messaging?.staffSwitch}
           hiddenFromStaff={messaging?.hiddenFromStaff}
           onPick={setWriteTo}
@@ -287,27 +308,33 @@ function OnlineNow({
 }
 
 function TeamRows({
-  state,
+  group,
+  week,
+  meName,
   today,
   accounts,
   onPick,
 }: {
-  state: Extract<State, { kind: "ready" }>;
+  /** 这一组（名单、班次类型都是这组自己的）。 */
+  group: ScheduleGroup;
+  /** 这组这一周（已发布）。 */
+  week: ScheduleWeek;
+  meName: string | null;
   today: string;
   /** 在线名单（消息功能关着 / 读不到时 null：名字不能点）。 */
   accounts: TeamPerson[] | null;
   onPick: (p: TeamPerson) => void;
 }) {
   const label = (key: string) =>
-    state.settings.shift_types.find((t) => t.key === key)?.label ?? key;
-  const slots = state.week.slots.filter((s) => s.date === today);
+    group.settings.shift_types.find((t) => t.key === key)?.label ?? key;
+  const slots = week.slots.filter((s) => s.date === today);
   // 今天上班的人在前（按上班时间），没排班的人在后；自己那一行淡蓝底（同排班块）。
   const firstStart = (id: number) =>
     slots
       .filter((s) => s.employee_id === id)
       .map((s) => s.start_time ?? "99:99")
       .sort()[0] ?? null;
-  const people = [...state.employees].sort((a, b) => {
+  const people = [...group.employees].sort((a, b) => {
     const sa = firstStart(a.id);
     const sb = firstStart(b.id);
     if (sa && sb) return sa.localeCompare(sb);
@@ -317,10 +344,10 @@ function TeamRows({
   return (
     <ul className="flex flex-col">
       {people.map((e) => {
-        const mine = e.name.trim().toLowerCase() === state.meName;
+        const mine = e.name.trim().toLowerCase() === meName;
         const account = mine ? undefined : matchPerson(e.name, accounts);
         const mySlots = slots.filter((s) => s.employee_id === e.id);
-        const off = (state.week.time_off ?? []).find(
+        const off = (week.time_off ?? []).find(
           (t) => t.employee_id === e.id && t.date === today,
         );
         return (

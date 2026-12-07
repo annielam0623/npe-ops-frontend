@@ -14,37 +14,30 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchCurrentUser } from "@/lib/auth-api";
 import { laToday, shiftYmd, weekStartYmd } from "@/lib/la-date";
 import { usePageVisibility } from "@/lib/page-visibility";
-import {
-  dashboardScheduleEmployees,
-  dashboardScheduleSettings,
-  dashboardScheduleWeek,
-} from "@/lib/schedule-api";
 import { formatClock } from "@/lib/schedule-time";
-import { sortByName } from "@/lib/schedule-timeline";
+import { withSection } from "@/lib/schedule-sections-api";
 import { cn } from "@/lib/utils";
-import type {
-  ScheduleEmployee,
-  ScheduleSettings,
-  ScheduleSlot,
-  ScheduleWeek,
-} from "@/types";
+import type { ScheduleEmployee, ScheduleSlot, ScheduleWeek } from "@/types";
 
+import {
+  loadGroupWeeks,
+  loadScheduleGroups,
+  notPublishedLine,
+  type GroupWeeks,
+  type ScheduleGroup,
+  type ScheduleGroups,
+} from "./schedule-groups";
 import type { BlockGate } from "./widget-gates";
 
 /** 名字一列 104px、每天一列 122px、格子高约 56px（Annie 2026-10-18 看预览定）。 */
 const COLS = "grid-cols-[104px_repeat(7,122px)]";
 
-type Shared = {
-  settings: ScheduleSettings;
-  employees: ScheduleEmployee[];
-  meName: string | null;
-};
+type Shared = ScheduleGroups & { meName: string | null };
 
 type WeekState =
   | { kind: "loading" }
-  | { kind: "not_published" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; week: ScheduleWeek };
+  | { kind: "ready"; weeks: GroupWeeks };
 
 function rangeLabel(weekStart: string): string {
   const fmt = (ymd: string) =>
@@ -86,19 +79,14 @@ export function ScheduleSection({
     const { signal } = controller;
     (async () => {
       try {
-        const [me, settings, employees] = await Promise.all([
+        // G411：按组读（schedule-groups.ts）；名单已滤掉不在职 / is_test、按名字排。
+        const [me, groups] = await Promise.all([
           fetchCurrentUser(signal),
-          dashboardScheduleSettings(signal),
-          dashboardScheduleEmployees(signal),
+          loadScheduleGroups(signal),
         ]);
         if (signal.aborted) return;
         setShared({
-          settings,
-          // 测试用的人（is_test，Annie 2026-10-30「不要把这两个人显示在dashbroad里」）：后端没滤也不出。
-          // 按名字排：接口按排班表的 sort_order 排，Dashboard 照旧按名字（Annie 11-02 拖行题 ⑦B）。
-          employees: sortByName(
-            employees.filter((e) => e.is_active && !e.is_test),
-          ),
+          ...groups,
           meName: me.display_name?.trim().toLowerCase() ?? null,
         });
       } catch (error) {
@@ -112,21 +100,16 @@ export function ScheduleSection({
   }, [onUnauthorized, reloadKey]);
 
   const loadWeek = useCallback(
-    async (signal: AbortSignal) => {
+    async (groups: ScheduleGroups, signal: AbortSignal) => {
       setWeek({ kind: "loading" });
       try {
-        const data = await dashboardScheduleWeek(weekStart, signal);
+        // 草稿 / 员工看不到的周当「还没发布」（loadGroupWeeks 里按组判断）。
+        const weeks = await loadGroupWeeks(groups, weekStart, signal);
         if (signal.aborted) return;
-        // 主管读一个没人排过的周后端会顺手建草稿：Dashboard 只给看已发布的，草稿一律当「还没发布」。
-        setWeek(
-          data.status === "published"
-            ? { kind: "ready", week: data }
-            : { kind: "not_published" },
-        );
+        setWeek({ kind: "ready", weeks });
       } catch (error) {
         if (signal.aborted) return;
         if (isStatus(error, 401)) onUnauthorized();
-        else if (isStatus(error, 403)) setWeek({ kind: "not_published" });
         else setWeek({ kind: "error", message: describeError(error) });
       }
     },
@@ -136,7 +119,7 @@ export function ScheduleSection({
   useEffect(() => {
     if (!shared) return;
     const controller = new AbortController();
-    void loadWeek(controller.signal);
+    void loadWeek(shared, controller.signal);
     return () => controller.abort();
   }, [shared, loadWeek, reloadKey]);
 
@@ -182,12 +165,14 @@ export function ScheduleSection({
               My schedule →
             </PageLink>
           ) : null}
-          <a
-            href={`/schedule?week=${weekStart}`}
-            className="ml-1.5 text-[12.5px] font-semibold text-[#38bdf8] hover:text-[#7dd3fc]"
-          >
-            Open schedule →
-          </a>
+          {/* 分组时每组标题行各一个 Open schedule →（带 section，已定 5）；不分组时照旧放这里。 */}
+          {shared && !shared.showHeadings ? (
+            <OpenScheduleLink
+              weekStart={weekStart}
+              section={shared.groups[0]?.key ?? undefined}
+              className="ml-1.5"
+            />
+          ) : null}
         </div>
       </div>
       {week.kind === "loading" || !shared ? (
@@ -199,20 +184,105 @@ export function ScheduleSection({
         ) : (
           <p className="text-[12.5px] text-white/60">Loading…</p>
         )
-      ) : week.kind === "not_published" ? (
-        <p className="text-[13px] text-white/70">
-          {isThisWeek ? "This" : "Next"} week&apos;s schedule hasn&apos;t been
-          published yet.
-        </p>
       ) : week.kind === "error" ? (
         <ErrorLine
           message={week.message}
           onRetry={() => setReloadKey((k) => k + 1)}
         />
       ) : (
-        <ScheduleTable weekStart={weekStart} week={week.week} shared={shared} />
+        // G411 Q1 A：上下两张表，自己那组在上（schedule-groups.ts 排好）。
+        shared.groups.map((g, i) => {
+          const data = week.weeks.get(g.key) ?? null;
+          return (
+            <div
+              key={g.key ?? "default"}
+              data-schedule-group={g.key ?? undefined}
+            >
+              {shared.showHeadings ? (
+                <GroupHeading group={g} first={i === 0}>
+                  <OpenScheduleLink
+                    weekStart={weekStart}
+                    section={g.key ?? undefined}
+                    className="ml-auto"
+                  />
+                </GroupHeading>
+              ) : null}
+              {data ? (
+                <ScheduleTable
+                  weekStart={weekStart}
+                  week={data}
+                  group={g}
+                  meName={shared.meName}
+                />
+              ) : (
+                <p data-not-published className="text-[13px] text-white/70">
+                  {notPublishedLine(
+                    g,
+                    shared.showHeadings,
+                    isThisWeek ? "this week" : "next week",
+                  )}
+                </p>
+              )}
+            </div>
+          );
+        })
       )}
     </section>
+  );
+}
+
+function OpenScheduleLink({
+  weekStart,
+  section,
+  className,
+}: {
+  weekStart: string;
+  section?: string;
+  className?: string;
+}) {
+  return (
+    <a
+      href={withSection(`/schedule?week=${weekStart}`, section)}
+      className={cn(
+        "text-[12.5px] font-semibold text-[#38bdf8] hover:text-[#7dd3fc]",
+        className,
+      )}
+    >
+      Open schedule →
+    </a>
+  );
+}
+
+/**
+ * 组名一行（G411 Dashboard 已定 1 / 2）：组的显示名字；自己那组旁写「Your team」。
+ * 第一组上面不画分隔线。Today's team 也用这个。
+ */
+export function GroupHeading({
+  group,
+  first,
+  children,
+}: {
+  group: ScheduleGroup;
+  /** 第一组：上面不画分隔线。 */
+  first: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      data-group-heading={group.key ?? undefined}
+      className={cn(
+        "mb-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1",
+        first ? "mt-1" : "mt-3.5 border-t border-white/[.12] pt-2.5",
+      )}
+    >
+      <span className="text-[13px] font-bold text-white/90">{group.label}</span>
+      {group.mine ? (
+        <span data-your-team className="text-[11px] font-semibold text-sky-300">
+          Your team
+        </span>
+      ) : null}
+      {children}
+    </div>
   );
 }
 
@@ -266,26 +336,27 @@ function ErrorLine({
 function ScheduleTable({
   weekStart,
   week,
-  shared,
+  group,
+  meName,
 }: {
   weekStart: string;
   week: ScheduleWeek;
-  shared: Shared;
+  group: ScheduleGroup;
+  meName: string | null;
 }) {
   const dates = DAY_LABELS.map((_, i) => shiftYmd(weekStart, i));
   const today = laToday();
+  // 班次名字按这一组自己的班次类型（Admin 组 key 带 s2_，只显示 label，已定 6）。
   const label = (key: string) =>
-    shared.settings.shift_types.find((t) => t.key === key)?.label ?? key;
+    group.settings.shift_types.find((t) => t.key === key)?.label ?? key;
 
   // 自己对应的那一行固定在最上面（按名字对名单，同排班页）。
-  const me = shared.meName
-    ? shared.employees.find(
-        (e) => e.name.trim().toLowerCase() === shared.meName,
-      )
+  const me = meName
+    ? group.employees.find((e) => e.name.trim().toLowerCase() === meName)
     : undefined;
   const employees = me
-    ? [me, ...shared.employees.filter((e) => e.id !== me.id)]
-    : shared.employees;
+    ? [me, ...group.employees.filter((e) => e.id !== me.id)]
+    : group.employees;
   const unassigned = week.slots.filter((s) => s.employee_id == null);
 
   function cellSlots(employeeId: number | null, date: string): ScheduleSlot[] {

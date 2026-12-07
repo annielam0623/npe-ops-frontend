@@ -1,6 +1,11 @@
 import { apiFetch } from "@/lib/api-client";
 import { shareRequest } from "@/lib/shared-request";
-import { sectionQuery } from "@/lib/schedule-sections-api";
+import {
+  ALL_SECTIONS,
+  fetchScheduleSections,
+  sectionQuery,
+  type ScheduleSectionsInfo,
+} from "@/lib/schedule-sections-api";
 import { rememberShiftTypeColors } from "@/lib/schedule-shift-colors";
 import { ApiError } from "@/types";
 import type {
@@ -12,6 +17,8 @@ import type {
   ScheduleSendChangesResult,
   ScheduleSettings,
   ScheduleShiftType,
+  ScheduleSlot,
+  ScheduleTimeOff,
   ScheduleWeek,
   ScheduleWeekChangesError,
   ScheduleWeekChangesResult,
@@ -294,12 +301,14 @@ export function sendScheduleChanges(
  */
 const DASHBOARD_SHARE_MS = 15_000;
 
+/** G411：带 section 时读那一组（每组一份缓存）；不带 = 后端默认 Reservation Team（旧后端 / 读不到组时）。 */
 export function dashboardScheduleSettings(
   signal?: AbortSignal,
+  section?: string,
 ): Promise<ScheduleSettings> {
   return shareRequest(
-    "dashboard:schedule-settings",
-    () => fetchScheduleSettings(),
+    `dashboard:schedule-settings:${section ?? ""}`,
+    () => fetchScheduleSettings(undefined, section),
     DASHBOARD_SHARE_MS,
     signal,
   );
@@ -307,10 +316,55 @@ export function dashboardScheduleSettings(
 
 export function dashboardScheduleEmployees(
   signal?: AbortSignal,
+  section?: string,
 ): Promise<ScheduleEmployee[]> {
   return shareRequest(
-    "dashboard:schedule-employees",
-    () => fetchScheduleEmployees(),
+    `dashboard:schedule-employees:${section ?? ""}`,
+    () => fetchScheduleEmployees(undefined, false, section),
+    DASHBOARD_SHARE_MS,
+    signal,
+  );
+}
+
+/** 组列表 + 本人所在组（Dashboard 两块共用）；旧后端 ⇒ null。 */
+export function dashboardScheduleSections(
+  signal?: AbortSignal,
+): Promise<ScheduleSectionsInfo | null> {
+  return shareRequest(
+    "dashboard:schedule-sections",
+    () => fetchScheduleSections(),
+    DASHBOARD_SHARE_MS,
+    signal,
+  );
+}
+
+/** GET weeks/{ws}?section=all 的回包（契约 §4）：每组状态在 sections[]，slots / time_off 平铺、每项带 section。 */
+export interface ScheduleWeekAll {
+  section: "all";
+  week_start: string;
+  sections: (
+    | (ScheduleWeek & { section: string; visible: true })
+    | { section: string; visible: false }
+  )[];
+  slots: (ScheduleSlot & { section?: string })[];
+  time_off?: (ScheduleTimeOff & { section?: string })[];
+}
+
+/**
+ * G411 Dashboard 分两组（Annie 2026-12-07「Dashboard排班Q1选A，动手」）：一次读这一周所有组。
+ * 员工看不到的草稿周那组是 {section, visible: false}，不会整个 403。
+ */
+export function dashboardScheduleWeekAll(
+  weekStart: string,
+  signal?: AbortSignal,
+): Promise<ScheduleWeekAll> {
+  return shareRequest(
+    `dashboard:schedule-week-all:${weekStart}`,
+    () =>
+      apiFetch<ScheduleWeekAll>(`/api/schedule/weeks/${weekStart}`, {
+        cache: "no-store",
+        query: { section: ALL_SECTIONS },
+      }),
     DASHBOARD_SHARE_MS,
     signal,
   );
