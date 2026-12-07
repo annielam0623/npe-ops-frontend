@@ -903,6 +903,69 @@ export function buildHiddenCsv(
   return { headers, rows };
 }
 
+/**
+ * 日期段导出：每天照一天的 buildCsv / buildHiddenCsv 拼，再合成一张表。
+ * 选了不止一天时第一列 Tour date（MM/DD/YYYY）；有一天分节就整张表都有 Section 列（没分节的那天空着）。
+ */
+export function buildRangeCsv(
+  page: ManifestPage,
+  days: readonly {
+    date: string;
+    sections?: ManifestPage["sections"];
+    rows: ManifestPage["rows"];
+    hidden?: ManifestHidden;
+  }[],
+  fields: readonly string[],
+  opts: { hidden: boolean; withDate: boolean },
+): { headers: string[]; rows: (string | number)[][] } {
+  const mdy = (ymd: string) => {
+    const [y, m, d] = ymd.split("-");
+    return `${m}/${d}/${y}`;
+  };
+  const per = days.map((day) => {
+    const dayPage: ManifestPage = {
+      ...page,
+      date: day.date,
+      sections: day.sections ?? [],
+      rows: day.rows,
+      hidden: day.hidden,
+    };
+    if (opts.hidden) {
+      const empty: ManifestHidden = {
+        ...(day.hidden ?? page.hidden!),
+        rows: [],
+      };
+      return {
+        date: day.date,
+        csv: buildHiddenCsv(dayPage, day.hidden ?? empty, fields),
+        sectioned: false,
+      };
+    }
+    return {
+      date: day.date,
+      csv: buildCsv(dayPage, fields),
+      sectioned: (day.sections ?? []).length > 0,
+    };
+  });
+  const anySection = per.some((p) => p.sectioned);
+  const base = opts.hidden
+    ? buildHiddenCsv(page, { ...page.hidden!, rows: [] }, fields).headers
+    : buildCsv({ ...page, sections: [], rows: [] }, fields).headers;
+  const headers = [
+    ...(opts.withDate ? ["Tour date"] : []),
+    ...(anySection ? ["Section"] : []),
+    ...base,
+  ];
+  const rows = per.flatMap((p) =>
+    p.csv.rows.map((r) => [
+      ...(opts.withDate ? [mdy(p.date)] : []),
+      ...(anySection && !p.sectioned ? [""] : []),
+      ...r,
+    ]),
+  );
+  return { headers, rows };
+}
+
 /** 文件名里的胶囊名：只留字母数字，其余换成 -。 */
 export function csvFilename(data: ManifestPage): string {
   const pill = data.pills.find((p) => p.key === data.pill);

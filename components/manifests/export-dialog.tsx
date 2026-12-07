@@ -97,7 +97,7 @@ export function ManifestExportDialog({
     } catch (e) {
       if (ctl.signal.aborted) return;
       setError(
-        `Could not export: ${e instanceof Error ? e.message : String(e)} Nothing was downloaded.`,
+        `Could not export: ${e instanceof Error ? e.message : String(e)}${/[.!?]$/.test(e instanceof Error ? e.message : "") ? "" : "."} Nothing was downloaded.`,
       );
     } finally {
       if (!ctl.signal.aborted) setLoading(false);

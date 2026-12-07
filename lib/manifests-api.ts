@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 import type {
+  ManifestHidden,
   ManifestBroadcastCheck,
   ManifestBroadcastResult,
   ManifestCfmResult,
@@ -35,6 +36,53 @@ export function fetchManifestPage(
       tab: params.tab,
       pill: params.pill || undefined,
       fields: params.fields?.length ? params.fields.join(",") : undefined,
+      include_hidden: params.includeHidden ? "true" : undefined,
+    },
+  });
+}
+
+/** 日期段导出（后端契约 docs/interfaces/manifest-range-export-2026-12-07.md）：只有有行的日子，按日期排。 */
+export interface ManifestRangeExport {
+  from: string;
+  to: string;
+  tab: ManifestTabKey;
+  pill: string;
+  fields: string[];
+  catalog: ManifestPage["catalog"];
+  denied: string[];
+  unknown: string[];
+  days: {
+    date: string;
+    sections?: ManifestPage["sections"];
+    rows: ManifestPage["rows"];
+    hidden?: ManifestHidden;
+  }[];
+}
+
+/**
+ * Main manifest › Export CSV 选了一段日期（Annie 2026-12-07「做法2，动手」）：一次请求取整段，
+ * 同一个 tab + pill（pill 必填、不退回第一颗）+ 屏幕上的列；最长 366 天。
+ */
+export function fetchManifestRangeExport(
+  params: {
+    from: string;
+    to: string;
+    tab: ManifestTabKey;
+    pill: string;
+    fields: readonly string[];
+    includeHidden?: boolean;
+  },
+  signal?: AbortSignal,
+): Promise<ManifestRangeExport> {
+  return apiFetch<ManifestRangeExport>("/api/manifests/export", {
+    cache: "no-store",
+    signal,
+    query: {
+      from: params.from,
+      to: params.to,
+      tab: params.tab,
+      pill: params.pill,
+      fields: params.fields.length ? params.fields.join(",") : undefined,
       include_hidden: params.includeHidden ? "true" : undefined,
     },
   });

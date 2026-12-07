@@ -474,6 +474,66 @@ async function run() {
   await waitFor("!document.querySelector('[data-export-dialog]')");
   check("Export 框：Cancel 关框、不下载、页面日期不变", await evaluate(`return window.__blob === null && document.querySelector('input[type=date]').value === '${today}';`));
   check("How to use 写了 Export 起止日期那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Manifests')); return d.textContent.includes('Pick From and To to export up to one year in one file; each row then starts with its tour date. While it loads you can press Cancel.') && !d.textContent.includes('you see right now');"));
+  // ── 日期段导出（后端契约 manifest-range-export-2026-12-07）：一次请求、同一 tab + pill + 屏幕上的列；多天第一列 Tour date ──
+  {
+    const [yy, mm, dd] = today.split("-").map(Number);
+    const plus = (n) => new Date(Date.UTC(yy, mm - 1, dd + n)).toISOString().slice(0, 10);
+    const mdy = (ymd) => { const [a, b, c] = ymd.split("-"); return `${b}/${c}/${a}`; };
+    const d3 = plus(3);
+    const setD = (sel, v) => evaluate(`const el = document.querySelector('${sel}'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '${v}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+    const openExport = async () => {
+      await evaluate("window.__blob = null; window.__download = null; $btn('↓ Export CSV').click();");
+      await waitFor("document.querySelector('[data-export-dialog]')");
+    };
+    await ctl({ unsentFuture: true });
+    let from0 = (await mockLog()).length;
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const rcsv = (await evaluate("return await window.__blob.text();")).replace(/^\uFEFF/, "").split("\r\n");
+    const reqs = await since(from0, (e) => e.path === "/api/manifests/export");
+    const rq = reqs[0] ? q(reqs[0]) : new URLSearchParams();
+    check("日期段导出：一次请求 /api/manifests/export，带 from / to / tab / pill / fields", reqs.length === 1 && rq.get("from") === today && rq.get("to") === d3 && rq.get("tab") === "bus" && !!rq.get("pill") && rq.get("fields") === "order_number,phone,order_total" && !rq.get("include_hidden"), JSON.stringify(reqs.map((e) => e.query)));
+    const days = [today, plus(1), plus(2), plus(3)].map(mdy);
+    check("日期段导出：第一列 Tour date，后面同一天的列；四天都有行、按日期排", rcsv[0] === "Tour date,Order #,Phone,Order total,Legacy data" && days.every((d) => rcsv.some((l) => l.startsWith(d + ","))) && rcsv.slice(1).map((l) => l.slice(0, 10)).join() === rcsv.slice(1).map((l) => l.slice(0, 10)).sort((a, b) => a.slice(6) + a.slice(0, 5) < b.slice(6) + b.slice(0, 5) ? -1 : 1).join() && rcsv.some((l) => l === days[1] + ",CHD1001,'+15550000001,249.5,"), JSON.stringify(rcsv.slice(0, 4)));
+    check("日期段导出：文件名 manifest_<from>_to_<to>_<tab>_<pill>.csv，框关上", (await evaluate("return window.__download;")) === `manifest_${today}_to_${d3}_bus_antelope-bus-tour.csv` && (await evaluate("return !document.querySelector('[data-export-dialog]');")), await evaluate("return window.__download;"));
+    // 别的单天：走接口，没有 Tour date 列，文件名同一天的样子。
+    await openExport();
+    await setD("[data-export-from]", plus(1));
+    await setD("[data-export-to]", plus(1));
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const scsv = (await evaluate("return await window.__blob.text();")).replace(/^\uFEFF/, "").split("\r\n");
+    check("别的单天：没有 Tour date 列，文件名 manifest_<那天>_bus_…", scsv[0] === "Order #,Phone,Order total,Legacy data" && (await evaluate("return window.__download;")) === `manifest_${plus(1)}_bus_antelope-bus-tour.csv`, scsv[0]);
+    // 没有行：红字，不下载。
+    await openExport();
+    await setD("[data-export-from]", "2020-01-01");
+    await setD("[data-export-to]", "2020-01-05");
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("日期段导出：一天都没有行 ⇒ No rows on these dates.，不下载、框留着", await evaluate("return document.querySelector('[data-export-error]').textContent === 'No rows on these dates.' && window.__blob === null && !!document.querySelector('[data-export-dialog]');"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    // 后端 400：红字带后端原句。
+    await ctl({ exportFail: "The range can be at most 366 days." });
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("日期段导出：后端 400 ⇒ 红字写后端原句 + Nothing was downloaded.", await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: The range can be at most 366 days. Nothing was downloaded.' && window.__blob === null;"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    // 等待时 Loading… + Cancel：按了停掉请求，什么都不下载。
+    await ctl({ exportFail: null, exportDelay: 2500 });
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-loading]')");
+    check("日期段导出：等待时 Loading… 一句 + 日期 / Download 灰掉", await evaluate("return document.querySelector('[data-export-loading]').textContent.includes('Loading… This can take a moment for a long range.') && document.querySelector('[data-export-download]').disabled && document.querySelector('[data-export-from]').disabled;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    await sleep(3000);
+    check("日期段导出：Cancel ⇒ 框关上，请求停掉，不下载", await evaluate("return !document.querySelector('[data-export-dialog]') && window.__blob === null;"));
+    await ctl({ exportDelay: 0, unsentFuture: false });
+  }
 
   // ── Tickets 标签：各存各的列；胶囊按 tour type；start_time 原样 ──
   await ctl({ prefs: { bus: null, tickets: null } });

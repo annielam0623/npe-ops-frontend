@@ -27,6 +27,7 @@ import {
   type ManifestSearchEntry,
   saveManifestCfm,
   type UnsentOrders,
+  fetchManifestRangeExport,
 } from "@/lib/manifests-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
@@ -58,6 +59,7 @@ import { ManifestExportDialog } from "./export-dialog";
 import {
   buildCsv,
   buildHiddenCsv,
+  buildRangeCsv,
   csvFilename,
   formatValue,
   isLegacy,
@@ -1776,9 +1778,42 @@ export function ManifestsView() {
               const csv = buildCsv(shown, fields);
               downloadCsv(csvFilename(shown), csv.headers, csv.rows);
             }}
-            onDownloadRange={async () => {
-              // TODO(5b)：后端日期段导出接口（4d）的契约到了再接。
-              throw new Error("Exporting more than one day is not ready yet.");
+            onDownloadRange={async (from, to, signal) => {
+              // 别的日期 / 一段日期：后端日期段导出接口（契约 manifest-range-export-2026-12-07），同一个 tab + pill + 屏幕上的列。
+              const asHidden = seeingHidden && !!hidden;
+              const cols = fields.filter((k) => !k.startsWith("_"));
+              let res;
+              try {
+                res = await fetchManifestRangeExport(
+                  {
+                    from,
+                    to,
+                    tab,
+                    pill: shown.pill ?? "",
+                    fields: cols,
+                    includeHidden: asHidden,
+                  },
+                  signal,
+                );
+              } catch (e) {
+                if (isStatus(e, 401)) redirectToLogin();
+                throw new Error(describeError(e));
+              }
+              const days = asHidden
+                ? res.days.filter((d) => d.hidden?.rows.length)
+                : res.days.filter((d) => d.rows.length);
+              if (!days.length) return false;
+              const page = { ...shown, catalog: res.catalog };
+              const csv = buildRangeCsv(page, days, asHidden ? cols : fields, {
+                hidden: asHidden,
+                withDate: from !== to,
+              });
+              const span = from === to ? from : `${from}_to_${to}`;
+              const name = asHidden
+                ? `manifest_${span}_hidden-rows.csv`
+                : csvFilename({ ...shown, date: span });
+              downloadCsv(name, csv.headers, csv.rows);
+              return true;
             }}
             onClose={() => setExporting(false)}
           />

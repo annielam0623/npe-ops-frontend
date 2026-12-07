@@ -671,6 +671,30 @@ http
       const count = new Set(orders.map((o) => `${o.order_number}|${o.tour_date}`)).size;
       return send(res, 200, { dates: ctl.unsentFuture ? unsentDays() : [today], count, orders, pills });
     }
+    // 日期段导出（契约 manifest-range-export-2026-12-07）：逐天照 /api/manifests 拼，只回有行的日子。
+    // ctl.exportFail = 400 detail；ctl.exportDelay = 毫秒（测 Cancel）。
+    if (p === "/api/manifests/export") {
+      const q = url.searchParams;
+      const from = q.get("from") || "", to = q.get("to") || "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return send(res, 400, { detail: "from and to must be dates (YYYY-MM-DD)." });
+      if (from > to) return send(res, 400, { detail: "The start date must be on or before the end date." });
+      if (!q.get("pill")) return send(res, 400, { detail: "Pick a group or tour type (pill) to export." });
+      if (ctl.exportFail) return send(res, 400, { detail: ctl.exportFail });
+      if (ctl.exportDelay) await new Promise((r) => setTimeout(r, ctl.exportDelay));
+      const days = []; let first = null;
+      for (let d = new Date(from + "T00:00:00Z"); d <= new Date(to + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+        const ymd = d.toISOString().slice(0, 10);
+        const u = new URL(url.href); u.searchParams.set("date", ymd);
+        const [status, body] = page(u);
+        if (status !== 200) return send(res, status, body);
+        first = first || body;
+        if (body.pill !== q.get("pill")) continue;
+        const hid = q.get("include_hidden") === "true" && body.hidden?.rows?.length;
+        if (!body.rows.length && !hid) continue;
+        days.push({ date: ymd, sections: body.sections ?? [], rows: body.rows, ...(q.get("include_hidden") === "true" ? { hidden: body.hidden } : {}) });
+      }
+      return send(res, 200, { from, to, tab: q.get("tab"), pill: q.get("pill"), fields: first?.fields ?? [], catalog: first?.catalog ?? [], denied: first?.denied ?? [], unknown: first?.unknown ?? [], days });
+    }
     if (p === "/api/manifests") {
       if (ctl.fail) return send(res, 500, { detail: "Internal Server Error" });
       const [status, body] = page(url);
