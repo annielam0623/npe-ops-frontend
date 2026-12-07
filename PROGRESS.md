@@ -10,6 +10,7 @@
 - 开工：origin/main 3c6d1e1a（12-05 84 的记录），主目录干净，今天分支 task/progress-1207-73。资源：空闲内存 46.9 / 61.8 GB，node 0、chrome 26。在线：后端主窗口 npe-confirmation-service-2b [13e101]；前端只有本窗口。
 - 后端 origin/main d49f66bb（12-05 15:05，G405 订单页收包；另有 dateless-order-alert、staff-inbound-email、G421 登记）。
 - 7 天清单（11-30 至 12-06，Annie 提过、没做完）已列给 Annie，也已回给后端 2b：① G405 订单页（preview https://claude.ai/artifact/XLENAcptjFdw7U1KPNc1ER ，d9 12-05 出，0 题，等「动手」）② NPE 标志点回 Dashboard（她选 A，后端模板的活，等「动手」，Downloads 表 12-04 第 1 题）③ G412 负数显示 / 删除线（等她定 / 发截图）④ G395（等后端放行）⑤ Downloads 表 12-04 剩 2 题。等她选今天做哪几件。
+- ✅ Annie（原话）「1-4全部，G405动手」⇒ ①–④ 今天必做（过 21:30 也做完）。G405 订单页照 preview 动手：要开 1 个新前端窗口（worktree C:\Code\ops-wt-<code>-g405，从 main 拉 task/g405-order-page），检查过直接推。② NPE 标志是后端模板的活，「1-4全部」是否算后端动手已问 Annie 一句；③ G412 要她发截图 / 定负数显示；④ G395 等后端放行。已转 2b。
 - 等 Annie 线上看（已上 main）：Relay preview 6c671048、G411 d7b845d5、发送类 Notice 去 Got it 1153e837 / cee98fe2、Morning Relay f9e96cea、排班补齐 a002323c、HR 标签 ace4cd21、G405 三列 3d5cd6b2、G409 416e97a4 / b8d3b91c、G408 3e3a3332 / 87d2f4e2、G400 e503dad2。
 
 ## 2026-12-04 夜（家里续做）：前端主窗口-84 [b5b686]
