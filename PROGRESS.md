@@ -13,6 +13,8 @@
 - ✅ Annie（原话）「1-4全部，G405动手」⇒ ①–④ 今天必做（过 21:30 也做完）。G405 订单页照 preview 动手：要开 1 个新前端窗口（worktree C:\Code\ops-wt-<code>-g405，从 main 拉 task/g405-order-page），检查过直接推。② NPE 标志是后端模板的活，「1-4全部」是否算后端动手已问 Annie 一句；③ G412 要她发截图 / 定负数显示；④ G395 等后端放行。已转 2b。
 - 后端 2b 分工：NPE 标志 → ed，G412 → 4d，G395 → c6。ed 问三件，73 查代码回：① 用 OPS_BASE_URL + "/dashboard" 绝对网址（app-frame.tsx:672-678）；② ops 里都是新标签页打开、不是 iframe（dispatch-view.tsx:2167/2177、manifest-view.tsx:1893），target="_top" 可加可不加；③ 范围照 A，不加别的页。叫 ed 等 Annie 答动手再写。
 - 新窗口 **npe-ops-frontend-5b** [faf3cd] ⇒ 派 G405 订单页（worktree C:\Code\ops-wt-5b-g405，task/g405-order-page），照 preview 做，检查过直接推。 ⇒ 5b 报 5 处按现有做法定的（金额 USD 229.00 照 money()；新车道第 2 个及以后产品 Unit price 写「—」；Pickup address 有值才出；Product 卡 Items 句照 preview；手机行照电脑那几行、第一个展开），73 都同意。**需要后端**：items[] 加每张票单价（新车道 items_detail LIMIT 1），已转 2b。
+- 新（Annie 原话）「我需要在main manifest上加一个功能，在export数据的时候可以加一个时间段的选择」⇒ 新功能，先 preview，她「动手」才写。现在（73 查 components/manifests/manifests-view.tsx:1017-1052、:3022）：「↓ Export CSV」在浏览器里直接导出**当前这一天、当前标签和 pill、当前列**（buildCsv + lib/csv downloadCsv，不调后端）；勾了 Show hidden rows 时导出藏起来的行。没有选日期段的地方。lib/manifests-api.ts:327 有 fetchAllManifestRowsForDate（按天取全部行），多天可以逐天取再拼，也可能要后端出一个日期段接口（未核）。⇒ 排给 5b（G405 推完接），preview 写清：在哪选起止日期、导出哪些标签 / pill / 列、最多几天、文件里每行带 Tour date、数据从哪来到哪去；能从现有做法定的自己定。
+- 后端 2b：items[] 单价派后端 4d（task g405-item-unit-price），契约 4d 直接发 73。
 - ✅ Annie（原话）「算，后端动手」⇒ NPE 标志点回 Dashboard 后端动手，已同时转 ed、2b。
 - 等 Annie 线上看（已上 main）：Relay preview 6c671048、G411 d7b845d5、发送类 Notice 去 Got it 1153e837 / cee98fe2、Morning Relay f9e96cea、排班补齐 a002323c、HR 标签 ace4cd21、G405 三列 3d5cd6b2、G409 416e97a4 / b8d3b91c、G408 3e3a3332 / 87d2f4e2、G400 e503dad2。
 
