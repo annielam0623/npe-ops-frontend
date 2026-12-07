@@ -52,6 +52,11 @@ export interface OrderRow {
    */
   matched_by_mirror?: boolean;
   /**
+   * G405（后端 d49f66bb，契约 docs/interfaces/g405-order-page-2026-12-04.md 第 2 节）：客人的第二个电话（Rezdy 发了两个不同的号）；
+   * 没有 / TripGuru ⇒ ""；q 也按它搜。旧后端没有这个键。
+   */
+  other_phone?: string;
+  /**
    * Mirror：另一个渠道的孪生单（Rezdy 行给 TripGuru 单号，TripGuru 行给 Rezdy 单号）；没有 = []，按单号排。
    * 后端 95（95281e41）：新后端每行都有这个键；旧后端没有 ⇒ Orders 页不出 Mirror 列。缓存 60 秒；查不到 = []。
    */
@@ -133,6 +138,8 @@ export interface OrderDetail {
     name: string;
     email: string;
     phone: string;
+    /** G405：Rezdy 发了两个不同的号 ⇒ 另一个；没有 / TripGuru ⇒ ""。旧后端没有。 */
+    other_phone?: string;
     pax: string | number | null;
   };
   product: {
@@ -145,6 +152,8 @@ export interface OrderDetail {
     pickup_location: string;
     /** tg-order-fields（后端 355d177e）：TripGuru 的集合说明，只在订单页显示（Meeting point）；Rezdy 单 / 没有 ⇒ ""。纯文本渲染。 */
     pickup_instructions?: string;
+    /** G405：卡片那一项的接客地址（Rezdy pickupLocation.address / TG selection.pickup.address）；没有 ⇒ ""。旧后端没有。 */
+    pickup_address?: string;
     item_count: number;
   };
   /** tg-order-fields：TripGuru 单接客时间的红标；没有 / Rezdy 单 ⇒ null（旧后端不带）。 */
@@ -187,6 +196,13 @@ export interface OrderDetail {
     commission?: number | null;
     receivable?: number | null;
   };
+  /**
+   * G405（契约第 1 节）：Rezdy 单的每一项，按出发时间排；TripGuru 单 ⇒ null；旧后端没有 ⇒ undefined。
+   * 有内容时订单页出「Rezdy details」卡，空 / 没有照旧出 Ticket Breakdown。
+   */
+  items?: RezdyOrderItem[] | null;
+  /** G405：Rezdy 整单问题里有答案的 [{label, value}]，Rezdy 原顺序；TripGuru ⇒ null。 */
+  booking_fields?: { label: string; value: string }[] | null;
   /** Rezdy 原始数据（只读展示）。 */
   items_detail: unknown;
   order_detail: unknown;
@@ -327,6 +343,30 @@ export interface OrderRefreshResult {
   changed: { field: string; before: string | null; after: string | null }[];
   /** Rezdy 那项是空的、Order List 保留原值的字段（例 ["Phone"]）。 */
   kept: string[];
+}
+
+/** G405：订单详情 `items[]` 的一项（Rezdy 单）。没给的值是 ""。 */
+export interface RezdyOrderItem {
+  code: string;
+  name: string;
+  /** MM/DD/YYYY 或 ""。 */
+  tour_date: string;
+  /** "5:15 AM" 或 ""。 */
+  tour_time: string;
+  pickup_time: string;
+  pickup_location: string;
+  pickup_address: string;
+  pickup_instructions: string;
+  pax: number | null;
+  /**
+   * 数量大于 0 的票种。unit_price（后端 g405-item-unit-price 契约 2026-12-07）：这一项自己的单价，Rezdy 没给 = null；
+   * 没勾 orders.money_view 的员工没有这个键（partner 有）；老后端没有这个键。
+   */
+  options: { label: string; value: number; unit_price?: number | null }[];
+  /** 这一项的售价；没勾 orders.money_view 的员工没有这个键。 */
+  amount?: number | null;
+  /** 每位答了题的客人一组 [{label, value}]（空答案已去掉）。 */
+  guest_answers: { label: string; value: string }[][];
 }
 
 /** G405：订单详情顶层 `tripguru` 里的一项（整单全部项目都在 items 里）。 */

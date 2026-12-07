@@ -102,15 +102,17 @@ const digitsOf = (s: string) => s.replace(/\D/g, "");
 const isPhoneLike = (q: string) =>
   /^[+\d\s().-]+$/.test(q) && digitsOf(q).length >= 4;
 
-/** 单号、姓名、电话三者之一对得上才算（后端的 q 还会匹配邮箱、产品名，那些不要）。 */
+/** 单号、姓名、电话（含 G405 第二个号码）三者之一对得上才算（后端的 q 还会匹配邮箱、产品名，那些不要）。 */
 function hit(row: OrderRow, q: string): boolean {
   const qn = normText(q);
   if (normText(row.order_number).includes(qn)) return true;
   if (row.name !== "—" && normText(row.name).includes(qn)) return true;
-  return (
-    isPhoneLike(q) &&
-    row.phone !== "—" &&
-    digitsOf(row.phone).includes(digitsOf(q))
+  if (!isPhoneLike(q)) return false;
+  if (row.phone !== "—" && digitsOf(row.phone).includes(digitsOf(q)))
+    return true;
+  // G405（契约第 2 节）：第二个号码对上也算电话对上。
+  return Boolean(
+    row.other_phone && digitsOf(row.other_phone).includes(digitsOf(q)),
   );
 }
 

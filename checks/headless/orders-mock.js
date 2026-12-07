@@ -66,7 +66,7 @@ detail["NPE-ZZ2001"] = {
 };
 detail["NPE-ZZ2002"] = {
   ...TG_BASE, order_number: "NPE-ZZ2002",
-  product: { ...TG_BASE.product, pickup_time: "4:20 AM", pickup_location: "Excalibur Hotel", pickup_instructions: "" },
+  product: { ...TG_BASE.product, pickup_time: "4:20 AM", pickup_location: "Excalibur Hotel", pickup_instructions: "", pickup_address: "3850 S Las Vegas Blvd, Las Vegas, NV 89109" },
   pickup_check: { kind: "conflict", tg_time: null, our_time: "4:20 AM", text: "Rezdy orders for this tour and hotel have different pickup times; using the earliest (4:20 AM). Please check." },
   price: { total_amount: 149, currency: "USD", total_paid: 149, total_due: 0, overridden: false, sale_amount: 149, commission: null, receivable: 149 },
 };
@@ -75,6 +75,41 @@ detail["NPE-ZZ2003"] = {
   product: { ...TG_BASE.product, pickup_time: "", pickup_location: "", pickup_instructions: "" },
   pickup_check: null,
 };
+
+// ── G405 订单页（后端 d49f66bb，契约 docs/interfaces/g405-order-page-2026-12-04.md）──
+// CHDZZ405 = 两个产品 + 第二个号码 + 接客地址 / 说明 + 整单问题；第 2 项票号要遮住。
+// CHDZZ405B = 一个产品、第二个号码跟主号码只差 +1（G421）、没有整单问题；CHDZZ405E = items 空 ⇒ 照旧 Ticket Breakdown。
+detail.CHDZZ405 = {
+  ...detail.CHDTESTORDER1, order_number: "CHDZZ405", source: "rezdy", editable: false,
+  guest: { name: "ZZ Test Guest", email: "azhou@nationalparkexpress.com", phone: "+1 702 555 0100", other_phone: "+1 213 555 0199", pax: 3 },
+  product: { code: "PYZF0H", name: "Grand Canyon West Rim + Skywalk", type: "bus_tour", tour_date: "03/17/2027", tour_time: "5:15 AM", pickup_time: "4:55 AM", pickup_location: "Excalibur Hotel", pickup_address: "3850 S Las Vegas Blvd, Las Vegas, NV 89109", pickup_instructions: "Meet at the Tour Bus Lobby, south entrance, 15 minutes early. <b>ZZ</b>", item_count: 2 },
+  price: { total_amount: 587, currency: "USD", total_paid: 587, total_due: 0, overridden: false, sale_amount: 587, commission: null, receivable: null },
+  items: [
+    { code: "PYZF0H", name: "Grand Canyon West Rim + Skywalk", tour_date: "03/17/2027", tour_time: "5:15 AM", pickup_time: "4:55 AM", pickup_location: "Excalibur Hotel", pickup_address: "3850 S Las Vegas Blvd, Las Vegas, NV 89109", pickup_instructions: "Meet at the Tour Bus Lobby, south entrance, 15 minutes early.", pax: 2, options: [{ label: "Adult", value: 2 }], amount: 458, guest_answers: [[{ label: "First Name", value: "ZZ Test" }, { label: "Last Name", value: "Guest" }, { label: "Mobile", value: "+1 702 555 0100" }], [{ label: "First Name", value: "ZZ Test" }, { label: "Last Name", value: "Friend" }]] },
+    { code: "PHD7K2", name: "Hoover Dam Express", tour_date: "03/18/2027", tour_time: "8:00 AM", pickup_time: "7:30 AM", pickup_location: "Excalibur Hotel", pickup_address: "3850 S Las Vegas Blvd, Las Vegas, NV 89109", pickup_instructions: "", pax: 1, options: [{ label: "Hoover Dam Ticket", value: 1 }], amount: 129, guest_answers: [[{ label: "Ticket number", value: "HD99004821" }]] },
+  ],
+  booking_fields: [{ label: "How did you hear about us?", value: "Hotel concierge" }, { label: "Special Requirements", value: "One guest uses a cane." }],
+  // 原始 items（老车道整单一份）：单价从这里取。第 2 项故意排在前面，看是不是按代码 + 时间配。
+  items_detail: [
+    { productCode: "PHD7K2", productName: "Hoover Dam Express", startTimeLocal: "2027-03-18 08:00:00", quantities: [{ optionLabel: "Hoover Dam Ticket", optionPrice: 129, value: 1 }] },
+    { productCode: "PYZF0H", productName: "Grand Canyon West Rim + Skywalk", startTimeLocal: "2027-03-17 05:15:00", quantities: [{ optionLabel: "Adult", optionPrice: 229, value: 2 }] },
+  ],
+  special_requirements: "One guest uses a cane.",
+};
+detail.CHDZZ405B = {
+  ...detail.CHDZZ405, order_number: "CHDZZ405B",
+  guest: { ...detail.CHDZZ405.guest, phone: "+17025550100", other_phone: "7025550100" },
+  product: { ...detail.CHDZZ405.product, item_count: 1 },
+  items: [detail.CHDZZ405.items[0]],
+  booking_fields: [],
+};
+detail.CHDZZ405E = { ...detail.CHDZZ405, order_number: "CHDZZ405E", guest: { ...detail.CHDZZ405.guest, other_phone: "" }, product: { ...detail.CHDZZ405.product, pickup_address: "", item_count: 1 }, items: [], booking_fields: [] };
+// 列表：ctl.g405 ⇒ 最前面三行；q 按主号码和第二个号码的数字都搜（契约第 2 节）。
+const G405_ROWS = [
+  { ...row(405), order_number: "CHDZZ405", name: "ZZ Test Guest", phone: "+1 702 555 0100", other_phone: "+1 213 555 0199" },
+  { ...row(406), order_number: "CHDZZ406", name: "ZZ Test Other", phone: "+1 213 555 0199", other_phone: "" },
+  { ...row(407), order_number: "CHDZZ405B", name: "ZZ Test Plus One", phone: "+17025550100", other_phone: "7025550100" },
+];
 
 // Farm out（G40）：查单时两套上车资料；lead_with 由后端定（partner = 通知发出后到发车后 1 小时）。
 const FV = { partner_pickup: { hotel: "Bellagio South Tour Lobby", checkin_time: "06:40", depart_time: "06:50" }, notice_sent_at: null, notice_sent_by: null };
@@ -216,7 +251,10 @@ http.createServer(async (req, res) => {
     let rows = ctl.tripguru ? [...TG_ROWS, ...all] : all;
     // 置顶 75：q 以 TA- 开头 = 按 agent reference 搜（能看 agent 的人才对得上）：第一单带 reseller_reference + matched_agent_ref。
     if (q.get("q")?.startsWith("TA-")) rows = ctl.partner || lacksMoney() ? [] : [{ ...all[0], reseller_reference: "TA-55001", matched_agent_ref: true }];
-    else if (q.get("q")) rows = rows.filter((r) => r.order_number.includes(q.get("q")) || r.name.toLowerCase().includes(q.get("q").toLowerCase()));
+    else if (ctl.g405 && q.get("q")) {
+      const d = q.get("q").replace(/\D/g, "");
+      rows = G405_ROWS.filter((r) => r.order_number.includes(q.get("q")) || (d.length >= 4 && [r.phone, r.other_phone].some((v) => v.replace(/\D/g, "").includes(d))));
+    } else if (q.get("q")) rows = rows.filter((r) => r.order_number.includes(q.get("q")) || r.name.toLowerCase().includes(q.get("q").toLowerCase()));
     if (q.get("date_to") === "2000-01-01") rows = [];
     // Source 筛选（后端 source=rezdy|tripguru；rezdy 含旧表的单 = 行上 source "rezdy"）。
     if (q.get("source")) rows = rows.filter((r) => r.source === q.get("source"));
@@ -264,6 +302,14 @@ http.createServer(async (req, res) => {
       if (r && detail[r]) ml.activity_log = detail[r].activity_log;
     }
     if (ctl.tgBlock && d && d.source === "tripguru") { ml.tripguru = tgBlockFor(); ml.product = { ...d.product, item_count: 2 }; }
+    // G405 单价（后端 g405-item-unit-price 契约 2026-12-07）：ctl.unitPrice ⇒ items[].options[] 带 unit_price。
+    // CHDZZ405：第 1 项 Adult 229；第 2 项故意给 135（跟原始 items_detail 的 129 不同，看是不是读新键），再加一种票 Rezdy 没给价 = null。
+    let its = d?.items;
+    if (ctl.unitPrice && its && id === "CHDZZ405")
+      its = its.map((it, i) => ({ ...it, options: i === 0 ? it.options.map((o) => ({ ...o, unit_price: 229 })) : [...it.options.map((o) => ({ ...o, unit_price: 135 })), { label: "Parking pass", value: 1, unit_price: null }] }));
+    // G405：没勾 orders.money_view ⇒ items[].amount 和 options[].unit_price 键去掉（契约）；partner 照给。
+    if (lacksMoney() && its) its = its.map(({ amount, ...rest }) => ({ ...rest, options: rest.options.map(({ unit_price, ...o }) => o) }));
+    if (its) ml.items = its;
     if (req.method === "GET") return d ? send(res, 200, withStaffNotes(id, { ...(lacksMoney() ? { ...forPartner(d), price: null } : ctl.partner ? forPartner(d) : d), ...ml })) : send(res, 404, { detail: "Order not found" });
     const body = await readBody(req);
     entry.body = body;

@@ -573,6 +573,8 @@ async function refreshChecks() {
   await ctl({ partner: null, staffPerms: null, tgBlock: false });
   await tgPackFull(cellOf);
   await ctl({ partner: null, staffPerms: null, tripguru: false, tgBlock: false, countedAs: null, mirror: false, sn: false, refileFail: false });
+  await g405OrderPage();
+  await ctl({ partner: null, staffPerms: null, tripguru: false, g405: false });
   await g297();
 }
 
@@ -953,6 +955,117 @@ async function g405Details() {
   check("G405 partner：没有 Internal note / Reseller reference / Payment collection / 价格；项目照出", !pt.includes("Internal note") && !pt.includes("Reseller reference") && !pt.includes("Payment collection") && !/price \(tripguru\)/i.test(pt) && pt.includes("Option | Ken's Tours (KEN_S_TOURS)"), pt);
 }
 
+// ── G405 订单页（Annie 2026-12-07「1-4全部，G405动手」，preview XLENAcptjFdw7U1KPNc1ER；后端 d49f66bb）──
+async function g405OrderPage() {
+  const sec = (t) => `[...document.querySelectorAll('main section')].find((x) => x.getAttribute('aria-label') === '${t}')`;
+  const rowsOf = (t) => `[...${sec(t)}.querySelectorAll(':scope > div > div')].map((r) => [r.children[0]?.textContent.trim(), r.children[1]?.textContent.trim()])`;
+  const card = "document.querySelector('[data-rezdy-details]')?.closest('section')";
+  await ctl({ partner: null, staffPerms: null, tripguru: false });
+  await goto(`${APP}/orders/CHDZZ405`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 60000);
+  const guest = await evaluate(`return ${rowsOf("Guest")};`);
+  const gi = guest.findIndex((r) => r[0] === "Other phone");
+  check("G405 Guest 卡：Phone 下面一行 Other phone +1 213 555 0199", gi > 0 && guest[gi - 1][0] === "Phone" && guest[gi][1] === "+1 213 555 0199", JSON.stringify(guest));
+  const prod = await evaluate(`return ${rowsOf("Product")};`);
+  const pi = prod.findIndex((r) => r[0] === "Pickup address");
+  check("G405 Product 卡：Location 下面 Pickup address，再下面 Pickup instructions（Rezdy 不叫 Meeting point，<b> 原样）", pi > 0 && prod[pi - 1][0] === "Location" && prod[pi][1] === "3850 S Las Vegas Blvd, Las Vegas, NV 89109" && prod[pi + 1][0] === "Pickup instructions" && prod[pi + 1][1] === "Meet at the Tour Bus Lobby, south entrance, 15 minutes early. <b>ZZ</b>" && !prod.some((r) => r[0] === "Meeting point"), JSON.stringify(prod));
+  check("G405 Product 卡 Items：2 products in this order — the card above shows the first one. See Rezdy details below.", prod.some((r) => r[0] === "Items" && r[1] === "2 products in this order — the card above shows the first one. See Rezdy details below."), JSON.stringify(prod));
+  check("G405 Rezdy details 取代 Ticket Breakdown，整行宽", await evaluate(`return ${card}.getAttribute('aria-label') === 'Rezdy details' && !${sec("Ticket Breakdown")} && Math.abs(${card}.getBoundingClientRect().width - ${card}.parentElement.getBoundingClientRect().width) < 2;`));
+  const txt = await evaluate(`return ${card}.innerText.replace(/\\n+/g, ' | ').replace(/\\t/g, ' | ');`);
+  check("G405 Booking questions：最上面两题照 Rezdy 顺序", txt.indexOf("BOOKING QUESTIONS") >= 0 && txt.indexOf("BOOKING QUESTIONS") < txt.indexOf("Item 1 of 2") && txt.includes("How did you hear about us? | Hotel concierge") && txt.includes("Special Requirements | One guest uses a cane."), txt);
+  check("G405 Item 1 of 2：产品、代码、日期、时间、人数、接客四行、Adult 单价 USD 229.00 × 2、Item amount USD 458.00", ["Item 1 of 2", "Grand Canyon West Rim + Skywalk", "Product code | PYZF0H", "Date | 03/17/2027", "Tour time | 5:15 AM", "Pax | 2", "Pickup time | 4:55 AM", "Pickup location | Excalibur Hotel", "Pickup address | 3850 S Las Vegas Blvd, Las Vegas, NV 89109", "Pickup instructions | Meet at the Tour Bus Lobby", "USD 229.00", "× 2", "Item amount | USD 458.00"].every((x) => txt.includes(x)), txt);
+  check("G405 Item 2 of 2：单价按代码 + 时间配到 USD 129.00；没给的 Pickup instructions 写「—」", ["Item 2 of 2", "Hoover Dam Express", "Product code | PHD7K2", "Date | 03/18/2027", "Tour time | 8:00 AM", "Pickup instructions | —", "Hoover Dam Ticket", "USD 129.00", "Item amount | USD 129.00"].every((x) => txt.includes(x)), txt);
+  const guests = await evaluate(`return [...${card}.querySelectorAll('[data-rezdy-guests] tbody tr')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim());`);
+  check("G405 Guests：每位客人一行，回答用 · 隔开；票号只显示后 4 位 + show", guests.length === 3 && guests[0] === "1 First Name: ZZ Test · Last Name: Guest · Mobile: +1 702 555 0100" && guests[1] === "1 First Name: ZZ Test · Last Name: Friend".replace(/^1/, "2") && guests[2] === "1 Ticket number: ••••4821show" && !txt.includes("HD99004821"), JSON.stringify(guests));
+  await evaluate(`[...${card}.querySelectorAll('button')].find((b) => b.textContent === 'show').click(); return 1;`);
+  check("G405 点 show 显示完整票号", await waitFor(`${card}.textContent.includes('HD99004821')`, 3000));
+  check("G405 Raw Rezdy 折叠块照旧在", await evaluate("return document.querySelector('main').textContent.toUpperCase().includes('RAW REZDY');"));
+  check("G405 电脑：两个产品都展开", await evaluate(`return [...${card}.querySelectorAll('[data-rezdy-item-body]')].every((b) => b.getBoundingClientRect().height > 0);`));
+  await g405Shot("g405-order-rezdy-details-1440.png");
+  // 手机 390：第一个展开、第二个收起，点标题展开；整页不左右晃
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await goto(`${APP}/orders/CHDZZ405`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 30000);
+  const ph = await evaluate("const b = [...document.querySelectorAll('[data-rezdy-item-body]')].map((x) => x.getBoundingClientRect().height); return { a: b[0], b: b[1], sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth };");
+  check("G405 手机：第一个产品展开、第二个收起；整页不左右晃", ph.a > 0 && ph.b === 0 && ph.sw <= ph.vw + 1, JSON.stringify(ph));
+  await evaluate("document.querySelector('[data-rezdy-item=\"2\"] button').click(); return 1;");
+  check("G405 手机：点 Item 2 of 2 展开", await waitFor("document.querySelector('[data-rezdy-item=\"2\"] [data-rezdy-item-body]').getBoundingClientRect().height > 0", 3000));
+  await evaluate(`${card}.scrollIntoView(); return 1;`);
+  await g405Shot("g405-order-rezdy-details-phone-390.png");
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  // 没勾 money_view：没有 Unit price 列、没有 Item amount（后端不给 amount）
+  await ctl({ staffPerms: ["orders.view"] });
+  await goto(`${APP}/orders/CHDZZ405`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 30000);
+  const nm = await evaluate(`return { t: ${card}.innerText, unit: !!${card}.querySelector('[data-rezdy-unit-price]'), amt: !!${card}.querySelector('[data-rezdy-item-amount]') };`);
+  check("G405 没勾 money_view：没有 Unit price 列、没有 Item amount、没有金额", !nm.unit && !nm.amt && !nm.t.includes("Unit price") && !nm.t.includes("USD") && nm.t.includes("Adult"), JSON.stringify(nm));
+  // partner：看得到 Item amount（契约），没有 Unit price，票号没有 show
+  await ctl({ staffPerms: null, partner: ["orders.view", "orders.money_view"] });
+  await goto(`${APP}/orders/CHDZZ405`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 30000);
+  const pt = await evaluate(`return { t: ${card}.innerText, amt: ${card}.querySelector('[data-rezdy-item-amount]')?.innerText.replace(/\\s+/g, ' '), show: [...${card}.querySelectorAll('button')].some((b) => b.textContent === 'show'), unit: [...${card}.querySelectorAll('[data-rezdy-unit-price]')].map((x) => x.textContent) };`);
+  check("G405 partner：Item amount 照出；票号只看后 4 位、没有 show", pt.amt === "Item amount USD 458.00" && !pt.show && pt.t.includes("••••4821"), JSON.stringify(pt));
+  await ctl({ partner: null, staffPerms: null });
+  // 新后端：options[].unit_price（后端 g405-item-unit-price 契约 2026-12-07）
+  await ctl({ unitPrice: true });
+  await goto(`${APP}/orders/CHDZZ405`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 30000);
+  const up = () => evaluate(`return [...${card}.querySelectorAll('[data-rezdy-item]')].map((it) => [...it.querySelectorAll('[data-rezdy-unit-price]')].map((x) => x.textContent.trim()));`);
+  const u1 = await up();
+  check("G405 单价新键：读 options[].unit_price（第 2 项 USD 135.00，不是原始的 129）；Rezdy 没给价（null）⇒「—」", JSON.stringify(u1) === JSON.stringify([["USD 229.00"], ["USD 135.00", "—"]]), JSON.stringify(u1));
+  await ctl({ staffPerms: ["orders.view"] });
+  await goto(`${APP}/orders/CHDZZ405`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 30000);
+  const u2 = await evaluate(`return { cells: ${card}.querySelectorAll('[data-rezdy-unit-price]').length, head: ${card}.innerText.includes('Unit price'), usd: ${card}.innerText.includes('USD') };`);
+  check("G405 单价新键：没勾 money_view（键去掉）⇒ 没有 Unit price 列、不写 0 也不写「—」", u2.cells === 0 && !u2.head && !u2.usd, JSON.stringify(u2));
+  await ctl({ staffPerms: null, partner: ["orders.view", "orders.money_view"] });
+  await goto(`${APP}/orders/CHDZZ405`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 30000);
+  const u3 = await up();
+  check("G405 单价新键：partner 照样看到每种票的单价", JSON.stringify(u3) === JSON.stringify([["USD 229.00"], ["USD 135.00", "—"]]), JSON.stringify(u3));
+  await ctl({ partner: null, staffPerms: null, unitPrice: false });
+  // 一个产品、第二个号码只差 +1、没有整单问题
+  await goto(`${APP}/orders/CHDZZ405B`);
+  await waitFor("document.querySelector('[data-rezdy-details]')", 30000);
+  const b = await evaluate(`return { guest: ${rowsOf("Guest")}.map((r) => r[0]), prod: ${rowsOf("Product")}.map((r) => r[0]), q: !!document.querySelector('[data-rezdy-booking-questions]'), t: ${card}.innerText };`);
+  check("G405 G421：第二个号码跟主号码只差 +1 ⇒ 不出 Other phone", !b.guest.includes("Other phone"), JSON.stringify(b.guest));
+  check("G405 一个产品：Item 1 of 1；没有 Items 行；没有回答 ⇒ 不出 Booking questions", b.t.includes("Item 1 of 1") && !b.prod.includes("Items") && !b.q, JSON.stringify(b));
+  // items 空 ⇒ 照旧 Ticket Breakdown；没有地址 / 第二个号码 ⇒ 不出那两行
+  await goto(`${APP}/orders/CHDZZ405E`);
+  await waitFor(`${sec("Ticket Breakdown")}`, 30000);
+  const e = await evaluate(`return { rd: !!document.querySelector('[data-rezdy-details]'), guest: ${rowsOf("Guest")}.map((r) => r[0]), prod: ${rowsOf("Product")}.map((r) => r[0]) };`);
+  check("G405 items 空 ⇒ 照旧出 Ticket Breakdown、不出 Rezdy details；没有地址 / 第二个号码不出那两行", !e.rd && !e.guest.includes("Other phone") && !e.prod.includes("Pickup address"), JSON.stringify(e));
+  // 旧单（没有 items 键）照旧
+  await goto(`${APP}/orders/CHDTESTORDER1`);
+  await waitFor(`${sec("Ticket Breakdown")}`, 30000);
+  check("G405 旧后端（没有 items 键）⇒ 照旧 Ticket Breakdown", await evaluate("return !document.querySelector('[data-rezdy-details]');"));
+  // TripGuru：Pickup address 一行；集合说明照旧叫 Meeting point（在 tgOrderFields 查过）；不出 Rezdy details
+  await ctl({ tripguru: true });
+  await goto(`${APP}/orders/NPE-ZZ2002`);
+  await waitFor(`${sec("Product")}`, 30000);
+  await sleep(300);
+  const tg = await evaluate(`return { prod: ${rowsOf("Product")}, rd: !!document.querySelector('[data-rezdy-details]') };`);
+  const ti = tg.prod.findIndex((r) => r[0] === "Pickup address");
+  check("G405 TripGuru 单：Location 下面 Pickup address；不出 Rezdy details", ti > 0 && tg.prod[ti - 1][0] === "Location" && tg.prod[ti][1] === "3850 S Las Vegas Blvd, Las Vegas, NV 89109" && !tg.rd, JSON.stringify(tg));
+  await ctl({ tripguru: false });
+  // Order List：不加列；靠第二个号码对上的那一行 Guest 格下面写 Matched by other phone
+  await ctl({ g405: true });
+  await goto(`${APP}/orders?range=all`);
+  await waitFor("document.querySelector('main table tbody tr')", 60000);
+  const heads0 = await evaluate("return [...document.querySelectorAll('main thead th')].map((t) => t.textContent.trim()).join('|');");
+  await evaluate("const i = document.querySelector('main input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '2135550199'); i.dispatchEvent(new Event('input', { bubbles: true })); return 1;");
+  await waitFor("document.querySelector('main [data-matched-other-phone]')", 20000);
+  await sleep(300);
+  const ol = await evaluate("const tr = (on) => [...document.querySelectorAll('main tbody tr')].find((r) => r.children[0]?.textContent.startsWith(on)); return { n: document.querySelectorAll('main tbody tr').length, a: tr('CHDZZ405')?.children[1].innerText.replace(/\\n+/g, ' | '), b: tr('CHDZZ406')?.children[1].innerText.replace(/\\n+/g, ' | '), heads: [...document.querySelectorAll('main thead th')].map((t) => t.textContent.trim()).join('|') };");
+  check("G405 Order List：靠第二个号码对上的那一行 Guest 格写 Matched by other phone: +1 213 555 0199；主号码对上的不写；列不变", ol.n === 2 && ol.a === "ZZ Test Guest | +1 702 555 0100 | Matched by other phone: +1 213 555 0199" && ol.b === "ZZ Test Other | +1 213 555 0199" && ol.heads === heads0, JSON.stringify({ ...ol, heads0 }));
+  await g405Shot("g405-order-list-other-phone-1440.png");
+  await evaluate("const i = document.querySelector('main input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '7025550100'); i.dispatchEvent(new Event('input', { bubbles: true })); return 1;");
+  await waitFor("[...document.querySelectorAll('main tbody tr')].some((r) => r.children[0]?.textContent.startsWith('CHDZZ405B'))", 20000);
+  await sleep(300);
+  check("G405 Order List G421：只差 +1 的第二个号码不写 Matched by other phone（主号码本来就对上）", await evaluate("return !document.querySelector('main [data-matched-other-phone]');"), await evaluate("return document.querySelector('main tbody').innerText;"));
+  await ctl({ g405: false });
+}
+
 // ── tg-pack-full（Annie 2026-12-03「TripGuru 样稿动手」；契约 docs/interfaces/tg-pack-full-2026-12-03.md，英文一字不差）──
 async function tgPackFull(cellOf) {
   await ctl({ tripguru: true, mirror: true, sn: true, countedAs: { "NPE-ZZ1001": ["CHDSN2"], "NPE-ZZ1002": ["CHDZZ2", "CHDZZ4"] } });
@@ -1005,4 +1118,14 @@ async function tgPackFull(cellOf) {
   await waitFor("document.querySelector('main h1')", 30000);
   await sleep(500);
   check("tg-pack-full Rezdy 单页面（CHDSN2）：没有黄框、没有 from", await evaluate("return !document.querySelector('[data-counted-as]') && !document.querySelector('[data-from-order]');"));
+}
+
+/** G405 截图：设了 SHOT_DIR 才存（同上面几段的做法）。 */
+async function g405Shot(name) {
+  const dir = process.env.SHOT_DIR;
+  if (!dir) return;
+  const fsx = require("fs");
+  fsx.mkdirSync(dir, { recursive: true });
+  const r = await cdp("Page.captureScreenshot", { format: "png" });
+  fsx.writeFileSync(path.join(dir, name), Buffer.from(r.data, "base64"));
 }

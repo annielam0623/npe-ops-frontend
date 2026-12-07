@@ -63,6 +63,11 @@ function order(on, over = {}) {
     ...over,
   };
 }
+const OP_ORDERS = {
+  ZZOP1: order("ZZOP1", { guest: { name: "ZZ Other One", email: "zzop1@example.com", phone: "+1 702 555 0300", other_phone: "+1 213 555 0399", pax: 2 } }),
+  ZZOP2: order("ZZOP2", { guest: { name: "ZZ Other Two", email: "zzop2@example.com", phone: "+1 213 555 0399", other_phone: "", pax: 2 } }),
+  ZZOP3: order("ZZOP3", { guest: { name: "ZZ Other Three", email: "zzop3@example.com", phone: "+17025550500", other_phone: "7025550500", pax: 2 } }),
+};
 const TG_PAIR = order("NPE-ZZPAIR1", { source: "tripguru", status: "confirmed", counted_as: ["ZZTEST1"], guest: { name: "ZZ Pair Guest", email: "zzpair@example.com", phone: "+1 555 0177", pax: 2 } });
 const ORDERS = {
   ZZTEST1: order("ZZTEST1", {
@@ -233,20 +238,24 @@ http
 
     // 订单列表搜索（同后端 _SEARCH_COLS：单号、名、姓、邮箱、电话、产品名逐列 ILIKE）。
     // tg-pack-full（契约 docs/interfaces/tg-pack-full-2026-12-03.md）：ctl.tgPair ⇒ 多一张 TripGuru 单 NPE-ZZPAIR1，counted_as = [ZZTEST1]。
-    const ALL = ctl.tgPair ? { ...ORDERS, [TG_PAIR.order_number]: TG_PAIR } : ORDERS;
+    let ALL = ctl.tgPair ? { ...ORDERS, [TG_PAIR.order_number]: TG_PAIR } : ORDERS;
+    // G405（契约 docs/interfaces/g405-order-page-2026-12-04.md 第 2 节）：ctl.otherPhone ⇒ 再加三张单：
+    // ZZOP1 主号 +1 702 555 0300、第二个号 +1 213 555 0399；ZZOP2 主号就是 +1 213 555 0399；ZZOP3 第二个号跟主号只差 +1（G421）。
+    if (ctl.otherPhone) ALL = { ...ALL, ...OP_ORDERS };
     if (p === "/api/operations/orders") {
       if (ctl.unauth) return send(res, 401, { detail: "Not authenticated" });
       const q = (url.searchParams.get("q") || "").toLowerCase();
       const rows = Object.values(ALL).map((o) => {
         const [first, ...rest] = o.guest.name.split(" ");
         return {
-          cols: [o.order_number, first, rest.join(" "), o.guest.email, o.guest.phone, o.product.name],
+          cols: [o.order_number, first, rest.join(" "), o.guest.email, o.guest.phone, o.product.name, o.guest.other_phone || "", (o.guest.other_phone || "").replace(/\D/g, "")],
           rec: {
             order_number: o.order_number, lane: "rezdy_new", name: o.guest.name, email: o.guest.email, phone: o.guest.phone,
             product_name: o.product.name, product_type: o.booking_type, tour_date: o.product.tour_date, pickup_time: o.product.pickup_time || "—",
             pickup_location: o.product.pickup_location || "—", quantities: "2", agent_name: "Viator", source: "rezdy",
             created_at: "10/1/2026 9:00 AM", updated_at: "10/1/2026 9:00 AM", status: o.status,
             ...(o.counted_as ? { source: o.source, counted_as: o.counted_as } : {}),
+            ...(ctl.otherPhone ? { other_phone: o.guest.other_phone || "" } : {}),
           },
         };
       });

@@ -13,6 +13,7 @@ import { downloadOrdersExport, fetchOrders } from "@/lib/orders-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePermissions } from "@/lib/staff-permissions";
 import { cn } from "@/lib/utils";
+import { matchedOtherPhone } from "@/lib/other-phone";
 import type {
   OrderListPage,
   OrderListQuery,
@@ -546,6 +547,7 @@ export function OrdersListView() {
                         row={r}
                         showAgent={showAgent}
                         showMirror={showMirror}
+                        q={query?.q ?? ""}
                       />
                     ))
                   )}
@@ -655,11 +657,15 @@ function OrderTableRow({
   row: r,
   showAgent,
   showMirror,
+  q,
 }: {
   row: OrderRow;
   showAgent: boolean;
   showMirror: boolean;
+  /** 当前的搜索字（G405：靠第二个号码对上时 Guest 格写一行）。 */
+  q: string;
 }) {
+  const otherHit = matchedOtherPhone(r, q);
   return (
     <tr className="border-b-[0.5px] border-black/5 text-[#1a1a1a] last:border-b-0 hover:bg-[#fafaf8] night:border-white/10 night:text-white/75 night:hover:bg-white/[.03]">
       <td className="px-2.5 py-[7px] whitespace-nowrap">
@@ -687,6 +693,15 @@ function OrderTableRow({
         <span className="text-[11px] text-[#1a1a1a] night:text-white/35">
           {r.phone !== "—" ? r.phone : r.email}
         </span>
+        {/* G405：搜索是靠第二个号码对上的（主号码没对上）才写；只差 +1 的不算（G421）。 */}
+        {otherHit ? (
+          <span
+            data-matched-other-phone
+            className="block text-[11px] text-[#378ADD] night:text-sky-300"
+          >
+            Matched by other phone: {otherHit}
+          </span>
+        ) : null}
       </td>
       <td
         className="max-w-[180px] truncate px-2.5 py-[7px] sm:max-xl:max-w-[90px]"

@@ -128,6 +128,7 @@ export type {
   OrderRow,
   OrderMirror,
   PickupCheck,
+  RezdyOrderItem,
   TripGuruBlock,
   TripGuruItem,
 } from "./orders";

@@ -354,6 +354,27 @@ async function run() {
   await evaluate("[...$box().querySelectorAll('button')].find(b => b.textContent.trim() === 'Clear').click(); return 1;");
   await sleep(200);
 
+  // ── G405 第二个号码（Annie 2026-12-07「1-4全部，G405动手」，preview XLENAcptjFdw7U1KPNc1ER；契约 g405-order-page 第 2 节）──
+  await ctl({ otherPhone: true });
+  await search("213 555 0399", "document.querySelectorAll('[data-match]').length === 2");
+  const opList = await evaluate("const t = (o) => document.querySelector('[data-match=' + o + '] [data-matched-other-phone]')?.textContent ?? null; return { ids: [...document.querySelectorAll('[data-match]')].map(r => r.dataset.match).sort(), op1: t('ZZOP1'), op2: t('ZZOP2') };");
+  check("G405 第二个号码对上也算电话对上（留下）；名单里那一行单号下面写 Matched by other phone: +1 213 555 0399；主号码对上的那张不写", JSON.stringify(opList.ids) === JSON.stringify(["ZZOP1", "ZZOP2"]) && opList.op1 === "Matched by other phone: +1 213 555 0399" && opList.op2 === null, JSON.stringify(opList));
+  check("G405 名单的列不变：Order # / Guest / Phone / Product / Tour date / Status", await evaluate("return [...$box().querySelectorAll('thead th')].map(t => t.textContent).join('|') === 'Order #|Guest|Phone|Product|Tour date|Status';"));
+  await evaluate("document.querySelector('[data-match=ZZOP1]').click(); return 1;");
+  await waitFor("document.querySelector('[data-lookup-order]')?.textContent === 'ZZOP1'");
+  const opCard = await evaluate("const dts = [...$box().querySelectorAll('[data-lookup-block=order] dt')].map(d => d.textContent.trim()); return { dts, other: document.querySelector('[data-lookup-other-phone]')?.textContent };");
+  check("G405 打开的卡片：Phone 后面一格 Other phone +1 213 555 0399", opCard.other === "+1 213 555 0399" && opCard.dts.indexOf("Other phone") === opCard.dts.indexOf("Phone") + 1, JSON.stringify(opCard));
+  await ctl({ otherPhone: true });
+  await search("ZZOP2", "document.querySelector('[data-lookup-order]')?.textContent === 'ZZOP2'");
+  check("G405 没有第二个号码的单：卡片不出 Other phone", await evaluate("return !document.querySelector('[data-lookup-other-phone]') && ![...$box().querySelectorAll('dt')].some(d => d.textContent.trim() === 'Other phone');"));
+  await search("ZZOP3", "document.querySelector('[data-lookup-order]')?.textContent === 'ZZOP3'");
+  check("G405 G421：第二个号码跟主号码只差 +1（+17025550500 / 7025550500）⇒ 卡片不出 Other phone", await evaluate("return !document.querySelector('[data-lookup-other-phone]');"));
+  await search("702 555 0500", "document.querySelector('[data-lookup-order]')?.textContent === 'ZZOP3'");
+  check("G405 G421：按这个号搜照样找到这单，不写 Matched by other phone", await evaluate("return document.querySelector('[data-lookup-order]')?.textContent === 'ZZOP3' && !document.querySelector('[data-matched-other-phone]');"));
+  await evaluate("[...$box().querySelectorAll('button')].find(b => b.textContent.trim() === 'Clear').click(); return 1;");
+  await sleep(200);
+  await ctl({ otherPhone: false });
+
   // ── 别的页面：发送页也有顶栏搜索（Annie 2026-10-14），同样是居中浮窗 ──
   await goto(`${APP}/tickets-reminder/send`);
   await waitFor("document.querySelector('[data-top-order-search] input')", 60000);

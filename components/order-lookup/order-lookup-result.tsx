@@ -75,6 +75,7 @@ import type {
   TourTrackingRow,
 } from "@/types";
 import { MirrorLinks } from "@/components/orders/mirror-links";
+import { matchedOtherPhone, visibleOtherPhone } from "@/lib/other-phone";
 
 /** 一次搜出来的几张单（按单号 / 姓名 / 电话）。 */
 interface Matches {
@@ -358,6 +359,15 @@ function MatchList({
                       Matched by agent reference: {agentRefOf(o, query)}
                     </span>
                   ) : null}
+                  {/* G405：靠第二个号码对上的（主号码没对上）；只差 +1 的不算（G421）。 */}
+                  {matchedOtherPhone(o, query) ? (
+                    <span
+                      data-matched-other-phone
+                      className="mt-0.5 block text-[11.5px] font-medium text-[#93c5fd]"
+                    >
+                      Matched by other phone: {matchedOtherPhone(o, query)}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-2 py-2">{o.name}</td>
                 <td className="px-2 py-2 whitespace-nowrap text-white/75">
@@ -519,6 +529,14 @@ function LookupResultView({
           <Field label="Guest">{order.guest.name || "—"}</Field>
           <Field label="Pax">{order.guest.pax ?? "—"}</Field>
           <Field label="Phone">{order.guest.phone || "—"}</Field>
+          {/* G405：这单有第二个号码才出；只差 +1 的不出（G421）。 */}
+          {visibleOtherPhone(order.guest.phone, order.guest.other_phone) ? (
+            <Field label="Other phone">
+              <span data-lookup-other-phone>
+                {visibleOtherPhone(order.guest.phone, order.guest.other_phone)}
+              </span>
+            </Field>
+          ) : null}
           <Field label="Email">{order.guest.email || "—"}</Field>
           <Field label="Pickup">{pickup || "—"}</Field>
           <Field label="Driver / bus">{driver || "—"}</Field>

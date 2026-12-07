@@ -38,6 +38,8 @@ import { cn } from "@/lib/utils";
 import { PageLink } from "@/components/ui/page-link";
 import { OrderStaffNotesCard } from "@/components/staff-notes/order-staff-notes-card";
 import { TripGuruDetails } from "./tripguru-details";
+import { Masked, RezdyDetails } from "./rezdy-details";
+import { visibleOtherPhone } from "@/lib/other-phone";
 import { FromOrderTag, routedFrom } from "./from-order-tag";
 import { PhoneOneLine } from "@/components/ui/phone";
 import type {
@@ -278,6 +280,9 @@ function OrderBody({
   // G405（Annie 2026-12-03「TripGuru 样稿动手」）：后端给了 tripguru 块 ⇒ 一块整行宽的 TripGuru details，取代 Items / Internal note 卡；
   // 旧后端没有这个键 ⇒ 照旧出那两张卡。
   const tgBlock = tripguru && o.tripguru ? o.tripguru : null;
+  // G405：Rezdy 单的 items[]（有内容才出 Rezdy details）和第二个电话（只差 +1 的不算，G421）。
+  const rezdyItems = !tripguru && o.items?.length ? o.items : null;
+  const otherPhone = visibleOtherPhone(o.guest.phone, o.guest.other_phone);
   // tg-pack-full（Annie 2026-12-03「TripGuru 样稿动手」）：配上一张 Rezdy 单 ⇒ Activity / Chat / ★ Notes / 生命周期 / Day of tour 是那张的，标「from CHDxxx」。
   const from = routedFrom(o);
   const countedAs = tripguru ? (o.counted_as ?? []) : [];
@@ -402,6 +407,17 @@ function OrderBody({
               ["Name", u("Name", o.guest.name)],
               ["Email", u("Email", o.guest.email)],
               ["Phone", u("Phone", o.guest.phone)],
+              // G405：Rezdy 发了第二个号才出；跟主号码只差 +1 的不出（G421）。
+              ...(otherPhone
+                ? ([
+                    [
+                      "Other phone",
+                      <span key="other-phone" data-order-other-phone>
+                        {otherPhone}
+                      </span>,
+                    ],
+                  ] as [string, unknown][])
+                : []),
               ["Pax", u("Pax", o.guest.pax)],
             ]}
           />
@@ -440,14 +456,32 @@ function OrderBody({
                   u("Location", o.product.pickup_location)
                 ),
               ],
-              // tg-order-fields Q3 A：TripGuru 的集合说明，有内容才出这一行；纯文本。
+              // G405：卡片那一项的接客地址，有内容才出这一行；纯文本。
+              ...(o.product.pickup_address?.trim()
+                ? ([
+                    [
+                      "Pickup address",
+                      <span
+                        key="pickup-address"
+                        data-order-pickup-address
+                        className="whitespace-pre-line"
+                      >
+                        {o.product.pickup_address.trim()}
+                      </span>,
+                    ],
+                  ] as [string, unknown][])
+                : []),
+              // tg-order-fields Q3 A：TripGuru 的集合说明叫 Meeting point；G405：Rezdy 的叫 Pickup instructions（同 Main manifest 列名）。
+              // 有内容才出这一行；纯文本。
               ...(o.product.pickup_instructions?.trim()
                 ? ([
                     [
-                      "Meeting point",
+                      tripguru ? "Meeting point" : "Pickup instructions",
                       <span
                         key="meeting-point"
-                        data-order-meeting-point
+                        {...(tripguru
+                          ? { "data-order-meeting-point": "" }
+                          : { "data-order-pickup-instructions": "" })}
                         className="whitespace-pre-line"
                       >
                         {o.product.pickup_instructions.trim()}
@@ -459,7 +493,7 @@ function OrderBody({
                 ? ([
                     [
                       "Items",
-                      `${o.product.item_count} products in this order — the card above shows the first one. See ${tgBlock ? "TripGuru details" : tripguru ? "Items" : "Ticket Breakdown"}${partner || !seeMoney ? "" : ` and Raw ${raw} items`} below.`,
+                      `${o.product.item_count} products in this order — the card above shows the first one. See ${rezdyItems ? "Rezdy details below." : `${tgBlock ? "TripGuru details" : tripguru ? "Items" : "Ticket Breakdown"}${partner || !seeMoney ? "" : ` and Raw ${raw} items`} below.`}`,
                     ],
                   ] as [string, unknown][])
                 : []),
@@ -497,6 +531,17 @@ function OrderBody({
           </Card>
         ) : tripguru ? (
           <TripGuruItemsCard items={o.items_detail} />
+        ) : rezdyItems ? (
+          // G405：Rezdy 单的每一项 + 整单问题，取代 Ticket Breakdown；items 空 / 旧后端照旧出 Ticket Breakdown。
+          <Card title="Rezdy details" className="col-span-full">
+            <RezdyDetails
+              items={rezdyItems}
+              bookingFields={o.booking_fields ?? []}
+              itemsDetail={o.items_detail}
+              prices={seeMoney}
+              money={(v) => money(v, o.price?.currency ?? "")}
+            />
+          </Card>
         ) : (
           <TicketsCard items={o.items_detail} prices={seeMoney} />
         )}
@@ -1227,31 +1272,6 @@ type RezdyItem = {
   quantities?: { optionLabel?: string; optionPrice?: number; value?: number }[];
   participants?: { fields?: { label?: string; value?: string }[] }[];
 };
-
-/** 门票条码 / 票号是入场凭证：默认只显示后 4 位，点 show 才显示全部。 */
-function Masked({ value }: { value: string }) {
-  const [open, setOpen] = useState(false);
-  // partner 不给 show（只看后四位）。
-  const partner = usePermissions().partnerView;
-  if (partner)
-    return (
-      <span className="font-mono tracking-[0.5px]">••••{value.slice(-4)}</span>
-    );
-  return open ? (
-    <span className="font-mono tracking-[0.5px]">{value}</span>
-  ) : (
-    <span>
-      <span className="font-mono tracking-[0.5px]">••••{value.slice(-4)}</span>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="ml-1.5 cursor-pointer text-[10px] text-[#378ADD] select-none hover:underline night:text-sky-300"
-      >
-        show
-      </button>
-    </span>
-  );
-}
 
 /** prices = false：不出每种票的单价（没勾 orders.money_view，题 8）。 */
 function TicketsCard({ items, prices }: { items: unknown; prices: boolean }) {
