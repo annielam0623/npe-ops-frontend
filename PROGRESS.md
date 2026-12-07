@@ -6,6 +6,27 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-07 收工交接：前端主窗口 `今天前端主窗口-73`[5feb03]（公司电脑；Annie「今天改成4pm下班」）
+
+### 一、今天上 main 的，等 Annie 线上验收
+| 件 | 前端 SHA | 后端 |
+|---|---|---|
+| G405 订单页（Rezdy details 卡、Other phone、Pickup address、按第二个电话搜，每项单价） | 9a0a5cea | d49f66bb、75639491（单价） |
+| Dashboard 排班分两组（Q1 A 上下两张表、Today's team 两段） | fc7d4833 | — |
+| 点 NPE 标志回 Dashboard | 不改 | 1b337a4e（线上 302 已核） |
+
+验收单（4d 只读挑）：多产品 CHDYHDSJ3（备选 CHDLMFLFY）；Other phone CHDRMA08R，搜 2188201594（备选 CHDRK9F81）。
+
+### 二、没做完 / 等着
+- **Main manifest 日期段导出**（Annie「做法2，动手」）：前端 **task/manifest-export-range @ 98391cfc**（5b，worktree C:\Code\ops-wt-5b-export，没合 main）：框、校验（To 早于 From / 超 366 天红字）、单天走原来的 buildCsv、Cancel、两句英文（Loading 句、How to use 新句，73 核过跟 preview 意思一致）都好了；tsc / eslint / build、man 665、nav 42 过。多天 onDownloadRange 还是占位。**等后端 4d 契约**（口径见当天记录：当前 fields + Section / Legacy data、多天第一列 Tour date、hidden 行、整段一张表、一个 tab + pill、366 天后端校验、前端偏好回 JSON 行）。下一步见 5b 交的 4 步：lib 加请求（带 signal）→ 换掉占位 → man-mock + 检查（Tour date 列、文件名、没行、出错、Cancel）→ 后端上 main 后合 main 推。
+- **需要后端（已转 2b）**：批假通知给批复人的链接 APPROVER_LINK（services/leave_requests.py:40）加 &section=<请假人那组>（依据 Annie「Admin staff的请假调班都跟res team的做法一样」）。
+- G412（后端 4d）、G395（后端 c6）：后端在做，前端没活。
+- Downloads 表 C:\Users\annzh\Downloads\Annie_待答题_2026-12-04_前端表.xlsx 剩 2 题（提醒写「该做什么」进不进规则；G411 /schedule 要不要切换）。
+
+### 三、窗口
+- 前端：5b [faf3cd]（导出，停在分支）、81 [cd11a9]（已收工，worktree 干净）。后端主窗口 今天的主窗口-2b [13e101]，ed / 4d / c6。
+- **Trello / 概览网页**：Trello 今日完成加【12/07 新上线】订单页 Rezdy 全部信息、Dashboard 排班分两组两张卡，NPE 标志卡改【12/07 新上线】挪进今日完成；进行中加「Main manifest 按日期段导出」。概览网页同步：今日完成加这 3 张（14 → 17），进行中把 NPE 标志换成导出那张（40 不变）。12/04 的今日完成卡没挪测试中（后端在管）。
+
 ## 2026-12-07（周一）前端主窗口 `npe-ops-frontend-73`[5feb03]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3c6d1e1a（12-05 84 的记录），主目录干净，今天分支 task/progress-1207-73。资源：空闲内存 46.9 / 61.8 GB，node 0、chrome 26。在线：后端主窗口 npe-confirmation-service-2b [13e101]；前端只有本窗口。
 - 后端 origin/main d49f66bb（12-05 15:05，G405 订单页收包；另有 dateless-order-alert、staff-inbound-email、G421 登记）。
