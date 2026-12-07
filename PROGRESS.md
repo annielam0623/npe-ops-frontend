@@ -12,7 +12,8 @@
 - 7 天清单（11-30 至 12-06，Annie 提过、没做完）已列给 Annie，也已回给后端 2b：① G405 订单页（preview https://claude.ai/artifact/XLENAcptjFdw7U1KPNc1ER ，d9 12-05 出，0 题，等「动手」）② NPE 标志点回 Dashboard（她选 A，后端模板的活，等「动手」，Downloads 表 12-04 第 1 题）③ G412 负数显示 / 删除线（等她定 / 发截图）④ G395（等后端放行）⑤ Downloads 表 12-04 剩 2 题。等她选今天做哪几件。
 - ✅ Annie（原话）「1-4全部，G405动手」⇒ ①–④ 今天必做（过 21:30 也做完）。G405 订单页照 preview 动手：要开 1 个新前端窗口（worktree C:\Code\ops-wt-<code>-g405，从 main 拉 task/g405-order-page），检查过直接推。② NPE 标志是后端模板的活，「1-4全部」是否算后端动手已问 Annie 一句；③ G412 要她发截图 / 定负数显示；④ G395 等后端放行。已转 2b。
 - 后端 2b 分工：NPE 标志 → ed，G412 → 4d，G395 → c6。ed 问三件，73 查代码回：① 用 OPS_BASE_URL + "/dashboard" 绝对网址（app-frame.tsx:672-678）；② ops 里都是新标签页打开、不是 iframe（dispatch-view.tsx:2167/2177、manifest-view.tsx:1893），target="_top" 可加可不加；③ 范围照 A，不加别的页。叫 ed 等 Annie 答动手再写。
-- 新窗口 **npe-ops-frontend-5b** [faf3cd] ⇒ 派 G405 订单页（worktree C:\Code\ops-wt-5b-g405，task/g405-order-page），照 preview 做，检查过直接推。
+- 新窗口 **npe-ops-frontend-5b** [faf3cd] ⇒ 派 G405 订单页（worktree C:\Code\ops-wt-5b-g405，task/g405-order-page），照 preview 做，检查过直接推。 ⇒ 5b 报 5 处按现有做法定的（金额 USD 229.00 照 money()；新车道第 2 个及以后产品 Unit price 写「—」；Pickup address 有值才出；Product 卡 Items 句照 preview；手机行照电脑那几行、第一个展开），73 都同意。**需要后端**：items[] 加每张票单价（新车道 items_detail LIMIT 1），已转 2b。
+- ✅ Annie（原话）「算，后端动手」⇒ NPE 标志点回 Dashboard 后端动手，已同时转 ed、2b。
 - 等 Annie 线上看（已上 main）：Relay preview 6c671048、G411 d7b845d5、发送类 Notice 去 Got it 1153e837 / cee98fe2、Morning Relay f9e96cea、排班补齐 a002323c、HR 标签 ace4cd21、G405 三列 3d5cd6b2、G409 416e97a4 / b8d3b91c、G408 3e3a3332 / 87d2f4e2、G400 e503dad2。
 
 ## 2026-12-04 夜（家里续做）：前端主窗口-84 [b5b686]
