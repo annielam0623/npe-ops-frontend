@@ -18,7 +18,7 @@
 验收单（4d 只读挑）：多产品 CHDYHDSJ3（备选 CHDLMFLFY）；Other phone CHDRMA08R，搜 2188201594（备选 CHDRK9F81）。
 
 ### 二、没做完 / 等着
-- **Main manifest 日期段导出**（Annie「做法2，动手」）：前端 **task/manifest-export-range @ 98391cfc**（5b，worktree C:\Code\ops-wt-5b-export，没合 main）：框、校验（To 早于 From / 超 366 天红字）、单天走原来的 buildCsv、Cancel、两句英文（Loading 句、How to use 新句，73 核过跟 preview 意思一致）都好了；tsc / eslint / build、man 665、nav 42 过。多天 onDownloadRange 还是占位。**等后端 4d 契约**（口径见当天记录：当前 fields + Section / Legacy data、多天第一列 Tour date、hidden 行、整段一张表、一个 tab + pill、366 天后端校验、前端偏好回 JSON 行）。下一步见 5b 交的 4 步：lib 加请求（带 signal）→ 换掉占位 → man-mock + 检查（Tour date 列、文件名、没行、出错、Cancel）→ 后端上 main 后合 main 推。
+- **Main manifest 日期段导出**（Annie「做法2，动手」）：前端 **task/manifest-export-range @ 98391cfc**（5b，worktree C:\Code\ops-wt-5b-export，没合 main）：框、校验（To 早于 From / 超 366 天红字）、单天走原来的 buildCsv、Cancel、两句英文（Loading 句、How to use 新句，73 核过跟 preview 意思一致）都好了；tsc / eslint / build、man 665、nav 42 过。多天 onDownloadRange 还是占位。后端 4d 契约草稿：后端 task/manifest-range-export @ 494ead53 docs/interfaces/manifest-range-export-2026-12-07.md（GET /api/manifests/export?from&to&tab&pill&fields&include_hidden，回 JSON days[{date,sections,rows,hidden?}]，每天同 GET /api/manifests；pill 必填不退回；400 四句英文）。73 答 Open 1：rows 保留所有键（Notes 列要 note / note_updated_by / note_updated_at / staff_notes / staff_notes_csv）。后端代码 4d 今晚在家里那台写；第一版一年预计 20–60 秒，实测后再优化到 5–15 秒（形状不变）。已转 5b，今天能接就接（只推分支）。下一步见 5b 交的 4 步：lib 加请求（带 signal）→ 换掉占位 → man-mock + 检查（Tour date 列、文件名、没行、出错、Cancel）→ 后端上 main 后合 main 推。
 - **需要后端（已转 2b）**：批假通知给批复人的链接 APPROVER_LINK（services/leave_requests.py:40）加 &section=<请假人那组>（依据 Annie「Admin staff的请假调班都跟res team的做法一样」）。
 - G412（后端 4d）、G395（后端 c6）：后端在做，前端没活。
 - Downloads 表 C:\Users\annzh\Downloads\Annie_待答题_2026-12-04_前端表.xlsx 剩 2 题（提醒写「该做什么」进不进规则；G411 /schedule 要不要切换）。
