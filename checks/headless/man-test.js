@@ -74,6 +74,7 @@ window.$t = (sel) => [...document.querySelectorAll(sel)].map(e => e.textContent.
 window.$heads = () => [...document.querySelectorAll('thead th')].slice(2).map(th => th.textContent.trim());
 window.$rows = () => [...document.querySelectorAll('tbody tr:not([data-section])')].map(tr => [...tr.children].slice(2).map(td => td.textContent.trim()));
 window.$btn = (text, root=document) => [...root.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(text));
+window.$export = async () => { $btn('↓ Export CSV').click(); for (let i = 0; i < 100 && !document.querySelector('[data-export-download]'); i++) await new Promise((r) => setTimeout(r, 20)); document.querySelector('[data-export-download]').click(); };
 window.$pills = () => [...document.querySelectorAll('[role=group] button[aria-pressed]')].map(b => ({ text: b.textContent.trim(), on: b.getAttribute('aria-pressed') === 'true' }));
 window.$dialog = () => document.querySelector('[role=dialog]');
 window.$tick = (label, on) => {
@@ -446,13 +447,32 @@ async function run() {
   await openPage(`${APP}/manifests`);
   await waitFor("$heads().includes('Phone')");
   await evaluate("const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__download = this.download; return click.call(this); };");
-  await evaluate("$btn('↓ Export CSV').click();");
+  await evaluate("await $export();");
   await waitFor("window.__blob");
   const csv = await evaluate("return await window.__blob.text();");
   const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
   check("CSV：表头 = 屏幕上的列 + Legacy data", lines[0] === "Order #,Phone,Order total,Legacy data", lines[0]);
   check("CSV：金额原值、老数据标 legacy、= 开头加 '", lines[1] === "CHD1001,'+15550000001,249.5," && lines[2] === "CHD1002,'=cmd,100,legacy", JSON.stringify(lines.slice(1)));
   check("CSV 文件名带日期、标签、胶囊", (await evaluate("return window.__download;")) === `manifest_${today}_bus_antelope-bus-tour.csv`, await evaluate("return window.__download;"));
+
+  // ── Export 起止日期框（Annie 2026-12-07「做法2，动手」）：默认 From = To = 页面日期；校验；Cancel ──
+  await evaluate("window.__blob = null; $btn('↓ Export CSV').click();");
+  await waitFor("document.querySelector('[data-export-dialog]')");
+  check("Export 框：From = To = 页面日期，说明写 tab · pill，Download 灰键（不是蓝色）", await evaluate(`const f = document.querySelector('[data-export-from]'), t = document.querySelector('[data-export-to]'), d = document.querySelector('[data-export-download]'); return f.value === '${today}' && t.value === '${today}' && document.querySelector('[data-export-dialog]').textContent.includes('Bus Tour · Antelope Bus Tour · the columns on screen.') && !d.disabled && !d.className.includes('3b82f6');`), await evaluate("return document.querySelector('[data-export-dialog]').textContent;"));
+  const setDate = (sel, v) => evaluate(`const el = document.querySelector('${sel}'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '${v}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+  await setDate("[data-export-to]", "2026-01-01");
+  await setDate("[data-export-from]", "2026-01-05");
+  await waitFor("document.querySelector('[data-export-problem]')");
+  check("Export 框：To 早于 From ⇒ 红字、Download 灰掉", await evaluate("return document.querySelector('[data-export-problem]').textContent === 'To must be on or after From.' && document.querySelector('[data-export-download]').disabled;"));
+  await setDate("[data-export-from]", "2024-12-31");
+  await waitFor("document.querySelector('[data-export-problem]')?.textContent.includes('one year')");
+  check("Export 框：超过 366 天 ⇒ Pick one year or less (366 days).", await evaluate("return document.querySelector('[data-export-problem]').textContent === 'Pick one year or less (366 days).' && document.querySelector('[data-export-download]').disabled;"));
+  await setDate("[data-export-from]", "2025-01-01");
+  await waitFor("!document.querySelector('[data-export-problem]')");
+  check("Export 框：正好 366 天可以下载", await evaluate("return !document.querySelector('[data-export-download]').disabled;"));
+  await evaluate("document.querySelector('[data-export-cancel]').click();");
+  await waitFor("!document.querySelector('[data-export-dialog]')");
+  check("Export 框：Cancel 关框、不下载、页面日期不变", await evaluate(`return window.__blob === null && document.querySelector('input[type=date]').value === '${today}';`));
 
   // ── Tickets 标签：各存各的列；胶囊按 tour type；start_time 原样 ──
   await ctl({ prefs: { bus: null, tickets: null } });
@@ -1955,7 +1975,7 @@ async function run() {
     URL.createObjectURL = (b) => { window.__blob = b; return orig(b); };
     HTMLAnchorElement.prototype.click = function () { window.__download = this.download; };
   `);
-  await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Export CSV')).click();");
+  await evaluate("await $export();");
   await sleep(250);
   const hcsv = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
   check("Export CSV：导出隐藏行，文件名 hidden-rows，首列 Group、末列 Why hidden", (await evaluate("return window.__download;")) === `manifest_${today}_hidden-rows.csv` && hcsv[0].startsWith("Group,") && hcsv[0].endsWith(",Why hidden") && hcsv.length === 3 && hcsv[1].startsWith("CHD,") && hcsv[1].endsWith(",The group is Unmapped"), hcsv.join(" / "));
@@ -2478,7 +2498,7 @@ async function busViewChecks() {
   check("By order time：# 每节各自从 1 排、按单算（UPPER 3 单 4 行，同一单第二行不写号）", (await evaluate(counts)) === "1,2,3,,1,2", await evaluate(counts));
   check("切换时勾选保留：CHD1001 还勾着", await evaluate("return $box('CHD1001').checked;"));
   check("题 4 A：By order time 不自动加 Booked at 列", await evaluate("return !$heads().includes('Booked at');"), await evaluate("return $heads().join('|');"));
-  await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; $btn('↓ Export CSV').click();");
+  await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; await $export();");
   await waitFor("window.__blob");
   const csv = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "");
   const csvOrders = csv.split("\r\n").map((l) => (/CHD\d+/.exec(l) || [""])[0]).filter(Boolean).join(",");
@@ -2754,7 +2774,7 @@ async function sessionChecks() {
 
   // CSV 多一列 Section
   await evaluate("window.__blob = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () {};");
-  await evaluate("$btn('↓ Export CSV').click();");
+  await evaluate("await $export();");
   await waitFor("window.__blob");
   const lines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
   check("153 Export CSV：第一列 Section 写组标题，行按组排", lines[0].startsWith("Section,") && lines[1].startsWith("7:00 AM — Antelope Tickets,") && lines.some((l) => l.startsWith("No time,CHD2007")), JSON.stringify(lines.slice(0, 7)));
@@ -2775,7 +2795,7 @@ async function sessionChecks() {
   check("By order time：照后端给的行序（同一批单，不按场次排），跟分组时的顺序不同", flatOrder.length === sessionOrder.length && flatOrder.length > 0 && JSON.stringify([...flatOrder].sort()) === JSON.stringify([...sessionOrder].sort()) && JSON.stringify(flatOrder) !== JSON.stringify(sessionOrder), JSON.stringify({ flatOrder, sessionOrder }));
   check("By order time：# 从 1 连续排到底", await evaluate("const n = [...document.querySelectorAll('tbody [data-count]')].map((x) => x.textContent.trim()); return n.length > 0 && n.every((v, i) => v === String(i + 1));"));
   check("切换时勾选保留：By session 里勾的整场（CHD2001、CHD2006）在 By order time 里还勾着", await evaluate("return $box('CHD2001').checked && $box('CHD2006').checked;"));
-  await evaluate("window.__blob = null; $btn('↓ Export CSV').click();");
+  await evaluate("window.__blob = null; await $export();");
   await waitFor("window.__blob");
   const flatLines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
   check("By order time：Export CSV 没有 Section 列", !flatLines[0].startsWith("Section,") && flatLines[0].length > 0, flatLines[0]);
@@ -2874,7 +2894,7 @@ async function notesChecks() {
   await waitFor(`${noteRow(xssOrder)}.querySelector('[data-note-saved]')`, 10000);
   await evaluate("window.__blob = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () {};");
   if (await evaluate("return !!$btn('↓ Export CSV');")) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const csvText = await evaluate("return await window.__blob.text();");
     check("SA-4：= 开头的备注导出 CSV 时前面加 '（不会被 Excel 当公式）", csvText.includes(`"'=HYPERLINK(""x"")"`), csvText.split("\r\n").find((l) => l.includes(xssOrder)));
@@ -2905,7 +2925,7 @@ async function notesChecks() {
   await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; HTMLAnchorElement.prototype.click = function () {};");
   const exp = await evaluate("return !!$btn('↓ Export CSV');");
   if (exp) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const lines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
     const head = lines[0].split(",");
@@ -3255,7 +3275,7 @@ async function staffNoteManifestChecks() {
   // Export CSV：Notes 用后端拼好的 staff_notes_csv（Q4 A）。
   await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; HTMLAnchorElement.prototype.click = function () {};");
   if (await evaluate("return !!$btn('↓ Export CSV');")) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const lines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
     const r1 = lines.find((l) => l.includes("CHD1001"));
@@ -3283,7 +3303,7 @@ async function staffNoteManifestChecks() {
   await waitFor(`${row("CHD1002")}?.querySelector('[data-staff-note-latest]')`, 20000);
   await evaluate("window.__blob = null; const orig2 = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig2(b); }; HTMLAnchorElement.prototype.click = function () {};");
   if (await evaluate("return !!$btn('↓ Export CSV');")) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const l2 = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n").find((l) => l.includes("CHD1002"));
     check("★ Export CSV：旧备注也在 Notes 格「ZZ Test Old Nov 15 10:00 AM: ZZ Test old box note」", !!l2 && l2.includes("ZZ Test Old Nov 15 10:00 AM: ZZ Test old box note"), l2);

@@ -54,6 +54,7 @@ import type {
 } from "@/types";
 
 import { CfmUploadPanel } from "./cfm-upload-panel";
+import { ManifestExportDialog } from "./export-dialog";
 import {
   buildCsv,
   buildHiddenCsv,
@@ -202,6 +203,8 @@ export function ManifestsView() {
   const [reloadKey, setReloadKey] = useState(0);
   const [picking, setPicking] = useState(false);
   const [uploadingCfm, setUploadingCfm] = useState(false);
+  /** ↓ Export CSV 的起止日期框（Annie 2026-12-07「做法2，动手」）。 */
+  const [exporting, setExporting] = useState(false);
   const [uploadingWaiver, setUploadingWaiver] = useState(false);
   /**
    * 置顶 74：Tickets 没存过列（用后端默认列）、这一页又有要 waiver 的单时，默认列里没有 waiver 那几项 ⇒
@@ -1028,23 +1031,9 @@ export function ManifestsView() {
                 <button
                   type="button"
                   hidden={noFeatures}
+                  data-export-open
                   onClick={() => {
-                    if (!shown) return;
-                    if (seeingHidden && hidden) {
-                      const csv = buildHiddenCsv(
-                        shown,
-                        hidden,
-                        fields.filter((k) => !k.startsWith("_")),
-                      );
-                      downloadCsv(
-                        `manifest_${shown.date}_hidden-rows.csv`,
-                        csv.headers,
-                        csv.rows,
-                      );
-                      return;
-                    }
-                    const csv = buildCsv(shown, fields);
-                    downloadCsv(csvFilename(shown), csv.headers, csv.rows);
+                    if (shown) setExporting(true);
                   }}
                   disabled={seeingHidden ? false : !shown?.rows.length}
                   className={LEGACY_BTN_CLASS}
@@ -1750,6 +1739,48 @@ export function ManifestsView() {
             onClose={() => setUploadingWaiver(false)}
             onSaved={() => setReloadKey((k) => k + 1)}
             onUnauthorized={redirectToLogin}
+          />
+        ) : null}
+        {exporting && shown && !noFeatures ? (
+          <ManifestExportDialog
+            pageDate={shown.date}
+            scopeLabel={
+              seeingHidden
+                ? "Hidden rows · the columns on screen."
+                : [
+                    shown.tabs.find((t) => t.key === tab)?.label ??
+                      TAB_FALLBACK_LABEL[tab],
+                    shown.pill
+                      ? shown.pills.find((p) => p.key === shown.pill)?.label
+                      : undefined,
+                    "the columns on screen.",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
+            onDownloadDay={() => {
+              // 只导页面上这一天：照旧在浏览器里拼（文件、文件名一字不差）。
+              if (seeingHidden && hidden) {
+                const csv = buildHiddenCsv(
+                  shown,
+                  hidden,
+                  fields.filter((k) => !k.startsWith("_")),
+                );
+                downloadCsv(
+                  `manifest_${shown.date}_hidden-rows.csv`,
+                  csv.headers,
+                  csv.rows,
+                );
+                return;
+              }
+              const csv = buildCsv(shown, fields);
+              downloadCsv(csvFilename(shown), csv.headers, csv.rows);
+            }}
+            onDownloadRange={async () => {
+              // TODO(5b)：后端日期段导出接口（4d）的契约到了再接。
+              throw new Error("Exporting more than one day is not ready yet.");
+            }}
+            onClose={() => setExporting(false)}
           />
         ) : null}
         {uploadingCfm && date && !viewOnly ? (
