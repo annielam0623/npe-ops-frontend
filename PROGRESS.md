@@ -17,7 +17,9 @@
 - Annie 接着回「staff」⇒ 73 读作日期段导出普通 staff 能用（同现在 Export CSV），已告诉 5b 写进 preview「已定」，请 Annie 纠正。
 - 新（Annie 原话）「staff scheduled要分开两块除了在管理端，在dashboard也需要分成两块啊，不然员工怎么看，全部混在一起」⇒ G411 补 Dashboard。现在（73 查）：Dashboard 两块排班 —— Week schedule（components/dashboard/schedule-section.tsx）和 Today's team（today-team-section.tsx）—— 都调 dashboardScheduleSettings / Employees / Week（lib/schedule-api.ts:297-327），**不带 section** ⇒ 后端按 Reservation Team 回（后端 app/services/schedule_sections.py:46 current() 没设 = RESERVATION_ID，routers/schedule.py:40-62）。所以 Dashboard 现在只有 Reservation Team 的人和班，Admin - Office staff 的人根本不出现（不是混在一起；未核她看到的是哪一块）。后端已支持 ?section= 和 GET weeks/{ws}?section=all。改版面 ⇒ 先 preview：两块怎么分（上下两张表 / 切换）、Today's team 怎么分、员工默认看哪组、空组怎么写。要再开一个前端窗口出 preview（5b 排满）。
 - 后端 2b：items[] 单价派后端 4d（task g405-item-unit-price），契约 4d 直接发 73。 ⇒ 4d 契约到：items[].options[].unit_price（第 2 项起也有；Rezdy 没给 = null 显示「—」；没 money_view 整个键没有；TG 不变），分支 task/g405-item-unit-price 还没上 main，已转 5b（读新键，没键退回旧做法）。
-- ✅ **NPE 标志点回 Dashboard 后端上 main 1b337a4e**（ed）：旧后台侧栏、/driver/preview、/guide/preview 挑人页和预览页、/admin/dispatch/manifest/guide 的 NPE 点了经 /admin/ops-dashboard 跳 OPS_BASE_URL + /dashboard；司机 / 导游自己的页不变；前端不改。73 推完后线上 /admin/ops-dashboard 还回 404（多半还在部署，待复查）。
+- ✅ **NPE 标志点回 Dashboard 后端上 main 1b337a4e**（ed）：旧后台侧栏、/driver/preview、/guide/preview 挑人页和预览页、/admin/dispatch/manifest/guide 的 NPE 点了经 /admin/ops-dashboard 跳 OPS_BASE_URL + /dashboard；司机 / 导游自己的页不变；前端不改。73 推完后线上 /admin/ops-dashboard 还回 404（多半还在部署，待复查）。 ⇒ 复查：ops /admin/ops-dashboard 302 → https://ops.nationalparkexpress.com/dashboard ✅。📌 Annie 线上看：Dispatch「Driver page ↗」打开后点左上角 NPE。
+- G405 单价后端上 main 75639491（4d，后端 main 694497e3），已转 5b。
+- 新窗口 **npe-ops-frontend-81** [cd11a9] ⇒ 派 Dashboard 排班分两组的 preview（只出 preview）。
 - ✅ Annie（原话）「算，后端动手」⇒ NPE 标志点回 Dashboard 后端动手，已同时转 ed、2b。
 - 等 Annie 线上看（已上 main）：Relay preview 6c671048、G411 d7b845d5、发送类 Notice 去 Got it 1153e837 / cee98fe2、Morning Relay f9e96cea、排班补齐 a002323c、HR 标签 ace4cd21、G405 三列 3d5cd6b2、G409 416e97a4 / b8d3b91c、G408 3e3a3332 / 87d2f4e2、G400 e503dad2。
 
