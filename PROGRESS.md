@@ -19,6 +19,7 @@
 - 后端 2b：items[] 单价派后端 4d（task g405-item-unit-price），契约 4d 直接发 73。 ⇒ 4d 契约到：items[].options[].unit_price（第 2 项起也有；Rezdy 没给 = null 显示「—」；没 money_view 整个键没有；TG 不变），分支 task/g405-item-unit-price 还没上 main，已转 5b（读新键，没键退回旧做法）。
 - ✅ **NPE 标志点回 Dashboard 后端上 main 1b337a4e**（ed）：旧后台侧栏、/driver/preview、/guide/preview 挑人页和预览页、/admin/dispatch/manifest/guide 的 NPE 点了经 /admin/ops-dashboard 跳 OPS_BASE_URL + /dashboard；司机 / 导游自己的页不变；前端不改。73 推完后线上 /admin/ops-dashboard 还回 404（多半还在部署，待复查）。 ⇒ 复查：ops /admin/ops-dashboard 302 → https://ops.nationalparkexpress.com/dashboard ✅。📌 Annie 线上看：Dispatch「Driver page ↗」打开后点左上角 NPE。
 - G405 单价后端上 main 75639491（4d，后端 main 694497e3），已转 5b。
+- ✅ **G405 订单页上 main 9a0a5cea**（5b，功能 7d93bc79；依据 Annie「G405动手」）：Guest 卡 Other phone、Product 卡 Pickup address / Pickup instructions、整行宽 Rezdy details（Booking questions + 每个产品 Item N of M，读 items[].options[].unit_price，老后端退回 items_detail）、Order List / 顶栏搜索「Matched by other phone: …」、+1 重复号不显示（G421）。跟 preview 不同的 5 处 73 同意过（金额 USD 229.00 等）。tsc / eslint / build 过；orders 251（新 27）、os 191（新 6）、nav 42；没有 CR。📌 Annie 线上看：一张 Rezdy 多产品单的订单页（单号请 2b 挑）。5b 接 Main manifest 导出日期段 preview。
 - 新窗口 **npe-ops-frontend-81** [cd11a9] ⇒ 派 Dashboard 排班分两组的 preview（只出 preview）。
 - ✅ Annie（原话）「算，后端动手」⇒ NPE 标志点回 Dashboard 后端动手，已同时转 ed、2b。
 - 等 Annie 线上看（已上 main）：Relay preview 6c671048、G411 d7b845d5、发送类 Notice 去 Got it 1153e837 / cee98fe2、Morning Relay f9e96cea、排班补齐 a002323c、HR 标签 ace4cd21、G405 三列 3d5cd6b2、G409 416e97a4 / b8d3b91c、G408 3e3a3332 / 87d2f4e2、G400 e503dad2。
