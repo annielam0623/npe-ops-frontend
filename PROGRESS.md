@@ -14,6 +14,10 @@
 | G405 订单页（Rezdy details 卡、Other phone、Pickup address、按第二个电话搜，每项单价） | 9a0a5cea | d49f66bb、75639491（单价） |
 | Dashboard 排班分两组（Q1 A 上下两张表、Today's team 两段） | fc7d4833 | — |
 | 点 NPE 标志回 Dashboard | 不改 | 1b337a4e（线上 302 已核） |
+| Dashboard 排班固定 Reservation Team 在上（Annie「动手，reservation team放上面」；Your team 照旧标本人组） | 1ecfbce9（81；dbsec 25、tasks 205、sch 89、nav 42，tsc / eslint / build 过） | — |
+
+- 排班没分开的原因：Admin - Office staff 组 0 人（2b 只读查；Annie、Leon、Nicola、Cindy 都在 Reservation，有已发布的班，换组前要先撤班，步骤已给 Annie）。未答：Admin 组没人时要不要先显示空块。
+- bouldercityexpress.com 首页被植入远程执行脚本（见当天记录），已建议 Annie 请管 WordPress 的人处理。
 
 验收单（4d 只读挑）：多产品 CHDYHDSJ3（备选 CHDLMFLFY）；Other phone CHDRMA08R，搜 2188201594（备选 CHDRK9F81）。
 
@@ -28,7 +32,7 @@
 
 ### 三、窗口
 - 前端：5b [faf3cd]（导出，停在分支）、81 [cd11a9]（已收工，worktree 干净）。后端主窗口 今天的主窗口-2b [13e101]，ed / 4d / c6。
-- **Trello / 概览网页**：Trello 今日完成加【12/07 新上线】订单页 Rezdy 全部信息、Dashboard 排班分两组两张卡，NPE 标志卡改【12/07 新上线】挪进今日完成；进行中加「Main manifest 按日期段导出」。概览网页同步：今日完成加这 3 张（14 → 17），进行中把 NPE 标志换成导出那张（40 不变）。12/04 的今日完成卡没挪测试中（后端在管）。
+- **Trello / 概览网页**：（收工前又改了 Dashboard 排班那张卡和网页同一张：写 Reservation 在上。）Trello 今日完成加【12/07 新上线】订单页 Rezdy 全部信息、Dashboard 排班分两组两张卡，NPE 标志卡改【12/07 新上线】挪进今日完成；进行中加「Main manifest 按日期段导出」。概览网页同步：今日完成加这 3 张（14 → 17），进行中把 NPE 标志换成导出那张（40 不变）。12/04 的今日完成卡没挪测试中（后端在管）。
 
 ## 2026-12-07（周一）前端主窗口 `npe-ops-frontend-73`[5feb03]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3c6d1e1a（12-05 84 的记录），主目录干净，今天分支 task/progress-1207-73。资源：空闲内存 46.9 / 61.8 GB，node 0、chrome 26。在线：后端主窗口 npe-confirmation-service-2b [13e101]；前端只有本窗口。
