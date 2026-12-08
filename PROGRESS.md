@@ -6,6 +6,29 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-08 收工交接：前端主窗口 `前端主窗口-48`[8a0d28]（公司电脑；Annie 12:55「收工，回家继续」）
+
+### 一、今天上 main 的，等 Annie 线上验收
+| 件 | 前端 SHA | 后端 |
+|---|---|---|
+| Main manifest 日期段导出（From / To，最长一年；有 manifests.export 且非 partner 才出日期框；超时红字） | 444d9026（1c） | 830a0596（d2） |
+| 批假通知链接带组（前端不改，HR 总览读 ?section=） | — | 70e23259（d8） |
+
+📌 Annie 线上实导：一天跟单天 Export 对行数；一个月；一年 Bus 大团、Admin fee 各一次，F12 Network 看 /api/manifests/export 秒数 ⇒ 数字给后端 ee（>80 秒后端做第二步）。
+
+### 二、没做完 / 等着
+- **整周清空 +「Delete this week's schedule」+ 已发布周 Auto-fill**：preview v4 https://claude.ai/artifact/5gUjRSFZq8S765uHY4PYqX （ad 出；Q1「放行，发布时再拦」、Q2「整周全清，包括过去的天」、Q3「Q3选A」只给已发布周；Auto-fill 已发布周能用 48 定）。后端 9a41d099 已上（POST /api/schedule/weeks/{ws}/slots/bulk?section=，契约见当天记录）。**等 Annie 对前端说「动手」**（ee 认为 12-07 的动手已覆盖，48 照规矩问了一句，没答）。动手后：worktree 从 main 拉 task/schedule-clear-week，照 preview 写（先选后存：Save 先 bulk → 重新 GET → 再 range/changes），检查过直接推。ad 本地稿 C:\Users\annzh\AppData\Local\Temp\claude\s\992466315466\scratchpad\clear-week\index.html（家里没有，改样稿先 read_artifact）。
+- **改班次时间要能选影响哪些周**（Annie 原话见当天记录）：后端 d2 可行性已出（能做、半天）。ad 已直接问 Annie 4 题：a 先预览再确认（推荐，多一只读接口）/ 全改；b 只改 LA 今天起（推荐）/ 含过去；c 存了不通知、Publish again 才发（推荐）/ 直接通知；d 时间改长超 weekly_hours：照旧整批拒（推荐）/ 这个操作放行；另问「草稿变了」时是否在草稿周点过 Auto-fill（前端班卡读班里存的时间，week-block.tsx:192，解释不了）。答了出 preview（新链接），等「动手」。
+- Admin 组 4 周现在是错时间（Mid-1 08:00–04:05、Mid-2 09:00–06:00、Early 07:00–19:00）；Annie 现在能修：HR › Schedule 逐个班改时间 → Save → Publish again。
+- 后端 ⑤ Multi Orders 公共邮箱（G422）：后端 ad 出方案，有前端改动（卡片标题显示邮箱、每张单列名字和电话），Annie 确认后后端找前端。
+- 日期段导出提速第二步：后端 ee 等线上一年 Bus 秒数再定（>80 秒派）。
+- G412：等 Annie 定负数显示 / 发截图。G395：后端 d8 核写入结果。
+- Downloads 表 C:\Users\annzh\Downloads\Annie_待答题_2026-12-04_前端表.xlsx 剩 2 题；Admin 组没人时要不要显示空块（12-07 问，未答，Admin 组现在有 6 人，问题暂不重要）。
+
+### 三、窗口
+- 前端：1c [4419e2]（导出，已推；worktree C:\Code\ops-wt-1c-export 留着等实导）、ad [e01870]（只出 preview，无代码）。后端主窗口-ee [4b6c0a]，d8 / 8d / d2 / ad[fff61a]。
+- **Trello / 概览网页**：Trello 后端已建今天三张卡（日期段导出、整周改 / 清、批假链接）⇒ 48 改日期段导出卡为「前端 + 后端」写明权限和 Tour date 列；整周改 / 清卡补「样稿已出、三题定、等 Annie 对前端动手」。班次时间（【待开工】）、Multi Orders（【等 Annie】）后端已建，没重复建。概览网页同步改这两张（20 张不变）。
+
 ## 2026-12-08（周二）前端主窗口 `npe-ops-frontend-48`[8a0d28]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 3f085e73（12-07 73 的交接），主目录干净，今天分支 task/progress-1208-48（main 在 worktree C:\Code\ops-74）。资源：空闲内存 37.2 / 61.8 GB，node 1、chrome 60。在线：后端主窗口-ee [4b6c0a]，后端 d8 / 8d / d2 / ad；前端只有本窗口。
 - 后端 origin/main 0aa17b66：G395 回填准备已上（3650be15，「Annie runs dry run / write」）、commission-hide-raw（d2bc2f33）、tg-cfm-hash（0aa17b66）。日期段导出后端 task/manifest-range-export @ 92f4ed34（WIP，代码写了、没审）。前端 task/manifest-export-range @ 0df41887 没合。
