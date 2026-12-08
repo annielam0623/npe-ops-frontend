@@ -14,6 +14,8 @@
 - 后端 ee（8d 只读查）：Admin 组**不是 0 人**——section 2 有 6 人（Annie Lam、Cindy Lin、Hiromi Celis、Leon Xu、Nicola Wien、ZZTest），12/6、12/13、12/20 已发布、每周 30 班，12/27 草稿；ee 疑前端没带 ?section=。⇒ 48 查代码：前端每组都带（schedule-groups.ts:51 sections → :74-79 每组 ?section=<key>，lib/schedule-api.ts:306-327；周用 weeks/{ws}?section=all 按 slot.section 分，:114-125；缓存 15 秒按组分开）。12-07「0 人」是后端 2b 查库的结果，不是前端读的；多半 Annie 12-07 晚换组 + 发布了。已回 ee，请给具体回包再复现。另：整周清空跟「已发布周不许造新空档」（Annie 10-19）冲突，8d 在问 Annie，样稿空档部分等她答。
 - 后端 ee：日期段导出 GET /api/manifests/export 挂 **manifests.export**（照 G204 / G208 partner 不能导出客人资料，同 Bus Manifest 下载、Relay Excel），partner / 没勾的员工回 403；列和藏钱规则同页面；单天 Export CSV（浏览器生成）这次不动（11-01 跟不跟 manifests.export 的题 Annie 没答）。⇒ 48 定（依据 relay-list-view.tsx:139-142 现有做法）：有 manifests.export 且不是 partner 才在弹框出 From / To，没有的照旧只导当天；403 红字用后端原句。12-07 Annie「staff」= 普通员工能用，跟这条不冲突（普通员工的 Team 有没有勾 manifests.export 是 Team 设置）。接手 task/manifest-export-range 的窗口照这条改。
 - ✅ ② **批假链接带组 后端上 main 70e23259**（d8，合并 7695194f）：审批人 / super admin（新请假）、HR（批准）、Handled 三种通知链接 /settings/hr?tab=schedule 加 &section=<请假人组 key>；没组不变，员工自己的通知不变。48 核前端：HR 总览先读网址 ?section=（lib/use-schedule-section.ts readUrl → localStorage → 本人组），前端不改。📌 Annie 线上看：Admin 组员工请假，审批人点邮件链接打开的是 Admin 组。
+- 新窗口 **npe-ops-frontend-ad** [e01870] ⇒ 派「已发布周整周重排 / 清空 + Delete this week's schedule」preview（只出样稿；空档那块并列选项写「待 Annie 定」；契约到了 48 转）。
+- 新窗口 **npe-ops-frontend-1c** [4419e2] ⇒ 接手 Main manifest 日期段导出（task/manifest-export-range @ 0df41887，自开 worktree）：加 manifests.export 权限、补多天 hidden 检查，等后端 d2 上 main 后实导、合 main 推。
 
 ## 2026-12-07 收工交接：前端主窗口 `今天前端主窗口-73`[5feb03]（公司电脑；Annie「今天改成4pm下班」）
 
