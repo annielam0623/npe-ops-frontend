@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-08（周二）前端主窗口 `npe-ops-frontend-48`[8a0d28]（公司电脑；只分工和汇报，不写代码；14:30 下班）
+- 开工：origin/main 3f085e73（12-07 73 的交接），主目录干净，今天分支 task/progress-1208-48（main 在 worktree C:\Code\ops-74）。资源：空闲内存 37.2 / 61.8 GB，node 1、chrome 60。在线：后端主窗口-ee [4b6c0a]，后端 d8 / 8d / d2 / ad；前端只有本窗口。
+- 后端 origin/main 0aa17b66：G395 回填准备已上（3650be15，「Annie runs dry run / write」）、commission-hide-raw（d2bc2f33）、tg-cfm-hash（0aa17b66）。日期段导出后端 task/manifest-range-export @ 92f4ed34（WIP，代码写了、没审）。前端 task/manifest-export-range @ 0df41887 没合。
+- 7 天清单（12-01 至 12-07，Annie 提过、没做完）已列给 Annie：① Main manifest 日期段导出（等后端上 main）② 批假通知链接带组别（后端 2b 那边）③ G412 Forecast › Ticket 负数显示 / 删除线（等她定 / 截图）④ G395 补 1–8 月单（后端已放行，等她跑）。等她选。
+
 ## 2026-12-07 收工交接：前端主窗口 `今天前端主窗口-73`[5feb03]（公司电脑；Annie「今天改成4pm下班」）
 
 ### 一、今天上 main 的，等 Annie 线上验收
