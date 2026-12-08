@@ -11,6 +11,7 @@
 - 后端 origin/main 0aa17b66：G395 回填准备已上（3650be15，「Annie runs dry run / write」）、commission-hide-raw（d2bc2f33）、tg-cfm-hash（0aa17b66）。日期段导出后端 task/manifest-range-export @ 92f4ed34（WIP，代码写了、没审）。前端 task/manifest-export-range @ 0df41887 没合。
 - 7 天清单（12-01 至 12-07，Annie 提过、没做完）已列给 Annie：① Main manifest 日期段导出（等后端上 main）② 批假通知链接带组别（后端 2b 那边）③ G412 Forecast › Ticket 负数显示 / 删除线（等她定 / 截图）④ G395 补 1–8 月单（后端已放行，等她跑）。等她选。
 - 后端 ee 回（Annie 12-08 定后端清单 1–5 今天都做，第 5 最优先）：① G395 Annie 已写完，d8 只读核对结果；② 日期段导出后端 d2 接，上 main 后发 SHA + 契约改动；③ 批假链接带组 d8 落地，前端不改；④ **新前端活**：已发布周整周重排 / 清空 +「删除本周排班」键（Annie 12-07 16:5x「动手」，方案她确认：两组都适用、只删当前组当前周、点之前确认一次、改动算未发送、Publish again 才通知员工、权限照现有排班编辑权限、How to use 默认折叠；**前端样稿先给 Annie 看再上线**），后端 8d 做，契约直接发 48；8d 顺带查 Admin 组到底几个人（73 查 0 人，后端 12-07 不一样）；⑤ Multi Orders 公共邮箱（今天最优先）：后端 ad 出名单表和方案，有前端改动（卡片标题显示邮箱、每张单列名字和电话），Annie 确认后再找前端。⇒ ④ 要 1 个前端工作窗口出样稿（现在只有 48），已请 Annie 开。
+- 后端 ee（8d 只读查）：Admin 组**不是 0 人**——section 2 有 6 人（Annie Lam、Cindy Lin、Hiromi Celis、Leon Xu、Nicola Wien、ZZTest），12/6、12/13、12/20 已发布、每周 30 班，12/27 草稿；ee 疑前端没带 ?section=。⇒ 48 查代码：前端每组都带（schedule-groups.ts:51 sections → :74-79 每组 ?section=<key>，lib/schedule-api.ts:306-327；周用 weeks/{ws}?section=all 按 slot.section 分，:114-125；缓存 15 秒按组分开）。12-07「0 人」是后端 2b 查库的结果，不是前端读的；多半 Annie 12-07 晚换组 + 发布了。已回 ee，请给具体回包再复现。另：整周清空跟「已发布周不许造新空档」（Annie 10-19）冲突，8d 在问 Annie，样稿空档部分等她答。
 
 ## 2026-12-07 收工交接：前端主窗口 `今天前端主窗口-73`[5feb03]（公司电脑；Annie「今天改成4pm下班」）
 
