@@ -1,7 +1,7 @@
 /*
  * Dashboard 排班分两组（G411 补 Dashboard；Annie 2026-12-07「Dashboard排班Q1选A，动手」，
  * preview https://claude.ai/artifact/Tr2nZXoKp5rBPEZjSGu5Vv）。整周 Schedule 和 Today's team 共用这里的读法：
- * - 组列表 + 本人所在组：GET /api/schedule/sections（my_section 那组排最前，不在名单上按 sort_order）；
+ * - 组列表 + 本人所在组：GET /api/schedule/sections（组的顺序一律按 sort_order = Reservation Team 在上，Annie 2026-12-07「reservation team放上面」；my_section 只标 Your team）；
  * - 每组的名单、班次类型：各取一次（?section=<key>）；名单滤掉不在职 / is_test，按名字排（同以前）；
  * - 这一周：GET weeks/{ws}?section=all 一次拿所有组，每组只给看已发布的（草稿 / visible:false 当「还没发布」）。
  * 一个在职的人都没有的组整段不出（已定 3）；只剩一组时不出组名，样子同以前。
@@ -67,11 +67,10 @@ export async function loadScheduleGroups(
       showHeadings: false,
     };
   }
-  // 自己那组最前（已定 2）；其余按 sort_order（fetchScheduleSections 已排好）。
-  const ordered = [
-    ...info.sections.filter((s) => s.key === info.mine),
-    ...info.sections.filter((s) => s.key !== info.mine),
-  ];
+  // 组的顺序固定按后端 sections 的顺序（sort_order，fetchScheduleSections 已排好）：
+  // Reservation Team 在上、Admin - Office staff 在下（Annie 2026-12-07「reservation team放上面」）。
+  // 自己那组只标「Your team」，不再挪到最前。
+  const ordered = info.sections;
   const all = await Promise.all(
     ordered.map(async (s) => {
       const [settings, employees] = await Promise.all([
