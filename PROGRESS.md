@@ -22,7 +22,8 @@
 - **需要后端（已转 2b）**：批假通知给批复人的链接 APPROVER_LINK（services/leave_requests.py:40）加 &section=<请假人那组>（依据 Annie「Admin staff的请假调班都跟res team的做法一样」）。
 - G412（后端 4d）、G395（后端 c6）：后端在做，前端没活。
 - Annie（原话，经 2b 转）「排班的表为什么还是没有分开」⇒ 查：fc7d4833 已部署（线上 dashboard JS 有「Your team」）；后端 weeks?section=all 每项带 section（routers/schedule.py _get_week_all）。2b 只读查生产：Reservation 在职非测试 10 人、三周 published；**Admin - Office staff 0 人**，三周今天才建、都是 draft ⇒ Dashboard 按 schedule-groups.ts:91-93 只画一张表，代码没坏。已告诉 Annie 怎么放人：Settings › Human Resource › Schedule 顶上切到 Reservation Team → Employees → 某人 Edit → Section 选 Admin - Office staff → Save（本周起还有班会 409 列出，先挪掉）；新人切到 Admin 组点 + Add employee；放人后 Admin 组这周要 Publish，Dashboard 才出第二张表。已问她「只有一组有人时要不要也先显示空的 Admin 块」，没答。
-- Annie（原话）「schedule那里把reservation team放上面」⇒ 73 读作 Dashboard 的 Schedule（和 Today's team）固定 Reservation Team 在上、Admin 在下，不再「自己那组在上」；「Your team」标签照旧标在自己那组。改动在 components/dashboard/schedule-groups.ts:72-73（排序），很小。已问是否现在动手；动手的话派 81 / 5b（worktree C:\Code\ops-wt-81-dbsched），检查 dbsec + nav 过直接推。
+- Annie 发 bouldercityexpress.com（WordPress，不是 ops）console 截图：页面空白。73 只下载首页 HTML 看（没在浏览器跑）：`<head>` 第 124 行有混淆脚本，用 WebSocket 连 wss://wholsomedirect.com/wss/，收到什么就用 Function 执行（远程植入代码）；speed-rankeer-east.com 的 embed.js 不在 HTML 里，多半是它动态加载的。另有 jetStickySection 插件版本不配、318 条 Mixed Content（网站自己的小毛病）。已建议 Annie 请管 WordPress 的人：先别登录、考虑维护模式、扫描 / 删脚本或从干净备份恢复、改全部密码、查陌生管理员、更新插件。不在我们仓库，没动。
+- Annie（原话）「schedule那里把reservation team放上面」⇒ 73 读作 Dashboard 的 Schedule（和 Today's team）固定 Reservation Team 在上、Admin 在下，不再「自己那组在上」；「Your team」标签照旧标在自己那组。改动在 components/dashboard/schedule-groups.ts:72-73（排序），很小。已问是否现在动手（没答）；动手的话派 81 / 5b（worktree C:\Code\ops-wt-81-dbsched），检查 dbsec + nav 过直接推。
 - Downloads 表 C:\Users\annzh\Downloads\Annie_待答题_2026-12-04_前端表.xlsx 剩 2 题（提醒写「该做什么」进不进规则；G411 /schedule 要不要切换）。
 
 ### 三、窗口
