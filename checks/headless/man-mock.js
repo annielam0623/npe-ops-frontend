@@ -522,7 +522,7 @@ function page(url) {
   const out = { date, tab, is_admin: isAdmin, tabs, pills, pill, catalog, groups: GROUPS.filter((g) => moneyOpen || g.key !== "money"), default_fields: DEFAULTS[tab], fields, denied, unknown, sections, rows };
   // Hidden rows（后端 G167）：只有 include_hidden=true 才多一个 hidden 块；不传响应一字不变。ctl.hiddenMode: "today"（CHD 的 PFYF01 两条）/ "future"（多 Fees 和边界行）/ "none"。
   if (url.searchParams.get("include_hidden") === "true") {
-    const mode = date === today ? ctl.hiddenMode : "none";
+    const mode = date === today || ctl.hiddenAllDays ? ctl.hiddenMode : "none"; // hiddenAllDays：每天都有（测日期段导出隐藏行）
     const H = [
       ["CHD-88041", "PFYF01", "CHD", "unmapped", "unmapped", "unmapped_group", "The group is Unmapped", 2],
       ["CHD-88057", "PFYF01", "CHD", "unmapped", "unmapped", "unmapped_group", "The group is Unmapped", 3],
@@ -672,13 +672,14 @@ http
       return send(res, 200, { dates: ctl.unsentFuture ? unsentDays() : [today], count, orders, pills });
     }
     // 日期段导出（契约 manifest-range-export-2026-12-07）：逐天照 /api/manifests 拼，只回有行的日子。
-    // ctl.exportFail = 400 detail；ctl.exportDelay = 毫秒（测 Cancel）。
+    // ctl.exportFail = 400 detail；ctl.exportDelay = 毫秒（测 Cancel）；ctl.export403 = 没勾 manifests.export。
     if (p === "/api/manifests/export") {
       const q = url.searchParams;
       const from = q.get("from") || "", to = q.get("to") || "";
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return send(res, 400, { detail: "from and to must be dates (YYYY-MM-DD)." });
       if (from > to) return send(res, 400, { detail: "The start date must be on or before the end date." });
       if (!q.get("pill")) return send(res, 400, { detail: "Pick a group or tour type (pill) to export." });
+      if (ctl.export403 || ctl.partner) return send(res, 403, { detail: "You do not have permission to do this." }); // 后端 ee 12-08：挂 manifests.export，partner 一律 403
       if (ctl.exportFail) return send(res, 400, { detail: ctl.exportFail });
       if (ctl.exportDelay) await new Promise((r) => setTimeout(r, ctl.exportDelay));
       const days = []; let first = null;
@@ -688,8 +689,9 @@ http
         const [status, body] = page(u);
         if (status !== 200) return send(res, status, body);
         first = first || body;
-        if (body.pill !== q.get("pill")) continue;
+        // 隐藏行跨标签 / 胶囊（同 /api/manifests 的 hidden 块），这天有隐藏行就算，不看胶囊。
         const hid = q.get("include_hidden") === "true" && body.hidden?.rows?.length;
+        if (body.pill !== q.get("pill") && !hid) continue;
         if (!body.rows.length && !hid) continue;
         days.push({ date: ymd, sections: body.sections ?? [], rows: body.rows, ...(q.get("include_hidden") === "true" ? { hidden: body.hidden } : {}) });
       }

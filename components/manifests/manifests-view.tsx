@@ -190,6 +190,9 @@ export function ManifestsView() {
   const noMessage =
     perms.partnerLacks("broadcast.send") || !tick("broadcast.send");
   const noSend = noConfirm && noMessage;
+  // 日期段导出（后端 ee 2026-12-08：GET /api/manifests/export 挂 manifests.export，partner / 没勾回 403）：
+  // 有勾、不是 partner ⇒ 出 From / To 框；否则照旧只导当天（同 relay-list 的 ⬇ Excel）。
+  const canRangeExport = !perms.isPartner && tick("manifests.export");
   const [date, setDate] = useState("");
   const [tab, setTab] = useState<ManifestTabKey>("bus");
   /** 请求的胶囊；空串 = 让后端挑 A→Z 第一颗。显示以返回的 data.pill 为准。 */
@@ -860,6 +863,25 @@ export function ManifestsView() {
   const hidden = showHidden ? (shown?.hidden ?? null) : null;
   const hiddenRows = hidden?.rows ?? [];
   const seeingHidden = viewHidden && hiddenRows.length > 0;
+  /** 只导页面上这一天：照旧在浏览器里拼（文件、文件名一字不差）。没有 manifests.export 的人点 Export 直接走这里。 */
+  const exportShownDay = () => {
+    if (!shown) return;
+    if (seeingHidden && hidden) {
+      const csv = buildHiddenCsv(
+        shown,
+        hidden,
+        fields.filter((k) => !k.startsWith("_")),
+      );
+      downloadCsv(
+        `manifest_${shown.date}_hidden-rows.csv`,
+        csv.headers,
+        csv.rows,
+      );
+      return;
+    }
+    const csv = buildCsv(shown, fields);
+    downloadCsv(csvFilename(shown), csv.headers, csv.rows);
+  };
   // 「存着、但这页用不了」只说 staff 自己存的列，不算为勾选多要的辅助列。
   const isSavedKey = (k: string) => !savedHere || savedHere.includes(k);
   const denied = shown ? shown.denied.filter(isSavedKey) : [];
@@ -1035,7 +1057,9 @@ export function ManifestsView() {
                   hidden={noFeatures}
                   data-export-open
                   onClick={() => {
-                    if (shown) setExporting(true);
+                    if (!shown) return;
+                    if (canRangeExport) setExporting(true);
+                    else exportShownDay();
                   }}
                   disabled={seeingHidden ? false : !shown?.rows.length}
                   className={LEGACY_BTN_CLASS}
@@ -1743,7 +1767,7 @@ export function ManifestsView() {
             onUnauthorized={redirectToLogin}
           />
         ) : null}
-        {exporting && shown && !noFeatures ? (
+        {exporting && shown && !noFeatures && canRangeExport ? (
           <ManifestExportDialog
             pageDate={shown.date}
             scopeLabel={
@@ -1760,24 +1784,7 @@ export function ManifestsView() {
                     .filter(Boolean)
                     .join(" · ")
             }
-            onDownloadDay={() => {
-              // 只导页面上这一天：照旧在浏览器里拼（文件、文件名一字不差）。
-              if (seeingHidden && hidden) {
-                const csv = buildHiddenCsv(
-                  shown,
-                  hidden,
-                  fields.filter((k) => !k.startsWith("_")),
-                );
-                downloadCsv(
-                  `manifest_${shown.date}_hidden-rows.csv`,
-                  csv.headers,
-                  csv.rows,
-                );
-                return;
-              }
-              const csv = buildCsv(shown, fields);
-              downloadCsv(csvFilename(shown), csv.headers, csv.rows);
-            }}
+            onDownloadDay={exportShownDay}
             onDownloadRange={async (from, to, signal) => {
               // 别的日期 / 一段日期：后端日期段导出接口（契约 manifest-range-export-2026-12-07），同一个 tab + pill + 屏幕上的列。
               const asHidden = seeingHidden && !!hidden;

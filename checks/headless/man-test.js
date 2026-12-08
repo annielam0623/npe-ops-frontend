@@ -533,6 +533,42 @@ async function run() {
     await sleep(3000);
     check("日期段导出：Cancel ⇒ 框关上，请求停掉，不下载", await evaluate("return !document.querySelector('[data-export-dialog]') && window.__blob === null;"));
     await ctl({ exportDelay: 0, unsentFuture: false });
+
+    // ── 权限（后端 ee 2026-12-08：/api/manifests/export 挂 manifests.export，partner / 没勾 403）：
+    // 有勾、不是 partner ⇒ 出 From / To 框；没勾 ⇒ 照旧直接导当天（不出框、不请求接口）；partner 没有 Export 键。──
+    const hook = "window.__blob = null; window.__download = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () { window.__download = this.download; };";
+    await ctl({ staffPerms: ["manifests.view", "manifests.edit", "manifests.send"] });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+    await waitFor("$btn('↓ Export CSV') && document.querySelector('tbody tr')");
+    await evaluate(hook);
+    from0 = (await mockLog()).length;
+    await evaluate("$btn('↓ Export CSV').click();");
+    await waitFor("window.__blob");
+    await sleep(300);
+    check("权限：没勾 manifests.export 的员工 ⇒ 不出日期框，直接导当天（文件名同今天 main），不请求 /api/manifests/export", (await evaluate("return !document.querySelector('[data-export-dialog]');")) && (await evaluate("return window.__download;")) === `manifest_${today}_bus_antelope-bus-tour.csv` && (await since(from0, (e) => e.path === "/api/manifests/export")).length === 0, await evaluate("return window.__download;"));
+    await ctl({ staffPerms: ["manifests.view", "manifests.export"] });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+    await waitFor("$btn('↓ Export CSV') && document.querySelector('tbody tr')");
+    await evaluate(hook);
+    await evaluate("$btn('↓ Export CSV').click();");
+    await waitFor("document.querySelector('[data-export-dialog]')");
+    check("权限：勾了 manifests.export 的员工 ⇒ 出 From / To 框", await evaluate("return !!document.querySelector('[data-export-from]') && !!document.querySelector('[data-export-to]') && window.__blob === null;"));
+    // 万一后端回 403：红字用后端原句，不下载。
+    await ctl({ export403: true });
+    await setD("[data-export-to]", plus(1));
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("权限：后端回 403 ⇒ 红字写后端原句 + Nothing was downloaded.，框留着", await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: You do not have permission to do this. Nothing was downloaded.' && window.__blob === null && !!document.querySelector('[data-export-dialog]');"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    await ctl({ export403: false, staffPerms: null });
+    // partner 就算勾了 manifests.export 也没有 Export 键（系统定过 partner 不能导出客人资料）。
+    await ctl({ partner: true, partnerCodes: ["manifests.view", "manifests.export"] });
+    from0 = (await mockLog()).length;
+    await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+    await waitFor("document.querySelector('table tbody tr')", 60000);
+    await sleep(800);
+    check("权限：partner 勾了 manifests.export 也没有 Export CSV 键，不请求 /api/manifests/export", await evaluate("const vis = (e) => e && e.offsetParent !== null; return ![...document.querySelectorAll('main button')].filter(vis).some((b) => b.textContent.includes('Export CSV'));") && (await since(from0, (e) => e.path === "/api/manifests/export")).length === 0);
+    await ctl({ partner: false, partnerCodes: null });
   }
 
   // ── Tickets 标签：各存各的列；胶囊按 tour type；start_time 原样 ──
@@ -2040,6 +2076,27 @@ async function run() {
   await sleep(250);
   const hcsv = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
   check("Export CSV：导出隐藏行，文件名 hidden-rows，首列 Group、末列 Why hidden", (await evaluate("return window.__download;")) === `manifest_${today}_hidden-rows.csv` && hcsv[0].startsWith("Group,") && hcsv[0].endsWith(",Why hidden") && hcsv.length === 3 && hcsv[1].startsWith("CHD,") && hcsv[1].endsWith(",The group is Unmapped"), hcsv.join(" / "));
+  // 多天 Show hidden rows：日期段导出带 include_hidden=true，第一列 Tour date，后面同一天隐藏行的列；文件名 <from>_to_<to>_hidden-rows。
+  {
+    const [yy, mm, dd] = today.split("-").map(Number);
+    const plus = (n) => new Date(Date.UTC(yy, mm - 1, dd + n)).toISOString().slice(0, 10);
+    const mdy = (ymd) => { const [a, b, c] = ymd.split("-"); return `${b}/${c}/${a}`; };
+    await ctl({ hiddenAllDays: true });
+    await evaluate("window.__blob = null; window.__download = null; $btn('↓ Export CSV').click();");
+    await waitFor("document.querySelector('[data-export-dialog]')");
+    check("多天隐藏行：框里说明写 Hidden rows · the columns on screen.", await evaluate("return document.querySelector('[data-export-dialog]').textContent.includes('Hidden rows · the columns on screen.');"));
+    await evaluate(`const el = document.querySelector('[data-export-to]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${plus(2)}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+    const hb = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const mh = (await evaluate("return await window.__blob.text();")).replace(/^\uFEFF/, "").split("\r\n");
+    const hr = await since(hb, (e) => e.path === "/api/manifests/export");
+    check("多天隐藏行：一次请求，带 include_hidden=true", hr.length === 1 && q(hr[0]).get("include_hidden") === "true" && q(hr[0]).get("from") === today && q(hr[0]).get("to") === plus(2), JSON.stringify(hr.map((e) => e.query)));
+    const hd = [today, plus(1), plus(2)].map(mdy);
+    check("多天隐藏行：首列 Tour date、再 Group、末列 Why hidden；三天各 2 行、按日期排", mh[0].startsWith("Tour date,Group,") && mh[0].endsWith(",Why hidden") && mh.length === 7 && mh.slice(1).map((l) => l.slice(0, 10)).join() === [hd[0], hd[0], hd[1], hd[1], hd[2], hd[2]].join() && mh.slice(1).every((l) => l.includes(",CHD,") && l.endsWith(",The group is Unmapped")), mh.join(" / "));
+    check("多天隐藏行：文件名 manifest_<from>_to_<to>_hidden-rows.csv", (await evaluate("return window.__download;")) === `manifest_${today}_to_${plus(2)}_hidden-rows.csv`, await evaluate("return window.__download;"));
+    await ctl({ hiddenAllDays: false });
+  }
   // 换标签：隐藏行跨标签，同一份
   await evaluate("[...document.querySelectorAll('[role=tab]')][1].click();");
   await waitFor("document.querySelector('tr[data-row]') || document.body.textContent.includes('No live')");
