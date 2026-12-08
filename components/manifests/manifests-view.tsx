@@ -27,6 +27,7 @@ import {
   type ManifestSearchEntry,
   saveManifestCfm,
   type UnsentOrders,
+  fetchManifestRangeExport,
 } from "@/lib/manifests-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
@@ -43,6 +44,7 @@ import {
 } from "@/lib/staff-notes-api";
 import { cn } from "@/lib/utils";
 import { useViewOnly, ViewOnly } from "@/components/ui/view-only";
+import { ApiError } from "@/types";
 import type {
   ManifestField,
   ManifestHiddenRow,
@@ -55,8 +57,14 @@ import type {
 
 import { CfmUploadPanel } from "./cfm-upload-panel";
 import {
+  ExportTimeoutError,
+  isExportTimeout,
+  ManifestExportDialog,
+} from "./export-dialog";
+import {
   buildCsv,
   buildHiddenCsv,
+  buildRangeCsv,
   csvFilename,
   formatValue,
   isLegacy,
@@ -187,6 +195,9 @@ export function ManifestsView() {
   const noMessage =
     perms.partnerLacks("broadcast.send") || !tick("broadcast.send");
   const noSend = noConfirm && noMessage;
+  // 日期段导出（后端 ee 2026-12-08：GET /api/manifests/export 挂 manifests.export，partner / 没勾回 403）：
+  // 有勾、不是 partner ⇒ 出 From / To 框；否则照旧只导当天（同 relay-list 的 ⬇ Excel）。
+  const canRangeExport = !perms.isPartner && tick("manifests.export");
   const [date, setDate] = useState("");
   const [tab, setTab] = useState<ManifestTabKey>("bus");
   /** 请求的胶囊；空串 = 让后端挑 A→Z 第一颗。显示以返回的 data.pill 为准。 */
@@ -202,6 +213,8 @@ export function ManifestsView() {
   const [reloadKey, setReloadKey] = useState(0);
   const [picking, setPicking] = useState(false);
   const [uploadingCfm, setUploadingCfm] = useState(false);
+  /** ↓ Export CSV 的起止日期框（Annie 2026-12-07「做法2，动手」）。 */
+  const [exporting, setExporting] = useState(false);
   const [uploadingWaiver, setUploadingWaiver] = useState(false);
   /**
    * 置顶 74：Tickets 没存过列（用后端默认列）、这一页又有要 waiver 的单时，默认列里没有 waiver 那几项 ⇒
@@ -743,21 +756,20 @@ export function ManifestsView() {
   }
   // Tickets 两种看法（Annie 2026-11-19「同意推荐，动手」）：By session = 按场次分组（153）；
   // By order time = 不分组，照后端原来的先后（门票提醒发过的沉底 → 下单先后，P1 A）。勾选按 row_key 记，切换不清。
-  const shownBase =
-    data && data.tab === tab
-      ? withMarks(
-          withNotes(perms.canSeeMoney ? data : withoutManifestMoney(data)),
-        )
-      : null;
-  const shown = !shownBase
-    ? null
-    : shownBase.tab === "tickets"
+  // 后端回的一页 → 屏幕上的样子（钱、Notes、Relay / Tour、行序、场次分组）。日期段导出每一天也走这里，跟单天导出一样。
+  const toView = (page: ManifestPage): ManifestPage => {
+    const base = withMarks(
+      withNotes(perms.canSeeMoney ? page : withoutManifestMoney(page)),
+    );
+    return base.tab === "tickets"
       ? ticketView === "session"
-        ? withTicketSessions(withNewestTickets(shownBase))
-        : withNewestTickets(shownBase)
+        ? withTicketSessions(withNewestTickets(base))
+        : withNewestTickets(base)
       : withNewSectionsFirst(
-          busView === "order" ? withBookedOrder(shownBase) : shownBase,
+          busView === "order" ? withBookedOrder(base) : base,
         );
+  };
+  const shown = data && data.tab === tab ? toView(data) : null;
   // 搜索跳过来的行到了：滚到屏幕中间（每次跳转只滚一次，后面重拉不再拽视线）。
   const highlightShown =
     !!highlight && !!shown?.rows.some((r) => r.row_key === highlight);
@@ -855,6 +867,25 @@ export function ManifestsView() {
   const hidden = showHidden ? (shown?.hidden ?? null) : null;
   const hiddenRows = hidden?.rows ?? [];
   const seeingHidden = viewHidden && hiddenRows.length > 0;
+  /** 只导页面上这一天：照旧在浏览器里拼（文件、文件名一字不差）。没有 manifests.export 的人点 Export 直接走这里。 */
+  const exportShownDay = () => {
+    if (!shown) return;
+    if (seeingHidden && hidden) {
+      const csv = buildHiddenCsv(
+        shown,
+        hidden,
+        fields.filter((k) => !k.startsWith("_")),
+      );
+      downloadCsv(
+        `manifest_${shown.date}_hidden-rows.csv`,
+        csv.headers,
+        csv.rows,
+      );
+      return;
+    }
+    const csv = buildCsv(shown, fields);
+    downloadCsv(csvFilename(shown), csv.headers, csv.rows);
+  };
   // 「存着、但这页用不了」只说 staff 自己存的列，不算为勾选多要的辅助列。
   const isSavedKey = (k: string) => !savedHere || savedHere.includes(k);
   const denied = shown ? shown.denied.filter(isSavedKey) : [];
@@ -1028,23 +1059,11 @@ export function ManifestsView() {
                 <button
                   type="button"
                   hidden={noFeatures}
+                  data-export-open
                   onClick={() => {
                     if (!shown) return;
-                    if (seeingHidden && hidden) {
-                      const csv = buildHiddenCsv(
-                        shown,
-                        hidden,
-                        fields.filter((k) => !k.startsWith("_")),
-                      );
-                      downloadCsv(
-                        `manifest_${shown.date}_hidden-rows.csv`,
-                        csv.headers,
-                        csv.rows,
-                      );
-                      return;
-                    }
-                    const csv = buildCsv(shown, fields);
-                    downloadCsv(csvFilename(shown), csv.headers, csv.rows);
+                    if (canRangeExport) setExporting(true);
+                    else exportShownDay();
                   }}
                   disabled={seeingHidden ? false : !shown?.rows.length}
                   className={LEGACY_BTN_CLASS}
@@ -1629,7 +1648,7 @@ export function ManifestsView() {
               </section>
             ) : null}
 
-            {viewOnly && noSend ? null : <ManifestsHowToUse />}
+            {viewOnly && noSend ? null : <ManifestsHowToUse canRangeExport={canRangeExport} />}
             {/* Cfm # 的改动记录（G203，manifests.edit；partner 后端 403，干脆不出）。 */}
             {noFeatures ? null : (
               <ActionLogPanel
@@ -1750,6 +1769,69 @@ export function ManifestsView() {
             onClose={() => setUploadingWaiver(false)}
             onSaved={() => setReloadKey((k) => k + 1)}
             onUnauthorized={redirectToLogin}
+          />
+        ) : null}
+        {exporting && shown && !noFeatures && canRangeExport ? (
+          <ManifestExportDialog
+            pageDate={shown.date}
+            scopeLabel={
+              seeingHidden
+                ? "Hidden rows · the columns on screen."
+                : [
+                    shown.tabs.find((t) => t.key === tab)?.label ??
+                      TAB_FALLBACK_LABEL[tab],
+                    shown.pill
+                      ? shown.pills.find((p) => p.key === shown.pill)?.label
+                      : undefined,
+                    "the columns on screen.",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
+            onDownloadDay={exportShownDay}
+            onDownloadRange={async (from, to, signal) => {
+              // 别的日期 / 一段日期：后端日期段导出接口（契约 manifest-range-export-2026-12-07），同一个 tab + pill + 屏幕上的列。
+              const asHidden = seeingHidden && !!hidden;
+              const cols = fields.filter((k) => !k.startsWith("_"));
+              let res;
+              try {
+                res = await fetchManifestRangeExport(
+                  {
+                    from,
+                    to,
+                    tab,
+                    pill: shown.pill ?? "",
+                    fields: cols,
+                    includeHidden: asHidden,
+                  },
+                  signal,
+                );
+              } catch (e) {
+                if (isStatus(e, 401)) redirectToLogin();
+                if (
+                  isExportTimeout(e, e instanceof ApiError ? e.status : null)
+                )
+                  throw new ExportTimeoutError();
+                throw new Error(describeError(e));
+              }
+              const days = asHidden
+                ? res.days.filter((d) => d.hidden?.rows.length)
+                : res.days.filter((d) => d.rows.length);
+              if (!days.length) return false;
+              const page = { ...shown, catalog: res.catalog };
+              const csv = buildRangeCsv(page, days, asHidden ? cols : fields, {
+                hidden: asHidden,
+                withDate: from !== to,
+                prep: toView,
+              });
+              const span = from === to ? from : `${from}_to_${to}`;
+              const name = asHidden
+                ? `manifest_${span}_hidden-rows.csv`
+                : csvFilename({ ...shown, date: span });
+              downloadCsv(name, csv.headers, csv.rows);
+              return true;
+            }}
+            onClose={() => setExporting(false)}
           />
         ) : null}
         {uploadingCfm && date && !viewOnly ? (
@@ -2851,7 +2933,7 @@ function CfmInput({
   );
 }
 
-function ManifestsHowToUse() {
+function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
   return (
     <HowToUse
       title="How to use — Manifests"
@@ -3019,8 +3101,20 @@ function ManifestsHowToUse() {
           Booking questions and most Trip / Booking fields are empty for it.
         </>,
         <>
-          <b>↓ Export CSV</b> downloads the rows and columns you see right now
-          (this tab and pill only).
+          {/* 日期段那句只给能出框的人（manifests.export、不是 partner）；其余照 main 原句。 */}
+          {canRangeExport ? (
+            <>
+              <b>↓ Export CSV</b> downloads the rows and columns you see (this
+              tab and pill only). Pick From and To to export up to one year in
+              one file; each row then starts with its tour date. While it loads
+              you can press Cancel.
+            </>
+          ) : (
+            <>
+              <b>↓ Export CSV</b> downloads the rows and columns you see right
+              now (this tab and pill only).
+            </>
+          )}
         </>,
         <>
           <b>Show hidden rows</b> (next to Export CSV): shows the orders this

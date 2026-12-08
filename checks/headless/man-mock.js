@@ -522,7 +522,7 @@ function page(url) {
   const out = { date, tab, is_admin: isAdmin, tabs, pills, pill, catalog, groups: GROUPS.filter((g) => moneyOpen || g.key !== "money"), default_fields: DEFAULTS[tab], fields, denied, unknown, sections, rows };
   // Hidden rows（后端 G167）：只有 include_hidden=true 才多一个 hidden 块；不传响应一字不变。ctl.hiddenMode: "today"（CHD 的 PFYF01 两条）/ "future"（多 Fees 和边界行）/ "none"。
   if (url.searchParams.get("include_hidden") === "true") {
-    const mode = date === today ? ctl.hiddenMode : "none";
+    const mode = date === today || ctl.hiddenAllDays ? ctl.hiddenMode : "none"; // hiddenAllDays：每天都有（测日期段导出隐藏行）
     const H = [
       ["CHD-88041", "PFYF01", "CHD", "unmapped", "unmapped", "unmapped_group", "The group is Unmapped", 2],
       ["CHD-88057", "PFYF01", "CHD", "unmapped", "unmapped", "unmapped_group", "The group is Unmapped", 3],
@@ -670,6 +670,38 @@ http
       // count 同后端 summarize：Bus + Tickets 合计，同一「单号 + 团期」只算一张。
       const count = new Set(orders.map((o) => `${o.order_number}|${o.tour_date}`)).size;
       return send(res, 200, { dates: ctl.unsentFuture ? unsentDays() : [today], count, orders, pills });
+    }
+    // 日期段导出（契约 manifest-range-export-2026-12-07）：逐天照 /api/manifests 拼，只回有行的日子。
+    // ctl.exportFail = 400 detail；ctl.exportDelay = 毫秒（测 Cancel）；ctl.export403 = 没勾 manifests.export。
+    if (p === "/api/manifests/export") {
+      const q = url.searchParams;
+      const from = q.get("from") || "", to = q.get("to") || "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return send(res, 400, { detail: "from and to must be dates (YYYY-MM-DD)." });
+      if (from > to) return send(res, 400, { detail: "The start date must be on or before the end date." });
+      if (!q.get("pill")) return send(res, 400, { detail: "Pick a group or tour type (pill) to export." });
+      if (ctl.export403 || ctl.partner) return send(res, 403, { detail: "You do not have permission to do this." }); // 后端 ee 12-08：挂 manifests.export，partner 一律 403
+      // ctl.exportStatus = 524 / 502…：照 Cloudflare 回一页 HTML（没有 detail），测超时红字。
+      if (ctl.exportStatus) { res.writeHead(ctl.exportStatus, { "Content-Type": "text/html" }); return res.end("<html><body>A timeout occurred</body></html>"); }
+      if (ctl.exportFail) return send(res, 400, { detail: ctl.exportFail });
+      if (ctl.exportDelay) await new Promise((r) => setTimeout(r, ctl.exportDelay));
+      const days = []; let first = null;
+      for (let d = new Date(from + "T00:00:00Z"); d <= new Date(to + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+        const ymd = d.toISOString().slice(0, 10);
+        const u = new URL(url.href); u.searchParams.set("date", ymd);
+        const [status, body] = page(u);
+        if (status !== 200) return send(res, status, body);
+        first = first || body;
+        // 隐藏行跨标签 / 胶囊（同 /api/manifests 的 hidden 块），这天有隐藏行就算，不看胶囊。
+        const hid = q.get("include_hidden") === "true" && body.hidden?.rows?.length;
+        if (body.pill !== q.get("pill") && !hid) continue;
+        if (!body.rows.length && !hid) continue;
+        // 48 / d2 12-08：CSV 不读午餐那几个键、sections 的 show_cfm / cfm_no / tour_time / checkin_time，后端日期段不带——mock 也去掉，检查不依赖它们。
+        const LUNCH = ["guest_lunch", "manifest_lunch", "guest_lunch_differs", "lunch_no_booked", "lunch_note"];
+        const SEC = ["show_cfm", "cfm_no", "cfm_updated_by", "cfm_updated_at", "tour_time", "checkin_time"];
+        const strip = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+        days.push({ date: ymd, sections: (body.sections ?? []).map((s) => strip(s, SEC)), rows: body.rows.map((r) => strip(r, LUNCH)), ...(q.get("include_hidden") === "true" ? { hidden: body.hidden } : {}) });
+      }
+      return send(res, 200, { from, to, tab: q.get("tab"), pill: q.get("pill"), fields: first?.fields ?? [], catalog: first?.catalog ?? [], denied: first?.denied ?? [], unknown: first?.unknown ?? [], days });
     }
     if (p === "/api/manifests") {
       if (ctl.fail) return send(res, 500, { detail: "Internal Server Error" });

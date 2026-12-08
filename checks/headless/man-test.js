@@ -74,6 +74,7 @@ window.$t = (sel) => [...document.querySelectorAll(sel)].map(e => e.textContent.
 window.$heads = () => [...document.querySelectorAll('thead th')].slice(2).map(th => th.textContent.trim());
 window.$rows = () => [...document.querySelectorAll('tbody tr:not([data-section])')].map(tr => [...tr.children].slice(2).map(td => td.textContent.trim()));
 window.$btn = (text, root=document) => [...root.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(text));
+window.$export = async () => { $btn('↓ Export CSV').click(); for (let i = 0; i < 100 && !document.querySelector('[data-export-download]'); i++) await new Promise((r) => setTimeout(r, 20)); document.querySelector('[data-export-download]').click(); };
 window.$pills = () => [...document.querySelectorAll('[role=group] button[aria-pressed]')].map(b => ({ text: b.textContent.trim(), on: b.getAttribute('aria-pressed') === 'true' }));
 window.$dialog = () => document.querySelector('[role=dialog]');
 window.$tick = (label, on) => {
@@ -446,13 +447,150 @@ async function run() {
   await openPage(`${APP}/manifests`);
   await waitFor("$heads().includes('Phone')");
   await evaluate("const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__download = this.download; return click.call(this); };");
-  await evaluate("$btn('↓ Export CSV').click();");
+  await evaluate("await $export();");
   await waitFor("window.__blob");
   const csv = await evaluate("return await window.__blob.text();");
   const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
   check("CSV：表头 = 屏幕上的列 + Legacy data", lines[0] === "Order #,Phone,Order total,Legacy data", lines[0]);
   check("CSV：金额原值、老数据标 legacy、= 开头加 '", lines[1] === "CHD1001,'+15550000001,249.5," && lines[2] === "CHD1002,'=cmd,100,legacy", JSON.stringify(lines.slice(1)));
   check("CSV 文件名带日期、标签、胶囊", (await evaluate("return window.__download;")) === `manifest_${today}_bus_antelope-bus-tour.csv`, await evaluate("return window.__download;"));
+
+  // ── Export 起止日期框（Annie 2026-12-07「做法2，动手」）：默认 From = To = 页面日期；校验；Cancel ──
+  await evaluate("window.__blob = null; $btn('↓ Export CSV').click();");
+  await waitFor("document.querySelector('[data-export-dialog]')");
+  check("Export 框：From = To = 页面日期，说明写 tab · pill，Download 灰键（不是蓝色）", await evaluate(`const f = document.querySelector('[data-export-from]'), t = document.querySelector('[data-export-to]'), d = document.querySelector('[data-export-download]'); return f.value === '${today}' && t.value === '${today}' && document.querySelector('[data-export-dialog]').textContent.includes('Bus Tour · Antelope Bus Tour · the columns on screen.') && !d.disabled && !d.className.includes('3b82f6');`), await evaluate("return document.querySelector('[data-export-dialog]').textContent;"));
+  const setDate = (sel, v) => evaluate(`const el = document.querySelector('${sel}'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '${v}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+  await setDate("[data-export-to]", "2026-01-01");
+  await setDate("[data-export-from]", "2026-01-05");
+  await waitFor("document.querySelector('[data-export-problem]')");
+  check("Export 框：To 早于 From ⇒ 红字、Download 灰掉", await evaluate("return document.querySelector('[data-export-problem]').textContent === 'To must be on or after From.' && document.querySelector('[data-export-download]').disabled;"));
+  await setDate("[data-export-from]", "2024-12-31");
+  await waitFor("document.querySelector('[data-export-problem]')?.textContent.includes('one year')");
+  check("Export 框：超过 366 天 ⇒ Pick one year or less (366 days).", await evaluate("return document.querySelector('[data-export-problem]').textContent === 'Pick one year or less (366 days).' && document.querySelector('[data-export-download]').disabled;"));
+  await setDate("[data-export-from]", "2025-01-01");
+  await waitFor("!document.querySelector('[data-export-problem]')");
+  check("Export 框：正好 366 天可以下载", await evaluate("return !document.querySelector('[data-export-download]').disabled;"));
+  await evaluate("document.querySelector('[data-export-cancel]').click();");
+  await waitFor("!document.querySelector('[data-export-dialog]')");
+  check("Export 框：Cancel 关框、不下载、页面日期不变", await evaluate(`return window.__blob === null && document.querySelector('input[type=date]').value === '${today}';`));
+  check("How to use 写了 Export 起止日期那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Manifests')); return d.textContent.includes('Pick From and To to export up to one year in one file; each row then starts with its tour date. While it loads you can press Cancel.') && !d.textContent.includes('you see right now');"));
+  // ── 日期段导出（后端契约 manifest-range-export-2026-12-07）：一次请求、同一 tab + pill + 屏幕上的列；多天第一列 Tour date ──
+  {
+    const [yy, mm, dd] = today.split("-").map(Number);
+    const plus = (n) => new Date(Date.UTC(yy, mm - 1, dd + n)).toISOString().slice(0, 10);
+    const mdy = (ymd) => { const [a, b, c] = ymd.split("-"); return `${b}/${c}/${a}`; };
+    const d3 = plus(3);
+    const setD = (sel, v) => evaluate(`const el = document.querySelector('${sel}'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '${v}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+    const openExport = async () => {
+      await evaluate("window.__blob = null; window.__download = null; $btn('↓ Export CSV').click();");
+      await waitFor("document.querySelector('[data-export-dialog]')");
+    };
+    await ctl({ unsentFuture: true });
+    let from0 = (await mockLog()).length;
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const rcsv = (await evaluate("return await window.__blob.text();")).replace(/^\uFEFF/, "").split("\r\n");
+    const reqs = await since(from0, (e) => e.path === "/api/manifests/export");
+    const rq = reqs[0] ? q(reqs[0]) : new URLSearchParams();
+    check("日期段导出：一次请求 /api/manifests/export，带 from / to / tab / pill / fields", reqs.length === 1 && rq.get("from") === today && rq.get("to") === d3 && rq.get("tab") === "bus" && !!rq.get("pill") && rq.get("fields") === "order_number,phone,order_total" && !rq.get("include_hidden"), JSON.stringify(reqs.map((e) => e.query)));
+    const days = [today, plus(1), plus(2), plus(3)].map(mdy);
+    check("日期段导出：第一列 Tour date，后面同一天的列；四天都有行、按日期排", rcsv[0] === "Tour date,Order #,Phone,Order total,Legacy data" && days.every((d) => rcsv.some((l) => l.startsWith(d + ","))) && rcsv.slice(1).map((l) => l.slice(0, 10)).join() === rcsv.slice(1).map((l) => l.slice(0, 10)).sort((a, b) => a.slice(6) + a.slice(0, 5) < b.slice(6) + b.slice(0, 5) ? -1 : 1).join() && rcsv.some((l) => l === days[1] + ",CHD1001,'+15550000001,249.5,"), JSON.stringify(rcsv.slice(0, 4)));
+    check("日期段导出：文件名 manifest_<from>_to_<to>_<tab>_<pill>.csv，框关上", (await evaluate("return window.__download;")) === `manifest_${today}_to_${d3}_bus_antelope-bus-tour.csv` && (await evaluate("return !document.querySelector('[data-export-dialog]');")), await evaluate("return window.__download;"));
+    // 别的单天：走接口，没有 Tour date 列，文件名同一天的样子。
+    await openExport();
+    await setD("[data-export-from]", plus(1));
+    await setD("[data-export-to]", plus(1));
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const scsv = (await evaluate("return await window.__blob.text();")).replace(/^\uFEFF/, "").split("\r\n");
+    check("别的单天：没有 Tour date 列，文件名 manifest_<那天>_bus_…", scsv[0] === "Order #,Phone,Order total,Legacy data" && (await evaluate("return window.__download;")) === `manifest_${plus(1)}_bus_antelope-bus-tour.csv`, scsv[0]);
+    // 没有行：红字，不下载。
+    await openExport();
+    await setD("[data-export-from]", "2020-01-01");
+    await setD("[data-export-to]", "2020-01-05");
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("日期段导出：一天都没有行 ⇒ No rows on these dates.，不下载、框留着", await evaluate("return document.querySelector('[data-export-error]').textContent === 'No rows on these dates.' && window.__blob === null && !!document.querySelector('[data-export-dialog]');"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    // 后端 400：红字带后端原句。
+    await ctl({ exportFail: "The range can be at most 366 days." });
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("日期段导出：后端 400 ⇒ 红字写后端原句 + Nothing was downloaded.", await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: The range can be at most 366 days. Nothing was downloaded.' && window.__blob === null;"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    // 等待时 Loading… + Cancel：按了停掉请求，什么都不下载。
+    // 超时（48 12-08 审过的英文）：502 / 503 / 504 / 524、网络断 ⇒ 一句看得懂的红字，建议挑短一点的日期段。
+    for (const st of [524, 502]) {
+      await ctl({ exportFail: null, exportStatus: st });
+      await openExport();
+      await setD("[data-export-to]", d3);
+      await evaluate("document.querySelector('[data-export-download]').click();");
+      await waitFor("document.querySelector('[data-export-error]')");
+      check(`日期段导出：后端 / Cloudflare ${st} ⇒ 超时红字（没下载、挑短一点），框留着`, await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: the server took too long to answer or the connection dropped. Nothing was downloaded. Try a shorter date range.' && window.__blob === null && !!document.querySelector('[data-export-dialog]') && !document.querySelector('[data-export-download]').disabled;"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+      await evaluate("document.querySelector('[data-export-cancel]').click();");
+    }
+    await ctl({ exportStatus: 0 });
+    // 网络断：fetch 抛 TypeError。
+    await evaluate("window.__fetch0 = window.fetch; window.fetch = (u, o) => String(u).includes('/api/manifests/export') ? Promise.reject(new TypeError('Failed to fetch')) : window.__fetch0(u, o);");
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("日期段导出：网络断 ⇒ 同一句超时红字，不下载", await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: the server took too long to answer or the connection dropped. Nothing was downloaded. Try a shorter date range.' && window.__blob === null;"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click(); window.fetch = window.__fetch0;");
+    await ctl({ exportFail: null, exportDelay: 2500 });
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-loading]')");
+    check("日期段导出：等待时 Loading… 一句 + 日期 / Download 灰掉", await evaluate("return document.querySelector('[data-export-loading]').textContent.includes('Loading… This can take a moment for a long range.') && document.querySelector('[data-export-download]').disabled && document.querySelector('[data-export-from]').disabled;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    await sleep(3000);
+    check("日期段导出：Cancel ⇒ 框关上，请求停掉，不下载", await evaluate("return !document.querySelector('[data-export-dialog]') && window.__blob === null;"));
+    await ctl({ exportDelay: 0, unsentFuture: false });
+
+    // ── 权限（后端 ee 2026-12-08：/api/manifests/export 挂 manifests.export，partner / 没勾 403）：
+    // 有勾、不是 partner ⇒ 出 From / To 框；没勾 ⇒ 照旧直接导当天（不出框、不请求接口）；partner 没有 Export 键。──
+    const hook = "window.__blob = null; window.__download = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () { window.__download = this.download; };";
+    await ctl({ staffPerms: ["manifests.view", "manifests.edit", "manifests.send"] });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+    await waitFor("$btn('↓ Export CSV') && document.querySelector('tbody tr')");
+    await evaluate(hook);
+    from0 = (await mockLog()).length;
+    await evaluate("$btn('↓ Export CSV').click();");
+    await waitFor("window.__blob");
+    await sleep(300);
+    check("权限：没勾 manifests.export 的员工 ⇒ 不出日期框，直接导当天（文件名同今天 main），不请求 /api/manifests/export", (await evaluate("return !document.querySelector('[data-export-dialog]');")) && (await evaluate("return window.__download;")) === `manifest_${today}_bus_antelope-bus-tour.csv` && (await since(from0, (e) => e.path === "/api/manifests/export")).length === 0, await evaluate("return window.__download;"));
+    check("权限：没勾 manifests.export ⇒ How to use 只写 main 原句，没有 From / To 那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Manifests')); return !!d && d.textContent.includes('downloads the rows and columns you see right now (this tab and pill only).') && !d.textContent.includes('Pick From and To');"));
+    await ctl({ staffPerms: ["manifests.view", "manifests.edit", "manifests.export"] });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+    await waitFor("$btn('↓ Export CSV') && document.querySelector('tbody tr')");
+    await evaluate(hook);
+    await evaluate("$btn('↓ Export CSV').click();");
+    await waitFor("document.querySelector('[data-export-dialog]')");
+    check("权限：勾了 manifests.export ⇒ How to use 写 From / To 那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Manifests')); return !!d && d.textContent.includes('Pick From and To to export up to one year in one file');"));
+    check("权限：勾了 manifests.export 的员工 ⇒ 出 From / To 框", await evaluate("return !!document.querySelector('[data-export-from]') && !!document.querySelector('[data-export-to]') && window.__blob === null;"));
+    // 万一后端回 403：红字用后端原句，不下载。
+    await ctl({ export403: true });
+    await setD("[data-export-to]", plus(1));
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("权限：后端回 403 ⇒ 红字写后端原句 + Nothing was downloaded.，框留着", await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: You do not have permission to do this. Nothing was downloaded.' && window.__blob === null && !!document.querySelector('[data-export-dialog]');"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click();");
+    await ctl({ export403: false, staffPerms: null });
+    // partner 就算勾了 manifests.export 也没有 Export 键（系统定过 partner 不能导出客人资料）。
+    await ctl({ partner: true, partnerCodes: ["manifests.view", "manifests.export"] });
+    from0 = (await mockLog()).length;
+    await openPage(`${APP}/manifests?date=${today}&tab=bus`);
+    await waitFor("document.querySelector('table tbody tr')", 60000);
+    await sleep(800);
+    check("权限：partner 勾了 manifests.export 也没有 Export CSV 键，不请求 /api/manifests/export", await evaluate("const vis = (e) => e && e.offsetParent !== null; return ![...document.querySelectorAll('main button')].filter(vis).some((b) => b.textContent.includes('Export CSV'));") && (await since(from0, (e) => e.path === "/api/manifests/export")).length === 0);
+    await ctl({ partner: false, partnerCodes: null });
+  }
 
   // ── Tickets 标签：各存各的列；胶囊按 tour type；start_time 原样 ──
   await ctl({ prefs: { bus: null, tickets: null } });
@@ -1955,10 +2093,31 @@ async function run() {
     URL.createObjectURL = (b) => { window.__blob = b; return orig(b); };
     HTMLAnchorElement.prototype.click = function () { window.__download = this.download; };
   `);
-  await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Export CSV')).click();");
+  await evaluate("await $export();");
   await sleep(250);
   const hcsv = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
   check("Export CSV：导出隐藏行，文件名 hidden-rows，首列 Group、末列 Why hidden", (await evaluate("return window.__download;")) === `manifest_${today}_hidden-rows.csv` && hcsv[0].startsWith("Group,") && hcsv[0].endsWith(",Why hidden") && hcsv.length === 3 && hcsv[1].startsWith("CHD,") && hcsv[1].endsWith(",The group is Unmapped"), hcsv.join(" / "));
+  // 多天 Show hidden rows：日期段导出带 include_hidden=true，第一列 Tour date，后面同一天隐藏行的列；文件名 <from>_to_<to>_hidden-rows。
+  {
+    const [yy, mm, dd] = today.split("-").map(Number);
+    const plus = (n) => new Date(Date.UTC(yy, mm - 1, dd + n)).toISOString().slice(0, 10);
+    const mdy = (ymd) => { const [a, b, c] = ymd.split("-"); return `${b}/${c}/${a}`; };
+    await ctl({ hiddenAllDays: true });
+    await evaluate("window.__blob = null; window.__download = null; $btn('↓ Export CSV').click();");
+    await waitFor("document.querySelector('[data-export-dialog]')");
+    check("多天隐藏行：框里说明写 Hidden rows · the columns on screen.", await evaluate("return document.querySelector('[data-export-dialog]').textContent.includes('Hidden rows · the columns on screen.');"));
+    await evaluate(`const el = document.querySelector('[data-export-to]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${plus(2)}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+    const hb = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const mh = (await evaluate("return await window.__blob.text();")).replace(/^\uFEFF/, "").split("\r\n");
+    const hr = await since(hb, (e) => e.path === "/api/manifests/export");
+    check("多天隐藏行：一次请求，带 include_hidden=true", hr.length === 1 && q(hr[0]).get("include_hidden") === "true" && q(hr[0]).get("from") === today && q(hr[0]).get("to") === plus(2), JSON.stringify(hr.map((e) => e.query)));
+    const hd = [today, plus(1), plus(2)].map(mdy);
+    check("多天隐藏行：首列 Tour date、再 Group、末列 Why hidden；三天各 2 行、按日期排", mh[0].startsWith("Tour date,Group,") && mh[0].endsWith(",Why hidden") && mh.length === 7 && mh.slice(1).map((l) => l.slice(0, 10)).join() === [hd[0], hd[0], hd[1], hd[1], hd[2], hd[2]].join() && mh.slice(1).every((l) => l.includes(",CHD,") && l.endsWith(",The group is Unmapped")), mh.join(" / "));
+    check("多天隐藏行：文件名 manifest_<from>_to_<to>_hidden-rows.csv", (await evaluate("return window.__download;")) === `manifest_${today}_to_${plus(2)}_hidden-rows.csv`, await evaluate("return window.__download;"));
+    await ctl({ hiddenAllDays: false });
+  }
   // 换标签：隐藏行跨标签，同一份
   await evaluate("[...document.querySelectorAll('[role=tab]')][1].click();");
   await waitFor("document.querySelector('tr[data-row]') || document.body.textContent.includes('No live')");
@@ -2478,7 +2637,7 @@ async function busViewChecks() {
   check("By order time：# 每节各自从 1 排、按单算（UPPER 3 单 4 行，同一单第二行不写号）", (await evaluate(counts)) === "1,2,3,,1,2", await evaluate(counts));
   check("切换时勾选保留：CHD1001 还勾着", await evaluate("return $box('CHD1001').checked;"));
   check("题 4 A：By order time 不自动加 Booked at 列", await evaluate("return !$heads().includes('Booked at');"), await evaluate("return $heads().join('|');"));
-  await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; $btn('↓ Export CSV').click();");
+  await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; await $export();");
   await waitFor("window.__blob");
   const csv = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "");
   const csvOrders = csv.split("\r\n").map((l) => (/CHD\d+/.exec(l) || [""])[0]).filter(Boolean).join(",");
@@ -2643,6 +2802,34 @@ async function relayTourChecks() {
   check("Relay / Tour：只读——格子里没有下拉 / 输入框 / 按钮，也没有 hover 提示", await evaluate(`return ['CHD1001', 'CHD1002'].every((o) => ['Relay', 'Tour'].every((c) => { const el = (() => { const h = $heads(); const i = h.indexOf(c); return document.querySelector('tr[data-row^="' + o + '|"]').children[i + 2]; })(); return !el.querySelector('select, input, button') && !el.querySelector('[title]') && !el.title; }));`));
   check("Relay / Tour：fields= 请求里不带 _relay / _tour", (await since(0, (e) => e.path === "/api/manifests")).every((e) => { const f = (q(e).get("fields") || "").split(","); return !f.some((k) => k.startsWith("_") || k.startsWith("-")); }));
 
+  // 日期段导出（48 12-08）：每天跟屏幕一样过 Notes / Relay / Tour，多天导出这几列有值、跟单天导出同一天的行一字不差。
+  {
+    await ctl({ notes: true, unsentFuture: true });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+    await waitFor("$heads().includes('Relay') && $heads().includes('Notes')", 20000);
+    await evaluate("window.__blob = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () { window.__download = this.download; };");
+    await evaluate("await $export();");
+    await waitFor("window.__blob");
+    const one = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
+    const [yy, mm, dd] = today.split("-").map(Number);
+    const plus1 = new Date(Date.UTC(yy, mm - 1, dd + 1)).toISOString().slice(0, 10);
+    const mdy = (ymd) => { const [a, b, c] = ymd.split("-"); return `${b}/${c}/${a}`; };
+    await evaluate("window.__blob = null; $btn('↓ Export CSV').click();");
+    await waitFor("document.querySelector('[data-export-dialog]')");
+    await evaluate(`const el = document.querySelector('[data-export-to]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${plus1}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const many = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
+    const head = many[0].split(",");
+    const todayRows = many.filter((l) => l.startsWith(mdy(today) + ",")).map((l) => l.slice(11));
+    const nextRows = many.filter((l) => l.startsWith(mdy(plus1) + ","));
+    check("日期段导出 Bus：表头 Tour date 后跟单天一样（含 Notes、Relay、Tour）", many[0] === "Tour date," + one[0] && ["Notes", "Relay", "Tour"].every((c) => head.includes(c)), JSON.stringify([one[0], many[0]]));
+    check("日期段导出 Bus：今天那几行跟单天导出一字不差（Notes / Relay / Tour 有值）", todayRows.length === one.length - 1 && todayRows.join("|") === one.slice(1).join("|") && todayRows.some((l) => l.includes("Picked up,Boarded")), JSON.stringify({ one: one.slice(1), todayRows }));
+    const ri = head.indexOf("Relay"), ti = head.indexOf("Tour"), ni = head.indexOf("Notes");
+    check("日期段导出 Bus：别的一天 Relay / Tour 也有值（不是空的）", nextRows.length > 0 && nextRows.some((l) => { const c = l.split(","); return c[ri] === "Picked up" && c[ti] === "Boarded"; }) && ni >= 0, JSON.stringify(nextRows));
+    await ctl({ notes: false, unsentFuture: false });
+  }
+
   await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A7`);
   await waitFor("$heads().includes('Relay')", 20000);
   check("Relay / Tour：没标（null）⇒ 两格都是「—」", (await txt("CHD1003", "Relay")) === "—" && (await txt("CHD1003", "Tour")) === "—");
@@ -2754,7 +2941,7 @@ async function sessionChecks() {
 
   // CSV 多一列 Section
   await evaluate("window.__blob = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () {};");
-  await evaluate("$btn('↓ Export CSV').click();");
+  await evaluate("await $export();");
   await waitFor("window.__blob");
   const lines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
   check("153 Export CSV：第一列 Section 写组标题，行按组排", lines[0].startsWith("Section,") && lines[1].startsWith("7:00 AM — Antelope Tickets,") && lines.some((l) => l.startsWith("No time,CHD2007")), JSON.stringify(lines.slice(0, 7)));
@@ -2775,7 +2962,7 @@ async function sessionChecks() {
   check("By order time：照后端给的行序（同一批单，不按场次排），跟分组时的顺序不同", flatOrder.length === sessionOrder.length && flatOrder.length > 0 && JSON.stringify([...flatOrder].sort()) === JSON.stringify([...sessionOrder].sort()) && JSON.stringify(flatOrder) !== JSON.stringify(sessionOrder), JSON.stringify({ flatOrder, sessionOrder }));
   check("By order time：# 从 1 连续排到底", await evaluate("const n = [...document.querySelectorAll('tbody [data-count]')].map((x) => x.textContent.trim()); return n.length > 0 && n.every((v, i) => v === String(i + 1));"));
   check("切换时勾选保留：By session 里勾的整场（CHD2001、CHD2006）在 By order time 里还勾着", await evaluate("return $box('CHD2001').checked && $box('CHD2006').checked;"));
-  await evaluate("window.__blob = null; $btn('↓ Export CSV').click();");
+  await evaluate("window.__blob = null; await $export();");
   await waitFor("window.__blob");
   const flatLines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
   check("By order time：Export CSV 没有 Section 列", !flatLines[0].startsWith("Section,") && flatLines[0].length > 0, flatLines[0]);
@@ -2874,7 +3061,7 @@ async function notesChecks() {
   await waitFor(`${noteRow(xssOrder)}.querySelector('[data-note-saved]')`, 10000);
   await evaluate("window.__blob = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () {};");
   if (await evaluate("return !!$btn('↓ Export CSV');")) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const csvText = await evaluate("return await window.__blob.text();");
     check("SA-4：= 开头的备注导出 CSV 时前面加 '（不会被 Excel 当公式）", csvText.includes(`"'=HYPERLINK(""x"")"`), csvText.split("\r\n").find((l) => l.includes(xssOrder)));
@@ -2905,7 +3092,7 @@ async function notesChecks() {
   await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; HTMLAnchorElement.prototype.click = function () {};");
   const exp = await evaluate("return !!$btn('↓ Export CSV');");
   if (exp) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const lines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
     const head = lines[0].split(",");
@@ -3255,7 +3442,7 @@ async function staffNoteManifestChecks() {
   // Export CSV：Notes 用后端拼好的 staff_notes_csv（Q4 A）。
   await evaluate("window.__blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig(b); }; HTMLAnchorElement.prototype.click = function () {};");
   if (await evaluate("return !!$btn('↓ Export CSV');")) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const lines = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
     const r1 = lines.find((l) => l.includes("CHD1001"));
@@ -3283,7 +3470,7 @@ async function staffNoteManifestChecks() {
   await waitFor(`${row("CHD1002")}?.querySelector('[data-staff-note-latest]')`, 20000);
   await evaluate("window.__blob = null; const orig2 = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return orig2(b); }; HTMLAnchorElement.prototype.click = function () {};");
   if (await evaluate("return !!$btn('↓ Export CSV');")) {
-    await evaluate("$btn('↓ Export CSV').click();");
+    await evaluate("await $export();");
     await waitFor("window.__blob");
     const l2 = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n").find((l) => l.includes("CHD1002"));
     check("★ Export CSV：旧备注也在 Notes 格「ZZ Test Old Nov 15 10:00 AM: ZZ Test old box note」", !!l2 && l2.includes("ZZ Test Old Nov 15 10:00 AM: ZZ Test old box note"), l2);
