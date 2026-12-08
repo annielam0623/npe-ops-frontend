@@ -693,7 +693,11 @@ http
         const hid = q.get("include_hidden") === "true" && body.hidden?.rows?.length;
         if (body.pill !== q.get("pill") && !hid) continue;
         if (!body.rows.length && !hid) continue;
-        days.push({ date: ymd, sections: body.sections ?? [], rows: body.rows, ...(q.get("include_hidden") === "true" ? { hidden: body.hidden } : {}) });
+        // 48 / d2 12-08：CSV 不读午餐那几个键、sections 的 show_cfm / cfm_no / tour_time / checkin_time，后端日期段不带——mock 也去掉，检查不依赖它们。
+        const LUNCH = ["guest_lunch", "manifest_lunch", "guest_lunch_differs", "lunch_no_booked", "lunch_note"];
+        const SEC = ["show_cfm", "cfm_no", "cfm_updated_by", "cfm_updated_at", "tour_time", "checkin_time"];
+        const strip = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+        days.push({ date: ymd, sections: (body.sections ?? []).map((s) => strip(s, SEC)), rows: body.rows.map((r) => strip(r, LUNCH)), ...(q.get("include_hidden") === "true" ? { hidden: body.hidden } : {}) });
       }
       return send(res, 200, { from, to, tab: q.get("tab"), pill: q.get("pill"), fields: first?.fields ?? [], catalog: first?.catalog ?? [], denied: first?.denied ?? [], unknown: first?.unknown ?? [], days });
     }

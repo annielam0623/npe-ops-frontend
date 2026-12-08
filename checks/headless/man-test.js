@@ -2783,6 +2783,34 @@ async function relayTourChecks() {
   check("Relay / Tour：只读——格子里没有下拉 / 输入框 / 按钮，也没有 hover 提示", await evaluate(`return ['CHD1001', 'CHD1002'].every((o) => ['Relay', 'Tour'].every((c) => { const el = (() => { const h = $heads(); const i = h.indexOf(c); return document.querySelector('tr[data-row^="' + o + '|"]').children[i + 2]; })(); return !el.querySelector('select, input, button') && !el.querySelector('[title]') && !el.title; }));`));
   check("Relay / Tour：fields= 请求里不带 _relay / _tour", (await since(0, (e) => e.path === "/api/manifests")).every((e) => { const f = (q(e).get("fields") || "").split(","); return !f.some((k) => k.startsWith("_") || k.startsWith("-")); }));
 
+  // 日期段导出（48 12-08）：每天跟屏幕一样过 Notes / Relay / Tour，多天导出这几列有值、跟单天导出同一天的行一字不差。
+  {
+    await ctl({ notes: true, unsentFuture: true });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+    await waitFor("$heads().includes('Relay') && $heads().includes('Notes')", 20000);
+    await evaluate("window.__blob = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blob = b; return o(b); }; HTMLAnchorElement.prototype.click = function () { window.__download = this.download; };");
+    await evaluate("await $export();");
+    await waitFor("window.__blob");
+    const one = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
+    const [yy, mm, dd] = today.split("-").map(Number);
+    const plus1 = new Date(Date.UTC(yy, mm - 1, dd + 1)).toISOString().slice(0, 10);
+    const mdy = (ymd) => { const [a, b, c] = ymd.split("-"); return `${b}/${c}/${a}`; };
+    await evaluate("window.__blob = null; $btn('↓ Export CSV').click();");
+    await waitFor("document.querySelector('[data-export-dialog]')");
+    await evaluate(`const el = document.querySelector('[data-export-to]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${plus1}'); el.dispatchEvent(new Event('input', { bubbles: true }));`);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("window.__blob");
+    const many = (await evaluate("return await window.__blob.text();")).replace(/^﻿/, "").split("\r\n");
+    const head = many[0].split(",");
+    const todayRows = many.filter((l) => l.startsWith(mdy(today) + ",")).map((l) => l.slice(11));
+    const nextRows = many.filter((l) => l.startsWith(mdy(plus1) + ","));
+    check("日期段导出 Bus：表头 Tour date 后跟单天一样（含 Notes、Relay、Tour）", many[0] === "Tour date," + one[0] && ["Notes", "Relay", "Tour"].every((c) => head.includes(c)), JSON.stringify([one[0], many[0]]));
+    check("日期段导出 Bus：今天那几行跟单天导出一字不差（Notes / Relay / Tour 有值）", todayRows.length === one.length - 1 && todayRows.join("|") === one.slice(1).join("|") && todayRows.some((l) => l.includes("Picked up,Boarded")), JSON.stringify({ one: one.slice(1), todayRows }));
+    const ri = head.indexOf("Relay"), ti = head.indexOf("Tour"), ni = head.indexOf("Notes");
+    check("日期段导出 Bus：别的一天 Relay / Tour 也有值（不是空的）", nextRows.length > 0 && nextRows.some((l) => { const c = l.split(","); return c[ri] === "Picked up" && c[ti] === "Boarded"; }) && ni >= 0, JSON.stringify(nextRows));
+    await ctl({ notes: false, unsentFuture: false });
+  }
+
   await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A7`);
   await waitFor("$heads().includes('Relay')", 20000);
   check("Relay / Tour：没标（null）⇒ 两格都是「—」", (await txt("CHD1003", "Relay")) === "—" && (await txt("CHD1003", "Tour")) === "—");

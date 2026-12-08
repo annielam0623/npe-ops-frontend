@@ -916,41 +916,55 @@ export function buildRangeCsv(
     hidden?: ManifestHidden;
   }[],
   fields: readonly string[],
-  opts: { hidden: boolean; withDate: boolean },
+  opts: {
+    hidden: boolean;
+    withDate: boolean;
+    /**
+     * 每天先变成屏幕上的样子（同单天导出的 shown：Notes、Relay / Tour、钱、行序、Tickets 场次分组），再拼 CSV。
+     * 后端回的行是原样的，不过这一步 Notes / Relay / Tour 会是空的。
+     */
+    prep?: (dayPage: ManifestPage) => ManifestPage;
+  },
 ): { headers: string[]; rows: (string | number)[][] } {
   const mdy = (ymd: string) => {
     const [y, m, d] = ymd.split("-");
     return `${m}/${d}/${y}`;
   };
+  const prep = opts.prep ?? ((p: ManifestPage) => p);
+  // 表头的列名：前端加的列（Notes、Relay / Tour）只在 prep 过的那几天的 catalog 里，合在一起找名字。
+  const catalog = [...page.catalog];
   const per = days.map((day) => {
-    const dayPage: ManifestPage = {
+    const dayPage = prep({
       ...page,
       date: day.date,
       sections: day.sections ?? [],
       rows: day.rows,
       hidden: day.hidden,
-    };
+    });
+    for (const f of dayPage.catalog)
+      if (!catalog.some((c) => c.key === f.key)) catalog.push(f);
     if (opts.hidden) {
       const empty: ManifestHidden = {
-        ...(day.hidden ?? page.hidden!),
+        ...(dayPage.hidden ?? page.hidden!),
         rows: [],
       };
       return {
         date: day.date,
-        csv: buildHiddenCsv(dayPage, day.hidden ?? empty, fields),
+        csv: buildHiddenCsv(dayPage, dayPage.hidden ?? empty, fields),
         sectioned: false,
       };
     }
     return {
       date: day.date,
       csv: buildCsv(dayPage, fields),
-      sectioned: (day.sections ?? []).length > 0,
+      sectioned: (dayPage.sections ?? []).length > 0,
     };
   });
   const anySection = per.some((p) => p.sectioned);
+  const head = { ...page, catalog };
   const base = opts.hidden
-    ? buildHiddenCsv(page, { ...page.hidden!, rows: [] }, fields).headers
-    : buildCsv({ ...page, sections: [], rows: [] }, fields).headers;
+    ? buildHiddenCsv(head, { ...page.hidden!, rows: [] }, fields).headers
+    : buildCsv({ ...head, sections: [], rows: [] }, fields).headers;
   const headers = [
     ...(opts.withDate ? ["Tour date"] : []),
     ...(anySection ? ["Section"] : []),

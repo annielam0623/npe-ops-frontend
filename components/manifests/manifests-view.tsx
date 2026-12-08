@@ -751,21 +751,20 @@ export function ManifestsView() {
   }
   // Tickets 两种看法（Annie 2026-11-19「同意推荐，动手」）：By session = 按场次分组（153）；
   // By order time = 不分组，照后端原来的先后（门票提醒发过的沉底 → 下单先后，P1 A）。勾选按 row_key 记，切换不清。
-  const shownBase =
-    data && data.tab === tab
-      ? withMarks(
-          withNotes(perms.canSeeMoney ? data : withoutManifestMoney(data)),
-        )
-      : null;
-  const shown = !shownBase
-    ? null
-    : shownBase.tab === "tickets"
+  // 后端回的一页 → 屏幕上的样子（钱、Notes、Relay / Tour、行序、场次分组）。日期段导出每一天也走这里，跟单天导出一样。
+  const toView = (page: ManifestPage): ManifestPage => {
+    const base = withMarks(
+      withNotes(perms.canSeeMoney ? page : withoutManifestMoney(page)),
+    );
+    return base.tab === "tickets"
       ? ticketView === "session"
-        ? withTicketSessions(withNewestTickets(shownBase))
-        : withNewestTickets(shownBase)
+        ? withTicketSessions(withNewestTickets(base))
+        : withNewestTickets(base)
       : withNewSectionsFirst(
-          busView === "order" ? withBookedOrder(shownBase) : shownBase,
+          busView === "order" ? withBookedOrder(base) : base,
         );
+  };
+  const shown = data && data.tab === tab ? toView(data) : null;
   // 搜索跳过来的行到了：滚到屏幕中间（每次跳转只滚一次，后面重拉不再拽视线）。
   const highlightShown =
     !!highlight && !!shown?.rows.some((r) => r.row_key === highlight);
@@ -1814,6 +1813,7 @@ export function ManifestsView() {
               const csv = buildRangeCsv(page, days, asHidden ? cols : fields, {
                 hidden: asHidden,
                 withDate: from !== to,
+                prep: toView,
               });
               const span = from === to ? from : `${from}_to_${to}`;
               const name = asHidden
