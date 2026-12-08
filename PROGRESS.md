@@ -10,6 +10,7 @@
 - 开工：origin/main 3f085e73（12-07 73 的交接），主目录干净，今天分支 task/progress-1208-48（main 在 worktree C:\Code\ops-74）。资源：空闲内存 37.2 / 61.8 GB，node 1、chrome 60。在线：后端主窗口-ee [4b6c0a]，后端 d8 / 8d / d2 / ad；前端只有本窗口。
 - 后端 origin/main 0aa17b66：G395 回填准备已上（3650be15，「Annie runs dry run / write」）、commission-hide-raw（d2bc2f33）、tg-cfm-hash（0aa17b66）。日期段导出后端 task/manifest-range-export @ 92f4ed34（WIP，代码写了、没审）。前端 task/manifest-export-range @ 0df41887 没合。
 - 7 天清单（12-01 至 12-07，Annie 提过、没做完）已列给 Annie：① Main manifest 日期段导出（等后端上 main）② 批假通知链接带组别（后端 2b 那边）③ G412 Forecast › Ticket 负数显示 / 删除线（等她定 / 截图）④ G395 补 1–8 月单（后端已放行，等她跑）。等她选。
+- 后端 ee 回（Annie 12-08 定后端清单 1–5 今天都做，第 5 最优先）：① G395 Annie 已写完，d8 只读核对结果；② 日期段导出后端 d2 接，上 main 后发 SHA + 契约改动；③ 批假链接带组 d8 落地，前端不改；④ **新前端活**：已发布周整周重排 / 清空 +「删除本周排班」键（Annie 12-07 16:5x「动手」，方案她确认：两组都适用、只删当前组当前周、点之前确认一次、改动算未发送、Publish again 才通知员工、权限照现有排班编辑权限、How to use 默认折叠；**前端样稿先给 Annie 看再上线**），后端 8d 做，契约直接发 48；8d 顺带查 Admin 组到底几个人（73 查 0 人，后端 12-07 不一样）；⑤ Multi Orders 公共邮箱（今天最优先）：后端 ad 出名单表和方案，有前端改动（卡片标题显示邮箱、每张单列名字和电话），Annie 确认后再找前端。⇒ ④ 要 1 个前端工作窗口出样稿（现在只有 48），已请 Annie 开。
 
 ## 2026-12-07 收工交接：前端主窗口 `今天前端主窗口-73`[5feb03]（公司电脑；Annie「今天改成4pm下班」）
 
