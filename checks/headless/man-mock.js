@@ -680,6 +680,8 @@ http
       if (from > to) return send(res, 400, { detail: "The start date must be on or before the end date." });
       if (!q.get("pill")) return send(res, 400, { detail: "Pick a group or tour type (pill) to export." });
       if (ctl.export403 || ctl.partner) return send(res, 403, { detail: "You do not have permission to do this." }); // 后端 ee 12-08：挂 manifests.export，partner 一律 403
+      // ctl.exportStatus = 524 / 502…：照 Cloudflare 回一页 HTML（没有 detail），测超时红字。
+      if (ctl.exportStatus) { res.writeHead(ctl.exportStatus, { "Content-Type": "text/html" }); return res.end("<html><body>A timeout occurred</body></html>"); }
       if (ctl.exportFail) return send(res, 400, { detail: ctl.exportFail });
       if (ctl.exportDelay) await new Promise((r) => setTimeout(r, ctl.exportDelay));
       const days = []; let first = null;

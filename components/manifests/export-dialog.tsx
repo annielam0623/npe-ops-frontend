@@ -13,6 +13,25 @@ import { isYmd } from "@/lib/la-date";
 /** 最长一年（Annie 2026-12-07「最长时间为一年」；366 天闰年也够）。 */
 export const EXPORT_MAX_DAYS = 366;
 
+/**
+ * 后端 / Cloudflare 超时（502 / 503 / 504 / 524）或网络断：长日期段一年要 70 秒上下，线上约 100 秒会被切断。
+ * 英文经 48 审过（2026-12-08，第一句）；400 / 403 / 其他照旧写后端原句。
+ */
+export const EXPORT_TIMEOUT_MESSAGE =
+  "Could not export: the server took too long to answer or the connection dropped. Nothing was downloaded. Try a shorter date range.";
+
+/** onDownloadRange 抛这个 ⇒ 框里写 EXPORT_TIMEOUT_MESSAGE。 */
+export class ExportTimeoutError extends Error {}
+
+const TIMEOUT_STATUSES = new Set([502, 503, 504, 524]);
+
+/** 这次失败算不算超时 / 网络断。 */
+export function isExportTimeout(e: unknown, status: number | null): boolean {
+  return (
+    (status !== null && TIMEOUT_STATUSES.has(status)) || e instanceof TypeError
+  );
+}
+
 /** From 到 To 一共几天（含两头）；不合法时 0。 */
 export function exportDayCount(from: string, to: string): number {
   if (!isYmd(from) || !isYmd(to)) return 0;
@@ -96,6 +115,10 @@ export function ManifestExportDialog({
       onClose();
     } catch (e) {
       if (ctl.signal.aborted) return;
+      if (e instanceof ExportTimeoutError) {
+        setError(EXPORT_TIMEOUT_MESSAGE);
+        return;
+      }
       setError(
         `Could not export: ${e instanceof Error ? e.message : String(e)}${/[.!?]$/.test(e instanceof Error ? e.message : "") ? "" : "."} Nothing was downloaded.`,
       );

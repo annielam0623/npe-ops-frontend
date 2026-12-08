@@ -44,6 +44,7 @@ import {
 } from "@/lib/staff-notes-api";
 import { cn } from "@/lib/utils";
 import { useViewOnly, ViewOnly } from "@/components/ui/view-only";
+import { ApiError } from "@/types";
 import type {
   ManifestField,
   ManifestHiddenRow,
@@ -55,7 +56,11 @@ import type {
 } from "@/types";
 
 import { CfmUploadPanel } from "./cfm-upload-panel";
-import { ManifestExportDialog } from "./export-dialog";
+import {
+  ExportTimeoutError,
+  isExportTimeout,
+  ManifestExportDialog,
+} from "./export-dialog";
 import {
   buildCsv,
   buildHiddenCsv,
@@ -1803,6 +1808,10 @@ export function ManifestsView() {
                 );
               } catch (e) {
                 if (isStatus(e, 401)) redirectToLogin();
+                if (
+                  isExportTimeout(e, e instanceof ApiError ? e.status : null)
+                )
+                  throw new ExportTimeoutError();
                 throw new Error(describeError(e));
               }
               const days = asHidden

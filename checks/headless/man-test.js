@@ -523,6 +523,25 @@ async function run() {
     check("日期段导出：后端 400 ⇒ 红字写后端原句 + Nothing was downloaded.", await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: The range can be at most 366 days. Nothing was downloaded.' && window.__blob === null;"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
     await evaluate("document.querySelector('[data-export-cancel]').click();");
     // 等待时 Loading… + Cancel：按了停掉请求，什么都不下载。
+    // 超时（48 12-08 审过的英文）：502 / 503 / 504 / 524、网络断 ⇒ 一句看得懂的红字，建议挑短一点的日期段。
+    for (const st of [524, 502]) {
+      await ctl({ exportFail: null, exportStatus: st });
+      await openExport();
+      await setD("[data-export-to]", d3);
+      await evaluate("document.querySelector('[data-export-download]').click();");
+      await waitFor("document.querySelector('[data-export-error]')");
+      check(`日期段导出：后端 / Cloudflare ${st} ⇒ 超时红字（没下载、挑短一点），框留着`, await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: the server took too long to answer or the connection dropped. Nothing was downloaded. Try a shorter date range.' && window.__blob === null && !!document.querySelector('[data-export-dialog]') && !document.querySelector('[data-export-download]').disabled;"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+      await evaluate("document.querySelector('[data-export-cancel]').click();");
+    }
+    await ctl({ exportStatus: 0 });
+    // 网络断：fetch 抛 TypeError。
+    await evaluate("window.__fetch0 = window.fetch; window.fetch = (u, o) => String(u).includes('/api/manifests/export') ? Promise.reject(new TypeError('Failed to fetch')) : window.__fetch0(u, o);");
+    await openExport();
+    await setD("[data-export-to]", d3);
+    await evaluate("document.querySelector('[data-export-download]').click();");
+    await waitFor("document.querySelector('[data-export-error]')");
+    check("日期段导出：网络断 ⇒ 同一句超时红字，不下载", await evaluate("return document.querySelector('[data-export-error]').textContent === 'Could not export: the server took too long to answer or the connection dropped. Nothing was downloaded. Try a shorter date range.' && window.__blob === null;"), await evaluate("return document.querySelector('[data-export-error]')?.textContent;"));
+    await evaluate("document.querySelector('[data-export-cancel]').click(); window.fetch = window.__fetch0;");
     await ctl({ exportFail: null, exportDelay: 2500 });
     await openExport();
     await setD("[data-export-to]", d3);
