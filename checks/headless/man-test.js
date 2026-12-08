@@ -546,12 +546,14 @@ async function run() {
     await waitFor("window.__blob");
     await sleep(300);
     check("权限：没勾 manifests.export 的员工 ⇒ 不出日期框，直接导当天（文件名同今天 main），不请求 /api/manifests/export", (await evaluate("return !document.querySelector('[data-export-dialog]');")) && (await evaluate("return window.__download;")) === `manifest_${today}_bus_antelope-bus-tour.csv` && (await since(from0, (e) => e.path === "/api/manifests/export")).length === 0, await evaluate("return window.__download;"));
-    await ctl({ staffPerms: ["manifests.view", "manifests.export"] });
+    check("权限：没勾 manifests.export ⇒ How to use 只写 main 原句，没有 From / To 那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Manifests')); return !!d && d.textContent.includes('downloads the rows and columns you see right now (this tab and pill only).') && !d.textContent.includes('Pick From and To');"));
+    await ctl({ staffPerms: ["manifests.view", "manifests.edit", "manifests.export"] });
     await openPage(`${APP}/manifests?date=${today}&tab=bus`);
     await waitFor("$btn('↓ Export CSV') && document.querySelector('tbody tr')");
     await evaluate(hook);
     await evaluate("$btn('↓ Export CSV').click();");
     await waitFor("document.querySelector('[data-export-dialog]')");
+    check("权限：勾了 manifests.export ⇒ How to use 写 From / To 那句", await evaluate("const d = [...document.querySelectorAll('details')].find((x) => x.textContent.includes('How to use — Manifests')); return !!d && d.textContent.includes('Pick From and To to export up to one year in one file');"));
     check("权限：勾了 manifests.export 的员工 ⇒ 出 From / To 框", await evaluate("return !!document.querySelector('[data-export-from]') && !!document.querySelector('[data-export-to]') && window.__blob === null;"));
     // 万一后端回 403：红字用后端原句，不下载。
     await ctl({ export403: true });

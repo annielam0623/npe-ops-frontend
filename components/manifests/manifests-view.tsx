@@ -1644,7 +1644,7 @@ export function ManifestsView() {
               </section>
             ) : null}
 
-            {viewOnly && noSend ? null : <ManifestsHowToUse />}
+            {viewOnly && noSend ? null : <ManifestsHowToUse canRangeExport={canRangeExport} />}
             {/* Cfm # 的改动记录（G203，manifests.edit；partner 后端 403，干脆不出）。 */}
             {noFeatures ? null : (
               <ActionLogPanel
@@ -2924,7 +2924,7 @@ function CfmInput({
   );
 }
 
-function ManifestsHowToUse() {
+function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
   return (
     <HowToUse
       title="How to use — Manifests"
@@ -3092,10 +3092,20 @@ function ManifestsHowToUse() {
           Booking questions and most Trip / Booking fields are empty for it.
         </>,
         <>
-          <b>↓ Export CSV</b> downloads the rows and columns you see (this tab
-          and pill only). Pick From and To to export up to one year in one file;
-          each row then starts with its tour date. While it loads you can press
-          Cancel.
+          {/* 日期段那句只给能出框的人（manifests.export、不是 partner）；其余照 main 原句。 */}
+          {canRangeExport ? (
+            <>
+              <b>↓ Export CSV</b> downloads the rows and columns you see (this
+              tab and pill only). Pick From and To to export up to one year in
+              one file; each row then starts with its tour date. While it loads
+              you can press Cancel.
+            </>
+          ) : (
+            <>
+              <b>↓ Export CSV</b> downloads the rows and columns you see right
+              now (this tab and pill only).
+            </>
+          )}
         </>,
         <>
           <b>Show hidden rows</b> (next to Export CSV): shows the orders this
