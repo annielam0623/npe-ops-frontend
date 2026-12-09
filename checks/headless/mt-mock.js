@@ -315,7 +315,7 @@ http
     // Dashboard 的 Reply 弹框（本批新功能，默认只 Super Admin）：这套检查当作已放给员工。
     if (p === "/api/settings/dashboard-widgets") return send(res, 200, { readable: true, widgets: [["dashboard_stats", "Today at a glance"], ["dashboard_today_team", "Today's team"], ["dashboard_reply", "Reply pop-up in Messages"]].map(([key, label]) => ({ key, label, visibility: "staff", default: "super_admin_only", visible_to_me: true })) });
     if (p === "/api/me")
-      return send(res, 200, { id: 1, username: "zztest", display_name: "ZZ Test", initials: "ZT", role: ctl.role || "admin", is_admin: ctl.role !== "staff", is_superadmin: false });
+      return send(res, 200, { id: 1, username: "zztest", display_name: "ZZ Test", initials: "ZT", role: ctl.role || "admin", is_admin: !ctl.role || ctl.role === "admin" || ctl.role === "superadmin", is_superadmin: ctl.role === "superadmin", ...(ctl.role === "supervisor" ? { is_supervisor: true } : {}) });
     if (p === "/api/notifications/unhandled") {
       const multi = ctl.multi
         ? [

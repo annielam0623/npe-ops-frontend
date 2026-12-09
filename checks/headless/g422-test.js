@@ -102,6 +102,7 @@ async function run() {
   // ── 电话 AI 留言 ──
   t = await evaluate(`return $txt(${card(VOICE_MORNING)});`);
   check("Phone AI 早班卡：标题 = 回电号码、Phone AI message + MORNING 标签、电话图标", (await evaluate(`return $txt(${card(VOICE_MORNING)}.querySelector('[data-card-title]'));`)) === VOICE_MORNING && t.includes("Phone AI message") && !!(await evaluate(`return ${card(VOICE_MORNING)}.querySelector('[data-morning-tag]')?.textContent === 'Morning';`)) && (await evaluate(`return !!${card(VOICE_MORNING)}.querySelector('[aria-label="Phone AI"]');`)), t);
+  check("Phone AI 卡：Not verified 一行照原文单独一行显示，没被截掉 / 折叠", await evaluate(`const b = ${card(VOICE_MORNING)}.querySelector('[data-voice-body]'); const l = [...b.querySelectorAll('span.block > span.block')].find(s => s.textContent === 'Not verified: the caller gave this number and these details. Check it is the guest before giving any booking details.'); return !!l && l.getClientRects().length > 0 && b.scrollHeight <= b.clientHeight + 1 && getComputedStyle(b).webkitLineClamp === 'none' && !b.closest('details:not([open])');`));
   check("Phone AI 卡：留言整段保留换行（每行一块），Call back on 在", await evaluate(`const b = ${card(VOICE_MORNING)}.querySelector('[data-voice-body]'); return !!b && b.querySelectorAll('span.block > span.block').length >= 10 && b.textContent.includes('Call back on: +17025550122');`));
   check("Phone AI 卡：Recording 是 https 链接，新标签页 noopener", await evaluate(`const a = ${card(VOICE_MORNING)}.querySelector('[data-recording-link]'); return !!a && a.href === 'https://example.test/rec/CA19f2' && a.target === '_blank' && a.rel.includes('noopener');`));
   check("Phone AI 卡：不列任何订单；有 Dismiss（全是电话 AI 留言）", await evaluate(`const c = ${card(VOICE_MORNING)}; return !c.querySelector('ul') && !!c.querySelector('[data-dismiss]');`));
@@ -280,8 +281,17 @@ async function run() {
   check("侧栏 Settings：Notifications 下面一项是 Public Mailboxes", await evaluate(`const a = [...document.querySelectorAll('a[href^="/settings/"]')].map(x => x.getAttribute('href')); const i = a.indexOf('/settings/notifications'); return i >= 0 && a[i + 1] === '/settings/public-mailboxes';`), await evaluate(`return JSON.stringify([...document.querySelectorAll('a[href^="/settings/"]')].map(x => x.getAttribute('href')));`));
   await ctl({ role: "staff" });
   await goto(`${APP}/settings/public-mailboxes`);
-  check("非 admin：页面 Admin access required", await waitFor(`document.body.textContent.includes('Admin access required')`, 30000));
-  check("非 admin：侧栏没有 Public Mailboxes", !(await evaluate(`return !!document.querySelector('a[href="/settings/public-mailboxes"]');`)));
+  check("Public Mailboxes 按角色藏（staff）：直接打网址只见 Admin access required，不出名单、没有 Save", await waitFor(`document.body.textContent.includes('Admin access required')`, 30000) && !(await evaluate(`return !!document.querySelector('[data-pm-block],[data-pm-save]');`)));
+  check("Public Mailboxes 按角色藏（staff）：侧栏没有 Public Mailboxes", !(await evaluate(`return !!document.querySelector('a[href="/settings/public-mailboxes"]');`)));
+  await ctl({ role: "supervisor" });
+  await goto(`${APP}/settings/public-mailboxes`);
+  check("Public Mailboxes 按角色藏（supervisor，没有 supervisorVisible）：直接打网址只见 Admin access required，不出名单、没有 Save", await waitFor(`document.body.textContent.includes('Admin access required')`, 30000) && !(await evaluate(`return !!document.querySelector('[data-pm-block],[data-pm-save]');`)));
+  check("Public Mailboxes 按角色藏（supervisor，没有 supervisorVisible）：侧栏没有 Public Mailboxes", !(await evaluate(`return !!document.querySelector('a[href="/settings/public-mailboxes"]');`)));
+  await ctl({ role: "superadmin" });
+  await goto(`${APP}/settings/public-mailboxes`);
+  check("Public Mailboxes 按角色（superadmin）：页面出三块名单", await waitFor(`document.querySelectorAll('[data-pm-block]').length === 3`, 30000));
+  await evaluate(`document.querySelector('nav[aria-label=Main] button[aria-label="Open menu"]')?.click(); return 1;`);
+  check("Public Mailboxes 按角色（superadmin）：侧栏有 Public Mailboxes", await waitFor(`document.querySelector('a[href="/settings/public-mailboxes"]')`, 10000));
   await ctl({ role: "admin" });
 }
 

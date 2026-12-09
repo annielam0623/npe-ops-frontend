@@ -123,7 +123,7 @@ async function handle({ p, req, res, url, ctl, entry, send, readBody }) {
     return send(res, 200, { ok: true, order_number: entry.body.order_number, module: null, moved: 1, lane: "tour", note_id: entry.body.note_id ?? null }), true;
   }
   if (p === "/booking-notes/multi/public-mailboxes") {
-    if (ctl.role === "staff") return send(res, 403, { detail: "Admin access required" }), true;
+    if (ctl.role === "staff" || ctl.role === "supervisor") return send(res, 403, { detail: "Admin access required" }), true;
     if (req.method === "PUT") {
       entry.body = await readBody(req);
       const b = entry.body || {};
