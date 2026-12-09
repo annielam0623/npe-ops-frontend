@@ -1,4 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
+import type { HolidayDay } from "@/lib/holiday-comp-api";
+import { shiftYmd } from "@/lib/la-date";
 import type { ScheduleSlot, ScheduleTimeOff, ScheduleWeekStatus } from "@/types";
 
 /*
@@ -17,6 +19,8 @@ export interface MyWeek {
   status: ScheduleWeekStatus | null;
   slots: ScheduleSlot[];
   time_off: ScheduleTimeOff[];
+  /** G429：这一周里的公司假日（顶层 holidays 按周分好；Res team / 老后端 []）。 */
+  holidays: HolidayDay[];
 }
 
 interface RawTimeOff extends Omit<ScheduleTimeOff, "kind"> {
@@ -28,9 +32,14 @@ interface RawWeek extends Omit<MyWeek, "time_off" | "slots"> {
 }
 
 export async function fetchMyWeeks(signal?: AbortSignal): Promise<MyWeek[]> {
-  const res = await apiFetch<{ weeks: RawWeek[] }>("/api/schedule/my-weeks", { cache: "no-store", signal });
+  const res = await apiFetch<{ weeks: RawWeek[]; holidays?: HolidayDay[] | null }>("/api/schedule/my-weeks", {
+    cache: "no-store",
+    signal,
+  });
+  const holidays = res.holidays ?? [];
   return (res.weeks ?? []).map((w) => ({
     ...w,
+    holidays: holidays.filter((h) => h.date >= w.week_start && h.date <= shiftYmd(w.week_start, 6)),
     slots: w.slots ?? [],
     time_off: (w.time_off ?? []).map((t) => ({
       ...t,

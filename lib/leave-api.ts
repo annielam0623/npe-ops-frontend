@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { compBalanceOf, type CompBalance } from "@/lib/holiday-comp-api";
 import { laToday } from "@/lib/la-date";
 import { leaveNotPast } from "@/lib/schedule-past";
 
@@ -84,6 +85,8 @@ export interface LeaveQueueItem extends LeaveRequest {
   shifts?: LeaveShift[] | null;
   /** 那几天里有班 ⇒ 不能批（Q7 B，Annie 2026-11-11）。 */
   blocked?: boolean;
+  /** G429：调休类别的 pending 申请带这个人的调休额度（原样，读的时候过 compBalanceOf）。 */
+  comp_balance?: unknown;
 }
 
 export interface NewLeaveRequest {
@@ -99,6 +102,8 @@ export interface MyLeave {
   /** 这个账号在排班名单上的哪一行；null = 不在名单上（不能申请，只显示一句提示）。 */
   employee: { id: number; name: string } | null;
   requests: LeaveRequest[];
+  /** G429：自己的调休额度；老后端没有 / Res team eligible=false ⇒ 页面不显示。 */
+  comp_balance?: CompBalance | null;
 }
 
 /** 我自己的申请（新的在前）。 */
@@ -112,6 +117,7 @@ export async function fetchMyLeaveRequests(
   return {
     employee: res.employee === undefined ? null : res.employee,
     requests: res.requests ?? [],
+    comp_balance: compBalanceOf(res.comp_balance),
   };
 }
 

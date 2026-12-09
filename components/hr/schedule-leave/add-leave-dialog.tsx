@@ -8,6 +8,7 @@ import { dayLabel, hourlyError, isHourly } from "@/lib/schedule-leave";
 import { leaveErrorText, type LeaveCategory } from "@/lib/schedule-leave-api";
 import type { ScheduleTimeOff } from "@/types";
 
+import { COMP_WHOLE_DAYS, compCheck, CompLine, useCompBalance } from "./comp-balance";
 import {
   BTN_BLUE,
   BTN_GREEN,
@@ -76,7 +77,9 @@ export function AddLeaveDialog({
   const titleId = useId();
   const person = data.employees.find((e) => e.id === employeeId);
   const active = data.categories.filter(
-    (c) => c.is_active || c.key === existing?.kind,
+    (c) =>
+      c.key === existing?.kind ||
+      (c.is_active && !data.hiddenKinds?.includes(c.key)),
   );
   const [kind, setKind] = useState(existing?.kind ?? active[0]?.key ?? "pto");
   const [hours, setHours] = useState(existing ? isHourly(existing) : false);
@@ -90,6 +93,16 @@ export function AddLeaveDialog({
   const multi = !existing && !!weekDays?.length && !!onSubmitMany;
   const chosen = multi ? weekDays!.filter((d) => days.has(d)) : [date];
 
+  // G429：调休类别 ⇒ 只按整天、查额度（第 10 题 A；后端存的时候也查）。
+  const isComp = !!data.compKind && kind === data.compKind;
+  const balance = useCompBalance(employeeId, data.compKind);
+  const compN = isComp
+    ? chosen.length - (existing?.kind === data.compKind ? 1 : 0)
+    : 0;
+  const comp =
+    isComp && balance?.eligible
+      ? compCheck(balance, person?.name ?? "This person", balance.available, compN)
+      : null;
   const timeErr = hours ? hourlyError(start, end) : null;
   // 选了的每一天都查（多选时同一句、写哪一天）。
   const shiftDay = chosen.find((d) =>
@@ -110,7 +123,14 @@ export function AddLeaveDialog({
       : "There is already leave on this day. One leave per person per day."
     : null;
   const noDay = chosen.length ? null : "Pick at least one day.";
-  const problem = timeErr ?? noDay ?? dayBlocked ?? takenByOther;
+  const problem =
+    (isComp && hours ? COMP_WHOLE_DAYS : null) ??
+    timeErr ??
+    noDay ??
+    dayBlocked ??
+    takenByOther ??
+    comp?.over ??
+    null;
 
   async function submit() {
     if (problem || busy) return;
@@ -198,7 +218,10 @@ export function AddLeaveDialog({
           id={`${titleId}-type`}
           className={INP}
           value={kind}
-          onChange={(e) => setKind(e.target.value)}
+          onChange={(e) => {
+            setKind(e.target.value);
+            if (data.compKind && e.target.value === data.compKind) setHours(false);
+          }}
         >
           {active.map((c: LeaveCategory) => (
             <option key={c.key} value={c.key}>
@@ -208,6 +231,7 @@ export function AddLeaveDialog({
           ))}
         </select>
       </div>
+      {comp ? <CompLine text={comp.line} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1 text-[12.5px]">
           <input
@@ -218,11 +242,16 @@ export function AddLeaveDialog({
           />{" "}
           All day
         </label>
-        <label className="flex items-center gap-1 text-[12.5px]">
+        <label
+          className="flex items-center gap-1 text-[12.5px]"
+          title={isComp ? COMP_WHOLE_DAYS : undefined}
+          data-leave-hours-label
+        >
           <input
             type="radio"
             name={`${titleId}-dur`}
             checked={hours}
+            disabled={isComp}
             onChange={() => setHours(true)}
           />{" "}
           Hours
