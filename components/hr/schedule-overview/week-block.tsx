@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { holidayByDate, type HolidayDay, holidayLabel } from "@/lib/holiday-comp-api";
 import { clock, clockRange } from "@/lib/schedule-leave";
 import type { LeaveCategory, OverviewLeaveRequest } from "@/lib/schedule-leave-api";
 import { leaveCategoryLabel } from "@/lib/schedule-leave-api";
@@ -73,6 +74,10 @@ export interface WeekBlockProps {
   onDayRule?: (date: string) => void;
   /** 每天的单日 / 日期段例外：列头灰字「max 2 today」。 */
   exceptionsByDate?: ReadonlyMap<string, { label: string | null; max: number }[]>;
+  /** G429：公司假日（用公司假日的组才有；Res team / 老后端没有）：日期下玫瑰色假日名 + 整列淡玫瑰底（preview v1 第 2 节）。 */
+  holidays?: readonly HolidayDay[];
+  /** G429：调休类别（这一组用公司假日时）：那种假的卡片玫瑰色。 */
+  compKind?: string | null;
   slots: DraftSlot[];
   timeOff: DraftOff[];
   gaps: ScheduleGap[];
@@ -142,6 +147,7 @@ const ROW_MIME = "text/x-ov-row";
 
 export function WeekBlock(p: WeekBlockProps) {
   const dates = DAYS.map((_, i) => addDaysYmd(p.week, i));
+  const holidayOf = holidayByDate(p.holidays as HolidayDay[] | undefined);
   const [over, setOver] = useState<string | null>(null);
   const [noting, setNoting] = useState<Key | null>(null);
   // 20：正拖着哪一行、放下落在哪一行的前 / 后（蓝线）。
@@ -340,6 +346,7 @@ export function WeekBlock(p: WeekBlockProps) {
         : p.pending.find((r) => r.employee_id === emp && r.date_from <= date && date <= r.date_to);
     const hourlyOff = off && off.start_time != null;
     const isToday = date === p.today;
+    const isHoliday = holidayOf.has(date);
     const key = `${emp}|${date}`;
     return (
       <div
@@ -360,6 +367,7 @@ export function WeekBlock(p: WeekBlockProps) {
         {...(changedCell(emp, date) ? { "data-ov-changed": "" } : {})}
         className={cn(
           "flex min-h-[46px] min-w-0 flex-col gap-[2px] rounded-[5px]",
+          isHoliday && "bg-[#fff1f2]",
           isToday && "bg-[#eef6ff]",
           changedCell(emp, date) && "outline-2 outline-offset-[-2px] outline-amber-500",
           over === key && "ring-2 ring-[#3b82f6]",
@@ -423,7 +431,13 @@ export function WeekBlock(p: WeekBlockProps) {
               e.stopPropagation();
               if (p.canEdit) p.onLeave(off);
             }}
-            className={cn(LEAVE_CLS, "text-left", p.changedKeys.has(off.key) && "border-dashed")}
+            {...(p.compKind && off.kind === p.compKind ? { "data-ov-comp-leave": "" } : {})}
+            className={cn(
+              LEAVE_CLS,
+              "text-left",
+              p.compKind && off.kind === p.compKind && "border-[#fda4af] bg-[#fde2e7] text-[#9d174d]",
+              p.changedKeys.has(off.key) && "border-dashed",
+            )}
           >
             {catLabel(off)}
             <span className="text-[9.5px] font-semibold">all day</span>
@@ -523,6 +537,7 @@ export function WeekBlock(p: WeekBlockProps) {
               data-ov-day={d}
               className={cn(
                 "pb-1 text-center text-[11px] font-bold tracking-[.06em] text-[#1a1a1a] uppercase",
+                holidayOf.has(d) && "rounded-[5px] bg-[#fff1f2]",
                 d === p.today && "rounded-[5px] bg-[#eef6ff]",
               )}
             >
@@ -546,6 +561,14 @@ export function WeekBlock(p: WeekBlockProps) {
                   </small>
                 </>
               )}
+              {holidayOf.has(d) ? (
+                <span
+                  data-ov-holiday={d}
+                  className="mt-0.5 block text-[10.5px] leading-tight font-bold tracking-normal text-[#be123c] normal-case"
+                >
+                  {holidayLabel(holidayOf.get(d)!)}
+                </span>
+              ) : null}
               {(p.exceptionsByDate?.get(d) ?? []).map((x, k) => (
                 // 同旧 WG:393-402：例外的日子灰字小标「max 2 today」。
                 <div key={k} data-day-exception={d} className="mt-0.5 text-[10.5px] font-normal tracking-normal text-[#64748b] normal-case">

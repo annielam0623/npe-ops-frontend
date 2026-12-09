@@ -127,7 +127,7 @@ http.createServer(async (req, res) => {
   if (p === "/__ctl") {
     const b = json();
     if (b.reset) { fresh(); log.length = 0; }
-    for (const k of ["upstream", "viewer", "notOnSchedule", "race", "failDecide", "failLead", "fail422", "hrDuty", "catFail"]) if (k in b) ctl[k] = b[k];
+    for (const k of ["upstream", "viewer", "notOnSchedule", "race", "failDecide", "failLead", "fail422", "hrDuty", "catFail", "comp", "compDoc"]) if (k in b) ctl[k] = b[k];
     if (b.sch) await fetch(`http://127.0.0.1:${SCH_PORT}/__ctl`, { method: "POST", body: JSON.stringify(b.sch) });
     if (b.tp) await fetch(`http://127.0.0.1:${TP_PORT}/__control?${b.tp}`);
     return send(res, 200, { ok: true, ctl });
@@ -137,7 +137,14 @@ http.createServer(async (req, res) => {
     log.push({ op: "categories", active: url.searchParams.get("active") });
     if (ctl.catFail) return send(res, 500, { detail: "mock: categories down" });
     const active = url.searchParams.get("active") === "1";
-    return send(res, 200, { categories: CATS.filter((c) => !active || c.is_active) });
+    // G429（39）：有调休设置时多一个 Holidy（线上 key holidy）。
+    const cats = ctl.comp || ctl.compDoc ? [...CATS, { key: "holidy", label: "Holidy", sort_order: 9, is_active: true }] : CATS;
+    return send(res, 200, { categories: cats.filter((c) => !active || c.is_active) });
+  }
+  // G429：公司假日设置（只读）；没给 compDoc = 老后端 404。
+  if (p === "/api/settings/schedule/holidays" && req.method === "GET") {
+    if (!ctl.compDoc) return send(res, 404, { detail: "Not Found" });
+    return send(res, 200, ctl.compDoc);
   }
 
   // ── leave-requests ──
@@ -146,6 +153,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, {
       employee: ctl.notOnSchedule ? null : { id: 3, name: NAMES[uid] },
       requests: requests.filter((r) => r.user_id === uid).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(pub),
+      ...(ctl.comp ? { comp_balance: ctl.comp } : {}),
     });
   }
   if (p === "/api/schedule/leave-requests" && req.method === "GET") {

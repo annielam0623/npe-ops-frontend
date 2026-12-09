@@ -170,6 +170,7 @@ export function MyWeeksView({
               <div data-my-week-grid className={cn(grey && "opacity-80 grayscale")}>
                 <WeekGrid
                   weekStart={w.week_start}
+                  holidays={w.holidays}
                   employees={employees}
                   meId={meId}
                   slots={w.slots}

@@ -433,6 +433,8 @@ export const NAV_SETTINGS: { label: string; items: NavItem[] } = {
     { label: "Auto Send", href: "/settings/auto-send", superadminOnly: true },
     // 系统自己发的通知的统一开关页（Annie 2026-10-24 看过 preview 后「自动开关：动手」），admin 可看。
     { label: "Notifications", href: "/settings/notifications" },
+    // G422 公共邮箱名单（preview v3，Annie 2026-12-09「两个都动手」）：Notifications 下面；Settings 组默认只 admin / Super Admin，后端其他人 403。
+    { label: "Public Mailboxes", href: "/settings/public-mailboxes" },
     { label: "Content Studio", href: "/settings/content-studio" },
     // 测试发送页（Annie 2026-11-18「1A…动手」：Content Studio 下面、叫 Test send）：后端只给 admin / Super Admin，同 Settings 组默认只 admin。
     { label: "Test send", href: "/settings/test-send" },
