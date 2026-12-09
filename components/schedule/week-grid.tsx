@@ -3,6 +3,7 @@
 import type { HoursOf } from "@/lib/schedule-work-hours";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
+import { holidayByDate, type HolidayDay, holidayLabel } from "@/lib/holiday-comp-api";
 import { laToday, shiftYmd } from "@/lib/la-date";
 import { isHourly, leaveLine } from "@/lib/schedule-leave";
 import { gapRangeShort } from "@/lib/schedule-gaps";
@@ -113,6 +114,8 @@ interface WeekGridProps {
   rules?: Rule[];
   /** 置顶 110 续（Annie「4C」）：点日期「Allow 2 people on … this day」存整份规则；不传 = 没有这个入口。 */
   onSaveRules?: (next: Rule[]) => Promise<unknown>;
+  /** G429：这一周的公司假日（用公司假日的组才有）：日期下玫瑰色假日名 + 列头淡玫瑰底（preview v1 第 3 节）。 */
+  holidays?: readonly HolidayDay[];
 }
 
 // 半屏适配（Annie 2026-11-23，Q2 A）：每天一列最窄 72px（原 118px）、整张表最窄 650px，窄于它才左右滑；手机照旧 960px（Q3 A）。
@@ -155,7 +158,9 @@ export function WeekGrid({
   sendBlocked = false,
   onReorder,
   movedRows,
+  holidays,
 }: WeekGridProps) {
+  const holidayOf = holidayByDate(holidays as HolidayDay[] | undefined);
   // 拖员工行：正拖着哪一行、放下会落在哪一行的前 / 后（蓝线）。
   const [rowDrag, setRowDrag] = useState<number | null>(null);
   const [dayRule, setDayRule] = useState<string | null>(null);
@@ -361,6 +366,7 @@ export function WeekGrid({
             className={cn(
               "pb-1.5 text-center",
               date === today ? "text-sky-300" : "text-white/90",
+              holidayOf.has(date) && "rounded-[5px] bg-rose-500/[.12]",
             )}
           >
             {onSaveRules && rules && dayRuleTarget(rules) ? (
@@ -390,6 +396,14 @@ export function WeekGrid({
                 </div>
               </>
             )}
+            {holidayOf.has(date) ? (
+              <div
+                data-grid-holiday={date}
+                className="mt-0.5 text-[10.5px] leading-tight font-bold text-rose-300"
+              >
+                {holidayLabel(holidayOf.get(date)!)}
+              </div>
+            ) : null}
             {(checks.exceptionByDate.get(date) ?? []).map((x, k) => (
               // 题 7 A：例外的日子没超就不出琥珀，灰字小标「max 2 today」。
               <div

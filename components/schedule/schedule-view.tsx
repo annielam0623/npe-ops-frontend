@@ -2379,6 +2379,7 @@ function WeekBody({
         // 不然切到别的周还带着上一周的选择。
         key={weekStart}
         weekStart={weekStart}
+        holidays={state.week.holidays}
         employees={employees}
         meId={meId}
         slots={draftView?.slots ?? state.week.slots}

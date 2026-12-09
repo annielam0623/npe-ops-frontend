@@ -10,7 +10,7 @@ import { HowToUse } from "@/components/ui/how-to-use";
 import { PageLink } from "@/components/ui/page-link";
 import { usePhoneInfo } from "@/components/ui/phone";
 import { describeError, isStatus } from "@/lib/api-errors";
-import { laToday } from "@/lib/la-date";
+import { laToday, shiftYmd } from "@/lib/la-date";
 import {
   approveLeaveRequest,
   createLeaveRequest,
@@ -33,6 +33,13 @@ import {
   type MyLeave,
 } from "@/lib/leave-api";
 import { fetchLeaveCategories } from "@/lib/schedule-leave-api";
+import {
+  COMP_ADVANCE_DAYS,
+  compBalanceOf,
+  compDays,
+  type CompBalance,
+  fetchHolidaySettings,
+} from "@/lib/holiday-comp-api";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/types";
 
@@ -196,14 +203,21 @@ export const MY_LEAVE_HOW_TO: readonly string[] = [
   "Approved leave shows on the schedule as Leave.",
 ];
 
+/** G429：用公司假日的组的人（comp_balance.eligible）多这一句（preview v1 第 7 节）。 */
+export const MY_LEAVE_HOW_TO_COMP =
+  "Comp days: you get 1 for each company holiday you work, or that falls on your day off. Upcoming holidays count right away; if you then don't work a holiday that is one of your work days, that comp day is taken back. To use one, pick the Holiday type in + Request leave at least 7 days ahead. Your comp days left show next to the type.";
+
 /**
  * My schedule 页的「My leave」（Annie 2026-11-19「全部同意推荐，动手」1A）：原 Leave 标签员工那两块（Request leave + My leave requests）
  * 合成一块；表单默认收起，点「+ Request leave」才出。接口同一套（/api/schedule/leave-requests/mine、POST、withdraw）。
  */
 export function MyLeavePanel({
   onUnauthorized,
+  onCompEligible,
 }: {
   onUnauthorized: () => void;
+  /** G429：读到自己的调休额度后告诉外面（My schedule 的 How to use 多一句）。 */
+  onCompEligible?: (eligible: boolean) => void;
 }) {
   const [mine, setMine] = useState<Load<MyLeave>>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
@@ -227,6 +241,8 @@ export function MyLeavePanel({
     return () => ctl.abort();
   }, [reloadKey, onUnauthorized]);
 
+  const eligible = mine.kind === "ready" && !!mine.data.comp_balance?.eligible;
+  useEffect(() => onCompEligible?.(eligible), [eligible, onCompEligible]);
   if (mine.kind === "missing") return null;
   const notOnSchedule = mine.kind === "ready" && mine.data.employee === null;
   return (
@@ -254,20 +270,45 @@ export function MyLeavePanel({
           here. Ask whoever makes the schedule to add you.
         </p>
       ) : open ? (
-        <RequestForm onSent={reload} />
+        <RequestForm
+          onSent={reload}
+          comp={mine.kind === "ready" ? (mine.data.comp_balance ?? null) : null}
+        />
       ) : null}
       <MyRequests load={mine} onChanged={reload} />
     </Section>
   );
 }
 
-function RequestForm({ onSent }: { onSent: () => void }) {
+function RequestForm({
+  onSent,
+  comp,
+}: {
+  onSent: () => void;
+  /** G429：自己的调休额度（eligible=false / 老后端 ⇒ 不显示，Holiday 类别也不列）。 */
+  comp: CompBalance | null;
+}) {
   const today = laToday();
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [kind, setKind] = useState<LeaveKind>("pto");
   // G382 Q7 B / Q8：类别读后端类别表（只要在用的，同总览 LeaveTypesDialog 同一个接口）；读不到就用兜底 PTO / Sick / Leave。
   const [kinds, setKinds] = useState(LEAVE_KINDS);
+  // G429：调休类别只给用公司假日的组（comp_balance.eligible）；别的组（Res team）不列（第 11 题 A）。
+  const compKind = comp?.eligible ? comp.comp_leave_kind : null;
+  const [hiddenKind, setHiddenKind] = useState<string | null>(null);
+  useEffect(() => {
+    if (comp?.eligible) return;
+    const ctl = new AbortController();
+    fetchHolidaySettings(ctl.signal).then(
+      (h) => {
+        if (!ctl.signal.aborted)
+          setHiddenKind(h?.comp_leave_kind ?? h?.effective_comp_leave_kind ?? null);
+      },
+      () => undefined,
+    );
+    return () => ctl.abort();
+  }, [comp?.eligible]);
   useEffect(() => {
     const ctl = new AbortController();
     fetchLeaveCategories({ activeOnly: true, signal: ctl.signal }).then(
@@ -281,6 +322,11 @@ function RequestForm({ onSent }: { onSent: () => void }) {
     );
     return () => ctl.abort();
   }, []);
+  const shownKinds = kinds.filter(
+    (k) => comp?.eligible || !hiddenKind || k.value !== hiddenKind,
+  );
+  const isComp = !!compKind && kind === compKind;
+  const earliest = shiftYmd(today, COMP_ADVANCE_DAYS);
   const [note, setNote] = useState("");
   const [state, setState] = useState<
     | { kind: "idle" }
@@ -290,6 +336,7 @@ function RequestForm({ onSent }: { onSent: () => void }) {
   >({ kind: "idle" });
 
   const days = leaveDayCount(from, to);
+  const compLeft = isComp && comp ? comp.available : 0;
   const problem =
     !from || !to
       ? "Pick the first and last day."
@@ -297,7 +344,11 @@ function RequestForm({ onSent }: { onSent: () => void }) {
         ? "The last day is before the first day."
         : days > LEAVE_MAX_DAYS
           ? `A request can cover up to ${LEAVE_MAX_DAYS} days. Send two requests for longer leave.`
-          : null;
+          : isComp && from < earliest
+            ? `Request comp days at least ${COMP_ADVANCE_DAYS} days ahead. The earliest first day is ${leaveRangeLabel(earliest, earliest)}.`
+            : isComp && days > compLeft
+              ? `You have ${compDays(compLeft)} left, and this request is ${days} day${days === 1 ? "" : "s"}. Change the dates, or pick another type.`
+              : null;
 
   async function submit() {
     if (problem || state.kind === "sending") return;
@@ -367,7 +418,7 @@ function RequestForm({ onSent }: { onSent: () => void }) {
           id="leave-kind"
           value={String(kind)}
           options={[
-            ...kinds.map((k) => ({
+            ...shownKinds.map((k) => ({
               value: String(k.value),
               label: String(k.label),
             })),
@@ -385,6 +436,16 @@ function RequestForm({ onSent }: { onSent: () => void }) {
       >
         {days > 0 ? `${days} day${days === 1 ? "" : "s"}` : ""}
       </span>
+      {isComp && comp ? (
+        <span
+          data-leave-comp-balance
+          className="col-span-full text-[12.5px] text-white/80"
+        >
+          Comp days left: <b className={cn(comp.available < 0 && "text-red-400")}>{comp.available}</b>
+          {days > 0 ? ` · after this request: ${comp.available - days}` : ""}. Request comp days at least{" "}
+          {COMP_ADVANCE_DAYS} days ahead.
+        </span>
+      ) : null}
       <label className="col-span-full flex min-w-0 flex-col gap-1 text-[12px] text-white/60">
         Note (optional, up to {LEAVE_NOTE_MAX} characters)
         <input
@@ -427,6 +488,18 @@ function RequestForm({ onSent }: { onSent: () => void }) {
         ) : null}
       </div>
     </form>
+  );
+}
+
+/** G429：调休申请（队列项带 comp_balance）⇒ 类别下面小字「N comp days left」（批这一张之前还剩几天）。 */
+function CompLeftNote({ r }: { r: LeaveQueueItem }) {
+  const b = compBalanceOf(r.comp_balance);
+  if (!b?.eligible) return null;
+  const before = b.available + leaveDayCount(r.date_from, r.date_to);
+  return (
+    <div data-queue-comp-left className="text-[12px] text-white/70">
+      {compDays(before)} left
+    </div>
   );
 }
 
@@ -866,6 +939,7 @@ function QueueRows({
                 </Td>
                 <Td className="text-amber-200">
                   {leaveKindLabel(r.kind, r.kind_label)}
+                  <CompLeftNote r={r} />
                 </Td>
                 <Td className="min-w-[160px] break-words">
                   {r.note || <span className={MUTED}>—</span>}
@@ -891,6 +965,7 @@ function QueueRows({
               <b className="text-white">{r.employee_name}</b>
               <span className="text-amber-200">
                 {leaveKindLabel(r.kind, r.kind_label)}
+                <CompLeftNote r={r} />
               </span>
             </div>
             <div>
