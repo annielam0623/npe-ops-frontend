@@ -18,6 +18,8 @@ export const HOW_TO_USE: readonly string[] = [
   "Gaps: times with nobody on. Click Fill to pick someone who is free and doesn’t break a rule.",
   "Rule problems are checked across weeks (for example Saturday Close then Sunday morning). A change that makes a new problem can’t be saved; fix the shifts and save again.",
   "Publish each week from its title bar. After changing a published week, use Send to confirm.",
+  // 整周清空 preview v4 第 5 节（Annie 12-08「1 动手」）：原文照样稿。
+  "To redo a whole week, click Delete this week's schedule in its title bar. It removes every shift of that week in this section, all seven days (leave stays). Click Save to keep it, then add the new shifts or use Auto-fill (it works on published weeks too). In a published week nobody is notified when you save; staff see the change only after you click Publish again. If the week has gaps, Publish again stops and lists them; an admin can still publish with Publish again anyway.",
 ];
 
 /** G398 四周滚动（preview v2 https://claude.ai/artifact/Hy6TuYcTL8WxEJxtr2sSzA 第 8 节，Annie 11-30「G398动手」）：能改排班的人看。 */

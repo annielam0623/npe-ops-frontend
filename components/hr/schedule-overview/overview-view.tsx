@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SchedulePendingChange } from "@/types";
 import { TimeEditPopup } from "@/components/schedule/time-edit-popup";
 import { pushRecentShift, readRecentShifts, type RecentShift } from "@/lib/schedule-recent";
@@ -45,6 +45,7 @@ import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import {
   addScheduleEmployee,
+  bulkReplaceScheduleWeek,
   fetchScheduleEmployees,
   fetchScheduleSettings,
   fetchScheduleWeek,
@@ -102,6 +103,8 @@ import {
 } from "./auto-roll";
 import {
   addSlot,
+  bulkWeeksOf,
+  clearWeek,
   deleteOff,
   deleteSlot,
   type Draft,
@@ -151,6 +154,7 @@ type Dialog =
   | { kind: "rule-box"; blocking: ScheduleViolation[]; other: ScheduleViolation[] }
   | { kind: "ask-save"; then: () => void }
   | { kind: "publish"; week: string; allowGaps: boolean }
+  | { kind: "clear-week"; week: string }
   | { kind: "send"; week: string }
   | { kind: "auto-fill" }
   | { kind: "rules" }
@@ -362,6 +366,12 @@ function OverviewSection({
   const [orderDraft, setOrderDraft] = useState<number[] | null>(null);
   /** 对照表 13：手机上点选中的那张卡（再点格子挪过去）。 */
   const [picked, setPicked] = useState<Key | null>(null);
+  /**
+   * 整周清空（preview v4 https://claude.ai/artifact/5gUjRSFZq8S765uHY4PYqX ，Annie 12-08「1 动手」）：
+   * 已发布的周按了「Delete this week's schedule」或 Auto-fill 选 Replace ⇒ 页面上先把这一周的班全删（暂存），记在这里；
+   * 按 Save 时这几周先走 slots/bulk（replace，不查新空档），再 GET、再把其余改动走 range/changes。Discard / 重读清掉。
+   */
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
   const isPhone = useIsPhone();
   const pageVisibility = usePageVisibility();
 
@@ -388,6 +398,7 @@ function OverviewSection({
         const d = draftFrom(range.slots, range.time_off);
         setBase(d);
         setDraft(d);
+        setCleared(new Set());
         setLoad({ kind: "ready", range });
       })
       .catch((error) => {
@@ -824,6 +835,7 @@ function OverviewSection({
     locks.forgetAll();
     setLost(null);
     setDraft(base);
+    setCleared(new Set());
     setRejectedGaps(null);
     setSave({ kind: "idle" });
     setEditError(null);
@@ -863,6 +875,9 @@ function OverviewSection({
     const ok = await edit(weeks, (d) => apply(d));
     // edit() 没改（别人占着 / 建周失败）：页顶红框已经写了原因；弹窗这边报错、不关。
     if (!ok) throw new Error("Auto-fill was not put on the page. See the message at the top of the page.");
+    // preview v4 已定 8：已发布的周选 Replace ⇒ Save 时整周走 slots/bulk（replace，不查新空档）；Add to them 照旧 range/changes。
+    const pubReplace = items.filter((it) => it.replace && weekStatusOf(it.weekStart) === "published").map((it) => it.weekStart);
+    if (pubReplace.length) setCleared((c) => new Set([...c, ...pubReplace]));
     autoFillPut.current = { shifts: items.reduce((n, it) => n + it.create.length, 0), leaveSkipped };
   };
 
@@ -922,14 +937,122 @@ function OverviewSection({
       }
       return false;
     }
+    // 整周清空（preview v4 第 4 节「按 Save 时怎么存」）：① 清空 / Auto-fill Replace 的已发布周先单独 POST slots/bulk
+    // （replace；这一周页面上新加的班一起带上）② 重新 GET 这一周（version 变了）③ 其余改动照旧 range/changes。
+    // bulk 失败 ⇒ 整个 Save 停、红字后端原话、页面上的标删除留着（可 Discard）。已经存好的那几周并进 base，不会重存。
+    const bulk = bulkWeeksOf(base, draft, cleared, (w) => weekInfo(w)?.status === "published");
+    const done: { week: string; fresh: Set<Key>; made: Draft["slots"]; version: string | null }[] = [];
+    const applyDone = (b: Draft, d: Draft): [Draft, Draft] => {
+      for (const x of done) {
+        const inW = (s: { date: string }) => weekStartYmd(s.date) === x.week;
+        b = { ...b, slots: [...b.slots.filter((s) => !inW(s)), ...x.made] };
+        d = { ...d, slots: [...d.slots.filter((s) => !x.fresh.has(s.key)), ...x.made] };
+      }
+      return [b, d];
+    };
+    /** 存到一半停下：已经 bulk 存好的周并进页面（base / 草稿 / version），清空标记去掉。 */
+    const keepDone = () => {
+      if (!done.length) return;
+      const list = [...done];
+      setBase((b) => applyDone(b, b)[0]);
+      setDraft((d) => applyDone(d, d)[1]);
+      setCleared((c) => new Set([...c].filter((w) => !list.some((x) => x.week === w))));
+      setLoad((l) =>
+        l.kind !== "ready"
+          ? l
+          : {
+              kind: "ready",
+              range: {
+                ...l.range,
+                weeks_info: l.range.weeks_info.map((i) => {
+                  const x = list.find((y) => y.week === i.week_start);
+                  return x ? { ...i, version: x.version } : i;
+                }),
+              },
+            },
+      );
+    };
+    for (const w of bulk) {
+      const fresh = draft.slots.filter((s) => weekStartYmd(s.date) === w && typeof s.key === "string");
+      try {
+        const res = await bulkReplaceScheduleWeek(
+          w,
+          {
+            slots: fresh.map((s) => ({
+              date: s.date,
+              shift_type: s.shift_type,
+              start_time: s.start_time,
+              end_time: s.end_time,
+              employee_id: s.employee_id,
+              note: s.note,
+            })),
+            lock_token: locks.token(w),
+          },
+          section,
+        );
+        if (res.lock_token) locks.adopt(w, res.lock_token);
+        const wk = await fetchScheduleWeek(w, undefined, section);
+        done.push({
+          week: w,
+          fresh: new Set(fresh.map((s) => s.key)),
+          made: draftFrom(res.slots ?? [], []).slots,
+          version: wk.version ?? null,
+        });
+      } catch (error) {
+        keepDone();
+        if (isStatus(error, 401)) {
+          redirectToLogin();
+          return false;
+        }
+        if (errorCode(error) === LOCK_TAKEN_OVER) {
+          loseEditing(describeError(error));
+          return false;
+        }
+        const e = leaveErrorOf(error, describeError(error));
+        if (errorCode(error) === "locked") {
+          const text = describeError(error);
+          setSave({ kind: "error", text });
+          setEditError(text);
+          void offerTakeOver(w);
+          return false;
+        }
+        if (e.code === "rule_violation") {
+          setSave({ kind: "error", text: "Not saved: your changes break a schedule rule." });
+          setDialog({
+            kind: "rule-box",
+            blocking: e.violations ?? [],
+            other: notPastViolations(range.violations ?? [], today).filter((x) => !isBlocking(x)),
+          });
+          return false;
+        }
+        setSave({
+          kind: "error",
+          text: `Not saved: ${leaveErrorText(error, describeError(error))}${done.length ? "" : " Nothing was saved; your changes are still on the page."}`,
+        });
+        return false;
+      }
+    }
+    const [restBase, restDraft] = applyDone(base, draft);
+    const rest = done.length ? diffDraft(restBase, restDraft) : diff;
+    const versionOf = (w: string) => {
+      const x = done.find((y) => y.week === w);
+      return x ? x.version : (weekInfo(w)?.version ?? null);
+    };
+    if (!rest.ops.length) {
+      locks.releaseAll();
+      setSave({ kind: "saved", at: Date.now() });
+      reloadRange();
+      return true;
+    }
+    const restWeeks = [...rest.weeks].sort();
     try {
       const res = await saveScheduleRange({
-        weeks: listed.map((w) => ({
+        weeks: restWeeks.map((w) => ({
           week_start: w,
           lock_token: locks.token(w),
-          base_version: weekInfo(w)?.version ?? null,
+          base_version: versionOf(w),
         })),
-        ops: diff.ops,
+        ops: rest.ops,
       }, section);
       for (const [w, out] of Object.entries(res.weeks ?? {})) locks.adopt(w, out.lock_token);
       for (const [w, t] of Object.entries(res.lock_tokens ?? {})) locks.adopt(w, t);
@@ -938,6 +1061,11 @@ function OverviewSection({
       reloadRange();
       return true;
     } catch (error) {
+      // 清空的那几周已经存好（bulk）：并进页面，下次 Save 只存剩下的。
+      keepDone();
+      const nothing = done.length
+        ? " The cleared week was saved; your other changes were not and are still on the page."
+        : " Nothing was saved; your changes are still on the page.";
       if (isStatus(error, 401)) {
         redirectToLogin();
         return false;
@@ -946,7 +1074,7 @@ function OverviewSection({
       if (error instanceof ApiError) {
         const body = error.body as { op_index?: unknown; detail?: { op_index?: unknown } } | null;
         const idx = typeof body?.op_index === "number" ? body.op_index : typeof body?.detail === "object" && body.detail && typeof body.detail.op_index === "number" ? body.detail.op_index : null;
-        setErrorKey(idx != null ? (diff.keys[idx] ?? null) : null);
+        setErrorKey(idx != null ? (rest.keys[idx] ?? null) : null);
       }
       if (errorCode(error) === LOCK_TAKEN_OVER) {
         loseEditing(describeError(error));
@@ -964,7 +1092,7 @@ function OverviewSection({
       if (e.code === "coverage_gap" && Array.isArray(e.gaps) && e.gaps.length) {
         // 40：照旧 /schedule 的写法——「Not saved: 原话 Nothing was saved; …」，下面逐段写哪天几点、是哪个改动造成的（见 rejectedLines）。
         setRejectedGaps(e.gaps as ScheduleGap[]);
-        setSave({ kind: "error", text: `Not saved: ${e.detail} Nothing was saved; your changes are still on the page.` });
+        setSave({ kind: "error", text: `Not saved: ${e.detail}${nothing}` });
       } else if (e.code === "rule_violation") {
         setSave({ kind: "error", text: "Not saved: your changes break a schedule rule." });
         setDialog({
@@ -976,7 +1104,7 @@ function OverviewSection({
         // 409 stale：照旧 /schedule 给两个键 Reload (drop my changes) / Keep editing（SV:1826-1845）。
         setSave(
           e.code === "stale"
-            ? { kind: "error", text: `${e.detail} Nothing was saved; your changes are still on the page.`, stale: true }
+            ? { kind: "error", text: `${e.detail}${nothing}`, stale: true }
             : { kind: "error", text: leaveErrorText(error, describeError(error)) },
         );
       }
@@ -986,6 +1114,7 @@ function OverviewSection({
 
   const discard = () => {
     setDraft(base);
+    setCleared(new Set());
     setRejectedGaps(null);
     setOrderDraft(null);
     setPicked(null);
@@ -1167,6 +1296,37 @@ function OverviewSection({
 
   const go = (nextFrom: string, nextCount = count) =>
     afterSave(() => onRange(nextFrom, nextCount));
+
+  /** 已发布周标题条的 Send to confirm（电脑上排开，手机上在 ⋯ 里）。 */
+  const sendKey = (w: string) => (
+    <button type="button" data-ov-edit data-ov-send={w} className={cn(HR_BTN_CLASS, BTN_XS)} onClick={() => afterSave(() => setDialog({ kind: "send", week: w }))}>
+      Send to confirm
+    </button>
+  );
+  /**
+   * preview v4：已发布周标题条的「Delete this week's schedule」，白底红字（不是提交键）；只有能改排班的人看到（actions 只在 canEdit 时画）。
+   * 这一周页面上没有班 ⇒ 灰掉，悬停字「There are no shifts in this week.」。点了先出确认框。
+   */
+  const clearKey = (w: string, on: boolean) => {
+    const n = draft.slots.filter((s) => weekStartYmd(s.date) === w).length;
+    return (
+      <button
+        type="button"
+        data-ov-edit
+        data-ov-clear-week={w}
+        disabled={!on || n === 0}
+        title={n === 0 ? "There are no shifts in this week." : undefined}
+        className={cn(
+          HR_BTN_CLASS,
+          BTN_XS,
+          "border-[#fca5a5] text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-45 night:border-red-400/50 night:text-red-300",
+        )}
+        onClick={() => setDialog({ kind: "clear-week", week: w })}
+      >
+        Delete this week&apos;s schedule
+      </button>
+    );
+  };
 
   const secondary = canEdit ? (
     <>
@@ -1532,9 +1692,11 @@ function OverviewSection({
                         onJump={(date) => setTimelineJump((j) => ({ date, n: (j?.n ?? 0) + 1 }))}
                       />
                       {published ? (
-                        <button type="button" data-ov-edit data-ov-send={w} className={cn(HR_BTN_CLASS, BTN_XS)} onClick={() => afterSave(() => setDialog({ kind: "send", week: w }))}>
-                          Send to confirm
-                        </button>
+                        // preview v4 第 1 节：电脑上 Delete this week's schedule / Send to confirm 排在 Publish again 左边；手机上收进 ⋯。
+                        <span className="contents max-sm:hidden">
+                          {clearKey(w, editable)}
+                          {sendKey(w)}
+                        </span>
                       ) : null}
                       {canPublish ? (
                         <button
@@ -1546,6 +1708,12 @@ function OverviewSection({
                         >
                           {published ? "Publish again" : "Publish"}
                         </button>
+                      ) : null}
+                      {published ? (
+                        <WeekMore week={w}>
+                          {sendKey(w)}
+                          {clearKey(w, editable)}
+                        </WeekMore>
                       ) : null}
                     </>
                   ) : null
@@ -1964,6 +2132,43 @@ function OverviewSection({
           </ConfirmDialog>
         );
       }
+      case "clear-week": {
+        // preview v4 第 2 节确认框（英文原文照样稿）。只在页面上标删除，Save 才存；数的是页面上这一周现在的班。
+        const wk = dialog.week;
+        const onWeek = draft.slots.filter((s) => weekStartYmd(s.date) === wk);
+        const n = onWeek.length;
+        const open = onWeek.filter((s) => s.employee_id == null).length;
+        const label = sect.current?.label;
+        const shifts = plural(n, "shift", "shifts");
+        return (
+          <ConfirmDialog
+            title={`Delete the ${label ? `${label} ` : ""}schedule for the week of ${mdy(wk)}?`}
+            confirmLabel={`Delete ${shifts}`}
+            busyLabel="Deleting…"
+            danger
+            onClose={close}
+            onConfirm={async () => {
+              const ok = await edit([wk], (d) => clearWeek(d, wk));
+              if (!ok) return { status: "error", message: "The shifts were not removed. See the message at the top of the page." };
+              setCleared((c) => new Set([...c, wk]));
+              close();
+              return { status: "ok" };
+            }}
+          >
+            <p data-ov-clear-text>
+              This removes all <b>{shifts}</b>
+              {open ? ` (including ${open} unassigned)` : ""}
+              {label ? ` for ${label}` : ""} from {shortDay(wk)} to {shortDay(addDaysYmd(wk, 6))}. Leave and leave requests stay.
+            </p>
+            <p>
+              The shifts are removed on this page first. Click <b>Save</b> to keep the change, or Discard to undo it.
+            </p>
+            <p>
+              This week is published. Staff keep seeing the old schedule until you click <b>Publish again</b>.
+            </p>
+          </ConfirmDialog>
+        );
+      }
       case "send":
         return (
           <SendPanel
@@ -1982,6 +2187,7 @@ function OverviewSection({
         return settings && fullEmployees ? (
           <AutoFillDialog
             section={section}
+            publishedToo
             weekStart={autoStart}
             rules={(rules ?? []).filter((x) => x.enabled)}
             employees={fullEmployees}
@@ -2288,6 +2494,46 @@ function AskSave({
         You have {count} unsaved {count === 1 ? "change" : "changes"} on the schedule. Save them before you go on?
       </div>
     </LeaveDialogShell>
+  );
+}
+
+/**
+ * 已发布周标题条在手机上的「⋯」（preview v4 第 1 节：手机版统一规则「次要按钮收进 ⋯」）：Send to confirm、Delete this week's schedule。
+ * 白卡片上用白底菜单（同工具条的 ⋯）；电脑上不出。点菜单里的键后收起。
+ */
+function WeekMore({ week, children }: { week: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  return (
+    <div ref={ref} className="relative sm:hidden" data-ov-week-more={week}>
+      <button
+        type="button"
+        aria-label="More actions"
+        aria-expanded={open}
+        data-phone-more
+        className={cn(HR_BTN_CLASS, BTN_XS, "font-bold tracking-[.1em]")}
+        onClick={() => setOpen((v) => !v)}
+      >
+        ⋯
+      </button>
+      {open ? (
+        <div
+          data-ov-week-more-menu
+          onClick={() => setOpen(false)}
+          className="absolute right-0 z-40 mt-1 flex min-w-[220px] flex-col items-stretch gap-1.5 rounded-[10px] border border-black/15 bg-white p-2 shadow-[0_12px_32px_rgba(0,0,0,.25)]"
+        >
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

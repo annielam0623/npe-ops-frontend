@@ -779,6 +779,227 @@ async function run() {
     await evaluate("document.querySelector('[data-ov-discard]')?.click(); [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Back to edit')?.click(); return 1;");
     await sleep(300);
   });
+  // ── 整周清空 / 已发布周 Auto-fill（preview v4 https://claude.ai/artifact/5gUjRSFZq8S765uHY4PYqX ，Annie 12-08「1 动手」）──
+  //    mock：11-22 那周 published（本周，默认第一块）、11-29 / 12-06 draft、12-13 没建。
+  const PUB = "2026-11-22";
+  const clearSel = (w) => `[data-ov-week="${w}"] [data-ov-clear-week="${w}"]`;
+  const shiftsIn = (w) => `document.querySelectorAll('[data-ov-week="${w}"] [data-ov-shift]').length`;
+  const clickClear = async (w) => {
+    await evaluate(`[...document.querySelectorAll('[data-ov-clear-week="${w}"]')].find((b) => b.getClientRects().length).click(); return 1;`);
+    await waitFor("[...document.querySelectorAll('[role=dialog] button')].some((b) => /^Delete \\d+ shifts?$/.test(b.textContent.trim()))", 5000);
+  };
+  const confirmClear = async () => {
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => /^Delete \\d+ shifts?$/.test(b.textContent.trim())).click(); return 1;");
+    await waitFor("![...document.querySelectorAll('[role=dialog]')].some((d) => /Delete the .*schedule for the week of/.test(d.textContent))", 5000);
+  };
+  await maybe("整周清空：「Delete this week's schedule」只在已发布周（Send to confirm / Publish again 左边、白底红字），草稿周没有", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const m = await evaluate(`
+      const all = [...document.querySelectorAll('[data-ov-clear-week]')].filter((b) => b.getClientRects().length);
+      const b = all[0]; const bar = b?.closest('[data-ov-week]');
+      const send = bar?.querySelector('[data-ov-send]'); const pub = bar?.querySelector('[data-ov-publish]');
+      const cs = b ? getComputedStyle(b) : null;
+      return { weeks: all.map((x) => x.dataset.ovClearWeek), text: b?.textContent.trim(), left: !!b && !!send && !!pub && b.getBoundingClientRect().right <= send.getBoundingClientRect().left && send.getBoundingClientRect().right <= pub.getBoundingClientRect().left,
+        color: cs?.color, bg: cs?.backgroundColor, sendBg: send ? getComputedStyle(send).backgroundColor : null, disabled: b?.disabled };`);
+    // 白底 = 跟旁边白键 Send to confirm 同一个底色（HR_BTN_CLASS 的 bg-paper），不是蓝色提交键。
+    check("整周清空：「Delete this week's schedule」只在已发布周（Send to confirm / Publish again 左边、白底红字），草稿周没有",
+      m.weeks.join(",") === PUB && m.text === "Delete this week's schedule" && m.left && m.color === "rgb(185, 28, 28)" && m.bg === m.sendBg && m.disabled === false, JSON.stringify(m));
+  });
+  let pubCount = 0;
+  await maybe("整周清空：确认框英文原文（23 shifts 那句、Save / Discard、Publish again），键「Delete N shifts」红色；Cancel 什么都不动", async () => {
+    pubCount = await evaluate(`return ${shiftsIn(PUB)};`);
+    const before = (await mockLog()).length;
+    await clickClear(PUB);
+    const m = await evaluate(`const d = [...document.querySelectorAll('[role=dialog]')].find((x) => /Delete the/.test(x.textContent));
+      const ps = [...d.querySelectorAll('p')].map((p) => p.textContent.replace(/\\s+/g, ' ').trim());
+      const k = [...d.querySelectorAll('button')].find((b) => /^Delete \\d+/.test(b.textContent.trim()));
+      return { title: d.querySelector('h2')?.textContent.trim(), ps, key: k?.textContent.trim(), keyBg: getComputedStyle(k).backgroundColor };`);
+    const n = pubCount;
+    const okText =
+      /^Delete the (Reservation Team )?schedule for the week of Nov 22\?$/.test(m.title || "") &&
+      new RegExp(`^This removes all ${n} shifts( \\(including \\d+ unassigned\\))?( for Reservation Team)? from Sun Nov 22 to Sat Nov 28\\. Leave and leave requests stay\\.$`).test(m.ps[0] || "") &&
+      m.ps[1] === "The shifts are removed on this page first. Click Save to keep the change, or Discard to undo it." &&
+      m.ps[2] === "This week is published. Staff keep seeing the old schedule until you click Publish again." &&
+      m.key === `Delete ${n} shifts`;
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel').click(); return 1;");
+    await sleep(300);
+    const after = await evaluate(`return { n: ${shiftsIn(PUB)}, unsaved: !!document.querySelector('${SEL.unsaved}') };`);
+    const w = await writes(before);
+    check("整周清空：确认框英文原文（23 shifts 那句、Save / Discard、Publish again），键「Delete N shifts」红色；Cancel 什么都不动",
+      n > 0 && okText && /^rgb\((1[5-9]\d|2\d\d), (\d|[1-6]\d), (\d|[1-6]\d)\)$/.test(m.keyBg) && after.n === n && !after.unsaved && w.length === 0, JSON.stringify({ n, m, after, w: w.map((x) => x.path) }));
+  });
+  await maybe("整周清空：确认后只在页面上标删除（没调接口），红字 Not saved yet: N changes (N shifts removed)，键变灰；Discard 全部还原", async () => {
+    const before = (await mockLog()).length;
+    await clickClear(PUB);
+    await confirmClear();
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 5000);
+    const m = await evaluate(`return { left: ${shiftsIn(PUB)}, removed: document.querySelectorAll('[data-ov-week="${PUB}"] [data-ov-removed]').length,
+      text: document.querySelector('${SEL.unsaved}')?.textContent ?? '', dis: document.querySelector('${clearSel(PUB)}').disabled, tip: document.querySelector('${clearSel(PUB)}').title };`);
+    const w = (await writes(before)).filter((x) => x.op !== "build");
+    await evaluate("document.querySelector('[data-ov-discard]').click(); return 1;");
+    await waitFor(`${shiftsIn(PUB)} === ${pubCount}`, 8000);
+    const back = await evaluate(`return { n: ${shiftsIn(PUB)}, unsaved: !!document.querySelector('${SEL.unsaved}'), dis: document.querySelector('${clearSel(PUB)}').disabled };`);
+    check("整周清空：确认后只在页面上标删除（没调接口），红字 Not saved yet: N changes (N shifts removed)，键变灰；Discard 全部还原",
+      m.left === 0 && m.removed === pubCount && m.text === `Not saved yet: ${pubCount} changes (${pubCount} shifts removed)` && m.dis && m.tip === "There are no shifts in this week." &&
+        w.length === 0 && back.n === pubCount && !back.unsaved && !back.dis,
+      JSON.stringify({ m, back, w: w.map((x) => x.method + " " + x.path) }));
+  });
+  await maybe("整周清空 Save 顺序：① POST slots/bulk（slots [], replace true, lock_token）② GET 这一周 ③ 其余改动 range/changes（不含这周的 delete）；绿字 Saved；琥珀字 Changes are not sent until you publish again.；没发布", async () => {
+    await ctl({ logGets: true });
+    const moved = await pickDraftMove();
+    if (!moved) throw new Error("no draft-week shift to move");
+    await drag(`[data-ov-shift="${moved.key}"]`, `[data-ov-cell="null|${moved.date}"]`);
+    await clickClear(PUB);
+    await confirmClear();
+    const before = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 15000);
+    await waitFor(`document.querySelector('[data-ov-week="${PUB}"] [data-unsent-changes]')`, 8000);
+    const log = (await writes(before)).filter((l) => l.op === "get-week" || l.method !== "GET");
+    const seq = log.filter((l) => /slots\/bulk$|range\/changes$|publish$/.test(l.path) || (l.op === "get-week" && l.path.endsWith(PUB))).map((l) => `${l.method} ${l.path.replace("/api/schedule/", "")}`);
+    const bulk = log.find((l) => /slots\/bulk$/.test(l.path));
+    const rc = log.find((l) => /range\/changes$/.test(l.path));
+    const iB = seq.indexOf(`POST weeks/${PUB}/slots/bulk`), iG = seq.indexOf(`GET weeks/${PUB}`), iR = seq.indexOf("POST range/changes");
+    const m = await evaluate(`return { saved: document.querySelector('${SEL.saved}')?.textContent.trim() ?? null, err: document.querySelector('[data-ov-save-error]')?.textContent ?? null, left: ${shiftsIn(PUB)},
+      amber: document.querySelector('[data-ov-week="${PUB}"] [data-unsent-changes]')?.textContent.trim() ?? null, dis: document.querySelector('${clearSel(PUB)}').disabled };`);
+    await ctl({ logGets: false });
+    check("整周清空 Save 顺序：① POST slots/bulk（slots [], replace true, lock_token）② GET 这一周 ③ 其余改动 range/changes（不含这周的 delete）；绿字 Saved；琥珀字 Changes are not sent until you publish again.；没发布",
+      iB >= 0 && iG > iB && iR > iG && bulk.body.replace === true && Array.isArray(bulk.body.slots) && bulk.body.slots.length === 0 && typeof bulk.body.lock_token === "string" &&
+        rc.body.ops.length === 1 && rc.body.ops[0].op === "assign" && !rc.body.weeks.some((w) => w.week_start === PUB) &&
+        !seq.some((s) => /publish$/.test(s)) && !!m.saved && !m.err && m.left === 0 && m.amber === "Changes are not sent until you publish again." && m.dis,
+      JSON.stringify({ seq, bulk: bulk?.body, rc: rc?.body, m }));
+  });
+  await maybe("整周清空：bulk 失败 ⇒ 整个 Save 停（不调 range/changes）、红字后端原话、改动留在页面上；Discard 还原", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, fail: { "POST /slots/bulk$": 500 } });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const n0 = await evaluate(`return ${shiftsIn(PUB)};`);
+    const moved = await pickDraftMove();
+    await drag(`[data-ov-shift="${moved.key}"]`, `[data-ov-cell="null|${moved.date}"]`);
+    await clickClear(PUB);
+    await confirmClear();
+    const before = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}').click(); return 1;`);
+    await waitFor("document.querySelector('[data-ov-save-error]')", 10000);
+    const w = await writes(before);
+    const m = await evaluate(`const e = document.querySelector('[data-ov-save-error]'); return { err: e?.textContent ?? null, color: e ? getComputedStyle(e).color : null,
+      unsaved: document.querySelector('${SEL.unsaved}')?.textContent ?? null, left: ${shiftsIn(PUB)} };`);
+    await evaluate("document.querySelector('[data-ov-discard]').click(); return 1;");
+    await waitFor(`${shiftsIn(PUB)} === ${n0}`, 8000);
+    const back = await evaluate(`return { n: ${shiftsIn(PUB)}, unsaved: !!document.querySelector('${SEL.unsaved}') };`);
+    check("整周清空：bulk 失败 ⇒ 整个 Save 停（不调 range/changes）、红字后端原话、改动留在页面上；Discard 还原",
+      w.some((l) => /slots\/bulk$/.test(l.path)) && !w.some((l) => /range\/changes$/.test(l.path)) &&
+        /^Not saved: ZZ Test: the server had a problem\. Nothing was saved; your changes are still on the page\.$/.test((m.err || "").trim()) && m.color === "rgb(185, 28, 28)" &&
+        /^Not saved yet: \d+ changes/.test(m.unsaved || "") && m.left === 0 && back.n === n0 && !back.unsaved,
+      JSON.stringify({ w: w.map((l) => l.method + " " + l.path), m, back, n0 }));
+  });
+  /** 打开 Auto-fill（By the rules），走到「already has N shifts」那一步，选 Replace / Add，一路点到 Create draft。返回各步看到的字。 */
+  const autoFillPublished = async (choice) => {
+    await evaluate("document.querySelector('[data-ov-autofill]').click(); return 1;");
+    const dlg = "[...document.querySelectorAll('.fixed.inset-0')].find((d) => /Auto-fill|Preview/.test(d.textContent))";
+    await waitFor(`${dlg} && [...${dlg}.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Preview')`, 15000);
+    await evaluate(`[...${dlg}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Preview').click(); return 1;`);
+    const seen = { leaveAllPub: false, existing: null, skipped: false };
+    for (let i = 0; i < 6; i++) {
+      const ok = await waitFor(`[...(${dlg}?.querySelectorAll('button') ?? [])].some((b) => /^(Continue|Preview|Create draft)/.test(b.textContent.trim()) && !b.disabled)`, 20000);
+      if (!ok) break;
+      const s = await evaluate(`const d = ${dlg}; return { text: d.textContent, ex: d.querySelector('[data-autofill-existing]')?.textContent ?? null };`);
+      if (/All these weeks are published/.test(s.text)) seen.leaveAllPub = true;
+      if (/published — skipped/.test(s.text)) seen.skipped = true;
+      if (s.ex) {
+        seen.existing = s.ex;
+        await evaluate(`[...${dlg}.querySelectorAll('[data-autofill-existing] button')].find((b) => b.textContent.trim() === ${JSON.stringify(choice)}).click(); return 1;`);
+        await sleep(200);
+      }
+      const label = await evaluate(`const bs = [...${dlg}.querySelectorAll('button')].filter((b) => !b.disabled); const b = bs.find((b) => /^Create draft/.test(b.textContent.trim())) || bs.find((b) => /^Continue/.test(b.textContent.trim())) || bs.find((b) => b.textContent.trim() === 'Preview'); b.click(); return b.textContent.trim();`);
+      if (/^Create draft/.test(label)) break;
+      await sleep(300);
+    }
+    await waitFor(`!(${dlg})`, 20000);
+    return seen;
+  };
+  await maybe("已发布周 Auto-fill · Replace them：弹窗不再写 published — skipped，已发布周也问 Replace / Add；先放页面上，Save 时这一周走 slots/bulk（replace），再 range/changes", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, rules: RULES_FIXTURE, logGets: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const before = (await mockLog()).length;
+    const seen = await autoFillPublished("Replace them");
+    const put = await writes(before);
+    const savesBefore = put.filter((l) => /slots\/bulk$|range\/changes$/.test(l.path)).length;
+    const b2 = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}')?.click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]')`, 15000);
+    const log = (await mockLog()).slice(b2).filter((l) => !/\/edit-lock/.test(l.path));
+    const seq = log.filter((l) => /slots\/bulk$|range\/changes$/.test(l.path) || (l.op === "get-week" && l.path.endsWith(PUB))).map((l) => `${l.method} ${l.path.replace("/api/schedule/", "")}`);
+    const bulk = log.find((l) => l.path.endsWith(`${PUB}/slots/bulk`));
+    const rc = log.find((l) => /range\/changes$/.test(l.path));
+    const pubIds = new Set((rc?.body?.ops ?? []).filter((o) => o.op === "delete").map((o) => o.slot));
+    const err = await evaluate("return document.querySelector('[data-ov-save-error]')?.textContent ?? null;");
+    await ctl({ logGets: false });
+    check("已发布周 Auto-fill · Replace them：弹窗不再写 published — skipped，已发布周也问 Replace / Add；先放页面上，Save 时这一周走 slots/bulk（replace），再 range/changes",
+      !seen.leaveAllPub && !seen.skipped && /Nov 22/.test(seen.existing || "") && savesBefore === 0 &&
+        !!bulk && bulk.body.replace === true && typeof bulk.body.lock_token === "string" && bulk.body.slots.every((s) => s.date >= PUB && s.date <= "2026-11-28") &&
+        seq.indexOf(`GET weeks/${PUB}`) > seq.indexOf(`POST weeks/${PUB}/slots/bulk`) && (!rc || (seq.indexOf("POST range/changes") > seq.indexOf(`GET weeks/${PUB}`) && !(rc.body.weeks || []).some((w) => w.week_start === PUB))) &&
+        (!err || /schedule rule/.test(err)),
+      JSON.stringify({ seen, savesBefore, seq, bulk: bulk && { n: bulk.body.slots.length, replace: bulk.body.replace }, rcWeeks: rc?.body?.weeks?.map((w) => w.week_start), pubDeletes: pubIds.size, err }));
+    await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Back to edit')?.click(); document.querySelector('[data-ov-discard]')?.click(); return 1;");
+    await sleep(300);
+  });
+  await maybe("已发布周 Auto-fill · Add to them：不调 slots/bulk；已发布周只加班（range/changes 里这周没有 delete）", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true, rules: RULES_FIXTURE });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const ids0 = await evaluate(`return [...document.querySelectorAll('[data-ov-week="${PUB}"] [data-ov-shift]')].map((s) => s.dataset.ovShift);`);
+    const seen = await autoFillPublished("Add to them");
+    const b2 = (await mockLog()).length;
+    await evaluate(`document.querySelector('${SEL.save}')?.click(); return 1;`);
+    await waitFor(`document.querySelector('${SEL.saved}') || document.querySelector('[data-ov-save-error]') || !document.querySelector('${SEL.save}:not([disabled])')`, 15000);
+    const log = await writes(b2);
+    const rc = log.find((l) => /range\/changes$/.test(l.path));
+    const pubDeletes = (rc?.body?.ops ?? []).filter((o) => o.op === "delete" && ids0.includes(String(o.slot)));
+    const err = await evaluate("return document.querySelector('[data-ov-save-error]')?.textContent ?? null;");
+    check("已发布周 Auto-fill · Add to them：不调 slots/bulk；已发布周只加班（range/changes 里这周没有 delete）",
+      /Nov 22/.test(seen.existing || "") && !log.some((l) => /slots\/bulk$/.test(l.path)) && pubDeletes.length === 0 && (!err || /schedule rule/.test(err)),
+      JSON.stringify({ seen, writes: log.map((l) => l.method + " " + l.path), pubDeletes, err }));
+    await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Back to edit')?.click(); document.querySelector('[data-ov-discard]')?.click(); return 1;");
+    await sleep(300);
+  });
+  await maybe("整周清空 手机 390：标题条不露键，「⋯」里有 Send to confirm、Delete this week's schedule（草稿周没有 ⋯）；点了照样出确认框；整页不左右晃", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true });
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await sleep(400);
+    const m = await evaluate(`const bar = document.querySelector('[data-ov-week="${PUB}"]');
+      const shown = [...bar.querySelectorAll('[data-ov-clear-week], [data-ov-send]')].filter((b) => b.getClientRects().length).length;
+      const more = bar.querySelector('[data-ov-week-more] [data-phone-more]'); more?.click(); await new Promise((r) => setTimeout(r, 200));
+      const menu = bar.querySelector('[data-ov-week-more-menu]');
+      return { shown, more: !!more, items: menu ? [...menu.querySelectorAll('button')].map((b) => b.textContent.trim()) : null,
+        draftMore: document.querySelectorAll('[data-ov-week="2026-11-29"] [data-ov-week-more]').length, wide: document.documentElement.scrollWidth - window.innerWidth };`);
+    await evaluate(`[...document.querySelectorAll('[data-ov-week-more-menu] [data-ov-clear-week]')][0]?.click(); return 1;`);
+    const dlg = await waitFor("[...document.querySelectorAll('[role=dialog]')].some((d) => /Delete the .*schedule for the week of Nov 22/.test(d.textContent))", 5000);
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Cancel')?.click(); return 1;");
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await sleep(300);
+    check("整周清空 手机 390：标题条不露键，「⋯」里有 Send to confirm、Delete this week's schedule（草稿周没有 ⋯）；点了照样出确认框；整页不左右晃",
+      m.shown === 0 && m.more && JSON.stringify(m.items) === JSON.stringify(["Send to confirm", "Delete this week's schedule"]) && m.draftMore === 0 && m.wide <= 0 && dlg, JSON.stringify({ m, dlg }));
+  });
+  await maybe("整周清空：只能批假的人（can_edit=false）看不到 Delete this week's schedule；How to use 有新的一条（原文）", async () => {
+    await ctl({ reset: true, viewer: "editor", canPublish: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const how = await evaluate("return [...document.querySelectorAll('[data-how-to-use] li')].map((l) => l.textContent.trim());");
+    await ctl({ reset: true, viewer: "approver" });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const n = await evaluate("return document.querySelectorAll('[data-ov-clear-week]').length;");
+    await ctl({ reset: true, viewer: "editor", canPublish: true });
+    check("整周清空：只能批假的人（can_edit=false）看不到 Delete this week's schedule；How to use 有新的一条（原文）",
+      n === 0 && how.includes("To redo a whole week, click Delete this week's schedule in its title bar. It removes every shift of that week in this section, all seven days (leave stays). Click Save to keep it, then add the new shifts or use Auto-fill (it works on published weeks too). In a published week nobody is notified when you save; staff see the change only after you click Publish again. If the week has gaps, Publish again stops and lists them; an admin can still publish with Publish again anyway."),
+      JSON.stringify({ n, how: how.slice(-2) }));
+  });
+  // 整周清空（preview v4，后端 9a41d099）：slots/bulk 现在带 lock_token，只许 lib/schedule-api.ts 的 bulkReplaceScheduleWeek 调（body 带 lock_token）。
+  check("slots/bulk 只有 bulkReplaceScheduleWeek 一处调用，body 带 replace:true 和 lock_token", (() => {
+    const fs = require("fs"), path = require("path");
+    const code = fs.readFileSync(path.resolve(__dirname, "../../lib/schedule-api.ts"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    const m = /export function bulkReplaceScheduleWeek[\s\S]*?\r?\n}\r?\n/.exec(code);
+    return !!m && /\/slots\/bulk/.test(m[0]) && /replace: true/.test(m[0]) && /lock_token: body\.lock_token/.test(m[0]) && code.split("/slots/bulk").length === 2;
+  })());
   check("源码里没有直接改班 / 改假的调用（/slots、/api/schedule/time-off；后端要所有这些接口都带编辑锁）", (() => {
     const fs = require("fs"), path = require("path");
     const root = path.resolve(__dirname, "../..");
@@ -788,7 +1009,9 @@ async function run() {
         const f = path.join(d, e.name);
         if (e.isDirectory()) walk(f);
         else if (/\.(ts|tsx)$/.test(e.name)) {
-          const code = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+          let code = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+          // 带锁的 bulkReplaceScheduleWeek（上一项查过）不算。
+          if (/lib[\\/]schedule-api\.ts$/.test(f)) code = code.replace(/export function bulkReplaceScheduleWeek[\s\S]*?\r?\n}\r?\n/, "");
           if (/\/api\/schedule\/weeks\/[^`'"]*\/slots|\/slots\/bulk|\/api\/schedule\/time-off/.test(code)) hits.push(path.relative(root, f));
         }
       }

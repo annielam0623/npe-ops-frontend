@@ -146,6 +146,11 @@ interface AutoFillDialogProps {
   period?: { start: string; weeks: number; ctx: DescribeContext };
   /** G411：读哪一组的周（不带 = Reservation Team）。 */
   section?: string;
+  /**
+   * HR › Schedule 整周重排（preview v4 已定 8，Annie 12-08「1 动手」）：已发布的周也排，跟草稿周一样（有班问 Replace / Add）；
+   * 排出来的交给页面暂存，Save 时 Replace 走 slots/bulk、Add 走 range/changes。不传 = 照旧跳过已发布的周（旧 /schedule）。
+   */
+  publishedToo?: boolean;
 }
 
 function planOf(week: ScheduleWeek, employees: ScheduleEmployee[]): WeekPlan {
@@ -184,7 +189,10 @@ export function AutoFillDialog({
   onDraftThisWeek,
   period,
   section,
+  publishedToo = false,
 }: AutoFillDialogProps) {
+  /** 当「已发布、跳过」看的周：publishedToo 时没有。 */
+  const skipsPublished = (w: ScheduleWeek) => !publishedToo && w.status === "published";
   /** G411：这一组的一周（Admin 组不读 Reservation 的班）。 */
   const readWeek = (ws: string) => fetchScheduleWeek(ws, undefined, section);
   /** Period 模式下这一次不执行的规则（rules 里的下标）；Shift times 不能取消。 */
@@ -300,7 +308,7 @@ export function AutoFillDialog({
         const w = await readWeek(ws);
         weeks.push({
           weekStart: ws,
-          published: w.status === "published",
+          published: skipsPublished(w),
           existingSlots: w.slots.length,
           copied: !!w.copied_from,
           plan: planOf(w, active),
@@ -971,7 +979,7 @@ export function AutoFillDialog({
         const w = await readWeek(ws);
         weeks.push({
           weekStart: ws,
-          published: w.status === "published",
+          published: skipsPublished(w),
           existingSlots: w.slots.length,
           copied: !!w.copied_from,
           plan: planOf(w, active),

@@ -215,6 +215,31 @@ export function deleteOff(d: Draft, key: Key): Draft {
   return { ...d, timeOff: d.timeOff.filter((t) => t.key !== key) };
 }
 
+/** 整周清空（preview v4）：页面上删掉这一周的全部班（七天，含过去的天）；请假不动。 */
+export function clearWeek(d: Draft, week: string): Draft {
+  return { ...d, slots: d.slots.filter((s) => weekStartYmd(s.date) !== week) };
+}
+
+/**
+ * Save 时哪几周走 slots/bulk：标了清空（Delete this week's schedule / Auto-fill Replace）、是已发布的周，
+ * 而且这一周原来的班一张都没留在页面上（按 Undo 放回过一张 ⇒ 不算整周清空，照旧逐条 range/changes）。
+ */
+export function bulkWeeksOf(
+  base: Draft,
+  cur: Draft,
+  cleared: ReadonlySet<string>,
+  isPublished: (week: string) => boolean,
+): string[] {
+  const now = new Set(cur.slots.map((s) => s.key));
+  return [...cleared]
+    .filter(
+      (w) =>
+        isPublished(w) &&
+        !base.slots.some((s) => weekStartYmd(s.date) === w && now.has(s.key)),
+    )
+    .sort();
+}
+
 /** 一个动作碰到的周（要占锁）：班原来的周和新的周。 */
 export function weeksOfSlotChange(d: Draft, key: Key, newDate?: string): string[] {
   const s = d.slots.find((x) => x.key === key);

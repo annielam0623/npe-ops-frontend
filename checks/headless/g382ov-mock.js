@@ -107,6 +107,7 @@ function reset() {
     busyWeeks: [],
     lockedAtSave: [],
     renewTokens: false,
+    logGets: false,
   });
   const slots = [];
   const add = (date, type, emp, start, end, note = null) =>
@@ -439,7 +440,7 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -962,6 +963,8 @@ http
     const wm = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})$/.exec(p);
     if (wm && method === "GET") {
       const w = wm[1];
+      // 整周清空：ctl.logGets ⇒ GET weeks/{w} 也记进 /__log（op "get-week"），测 Save 顺序 bulk → GET → range/changes。
+      if (ctl.logGets) log.push({ op: "get-week", method, path: p, body: null });
       if (!state.weeks[w]) {
         if (!canEdit()) return send(res, 403, { detail: "This week hasn't been published yet." });
         const prev = addDays(w, -7);
@@ -985,6 +988,35 @@ http
         gaps: gapsFor(state.slots, state.time_off, rangeDates(w, 1)),
         violations: [],
       });
+    }
+    // 整周清空 / 已发布周 Auto-fill Replace（后端 9a41d099 schedule-published-bulk，docs/interfaces/schedule-rules-bulk-2026-10-18.md §2）：
+    // replace:true 先删这一周全部班（七天，含过去的天；请假不动）再建 slots；已发布周也行，不查空档，标未发送（ctl.unsent = true）。
+    // 一个事务：先校验整批。回 {week_start, status, deleted, slots, lock_token}，version 变。
+    const bm = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})\/slots\/bulk$/.exec(p);
+    if (bm && method === "POST") {
+      if (!canEdit()) return send(res, 403, { detail: "You don't have permission to edit the schedule." });
+      const w = bm[1];
+      const list = body && body.slots;
+      if (!Array.isArray(list)) return send(res, 400, { detail: "slots must be a list." });
+      if (body.replace !== undefined && typeof body.replace !== "boolean") return send(res, 400, { detail: "replace must be true or false." });
+      if (!list.length && body.replace !== true) return send(res, 400, { detail: "Send at least one slot (or set replace to true to clear the week)." });
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const extra = Object.keys(s).filter((k) => !["date", "shift_type", "start_time", "end_time", "employee_id", "note"].includes(k));
+        if (extra.length) return send(res, 400, { detail: `Slot ${i + 1}: unknown field(s): ${extra.join(", ")}.` });
+        if (weekOf(s.date) !== w) return send(res, 400, { detail: `Slot ${i + 1}: date must fall within this week.` });
+        if (!TYPES[s.shift_type]) return send(res, 400, { detail: `Slot ${i + 1}: "${s.shift_type}" is not a known shift type.` });
+        if (s.employee_id != null && state.time_off.some((t) => t.employee_id === s.employee_id && t.date === s.date && t.start_time == null))
+          return send(res, 400, { detail: `Slot ${i + 1}: ${NAMES[s.employee_id]} has time off on ${s.date}, so they can't be scheduled that day.` });
+      }
+      const before = state.slots.length;
+      if (body.replace === true) state.slots = state.slots.filter((x) => weekOf(x.date) !== w);
+      const deleted = before - state.slots.length;
+      const made = list.map((s) => ({ id: nextId++, date: s.date, shift_type: s.shift_type, start_time: s.start_time, end_time: s.end_time, employee_id: s.employee_id ?? null, note: s.note ?? null, updated_by: 1, updated_at: new Date().toISOString() }));
+      state.slots.push(...made);
+      state.weeks[w] = { ...(state.weeks[w] || { status: "draft" }), version: bumpVer() };
+      if (weekStatus(w) === "published") ctl.unsent = true;
+      return send(res, 200, { week_start: w, status: weekStatus(w), deleted, slots: made, lock_token: body.lock_token ?? `lock-${w}` });
     }
     const pm = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})\/publish$/.exec(p);
     if (pm && method === "POST") {

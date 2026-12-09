@@ -236,6 +236,41 @@ export function publishScheduleWeek(
   );
 }
 
+/** POST weeks/{ws}/slots/bulk 里一个班（后端只认这六个键）。 */
+export interface ScheduleBulkSlot {
+  date: string;
+  shift_type: string;
+  start_time: string;
+  end_time: string;
+  employee_id: number | null;
+  note: string | null;
+}
+
+export interface ScheduleBulkResult {
+  week_start: string;
+  status: "draft" | "published";
+  deleted: number;
+  slots: ScheduleSlot[];
+  lock_token?: string | null;
+}
+
+/**
+ * 整周批量（后端 schedule-published-bulk 9a41d099，docs/interfaces/schedule-rules-bulk-2026-10-18.md §2）：
+ * `replace: true` 先删这一组这一周的全部班（七天，含过去的天；请假不动），再建 `slots`；`slots: []` = 清空这一周。
+ * 已发布的周也可以：不通知、不查新空档（Publish again 再拦），算未发送的改动。一个事务；带这一周的 lock_token。
+ */
+export function bulkReplaceScheduleWeek(
+  weekStart: string,
+  body: { slots: ScheduleBulkSlot[]; lock_token: string | null },
+  section?: string,
+): Promise<ScheduleBulkResult> {
+  return apiFetch<ScheduleBulkResult>(`/api/schedule/weeks/${weekStart}/slots/bulk`, {
+    method: "POST",
+    body: { slots: body.slots, replace: true, lock_token: body.lock_token },
+    query: sectionQuery(section),
+  });
+}
+
 /**
  * 整周一个 Save（Annie 2026-10-29「你不会用缓存么」「4项全部动手」第 3 项；B9 preview
  * https://claude.ai/artifact/AY3vC6WaeLmTQgTx3BZi79 ，后端 G218）：页面上暂存的拖班 / 加删 / 改时间 / 备注，一次存完。
