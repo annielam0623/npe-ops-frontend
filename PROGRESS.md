@@ -24,6 +24,7 @@
 - G412：等 Annie 请人在 Rezdy 后台核 7 场；删除线等截图。
 - Leon 卡（Bus Manifest 节名统一）：https://trello.com/c/4rjuWqYY ，工具加不了成员，已 @leonxu8；请 Annie 点 Members 加他。
 - Downloads 表 12-04 剩 2 题。
+- 🔴 **G429 Bug（14:20）**：Annie（原话）「但是我在排班的时候为什么holiday是空的呢」「看不到假日标记」。已派 39 查（部署、线上 holidays 回包、前端读的字段 / 层），要修照 bug 修直接推。还没确认 Annie 是否已在 Admin 组 Rules 打开 + Save（没开 = 后端给 []），也提醒了要翻到 12/21–12/27 那周（12/25）。**下一个主窗口先跟 39 要结论。**
 
 ### 三、窗口
 - 前端：b7 [9dca7d]（G427 完；换行 bug 待 Annie）、9f [42bd76]（Add product 收尾）、39 [a3554d]（G429 完）。后端主窗口-2d [9ae383]（已写交接 0ff192a3），24 / fb / d0 / 8a。
