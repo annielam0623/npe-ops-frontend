@@ -30,6 +30,7 @@
 - 新（经 2d）：**G429 公司假日 + 调休**（只对 Admin 组；Annie 已填表、在后端说动手）：前端改 Rules 页、周视图、员工请假页，先出 preview。fb 发接口草稿。b7 / 9f 都在写 ⇒ 请 Annie 再开 1 个前端窗口出 preview（空闲 40.5 GB，node 1、chrome 51）。 ⇒ 新窗口 **npe-ops-frontend-39** [a3554d] ⇒ 派 G429 preview（只出样稿）。依据：Annie 填的 C:\Users\annzh\Downloads\NPE_公司假日与调休_Admin组_2026-12-09_v3.xlsx、后端包 C:\Code\npe-confirmation-service-holiday-comp\tasks\ACTIVE.md（12 条已定；4、7 题 2d 在确认）。接口文档 fb 写好发 06 再转 39。
 - 9f：G422 / G425 前端写好（worktree C:\Code\ops-wt-9f-g422，task/g422-public-mailbox-fe），新套 g422 65/65、tsc / eslint 过，旧套在跑。跟 preview v3 不同 1 处：公共邮箱卡 Reply 后不留「Replied · waiting for guest」，照现有规矩消失（messages-section.tsx 过滤 waiting；Annie 10-30 置顶 18 原话「我们已经回复了就要消失啊，客人再发回来才需要在这里显示」）⇒ 06 同意。叫 9f 先推分支保底，等 G422 上 main。
 - ✅ **G424 日期段导出提速 后端上 main d7413476**（d0）：形状 / 内容不变，前端不改。本地连生产一年：Bus 70.8 → 36.8 秒、Admin fee 75.0 → 8.5 秒、门票 43.9 → 8.4 秒。📌 Annie 线上 Main manifest › Export CSV 导一年 Bus 看快不快。
+- 📌 **G429 preview v1**（39）https://claude.ai/artifact/BTS211dprZF66QcbFtfTHa ：0 题。Admin 组 Rules 加「Company holidays」块（开关、Count holidays from、Comp days use leave type、按年 7 个假日 + 挪后日期、+ Add a day 灰绿暂存 / Remove、Comp days 表 Earned / Used / Waiting / Left、蓝 Save；非 Super Admin 灰字只读；Res team 没有）；总览 / My schedule 假日列玫瑰色标记；My leave Holiday 只给 Admin、显示余额、超额灰键 + 红字；审批 / Add leave 余额行、Hours 灰、超额拦；提醒栏「· N day(s) left」；手机；How to use 新句。39 自定：Comp days 表放 Company holidays 块里；假日玫瑰色 #be123c / #fff1f2（蓝只给提交键）。待契约（fb 文档）。等 Annie「动手」。
 
 ## 2026-12-08 收工交接：前端主窗口 `前端主窗口-48`[8a0d28]（公司电脑；Annie 12:55「收工，回家继续」）
 
