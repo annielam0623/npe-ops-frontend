@@ -15,6 +15,7 @@
 - 2d 回：Annie 在后端选了 3–8（同前端 ①–④）。① 后端按「今天做」= 动手，B 窗口出接口草稿发 06；d 题后端写「推荐只提醒不拦」⇒ 06 指出 ad 原题推荐是「照旧整批拒」（G382 Q4 A），请 2d 核依据定一句；前端照规矩先 preview、她说动手再写。② G422 方案全文 C:\Users\annzh\Downloads\Annie_公共邮箱_改动方案_2026-12-08.md（前端相关：三.3、三.5、十.7、十.8；名单设置页 admin 以上；卡片：公共邮箱一封信一张卡、标题发件邮箱 + 对上的客人名、显示主题、每单名字电话、对不上的卡带搜索框、「Not a guest — dismiss」按推荐做），A 窗口接口出了发 06 ⇒ 前端出 preview。③ 后端 C 窗口直接做提速第二步，形状不变前端不改。④ G412 显示方案作废（负数是 Rezdy 报的，后端不改），前端文字不改；删除线前端 12-04 已查无（84），等截图；剩 Annie 请人在 Rezdy 后台核 7 场。⇒ 前端要 2 个窗口：W1 班次时间 preview、W2 G422 preview，已请 Annie 开。
 - d 题 2d 查代码定（不问 Annie）：照现有规矩——weekly_hours_alert 只提醒不拦（后端 schedule_rule_check.py:8-11 blocking=False，Annie 11-09「每周超过几小时提醒」schedule_rules.py:366-370）；上限 / 禁止类（blocking=True）新造成违规整批拒 409 rule_violation（schedule_rule_check.py:234；G382 Q4 A，schedule.py:1574 / 1609 / 2197）。两句不冲突。W1 preview 照这个写成「已定 + 依据」。
 - 后端派工（2d）：A npe-confirmation-service-24 = G422 公共邮箱；B -fb = G427 班次改时间；C -d0 = G424 导出提速（形状不变）；D -8a = G425 电话 AI 留言（后端 + 给 Eason 的接口文档，「进 G422 同一个看板位置」——多半也落在 Multi Orders 看板，前端是否要改待 8a 说明）。接口各窗口直接发 06。
+- 2d：G425 要前端画，同一块 Multi Orders 看板的新卡「Phone AI message」（早班打不通的另标早班）：来电者说的名字、出发日期、团、酒店、回电号码、原话文字、录音链接；同 G422 对不上的卡带搜索框挑单（Assign）；不显示任何订单信息（系统还没认出哪张单）。数据形状 8a 跟 24 对齐后发 06 ⇒ 并进 W2 的 G422 preview。
 
 ## 2026-12-08 收工交接：前端主窗口 `前端主窗口-48`[8a0d28]（公司电脑；Annie 12:55「收工，回家继续」）
 
