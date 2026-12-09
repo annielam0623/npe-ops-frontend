@@ -16,6 +16,7 @@
 - d 题 2d 查代码定（不问 Annie）：照现有规矩——weekly_hours_alert 只提醒不拦（后端 schedule_rule_check.py:8-11 blocking=False，Annie 11-09「每周超过几小时提醒」schedule_rules.py:366-370）；上限 / 禁止类（blocking=True）新造成违规整批拒 409 rule_violation（schedule_rule_check.py:234；G382 Q4 A，schedule.py:1574 / 1609 / 2197）。两句不冲突。W1 preview 照这个写成「已定 + 依据」。
 - 后端派工（2d）：A npe-confirmation-service-24 = G422 公共邮箱；B -fb = G427 班次改时间；C -d0 = G424 导出提速（形状不变）；D -8a = G425 电话 AI 留言（后端 + 给 Eason 的接口文档，「进 G422 同一个看板位置」——多半也落在 Multi Orders 看板，前端是否要改待 8a 说明）。接口各窗口直接发 06。
 - 2d：G425 要前端画，同一块 Multi Orders 看板的新卡「Phone AI message」（早班打不通的另标早班）：来电者说的名字、出发日期、团、酒店、回电号码、原话文字、录音链接；同 G422 对不上的卡带搜索框挑单（Assign）；不显示任何订单信息（系统还没认出哪张单）。数据形状 8a 跟 24 对齐后发 06 ⇒ 并进 W2 的 G422 preview。
+- **G427 契约**（后端 fb [e31e1a]，task/g427-shift-time-carry，测试绿、未上 main；文档 docs/interfaces/schedule-shift-time-carry-2026-12-09.md）：PUT /api/settings/schedule/shift-types/{key} 不变（settings.schedule）；default_start/end_time 都有值且变了 ⇒ 同事务把该类型 LA 今天起、本组所有时段改成新时间（手调过的也改，过去不动）；改名 / 色 / 排序 / 启用 / 清 null 不碰时段。响应加 carried={slots_updated, weeks:[{week_start,status,slots_updated}]}。已发布周算未发送改动，Publish again 才通知。409 locked（detail.week_start / detail.detail 谁在编辑）、409 rule_violation（violations 同其它保存接口）整批不存（连类型本身）；weekly_hours 只提醒照存；空档不拦。自己正编辑的周 token 不变但 version 变，别的页签要重载否则 stale。fb 建议存后提示，例「9 shifts moved to the new time in 2 weeks (1 published week has unsent changes — Publish again to notify)」。⇒ 给 W1 写 preview。
 
 ## 2026-12-08 收工交接：前端主窗口 `前端主窗口-48`[8a0d28]（公司电脑；Annie 12:55「收工，回家继续」）
 
