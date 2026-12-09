@@ -464,13 +464,21 @@ http
     if (ctl.hol) {
       const H = ctl.hol;
       if (p === "/api/settings/schedule/holidays" && method === "GET")
-        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: {} });
+        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: H.dates || {} });
       if (p === "/api/settings/schedule/holidays" && method === "PUT") {
         if (!ctl.canManageLeaveTypes) return send(res, 403, { detail: "You don't have permission to change company holidays." });
         if (H.failPut) return send(res, 400, { detail: H.failPut });
         const b = body || {};
         H.doc = { ...H.doc, ...b, count_from: b.count_from ?? (b.sections?.length ? "2026-11-25" : null) };
-        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: {} });
+        // 后端算日子；mock 只把临时加的那天补进它那一年（够页面看）。
+        for (const h of H.doc.holidays || []) {
+          if (h.kind !== "date") continue;
+          const y = h.date.slice(0, 4);
+          H.dates = H.dates || {};
+          H.dates[y] = H.dates[y] || [];
+          if (!H.dates[y].some((d) => d.name === h.name)) H.dates[y].push({ date: h.date, name: h.name, actual_date: h.date });
+        }
+        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: H.dates || {} });
       }
       const hc = /^\/api\/schedule\/holiday-comp\/(\d+)$/.exec(p);
       if (hc && method === "GET")

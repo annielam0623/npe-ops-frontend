@@ -261,8 +261,17 @@ const bal = (available, pending = 0) => ({
   eligible: true, comp_leave_kind: "holidy", earned: available + pending, used: 0, pending, available,
   earned_items: [{ date: "2026-11-26", name: "Thanksgiving Day", reason: "upcoming" }],
 });
+const D = (date, name, actual = date) => ({ date, name, actual_date: actual, moved: actual !== date });
+// 后端算好的日子（GET 的 dates，今年 + 明年）；页面只显示这一份，不自己算。
+const DATES = {
+  2026: [D("2026-01-01", "New Year's Day"), D("2026-05-25", "Memorial Day"), D("2026-07-03", "Independence Day", "2026-07-04"), D("2026-09-07", "Labor Day"),
+    D("2026-11-26", "Thanksgiving Day"), D("2026-11-27", "Family Day"), D("2026-12-25", "Christmas")],
+  2027: [D("2027-01-01", "New Year's Day"), D("2027-05-31", "Memorial Day"), D("2027-07-05", "Independence Day", "2027-07-04"), D("2027-09-06", "Labor Day"),
+    D("2027-11-25", "Thanksgiving Day"), D("2027-11-26", "Family Day"), D("2027-12-24", "Christmas", "2027-12-25")],
+};
 function holCtl(sections = []) {
   return {
+    dates: JSON.parse(JSON.stringify(DATES)),
     doc: { version: 1, sections, observed: true, comp_leave_kind: null, count_from: null, holidays: HOL7 },
     days: [
       { date: "2026-11-26", name: "Thanksgiving Day", actual_date: "2026-11-26" },
@@ -303,7 +312,7 @@ async function run() {
   await ctl({ reset: true, viewer: "editor", canPublish: true, canManageLeaveTypes: true, g411: G411, hol: holCtl([]) });
   if (!(await openOverview(ADMIN))) skipAll = true;
 
-  await maybe("关着（没存过）：Admin 周视图没有假日标记；Rules 里有 Company holidays，开关关、7 个假日列出来、Save 灰", async () => {
+  await maybe("关着（没存过）：Admin 周视图没有假日标记；Rules 里有 Company holidays，开关关、7 个假日列出来（后端 dates 的日子，周六 7/4 ⇒ Fri Jul 3 (moved)）、年份只有后端给的 2026 / 2027、Save 灰", async () => {
     const marks = await evaluate(`return document.querySelectorAll('[data-ov-holiday]').length;`);
     await openHolRules();
     const ok = await waitFor("document.querySelector('[data-company-holidays]')", 8000);
@@ -311,12 +320,14 @@ async function run() {
       sw: b.querySelector('[data-holidays-switch]').getAttribute('aria-checked'),
       rows: b.querySelectorAll('[data-holiday-row]').length,
       save: b.querySelector('[data-holidays-save]')?.disabled,
-      thanks: b.querySelector('[data-holiday-row="thanksgiving"]')?.textContent };`);
-    check("关着（没存过）：Admin 周视图没有假日标记；Rules 里有 Company holidays，开关关、7 个假日列出来、Save 灰",
-      marks === 0 && ok && m.sw === "false" && m.rows === 7 && m.save === true && /Thu Nov 26/.test(m.thanks || ""), JSON.stringify({ marks, ok, m }));
+      thanks: b.querySelector('[data-holiday-row="thanksgiving"]')?.textContent,
+      ind: b.querySelector('[data-holiday-row="independence"]')?.textContent,
+      years: [...b.querySelector('[data-holidays-year]').options].map((o) => o.value) };`);
+    check("关着（没存过）：Admin 周视图没有假日标记；Rules 里有 Company holidays，开关关、7 个假日列出来（后端 dates 的日子，周六 7/4 ⇒ Fri Jul 3 (moved)）、年份只有后端给的 2026 / 2027、Save 灰",
+      marks === 0 && ok && m.sw === "false" && m.rows === 7 && m.save === true && /Thu Nov 26/.test(m.thanks || "") && /Sat Jul 4Fri Jul 3 \(moved\)/.test(m.ind || "") && m.years.join(",") === "2026,2027", JSON.stringify({ marks, ok, m }));
   });
 
-  await maybe("先选后存：开开关 + Add a day 只暂存（没有 PUT），出「Not saved yet.」、Save 亮；Add 键灰绿", async () => {
+  await maybe("先选后存：开开关 + Add a day 只暂存（没有 PUT），新的那行写「Dates update after you save.」，出「Not saved yet.」、Save 亮；Add 键灰绿", async () => {
     const from = (await mockLog()).length;
     await evaluate(`document.querySelector('[data-holidays-switch]').click(); return 1;`);
     await sleep(200);
@@ -326,10 +337,10 @@ async function run() {
     await sleep(300);
     const m = await evaluate(`const b = document.querySelector('[data-company-holidays]'); return {
       msg: b.querySelector('[data-holidays-msg]')?.textContent, save: b.querySelector('[data-holidays-save]').disabled,
-      added: [...b.querySelectorAll('[data-holiday-row]')].some((r) => /ZZ Test day off/.test(r.textContent)),
+      added: [...b.querySelectorAll('[data-holiday-row]')].some((r) => /ZZ Test day off/.test(r.textContent) && r.querySelector('[data-holiday-unsaved]')?.textContent === 'Dates update after you save.'),
       addBg: getComputedStyle(b.querySelector('[data-holiday-add]')).backgroundColor };`);
     const puts = (await writes(from)).filter((l) => /holidays/.test(l.path));
-    check("先选后存：开开关 + Add a day 只暂存（没有 PUT），出「Not saved yet.」、Save 亮；Add 键灰绿",
+    check("先选后存：开开关 + Add a day 只暂存（没有 PUT），新的那行写「Dates update after you save.」，出「Not saved yet.」、Save 亮；Add 键灰绿",
       m.msg === "Not saved yet." && m.save === false && m.added && puts.length === 0 && m.addBg === "rgb(107, 142, 116)", JSON.stringify({ m, puts }));
   });
 
@@ -342,24 +353,25 @@ async function run() {
     check("有没存的改动时关 Rules：先问（Close without saving?），弹框不关；Keep editing 回去", ask && still, JSON.stringify({ ask, still }));
   });
 
-  await maybe("Save：PUT 整份（sections 含 admin_office、多了临时那天、observed 照带 true），绿字 Saved.", async () => {
+  await maybe("Save：PUT 整份（sections 含 admin_office、多了临时那天、observed 照带 true），存完临时那天有后端给的日子；绿字 Saved.", async () => {
     const from = (await mockLog()).length;
     await evaluate(`document.querySelector('[data-holidays-save]').click(); return 1;`);
     const ok = await waitFor(`document.querySelector('[data-holidays-msg]')?.textContent === 'Saved.'`, 8000);
     const put = (await writes(from)).find((l) => l.method === "PUT" && /\/api\/settings\/schedule\/holidays$/.test(l.path));
     const color = await evaluate(`return getComputedStyle(document.querySelector('[data-holidays-msg]')).color;`);
     const b = put?.body || {};
-    check("Save：PUT 整份（sections 含 admin_office、多了临时那天、observed 照带 true），绿字 Saved.",
-      ok && (b.sections || []).includes("admin_office") && (b.holidays || []).some((h) => h.kind === "date" && h.date === "2026-12-24") && b.observed === true && color === "rgb(21, 128, 61)",
-      JSON.stringify({ ok, body: b, color }));
+    const row = await evaluate(`return [...document.querySelectorAll('[data-holiday-row]')].find((r) => /ZZ Test day off/.test(r.textContent))?.textContent || '';`);
+    check("Save：PUT 整份（sections 含 admin_office、多了临时那天、observed 照带 true），存完临时那天有后端给的日子；绿字 Saved.",
+      ok && (b.sections || []).includes("admin_office") && (b.holidays || []).some((h) => h.kind === "date" && h.date === "2026-12-24") && b.observed === true && color === "rgb(21, 128, 61)" && /Thu Dec 24/.test(row) && !/Dates update/.test(row),
+      JSON.stringify({ ok, body: b, color, row }));
   });
 
-  await maybe("年份换 2027：Independence Day 周日 ⇒ Day off on Mon Jul 5 (moved)；Christmas 周六 ⇒ Fri Dec 24 (moved)", async () => {
+  await maybe("年份换 2027（后端 dates）：Independence Day 周日 ⇒ Mon Jul 5 (moved)；Christmas 周六 ⇒ Fri Dec 24 (moved)；2026 临时那天不在 2027 列", async () => {
     await evaluate(`const y = document.querySelector('[data-holidays-year]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(y, '2027'); y.dispatchEvent(new Event('change', { bubbles: true })); return 1;`);
     await sleep(300);
-    const m = await evaluate(`const t = (id) => document.querySelector('[data-holiday-row="' + id + '"]')?.textContent || ''; return { ind: t('independence'), xmas: t('christmas') };`);
-    check("年份换 2027：Independence Day 周日 ⇒ Day off on Mon Jul 5 (moved)；Christmas 周六 ⇒ Fri Dec 24 (moved)",
-      /Mon Jul 5 \(moved\)/.test(m.ind) && /Fri Dec 24 \(moved\)/.test(m.xmas), JSON.stringify(m));
+    const m = await evaluate(`const t = (id) => document.querySelector('[data-holiday-row="' + id + '"]')?.textContent || ''; return { ind: t('independence'), xmas: t('christmas'), extra: [...document.querySelectorAll('[data-holiday-row]')].some((r) => /ZZ Test day off/.test(r.textContent)) };`);
+    check("年份换 2027（后端 dates）：Independence Day 周日 ⇒ Mon Jul 5 (moved)；Christmas 周六 ⇒ Fri Dec 24 (moved)；2026 临时那天不在 2027 列",
+      /Mon Jul 5 \(moved\)/.test(m.ind) && /Fri Dec 24 \(moved\)/.test(m.xmas) && !m.extra, JSON.stringify(m));
   });
 
   await maybe("打开以后：Comp days 表按人列出（Earned / Used / Waiting / Left / Earned on），没有任何过期字样", async () => {

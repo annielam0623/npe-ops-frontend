@@ -17,10 +17,11 @@ import { describeError } from "@/lib/api-errors";
 import {
   type CompBalance,
   fetchCompBalance,
+  fetchHolidaySettings,
+  type HolidayDay,
   type HolidayRule,
   type HolidaySettings,
-  observedDate,
-  ruleDate,
+  isMoved,
   ruleText,
   saveHolidaySettings,
   shortDay,
@@ -87,8 +88,11 @@ export function CompanyHolidaysPanel({
   const saved = useMemo(() => draftOf(settings, section), [settings, section]);
   const [draft, setDraft] = useState<Draft>(saved);
   useEffect(() => setDraft(saved), [saved]);
-  const thisYear = Number(laToday().slice(0, 4));
-  const [year, setYear] = useState(thisYear);
+  // 年份只列后端 dates 给的（今年 + 明年）；日期一律用后端算的，前端不算（2d 审 G429）。
+  const years = Object.keys(settings.dates).sort();
+  const thisYear = laToday().slice(0, 4);
+  const [pickedYear, setYear] = useState<string | null>(null);
+  const year = pickedYear && years.includes(pickedYear) ? pickedYear : years.includes(thisYear) ? thisYear : (years[0] ?? "");
   const [addName, setAddName] = useState("");
   const [addDate, setAddDate] = useState("");
   const [state, setState] = useState<
@@ -109,14 +113,20 @@ export function CompanyHolidaysPanel({
   const autoKind = settings.effective_comp_leave_kind ?? "";
   const kindValue = draft.kind || autoKind;
 
-  const rows = draft.holidays
-    .map((rule) => {
-      const actual = ruleDate(rule, year, draft.holidays);
-      if (!actual) return null;
-      return { rule, actual, off: observedDate(rule, actual, settings.observed) };
-    })
-    .filter((r): r is NonNullable<typeof r> => r != null)
-    .sort((a, b) => a.off.localeCompare(b.off));
+  // 存过、没改的规则：到这一年后端算好的日子里按名字找；改过 / 新加的：存了以后才有日子。
+  const savedById = new Map(settings.holidays.map((h) => [h.id, JSON.stringify(h)]));
+  const pool = [...(settings.dates[year] ?? [])];
+  const rows: { rule: HolidayRule; day: HolidayDay | null }[] = [];
+  for (const rule of draft.holidays) {
+    if (savedById.get(rule.id) !== JSON.stringify(rule)) {
+      rows.push({ rule, day: null });
+      continue;
+    }
+    const i = pool.findIndex((d) => d.name === rule.name);
+    if (i < 0) continue; // 这一年没有（例如别的年份临时加的那天）
+    rows.push({ rule, day: pool.splice(i, 1)[0] });
+  }
+  rows.sort((a, b) => (a.day && b.day ? a.day.date.localeCompare(b.day.date) : a.day ? -1 : b.day ? 1 : 0));
 
   const addProblem =
     !addName.trim() && !addDate
@@ -136,7 +146,6 @@ export function CompanyHolidaysPanel({
     }
     const id = `x${Date.now().toString(36)}`;
     edit({ holidays: [...draft.holidays, { id, name: addName.trim(), kind: "date", date: addDate }] });
-    setYear(Number(addDate.slice(0, 4)));
     setAddName("");
     setAddDate("");
   }
@@ -152,7 +161,9 @@ export function CompanyHolidaysPanel({
         comp_leave_kind: draft.kind || null,
         holidays: draft.holidays,
       });
-      onSaved(next);
+      // 存完重新 GET 一次（日期以后端为准）；读不到就用 PUT 的回包。
+      const fresh = await fetchHolidaySettings().catch(() => null);
+      onSaved(fresh ?? next);
       setState({ kind: "saved" });
     } catch (e) {
       setState({ kind: "error", message: describeError(e) });
@@ -243,9 +254,10 @@ export function CompanyHolidaysPanel({
               data-holidays-year
               className={INP}
               value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
+              disabled={!years.length}
+              onChange={(e) => setYear(e.target.value)}
             >
-              {[thisYear, thisYear + 1, thisYear + 2].map((y) => (
+              {years.map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
@@ -271,22 +283,30 @@ export function CompanyHolidaysPanel({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ rule, actual, off }) => (
+              {rows.map(({ rule, day }) => (
                 <tr key={rule.id} data-holiday-row={rule.id}>
                   <td className={MINI_TD}>
                     <b>{rule.name}</b>
                   </td>
                   <td className={MINI_TD}>{ruleText(rule, draft.holidays)}</td>
-                  <td className={cn(MINI_TD, "whitespace-nowrap")}>{shortDay(actual)}</td>
-                  <td className={cn(MINI_TD, "whitespace-nowrap")}>
-                    {off !== actual ? (
-                      <span data-holiday-moved className="text-[#92400e]">
-                        {shortDay(off)} (moved)
-                      </span>
-                    ) : (
-                      shortDay(off)
-                    )}
-                  </td>
+                  {day ? (
+                    <>
+                      <td className={cn(MINI_TD, "whitespace-nowrap")}>{shortDay(day.actual_date || day.date)}</td>
+                      <td className={cn(MINI_TD, "whitespace-nowrap")}>
+                        {isMoved(day) ? (
+                          <span data-holiday-moved className="text-[#92400e]">
+                            {shortDay(day.date)} (moved)
+                          </span>
+                        ) : (
+                          shortDay(day.date)
+                        )}
+                      </td>
+                    </>
+                  ) : (
+                    <td colSpan={2} data-holiday-unsaved className={cn(MINI_TD, "text-[#475569]")}>
+                      Dates update after you save.
+                    </td>
+                  )}
                   <td className={cn(MINI_TD, "text-right")}>
                     {rule.kind === "date" && canChange ? (
                       <button
