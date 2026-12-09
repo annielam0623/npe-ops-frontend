@@ -22,6 +22,13 @@ import { DayRuleDialog, dayRuleTarget } from "@/components/schedule/day-rule-dia
 import { EmployeesDialog } from "@/components/schedule/employees-dialog";
 import { type PublishNotice, publishNotice } from "@/components/schedule/publish-notice";
 import { RulesView } from "@/components/schedule/rules-view";
+import { CompanyHolidaysPanel } from "@/components/schedule/company-holidays-panel";
+import {
+  compKindForSection,
+  fetchHolidaySettings,
+  type HolidaySettings,
+  sectionCanUseHolidays,
+} from "@/lib/holiday-comp-api";
 import { SendChangesDialog, sentTime } from "@/components/schedule/send-changes-dialog";
 import { ScheduleSettingsDialog } from "@/components/schedule/settings-dialog";
 import { SharePeriodDialog } from "@/components/schedule/share-period-dialog";
@@ -117,7 +124,7 @@ import {
   setOff,
   weeksOfSlotChange,
 } from "./draft";
-import { HOW_TO_USE, HOW_TO_USE_APPROVER, HOW_TO_USE_ROLL, HOW_TO_USE_TAKE_OVER, howToSections } from "./how-to";
+import { HOW_TO_USE, HOW_TO_USE_APPROVER, HOW_TO_USE_HOLIDAYS, HOW_TO_USE_ROLL, HOW_TO_USE_TAKE_OVER, howToSections } from "./how-to";
 import { ShiftDialog } from "./shift-dialog";
 import { useRangeLocks } from "./use-range-locks";
 import { addDaysYmd, md, WeekBlock } from "./week-block";
@@ -335,6 +342,11 @@ function OverviewSection({
   const [reload, setReload] = useState(0);
   const [settings, setSettings] = useState<ScheduleSettings | null>(null);
   const [categories, setCategories] = useState<LeaveCategory[]>(FALLBACK_LEAVE_CATEGORIES);
+  /** G429：公司假日设置（老后端 / 读不到 = null，功能关着）。 */
+  const [holidaySettings, setHolidaySettings] = useState<HolidaySettings | null>(null);
+  /** G429：Rules 弹框里 Company holidays 有没存的改动 ⇒ 关弹框先问。 */
+  const [holidaysDirty, setHolidaysDirty] = useState(false);
+  const [askCloseRules, setAskCloseRules] = useState(false);
   const [base, setBase] = useState<Draft>({ slots: [], timeOff: [] });
   const [draft, setDraft] = useState<Draft>({ slots: [], timeOff: [] });
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -416,6 +428,9 @@ function OverviewSection({
     fetchScheduleSettings(ac.signal, section).then(setSettings).catch(() => {});
     fetchLeaveCategories({ signal: ac.signal })
       .then((c) => c.length && setCategories(c))
+      .catch(() => {});
+    fetchHolidaySettings(ac.signal)
+      .then((h) => !ac.signal.aborted && setHolidaySettings(h))
       .catch(() => {});
     fetchCurrentUser(ac.signal)
       .then((me) => {
@@ -786,6 +801,10 @@ function OverviewSection({
     return i ? (i.status === "published" ? "published" : "draft") : null;
   };
 
+  // G429：这一组用公司假日 ⇒ 调休类别；Res team 的请假框不列调休类别（第 11 题 A）。
+  const compKind = compKindForSection(holidaySettings, section);
+  const holidayKind = holidaySettings?.comp_leave_kind ?? holidaySettings?.effective_comp_leave_kind ?? null;
+  const hiddenKinds = !sectionCanUseHolidays(section) && holidayKind ? [holidayKind] : [];
   const dialogData = (useDraft: boolean): LeaveDialogData => ({
     employees: (range?.employees ?? []).map((e) => ({ ...e, email: e.email ?? "" }) as ScheduleEmployee),
     slots: useDraft ? draft.slots.map(toSlot) : (range?.slots ?? []),
@@ -794,6 +813,8 @@ function OverviewSection({
     categories,
     weekStatusOf,
     section,
+    compKind,
+    hiddenKinds,
   });
 
   /** 别人占着这一周：问后端能不能接手（只有 Super Admin 是 true），能就在红框里出 Take over。 */
@@ -1643,6 +1664,8 @@ function OverviewSection({
                 meId={meEmployee?.id ?? null}
                 onDayRule={onDayRule}
                 exceptionsByDate={exceptionsByDate}
+                holidays={r.holidays}
+                compKind={compKind}
                 slots={draft.slots}
                 timeOff={draft.timeOff}
                 gaps={shownGaps}
@@ -1871,6 +1894,7 @@ function OverviewSection({
             ...(multiSection ? [howToSections(sect.sections ?? [])] : []),
             ...(canEdit ? [...HOW_TO_USE, ...HOW_TO_USE_ROLL] : HOW_TO_USE_APPROVER),
             ...(canEdit && isSuperAdmin ? HOW_TO_USE_TAKE_OVER : []),
+            ...(holidaySettings && sectionCanUseHolidays(section) ? HOW_TO_USE_HOLIDAYS : []),
           ].map((t) => (
             <li key={t}>{t}</li>
           ))}
@@ -2215,17 +2239,41 @@ function OverviewSection({
             }}
           />
         ) : null;
-      case "rules":
+      case "rules": {
+        // G429：Company holidays 有没存的改动 ⇒ 关之前先问（先选后存）。
+        const closeRules = () => (holidaysDirty ? setAskCloseRules(true) : close());
         return fullEmployees && rules ? (
-          <Modal titleId="ov-rules" night onDismiss={close} panelClassName="max-h-[92vh] w-full max-w-[980px] overflow-y-auto p-4">
+          <Modal titleId="ov-rules" night onDismiss={closeRules} panelClassName="max-h-[92vh] w-full max-w-[980px] overflow-y-auto p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="ov-rules" className="text-[15px] font-bold text-[#1a1a1a] night:text-white">
                 Rules
               </h2>
-              <button type="button" aria-label="Close" className="cursor-pointer text-[#475569] night:text-white/70" onClick={close}>
+              <button type="button" aria-label="Close" className="cursor-pointer text-[#475569] night:text-white/70" onClick={closeRules}>
                 ✕
               </button>
             </div>
+            {askCloseRules ? (
+              <div data-holidays-ask-close className="mb-3 rounded-[10px] border border-[#eab308] bg-[#fef9c3] p-3 text-[12.5px] text-[#713f12]">
+                <p className="mb-2">You have unsaved changes in Company holidays. Close without saving?</p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" className={cn(HR_BTN_CLASS, BTN_SM)} onClick={() => setAskCloseRules(false)}>
+                    Keep editing
+                  </button>
+                  <button
+                    type="button"
+                    data-holidays-discard
+                    className={cn(HR_BTN_CLASS, BTN_SM)}
+                    onClick={() => {
+                      setAskCloseRules(false);
+                      setHolidaysDirty(false);
+                      close();
+                    }}
+                  >
+                    Discard
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <RulesView
               onPaper
               sectionLabel={sect.current?.label}
@@ -2239,8 +2287,25 @@ function OverviewSection({
                 return saved.rules;
               }}
             />
+            {holidaySettings && section && sectionCanUseHolidays(section) ? (
+              <CompanyHolidaysPanel
+                section={section}
+                sectionLabel={sect.current?.label ?? "this section"}
+                canChange={!!r.can_manage_leave_types}
+                canSeeBalances={canEdit}
+                settings={holidaySettings}
+                categories={categories}
+                employees={fullEmployees}
+                onDirtyChange={setHolidaysDirty}
+                onSaved={(next) => {
+                  setHolidaySettings(next);
+                  reloadRange();
+                }}
+              />
+            ) : null}
           </Modal>
         ) : null;
+      }
       case "leave-types":
         return (
           <LeaveTypesDialog
@@ -2339,9 +2404,12 @@ function OverviewSection({
             canChange={r.can_manage_leave_types}
             rules={rules}
             ruleCtx={{ employees: fullEmployees ?? [], shiftTypes }}
+            pageDirty={dirty}
             onSaved={(next) => {
               setSettings(next);
-              reloadRange();
+              // G427：重读会用库里的班把页面草稿整个换掉（setDraft）⇒ 有没存的班时不重读，免得悄悄丢掉。
+              // 这时改时间那一行本来就不发（pageDirty），别的设置等下次 Save / 重读再跟上。
+              if (!dirty) reloadRange();
             }}
             onClose={close}
           />

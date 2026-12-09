@@ -12,6 +12,9 @@ export interface MultiOrderOption {
   dates: string[];
   /** 这张单挂在哪些车道（bus / tickets），纯展示不需要时可忽略。 */
   lanes: string[];
+  /** G422：公共邮箱卡上每张候选单的客人名字 / 电话；别的卡是空串，旧后端没有。 */
+  name?: string;
+  phone?: string;
 }
 
 /** Multi Orders 不挂单卡片的完整对话（staff 回过之后要看全了才好 Assign）。 */
@@ -23,6 +26,8 @@ export interface MultiThreadMessage {
   created_at: string;
   /** 没发出去（服务端算好的 failed），避免下一个人以为已经问过客人了。 */
   failed: boolean;
+  /** G422：这条消息的 module（电话 AI 早班留言是 morning_pickup）；旧后端没有。 */
+  module?: string | null;
 }
 
 /**
@@ -70,6 +75,17 @@ export interface UnhandledMessage {
   orders?: MultiOrderOption[];
   /** kind === "unassigned" 时：完整对话；只有一条时卡片改显示 `body`（最后一句客人原话）。 */
   thread?: MultiThreadMessage[];
+  /**
+   * G422（后端 24）：公共邮箱卡 = 一封信，这里是那封信的 id，每个动作都要带回去；普通卡、电话 AI 卡是 null。
+   * 旧后端没有这几个键 ⇒ 照普通卡画。
+   */
+  note_id?: number | null;
+  /** G422：true ⇒ 公共邮箱的一封信一张卡；标题 = address（+ name，只在候选都是同一位客人时有）。 */
+  public_mailbox?: boolean;
+  /** G422：那封信的主题（短信 / 老数据是 ""）。 */
+  subject?: string;
+  /** G422 / G425：最后一条客人消息的 module（电话 AI 早班留言是 morning_pickup）。 */
+  module?: string | null;
 }
 
 export interface UnhandledMessages {
@@ -95,4 +111,36 @@ export interface MultiReplyResult extends OutcomeFields {
 /** POST /booking-notes/multi/assign 和 /multi/take-action 的回包：ok 之外的字段目前前端不用。 */
 export interface MultiAssignResult {
   ok: boolean;
+}
+
+/** G422 POST /booking-notes/multi/dismiss 的回包：关掉的那几封信的 id。 */
+export interface MultiDismissResult {
+  ok: boolean;
+  dismissed: number[];
+}
+
+/** G422 GET /booking-notes/multi/search-orders?q= 的一行（所有订单，不限日期和邮箱，最多 20，团期最新在前）。 */
+export interface MultiSearchOrder {
+  order_number: string;
+  name: string;
+  phone: string;
+  lanes: string[];
+  /** YYYY-MM-DD */
+  dates: string[];
+  tour_types: string[];
+}
+
+/** G422 GET / PUT /booking-notes/multi/public-mailboxes：三份整单。 */
+export interface PublicMailboxLists {
+  /** Start of address：@ 前面以这些词开头就算公共邮箱。 */
+  prefixes: string[];
+  /** Public addresses：逐个列出、一定算公共的地址。 */
+  emails: string[];
+  /** Not public：按开头会算、但其实是一位客人的地址（例外）。 */
+  exceptions: string[];
+}
+
+export interface PublicMailboxSaveResult extends PublicMailboxLists {
+  ok: boolean;
+  changed: string[];
 }

@@ -51,6 +51,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | man | /manifests（新方案：两个标签、胶囊、字段弹窗、Cfm #） |
 | mf | /dispatch/manifest、Tour manifests 面板 |
 | mt | /morning-pickup/send、/morning-pickup/tracking、dashboard 链接 |
+| g422 | G422 公共邮箱 + G425 电话 AI 留言（mock = mt-mock + g422-data.js，ctl.g422）：Multi Orders 公共邮箱卡（对上 / 对不上、一封一张卡、Subject、名字电话）、搜索挑单、Phone AI message + Morning、Not a guest — dismiss、?multi_orders= 高亮、How to use 两句、普通卡 / 旧后端不变、手机；Settings › Public Mailboxes 三块一个 Save |
 | ns | /settings/notifications（统一自动通知开关页：总状态条、打开前确认、周三确认时间、Auto Send 仅 Super Admin、未接线 / 未知项） |
 | nav | 侧栏 |
 | olog | /order-log |

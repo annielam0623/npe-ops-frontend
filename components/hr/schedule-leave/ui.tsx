@@ -34,6 +34,12 @@ export interface LeaveDialogData {
   weekStatusOf: (date: string) => "draft" | "published" | null;
   /** G411：总览当前组的 key（请假框只读查别的周时带上）；旧后端 undefined。 */
   section?: string;
+  /**
+   * G429：这一组在用公司假日时，调休用的类别 key（选了它 ⇒ 显示余额、只按整天、超额拦）；没用 / 老后端 ⇒ null。
+   */
+  compKind?: string | null;
+  /** G429：这一组不给用的类别（Res team 的 Holiday，第 11 题 A）；正在改的那条本来就是它时照旧列出。 */
+  hiddenKinds?: readonly string[];
 }
 
 export function shiftLabelOf(types: ScheduleShiftType[], key: string): string {

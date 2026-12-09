@@ -1779,6 +1779,7 @@ export function ScheduleView() {
           canChange={canChangeSettings}
           rules={rules}
           ruleCtx={{ employees, shiftTypes: settings.shift_types }}
+          pageDirty={dirty}
           onSaved={(next) => {
             setSettings(next);
             // 空档按新的 Working hours 马上重算（后端 GET week 带 gaps）。
@@ -2378,6 +2379,7 @@ function WeekBody({
         // 不然切到别的周还带着上一周的选择。
         key={weekStart}
         weekStart={weekStart}
+        holidays={state.week.holidays}
         employees={employees}
         meId={meId}
         slots={draftView?.slots ?? state.week.slots}

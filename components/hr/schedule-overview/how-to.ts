@@ -22,6 +22,18 @@ export const HOW_TO_USE: readonly string[] = [
   "To redo a whole week, click Delete this week's schedule in its title bar. It removes every shift of that week in this section, all seven days (leave stays). Click Save to keep it, then add the new shifts or use Auto-fill (it works on published weeks too). In a published week nobody is notified when you save; staff see the change only after you click Publish again. If the week has gaps, Publish again stops and lists them; an admin can still publish with Publish again anyway.",
 ];
 
+/**
+ * G429 公司假日 + 调休（preview v1 第 7 节 https://claude.ai/artifact/BTS211dprZF66QcbFtfTHa ，Annie 12-09「G429动手」）：
+ * 只在用得上公司假日的组（不是 Reservation Team）显示。
+ */
+export const HOW_TO_USE_HOLIDAYS: readonly string[] = [
+  "Company holidays: Super Admin turns them on in Rules › Company holidays and clicks Save. Holidays show on the week, My schedule and the PDF. A holiday on a Saturday moves to the Friday before; on a Sunday, to the Monday after.",
+  "Nobody gets leave on a holiday automatically. Schedule whoever works that day as usual; anyone without a shift is simply off. Holidays don't show gaps.",
+  "Comp days: everyone in this section gets 1 comp day for each holiday they work, or that falls on their day off. Upcoming holidays count right away; if someone then doesn't work a holiday that is one of their work days, that comp day is taken back. See who has how many in Rules › Company holidays.",
+  "To use a comp day, request leave with the Holiday type. It is for whole days only, and it can't be more than the comp days left. The same limit applies when you add Holiday leave on the schedule yourself. Staff must request comp days at least 7 days ahead.",
+  "In the Days per week rule, a holiday off and a comp day count as a day, so that week does not show \"not enough days\".",
+];
+
 /** G398 四周滚动（preview v2 https://claude.ai/artifact/Hy6TuYcTL8WxEJxtr2sSzA 第 8 节，Annie 11-30「G398动手」）：能改排班的人看。 */
 export const HOW_TO_USE_ROLL: readonly string[] = [
   "When you open this page, any empty week from this week to 3 weeks ahead is filled for you as a draft (last week as the base, then the Rules). Weeks that already have people, and published weeks, are not touched. Nothing is published and nobody is notified.",

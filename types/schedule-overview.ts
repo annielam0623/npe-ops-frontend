@@ -3,6 +3,7 @@
  * 契约：后端 npe-confirmation-service task/g382-hr-schedule @ 77404fa0 docs/g382-hr-schedule/interface.md（2.1 / 2.2）。
  * 字段只加不删；version 是字符串（schedule_weeks.updated_at 的 ISO 文本），存的时候原样当 base_version 带回。
  */
+import type { HolidayDay } from "@/lib/holiday-comp-api";
 import type { LeaveCategory, OverviewLeaveRequest, TimeOffOp } from "@/lib/schedule-leave-api";
 import type { WeekConfirmations } from "@/lib/schedule-confirm-api";
 
@@ -72,6 +73,8 @@ export interface ScheduleRange {
   gaps: ScheduleGap[];
   violations: ScheduleViolation[];
   leave_requests: OverviewLeaveRequest[];
+  /** G429：这几周里的公司假日（用公司假日的组才有，Res team []；老后端没有）。 */
+  holidays?: HolidayDay[];
   /** can_edit=false 时 []。 */
   change_requests: OverviewChangeRequests[];
 }

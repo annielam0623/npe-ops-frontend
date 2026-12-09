@@ -77,9 +77,13 @@ export type {
 export type {
   MessageLane,
   MultiAssignResult,
+  MultiDismissResult,
   MultiOrderOption,
   MultiReplyResult,
+  MultiSearchOrder,
   MultiThreadMessage,
+  PublicMailboxLists,
+  PublicMailboxSaveResult,
   UnhandledMessage,
   UnhandledMessages,
 } from "./dashboard";

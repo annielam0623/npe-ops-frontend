@@ -34,6 +34,9 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import type { ScheduleGap } from "@/types";
 
+import { compBalanceOf } from "@/lib/holiday-comp-api";
+
+import { COMP_WHOLE_DAYS, compCheck, CompLine, useCompBalance } from "./comp-balance";
 import {
   BTN_BLUE,
   BTN_PLAIN,
@@ -270,7 +273,16 @@ export function LeaveRequestDialog({
     !hours && (to < from || dates.length === 0)
       ? "Pick an end date on or after the start date (at most 31 days)."
       : null;
-  const blockText = hourErr ?? rangeErr;
+  // G429：调休类别 ⇒ 只按整天、查额度。队列里调休申请带 comp_balance（available 已扣了这一张）；改成调休的就读一次。
+  const isComp = !!data.compKind && kind === data.compKind;
+  const fetched = useCompBalance(emp, isComp && !req.comp_balance ? data.compKind : null);
+  const balance = compBalanceOf(req.comp_balance) ?? fetched;
+  const origDays = data.compKind && req.kind === data.compKind ? datesBetween(req.date_from, req.date_to).length : 0;
+  const comp =
+    isComp && balance?.eligible
+      ? compCheck(balance, name, balance.available + origDays, hours ? 0 : dates.length)
+      : null;
+  const blockText = (isComp && hours ? COMP_WHOLE_DAYS : null) ?? hourErr ?? rangeErr ?? comp?.over ?? null;
   const canApprove =
     req.can_decide !== false &&
     !busy &&
@@ -335,7 +347,7 @@ export function LeaveRequestDialog({
   }
 
   const activeCats = data.categories.filter(
-    (c) => c.is_active || c.key === req.kind,
+    (c) => c.key === req.kind || (c.is_active && !data.hiddenKinds?.includes(c.key)),
   );
   const approveText = daySlots.length ? "Move shifts and approve" : "Approve";
   const askedBits = [
@@ -414,7 +426,12 @@ export function LeaveRequestDialog({
           className={INP}
           value={kind}
           disabled={req.can_decide === false}
-          onChange={(e) => setKind(e.target.value)}
+          onChange={(e) => {
+            setKind(e.target.value);
+            if (data.compKind && e.target.value === data.compKind && hours) {
+              setHours(false);
+            }
+          }}
         >
           {activeCats.map((c) => (
             <option key={c.key} value={c.key}>
@@ -423,6 +440,7 @@ export function LeaveRequestDialog({
           ))}
         </select>
       </div>
+      {comp ? <CompLine text={comp.line} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1 text-[12.5px]">
           <input
@@ -434,12 +452,16 @@ export function LeaveRequestDialog({
           />{" "}
           All day
         </label>
-        <label className="flex items-center gap-1 text-[12.5px]">
+        <label
+          className="flex items-center gap-1 text-[12.5px]"
+          title={isComp ? COMP_WHOLE_DAYS : undefined}
+          data-leave-hours-label
+        >
           <input
             type="radio"
             name={`${titleId}-dur`}
             checked={hours}
-            disabled={req.can_decide === false}
+            disabled={req.can_decide === false || isComp}
             onChange={() => {
               setHours(true);
               setTo(from);

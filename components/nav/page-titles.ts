@@ -51,6 +51,8 @@ const PAGE_TITLES: readonly [prefix: string, title: string][] = [
   ["/settings/quick-stats", "Quick Stats"],
   // 自动通知统一开关页（Annie 2026-10-24）。
   ["/settings/notifications", "Notifications"],
+  // G422 公共邮箱名单（Annie 2026-12-09）。
+  ["/settings/public-mailboxes", "Public Mailboxes"],
   // Team 权限 v2（Annie 2026-10-25）。
   ["/settings/team", "Team"],
   // Farm out 转单（Annie 2026-10-15 看预览同意）。

@@ -3,6 +3,7 @@
 const http = require("http");
 const staffPerm = require("./staff-perm-mock");
 const outcomeMock = require("./outcome-mock");
+const g422 = require("./g422-data"); // G422 / G425：ctl.g422 时多出的卡和新接口（g422 套）
 
 const LA = "America/Los_Angeles";
 const today = new Intl.DateTimeFormat("en-CA", {
@@ -314,7 +315,7 @@ http
     // Dashboard 的 Reply 弹框（本批新功能，默认只 Super Admin）：这套检查当作已放给员工。
     if (p === "/api/settings/dashboard-widgets") return send(res, 200, { readable: true, widgets: [["dashboard_stats", "Today at a glance"], ["dashboard_today_team", "Today's team"], ["dashboard_reply", "Reply pop-up in Messages"]].map(([key, label]) => ({ key, label, visibility: "staff", default: "super_admin_only", visible_to_me: true })) });
     if (p === "/api/me")
-      return send(res, 200, { id: 1, username: "zztest", display_name: "ZZ Test", initials: "ZT", role: "admin", is_admin: true, is_superadmin: false });
+      return send(res, 200, { id: 1, username: "zztest", display_name: "ZZ Test", initials: "ZT", role: ctl.role || "admin", is_admin: !ctl.role || ctl.role === "admin" || ctl.role === "superadmin", is_superadmin: ctl.role === "superadmin", ...(ctl.role === "supervisor" ? { is_supervisor: true } : {}) });
     if (p === "/api/notifications/unhandled") {
       const multi = ctl.multi
         ? [
@@ -357,6 +358,7 @@ http
             },
           ]
         : [];
+      multi.push(...g422.cards(ctl));
       return send(res, 200, {
         today,
         window_end: "10:30 AM",
@@ -516,6 +518,7 @@ http
       return send(res, 200, { notes: notes[order] || [], guest_note: "", action_taken_by: r ? r.action_taken_by : "" });
     }
     // ── dashboard Multi Orders 卡片的三个动作 ──
+    if (await g422.handle({ p, req, res, url, ctl, entry, send, readBody })) return;
     if (p === "/booking-notes/multi/reply" && req.method === "POST") {
       const body = await readBody(req);
       entry.body = body;

@@ -5,7 +5,8 @@ import { useState } from "react";
 
 import { ShiftChangeRequestsBar } from "@/components/hr/schedule-requests";
 import type { ConfirmRequest } from "@/lib/schedule-confirm-api";
-import { clockRange, dayLabel } from "@/lib/schedule-leave";
+import { compBalanceOf, compDays } from "@/lib/holiday-comp-api";
+import { clockRange, datesBetween, dayLabel } from "@/lib/schedule-leave";
 import type { OverviewLeaveRequest } from "@/lib/schedule-leave-api";
 import { cn } from "@/lib/utils";
 import type { ScheduleGap, ScheduleShiftType, ScheduleViolation } from "@/types";
@@ -82,7 +83,13 @@ export function leaveRequestLine(r: OverviewLeaveRequest): string {
         ? dayLabel(r.date_from)
         : `${dayLabel(r.date_from)} – ${dayLabel(r.date_to)}`;
   const n = r.shifts?.length ?? 0;
-  return `${r.employee_name} · ${when} · ${r.kind_label ?? r.kind}${!r.start_time && n ? ` (has ${n} ${n === 1 ? "shift" : "shifts"})` : ""}`;
+  // G429：调休申请带 comp_balance ⇒ 行尾「· N comp days left」（批这一张之前还剩几天；available 已扣了这一张）。
+  const b = compBalanceOf(r.comp_balance);
+  const comp =
+    b?.eligible && !r.start_time
+      ? ` · ${compDays(b.available + datesBetween(r.date_from, r.date_to).length)} left`
+      : "";
+  return `${r.employee_name} · ${when} · ${r.kind_label ?? r.kind}${!r.start_time && n ? ` (has ${n} ${n === 1 ? "shift" : "shifts"})` : ""}${comp}`;
 }
 
 export function gapLine(g: ScheduleGap, weekIsDraft: boolean): string {

@@ -23,6 +23,7 @@ const TYPES = {
   close: { label: "Close", start: "13:00", end: "21:30" },
 };
 const WINDOW = { start: "02:00", end: "21:30" };
+const TYPES_ORIGINAL = JSON.stringify(TYPES);
 const MIN_REST_H = 12;
 const WEEKLY_ALERT_H = 50;
 
@@ -80,6 +81,10 @@ g411Reset();
 
 function reset() {
   nextId = 500;
+  // G427：⚙ Settings 改了默认时间的还原。
+  for (const [k, t] of Object.entries(JSON.parse(TYPES_ORIGINAL))) Object.assign(TYPES[k], t);
+  ctl.carry = null;
+  ctl.carryFail = null;
   empOrder = Object.values(EMP);
   Object.assign(ctl, {
     meName: null,
@@ -440,7 +445,7 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -453,6 +458,36 @@ http
       if (m === method && new RegExp(re).test(p)) return send(res, status, { detail: "ZZ Test: the server had a problem." });
     }
     if (body === undefined) return send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+
+    // ── G429（39）：公司假日 + 调休。打开：POST /__ctl {hol: {doc, days, balance: {<员工 id>: {...}}, request}}；不给 hol = 老后端（404）。
+    //   契约 docs/interfaces/holiday-comp-2026-12-09.md（后端 fb，task/holiday-comp）。
+    if (ctl.hol) {
+      const H = ctl.hol;
+      if (p === "/api/settings/schedule/holidays" && method === "GET")
+        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: H.dates || {} });
+      if (p === "/api/settings/schedule/holidays" && method === "PUT") {
+        if (!ctl.canManageLeaveTypes) return send(res, 403, { detail: "You don't have permission to change company holidays." });
+        if (H.failPut) return send(res, 400, { detail: H.failPut });
+        const b = body || {};
+        H.doc = { ...H.doc, ...b, count_from: b.count_from ?? (b.sections?.length ? "2026-11-25" : null) };
+        // 后端算日子；mock 只把临时加的那天补进它那一年（够页面看）。
+        for (const h of H.doc.holidays || []) {
+          if (h.kind !== "date") continue;
+          const y = h.date.slice(0, 4);
+          H.dates = H.dates || {};
+          H.dates[y] = H.dates[y] || [];
+          if (!H.dates[y].some((d) => d.name === h.name)) H.dates[y].push({ date: h.date, name: h.name, actual_date: h.date });
+        }
+        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: H.dates || {} });
+      }
+      const hc = /^\/api\/schedule\/holiday-comp\/(\d+)$/.exec(p);
+      if (hc && method === "GET")
+        return send(res, 200, (H.balance || {})[hc[1]] ?? { eligible: false, comp_leave_kind: null, earned: 0, used: 0, pending: 0, available: 0, earned_items: [] });
+      if (p === "/api/schedule/leave-categories" && method === "GET") {
+        const cats = [...state.categories, { key: "holidy", label: "Holidy", sort_order: 9, is_active: true }];
+        return send(res, 200, { categories: cats });
+      }
+    }
 
     // ── G411（94 这一段）：两组分开的设置 / 规则 / 员工，改组名，员工换组 409 has_future_shifts。
     //   打开：POST /__ctl {g411: {on: true, futureShifts: {<员工 id>: [{week_start, dates}]}}}；{reset: true} 清回原样。
@@ -563,7 +598,13 @@ http
           });
         const mineIds = new Set(emps.filter((e) => e.section === want).map((e) => e.id));
         const mineOnly = (x) => x.employee_id == null ? want === "reservation_team" : mineIds.has(x.employee_id);
+        // G429：用公司假日的组才有 holidays；调休申请带 comp_balance。
+        const H = ctl.hol;
+        const holOn = H && want !== "reservation_team" && (H.doc.sections || []).includes(want);
+        const holReqs = holOn && H.request ? [{ ...H.request, comp_balance: (H.balance || {})[H.request.employee_id] }] : [];
+        if (holOn) b.leave_requests = [...b.leave_requests, ...holReqs];
         return send(res, 200, {
+          ...(holOn ? { holidays: H.days || [] } : H ? { holidays: [] } : {}),
           ...b,
           employees: emps.filter((e) => mineIds.has(e.id)),
           slots: b.slots.filter(mineOnly),
@@ -917,6 +958,22 @@ http
         // ctl.noDefaultOpen ⇒ Open 没设默认时间（测 A5：用当天 Working hours）。
         shift_types: Object.entries(TYPES).map(([key, t], i) => ({ key, label: t.label, sort_order: i + 1, is_active: true, default_start_time: ctl.noDefaultOpen && key === "open" ? null : t.start, default_end_time: ctl.noDefaultOpen && key === "open" ? null : t.end, color: key })),
       });
+    }
+    // G427：改班次（Reservation 组，不开 G411 时）。默认时间改成新的一组 ⇒ 回 carried = ctl.carry（没设就 {0, []}）；
+    // ctl.carryFail = "locked" | "rule" ⇒ 409 整批不存（同后端 docs/interfaces/schedule-shift-time-carry-2026-12-09.md）。
+    const g427M = /^\/api\/settings\/schedule\/shift-types\/([a-z0-9_]+)$/.exec(p);
+    if (g427M && method === "PUT" && TYPES[g427M[1]]) {
+      const t = TYPES[g427M[1]];
+      const timesChanged = !!body?.default_start_time && !!body?.default_end_time && (body.default_start_time !== t.start || body.default_end_time !== t.end);
+      if (timesChanged && ctl.carryFail === "locked")
+        return send(res, 409, { detail: { detail: "Sam is editing the week of Dec 13–19, so the shifts were not moved to the new time. Try again after they save or leave.", code: "locked", week_start: "2026-12-13" } });
+      if (timesChanged && ctl.carryFail === "rule")
+        return send(res, 409, { detail: { detail: "This change breaks a schedule rule, so it wasn't saved.", code: "rule_violation", violations: [{ rule: "min_rest", blocking: true, employee_id: 1, dates: ["2026-12-10", "2026-12-11"], slot_ids: [1, 2], message: "Maria: 9 h rest between Thu 12/10 Close and Fri 12/11 Open (needs 10)." }] } });
+      if (body?.label !== undefined) t.label = body.label;
+      if (body?.default_start_time !== undefined) t.start = body.default_start_time;
+      if (body?.default_end_time !== undefined) t.end = body.default_end_time;
+      const out = { key: g427M[1], label: t.label, sort_order: body?.sort_order ?? 1, is_active: body?.is_active ?? true, default_start_time: t.start, default_end_time: t.end, color: g427M[1] };
+      return send(res, 200, timesChanged ? { ...out, carried: ctl.carry ?? { slots_updated: 0, weeks: [] } } : out);
     }
     // Auto-fill 要的设置（GET /api/settings/schedule）：工作时段 + 三种班。
     if (p === "/api/settings/schedule" && method === "GET")
