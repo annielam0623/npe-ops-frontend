@@ -31,6 +31,7 @@
 - 9f：G422 / G425 前端写好（worktree C:\Code\ops-wt-9f-g422，task/g422-public-mailbox-fe），新套 g422 65/65、tsc / eslint 过，旧套在跑。跟 preview v3 不同 1 处：公共邮箱卡 Reply 后不留「Replied · waiting for guest」，照现有规矩消失（messages-section.tsx 过滤 waiting；Annie 10-30 置顶 18 原话「我们已经回复了就要消失啊，客人再发回来才需要在这里显示」）⇒ 06 同意。叫 9f 先推分支保底，等 G422 上 main。
 - ✅ **G424 日期段导出提速 后端上 main d7413476**（d0）：形状 / 内容不变，前端不改。本地连生产一年：Bus 70.8 → 36.8 秒、Admin fee 75.0 → 8.5 秒、门票 43.9 → 8.4 秒。📌 Annie 线上 Main manifest › Export CSV 导一年 Bus 看快不快。
 - 📌 **G429 preview v1**（39）https://claude.ai/artifact/BTS211dprZF66QcbFtfTHa ：0 题。Admin 组 Rules 加「Company holidays」块（开关、Count holidays from、Comp days use leave type、按年 7 个假日 + 挪后日期、+ Add a day 灰绿暂存 / Remove、Comp days 表 Earned / Used / Waiting / Left、蓝 Save；非 Super Admin 灰字只读；Res team 没有）；总览 / My schedule 假日列玫瑰色标记；My leave Holiday 只给 Admin、显示余额、超额灰键 + 红字；审批 / Add leave 余额行、Hours 灰、超额拦；提醒栏「· N day(s) left」；手机；How to use 新句。39 自定：Comp days 表放 Company holidays 块里；假日玫瑰色 #be123c / #fff1f2（蓝只给提交键）。待契约（fb 文档）。等 Annie「动手」。
+- 9f：G422 + G425 前端推分支 task/g422-public-mailbox-fe（e9278d2c 功能、79c691a8 删 mt 残留 csv；worktree C:\Code\ops-wt-9f-g422），没合 main。tsc / eslint 0 错 / build 过；g422 65/65（新）、mt 338、dr 89、nav 42、ns 72、fc 213、testsend 41；没有 CR。等 G422（24 + v196）上 main → 合最新 main 重跑 → 核对包。
 
 ## 2026-12-08 收工交接：前端主窗口 `前端主窗口-48`[8a0d28]（公司电脑；Annie 12:55「收工，回家继续」）
 
