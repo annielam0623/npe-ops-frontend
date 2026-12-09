@@ -148,6 +148,9 @@ const HELP_ITEMS = [
   "Today’s Pickup: This morning’s send list. Tour & Tickets: Today onward.",
   "Scroll within each panel to see more. Click a message to reply to the guest right here.",
   "Replied to the guest and it went out (SMS or email sent)? It counts as handled and leaves the list. No reply needed? Select Take action to remove it. It reappears if the guest messages again.",
+  // G422 / G425（preview v3 第 4 节原文，Annie 2026-12-09「两个都动手」）。
+  "Public mailbox cards are emails from agencies and partners who book for many guests. Each email gets its own card. If the system could not tell which booking it is about, click Assign to order, search by order number, guest name or phone, and pick the booking. Not about any booking (ads, spam)? Click Not a guest — dismiss.",
+  'Phone AI message cards are calls the phone AI could not match to a booking. Find the booking, click Assign, then call the guest back on the "Call back on" number.',
 ];
 
 export function MessagesSection({
@@ -189,6 +192,34 @@ export function MessagesSection({
     ? LANES.reduce((n, lane) => n + (data.lanes[lane]?.length ?? 0), 0) +
       multiItems.length
     : 0;
+
+  // G425：Notice「Phone AI message」的链接 /dashboard?multi_orders=<号码>：第一次拿到数据时滚到 Multi Orders 那张卡，
+  // 粉色描边亮 3 秒（preview v3）。只做一次；那张卡已经处理掉（不在列表里）就什么都不做。
+  const [highlightAddress, setHighlightAddress] = useState<string | null>(null);
+  const highlightDoneRef = useRef(false);
+  useEffect(() => {
+    if (highlightDoneRef.current || !data) return;
+    highlightDoneRef.current = true;
+    const raw = new URLSearchParams(window.location.search).get("multi_orders");
+    if (!raw) return;
+    const cards = (data.lanes.multi ?? []).filter((it) => !it.waiting);
+    // 没编码的「+1702…」会被读成空格开头：两种都认。
+    const want = [raw, raw.replace(/^ /, "+")].find((a) =>
+      cards.some((it) => it.address === a),
+    );
+    if (!want) return;
+    setHighlightAddress(want);
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-address="${CSS.escape(want)}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }, [data]);
+  useEffect(() => {
+    if (!highlightAddress) return;
+    const timer = setTimeout(() => setHighlightAddress(null), 3000);
+    return () => clearTimeout(timer);
+  }, [highlightAddress]);
 
   return (
     <section
@@ -311,6 +342,7 @@ export function MessagesSection({
                   today={data.today}
                   windowEnd={data.window_end}
                   collapsed={collapsed}
+                  highlightAddress={highlightAddress}
                   now={now}
                   onChanged={refresh}
                   onUnauthorized={onUnauthorized}
@@ -358,6 +390,7 @@ function LaneWindow({
   onUnauthorized,
   inlineReply,
   onReply,
+  highlightAddress = null,
 }: {
   lane: MessageLane;
   items: UnhandledMessage[];
@@ -369,6 +402,8 @@ function LaneWindow({
   onUnauthorized: () => void;
   inlineReply: boolean;
   onReply: (item: UnhandledMessage) => void;
+  /** Notice 链接 ?multi_orders= 指着的那张卡（只 Multi Orders 窗口用）。 */
+  highlightAddress?: string | null;
 }) {
   const accent = LANE_ACCENT[lane];
   const showDeparture = lane !== "morning";
@@ -411,8 +446,9 @@ function LaneWindow({
           {items.length > 0 ? (
             items.map((item, i) =>
               item.kind === "unassigned" && item.address ? (
+                // G422：公共邮箱一封信一张卡，同一个邮箱会有几张 ⇒ 有 note_id 用它当 key；普通卡照旧按地址。
                 <MultiOrderCard
-                  key={item.address}
+                  key={item.note_id != null ? `n${item.note_id}` : item.address}
                   item={{
                     ...item,
                     kind: "unassigned",
@@ -422,6 +458,9 @@ function LaneWindow({
                   }}
                   today={today}
                   now={now}
+                  highlight={
+                    !!highlightAddress && item.address === highlightAddress
+                  }
                   onChanged={onChanged}
                   onUnauthorized={onUnauthorized}
                 />
