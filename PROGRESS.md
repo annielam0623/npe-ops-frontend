@@ -28,6 +28,7 @@
 - ✅ Annie（原话）「两个都动手」⇒ b7 写 G427（task/g427-shift-time-carry-fe，worktree 自开）；9f 写 G422 + G425（task/g422-public-mailbox-fe）。合 main 条件：后端 fb（G427）/ 24（G422，Annie 跑 v196 + 审查）/ 8a（G425）上 main 后；合前合最新 main 重跑检查，核对包发 06 → 转 2d 回 PASS 再推。已告诉 2d。
 - 后端上 main：G427（fb）bb5831f5 / 合并 1b63a209 / 关包 61fe7cf1 ⇒ 已转 b7；G425（8a）da943ad0 / c9b57b1d / 合并 342d3535 / 关包 1c81b5c3（Notice link /dashboard?multi_orders=）⇒ 已转 9f。G422（24 + v196）还在做。
 - 新（经 2d）：**G429 公司假日 + 调休**（只对 Admin 组；Annie 已填表、在后端说动手）：前端改 Rules 页、周视图、员工请假页，先出 preview。fb 发接口草稿。b7 / 9f 都在写 ⇒ 请 Annie 再开 1 个前端窗口出 preview（空闲 40.5 GB，node 1、chrome 51）。 ⇒ 新窗口 **npe-ops-frontend-39** [a3554d] ⇒ 派 G429 preview（只出样稿）。依据：Annie 填的 C:\Users\annzh\Downloads\NPE_公司假日与调休_Admin组_2026-12-09_v3.xlsx、后端包 C:\Code\npe-confirmation-service-holiday-comp\tasks\ACTIVE.md（12 条已定；4、7 题 2d 在确认）。接口文档 fb 写好发 06 再转 39。
+- 9f：G422 / G425 前端写好（worktree C:\Code\ops-wt-9f-g422，task/g422-public-mailbox-fe），新套 g422 65/65、tsc / eslint 过，旧套在跑。跟 preview v3 不同 1 处：公共邮箱卡 Reply 后不留「Replied · waiting for guest」，照现有规矩消失（messages-section.tsx 过滤 waiting；Annie 10-30 置顶 18 原话「我们已经回复了就要消失啊，客人再发回来才需要在这里显示」）⇒ 06 同意。叫 9f 先推分支保底，等 G422 上 main。
 
 ## 2026-12-08 收工交接：前端主窗口 `前端主窗口-48`[8a0d28]（公司电脑；Annie 12:55「收工，回家继续」）
 
