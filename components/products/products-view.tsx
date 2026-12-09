@@ -40,6 +40,7 @@ import type {
   MissingProduct,
   Product,
   ProductBulkInput,
+  RezdyCatalogProduct,
   ProductGroups,
   ProductUpdateInput,
 } from "@/types";
@@ -53,6 +54,7 @@ import {
   registerCategoryNames,
   typeLabel,
 } from "./config";
+import { AddFromRezdy } from "./add-from-rezdy";
 import { AttentionBanner } from "./attention-banner";
 import { BulkBar } from "./bulk-bar";
 import { CategoriesCard } from "./categories-card";
@@ -90,6 +92,8 @@ function ProductsPage() {
   /** 「还没加进列表」只在打开页面时拉一次（加完不重画，同旧页面）；拉不到不影响列表。 */
   const [missing, setMissing] = useState<MissingProduct[] | null>(null);
   const [search, setSearch] = useState("");
+  /** 「+ Add product」面板（Annie 2026-12-09「Add product动手」）：默认收着，点键打开。 */
+  const [addOpen, setAddOpen] = useState(false);
   const [needsOnly, setNeedsOnly] = useState(false);
   /** 展开着的组（默认只有 No group 展开，Annie 2026-11-21 Q1=A）。 */
   const [opened, setOpened] = useState<Set<string>>(() => new Set(["none"]));
@@ -379,6 +383,29 @@ function ProductsPage() {
     void refresh();
   }
 
+  /** 「+ Add product」：Rezdy 上有、还没人订过的产品，照橙色卡同一个 POST 建档（product_name = Rezdy 名字）。 */
+  async function addFromRezdy(
+    p: RezdyCatalogProduct,
+    choice: { groupId: string; type: string; internal: string },
+  ) {
+    try {
+      await createProduct({
+        product_code: p.product_code,
+        product_name: p.name,
+        internal_name: choice.internal,
+        manifest_id: choice.groupId ? Number(choice.groupId) : null,
+        booking_type: choice.type,
+      });
+    } catch (error) {
+      if (isStatus(error, 401)) {
+        redirectToLogin();
+      }
+      throw new Error(describeError(error));
+    }
+    if (choice.groupId) setSetupVersion((v) => v + 1);
+    void refresh();
+  }
+
   /** 顶部提醒区「Leave as is」：整体覆盖式 PUT，三项照现在的值原样带上，只多带一个 attention_dismissed。 */
   async function dismissProductAttention(p: Product) {
     const sent: ProductUpdateInput = {
@@ -530,6 +557,8 @@ function ProductsPage() {
   const categories = meta.categories ?? null;
   registerCategoryNames(categories ?? []);
   const bookingTypes = meta.booking_types;
+  /** 橙色卡里的码（订单里出现过）：「+ Add product」面板里不再列。 */
+  const missingCodes = new Set((missing ?? []).map((m) => m.product_code));
 
   return (
     <Shell
@@ -614,21 +643,47 @@ function ProductsPage() {
       <section className={CARD_CLASS}>
         <div className={CARD_HEADER_CLASS}>
           <h2 className={CARD_TITLE_CLASS}>All Products</h2>
-          <input
-            type="text"
-            inputMode="search"
-            autoComplete="off"
-            spellCheck={false}
-            aria-label="Search"
-            value={search}
-            placeholder="Search…"
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && search) setSearch("");
-            }}
-            className={HEADER_SEARCH_CLASS}
-          />
+          <span className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
+            {/* 只打开面板、本身不存东西 ⇒ 白色键，不用蓝 / 灰绿（CLAUDE.md 添加键那条）。 */}
+            <button
+              type="button"
+              data-add-product
+              aria-expanded={addOpen}
+              onClick={() => setAddOpen((v) => !v)}
+              className={cn(
+                "cursor-pointer rounded-[7px] border-[0.5px] px-3 py-1 text-[12px] font-semibold whitespace-nowrap",
+                addOpen
+                  ? "border-[#1a1a1a] bg-[#1a1a1a] text-white night:border-white/30 night:bg-white/15"
+                  : "border-black/25 bg-white text-[#1a1a1a] night:border-white/15 night:bg-white/[.04] night:text-white/90",
+              )}
+            >
+              + Add product
+            </button>
+            <input
+              type="text"
+              inputMode="search"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Search"
+              value={search}
+              placeholder="Search…"
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && search) setSearch("");
+              }}
+              className={cn(HEADER_SEARCH_CLASS, "max-sm:w-full")}
+            />
+          </span>
         </div>
+        {addOpen ? (
+          <AddFromRezdy
+            groups={groups}
+            bookingTypes={bookingTypes}
+            missingCodes={missingCodes}
+            onAdd={addFromRezdy}
+            onUnauthorized={redirectToLogin}
+          />
+        ) : null}
 
         {needCount ? (
           // .needs-bar
@@ -909,6 +964,18 @@ function HowToUse() {
         with the reason under the product name.
       </li>
       <li>
+        Add product (button next to Search in All Products): for a product that
+        is on Rezdy but not in this list yet, so it is set up before the first
+        order comes in. The list shows the newest Rezdy products first; type a
+        code or name to narrow it down. Rezdy type is for reference only, it is
+        not our Category. Pick a Group and a Category, type an Internal name if
+        you like, then click Add. The row turns green &ldquo;Added ✓&rdquo; and
+        the product appears in All Products. When its first order comes in, the
+        group and category you picked stay as they are. Products that already
+        have orders are in the orange card instead. Rezdy products with
+        &ldquo;test&rdquo; or &ldquo;draft&rdquo; in the name are not listed.
+      </li>
+      <li>
         Change one product: change its Internal name, Group, Category or Tour
         type. Changed boxes turn orange and a blue Save shows next to
         Deactivate; nothing is saved until you click Save. Saved shows in green.
@@ -967,12 +1034,11 @@ function HowToUse() {
         TripGuru product and option under the name (&ldquo;TripGuru twin:
         PVYMNM4E Adventurous Antelope Canyon Tours › Upper Antelope
         (AACT)&rdquo;). A TripGuru product shows how many options it has; click
-        the line to see each option and its Rezdy codes. Click a code to jump
-        to that row. A grey code marked &ldquo;not in Products&rdquo; has no
-        row here yet. &ldquo;historical orders only&rdquo; means TripGuru
-        keeps that code only for old orders. This list comes from
-        TripGuru&rsquo;s export and cannot be changed on this page; if a pair
-        looks wrong, tell Leon.
+        the line to see each option and its Rezdy codes. Click a code to jump to
+        that row. A grey code marked &ldquo;not in Products&rdquo; has no row
+        here yet. &ldquo;historical orders only&rdquo; means TripGuru keeps that
+        code only for old orders. This list comes from TripGuru&rsquo;s export
+        and cannot be changed on this page; if a pair looks wrong, tell Leon.
       </li>
       <li>
         If a list is wider than the window, scroll it sideways to see the
@@ -996,10 +1062,10 @@ function HowToUse() {
               (Hogan Hiking), L-Antelope (Ken&rsquo;s), L-Antelope
               (Dixie&rsquo;s), Canyon X), then click Save. The Tickets -
               SelfDrive pill on Manifests, Tickets Tracking and Auto Send all
-              follow this tour type, and so do which Rezdy confirmation field
-              is read and whether a waiver link is needed. With no tour type,
-              Auto Send skips the order (&ldquo;No ticket tour type set for
-              this product&rdquo;).
+              follow this tour type, and so do which Rezdy confirmation field is
+              read and whether a waiver link is needed. With no tour type, Auto
+              Send skips the order (&ldquo;No ticket tour type set for this
+              product&rdquo;).
             </li>
             <li>
               Cfm #: Canyon X tickets read the Rezdy field &ldquo;Antelope
@@ -1019,13 +1085,12 @@ function HowToUse() {
               orders have no confirmation field, so staff type the Cfm #.
             </li>
             <li>
-              The tour types themselves are in Content Studio › Tickets
-              Reminder › Guest Page: + New tour adds one (name and key); ✎ Edit
-              tour renames it, sets No Cfm # needed, or turns it off by
-              unticking Active. Tour types are never deleted. A new tour type
-              does not read either Antelope confirmation field and does not
-              get a waiver link by itself; ask the office or Max to set that
-              up.
+              The tour types themselves are in Content Studio › Tickets Reminder
+              › Guest Page: + New tour adds one (name and key); ✎ Edit tour
+              renames it, sets No Cfm # needed, or turns it off by unticking
+              Active. Tour types are never deleted. A new tour type does not
+              read either Antelope confirmation field and does not get a waiver
+              link by itself; ask the office or Max to set that up.
             </li>
           </ol>
         </details>

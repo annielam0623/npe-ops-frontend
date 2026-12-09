@@ -91,6 +91,8 @@ export type {
   ManifestSetupGroup,
   ManifestSetupProduct,
   MissingProduct,
+  RezdyCatalog,
+  RezdyCatalogProduct,
   Product,
   ProductBulkInput,
   ProductBulkResult,
