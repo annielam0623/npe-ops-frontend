@@ -11,6 +11,7 @@ import {
   SHIFT_SWATCH,
   type ShiftColor,
 } from "@/lib/schedule-shift-colors";
+import { formatClock } from "@/lib/schedule-time";
 import { cn } from "@/lib/utils";
 import type { ScheduleShiftType } from "@/types";
 
@@ -104,6 +105,25 @@ export function rowChanges(row: ShiftTypeRow, saved: ScheduleShiftType) {
     active: row.active !== saved.is_active,
   };
 }
+
+/**
+ * G427（preview https://claude.ai/artifact/6iAqbrjN6UHDS6C47Dq6ZW ，Annie 2026-12-09「两个都动手」）：
+ * 已有类型的默认时间改了 ⇒ "move"（两个都填、跟原来不同：后端把今天起的班一起改）/ "clear"（两个都清空：不动排班）；
+ * 没改时间或只填一个（Save 时页面先挡）= null。
+ */
+export function timeCarryOf(
+  row: ShiftTypeRow,
+  saved: ScheduleShiftType,
+): "move" | "clear" | null {
+  if (!rowChanges(row, saved).times) return null;
+  if (row.start && row.end) return "move";
+  if (!row.start && !row.end) return "clear";
+  return null;
+}
+
+/** 排班页上有没存的班时，改时间那一行的红字（页脚报错同一句）。 */
+export const PAGE_DIRTY_NOTE =
+  "You have unsaved shift changes on the schedule. Save or discard them first; the new time changes the same weeks.";
 
 /** 页脚黄字「Not saved yet: …」里班次类型那几句。 */
 export function unsavedShiftTypeParts(
@@ -208,6 +228,7 @@ export function ShiftTypesEditor({
   rules,
   ruleCtx,
   errorIds,
+  pageDirty = false,
 }: {
   rows: ShiftTypeRow[];
   setRows: (update: (rows: ShiftTypeRow[]) => ShiftTypeRow[]) => void;
@@ -220,6 +241,8 @@ export function ShiftTypesEditor({
   ruleCtx: DescribeContext;
   /** 按 Save 时没过页面检查的行：名字框标红。 */
   errorIds: Set<string>;
+  /** G427 已定 ⑤：排班页上还有没存的班 ⇒ 改了时间的那一行出红字、按 Save 时不发。 */
+  pageDirty?: boolean;
 }) {
   const byKey = new Map(types.map((t) => [t.key, t]));
   const [colorFor, setColorFor] = useState<string | null>(null);
@@ -312,6 +335,7 @@ export function ShiftTypesEditor({
         {rows.map((r) => {
           const saved = r.key ? byKey.get(r.key) : undefined;
           const renamed = !!saved && r.label.trim() !== saved.label;
+          const carry = saved ? timeCarryOf(r, saved) : null;
           const nameFor = saved?.label ?? (r.label.trim() || "New shift type");
           return (
             <div
@@ -509,6 +533,24 @@ export function ShiftTypesEditor({
                 >
                   ×
                 </button>
+              ) : null}
+              {carry && saved ? (
+                // G427 preview 已定 ①⑤⑦：改了默认时间的那一行下面说清按 Save 会怎样（不给数字，存完再给）。
+                <p
+                  data-shift-time-note={carry}
+                  className={cn(
+                    "basis-full pl-[52px] text-[11.5px] leading-snug max-sm:pl-[26px]",
+                    carry === "move" && pageDirty
+                      ? "text-red-300"
+                      : "text-[#fcd34d]",
+                  )}
+                >
+                  {carry === "clear"
+                    ? "Clearing the default time doesn’t change any scheduled shifts."
+                    : pageDirty
+                      ? PAGE_DIRTY_NOTE
+                      : `From today on, every ${saved.label} shift moves to ${formatClock(r.start)} – ${formatClock(r.end)} when you save, including shifts with their own time. Past shifts stay.`}
+                </p>
               ) : null}
             </div>
           );

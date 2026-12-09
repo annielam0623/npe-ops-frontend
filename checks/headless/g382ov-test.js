@@ -1331,6 +1331,7 @@ async function run() {
   await responsesCardChecks();
   await g411Checks();
   await g411SwitchChecks();
+  await g427Checks();
 
   // ── 手机 390 ──（带 roll=1：绿字那一行也不能撑宽页面）
   await ctl({ reset: true, viewer: "editor", canPublish: true });
@@ -1873,6 +1874,111 @@ async function bGroupChecks() {
 
 // ── G411（94）：⚙ Settings / Rules / Employees / + Add employee / Leave types 按当前组
 //    （样稿 C7geTZhFNN3WRnE7rW4xaX ③④，Annie 12-03「所有的功能都一样，就是规则空下来我来填」、12-04「G411 确认，动手」）。
+/**
+ * G427（preview https://claude.ai/artifact/6iAqbrjN6UHDS6C47Dq6ZW ，Annie 2026-12-09「两个都动手」）：⚙ Settings 改班次默认时间，
+ * 后端把今天起的班一起改。六种状态：存前琥珀小字、存后绿字 + 已发布周琥珀字、nothing moved、locked、rule_violation 逐条、
+ * 总览有没存的班时挡住（那一行不发、草稿不丢）；外加 How to use 那句、清空时间那句。
+ */
+async function g427Checks() {
+  const D = "document.querySelector('[data-schedule-settings]')";
+  const NOTE = `${D}?.querySelector('[data-shift-time-note]')`;
+  const openSettings = async () => {
+    await evaluate(`[...document.querySelectorAll('button[data-ov-edit]')].find((b) => b.textContent.trim() === '⚙ Settings')?.click(); return 1;`);
+    return waitFor(`!!${D}?.querySelector('input[aria-label="Open start"]')`, 10000);
+  };
+  const setOpen = (a, b) => evaluate(`await $setValue(${D}.querySelector('input[aria-label="Open start"]'), '${a}'); await $setValue(${D}.querySelector('input[aria-label="Open end"]'), '${b}'); return 1;`);
+  const save = () => evaluate(`${D}.querySelector('[data-settings-save]').click(); return 1;`);
+  const putsSince = async (from) => (await mockLog()).slice(from).filter((l) => l.method === "PUT" && l.path.startsWith("/api/settings/schedule/shift-types"));
+  const AMBER = "rgb(252, 211, 77)";
+
+  await ctl({ reset: true, viewer: "editor", canPublish: true, canManageLeaveTypes: true, carry: { slots_updated: 9, weeks: [{ week_start: "2026-12-06", status: "published", slots_updated: 4 }, { week_start: "2026-12-13", status: "draft", slots_updated: 5 }] } });
+  if (!(await openOverview())) return check("G427 打开总览", false, "overview did not load");
+  if (!(await openSettings())) return check("G427 打开 ⚙ Settings（Open 有时间格）", false);
+
+  await maybe("G427 How to use / 说明：第一句改成会跟着改今天起的班，How to use 加改时间那句", async () => {
+    const t = await evaluate(`return ${D}.querySelector('[data-settings-defaults]').textContent.replace(/\\s+/g, ' ');`);
+    check("G427 How to use / 说明：第一句改成会跟着改今天起的班，How to use 加改时间那句",
+      t.includes("Default times pre-fill new shifts. Changing them also moves every shift of that type from today on to the new times, including shifts with their own time; past shifts stay.") &&
+        t.includes("To change a shift type’s time, change its default times and press Save: every shift of that type from today on moves to the new time, and past shifts stay as they were. In a published week, staff are not told until you press Publish again on that week.") &&
+        !t.includes("pre-fill new shifts only"), t);
+  });
+  await maybe("G427 ① 改了 Open 时间、没按 Save：那一行下面琥珀小字（没有数字），没发请求", async () => {
+    const none = await evaluate(`return !${NOTE};`);
+    const from = (await mockLog()).length;
+    await setOpen("03:00", "12:00");
+    const ok = await waitFor(`${NOTE}?.textContent === 'From today on, every Open shift moves to 3:00 AM – 12:00 PM when you save, including shifts with their own time. Past shifts stay.'`, 5000);
+    const color = await evaluate(`return ${NOTE} ? getComputedStyle(${NOTE}).color : null;`);
+    check("G427 ① 改了 Open 时间、没按 Save：那一行下面琥珀小字（没有数字），没发请求", none && ok && color === AMBER && (await putsSince(from)).length === 0, JSON.stringify({ none, color, note: await evaluate(`return ${NOTE}?.textContent ?? null;`) }));
+  });
+  await maybe("G427 ③ 按 Save：一次 PUT open；绿字写改了几个班、哪几周；已发布周琥珀字提醒 Publish again", async () => {
+    const from = (await mockLog()).length;
+    await save();
+    await waitFor(`!!${D}.querySelector('[data-settings-saved]')`, 8000);
+    const w = await putsSince(from);
+    const m = await evaluate(`const s = ${D}.querySelector('[data-settings-saved]'), u = [...${D}.querySelectorAll('[data-settings-unsent]')];
+      return { saved: s?.textContent, green: !!s?.classList.contains('text-emerald-400'), unsent: u.map((e) => e.textContent), uc: u[0] ? getComputedStyle(u[0]).color : null, note: !!${NOTE} };`);
+    check("G427 ③ 按 Save：一次 PUT open {03:00, 12:00}；绿字「Saved. Open: 9 shifts from today on moved to 3:00 AM – 12:00 PM (Dec 6–12, Dec 13–19).」；琥珀字「Dec 6–12 is published: … Publish again on that week.」；小字收起",
+      w.length === 1 && w[0].path === "/api/settings/schedule/shift-types/open" && w[0].body?.default_start_time === "03:00" && w[0].body?.default_end_time === "12:00" &&
+        m.saved === "Saved. Open: 9 shifts from today on moved to 3:00 AM – 12:00 PM (Dec 6–12, Dec 13–19)." && m.green &&
+        JSON.stringify(m.unsent) === JSON.stringify(["Dec 6–12 is published: staff aren’t told until you press Publish again on that week."]) && m.uc === AMBER && !m.note,
+      JSON.stringify({ w: w.map((l) => [l.path, l.body?.default_start_time, l.body?.default_end_time]), m }));
+  });
+  await maybe("G427 nothing moved：绿字「Saved. Open: no shifts from today on needed to move.」，没有琥珀字", async () => {
+    await ctl({ carry: { slots_updated: 0, weeks: [] } });
+    await setOpen("04:00", "12:00");
+    await waitFor(`!!${NOTE}`, 5000);
+    await save();
+    const ok = await waitFor(`${D}.querySelector('[data-settings-saved]')?.textContent === 'Saved. Open: no shifts from today on needed to move.'`, 8000);
+    check("G427 nothing moved：绿字「Saved. Open: no shifts from today on needed to move.」，没有琥珀字", ok && (await evaluate(`return !${D}.querySelector('[data-settings-unsent]');`)), await evaluate(`return ${D}.querySelector('[data-settings-saved]')?.textContent ?? null;`));
+  });
+  await maybe("G427 ④ locked：红字「Shift type not saved — Open: 后端原话」，改动留在页面上", async () => {
+    await ctl({ carryFail: "locked" });
+    await setOpen("05:00", "12:00");
+    await waitFor(`!!${NOTE}`, 5000);
+    await save();
+    const ok = await waitFor(`${D}.querySelector('[data-settings-error]')?.textContent === 'Shift type not saved — Open: Sam is editing the week of Dec 13–19, so the shifts were not moved to the new time. Try again after they save or leave.'`, 8000);
+    const m = await evaluate(`return { v: ${D}.querySelector('input[aria-label="Open start"]').value, dis: ${D}.querySelector('[data-settings-save]').disabled, note: !!${NOTE}, err: ${D}.querySelector('[data-settings-error]')?.textContent ?? null };`);
+    check("G427 ④ locked：红字「Shift type not saved — Open: 后端原话（谁在改哪一周）」，改动留在页面上（5:00 AM、小字还在，Save 能再按）", ok && (m.v === "5:00 AM" || m.v === "05:00") && !m.dis && m.note, JSON.stringify(m));
+  });
+  await maybe("G427 ④ rule_violation：红字后端原话 + 下面逐条「• 违规原句」", async () => {
+    await ctl({ carryFail: "rule" });
+    await save();
+    await waitFor(`/schedule rule/.test(${D}.querySelector('[data-settings-error]')?.textContent ?? '')`, 8000);
+    const lines = await evaluate(`return [...${D}.querySelectorAll('[data-settings-error] > div')].map((d) => d.textContent);`);
+    check("G427 ④ rule_violation：红字后端原话 + 下面逐条「• 违规原句」", JSON.stringify(lines) === JSON.stringify(["Shift type not saved — Open: This change breaks a schedule rule, so it wasn't saved.", "• Maria: 9 h rest between Thu 12/10 Close and Fri 12/11 Open (needs 10)."]), JSON.stringify(lines));
+    await ctl({ carryFail: null });
+  });
+  await maybe("G427 ⑦ 把时间清空：小字「Clearing the default time doesn’t change any scheduled shifts.」", async () => {
+    await evaluate(`for (const l of ['Open start', 'Open end']) { const el = ${D}.querySelector('input[aria-label="' + l + '"]'); el.focus(); await $setValue(el, ''); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } return 1;`);
+    const ok = await waitFor(`${NOTE}?.textContent === 'Clearing the default time doesn’t change any scheduled shifts.'`, 5000);
+    check("G427 ⑦ 把时间清空：小字「Clearing the default time doesn’t change any scheduled shifts.」", ok, await evaluate(`return ${NOTE}?.textContent ?? null;`));
+  });
+
+  // ⑤ 总览有没存的班：重新打开页面，先拖一个班（只进草稿），再开 Settings 改时间。
+  await ctl({ reset: true, viewer: "editor", canPublish: true, canManageLeaveTypes: true });
+  if (!(await openOverview())) return check("G427 ⑤ 重新打开总览", false, "overview did not load");
+  await maybe("G427 ⑤ 总览有没存的班：改 Open 默认时间，那一行红字、按 Save 不发这一行，页脚红字，总览的草稿还在", async () => {
+    const moved = await pickDraftMove();
+    if (!moved) throw new Error("no draft-week shift to move");
+    await drag(`[data-ov-shift="${moved.key}"]`, `[data-ov-cell="null|${moved.date}"]`);
+    await waitFor(`document.querySelector('${SEL.unsaved}')`, 8000);
+    const before = await evaluate(`return document.querySelector('${SEL.unsaved}')?.textContent ?? null;`);
+    await openSettings();
+    await setOpen("01:00", "07:00");
+    const NOTE_TEXT = "You have unsaved shift changes on the schedule. Save or discard them first; the new time changes the same weeks.";
+    const note = await waitFor(`${NOTE}?.textContent === ${JSON.stringify(NOTE_TEXT)}`, 5000);
+    const red = await evaluate(`return ${NOTE}?.classList.contains('text-red-300') ?? false;`);
+    const from = (await mockLog()).length;
+    await save();
+    const err = await waitFor(`${D}.querySelector('[data-settings-error]')?.textContent === ${JSON.stringify("Shift type not saved — Open: " + NOTE_TEXT)}`, 5000);
+    await sleep(800);
+    const w = await putsSince(from);
+    const after = await evaluate(`return document.querySelector('${SEL.unsaved}')?.textContent ?? null;`);
+    check("G427 ⑤ 总览有没存的班：改 Open 默认时间，那一行红字、按 Save 不发这一行，页脚红字，总览的草稿还在（Not saved yet 没变）",
+      note && red && err && w.length === 0 && !!before && after === before, JSON.stringify({ note, red, err: await evaluate(`return ${D}.querySelector('[data-settings-error]')?.textContent ?? null;`), w: w.map((l) => l.path), before, after }));
+  });
+}
+
 async function g411Checks() {
   const ADMIN = `${PAGE}&section=admin_office`;
   const dlg = (sel) => `document.querySelector('${sel}')?.closest('[role=dialog]')`;

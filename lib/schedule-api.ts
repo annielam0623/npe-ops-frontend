@@ -177,13 +177,28 @@ export function createShiftType(
   });
 }
 
+/**
+ * G427（Annie 2026-12-08「全改，只改今天起，不直接通知」）：默认时间改成一组新的时间时，后端同一个事务把这个班次、
+ * 本组、今天（LA）起的排班都改成新时间，响应多带 carried。没改到 = {slots_updated: 0, weeks: []}；旧后端不带。
+ * 拒绝整批不存：409 locked（别人正在编辑其中一周）/ rule_violation（violations 同其它保存接口）。
+ * 契约：后端 docs/interfaces/schedule-shift-time-carry-2026-12-09.md。
+ */
+export interface ShiftTimeCarried {
+  slots_updated: number;
+  weeks: {
+    week_start: string;
+    status: "draft" | "published";
+    slots_updated: number;
+  }[];
+}
+
 /** 改名 / 排序 / 停用 / 默认时间 / 颜色，整行一起送（同 updateShiftTypeDefaults：缺的字段不让后端猜）。key 不变。 */
 export function updateShiftType(
   key: string,
   input: ShiftTypeInput & { is_active: boolean },
   section?: string,
-): Promise<ScheduleShiftType> {
-  return apiFetch<ScheduleShiftType>(
+): Promise<ScheduleShiftType & { carried?: ShiftTimeCarried }> {
+  return apiFetch<ScheduleShiftType & { carried?: ShiftTimeCarried }>(
     `/api/settings/schedule/shift-types/${encodeURIComponent(key)}`,
     { method: "PUT", body: input, query: sectionQuery(section) },
   );
