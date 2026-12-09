@@ -426,6 +426,43 @@ async function run() {
   await goto(`${APP}/settings/team`);
   await sleep(2500);
   check("读不到 leave-routing（403）：Reporting lines 整块不出", await evaluate("return !document.querySelector('[data-reporting-lines]');"));
+
+  // ── G429（39）：My leave 的调休（Admin 组的人 comp_balance.eligible；Res team 不列 Holidy）──
+  const laToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+  const plus = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const T = laToday();
+  await ctl({ reset: true, upstream: "sch", viewer: "staff", sch: { role: "staff", meName: "Nadia", fail401: false },
+    comp: { eligible: true, comp_leave_kind: "holidy", earned: 2, used: 1, pending: 0, available: 1, earned_items: [] }, compDoc: null });
+  await openMyLeave();
+  const kinds = await evaluate("const el = document.querySelector('#leave-kind'); return (await $selOptions(el)).map((o) => o.value ?? o);").catch(() => []);
+  await setField("#leave-kind", "holidy");
+  await setField("#leave-from", plus(T, 10));
+  await setField("#leave-to", plus(T, 10));
+  await sleep(300);
+  const c1 = await evaluate("return { bal: document.querySelector('[data-leave-comp-balance]')?.textContent || '', send: document.querySelector('[data-leave-send]').disabled, msg: document.querySelector('[data-leave-form-msg]')?.textContent || '' };");
+  check("G429 My leave（Admin 组）：Type 有 Holidy；选了 ⇒「Comp days left: 1 · after this request: 0. Request comp days at least 7 days ahead.」，Send request 可按",
+    kinds.includes("holidy") && /Comp days left: 1 · after this request: 0\. Request comp days at least 7 days ahead\./.test(c1.bal) && c1.send === false, JSON.stringify({ kinds, c1 }));
+  await setField("#leave-to", plus(T, 11));
+  await sleep(300);
+  const c2 = await evaluate("return { send: document.querySelector('[data-leave-send]').disabled, msg: document.querySelector('[data-leave-form-msg]')?.textContent || '', color: getComputedStyle(document.querySelector('[data-leave-form-msg]')).color };");
+  check("G429 My leave：超额（2 天、剩 1）⇒ 红字「You have 1 comp day left, and this request is 2 days. …」，Send request 灰",
+    c2.send === true && /^You have 1 comp day left, and this request is 2 days\./.test(c2.msg), JSON.stringify(c2));
+  await setField("#leave-from", plus(T, 3));
+  await setField("#leave-to", plus(T, 3));
+  await sleep(300);
+  const c3 = await evaluate("return { send: document.querySelector('[data-leave-send]').disabled, msg: document.querySelector('[data-leave-form-msg]')?.textContent || '' };");
+  check("G429 My leave：不到 7 天 ⇒ 红字写最早能选哪天，Send request 灰", c3.send === true && /at least 7 days ahead\. The earliest first day is/.test(c3.msg), JSON.stringify(c3));
+  const how = await evaluate("const h = [...document.querySelectorAll('details')].find((d) => d.textContent.includes('How to use — My schedule')); return h ? h.textContent : '';");
+  check("G429 My schedule How to use：Admin 组的人多一句 Comp days（7 天前申请、没有过期字样）", /Comp days: you get 1 for each company holiday/.test(how) && !/expire/i.test(how), how.slice(-300));
+  await ctl({ comp: { eligible: false, comp_leave_kind: null, earned: 0, used: 0, pending: 0, available: 0, earned_items: [] },
+    compDoc: { version: 1, sections: ["admin_office"], observed: true, comp_leave_kind: null, count_from: "2026-12-09", holidays: [], effective_comp_leave_kind: "holidy" } });
+  await openMyLeave();
+  await sleep(500);
+  const kinds2 = await evaluate("const el = document.querySelector('#leave-kind'); return (await $selOptions(el)).map((o) => o.value ?? o);").catch(() => []);
+  const how2 = await evaluate("const h = [...document.querySelectorAll('details')].find((d) => d.textContent.includes('How to use — My schedule')); return h ? h.textContent : '';");
+  check("G429 My leave（Res team，eligible=false）：Type 没有 Holidy、没有余额行、How to use 没有 Comp days 句",
+    kinds2.length > 0 && !kinds2.includes("holidy") && !(await evaluate("return !!document.querySelector('[data-leave-comp-balance]');")) && !/Comp days: you get/.test(how2), JSON.stringify(kinds2));
+  await ctl({ reset: true, comp: null, compDoc: null });
 }
 
 main().catch((e) => {

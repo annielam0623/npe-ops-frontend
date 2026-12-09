@@ -440,7 +440,7 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "hol"]) if (k in b) ctl[k] = b[k];
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -453,6 +453,28 @@ http
       if (m === method && new RegExp(re).test(p)) return send(res, status, { detail: "ZZ Test: the server had a problem." });
     }
     if (body === undefined) return send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+
+    // ── G429（39）：公司假日 + 调休。打开：POST /__ctl {hol: {doc, days, balance: {<员工 id>: {...}}, request}}；不给 hol = 老后端（404）。
+    //   契约 docs/interfaces/holiday-comp-2026-12-09.md（后端 fb，task/holiday-comp）。
+    if (ctl.hol) {
+      const H = ctl.hol;
+      if (p === "/api/settings/schedule/holidays" && method === "GET")
+        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: {} });
+      if (p === "/api/settings/schedule/holidays" && method === "PUT") {
+        if (!ctl.canManageLeaveTypes) return send(res, 403, { detail: "You don't have permission to change company holidays." });
+        if (H.failPut) return send(res, 400, { detail: H.failPut });
+        const b = body || {};
+        H.doc = { ...H.doc, ...b, count_from: b.count_from ?? (b.sections?.length ? "2026-11-25" : null) };
+        return send(res, 200, { ...H.doc, effective_comp_leave_kind: H.doc.comp_leave_kind ?? "holidy", dates: {} });
+      }
+      const hc = /^\/api\/schedule\/holiday-comp\/(\d+)$/.exec(p);
+      if (hc && method === "GET")
+        return send(res, 200, (H.balance || {})[hc[1]] ?? { eligible: false, comp_leave_kind: null, earned: 0, used: 0, pending: 0, available: 0, earned_items: [] });
+      if (p === "/api/schedule/leave-categories" && method === "GET") {
+        const cats = [...state.categories, { key: "holidy", label: "Holidy", sort_order: 9, is_active: true }];
+        return send(res, 200, { categories: cats });
+      }
+    }
 
     // ── G411（94 这一段）：两组分开的设置 / 规则 / 员工，改组名，员工换组 409 has_future_shifts。
     //   打开：POST /__ctl {g411: {on: true, futureShifts: {<员工 id>: [{week_start, dates}]}}}；{reset: true} 清回原样。
@@ -563,7 +585,13 @@ http
           });
         const mineIds = new Set(emps.filter((e) => e.section === want).map((e) => e.id));
         const mineOnly = (x) => x.employee_id == null ? want === "reservation_team" : mineIds.has(x.employee_id);
+        // G429：用公司假日的组才有 holidays；调休申请带 comp_balance。
+        const H = ctl.hol;
+        const holOn = H && want !== "reservation_team" && (H.doc.sections || []).includes(want);
+        const holReqs = holOn && H.request ? [{ ...H.request, comp_balance: (H.balance || {})[H.request.employee_id] }] : [];
+        if (holOn) b.leave_requests = [...b.leave_requests, ...holReqs];
         return send(res, 200, {
+          ...(holOn ? { holidays: H.days || [] } : H ? { holidays: [] } : {}),
           ...b,
           employees: emps.filter((e) => mineIds.has(e.id)),
           slots: b.slots.filter(mineOnly),
