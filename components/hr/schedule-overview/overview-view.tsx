@@ -2404,9 +2404,12 @@ function OverviewSection({
             canChange={r.can_manage_leave_types}
             rules={rules}
             ruleCtx={{ employees: fullEmployees ?? [], shiftTypes }}
+            pageDirty={dirty}
             onSaved={(next) => {
               setSettings(next);
-              reloadRange();
+              // G427：重读会用库里的班把页面草稿整个换掉（setDraft）⇒ 有没存的班时不重读，免得悄悄丢掉。
+              // 这时改时间那一行本来就不发（pageDirty），别的设置等下次 Save / 重读再跟上。
+              if (!dirty) reloadRange();
             }}
             onClose={close}
           />

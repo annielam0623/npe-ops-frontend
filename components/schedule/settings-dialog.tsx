@@ -16,6 +16,7 @@ import {
   updateWorkHours,
   updateWorkWindow,
 } from "@/lib/schedule-api";
+import { leaveErrorText } from "@/lib/schedule-leave-api";
 import { renameScheduleSection } from "@/lib/schedule-sections-api";
 import type { Rule } from "@/lib/schedule-engine";
 import { formatClock } from "@/lib/schedule-time";
@@ -32,15 +33,35 @@ import type { ScheduleSettings, ScheduleWorkHours } from "@/types";
 
 import type { DescribeContext } from "./rules";
 import {
+  PAGE_DIRTY_NOTE,
   rowChanges,
   rowsOf,
   type ShiftTypeRow,
   ShiftTypesEditor,
   sortOrders,
+  timeCarryOf,
   unsavedShiftTypeParts,
   validateShiftTypes,
 } from "./shift-types-editor";
 import { TimePicker } from "./time-picker";
+
+/** 「Dec 6–12」/「Nov 29–Dec 5」（同后端 _week_span_label）。 */
+function weekSpan(weekStart: string): string {
+  const d = new Date(`${weekStart}T00:00:00Z`);
+  const e = new Date(d.getTime() + 6 * 86400000);
+  const mon = (x: Date) =>
+    x.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  return mon(d) === mon(e)
+    ? `${mon(d)} ${d.getUTCDate()}–${e.getUTCDate()}`
+    : `${mon(d)} ${d.getUTCDate()}–${mon(e)} ${e.getUTCDate()}`;
+}
+
+/** 「A」「A and B」「A, B and C」。 */
+function joinAnd(items: string[]): string {
+  return items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
 
 /** 能改的人没改时也照样看得到的那句：怎么要权限（Annie 2026-11-02「需要加一个可以edit的权限让我来Admin里勾选」）。 */
 const ASK_PERMISSION =
@@ -65,8 +86,14 @@ export function ScheduleSettingsDialog({
   onClose,
   section,
   onRenamed,
+  pageDirty = false,
 }: {
   settings: ScheduleSettings;
+  /**
+   * G427 已定 ⑤：打开设置的那一页上还有没存的班。改默认时间会让后端改今天起的班、那几周版本号变，
+   * 页面上的草稿下次 Save 会被 stale 拦下 ⇒ 这时改了时间的那一行不发，红字请先存 / 放弃排班上的改动。
+   */
+  pageDirty?: boolean;
   canChange: boolean;
   /**
    * G411（样稿 C7geTZhFNN3WRnE7rW4xaX ③，Annie 2026-12-04「G411 确认，动手」）：当前这一组。传了 ⇒ 标题带组名、最上面 Section name、
@@ -107,8 +134,8 @@ export function ScheduleSettingsDialog({
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "saving" }
-    | { kind: "saved" }
-    | { kind: "error"; lines: string[] }
+    | { kind: "saved"; done: string[]; unsent: string[] }
+    | { kind: "error"; lines: string[]; done?: string[]; unsent?: string[] }
   >({ kind: "idle" });
   const [askClose, setAskClose] = useState(false);
   const pressedOnBackdropRef = useRef(false);
@@ -186,6 +213,9 @@ export function ScheduleSettingsDialog({
     // G411 契约 §3：Admin 组新建的 key 后端自动加「s<组 id>_」（Open → s2_open）。查重时把已有 key 去掉这个前缀也算进去，
     // 免得送 open、后端拼成已有的 s2_open 撞车。只用来起 key，不用前缀判断是哪一组。
     const taken = types.flatMap((t) => [t.key, t.key.replace(/^s\d+_/, "")]);
+    // G427：改了默认时间、后端把今天起的班一起改了的结果（绿字逐个班次一行；已发布的周琥珀字提醒 Publish again）。
+    const done: string[] = [];
+    const unsentWeeks: string[] = [];
     for (const r of rows) {
       const saved = r.key ? byKey.get(r.key) : undefined;
       const sort = sorts.get(r.id) ?? 0;
@@ -208,13 +238,40 @@ export function ScheduleSettingsDialog({
           sort === saved.sort_order
         )
           continue;
+        const carry = timeCarryOf(r, saved);
+        if (carry === "move" && pageDirty) {
+          failedTypes.add(r.id);
+          lines.push(`Shift type not saved — ${saved.label}: ${PAGE_DIRTY_NOTE}`);
+          continue;
+        }
         try {
-          await updateShiftType(saved.key, { ...input, is_active: r.active }, sectionKey);
+          const res = await updateShiftType(
+            saved.key,
+            { ...input, is_active: r.active },
+            sectionKey,
+          );
+          const moved = res?.carried;
+          if (carry === "move" && moved) {
+            const name = res.label || input.label;
+            const n = moved.slots_updated;
+            if (n > 0) {
+              const at = `${formatClock(r.start)} – ${formatClock(r.end)}`;
+              const weeks = moved.weeks.map((w) => weekSpan(w.week_start));
+              done.push(
+                `${name}: ${n} shift${n === 1 ? "" : "s"} from today on moved to ${at} (${weeks.join(", ")}).`,
+              );
+              for (const w of moved.weeks)
+                if (w.status === "published") {
+                  const label = weekSpan(w.week_start);
+                  if (!unsentWeeks.includes(label)) unsentWeeks.push(label);
+                }
+            } else done.push(`${name}: no shifts from today on needed to move.`);
+          }
         } catch (err) {
           failedTypes.add(r.id);
-          lines.push(
-            `Shift type not saved — ${saved.label}: ${describeError(err)}`,
-          );
+          // 409 rule_violation：后端原话下面逐条列违规（同 leaveErrorText，G382 Q4 A）；locked 是一句「谁正在改哪一周」。
+          const [first, ...more] = leaveErrorText(err, describeError(err)).split("\n");
+          lines.push(`Shift type not saved — ${saved.label}: ${first}`, ...more);
         }
         continue;
       }
@@ -272,7 +329,16 @@ export function ScheduleSettingsDialog({
         });
       }
     }
-    setState(lines.length ? { kind: "error", lines } : { kind: "saved" });
+    const unsent = unsentWeeks.length
+      ? [
+          `${joinAnd(unsentWeeks)} ${unsentWeeks.length === 1 ? "is" : "are"} published: staff aren’t told until you press Publish again on ${unsentWeeks.length === 1 ? "that week" : "those weeks"}.`,
+        ]
+      : [];
+    setState(
+      lines.length
+        ? { kind: "error", lines, done, unsent }
+        : { kind: "saved", done, unsent },
+    );
     return lines.length === 0;
   }
 
@@ -517,8 +583,10 @@ export function ScheduleSettingsDialog({
             )}
           >
             <p>
-              Default times pre-fill new shifts only. Untick Active to stop
-              offering a shift type; shifts already scheduled keep it.
+              Default times pre-fill new shifts. Changing them also moves every
+              shift of that type from today on to the new times, including
+              shifts with their own time; past shifts stay. Untick Active to
+              stop offering a shift type; shifts already scheduled keep it.
             </p>
             {/* How to use 那段（置顶 85 Q5，2c 定放这里的说明里，不另加框）。 */}
             <p data-shift-types-help className="text-white/60">
@@ -526,7 +594,11 @@ export function ScheduleSettingsDialog({
               Add shift type, type a name, pick a colour and, if you like,
               default times, then press Save. To rename a shift type, change its
               name and press Save; shifts already scheduled and your rules show
-              the new name. Untick Active to stop offering a shift type; shifts
+              the new name. To change a shift type’s time, change its default
+              times and press Save: every shift of that type from today on moves
+              to the new time, and past shifts stay as they were. In a published
+              week, staff are not told until you press Publish again on that
+              week. Untick Active to stop offering a shift type; shifts
               already scheduled keep it. Drag ⋮⋮ to change the order of the
               buttons in Add shift.
             </p>
@@ -554,6 +626,7 @@ export function ScheduleSettingsDialog({
               rules={rules}
               ruleCtx={ruleCtx}
               errorIds={errorIds}
+              pageDirty={pageDirty}
             />
           ) : (
             <p className="text-[13px] text-white/85">
@@ -629,22 +702,28 @@ export function ScheduleSettingsDialog({
             {!canChange ? (
               <span className="text-white/55 italic">{ASK_PERMISSION}</span>
             ) : state.kind === "error" ? (
-              <div role="alert" data-settings-error className="text-red-300">
-                {state.lines.map((l, i) => (
-                  <div key={i}>{l}</div>
-                ))}
-              </div>
+              <>
+                <div role="alert" data-settings-error className="text-red-300">
+                  {state.lines.map((l, i) => (
+                    <div key={i}>{l}</div>
+                  ))}
+                </div>
+                <CarriedLines done={state.done} unsent={state.unsent} />
+              </>
             ) : dirty ? (
               <span data-settings-unsaved className="text-[#fcd34d]">
                 Not saved yet: {unsaved}
               </span>
             ) : state.kind === "saved" ? (
-              <span
-                data-settings-saved
-                className="font-semibold text-emerald-400"
-              >
-                Saved
-              </span>
+              <>
+                <div
+                  data-settings-saved
+                  className="font-semibold text-emerald-400"
+                >
+                  {state.done.length ? `Saved. ${state.done[0]}` : "Saved"}
+                </div>
+                <CarriedLines done={state.done.slice(1)} unsent={state.unsent} />
+              </>
             ) : null}
           </div>
           {canChange ? (
@@ -679,5 +758,23 @@ export function ScheduleSettingsDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+/** G427：存完的结果——班次改了几个班（绿）、哪几周已发布还没发出（琥珀，提醒 Publish again）。 */
+function CarriedLines({ done, unsent }: { done?: string[]; unsent?: string[] }) {
+  return (
+    <>
+      {(done ?? []).map((l, i) => (
+        <div key={`d${i}`} data-settings-carried className="mt-0.5 font-semibold text-emerald-400">
+          {l}
+        </div>
+      ))}
+      {(unsent ?? []).map((l, i) => (
+        <div key={`u${i}`} data-settings-unsent className="mt-0.5 text-[#fcd34d]">
+          {l}
+        </div>
+      ))}
+    </>
   );
 }
