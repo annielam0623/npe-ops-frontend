@@ -2339,7 +2339,7 @@ function OverviewSection({
             canChange={r.can_manage_leave_types}
             rules={rules}
             ruleCtx={{ employees: fullEmployees ?? [], shiftTypes }}
-            pageDirty={diff.ops.length > 0}
+            pageDirty={dirty}
             onSaved={(next) => {
               setSettings(next);
               // G427：重读会用库里的班把页面草稿整个换掉（setDraft）⇒ 有没存的班时不重读，免得悄悄丢掉。
