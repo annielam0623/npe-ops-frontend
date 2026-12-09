@@ -19,7 +19,14 @@
 📌 Annie：G429 要在 HR › Schedule › Admin 组 › Rules 打开 Company holidays、选 Holidy、Save 才开（之前 Holiday 类别谁都用不了）。
 
 ### 二、没做完 / 等着
-- **Add product**（Annie「Add product动手」「算，后端也动手」）：后端 8d5ca1d7 已上；前端 9f task/products-add-from-rezdy @ 224cde5b 起（worktree 9f 自开），已合 main 跑过 addprod 34 / products 301 / ptt 44 / nav 42，正在合最新 main（含 87b9fdc9）+ build，然后发核对包。**下一个主窗口**：收 9f 核对包 → 转后端主窗口（14:30 后是家里的）PASS → 推 main。
+- **Add product**（Annie「Add product动手」「算，后端也动手」）：后端 8d5ca1d7 已上；前端 9f task/products-add-from-rezdy @ 224cde5b 起（worktree 9f 自开），已合 main 跑过 addprod 34 / products 301 / ptt 44 / nav 42，正在合最新 main（含 87b9fdc9）+ build，然后发核对包。**下一个主窗口**：把下面 9f 的核对包转后端主窗口（家里的）审 → PASS → 照「PASS 之后怎么推」推 main（9f 在公司电脑，worktree C:\Code\ops-wt-9f-addprod；家里的话从 origin 拉 task/products-add-from-rezdy 自开 worktree 推）。
+  - **Add product 核对包（9f，原样）**：
+    - preview v2 https://claude.ai/artifact/4bP4ophWtB1Kk1g7k78MBb ；分支 task/products-add-from-rezdy 最新 **a5de3702**（224cde5b 功能；33700072、a5de3702 合 origin/main 到 7238160a，含 G422 87b9fdc9，无冲突）；diff：git diff origin/main...a5de3702；后端 d0 8d5ca1d7。
+    - 检查（最后一次合 main 后）：tsc 0、eslint 0、build 过（tsconfig 已还原），无 CR；addprod 34/34（新）、products 301、ptt 44、nav 42。
+    - 改动 ↔ 已定：① All Products 标题栏 Search 前白色「+ Add product」开面板（不存东西，不蓝不灰绿）；② 面板打开 GET /api/settings/products/rezdy-catalog 取一次（不带 q），页面按码 / 名字本地筛、打字不发请求，只有 Retry 或收起再开才重取；③ 订单里出现过的码（橙色卡里的）不列；④ 先 20 行 +「Show N more」「x of y shown」；⑤ 每行码、Rezdy 名字 + 小字「Rezdy type X · created 日期」（internal_code 不预填）、Group / Category、Internal name、蓝 Add 直接存（同橙色卡）；⑥ POST /api/settings/products（createProduct），product_name = Rezdy 名字；成功行原地绿「Added ✓」不消失不重取，All Products 出现；失败名字下红「Not added: <detail>」；⑦ 503 红框「Could not load Rezdy products: <detail>」+ Retry，无手工录入；⑧ 空：「No Rezdy product matches “q” that is not already in this list. Check the code, or look in All Products and the orange card.」/「Every Rezdy product is already in this list.」；⑨ test / draft 后端去掉，面板说明「Products with “test” or “draft” in the name are not listed.」、How to use「Rezdy products with “test” or “draft” in the name are not listed.」；⑩ How to use 加 Add product 一条；⑪ 手机：说明收 i、表头藏、行上下排、不晃；⑫ 数据流：Rezdy 有、manifest_products 没有（再去掉订单里出现过的）→ manifest_products → All Products / Manifests 按组 / 报表按 Category；第一张单进来只更新 product_name。
+    - 跟 preview 不同：搜索「300ms 发请求」→「取一次本地筛」（d0 审查）；test / draft「照列」→「不列」+ 说明（Annie「名字带test的那些就不需要拉过来了」）。
+    - PASS 之后：worktree 里 fetch + 合最新 origin/main；重跑 tsc / eslint / build（build 后 git checkout -- tsconfig.json）+ `cd checks/headless && MOCK_PORT=8919 APP_PORT=3319 CDP_PORT=9519 node run-all.js addprod products ptt nav`；全过再 fetch 确认 origin/main 没新提交，git push origin HEAD:main。
+    - Annie 线上看：Settings → Products → All Products 标题栏「+ Add product」→ 列表是 Rezdy 有、表里没有的（新的在前）→ 选 Group / Category 点 Add → 行变绿「Added ✓」、All Products 出现。
 - **Content Studio 换行 bug**（Annie 原话「content studio的edit窗口，编辑文字的时候没有办法主动转行」）：b7 复现三类（见当天记录），推荐 ③ Quick Replies 直接修；等 Annie 说是哪一类（①② 是规矩 / 后端事）。分支 task/content-studio-newline 已开、干净。
 - G412：等 Annie 请人在 Rezdy 后台核 7 场；删除线等截图。
 - Leon 卡（Bus Manifest 节名统一）：https://trello.com/c/4rjuWqYY ，工具加不了成员，已 @leonxu8；请 Annie 点 Members 加他。
