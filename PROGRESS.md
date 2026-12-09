@@ -6,6 +6,29 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-09 收工交接：前端主窗口 `前端主窗口-06`[c3b92f]（公司电脑；14:30 下班）
+
+### 一、今天上 main 的，等 Annie 线上验收
+| 件 | 前端 SHA | 后端 |
+|---|---|---|
+| G427 改班次默认时间、今天起排班跟着改 | f5f90107（b7） | bb5831f5 / 1b63a209 |
+| G429 公司假日 + 调休（只 Admin 组） | 7238160a（39） | ebdf4b4c / b4977f75 |
+| G422 公共邮箱 + G425 Phone AI message 卡 + Settings › Public Mailboxes | 87b9fdc9（9f） | a0abf60e（v196）/ 342d3535 |
+| G424 日期段导出提速 | 不改 | d7413476 |
+
+📌 Annie：G429 要在 HR › Schedule › Admin 组 › Rules 打开 Company holidays、选 Holidy、Save 才开（之前 Holiday 类别谁都用不了）。
+
+### 二、没做完 / 等着
+- **Add product**（Annie「Add product动手」「算，后端也动手」）：后端 8d5ca1d7 已上；前端 9f task/products-add-from-rezdy @ 224cde5b 起（worktree 9f 自开），已合 main 跑过 addprod 34 / products 301 / ptt 44 / nav 42，正在合最新 main（含 87b9fdc9）+ build，然后发核对包。**下一个主窗口**：收 9f 核对包 → 转后端主窗口（14:30 后是家里的）PASS → 推 main。
+- **Content Studio 换行 bug**（Annie 原话「content studio的edit窗口，编辑文字的时候没有办法主动转行」）：b7 复现三类（见当天记录），推荐 ③ Quick Replies 直接修；等 Annie 说是哪一类（①② 是规矩 / 后端事）。分支 task/content-studio-newline 已开、干净。
+- G412：等 Annie 请人在 Rezdy 后台核 7 场；删除线等截图。
+- Leon 卡（Bus Manifest 节名统一）：https://trello.com/c/4rjuWqYY ，工具加不了成员，已 @leonxu8；请 Annie 点 Members 加他。
+- Downloads 表 12-04 剩 2 题。
+
+### 三、窗口
+- 前端：b7 [9dca7d]（G427 完；换行 bug 待 Annie）、9f [42bd76]（Add product 收尾）、39 [a3554d]（G429 完）。后端主窗口-2d [9ae383]（已写交接 0ff192a3），24 / fb / d0 / 8a。
+- **Trello / 概览网页**：Trello 改 3 张卡名（G422、G425 → 前端 + 后端已上线；Add product → 前端在核对），新建 Leon 卡（进行中）。概览网页「今日完成」加 12/09 六张（20 → 26，跟 Trello 同步），12/08 整周改 / 清卡改成「前端 12/08 晚已上线」；Leon 卡没加进概览「进行中」（时间不够，下一个主窗口补）。
+
 ## 2026-12-09（周三）前端主窗口 `npe-ops-frontend-06`[c3b92f]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 0ce660d0（12-08 85 的清空整周上线记录），主目录干净，今天分支 task/progress-1209-06（main 在 worktree C:\Code\ops-74）。资源：空闲内存 43.8 / 61.8 GB，node 0、chrome 49。在线：后端主窗口 npe-confirmation-service-2d [9ae383]；前端只有本窗口。
 - 后端 origin/main 06f0907a（12-08 公司交接），昨晚家里没有新提交。
