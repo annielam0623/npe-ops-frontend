@@ -29,6 +29,16 @@ Annie（经 06）：「但是我在排班的时候为什么holiday是空的呢�
 - 若回包 `holidays: []` ⇒ 后端（section key 对不上 / 部署 / 当前组没设好），后端修。
 - 另确认 Annie 说的「排班」是哪一页（总览 / 周页面 / My schedule）；My schedule 按**她本人员工档案所在的组**取，若她的档案在 Reservation Team，就恒为 []（设计如此）。
 
+## fb 只读核（14:2x）+ 39 补查
+- 生产设置 sections = ["admin_office"]（admin_office = section id 2），新 PUT 路由存的 ⇒ 新代码已部署。
+  用生产设置本地跑 for_range 12-20..12-26 ⇒ Christmas 2026-12-25。单组 range?section=admin_office 按代码应回 12-25（未带登录调 HTTP）。
+- section=all 丢 holidays 不只 range：`_get_week_all`（routers/schedule.py:378-397）也只平铺 _FLAT_KEYS。后端修法（新任务，fb 交 2d 派）：all 时把各组 holidays 合到顶层、每条带 section。
+- 前端哪里会发 section=all / 别的组（39 查）：
+  - 只有 Dashboard 排班卡 `dashboardScheduleWeekAll`（lib/schedule-api.ts:416，weeks/{ws}?section=all）。G429 没做 Dashboard 卡的假日标记（不在 preview 范围）。
+  - 周页面 /schedule（schedule-view.tsx:209-212）**只显示本人所在组**（my_section；不是排班员工 ⇒ Reservation）。Annie 若在这页看、本人不在 Admin 组 ⇒ 恒无假日，属设计如此。
+  - HR 总览按顶上切换的组 key 读（overview-view.tsx:305 → :407），切到 Admin - Office staff 应有标记。
+- ⇒ 最可能：Annie 看的是 /schedule 周页面或 Dashboard 卡，不是总览。明天先问她看的是哪一页；是总览就 F12 看 range 回包。
+
 ## 另一个疑点（只报不改）
 Comp days 表 Annie / Leon 都是 Earned 7、Left 7：earned_items 把到 2027-11-26 的全年假日都算成 upcoming 预支。
 这是**后端算的**（`company_holidays.py` `ADVANCE_DAYS = 365`，注释：「预支（第 7 题 B）：往后多少天内的假日先算进额度（Max 的技术判断：一年 = 每个假日各一次）」），前端只显示 `earned`。
