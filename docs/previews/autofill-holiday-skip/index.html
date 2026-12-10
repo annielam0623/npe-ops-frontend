@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview · Auto-fill 跳过公司假日</title>
+<meta name="claude:search" content="A design preview for a staff scheduling tool: Auto-fill leaves company holidays empty, and the empty cell on a holiday shows the holiday name instead of Off. Mock-ups of the Auto-fill preview table, the week view and the light overview grid, plus notes on rules, comp days, data flow and backend. Dark frame with white cards, like an operations admin screen.">
+<style>
+/* VOICE: 内部工作样稿，平实、逐条写清，给 Annie 拍板用。
+   IDEA: 照 ops 排班页的样子画：深色弹窗 / 周视图 + 浅色总览，假日那一列一眼看出来。
+   PICTURE: Auto-fill 预览「现在 / 改后」两张表；周视图、总览各一张；假日格写假日名。
+   COLOUR and TYPE: 外框 #06101c；班卡照现有颜色；Off 淡黄；假日淡红底 + 玫瑰红字（同 G429 日期栏）。系统字体。
+   LAYOUT: 已定清单 → 样稿 → 现状（带文件行号）→ 数据流 → 需要后端 → 问题。 */
+:root{color-scheme:light;--frame:#06101c;--paper:#fff;--ink:#1a1a1a;--muted:#5b6472;--line:#e5e7eb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--frame);color:#e8edf5;font:15px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(24px,3.4vw,34px);line-height:1.15;margin:0 0 6px;color:#fff;text-wrap:balance}
+h2{font-size:20px;margin:34px 0 10px;color:#fff}
+.lead{color:#b8c3d3;max-width:780px;margin:0}
+.card{background:var(--paper);color:var(--ink);border-radius:12px;padding:16px 18px;margin:12px 0}
+.card h3{margin:0 0 8px;font-size:15px}
+.note{font-size:13px;color:#b8c3d3}
+.mock-note{font-size:12px;color:#8896aa;margin:6px 0 0}
+ol.decided{margin:0;padding-left:22px}ol.decided li{margin:6px 0}
+.tag{display:inline-block;font-size:11.5px;border-radius:5px;padding:0 6px;margin-left:4px;background:#eef2f7;color:#334}
+code{font:12px ui-monospace,monospace;background:#f1f4f8;border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+.dark code{background:#16263b;color:#cfe}
+.scroll{overflow-x:auto;padding-bottom:4px}
+/* 深色网格（Auto-fill 预览 / 周视图） */
+.dk{background:#0d1b2e;border-radius:12px;padding:14px;margin:10px 0}
+.dk h4{margin:0 0 8px;font-size:13.5px;color:#fff}
+.g{display:grid;grid-template-columns:96px repeat(7,104px);gap:2px;width:max-content}
+.hd{text-align:center;color:rgba(255,255,255,.9);padding-bottom:4px}
+.hd b{display:block;font-size:11px;letter-spacing:.06em}
+.hd span{display:block;font:10px ui-monospace,monospace;color:rgba(255,255,255,.8)}
+.hd.h{background:rgba(244,63,94,.12);border-radius:5px}
+.hd .hn{font:700 10.5px/1.2 inherit;color:#fda4af;margin-top:2px}
+.nm{display:flex;align-items:center;gap:6px;min-height:48px;background:#0b1727;border-radius:6px;padding:0 8px;font-weight:700;font-size:13.5px;color:#fff}
+.dot{width:9px;height:9px;border-radius:50%}
+.c{min-height:48px;display:flex}
+.sh{flex:1;border-radius:6px;border:1px solid;padding:4px 7px;font-size:11px;line-height:1.2;display:flex;flex-direction:column;justify-content:center;color:#fff}
+.sh b{font-size:12px}
+.sh span{font:600 10px ui-monospace,monospace}
+.op{background:rgba(59,130,246,.22);border-color:rgba(96,165,250,.55)}
+.md{background:rgba(16,185,129,.2);border-color:rgba(52,211,153,.5)}
+.cl{background:rgba(168,85,247,.22);border-color:rgba(192,132,252,.5)}
+.off{flex:1;border-radius:6px;border:1px solid rgba(250,204,21,.5);background:rgba(253,224,71,.14);color:#fde68a;font-weight:700;font-size:12px;display:flex;align-items:center;padding:0 8px}
+.hol{flex:1;border-radius:6px;border:1px solid rgba(251,113,133,.45);background:rgba(244,63,94,.14);color:#fda4af;font-weight:700;font-size:12px;display:flex;align-items:center;padding:0 8px}
+.bad{outline:2px solid #f87171;outline-offset:-1px;border-radius:6px}
+/* 浅色总览 */
+.lt{display:grid;grid-template-columns:90px repeat(7,92px);gap:0;width:max-content;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;font-size:11px;color:#1a1a1a}
+.lt>div{border-right:1px solid #eef0f3;border-bottom:1px solid #eef0f3;padding:4px 5px;min-height:34px}
+.lt .lh{background:#f8fafc;text-align:center;font-weight:700}
+.lt .lh small{display:block;font-weight:400;color:#6b7280}
+.lt .lh.h{background:#fff1f2}
+.lt .lh .hn{color:#be123c;font-weight:700;font-size:10.5px}
+.lt .col-h{background:#fff1f2}
+.lt .ln{font-weight:700}
+.chip{display:inline-block;border-radius:4px;padding:1px 4px;font-weight:700;font-size:10px}
+.c-op{background:#dbeafe;color:#1e40af}.c-md{background:#d1fae5;color:#065f46}.c-cl{background:#ede9fe;color:#5b21b6}
+.loff{color:#9ca3af;font-size:10.5px}
+.lhol{display:inline-block;border-radius:4px;background:#ffe4e6;color:#be123c;font-weight:700;font-size:10.5px;padding:1px 5px}
+.ok{border:1px solid rgba(52,211,153,.4);background:rgba(52,211,153,.1);color:#6ee7b7;border-radius:8px;padding:7px 10px;font-size:13px;margin:0 0 8px}
+.warn{border:1px solid rgba(250,204,21,.5);background:rgba(253,224,71,.14);color:#fde68a;border-radius:8px;padding:7px 10px;font-size:13px;margin:0 0 8px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+th{font-size:12px;color:var(--muted)}
+@media(max-width:600px){table{font-size:12.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--muted);font-size:11.5px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<h1>Auto-fill 跳过公司假日</h1>
+<p class="lead">Annie 12-10：「遇到假日就skip假日，staff那天休息。然后假日那格标清楚是什么假日就好了」。截图里 Admin 组 12/25 Christmas 照常给每个人排了班。G429 第 4 题 B：「Admin组不需要补空」。下面是样稿（人名、班都是模拟的）。你看过说「动手」再写。</p>
+
+<div class="card">
+<h3>已定清单（0 道题）</h3>
+<ol class="decided">
+<li><b>哪些组</b>：只有用公司假日的组（现在只有 Admin - Office staff；后端给的这一周 <code>holidays[]</code> 不空的组）。Reservation（<code>[]</code>）跟现在一模一样。<span class="tag">依据：G429「是对Admin，res team是把holiday算到PTO里」</span></li>
+<li><b>假日那天谁都不排</b>：照 Rules 排、照基础周排、每周三自动往下排（G398 auto-roll）三条路都跳过。挪过的日子按挪后那天算（例：7/4 周六 ⇒ Fri Jul 3 空着）。<b>固定班也让路</b>（例：某人 Mon–Fri 固定 Mid-2，12/25 那天不排）。<span class="tag">依据：Annie「遇到假日就skip假日」</span></li>
+<li><b>假日算这周的一天</b>：「Days per week exactly 5」的人，假日那周排 4 天 + 假日 = 5，不会多排一天把休息日吃掉，也不报「works 4 days, rule says exactly 5」。<span class="tag">依据：后端 G429 第 9 题 A 已经这样算（见 ③）</span></li>
+<li><b>假日那天不报空档 / Coverage</b>：预览里不出「Christmas: open has 0, needs 1」。<span class="tag">依据：G429 第 4 题 B「Admin组不需要补空」</span></li>
+<li><b>已经排在假日的班照留</b>：Add to them、按基础周排时这一周已有的班、手排的班，都不动、照常显示（假日上班算 1 天调休，G429）。只是 Auto-fill 不新排。选 Replace them 时照旧整周先删再排，假日那天就空了（同现在 Replace 的意思）。</li>
+<li><b>假日那一格写假日名，不写 Off</b>：这个人那天没班、也没请假 ⇒ 格子写「Christmas」（淡红底、玫瑰红字，同 G429 日期栏）。四处一起改：Auto-fill 预览、周视图（<code>week-grid.tsx</code>）、HR 总览（<code>week-block.tsx</code>）、My schedule（用的也是 <code>week-grid.tsx</code>）。<span class="tag">依据：Annie「假日那格标清楚是什么假日」；一处写 Off 一处写假日会让人以为没排好</span></li>
+<li><b>假日那天有请假记录</b>：照显示请假卡（真的有这条记录，不盖掉）。</li>
+<li><b>Auto-fill 的 Leave 那一步</b>：假日那几格直接写假日名、不能点（那天本来就不排，不用再标 Leave）。</li>
+<li><b>预览里假日格不加琥珀框</b>：按基础周排时，基础周那天有班、这周因为假日不抄，不算「因为规则改了」，整列已经标了假日。</li>
+<li><b>Today / Dashboard 上「今天谁上班」</b>：不改（那里没有假日数据，未核接口是否带 holidays；假日当天本来就没人排班）。</li>
+</ol>
+</div>
+
+<h2>① Auto-fill 预览：现在 / 改后（Admin，Dec 20 – Dec 26）</h2>
+<div class="cmp">
+<div class="dk"><h4>现在：12/25 照常排</h4><div class="scroll"><div class="g" id="g-now"></div></div><p class="mock-note">Christmas 那列人人有班。</p></div>
+<div class="dk"><h4>改后：12/25 空着，格子写 Christmas</h4>
+<p class="ok">All rules are met. Nothing is saved yet.</p>
+<p class="warn" style="font-size:12.5px">Company holidays are left empty: everyone in this group is off that day.</p>
+<div class="scroll"><div class="g" id="g-new"></div></div><p class="mock-note">Amy 固定 Mon–Fri Mid，周五 Christmas 不排；每人这周 4 天 + 假日。</p></div>
+</div>
+
+<h2>② 存好以后：周视图 / My schedule（深色）、HR 总览（浅色）</h2>
+<div class="dk"><h4>Staff schedule 周视图（My schedule 同一张表）</h4><div class="scroll"><div class="g" id="g-week"></div></div><p class="mock-note">Ben 是手排在 12/25 上班的：照常显示班卡（假日上班 = 1 天调休）。</p></div>
+<div class="card"><h3>Settings › HR › Schedule 总览（一周一块）</h3><div class="scroll"><div class="lt" id="g-ov"></div></div><p class="counter" style="font-size:12px;color:#5b6472;margin:6px 0 0">现在空格写灰字 Off（<code>week-block.tsx:478</code>），改成淡红小块写假日名。</p></div>
+
+<h2>③ 现在是什么样（查过代码）</h2>
+<div class="card"><table class="stack">
+<thead><tr><th>问题</th><th>现在</th><th>在哪看的</th></tr></thead>
+<tbody>
+<tr><td>Auto-fill 看不看假日</td><td>不看。只把休假当「那天不排」；假日日期弹窗读到了（dabe84e8 拿来画日期栏），但没交给排班引擎。</td><td>前端 <code>components/schedule/auto-fill-dialog.tsx</code> <code>runEngine</code> :363-427、<code>runBase</code> :433、<code>leaveFor</code> :235；<code>lib/schedule-engine.ts</code> <code>generateWeek</code> :684、<code>seedFromBase</code> :1219；自动往下排 <code>components/hr/schedule-overview/auto-roll.ts</code> <code>planRoll</code> :72</td></tr>
+<tr><td>要改的函数</td><td>引擎 <code>generateWeek</code> / <code>seedFromBase</code> 加一个「假日（星期几）」输入：那天所有人不排（固定班也跳过）、算这周的一天、那天不报 Coverage；三个调用处（<code>runEngine</code>、<code>runBase</code>、<code>planRoll</code>）把这一周的 <code>holidays[]</code> 传进去。现成的 Leave 做法（<code>generateWeek</code> :686-695、:738）就是这一套，照抄改成「全组」。</td><td>同上</td></tr>
+<tr><td>「Days per week exactly 5」假日那周只排 4 天会不会被拦（409）</td><td><b>不会</b>。后端只拦「超过」那一边；exactly 的「不够」本来就只显示不拦，而且 G429 第 9 题 A 已经把「假日那天没上班」当一天数，所以 4 天 + 假日 = 5，连提醒都没有。</td><td>后端 <code>app/services/schedule_rule_check.py</code> :1-12（拦哪些）、:86-88 和 :180-189（credit_days）；<code>app/services/schedule.py</code> :1641-1663 <code>_holiday_credit</code>；测试 <code>tests/test_holiday_comp.py</code> :78、:231</td></tr>
+<tr><td>前端预览会不会报 exactly 不够</td><td>现在会（引擎不知道假日，只能排 5 天）。改后假日按 Leave 那样从目标天数里扣（<code>targetDays</code> :498-511），不报。</td><td><code>lib/schedule-engine.ts</code> :498-511、:604-613</td></tr>
+<tr><td>跳过以后会不会多给一天调休</td><td><b>不会多给</b>。后端算调休：假日那天上了班 ⇒ 1 天；没上班、而那天<b>本来是他休息的星期几</b> ⇒ 1 天；没上班、那天本来上班 ⇒ 不给（提前预支的那天扣回）。「本来上班的星期几」= 他那组 Rules 里开着的 fixed_shift 的 days；没有固定班 ⇒ 假日<b>之前</b> 28 天里上过班的星期几（看 slots，不看 Settings 的工作日）。跳过只是让假日那天没班，不改前 28 天，所以平时周五上班的人 12/25 不给调休（带薪假日），平时周五休息的人照给 1 天——这就是 G429 定的规则。</td><td>后端 <code>app/services/company_holidays.py</code> <code>_working_weekdays</code> :334-352、<code>balance</code> :355-410</td></tr>
+<tr><td>后端会不会因为假日没人拦存</td><td>不会：假日那天不查空档（G429 第 4 题 B 已做）。</td><td>f8 转述；本次没再逐行核（未核）</td></tr>
+<tr><td>假日的格子现在怎么显示</td><td>日期栏有红色假日名（G429 + dabe84e8）；人的空格照写 Off。</td><td><code>week-grid.tsx</code> :369、:399、:820-842；<code>week-block.tsx</code> :478、:540、:564；<code>auto-fill-dialog.tsx</code> <code>PlanRow</code></td></tr>
+</tbody></table></div>
+
+<h2>④ 英文文字</h2>
+<div class="card">
+<ul style="margin:0;padding-left:20px">
+<li>Auto-fill 预览（只在这几周有假日时出，黄框下面一行）：<i>“Company holidays are left empty: everyone in this group is off that day.”</i></li>
+<li>Auto-fill Leave 那一步（同上条件）：<i>“Company holidays are shown in red. Nobody is scheduled on them, so there is no need to mark leave.”</i></li>
+<li>How to use（总览，用公司假日的组，接在现有 Company holidays 几句后面）：<i>“Auto-fill leaves company holidays empty: staff are off that day, and the holiday counts as one of their days that week. A shift you add on a holiday by hand stays, and earns a comp day.”</i></li>
+<li>假日格子：只写假日名（挪过的写「Independence Day (Jul 4)」，同日期栏）。</li>
+</ul>
+</div>
+
+<h2>⑤ 数据从哪来、到哪去</h2>
+<div class="card"><table class="stack">
+<thead><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr></thead>
+<tbody>
+<tr><td>假日日期 + 名字</td><td>Settings › Rules › Company holidays（Super Admin 存的规则）→ 后端按组、按周算成 <code>GET /api/schedule/weeks/{w}?section=</code> 顶层 <code>holidays[]</code>（总览走 range 接口同一份）</td><td>Auto-fill 弹窗 / 每周三自动往下排：交给排班引擎（那天不排、算一天、不报空档）；四处网格：日期栏 + 空格写假日名</td></tr>
+<tr><td>排出来的班</td><td>Auto-fill（前端引擎）</td><td>页面草稿 → Save → <code>/api/schedule/range/changes</code>（照旧）；假日那天没有新班</td></tr>
+<tr><td>调休天数</td><td>后端 <code>company_holidays.balance</code>：看假日那天有没有班 + 平时上班的星期几</td><td>请假框的余额一行、Comp days 表（照旧，不改）</td></tr>
+</tbody></table></div>
+
+<h2>⑥ 需要后端</h2>
+<div class="card"><p style="margin:0"><b>没有。</b>假日已经由 <code>holidays[]</code> 带下来；「exactly」不够那边已经把假日当一天（第 9 题 A）；不查假日空档已做；调休规则不变。全是前端改。</p></div>
+
+<h2>⑦ 要问 Annie 的</h2>
+<div class="card"><p style="margin:0"><b>0 题。</b></p></div>
+</div>
+
+<script>
+{
+const DAYS=[["SUN","12/20"],["MON","12/21"],["TUE","12/22"],["WED","12/23"],["THU","12/24"],["FRI","12/25"],["SAT","12/26"]];
+const HOL=5,HN="Christmas";
+const T={O:["Open","8:00 AM – 4:30 PM","op"],M:["Mid","10:00 AM – 6:30 PM","md"],C:["Close","1:00 PM – 9:30 PM","cl"]};
+const P=[["Amy","#60a5fa"],["Ben","#34d399"],["Cindy","#f472b6"],["Dana","#fbbf24"]];
+const NOW=[["","M","M","M","M","M",""],["O","O","","","O","O","O"],["C","","C","C","C","C",""],["","C","O","O","","O","C"]];
+const NEW=[["","M","M","M","M","H",""],["O","O","","O","O","H",""],["C","","C","C","C","H",""],["","C","O","","O","H","C"]];
+const WEEK=[["","M","M","M","M","H",""],["O","O","","O","","O",""],["C","","C","C","C","H",""],["","C","O","","O","H","C"]];
+function head(markHol){return '<div class="hd" style="text-align:left;padding-left:20px"><b>STAFF</b></div>'+DAYS.map((d,i)=>`<div class="hd${markHol&&i===HOL?' h':''}"><b>${d[0]}</b><span>${d[1]}</span>${markHol&&i===HOL?`<div class="hn">${HN}</div>`:''}</div>`).join('')}
+function cell(k,bad){if(k==="H")return `<div class="c"><div class="hol">${HN}</div></div>`;if(!k)return '<div class="c"><div class="off">Off</div></div>';const t=T[k];return `<div class="c${bad?' bad':''}"><div class="sh ${t[2]}"><b>${t[0]}</b><span>${t[1]}</span></div></div>`}
+function grid(id,rows,markHol,badHol){document.getElementById(id).innerHTML=head(markHol)+rows.map((r,i)=>`<div class="nm"><span class="dot" style="background:${P[i][1]}"></span>${P[i][0]}</div>`+r.map((k,d)=>cell(k,badHol&&d===HOL&&k)).join('')).join('')}
+grid('g-now',NOW,true,true);grid('g-new',NEW,true,false);grid('g-week',WEEK,true,false);
+const LC={O:["Open","c-op"],M:["Mid","c-md"],C:["Close","c-cl"]};
+let ov='<div class="lh">Staff</div>'+DAYS.map((d,i)=>`<div class="lh${i===HOL?' h':''}">${d[0]}<small>${d[1]}</small>${i===HOL?`<div class="hn">${HN}</div>`:''}</div>`).join('');
+WEEK.forEach((r,i)=>{ov+=`<div class="ln">${P[i][0]}</div>`+r.map((k,d)=>`<div class="${d===HOL?'col-h':''}">${k==="H"?`<span class="lhol">${HN}</span>`:k?`<span class="chip ${LC[k][1]}">${LC[k][0]}</span>`:'<span class="loff">Off</span>'}</div>`).join('')});
+document.getElementById('g-ov').innerHTML=ov;
+}
+</script>
+</body>
+</html>
