@@ -21,6 +21,7 @@
 - 新窗口 **npe-ops-frontend-19** [29ab7d] ⇒ 派 W1 群发短信 / 邮件分开（全背景：Annie 原话、草稿 5ec0b32f、b9 契约 1–6 + 查重按渠道、全部入口一起改、先 preview 看过没意见就写；worktree 自开）。W2 G430 等第二个窗口 + 后端接口。
 - 新窗口 **npe-ops-frontend-c8** [df0369] ⇒ 派 W2 G430 Special days preview（只出样稿；依据后端待办 G430 原话 + v3 要点、草稿 origin/task/g430-special-days:docs/interfaces/special-days-draft-2026-12-09.md、日期多选 / 范围已定；第 4 节定稿到了再转）。
 - 📌 **群发分开写 preview**（19）https://claude.ai/artifact/M97pQokQ5m3Ckt7Eti3FBN （分支 task/broadcast-split-preview-19 @ 15efdb64，不合 main）：0 题。已定 11 条（模板两格、旧模板复制、签名两份 / Main manifest 照旧不加、按 Channel 出格、**SMS 超长不再自动改 Email only ⇒ 红字 + Send 灰，员工自己缩短或选 Email only**〔跟 1c 草稿不同〕、空格红字同 400 原句、邮件空行分段、查重按渠道「Already got: SMS + Email」/「Already got: SMS · Email still goes out」格式不变、Log 弹框两份分开 + CSV 加 Email message 列、Test send 前端不改、全部入口一起改）。最终「需要后端」已发 d1 转 b9（待 b9 确认 SMS 空 400 原句、send_anyway 重发勾的全部渠道）。已给 Annie，看过没意见 19 就写（task/broadcast-split）。
+  - b9 确认：SMS 勾了正文空 ⇒ 400「Write the SMS text first.」；send_anyway 重发该单勾的全部渠道（照旧查 preview_at）；其余 6 条照做。后端开工确认还在等 Annie。
 
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
 - **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
