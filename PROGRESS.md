@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-09 晚（家里）前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（AnniesPC；只分工和汇报，不写代码）
+- 开工：pull 到 origin/main d82498f2（06 收工交接）；主目录原有 59（12-08 晚）没提交的 PROGRESS 记录，已补进下面「2026-12-08 晚（家里）」一节。资源：空闲内存 16.2 / 31.7 GB，node 1、chrome 20。在线：npe-confirmation-service-a6 [8dfbaa]（家里后端，刚开）；前端只有本窗口。后端 origin/main（本机未 fetch）0ff192a3（2d 公司交接）。
+- 远端分支：task/products-add-from-rezdy @ a5de3702（9f，等后端审核对包）；task/g429-holiday-markers-fix @ f49de9a5（39 交接）；task/content-studio-newline 没推（b7 公司电脑本地，干净）。
+- 7 天清单（12-03 至 12-09，Annie 提过、没做完）已列给 Annie：① Add product 前端推 main（已动手，等后端审）② G429 排班看不到假日标记（bug，等只读核回包）③ Content Studio 换行（等 Annie 说是哪一类）④ G430 Special days（后端 8a 4 题未答）⑤ G412（等 Rezdy 后台核 + 截图）⑥ Leon 卡加成员 ⑦ Downloads 表 12-04 剩 2 题；线上待验收 G427 / G429 / G422+G425 / G424 / G423。
+
 ## 2026-12-09 收工交接：前端主窗口 `前端主窗口-06`[c3b92f]（公司电脑；14:30 下班）
 
 ### 一、今天上 main 的，等 Annie 线上验收
@@ -83,6 +88,17 @@
 - Annie 问 Main manifest South Rim：CHDZPVX7N（One-way Shuttle LV→South Rim (Bright Angel)(Gray Line)，另一个 Rezdy 产品）落在 BUS TOUR。06 查：By order time 新单在前（config.ts:632-674），NEW 置顶只对没发的（config.ts:605）；落 BUS TOUR 是因为该产品在 Bus Manifest setup 没分节；同节要 Section 名一字不差（manifest-setup-panel.tsx:1786-1789）。Annie 给它填了 Internal name、又单独成了一节 ⇒ 要两个去程填同一 Section 名、Type Shuttle outbound。回程是否并：Annie（原话）「A」⇒ 去程一节、回程一节保留。纯设置，不改代码，Annie 自己改。 ⇒ Annie（原话）「把我刚才做的产品名统一的那项工作assign给leon吧，开个卡」⇒ Trello「进行中」建卡 https://trello.com/c/4rjuWqYY （各组同一条线的不同 Rezdy 产品填同一 Section 名、去 / 回程分开、补 Internal name；South Rim 表照 Annie 定的）。Trello 工具不能加成员，已在卡上留言 @leonxu8 通知，卡标题写「负责：Leon」。
 - Add product 前端（9f）推分支 task/products-add-from-rezdy @ 224cde5b：取一次本地筛、test / draft 那句（面板 + How to use）、Add 后行原地 Added ✓ 不消失（照 preview，06 同意）。tsc / eslint 0 / build 过、无 CR；addprod 34（新）、products 301、ptt 44、nav 42。等 G422 先上，再等 d0 SHA → 合 main 重跑 → 核对包。
 - Bug（Annie 原话）「content studio的edit窗口，编辑文字的时候没有办法主动转行」⇒ 06 粗查 components/content-studio/ 没有拦 Enter 的 onKeyDown（只有 shuttle-routes-panel.tsx:297 单行名字框），多半是该多行的地方用了 <input> 或外层吃掉 Enter（未核）。派 b7（G427 推完接，task/content-studio-newline）：逐个 Edit 窗口复现、该多行的改 textarea、存回保留换行。已问 Annie 是哪张卡。 ⇒ b7 复现（headless 真 Enter，7 模块逐框）：① Email 正文类 + Guest Page「Edit text」小窗 Enter 能换行；但 Guest Page 换行在客人页不显示（后端 guest.py 塞进 <span>，未核 CSS）⇒ 改要后端 + Annie 同意。② 所有短信框 Enter 故意压成空格（studio-cards.tsx:316-321、:1098-1100「短信不能换行，旧页面同样」；后端 sms.py:55 GSM 表含 \n）⇒ 规矩变更要 Annie 定，改就全系统短信一起改。③ Driver & Guide › Quick Replies 的 Edit 行内框 + New reply 框是 <form> 里单行 <input>（quick-replies-panel.tsx:745-764、:551），Enter = 直接 Save ⇒ 最像 bug，b7 推荐改 textarea + 列表 pre-line（后端 driver_messages.py 允许 \n，≤80 字；司机页显示未核）。单行该保持：名字 / 码 / 网址。已问 Annie 是哪一类。
+
+## 2026-12-08 晚（家里）前端主窗口 `npe-ops-frontend-59`[c4f12b]（AnniesPC；只分工和汇报，不写代码）
+> 这一节 12-08 晚写在家里主目录、没提交；12-09 晚 2f 开工时从 stash 原样补进来。
+- 开工：origin/main 5b7d1be1，主目录干净。资源：空闲内存 6.1 / 31.7 GB，node 1、chrome 70（紧，最多同时 1–2 个工作窗口）。在线：后端主窗口 claude-18 [95451b]（家里）。后端 origin/main 06f0907a。
+- 7 天清单（12-02 至 12-08）已列给 Annie，也已发后端 claude-18：① 已发布周整周清空 / Delete this week's schedule / Auto-fill（等动手）② 改班次时间影响哪些周（等 4 题）③ 日期段导出线上实导秒数 ④ G422 Multi Orders 公共邮箱（等确认方案）⑤ G412 ⑥ G395（后端核）。
+- ✅ Annie（原话）「1 动手」⇒ 整周清空 + Delete this week's schedule + 已发布周 Auto-fill 今晚必做完。照 preview v4 https://claude.ai/artifact/5gUjRSFZq8S765uHY4PYqX ；后端 9a41d099（POST /api/schedule/weeks/{ws}/slots/bulk?section=）。要 1 个新前端工作窗口：worktree 从 main 拉 task/schedule-clear-week，检查过直接推。
+- 后端 claude-18：班次改时间 a/b/c Annie 12-08 已在后端 d2 窗口答（a 全改；b 只改今天起、过去不动；c 不直接通知，走 Publish again），只剩 d（超 weekly_hours 整批拒 / 放行）。不要再问 a/b/c。
+- 后端 claude-18：G395 后端 12-08 13:51 只读查 g395_backfill 0 行（没写），跟 Annie 核；核实前前后端都别推 main。59 来源：本文件 12-08 48 记录「① G395 Annie 已写完，d8 只读核对结果」（后端 ee 转），不是 Annie 对前端说的原话。 ⇒ 新窗口 **npe-ops-frontend-85** [124a55] ⇒ 派整周清空（worktree 例 D:\ops-wt-85-clear-week，task/schedule-clear-week，全背景已发）。另开了 **npe-ops-frontend-b2** [cc5740]，暂无活，待命。
+- 后端 18：Annie 今晚定后端做 G395 真写、G422 公共邮箱、班次改时间排班跟着改（后端 main 在 G395 核完前冻结，两件先在 worktree）。前端：班次改时间 preview ⇒ 派 b2（a/b/c 已答写成已定，只出 d 题；接口待后端契约）；G422 preview 等后端方案 + 契约再派。 ⇒ 18：d 也不问，已跟 Annie 说按推荐「超 weekly_hours 不挡、只提醒」，她不同意会说；59 核后端 schedule_rule_check.py:8-11 weekly_hours_alert 本来就只提醒（早先「整批拒」是错的），会拦的是 min_rest 等（409 rule_violation，schedule.py:102-105），已转 b2，preview 0 题。契约由后端 C 窗口发、G422 由 B 窗口发。
+- 85 误在主目录跑 npm ci（重装 node_modules，git 文件没动）；主目录装完前别在主目录跑检查。
+- ⇒ 18 更正：冻结只管后端 main（G395 写入在后端进程，后端重部署才打断），前端 ops 推 main 照常；G395 以 13:51 的 0 行为准，18 跟 Annie 确认。
 
 ## 2026-12-08 收工交接：前端主窗口 `前端主窗口-48`[8a0d28]（公司电脑；Annie 12:55「收工，回家继续」）
 
