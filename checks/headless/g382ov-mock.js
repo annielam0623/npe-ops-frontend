@@ -1036,6 +1036,10 @@ http
         version: state.weeks[w].version,
         copied_from: state.weeks[w].copied_from ?? null,
         published_with_gaps: false,
+        // G429：get_week 顶层 holidays（按本组；用假日的组才有日子，别的组 []；ctl.hol 没设 = 老后端，不带）。
+        ...((H, sec) =>
+          !H ? {} : { holidays: sec !== "reservation_team" && (H.doc.sections || []).includes(sec) ? (H.days || []).filter((d) => weekOf(d.date) === w) : [] })(
+          ctl.hol, url.searchParams.get("section") || "reservation_team"),
         // B 组：ctl.unsent = true / false ⇒ 带 has_unsent_changes（「Nothing has changed since the last publish」那句）。
         ...(ctl.unsent === undefined ? {} : { has_unsent_changes: ctl.unsent }),
         // B 组 54：ctl.pending[w] = pending_changes（Send to confirm 那张单）。

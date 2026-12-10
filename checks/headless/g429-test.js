@@ -475,6 +475,73 @@ async function run() {
     check("手机 390：Rules 里 Company holidays 说明收进「i」、整页不左右晃", ok && m.hidden === true && m.w <= m.iw + 1, JSON.stringify({ ok, m }));
     await cdp("Emulation.clearDeviceMetricsOverride");
   });
+
+  // 12-10 Annie「staff schedule里还是看不到holidy的显示」「我正在排班，现在是preview」：Auto-fill 弹窗的 Leave 表和预览周表也要标假日
+  // （G429 只标了周视图 / 总览 / My schedule）。数据 = 弹窗自己读的 GET weeks/{w} 顶层 holidays。
+  /** 打开 Auto-fill，走到 Leave 表（stage = "leave"）或预览（"preview"），返回弹窗选择器。 */
+  const AF = "[...document.querySelectorAll('.fixed.inset-0')].find((d) => /Auto-fill|Preview/.test(d.textContent))";
+  const openAutoFill = async (stage) => {
+    await evaluate("document.querySelector('[data-ov-autofill]').click(); return 1;");
+    await waitFor(`${AF} && [...${AF}.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Preview')`, 15000);
+    await evaluate(`[...${AF}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Preview').click(); return 1;`);
+    if (!(await waitFor(`${AF}?.querySelector('[data-autofill-leave-grid]')`, 20000))) throw new Error("Leave step did not show");
+    if (stage === "leave") return;
+    for (let i = 0; i < 4; i++) {
+      if (await waitFor(`${AF}?.querySelector('[data-autofill-week]')`, 1500)) return;
+      await evaluate(`const bs = [...${AF}.querySelectorAll('button')].filter((b) => !b.disabled); (bs.find((b) => /^Continue/.test(b.textContent.trim())) || bs.find((b) => b.textContent.trim() === 'Preview'))?.click(); return 1;`);
+      await waitFor(`${AF}?.querySelector('[data-autofill-week], [data-autofill-existing]')`, 20000);
+    }
+    if (!(await waitFor(`${AF}?.querySelector('[data-autofill-week]')`, 5000))) throw new Error("preview did not show");
+  };
+  const closeAutoFill = async () => {
+    await evaluate(`[...(${AF}?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === 'Cancel' || b.textContent.trim() === 'Back')?.click(); return 1;`);
+    await sleep(300);
+    await evaluate(`[...(${AF}?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === 'Cancel' || b.textContent.trim() === 'Close' || b.getAttribute('aria-label') === 'Close')?.click(); return 1;`);
+    await waitFor(`!(${AF})`, 5000);
+  };
+  const markOf = (scope, date) =>
+    `const el = ${scope}?.querySelector('[data-autofill-holiday="${date}"]'); const r = document.createElement('div'); r.className = 'text-rose-300 bg-rose-500/[.12]'; document.body.append(r); const ref = getComputedStyle(r); const want = { c: ref.color, bg: ref.backgroundColor }; r.remove(); return el ? { t: el.textContent, c: getComputedStyle(el).color === want.c, bg: getComputedStyle(el.parentElement).backgroundColor === want.bg, want } : null;`;
+
+  await maybe("Auto-fill（Admin）：Leave 表 Thu 11/26、Fri 11/27 日期下玫瑰红假日名 + 淡红底（同周视图）", async () => {
+    await ctl({ hol: holCtl(["admin_office"]) });
+    if (!(await openOverview(ADMIN))) throw new Error("overview did not open");
+    await openAutoFill("leave");
+    const grid = `${AF}.querySelector('[data-autofill-leave-grid]')`;
+    const a = await evaluate(markOf(grid, "2026-11-26"));
+    const b = await evaluate(markOf(grid, "2026-11-27"));
+    const n = await evaluate(`return ${grid}.querySelectorAll('[data-autofill-holiday]').length;`);
+    check("Auto-fill（Admin）：Leave 表 Thu 11/26、Fri 11/27 日期下玫瑰红假日名 + 淡红底（同周视图）",
+      a?.t === "Thanksgiving Day" && b?.t === "Family Day" && a.c && a.bg && b.c && b.bg && n === 2,
+      JSON.stringify({ a, b, n }));
+  });
+
+  await maybe("Auto-fill（Admin）：预览周表 Nov 22 – Nov 28 的 11/26、11/27 列有假日名 + 淡红底，别的列没有", async () => {
+    await openAutoFill("preview").catch(async (e) => {
+      // 上一项停在 Leave 表：直接往下点。
+      if (!(await evaluate(`return !!${AF}`))) throw e;
+    });
+    for (let i = 0; i < 4 && !(await evaluate(`return !!${AF}?.querySelector('[data-autofill-week]');`)); i++) {
+      await evaluate(`const bs = [...${AF}.querySelectorAll('button')].filter((b) => !b.disabled); (bs.find((b) => /^Continue/.test(b.textContent.trim())) || bs.find((b) => b.textContent.trim() === 'Preview'))?.click(); return 1;`);
+      await waitFor(`${AF}?.querySelector('[data-autofill-week], [data-autofill-existing]')`, 20000);
+    }
+    const wk = `${AF}?.querySelector('[data-autofill-week="2026-11-22"]')`;
+    const a = await evaluate(markOf(wk, "2026-11-26"));
+    const b = await evaluate(markOf(wk, "2026-11-27"));
+    const all = await evaluate(`return [...${AF}.querySelectorAll('[data-autofill-week] [data-autofill-holiday]')].map((e) => e.dataset.autofillHoliday);`);
+    check("Auto-fill（Admin）：预览周表 Nov 22 – Nov 28 的 11/26、11/27 列有假日名 + 淡红底，别的列没有",
+      a?.t === "Thanksgiving Day" && b?.t === "Family Day" && a.c && a.bg && b.c && b.bg && all.length === 2,
+      JSON.stringify({ a, b, all }));
+    await closeAutoFill();
+  });
+
+  await maybe("Auto-fill（Reservation Team，holidays []）：Leave 表和预览都没有假日标记", async () => {
+    if (!(await openOverview(RES))) throw new Error("overview did not open");
+    await openAutoFill("preview");
+    const n = await evaluate(`return ${AF}.querySelectorAll('[data-autofill-holiday]').length;`);
+    const weeks = await evaluate(`return ${AF}.querySelectorAll('[data-autofill-week]').length;`);
+    check("Auto-fill（Reservation Team，holidays []）：Leave 表和预览都没有假日标记", n === 0 && weeks > 0, JSON.stringify({ n, weeks }));
+    await closeAutoFill();
+  });
   await ctl({ reset: true, hol: null });
 }
 

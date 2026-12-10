@@ -7,6 +7,11 @@ import {
   DARK_SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/buttons";
 import { describeError } from "@/lib/api-errors";
+import {
+  holidayByDate,
+  type HolidayDay,
+  holidayLabel,
+} from "@/lib/holiday-comp-api";
 import { laToday, shiftYmd, weekStartYmd } from "@/lib/la-date";
 import { fetchScheduleWeek } from "@/lib/schedule-api";
 import { ApiError } from "@/types";
@@ -211,6 +216,10 @@ export function AutoFillDialog({
   const [baseStart, setBaseStart] = useState(() => shiftYmd(thisWeek, 7));
   const [baseCount, setBaseCount] = useState(4);
   const [step, setStep] = useState<Step>({ kind: "setup" });
+  /** 要排的几周里的公司假日（get_week 顶层 holidays，按本组；同 week-grid 的日期栏标法，G429 漏了这个弹窗）。 */
+  const [holidayOf, setHolidayOf] = useState<Map<string, HolidayDay>>(
+    () => new Map(),
+  );
   const active = employees.filter((e) => e.is_active);
   /**
    * 置顶 117（Annie「让我选择autofill的时候可以先跳出一个窗口，点击哪些天是已经申请的Leave」）：这次新点的 Leave，
@@ -304,8 +313,10 @@ export function AutoFillDialog({
         history.push(planOf(w, active));
       }
       const weeks: WeekInfo[] = [];
+      const hol: HolidayDay[] = [];
       for (const ws of targets) {
         const w = await readWeek(ws);
+        hol.push(...(w.holidays ?? []));
         weeks.push({
           weekStart: ws,
           published: skipsPublished(w),
@@ -315,6 +326,7 @@ export function AutoFillDialog({
           timeOff: w.time_off ?? [],
         });
       }
+      setHolidayOf(holidayByDate(hol));
       // 置顶 117：先出 Leave 那一步（已存的休假先列出来、点日期标新的 Leave），再排。
       const base =
         fill === "base"
@@ -858,6 +870,7 @@ export function AutoFillDialog({
           <LeaveStep
             weeks={step.weeks}
             employees={active}
+            holidayOf={holidayOf}
             newLeave={newLeave}
             onToggle={(id, date) =>
               setNewLeave((cur) => {
@@ -929,6 +942,7 @@ export function AutoFillDialog({
           <PreviewBody
             step={step}
             employees={active}
+            holidayOf={holidayOf}
             settings={settings}
             hoursRules={rules}
             baseWeek={fill === "base" ? baseWeek : null}
@@ -975,8 +989,10 @@ export function AutoFillDialog({
         history.push(planOf(w, active));
       }
       const weeks: WeekInfo[] = [];
+      const hol: HolidayDay[] = [];
       for (const ws of targets) {
         const w = await readWeek(ws);
+        hol.push(...(w.holidays ?? []));
         weeks.push({
           weekStart: ws,
           published: skipsPublished(w),
@@ -986,6 +1002,7 @@ export function AutoFillDialog({
           timeOff: w.time_off ?? [],
         });
       }
+      setHolidayOf(holidayByDate(hol));
       if (fill === "base") {
         const base = planOf(await readWeek(baseWeek), active);
         runBase(weeks, history, base, from.seed + 1);
@@ -1111,6 +1128,7 @@ function Footer({ children }: { children: React.ReactNode }) {
 function PreviewBody({
   step,
   employees,
+  holidayOf,
   settings,
   hoursRules,
   baseWeek,
@@ -1120,6 +1138,7 @@ function PreviewBody({
 }: {
   step: Extract<Step, { kind: "preview" }>;
   employees: ScheduleEmployee[];
+  holidayOf: Map<string, HolidayDay>;
   settings: ScheduleSettings;
   /** 看「每周超几小时提醒」用的规则（置顶 110 题 3 / 4）。 */
   hoursRules: Rule[];
@@ -1220,6 +1239,7 @@ function PreviewBody({
             <PlanTable
               plan={p.plan}
               employees={employees}
+              holidayOf={holidayOf}
               label={label}
               changed={p.changed}
               leaveCells={p.leaveCells}
@@ -1267,12 +1287,14 @@ function PreviewBody({
 function PlanTable({
   plan,
   employees,
+  holidayOf,
   label,
   changed,
   leaveCells,
 }: {
   plan: WeekPlan;
   employees: ScheduleEmployee[];
+  holidayOf: Map<string, HolidayDay>;
   label: (key: string) => string;
   /** 按基础周排：跟基础周不一样的格子（`<员工 id>|<星期几>` → 原因），琥珀框。 */
   changed?: Record<string, string>;
@@ -1287,13 +1309,20 @@ function PlanTable({
           Staff
         </div>
         {dates.map((d, i) => (
-          <div key={d} className="pb-1 text-center text-white/90">
+          <div
+            key={d}
+            className={cn(
+              "pb-1 text-center text-white/90",
+              holidayOf.has(d) && "rounded-[5px] bg-rose-500/[.12]",
+            )}
+          >
             <div className="text-[11px] font-bold tracking-[.06em] uppercase">
               {DAY_LABELS[i]}
             </div>
             <div className="font-mono text-[10px] text-white/80">
               {d.slice(5).replace("-", "/")}
             </div>
+            <HolidayName date={d} holidayOf={holidayOf} />
           </div>
         ))}
         {employees.map((e) => (
@@ -1371,6 +1400,25 @@ function PlanRow({
   );
 }
 
+/** 日期栏下的假日名（同 week-grid.tsx 的红字）。 */
+function HolidayName({
+  date,
+  holidayOf,
+}: {
+  date: string;
+  holidayOf: Map<string, HolidayDay>;
+}) {
+  const h = holidayOf.get(date);
+  return h ? (
+    <div
+      data-autofill-holiday={date}
+      className="mt-0.5 text-[10.5px] leading-tight font-bold text-rose-300"
+    >
+      {holidayLabel(h)}
+    </div>
+  ) : null;
+}
+
 /** 置顶 117：Leave 那一格，同排班页休假卡的黄色（跟灰色的每周 Off 分开）。 */
 function LeaveCard({ label }: { label: string }) {
   return (
@@ -1390,6 +1438,7 @@ function LeaveCard({ label }: { label: string }) {
 function LeaveStep({
   weeks,
   employees,
+  holidayOf,
   newLeave,
   onToggle,
   onBack,
@@ -1397,6 +1446,7 @@ function LeaveStep({
 }: {
   weeks: WeekInfo[];
   employees: ScheduleEmployee[];
+  holidayOf: Map<string, HolidayDay>;
   newLeave: Record<number, string[]>;
   onToggle: (employeeId: number, date: string) => void;
   onBack: () => void;
@@ -1435,13 +1485,20 @@ function LeaveStep({
               Staff
             </div>
             {dates.map((d, i) => (
-              <div key={d} className="pb-1 text-center text-white/90">
+              <div
+                key={d}
+                className={cn(
+                  "pb-1 text-center text-white/90",
+                  holidayOf.has(d) && "rounded-[5px] bg-rose-500/[.12]",
+                )}
+              >
                 <div className="text-[10.5px] font-bold tracking-[.05em] uppercase">
                   {DAY_LABELS[i % 7]}
                 </div>
                 <div className="font-mono text-[10px] text-white/80">
                   {d.slice(5).replace("-", "/")}
                 </div>
+                <HolidayName date={d} holidayOf={holidayOf} />
               </div>
             ))}
             {employees.map((e) => (
