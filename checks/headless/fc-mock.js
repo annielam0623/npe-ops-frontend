@@ -434,6 +434,9 @@ function payload() {
 // ── Antelope 剩余座位快照（后端 canyon-availability-sync bbff78d）。默认不开（ctl.canyon 为空 ⇒ 404，页面照旧）。──
 // canyon: "live" = 有快照；"never" = 表是空的（never_synced）。refreshed = 点过 Refresh 以后第 6 天变成已拉过。
 const canyonState = { refreshed: false };
+function at(p, manifestId, section) {
+  return { ...p, forecast_row: { ...p.forecast_row, manifest_id: manifestId, section } };
+}
 function canyonPayload() {
   const never = ctl.canyon === "never";
   const mk = (code, name, rowLabel, sold, seats, plan) => ({
@@ -465,6 +468,16 @@ function canyonPayload() {
       mk("PV1RDJ", "Lower Antelope Canyon & Horseshoe Bend Tour", "Lower", 14, 14, (i) =>
         i === 1 ? [4, 14] : i === 2 ? [10, 20] : [20, 14]),
       mk("PAVGWX", "Antelope Canyon X & Horseshoe Bend Tour", "X", 0, 30, (i) => (i === 1 ? [7, 0] : [24, 0])),
+      // ctl.allSeats（Sold / Avail 全部产品 preview）：别的团也有座位数；Private / shuttle 不给（显示「—」）。
+      ...(ctl.allSeats
+        ? [
+            at(mk("ZZWRBT", "West Rim Bus Tour", "West Rim Bus Tour", 0, 56, (i) =>
+              i === 2 ? [3, 20] : i === 3 ? [0, 20] : i > 31 ? "unsynced" : [36, 20]), 3, ""),
+            at(mk("ZZHOOV", "Hoover Dam Tour", "Hoover Dam", 0, 24, (i) => (i > 31 ? "unsynced" : [9, 15])), 4, ""),
+            at(mk("ZZGCW", "Grand Canyon West", "Grand Canyon West", 0, 56, (i) => (i === 4 ? "nodata" : i > 31 ? "unsynced" : [30, 0])), 7, ""),
+            at(mk("ZZGCWS", "Grand Canyon West Sunset", "Grand Canyon West · Sunset", 0, 24, (i) => (i > 31 ? "unsynced" : [12, 0])), 7, "Sunset"),
+          ]
+        : []),
     ],
   };
 }

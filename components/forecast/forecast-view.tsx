@@ -636,7 +636,7 @@ export function ForecastView() {
                       data-canyon-updated
                       className="text-[#cbd5e1] max-sm:hidden"
                     >
-                      Antelope seats:{" "}
+                      Seats:{" "}
                       {canyon.never_synced || !canyon.as_of
                         ? "not synced yet"
                         : `updated ${formatCanyonTime(canyon.as_of)}`}{" "}

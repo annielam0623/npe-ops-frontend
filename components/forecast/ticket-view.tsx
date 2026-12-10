@@ -242,7 +242,7 @@ export function TicketView({
                   className="sticky top-0 left-0 z-30 border-b border-white/10 px-2 py-2 text-left text-[11px] font-normal text-white"
                   style={{ backgroundColor: HEADER_BG }}
                 >
-                  Sold / <b className="font-semibold text-[#7dd3fc]">Left</b>
+                  Sold / <b className="font-semibold text-[#7dd3fc]">Avail</b>
                 </th>
                 {data.days.map((day) => {
                   const isToday = day === data.today;
