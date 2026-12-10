@@ -8,10 +8,16 @@
 
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
 - **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
-- **等 Annie**：Content Studio 换行选哪类（推荐 ③ Quick Replies）；G429 假日标记——后端回包有 12-25，前端链路没看出断点，请她看 Admin 组 Dec 20–26；G432 文字「Not enough seats … N guests」A「seats needed」（推荐）/ B 不改。
+- **Annie 已动手、明天公司接着做**：① Quick Replies 换行 + ② G432 文字 A「seats needed」（1c，状态见下一行）；③ **群发短信 / 邮件分开写**（Annie「要不还是sms跟email分开吧」「动手」）：明天公司开 1 个前端窗口先出 preview（派工要点见下面 2f 记录「群发」那几条），她看过没意见就写；后端那一半（模板两份正文、发送接口两份、邮件换行转 <br>、测试发送页 / Log / 旧 confirm 群发页）**明早交后端主窗口**。
+- 1c 收尾状态：①② 在 **task/qr-newline-seat-text @ f650f761**（基于 f79bee65）：tsc 0、eslint 0 error、qr 66/66（新 3 条换行）过；cs、da（7 条 seats needed）23:5x 还在跑，1c 跑完全过就 build 推 main、有失败不推。**明天公司主窗口先看 origin/main 有没有这个提交**；没有就开窗口接：合最新 main → build（build 后 git checkout -- tsconfig.json）→ headless qr cs da（da 要 SUITE_TIMEOUT_S=1500，约 18 分钟）→ 全过推 main。
+- **需要后端**（明早交后端主窗口）：司机页 Quick Reply 键 driver_home.html:529 `<button>{{ t.body }}</button>` 换行显示成空格 ⇒ 给 [data-reply] 加 white-space: pre-line。
+- 群发 preview 草稿：1c 写在家里本机，已叫它推到分支 task/broadcast-split-preview（不合 main）；明天公司窗口从那里接着改、发布成 artifact 给 Annie。
+- **等 Annie**：G429 假日标记——后端回包有 12-25，前端链路没看出断点，请她看 Admin 组 Dec 20–26；G432 文字「Not enough seats … N guests」A「seats needed」（推荐）/ B 不改。
 - **G430 Special days**：后端 a8 明天做完发接口；前端照「选日期同意推荐」（多选几天或起止范围，每天一条、同批共用）派窗口出 preview，Annie 同意再写。
+- ✅ Annie（原话）「③动手，文字选A动手」⇒ 派 1c：① Quick Replies 两框改 textarea、存回保留换行、列表 pre-line（task/content-studio-newline）；② G432 文字 A「20 seats needed」（seat-short.ts）。小改动、Annie 已动手，检查过直接推。
+- Annie 新报（原话）「不能换行有一个问题，好像在boardcasting里默认的就是sms的输入方法，没有转行」⇒ 2f 查：Content Studio › Broadcasting 模板正文框把 Enter 压成空格（studio-cards.tsx:1099-1100，同短信规矩）；但 Tour / Tickets Tracking 的 Broadcast 弹框正文是普通 textarea、能打换行（components/ui/broadcast-dialog.tsx:755-766），两处不一致。后端发出：短信 sms_message 原样带 \n（broadcast_send.py:61-67）；邮件 email_html 直接塞 <p>{msg}</p>、不转 <br>（broadcast_send.py:77-81）⇒ 换行在邮件里显示不出来、连成一段。已问 Annie：A 群发允许换行（前端模板框放开 + 后端邮件把换行转成 <br>，短信照带换行；全部群发入口一起改，含旧 confirm 群发页）推荐；B 维持现状不换行。 ⇒ Annie 补（原话）「但是其实大部分时候，我们的内容都会超出sms的字数限制而转成了email」（弹框超字数自动改 Email only，broadcast-dialog.tsx:340-343）⇒ 换行主要是给邮件用，A 更合适；等她说动手。 ⇒ Annie（原话）「要不还是sms跟email分开吧」⇒ A / B 作废，改成群发短信、邮件分开写（新功能 + 版式变 ⇒ 先 preview）。已派 1c 排在两件小活后出 preview（Content Studio 模板两格、弹框按 Channel 出格、SMS 超字数不再自动改 Email only、邮件换行分段需后端、全部群发入口清单、数据流 + 需要后端）。等 preview → Annie 同意 + 动手。 ⇒ ✅ Annie（原话）「动手」⇒ 群发短信 / 邮件分开已动手；照 10-14 规矩先给她看 preview，她看过没意见就写，不再等第二次动手。**需要后端（明早交后端主窗口）**：Broadcasting 模板存短信 / 邮件两份正文；发送接口收两份；email_html 换行转 <br>（broadcast_send.py:77-81，顺带转义）；测试发送页、Broadcasting Log、旧 confirm 群发页一起改。具体形状等 1c preview 的「需要后端」一节。
 - **窗口**：前端 1c [9da410] 待命（worktree D:\ops-wt-1c-addprod、D:\ops-wt-1c-g432 可清）。后端主窗口 a6 [8dfbaa] 已交接。
-- **Trello / 概览网页**：Trello Add product 卡去掉「前端在核对」（G432、G430 卡后端已建）；概览网页 Add product 卡同步改。
+- **Trello / 概览网页**：Trello Add product 卡去掉「前端在核对」（G432、G430 卡后端已建）；新建「群发短信、邮件分开写」卡（进行中）；概览网页 Add product 卡同步改、进行中加群发卡（41 → 42）。
 
 ## 2026-12-09 晚（家里）前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（AnniesPC；只分工和汇报，不写代码）
 - 开工：pull 到 origin/main d82498f2（06 收工交接）；主目录原有 59（12-08 晚）没提交的 PROGRESS 记录，已补进下面「2026-12-08 晚（家里）」一节。资源：空闲内存 16.2 / 31.7 GB，node 1、chrome 20。在线：npe-confirmation-service-a6 [8dfbaa]（家里后端，刚开）；前端只有本窗口。后端 origin/main（本机未 fetch）0ff192a3（2d 公司交接）。
