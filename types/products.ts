@@ -124,6 +124,28 @@ export interface MissingProduct {
   last_date: string;
 }
 
+/**
+ * Products 页「+ Add product」（Annie 2026-12-09「Add product动手」，后端 d0）：
+ * GET /api/settings/products/rezdy-catalog?q= 的一行——Rezdy 上有、manifest_products 里还没有的产品，Rezdy 新建的在前。
+ * product_type（DAYTOUR / ACTIVITY …）只是参考，不是我们的 Category。
+ */
+export interface RezdyCatalogProduct {
+  product_code: string;
+  /** Rezdy 上的名字（建档时就是 product_name）。 */
+  name: string;
+  product_type: string;
+  internal_code: string;
+  /** ISO 时刻；Rezdy 没给时为空。 */
+  date_created: string | null;
+  date_updated: string | null;
+}
+
+export interface RezdyCatalog {
+  products: RezdyCatalogProduct[];
+  total: number;
+  fetched_at: string;
+}
+
 export interface ProductLogEntry {
   id: number;
   entity_id: string;

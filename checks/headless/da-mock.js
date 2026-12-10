@@ -181,6 +181,21 @@ const pillOrders = [
 ].map(([order_number, name, pax, hotel, bus], i) => ({ order_number, name, pax, guest_ids: Array.from({ length: pax }, (_, k) => 100 + i * 10 + k), pickup_time: "6:30 AM", pickup_location: hotel || null, auto: bus, bus_label: bus, staff: false, tour_types: [], tour_type: null }));
 function seating(date) {
   // ⑦ Not enough seats（Annie 2026-11-27 QS1 A）：SEAT_DAY 的座位表。A 17 位（2077 = 14 座）、B 21 位（2088 = 40 座）、C 30 位（768 没填座位数）；Hoover 一台 12 位（2099 = 10 座）。
+  // G432（Annie 2026-12-09）：ctl.g432 = "fit" / "short" ⇒ 后端新字段（座位 = 团的人 + max(去程, 回程)）。
+  // Bus A（2077 改成 19 座）同 12-10 South Rim：团 15 + 去程 2 + 2 + 回程 1 ⇒ pax 20、座位 19；Hoover 一台（single）pax 12、
+  // 座位 10（fit）/ 11（short），single 下 buses[0].pax / seats_used 都是 0（后端口径），只能看 tour 级 seats_used。
+  if (date === SEAT_DAY && ctl.g432) {
+    const o = (n, label, pax, kind) => ({ order_number: `SS${n}`, name: `ZZ Test Seat ${n}`, pax, guest_ids: [9000 + n], pickup_time: "6:30 AM", pickup_location: "TI", bus_label: label, staff: false, tour_types: [], tour_type: null,
+      seat_tour: kind === "tour" ? pax : 0, seat_inbound: kind === "in" ? pax : 0, seat_outbound: kind === "out" ? pax : 0 });
+    const orders = [o(1, "A", 15, "tour"), o(4, "A", 2, "out"), o(5, "A", 2, "out"), o(6, "A", 1, "in"), o(2, "B", 21, "tour"), o(3, "C", 30, "tour")];
+    const seatsOn = (l) => { const m = orders.filter((x) => x.bus_label === l); const t = (k) => m.reduce((n, x) => n + x[k], 0); return t("seat_tour") + Math.max(t("seat_inbound"), t("seat_outbound")); };
+    const bus = (label, van, seats) => ({ label, van, seats, capacity: seats ?? 54, pax: orders.filter((x) => x.bus_label === label).reduce((n, x) => n + x.pax, 0), seats_used: seatsOn(label) });
+    const hoover = ctl.g432 === "short" ? 11 : 10;
+    return { run_date: date, tours: [
+      { manifest_id: 3, title: "West Rim Bus Tour", name: "West Rim", uploaded: true, mode: "lettered", guests_per_bus: 54, pax: 71, seats_used: 70, buses: [bus("A", "2077", 19), bus("B", "2088", 40), bus("C", "768", null)], orders },
+      { manifest_id: 4, title: "Hoover Dam", name: "Hoover Dam", uploaded: true, mode: "single", guests_per_bus: 54, pax: 12, seats_used: hoover, buses: [{ label: null, van: "2099", seats: 10, capacity: 10, pax: 0, seats_used: 0 }], orders: [] },
+    ] };
+  }
   if (date === SEAT_DAY) {
     const o = (n, label, pax) => ({ order_number: `SS${n}`, name: `ZZ Test Seat ${n}`, pax, guest_ids: [9000 + n], pickup_time: "6:30 AM", pickup_location: "TI", bus_label: label, staff: false, tour_types: [], tour_type: null });
     const orders = [o(1, "A", 17), o(2, "B", 21), o(3, "C", 30)];
@@ -273,7 +288,7 @@ function day(date) {
     orphans: [], drivers,
     // seats：Settings → Vehicles 填的座位数（2026-10-16 紧急加的字段），没填是 null。1960（id 13）填了 59，专给开车窗那组检查用。
     vehicles: [{ id: 10, van_no: "768", has_tracking: true, seats: null }, { id: 11, van_no: "2056", has_tracking: false, seats: null }, { id: 12, van_no: "1328", has_tracking: true, seats: null }, { id: 13, van_no: "1960", has_tracking: true, seats: 59 },
-      ...(date === SEAT_DAY ? [{ id: 17, van_no: "2077", has_tracking: true, seats: 14 }, { id: 18, van_no: "2088", has_tracking: true, seats: 40 }, { id: 19, van_no: "2099", has_tracking: true, seats: 10 }, { id: 20, van_no: "2010", has_tracking: true, seats: 5 }] : []),
+      ...(date === SEAT_DAY ? [{ id: 17, van_no: "2077", has_tracking: true, seats: ctl.g432 ? 19 : 14 }, { id: 18, van_no: "2088", has_tracking: true, seats: 40 }, { id: 19, van_no: "2099", has_tracking: true, seats: 10 }, { id: 20, van_no: "2010", has_tracking: true, seats: 5 }] : []),
       ...(date === PRIVATE_DAY ? [{ id: 14, van_no: "612", has_tracking: true, seats: 14 }, { id: 15, van_no: "22", has_tracking: true, seats: 24 }, { id: 16, van_no: "41", has_tracking: true, seats: 56 }] : [])],
     // ctl.hotelGroups：后端 21 给每个点带 is_tour_bus / is_shuttle（Add hotel 分 Las Vegas / Shuttle pick up 两组）；默认不带 = 后端还没上。
     locations: ctl.hotelGroups ? [
@@ -954,8 +969,11 @@ http.createServer(async (req, res) => {
       { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 70, guests: 30, buses: 0, mode: "none", not_on_bus: 70, buses_needed: 2, guests_per_bus: 54, bus_pax: {} },
     ] });
     // 2026-10-16 紧急：59 人，Bus A 已经选了 1960（59 座，见 vehicles）⇒ 一台够坐，不该冒出 Bus B（旧算法 ceil(59/54)=2 会冒出）。
+    // G432：ctl.g432Need ⇒ 60 人头、59 座（有一位回程 shuttle 跟去程不同时占座），卡片 seats_used 59 ⇒ 1960（59 座）仍一台够（按人头 60 会冒出 Bus B）。
     if (q.date === "2026-10-17") return sendM({ run_date: q.date, cards: [
-      { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 59, guests: 20, buses: 1, mode: "lettered", not_on_bus: 0, buses_needed: 2, guests_per_bus: 54, bus_pax: { A: 59 } },
+      ctl.g432Need
+        ? { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 60, guests: 21, buses: 1, mode: "lettered", not_on_bus: 0, buses_needed: 1, guests_per_bus: 54, bus_pax: { A: 60 }, seats_used: 59, bus_seats_used: { A: 59 }, not_on_bus_seats: 0 }
+        : { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 59, guests: 20, buses: 1, mode: "lettered", not_on_bus: 0, buses_needed: 2, guests_per_bus: 54, bus_pax: { A: 59 } },
       // Schedule check：当天没客人的团（Hoover Dam，没排车）沉到浮窗最下面一块。
       { ...card(4, "Hoover Dam"), uploaded: true, pax: 0, guests: 0, buses: 0, mode: "none", not_on_bus: 0, buses_needed: 0, guests_per_bus: 50, bus_pax: {} },
     ] });

@@ -64,6 +64,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | qr | /settings/quick-replies（G98 司机快捷回复：增 / 改 / 开关 / ↑↓ 排序 / 页内确认删除 / 前端先挡 / 400 原话 / 403 / Action Log） |
 | qs | /settings/quick-stats（G373 Quick Stats：空 / 查询中 / 有结果 / 超 5,000 行 / 被拒 / 出错 / 400 / 404 / 503、存卡片、卡片 Run / 改名 / 删前确认、History 所有人带 By、Excel 地址和文件名、admin / staff 403 无入口、401、手机） |
 | ptt | /settings/products 的 Tour type 列（单个 / 批量 / Action Log） |
+| addprod | /settings/products 的「+ Add product」面板（Rezdy 产品提前建档；rezdy-catalog 接口在 products-mock 里） |
 | sales | /sales-report |
 | sheet、sheetcmp | /dispatch/work-sheet、/dispatch/guide-sheet（sheetcmp 对比旧页面版式） |
 | tb | /task-board |

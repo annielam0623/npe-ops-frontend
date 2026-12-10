@@ -17,11 +17,18 @@ export interface ManifestCard {
   pax?: number;
   guests?: number;
   not_on_bus?: number;
-  /** 按人数要开几台车（ceil(pax / 每车几位)，服务端算）；没传名单时 null。 */
+  /** 要开几台车（G432 起按 seats_used 算，服务端算）；没传名单时 null。 */
   buses_needed?: number | null;
   guests_per_bus?: number;
   /** 每台车（字母）现在坐了几位。 */
   bus_pax?: Record<string, number>;
+  /**
+   * G432：座位口径（团的人 + max(去程 shuttle, 回程 shuttle)，同 Bus manifest BUS SEATS USED）。上面 pax 类字段仍是人头。
+   * seats_used = 我们车上一共占几座；bus_seats_used = 每台车（字母）占几座；not_on_bus_seats = 没上车的要几座。旧后端没有。
+   */
+  seats_used?: number;
+  bus_seats_used?: Record<string, number>;
+  not_on_bus_seats?: number;
   lunch?: { turkey: number; veggie: number; beef: number };
   file_name?: string;
   uploaded_at?: string | null;

@@ -9,7 +9,7 @@ const ticketLabels = {
   ],
 };
 let nextTicketId = 10;
-const ctl = { fail401: false, staff: false, failMissing: false, slowNextProductPut: 0, slowNextGroupPut: 0, noRelay: false, relayFail: false, failSection: 0, categories: false, forecastSettings: false, forecastFail: "", g198: false, cfmSections: ["UPPER"], g199: false };
+const ctl = { fail401: false, staff: false, failMissing: false, slowNextProductPut: 0, slowNextGroupPut: 0, noRelay: false, relayFail: false, failSection: 0, categories: false, forecastSettings: false, forecastFail: "", g198: false, cfmSections: ["UPPER"], g199: false, rezdySlow: 0, rezdy503: false, rezdyEmpty: false };
 let busOrder = [];
 // task/relay-print：Short name（团 + 节）。
 let shortNames = { group: "Antelope", sections: { LOWER: "Lower", "Canyon X": "" } };
@@ -61,6 +61,14 @@ const missing = [
   // Products 页顶部提醒区（attention-banner.tsx）③ 类专用：别的测试都不碰这一条，past-only（不影响
   // "N products on upcoming orders" 那条断言），专门留给认领成功的 Leave as is 测试用。
   { product_code: "ZZTEST99", product_name: "ZZ Test Orphan Claim", upcoming_rows: 0, total_rows: 1, first_date: "2026-01-10", last_date: "2026-01-10" },
+];
+// + Add product（后端 d0 rezdy-catalog）：Rezdy 上的全部产品；接口自己去掉已在 Products 表里的码。
+// 真后端不回名字含 test / draft 的产品（d0 12-09）；这里的 ZZ Test 名字只为照测试规矩，前端不按名字筛。
+// 25 个 ZZ Test 产品 + NEW01（也在 missing 里，页面要把它去掉）+ RZFAIL（POST 回 400）。
+const rezdyCatalog = [
+  ...Array.from({ length: 25 }, (_, i) => ({ product_code: "RZ" + String(i + 1).padStart(2, "0"), name: "ZZ Test Rezdy Tour " + (i + 1), product_type: i % 3 ? "DAYTOUR" : "TRANSFER", internal_code: "", date_created: "2026-0" + ((i % 9) + 1) + "-15T10:00:00Z", date_updated: null })),
+  { product_code: "NEW01", name: "ZZ Test New Tour", product_type: "DAYTOUR", internal_code: "", date_created: "2026-09-01T10:00:00Z", date_updated: null },
+  { product_code: "RZFAIL", name: "ZZ Test Will Fail", product_type: "DAYTOUR", internal_code: "", date_created: null, date_updated: null },
 ];
 const setup = {
   groups: [{ id: 1, display_name: "Upper Antelope", is_active: true, manifest_color: "#8db76f", manifest_lunch_note: null,
@@ -192,6 +200,14 @@ http.createServer(async (req, res) => {
     const active = (ctl.categories ? categories : categories.slice(0, 4)).filter((c) => c.is_active).map((c) => c.code).sort();
     return send(res, 200, ctl.categories ? { groups, booking_types: active, categories } : { groups, booking_types: active });
   }
+  if (p === `${B}/rezdy-catalog` && req.method === "GET") {
+    if (ctl.rezdySlow) await new Promise((r) => setTimeout(r, ctl.rezdySlow));
+    if (ctl.rezdy503) return send(res, 503, { detail: "Rezdy is not reachable right now. Try again in a minute." });
+    const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+    const have = new Set(products.map((x) => x.product_code));
+    const list = ctl.rezdyEmpty ? [] : rezdyCatalog.filter((x) => !have.has(x.product_code) && (!q || x.product_code.toLowerCase().includes(q) || x.name.toLowerCase().includes(q)));
+    return send(res, 200, { products: list, total: list.length, fetched_at: "2026-12-09T18:00:00Z" });
+  }
   if (p === `${B}/missing`) return ctl.failMissing ? send(res, 500, { detail: "boom" }) : send(res, 200, { missing });
   // G203 共用读接口（后端 3686fea）：组 id、分类后端已换成名字，空值 ""。
   if (p === `${B}/action-log`) return send(res, 200, { next_cursor: null, entries: [
@@ -202,6 +218,7 @@ http.createServer(async (req, res) => {
   if (p === B && req.method === "POST") {
     const body = await readBody(req);
     entry.body = body;
+    if (body.product_code === "RZFAIL") return send(res, 400, { detail: `"RZFAIL" is already in the list.` });
     if (body.product_code === "NEW02") return send(res, 400, { detail: `"NEW02" is already in the list.` });
     // attention_dismissed（顶部提醒区「Leave as is」认领孤儿代码时带的）：真实后端会一起存，这里照做，
     // 不然认领完立刻又被判定成「没分组没分类」重新出现在提醒区里。

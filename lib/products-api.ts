@@ -12,6 +12,7 @@ import type {
   ProductGroup,
   ProductGroups,
   ProductUpdateInput,
+  RezdyCatalog,
 } from "@/types";
 
 /**
@@ -68,6 +69,19 @@ export function updateProductGroup(
   return apiFetch<ProductGroup>(`${API}/groups/${id}`, {
     method: "PATCH",
     body: patch,
+  });
+}
+
+/**
+ * 「+ Add product」：Rezdy 上有、表里还没有的产品（后端 d0 rezdy-catalog，缓存 5 分钟，第一次可能几秒）。
+ * 面板打开时只取一次（不带 q），搜索在页面上筛（d0 审查 12-09：每次请求可能要调 Rezdy 约 7 秒）。出错 503 + 一句英文 detail。
+ */
+export function fetchRezdyCatalog(
+  signal?: AbortSignal,
+): Promise<RezdyCatalog> {
+  return apiFetch<RezdyCatalog>(`${API}/rezdy-catalog`, {
+    cache: "no-store",
+    signal,
   });
 }
 

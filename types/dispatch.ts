@@ -324,6 +324,11 @@ export interface SeatingBus {
   /** 座位数，没有就按这个团每车几位。Farm out 车不限座，后端给 null（G40）。 */
   capacity: number | null;
   pax: number;
+  /**
+   * G432：这台车占几座（团的人 + max(去程 shuttle, 回程 shuttle)，同 Bus manifest BUS SEATS USED）。
+   * 只有 lettered 才有值；single / none 是 0（拿 tour 级 seats_used）。旧后端没有 ⇒ 退回 pax。
+   */
+  seats_used?: number;
   /** G388：这台车的司机名（staff 认车靠司机）；没排司机 = ""，旧后端没有这个键。 */
   driver?: string;
   /** Farm out 车（G40）；后端没带时页面按已保存排车的 farm_out 补上。 */
@@ -371,6 +376,10 @@ export interface SeatingOrder {
   tour_type?: string | null;
   /** 这单所有产品的类型键（排序）；没有 = []，只在 All 里出现。 */
   tour_types?: string[];
+  /** G432：这张单在这台车上三类各几人（座位 = Σseat_tour + max(Σseat_inbound, Σseat_outbound)）。旧后端没有 ⇒ 按 pax 算 tour。 */
+  seat_tour?: number;
+  seat_inbound?: number;
+  seat_outbound?: number;
 }
 
 export interface SeatingTour {
@@ -386,6 +395,8 @@ export interface SeatingTour {
   /** 人数拆开统计（G40，Annie 2026-10-16 晚）：我们车上的 + Farm out 的；pax 仍是总人数。后端没上线时没有。 */
   pax_ours?: number;
   pax_farm_out?: number;
+  /** G432：我们车上一共占几座（一台车 / 没车 = 整团算一次；Farm out 不算）。旧后端没有 ⇒ 退回 pax。 */
+  seats_used?: number;
   buses: SeatingBus[];
   orders: SeatingOrder[];
 }

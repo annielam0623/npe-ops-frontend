@@ -7,11 +7,14 @@ import { META, secOf, type Lookup, type RailIssue } from "./config";
  * guests than seats gets an amber line on the card + an amber Schedule check item. Warn only, sending is not blocked.
  * - Seats: the vehicle picked on the page now (Vehicles seat count) + this day's seat adjustment, min 1
  *   (same as bus-windows.ts assignedCapacities / backend tour_manifest.py:2177). No seat count = no line.
- * - Guests: the saved seating (GET /api/dispatch/seating, bus `pax`), matched by the saved row's Bus letter.
+ * - Guests: the saved seating (GET /api/dispatch/seating), matched by the saved row's Bus letter. G432 (Annie 2026-12-09):
+ *   seats used, not head count — tour guests + max(outbound shuttle, inbound shuttle), same as Bus manifest BUS SEATS USED.
+ *   Lettered: the bus `seats_used`; single bus: the tour `seats_used` (the bus one is 0 there). Old backend ⇒ `pax`.
  * - Bus cars only (no Morning Relay), not Farm out cars (no seat limit).
  */
 export interface SeatShort {
   seats: number;
+  /** Seats the guests take (G432 seat count, see above). */
   guests: number;
   short: number;
   /** Another Bus of the same tour with room for all of them (the one with most free seats); null = none. */
@@ -53,7 +56,11 @@ export function seatShortByIdx(
     const v = L.vehicle(r.vehicle_id)?.seats;
     if (v == null) return null;
     const seats = Math.max(1, v + (r.seat_adjustment ?? 0));
-    return { sec: secOf(r), label: bus.label, seats, guests: bus.pax };
+    const used =
+      t.mode === "single"
+        ? (t.seats_used ?? t.pax_ours ?? t.pax)
+        : (bus.seats_used ?? bus.pax);
+    return { sec: secOf(r), label: bus.label, seats, guests: used };
   });
   info.forEach((a, i) => {
     if (!a || a.guests <= a.seats) return;
