@@ -1356,8 +1356,9 @@ export function ManifestsView() {
               </div>
             ) : null}
 
-            {/* G430：当天的 Special days 黄框（按标签分：Bus 出 tour 类、Tickets 出 ticket 类）。 */}
-            {!seeingHidden && shown ? (
+            {/* G430：当天的 Special days 黄框（按标签分：Bus 出 tour 类、Tickets 出 ticket 类）。
+                partner 整条不出（f8 12-10：Title 是员工看的字，合作方看不到内部内容）。 */}
+            {!seeingHidden && shown && !noFeatures ? (
               <SpecialDaysAlert
                 items={data?.special_days}
                 tab={tab}

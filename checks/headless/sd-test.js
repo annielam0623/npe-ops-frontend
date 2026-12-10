@@ -314,6 +314,7 @@ async function run() {
   await h();
   await sleep(500);
   check("partner：行上没有冲突标记、没有红字", await evaluate("return $$('tbody tr[data-row]').length > 0 && !$('tr[data-special-day-conflict]') && !$('[data-special-day-why]');"));
+  check("partner：整条 Special day 黄框不出（后端照样给 special_days，前端按 partner 藏）", await evaluate("return !$('[data-special-days-alert]') && !$('[data-special-day]');"));
   await ctl({ partner: false, man: { partner: false } });
   // 手机
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
