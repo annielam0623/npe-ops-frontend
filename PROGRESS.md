@@ -19,6 +19,7 @@
 - b9 同意 a / b / c：a 先转义，空行（\n\n，忽略两边空白）新 <p>、单 \n → <br>，first_name 也转义；b /check already_sent 每项加 channels:["sms","email"]（同正文已收过的渠道），sent_at / sent_by 取其中最新；发送默认跳过已收过的渠道，两个都跳 ⇒ 整单 skipped（同现在），只跳一个 ⇒ 另一个照发、跳的渠道记 skipped - already sent，skipped 项也带 channels；send_anyway 仍按单号（重发该单所有渠道，查 preview_at）；没勾的渠道不查；c 字数 / 坏字只查 message_body，email_body 只限 20000。最终「需要后端」经 d1 发 b9。⇒ 群发 preview 窗口照这个形状写「已收过」显示（按渠道）。
 - Annie 问 Team 权限 Staff Schedule 设 Read only 员工还能不能在 My schedule 编辑 ⇒ f8 查：能。Read only = schedule.view；确认自己的班 / 改天上 / 加班 / 换班申请（后端 schedule.py:1115、1157 Depends(_view)）、请假提交 / 撤回（leave_requests.py:35、72）都只要 schedule.view（permissions.py:224 注释同）。Read & edit 多 schedule.edit / publish（改别人的班、排班、发布、批改班申请、看草稿周）。批假按职位不按勾。
 - 新窗口 **npe-ops-frontend-19** [29ab7d] ⇒ 派 W1 群发短信 / 邮件分开（全背景：Annie 原话、草稿 5ec0b32f、b9 契约 1–6 + 查重按渠道、全部入口一起改、先 preview 看过没意见就写；worktree 自开）。W2 G430 等第二个窗口 + 后端接口。
+- 新窗口 **npe-ops-frontend-c8** [df0369] ⇒ 派 W2 G430 Special days preview（只出样稿；依据后端待办 G430 原话 + v3 要点、草稿 origin/task/g430-special-days:docs/interfaces/special-days-draft-2026-12-09.md、日期多选 / 范围已定；第 4 节定稿到了再转）。
 
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
 - **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
