@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from "react";
 
 import { describeError, isStatus } from "@/lib/api-errors";
 import { shiftYmd } from "@/lib/la-date";
+import { holidayByDate, type HolidayDay } from "@/lib/holiday-comp-api";
 import { fetchScheduleWeek } from "@/lib/schedule-api";
 import {
   type DayIndex,
@@ -12,6 +13,7 @@ import {
   type WeekPlan,
   coverageMinOn,
   findViolations,
+  holidayWeekdays,
   maxPeopleOn,
   overHours,
   roundHours,
@@ -35,7 +37,7 @@ import {
   shiftCardClass,
 } from "./config";
 import { type DescribeContext, describeRule, minDaysWho } from "./rules";
-import { OffCard } from "./week-grid";
+import { HolidayCard, OffCard } from "./week-grid";
 
 /**
  * 置顶 119（Annie「我需要在staff schedule那里把排班做成你preview的那个样子，一目了然，还可以分析」→「3个问题都同意A，动手」；
@@ -57,6 +59,9 @@ interface WeekCalc {
   prevPlan: WeekPlan | null;
   /** 员工 id → 这一周哪几天休假（0 = 周日）。 */
   leave: Record<number, DayIndex[]>;
+  /** 12-10：这一周的公司假日（星期几 + 日期 → 假日）：没班的人算一天、那天不查 Coverage、空格写假日名。 */
+  holidays: DayIndex[];
+  holidayOf: Map<string, HolidayDay>;
   status: string;
 }
 
@@ -202,6 +207,11 @@ export function OverviewView({
                 : null
               : planFromWeek(load.weeks[i - 1], employees),
           leave: leaveFromWeek(w),
+          holidays: holidayWeekdays(
+            w.week_start,
+            (w.holidays ?? []).map((h) => h.date),
+          ),
+          holidayOf: holidayByDate(w.holidays),
           status: w.status,
         }))
       : [];
@@ -250,6 +260,7 @@ export function OverviewView({
       c.prevPlan,
       engineEmps,
       c.leave,
+      c.holidays,
     );
     return { ok: v.length === 0, notes: v };
   }
@@ -559,7 +570,12 @@ function WeekBlock({
                   0,
                 ),
               );
-              const target = weeklyTargetDays(rules, e.id, new Set(leave).size);
+              const target = weeklyTargetDays(
+                rules,
+                e.id,
+                new Set(leave.filter((d) => !c.holidays.includes(d))).size,
+                c.holidays.filter((d) => !days[d]).length,
+              );
               const wrong = target != null && worked !== target;
               return (
                 <tr key={e.id} data-overview-person={e.id}>
@@ -598,6 +614,10 @@ function WeekBlock({
                             className="flex min-h-[44px] items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] px-2 text-[12.5px] font-bold text-[#fde68a]"
                           >
                             Leave
+                          </div>
+                        ) : c.holidayOf.get(d) ? (
+                          <div className="flex min-h-[44px]">
+                            <HolidayCard holiday={c.holidayOf.get(d)!} />
                           </div>
                         ) : (
                           <div className="flex min-h-[44px]">

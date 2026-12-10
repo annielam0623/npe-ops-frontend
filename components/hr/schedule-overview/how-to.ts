@@ -32,6 +32,8 @@ export const HOW_TO_USE_HOLIDAYS: readonly string[] = [
   "Comp days: everyone in this section gets 1 comp day for each holiday they work, or that falls on their day off. Upcoming holidays count right away; if someone then doesn't work a holiday that is one of their work days, that comp day is taken back. See who has how many in Rules › Company holidays.",
   "To use a comp day, request leave with the Holiday type. It is for whole days only, and it can't be more than the comp days left. The same limit applies when you add Holiday leave on the schedule yourself. Staff must request comp days at least 7 days ahead.",
   "In the Days per week rule, a holiday off and a comp day count as a day, so that week does not show \"not enough days\".",
+  // 12-10 Auto-fill 跳过公司假日（preview https://claude.ai/artifact/AUCKZVMdktVaMTDnqJy3qZ 第 ④ 节，Annie「假日跳过动手」）。
+  "Auto-fill leaves company holidays empty: staff are off that day, and the holiday counts as one of their days that week. A shift you add on a holiday by hand stays, and earns a comp day.",
 ];
 
 /** G398 四周滚动（preview v2 https://claude.ai/artifact/Hy6TuYcTL8WxEJxtr2sSzA 第 8 节，Annie 11-30「G398动手」）：能改排班的人看。 */
