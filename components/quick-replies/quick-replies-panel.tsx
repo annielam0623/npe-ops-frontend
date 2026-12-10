@@ -548,10 +548,12 @@ export function QuickRepliesPanel({
         }}
         className="mt-4 flex flex-wrap items-center gap-2.5"
       >
-        <input
+        {/* Annie 2026-12-09「编辑文字的时候没有办法主动转行」：多行框，Enter 换行（不再提交），存回保留换行；提交只按 Add reply。 */}
+        <textarea
           id="new-quick-reply"
           aria-label="New reply"
           value={draft}
+          rows={2}
           placeholder={`New reply, up to ${QUICK_REPLY_MAX} characters`}
           autoComplete="off"
           disabled={adding || view.kind !== "ready"}
@@ -559,7 +561,7 @@ export function QuickRepliesPanel({
             setDraft(e.target.value);
             setAddNote(null);
           }}
-          className={cn(FORM_INPUT_CLASS, "min-w-[200px] flex-1")}
+          className={cn(FORM_INPUT_CLASS, "min-w-[200px] flex-1 resize-y")}
         />
         <Counter text={draft} dark />
         <button
@@ -754,14 +756,19 @@ function ReplyRow({
             }}
             className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
           >
-            <input
+            {/* 多行框：Enter 换行，Save 照旧按键（Annie 2026-12-09，同上面 New reply）。 */}
+            <textarea
               id={`quick-reply-${r.id}`}
               aria-label="Reply text"
               value={editing.text}
+              rows={2}
               autoFocus
               disabled={saving}
               onChange={(e) => onEditText(e.target.value)}
-              className={cn(INLINE_INPUT_CLASS, "min-w-[180px] flex-1")}
+              className={cn(
+                INLINE_INPUT_CLASS,
+                "min-w-[180px] flex-1 resize-y",
+              )}
             />
             <Counter text={editing.text} />
             <button
@@ -785,7 +792,7 @@ function ReplyRow({
             <span
               className={cn(
                 // 手机上文字占满 ⠿ 后面的第一行，字数 / Bus map / 开关 / Edit / Delete 换到下一行（不然字被挤成一个字母一行）。
-                "min-w-0 flex-1 text-[13px] font-semibold [overflow-wrap:anywhere] max-sm:basis-[calc(100%-34px)]",
+                "min-w-0 flex-1 text-[13px] font-semibold [overflow-wrap:anywhere] whitespace-pre-line max-sm:basis-[calc(100%-34px)]",
                 r.active
                   ? "text-[#1a1a1a] night:text-white/90"
                   : "text-[#9a9a95] night:text-white/35",

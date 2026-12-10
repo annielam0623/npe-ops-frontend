@@ -211,7 +211,7 @@ async function run() {
   // ── 改字 ──
   await evaluate(`$btn('Edit', ${rowOf(2)}).click();`);
   await sleep(150);
-  const editBox = `${rowOf(2)}.querySelector('input[aria-label="Reply text"]')`;
+  const editBox = `${rowOf(2)}.querySelector('textarea[aria-label="Reply text"]')`;
   check("Edit：行里出输入框、Save / Cancel、计数", await evaluate(`return !!${editBox} && ${editBox}.value === 'Stay where you are' && !!$btn('Save', ${rowOf(2)}) && !!$btn('Cancel', ${rowOf(2)}) && ${rowOf(2)}.querySelector('[data-counter]').textContent.trim() === '18 / 80';`));
   before = (await mockLog()).length;
   await evaluate(`$setValue(${editBox}, '2 MINUTES AWAY');`);
@@ -225,6 +225,30 @@ async function run() {
   const patch = (await waitReq(before, (e) => e.method === "PATCH"))[0];
   await waitFor(`!${editBox}`);
   check("Save：PATCH 只带 body、行里换成新字", patch?.path === "/api/driver-quick-replies/2" && JSON.stringify(patch.body) === JSON.stringify({ body: "Please stay where you are" }) && (await evaluate(`return ${rowOf(2)}.textContent.includes('Please stay where you are');`)));
+  // ── 换行（Annie 2026-12-09「编辑文字的时候没有办法主动转行」）：多行框，真按 Enter 是换行、不提交；Save 存回带 \n，列表里分行显示 ──
+  await evaluate(`$btn('Edit', ${rowOf(2)}).click();`);
+  await sleep(150);
+  before = (await mockLog()).length;
+  await evaluate(`const t = ${editBox}; t.focus(); t.setSelectionRange(t.value.length, t.value.length);`);
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  await cdp("Input.insertText", { text: "Thank you" });
+  await sleep(250);
+  check("换行：Edit 是多行框，按 Enter 换行、不提交（没发请求，框还在）", (await evaluate(`return !!${editBox} && ${editBox}.value === 'Please stay where you are\\nThank you';`)) && (await since(before, isWrite)).length === 0, await evaluate(`return JSON.stringify(${editBox}?.value ?? null);`));
+  await evaluate(`$btn('Save', ${rowOf(2)}).click();`);
+  const patchNl = (await waitReq(before, (e) => e.method === "PATCH"))[0];
+  await waitFor(`!${editBox}`);
+  check("换行：Save PATCH 的 body 保留 \\n；列表里分两行显示（white-space: pre-line）", patchNl?.body?.body === "Please stay where you are\nThank you" && (await evaluate(`const sp = [...${rowOf(2)}.querySelectorAll('span')].find((e) => e.textContent.startsWith('Please stay')); return !!sp && getComputedStyle(sp).whiteSpace === 'pre-line' && sp.getClientRects().length >= 1 && sp.offsetHeight > 24;`)), JSON.stringify(patchNl?.body));
+  check("换行：New reply 也是多行框（textarea）", await evaluate(`return ${addBox}.tagName === 'TEXTAREA';`));
+  // 改回一行（后面 7d「What the driver sees」按原句比）
+  await evaluate(`$btn('Edit', ${rowOf(2)}).click();`);
+  await sleep(150);
+  before = (await mockLog()).length;
+  await evaluate(`$setValue(${editBox}, 'Please stay where you are');`);
+  await sleep(100);
+  await evaluate(`$btn('Save', ${rowOf(2)}).click();`);
+  await waitReq(before, (e) => e.method === "PATCH");
+  await waitFor(`!${editBox}`);
   await evaluate(`$btn('Edit', ${rowOf(2)}).click();`);
   await sleep(100);
   before = (await mockLog()).length;

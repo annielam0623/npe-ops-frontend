@@ -14,8 +14,8 @@ import { META, secOf, type Lookup, type RailIssue } from "./config";
  */
 export interface SeatShort {
   seats: number;
-  /** Seats the guests take (G432 seat count, see above). */
-  guests: number;
+  /** Seats the guests take (G432 seat count, see above): shown as "N seats needed" (Annie 2026-12-09 text A). */
+  needed: number;
   short: number;
   /** Another Bus of the same tour with room for all of them (the one with most free seats); null = none. */
   to: { label: string; free: number } | null;
@@ -60,33 +60,33 @@ export function seatShortByIdx(
       t.mode === "single"
         ? (t.seats_used ?? t.pax_ours ?? t.pax)
         : (bus.seats_used ?? bus.pax);
-    return { sec: secOf(r), label: bus.label, seats, guests: used };
+    return { sec: secOf(r), label: bus.label, seats, needed: used };
   });
   info.forEach((a, i) => {
-    if (!a || a.guests <= a.seats) return;
-    const short = a.guests - a.seats;
+    if (!a || a.needed <= a.seats) return;
+    const short = a.needed - a.seats;
     let to: SeatShort["to"] = null;
     info.forEach((b, j) => {
       if (!b || j === i || b.sec !== a.sec || b.label == null) return;
-      const free = b.seats - b.guests;
+      const free = b.seats - b.needed;
       if (free >= short && (!to || free > to.free))
         to = { label: b.label, free };
     });
-    out.set(i, { seats: a.seats, guests: a.guests, short, to });
+    out.set(i, { seats: a.seats, needed: a.needed, short, to });
   });
   return out;
 }
 
 /** Card line, first sentence (bold). */
 export function seatShortTitle(x: SeatShort): string {
-  return `Not enough seats: ${s(x.seats, "seat")}, ${s(x.guests, "guest")} — ${x.short} short.`;
+  return `Not enough seats: ${s(x.seats, "seat")}, ${s(x.needed, "seat")} needed — ${x.short} short.`;
 }
 
 /** Card line, the suggestion. */
 export function seatShortHint(x: SeatShort): string {
   return x.to
-    ? `Move ${s(x.short, "guest")} to Bus ${x.to.label} (${s(x.to.free, "seat")} free) in Arrange seats, or change to a vehicle with at least ${x.guests} seats.`
-    : `Change to a vehicle with at least ${x.guests} seats, or add a bus.`;
+    ? `Move ${s(x.short, "guest")} to Bus ${x.to.label} (${s(x.to.free, "seat")} free) in Arrange seats, or change to a vehicle with at least ${x.needed} seats.`
+    : `Change to a vehicle with at least ${x.needed} seats, or add a bus.`;
 }
 
 /** Schedule check items (amber), Fix › goes to the card. */
@@ -102,7 +102,7 @@ export function seatShortIssues(
     const bus = r.bus_label ? `Bus ${r.bus_label}` : `Bus #${van ?? "?"}`;
     return {
       title: `${sec?.title ?? "Bus tour"}: ${bus} is ${s(x.short, "seat")} short`,
-      detail: `${s(x.guests, "guest")}, ${s(x.seats, "seat")}. ${
+      detail: `${s(x.needed, "seat")} needed, ${s(x.seats, "seat")}. ${
         x.to
           ? `Move ${s(x.short, "guest")} to Bus ${x.to.label} or change to a bigger vehicle.`
           : "Change to a bigger vehicle or add a bus."

@@ -3451,10 +3451,10 @@ async function seatShort() {
   const card = (van) => `[...document.querySelectorAll('.vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text.startsWith('${van}'))`;
   const line = (van) => `(${card(van)}?.querySelector('[data-seat-short]')?.textContent ?? null)`;
   const a = await evaluate(`return ${line("2077")};`);
-  check("⑦ 座位不够：Bus A（2077，14 座，17 位）卡上琥珀色一条「Not enough seats: 14 seats, 17 guests — 3 short.」", a?.startsWith("Not enough seats: 14 seats, 17 guests — 3 short."), String(a));
+  check("⑦ 座位不够：Bus A（2077，14 座，17 位）卡上琥珀色一条「Not enough seats: 14 seats, 17 seats needed — 3 short.」", a?.startsWith("Not enough seats: 14 seats, 17 seats needed — 3 short."), String(a));
   check("⑦ 座位不够：同团别的车有空位 ⇒ 建议挪到 Bus B（19 空位）", a?.includes("Move 3 guests to Bus B (19 seats free) in Arrange seats, or change to a vehicle with at least 17 seats."), String(a));
   const h = await evaluate(`return ${line("2099")};`);
-  check("⑦ 座位不够：Hoover 一台车少 2 座、没别的车 ⇒「Change to a vehicle with at least 12 seats, or add a bus.」", h === "Not enough seats: 10 seats, 12 guests — 2 short.Change to a vehicle with at least 12 seats, or add a bus.", String(h));
+  check("⑦ 座位不够：Hoover 一台车少 2 座、没别的车 ⇒「Change to a vehicle with at least 12 seats, or add a bus.」", h === "Not enough seats: 10 seats, 12 seats needed — 2 short.Change to a vehicle with at least 12 seats, or add a bus.", String(h));
   check("⑦ 座位不够：座位够的（Bus B）、没填座位数的（Bus C，768）、Morning Relay（2010）都不出", await evaluate(`return ${line("2088")} === null && ${line("768")} === null && !document.querySelector('section[data-sec^=relay] [data-seat-short]') && document.querySelectorAll('[data-seat-short]').length === 2;`), await evaluate("return document.querySelectorAll('[data-seat-short]').length;"));
   check("⑦ 座位不够：琥珀色（#8a5a00 字、#fdf6e7 底），不是红的", await evaluate(`const s = getComputedStyle(${card("2077")}.querySelector('[data-seat-short]')); return s.color === 'rgb(138, 90, 0)' && s.backgroundColor === 'rgb(253, 246, 231)';`));
   // Schedule check
@@ -3462,9 +3462,9 @@ async function seatShort() {
   await waitFor("document.getElementById('schedule-check')");
   const li = (t) => `[...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].find((l) => l.textContent.includes(${JSON.stringify(t)}))`;
   const ia = await evaluate(`return ${li("Bus A is 3 seats short")}?.textContent ?? null;`);
-  check("⑦ Schedule check：「West Rim Bus Tour: Bus A is 3 seats short」+「17 guests, 14 seats. Move 3 guests to Bus B or change to a bigger vehicle.」", !!ia && ia.includes("West Rim Bus Tour: Bus A is 3 seats short") && ia.includes("17 guests, 14 seats. Move 3 guests to Bus B or change to a bigger vehicle."), String(ia));
+  check("⑦ Schedule check：「West Rim Bus Tour: Bus A is 3 seats short」+「17 seats needed, 14 seats. Move 3 guests to Bus B or change to a bigger vehicle.」", !!ia && ia.includes("West Rim Bus Tour: Bus A is 3 seats short") && ia.includes("17 seats needed, 14 seats. Move 3 guests to Bus B or change to a bigger vehicle."), String(ia));
   const ih = await evaluate(`return ${li("seats short")} && [...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].filter((l) => l.textContent.includes('seats short')).map((l) => l.textContent).join(' | ');`);
-  check("⑦ Schedule check：Hoover 那条「Hoover Dam: Bus #2099 is 2 seats short」「12 guests, 10 seats. Change to a bigger vehicle or add a bus.」，一共两条", ih.includes("Hoover Dam: Bus #2099 is 2 seats short") && ih.includes("12 guests, 10 seats. Change to a bigger vehicle or add a bus.") && ih.split(" | ").length === 2, String(ih));
+  check("⑦ Schedule check：Hoover 那条「Hoover Dam: Bus #2099 is 2 seats short」「12 seats needed, 10 seats. Change to a bigger vehicle or add a bus.」，一共两条", ih.includes("Hoover Dam: Bus #2099 is 2 seats short") && ih.includes("12 seats needed, 10 seats. Change to a bigger vehicle or add a bus.") && ih.split(" | ").length === 2, String(ih));
   check("⑦ Schedule check：琥珀色的「!」（同缺导游那种），不是红的", await evaluate(`const m = ${li("Bus A is 3 seats short")}.firstElementChild; return m.textContent === '!' && getComputedStyle(m).color === 'rgb(251, 191, 36)' && !${li("Bus A is 3 seats short")}.hasAttribute('data-issue-bad');`));
   await evaluate("window.scrollTo(0, 0);");
   await sleep(200);
@@ -3483,12 +3483,12 @@ async function seatShort() {
   await pick(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-f=vehicle]')`, "20");
   await sleep(300);
   const a2 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
-  check("⑦ 换车马上算：换成 2010（5 座）⇒「5 seats, 17 guests — 12 short」，B 只有 19 空位够挪 12 位 ⇒ 建议挪到 Bus B", !!a2 && a2.startsWith("Not enough seats: 5 seats, 17 guests — 12 short.") && a2.includes("Move 12 guests to Bus B (19 seats free)"), String(a2));
+  check("⑦ 换车马上算：换成 2010（5 座）⇒「5 seats, 17 seats needed — 12 short」，B 只有 19 空位够挪 12 位 ⇒ 建议挪到 Bus B", !!a2 && a2.startsWith("Not enough seats: 5 seats, 17 seats needed — 12 short.") && a2.includes("Move 12 guests to Bus B (19 seats free)"), String(a2));
   // 座位调整也马上算（小车只能减座）：2010 减 1 座（4 座）⇒ 少 13 座；B 19 空位还够 ⇒ 仍建议 Bus B
   await evaluate(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-down]').click();`);
   await sleep(300);
   const a3 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
-  check("⑦ 座位调整马上算：2010 减 1 座 ⇒「4 seats, 17 guests — 13 short」（不用先存）", !!a3 && a3.startsWith("Not enough seats: 4 seats, 17 guests — 13 short."), String(a3));
+  check("⑦ 座位调整马上算：2010 减 1 座 ⇒「4 seats, 17 seats needed — 13 short」（不用先存）", !!a3 && a3.startsWith("Not enough seats: 4 seats, 17 seats needed — 13 short."), String(a3));
   // 别的车空位不够挪 ⇒ 不建议挪：Hoover 也是一样的建议（没别的车）；这里看 West Rim：B 减到 33 座（12 空位 < 13）⇒ 换成 Change… 那句
   const bIdx = await evaluate(`return ${card("2088")}.dataset.idx;`);
   for (let k = 0; k < 7; k++) {
@@ -3540,7 +3540,7 @@ async function g432Seats() {
   await openSeatDay();
   await waitFor("document.querySelector('[data-seat-short]')", 15000);
   const hs = await evaluate("return [...document.querySelectorAll('[data-seat-short]')].map((e) => e.textContent).join(' | ');");
-  check("G432 Not enough seats（single / CR-4）：Hoover 一台车 buses[0].seats_used 0、团级 seats_used 11 > 10 座 ⇒「Not enough seats: 10 seats, 11 guests — 1 short.」，只这一条", hs === "Not enough seats: 10 seats, 11 guests — 1 short.Change to a vehicle with at least 11 seats, or add a bus.", hs);
+  check("G432 Not enough seats（single / CR-4）：Hoover 一台车 buses[0].seats_used 0、团级 seats_used 11 > 10 座 ⇒「Not enough seats: 10 seats, 11 seats needed — 1 short.」，只这一条", hs === "Not enough seats: 10 seats, 11 seats needed — 1 short.Change to a vehicle with at least 11 seats, or add a bus.", hs);
   await ctl({ g432: false });
   // 开几台车（computeNeeded）：卡片 seats_used 59、人头 60，Bus A 1960 59 座 ⇒ 一台够，不冒出 Bus B
   await ctl({ g432Need: true });
