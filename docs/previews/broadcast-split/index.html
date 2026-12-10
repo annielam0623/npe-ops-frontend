@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview · 群发短信 / 邮件分开写</title>
+<meta name="claude:search" content="A design preview for splitting broadcast messages into a separate SMS text and Email text. It shows mock-ups of a template card and a send dialog with Both, SMS only and Email only channels, an email rendered in paragraphs, and notes on data flow and backend changes. Dark frame with white cards, like an operations admin screen.">
+<style>
+/* VOICE: 内部工作样稿，平实、逐条写清，给 Annie 拍板用。
+   IDEA: 照 ops 现在的样子画：深色外框 + 白卡片，弹框照 Tour Tracking 群发框。
+   PICTURE: 能点的样稿——模板卡、发送弹框三种 Channel、客人收到的短信 / 邮件。
+   COLOUR and TYPE: 外框 #06101c，白卡，蓝色只给提交键，红字报错，绿字成功；系统字体。
+   LAYOUT: 先「已定清单」，再样稿，再数据流、需要后端、入口表。 */
+:root{color-scheme:light;--frame:#06101c;--paper:#fff;--ink:#1a1a1a;--muted:#5b6472;--line:#e5e7eb;--blue:#3b82f6;--red:#c0392b;--green:#15803d;--amber:#8a5a00;--ambg:#fdf6e7;--yellow:#e8b84b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--frame);color:#e8edf5;font:15px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(24px,3.4vw,34px);line-height:1.15;margin:0 0 6px;color:#fff;text-wrap:balance}
+h2{font-size:20px;margin:34px 0 10px;color:#fff}
+.lead{color:#b8c3d3;max-width:760px;margin:0}
+.card{background:var(--paper);color:var(--ink);border-radius:12px;padding:16px 18px;margin:12px 0}
+.card h3{margin:0 0 8px;font-size:15px}
+.note{font-size:13px;color:#b8c3d3}
+.mock-note{font-size:12px;color:#8896aa;margin:6px 0 0}
+ol.decided{margin:0;padding-left:22px}ol.decided li{margin:6px 0}
+.tag{display:inline-block;font-size:11.5px;border-radius:5px;padding:0 6px;margin-left:4px;background:#eef2f7;color:#334}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}
+label.f{display:block;font-size:12px;font-weight:650;margin:10px 0 4px}
+label.f small{font-weight:400;color:var(--muted)}
+input.t,textarea{width:100%;font:inherit;font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff}
+textarea{resize:vertical}
+.dlg textarea,.dlg select{border-color:var(--yellow)}
+.counter{font-size:11px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+.counter.over,.err{color:var(--red);font-weight:600}
+.ins{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.ins span{font:11px ui-monospace,monospace;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:#334}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;align-items:center}
+.btn{font:inherit;font-size:12.5px;border-radius:7px;padding:7px 14px;border:1px solid #cbd2dc;background:#fff;color:var(--ink);cursor:pointer;min-height:34px}
+.btn.submit{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:650}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.ok{color:var(--green);font-size:12px;font-weight:600}
+.dlg{max-width:620px}
+.step{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.step b.st{font-size:13px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.seg button{font:inherit;font-size:12px;font-weight:600;border-radius:6px;padding:7px 16px;border:1px solid #cbd2dc;background:#fff;color:var(--ink);cursor:pointer;min-height:34px}
+.seg button[aria-pressed=true]{background:#1e2a3a;color:#fff;border-color:#1e2a3a}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.redbox{border:1px solid #f3c0c0;background:#fff5f5;color:var(--red);border-radius:7px;padding:7px 10px;font-size:12px;margin-top:8px}
+.demo{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.demo button{font:inherit;font-size:12px;border-radius:999px;border:1px solid #3a4a60;background:#0f1d2e;color:#cfe;padding:4px 12px;cursor:pointer;min-height:32px}
+.demo button[aria-pressed=true]{background:#24425f;border-color:#6aa0d8}
+.phone{width:min(100%,300px);border:8px solid #1d2733;border-radius:26px;background:#f2f2f7;padding:16px 12px;color:#111}
+.bubble{background:#e5e5ea;border-radius:16px 16px 16px 4px;padding:9px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mail{border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13.5px;background:#fff;color:#24364f}
+.mail .subj{font-weight:700;color:var(--ink);margin-bottom:8px}
+.mail p{margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+th{font-size:12px;color:var(--muted)}
+code{font:12px ui-monospace,monospace;background:#f1f4f8;border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+.howto li{margin:4px 0}
+@media(max-width:600px){table{font-size:12.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--muted);font-size:11.5px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<h1>群发：短信和邮件分开写</h1>
+<p class="lead">Annie 12-09：「不能换行有一个问题，好像在boardcasting里默认的就是sms的输入方法，没有转行」「但是其实大部分时候，我们的内容都会超出sms的字数限制而转成了email」「要不还是sms跟email分开吧」「动手」。下面是样稿，数据都是模拟的。你看过没意见，前端就开始写；后端那一半明早交后端主窗口。</p>
+
+<div class="card">
+<h3>已定清单（都按推荐写成已定，0 道题）</h3>
+<ol class="decided">
+<li><b>模板分两格</b>：Content Studio › Broadcasting 每个模板 = 名字 + <b>SMS text</b> + <b>Email text</b>。SMS text 照现在的规矩：一行、Enter 变空格、显示字数。Email text 多行，Enter 换行。<span class="tag">依据：Annie「sms跟email分开」</span></li>
+<li><b>签名一份，两边共用</b>，照现状。现在是发送框把签名接在正文后面，中间一个换行，短信和邮件用同一份（查过：<code>components/ui/broadcast-dialog.tsx:323</code>）。</li>
+<li><b>老模板不丢字</b>：原来的正文同时放进 SMS text 和 Email text 两格，之后两格各改各的。</li>
+<li><b>发送框按 Channel 显示</b>：Both 两格都出，SMS only 只出 SMS，Email only 只出 Email。选模板时两格一起带出，都能改。</li>
+<li><b>短信超字数不再自动改成 Email only</b>：SMS 那格红字，Both / SMS only 灰掉，改短了就能选。<span class="tag">理由：有了单独的 SMS 格，就能写一段短的；之前自动改选是因为只有一格（11-17 题 2 A）</span></li>
+<li><b>要发的那格是空的：红字，不能发</b>（例：选了 Both，Email text 没写）。</li>
+<li><b>邮件按换行分段</b>：Email text 里的每个换行，客人收到的邮件里就是一个换行或一段（需要后端）。</li>
+<li><b>所有群发入口一起改</b>（规矩：「改了一种发送的要求，发这种东西的所有页面都要一起改」）：Tour / Tickets Tracking 的群发框、Main manifest 的 Send message、Content Studio 模板、Test send、Broadcasting Log，见最后的入口表。</li>
+</ol>
+</div>
+
+<h2>① Content Studio › Broadcasting：一个模板卡</h2>
+<div class="grid2">
+<div class="card">
+<input class="t" value="Weather delay" aria-label="Template name" style="font-weight:650">
+<div style="font:10px ui-monospace,monospace;color:#555;margin-top:2px">Tour · template 2 (built-in)</div>
+<label class="f" for="sm1">SMS text <small>· one line, Enter adds a space</small></label>
+<textarea id="sm1" rows="3">Your tour on {tour_date} leaves 30 min later because of weather. Please be at the pickup point at 7:30 AM.</textarea>
+<div class="ins"><span>{first_name}</span><span>{tour_date}</span></div>
+<div class="counter">≈ 1 SMS · 148 / 160 chars (sample name and date)</div>
+<label class="f" for="em1">Email text <small>· Enter starts a new line</small></label>
+<textarea id="em1" rows="6">Your tour on {tour_date} will leave 30 minutes later because of the weather.
+
+New pickup time: 7:30 AM at your usual pickup point.
+Lunch and all stops stay the same.
+
+If you have questions, just reply to this email.</textarea>
+<div class="ins"><span>{first_name}</span><span>{tour_date}</span></div>
+<div class="foot"><span class="ok">Saved</span><button class="btn">Cancel</button><button class="btn submit">Save</button></div>
+</div>
+<div>
+<div class="card">
+<h3>Signature（Tour）<span class="tag">照旧一份</span></h3>
+<textarea rows="3">National Park Express
+702-948-4190</textarea>
+<p class="counter">Added under the SMS text and under the Email text.</p>
+</div>
+<p class="note">· 一张卡里一个 Save，两格一起存（照「先改后存」）。<br>· SMS text 超了两条短信：红字、Save 不让存，跟现在一样。Email text 只有总长上限（后端 20,000 字），不算短信字数。<br>· 老模板打开时两格里是同一段字。</p>
+</div>
+</div>
+
+<h2>② Tour Tracking › Broadcast：Step 3 / Step 4</h2>
+<div class="demo" role="group" aria-label="Show state">
+<button data-s="both" aria-pressed="true">Both</button>
+<button data-s="sms">SMS only</button>
+<button data-s="email">Email only</button>
+<button data-s="over">SMS too long</button>
+<button data-s="empty">Email text empty</button>
+</div>
+<p class="mock-note">点上面切换几种情况（这是样稿，不是页面上的键）。</p>
+<div class="card dlg">
+<div class="step" style="border:0;margin:0;padding:0"><b class="st">Step 3 — Message</b>
+<select aria-label="Template" style="width:100%;margin-top:6px;padding:7px 10px;border-radius:6px;font:inherit;font-size:13px"><option>Weather delay</option></select>
+<div id="smsBox"><label class="f" for="sm2">SMS text</label>
+<textarea id="sm2" rows="3"></textarea>
+<div class="counter" id="smsCount"></div></div>
+<div id="emBox"><label class="f" for="em2">Email text</label>
+<textarea id="em2" rows="6"></textarea>
+<div class="counter" id="emCount"></div></div>
+<p class="counter">Supports {first_name} and {tour_date} · the signature is added automatically</p>
+</div>
+<div class="step"><b class="st">Step 4 — Channel</b>
+<div class="seg" id="seg"><button data-c="both">Both</button><button data-c="sms">SMS only</button><button data-c="email">Email only</button></div>
+<div id="why"></div>
+</div>
+<div class="foot"><button class="btn">Cancel</button><button class="btn submit" id="send">Send to 12 guests</button></div>
+</div>
+
+<h2>③ 客人收到的</h2>
+<div class="grid2">
+<div><div class="phone"><div class="bubble">Hi Maria, Your tour on December 10, 2026 leaves 30 min later because of weather. Please be at the pickup point at 7:30 AM.
+National Park Express
+702-948-4190</div></div><p class="mock-note">短信：开头的「Hi 名字, 」由后端加（照旧）。</p></div>
+<div><div class="mail"><div class="subj">Important update: Grand Canyon South Rim – Dec 10, 2026 [CHD0H0CR0]</div>
+<p>Hi Maria,</p>
+<p>Your tour on December 10, 2026 will leave 30 minutes later because of the weather.</p>
+<p>New pickup time: 7:30 AM at your usual pickup point.<br>Lunch and all stops stay the same.</p>
+<p>If you have questions, just reply to this email.</p>
+<p>National Park Express<br>702-948-4190</p></div>
+<p class="mock-note">邮件：空一行 = 新的一段，单个换行 = 换一行。现在后端把整段塞进一个 &lt;p&gt;，所以不分段（<code>broadcast_send.py email_html</code>）。</p></div>
+</div>
+
+<h2>④ 手机版、How to use</h2>
+<div class="card">
+<p style="margin:0 0 6px">手机版照 <code>components/ui/phone.tsx</code> 的规矩：两格上下排，各占整宽；说明收进「i」；Channel 三个键一行排得下。整页不左右晃。</p>
+<p style="margin:0 0 4px"><b>How to use 改的句子（英文原文）</b></p>
+<ul class="howto">
+<li>Content Studio › Broadcasting: <i>“Each template has two texts. SMS text is what guests get by text message: keep it short, it must fit in 2 messages. Email text is what guests get by email: it can be longer, and each new line shows as a new line in the email. The signature is added under both.”</i></li>
+<li>Broadcast window: <i>“Pick a template to fill in both texts, then change them if you need to. Both sends the SMS text by text message and the Email text by email. If the SMS text is too long, shorten it to send by text message, or choose Email only.”</i></li>
+</ul>
+</div>
+
+<h2>⑤ 数据从哪来、到哪去</h2>
+<div class="card"><table class="stack">
+<thead><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr></thead>
+<tbody>
+<tr><td>SMS text</td><td>Content Studio 模板（现有键 <code>tmpl__bcast__{tour|tix}__t{n}__body</code>，意思改成「短信正文」）</td><td>群发框 SMS 格 → 发送接口 <code>sms_message</code> → 后端加「Hi 名字, 」发短信 → Broadcasting Log 记 SMS 正文</td></tr>
+<tr><td>Email text</td><td>Content Studio 模板（新键 <code>tmpl__bcast__{set}__t{n}__email_body</code>，第一次从 <code>__body</code> 复制）</td><td>群发框 Email 格 → 发送接口 <code>email_message</code> → 后端转义、换行变 &lt;br&gt; / 分段后发邮件 → Broadcasting Log 记 Email 正文</td></tr>
+<tr><td>Signature</td><td>Content Studio（现有 <code>tmpl__bcast__{set}__signature</code>，不变）</td><td>群发框接在两格后面（照旧前端拼）</td></tr>
+<tr><td>收件人、名字、电话、邮箱</td><td>Tour / Tickets Tracking 或 Main manifest 勾的客人（照旧）</td><td>发送接口，后端按订单取联系方式（照旧）</td></tr>
+</tbody></table></div>
+
+<h2>⑥ 需要后端（明早交后端主窗口）</h2>
+<div class="card">
+<ol class="decided">
+<li><b>模板存两份</b>：加 16 个键 <code>tmpl__bcast__{tour|tix}__t{1..8}__email_body</code>，迁移时从对应的 <code>__body</code> 复制。<code>GET /api/broadcast-templates</code> 每条加 <code>email_body</code>（原来的 <code>body</code> = 短信）。</li>
+<li><b>发送接口收两份正文</b>：<code>/booking-notes/broadcast/send</code>、<code>/booking-notes/broadcast/check</code>、<code>/api/manifests/broadcast</code>、<code>/api/manifests/broadcast/check</code> 加可选 <code>sms_message</code>、<code>email_message</code>。没给就用原来的 <code>message</code>，两边一样，旧页面不受影响。字数和坏字只查 <code>sms_message</code>；要发的那份空着回 400。</li>
+<li><b>邮件分段</b>：<code>email_html()</code> 先转义正文，再把空行变成新的 &lt;p&gt;、单个换行变成 &lt;br&gt;。名字也转义（那里本来有「转义另见待办」）。Test send 用的是同一个函数，一起改好。</li>
+<li><b>查重（收过一模一样的消息就跳过）</b>：两个渠道各比各的正文。</li>
+<li><b>Broadcasting Log</b>：记录里多存一份 <code>email_body</code>，列表和明细接口带出来。前端的 Message 格两份都显示（SMS / Email 分开标）。</li>
+</ol>
+</div>
+
+<h2>⑦ 所有群发入口：每处改不改</h2>
+<div class="card"><table class="stack">
+<thead><tr><th>入口</th><th>在哪</th><th>改不改</th></tr></thead>
+<tbody>
+<tr><td>Tour Tracking › Broadcast</td><td>ops <code>components/ui/broadcast-dialog.tsx</code></td><td>改：两格 + Channel 规则（上面 ②）</td></tr>
+<tr><td>Tickets Tracking › Broadcast</td><td>ops，同一个组件</td><td>改：同上，一次改好</td></tr>
+<tr><td>Main manifest › Send message</td><td>ops <code>components/manifests/send-dialogs.tsx</code>（一个正文框 + SMS / Email 勾选，没有模板）</td><td>改：勾了哪个渠道就出哪格（SMS text / Email text），规则同 ②</td></tr>
+<tr><td>Content Studio › Broadcasting</td><td>ops <code>components/content-studio/studio-cards.tsx</code></td><td>改：上面 ①</td></tr>
+<tr><td>Broadcasting Log</td><td>ops <code>components/broadcasting-log/</code></td><td>改：两份正文都显示</td></tr>
+<tr><td>Test send › Broadcasting</td><td>ops <code>components/test-send/</code> + 后端 test_send</td><td>改：发样本时短信用 SMS text、邮件用 Email text（后端跟着 ⑥-1、⑥-3）</td></tr>
+<tr><td>旧 confirm 群发框、旧 Content Studio</td><td>后端 <code>tracking_tour.html</code>、<code>tracking_tickets.html</code>、<code>settings_templates.html</code></td><td>不改：ops 已切换（<code>lib/page-switch.ts</code>），旧页只修 bug。后端接口兼容旧的 <code>message</code>，旧页照旧能发（两边同一段）</td></tr>
+</tbody></table></div>
+<p class="note">核过的代码：ops <code>broadcast-dialog.tsx:317-343, 714-827</code>、<code>studio-cards.tsx:1022-1100</code>、<code>fields.ts:637-646</code>、<code>send-dialogs.tsx:280-390</code>、<code>lib/page-switch.ts</code>；后端只读 <code>broadcast_send.py:61-81</code>、<code>template_copy.py:95</code>、<code>manifests_api.py:176-200</code>、<code>test_send.py</code>。</p>
+</div>
+
+<script>
+{
+const SMS="Your tour on {tour_date} leaves 30 min later because of weather. Please be at the pickup point at 7:30 AM.";
+const LONG="Your tour on {tour_date} will leave 30 minutes later because of the weather. New pickup time: 7:30 AM at your usual pickup point. Lunch and all stops stay the same. If you have questions, just reply to this email or call our office any time before your tour, we are happy to help you with anything you need for the day.";
+const EM="Your tour on {tour_date} will leave 30 minutes later because of the weather.\n\nNew pickup time: 7:30 AM at your usual pickup point.\nLunch and all stops stay the same.\n\nIf you have questions, just reply to this email.";
+const sm=document.getElementById('sm2'),em=document.getElementById('em2'),why=document.getElementById('why'),send=document.getElementById('send');
+const smsBox=document.getElementById('smsBox'),emBox=document.getElementById('emBox');
+const smsCount=document.getElementById('smsCount'),emCount=document.getElementById('emCount');
+let ch='both';
+function render(){
+  const len=('Hi Christopher, '+sm.value.replace('{tour_date}','December 10, 2026')+'\nNational Park Express\n702-948-4190').length;
+  const over=len>306;
+  if(over&&ch!=='email'){ch='email'}
+  smsBox.hidden=ch==='email';emBox.hidden=ch==='sms';
+  smsCount.textContent=`${len} / 306 chars (2 SMS), counting "Hi (name),", the signature and the longest guest name`;
+  smsCount.className='counter'+(over?' over':'');
+  const emEmpty=!em.value.trim(),smEmpty=!sm.value.trim();
+  emCount.textContent=emEmpty&&ch!=='sms'?'Write the Email text, or choose SMS only.':'';
+  emCount.className=emEmpty?'counter err':'counter';
+  for(const b of document.querySelectorAll('#seg button')){b.setAttribute('aria-pressed',String(b.dataset.c===ch));b.disabled=over&&b.dataset.c!=='email'}
+  why.innerHTML=over?'<div class="redbox">The SMS text is too long for 2 text messages. Shorten it to send by text message, or send Email only.</div>':'';
+  send.disabled=(ch!=='sms'&&emEmpty)||(ch!=='email'&&(smEmpty||over));
+}
+function state(s){
+  for(const b of document.querySelectorAll('.demo button'))b.setAttribute('aria-pressed',String(b.dataset.s===s));
+  sm.value=s==='over'?LONG:SMS;em.value=s==='empty'?'':EM;
+  ch=s==='sms'?'sms':s==='email'||s==='over'?'email':'both';
+  if(s==='over'){ch='both'}
+  render();
+}
+document.querySelector('.demo').addEventListener('click',e=>{const b=e.target.closest('button');if(b)state(b.dataset.s)});
+document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){ch=b.dataset.c;render()}});
+sm.addEventListener('input',()=>{sm.value=sm.value.replace(/\r?\n/g,' ');render()});
+em.addEventListener('input',render);
+state('both');
+}
+</script>
+</body>
+</html>
