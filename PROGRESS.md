@@ -6,6 +6,13 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
+- **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
+- **等 Annie**：Content Studio 换行选哪类（推荐 ③ Quick Replies）；G429 假日标记——后端回包有 12-25，前端链路没看出断点，请她看 Admin 组 Dec 20–26；G432 文字「Not enough seats … N guests」A「seats needed」（推荐）/ B 不改。
+- **G430 Special days**：后端 a8 明天做完发接口；前端照「选日期同意推荐」（多选几天或起止范围，每天一条、同批共用）派窗口出 preview，Annie 同意再写。
+- **窗口**：前端 1c [9da410] 待命（worktree D:\ops-wt-1c-addprod、D:\ops-wt-1c-g432 可清）。后端主窗口 a6 [8dfbaa] 已交接。
+- **Trello / 概览网页**：Trello Add product 卡去掉「前端在核对」（G432、G430 卡后端已建）；概览网页 Add product 卡同步改。
+
 ## 2026-12-09 晚（家里）前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（AnniesPC；只分工和汇报，不写代码）
 - 开工：pull 到 origin/main d82498f2（06 收工交接）；主目录原有 59（12-08 晚）没提交的 PROGRESS 记录，已补进下面「2026-12-08 晚（家里）」一节。资源：空闲内存 16.2 / 31.7 GB，node 1、chrome 20。在线：npe-confirmation-service-a6 [8dfbaa]（家里后端，刚开）；前端只有本窗口。后端 origin/main（本机未 fetch）0ff192a3（2d 公司交接）。
 - 远端分支：task/products-add-from-rezdy @ a5de3702（9f，等后端审核对包）；task/g429-holiday-markers-fix @ f49de9a5（39 交接）；task/content-studio-newline 没推（b7 公司电脑本地，干净）。
@@ -16,7 +23,7 @@
 - ✅ **G431 Add product 前端上 main 12416d89**（1c；= 9f a5de3702 + 合 13e1dc6f，无冲突；依据 Annie「Add product动手」「算，后端也动手」；a6 PASS）：tsc 0、eslint 0 error、build 过、无 CR；addprod 34、products 301、ptt 44、nav 42。📌 Annie 线上：Settings → Products → All Products 标题栏「+ Add product」→ 选 Group / Category 点 Add → 行变绿「Added ✓」、All Products 出现。1c 接 G432。
 - G432 前端核对包（1c）：task/g432-dispatch-seats-fe @ 513d6f6a（基于 12416d89；worktree D:\ops-wt-1c-g432）。seating.tsx seatsOf()（老回包退 pax）、seat-short.ts（lettered seats_used ?? pax；single t.seats_used ?? pax_ours ?? pax）、bus-windows.ts computeNeeded 加 seats（dispatch-view.tsx:2448 传 c.seats_used）、types 可选字段。跟契约无不同。tsc / eslint 0 error / build 过、无 CR；da 791（新 6 条）、mf 415。已转 a6 审。文字题已问 Annie：「Not enough seats: 19 seats, 20 guests — 1 short」和 Schedule check「N guests」现在填座位数。 ⇒ a6 **PASS**（无阻塞；同样建议改成「N seats needed」）。已叫 1c 合 main 重跑推。文字题选法 A「20 seats needed」（推荐）/ B 不改，等 Annie。
 - ✅ **G432 Dispatch 座位数 前端上 main 513d6f6a**（1c；快进，代码同核对包；后端 cbc818ca / c26d0d35；依据 Annie「dispatch这个同意。动手」；a6 PASS）：tsc 0、eslint 0 error、build 过；da 791、mf 415。📌 Annie 线上：12-10 South Rim Dispatch Arrange seats Bus A 显示 19 / 19 seats（绿）= Bus manifest 底部 BUS SEATS USED 19。1c 待命。
-- **G430 Special days**（a6 预告；Annie 21:0x 在后端说「动手」）：Content Studio 加「Special days」模块，内置类别「Lunch options change」+ admin 自定义类别；每条填日期、Tour / Ticket、受影响产品、说明；午餐类勾当天可选的餐；编辑放 admin 档；Main Manifest 当天出提示并标出跟限制冲突的订单。客人确认页「只能看到我们所勾选的可选项，牛肉就看不见了」是后端模板，前端不动。后端 a8 今晚开工明天完，接口草稿定稿后 a6 转。前端是新功能 ⇒ 先出 preview、Annie 同意再写；现在不派窗口。
+- **G430 Special days**（a6 预告；Annie 21:0x 在后端说「动手」）：Content Studio 加「Special days」模块，内置类别「Lunch options change」+ admin 自定义类别；每条填日期、Tour / Ticket、受影响产品、说明；午餐类勾当天可选的餐；编辑放 admin 档；Main Manifest 当天出提示并标出跟限制冲突的订单。客人确认页「只能看到我们所勾选的可选项，牛肉就看不见了」是后端模板，前端不动。后端 a8 今晚开工明天完，接口草稿定稿后 a6 转。前端是新功能 ⇒ 先出 preview、Annie 同意再写；现在不派窗口。 ⇒ Annie 22:5x（原话，经 a6）「选日期那个同意推荐」⇒ 已定：选日期可一次多选几天或选起止范围，保存时每天存一条，同一批共用标题、说明、产品和可选餐；preview 照这个画，不再问。后端明天写进待办 G430。
 - Content Studio 换行：Annie 要「第三项，把哪三类重新列一下」⇒ 已把 b7 的 ① 邮件 / Guest Page（客人页不显示换行，后端）② 短信 Enter 压空格（规矩，全系统）③ Quick Replies 单行框 Enter = Save（推荐修）完整重列，等她选。
 
 ## 2026-12-09 收工交接：前端主窗口 `前端主窗口-06`[c3b92f]（公司电脑；14:30 下班）
