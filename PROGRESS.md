@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-10 下午（家里）前端主窗口 `今天前端主窗口`[561d12]（AnniesPC；只分工和汇报，不写代码）
+- 开工 15:18：pull 到 origin/main fbf20de8（Forecast Sold / Avail）；公司 f8 的当天记录在 task/progress-1210-f8 @ 540719e2、没写收工交接 ⇒ 本窗口合进 main。资源：空闲内存 14.5 / 31.7 GB，node 1、chrome 19。在线：后端主窗口 [c058fe]（家里）；前端只有本窗口。后端 origin/main 15e25252（0f 司机 QR 换行 + G416），b9 群发、a4 G430 都还没上 main（等 Annie 在后端窗口答「C→B」+ release 签名）。
+- 远端前端分支：task/broadcast-split @ 455ca646（19，mock，等 b9）；task/g430-special-days-fe @ 6ca05457（c8，mock，等 a4）。
+- 7 天清单（12-04 至 12-10，Annie 提过、没做完）已列给 Annie，也已发后端主窗口 [c058fe]。
+
 ## 2026-12-10（周四）前端主窗口 `npe-ops-frontend-f8`[fa1f83]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 7693465d（2f 夜里 QR 换行 + seats 文字上线记录），今天分支 task/progress-1210-f8（main 在 worktree C:\Code\ops-74）。资源：空闲内存 39.5 / 61.8 GB，node 0、chrome 36。在线：后端主窗口 npe-confirmation-service-d1 [2e7626]；前端只有本窗口。后端 origin/main c2225427（12-09 家里交接补记：G432/G431 前端已上、v197 已跑、G430 下一步）。
 - 远端分支：task/broadcast-split-preview @ 5ec0b32f（1c 群发分开写 preview 草稿，没发布）。
