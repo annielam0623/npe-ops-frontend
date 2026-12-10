@@ -12,6 +12,7 @@
 - 7 天清单（12-03 至 12-09，Annie 提过、没做完）已列给 Annie：① 群发短信 / 邮件分开写（已动手，先出 preview）② 司机页 Quick Reply 换行显示（后端 driver_home.html）③ G430 Special days（后端今天出接口，前端出 preview）④ G429 假日标记看不到（等 Annie 看 Admin 组 12/20–26 那周）⑤ G412（等 Rezdy 后台核 + 截图）⑥ Leon 卡加成员（Annie 点 Members）⑦ Guest Page 换行客人页不显示（12-09 换行三类里的 ①，没选）。等她选。
 - 已发后端 d1：前端这份清单 + 2f 交代的两件后端活（群发两份正文 / 发送接口 / email_html 换行转 <br> / 测试发送页 / Log / 旧 confirm 群发页；driver_home.html:529 [data-reply] 加 white-space: pre-line）。
 - d1 回：A 群发分开派后端窗口先查（照标准第 10 条列全部群发入口；模板表多半要加第二份正文列 = migration，SQL 先给 Annie 看）；**preview 的「需要后端」一节写好就发 d1**，后端照形状对。B 已核 driver_home.html:529，并进一个后端小包。G429 _FLAT_KEYS / ADVANCE_DAYS 已记，派前先核。d1 也在问 Annie 今天做哪几件、开几个窗口。
+- ✅ Annie（原话）「1-3今天完成，群发动手」⇒ ① 群发分开写 ② 司机页 QR 换行（后端）③ G430 Special days 今天必做完（过 21:30 也做完）。群发：先发布 preview 给她看，看过没意见就写（不再等第二次动手）；后端那一半 d1 派。G430：后端接口到了出 preview，Annie 同意再写。要 2 个前端工作窗口（W1 群发 preview → 写；W2 G430 preview），已请 Annie 开（空闲 39.5 GB）。已转 d1。
 
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
 - **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
