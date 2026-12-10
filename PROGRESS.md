@@ -36,6 +36,7 @@
 - Annie 问（截图 Company holidays 手加一行 Christmas One day only）「我是不是需要加上这样的一天」⇒ 答不用，表里已有 Dec 25，点 Remove（没存）。又问「这里只能选2026，但是我最近安排4周的schedule的话会跨年，会不会影响」⇒ 答不影响：周数据按日期段算假日（后端 for_range），Comp days 表已列 2027 的假日；下拉年份后端给今年 + 明年（schedule.py:826-830，前端 company-holidays-panel.tsx:92 照列），请她点开看有没有 2027，没有再报。
 - ✅ 后端上 main 15e25252（0f）：① 司机页 Quick Reply 换行（driver_home.html:634 / :641 pre-line），前端不用改；② G416 Pickup Locations 别名检查：Reactivate / 导入 Active=Yes 碰别的地点的别名 ⇒ 400 detail。f8 核：ops Reactivate 已原样红字「Could not reactivate <酒店>: <detail>」（pickup-locations-view.tsx:357-366、:402-415），不改代码。后端建议 How to use 加一句（原文：Reactivate is refused while another location lists this name as an alias — remove the alias there first.）⇒ 已问 Annie 加不加。
 - 新（Annie 在后端 b9 窗口，原话，经 d1）「把7day forecast的所有产品都像Antelope的产品一样用sold/ava的形式呈现」，今天必做。后端排给 0f [1d9a72]（Quick Reply + G416 之后）：先查每类产品 ava 从哪来，再发 Annie 开工确认；接口形状 0f 直接发 f8（抄 d1）。前端改版面 ⇒ 先 preview（版式变），要 1 个前端窗口，已请 Annie 开。
+  - ✅ Annie（原话）「群发分开写动手」⇒ 19 做完假日跳过接着写（task/broadcast-split，先 mock；b9 上 main 后合 main 重跑 → 核对包 → 后端 PASS → 推）。已告诉 d1（算不算 b9 开工确认由 d1 问 Annie）。
   - b9 确认：SMS 勾了正文空 ⇒ 400「Write the SMS text first.」；send_anyway 重发该单勾的全部渠道（照旧查 preview_at）；其余 6 条照做。后端开工确认还在等 Annie。
 
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
