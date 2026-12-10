@@ -732,7 +732,7 @@ function SoldAvail({ sold, cell }: { sold: number; cell: AvailCell }) {
         <span
           data-avail
           className="font-normal text-white/70"
-          title="No seat count from Rezdy for this tour yet"
+          title="No seat count from Rezdy for this tour."
         >
           —
         </span>

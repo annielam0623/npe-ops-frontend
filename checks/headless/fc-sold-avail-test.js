@@ -182,10 +182,10 @@ async function run() {
 
   // ── 没有座位数 ⇒ 「—」+ 提示 ──
   check(
-    "Private 没有座位数：9 / —，悬停 No seat count from Rezdy for this tour yet",
+    "Private 没有座位数：9 / —，悬停 No seat count from Rezdy for this tour.",
     (await cellText(12, "Private", D[7])) === "9 / —" &&
       (await cellState(12, "Private", D[7])) === "none" &&
-      (await evaluate(`return document.querySelector('${SUB(12, "Private")} td[data-day="${D[7]}"] [data-avail]').title === 'No seat count from Rezdy for this tour yet';`)),
+      (await evaluate(`return document.querySelector('${SUB(12, "Private")} td[data-day="${D[7]}"] [data-avail]').title === 'No seat count from Rezdy for this tour.';`)),
   );
   check("Ghost Tour 没有座位数：0 / —", (await cellText(9, "Ghost Tour", D[1])) === "0 / —");
 
