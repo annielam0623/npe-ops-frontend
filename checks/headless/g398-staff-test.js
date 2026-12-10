@@ -174,6 +174,45 @@ function fakeNow(page, at) {
   );
   await page.close();
 
+  // ── 12-10 Auto-fill 跳过公司假日（preview AUCKZVMdktVaMTDnqJy3qZ）：My schedule（WeekGrid，同 Staff schedule 周视图）
+  //    公司假日那天没班、没请假的格子写假日名（淡红底玫瑰红字），不写 Off；那天有班照显示班；有请假照显示请假卡。
+  {
+    const H = (date, name) => ({ date, name, actual_date: date });
+    await ctl({ myWeeks: MY_WEEKS, myHolidays: [H(addDays(W1, 4), "ZZ Test Holiday"), H(addDays(W1, 1), "ZZ Test Workday Holiday"), H(addDays(W2, 3), "ZZ Test Leave Holiday")] });
+    page = await open(`${BASE}/schedule`, MONDAY_10AM);
+    await page.waitForSelector("[data-my-week]", { timeout: 60000 });
+    const hol = await page.evaluate(({ thu, mon, w2wed }) => {
+      const cells = (date) => [...document.querySelectorAll(`[data-cell$="|${date}"]`)].filter((c) => !c.dataset.cell.startsWith("needs|"));
+      const ref = document.createElement("div");
+      ref.className = "text-rose-300";
+      document.body.append(ref);
+      const rose = getComputedStyle(ref).color;
+      ref.remove();
+      const thuCells = cells(thu);
+      const card = document.querySelector(`[data-holiday-cell="${thu}"]`);
+      const monFive = document.querySelector(`[data-cell="5|${mon}"]`);
+      const leaveCell = document.querySelector(`[data-cell="2|${w2wed}"]`);
+      return {
+        thuRows: thuCells.length,
+        thuHoliday: thuCells.filter((c) => c.querySelector("[data-holiday-cell]")).length,
+        thuOff: thuCells.filter((c) => c.querySelector("[data-off]")).length,
+        text: card?.textContent.trim(),
+        rose: card ? getComputedStyle(card).color === rose : null,
+        monShift: !!monFive && !monFive.querySelector("[data-holiday-cell]") && !monFive.querySelector("[data-off]") && monFive.textContent.trim().length > 0,
+        leave: leaveCell ? { tOff: !!leaveCell.querySelector("[data-time-off]"), hol: !!leaveCell.querySelector("[data-holiday-cell]") } : null,
+      };
+    }, { thu: addDays(W1, 4), mon: addDays(W1, 1), w2wed: addDays(W2, 3) });
+    check(
+      "12-10 My schedule：公司假日那天没班的格子写假日名（玫瑰红），不写 Off",
+      hol.thuRows > 0 && hol.thuHoliday === hol.thuRows && hol.thuOff === 0 && hol.text === "ZZ Test Holiday" && hol.rose === true,
+      JSON.stringify(hol),
+    );
+    check("12-10 My schedule：假日那天有班的人照显示班卡（不盖成假日名）", hol.monShift, JSON.stringify(hol));
+    check("12-10 My schedule：假日那天有请假记录 ⇒ 照显示请假卡，不写假日名", hol.leave?.tOff === true && hol.leave?.hol === false, JSON.stringify(hol.leave));
+    await page.close();
+    await ctl({ myHolidays: null });
+  }
+
   // ── 后端还没有 my-weeks（404）：照旧一周一周看 ──
   await ctl({ myWeeks: null });
   page = await open(`${BASE}/schedule`, MONDAY_10AM);
