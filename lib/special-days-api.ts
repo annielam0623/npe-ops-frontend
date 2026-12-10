@@ -42,6 +42,7 @@ export interface SpecialDay {
   /** 只有 lunch_options_change 有，其它 null。 */
   allowed_lunch: string[] | null;
   is_active: boolean;
+  /** 只有 Content Studio 列表（/api/settings/special-days）带；Main manifest / 员工只读接口不带（a4 6f5fbc34），那边不读。 */
   updated_by?: string | null;
   updated_at?: string | null;
 }

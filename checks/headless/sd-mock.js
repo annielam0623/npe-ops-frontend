@@ -22,6 +22,7 @@ process.on("SIGINT", () => process.exit(0));
 process.on("SIGTERM", () => process.exit(0));
 
 const LUNCH_KINDS = [{ key: "turkey", label: "Turkey" }, { key: "veggie", label: "Veggie" }, { key: "beef", label: "Beef" }];
+// a4 6f5fbc34：group=tour 只回 bus_tour（不含 shuttle）。
 const PRODUCTS = {
   tour: [{ product_code: "PANTX1", name: "ZZ Test Antelope X & Horseshoe Bend" }, { product_code: "PANTE2", name: "ZZ Test Antelope Express" }, { product_code: "PGCSR3", name: "ZZ Test Grand Canyon South Rim" }],
   ticket: [{ product_code: "TUPPER", name: "ZZ Test Upper Antelope ticket" }, { product_code: "TLOWER", name: "ZZ Test Lower Antelope ticket" }],
@@ -183,7 +184,10 @@ http.createServer(async (req, res) => {
     const body = await r.json();
     if (r.ok && body && Array.isArray(body.rows)) {
       const date = body.date || url.searchParams.get("date") || laToday();
-      body.special_days = days.filter((d) => d.day === date && d.is_active && cats.find((c) => c.key === d.category_key)?.is_active);
+      // a4 6f5fbc34：Main manifest 的 special_days 不带 updated_by / updated_at。
+      body.special_days = days
+        .filter((d) => d.day === date && d.is_active && cats.find((c) => c.key === d.category_key)?.is_active)
+        .map(({ updated_by, updated_at, ...rest }) => rest);
       const tourDay = body.special_days.find((d) => d.product_group === "tour" && d.allowed_lunch && !d.allowed_lunch.includes("beef"));
       body.rows = body.rows.map((row, i) =>
         body.tab === "bus"

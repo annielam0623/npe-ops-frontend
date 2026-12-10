@@ -287,6 +287,7 @@ async function run() {
   await h();
   await waitFor("document.querySelector('[data-special-days-alert]')");
   check("Bus 标签：黄框只出 tour 类（Today lunch change），Lunch offered: Turkey, Veggie", await evaluate("const a = $('[data-special-days-alert=tour]'); return !!a && a.textContent.includes('Special day · Lunch options change') && a.textContent.includes('Today lunch change') && a.querySelector('[data-special-day-lunch]').textContent === 'Turkey, Veggie' && !a.textContent.includes('Ticket road note') && $$('[data-special-day]').length === 1;"));
+  check("后端不带 updated_by / updated_at（a4 6f5fbc34）：黄框照常出，不写谁改的", await evaluate("const a = $('[data-special-days-alert=tour]'); return !!a && !a.textContent.includes('zztest') && !a.textContent.includes('undefined');"));
   check("黄框是黄色（#fff8e1），客人文字默认收起", await evaluate("return getComputedStyle($('[data-special-day]')).backgroundColor === 'rgb(255, 248, 225)' && !$('[data-special-day-body]');"));
   await evaluate("$('[data-special-day] button').click();");
   await sleep(150);
