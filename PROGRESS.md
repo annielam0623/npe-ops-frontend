@@ -6,6 +6,12 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-10（周四）前端主窗口 `npe-ops-frontend-f8`[fa1f83]（公司电脑；只分工和汇报，不写代码；14:30 下班）
+- 开工：origin/main 7693465d（2f 夜里 QR 换行 + seats 文字上线记录），今天分支 task/progress-1210-f8（main 在 worktree C:\Code\ops-74）。资源：空闲内存 39.5 / 61.8 GB，node 0、chrome 36。在线：后端主窗口 npe-confirmation-service-d1 [2e7626]；前端只有本窗口。后端 origin/main c2225427（12-09 家里交接补记：G432/G431 前端已上、v197 已跑、G430 下一步）。
+- 远端分支：task/broadcast-split-preview @ 5ec0b32f（1c 群发分开写 preview 草稿，没发布）。
+- 7 天清单（12-03 至 12-09，Annie 提过、没做完）已列给 Annie：① 群发短信 / 邮件分开写（已动手，先出 preview）② 司机页 Quick Reply 换行显示（后端 driver_home.html）③ G430 Special days（后端今天出接口，前端出 preview）④ G429 假日标记看不到（等 Annie 看 Admin 组 12/20–26 那周）⑤ G412（等 Rezdy 后台核 + 截图）⑥ Leon 卡加成员（Annie 点 Members）⑦ Guest Page 换行客人页不显示（12-09 换行三类里的 ①，没选）。等她选。
+- 已发后端 d1：前端这份清单 + 2f 交代的两件后端活（群发两份正文 / 发送接口 / email_html 换行转 <br> / 测试发送页 / Log / 旧 confirm 群发页；driver_home.html:529 [data-reply] 加 white-space: pre-line）。
+
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
 - **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
 - **Annie 已动手、明天公司接着做**：① Quick Replies 换行 + ② G432 文字 A「seats needed」（1c，状态见下一行）；③ **群发短信 / 邮件分开写**（Annie「要不还是sms跟email分开吧」「动手」）：明天公司开 1 个前端窗口先出 preview（派工要点见下面 2f 记录「群发」那几条），她看过没意见就写；后端那一半（模板两份正文、发送接口两份、邮件换行转 <br>、测试发送页 / Log / 旧 confirm 群发页）**明早交后端主窗口**。
