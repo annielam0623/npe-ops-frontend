@@ -9,7 +9,8 @@
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
 - **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
 - **Annie 已动手、明天公司接着做**：① Quick Replies 换行 + ② G432 文字 A「seats needed」（1c，状态见下一行）；③ **群发短信 / 邮件分开写**（Annie「要不还是sms跟email分开吧」「动手」）：明天公司开 1 个前端窗口先出 preview（派工要点见下面 2f 记录「群发」那几条），她看过没意见就写；后端那一半（模板两份正文、发送接口两份、邮件换行转 <br>、测试发送页 / Log / 旧 confirm 群发页）**明早交后端主窗口**。
-- 1c 收尾状态：①② 在 **task/qr-newline-seat-text @ f650f761**（基于 f79bee65）：tsc 0、eslint 0 error、qr 66/66（新 3 条换行）过；cs、da（7 条 seats needed）23:5x 还在跑，1c 跑完全过就 build 推 main、有失败不推。**明天公司主窗口先看 origin/main 有没有这个提交**；没有就开窗口接：合最新 main → build（build 后 git checkout -- tsconfig.json）→ headless qr cs da（da 要 SUITE_TIMEOUT_S=1500，约 18 分钟）→ 全过推 main。
+- ✅ **①② 已上 main 81443d89**（1c，00:0x；= f650f761 + 合 db3fcc0c；依据 Annie「③动手，文字选A动手」）：tsc 0、eslint 0 error、build 过；qr 66、cs 292、da 791。**明天不用再推**。📌 Annie 线上：Content Studio › Driver & Guide › Quick Replies Edit / New reply 按 Enter 换行；Dispatch「Not enough seats: N seats, M seats needed — X short.」。司机页显示换行要后端（见下）。群发 preview 草稿 task/broadcast-split-preview @ 5ec0b32f（docs/previews/broadcast-split/index.html）。
+- （以下为 1c 推之前的旧状态）1c 收尾状态：①② 在 **task/qr-newline-seat-text @ f650f761**（基于 f79bee65）：tsc 0、eslint 0 error、qr 66/66（新 3 条换行）过；cs、da（7 条 seats needed）23:5x 还在跑，1c 跑完全过就 build 推 main、有失败不推。**明天公司主窗口先看 origin/main 有没有这个提交**；没有就开窗口接：合最新 main → build（build 后 git checkout -- tsconfig.json）→ headless qr cs da（da 要 SUITE_TIMEOUT_S=1500，约 18 分钟）→ 全过推 main。
 - **需要后端**（明早交后端主窗口）：司机页 Quick Reply 键 driver_home.html:529 `<button>{{ t.body }}</button>` 换行显示成空格 ⇒ 给 [data-reply] 加 white-space: pre-line。
 - 群发 preview 草稿：1c 写在家里本机，已叫它推到分支 task/broadcast-split-preview（不合 main）；明天公司窗口从那里接着改、发布成 artifact 给 Annie。
 - **等 Annie**：G429 假日标记——后端回包有 12-25，前端链路没看出断点，请她看 Admin 组 Dec 20–26；G432 文字「Not enough seats … N guests」A「seats needed」（推荐）/ B 不改。
