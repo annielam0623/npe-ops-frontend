@@ -304,8 +304,13 @@ export function ForecastGrid({
         </thead>
         <tbody>
           {blocks.map((block) => {
+            // 有座位数时只有一行的块也画出产品行（Sold / Avail 放在产品行上，同 Antelope；粗体行照旧按车型上色）。
             const subRows = sortSubRows(
-              visibleSubRows(block.rows, block.total, hideZero),
+              canyon && block.rows.length === 1
+                ? hideZero && isAllZero(block.rows[0].values)
+                  ? []
+                  : [...block.rows]
+                : visibleSubRows(block.rows, block.total, hideZero),
               block.name,
             );
             return (
@@ -347,6 +352,14 @@ function Block({
 }) {
   const { days, today } = data;
   const extra = cclExtraRows(block);
+  // 所有产品都「Sold / Avail」（Annie 2026-12-10）：快照读到了（canyon 不是 null）就全表都用这个格式；
+  // 这一行接了快照 ⇒ 剩余座位；没接（后端还没给这个产品的座位数）⇒「—」。
+  const availCell = (label: string, i: number): AvailCell => {
+    const product = canyonProductFor(canyon, block, label);
+    return product && canyon
+      ? canyonCell(canyon, product, block, data, i)
+      : { kind: "none" };
+  };
   // 块的粗分隔线画在这块第一行上（有 CCL 的「上面那行」时是它，否则是粗体人数行）。
   const totalTop = extra.before.length
     ? "border-t border-white/10"
@@ -433,10 +446,16 @@ function Block({
             className={`sticky left-0 z-10 border-t border-white/10 py-1 pr-2 pl-3 text-white max-sm:text-[10px] max-sm:leading-tight max-sm:whitespace-nowrap max-sm:shadow-[inset_-2px_0_0_rgba(255,255,255,.4)] sm:pl-6 sm:leading-tight ${LABEL_SIZE}`}
             style={{ backgroundColor: SUB_ROW_BG }}
           >
-            {row.label}
-            {canyonProductFor(canyon, block, row.label) ? (
-              // Antelope：格子里是「销售 / 剩余」（Annie 2026-10-16），行名后面小字说明。
-              <span className="ml-1.5 text-[10px] font-normal text-white">
+            {canyon && block.rows.length === 1 ? null : row.label}
+            {canyon ? (
+              // 格子里是「销售 / 剩余」（Antelope 2026-10-16；全部产品 2026-12-10），行名后面小字说明。
+              <span
+                className={
+                  block.rows.length === 1
+                    ? "text-[12px] font-normal text-white"
+                    : "ml-1.5 text-[10px] font-normal text-white max-sm:ml-0 max-sm:block"
+                }
+              >
                 Sold / <b className="font-semibold text-[#7dd3fc]">Avail</b>
               </span>
             ) : null}
@@ -444,7 +463,6 @@ function Block({
           {days.map((day, i) => {
             const isToday = day === today;
             const closed = isClosedDay(block, i);
-            const product = canyonProductFor(canyon, block, row.label);
             return (
               <td
                 key={day}
@@ -454,10 +472,10 @@ function Block({
                 className={`border-t border-white/10 text-center text-white tabular-nums ${colLine(isToday)}`}
                 style={{ backgroundColor: SUB_ROW_BG }}
               >
-                {product && canyon && !closed ? (
+                {canyon && !closed ? (
                   <SoldAvail
                     sold={row.values[i] ?? 0}
-                    cell={canyonCell(canyon, product, block, data, i)}
+                    cell={availCell(row.label, i)}
                   />
                 ) : (
                   <Num text={cellValue(row.values[i] ?? 0, closed)} />
@@ -685,7 +703,9 @@ function CclRow({
 }
 
 /** 「销售 / 剩余」：销售数照常（0 变小），剩余带颜色，0 红、1–low_max 黄、其余浅蓝，数字一样大。 */
-function SoldAvail({ sold, cell }: { sold: number; cell: CanyonCell }) {
+type AvailCell = CanyonCell | { kind: "none" };
+
+function SoldAvail({ sold, cell }: { sold: number; cell: AvailCell }) {
   return (
     <span
       data-sold-avail
@@ -708,13 +728,21 @@ function SoldAvail({ sold, cell }: { sold: number; cell: CanyonCell }) {
         >
           {cell.value}
         </span>
+      ) : cell.kind === "none" ? (
+        <span
+          data-avail
+          className="font-normal text-white/70"
+          title="No seat count from Rezdy for this tour yet"
+        >
+          —
+        </span>
       ) : (
         <span
           data-avail
           className="text-[10px] font-normal text-white/70"
           title={
             cell.kind === "nodata"
-              ? "Rezdy has no 5:15 session that day"
+              ? "Rezdy has no session that day"
               : "Not synced yet"
           }
         >

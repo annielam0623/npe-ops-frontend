@@ -31,6 +31,16 @@ export function HowToUse() {
           Canyon Coach Lines marked it Closed in Discord.
         </li>
         <li>
+          <b>Sold / Avail</b>: each product row shows two numbers. Sold is the
+          confirmed pax from Main manifest; Avail is the seats left in Rezdy:
+          red for 0, yellow when only a few are left, blue otherwise. A route
+          with only one product now shows that product row under the bold
+          total. <b>—</b> means we don&rsquo;t get a seat count for that
+          product yet; <b>Not synced</b> means that day hasn&rsquo;t been pulled
+          yet, and <b>No data</b> means Rezdy has no session that day. Avail is
+          an estimate between syncs: click <b>Refresh</b> for the latest.
+        </li>
+        <li>
           <b>Max allotments</b>: the left column shows each row&rsquo;s cap and
           time (U = Upper, L = Lower, X = Canyon X). Each day shows the seats
           left in blue, or in red when it is oversold. A cap in yellow after the
