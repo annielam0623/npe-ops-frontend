@@ -20,6 +20,11 @@ import { cloneRow, META } from "./config";
 export interface TourNeed {
   needed: number;
   pax: number;
+  /**
+   * G432：这个团占几座（卡片 seats_used，团的人 + max(去程 shuttle, 回程 shuttle)，跟后端 buses_needed 同口径）。
+   * 开几台车按它算；旧后端没有 ⇒ 退回 pax。
+   */
+  seats?: number;
   /** 每台车（字母）现在坐了几位。 */
   bus_pax: Record<string, number>;
   /**
@@ -37,14 +42,15 @@ export interface TourNeed {
 function computeNeeded(n: TourNeed, capacities: number[]): number {
   const gpb = n.guests_per_bus;
   if (!gpb) return n.needed;
-  if (!capacities.length) return Math.ceil(n.pax / gpb);
+  const seats = n.seats ?? n.pax;
+  if (!capacities.length) return Math.ceil(seats / gpb);
   const sorted = [...capacities].sort((a, b) => b - a);
   let covered = 0;
   for (let i = 0; i < sorted.length; i++) {
     covered += sorted[i];
-    if (covered >= n.pax) return i + 1;
+    if (covered >= seats) return i + 1;
   }
-  return sorted.length + Math.ceil((n.pax - covered) / gpb);
+  return sorted.length + Math.ceil((seats - covered) / gpb);
 }
 
 /** 已排的车，每台的容量（填了座位数就用它，没填退回 guests_per_bus）。 */

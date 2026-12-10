@@ -2445,6 +2445,7 @@ export function DispatchView() {
                         m[c.manifest_id] = {
                           needed: c.buses_needed,
                           pax: c.pax ?? 0,
+                          seats: c.seats_used,
                           bus_pax: c.bus_pax ?? {},
                           guests_per_bus: c.guests_per_bus,
                         };

@@ -3513,6 +3513,46 @@ async function seatShort() {
   await ctl({ seatRed: false });
   check("⑦ 只提示：页面上没有因为座位挡发送的字样", await evaluate("return !document.body.textContent.includes('Can’t send yet') && !document.body.textContent.includes('seats short. Send');"));
   promptAnswer = "";
+  await g432Seats();
+}
+
+// ── G432（Annie 2026-12-09「bus manifest的客人占位算的是对的，但是在assignbus那边却按照总人数来算」「dispatch这个同意。动手」）──
+// 跟座位比一律用座位口径：团的人 + max(去程 shuttle, 回程 shuttle)（同 Bus manifest BUS SEATS USED）；人头照旧写「N guests / pax」。
+async function g432Seats() {
+  const LETTERS = (mid) => `return [...document.querySelectorAll('[data-sec="bus_tour:${mid}"] .vrow')].map(r => r.querySelector(':scope > div:not([data-not-needed]) > span:nth-child(2)')?.textContent.trim()).join(',');`;
+  const openSeatDay = async () => {
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-06`);
+    promptAnswer = null;
+    await waitFor("document.querySelectorAll('.vrow').length === 5", 30000);
+    await helpers();
+    await waitFor("document.querySelector('[data-bus-guests=\"3:A\"] [data-arrange-count]')", 15000);
+    await sleep(500);
+  };
+  await ctl({ g432: "fit" });
+  await openSeatDay();
+  const cnt = await evaluate(`const c = document.querySelector('[data-bus-guests="3:A"] [data-arrange-count]'); return c.textContent.trim() + '|' + getComputedStyle(c).color;`);
+  check("G432 Arrange seats：Bus A 团 15 + 去程 4 + 回程 1（20 位）⇒「19 / 19 seats」绿字（按人头是 20 / 19 红字）", cnt === "19 / 19 seats|rgb(30, 107, 67)", cnt);
+  check("G432 Arrange seats：Bus A 进度条 100%、绿色（没超）", await evaluate(`const b = document.querySelector('[data-bus-guests="3:A"] div[style*=width]'); return !!b && b.style.width === '100%' && getComputedStyle(b).backgroundColor === 'rgb(30, 107, 67)';`), await evaluate(`return document.querySelector('[data-bus-guests="3:A"] div[style*=width]')?.outerHTML ?? null;`));
+  check("G432 Arrange seats：人头照旧（看板顶上「71 guests」、单行人数是人头）", await evaluate(`return document.querySelector('[data-arrange-board="3"]').textContent.includes('71 guests');`));
+  check("G432 Not enough seats：Bus A 19 座占 19 座、Hoover 一台（single，buses[0] 是 0）团级 10 座 = 10 座 ⇒ 都不出", await evaluate("return document.querySelectorAll('[data-seat-short]').length === 0;"), await evaluate("return [...document.querySelectorAll('[data-seat-short]')].map((e) => e.textContent).join(' | ');"));
+  await ctl({ g432: "short" });
+  await openSeatDay();
+  await waitFor("document.querySelector('[data-seat-short]')", 15000);
+  const hs = await evaluate("return [...document.querySelectorAll('[data-seat-short]')].map((e) => e.textContent).join(' | ');");
+  check("G432 Not enough seats（single / CR-4）：Hoover 一台车 buses[0].seats_used 0、团级 seats_used 11 > 10 座 ⇒「Not enough seats: 10 seats, 11 guests — 1 short.」，只这一条", hs === "Not enough seats: 10 seats, 11 guests — 1 short.Change to a vehicle with at least 11 seats, or add a bus.", hs);
+  await ctl({ g432: false });
+  // 开几台车（computeNeeded）：卡片 seats_used 59、人头 60，Bus A 1960 59 座 ⇒ 一台够，不冒出 Bus B
+  await ctl({ g432Need: true });
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-10-17`);
+  promptAnswer = null;
+  await waitFor(`document.querySelectorAll('[data-sec="bus_tour:3"] .vrow').length >= 1`, 30000);
+  await helpers();
+  await sleep(800);
+  check("G432 开几台车：60 人头、卡片 seats_used 59，Bus A 1960 59 座 ⇒ 不冒出 Bus B（按人头会冒出）", (await evaluate(LETTERS(3))) === "A", await evaluate(LETTERS(3)));
+  await ctl({ g432Need: false });
+  promptAnswer = "";
 }
 
 async function otherDay() {

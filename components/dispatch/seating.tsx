@@ -45,6 +45,32 @@ function sum(orders: SeatingOrder[]) {
   return orders.reduce((n, o) => n + o.pax, 0);
 }
 
+/**
+ * G432（Annie 2026-12-09「bus manifest的客人占位算的是对的，但是在assignbus那边却按照总人数来算」）：一台车占几座
+ * = 团的人 + max(去程 shuttle, 回程 shuttle)——去程下车了回程才上，不同时占座（同 Bus manifest BUS SEATS USED，
+ * 后端 tour_manifest.seat_split()）。`sum()` 是人头，只用来写「N guests / pax」；跟座位数比一律用这个。
+ * 旧后端没有 seat_* ⇒ 这单整单算 tour（= 人头，跟以前一样）。
+ */
+export function seatsOf(orders: SeatingOrder[]) {
+  let tour = 0;
+  let inb = 0;
+  let outb = 0;
+  for (const o of orders) {
+    if (
+      o.seat_tour == null &&
+      o.seat_inbound == null &&
+      o.seat_outbound == null
+    ) {
+      tour += o.pax;
+      continue;
+    }
+    tour += o.seat_tour ?? 0;
+    inb += o.seat_inbound ?? 0;
+    outb += o.seat_outbound ?? 0;
+  }
+  return tour + Math.max(inb, outb);
+}
+
 export function plural(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -245,7 +271,7 @@ function OrderLine({
               : [{ value: "", label: "Choose a bus…", disabled: true }]),
             ...buses.map((b) => ({
               value: String(b.label),
-              label: `${busName(b)} (${b.capacity == null ? b.pax : `${b.pax} / ${b.capacity}`})`,
+              label: `${busName(b)} (${b.capacity == null ? b.pax : `${b.seats_used ?? b.pax} / ${b.capacity}`})`,
             })),
           ]}
           onChange={(next) => {
@@ -402,11 +428,12 @@ export function ArrangeBoard({
         {buses.map((b) => {
           const mine = tour.orders.filter((o) => eff(o) === b.label);
           const pax = sum(mine);
+          const seats = seatsOf(mine);
           const tf = typeOf[b.label];
           const shown = (
             tf ? mine.filter((o) => o.tour_types?.includes(tf)) : mine
           ).sort(byHotel);
-          const full = b.capacity != null && pax > b.capacity;
+          const full = b.capacity != null && seats > b.capacity;
           const farm = !!b.farm_out;
           return (
             <div
@@ -465,7 +492,7 @@ export function ArrangeBoard({
                 >
                   {b.capacity == null
                     ? plural(pax, "guest")
-                    : `${pax} / ${b.capacity} seats`}
+                    : `${seats} / ${b.capacity} seats`}
                 </span>
               </div>
               {b.capacity != null ? (
@@ -476,7 +503,7 @@ export function ArrangeBoard({
                       full ? "bg-[#b3261e]" : "bg-[#1e6b43]",
                     )}
                     style={{
-                      width: `${Math.min(100, (pax / Math.max(1, b.capacity)) * 100)}%`,
+                      width: `${Math.min(100, (seats / Math.max(1, b.capacity)) * 100)}%`,
                     }}
                   />
                 </div>
