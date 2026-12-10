@@ -14,6 +14,8 @@
 - d1 回：A 群发分开派后端窗口先查（照标准第 10 条列全部群发入口；模板表多半要加第二份正文列 = migration，SQL 先给 Annie 看）；**preview 的「需要后端」一节写好就发 d1**，后端照形状对。B 已核 driver_home.html:529，并进一个后端小包。G429 _FLAT_KEYS / ADVANCE_DAYS 已记，派前先核。d1 也在问 Annie 今天做哪几件、开几个窗口。
 - ✅ Annie（原话）「1-3今天完成，群发动手」⇒ ① 群发分开写 ② 司机页 QR 换行（后端）③ G430 Special days 今天必做完（过 21:30 也做完）。群发：先发布 preview 给她看，看过没意见就写（不再等第二次动手）；后端那一半 d1 派。G430：后端接口到了出 preview，Annie 同意再写。要 2 个前端工作窗口（W1 群发 preview → 写；W2 G430 preview），已请 Annie 开（空闲 39.5 GB）。已转 d1。
 - d1：后端今天 A 群发、B 司机 QR、G430、G416（MGM alias check，Annie 在后端选的）；开 3 个后端窗口：1 = G430（接 a8 分支，接口定了直接发前端）、2 = A 群发、3 = B + G416。群发「需要后端」一节发 d1 转 2。
+- Veronica Dashboard 看不到 Tracking 图标（Annie 问）：f8 查代码，11-25 后 nav 相关只有 e9278d2c（加 Public Mailboxes 设置项）无关。藏起来只有两种可能（未核她的数据）：① 她点 × 删了小部件，存了 tracking_hidden 记号（nav-context.tsx:131-135），「…」→ Reset to default 恢复；② 她 Team 的 morning.view / tour.view / tickets.view 三个都没勾（shortcut-strip.tsx:185-187、staff-permissions.ts:66-68）。已告诉 Annie 先查 Team 勾。
+- **群发后端契约草案**（后端 b9，d1 派）：GET /api/broadcast-templates 每条 {name,label,body,email_body}（body = SMS；键 tmpl__bcast__{tour|tix}__t{i}__email_body，v198 seed 复制 body）；broadcast send / check、manifests broadcast / check 加可选 email_body，message_body / message 仍是短信；不带 email_body ⇒ 邮件照旧用短信那段；勾 email 而 email_body 空 ⇒ 400「Write the email text first.」（待 Annie）；只勾 email 时短信可空；签名前端拼两份；Log / by-order 加 email_body；后端转义换行；test-send 形状不变。f8 回 b9：字段名照 b9（前端草稿 sms_message / email_message 作废）；旧 Log email_body null ⇒ 显示 message_body（f8 定）；要改 3 处：a 空行分段 <p>、单换行 <br>、名字也转义；b 查重按渠道各比各的（b9 原写两份都一样才算同一条 ⇒ 改了邮件会重发短信）；c 字数 / 坏字只查短信。
 
 ## 2026-12-09 晚 交接：前端主窗口 `npe-ops-frontend-2f`[c1bcc8]（家里）
 - **上 main**：G431 Add product 12416d89（1c）、G432 Dispatch 座位数 513d6f6a（1c，后端 cbc818ca / c26d0d35）。📌 Annie 线上验收见下面记录。
