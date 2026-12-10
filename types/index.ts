@@ -355,6 +355,7 @@ export type {
 } from "./tour-tracking";
 export type {
   BroadcastAlreadySent,
+  BroadcastChannel,
   ManifestBroadcastCheck,
   ManifestBroadcastResult,
   ManifestCfmResult,

@@ -1113,7 +1113,7 @@ async function run() {
   check("Review：写渠道和消息原文，还没发", await evaluate("const t = $dialog().textContent; return t.includes('Channel: SMS') && t.includes('Bus is 10 min late, {first_name}.');") && (await since(from, (e) => e.path === "/api/manifests/broadcast")).length === 0);
   // G62：Review 先问后端谁已经收过这条一模一样的消息
   const bck = (await since(from, (e) => e.path === "/api/manifests/broadcast/check"))[0]?.body;
-  check("G62 Review 先 POST broadcast/check：date、两个 row_key、去掉首尾空格的原文", bck?.date === today && bck?.row_keys.length === 2 && bck?.message === "Bus is 10 min late, {first_name}." && Object.keys(bck).length === 3, JSON.stringify(bck));
+  check("G62 Review 先 POST broadcast/check：date、两个 row_key、去掉首尾空格的原文", bck?.date === today && bck?.row_keys.length === 2 && bck?.message === "Bus is 10 min late, {first_name}." && bck?.send_sms === true && bck?.send_email === false && Object.keys(bck).sort().join(",") === "date,message,row_keys,send_email,send_sms", JSON.stringify(bck));
   check("G62 没人收过：没有黄条、没有已收过的名单", await evaluate("return !$dialog().querySelector('[data-broadcast-already]') && !$dialog().querySelector('tr[data-already]') && !$btn('Yes, send now', $dialog()).disabled;"));
   await evaluate("$btn('Yes, send now', $dialog()).click();");
   await waitFor("$dialog()?.textContent.includes('Saved in Broadcasting Log')");
@@ -1166,7 +1166,7 @@ async function run() {
   from = (await mockLog()).length;
   await evaluate("$btn('Review', $dialog()).click();");
   await waitFor("$dialog()?.querySelector('[data-broadcast-already]')");
-  check("G62 有人收过：标题按要发的人算 Send this to 1 order?；黄条写 1 of 2 orders already got …", await evaluate("const t = $dialog().textContent; return t.includes('Send this to 1 order?') && $dialog().querySelector('[data-broadcast-already]').textContent.includes('1 of 2 orders already got this exact message for this tour date. They are skipped unless you tick Send anyway.');"), await evaluate("return $dialog().textContent;"));
+  check("G62 有人收过：标题按要发的人算 Send this to 1 order?；黄条写 1 of 2 orders already got …", await evaluate("const t = $dialog().textContent; return t.includes('Send this to 1 order?') && $dialog().querySelector('[data-broadcast-already]').textContent.includes('1 of 2 orders already got the same text for this tour date. What they already got is skipped unless you tick Send anyway. Anything they have not got still goes out.') && $dialog().querySelector('[data-already-got]')?.textContent.includes('Already got: SMS');"), await evaluate("return $dialog().textContent;"));
   check("G62 已收过的名单：淡黄行、单号、姓名、「Sent by veronica on Oct 6, 2026, 4:12 PM」、Send anyway 默认不勾；表头 Send anyway (all)", await evaluate(`const tr = $dialog().querySelector('tr[data-already="CHD1002"]'); const a = tr.querySelector('input[data-anyway="CHD1002"]'); return $dialog().querySelectorAll('tr[data-already]').length === 1 && tr.className.includes('bg-[#fff8e1]') && tr.textContent.includes('ZZ Test Two') && tr.textContent.includes('Sent by veronica on Oct 6, 2026, 4:12 PM') && !a.checked && !!${anywayAll} && !${anywayAll}.checked && !$btn('Yes, send now', $dialog()).disabled;`), await evaluate("return $dialog().textContent;"));
   await evaluate("$dialog().querySelector('input[data-anyway=\"CHD1002\"]').click();");
   check("G62 勾 Send anyway：标题变 Send this to 2 orders?、Send anyway (all) 跟着勾上", await evaluate(`return $dialog().textContent.includes('Send this to 2 orders?') && ${anywayAll}.checked;`));
@@ -1198,7 +1198,7 @@ async function run() {
   await waitFor("$dialog()?.querySelector('[data-broadcast-already]')");
   check("G62 全都收过：Send this to 0 orders?、写 Everyone already got this message. Tick Send anyway …、Yes, send now 灰掉", await evaluate("const t = $dialog().textContent; return t.includes('Send this to 0 orders?') && $dialog().querySelector('[data-broadcast-already]').textContent.includes('Everyone already got this message. Tick Send anyway to send it again.') && $dialog().querySelectorAll('tr[data-already]').length === 2 && $btn('Yes, send now', $dialog()).disabled;"), await evaluate("return $dialog().textContent;"));
   await evaluate("$dialog().querySelector('input[data-anyway=\"CHD1001\"]').click();");
-  check("G62 全都收过、勾一位 Send anyway：Send this to 1 order?、Yes 能点", await evaluate("return $dialog().textContent.includes('Send this to 1 order?') && $dialog().querySelector('[data-broadcast-already]').textContent.includes('Only the ones ticked Send anyway get it again.') && !$btn('Yes, send now', $dialog()).disabled;"), await evaluate("return $dialog().textContent;"));
+  check("G62 全都收过、勾一位 Send anyway：Send this to 1 order?、Yes 能点", await evaluate("return $dialog().textContent.includes('Send this to 1 order?') && $dialog().querySelector('[data-broadcast-already]').textContent.includes('2 of 2 orders already got the same text for this tour date.') && !$btn('Yes, send now', $dialog()).disabled;"), await evaluate("return $dialog().textContent;"));
   await evaluate("$btn('Back', $dialog()).click();");
   await waitFor("$dialog()?.querySelector('textarea')");
   check("G62 Back：回到编辑、消息还在", (await evaluate("return $dialog().querySelector('textarea').value;")) === "ZZ Test same message");
@@ -1222,7 +1222,8 @@ async function run() {
   await evaluate("$btn('Done', $dialog()).click();");
   await waitFor("!$dialog()");
   await ctl({ bcBusy: false, bcAlready: [], bcRace: [] });
-  check("G62 How to use 写了同一条消息收过的跳过、Send anyway", await evaluate("const t = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent; return t.includes('Orders that already got the exact same message for this tour date (from here or from Tracking) are skipped unless you tick Send anyway.');"));
+  check("G62 How to use 写了同一条消息收过的跳过、Send anyway", await evaluate("const t = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent; return t.replace(/\\s+/g, ' ').includes('Orders that already got the same text by SMS or email for this tour date (from here or from Tracking) are not sent it again unless you tick Send anyway.');"
+));
   await evaluate("if ($bar() && !$bar().textContent.includes('0 orders selected')) $btn('Clear', $bar()).click();");
 
   // ── 短信两段（规则照后端 sms.py / broadcast_send.sms_overflow，ae 2026-11-18）：每单实际收到的短信 = "Hi 名字, " + 展开后的正文，
@@ -1237,8 +1238,13 @@ async function run() {
     const problem = () => evaluate("const b = $dialog()?.querySelector('[data-sms-problem]'); return b ? { text: b.textContent, marks: [...b.querySelectorAll('[data-sms-bad-char]')].map(m => m.textContent), why: [...b.querySelectorAll('[data-sms-why-line]')].map(l => l.textContent.trim()), replace: !!b.querySelector('[data-sms-replace]') } : null;");
     const oldAsk = () => evaluate("return !!$dialog()?.querySelector('[data-too-long]') || !!$btn('No, edit the message', $dialog()) || !!$btn('Yes, use Email only', $dialog());");
     const boxes = () => evaluate("const lb = (n) => [...$dialog().querySelectorAll('label')].find(l => l.textContent.trim() === n).querySelector('input'); return ['SMS', 'Email'].map(n => (lb(n).checked ? 'on' : 'off') + (lb(n).disabled ? ',disabled' : ''));");
-    const BLOCKED = JSON.stringify(["off,disabled", "on"]);
-    const setMsg = async (v) => { await evaluate(`$setValue($dialog().querySelector('textarea'), ${JSON.stringify(v)});`); await sleep(100); };
+    // 12-10 群发分开写：SMS / Email 各一个框；超了 / 有坏字不再自动取消 SMS、改勾 Email——SMS 框标红、Review 灰掉，staff 自己改短或取消 SMS。
+    const BLOCKED = JSON.stringify(["on", "off"]);
+    const reviewOff = () => evaluate("return $btn('Review', $dialog()).disabled;");
+    const setMsg = async (v) => { await evaluate(`$setValue($dialog().querySelector('[aria-label="SMS text"]'), ${JSON.stringify(v)});`); await sleep(100); };
+    const setEmailText = async (v) => { await evaluate(`$setValue($dialog().querySelector('[aria-label="Email text"]'), ${JSON.stringify(v)});`); await sleep(100); };
+    const tick = async (n, on) => { await evaluate(`const i = [...$dialog().querySelectorAll('label')].find(l => l.textContent.trim() === ${JSON.stringify(n)}).querySelector('input'); if (i.checked !== ${on}) i.click();`); await sleep(100); };
+    const emailOnlyGo = async () => { await tick("SMS", false); await tick("Email", true); };
     const bcReqs = async (from) => (await since(from, (e) => e.path === "/api/manifests/broadcast" || e.path === "/api/manifests/broadcast/check")).length;
     const closeDialog = async () => {
       await evaluate("($btn('Cancel', $dialog()) || $btn('Done', $dialog())).click();");
@@ -1256,7 +1262,7 @@ async function run() {
     await reopen();
     let c = await count();
     check("306 字：字数含后端加的 \"Hi ZZ, \"、按展开后算：306 / 306 chars，不红；不再写 X of 2 SMS；SMS 勾着（openMessage 只勾 SMS）、能改",
-      c && c.text === "306 / 306 chars" && !c.red && !(await evaluate("return $dialog().textContent.includes('of 2 SMS');")) && JSON.stringify(await boxes()) === JSON.stringify(["on", "off"]) && !(await problem()), JSON.stringify(c));
+      c && c.text === "306 / 306 chars" && !c.red && !(await evaluate("return $dialog().textContent.includes('of 2 SMS');")) && JSON.stringify(await boxes()) === JSON.stringify(["on", "off"]) && !(await problem()) && !(await reviewOff()), JSON.stringify(c));
     let from = (await mockLog()).length;
     await evaluate("$btn('Review', $dialog()).click();");
     await waitFor("$dialog()?.textContent.includes('Send this to 2 orders?')");
@@ -1271,17 +1277,18 @@ async function run() {
     await setMsg("x".repeat(300));
     c = await count();
     let pb = await problem();
-    check("SMS 超两段 Main manifest 307：计数红 307 / 306 chars；SMS 灰掉取消、Email 勾上",
-      c && c.text === "307 / 306 chars" && c.red && JSON.stringify(await boxes()) === BLOCKED, JSON.stringify({ c, b: await boxes() }));
-    check("Main manifest 307：原因 Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the longest guest name and the date)…",
-      pb && pb.text.includes(`Too long for SMS: 307 / 306 characters (1 over, ${COUNTED}). An SMS can be at most 306 characters (2 text messages); longer ones are cut off or not delivered. Shorten it to send by SMS, or it goes by Email only.`) && pb.marks.length === 0, JSON.stringify(pb));
+    check("SMS 超两段 Main manifest 307：计数红 307 / 306 chars；SMS 照勾（不自动取消、不改勾 Email）、Review 灰",
+      c && c.text === "307 / 306 chars" && c.red && JSON.stringify(await boxes()) === BLOCKED && (await reviewOff()), JSON.stringify({ c, b: await boxes() }));
+    check("Main manifest 307：原因 Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the longest guest name and the date)… Shorten the SMS text, or choose Email only.",
+      pb && pb.text.includes(`Too long for SMS: 307 / 306 characters (1 over, ${COUNTED}). An SMS can be at most 306 characters (2 text messages); longer ones are cut off or not delivered. Shorten the SMS text, or choose Email only.`) && pb.marks.length === 0, JSON.stringify(pb));
+    check("307：SMS 框红框", await evaluate("return $dialog().querySelector('[aria-label=\"SMS text\"]').className.includes('outline-red-600');"));
     await setMsg("Hola {first_name}, café señor über Ç");
     c = await count();
     check("é ñ ü Ç 不算坏字、不红、原因块收起", c && /^\d+ \/ 306 chars$/.test(c.text) && !c.red && !(await problem()), JSON.stringify(c));
-    check("回到限内（题 2 A）：SMS 能勾了但不自动勾回", JSON.stringify(await boxes()) === JSON.stringify(["off", "on"]), JSON.stringify(await boxes()));
+    check("回到限内：SMS 照勾、Review 能按", JSON.stringify(await boxes()) === JSON.stringify(["on", "off"]) && !(await reviewOff()), JSON.stringify(await boxes()));
     await setMsg("Hi {first_name}, the bus is “late” — sorry…");
     c = await count();
-    check("弯引号 / 长破折号 / 省略号：后端自动换，不算坏字、不红、SMS 不灰", c && !c.red && !(await problem()) && (await boxes())[0] === "off", JSON.stringify({ c, b: await boxes() }));
+    check("弯引号 / 长破折号 / 省略号：后端自动换，不算坏字、不红、Review 能按", c && !c.red && !(await problem()) && (await boxes())[0] === "on" && !(await reviewOff()), JSON.stringify({ c, b: await boxes() }));
     await setMsg("Δ ok");
     c = await count();
     check("staff 写的 Δ：不算坏字，上限变 134", c && !c.red && /^\d+ \/ 134 chars$/.test(c.text) && !(await problem()), JSON.stringify(c));
@@ -1298,7 +1305,7 @@ async function run() {
       await setMsg(`Hi {first_name} ${ch} ok`);
       c = await count();
       pb = await problem();
-      check(`坏字 ${ch}：计数红、照抄标红 ${ch}、原因一句、SMS 灰掉`, c && c.red && pb && JSON.stringify(pb.marks) === JSON.stringify([ch]) && JSON.stringify(pb.why) === JSON.stringify([WHY[ch]]) && JSON.stringify(await boxes()) === BLOCKED, JSON.stringify({ c, pb }));
+      check(`坏字 ${ch}：计数红、照抄标红 ${ch}、原因一句、Review 灰`, c && c.red && pb && JSON.stringify(pb.marks) === JSON.stringify([ch]) && JSON.stringify(pb.why) === JSON.stringify([WHY[ch]]) && JSON.stringify(await boxes()) === BLOCKED && (await reviewOff()), JSON.stringify({ c, pb }));
     }
     await setMsg("Hi {first_name} and {x}");
     pb = await problem();
@@ -1307,39 +1314,42 @@ async function run() {
     check("没打字不显示字数", !(await count()));
     await closeDialog();
 
-    // 名单里有长名字：每条 "Hi Maximilianus, " + "Hi Maximilianus, " + 292 = 326，SMS 灰掉；Review 直接到确认页、只发 Email
+    // 名单里有长名字：每条 "Hi Maximilianus, " + "Hi Maximilianus, " + 292 = 326，Review 灰；取消 SMS、勾 Email 后只发 Email
     await ctl({ msgNames: { CHD1001: "Maximilianus ZZ Test" }, msgEmails: { CHD1001: "zz1@example.test", CHD1002: "" } });
     await reopen();
     c = await count();
     pb = await problem();
-    check("长名字（Maximilianus）：按最长那位算 326 / 306 chars、红、SMS 灰掉取消",
-      c && c.text === "326 / 306 chars" && c.red && JSON.stringify(await boxes()) === BLOCKED, JSON.stringify(c));
+    check("长名字（Maximilianus）：按最长那位算 326 / 306 chars、红、Review 灰",
+      c && c.text === "326 / 306 chars" && c.red && JSON.stringify(await boxes()) === BLOCKED && (await reviewOff()), JSON.stringify(c));
     check("326：原因 Too long for SMS: 326 / 306 characters (20 over, counting…)、1 单邮箱空：1 selected order has no email and will not get it.",
       pb && pb.text.includes(`Too long for SMS: 326 / 306 characters (20 over, ${COUNTED}).`) && pb.text.includes("1 selected order has no email and will not get it."), JSON.stringify(pb));
+    await emailOnlyGo();
+    check("取消 SMS、勾 Email：SMS 框收起、Email 框出来（带默认原文）、原因块收起、Review 能按",
+      await evaluate("return !$dialog().querySelector('[data-message-sms-box]') && $dialog().querySelector('[aria-label=\"Email text\"]').value.startsWith('This is National Park Express') && !$dialog().querySelector('[data-sms-problem]') && !$btn('Review', $dialog()).disabled;"));
     from = (await mockLog()).length;
     await evaluate("$btn('Review', $dialog()).click();");
     const reached = await waitFor("$dialog()?.textContent.includes('Send this to 2 orders?')", 5000);
     const ck = (await since(from, (e) => e.path === "/api/manifests/broadcast/check"))[0]?.body;
-    check("326：Review 不再问 Yes / No，直接 POST broadcast/check、确认页写 Channel: Email",
-      reached && !(await oldAsk()) && ck?.message === MSG && (await evaluate("const t = $dialog().textContent; return t.includes('Channel: Email') && !t.includes('Channel: SMS');")), `${JSON.stringify(ck)} / ${await evaluate("return $dialog().textContent;")}`);
+    check("Email only：Review 不问 Yes / No，POST broadcast/check（message 空、email_body、send_sms false）、确认页写 Channel: Email",
+      reached && !(await oldAsk()) && ck?.message === "" && ck?.send_sms === false && ck?.send_email === true && String(ck?.email_body).startsWith("This is National Park Express") && (await evaluate("const t = $dialog().textContent; return t.includes('Channel: Email') && !t.includes('Channel: SMS');")), `${JSON.stringify(ck)} / ${await evaluate("return $dialog().textContent;")}`);
     let bce;
     if (reached) {
       await evaluate("$btn('Yes, send now', $dialog()).click();");
       await waitFor("$dialog()?.textContent.includes('Saved in Broadcasting Log')");
       bce = (await since(from, (e) => e.path === "/api/manifests/broadcast"))[0]?.body;
     }
-    check("超两段：只发 Email 的请求体 send_sms false、send_email true、原文",
-      bce?.send_sms === false && bce?.send_email === true && bce?.message === MSG && bce?.row_keys.length === 2, JSON.stringify(bce));
+    check("Email only 的请求体 send_sms false、send_email true、message 空、email_body = Email 框原文",
+      bce?.send_sms === false && bce?.send_email === true && bce?.message === "" && String(bce?.email_body).startsWith("This is National Park Express") && bce?.row_keys.length === 2, JSON.stringify(bce));
     await closeDialog();
 
-    // 两单都没邮箱：复数；删短以后计数照显示、SMS 不自动勾回
+    // 两单都没邮箱：复数；删短以后计数照显示、Review 能按
     await ctl({ msgEmails: { CHD1001: "", CHD1002: "" } });
     await reopen();
     pb = await problem();
     check("两单都没邮箱：2 selected orders have no email and will not get it.", pb && pb.text.includes("2 selected orders have no email and will not get it."), JSON.stringify(pb));
     await setMsg("Hi {first_name}, see you soon");
     c = await count();
-    check("删短：SMS 没勾也照显示字数（计数一直显示）、原因块收起、SMS 不自动勾回", c && /^\d+ \/ 306 chars$/.test(c.text) && !c.red && !(await problem()) && JSON.stringify(await boxes()) === JSON.stringify(["off", "on"]), JSON.stringify({ c, b: await boxes() }));
+    check("删短：计数照显示、不红、原因块收起、SMS 照勾、Review 能按", c && /^\d+ \/ 306 chars$/.test(c.text) && !c.red && !(await problem()) && JSON.stringify(await boxes()) === JSON.stringify(["on", "off"]) && !(await reviewOff()), JSON.stringify({ c, b: await boxes() }));
     await closeDialog();
 
     // 客人名字带 Ł（> U+00FF）：这位的短信按 UCS-2 算，上限 134
@@ -1350,8 +1360,8 @@ async function run() {
     await setMsg("x".repeat(124));
     c = await count();
     pb = await problem();
-    check("名字带 Ł：135 / 134 变红、SMS 灰掉，原因写 A guest name has Ł, so an SMS can be at most 134 characters (2 text messages)",
-      c && c.text === "135 / 134 chars" && c.red && JSON.stringify(await boxes()) === BLOCKED && pb && pb.text.includes(`Too long for SMS: 135 / 134 characters (1 over, ${COUNTED}). A guest name has Ł, so an SMS can be at most 134 characters (2 text messages)`), JSON.stringify({ c, pb }));
+    check("名字带 Ł：135 / 134 变红、Review 灰，原因写 A guest name has Ł, so an SMS can be at most 134 characters (2 text messages)",
+      c && c.text === "135 / 134 chars" && c.red && JSON.stringify(await boxes()) === BLOCKED && (await reviewOff()) && pb && pb.text.includes(`Too long for SMS: 135 / 134 characters (1 over, ${COUNTED}). A guest name has Ł, so an SMS can be at most 134 characters (2 text messages)`), JSON.stringify({ c, pb }));
     await closeDialog();
 
     // 客人名字里有 í（≤ U+00FF）：不是 staff 写的，不算坏字，也不变 UCS-2
@@ -1367,54 +1377,67 @@ async function run() {
     await waitFor("$dialog()?.querySelector('textarea')");
     await closeDialog();
 
-    // 正文上限 5,000 字（Annie 2026-10-25「设为5000字」）：只发 Email 也管；5,000 照常到确认页，5,001 拦下、不发请求
-    const emailOnly = "const lb = (n) => [...$dialog().querySelectorAll('label')].find(l => l.textContent.trim() === n).querySelector('input'); const s = lb('SMS'), e = lb('Email'); if (s.checked) s.click(); if (!e.checked) e.click();";
-    await reopen("ZZ Test " + "x".repeat(5001 - 8));
-    await evaluate(emailOnly);
+    // Email 框上限 20,000 字（12-10 群发分开写：Email 可以长；SMS 框照旧 306 / 134 就拦）：20,001 拦下、不发请求；20,000 照常到确认页
+    await reopen("ZZ Test");
+    await emailOnlyGo();
+    await setEmailText("ZZ Test " + "x".repeat(20001 - 8));
     from = (await mockLog()).length;
     await evaluate("$btn('Review', $dialog()).click();");
-    await waitFor("$dialog()?.textContent.includes('The message is too long')", 5000);
-    check("5,000 字上限：5,001 字（只发 Email）→ The message is too long (5,001 / 5,000 characters)、不发请求",
-      (await evaluate("return $dialog().textContent.includes('The message is too long (5,001 / 5,000 characters).');")) && (await bcReqs(from)) === 0);
-    await closeDialog();
-    await reopen("ZZ Test " + "x".repeat(5000 - 8));
-    await evaluate(emailOnly);
+    await waitFor("$dialog()?.textContent.includes('The email text is too long')", 5000);
+    check("Email 上限：20,001 字 → The email text is too long (20,001 / 20,000 characters).、不发请求",
+      (await evaluate("return $dialog().textContent.includes('The email text is too long (20,001 / 20,000 characters).');")) && (await bcReqs(from)) === 0);
+    await setEmailText("ZZ Test " + "x".repeat(20000 - 8));
     from = (await mockLog()).length;
     await evaluate("$btn('Review', $dialog()).click();");
-    const at5000 = await waitFor("$dialog()?.textContent.includes('Send this to')", 5000);
-    check("5,000 字上限：正好 5,000 字（只发 Email）照常到确认页（以前 2,000 就拦）", at5000 && !(await evaluate("return $dialog().textContent.includes('The message is too long');")) && (await since(from, (e) => e.path === "/api/manifests/broadcast/check")).length === 1);
+    const at20k = await waitFor("$dialog()?.textContent.includes('Send this to')", 5000);
+    check("Email 上限：正好 20,000 字照常到确认页", at20k && !(await evaluate("return $dialog().textContent.includes('The email text is too long');")) && (await since(from, (e) => e.path === "/api/manifests/broadcast/check")).length === 1);
     await evaluate("$btn('Back', $dialog()).click();");
     await waitFor("$dialog()?.querySelector('textarea')");
     await closeDialog();
+    // 两个框都空：各自一句
+    await reopen("");
+    from = (await mockLog()).length;
+    await evaluate("$btn('Review', $dialog()).click();");
+    await sleep(150);
+    check("SMS 框空：Write the SMS text first.、不发请求", (await evaluate("return $dialog().querySelector('[role=alert]')?.textContent;")) === "Write the SMS text first." && (await bcReqs(from)) === 0, await evaluate("return $dialog().querySelector('[role=alert]')?.textContent;"));
+    await emailOnlyGo();
+    await setEmailText("   ");
+    await evaluate("$btn('Review', $dialog()).click();");
+    await sleep(150);
+    check("Email 框空：Write the email text first.、不发请求", (await evaluate("return $dialog().querySelector('[role=alert]')?.textContent;")) === "Write the email text first." && (await bcReqs(from)) === 0, await evaluate("return $dialog().querySelector('[role=alert]')?.textContent;"));
+    await closeDialog();
 
-    // staff 写的有坏字：标红 + 原因；Review 直接只发 Email（弯引号不标）
+    // staff 写的有坏字：标红 + 原因、Review 灰；取消 SMS 才能发 Email（弯引号不标）
     const SP = "Hi {first_name} ~ bus is “late” 😀 €";
+    await ctl({ msgNames: { CHD1001: "Joaquín ZZ Test" }, msgEmails: { CHD1001: "zz1@example.test", CHD1002: "" } });
     await reopen(SP);
     c = await count();
     pb = await problem();
-    check("坏字：staff 写的 ~ 😀 € 计数红、SMS 灰掉、只标这 3 个（“ ” 不标）", c && c.red && JSON.stringify(await boxes()) === BLOCKED && pb && JSON.stringify(pb.marks) === JSON.stringify(["~", "😀", "€"]), JSON.stringify({ c, pb }));
-    check("坏字：SMS can't send 3 characters in this message (marked in red below). Fix them…、三句原因、没有 Replace（换不了）、1 selected order has no email…、不写 Too long",
-      pb && pb.text.includes("SMS can't send 3 characters in this message (marked in red below). Fix them to send by SMS, or it goes by Email only.") &&
+    check("坏字：staff 写的 ~ 😀 € 计数红、Review 灰、只标这 3 个（“ ” 不标）", c && c.red && JSON.stringify(await boxes()) === BLOCKED && (await reviewOff()) && pb && JSON.stringify(pb.marks) === JSON.stringify(["~", "😀", "€"]), JSON.stringify({ c, pb }));
+    check("坏字：SMS can't send 3 characters in this message (marked in red below). Fix them in the SMS text, or choose Email only.、三句原因、没有 Replace（换不了）、1 selected order has no email…、不写 Too long",
+      pb && pb.text.includes("SMS can't send 3 characters in this message (marked in red below). Fix them in the SMS text, or choose Email only.") &&
       JSON.stringify(pb.why) === JSON.stringify(["~ is a character SMS can't send. Remove it.", "😀 is an emoji. SMS can't send emoji. Remove it.", "€ is a character SMS can't send. Remove it."]) &&
       !pb.replace && pb.text.includes("1 selected order has no email and will not get it.") && !pb.text.includes("Too long"), JSON.stringify(pb));
+    await emailOnlyGo();
+    await setEmailText(SP);
     from = (await mockLog()).length;
     await evaluate("$btn('Review', $dialog()).click();");
     const spReached = await waitFor("$dialog()?.textContent.includes('Send this to 2 orders?')", 5000);
-    check("坏字：Review 不问、直接确认页 Channel: Email", spReached && !(await oldAsk()) && (await evaluate("const t = $dialog().textContent; return t.includes('Channel: Email') && !t.includes('Channel: SMS');")), await evaluate("return $dialog().textContent;"));
+    check("坏字 → 取消 SMS、只勾 Email：Review 不问、确认页 Channel: Email", spReached && !(await oldAsk()) && (await evaluate("const t = $dialog().textContent; return t.includes('Channel: Email') && !t.includes('Channel: SMS');")), await evaluate("return $dialog().textContent;"));
     let bsp;
     if (spReached) {
       await evaluate("$btn('Yes, send now', $dialog()).click();");
       await waitFor("$dialog()?.textContent.includes('Saved in Broadcasting Log')");
       bsp = (await since(from, (e) => e.path === "/api/manifests/broadcast"))[0]?.body;
     }
-    check("坏字：只发 Email 的请求体 send_sms false、send_email true、原文", bsp?.send_sms === false && bsp?.send_email === true && bsp?.message === SP, JSON.stringify(bsp));
+    check("坏字 → 只发 Email 的请求体 send_sms false、send_email true、message 空、email_body 原文", bsp?.send_sms === false && bsp?.send_email === true && bsp?.message === "" && bsp?.email_body === SP, JSON.stringify(bsp));
     await closeDialog();
     await reopen("Hi {first_name}, adiós 😀");
     await evaluate("$dialog().querySelector('[data-sms-replace]').click();");
     await sleep(150);
     pb = await problem();
-    check("Replace with plain characters：ó 换成 o，😀 留着标红、Replace 键收起、SMS 仍灰",
-      (await evaluate("return $dialog().querySelector('textarea').value;")) === "Hi {first_name}, adios 😀" && pb && JSON.stringify(pb.marks) === JSON.stringify(["😀"]) && !pb.replace && JSON.stringify(await boxes()) === BLOCKED, JSON.stringify(pb));
+    check("Replace with plain characters：ó 换成 o，😀 留着标红、Replace 键收起、Review 仍灰",
+      (await evaluate("return $dialog().querySelector('[aria-label=\"SMS text\"]').value;")) === "Hi {first_name}, adios 😀" && pb && JSON.stringify(pb.marks) === JSON.stringify(["😀"]) && !pb.replace && JSON.stringify(await boxes()) === BLOCKED && (await reviewOff()), JSON.stringify(pb));
     await closeDialog();
 
     // 名单没有邮箱列：不说谁没邮箱
@@ -1424,7 +1447,7 @@ async function run() {
     check("名单没有邮箱列时不写 no email 那句", pb && pb.text.includes("Too long for SMS") && !pb.text.includes("no email"), JSON.stringify(pb));
     await closeDialog();
     await ctl({ msgNames: null, msgEmails: null });
-    check("How to use：Send message 那条写 306 / 134、\"Hi (name),\"、弯引号自动换，接 If the message is longer…tick SMS again.", await evaluate("const t = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent.replace(/\\s+/g, ' '); return t.includes('SMS can be at most 306 characters (134 if the message or a guest name has a character such as Δ or Ł), counting the \"Hi (name),\" added at the start. Plain characters only (no emoji, accents such as á, or symbols such as € and { }); curly quotes and long dashes are changed to plain ones automatically. If the message is longer or uses other characters, SMS is greyed out and it goes by Email only. Shorten it to use SMS again, then tick SMS again.') && !t.includes('300 characters');"));
+    check("How to use：Send message 那条写 SMS / Email 各一个框、306 / 134、\"Hi (name),\"、弯引号自动换、超了标红 Review 灰", await evaluate("const t = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent.replace(/\\s+/g, ' '); return t.includes('Send message: Tick SMS, Email or both. Each one has its own text box.') && t.includes('SMS can be at most 306 characters (134 if the message or a guest name has a character such as Δ or Ł), counting the \"Hi (name),\" added at the start. Plain characters only (no emoji, accents such as á, or symbols such as € and { }); curly quotes and long dashes are changed to plain ones automatically. If the SMS text is longer or uses other characters, it is marked in red and Review is greyed out: shorten the SMS text, or untick SMS to send by Email only.') && !t.includes('300 characters');"));
     await evaluate("if ($bar() && !$bar().textContent.includes('0 orders selected')) $btn('Clear', $bar()).click();");
   }
 

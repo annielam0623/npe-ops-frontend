@@ -379,11 +379,18 @@ export function canMakePlain(bad: readonly string[]): boolean {
 }
 
 /** 第一句（有坏字时）。noEmail = 对话框里这位客人没邮箱。 */
-export function badCharsHead(count: number, noEmail = false): string {
+export function badCharsHead(
+  count: number,
+  noEmail = false,
+  /** 12-10 群发分开写：不再自动改 Email only，staff 自己选（群发框 / Main manifest Send message）。 */
+  choose = false,
+): string {
   return `SMS can't send ${count} character${count === 1 ? "" : "s"} in this message (marked in red below). ${
     noEmail
       ? "This guest has no email, so it can't be sent until you fix it."
-      : "Fix them to send by SMS, or it goes by Email only."
+      : choose
+        ? "Fix them in the SMS text, or choose Email only."
+        : "Fix them to send by SMS, or it goes by Email only."
   }`;
 }
 
@@ -395,6 +402,8 @@ export function tooLongText(
   v: Pick<SmsVerdict, "length" | "limit" | "wideChar" | "wideInTyped">,
   counted = "",
   noEmail = false,
+  /** 12-10：staff 自己选（同 badCharsHead）。 */
+  choose = false,
 ): string {
   const { length, limit } = v;
   // 有 > U+00FF 的字（Δ、Ł、中文…）⇒ 上限 134，要写清是哪个字、在哪（staff 写的 / 客人名字里）。
@@ -404,6 +413,8 @@ export function tooLongText(
   return `Too long for SMS: ${length.toLocaleString("en-US")} / ${limit} characters (${(length - limit).toLocaleString("en-US")} over${counted ? `, ${counted}` : ""}). ${why}; longer ones are cut off or not delivered. ${
     noEmail
       ? "This guest has no email: shorten the message to send it."
-      : "Shorten it to send by SMS, or it goes by Email only."
+      : choose
+        ? "Shorten the SMS text, or choose Email only."
+        : "Shorten it to send by SMS, or it goes by Email only."
   }`;
 }

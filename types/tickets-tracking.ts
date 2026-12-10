@@ -84,7 +84,10 @@ export interface BroadcastLogEntry {
   /** 当时屏幕上的产品短名（BZ、AC-X, AC-L、All）；很早的记录为 null。 */
   product_label: string | null;
   template_name: string | null;
+  /** 短信那段（12-10 起；以前只有这一段，短信 / 邮件同一段）。 */
   message_body: string;
+  /** 12-10 群发分开写（后端 b9）：邮件那段；老记录 / 旧后端 null 或没有 ⇒ 显示 message_body。 */
+  email_body?: string | null;
   recipient_count: number;
   sms_sent: number;
   sms_failed: number;
@@ -158,4 +161,6 @@ export interface BroadcastOrderHit extends BroadcastRecipientRow {
   product_label: string | null;
   template_name: string | null;
   message_body: string;
+  /** 12-10：邮件那段（老记录 null）。 */
+  email_body?: string | null;
 }
