@@ -491,12 +491,13 @@ export function analyze(
   });
 
   // Shuttle 上车点（Annie 2026-10-31，preview BewNcepgfaJMDPDMvo2Pdz v3 样子 1 + Schedule check；11-05 起上车点是 Vegas 酒店的客人不算，见 needsShuttlePickup）：这个团当天有要提醒的 Shuttle 客人、
-  // 这个团哪台车都还没有 Shuttle 站（Pickup Locations 没勾 Tour bus 的点）时提醒；默认第一台车，在别的车选了也算（不拦）。
+  // 这个团哪台车都还没有 Shuttle 站（Pickup Locations 勾了 Shuttle 的点；G420 起只认 is_shuttle === true，Event 点不算，
+  // 不然车上加个 Event 点会把提醒悄悄压掉）时提醒；默认第一台车，在别的车选了也算（不拦）。
   // 后端没带 is_tour_bus 时分不出 Shuttle 站，不提醒。
   const shuttleAsk = new Map<number, number>();
   if (vegasKnown && shuttlePax) {
     const shuttleStop = new Set(
-      day.locations.filter((l) => l.is_tour_bus !== true).map((l) => l.id),
+      day.locations.filter((l) => l.is_shuttle === true).map((l) => l.id),
     );
     for (const s of day.sections) {
       if (s.shift !== META.bus_tour_shift || s.manifest_id == null) continue;

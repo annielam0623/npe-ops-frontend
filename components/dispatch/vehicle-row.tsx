@@ -491,7 +491,7 @@ function StopSelect({
     // 菜单挂在 body 上，不在 Dispatch 的 main 里：照旧黑字、500（Annie「你把页面上400的都改成500」）。
     className: "text-black font-medium",
   });
-  const { lasVegas, shuttle } = groupStops(
+  const { lasVegas, shuttle, event } = groupStops(
     L.day.locations.filter(
       (l) => l.active !== false && !row.location_ids.includes(l.id),
     ),
@@ -515,6 +515,18 @@ function StopSelect({
                 className: "!font-semibold text-[#3b82f6] !opacity-100",
               },
               ...shuttle.map(option),
+            ]
+          : []),
+        ...(event
+          ? [
+              {
+                // G420（Annie 2026-12-10，preview 6fMsRqciSu8AmuEMYJqgMA ③）：Event 组，分隔行同 Shuttle 那行。
+                value: "",
+                label: "~~~~~ Event Pick up ~~~~~",
+                disabled: true,
+                className: "!font-semibold text-[#3b82f6] !opacity-100",
+              },
+              ...event.map(option),
             ]
           : []),
       ]}
@@ -562,18 +574,29 @@ function ShuttleHint({ pax }: { pax: number }) {
  * preview https://claude.ai/artifact/Bud9mmZivp9ddK5cAd5QLV ，(b)「按照las vegas和其他地方来分…其他地方一律算shuttle」）：
  * Pickup Locations 勾了 Tour bus 的 = Las Vegas，放上面；其余（含 null）放「Shuttle pick up」下面；两组各自 A–Z。
  * 后端还没带 is_tour_bus（一个点都没有这个键）时照旧：后端的顺序、不分组（shuttle 为 null）。
+ * G420（Annie 2026-12-10，preview 6fMsRqciSu8AmuEMYJqgMA ③）：第三组 Event = 没勾 Tour bus、没勾 Shuttle、勾了 Event 的点；
+ * 一个点只出现一次（Las Vegas → Shuttle → Event 取第一个对上的组）；还没归类的（三个都没勾）照旧跟 Shuttle 站一起 A–Z。
+ * 后端没带 is_event 时没有 Event 组，跟以前一样。
  */
 function groupStops<T extends DispatchDay["locations"][number]>(
   locations: T[],
-): { lasVegas: T[]; shuttle: T[] | null } {
+): { lasVegas: T[]; shuttle: T[] | null; event: T[] | null } {
   if (!locations.some((l) => l.is_tour_bus !== undefined)) {
-    return { lasVegas: locations, shuttle: null };
+    return { lasVegas: locations, shuttle: null, event: null };
   }
   const az = (a: T, b: T) =>
     a.name.localeCompare(b.name, "en", { sensitivity: "base" });
   const lasVegas = locations.filter((l) => l.is_tour_bus === true).sort(az);
-  const shuttle = locations.filter((l) => l.is_tour_bus !== true).sort(az);
-  return { lasVegas, shuttle: shuttle.length ? shuttle : null };
+  const rest = locations.filter((l) => l.is_tour_bus !== true);
+  const event = rest
+    .filter((l) => l.is_shuttle !== true && l.is_event === true)
+    .sort(az);
+  const shuttle = rest.filter((l) => !event.includes(l)).sort(az);
+  return {
+    lasVegas,
+    shuttle: shuttle.length ? shuttle : null,
+    event: event.length ? event : null,
+  };
 }
 
 // 照旧页面 `.vrow select` / `.todo` / `.bad` / `.need` / `.addstop`。

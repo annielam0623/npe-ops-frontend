@@ -1,6 +1,6 @@
 // 模拟后端：Pickup Locations 页。控制：POST /__ctl {fail401, staff, failList}；GET /__log。
 const http = require("http");
-const ctl = { fail401: false, staff: false, failList: false, depFail: false, split: false, timesFail: false, importFail: false, importConflict: false, previewBad: false, direction: false, dirFail: false };
+const ctl = { fail401: false, staff: false, failList: false, depFail: false, split: false, timesFail: false, importFail: false, importConflict: false, previewBad: false, direction: false, dirFail: false, event: false };
 // 置顶 72：POST /__ctl {direction:true} ⇒ GET 每行带 direction（后端 57 的形状），另加三家团车酒店；dirFail ⇒ PATCH /direction 400。
 const DIR_SEED = { Bellagio: "flexible", "Treasure Island": "flexible" };
 const DIR_EXTRA = [
@@ -119,6 +119,13 @@ function validate(body, selfId) {
   return null;
 }
 
+// 类别至少勾一个（后端原话）；event 时三个勾（G420 后端 400 原话）。
+function typeError(body) {
+  if (!ctl.split || !("is_tour_bus" in body)) return null;
+  if (ctl.event) return !body.is_tour_bus && !body.is_shuttle && !body.is_event ? "Pick at least one type: Tour bus pick-up, Shuttle stop or Event pick-up." : null;
+  return !body.is_tour_bus && !body.is_shuttle ? "Pick Tour bus, Shuttle, or both." : null;
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
@@ -126,6 +133,18 @@ http.createServer(async (req, res) => {
   if (p === "/__ctl") {
     const b = await readBody(req);
     if (b && b.split && !ctl.split) locations = splitData();
+    // G420：POST /__ctl {event:true} ⇒ 每行带 is_event（后端 v199 的形状：另两个有值 ⇒ false，三个都没归类 ⇒ null），
+    // Bellagio 也是 Event，另加只勾 Event 的 ZZ Test Stadium、Shuttle + Event 的 ZZ Test Airport；{event:false} 去掉这些。
+    if (b && b.event && !ctl.event) {
+      for (const l of locations) l.is_event = l.is_tour_bus == null && l.is_shuttle == null ? null : l.hotel_name === "Bellagio";
+      const base = { photo_url: null, instruction: "Meet at the bus lot", aliases: "", map_image_url: "", is_active: true, is_tour_departure: false, times: [] };
+      locations.push({ ...base, id: nextId++, hotel_name: "ZZ Test Stadium", instruction_short: "Stadium lot", is_tour_bus: false, is_shuttle: false, is_event: true });
+      locations.push({ ...base, id: nextId++, hotel_name: "ZZ Test Airport", instruction_short: "Airport T1", is_tour_bus: false, is_shuttle: true, is_event: true });
+    }
+    if (b && b.event === false && ctl.event) {
+      locations = locations.filter((l) => !/^ZZ Test (Stadium|Airport|Event)/.test(l.hotel_name));
+      for (const l of locations) delete l.is_event;
+    }
     if (b && b.direction && !ctl.direction) {
       for (const l of locations) if (!("direction" in l)) l.direction = DIR_SEED[l.hotel_name] ?? null;
       for (const x of DIR_EXTRA) locations.push({ id: nextId++, photo_url: null, instruction: "Meet at the front entrance", aliases: "", map_image_url: "", is_active: true, is_tour_departure: false, is_tour_bus: true, is_shuttle: false, times: [], ...x });
@@ -201,7 +220,7 @@ http.createServer(async (req, res) => {
   if (p === "/api/pickup-locations" && req.method === "POST") {
     const body = await readBody(req);
     entry.body = body;
-    const err = validate(body) || (ctl.split && !body.is_tour_bus && !body.is_shuttle ? "Pick Tour bus, Shuttle, or both." : null);
+    const err = validate(body) || typeError(body);
     if (err) return send(res, 400, { detail: err });
     const loc = { id: nextId++, ...body, is_active: true, ...(ctl.split ? { times: [] } : {}) };
     locations.push(loc);
@@ -211,7 +230,7 @@ http.createServer(async (req, res) => {
   if (m && req.method === "PUT") {
     const body = await readBody(req);
     entry.body = body;
-    const err = validate(body, Number(m[1])) || (ctl.split && body.times ? timesError(body.times) : null) || (ctl.split && ctl.timesFail ? "Las Vegas → St George is listed twice for one season." : null);
+    const err = validate(body, Number(m[1])) || typeError(body) || (ctl.split && body.times ? timesError(body.times) : null) || (ctl.split && ctl.timesFail ? "Las Vegas → St George is listed twice for one season." : null);
     if (err) return send(res, 400, { detail: err });
     const loc = locations.find((l) => l.id === Number(m[1]));
     Object.assign(loc, body);

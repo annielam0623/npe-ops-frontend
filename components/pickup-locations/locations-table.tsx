@@ -46,9 +46,10 @@ export interface EditState {
 
 /**
  * 表格用在哪一块（preview v3）：all = 后端还没有类别时照旧一张 All Locations；
- * tour = Tour bus 那块（有「Tour bus departure」勾）；shuttle = Shuttle 那块（没有那个勾，多一列 Times，Edit 下面展开时刻表）。
+ * tour = Tour bus 那块（有「Tour bus departure」勾）；shuttle = Shuttle 那块（没有那个勾，多一列 Times，Edit 下面展开时刻表）；
+ * event = Event 那块（G420，preview 6fMsRqciSu8AmuEMYJqgMA：像 Tour bus 块，但没有 Times、Direction、「Tour bus departure」）。
  */
-export type TableVariant = "all" | "tour" | "shuttle";
+export type TableVariant = "all" | "tour" | "shuttle" | "event";
 
 /** Shuttle 块要的：正在看哪一季、还没结束的季节、线路下拉和线路名。 */
 export interface ShuttleTableProps {
@@ -84,6 +85,7 @@ export function LocationsTable({
   variant = "all",
   shuttle,
   showDirection = false,
+  showEvent = false,
 }: {
   locations: PickupLocation[];
   /** 打开编辑的行（按 id）；搜索时草稿保留。 */
@@ -103,6 +105,8 @@ export function LocationsTable({
   shuttle?: ShuttleTableProps;
   /** 出 Direction 列（后端有了才出，Shuttle 块不出；置顶 72）。 */
   showDirection?: boolean;
+  /** 后端已经带 is_event（G420）：编辑行出第三个勾「Event pick-up」。 */
+  showEvent?: boolean;
 }) {
   const isShuttle = variant === "shuttle";
   const cols = (isShuttle ? 8 : 7) + (showDirection ? 1 : 0);
@@ -192,6 +196,7 @@ export function LocationsTable({
                   cols={cols}
                   arrival={arrival}
                   showDirection={showDirection}
+                  showEvent={showEvent}
                 />
               ) : (
                 <ViewRow
@@ -301,11 +306,15 @@ function ViewRow({
             Inactive
           </span>
         ) : null}
-        {variant === "tour" && loc.is_shuttle ? (
+        {/* 勾了几种的点几块都出现，互相标（G420 加 Event：一个点可以同时标两个）。 */}
+        {variant !== "all" && variant !== "tour" && loc.is_tour_bus ? (
+          <AlsoTag>also Tour bus</AlsoTag>
+        ) : null}
+        {variant !== "all" && variant !== "shuttle" && loc.is_shuttle ? (
           <AlsoTag>also Shuttle</AlsoTag>
         ) : null}
-        {variant === "shuttle" && loc.is_tour_bus ? (
-          <AlsoTag>also Tour bus</AlsoTag>
+        {variant !== "all" && variant !== "event" && loc.is_event ? (
+          <AlsoTag>also Event</AlsoTag>
         ) : null}
         {loc.latitude != null && loc.longitude != null ? (
           <div
@@ -317,8 +326,8 @@ function ViewRow({
             {loc.arrival_radius_m ?? ARRIVAL_RADIUS_DEFAULT} m)
           </div>
         ) : null}
-        {/* 「Tour bus departure」只跟团车有关，Shuttle 块不出（v2 Q3）。 */}
-        {variant !== "shuttle" ? (
+        {/* 「Tour bus departure」只跟团车有关，Shuttle 块、Event 块不出（v2 Q3、G420）。 */}
+        {variant === "all" || variant === "tour" ? (
           <label
             title="Guests picked up here board the tour bus directly and are not in the Morning Relay."
             className="mt-1 flex items-center gap-[5px] text-[11px] whitespace-nowrap text-[#1a1a1a] night:text-white/75"
@@ -485,6 +494,7 @@ function EditRow({
   cols,
   arrival,
   showDirection,
+  showEvent,
 }: {
   id: number;
   edit: EditState;
@@ -496,6 +506,7 @@ function EditRow({
   cols: number;
   arrival: boolean;
   showDirection: boolean;
+  showEvent: boolean;
 }) {
   const { draft, saving, error } = edit;
   const set = <K extends keyof LocationDraft>(
@@ -525,6 +536,7 @@ function EditRow({
                 idPrefix={`edit-${variant}-${id}`}
                 tourBus={draft.is_tour_bus}
                 shuttle={draft.is_shuttle}
+                event={showEvent ? draft.is_event : undefined}
                 disabled={saving}
                 onChange={(t) => onChange({ ...draft, ...t })}
               />

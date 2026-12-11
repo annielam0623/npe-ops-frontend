@@ -25,7 +25,7 @@ import {
   TH_CLASS,
   TR_CLASS,
 } from "./legacy-ui";
-import { TypeChecks } from "./location-type";
+import { type LocationTypes, noType, TypeChecks } from "./location-type";
 import { type EditState, LocationsTable } from "./locations-table";
 import {
   currentSeasons,
@@ -59,6 +59,8 @@ interface Props {
   onDelete: (loc: PickupLocation) => void;
   /** 后端已经有类别（GET 带 is_tour_bus / is_shuttle）：分 Tour bus / Shuttle 两块；否则照旧一张 All Locations。 */
   typesSupported: boolean;
+  /** 后端已经带 is_event（G420）：第三个勾、第三块 Event。没带照旧两块。 */
+  eventSupported: boolean;
   seasons: ShuttleSeason[];
   routes: ShuttleRoute[];
   onSeasonsSaved: (seasons: ShuttleSeason[]) => void;
@@ -66,7 +68,7 @@ interface Props {
   /** Needs a type 黄条里勾好按 Save；失败返回原因。 */
   onClassify: (
     loc: PickupLocation,
-    types: { is_tour_bus: boolean; is_shuttle: boolean },
+    types: LocationTypes,
   ) => Promise<string | null>;
   savedNote: SavedNote;
   onUnauthorized: () => void;
@@ -77,6 +79,8 @@ interface Props {
  * Annie 2026-10-29「shuttle改完Q8」「就可以动手了」）：
  * Needs a type 黄条（只在有没归类的点时出）→ Tour bus → Shuttle（季节键 + Times 列 + Edit 下的时刻表）。
  * 同一页上下两块，一个搜索框两块一起搜（v2 Q1 A）；两种都是的点两块都出现（Q5 A）。
+ * G420（Annie 2026-12-10「G420 Q1选A动手」，preview https://claude.ai/artifact/6fMsRqciSu8AmuEMYJqgMA ）：
+ * 后端带 is_event 时 Shuttle 下面多第三块 Event（一直出，没有 Times / Direction / Tour bus departure）。
  */
 export function LocationSections(props: Props) {
   const {
@@ -86,6 +90,7 @@ export function LocationSections(props: Props) {
     onSearch,
     loading,
     typesSupported,
+    eventSupported,
     savedNote,
   } = props;
   /** 后端已经有 Direction（GET 每行带 direction 键）才出那一列；Shuttle 块不出（只跟团车分车有关）。 */
@@ -140,7 +145,7 @@ export function LocationSections(props: Props) {
     loading ? "Loading…" : list.length === 0 ? "No locations found." : null;
   const table = (
     list: PickupLocation[],
-    variant: "all" | "tour" | "shuttle",
+    variant: "all" | "tour" | "shuttle" | "event",
     extra?: object,
   ) => (
     <LocationsTable
@@ -156,7 +161,10 @@ export function LocationSections(props: Props) {
       onTourDeparture={props.onTourDeparture}
       onDelete={props.onDelete}
       variant={variant}
-      showDirection={directionSupported && variant !== "shuttle"}
+      showDirection={
+        directionSupported && (variant === "all" || variant === "tour")
+      }
+      showEvent={eventSupported}
       {...extra}
     />
   );
@@ -170,9 +178,11 @@ export function LocationSections(props: Props) {
     );
   }
 
-  const unclassified = locations.filter((l) => !l.is_tour_bus && !l.is_shuttle);
+  // 三个都没勾才算没归类（G420：只勾 Event 的点不能掉进 Needs a type）。
+  const unclassified = locations.filter(noType);
   const tour = visible.filter((l) => l.is_tour_bus);
   const shuttle = visible.filter((l) => l.is_shuttle);
+  const event = visible.filter((l) => l.is_event);
   const note = (list: PickupLocation[]) =>
     savedNote && list.some((l) => l.id === savedNote.id) ? (
       <span
@@ -192,7 +202,11 @@ export function LocationSections(props: Props) {
   return (
     <>
       {unclassified.length ? (
-        <NeedsType locations={unclassified} onClassify={props.onClassify} />
+        <NeedsType
+          locations={unclassified}
+          onClassify={props.onClassify}
+          eventSupported={eventSupported}
+        />
       ) : null}
 
       <section className={CARD_CLASS} data-block="tour">
@@ -218,6 +232,23 @@ export function LocationSections(props: Props) {
         note={note(shuttle)}
         table={table}
       />
+
+      {eventSupported ? (
+        <section className={CARD_CLASS} data-block="event">
+          {header(
+            <>
+              Event
+              {count(
+                locations.filter((l) => l.is_event).length,
+                "location",
+                "locations",
+              )}
+              {note(event)}
+            </>,
+          )}
+          {table(event, "event")}
+        </section>
+      ) : null}
     </>
   );
 }
@@ -295,17 +326,17 @@ function ShuttleBlock({
   );
 }
 
-/** 还没归类的点：黄条，两个勾 + Save（先暂存，按 Save 才存；全部归好这块就不见）。 */
+/** 还没归类的点：黄条，类别勾 + Save（先暂存，按 Save 才存；全部归好这块就不见）。 */
 function NeedsType({
   locations,
   onClassify,
+  eventSupported,
 }: {
   locations: PickupLocation[];
   onClassify: Props["onClassify"];
+  eventSupported: boolean;
 }) {
-  const [picks, setPicks] = useState<
-    Record<number, { is_tour_bus: boolean; is_shuttle: boolean }>
-  >({});
+  const [picks, setPicks] = useState<Record<number, LocationTypes>>({});
   const [saving, setSaving] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<number, string>>({});
   return (
@@ -317,7 +348,9 @@ function NeedsType({
         <h2 className="text-[13px] font-semibold">Needs a type</h2>
         <span className="text-[12px]">
           {locations.length} {locations.length === 1 ? "location" : "locations"}{" "}
-          — tick Tour bus, Shuttle, or both, then Save
+          {eventSupported
+            ? "— tick Tour bus, Shuttle, Event, or more than one, then Save"
+            : "— tick Tour bus, Shuttle, or both, then Save"}
         </span>
       </div>
       <table className="w-full border-collapse text-[12px]">
@@ -338,8 +371,9 @@ function NeedsType({
             const p = picks[loc.id] ?? {
               is_tour_bus: false,
               is_shuttle: false,
+              is_event: false,
             };
-            const ready = p.is_tour_bus || p.is_shuttle;
+            const ready = !noType(p);
             return (
               <tr key={loc.id} className={TR_CLASS} data-needs-type={loc.id}>
                 <td className={TD_CLASS}>
@@ -352,6 +386,7 @@ function NeedsType({
                     idPrefix={`needs-${loc.id}`}
                     tourBus={p.is_tour_bus}
                     shuttle={p.is_shuttle}
+                    event={eventSupported ? p.is_event : undefined}
                     disabled={saving === loc.id}
                     onChange={(t) =>
                       setPicks((all) => ({ ...all, [loc.id]: t }))

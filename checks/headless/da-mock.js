@@ -296,7 +296,11 @@ function day(date) {
       { id: 102, name: "Treasure Island", active: true, is_tour_bus: true, is_shuttle: false, is_tour_departure: true }, { id: 103, name: "Old Motel", active: false, is_tour_bus: true, is_shuttle: false },
       { id: 104, name: "St George – Main St", active: true, is_tour_bus: false, is_shuttle: true }, { id: 105, name: "aria", active: true, is_tour_bus: true, is_shuttle: false },
       { id: 106, name: "Kanab – Visitor Center", active: true, is_tour_bus: null, is_shuttle: null }, { id: 107, name: "Page – Lake Powell Blvd", active: true, is_tour_bus: false, is_shuttle: true },
-    ] : [{ id: 100, name: "Excalibur", active: true }, { id: 101, name: "MGM", active: true }, { id: 102, name: "Treasure Island", active: true }, { id: 103, name: "Old Motel", active: false }],
+    // G420 ctl.eventStops：每个点带 is_event（MGM 也是 Event、Kanab 三个都 null），另加只勾 Event 的两处、Shuttle + Event 的一处。
+    ].map((l) => (ctl.eventStops ? { ...l, is_event: l.is_tour_bus == null && l.is_shuttle == null ? null : l.id === 101 } : l)).concat(ctl.eventStops ? [
+      { id: 108, name: "ZZ Test Stadium", active: true, is_tour_bus: false, is_shuttle: false, is_event: true }, { id: 109, name: "ZZ Test Arena", active: true, is_tour_bus: false, is_shuttle: false, is_event: true },
+      { id: 110, name: "ZZ Test Airport", active: true, is_tour_bus: false, is_shuttle: true, is_event: true },
+    ] : []) : [{ id: 100, name: "Excalibur", active: true }, { id: 101, name: "MGM", active: true }, { id: 102, name: "Treasure Island", active: true }, { id: 103, name: "Old Motel", active: false }],
     tours: [{ id: 3, display_name: "West Rim Bus Tour", is_active: true, own_section: true, time_note: null, default_location_ids: [101, 102] }, { id: 4, display_name: "Hoover Dam", is_active: true, own_section: true, time_note: null, default_location_ids: [] }, { id: 9, display_name: "Old Tour", is_active: false, own_section: false, time_note: null, default_location_ids: [] }],
     guides: [{ id: 2, name: "GIA" }, { id: 6, name: "PAM" }],
     ...(ctl.noMeta ? {} : { meta: ctl.altMeta ? {

@@ -49,7 +49,12 @@ import {
 } from "./legacy-ui";
 import { LocationFields } from "./location-fields";
 import { LocationSections, type SavedNote } from "./location-sections";
-import { TypeChecks } from "./location-type";
+import {
+  type LocationTypes,
+  noType,
+  TypeChecks,
+  typeRequiredMessage,
+} from "./location-type";
 import { type EditState } from "./locations-table";
 import { currentSeasons, routeNames, timesError } from "./shuttle-times";
 
@@ -179,15 +184,15 @@ export function PickupLocationsView() {
 
   async function addLocation() {
     if (adding) return;
-    const input = inputOf(addDraft, typesSupported);
+    const input = inputOf(addDraft, typesSupported, eventSupported);
     if (!input.hotel_name) {
       setAddResult({ tone: "error", text: "Hotel name is required." });
       return;
     }
-    if (typesSupported && !addDraft.is_tour_bus && !addDraft.is_shuttle) {
+    if (typesSupported && noType(addDraft)) {
       setAddResult({
         tone: "error",
-        text: "Tick Tour bus pick-up, Shuttle stop, or both.",
+        text: typeRequiredMessage(eventSupported),
       });
       return;
     }
@@ -241,7 +246,7 @@ export function PickupLocationsView() {
   async function saveEdit(id: number) {
     const edit = edits[id];
     if (!edit || edit.saving) return;
-    const input = inputOf(edit.draft, typesSupported);
+    const input = inputOf(edit.draft, typesSupported, eventSupported);
     // Samsara 到站的坐标（后端上线了才有）：改过才另发 PATCH …/arrival-point。
     const pointChanged =
       arrivalSupported &&
@@ -253,8 +258,8 @@ export function PickupLocationsView() {
     // 页面上就看得出来的错：红字，不发请求，改动留着。
     const localError = !input.hotel_name
       ? "Hotel name is required."
-      : typesSupported && !edit.draft.is_tour_bus && !edit.draft.is_shuttle
-        ? "Tick Tour bus pick-up, Shuttle stop, or both."
+      : typesSupported && noType(edit.draft)
+        ? typeRequiredMessage(eventSupported)
         : typesSupported && edit.draft.is_shuttle
           ? timesError(
               edit.draft.times,
@@ -430,12 +435,12 @@ export function PickupLocationsView() {
   /** Needs a type 黄条：勾好按 Save（其余字段原样送，PUT 要传全）。 */
   async function classify(
     loc: PickupLocation,
-    types: { is_tour_bus: boolean; is_shuttle: boolean },
+    types: LocationTypes,
   ): Promise<string | null> {
     try {
       await updatePickupLocation(
         loc.id,
-        inputOf({ ...draftOf(loc), ...types }, true),
+        inputOf({ ...draftOf(loc), ...types }, true, eventSupported),
       );
     } catch (error) {
       if (isStatus(error, 401)) {
@@ -453,6 +458,9 @@ export function PickupLocationsView() {
   const visible = locations.filter((loc) => matchesSearch(loc, search));
   /** 后端已经有类别（GET 带 is_tour_bus）：分块、两个勾、时间。没有就照旧一张 All Locations。 */
   const typesSupported = locations.some((l) => l.is_tour_bus !== undefined);
+  /** G420：后端已经带 is_event（GET 每行有这个键）：第三个勾「Event pick-up」、第三块 Event。没带照旧。 */
+  const eventSupported =
+    typesSupported && locations.some((l) => l.is_event !== undefined);
   /** 后端已经有 Samsara 到站（GET 带 latitude）：编辑行出坐标格。 */
   const arrivalSupported = locations.some((l) => l.latitude !== undefined);
   // 有没存的改动（打开的编辑行改过、季节改过）时离开页面先问（全站规矩）。
@@ -496,7 +504,7 @@ export function PickupLocationsView() {
         <>
           {/* How to use：电脑上照旧在最上面；手机上放到页面最底（Annie 2026-11-01 手机版规则）。 */}
           <div className="max-sm:hidden">
-            <HowToUse />
+            <HowToUse event={eventSupported} />
           </div>
 
           <section className={CARD_CLASS}>
@@ -542,6 +550,7 @@ export function PickupLocationsView() {
                       idPrefix="new"
                       tourBus={addDraft.is_tour_bus}
                       shuttle={addDraft.is_shuttle}
+                      event={eventSupported ? addDraft.is_event : undefined}
                       disabled={adding}
                       onChange={(t) => setAddDraft((d) => ({ ...d, ...t }))}
                     />
@@ -613,6 +622,7 @@ export function PickupLocationsView() {
             onTourDeparture={(loc, on) => void toggleTourDeparture(loc, on)}
             onDelete={(loc) => setDialog({ kind: "delete", loc })}
             typesSupported={typesSupported}
+            eventSupported={eventSupported}
             seasons={seasons}
             routes={routes}
             onSeasonsSaved={(s) => {
@@ -635,7 +645,7 @@ export function PickupLocationsView() {
             <ActionLog version={logVersion} onUnauthorized={redirectToLogin} />
           ) : null}
           <div className="sm:hidden">
-            <HowToUse />
+            <HowToUse event={eventSupported} />
           </div>
         </>
       )}
@@ -684,28 +694,59 @@ export function PickupLocationsView() {
   );
 }
 
-function HowToUse() {
+/** event：后端已经带 is_event（G420）时用三块的说法（preview 6fMsRqciSu8AmuEMYJqgMA ④ 原文）。 */
+function HowToUse({ event }: { event: boolean }) {
   return (
     <LegacyHowTo
       title="How to use — Pickup Locations"
       padY="py-2.5"
       footer="If a save does not work, a message says why (for example Short is too long, or an alias already belongs to another hotel). Nothing is changed."
     >
-      <li>
-        Add a hotel: fill in Hotel Name (the only box you must fill) and
-        whatever else you have, tick Tour bus pick-up, Shuttle stop, or both,
-        then click Add. &ldquo;✓ Added&rdquo; shows under the form and the hotel
-        appears in the list.
-      </li>
-      <li>
-        The list has two blocks: Tour bus and Shuttle. A place that is both
-        shows in both blocks, marked &ldquo;also Shuttle&rdquo; or &ldquo;also
-        Tour bus&rdquo;. One search box covers both.
-      </li>
-      <li>
-        Needs a type: a yellow bar lists places with neither box ticked. Tick
-        Tour bus, Shuttle, or both on each one, then Save.
-      </li>
+      {event ? (
+        <>
+          <li data-howto-event>
+            Add a hotel: fill in Hotel Name (the only box you must fill) and
+            whatever else you have, tick at least one type (Tour bus pick-up,
+            Shuttle stop, Event pick-up), then click Add. &ldquo;✓
+            Added&rdquo; shows under the form and the hotel appears in the
+            list.
+          </li>
+          <li>
+            The list has three blocks: Tour bus, Shuttle and Event. A place
+            with more than one type shows in each of its blocks, marked
+            &ldquo;also Tour bus&rdquo;, &ldquo;also Shuttle&rdquo; or
+            &ldquo;also Event&rdquo;. One search box covers all three.
+          </li>
+          <li>
+            Needs a type: a yellow bar lists places with no type ticked. Tick
+            at least one type on each one, then Save.
+          </li>
+          <li>
+            Event block: places for Special Event trips, such as game-day
+            buses, airport transfers and concerts. They have no Times; the
+            pick-up time comes from the order. Ticking Event does not change
+            which orders match the place.
+          </li>
+        </>
+      ) : (
+        <>
+          <li>
+            Add a hotel: fill in Hotel Name (the only box you must fill) and
+            whatever else you have, tick Tour bus pick-up, Shuttle stop, or
+            both, then click Add. &ldquo;✓ Added&rdquo; shows under the form
+            and the hotel appears in the list.
+          </li>
+          <li>
+            The list has two blocks: Tour bus and Shuttle. A place that is both
+            shows in both blocks, marked &ldquo;also Shuttle&rdquo; or
+            &ldquo;also Tour bus&rdquo;. One search box covers both.
+          </li>
+          <li>
+            Needs a type: a yellow bar lists places with neither box ticked.
+            Tick Tour bus, Shuttle, or both on each one, then Save.
+          </li>
+        </>
+      )}
       <li>
         Shuttle block: pick a season with the season buttons (today&rsquo;s
         season is picked first and marked today). The Times column shows that
