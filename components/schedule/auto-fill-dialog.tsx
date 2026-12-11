@@ -16,6 +16,8 @@ import { laToday, shiftYmd, weekStartYmd } from "@/lib/la-date";
 import { fetchScheduleWeek } from "@/lib/schedule-api";
 import { ApiError } from "@/types";
 import {
+  creditDays,
+  fullDayLeave,
   generateWeek,
   holidayWeekdays,
   runReportFlags,
@@ -178,7 +180,17 @@ function planOf(week: ScheduleWeek, employees: ScheduleEmployee[]): WeekPlan {
       end: s.end_time,
     };
   }
-  return { weekStart: week.week_start, byEmployee };
+  const plan: WeekPlan = { weekStart: week.week_start, byEmployee };
+  // G433 ⑧：这一周「算一天」的日子（整天请假 ∪ 没上班的公司假日），历史周算「每 4 周至少 n 天」用。
+  plan.credit = creditDays(
+    plan,
+    fullDayLeave(week.week_start, week.time_off ?? []),
+    holidayWeekdays(
+      week.week_start,
+      (week.holidays ?? []).map((h) => h.date),
+    ),
+  );
+  return plan;
 }
 
 /**
@@ -242,7 +254,9 @@ export function AutoFillDialog({
       if (d < 0 || d > 6) return;
       (out[id] ??= []).push(d as DayIndex);
     };
-    for (const t of w.timeOff) add(t.employee_id, t.date);
+    // G433 ⑧：按小时的请假不算请假天（那天照样能排班，同后端只有整天的假挡排班）。
+    for (const t of w.timeOff)
+      if (!t.start_time && !t.end_time) add(t.employee_id, t.date);
     for (const [id, dates] of Object.entries(newLeave))
       for (const date of dates) add(Number(id), date);
     return out;
@@ -1169,7 +1183,6 @@ function PreviewBody({
   const label = (key: string) =>
     settings.shift_types.find((t) => t.key === key)?.label ?? key;
   // 置顶 110 题 3 A：超过每周提醒小时数的人，黄框下面单独一行琥珀字（只提醒，不算排不下）。
-  const limit = weeklyHoursLimit(hoursRules);
   const live = step.proposals.filter((p) => !p.skipped);
   const over = live.flatMap((p) =>
     overHours(hoursRules, p.plan, employees).map((o) => ({
@@ -1177,6 +1190,8 @@ function PreviewBody({
       week: p.weekStart,
     })),
   );
+  // G433：带日期的提醒规则只管整周在日期里的那几周 ⇒ 提醒线按超了的那一周取。
+  const limit = over.length ? weeklyHoursLimit(hoursRules, over[0].week) : null;
   return (
     <>
       {baseWeek ? (

@@ -148,7 +148,7 @@ export function TodayTeamSection({
       )}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="db-title text-[15px]">Today&apos;s team</h2>
+        <h2 className="db-title text-[18px]">Today&apos;s team</h2>
         <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
           {staffSwitch}
           <button

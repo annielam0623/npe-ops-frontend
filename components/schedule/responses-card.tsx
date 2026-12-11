@@ -1092,7 +1092,9 @@ function statusText(r: ConfirmRequest): string {
         ? "Closed: the week started"
         : r.closed_reason === "other_swap"
           ? "Closed: one of the shifts was swapped with someone else"
-          : "Closed when published";
+          : r.closed_reason === "shift_removed"
+            ? "Closed: a shift in this swap was removed from the schedule"
+            : "Closed when published";
   }
 }
 

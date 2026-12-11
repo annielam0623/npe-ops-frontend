@@ -125,13 +125,20 @@ async function run() {
     const m = await evaluate(`const sel = document.querySelector('button[aria-label="Rule type"]');
       const first = (await $selOptions(sel))[0]?.label;
       const hintBefore = !!document.querySelector('[data-rule-dates-hint]');
+      // G433：日期下面的灰字（数天数的规则多一句整周）。
+      const hintOf = async (t) => { await $sel(sel, t); await new Promise((r) => setTimeout(r, 150)); return document.querySelector('[data-rule-dates-hint]')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''; };
+      const hintCount = await hintOf('days_per_week');
+      const hintDay = await hintOf('cannot_work');
       await $sel(sel, 'allow_gaps');
       await new Promise((r) => setTimeout(r, 200));
       const lab = (el) => el.closest('label')?.textContent.replace(el.value, '').trim() ?? el.parentElement?.parentElement?.textContent.trim();
       const from = document.querySelector('[data-rule-from]'), to = document.querySelector('[data-rule-to]');
       const dlg = from.closest('[role=dialog]');
-      return { first, hintBefore, hintAfter: !!document.querySelector('[data-rule-dates-hint]'), from: from.value, to: to.value,
+      return { first, hintBefore, hintCount, hintDay, hintAfter: !!document.querySelector('[data-rule-dates-hint]'), from: from.value, to: to.value,
         fromLabel: dlg.textContent.includes('From (optional)'), selects: dlg.querySelectorAll('button[data-select-menu]').length, preview: document.querySelector('[data-rule-preview]')?.textContent ?? '' };`);
+    check("G433 日期灰字：Days per week「…both days included). Leave To empty to keep it on. It counts whole Sunday–Saturday weeks inside these dates. Leave both empty…」；Cannot work 没有整周那句",
+      m.hintCount === "This rule only applies from the From date to the To date (both days included). Leave To empty to keep it on. It counts whole Sunday–Saturday weeks inside these dates. Leave both empty to use it every week." &&
+        m.hintDay === "This rule only applies from the From date to the To date (both days included). Leave To empty to keep it on. Leave both empty to use it every week.", JSON.stringify({ c: m.hintCount, d: m.hintDay }));
     check("① + Add rule：Type 第一项 Allow gaps；选了 ⇒ From 必填（默认明天 11/26）、To 空、没有 Dates are saved… 小字、没有别的参数格",
       m.first === "Allow gaps — Gaps on these dates only warn; press Got it to save" && m.hintBefore && !m.hintAfter && m.from === "2026-11-26" && m.to === "" && !m.fromLabel && m.selects === 1 &&
         m.preview === "Gaps are allowed: press Got it to save a change that leaves nobody on · Nov 26, 2026 – no end date", JSON.stringify(m));
@@ -322,7 +329,9 @@ async function run() {
     const t = await evaluate("return [...document.querySelectorAll('[data-how-to-use]')].map((x) => x.textContent).join(' ');");
     check("⑦ How to use 多两句（原文，含 On a published week）",
       t.includes("Allow gaps: when you are short-staffed, add an Allow gaps rule in Rules with a From date (To is optional; leave it empty to keep it on until you turn it off). On a published week, a change on those days that leaves nobody on shows the gaps and a Got it button; press Got it to save it anyway. Publishing, approving leave and approving shift changes work the same way. Gaps on other days in a published week still can’t be saved. Allowed gaps still show under Gaps, marked (allowed).") &&
-        t.includes("Give a rule a Name so it is easy to find. Every rule can have From / To dates; for now only Allow gaps uses them."));
+        // G433（Annie「G433动手」）：换成 v3 ② 的原文 + ⑧ 请假那句。
+        t.includes("Give a rule a Name so it is easy to find. Every rule can have From / To dates for a special period, such as holiday opening hours: it then only applies on those days (both included; leave To empty to keep it on). A rule about one day or one shift uses that day; rest between two shifts uses the later shift’s day. Rules that count days or hours (Days per week, Minimum / Maximum days on a shift, Weekly hours alert) still count whole Sunday–Saturday weeks; with dates, they count only the weeks fully inside them. A rule with no dates applies every week, as before.") &&
+        t.includes("Approved full-day leave is left out of Days per week, Minimum / Maximum days on a shift and Weekly hours alert: each leave day lowers the minimum by one, and a maximum counts only the days worked, so a week with leave does not show “not enough days”. Leave by the hour is not a leave day, and requests still waiting for approval don’t count."));
   });
 
   // ── ⑧ 检查页：请假框 / 换班框（页面里拦 fetch） ──

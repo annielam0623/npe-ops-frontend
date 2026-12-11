@@ -88,6 +88,8 @@ function reset() {
   empOrder = Object.values(EMP);
   Object.assign(ctl, {
     meName: null,
+    // 0f 2026-12-11：往来记录（{ "周|员工": events[] }）；null ⇒ 照旧 404（History 不出）。
+    history: null,
     people: {},
     empFlags: {},
     pending: {},
@@ -460,7 +462,7 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps", "history"]) if (k in b) ctl[k] = b[k];
       if (b.reset) ackSeen.length = 0;
       return send(res, 200, { ok: true, ctl });
     }
@@ -945,6 +947,14 @@ http
         }
       }
       return send(res, 200, { request: { ...r, kind_label: catLabel(r.kind) } });
+    }
+
+    // 往来记录（Responses 卡里每人 History）：ctl.history 有这一周这个人才给，否则 404（同后端没上 / 没发布，页面不出 History）。
+    const hm = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})\/employees\/(\d+)\/history$/.exec(p);
+    if (hm && method === "GET") {
+      const events = (ctl.history || {})[`${hm[1]}|${hm[2]}`];
+      if (!events) return send(res, 404, { detail: "Not found" });
+      return send(res, 200, { week_start: hm[1], employee_id: Number(hm[2]), name: "", events });
     }
 
     // 总览的 Responses 卡（对照表 56）：GET weeks/{w}/confirmations，跟 range 的 change_requests 同一份；没建的周 404。

@@ -1389,6 +1389,30 @@ async function responsesCardChecks() {
     const err = await evaluate("return document.querySelector('[data-ov-edit-error]')?.textContent ?? '';");
     check("56 有没存的排班改动时点 Approve：拦下、红框说先存，不调接口", posts.length === 0 && /Save or discard your schedule changes first/.test(err), JSON.stringify({ posts: posts.length, err }));
   });
+  // 0f 2026-12-11：换班里的班被排班的人删掉，后端自动关（closed_reason shift_removed）⇒ 照 other_swap / week_started 一样写一句灰字。
+  await maybe("56 发布后换班被关：班被删掉（shift_removed）写 Closed: a shift in this swap was removed from the schedule", async () => {
+    const SEED_SWAP = [{ week_start: "2026-11-22", id: 86, kind: "swap", status: "closed", after_publish: true, closed_reason: "shift_removed",
+      from: { employee_id: 4, name: "ZZ Test Jing" }, my_slot: { id: 99902, date: "2026-11-24", shift_type: "close", start_time: "13:00", end_time: "21:30" },
+      their_slot: { id: 99903, date: "2026-11-25", shift_type: "open", start_time: "06:00", end_time: "14:00" }, peer: { employee_id: 2, name: "ZZ Test Lizzie" },
+      date: null, shift_type: null, peer_timed_out: false, created_at: "2026-11-20T18:00:00+00:00", decided_at: "2026-11-21T18:00:00+00:00" }];
+    const slotH = (date, shift_type) => ({ date, shift_type, start_time: shift_type === "open" ? "06:00" : "13:00", end_time: shift_type === "open" ? "14:00" : "21:30" });
+    await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [], seedChange: SEED_SWAP,
+      people: { "2026-11-22": [{ employee_id: 4, answer: "accepted" }] },
+      history: { "2026-11-22|4": [{ id: 1, at: "2026-11-21T18:00:00+00:00", kind: "request_closed_shift_removed", by: "ZZ Test Max", by_kind: "staff", lines: [], channels: [],
+        request_kind: "swap", from_slot: slotH("2026-11-24", "close"), request: slotH("2026-11-25", "open"), peer: "ZZ Test Lizzie", requester: "ZZ Test Jing" }] } });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await waitFor("document.querySelector('[data-swap-id=\"86\"]')", 8000);
+    const t = await evaluate("return document.querySelector('[data-swap-id=\"86\"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '';");
+    check("56 发布后换班被关：班被删掉（shift_removed）写 Closed: a shift in this swap was removed from the schedule",
+      t.includes("Closed: a shift in this swap was removed from the schedule") && !t.includes("Closed when published"), t);
+    // 往来记录：新事件 request_closed_shift_removed 写一句灰字（同 other_swap 的写法）。
+    await waitFor("document.querySelector('[data-history-toggle=\"4\"]')", 8000);
+    await evaluate("document.querySelector('[data-history-toggle=\"4\"]')?.click(); return 1;");
+    await waitFor("document.querySelector('[data-history-row=\"4\"] [data-history-event]')", 8000);
+    const h = await evaluate("return [...document.querySelectorAll('[data-history-row=\"4\"] [data-history-event]')].map((e) => e.dataset.historyEvent + ' | ' + e.querySelector('[data-history-body]').innerText.replace(/\\s+/g, ' ').trim());");
+    check("56 往来记录：request_closed_shift_removed 写 Swap closed — a shift in this swap was removed from the schedule: Jing's … ↔ Lizzie's …",
+      h.length === 1 && h[0].startsWith("request_closed_shift_removed | Swap closed — a shift in this swap was removed from the schedule: ZZ Test Jing’s ") && h[0].includes("↔ ZZ Test Lizzie’s "), JSON.stringify(h));
+  });
 }
 
 // ── B 组（Annie 2026-12-03「以前的所有功能都必须保留」；05 派 61）：旧 /schedule 搬漏的发布框 / 保存 / 名单 / 列头例外 ──

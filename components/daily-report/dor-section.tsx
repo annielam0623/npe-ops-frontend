@@ -171,7 +171,7 @@ function DorBlock({
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="db-title text-[15px]">Daily operation report</h2>
+        <h2 className="db-title text-[18px]">Daily operation report</h2>
         {data ? (
           <span className="flex flex-wrap gap-x-3 text-[11.5px] font-bold">
             {(["complaint", "accident", "emergency", "no_show"] as const).map(

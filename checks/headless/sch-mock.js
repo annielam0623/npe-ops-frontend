@@ -37,6 +37,8 @@ function historyOf(week, id) {
       { id: 43, at: "2026-10-31T18:06:00+00:00", kind: "request_closed_week_started", by_kind: "system", request_kind: "swap", from_slot: slot(0, "close"), request: slot(4, "close"), peer: "Veronica", requester: "Nadia" },
       { id: 44, at: "2026-10-31T18:07:00+00:00", kind: "request_closed_other_swap", by: "Max", by_kind: "staff", lines: [], channels: [], request_kind: "swap", from_slot: slot(0, "close"), request: slot(4, "close"), peer: "Veronica", requester: "Nadia" },
       { id: 45, at: "2026-10-31T18:08:00+00:00", kind: "request_closed_week_started", by_kind: "system", request_kind: "swap" },
+      // 0f 2026-12-11：班被删掉、后端关掉（detail 同 other_swap，by_kind staff + by）。
+      { id: 46, at: "2026-10-31T18:09:00+00:00", kind: "request_closed_shift_removed", by: "Max", by_kind: "staff", lines: [], channels: [], request_kind: "swap", from_slot: slot(0, "close"), request: slot(4, "close"), peer: "Veronica", requester: "Nadia" },
     ], { g138: true });
   }
   if (!histories[key]) {
@@ -72,14 +74,15 @@ const SWAPS = [
 // G298 / 前端 142（ctl.pubSwaps）：已发布的 9/27 那周，发布后的换班（after_publish）。
 // 951 Nadia 的 Sun Close ⇄ Veronica 的 Thu Close（Veronica 已同意）——批了 Veronica 周日 Close、周一 Open ⇒ 晚接早，挡；
 // 952 Jing 的 Tue Close ⇄ Lizzie 的 Fri Close（Lizzie 已同意，能批）；953 Lizzie 的 Mon Close ⇄ Jing 的 Fri Open（等 Jing）；
-// 954 撤回了；955 那周开始关掉了。
-const pubState = { 951: "pending", 952: "pending", 953: "awaiting_peer", 954: "withdrawn", 955: "closed" };
+// 954 撤回了；955 那周开始关掉了；956 里面的班被删了、后端关掉（0f 2026-12-11）。
+const pubState = { 951: "pending", 952: "pending", 953: "awaiting_peer", 954: "withdrawn", 955: "closed", 956: "closed" };
 const PUB_SWAPS = [
   { id: 951, from: [3, "Nadia", "2026-09-27", "close"], peer: [1, "Veronica", "2026-10-01", "close"] },
   { id: 952, from: [4, "Jing", "2026-09-29", "close"], peer: [2, "Lizzie", "2026-10-02", "close"] },
   { id: 953, from: [2, "Lizzie", "2026-09-28", "close"], peer: [4, "Jing", "2026-10-02", "open"] },
   { id: 954, from: [3, "Nadia", "2026-09-27", "close"], peer: [2, "Lizzie", "2026-09-30", "close"] },
   { id: 955, from: [1, "Veronica", "2026-09-30", "open"], peer: [3, "Nadia", "2026-10-01", "open"], closed_reason: "week_started" },
+  { id: 956, from: [2, "Lizzie", "2026-09-28", "close"], peer: [3, "Nadia", "2026-10-01", "open"], closed_reason: "shift_removed" },
 ];
 function pubSwaps(ws) {
   if (!ctl.pubSwaps || ws !== "2026-09-27") return [];

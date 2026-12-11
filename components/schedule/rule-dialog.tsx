@@ -39,6 +39,13 @@ interface RuleDialogProps {
 }
 
 const SELECT = cn(INPUT, "w-full");
+/** G433：数天数 / 时数的规则（日期下面的灰字多一句「整周」）。 */
+const COUNT_RULE_TYPES: ReadonlySet<RuleType> = new Set<RuleType>([
+  "days_per_week",
+  "min_days_on_shift",
+  "max_days_on_shift",
+  "weekly_hours_alert",
+]);
 
 /** 加 / 改一条规则：选类型 → 填空（不用自由写字，系统才能照着排）。不走共用 Modal（这页永久深色）。 */
 export function RuleDialog({
@@ -371,10 +378,15 @@ export function RuleDialog({
               />
             </Field>
           </div>
+          {/* G433 preview v3 ①（Annie「G433动手」）：原文照样稿；数天数 / 时数的规则多一句整周。 */}
           {type === "allow_gaps" ? null : (
             <p data-rule-dates-hint className="-mt-1.5 text-[12px] text-white/55">
-              Dates are saved with the rule. For now only Allow gaps rules use
-              them; this rule still applies every week.
+              This rule only applies from the From date to the To date (both
+              days included). Leave To empty to keep it on.
+              {COUNT_RULE_TYPES.has(type)
+                ? " It counts whole Sunday–Saturday weeks inside these dates."
+                : ""}{" "}
+              Leave both empty to use it every week.
             </p>
           )}
 

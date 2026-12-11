@@ -139,7 +139,7 @@ export function ScheduleSection({
       )}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="db-title text-[15px]">
+        <h2 className="db-title text-[18px]">
           Schedule · {rangeLabel(weekStart)}
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">

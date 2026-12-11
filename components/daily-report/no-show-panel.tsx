@@ -57,7 +57,7 @@ export function followUpDueText(report: OperationReport): string {
 
 /**
  * G361 No show 登记展开后的四块（preview UAhRhQfyGQYt2D8hWjHqZz ②③，Annie 2026-11-27「T1 A，T2 A，T3 A」「动手」）：
- * 改期上车的绿条、Contact log（只加，蓝色 Save contact 直接存，同 Updates）、Guest decision（先选后存：决定 + 跟进人 + 期限 /
+ * 改期上车的绿条、Contact log（只加，蓝色 Save this record 直接存（Annie 2026-12-11 改名），同 Updates）、Guest decision（先选后存：决定 + 跟进人 + 期限 /
  * 新单号一个 Save，T2 A）、Evidence（只读，读订单页现成接口，T3 A；Phone AI 那行只 Super Admin）。
  */
 export function NoShowPanel({
@@ -312,7 +312,7 @@ function ContactLog({
               disabled={state === "saving"}
               className={SAVE}
             >
-              {state === "saving" ? "Saving…" : "Save contact"}
+              {state === "saving" ? "Saving…" : "Save this record"}
             </button>
             {state === "saved" ? (
               <span data-contact-saved className="text-xs text-[#4ade80]">
@@ -324,7 +324,7 @@ function ContactLog({
               </span>
             ) : null}
             <span className="text-[11px] text-white/40">
-              Contacts can&rsquo;t be edited or deleted.
+              Records can&rsquo;t be edited or deleted.
             </span>
           </div>
         </div>

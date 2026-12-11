@@ -13,11 +13,14 @@ import {
   type WeekPlan,
   coverageMinOn,
   findViolations,
+  fullDayLeave,
   holidayWeekdays,
   maxPeopleOn,
   overHours,
   roundHours,
+  rulesForWeek,
   shiftHours,
+  weeklyMaxDays,
   weeklyTargetDays,
 } from "@/lib/schedule-engine";
 import { formatClock } from "@/lib/schedule-time";
@@ -57,8 +60,10 @@ interface WeekCalc {
   ws: string;
   plan: WeekPlan;
   prevPlan: WeekPlan | null;
-  /** 员工 id → 这一周哪几天休假（0 = 周日）。 */
+  /** 员工 id → 这一周哪几天休假（0 = 周日；显示用，按小时的也在里面）。 */
   leave: Record<number, DayIndex[]>;
+  /** G433 ⑧：员工 id → 这一周请了整天假的星期几（规则检查用；按小时的不算请假天）。 */
+  fullLeave: Record<number, DayIndex[]>;
   /** 12-10：这一周的公司假日（星期几 + 日期 → 假日）：没班的人算一天、那天不查 Coverage、空格写假日名。 */
   holidays: DayIndex[];
   holidayOf: Map<string, HolidayDay>;
@@ -209,6 +214,7 @@ export function OverviewView({
                 : null
               : planFromWeek(load.weeks[i - 1], employees),
           leave: leaveFromWeek(w),
+          fullLeave: fullDayLeave(w.week_start, w.time_off ?? []),
           holidays: holidayWeekdays(
             w.week_start,
             (w.holidays ?? []).map((h) => h.date),
@@ -221,6 +227,8 @@ export function OverviewView({
   /** 一条规则在一周里对不对（判断全用引擎的）。null = 这种规则不是能查对错的。 */
   function markOf(rule: Rule, c: WeekCalc): Mark {
     if (NOT_A_CHECK.has(rule.type)) return { ok: null, notes: [] };
+    // G433：规则自己的日期管不到这一周（数天数的规则：整周不在日期里）⇒ 这周不查，写「—」。
+    if (!rulesForWeek([rule], c.ws).length) return { ok: null, notes: [] };
     if (rule.type === "weekly_hours_alert") {
       const over = overHours([rule], c.plan, engineEmps);
       return {
@@ -248,10 +256,17 @@ export function OverviewView({
       for (const e of employees) {
         if (who.mode === "only" && !who.ids.includes(e.id)) continue;
         if (who.mode === "except" && who.ids.includes(e.id)) continue;
-        const n = (c.plan.byEmployee[e.id] ?? []).filter(
-          (s) => s?.type === p.shift_type,
-        ).length;
-        if (rule.type === "min_days_on_shift" ? n < p.n : n > p.n)
+        const week = c.plan.byEmployee[e.id] ?? [];
+        const n = week.filter((s) => s?.type === p.shift_type).length;
+        // G433 ⑧（Annie「请假一律不计入最多和最少的限制」）：至少 = 这种班的天 ∪ 整天请假 ∪ 没上班的假日；最多只数班。
+        const counted = new Set<number>(c.fullLeave[e.id] ?? []);
+        for (const d of c.holidays) if (!week[d]) counted.add(d);
+        week.forEach((s, d) => {
+          if (s?.type === p.shift_type) counted.add(d);
+        });
+        if (
+          rule.type === "min_days_on_shift" ? counted.size < p.n : n > p.n
+        )
           notes.push(`${e.name} ${n} ${labelOf(p.shift_type)}`);
       }
       return { ok: notes.length === 0, notes };
@@ -261,7 +276,7 @@ export function OverviewView({
       c.plan,
       c.prevPlan,
       engineEmps,
-      c.leave,
+      c.fullLeave,
       c.holidays,
     );
     return { ok: v.length === 0, notes: v };
@@ -564,7 +579,7 @@ function WeekBlock({
           <tbody>
             {employees.map((e) => {
               const days = c.plan.byEmployee[e.id] ?? [];
-              const leave = c.leave[e.id] ?? [];
+              const leave = c.fullLeave[e.id] ?? [];
               const worked = days.filter(Boolean).length;
               const hours = roundHours(
                 days.reduce(
@@ -572,13 +587,19 @@ function WeekBlock({
                   0,
                 ),
               );
+              // G433 ⑧：下限扣整天请假（同一天有班的不重复扣）和没上班的假日；上限只数班、不扣。
               const target = weeklyTargetDays(
                 rules,
                 e.id,
-                new Set(leave.filter((d) => !c.holidays.includes(d))).size,
+                new Set(
+                  leave.filter((d) => !c.holidays.includes(d) && !days[d]),
+                ).size,
                 c.holidays.filter((d) => !days[d]).length,
+                c.ws,
               );
-              const wrong = target != null && worked !== target;
+              const most = weeklyMaxDays(rules, e.id, c.ws);
+              const over = most != null && worked > most;
+              const wrong = (target != null && worked < target) || over;
               return (
                 <tr key={e.id} data-overview-person={e.id}>
                   <th className="sticky left-0 z-10 bg-[#0d1b2e] pr-2 text-left">
@@ -633,7 +654,11 @@ function WeekBlock({
                     data-overview-week-sum={e.id}
                     data-wrong={wrong || undefined}
                     title={
-                      target != null ? `Should be ${target} days` : undefined
+                      over
+                        ? `At most ${most} days`
+                        : target != null
+                          ? `Should be ${target} days`
+                          : undefined
                     }
                     className="px-2 text-center text-[11px] text-white/70"
                   >
@@ -650,7 +675,7 @@ function WeekBlock({
                     {hours} h
                     {wrong ? (
                       <span className="block text-[10.5px] font-semibold text-red-300">
-                        should be {target}
+                        {over ? `at most ${most}` : `should be ${target}`}
                       </span>
                     ) : null}
                   </td>
@@ -666,7 +691,7 @@ function WeekBlock({
                   const n = employees.filter(
                     (e) => c.plan.byEmployee[e.id]?.[i]?.type === t.key,
                   ).length;
-                  const min = coverageMinOn(rules, i as DayIndex, t.key);
+                  const min = coverageMinOn(rules, i as DayIndex, t.key, c.ws);
                   const max = maxPeopleOn(rules, d, t.key);
                   const bad = n < min || (max != null && n > max);
                   return (
@@ -713,7 +738,7 @@ function unfilled(
       const n = employees.filter(
         (e) => c.plan.byEmployee[e.id]?.[d]?.type === t,
       ).length;
-      if (n < coverageMinOn(rules, d as DayIndex, t))
+      if (n < coverageMinOn(rules, d as DayIndex, t, c.ws))
         out.push(`${DAY_LABELS[d]} ${labelOf(t)}`);
     }
   }

@@ -105,7 +105,7 @@ export function SupervisorTasks({
       )}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="db-title text-[15px]">
+        <h2 className="db-title text-[18px]">
           Today’s tasks · all shifts{" "}
           <span className="font-semibold text-white/55">
             · {done} of {total} done

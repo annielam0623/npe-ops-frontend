@@ -7,10 +7,11 @@ import {
   DARK_SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/buttons";
 import { describeError } from "@/lib/api-errors";
-import type {
-  MaxPerShiftDayParams,
-  MaxPerShiftException,
-  Rule,
+import {
+  type MaxPerShiftDayParams,
+  type MaxPerShiftException,
+  type Rule,
+  ruleOnDate,
 } from "@/lib/schedule-engine";
 import type { ScheduleShiftType } from "@/types";
 
@@ -20,11 +21,18 @@ import { shortDate } from "./rules";
 const isSingleDay = (x: MaxPerShiftException, date: string) =>
   x.from === date && (!x.to || x.to === date);
 
-/** 这一天能用的 Max people 规则：第一条开着的（没有就不出这个入口）。 */
-export function dayRuleTarget(rules: Rule[] | undefined): Rule | null {
-  return (
-    rules?.find((r) => r.enabled && r.type === "max_per_shift_day") ?? null
+/**
+ * 这一天能用的 Max people 规则：第一条开着的（没有就不出这个入口）。G433：给了日期就先挑日期管得到这一天的那条
+ * （带日期的规则在日期外不生效，加在它上面的例外也不会起作用），都管不到再用第一条。
+ */
+export function dayRuleTarget(
+  rules: Rule[] | undefined,
+  date?: string,
+): Rule | null {
+  const list = (rules ?? []).filter(
+    (r) => r.enabled && r.type === "max_per_shift_day",
   );
+  return (date && list.find((r) => ruleOnDate(r, date))) || list[0] || null;
 }
 
 /**
@@ -46,7 +54,7 @@ export function DayRuleDialog({
   onClose: () => void;
 }) {
   const titleId = useId();
-  const target = dayRuleTarget(rules)!;
+  const target = dayRuleTarget(rules, date)!;
   const p = target.params as unknown as MaxPerShiftDayParams;
   const label = (key: string) =>
     shiftTypes.find((t) => t.key === key)?.label ?? key;
