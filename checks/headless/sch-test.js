@@ -1103,7 +1103,7 @@ async function run() {
     await openPage(`${APP}/schedule?week=2026-10-04`);
     await waitFor(`document.querySelector('[data-history-toggle="3"]')`);
     await evaluate(`document.querySelector('[data-history-toggle="3"]').click();`);
-    await waitFor(`document.querySelectorAll('[data-history-row="3"] [data-history-event]').length === 15`);
+    await waitFor(`document.querySelectorAll('[data-history-row="3"] [data-history-event]').length === 16`);
     {
       const t = await evaluate(`return [...document.querySelectorAll('[data-history-row="3"] [data-history-event]')].map(e => e.dataset.historyEvent + ' | ' + e.querySelector('[data-history-body]').innerText.replace(/\\s+/g, ' ').trim());`);
       const want = [
@@ -1122,6 +1122,7 @@ async function run() {
         "request_closed_week_started | Swap closed — the week started: Nadia’s Sun 10/4 Close ↔ Veronica’s Thu 10/8 Close.",
         "request_closed_other_swap | Swap closed — one of the shifts was swapped with someone else: Nadia’s Sun 10/4 Close ↔ Veronica’s Thu 10/8 Close.",
         "request_closed_week_started | Swap closed — the week started.",
+        "request_closed_shift_removed | Swap closed — a shift in this swap was removed from the schedule: Nadia’s Sun 10/4 Close ↔ Veronica’s Thu 10/8 Close.",
       ];
       check("History（G138 + G298）：换班 / 改天上 / 加班 / 发布时关掉 / 撤回 / 那周开始了关掉 / 被别的换班换走，照英文写清楚；没带全字段照旧兜底", JSON.stringify(t) === JSON.stringify(want), JSON.stringify(t));
       check("History（G138）：Asked 琥珀色、Agreed 绿、Declined 红；系统关掉的灰字", await evaluate(`const ev = [...document.querySelectorAll('[data-history-row="3"] [data-history-event]')]; const col = (e, w) => getComputedStyle([...e.querySelectorAll('span')].find(s => s.textContent === w)).color; return col(ev[2], 'Asked to swap') === 'rgb(186, 117, 23)' && col(ev[3], 'Agreed to swap') === 'rgb(21, 128, 61)' && col(ev[4], 'Declined the swap') === 'rgb(163, 45, 45)' && ev[5].dataset.byKind === 'system';`));
@@ -2689,8 +2690,8 @@ async function run() {
   await waitFor("document.querySelector('[data-swap-requests]')");
   const swapRow = (id) => `document.querySelector('[data-swap-id="${id}"]')`;
   check(
-    "发布周：Swap requests 表 5 条，写 Nadia's Sun 9/27 Close ⇄ Veronica's Thu 10/1 Close · Veronica agreed — waiting for you",
-    await evaluate(`return document.querySelectorAll('[data-swap-requests] tr[data-swap-id]').length === 5 && ${swapRow(951)}.textContent.includes("Nadia's Sun 9/27 Close ⇄ Veronica's Thu 10/1 Close") && ${swapRow(951)}.textContent.includes('Veronica agreed — waiting for you');`),
+    "发布周：Swap requests 表 6 条，写 Nadia's Sun 9/27 Close ⇄ Veronica's Thu 10/1 Close · Veronica agreed — waiting for you",
+    await evaluate(`return document.querySelectorAll('[data-swap-requests] tr[data-swap-id]').length === 6 && ${swapRow(951)}.textContent.includes("Nadia's Sun 9/27 Close ⇄ Veronica's Thu 10/1 Close") && ${swapRow(951)}.textContent.includes('Veronica agreed — waiting for you');`),
     await evaluate("return document.querySelector('[data-swap-requests]')?.innerText ?? 'none';"),
   );
   check(
@@ -2700,7 +2701,7 @@ async function run() {
   );
   check(
     "等对方的写 Not yours to approve yet（没有键）；撤回的写 Nadia withdrew it；到期的写 Closed: the week started（灰）",
-    await evaluate(`return ${swapRow(953)}.textContent.includes('Waiting for Jing') && ${swapRow(953)}.textContent.includes('Not yours to approve yet') && !${swapRow(953)}.querySelector('button') && ${swapRow(954)}.textContent.includes('Nadia withdrew it') && ${swapRow(955)}.textContent.includes('Closed: the week started');`),
+    await evaluate(`return ${swapRow(953)}.textContent.includes('Waiting for Jing') && ${swapRow(953)}.textContent.includes('Not yours to approve yet') && !${swapRow(953)}.querySelector('button') && ${swapRow(954)}.textContent.includes('Nadia withdrew it') && ${swapRow(955)}.textContent.includes('Closed: the week started') && ${swapRow(956)}.textContent.includes('Closed: a shift in this swap was removed from the schedule');`),
   );
   check("Save 是蓝色、没改动时灰着；Approve 不是蓝的（只是先记）", await evaluate(`const b = document.querySelector('[data-swap-save]'); return b.disabled && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)' && !${swapRow(952)}.querySelector('[data-approve]').className.includes('3b82f6');`));
   from = (await mockLog()).length;

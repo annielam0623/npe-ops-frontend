@@ -967,7 +967,9 @@ function swapStatus(r: ConfirmRequest, mine: boolean): string {
         ? "Closed: the week started"
         : r.closed_reason === "other_swap"
           ? "Closed: one of the shifts was swapped with someone else"
-          : "Closed when published";
+          : r.closed_reason === "shift_removed"
+            ? "Closed: a shift in this swap was removed from the schedule"
+            : "Closed when published";
   }
 }
 
@@ -1543,7 +1545,10 @@ function statusText(r: ConfirmRequest): string {
     case "peer_declined":
       return `${peer} declined`;
     case "closed":
-      return "Closed when published";
+      // 0f 2026-12-11：草稿周的请求如果因为班被删而关，也写清楚；其余照旧。
+      return r.closed_reason === "shift_removed"
+        ? "Closed: a shift in this request was removed from the schedule"
+        : "Closed when published";
     case "withdrawn":
       return "Withdrawn";
   }

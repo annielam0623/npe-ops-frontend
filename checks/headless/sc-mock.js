@@ -102,6 +102,8 @@ function samples() {
     swapReq(973, "peer_declined", JING, 103, 113, NADIA),
     swapReq(974, "closed", JING, 100, 108, NADIA, { closed_reason: "week_started" }),
     swapReq(975, "closed", JING, 101, 105, LIZ, { closed_reason: "other_swap" }),
+    // 0f 2026-12-11：换班里的班被排班的人删掉，后端自动关。
+    swapReq(976, "closed", JING, 103, 113, NADIA, { closed_reason: "shift_removed" }),
   ];
 }
 

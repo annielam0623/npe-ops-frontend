@@ -26,7 +26,9 @@ export type ScheduleHistoryKind =
   // G298 发布后换班（8e 2026-11-18）
   | "swap_withdrawn"
   | "request_closed_week_started"
-  | "request_closed_other_swap";
+  | "request_closed_other_swap"
+  /** 换班里的班被排班的人删掉了，系统关掉（0f 2026-12-11）。 */
+  | "request_closed_shift_removed";
 
 export interface ScheduleHistoryEvent {
   id: number;
