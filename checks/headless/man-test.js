@@ -1142,8 +1142,30 @@ async function run() {
     check("109 W3 Manifests 群发名单表：CHD1001 SMS 红 Failed: Invalid phone、Email 灰 No email；CHD1002 SMS 灰 No number、Email 绿 Sent", await evaluate("const a = $dialog().querySelector('tr[data-outcome=\"CHD1001\"]'), b = $dialog().querySelector('tr[data-outcome=\"CHD1002\"]'); const cells = (tr) => [...tr.children].slice(2).map(td => td.textContent.trim() + '|' + (td.querySelector('[class]')?.className ?? td.className)); const ca = cells(a), cb = cells(b); return a.dataset.guestOutcome === 'failed' && b.dataset.guestOutcome === 'sent' && ca[0].startsWith('No email|') && ca[0].includes('#6B6B6B') && ca[1].startsWith('Failed: Invalid phone|') && ca[1].includes('#A32D2D') && cb[0].startsWith('Sent|') && cb[0].includes('#3B6D11') && cb[1].startsWith('No number|') && cb[1].includes('#6B6B6B');"), await evaluate("return [...$dialog().querySelectorAll('tr[data-outcome]')].map(t => t.outerHTML).join('\\n');"));
     await evaluate("$btn('Done', $dialog()).click();");
     await waitFor("!$dialog()");
-    await ctl({ w3: null });
+    // 12-10 群发分开写：skipped[] 里只跳过一个渠道的单（CHD1002 只跳过 SMS、Email 照发）⇒ 不算整单跳过、Total 不重复算；名单写渠道
+    await ctl({ w3: { CHD1001: "sent", CHD1002: "sent" }, bcHalf: { CHD1002: ["sms"] } });
+    await waitFor("$box('CHD1001')");
+    await evaluate("if (!document.querySelector('thead th input').checked) document.querySelector('thead th input').click();");
+    await evaluate("$btn('Send message', $bar()).click();");
+    await waitFor("$dialog()?.querySelector('textarea')");
+    await evaluate("for (const n of ['SMS', 'Email']) { const i = [...$dialog().querySelectorAll('label')].find(l => l.textContent.trim() === n).querySelector('input'); if (!i.checked) i.click(); }");
+    await sleep(100);
+    await evaluate("$setValue($dialog().querySelector('[aria-label=\"SMS text\"]'), 'ZZ Test half skip');");
+    await evaluate("$btn('Review', $dialog()).click();");
+    await waitFor("$dialog()?.textContent.includes('Send this to 2 orders?')");
+    await evaluate("$btn('Yes, send now', $dialog()).click();");
+    await waitFor("$dialog()?.querySelector('[data-broadcast-outcomes]')");
+    {
+      const st = await evaluate("return [...$dialog().querySelector('[data-broadcast-outcomes]').children].map(x => x.textContent.replace(/\\s+/g, '').trim());");
+      const sk = await evaluate("return $dialog().querySelector('[data-broadcast-skipped]')?.textContent.replace(/\\s+/g, ' ').trim();");
+      check("半跳过（CHD1002 只跳过 SMS、Email 照发）：结果格 Skipped 0、Total 2（不重复算）；名单写 Skipped 1 (already got this message): CHD1002 (SMS).",
+        st.includes("0Skipped") && st.includes("2Total") && sk === "Skipped 1 (already got this message): CHD1002 (SMS).", JSON.stringify({ st, sk }));
+    }
+    await evaluate("$btn('Done', $dialog()).click();");
+    await waitFor("!$dialog()");
+    await ctl({ w3: null, bcHalf: null });
   }
+
 
   // ── G62：同一团期已经收过一模一样的消息 ⇒ 默认跳过，勾 Send anyway 才再发（Tracking / Manifests 互认）──
   const openMessage = async (msg = "ZZ Test same message") => {

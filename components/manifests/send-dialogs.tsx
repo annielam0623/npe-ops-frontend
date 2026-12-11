@@ -1253,6 +1253,12 @@ function BroadcastResults({
 }) {
   const c = countOutcomes(outcomes.map((o) => o.outcome));
   const skipped = result.skipped?.length ?? 0;
+  // 12-10 群发分开写：skipped[] 也有只跳过一个渠道的单（另一个渠道照发、在 outcomes 里）。
+  // Skipped 格只算整单都没发的，Total 按单数算，不重复。
+  const sentOrders = new Set(outcomes.map((o) => o.order));
+  const fullySkipped = (result.skipped ?? []).filter(
+    (s) => !sentOrders.has(s.order_number),
+  ).length;
   return (
     <>
       <div className={cn(RESULT_SUMMARY, "mb-0")} data-broadcast-outcomes>
@@ -1266,10 +1272,10 @@ function BroadcastResults({
         ))}
         <ResultStat
           label="Skipped"
-          value={skipped}
+          value={fullySkipped}
           className="text-[#BA7517]"
         />
-        <ResultStat label="Total" value={outcomes.length + skipped} />
+        <ResultStat label="Total" value={outcomes.length + fullySkipped} />
       </div>
       {outcomes.length ? (
         <div role="status" className={OK_BOX}>
@@ -1288,7 +1294,8 @@ function BroadcastResults({
       {skipped ? (
         <p data-broadcast-skipped>
           Skipped {skipped} (already got this message):{" "}
-          {result.skipped?.map((s) => s.order_number).join(", ")}.
+          {result.skipped?.map(skippedLabel).join(", ")}.
+
         </p>
       ) : null}
       <OutcomeTable heads={["Email", "SMS"]} outcomes={outcomes} />
