@@ -6,6 +6,14 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-10 晚 交接：前端主窗口 `今天前端主窗口`[561d12]（家里）
+- **上 main（Annie「今天必须做完」三件全完）**：G430 Special days a0f3d131（W1 f2f845）、排班 Allow gaps c8166a43（W3 24）、G420 Pickup Locations Event 04f1cc71（W2 b4）。后端都已 PASS、都已上 main。📌 Annie 线上验收见下面当天记录各条。
+- **明天（12-11 公司）第一件**：群发短信 / 邮件分开写（Annie「算了，登录不了，明天吧」）。后端 b9 分支只在公司电脑 ⇒ b9 推 origin 或直接 C→B 上 main（v198 已执行，后端只读核过）→ 前端 19（或新窗口）接 origin/task/broadcast-split @ 455ca646，合 main 重跑（bcsplit tt tk man cs blog testsend nav）→ 核对包 → 后端 PASS → 推。
+- **还在等 Annie（不在回复里重复问）**：G416 Pickup Locations How to use 加不加别名那句；Veronica Tracking 图标（查她 Team 勾）；换班 Notice（刷新 Dashboard 看）；G412；Leon 卡加成员；Guest Page 换行（换行三类 ①）；Downloads 表 12-04 剩 2 题。
+- **登记、没动**：后端建议 Deactivate 时提示「还有 N 个以后的班」；HR 总览 Employees 弹窗看不到停用的人（overview-view.tsx:1179 includeInactive=false）。
+- **窗口**：W1 主窗口任务认领 [f2f845]（worktree D:\ops-wt-g430）、W2 npe-ops-frontend-b4 [1c4eb4]（d:/wt-g420-fe、d:/wt-g420-preview）、W3 npe-ops-frontend-24 [f13982]（D:\ops-wt-24-gaps）都待命，worktree 可清。后端主窗口 [c058fe]。
+- **Trello / 概览网页**：Trello 改了——G430 卡改【12/10 新上线】挪今日完成；新建【12/10 新上线】Allow gaps、G420、Forecast Sold / Avail、Auto-fill 遇假日不排班、Quick Replies 换行 + 座位提示 + G416 五张；群发卡补「12/11 公司合并上线」（后端建的 Allow gaps / G420 重复卡已由后端归档）。**概览网页没改**：发布时被 Claude Code 自动权限拦了（页面是 public，判为敏感信息外发），已请 Annie 定；要改的内容 = 今日完成 28 → 34 加上面 6 张、进行中 42 → 41 去掉 G430、群发卡同 Trello、截至日期改 12-10。后端说概览全交给前端。
+
 ## 2026-12-10 下午（家里）前端主窗口 `今天前端主窗口`[561d12]（AnniesPC；只分工和汇报，不写代码）
 - 开工 15:18：pull 到 origin/main fbf20de8（Forecast Sold / Avail）；公司 f8 的当天记录在 task/progress-1210-f8 @ 540719e2、没写收工交接 ⇒ 本窗口合进 main。资源：空闲内存 14.5 / 31.7 GB，node 1、chrome 19。在线：后端主窗口 [c058fe]（家里）；前端只有本窗口。后端 origin/main 15e25252（0f 司机 QR 换行 + G416），b9 群发、a4 G430 都还没上 main（等 Annie 在后端窗口答「C→B」+ release 签名）。
 - 远端前端分支：task/broadcast-split @ 455ca646（19，mock，等 b9）；task/g430-special-days-fe @ 6ca05457（c8，mock，等 a4）。
