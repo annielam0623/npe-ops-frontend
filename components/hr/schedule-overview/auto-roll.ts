@@ -2,6 +2,7 @@ import {
   type DayIndex,
   type DayShift,
   generateWeek,
+  holidayWeekdays,
   type PlannedShift,
   type Rule,
   runReportFlags,
@@ -113,6 +114,8 @@ export function planRoll(input: {
       const d = dayOf(w.week_start, t.date);
       if (d >= 0 && d <= 6) (leave[t.employee_id] ??= []).push(d as DayIndex);
     }
+    // 12-10 Annie「遇到假日就skip假日」：这一周的公司假日（后端 holidays[]，Reservation = []）那天谁都不排。
+    const holidays = holidayWeekdays(w.week_start, (w.holidays ?? []).map((h) => h.date));
     const base = withoutOff(previous ?? { weekStart: w.week_start, byEmployee: {} });
     const { seed: locked } = seedFromBase({
       rules,
@@ -122,6 +125,7 @@ export function planRoll(input: {
       employees: emps,
       existing: null,
       leave,
+      holidays,
     });
     const result = generateWeek({
       weekStart: w.week_start,
@@ -134,6 +138,7 @@ export function planRoll(input: {
       ...runReportFlags(flags, i),
       locked,
       leave,
+      holidays,
     });
     const plan = withoutOff(result.plan);
     out.push({

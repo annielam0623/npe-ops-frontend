@@ -116,6 +116,10 @@ import { UnsentAlert, unsentForTab } from "./unsent-alert";
 import { FieldPicker } from "./field-picker";
 import { ManifestSearch } from "./manifest-search";
 import { SectionCfm } from "./section-cfm";
+import {
+  SpecialDaysAlert,
+  specialDayConflictNote,
+} from "./special-days-alert";
 import { WaiverInput } from "./waiver-cell";
 import { WaiverUploadPanel } from "./waiver-upload-panel";
 import {
@@ -1352,6 +1356,15 @@ export function ManifestsView() {
               </div>
             ) : null}
 
+            {/* G430：当天的 Special days 黄框（按标签分：Bus 出 tour 类、Tickets 出 ticket 类）。
+                partner 整条不出（f8 12-10：Title 是员工看的字，合作方看不到内部内容）。 */}
+            {!seeingHidden && shown && !noFeatures ? (
+              <SpecialDaysAlert
+                items={data?.special_days}
+                tab={tab}
+                className="mb-3"
+              />
+            ) : null}
             {/* G380：勾选条不出的时候（Admin fee、这一团没有单、看隐藏行）和手机上（勾选条没勾时藏起来）单独一行，放在表格上面。 */}
             <UnsentAlert
               data={tabUnsent}
@@ -2089,12 +2102,25 @@ function ManifestTable({
       seeMoney && !canSend(r) && Number(r.values.total_due ?? 0) !== 0;
     // G333（Annie 2026-11-20「这个订单在main manifest里标红，并在餐上写原因」，11-27「动手」）：不带餐却写了三明治 ⇒ 整行同样的淡红。
     const noLunchBooked = r.lunch_no_booked === true;
+    // G430：限制日选了不供应的餐（后端 special_day_conflict，partner 一律 null）⇒ 同样的淡红 + 红字。
+    const sdConflict =
+      r.special_day_conflict && r.special_day_conflict.not_offered.length
+        ? r.special_day_conflict
+        : null;
+    const rowTitle =
+      [
+        noLunchBooked && r.lunch_note ? r.lunch_note : "",
+        sdConflict ? specialDayConflictNote(sdConflict, r.tour_date) : "",
+      ]
+        .filter(Boolean)
+        .join("\n") || undefined;
     return (
       <tr
         key={r.row_key}
         data-row={r.row_key}
         data-no-lunch-booked={noLunchBooked ? "" : undefined}
-        title={noLunchBooked && r.lunch_note ? r.lunch_note : undefined}
+        data-special-day-conflict={sdConflict ? "" : undefined}
+        title={rowTitle}
         data-highlight={r.row_key === highlight ? "" : undefined}
         className={cn(
           "border-b-[0.5px] border-black/[.06] align-middle last:border-b-0 night:border-white/[.06]",
@@ -2102,7 +2128,7 @@ function ManifestTable({
             ? "bg-[#fff3cd] hover:bg-[#ffecb3] night:bg-amber-400/15 night:hover:bg-amber-400/20"
             : sentTickets
               ? "bg-[#fff8e1] hover:bg-[#fff3cd] night:bg-amber-400/[.06] night:hover:bg-amber-400/10"
-              : missingCfm || unpaidFee || noLunchBooked
+              : missingCfm || unpaidFee || noLunchBooked || sdConflict
                 ? "bg-[#fdeceb] hover:bg-[#fbdedb] night:bg-rose-400/10 night:hover:bg-rose-400/15"
                 : "hover:bg-[#fafaf8] night:hover:bg-white/[.03]",
         )}
@@ -2665,6 +2691,17 @@ function Cell({
       </span>
     ) : null;
   // G364 Q1 A：Special requirements 格下面一行橙字（只在后端说不一样的单；这一列关了就不出）。
+  // G430：限制日选了不供应的餐 ⇒ 红字（在 G333 红字下面、G364 橙字上面）。
+  const sdConflict =
+    fieldKey === "special_requirements" &&
+    row.special_day_conflict?.not_offered.length ? (
+      <span
+        data-special-day-why
+        className="mt-0.5 block max-w-xs min-w-48 text-[11.5px] leading-[1.35] whitespace-normal text-[#c00000] night:text-red-300"
+      >
+        {specialDayConflictNote(row.special_day_conflict, row.tour_date)}
+      </span>
+    ) : null;
   const guestLunch =
     fieldKey === "special_requirements" &&
     row.guest_lunch_differs === true &&
@@ -2681,6 +2718,7 @@ function Cell({
       <>
         <span className="text-[#1a1a1a] night:text-white/25">—</span>
         {noLunch}
+        {sdConflict}
         {guestLunch}
       </>
     );
@@ -2691,7 +2729,7 @@ function Cell({
         className={cn(
           long
             ? "block max-w-xs min-w-48 [overflow-wrap:anywhere] whitespace-pre-line"
-            : guestLunch || noLunch
+            : guestLunch || noLunch || sdConflict
               ? "block whitespace-nowrap"
               : "whitespace-nowrap",
         )}
@@ -2699,6 +2737,7 @@ function Cell({
         {text}
       </span>
       {noLunch}
+      {sdConflict}
       {guestLunch}
     </>
   );

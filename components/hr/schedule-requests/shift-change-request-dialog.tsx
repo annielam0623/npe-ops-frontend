@@ -11,6 +11,9 @@ import {
 import { clock, dayLabel } from "@/lib/schedule-leave";
 import { leaveErrorText } from "@/lib/schedule-leave-api";
 import { swapRestProblem } from "@/lib/schedule-swap-rest";
+import { ackableGapsOf } from "@/lib/schedule-gap-ack";
+import { GapAckBox } from "@/components/schedule/gap-ack-dialog";
+import type { ScheduleGap } from "@/types";
 
 import {
   BTN_BLUE,
@@ -77,6 +80,8 @@ export function ShiftChangeRequestDialog({
   const titleId = useId();
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 12-10 Allow gaps：批了会留下空档、但全在 Allow gaps 的日子里 ⇒ 黄框 + Got it，Approve 灰掉（preview ⑥）。 */
+  const [ackGaps, setAckGaps] = useState<ScheduleGap[] | null>(null);
   const label = (k: string) => shiftLabelOf(data.shiftTypes, k);
   const nameOf = (id: number) =>
     data.employees.find((e) => e.id === id)?.name ??
@@ -95,17 +100,24 @@ export function ShiftChangeRequestDialog({
       : null;
   const canDecide = r.status === "pending";
 
-  async function act(what: "approve" | "decline") {
+  /** ack = 按的是黄框里的 Got it（12-10 Allow gaps，preview ⑥）：带 ack_gaps=true 再批一次。 */
+  async function act(what: "approve" | "decline", ack = false) {
     if (busy) return;
     setBusy(what);
     setError(null);
     try {
-      await (what === "approve" ? approveRequest : declineRequest)(r.id);
+      if (what === "approve") await approveRequest(r.id, ack);
+      else await declineRequest(r.id);
       onDone(what === "approve" ? "approved" : "declined");
     } catch (e) {
-      setError(
-        leaveErrorText(e, `Couldn't ${what} the request. Try again.`),
-      );
+      const a = what === "approve" && !ack ? ackableGapsOf(e) : null;
+      if (a) setAckGaps(a.gaps);
+      else {
+        setAckGaps(null);
+        setError(
+          leaveErrorText(e, `Couldn't ${what} the request. Try again.`),
+        );
+      }
     } finally {
       setBusy(null);
     }
@@ -134,11 +146,11 @@ export function ShiftChangeRequestDialog({
               type="button"
               data-request-approve
               className={BTN_BLUE}
-              disabled={!!busy || !!rest}
+              disabled={!!busy || !!rest || !!ackGaps}
               title={rest ?? undefined}
               onClick={() => act("approve")}
             >
-              {busy === "approve" ? "Approving…" : "Approve"}
+              {busy === "approve" && !ackGaps ? "Approving…" : "Approve"}
             </button>
           </>
         ) : (
@@ -175,6 +187,15 @@ export function ShiftChangeRequestDialog({
       ) : null}
       {canDecide && !rest ? (
         <div className={HINT}>Approving changes the schedule right away.</div>
+      ) : null}
+      {ackGaps ? (
+        <GapAckBox
+          what="this change"
+          gaps={ackGaps}
+          rules={data.rules}
+          busy={busy === "approve"}
+          onGotIt={() => void act("approve", true)}
+        />
       ) : null}
       <ErrorBox text={error} />
     </LeaveDialogShell>

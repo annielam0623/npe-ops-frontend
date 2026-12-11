@@ -2609,6 +2609,23 @@ async function run() {
       check("94：need_a_look 是空的 ⇒ 没有「hotels with no Morning Relay」这条", !(await evaluate(`return !!${relayLi};`)), String(await read()));
       await ctl({ needRoundEmpty: false });
     }
+    // ── G420（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA ③）：第三组 Event ──
+    {
+      await ctl({ hotelGroups: true, eventStops: true, needRound: false, needRoundEmpty: false });
+      await goto(`${APP}/dispatch?date=2026-10-18`);
+      await waitFor(sel, 60000);
+      const ev = await evaluate(`const b = ${sel}; const list = await $selOpen(b); const out = [...list.querySelectorAll('[role=option]')].map(o => ({ t: o.textContent.replace(/ - .*$| \\(also .*\\)$/, ''), x: o.getAttribute('aria-disabled') === 'true', c: getComputedStyle(o).color, w: getComputedStyle(o).fontWeight })); await $selClose(b); return out;`);
+      const t = ev.map((o) => o.t);
+      const dS = t.indexOf("~~~~~ Shuttle Pick up ~~~~~");
+      const dE = t.indexOf("~~~~~ Event Pick up ~~~~~");
+      const lv = t.slice(1, dS), sh = t.slice(dS + 1, dE), evg = t.slice(dE + 1);
+      check("G420 Add hotel 三组：Las Vegas（含也是 Event 的 MGM，A–Z；车上已有的不列）→ Shuttle（含也是 Event 的 ZZ Test Airport、没归类的 Kanab）→ Event（只勾 Event 的两处，A–Z）；一个点只出现一次",
+        dS > 0 && dE > dS && lv.includes("MGM") && lv.every((x) => LV.includes(x)) && az(lv) && JSON.stringify(sh) === JSON.stringify(["Kanab – Visitor Center", "Page – Lake Powell Blvd", "St George – Main St", "ZZ Test Airport"]) && JSON.stringify(evg) === JSON.stringify(["ZZ Test Arena", "ZZ Test Stadium"]) && new Set(t).size === t.length,
+        JSON.stringify(t));
+      check("G420 分隔行「~~~~~ Event Pick up ~~~~~」同 Shuttle 那行：不能选、蓝字、半粗", ev[dE]?.x === true && ev[dE].c === "rgb(59, 130, 246)" && ev[dE].w === "600", JSON.stringify(ev[dE]));
+      check("G420 Dispatch How to use 写 Add hotel 三组（preview ④ 原文）", await evaluate("const d = document.querySelector('[data-howto-add-hotel-groups]'); return !!d && d.textContent.replace(/\\s+/g, ' ').trim() === 'Add hotel lists Las Vegas hotels first, then Shuttle Pick up stops, then Event Pick up places, each A to Z. The type comes from Settings › Pickup Locations.';"));
+      await ctl({ eventStops: false });
+    }
     await ctl({ hotelGroups: false });
     await goto("about:blank");
     await sleep(300);
@@ -2738,6 +2755,18 @@ async function run() {
     await sleep(400);
     check("在 Bus A 选了 Shuttle 站 ⇒ 提示和右栏那条都消失、不报错",
       (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`)));
+    // G420（后端 DG-5 静默失效点）：车上只加 Event 点不算选了 Shuttle 站，提醒照旧在。
+    await ctl({ hotelGroups: true, ...S0, shuttleFalse: 4, eventStops: true });
+    await load();
+    await pick(`${vrow(0)}.querySelector('[data-f=addstop]')`, 108);
+    await sleep(400);
+    check("G420：Bus A 只加了 Event 点（ZZ Test Stadium）⇒ Shuttle 提示和右栏那条都还在",
+      (await evaluate(`return ${vrow(0)}.textContent.includes('ZZ Test Stadium');`)) && (await evaluate(`return ${hint}.length === 1 && ${hint}[0].closest('.vrow').dataset.idx === '0';`)) && (await evaluate(`return !!${issue};`)));
+    await pick(`${vrow(0)}.querySelector('[data-f=addstop]')`, 110);
+    await sleep(400);
+    check("G420：再加 Shuttle + Event 的 ZZ Test Airport（勾了 Shuttle）⇒ 提示消失",
+      (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`)));
+    await ctl({ eventStops: false });
     // 两台车都有 Shuttle 客人：各出各的；没上车的 Shuttle 客人不另提醒（preview 92 Q1）。
     await ctl({ hotelGroups: true, ...S0, shuttleFalse: 2, shuttleOnB: 3, shuttleUnplaced: 5 });
     await load();

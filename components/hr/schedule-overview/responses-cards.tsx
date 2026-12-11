@@ -2,6 +2,7 @@
 
 import { ResponsesCard } from "@/components/schedule/responses-card";
 import { weekStartYmd } from "@/lib/la-date";
+import type { Rule } from "@/lib/schedule-engine";
 import type { ScheduleEmployee, ScheduleShiftType } from "@/types";
 import type { ScheduleRange } from "@/types/schedule-overview";
 
@@ -20,7 +21,10 @@ export function ResponsesCards({
   onChanged,
   onUnauthorized,
   section,
+  rules,
 }: {
+  /** 12-10 Allow gaps：这一组的规则（Got it 框写规则名用）。 */
+  rules?: readonly Rule[] | null;
   /** G411：当前组（不带 = Reservation Team）。 */
   section?: string;
   range: ScheduleRange;
@@ -41,6 +45,7 @@ export function ResponsesCards({
           key={w}
           tone="light"
           section={section}
+          rules={rules}
           weekStart={w}
           canEdit
           employees={employees}

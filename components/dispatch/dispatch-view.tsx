@@ -3822,6 +3822,12 @@ function HowToUse({
           Morning Relay: pick each car&rsquo;s hotels in Add hotel. 2nd Round:
           Copy 1st Round copies the cars, drivers and hotels.
         </li>
+        {/* G420（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA ④ 原文）。 */}
+        <li data-howto-add-hotel-groups>
+          Add hotel lists Las Vegas hotels first, then Shuttle Pick up stops,
+          then Event Pick up places, each A to Z. The type comes from Settings
+          &rsaquo; Pickup Locations.
+        </li>
         {/* G368（后端 2c 契约 2026-12-02）：导游空着不再算 Driver & Guide。 */}
         <li data-howto-required>
           Before you send, fill in every vehicle: a driver and a bus number, and

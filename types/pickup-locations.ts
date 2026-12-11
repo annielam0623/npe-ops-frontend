@@ -22,6 +22,12 @@ export interface PickupLocation {
    */
   is_tour_bus?: boolean | null;
   is_shuttle?: boolean | null;
+  /**
+   * G420 第三个类别 Event（Annie 2026-12-04 / 12-10「G420 Q1选A动手」，preview https://claude.ai/artifact/6fMsRqciSu8AmuEMYJqgMA ）：
+   * Special Event 产品的上车点。只决定分块和 Dispatch 下拉分组，不影响订单匹配。null 而另两个有值 = 不是 Event；
+   * 三个都 null = 还没归类。**没有这个键 = 后端还没上**：照旧两个勾、两块。
+   */
+  is_event?: boolean | null;
   /** Shuttle 站每条线路、每个季节车到这一站的时间（全部季节一次给）。没有这一格 = 那一季还没填。 */
   times?: PickupStopTime[];
   /**
@@ -87,6 +93,8 @@ export interface PickupLocationInput {
   /** 后端上线了类别才带；PUT 时 times 整份换掉（一个事务）。 */
   is_tour_bus?: boolean;
   is_shuttle?: boolean;
+  /** G420：后端带 is_event 了才送；三个勾都 false ⇒ 400。 */
+  is_event?: boolean;
   times?: Omit<PickupStopTime, "route_label">[];
 }
 

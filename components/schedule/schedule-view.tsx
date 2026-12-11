@@ -81,6 +81,8 @@ import { PeriodView } from "./period-view";
 import { SharePeriodDialog } from "./share-period-dialog";
 import { EmployeesDialog } from "./employees-dialog";
 import { RulesView } from "./rules-view";
+import { GapAckDialog } from "./gap-ack-dialog";
+import { allowRulePhrase, gapAllowTag, isGapAllowed } from "./rules";
 import { OverviewView } from "./overview-view";
 import { LeaveView } from "./leave-view";
 import { CARD, CARD_HEADER, MUTED, MY_SCHEDULE_KEY } from "./config";
@@ -114,6 +116,7 @@ import {
 import { WeekGrid } from "./week-grid";
 import { MY_WEEKS_HOW_TO, MyWeeksView } from "./my-weeks-view";
 import { HowToUse } from "@/components/ui/how-to-use";
+import { HOW_TO_USE_ALLOW_GAPS } from "@/components/hr/schedule-overview/how-to";
 import { LeaveDialog } from "@/components/dispatch-manifest/page-save";
 
 type WeekState =
@@ -327,6 +330,11 @@ export function ScheduleView() {
    * 不然一改别的地方，后端说的「哪天哪段」就看不到了，人只会去改自己以为的那一天（Annie 11-02「7号的gap已经填了，但始终报错不让保存」）。
    */
   const [rejectedGapsOf, setRejectedGapsOf] = useState<{
+    week: string;
+    gaps: ScheduleGap[];
+  } | null>(null);
+  /** 12-10 Allow gaps：Save 被拒、但空档全在 Allow gaps 的日子里（acknowledgeable）⇒ 弹 Got it 框（preview ③）。 */
+  const [gapAck, setGapAck] = useState<{
     week: string;
     gaps: ScheduleGap[];
   } | null>(null);
@@ -646,9 +654,9 @@ export function ScheduleView() {
   }
 
   /** 页面上的 Save：先存这一周的班（原来的整周 Save），再存员工顺序。 */
-  async function saveAll(): Promise<string | null> {
+  async function saveAll(ack = false): Promise<string | null> {
     if (dirty) {
-      const err = await saveDraft();
+      const err = await saveDraft({ ack, askGotIt: true });
       if (err) return err;
     }
     return saveOrder();
@@ -694,18 +702,29 @@ export function ScheduleView() {
   }
 
   /** 存页面上的改动。成功返回 null；失败返回后端原话（页面上红字，改动全部留着）。 */
-  async function saveDraft(): Promise<string | null> {
+  async function saveDraft(
+    /**
+     * 12-10 Allow gaps：ack = 已经按了 Got it（带 ack_gaps=true）；askGotIt = 被拒、但空档全在 Allow gaps 的日子里时弹 Got it 框
+     * （页面 Save 用；Save and publish 在 Publish 框里已经问过，不再弹）。
+     */
+    opts: { ack?: boolean; askGotIt?: boolean } = {},
+  ): Promise<string | null> {
     if (week.kind !== "ready" || !isDirty(draft)) return null;
     const { ops, slotOf } = opsOf(draft);
     slotOfRef.current = slotOf;
     setSaveState({ kind: "saving" });
     setErrorSlotId(null);
     try {
-      const r = await saveScheduleWeekChanges(weekStart, {
-        lock_token: editLock.token(),
-        base_version: versionOverride ?? week.week.version ?? null,
-        ops,
-      });
+      const r = await saveScheduleWeekChanges(
+        weekStart,
+        {
+          lock_token: editLock.token(),
+          base_version: versionOverride ?? week.week.version ?? null,
+          ops,
+        },
+        undefined,
+        opts.ack,
+      );
       editLock.adoptToken(r.lock_token);
       setWeek({ kind: "ready", week: r.week });
       setDraft(EMPTY_DRAFT);
@@ -733,8 +752,12 @@ export function ScheduleView() {
       if (e && e.code !== "locked") editLock.adoptToken(e.lock_token);
       if (e?.op_index != null)
         setErrorSlotId(slotOfRef.current[e.op_index] ?? null);
-      if (e?.code === "coverage_gap" && e.gaps?.length)
+      if (e?.code === "coverage_gap" && e.gaps?.length) {
         setRejectedGapsOf({ week: weekStart, gaps: e.gaps });
+        // 空档全在 Allow gaps 的日子里 ⇒ 弹 Got it 框（红框照旧留着：还没存上）。
+        if (opts.askGotIt && !opts.ack && e.acknowledgeable === true)
+          setGapAck({ week: weekStart, gaps: e.gaps });
+      }
       setSaveState({
         kind: "error",
         message,
@@ -931,10 +954,14 @@ export function ScheduleView() {
     }
   }
 
-  async function handlePublish(allowGaps: boolean): Promise<ActionResult> {
+  async function handlePublish(
+    allowGaps: boolean,
+    /** 12-10 Allow gaps：按的是「Got it — Publish」（空档全在 Allow gaps 的日子里）⇒ 先存、再发布都带 ack_gaps=true。 */
+    ackGaps = false,
+  ): Promise<ActionResult> {
     // 有没存的改动：先存再发布（B9 Q2「Save and publish」一步完成）。存不上就不发布，红字原话。
     if (isDirty(draft)) {
-      const saveError = await saveDraft();
+      const saveError = await saveDraft({ ack: ackGaps });
       if (saveError)
         return {
           status: "error",
@@ -942,7 +969,10 @@ export function ScheduleView() {
         };
     }
     try {
-      const result = await publishScheduleWeek(weekStart, { allowGaps });
+      const result = await publishScheduleWeek(weekStart, {
+        allowGaps: allowGaps && !ackGaps,
+        ackGaps,
+      });
       setConfirmingPublish(false);
       setPublishBlockedGaps(null);
       // 重新发布只通知班有变化的人 + 能改排班的人（Annie 2026-10-30 10a「你别管是谁，我选谁就是谁，最关键是有没有这个功能，
@@ -1046,29 +1076,39 @@ export function ScheduleView() {
   const gapDays = gapsByDate(gaps);
   // Save 被 409 coverage_gap 拒：后端列的每一段写清哪天几点、是页面上哪个改动造成的（Annie 11-02「7号的gap已经填了，但始终报错不让保存」：
   // 同一次 Save 送的是打开页面以来所有没存的改动，口子常常开在别的日子）。
+  /** 这段空档是页面上哪个改动造成的（「Veronica's Open shift」）；找不到 = null。 */
+  const gapCause = (g: ScheduleGap): string | null => {
+    if (!readyWeek) return null;
+    const causes = gapCauseIds(g, readyWeek.slots, draft).map((id) => {
+      const s = readyWeek.slots.find((x) => x.id === id)!;
+      const who =
+        employees.find((e) => e.id === s.employee_id)?.name ?? "Someone";
+      const type =
+        settings.shift_types.find((t) => t.key === s.shift_type)?.label ??
+        s.shift_type;
+      return `${who}'s ${type} shift`;
+    });
+    return causes.length ? causes.join(" and ") : null;
+  };
   const rejectedLines =
     dirty && readyWeek && rejectedGapsOf?.week === weekStart
       ? rejectedGapsOf.gaps.map((g) => {
-          const causes = gapCauseIds(g, readyWeek.slots, draft).map((id) => {
-            const s = readyWeek.slots.find((x) => x.id === id)!;
-            const who =
-              employees.find((e) => e.id === s.employee_id)?.name ?? "Someone";
-            const type =
-              settings.shift_types.find((t) => t.key === s.shift_type)?.label ??
-              s.shift_type;
-            return `${who}'s ${type} shift`;
-          });
+          const cause = gapCause(g);
+          // 12-10 preview ④：这一批里有放行的段时，每段后面标 allowed / 不在时段内。
           return `${gapDayLabel(g.date)}, ${gapRange(g)} is not covered${
-            causes.length
-              ? ` — caused by your change to ${causes.join(" and ")}`
-              : ""
-          }.`;
+            cause ? ` — caused by your change to ${cause}` : ""
+          }.${gapAllowTag(g, rejectedGapsOf.gaps, rules)}`;
         })
       : [];
   // 有空档也能发布（Publish anyway）：只给 admin 及以上（Annie 2026-10-29 Q1）。supervisor 有空档时照旧先补人。
   const canPublishAnyway = me.is_admin === true || me.is_superadmin === true;
+  // 12-10 Allow gaps（Q4，preview ⑤）：空档全在 Allow gaps 的日子里 ⇒ 能发布的人都能按，确认框走 Got it（带 ack_gaps）。
+  const gapsAllAllowed =
+    gaps.length > 0 && gaps.every((g) => isGapAllowed(g, rules));
   // 已发布的周也能点 Publish again（Annie 2026-10-29 Q6「要留publish again，要允许改正错误」）；有空档时同样走 Publish anyway。
-  const canPublish = canPublishTick && (gaps.length === 0 || canPublishAnyway);
+  const canPublish =
+    canPublishTick &&
+    (gaps.length === 0 || canPublishAnyway || gapsAllAllowed);
   const timelineDate =
     timelineDay?.week === weekStart ? timelineDay.date : shiftYmd(weekStart, 1);
   /** 跳到 Day timeline 的某一天（点空档提示 / 列头红点）。 */
@@ -1471,6 +1511,7 @@ export function ScheduleView() {
             pageVisibility.visible("schedule_confirm_page") ? (
               <ResponsesCard
                 section={secKey}
+                rules={rules}
                 weekStart={weekStart}
                 canEdit={canEdit}
                 employees={activeEmployees}
@@ -1528,6 +1569,7 @@ export function ScheduleView() {
                       ) : null}
                       <PublishControl
                         gapDays={gapDays}
+                        isAllowed={(g) => isGapAllowed(g, rules)}
                         canPublish={canPublish}
                         canPublishAnyway={canPublishAnyway}
                         republish={readyWeek.status === "published"}
@@ -1564,6 +1606,7 @@ export function ScheduleView() {
                     showGaps={canEdit}
                     shiftTypes={settings.shift_types}
                     now={laNow}
+                    isDateAllowed={(d) => isGapAllowed({ date: d }, rules)}
                   />
                 </div>
               </section>
@@ -1571,6 +1614,14 @@ export function ScheduleView() {
 
             {rolling ? (
               <HowToUse dark title="How to use — Staff Schedule" items={[...MY_WEEKS_HOW_TO]} />
+            ) : null}
+            {/* 12-10 Allow gaps（preview ⑧）：能改排班的人看（这一页原来的 How to use 是给 staff 的 My weeks）。 */}
+            {canEdit ? (
+              <HowToUse
+                dark
+                title="How to use — Allow gaps"
+                items={[...HOW_TO_USE_ALLOW_GAPS]}
+              />
             ) : null}
           </>
         )}
@@ -1684,15 +1735,20 @@ export function ScheduleView() {
           }
           confirmLabel={
             // 有没存的改动：先存再发布（B9 Q2，preview 第 5 张「Save and publish」）。
-            `${dirty ? "Save and publish" : "Publish"}${
-              readyWeek?.status === "published" ? " again" : ""
-            }${gaps.length ? " anyway" : ""}`
+            // 12-10 Allow gaps（preview ⑤）：空档全放行 ⇒「Got it — Publish」（不是 anyway）。
+            gapsAllAllowed
+              ? `Got it — ${dirty ? "Save and publish" : "Publish"}${
+                  readyWeek?.status === "published" ? " again" : ""
+                }`
+              : `${dirty ? "Save and publish" : "Publish"}${
+                  readyWeek?.status === "published" ? " again" : ""
+                }${gaps.length ? " anyway" : ""}`
           }
           // 蓝色只给提交键（Annie 2026-10-11）；preview 第 ④ 张。
           confirmClassName={DARK_PRIMARY_BUTTON_CLASS}
           busyLabel="Publishing…"
           onClose={() => setConfirmingPublish(false)}
-          onConfirm={() => handlePublish(gaps.length > 0)}
+          onConfirm={() => handlePublish(gaps.length > 0, gapsAllAllowed)}
         >
           {dirty ? (
             <p data-publish-unsaved className="mb-2 font-semibold">
@@ -1708,9 +1764,27 @@ export function ScheduleView() {
                 {gaps.map((g, i) => (
                   <li key={i}>
                     <b>{gapDayLabel(g.date)}</b> · nobody {gapRange(g)}
+                    {gapsAllAllowed ? (
+                      <span
+                        data-publish-gap-allowed
+                        className="ml-1 text-[12px] font-semibold text-[#475569] night:text-white/60"
+                      >
+                        allowed
+                      </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>
+              {gapsAllAllowed ? (
+                <p data-publish-gap-ack className="mt-1.5">
+                  These days are covered by{" "}
+                  {allowRulePhrase(
+                    rules,
+                    gaps.map((g) => g.date),
+                  )}
+                  . Press Got it to publish anyway.
+                </p>
+              ) : null}
             </div>
           ) : null}
           <p>
@@ -1817,6 +1891,21 @@ export function ScheduleView() {
         <ScheduleLockedPanel
           by={lockedBy.by}
           onBack={() => setLockedBy(null)}
+        />
+      ) : null}
+
+      {gapAck && gapAck.week === weekStart && dirty ? (
+        <GapAckDialog
+          gaps={gapAck.gaps}
+          causeOf={gapCause}
+          rules={rules}
+          onClose={() => setGapAck(null)}
+          onConfirm={async () => {
+            const err = await saveAll(true);
+            if (err) return { status: "error", message: err };
+            setGapAck(null);
+            return { status: "ok" };
+          }}
         />
       ) : null}
 
@@ -2185,8 +2274,11 @@ function PublishControl({
   onClick,
   hoursOf,
   byDay,
+  isAllowed,
 }: {
   gapDays: Map<string, ScheduleGap[]>;
+  /** 12-10 Allow gaps（preview ⑦）：这段在 Allow gaps 的日子里 ⇒ 后面加灰字「(allowed)」；全放行时 Publish 不要 admin。 */
+  isAllowed: (gap: ScheduleGap) => boolean;
   canPublish: boolean;
   /** admin 及以上：有空档也能按，弹 Publish anyway 确认框（Q1）。 */
   canPublishAnyway: boolean;
@@ -2245,6 +2337,11 @@ function PublishControl({
               >
                 {gapDayLabel(g.date)} · nobody {gapRange(g)}
               </button>
+              {isAllowed(g) ? (
+                <span data-gap-allowed className="ml-1 text-white/60">
+                  (allowed)
+                </span>
+              ) : null}
               {edgeNote(g) ? (
                 <span data-gap-edge className="ml-1 text-red-300/80">
                   {edgeNote(g)}
@@ -2261,7 +2358,7 @@ function PublishControl({
         disabled={!canPublish}
         onClick={onClick}
         title={
-          list.length && !canPublishAnyway
+          list.length && !canPublishAnyway && !list.every(isAllowed)
             ? "Only admins can publish with a gap. Fill the gap first."
             : list.length
               ? "There is a gap in coverage. You can still publish: you will be asked to confirm."

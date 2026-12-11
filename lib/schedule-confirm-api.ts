@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { ackGapsQuery } from "@/lib/schedule-gap-ack";
 import { sectionQuery } from "@/lib/schedule-sections-api";
 import { rememberShiftTypeColors } from "@/lib/schedule-shift-colors";
 import { ApiError } from "@/types";
@@ -272,11 +273,16 @@ export function fetchWeekConfirmations(
 }
 
 /** Approve：swap 两个班的人对调；move 挪到目标日；add 按默认时间新建一个他的班。 */
-export function approveRequest(id: number): Promise<unknown> {
+export function approveRequest(
+  id: number,
+  /** 12-10 Allow gaps：按了 Got it 再批一次时带 ack_gaps=true。 */
+  ack?: boolean,
+): Promise<unknown> {
   return apiFetch<unknown>(
     `/api/schedule/confirmation-requests/${id}/approve`,
     {
       method: "POST",
+      query: ackGapsQuery(ack),
     },
   );
 }

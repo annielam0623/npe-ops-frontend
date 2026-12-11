@@ -23,6 +23,8 @@ export interface LocationDraft {
   /** 类别两个勾（后端上线了才送出去，见 inputOf 的 withTypes）。 */
   is_tour_bus: boolean;
   is_shuttle: boolean;
+  /** G420 Event 勾（后端带 is_event 了才送出去，见 inputOf 的 withEvent）。 */
+  is_event: boolean;
   /** Shuttle 站的小时刻表：一行一条线路的一班，每个季节一格。先暂存，按这一行的 Save 才存。 */
   times: TimeRowDraft[];
   /**
@@ -129,6 +131,7 @@ export function emptyDraft(): LocationDraft {
     aliases: "",
     is_tour_bus: false,
     is_shuttle: false,
+    is_event: false,
     times: [],
     coordinates: "",
     radius: "",
@@ -199,6 +202,7 @@ export function draftOf(loc: PickupLocation): LocationDraft {
     aliases: loc.aliases ?? "",
     is_tour_bus: !!loc.is_tour_bus,
     is_shuttle: !!loc.is_shuttle,
+    is_event: !!loc.is_event,
     times: timeRowsOf(loc.times),
     coordinates: coordinatesText(loc.latitude, loc.longitude),
     radius:
@@ -211,17 +215,20 @@ export function draftOf(loc: PickupLocation): LocationDraft {
 
 /**
  * 草稿 → 请求体：全部去首尾空格，地图图片去空行后按顺序换行拼起来。每次都传全 6 项。
- * withTypes（后端已经有类别）时连两个勾和 times 一起送，PUT 时 times 整份换掉。
+ * withTypes（后端已经有类别）时连两个勾和 times 一起送，PUT 时 times 整份换掉；
+ * withEvent（后端已经带 is_event，G420）时再送 Event 勾。
  */
 export function inputOf(
   draft: LocationDraft,
   withTypes = false,
+  withEvent = false,
 ): PickupLocationInput {
   return {
     ...(withTypes
       ? {
           is_tour_bus: draft.is_tour_bus,
           is_shuttle: draft.is_shuttle,
+          ...(withEvent ? { is_event: draft.is_event } : {}),
           times: draft.is_shuttle ? timesOf(draft.times) : [],
         }
       : {}),
@@ -344,6 +351,7 @@ export const LOG_FIELDS: readonly { key: string; label: string }[] = [
   { key: "is_tour_departure", label: "Tour bus departure" },
   { key: "is_tour_bus", label: "Type: Tour bus" },
   { key: "is_shuttle", label: "Type: Shuttle" },
+  { key: "is_event", label: "Type: Event" },
   { key: "times", label: "Times" },
   { key: "direction", label: "Direction" },
 ];

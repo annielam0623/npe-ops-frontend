@@ -1,4 +1,5 @@
 import type { OutcomeFields } from "@/lib/send-outcome";
+import type { SpecialDay, SpecialDayRowConflict } from "@/lib/special-days-api";
 import type { StaffNote } from "@/lib/staff-notes-api";
 import type { LunchCounts } from "./dispatch-manifest";
 import type { PickupCheck } from "./orders";
@@ -120,6 +121,11 @@ export interface ManifestRow {
   /** G333（后端 82f9fec8）：这一单不带餐却写了三明治 ⇒ 整行淡红 + lunch_note 原因。合作方看不到这两个键。 */
   lunch_no_booked?: boolean;
   lunch_note?: string | null;
+  /**
+   * G430 Special days（后端 a4 c2be2c3d 第 4.3 节；只 Bus 标签，partner 一律 null）：限制日、受影响产品，
+   * 客人已选了那天不供应的餐 ⇒ 整行淡红 + Special requirements 下面红字。哪单算冲突后端说了算，前端不自己比。旧后端没有。
+   */
+  special_day_conflict?: SpecialDayRowConflict | null;
   reason?: string | null;
   /** 不能发的原因，例如 "Admin fee - not sent, not dispatched"。 */
   reason_label?: string | null;
@@ -237,6 +243,8 @@ export interface ManifestPage {
   rows: ManifestRow[];
   /** 只有请求带 include_hidden=true 才有（后端 G167）；人数不含在 tabs / pills 里。 */
   hidden?: ManifestHidden;
+  /** G430：当天启用的 Special days（类别也启用；每个标签都给，没有 = []）。旧后端没有。 */
+  special_days?: SpecialDay[];
 }
 
 /**

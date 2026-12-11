@@ -249,6 +249,7 @@ export function WeekGrid({
             timeOff={(timeOff ?? []).find(
               (t) => t.employee_id === employeeId && t.date === date,
             )}
+            holiday={holidayOf.get(date)}
             canEdit={canEdit}
             onRemove={onDeleteTimeOff}
           />
@@ -828,17 +829,35 @@ export function OffCard() {
   );
 }
 
+/**
+ * 12-10 Annie「假日那格标清楚是什么假日」：这个人公司假日那天没班、也没请假 ⇒ 写假日名，不写 Off。
+ * 淡红底、玫瑰红字（同日期栏的假日名）；Auto-fill 预览 / Leave 那一步也用这个。
+ */
+export function HolidayCard({ holiday }: { holiday: HolidayDay }) {
+  return (
+    <div
+      data-holiday-cell={holiday.date}
+      className="flex flex-1 items-center rounded-[6px] border border-[rgba(251,113,133,.45)] bg-[rgba(244,63,94,.14)] px-2 py-1 text-[12px] leading-tight font-bold text-rose-300"
+    >
+      {holidayLabel(holiday)}
+    </div>
+  );
+}
+
 /** 有休假就写 PTO / Sick / Personal（比 Off 深一档的黄，Annie 选的色卡 A）+ 备注小字；没有就是 Off。 */
 function OffOrTimeOffCard({
   timeOff,
+  holiday,
   canEdit,
   onRemove,
 }: {
   timeOff: ScheduleTimeOff | undefined;
+  /** 12-10：这一天是公司假日（没请假时写假日名）。 */
+  holiday?: HolidayDay;
   canEdit: boolean;
   onRemove: (id: number) => void;
 }) {
-  if (!timeOff) return <OffCard />;
+  if (!timeOff) return holiday ? <HolidayCard holiday={holiday} /> : <OffCard />;
   return (
     <div
       data-time-off={timeOff.kind}

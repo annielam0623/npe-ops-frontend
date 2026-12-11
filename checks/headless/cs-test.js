@@ -427,8 +427,8 @@ async function run() {
       await evaluate("const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Team Messages')); return !!b && b.textContent.includes('🧑‍✈️') && b.textContent.includes('SMS / Email') && b.textContent.includes('Manage the texts we send to restaurants and the schedule emails.');"),
     );
     check(
-      "首页加第 7 张卡 Driver & Guide（📱、SMS / Phone pages、preview v3 原文），排在 Team Messages 后面",
-      homeCards.length >= 7 && homeCards.at(-1).includes("Driver & Guide") && homeCards.at(-1).includes("📱") && homeCards.at(-1).includes("SMS / Phone pages") && homeCards.at(-1).includes("Manage what drivers and guides get from Dispatch: the text with their link, what their phone page shows, and the drivers' quick replies to guests.") && homeCards.at(-2).includes("Team Messages"),
+      "首页第 7 张卡 Driver & Guide（📱、SMS / Phone pages、preview v3 原文），排在 Team Messages 后面；G430 第 8 张 Special days 排在它后面",
+      homeCards.length >= 8 && homeCards.at(-2).includes("Driver & Guide") && homeCards.at(-2).includes("📱") && homeCards.at(-2).includes("SMS / Phone pages") && homeCards.at(-2).includes("Manage what drivers and guides get from Dispatch: the text with their link, what their phone page shows, and the drivers' quick replies to guests.") && homeCards.at(-3).includes("Team Messages") && homeCards.at(-1).includes("Special days"),
       JSON.stringify(homeCards),
     );
     /** 回模块网格、打开某张卡的某个标签。 */

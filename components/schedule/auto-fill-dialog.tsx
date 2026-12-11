@@ -17,6 +17,7 @@ import { fetchScheduleWeek } from "@/lib/schedule-api";
 import { ApiError } from "@/types";
 import {
   generateWeek,
+  holidayWeekdays,
   runReportFlags,
   seedFromBase,
   type DayIndex,
@@ -43,7 +44,7 @@ import {
   TIME_OFF_LABEL,
 } from "./config";
 import { type DescribeContext, describeRule } from "./rules";
-import { OffCard } from "./week-grid";
+import { HolidayCard, OffCard } from "./week-grid";
 import { SelectMenu } from "@/components/ui/select-menu";
 
 /** 往前看几周当「历史」（周末轮值接着往下排、跨周休息间隔用）。 */
@@ -71,6 +72,8 @@ interface WeekInfo {
   plan: WeekPlan;
   /** 置顶 117：这一周已经存好的休假（PTO / Sick / Personal）。 */
   timeOff: ScheduleTimeOff[];
+  /** 12-10：这一周的公司假日日期（后端 holidays[]，挪过之后的那天；Reservation 等不用假日的组 = []）。 */
+  holidays: string[];
 }
 
 interface Proposal {
@@ -324,6 +327,7 @@ export function AutoFillDialog({
           copied: !!w.copied_from,
           plan: planOf(w, active),
           timeOff: w.time_off ?? [],
+          holidays: (w.holidays ?? []).map((h) => h.date),
         });
       }
       setHolidayOf(holidayByDate(hol));
@@ -400,6 +404,7 @@ export function AutoFillDialog({
         ...reportFlags(weeks, i),
         locked,
         leave: leaveFor(w),
+        holidays: holidayWeekdays(w.weekStart, w.holidays),
       });
       const create = result.shifts.filter((s) => {
         if (chosen === "replace") return true;
@@ -484,6 +489,7 @@ export function AutoFillDialog({
         employees: emps,
         existing: keep,
         leave: leaveFor(w),
+        holidays: holidayWeekdays(w.weekStart, w.holidays),
       });
       const result = generateWeek({
         weekStart: w.weekStart,
@@ -499,6 +505,7 @@ export function AutoFillDialog({
         ...reportFlags(weeks, i),
         locked: start,
         leave: leaveFor(w),
+        holidays: holidayWeekdays(w.weekStart, w.holidays),
       });
       const dayOf = (date: string) =>
         Math.round(
@@ -519,10 +526,13 @@ export function AutoFillDialog({
         dropped.map((x) => [`${x.employeeId}|${x.day}`, x.reason]),
       );
       const changed: Record<string, string> = {};
+      // 12-10：假日不抄基础周不算「因为规则改了」（整列已经标了假日），不加琥珀框。
+      const holDays = new Set<number>(holidayWeekdays(w.weekStart, w.holidays));
       for (const e of emps) {
         for (let d = 0; d < 7; d++) {
           if (keep?.byEmployee[e.id]?.[d]) continue;
           if (offDays.has(d)) continue;
+          if (holDays.has(d)) continue;
           const b = base.byEmployee[e.id]?.[d] ?? null;
           const r = plan.byEmployee[e.id]?.[d] ?? null;
           const same =
@@ -1000,6 +1010,7 @@ export function AutoFillDialog({
           copied: !!w.copied_from,
           plan: planOf(w, active),
           timeOff: w.time_off ?? [],
+          holidays: (w.holidays ?? []).map((h) => h.date),
         });
       }
       setHolidayOf(holidayByDate(hol));
@@ -1028,9 +1039,12 @@ function RulePicker({
   skipped: ReadonlySet<number>;
   onToggle: (index: number) => void;
 }) {
-  const optional = rules.filter((r) => r.type !== "shift_times").length;
+  const optional = rules.filter(
+    (r) => r.type !== "shift_times" && r.type !== "allow_gaps",
+  ).length;
   const ticked = rules.filter(
-    (r, i) => r.type !== "shift_times" && !skipped.has(i),
+    (r, i) =>
+      r.type !== "shift_times" && r.type !== "allow_gaps" && !skipped.has(i),
   ).length;
   return (
     <div className="flex flex-col gap-1.5" data-autofill-rules>
@@ -1043,6 +1057,8 @@ function RulePicker({
       </p>
       <div className="flex flex-col gap-1">
         {rules.map((r, i) => {
+          // 12-10：Allow gaps 不影响 Auto-fill（只在存 / 发布时放行空档），这里不列。
+          if (r.type === "allow_gaps") return null;
           const always = r.type === "shift_times";
           return (
             <label
@@ -1197,6 +1213,12 @@ function PreviewBody({
           </p>
         </div>
       )}
+      {holidayOf.size ? (
+        <p data-autofill-holiday-note className="text-[13px] text-rose-300">
+          Company holidays are left empty: everyone in this group is off that
+          day.
+        </p>
+      ) : null}
       {limit != null && over.length ? (
         <p
           data-autofill-over-hours
@@ -1330,6 +1352,8 @@ function PlanTable({
             key={e.id}
             employee={e}
             days={plan.byEmployee[e.id] ?? []}
+            dates={dates}
+            holidayOf={holidayOf}
             label={label}
             changed={changed}
             leaveCells={leaveCells}
@@ -1343,12 +1367,16 @@ function PlanTable({
 function PlanRow({
   employee,
   days,
+  dates,
+  holidayOf,
   label,
   changed,
   leaveCells,
 }: {
   employee: ScheduleEmployee;
   days: DayShift[];
+  dates: string[];
+  holidayOf: Map<string, HolidayDay>;
   label: (key: string) => string;
   changed?: Record<string, string>;
   leaveCells?: Record<string, string>;
@@ -1368,6 +1396,7 @@ function PlanRow({
         return (
           <div
             key={d}
+            data-autofill-cell={`${employee.id}|${dates[d]}`}
             data-changed={why || undefined}
             title={why ? `Changed from the base week: ${why}` : undefined}
             className={cn(
@@ -1390,6 +1419,8 @@ function PlanRow({
               </div>
             ) : leaveCells?.[`${employee.id}|${d}`] ? (
               <LeaveCard label={leaveCells[`${employee.id}|${d}`]} />
+            ) : holidayOf.get(dates[d]) ? (
+              <HolidayCard holiday={holidayOf.get(dates[d])!} />
             ) : (
               <OffCard />
             )}
@@ -1469,6 +1500,12 @@ function LeaveStep({
         weekly days off: Auto-fill gives no shift on these days and still gives
         the usual days off. Leave already on the schedule is shown and kept.
       </p>
+      {dates.some((d) => holidayOf.has(d)) ? (
+        <p data-autofill-leave-holiday-note className="text-[13px] text-rose-300">
+          Company holidays are shown in red. Nobody is scheduled on them, so
+          there is no need to mark leave.
+        </p>
+      ) : null}
       {live.length === 0 ? (
         <p className="text-[13px] text-white/80">
           All these weeks are published. Nothing will be filled.
@@ -1507,6 +1544,7 @@ function LeaveStep({
                 employee={e}
                 dates={dates}
                 saved={saved}
+                holidayOf={holidayOf}
                 picked={newLeave[e.id] ?? []}
                 onToggle={onToggle}
               />
@@ -1543,12 +1581,14 @@ function LeaveRow({
   employee,
   dates,
   saved,
+  holidayOf,
   picked,
   onToggle,
 }: {
   employee: ScheduleEmployee;
   dates: string[];
   saved: Map<string, ScheduleTimeOff>;
+  holidayOf: Map<string, HolidayDay>;
   picked: string[];
   onToggle: (employeeId: number, date: string) => void;
 }) {
@@ -1573,6 +1613,14 @@ function LeaveRow({
               className="flex min-h-[40px] items-center justify-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] text-[11.5px] font-bold text-[#fde68a]"
             >
               {TIME_OFF_LABEL[t.kind] ?? "Leave"}
+            </div>
+          );
+        // 12-10：公司假日那天本来就不排，不用标 Leave：写假日名、不能点。
+        const h = holidayOf.get(date);
+        if (h)
+          return (
+            <div key={date} className="flex min-h-[40px]">
+              <HolidayCard holiday={h} />
             </div>
           );
         const on = picked.includes(date);

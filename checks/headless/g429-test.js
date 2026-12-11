@@ -502,8 +502,20 @@ async function run() {
   const markOf = (scope, date) =>
     `const el = ${scope}?.querySelector('[data-autofill-holiday="${date}"]'); const r = document.createElement('div'); r.className = 'text-rose-300 bg-rose-500/[.12]'; document.body.append(r); const ref = getComputedStyle(r); const want = { c: ref.color, bg: ref.backgroundColor }; r.remove(); return el ? { t: el.textContent, c: getComputedStyle(el).color === want.c, bg: getComputedStyle(el.parentElement).backgroundColor === want.bg, want } : null;`;
 
+  // 12-10：Admin 组给一套能排的设置（Mon–Fri 上班、一种班 Office、每周刚好 5 天、Nadia 固定 Mon–Fri、Office 每天至少 1 人），
+  // 这样「别的日子照排、假日那两天空着」看得出来（原来 Admin 7 天全 Off、没班次类型，什么都排不出）。
+  const ADMIN_FILL = {
+    same: false,
+    days: Array.from({ length: 7 }, (_, wd) => ({ start_time: "09:00", end_time: "17:00", off: wd >= 5 })),
+    shift_types: [{ key: "s2_office", label: "Office", sort_order: 1, is_active: true, default_start_time: "09:00", default_end_time: "17:00", color: "grey" }],
+    rules: { version: 1, updated_at: null, updated_by: null, rules: [
+      { id: "a1", type: "days_per_week", enabled: true, params: { mode: "exactly", n: 5 } },
+      { id: "a2", type: "fixed_shift", enabled: true, params: { employee_id: 3, shift_type: "s2_office", days: [1, 2, 3, 4, 5] } },
+      { id: "a3", type: "coverage", enabled: true, params: { shift_type: "s2_office", min: 1 } },
+    ] },
+  };
   await maybe("Auto-fill（Admin）：Leave 表 Thu 11/26、Fri 11/27 日期下玫瑰红假日名 + 淡红底（同周视图）", async () => {
-    await ctl({ hol: holCtl(["admin_office"]) });
+    await ctl({ hol: holCtl(["admin_office"]), g411: { admin: JSON.parse(JSON.stringify(ADMIN_FILL)) } });
     if (!(await openOverview(ADMIN))) throw new Error("overview did not open");
     await openAutoFill("leave");
     const grid = `${AF}.querySelector('[data-autofill-leave-grid]')`;
@@ -513,6 +525,21 @@ async function run() {
     check("Auto-fill（Admin）：Leave 表 Thu 11/26、Fri 11/27 日期下玫瑰红假日名 + 淡红底（同周视图）",
       a?.t === "Thanksgiving Day" && b?.t === "Family Day" && a.c && a.bg && b.c && b.bg && n === 2,
       JSON.stringify({ a, b, n }));
+  });
+
+  // 12-10 Auto-fill 跳过公司假日（preview https://claude.ai/artifact/AUCKZVMdktVaMTDnqJy3qZ ，Annie「假日跳过动手」）。
+  await maybe("12-10 Leave 那一步：假日那几格写假日名、不能点（不是按钮）；说明下多一行红字", async () => {
+    const m = await evaluate(`const g = ${AF}.querySelector('[data-autofill-leave-grid]');
+      const hol = (d) => [...g.querySelectorAll('[data-holiday-cell="' + d + '"]')];
+      const rows = g.querySelectorAll('[data-leave-cell$="|2026-11-25"], [data-leave-saved$="|2026-11-25"]').length;
+      return { rows, n26: hol('2026-11-26').length, n27: hol('2026-11-27').length, t: hol('2026-11-26')[0]?.textContent,
+        inBtn: [...hol('2026-11-26'), ...hol('2026-11-27')].some((c) => c.closest('button')),
+        clickable: g.querySelectorAll('[data-leave-cell$="|2026-11-26"], [data-leave-cell$="|2026-11-27"]').length,
+        note: ${AF}.querySelector('[data-autofill-leave-holiday-note]')?.textContent.replace(/\\s+/g, ' ').trim() };`);
+    check("12-10 Leave 那一步：假日那几格写假日名、不能点（不是按钮）；说明下多一行红字",
+      m.rows > 0 && m.n26 === m.rows && m.n27 === m.rows && m.t === "Thanksgiving Day" && !m.inBtn && m.clickable === 0 &&
+        m.note === "Company holidays are shown in red. Nobody is scheduled on them, so there is no need to mark leave.",
+      JSON.stringify(m));
   });
 
   await maybe("Auto-fill（Admin）：预览周表 Nov 22 – Nov 28 的 11/26、11/27 列有假日名 + 淡红底，别的列没有", async () => {
@@ -531,15 +558,79 @@ async function run() {
     check("Auto-fill（Admin）：预览周表 Nov 22 – Nov 28 的 11/26、11/27 列有假日名 + 淡红底，别的列没有",
       a?.t === "Thanksgiving Day" && b?.t === "Family Day" && a.c && a.bg && b.c && b.bg && all.length === 2,
       JSON.stringify({ a, b, all }));
+  });
+
+  await maybe("12-10 预览（照 Rules 排）：11/26、11/27 谁都没排新班，空格写假日名（不写 Off）；黄 / 绿框下一行红字；不报这两天的 Coverage", async () => {
+    const m = await evaluate(`const wk = ${AF}.querySelector('[data-autofill-week="2026-11-22"]');
+      const col = (d) => [...wk.querySelectorAll('[data-autofill-cell$="|' + d + '"]')];
+      const summary = (d) => col(d).map((c) => c.querySelector('[data-holiday-cell]') ? 'H' : c.querySelector('[data-off]') ? 'Off' : c.querySelector('[data-autofill-leave]') ? 'L' : 'S');
+      const other = col('2026-11-24').filter((c) => !c.querySelector('[data-holiday-cell]') && !c.querySelector('[data-off]')).length;
+      const prob = ${AF}.querySelector('[data-autofill-problems]')?.textContent || '';
+      return { d26: summary('2026-11-26'), d27: summary('2026-11-27'), other, t: col('2026-11-27')[0]?.querySelector('[data-holiday-cell]')?.textContent,
+        note: ${AF}.querySelector('[data-autofill-holiday-note]')?.textContent.replace(/\\s+/g, ' ').trim(),
+        probHol: /2026-11-2[67]|Nov 2[67]|Thu Open|Thu Close|Fri Open|Fri Close/.test(prob), prob: prob.slice(0, 300) };`);
+    // 固定班 Nadia（3）Mon–Fri：Mon–Wed 照排，Thu / Fri 让路；exactly 5 ⇒ 3 天 + 2 个假日，不报「exactly」。
+    const nadia = await evaluate(`const wk = ${AF}.querySelector('[data-autofill-week="2026-11-22"]'); return ['23','24','25','26','27'].map((d) => { const c = wk.querySelector('[data-autofill-cell="3|2026-11-' + d + '"]'); return c?.querySelector('[data-holiday-cell]') ? 'H' : /Office/.test(c?.textContent || '') ? 'O' : '-'; }).join('');`);
+    check("12-10 预览（照 Rules 排）：11/26、11/27 谁都没排新班，空格写假日名（不写 Off）；黄 / 绿框下一行红字；不报这两天的 Coverage；固定班 Nadia Mon–Wed 照排、Thu / Fri 让路，不报 exactly",
+      m.d26.length > 0 && m.d26.every((x) => x === "H") && m.d27.every((x) => x === "H") && m.t === "Family Day" && m.other > 0 &&
+        m.note === "Company holidays are left empty: everyone in this group is off that day." && !m.probHol && !/exactly|Office has|Office needs/.test(m.prob) && nadia === "OOOHH",
+      JSON.stringify({ m, nadia }));
     await closeAutoFill();
   });
 
+  await maybe("12-10 预览（Copy a base week, 基础周 11/15 那周，排 11/22 那周）：11/26、11/27 不照抄、写假日名、没有琥珀框", async () => {
+    await closeAutoFill();
+    await evaluate("document.querySelector('[data-ov-autofill]').click(); return 1;");
+    await waitFor(`${AF} && [...${AF}.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Preview')`, 15000);
+    await evaluate(`[...${AF}.querySelectorAll('button')].find((b) => /^Copy a base week/.test(b.textContent.trim())).click(); return 1;`);
+    await waitFor(`${AF}?.querySelector('[data-base-start]')`, 5000);
+    await evaluate(`return $sel(${AF}.querySelector('[data-base-week]'), '2026-11-15');`);
+    await evaluate(`return $sel(${AF}.querySelector('[data-base-start]'), '2026-11-22');`);
+    await sleep(200);
+    await evaluate(`[...${AF}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Preview').click(); return 1;`);
+    if (!(await waitFor(`${AF}?.querySelector('[data-autofill-leave-grid]')`, 20000))) throw new Error("Leave step did not show");
+    await evaluate(`[...${AF}.querySelectorAll('button')].find((b) => /^Continue/.test(b.textContent.trim())).click(); return 1;`);
+    if (!(await waitFor(`${AF}?.querySelector('[data-autofill-week="2026-11-22"]')`, 20000))) throw new Error("preview did not show");
+    const m = await evaluate(`const wk = ${AF}.querySelector('[data-autofill-week="2026-11-22"]');
+      const col = (d) => [...wk.querySelectorAll('[data-autofill-cell$="|' + d + '"]')];
+      return { base: !!${AF}.querySelector('[data-autofill-base-note]'),
+        // 这一周已有的草稿班（总览上已经有的）按基础周排时照留（只填空格）：记 K；其余必须是假日名 H；带 ! = 有琥珀框。
+        hol: [...col('2026-11-26'), ...col('2026-11-27')].map((c) => (c.querySelector('[data-holiday-cell]') ? 'H' : document.querySelector('[data-ov-cell="' + c.dataset.autofillCell + '"] [data-ov-shift]') ? 'K' : 'X') + (c.dataset.changed ? '!' : '')),
+        framedElsewhere: wk.querySelectorAll('[data-changed]').length,
+        filled: col('2026-11-24').filter((c) => !c.querySelector('[data-holiday-cell]') && !c.querySelector('[data-off]')).length };`);
+    check("12-10 预览（Copy a base week, 基础周 11/15 那周，排 11/22 那周）：11/26、11/27 不照抄、写假日名、没有琥珀框",
+      m.base && m.hol.length > 0 && m.hol.every((x) => x === "H" || x === "K") && m.hol.includes("H") && m.filled > 0, JSON.stringify(m));
+    await closeAutoFill();
+  });
+
+  await maybe("12-10 总览周视图（week-block）：11/26 没班、没请假的人那格写 Thanksgiving Day（淡红底玫瑰红字），不写 Off", async () => {
+    await closeAutoFill();
+    const m = await evaluate(`const cells = [...document.querySelectorAll('[data-ov-week="2026-11-22"] [data-ov-cell$="|2026-11-26"]')].filter((c) => !c.dataset.ovCell.startsWith('null|'));
+      const kinds = cells.map((c) => c.querySelector('[data-ov-holiday-cell]') ? 'H' : c.querySelector('[data-ov-shift], [data-ov-leave], [data-ov-pending]') ? 'S' : /\\bOff\\b/.test(c.textContent) ? 'Off' : '?');
+      const h = document.querySelector('[data-ov-holiday-cell="2026-11-26"]');
+      const offOther = [...document.querySelectorAll('[data-ov-week="2026-11-22"] [data-ov-cell$="|2026-11-25"]')].some((c) => /\\bOff\\b/.test(c.textContent));
+      return { kinds, t: h?.textContent, c: h ? getComputedStyle(h).color : null, bg: h ? getComputedStyle(h).backgroundColor : null, offOther };`);
+    check("12-10 总览周视图（week-block）：11/26 没班、没请假的人那格写 Thanksgiving Day（淡红底玫瑰红字），不写 Off",
+      m.kinds.includes("H") && !m.kinds.includes("Off") && !m.kinds.includes("?") && m.t === "Thanksgiving Day" && m.c === "rgb(190, 18, 60)" && m.bg === "rgb(255, 228, 230)",
+      JSON.stringify(m));
+  });
+
+  await maybe("12-10 How to use（Admin）：多一句「Auto-fill leaves company holidays empty…earns a comp day.」", async () => {
+    const t = await evaluate(`return document.querySelector('${SEL.howTo}')?.textContent || '';`);
+    check("12-10 How to use（Admin）：多一句「Auto-fill leaves company holidays empty…earns a comp day.」",
+      t.includes("Auto-fill leaves company holidays empty: staff are off that day, and the holiday counts as one of their days that week. A shift you add on a holiday by hand stays, and earns a comp day."), t.slice(0, 120));
+  });
+
   await maybe("Auto-fill（Reservation Team，holidays []）：Leave 表和预览都没有假日标记", async () => {
+    // 12-10：给 Reservation 一条 exactly 5，看 11/26 照排（Reservation 不用公司假日，跟原来一样）。
+    await ctl({ rules: [{ id: "r5", type: "days_per_week", enabled: true, params: { mode: "exactly", n: 5 } }] });
     if (!(await openOverview(RES))) throw new Error("overview did not open");
     await openAutoFill("preview");
-    const n = await evaluate(`return ${AF}.querySelectorAll('[data-autofill-holiday]').length;`);
+    const n = await evaluate(`return ${AF}.querySelectorAll('[data-autofill-holiday], [data-holiday-cell], [data-autofill-holiday-note]').length;`);
     const weeks = await evaluate(`return ${AF}.querySelectorAll('[data-autofill-week]').length;`);
-    check("Auto-fill（Reservation Team，holidays []）：Leave 表和预览都没有假日标记", n === 0 && weeks > 0, JSON.stringify({ n, weeks }));
+    // 12-10：Reservation 照旧——11/26 照排（有人有班）。
+    const filled26 = await evaluate(`return [...${AF}.querySelectorAll('[data-autofill-week="2026-11-22"] [data-autofill-cell$="|2026-11-26"]')].filter((c) => !c.querySelector('[data-off]') && !c.querySelector('[data-autofill-leave]')).length;`);
+    check("Auto-fill（Reservation Team，holidays []）：Leave 表和预览都没有假日标记；12/10 起照旧 11/26 照排", n === 0 && weeks > 0 && filled26 > 0, JSON.stringify({ n, weeks, filled26 }));
     await closeAutoFill();
   });
   await ctl({ reset: true, hol: null });

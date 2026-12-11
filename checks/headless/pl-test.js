@@ -596,6 +596,92 @@ async function run() {
   await ctl({ direction: false });
   await ctl({ split: false });
 
+  // ── G420 第三个类别 Event（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA）──
+  {
+    await ctl({ split: true });
+    await openPage(`${APP}/settings/pickup-locations`);
+    await waitFor("document.querySelector('[data-block=shuttle]')");
+    await helpers();
+    check("G420：后端没带 is_event ⇒ 照旧两个勾、没有 Event 块", await evaluate("return !document.querySelector('#new-event') && !document.querySelector('[data-block=event]') && document.querySelectorAll('[data-add-type] input[type=checkbox]').length === 2;"));
+    await ctl({ event: true });
+    await openPage(`${APP}/settings/pickup-locations`);
+    await waitFor("document.querySelector('[data-block=event] tbody tr')");
+    await helpers();
+    const bn = (b) => `[...document.querySelectorAll('[data-block=${b}] tbody tr')].map(tr => tr.children[0].textContent)`;
+    const names = async (b) => evaluate(`return JSON.stringify(${bn(b)});`);
+    check("G420：Type 三个勾，第三个叫 Event pick-up", await evaluate("return [...document.querySelectorAll('[data-add-type] label')].map(l => l.textContent.trim()).join('|') === 'Tour bus pick-up|Shuttle stop|Event pick-up';"));
+    check("G420：块的顺序 Needs a type → Tour bus → Shuttle → Event", await evaluate("return [...document.querySelectorAll('[data-block]')].map(b => b.dataset.block).join(',') === 'needs-type,tour,shuttle,event';"));
+    check(
+      "G420：Event 块 = ZZ Test Stadium、Bellagio（also Tour bus）、ZZ Test Airport（also Shuttle）；标题 Event 3 locations",
+      await evaluate(`const n = ${bn("event")}; return n.length === 3 && n.some(x => x.startsWith('ZZ Test Stadium') && !x.includes('also')) && n.some(x => x.startsWith('Bellagio') && x.includes('also Tour bus') && !x.includes('also Event')) && n.some(x => x.startsWith('ZZ Test Airport') && x.includes('also Shuttle')) && /^Event\\s*3 locations$/.test(document.querySelector('[data-block=event] h2').textContent.trim());`),
+      await names("event"),
+    );
+    check("G420：只勾 Event 的点不在 Needs a type（只剩 The Strat）", await evaluate(`const n = ${bn("needs-type")}; return n.length === 1 && n[0].startsWith('The Strat');`), await names("needs-type"));
+    check("G420：Tour bus 块的 Bellagio 标 also Event；Shuttle 块的 ZZ Test Airport 标 also Event；Stadium 不在这两块", await evaluate(`const t = ${bn("tour")}, s = ${bn("shuttle")}; return t.some(x => x.startsWith('Bellagio') && x.includes('also Event')) && s.some(x => x.startsWith('ZZ Test Airport') && x.includes('also Event')) && ![...t, ...s].some(x => x.startsWith('ZZ Test Stadium'));`), (await names("tour")) + (await names("shuttle")));
+    check("G420：Event 块没有 Times / Direction 列、没有 Tour bus departure 勾", await evaluate("const h = [...document.querySelectorAll('[data-block=event] thead th')].map(t => t.textContent.trim()); return h[0] === 'Hotel Name' && !h.some(x => x.startsWith('Times') || x === 'Direction') && !document.querySelector('[data-block=event]').textContent.includes('Tour bus departure');"));
+    check("G420：Needs a type 黄条写 tick Tour bus, Shuttle, Event, or more than one，三个勾", await evaluate("const b = document.querySelector('[data-block=needs-type]'); return b.textContent.includes('tick Tour bus, Shuttle, Event, or more than one, then Save') && b.querySelectorAll('tbody input[type=checkbox]').length === 3;"));
+    check(
+      "G420：How to use 换成三块的说法（preview ④ 原文）",
+      await evaluate("const t = document.body.textContent.replace(/\\s+/g, ' '); return ['tick at least one type (Tour bus pick-up, Shuttle stop, Event pick-up), then click Add.', 'The list has three blocks: Tour bus, Shuttle and Event.', 'marked “also Tour bus”, “also Shuttle” or “also Event”. One search box covers all three.', 'Needs a type: a yellow bar lists places with no type ticked. Tick at least one type on each one, then Save.', 'Event block: places for Special Event trips, such as game-day buses, airport transfers and concerts. They have no Times; the pick-up time comes from the order. Ticking Event does not change which orders match the place.'].every((x) => t.includes(x)) && !t.includes('tick Tour bus pick-up, Shuttle stop, or both');"),
+    );
+    // 搜索：一个搜索框三块一起搜
+    await evaluate("$setValue(document.querySelector('[aria-label=Search]'), 'stadium');");
+    await sleep(200);
+    check("G420：搜 stadium ⇒ Event 块只剩 ZZ Test Stadium", await evaluate(`const n = ${bn("event")}; return n.length === 1 && n[0].startsWith('ZZ Test Stadium');`), await names("event"));
+    await evaluate("$setValue(document.querySelector('[aria-label=Search]'), '');");
+    await sleep(200);
+
+    // Add：三个都不勾 ⇒ 红字后端原话、不发请求；只勾 Event ⇒ POST is_event true，出现在 Event 块
+    await evaluate("$setValue(document.querySelector('#new-name'), 'ZZ Test Event Arena');");
+    let b0 = (await mockLog()).length;
+    await evaluate("$btn('Add').click();");
+    check("G420：三个都不勾按 Add ⇒ 红字 Pick at least one type: Tour bus pick-up, Shuttle stop or Event pick-up.，不发请求", (await waitFor("document.body.textContent.includes('Pick at least one type: Tour bus pick-up, Shuttle stop or Event pick-up.')")) && (await since(b0, (e) => e.method === "POST")).length === 0);
+    await evaluate("document.querySelector('[data-add-type] #new-event').click();");
+    b0 = (await mockLog()).length;
+    await evaluate("$btn('Add').click();");
+    await waitFor("document.body.textContent.includes('✓ Added')");
+    const evPost = (await since(b0, (e) => e.method === "POST"))[0];
+    check("G420：只勾 Event pick-up 再 Add ⇒ POST is_event true / is_tour_bus false / is_shuttle false / times []", evPost?.body?.is_event === true && evPost.body.is_tour_bus === false && evPost.body.is_shuttle === false && Array.isArray(evPost.body.times) && evPost.body.times.length === 0, JSON.stringify(evPost?.body));
+    check("G420：新点出现在 Event 块、不在 Needs a type / Tour bus / Shuttle", await waitFor(`${bn("event")}.some(x => x.startsWith('ZZ Test Event Arena')) && !${bn("needs-type")}.some(x => x.startsWith('ZZ Test Event Arena')) && !${bn("tour")}.some(x => x.startsWith('ZZ Test Event Arena')) && !${bn("shuttle")}.some(x => x.startsWith('ZZ Test Event Arena'))`), await names("event"));
+
+    // Needs a type：勾 Shuttle + Event 按 Save ⇒ PUT 两个都 true（后面手机那组要 The Strat 回 Shuttle 块，所以不只勾 Event）
+    const nt = "document.querySelector('[data-block=needs-type] tbody tr')";
+    b0 = (await mockLog()).length;
+    await evaluate(`${nt}.querySelectorAll('input[type=checkbox]')[1].click(); ${nt}.querySelectorAll('input[type=checkbox]')[2].click();`);
+    await evaluate(`$btn('Save', ${nt}).click();`);
+    await waitFor("!document.querySelector('[data-block=needs-type]')");
+    const ntPut = (await since(b0, (e) => e.method === "PUT"))[0];
+    check("G420：Needs a type 勾 Shuttle + Event 按 Save ⇒ PUT is_event true / is_shuttle true，The Strat 进 Event 块（标 also Shuttle）", ntPut?.body?.is_event === true && ntPut.body.is_tour_bus === false && ntPut.body.is_shuttle === true && (await waitFor(`${bn("event")}.some(x => x.startsWith('The Strat') && x.includes('also Shuttle'))`)), JSON.stringify(ntPut?.body));
+
+    // Event 块 ✏ Edit：三个勾；全不勾 Save ⇒ 红字、不发请求；Cancel
+    const stad = `[...document.querySelectorAll('[data-block=event] tbody tr')].find(tr => tr.children[0].textContent.startsWith('ZZ Test Stadium'))`;
+    await evaluate(`[...${stad}.querySelectorAll('button')].find(b => b.textContent.includes('Edit')).click();`);
+    const evEdit = "document.querySelector('[data-block=event] [data-edit-row]')";
+    await waitFor(evEdit);
+    check("G420：Event 块 ✏ Edit 有三个勾、Event pick-up 勾着，没有时刻表", await evaluate(`const c = ${evEdit}.querySelectorAll('[data-type-checks] input'); return c.length === 3 && !c[0].checked && !c[1].checked && c[2].checked && !document.querySelector('[data-block=event] [data-times-editor]');`));
+    await evaluate(`${evEdit}.querySelectorAll('[data-type-checks] input')[2].click();`);
+    b0 = (await mockLog()).length;
+    await evaluate(`$btn('Save', ${evEdit}).click();`);
+    check("G420：Edit 全不勾按 Save ⇒ 红字后端原话、不发请求、编辑行还开着", (await waitFor(`${evEdit}?.textContent.includes('Pick at least one type: Tour bus pick-up, Shuttle stop or Event pick-up.')`)) && (await since(b0, (e) => e.method === "PUT")).length === 0);
+    await evaluate(`${evEdit}.querySelectorAll('[data-type-checks] input')[0].click();`);
+    b0 = (await mockLog()).length;
+    await evaluate(`$btn('Save', ${evEdit}).click();`);
+    await waitFor(`!${evEdit}`);
+    const evPut = (await since(b0, (e) => e.method === "PUT"))[0];
+    check("G420：改成只勾 Tour bus 按 Save ⇒ PUT is_event false / is_tour_bus true，搬到 Tour bus 块", evPut?.body?.is_event === false && evPut.body.is_tour_bus === true && (await waitFor(`${bn("tour")}.some(x => x.startsWith('ZZ Test Stadium')) && !${bn("event")}.some(x => x.startsWith('ZZ Test Stadium'))`)), JSON.stringify(evPut?.body));
+
+    // 手机：三个勾折行、整页不左右晃
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+    await openPage(`${APP}/settings/pickup-locations`);
+    await waitFor("document.querySelector('[data-block=event] tbody tr')");
+    await evaluate("document.querySelector('[data-phone-fold=\"add-location\"]').click();");
+    await sleep(200);
+    check("G420 手机：Event 块在、三个勾都看得见、整页不左右晃", await evaluate("const r = [...document.querySelectorAll('[data-add-type] label')].map(l => l.getBoundingClientRect()); return !!document.querySelector('[data-block=event]') && r.length === 3 && r.every(x => x.width > 0 && x.right <= document.documentElement.clientWidth) && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;"));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await ctl({ event: false });
+    await ctl({ split: false });
+  }
+
   // Samsara 到站（后端 samsara-arrivals）：编辑行里填接客门口的坐标 + 半径，先暂存、按 Save 才存（PUT 之后另发 PATCH …/arrival-point）。
   {
     const er = "document.querySelector('[data-edit-row]')";

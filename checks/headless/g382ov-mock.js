@@ -113,6 +113,7 @@ function reset() {
     lockedAtSave: [],
     renewTokens: false,
     logGets: false,
+    approveGaps: null,
   });
   const slots = [];
   const add = (date, type, emp, start, end, note = null) =>
@@ -242,6 +243,18 @@ const timeOffOut = (t) => ({ ...t, kind_label: catLabel(t.kind) });
 // 还没建的周 status = null（interface.md §2.1，后端 86 bf80cd51）。
 const weekStatus = (w) => ctl.weekStatus[w] || state.weeks[w]?.status || null;
 
+// ---- 12-10 Allow gaps：ctl.rules 里开着的 allow_gaps（from ≤ 日 ≤ to，to 空 = 不结束）放行那一天（同后端）。 ----
+const hasAllowRules = () => (ctl.rules || []).some((r) => r.type === "allow_gaps");
+const allowedOn = (date) =>
+  (ctl.rules || []).some((r) => r.type === "allow_gaps" && r.enabled && r.from && r.from <= date && (!r.to || date <= r.to));
+/** 收到 ack_gaps=true 的请求（检查用：GET /__ack 读）。 */
+const ackSeen = [];
+/** 后端 §2：空档拒绝的附加字段（每段 allowed + acknowledgeable）。 */
+const gapRefusal = (gaps) => {
+  const marked = gaps.map((g) => ({ ...g, allowed: allowedOn(g.date) }));
+  return { gaps: marked, acknowledgeable: marked.every((g) => g.allowed) };
+};
+
 // ---- 空档：工作时间里没人在班的时段（按小时请假那段不算在班）；只算 today 起的将来 ----
 function gapsFor(slots, timeOff, dates) {
   const out = [];
@@ -278,6 +291,8 @@ function gapsFor(slots, timeOff, dates) {
         reason: leave
           ? { kind: "leave", employee_id: leave.employee_id, employee_name: NAMES[leave.employee_id], leave_kind_label: catLabel(leave.kind) }
           : { kind: "nobody", employee_id: null, employee_name: null, leave_kind_label: null },
+        // 12-10 Allow gaps（后端 docs/interfaces/schedule-allow-gaps-2026-12-10.md §4）：规则里有 allow_gaps 时每段带 allowed。
+        ...(hasAllowRules() ? { allowed: allowedOn(date) } : {}),
       });
     }
   }
@@ -445,7 +460,8 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps"]) if (k in b) ctl[k] = b[k];
+      if (b.reset) ackSeen.length = 0;
       return send(res, 200, { ok: true, ctl });
     }
     if (p === "/__log") return send(res, 200, log);
@@ -760,7 +776,18 @@ http
       const beforeGaps = gapsFor(state.slots, state.time_off, dates);
       const afterGaps = gapsFor(work, off, dates);
       const freshGaps = afterGaps.filter((g) => weekStatus(weekOf(g.date)) === "published" && !beforeGaps.some((b) => b.date === g.date && b.start_time <= g.start_time && g.end_time <= b.end_time));
-      if (freshGaps.length) return conflict(res, "This change would leave a gap in coverage, so it wasn't saved.", "coverage_gap", { gaps: freshGaps });
+      if (freshGaps.length) {
+        // 12-10 Allow gaps：全在 Allow gaps 的日子里 + ack_gaps=true ⇒ 放行；不然 409 带 acknowledgeable。
+        const g = gapRefusal(freshGaps);
+        if (g.acknowledgeable && url.searchParams.get("ack_gaps") === "true") ackSeen.push({ path: p, section: url.searchParams.get("section") });
+        else
+          return conflict(
+            res,
+            g.acknowledgeable ? "This change leaves a gap in coverage. Press Got it to save it anyway." : "This change would leave a gap in coverage, so it wasn't saved.",
+            "coverage_gap",
+            hasAllowRules() ? g : { gaps: freshGaps },
+          );
+      }
       // 只拦「这次新造成的、blocking 的」（后端 schedule_rule_check.new_blocking）；weekly_hours_alert 等只列不拦。
       const afterV = violationsFor(work, off);
       const freshV = newBlocking(violationsFor(state.slots, state.time_off), afterV);
@@ -870,6 +897,13 @@ http
       if (r.status !== "pending") return conflict(res, "This request was already decided.", "already_decided", { request: r });
       const note = body && body.note;
       if (note && String(note).length > 120) return send(res, 400, { detail: "Note must be at most 120 characters." });
+      // 12-10 Allow gaps：ctl.approveGaps = [gap…] ⇒ 批这张假会留下这些空档（不在 ack 时 409 coverage_gap）。
+      let acked = false;
+      if (lm[2] === "approve" && ctl.approveGaps && ctl.approveGaps.length) {
+        const g = gapRefusal(ctl.approveGaps);
+        if (g.acknowledgeable && url.searchParams.get("ack_gaps") === "true") (acked = true), ackSeen.push({ path: p, body });
+        else return conflict(res, g.acknowledgeable ? "This change leaves a gap in coverage. Press Got it to save it anyway." : "This change would leave a gap in coverage, so it wasn't saved.", "coverage_gap", g);
+      }
       // approve 的 shifts / cover（后端 c336d008，e2 核）：slot 不在这条假上 / 给不在职的人 ⇒ 400；按天、那天有班没处理 ⇒ 400；
       // 已发布周按小时、没给 cover ⇒ 400。规则 / 空档这里不再查（总览 Save 那条路查）。
       const work = state.slots.map((x) => ({ ...x }));
@@ -890,9 +924,12 @@ http
           if (left) return send(res, 400, { detail: `${NAMES[r.employee_id]} has a shift on ${left.date}. Choose what happens to it before approving.` });
         } else if (weekStatus(weekOf(r.date_from)) === "published") {
           const c = body && body.cover;
+          // 后端 887c05：空档全在 Allow gaps 里、带了 ack_gaps ⇒ 不用 cover。
+          if (!(acked && !c)) {
           if (!c || !NAMES[c.employee_id]) return send(res, 400, { detail: `Pick who covers ${r.start_time} – ${r.end_time} on ${dayLabel(r.date_from)}.` });
           const base = mine[0];
           work.push({ id: nextId++, date: r.date_from, shift_type: base ? base.shift_type : "mid", start_time: r.start_time, end_time: r.end_time, employee_id: c.employee_id, note: `Cover for ${NAMES[r.employee_id]}`, updated_by: 1, updated_at: new Date().toISOString() });
+          }
         }
         state.slots = work;
       }
@@ -924,6 +961,12 @@ http
       if (!canEdit()) return send(res, 403, { detail: "You don't have permission to edit the schedule." });
       const k = state.change_requests.findIndex((x) => x.id === Number(am[1]));
       if (k < 0) return send(res, 404, { detail: "That request is no longer waiting." });
+      // 12-10 Allow gaps：ctl.approveGaps ⇒ 批这条会留下这些空档。
+      if (am[2] === "approve" && ctl.approveGaps && ctl.approveGaps.length) {
+        const g = gapRefusal(ctl.approveGaps);
+        if (g.acknowledgeable && url.searchParams.get("ack_gaps") === "true") ackSeen.push({ path: p });
+        else return conflict(res, g.acknowledgeable ? "This change leaves a gap in coverage. Press Got it to save it anyway." : "This change would leave a gap in coverage, so it wasn't saved.", "coverage_gap", g);
+      }
       const [r] = state.change_requests.splice(k, 1);
       if (am[2] === "approve" && r.kind === "swap") {
         const s = state.slots.find((x) => x.date === r.my_slot.date && x.shift_type === r.my_slot.shift_type && x.employee_id === r.from.employee_id);
@@ -983,6 +1026,21 @@ http
     }
     // ctl.rules：浅色底板字色检查（Annie 2026-11-27「检查所有浅色底板，这个是staff schedule的rules」）用几条规则。
     if (p === "/api/schedule/rules" && method === "GET") return send(res, 200, { version: 1, rules: ctl.rules || [] });
+    // 12-10 Allow gaps：整份替换（同后端 §1 的校验：allow_gaps 要 from、params {}；name ≤ 60；to ≥ from）。
+    if (p === "/api/schedule/rules" && method === "PUT") {
+      const list = body?.rules || [];
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i];
+        if (r.name != null && (String(r.name).trim().length > 60 || /[<>]/.test(r.name))) return send(res, 400, { detail: `rules[${i}].name can't contain < > or control characters.` });
+        if (r.to && !r.from) return send(res, 400, { detail: `rules[${i}].to needs from.` });
+        if (r.from && r.to && r.to < r.from) return send(res, 400, { detail: `rules[${i}].to must be on or after from.` });
+        if (r.type === "allow_gaps" && (!r.from || Object.keys(r.params || {}).length)) return send(res, 400, { detail: `rules[${i}]: allow_gaps needs from and params {}.` });
+      }
+      ctl.rules = list;
+      log.push({ op: "rules", method, path: p, body });
+      return send(res, 200, { version: 1, rules: list, updated_at: "2026-12-10T10:00:00", updated_by: 1 });
+    }
+    if (p === "/__ack" && method === "GET") return send(res, 200, ackSeen);
     // 编辑占用（同 sch-mock 形状）：ctl.lockMode ""/"ok" = 占得到（token 按周），"busy" = 别人在改，"missing" = 接口没上线(404)。
     // Take over（lock-takeover 2026-11-27）：GET edit-lock 回 {edit_lock, can_take_over}（superAdmin 才 true）；POST take-over 换成 taken-<w>；
     // ctl.takenWeeks 里的周：旧 token（lock-<w>）的心跳 / range/changes 一律 409 {detail: {detail, code: "lock_taken_over"}}。
@@ -1084,7 +1142,12 @@ http
       if (!(canEdit() && ctl.canPublish)) return send(res, 403, { detail: "You don't have permission to publish the schedule." });
       const w = pm[1];
       const gaps = gapsFor(state.slots, state.time_off, rangeDates(w, 1));
-      if (gaps.length && !(body && body.allow_gaps === true)) return send(res, 400, { detail: { detail: "Can't publish — there's a gap in coverage.", gaps } });
+      if (gaps.length && !(body && body.allow_gaps === true)) {
+        // 12-10 Allow gaps §3：全放行 + ack_gaps=true ⇒ 发布；不然 400 带 acknowledgeable。
+        const g = gapRefusal(gaps);
+        if (g.acknowledgeable && url.searchParams.get("ack_gaps") === "true") ackSeen.push({ path: p, section: url.searchParams.get("section") });
+        else return send(res, 400, { detail: { detail: "Can't publish — there's a gap in coverage.", ...(hasAllowRules() ? g : { gaps }) } });
+      }
       const republished = weekStatus(w) === "published";
       state.weeks[w] = { ...(state.weeks[w] || { version: null }), status: "published" };
       delete ctl.weekStatus[w];

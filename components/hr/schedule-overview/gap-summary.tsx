@@ -24,7 +24,10 @@ export function GapSummary({
   hoursOf,
   byDay,
   onJump,
+  isAllowed,
 }: {
+  /** 12-10 Allow gaps：这段在 Allow gaps 的日子里 ⇒ 后面加「(allowed)」。不传 = 不标。 */
+  isAllowed?: (gap: ScheduleGap) => boolean;
   /** 这一周的空档（已滤掉过去的），按日期排好。 */
   gaps: readonly ScheduleGap[];
   publishedWithGaps: boolean;
@@ -61,6 +64,12 @@ export function GapSummary({
           >
             {gapDayLabel(g.date)} · nobody {gapRange(g)}
           </button>
+          {isAllowed?.(g) ? (
+            // 12-10 Allow gaps（preview ⑦）：放行的空档照样列，后面灰字「(allowed)」，不做胶囊。
+            <span data-gap-allowed className="ml-1 font-normal text-[#475569] night:text-white/60">
+              (allowed)
+            </span>
+          ) : null}
           {edgeNote(g) ? (
             <span data-gap-edge className="ml-1 text-[#b91c1c]/80">
               {edgeNote(g)}

@@ -13,6 +13,7 @@ import type {
 } from "@/types";
 
 import type { LeaveCategory } from "@/lib/schedule-leave-api";
+import type { Rule } from "@/lib/schedule-engine";
 
 /*
  * G382 请假框共用的样子：照 preview v2 第 2 节（https://claude.ai/artifact/B2WxdSVvzdQATs53tkzp7B ，53 出、Annie 看过的 v1 改的）。
@@ -40,6 +41,8 @@ export interface LeaveDialogData {
   compKind?: string | null;
   /** G429：这一组不给用的类别（Res team 的 Holiday，第 11 题 A）；正在改的那条本来就是它时照旧列出。 */
   hiddenKinds?: readonly string[];
+  /** 12-10 Allow gaps：这一组的规则（Got it 黄框写规则名用）；没读到 = 写「an Allow gaps rule」。 */
+  rules?: readonly Rule[] | null;
 }
 
 export function shiftLabelOf(types: ScheduleShiftType[], key: string): string {

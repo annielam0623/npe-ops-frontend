@@ -105,8 +105,16 @@ import {
 } from "@/components/quick-replies/quick-replies-panel";
 import { TcGuestEditor } from "./tc-guest-editor";
 import { TixTourPicker } from "./tix-tour-picker";
+import {
+  SPECIAL_DAYS_TABS,
+  SPECIAL_DAYS_UNSAVED,
+  SpecialDaysPanel,
+  SpecialDaysPreview,
+  type SpecialDaysPreviewData,
+  type SpecialDaysTab,
+} from "./special-days-panel";
 
-type Module = "tc" | "tix" | "bc" | "fo" | "shuttle" | "team" | "dg";
+type Module = "tc" | "tix" | "bc" | "fo" | "shuttle" | "team" | "dg" | "sd";
 
 /** 票的图标：线条图标，浅灰色（Annie 2026-10-16：不要红色的 🎟️ 表情符号）。 */
 function TicketIcon() {
@@ -207,6 +215,16 @@ const MODULES: {
     tabs: [...DG_TABS],
     accent: "#14b8a6",
   },
+  {
+    // G430（Annie 2026-12-10「430动手」，preview v2 https://claude.ai/artifact/XpB7F4oy24PP4mDJCSwFWz ）：第 8 张卡，不加开关。
+    key: "sd",
+    icon: "📆",
+    title: "Special days",
+    tag: "Tour / Ticket",
+    text: "Set dates when something changes for guests, such as a smaller lunch menu. On those days guests see your text, only the lunch options you tick, and Main manifest shows a hint.",
+    tabs: [...SPECIAL_DAYS_TABS],
+    accent: "#f43f5e",
+  },
 ];
 
 /** 所有出现在页面上的字段（找标签、给预览用）。 */
@@ -253,6 +271,11 @@ export function ContentStudioView() {
   const [shuttleSel, setShuttleSel] = useState<string | null>(null);
   /** 快捷回复标签里有没存的排序 / Bus map（切标签、回模块网格前问一句；离开页面由那个标签自己拦）。 */
   const [qrDirty, setQrDirty] = useState(false);
+  /** G430 Special days 有没存的改动（表单 / 类别）；回模块网格、离开页面前问。 */
+  const [sdDirty, setSdDirty] = useState(false);
+  const [sdPreview, setSdPreview] = useState<SpecialDaysPreviewData | null>(
+    null,
+  );
   const redirectingRef = useRef(false);
 
   // 网址直接打开快捷回复标签：?module=dg&tab=quick-replies；旧的 ?module=team&tab=driver-quick-replies
@@ -271,7 +294,8 @@ export function ContentStudioView() {
   /** 快捷回复 / Phone Pages 有没存的改动：问一句，留下 = false。 */
   const leaveQuickReplies = () =>
     (!qrDirty || window.confirm(QUICK_REPLIES_UNSAVED)) &&
-    (!pagesDirty || window.confirm(PHONE_PAGES_UNSAVED));
+    (!pagesDirty || window.confirm(PHONE_PAGES_UNSAVED)) &&
+    (!sdDirty || window.confirm(SPECIAL_DAYS_UNSAVED));
 
   const redirectToLogin = useCallback(() => {
     if (!redirectingRef.current) {
@@ -402,14 +426,14 @@ export function ContentStudioView() {
   ).length;
   // 有没存的改动时离开页面先提醒（旧页面没有）。
   useEffect(() => {
-    if (!dirtyCount && !pagesDirty) return;
+    if (!dirtyCount && !pagesDirty && !sdDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirtyCount, pagesDirty]);
+  }, [dirtyCount, pagesDirty, sdDirty]);
 
   useLeaveGuard(
-    dirtyCount > 0 || pagesDirty,
+    dirtyCount > 0 || pagesDirty || sdDirty,
     "You have unsaved changes in Content Studio. Leave without saving?",
   );
 
@@ -453,16 +477,22 @@ export function ContentStudioView() {
 
   return (
     <Shell
-      dirtyCount={dirtyCount}
+      dirtyCount={dirtyCount + (sdDirty ? 1 : 0)}
       phonePreview={!!mod}
       wide={
         (module === "tc" && tabName === "Guest Page") ||
         // 快捷回复没有模板预览（What the driver sees 在标签里），不分栏。
-        (module === "dg" && tabName === QUICK_REPLIES_TAB)
+        (module === "dg" && tabName === QUICK_REPLIES_TAB) ||
+        // Special days › Categories 没有客人预览。
+        (module === "sd" && tabName === "Categories")
       }
       preview={
         // 快捷回复没有模板预览（What the driver sees 在标签里），右边不放（上面 wide）。
-        module === "dg" && tabName === QUICK_REPLIES_TAB ? null : module ===
+        module === "sd" ? (
+          tabName === "Categories" ? null : (
+            <SpecialDaysPreview data={sdPreview} />
+          )
+        ) : module === "dg" && tabName === QUICK_REPLIES_TAB ? null : module ===
             "dg" && tabName === PHONE_PAGES_TAB ? (
           <PhonePagesPreview pp={phonePages} />
         ) : module === "team" || module === "dg" ? (
@@ -557,7 +587,9 @@ export function ContentStudioView() {
                   role="tab"
                   aria-selected={tab === i}
                   onClick={() => {
-                    if (i !== tab && !leaveQuickReplies()) return;
+                    // Special days 两个标签一直挂着，切标签不丢暂存，不用问。
+                    if (i !== tab && module !== "sd" && !leaveQuickReplies())
+                      return;
                     setTab(i);
                     setActive(null);
                   }}
@@ -574,6 +606,14 @@ export function ContentStudioView() {
             </div>
           ) : null}
 
+          {module === "sd" ? (
+            <SpecialDaysPanel
+              tab={tabName as SpecialDaysTab}
+              onDirtyChange={setSdDirty}
+              onPreview={setSdPreview}
+              onUnauthorized={redirectToLogin}
+            />
+          ) : null}
           {module === "dg" && tabName === QUICK_REPLIES_TAB ? (
             <QuickRepliesPanel
               onDirtyChange={setQrDirty}
@@ -1118,5 +1158,6 @@ const HOW_TO_ITEMS = [
   "Team Messages: the lunch update to restaurants and the schedule emails. Subjects and link text can't be empty; the other lines can be left empty to drop them.",
   "Driver & Guide › Texts: the texts drivers and guides get from Dispatch › Send. Each must fit in one SMS with the link filled in, keep exactly one {link}, and use plain characters only.",
   "Driver & Guide › Phone Pages: choose a tour and a page (Guide page or Driver & Guide), untick what you don't want on the guest cards, then press Save. It applies to that tour every day. Pax, relay ✓ / ✗, unread guest texts and all buttons always stay; relay pickups always show everything. Drivers with a separate guide on board see numbers only, so there is nothing to set for them. This does not change the Bus manifest, its print or Excel.",
+  "Special days: dates when something changes for guests, such as fewer lunch options. It has its own How to use under the list.",
   "Driver & Guide › Quick Replies: the one-tap texts drivers can send to a guest. Add, edit, switch off or delete a reply there; drag ⠿ to change the order and press Save order. It has its own How to use and Action Log under the list. It used to be Settings › Driver Quick Replies, then Team Messages › Driver Quick Replies; the old links open this tab.",
 ];

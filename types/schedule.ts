@@ -184,9 +184,14 @@ export interface ScheduleGap {
   end_time: string;
   /** G382：为什么空出来（后端 interface.md 第 1 节）；旧后端没有。 */
   reason?: ScheduleGapReason | null;
+  /**
+   * 12-10 Allow gaps（后端 docs/interfaces/schedule-allow-gaps-2026-12-10.md §2 / §4）：这一天在一条开着的 allow_gaps 规则的时段里。
+   * 旧后端没有，当 false。
+   */
+  allowed?: boolean;
 }
 
-/** leave = 有人按小时请假空出来的；nobody = 这段本来就没人（其余三个键 null）。 */
+/** leave =有人按小时请假空出来的；nobody = 这段本来就没人（其余三个键 null）。 */
 export interface ScheduleGapReason {
   kind: "leave" | "nobody";
   employee_id: number | null;
@@ -322,6 +327,8 @@ export interface ScheduleWeekChangesError {
   /** stale：库里最新的 version。 */
   version?: string | null;
   gaps?: ScheduleGap[];
+  /** 12-10 Allow gaps：coverage_gap 时 true = 空档全在 Allow gaps 的日子里，按 Got it 带 ack_gaps=true 重发就能存。 */
+  acknowledgeable?: boolean;
   op_index?: number;
   slot?: number | string | null;
   lock_token?: string | null;
