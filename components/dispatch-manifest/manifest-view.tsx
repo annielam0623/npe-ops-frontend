@@ -1469,9 +1469,6 @@ export function ManifestView() {
                           layout={!!layout}
                           columns={!!data.tour.bus_column_options?.length}
                           autoFit={data.blocks.some((b) => b.auto_fit != null)}
-                          fitOnePage={data.blocks.some(
-                            (b) => b.auto_fit?.fit_pt !== undefined,
-                          )}
                         />
                       </div>
                     )}
@@ -3460,7 +3457,10 @@ const LAYOUT_TAIL =
   "The text size card above each bus changes one day's sheet on top of the everyday size.";
 const LAYOUT_AUTO_FIT_TAIL =
   "Guest text on the printout and in Excel is sized for each bus automatically (see Auto fit).";
-/** Fit on one page（preview D69baw9raVNRiVkGmQC9E4 v2 ⑦ 原文）：后端回了 fit_pt 才加这一条。 */
+/**
+ * Fit on one page（preview D69baw9raVNRiVkGmQC9E4 v2 ⑦ 原文）：有 Auto fit 就一直显示（f8 12-11：How to use 是说明，
+ * 没有车要勾的日子 staff 也该能先读到）。一页放得下的车后端不回 fit_pt，分不出旧后端，所以不按 fit_pt 判断。
+ */
 const FIT_ONE_PAGE_HOW_TO =
   "Fit on one page: on the print page, a bus that runs a few rows onto a second page shows a tick box above it. Tick it to print that bus on one page with slightly smaller guest text (at most 2pt below Min). A bus that is too long for that says so: download the Excel and adjust it there. Nothing is saved; the box is unticked every time you open the print page.";
 const AUTO_FIT_HOW_TO =
@@ -3470,12 +3470,10 @@ function HowToUse({
   layout,
   columns,
   autoFit = false,
-  fitOnePage = false,
 }: {
   layout: boolean;
   columns: boolean;
   autoFit?: boolean;
-  fitOnePage?: boolean;
 }) {
   return (
     // .howto-d（旧页的蓝框，默认收起）
@@ -3513,7 +3511,7 @@ function HowToUse({
           </li>
         ) : null}
         {autoFit ? <li data-how-to-auto-fit>{AUTO_FIT_HOW_TO}</li> : null}
-        {fitOnePage ? (
+        {autoFit ? (
           <li data-how-to-fit-one-page>{FIT_ONE_PAGE_HOW_TO}</li>
         ) : null}
         {columns ? <li>{COLUMNS_HOW_TO}</li> : null}

@@ -1372,7 +1372,7 @@ async function runAutoFit() {
   await helpers();
   await evaluate(`[...${A}.querySelectorAll('[data-text-size-group="apply"] button')].find((b) => b.textContent === 'Page').click();`);
   await sleep(150);
-  check("自动适配 旧后端：没有 Auto fit 那一行；Page 照旧有 A− / A+；How to use 照旧", await evaluate(`return !document.querySelector('[data-auto-fit]') && !!${A}.querySelector('[data-text-size-group="size"] [aria-label="Bigger"]') && !${A}.querySelector('[data-text-size-auto]') && !document.querySelector('[data-how-to-auto-fit]');`));
+  check("自动适配 旧后端：没有 Auto fit 那一行；Page 照旧有 A− / A+；How to use 照旧", await evaluate(`return !document.querySelector('[data-auto-fit]') && !!${A}.querySelector('[data-text-size-group="size"] [aria-label="Bigger"]') && !${A}.querySelector('[data-text-size-auto]') && !document.querySelector('[data-how-to-auto-fit]') && !document.querySelector('[data-how-to-fit-one-page]');`));
   // 新后端：A 车 22.5pt 一页，B 车 14pt 两页。
   await ctl({ autoFit: true });
   await goto(URL0);
@@ -1403,7 +1403,7 @@ async function runAutoFit() {
     how.slice(0, 120),
   );
   // Fit on one page（Annie 12-11「两件都动手」，preview D69baw9raVNRiVkGmQC9E4 v2）：后端回了 fit_pt 才多一句。
-  check("Fit on one page 旧后端（auto_fit 没有 fit_pt）：没有提示句、How to use 没有 Fit on one page 一条", await evaluate("return !document.querySelector('[data-auto-fit-hint]') && !document.querySelector('[data-how-to-fit-one-page]');"));
+  check("Fit on one page：auto_fit 没有 fit_pt ⇒ 没有提示句；How to use 有 Auto fit 就有 Fit on one page 一条", await evaluate("return !document.querySelector('[data-auto-fit-hint]') && !!document.querySelector('[data-how-to-fit-one-page]');"));
   const hint = (s) => `(() => { const e = ${s}?.querySelector('[data-auto-fit-hint]'); return e ? { t: e.textContent.replace(/\\s+/g, ' ').trim(), c: getComputedStyle(e).color, k: e.dataset.autoFitHint, after: !!(${s}.querySelector('[data-auto-fit]').compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) } : null; })()`;
   await ctl({ fitPt: 12.5 });
   await goto(URL0);
