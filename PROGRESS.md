@@ -6,6 +6,12 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-11（周五）前端主窗口 `前端主窗口-f8`[4bb289]（公司电脑；接着 12-10 的会话；只分工和汇报，不写代码；14:30 下班）
+- 开工：本分支 task/progress-1210-f8 已快进到 origin/main f864fadb（家里 561d12 的 12-10 晚交接）。资源：空闲内存 44.7 / 61.8 GB，node 3、chrome 47。在线：后端主窗口-d1 [b099d3]、b9 [408637]（群发后端）、a4、0f；前端 19 [fba8f2]、c8 [cf8083]、d9 [d4e163]。后端 origin/main 076bf0e6（12-10 家里交接）；后端群发分支 origin 上还没有（b9 本地）。
+- 第一件：群发短信 / 邮件分开写（12-10 Annie「群发分开写动手」；家里「明天吧」）⇒ b9 推分支 / C→B 上 main（v198 已执行）→ 19 合 main 重跑 task/broadcast-split @ 455ca646 → 核对包 → 后端 PASS → 推。
+- 今天主窗口自己做：概览网页更新（家里被自动权限拦，Annie「B」挪到今天；内容见 12-10 晚交接最后一条）。
+- 7 天清单（12-04 至 12-10，Annie 提过、没做完）已列给 Annie：① 群发分开写 ② 换班通知（Leon 员工行没绑账号 / 邮箱多一个 s，Annie 改；后端缺口：删班不关孤儿换班申请；她的 Notice 2639 在库里，待她刷新确认）③ G412 ④ Guest Page 换行 ⑤ Veronica Tracking 图标（查 Team 勾）⑥ Leon 卡加成员。
+
 ## 2026-12-10 晚 交接：前端主窗口 `今天前端主窗口`[561d12]（家里）
 - **上 main（Annie「今天必须做完」三件全完）**：G430 Special days a0f3d131（W1 f2f845）、排班 Allow gaps c8166a43（W3 24）、G420 Pickup Locations Event 04f1cc71（W2 b4）。后端都已 PASS、都已上 main。📌 Annie 线上验收见下面当天记录各条。
 - **明天（12-11 公司）第一件**：群发短信 / 邮件分开写（Annie「算了，登录不了，明天吧」）。后端 b9 分支只在公司电脑 ⇒ b9 推 origin 或直接 C→B 上 main（v198 已执行，后端只读核过）→ 前端 19（或新窗口）接 origin/task/broadcast-split @ 455ca646，合 main 重跑（bcsplit tt tk man cs blog testsend nav）→ 核对包 → 后端 PASS → 推。
