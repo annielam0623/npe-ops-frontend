@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 import { compBalanceOf, type CompBalance } from "@/lib/holiday-comp-api";
 import { laToday } from "@/lib/la-date";
+import { ackGapsQuery } from "@/lib/schedule-gap-ack";
 import { leaveNotPast } from "@/lib/schedule-past";
 
 /*
@@ -166,10 +167,15 @@ export async function fetchLeaveQueue(
   };
 }
 
-export function approveLeaveRequest(id: number): Promise<unknown> {
+export function approveLeaveRequest(
+  id: number,
+  /** 12-10 Allow gaps：按了 Got it 再批一次时带 ack_gaps=true。 */
+  ack?: boolean,
+): Promise<unknown> {
   return apiFetch<unknown>(`${BASE}/${id}/approve`, {
     method: "POST",
     body: {},
+    query: ackGapsQuery(ack),
   });
 }
 

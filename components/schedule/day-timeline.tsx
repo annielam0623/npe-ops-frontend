@@ -101,6 +101,8 @@ interface DayTimelineProps {
   now?: { date: string; minute: number };
   /** 卡片底色：dark = 旧 Staff Schedule 页（默认）；light = HR › Schedule 总览的白卡片。 */
   tone?: "dark" | "light";
+  /** 12-10 Allow gaps（preview ⑦）：这一天在 Allow gaps 的日子里 ⇒ 每段空档后面加「(allowed)」。不传 = 不标。 */
+  isDateAllowed?: (date: string) => boolean;
 }
 
 function percentOf(min: number, startMin: number, endMin: number): number {
@@ -304,6 +306,7 @@ export function DayTimeline({
   shiftTypes = [],
   now,
   tone = "dark",
+  isDateAllowed,
 }: DayTimelineProps) {
   const t: Tone = TONES[tone];
   const dates = DAY_LABELS.map((_, i) => shiftYmd(weekStart, i));
@@ -570,6 +573,12 @@ export function DayTimeline({
                     <span data-gap-reason className={t.muted}>
                       {" "}
                       ({gapReason(g.gap, slots, shiftTypes)})
+                    </span>
+                  ) : null}
+                  {(g.gap?.allowed ?? isDateAllowed?.(date)) ? (
+                    <span data-gap-allowed className={t.muted}>
+                      {" "}
+                      (allowed)
                     </span>
                   ) : null}
                   {i < gaps.length - 1 ? ", " : ""}

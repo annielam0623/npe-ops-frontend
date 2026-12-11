@@ -124,6 +124,8 @@ const NOT_A_CHECK = new Set([
   "shift_times",
   "weekend_rotation",
   "exclude_from_rotation",
+  // 12-10：Allow gaps 不是对错检查（只在存 / 发布时放行空档）。
+  "allow_gaps",
 ]);
 
 type Mark = { ok: boolean | null; notes: string[] };

@@ -22,6 +22,8 @@ import { DayRuleDialog, dayRuleTarget } from "@/components/schedule/day-rule-dia
 import { EmployeesDialog } from "@/components/schedule/employees-dialog";
 import { type PublishNotice, publishNotice } from "@/components/schedule/publish-notice";
 import { RulesView } from "@/components/schedule/rules-view";
+import { GapAckDialog } from "@/components/schedule/gap-ack-dialog";
+import { allowRulePhrase, gapAllowTag, isGapAllowed } from "@/components/schedule/rules";
 import { CompanyHolidaysPanel } from "@/components/schedule/company-holidays-panel";
 import {
   compKindForSection,
@@ -374,6 +376,9 @@ function OverviewSection({
   const [errorKey, setErrorKey] = useState<Key | null>(null);
   /** 40（照旧 SV:1001-1016、1848-1860）：上次 Save 被 409 coverage_gap 拒时后端列的空档；再改页面也留着，直到下次 Save / Discard。 */
   const [rejectedGaps, setRejectedGaps] = useState<ScheduleGap[] | null>(null);
+  /** 12-10 Allow gaps：Save 被拒、但空档全在 Allow gaps 的日子里（acknowledgeable）⇒ 弹 Got it 框（preview ③）。 */
+  /** 12-10 Allow gaps：Got it 框（gaps）；text = 按 Cancel 关框后 Save 旁边的红字（框开着时不出红字，同 preview ③）。 */
+  const [gapAck, setGapAck] = useState<{ gaps: ScheduleGap[]; text: string } | null>(null);
   /** 对照表 20：拖过还没存的员工顺序（在用的人的 id，新顺序）；null = 没拖过。按 Save 才存（同旧 SV:561-605）。 */
   const [orderDraft, setOrderDraft] = useState<number[] | null>(null);
   /** 对照表 13：手机上点选中的那张卡（再点格子挪过去）。 */
@@ -815,6 +820,7 @@ function OverviewSection({
     section,
     compKind,
     hiddenKinds,
+    rules,
   });
 
   /** 别人占着这一周：问后端能不能接手（只有 Super Admin 是 true），能就在红框里出 Take over。 */
@@ -904,10 +910,13 @@ function OverviewSection({
 
   // ---- Save ----
   /** 页底 Save：先存班（range/changes），再存员工顺序（同旧 SV saveAll:598-604）。 */
-  const doSave = async (): Promise<boolean> => {
+  const doSave = async (
+    /** 12-10 Allow gaps：已经按了 Got it ⇒ range/changes 带 ack_gaps=true。 */
+    ack = false,
+  ): Promise<boolean> => {
     if (!range || !dirty) return true;
     if (lost) return false;
-    if (diff.ops.length && !(await saveSlots())) return false;
+    if (diff.ops.length && !(await saveSlots(ack))) return false;
     return saveOrder();
   };
 
@@ -937,10 +946,11 @@ function OverviewSection({
     }
   };
 
-  const saveSlots = async (): Promise<boolean> => {
+  const saveSlots = async (ack = false): Promise<boolean> => {
     if (!range) return false;
     setSave({ kind: "saving" });
     setRejectedGaps(null);
+    setGapAck(null);
     // SA-3：先给每个占着的周心跳一次、等回来；被接手 / 已结束 ⇒ 不存（电脑睡了很久醒来马上 Save，后端认不出来）。
     const v = await locks.verify();
     if (!v.ok) {
@@ -1074,7 +1084,7 @@ function OverviewSection({
           base_version: versionOf(w),
         })),
         ops: rest.ops,
-      }, section);
+      }, section, ack);
       for (const [w, out] of Object.entries(res.weeks ?? {})) locks.adopt(w, out.lock_token);
       for (const [w, t] of Object.entries(res.lock_tokens ?? {})) locks.adopt(w, t);
       locks.releaseAll();
@@ -1113,7 +1123,12 @@ function OverviewSection({
       if (e.code === "coverage_gap" && Array.isArray(e.gaps) && e.gaps.length) {
         // 40：照旧 /schedule 的写法——「Not saved: 原话 Nothing was saved; …」，下面逐段写哪天几点、是哪个改动造成的（见 rejectedLines）。
         setRejectedGaps(e.gaps as ScheduleGap[]);
-        setSave({ kind: "error", text: `Not saved: ${e.detail}${nothing}` });
+        const text = `Not saved: ${e.detail}${nothing}`;
+        // 12-10 Allow gaps（preview ③）：空档全在 Allow gaps 的日子里 ⇒ 只弹 Got it 框；按 Cancel 关框才出红字（还没存上）。
+        if (!ack && e.acknowledgeable === true) {
+          setSave({ kind: "idle" });
+          setGapAck({ gaps: e.gaps as ScheduleGap[], text });
+        } else setSave({ kind: "error", text });
       } else if (e.code === "rule_violation") {
         setSave({ kind: "error", text: "Not saved: your changes break a schedule rule." });
         setDialog({
@@ -1137,6 +1152,7 @@ function OverviewSection({
     setDraft(base);
     setCleared(new Set());
     setRejectedGaps(null);
+    setGapAck(null);
     setOrderDraft(null);
     setPicked(null);
     locks.releaseAll();
@@ -1146,9 +1162,9 @@ function OverviewSection({
   };
 
   // ---- 发布 ----
-  const doPublish = async (week: string, allowGaps: boolean): Promise<ActionResult> => {
+  const doPublish = async (week: string, allowGaps: boolean, ackGaps = false): Promise<ActionResult> => {
     try {
-      const result = await publishScheduleWeek(week, { allowGaps, section });
+      const result = await publishScheduleWeek(week, { allowGaps, section, ackGaps });
       setNotice(publishNotice(result));
       setDialog(null);
       reloadRange();
@@ -1162,7 +1178,11 @@ function OverviewSection({
         const inner = (error.body as { detail?: unknown } | null)?.detail;
         if (inner && typeof inner === "object") {
           const b = inner as { detail?: string; gaps?: ScheduleGap[] };
-          const lines = (b.gaps ?? []).map((g) => `${dayLabel(g.date)} ${clockRange(g.start_time, g.end_time)}`);
+          // 12-10 preview ④：有放行的段时每段标 allowed / 不在时段内。后端判的跟页面不一样（例如刚有人关掉规则）⇒ 重读一次。
+          if (b.gaps?.length) reloadRange();
+          const lines = (b.gaps ?? []).map(
+            (g) => `${dayLabel(g.date)} ${clockRange(g.start_time, g.end_time)}${gapAllowTag(g, b.gaps ?? [], rules)}`,
+          );
           return {
             status: "error",
             message: [b.detail ?? describeError(error), ...lines.map((l) => `• ${l}`)].join("\n"),
@@ -1270,7 +1290,7 @@ function OverviewSection({
   const tapToMove = isPhone && editable;
   const nameOf = (id: number | null) => (id == null ? null : (r.employees.find((e) => e.id === id)?.name ?? null));
   // 40：「Sat 11/07, 2:00–3:00 AM is not covered — caused by your change to ZZ Test Veronica's Open shift.」（同旧 gapCauseIds：库里原来有人、跟这段有交集、现在被删 / 挪走 / 改了时间；只改备注的不算）。
-  const rejectedLines = (dirty && rejectedGaps ? rejectedGaps : []).map((g) => {
+  const gapCause = (g: ScheduleGap): string | null => {
     const now = new Map(draft.slots.map((s) => [s.key, s]));
     const causes = base.slots
       .filter((o) => {
@@ -1279,7 +1299,12 @@ function OverviewSection({
         return !c || c.employee_id !== o.employee_id || c.date !== o.date || c.start_time !== o.start_time || c.end_time !== o.end_time;
       })
       .map((o) => `${nameOf(o.employee_id) ?? "Someone"}'s ${shiftTypes.find((t) => t.key === o.shift_type)?.label ?? o.shift_type} shift`);
-    return `${gapDayLabel(g.date)}, ${gapRange(g)} is not covered${causes.length ? ` — caused by your change to ${causes.join(" and ")}` : ""}.`;
+    return causes.length ? causes.join(" and ") : null;
+  };
+  const rejectedLines = (dirty && rejectedGaps ? rejectedGaps : []).map((g) => {
+    const cause = gapCause(g);
+    // 12-10 preview ④：这一批里有放行的段时，每段后面标 allowed / 不在时段内。
+    return `${gapDayLabel(g.date)}, ${gapRange(g)} is not covered${cause ? ` — caused by your change to ${cause}` : ""}.${gapAllowTag(g, rejectedGaps ?? [], rules)}`;
   });
   // 列头单日例外（同旧 /schedule：rule-checks.ts exceptionByDate + day-rule-dialog）。
   const onRules = (rules ?? []).filter((x) => x.enabled);
@@ -1712,6 +1737,7 @@ function OverviewSection({
                         publishedWithGaps={published && (info?.published_with_gaps ?? true)}
                         hoursOf={hoursOf}
                         byDay={gapsByDay}
+                        isAllowed={(g) => isGapAllowed(g, rules)}
                         onJump={(date) => setTimelineJump((j) => ({ date, n: (j?.n ?? 0) + 1 }))}
                       />
                       {published ? (
@@ -1817,7 +1843,7 @@ function OverviewSection({
                 ) : null}
               </div>
             ) : null}
-            {save.kind !== "error" && save.kind !== "saving" && rejectedLines.length ? (
+            {save.kind !== "error" && save.kind !== "saving" && !gapAck && rejectedLines.length ? (
               // 40（照旧 SV:1848-1860）：红字收起以后（又改了页面），被拒的那几段照样留着，直到下次 Save / Discard。
               <div role="alert" data-save-rejected className="basis-full text-right text-[12px] font-semibold text-[#b91c1c]">
                 Your last Save was refused because of these gaps. Fix them, then click Save again.
@@ -1848,12 +1874,30 @@ function OverviewSection({
             </button>
           </div>
         ) : null}
+        {gapAck && dirty ? (
+          <GapAckDialog
+            gaps={gapAck.gaps}
+            causeOf={gapCause}
+            rules={rules}
+            onClose={() => {
+              setSave({ kind: "error", text: gapAck.text });
+              setGapAck(null);
+            }}
+            onConfirm={async () => {
+              // 存不上（例如这期间规则被关掉）：关框，红字在 Save 旁边（doSave 已经写好后端原话）。
+              await doSave(true);
+              setGapAck(null);
+              return { status: "ok" };
+            }}
+          />
+        ) : null}
       </section>
 
       {/* 旧 Staff Schedule 的 Responses 卡（对照表 56，同旧页：能改排班 + My schedule 页开着才出）：组件在 responses-cards.tsx。 */}
       {canEdit && pageVisibility.visible("schedule_confirm_page") ? (
         <ResponsesCards
           section={section}
+          rules={rules}
           range={r}
           weeks={weeks}
           shiftTypes={shiftTypes}
@@ -1885,6 +1929,7 @@ function OverviewSection({
         settings={settings}
         canEdit={canEdit}
         jump={timelineJump}
+        isDateAllowed={(d) => isGapAllowed({ date: d }, rules)}
       />
 
       <details className={HR_CARD_CLASS} data-how-to-use>
@@ -2091,14 +2136,19 @@ function OverviewSection({
         const weekGaps = range.gaps.filter((g) => weekStartYmd(g.date) === dialog.week);
         // 列出来的只留今天以后的；发不发 allowGaps 照旧按全部（不改发布行为）。
         const shownWeekGaps = notPastGaps(weekGaps, today);
+        // 12-10 Allow gaps（Q4，preview ⑤）：空档全在 Allow gaps 的日子里 ⇒ 能发布的人都按「Got it — Publish」，带 ack_gaps（不要 admin）。
+        const allAllowed = weekGaps.length > 0 && weekGaps.every((g) => isGapAllowed(g, rules));
+        const pubLabel = published ? "Publish again" : "Publish";
         return (
           <ConfirmDialog
-            title={`${published ? "Publish again" : "Publish"} the week of ${md(dialog.week)}?`}
-            confirmLabel={`${published ? "Publish again" : "Publish"}${shownWeekGaps.length && isAdmin ? " anyway" : ""}`}
+            title={`${pubLabel} the week of ${md(dialog.week)}?`}
+            confirmLabel={allAllowed ? `Got it — ${pubLabel}` : `${pubLabel}${shownWeekGaps.length && isAdmin ? " anyway" : ""}`}
             busyLabel="Publishing…"
             submit
             onClose={close}
-            onConfirm={() => doPublish(dialog.week, weekGaps.length > 0 && isAdmin)}
+            onConfirm={() =>
+              allAllowed ? doPublish(dialog.week, false, true) : doPublish(dialog.week, weekGaps.length > 0 && isAdmin)
+            }
           >
             {shownWeekGaps.length ? (
               <div data-publish-gaps>
@@ -2107,10 +2157,21 @@ function OverviewSection({
                   {shownWeekGaps.map((g, i) => (
                     <li key={i}>
                       <b>{dayLabel(g.date)}</b> · {clockRange(g.start_time, g.end_time)}
+                      {allAllowed ? (
+                        <span data-publish-gap-allowed className="ml-1 text-[12px] font-semibold text-[#475569] night:text-white/60">
+                          allowed
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
-                {!isAdmin ? <p className="mt-1">Fill the gaps first. Only an admin can publish with a gap.</p> : null}
+                {allAllowed ? (
+                  <p data-publish-gap-ack className="mt-1">
+                    These days are covered by {allowRulePhrase(rules, shownWeekGaps.map((g) => g.date))}. Press Got it to publish anyway.
+                  </p>
+                ) : !isAdmin ? (
+                  <p className="mt-1">Fill the gaps first. Only an admin can publish with a gap.</p>
+                ) : null}
               </div>
             ) : null}
             <p>

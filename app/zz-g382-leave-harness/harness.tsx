@@ -1,6 +1,6 @@
 "use client";
 
-// G382 请假框的检查页（checks/headless/g382-leave-test.js 用）：挂请假框 / 改班栏 + 模拟数据，页面里拦 fetch，不连后端。只在 next dev 下有（page.tsx 生产 404）。?d=hour|hourdraft|day|daydraft|fill|add|addday|types
+// G382 请假框的检查页（checks/headless/g382-leave-test.js 用）：挂请假框 / 改班栏 + 模拟数据，页面里拦 fetch，不连后端。只在 next dev 下有（page.tsx 生产 404）。?d=hour|hourallow|reqallow|hourdraft|day|daydraft|fill|add|addday|types
 import { useEffect, useState } from "react";
 
 import {
@@ -25,6 +25,8 @@ declare global {
     __out: unknown[];
     /** GET leave-requests/{id}/would-gap 的回包：不设 ⇒ 200，整段请假时段都算空档（整天 ⇒ []）。 */
     __wg: { status: number; body: unknown } | null;
+    /** 12-10 Allow gaps：设了 ⇒ POST …/approve 不带 ack_gaps=true 回 409 coverage_gap + acknowledgeable（这几段空档全 allowed）。 */
+    __gapAck: { date: string; start_time: string; end_time: string }[] | null;
   }
 }
 
@@ -96,6 +98,13 @@ const data: LeaveDialogData = {
   categories: FALLBACK_LEAVE_CATEGORIES,
   // 12/20 起的周页面没读 ⇒ null（请假框用 GET range?weeks=1 去查；这里 12/20 那周回 published）。
   weekStatusOf: (d) => (d < "2026-11-29" ? "published" : d < "2026-12-20" ? "draft" : null),
+};
+// 12-10 Allow gaps：PUB 那天在一条 Allow gaps 规则里（?d=hourallow / reqallow）。
+const dataAllow: LeaveDialogData = {
+  ...data,
+  rules: [
+    { id: "ag1", type: "allow_gaps", enabled: true, name: "Short-staffed", from: "2026-11-26", to: null, params: {} },
+  ],
 };
 const base = {
   employee_id: N,
@@ -209,6 +218,7 @@ export default function Harness() {
     window.__out = [];
     window.__fail = null;
     window.__wg = null;
+    window.__gapAck = null;
     const real = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const url =
@@ -256,6 +266,18 @@ export default function Harness() {
         return new Response(
           JSON.stringify({ weeks_info: [{ week_start: rq.get("from"), status: rq.get("from") === "2026-12-20" ? "published" : null, version: null, published_with_gaps: false }] }),
           { headers: { "content-type": "application/json" } },
+        );
+      if (window.__gapAck && method === "POST" && /\/approve(\?|$)/.test(url) && !/[?&]ack_gaps=true/.test(url))
+        return new Response(
+          JSON.stringify({
+            detail: {
+              detail: "This change leaves a gap in coverage. Press Got it to save it anyway.",
+              code: "coverage_gap",
+              gaps: window.__gapAck.map((g) => ({ ...g, allowed: true })),
+              acknowledgeable: true,
+            },
+          }),
+          { status: 409, headers: { "content-type": "application/json" } },
         );
       if (window.__fail) {
         return new Response(
@@ -311,6 +333,22 @@ export default function Harness() {
         <LeaveRequestDialog
           data={data}
           request={hourReq}
+          onDone={done}
+          onClose={close}
+        />
+      )}
+      {d === "hourallow" && (
+        <LeaveRequestDialog
+          data={dataAllow}
+          request={hourReq}
+          onDone={done}
+          onClose={close}
+        />
+      )}
+      {d === "reqallow" && (
+        <ShiftChangeRequestDialog
+          data={dataAllow}
+          request={swapReq}
           onDone={done}
           onClose={close}
         />

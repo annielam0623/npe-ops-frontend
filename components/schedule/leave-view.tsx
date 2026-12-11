@@ -41,7 +41,10 @@ import {
   fetchHolidaySettings,
 } from "@/lib/holiday-comp-api";
 import { cn } from "@/lib/utils";
-import { ApiError } from "@/types";
+import { ApiError, type ScheduleGap } from "@/types";
+import { ackableGapsOf } from "@/lib/schedule-gap-ack";
+
+import { GapAckBox } from "./gap-ack-dialog";
 
 import { CARD, CARD_HEADER, INPUT, MUTED } from "./config";
 import { SelectMenu } from "@/components/ui/select-menu";
@@ -756,13 +759,14 @@ function Decide({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ackGaps, setAckGaps] = useState<ScheduleGap[] | null>(null);
   const blocked = isBlocked(r);
 
-  async function run(which: "approve" | "reject") {
+  async function run(which: "approve" | "reject", ack = false) {
     setBusy(which);
     setError(null);
     try {
-      if (which === "approve") await approveLeaveRequest(r.id);
+      if (which === "approve") await approveLeaveRequest(r.id, ack);
       else await rejectLeaveRequest(r.id, reason.trim() || null);
       onDone({
         ok: true,
@@ -774,7 +778,13 @@ function Decide({
         onDone({ ok: false, text: describeError(e) });
         return;
       }
-      setError(describeError(e));
+      // 12-10 Allow gaps（preview ⑥）：批了会留下空档、但全在 Allow gaps 的日子里 ⇒ 黄框 + Got it（不是红字）。
+      const a = which === "approve" && !ack ? ackableGapsOf(e) : null;
+      if (a) setAckGaps(a.gaps);
+      else {
+        setAckGaps(null);
+        setError(describeError(e));
+      }
     } finally {
       setBusy(null);
     }
@@ -823,7 +833,7 @@ function Decide({
           <button
             type="button"
             data-leave-approve={r.id}
-            disabled={busy !== null || blocked}
+            disabled={busy !== null || blocked || !!ackGaps}
             title={
               blocked
                 ? "Move the shift on the Schedule tab before approving."
@@ -853,6 +863,13 @@ function Decide({
           </button>
         </div>
       )}
+      {ackGaps ? (
+        <GapAckBox
+          gaps={ackGaps}
+          busy={busy === "approve"}
+          onGotIt={() => void run("approve", true)}
+        />
+      ) : null}
       {error ? (
         <div
           role="alert"

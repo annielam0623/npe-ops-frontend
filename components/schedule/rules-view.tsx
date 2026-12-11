@@ -21,6 +21,8 @@ import type { MaxPerShiftDayParams } from "@/lib/schedule-engine";
 import {
   describeExceptions,
   describeRule,
+  describeWindow,
+  shortDate,
   RULE_TYPES,
   ruleConflicts,
   type DescribeContext,
@@ -137,6 +139,13 @@ export function RulesView({
           <p className={cn(tone.muted, "text-[12px]")}>
             Auto-fill follows these rules when it schedules a week.
             {canEdit ? "" : " Only supervisors and admins can change them."}
+            {/* preview ① 头部新句。 */}
+            <span data-rules-allow-gaps-note>
+              {" "}
+              Allow gaps rules don&apos;t change Auto-fill: on their dates, a
+              change that leaves a gap can still be saved after you press Got
+              it.
+            </span>
             {/* 置顶 85 Q5（Annie「全部同意推荐」；2c 定放这里，不另加 How to use 框）。 */}
             <span data-rules-shift-types-note>
               {" "}
@@ -199,9 +208,21 @@ export function RulesView({
                 />
               </button>
               <div className="min-w-0">
+                {/* preview ①：填了 Name 就粗体写 Name，类型跟在后面变灰字；没填照旧写类型。 */}
                 <b className={cn("block text-[13.5px]", tone.name)}>
-                  {RULE_TYPES.find((t) => t.type === rule.type)?.label ??
-                    rule.type}
+                  {rule.name?.trim() ? (
+                    <>
+                      <span data-rule-name={rule.id}>{rule.name.trim()}</span>{" "}
+                      <span className={cn("text-[12px] font-semibold", tone.muted)}>
+                        ·{" "}
+                        {RULE_TYPES.find((t) => t.type === rule.type)?.label ??
+                          rule.type}
+                      </span>
+                    </>
+                  ) : (
+                    (RULE_TYPES.find((t) => t.type === rule.type)?.label ??
+                    rule.type)
+                  )}
                 </b>
                 <span
                   className={cn(
@@ -211,6 +232,27 @@ export function RulesView({
                 >
                   {describeRule(rule, ctx)}
                 </span>
+                {(() => {
+                  const w = describeWindow(rule, today);
+                  if (!w) return null;
+                  return (
+                    <span
+                      data-rule-window={rule.id}
+                      data-rule-window-state={w.state}
+                      className={cn(
+                        "block text-[12.5px]",
+                        w.state === "ended" ? tone.past : tone.exceptions,
+                      )}
+                    >
+                      {w.text}
+                      {w.state === "ended"
+                        ? " (ended)"
+                        : w.state === "starts"
+                          ? ` (starts ${shortDate(rule.from!)})`
+                          : ""}
+                    </span>
+                  );
+                })()}
                 {rule.type === "max_per_shift_day" &&
                 (rule.params as unknown as MaxPerShiftDayParams).exceptions
                   ?.length ? (

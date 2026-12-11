@@ -8,7 +8,8 @@ import {
   DARK_SECONDARY_BUTTON_CLASS,
   DARK_ADD_BUTTON_CLASS,
 } from "@/components/ui/buttons";
-import type { DayIndex, Rule, RuleType } from "@/lib/schedule-engine";
+import { laToday } from "@/lib/la-date";
+import { addDays, type DayIndex, type Rule, type RuleType } from "@/lib/schedule-engine";
 import { cn } from "@/lib/utils";
 
 import { DAY_LABELS, INPUT } from "./config";
@@ -16,6 +17,7 @@ import { TimePicker } from "./time-picker";
 import {
   defaultParams,
   describeRule,
+  describeWindow,
   minDaysWho,
   newRuleId,
   RULE_TYPES,
@@ -73,6 +75,12 @@ export function RuleDialog({
           ? "only"
           : "everyone",
   );
+  // 12-10 preview ②：每条规则可选的 Name、From / To；Allow gaps 的 From 必填，新加时默认明天（洛杉矶）。
+  const [name, setName] = useState(initial?.name ?? "");
+  const [from, setFrom] = useState(
+    initial ? (initial.from ?? "") : type === "allow_gaps" ? tomorrowLA() : "",
+  );
+  const [to, setTo] = useState(initial?.to ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -127,6 +135,14 @@ export function RuleDialog({
   };
 
   function validate(p: Params): string | null {
+    // 同后端 §1：名字去空格后 1–60 字、不能有控制字符和 < >；to 不能早于 from、不能只填 to。
+    const nm = name.trim();
+    if (nm.length > 60) return "Name can be up to 60 characters.";
+    if (/[<>]/.test(nm)) return "Name can't contain < or >.";
+    if (/[\u0000-\u001f\u007f]/.test(nm)) return "Name can't contain special characters.";
+    if (type === "allow_gaps" && !from) return "From is required for Allow gaps.";
+    if (to && !from) return "Pick a From date, or clear To.";
+    if (from && to && to < from) return "To must be on or after From.";
     if (type === "fixed_shift") {
       if (p.employee_id == null) return "Pick who this is for.";
       if (!Array.isArray(p.days) || p.days.length === 0)
@@ -213,12 +229,18 @@ export function RuleDialog({
     }
     setError(null);
     setSaving(true);
-    const result = await onSave({
-      id: initial?.id ?? newRuleId(),
-      type,
-      enabled: initial?.enabled ?? true,
-      params: p,
-    });
+    const result = await onSave(
+      withNameAndDates(
+        {
+          id: initial?.id ?? newRuleId(),
+          type,
+          enabled: initial?.enabled ?? true,
+          params: p,
+        },
+        initial,
+        { name: name.trim(), from, to },
+      ),
+    );
     if (result.status === "error") {
       setError(result.message);
       setSaving(false);
@@ -298,12 +320,25 @@ export function RuleDialog({
                   setParams(defaultParams(next, ctx));
                   // 置顶 118：换成 Maximum days 时 Who 跟着默认 Only（同 defaultParams 的 employee_ids），不然存出去变成每个人。
                   setWhoMode(next === "max_days_on_shift" ? "only" : "everyone");
+                  if (next === "allow_gaps" && !from) setFrom(tomorrowLA());
                   setError(null);
                 }}
                 className={SELECT}
               />
             </Field>
           )}
+
+          <Field label="Name (optional)">
+            <input
+              type="text"
+              aria-label="Rule name"
+              data-rule-name-input
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={cn(INPUT, "w-full")}
+            />
+          </Field>
 
           <Fields
             type={type}
@@ -314,12 +349,44 @@ export function RuleDialog({
             setWhoMode={setWhoMode}
           />
 
+          <div className="grid grid-cols-2 gap-2.5 max-sm:grid-cols-1">
+            <Field label={type === "allow_gaps" ? "From" : "From (optional)"}>
+              <input
+                type="date"
+                aria-label="Rule from"
+                data-rule-from
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                className={cn(INPUT, "w-full")}
+              />
+            </Field>
+            <Field label="To (optional)">
+              <input
+                type="date"
+                aria-label="Rule to"
+                data-rule-to
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                className={cn(INPUT, "w-full")}
+              />
+            </Field>
+          </div>
+          {type === "allow_gaps" ? null : (
+            <p data-rule-dates-hint className="-mt-1.5 text-[12px] text-white/55">
+              Dates are saved with the rule. For now only Allow gaps rules use
+              them; this rule still applies every week.
+            </p>
+          )}
+
           {preview ? (
             <p
               data-rule-preview
               className="rounded-[8px] border border-white/10 bg-white/[.04] px-3 py-2 text-[12.5px] text-white/90"
             >
               {preview}
+              {type === "allow_gaps" && from
+                ? ` · ${describeWindow({ from, to: to || null }, from)?.text ?? ""}`
+                : ""}
             </p>
           ) : null}
           {conflictText.map((t) => (
@@ -358,6 +425,31 @@ export function RuleDialog({
       </div>
     </div>
   );
+}
+
+/** 明天（洛杉矶）：Allow gaps 新加时 From 的默认值（后端文档 §1「the frontend may default it to tomorrow」）。 */
+function tomorrowLA(): string {
+  return addDays(laToday(), 1);
+}
+
+/**
+ * 把 Name / From / To 写进要存的规则（后端 §1）：空的不带键；原来有、这次清空的写 null（读回 null，当没有）。
+ * 旧规则原来没有这三个键、这次也没填 ⇒ 照旧不带，存出去跟以前一样。
+ */
+export function withNameAndDates(
+  rule: Rule,
+  initial: Rule | undefined,
+  v: { name: string; from: string; to: string },
+): Rule {
+  const out: Rule = { ...rule };
+  const put = (key: "name" | "from" | "to", value: string) => {
+    if (value) out[key] = value;
+    else if (initial && initial[key] != null) out[key] = null;
+  };
+  put("name", v.name);
+  put("from", v.from);
+  put("to", v.to);
+  return out;
 }
 
 function Field({
@@ -809,6 +901,9 @@ function Fields({
           {num("hours", 1, 80)}
         </Field>
       );
+    case "allow_gaps":
+      // 没有别的格子：只有下面的 From / To（preview ②）。
+      return null;
   }
 }
 

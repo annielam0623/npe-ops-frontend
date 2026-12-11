@@ -11,11 +11,20 @@ export function howToSections(sections: readonly { label: string }[]): string {
   return `The schedule has ${count} sections: ${list}. Pick one at the top. Everything on the page (people, rules, shift types, working hours, Publish, Send to confirm and Save) is for that section only. Each person is in one section; to move someone, open Employees, click Edit and change Section (they can’t have shifts from this week on in the old section).`;
 }
 
+/** 12-10 Allow gaps 两句（HR › Schedule 和 Staff Schedule 共用，原文照 preview ⑧）。 */
+export const HOW_TO_USE_ALLOW_GAPS: readonly string[] = [
+  // 后端 887c05 核对：空档只在已发布的周拦（草稿周照旧随便存）⇒ 原文加「On a published week」「in a published week」。
+  "Allow gaps: when you are short-staffed, add an Allow gaps rule in Rules with a From date (To is optional; leave it empty to keep it on until you turn it off). On a published week, a change on those days that leaves nobody on shows the gaps and a Got it button; press Got it to save it anyway. Publishing, approving leave and approving shift changes work the same way. Gaps on other days in a published week still can’t be saved. Allowed gaps still show under Gaps, marked (allowed).",
+  "Give a rule a Name so it is easy to find. Every rule can have From / To dates; for now only Allow gaps uses them.",
+];
+
 export const HOW_TO_USE: readonly string[] = [
   "This is the live schedule for several weeks in a row, one week under another. Pick 2, 4, 6 or 8 weeks. When the window is narrow, the times get smaller so each week still fits.",
   "Drag a shift to another person or day (also across weeks). Click an empty cell to add a shift or leave. Nothing is saved until you press Save.",
   "Leave requests: click one to approve, reject, or change the date, hours or type first. For all-day leave, give that day’s shifts to someone or delete them in the same box. For leave by the hour in a published week, pick who covers those hours before you approve.",
   "Gaps: times with nobody on. Click Fill to pick someone who is free and doesn’t break a rule.",
+  // 12-10 Allow gaps（preview https://claude.ai/artifact/JG8yBeaeVn3BfTowmH5SYr 第 ⑧ 节，Annie「排班动手」）：原文照样稿，两页同一句。
+  ...HOW_TO_USE_ALLOW_GAPS,
   "Rule problems are checked across weeks (for example Saturday Close then Sunday morning). A change that makes a new problem can’t be saved; fix the shifts and save again.",
   "Publish each week from its title bar. After changing a published week, use Send to confirm.",
   // 整周清空 preview v4 第 5 节（Annie 12-08「1 动手」）：原文照样稿。

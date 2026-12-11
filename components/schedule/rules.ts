@@ -23,6 +23,12 @@ import { DAY_LABELS } from "./config";
 
 /** 加规则时能选的类型（顺序 = 下拉里的顺序；文字是员工看得懂的，不是系统名）。 */
 export const RULE_TYPES: { type: RuleType; label: string; hint: string }[] = [
+  // 12-10 Allow gaps（preview JG8yBeaeVn3BfTowmH5SYr ①②，Annie「排班动手」）：排最前面，列表一打开就看到。
+  {
+    type: "allow_gaps",
+    label: "Allow gaps",
+    hint: "Gaps on these dates only warn; press Got it to save",
+  },
   {
     type: "weekend_rotation",
     label: "Weekend rotation",
@@ -233,7 +239,94 @@ export function describeRule(rule: Rule, ctx: DescribeContext): string {
       const p = rule.params as unknown as ExcludeFromRotationParams;
       return `${empName(ctx, p.employee_id)} is not in the rotation`;
     }
+    case "allow_gaps":
+      return "Gaps are allowed: press Got it to save a change that leaves nobody on";
   }
+}
+
+/** "2026-12-11" → "Dec 11, 2026"（preview ①：本年也写年份，跨年不会看错）。 */
+export function longDate(ymd: string): string {
+  const [y] = ymd.split("-");
+  return `${shortDate(ymd)}, ${y}`;
+}
+
+/**
+ * 规则的日期一行（preview ①）：「Dec 11, 2026 – no end date」「Dec 20, 2026 – Jan 4, 2027」，
+ * 过期的 state = "ended"，还没开始的 state = "starts"（写「(starts Dec 20)」）。没有日期 = null。
+ */
+export function describeWindow(
+  rule: Pick<Rule, "from" | "to">,
+  today: string,
+): { text: string; state: "ended" | "starts" | "on" } | null {
+  if (!rule.from) return null;
+  const text = `${longDate(rule.from)} – ${rule.to ? longDate(rule.to) : "no end date"}`;
+  if (rule.to && rule.to < today) return { text, state: "ended" };
+  if (rule.from > today) return { text, state: "starts" };
+  return { text, state: "on" };
+}
+
+/** 这一天被哪些开着的 Allow gaps 规则放行（同后端：任一条开着、from ≤ 日 ≤ to〔to 空 = 不结束〕）。 */
+export function allowGapRulesOn(rules: readonly Rule[] | null | undefined, date: string): Rule[] {
+  return (rules ?? []).filter(
+    (r) => r.type === "allow_gaps" && r.enabled && !!r.from && r.from <= date && (!r.to || date <= r.to),
+  );
+}
+
+/**
+ * 这段空档放不放行：后端带了 allowed 就照后端（GET weeks / range、409 回包）；页面自己算的空档（有没存的改动时）没有这个键，
+ * 用页面读到的这一组规则照后端同一个规则算（Publish 前判断用 Got it 还是 Publish anyway；最后仍以后端为准）。
+ */
+export function isGapAllowed(
+  gap: { date: string; allowed?: boolean },
+  rules: readonly Rule[] | null | undefined,
+): boolean {
+  if (typeof gap.allowed === "boolean") return gap.allowed;
+  return allowGapRulesOn(rules, gap.date).length > 0;
+}
+
+/**
+ * 红框里每段后面的标注（preview ④）：只在这一批里至少有一段放行时才标（没有 Allow gaps 规则的组跟今天一模一样）。
+ * 放行的写「allowed」，不放行的写「Not in an Allow gaps rule — fill this one first.」。不用标 = ""。
+ */
+export function gapAllowTag(
+  gap: { date: string; allowed?: boolean },
+  all: readonly { date: string; allowed?: boolean }[],
+  rules: readonly Rule[] | null | undefined,
+): string {
+  if (!all.some((g) => isGapAllowed(g, rules))) return "";
+  return isGapAllowed(gap, rules)
+    ? " (allowed)"
+    : " Not in an Allow gaps rule — fill this one first.";
+}
+
+/**
+ * Got it 框 / 红框每段后面那句（preview ③）：「Allowed by “Short-staffed after Jessica”」；
+ * 规则没名字写「Allowed by an Allow gaps rule (Dec 11 – no end date)」；页面上没读到规则（别的组 / 读失败）写「Allowed」。
+ */
+export function allowedByText(rules: readonly Rule[] | null | undefined, date: string): string {
+  const list = allowGapRulesOn(rules, date);
+  if (!list.length) return "Allowed";
+  const named = list.filter((r) => r.name?.trim());
+  if (named.length) return `Allowed by ${named.map((r) => `“${r.name!.trim()}”`).join(" and ")}`;
+  const r = list[0];
+  return `Allowed by an Allow gaps rule (${shortDate(r.from!)} – ${r.to ? shortDate(r.to) : "no end date"})`;
+}
+
+/**
+ * Got it 框下面那句里的规则（preview ③⑤⑥）：「the Allow gaps rule “Short-staffed after Jessica”」；
+ * 几条 / 没名字的写「an Allow gaps rule」。
+ */
+export function allowRulePhrase(rules: readonly Rule[] | null | undefined, dates: readonly string[]): string {
+  const ids = new Set<string>();
+  const found: Rule[] = [];
+  for (const d of dates)
+    for (const r of allowGapRulesOn(rules, d))
+      if (!ids.has(r.id ?? "")) {
+        ids.add(r.id ?? "");
+        found.push(r);
+      }
+  if (found.length === 1 && found[0].name?.trim()) return `the Allow gaps rule “${found[0].name.trim()}”`;
+  return "an Allow gaps rule";
 }
 
 const MONTHS = [
@@ -356,6 +449,9 @@ export function defaultParams(
       return { max: 1 };
     case "weekly_hours_alert":
       return { hours: 40 };
+    case "allow_gaps":
+      // 后端：params 必须是 {}。
+      return {};
   }
 }
 

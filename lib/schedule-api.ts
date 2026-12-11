@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { ackGapsQuery } from "@/lib/schedule-gap-ack";
 import { shareRequest } from "@/lib/shared-request";
 import {
   ALL_SECTIONS,
@@ -238,11 +239,12 @@ export function shiftTypeKeyFor(
  */
 export function publishScheduleWeek(
   weekStart: string,
-  opts: { allowGaps?: boolean; section?: string } = {},
+  opts: { allowGaps?: boolean; section?: string; ackGaps?: boolean } = {},
 ): Promise<SchedulePublishResult> {
   // Publish anyway（Annie 2026-10-29 Q1：admin 及以上）：带 allow_gaps，有空档也发布；权限后端再判一次。
   // 形状照 preview https://claude.ai/artifact/CJaXdFkBS5S4g97gjtxuD8 「需要后端」B1，后端定稿后核对。
-  const query = sectionQuery(opts.section);
+  // 12-10 Allow gaps（契约 §3）：空档全在 Allow gaps 的日子里 ⇒ 能发布的人按 Got it，带 ?ack_gaps=true（不要 admin）。
+  const query = { ...sectionQuery(opts.section), ...ackGapsQuery(opts.ackGaps) };
   return apiFetch<SchedulePublishResult>(
     `/api/schedule/weeks/${weekStart}/publish`,
     opts.allowGaps
@@ -300,10 +302,16 @@ export function saveScheduleWeekChanges(
     ops: ScheduleWeekOp[];
   },
   section?: string,
+  /** 12-10 Allow gaps：按了 Got it 再存一次时带 ack_gaps=true。 */
+  ack?: boolean,
 ): Promise<ScheduleWeekChangesResult> {
   return apiFetch<ScheduleWeekChangesResult>(
     `/api/schedule/weeks/${weekStart}/changes`,
-    { method: "POST", body, query: sectionQuery(section) },
+    {
+      method: "POST",
+      body,
+      query: { ...sectionQuery(section), ...ackGapsQuery(ack) },
+    },
   );
 }
 
