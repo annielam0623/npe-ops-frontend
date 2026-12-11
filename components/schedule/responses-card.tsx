@@ -31,12 +31,16 @@ import {
   type WeekConfirmations,
 } from "@/lib/schedule-confirm-api";
 import { swapRestProblem } from "@/lib/schedule-swap-rest";
+import { ackableGapsOf } from "@/lib/schedule-gap-ack";
+import type { Rule } from "@/lib/schedule-engine";
+import { GapAckDialog } from "./gap-ack-dialog";
 import { shiftColorOf } from "@/lib/schedule-shift-colors";
 import { formatRange } from "@/lib/schedule-time";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 import type {
   ScheduleEmployee,
+  ScheduleGap,
   ScheduleShiftType,
   ScheduleSlot,
 } from "@/types";
@@ -202,7 +206,10 @@ export function ResponsesCard({
   published = false,
   tone = "dark",
   section,
+  rules,
 }: {
+  /** 12-10 Allow gaps：这一组的规则（Got it 框写规则名用）；不传 = 写「an Allow gaps rule」。 */
+  rules?: readonly Rule[] | null;
   /** G411：读哪一组的回应和记录（不带 = Reservation Team）。 */
   section?: string;
   /** 卡片底色：dark = 旧 Staff Schedule 页（默认）；light = HR › Schedule 总览的白卡片。 */
@@ -251,6 +258,18 @@ export function ResponsesCard({
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
+  /**
+   * 12-10 Allow gaps（preview ⑥）：批了会留下空档、但全在 Allow gaps 的日子里（acknowledgeable）⇒ Got it 框，
+   * 按了把这几条带 ack_gaps=true 再批一次。
+   */
+  const [gapAck, setGapAck] = useState<{
+    ids: number[];
+    gaps: ScheduleGap[];
+    /** 按 Cancel 关框以后才出的红字（框开着时不出，同 preview ③⑥）。 */
+    errs: string[];
+    /** true = 从暂存 Save 来的（红字进 saveErrors），false = 点了就存的 Approve（红字进 actionError）。 */
+    staged: boolean;
+  } | null>(null);
   useLeaveGuard(
     staged.size > 0,
     "Your swap approvals haven't been saved. Leave this page anyway?",
@@ -307,7 +326,12 @@ export function ResponsesCard({
         onChanged();
       } catch (e) {
         if (isStatus(e, 401)) onUnauthorized();
-        else setActionError(describeError(e));
+        else {
+          const a = fn === approveRequest ? ackableGapsOf(e) : null;
+          if (a)
+            setGapAck({ ids: [id], gaps: a.gaps, errs: [describeError(e)], staged: false });
+          else setActionError(describeError(e));
+        }
       } finally {
         setBusyId(null);
       }
@@ -487,6 +511,7 @@ export function ResponsesCard({
     setSavedAt(null);
     const errs: string[] = [];
     const left = new Map(staged);
+    const ack: { ids: number[]; gaps: ScheduleGap[]; errs: string[] } = { ids: [], gaps: [], errs: [] };
     for (const [id, what] of staged) {
       const r = data.requests.find((x) => x.id === id);
       try {
@@ -498,12 +523,19 @@ export function ResponsesCard({
           onUnauthorized();
           return;
         }
-        errs.push(`${r ? swapLine(r) : `Request ${id}`}: ${describeError(e)}`);
+        const line = `${r ? swapLine(r) : `Request ${id}`}: ${describeError(e)}`;
+        const a = what === "approve" ? ackableGapsOf(e) : null;
+        if (a) {
+          ack.ids.push(id);
+          ack.gaps.push(...a.gaps);
+          ack.errs.push(line);
+        } else errs.push(line);
       }
     }
     setStaged(left);
     setSaveErrors(errs);
-    if (!errs.length) setSavedAt(SAVED_FMT.format(new Date()));
+    if (ack.ids.length) setGapAck({ ...ack, staged: true });
+    if (!errs.length && !ack.ids.length) setSavedAt(SAVED_FMT.format(new Date()));
     onEdited?.();
     setHistoryBump((n) => n + 1);
     await load();
@@ -843,6 +875,56 @@ export function ResponsesCard({
             ]}
           />
         </div>
+      ) : null}
+      {gapAck ? (
+        <GapAckDialog
+          title="Approving this change leaves a gap in coverage"
+          gaps={gapAck.gaps}
+          rules={rules}
+          action="approve it"
+          busyLabel="Approving…"
+          onClose={() => {
+            if (gapAck.staged) setSaveErrors((x) => [...x, ...gapAck.errs]);
+            else setActionError(gapAck.errs.join("\n"));
+            setGapAck(null);
+          }}
+          onConfirm={async () => {
+            const errs: string[] = [];
+            const done: number[] = [];
+            for (const id of gapAck.ids) {
+              try {
+                await approveRequest(id, true);
+                done.push(id);
+              } catch (e) {
+                if (isStatus(e, 401)) {
+                  onUnauthorized();
+                  return { status: "redirecting" };
+                }
+                const r = data.requests.find((x) => x.id === id);
+                errs.push(
+                  `${r ? swapLine(r) : `Request ${id}`}: ${describeError(e)}`,
+                );
+              }
+            }
+            setGapAck(null);
+            if (gapAck.staged) {
+              // 同一次 Save 里别的失败（不能放行的）照旧留着，加上这次还失败的。
+              const all = [...saveErrors, ...errs];
+              setSaveErrors(all);
+              if (!all.length) setSavedAt(SAVED_FMT.format(new Date()));
+            } else setActionError(errs.length ? errs.join("\n") : null);
+            setStaged((m) => {
+              const n = new Map(m);
+              for (const id of done) n.delete(id);
+              return n;
+            });
+            onEdited?.();
+            setHistoryBump((n) => n + 1);
+            await load();
+            onChanged();
+            return { status: "ok" };
+          }}
+        />
       ) : null}
     </section>
   );

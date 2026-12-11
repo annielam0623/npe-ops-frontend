@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { ackGapsQuery } from "@/lib/schedule-gap-ack";
 import { sectionQuery } from "@/lib/schedule-sections-api";
 import type {
   RangeChangesBody,
@@ -34,10 +35,12 @@ export function fetchScheduleRange(
 export function saveScheduleRange(
   body: RangeChangesBody,
   section?: string,
+  /** 12-10 Allow gaps：按了 Got it 再存一次时带 ack_gaps=true（lib/schedule-gap-ack.ts）。 */
+  ack?: boolean,
 ): Promise<RangeChangesResult> {
   return apiFetch<RangeChangesResult>("/api/schedule/range/changes", {
     method: "POST",
     body,
-    query: sectionQuery(section),
+    query: { ...sectionQuery(section), ...ackGapsQuery(ack) },
   });
 }

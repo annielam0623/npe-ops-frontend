@@ -53,7 +53,10 @@ export function DayTimelineCard({
   settings,
   canEdit,
   jump,
+  isDateAllowed,
 }: {
+  /** 12-10 Allow gaps：这一天在 Allow gaps 的日子里 ⇒ 空档后面加「(allowed)」。 */
+  isDateAllowed?: (date: string) => boolean;
   from: string;
   weeks: number;
   employees: OverviewEmployee[];
@@ -163,6 +166,7 @@ export function DayTimelineCard({
           showGaps={canEdit}
           shiftTypes={settings?.shift_types ?? []}
           now={now}
+          isDateAllowed={isDateAllowed}
         />
       </div>
     </section>

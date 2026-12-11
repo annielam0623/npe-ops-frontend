@@ -97,7 +97,8 @@ export function gapLine(g: ScheduleGap, weekIsDraft: boolean): string {
     g.reason?.kind === "leave"
       ? `${g.reason.employee_name ?? "Someone"} leave ${clockRange(g.start_time, g.end_time)}${g.reason.leave_kind_label ? ` (${g.reason.leave_kind_label})` : ""}`
       : "nobody on";
-  return `${dayLabel(g.date)} ${clockRange(g.start_time, g.end_time)} · ${why}${weekIsDraft ? " · draft week" : ""}`;
+  // 12-10 Allow gaps（Q6）：在 Allow gaps 规则日子里的空档照样列，后面加「(allowed)」。
+  return `${dayLabel(g.date)} ${clockRange(g.start_time, g.end_time)} · ${why}${weekIsDraft ? " · draft week" : ""}${g.allowed === true ? " (allowed)" : ""}`;
 }
 
 export function AlertBars({

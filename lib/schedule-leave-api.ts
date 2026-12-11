@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 import type { LeaveQueueItem } from "@/lib/leave-api";
+import { ackGapsQuery } from "@/lib/schedule-gap-ack";
 import { clockRange, dayLabel } from "@/lib/schedule-leave";
 import { ApiError } from "@/types";
 import type {
@@ -132,10 +133,13 @@ export type TimeOffOp =
 export function approveLeaveWithChanges(
   id: number,
   body: ApproveBody,
+  /** 12-10 Allow gaps：按了 Got it 再批一次时带 ack_gaps=true。 */
+  ack?: boolean,
 ): Promise<unknown> {
   return apiFetch<unknown>(`/api/schedule/leave-requests/${id}/approve`, {
     method: "POST",
     body,
+    query: ackGapsQuery(ack),
   });
 }
 
@@ -159,6 +163,8 @@ export interface LeaveSaveError {
   detail: string;
   code?: string;
   gaps?: ScheduleGap[];
+  /** 12-10 Allow gaps：coverage_gap 时 true = 按 Got it 带 ack_gaps=true 重发就能存 / 批。 */
+  acknowledgeable?: boolean;
   violations?: ScheduleViolation[];
 }
 
@@ -187,11 +193,20 @@ export function leaveErrorText(error: unknown, fallback: string): string {
   const lines = [e.detail];
   if (e.code === "rule_violation" && Array.isArray(e.violations))
     for (const v of e.violations) if (v?.message) lines.push(`• ${v.message}`);
-  if (e.code === "coverage_gap" && Array.isArray(e.gaps))
+  if (e.code === "coverage_gap" && Array.isArray(e.gaps)) {
+    // 12-10 preview ④：这一批里有放行的段（后端 allowed）时，每段标 allowed / 不在时段内；没有 Allow gaps 的组照旧。
+    const tag = e.gaps.some((g) => g?.allowed === true);
     for (const g of e.gaps)
       if (g?.date && g.start_time && g.end_time)
         lines.push(
-          `• ${dayLabel(g.date)} ${clockRange(g.start_time, g.end_time)}`,
+          `• ${dayLabel(g.date)} ${clockRange(g.start_time, g.end_time)}${
+            tag
+              ? g.allowed
+                ? " (allowed)"
+                : " Not in an Allow gaps rule — fill this one first."
+              : ""
+          }`,
         );
+  }
   return lines.join("\n");
 }

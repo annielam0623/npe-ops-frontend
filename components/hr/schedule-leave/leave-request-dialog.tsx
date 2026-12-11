@@ -32,6 +32,9 @@ import { fetchScheduleRange } from "@/lib/schedule-overview-api";
 import { cn } from "@/lib/utils";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
+import { ackableGapsOf } from "@/lib/schedule-gap-ack";
+import { GapAckBox } from "@/components/schedule/gap-ack-dialog";
+import { allowGapRulesOn } from "@/components/schedule/rules";
 import type { ScheduleGap } from "@/types";
 
 import { compBalanceOf } from "@/lib/holiday-comp-api";
@@ -60,6 +63,11 @@ const ROUTE_TEXT: Record<string, string> = {
   team_lead: "You are their team lead",
   super_admin: "You are Super Admin",
 };
+
+/** 黄框对哪一份批法有效：不算给员工的备注（改备注不影响空档）。 */
+function ackKey(body: ApproveBody): string {
+  return JSON.stringify({ ...body, note: undefined });
+}
 
 function spansText(spans: Span[]): string {
   return spans.map((s) => clockRange(hhmm(s.start), hhmm(s.end))).join(", ");
@@ -115,6 +123,8 @@ export function LeaveRequestDialog({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 12-10 Allow gaps：批的时候后端说空档全在 Allow gaps 的日子里（acknowledgeable）⇒ 黄框 + Got it（preview ⑥）。 */
+  const [ackState, setAckGaps] = useState<{ key: string; gaps: ScheduleGap[] } | null>(null);
   const label = (k: string) => shiftLabelOf(data.shiftTypes, k);
   const kindLabel = (k: string) =>
     k === req.kind && req.kind_label
@@ -267,8 +277,12 @@ export function LeaveRequestDialog({
   /* ── 能不能批 ── */
   const multiDayHours = hours && to !== from && to !== req.date_to;
   const unhandled = daySlots.filter((s) => !give[s.id]);
+  // 12-10 Allow gaps：那天在 Allow gaps 规则里 ⇒ 顶班可选可不选；不选就照批，后端回 acknowledgeable ⇒ 黄框 Got it。
+  const coverOptional = needCover && allowGapRulesOn(data.rules, from).length > 0;
   const coverOk =
-    !needCover || coverList.some((c) => String(c.id) === cover && !c.blocked);
+    !needCover ||
+    (coverOptional && !cover) ||
+    coverList.some((c) => String(c.id) === cover && !c.blocked);
   const rangeErr =
     !hours && (to < from || dates.length === 0)
       ? "Pick an end date on or after the start date (at most 31 days)."
@@ -283,8 +297,12 @@ export function LeaveRequestDialog({
       ? compCheck(balance, name, balance.available + origDays, hours ? 0 : dates.length)
       : null;
   const blockText = (isComp && hours ? COMP_WHOLE_DAYS : null) ?? hourErr ?? rangeErr ?? comp?.over ?? null;
+  // 12-10 Allow gaps：黄框只对出它的那一份 body 有效（改了日期 / 时间 / 类型 / 班怎么处理就收起，回到 Approve）。
+  const ackGaps =
+    ackState && ackState.key === ackKey(bodyOf()) ? ackState.gaps : null;
   const canApprove =
     req.can_decide !== false &&
+    !ackGaps &&
     !busy &&
     !blockText &&
     !multiDayHours &&
@@ -295,8 +313,7 @@ export function LeaveRequestDialog({
     unhandled.length === 0 &&
     coverOk;
 
-  async function approve() {
-    if (!canApprove) return;
+  function bodyOf(): ApproveBody {
     const body: ApproveBody = {};
     if (adjusted)
       body.adjust = {
@@ -318,15 +335,31 @@ export function LeaveRequestDialog({
       );
     if (needCover && cover) body.cover = { employee_id: Number(cover) };
     if (note.trim()) body.note = note.trim();
+    return body;
+  }
+
+  /**
+   * ack = 按的是黄框里的 Got it（12-10 Allow gaps，preview ⑥）：同一个 body 加 ack_gaps=true 再批一次。
+   * 后端回 409 coverage_gap + acknowledgeable: true ⇒ 出黄框（不是红框），Approve 灰掉；改了别的（body 变了）黄框收起。
+   */
+  async function approve(ack = false) {
+    if (ack ? !ackGaps || busy : !canApprove) return;
+    const body = bodyOf();
     setBusy("approve");
     setError(null);
     try {
-      await approveLeaveWithChanges(req.id, body);
+      await approveLeaveWithChanges(req.id, body, ack);
       onDone("approved");
     } catch (e) {
-      setError(
-        leaveErrorText(e, "Couldn't approve. Nothing was changed."),
-      );
+      const a = ack ? null : ackableGapsOf(e);
+      if (a) {
+        setAckGaps({ key: ackKey(body), gaps: a.gaps });
+      } else {
+        setAckGaps(null);
+        setError(
+          leaveErrorText(e, "Couldn't approve. Nothing was changed."),
+        );
+      }
     } finally {
       setBusy(null);
     }
@@ -390,9 +423,9 @@ export function LeaveRequestDialog({
                     ? "Choose what happens to each shift first"
                     : undefined
               }
-              onClick={approve}
+              onClick={() => void approve()}
             >
-              {busy === "approve" ? "Approving…" : approveText}
+              {busy === "approve" && !ackGaps ? "Approving…" : approveText}
             </button>
           </>
         )
@@ -649,10 +682,18 @@ export function LeaveRequestDialog({
           )}
           {gaps.length && needCover ? (
             <>
-              <div className={RED} data-need-cover>
-                This week is published. Nobody else is on {spansText(gaps)}, so
-                pick who covers it before you approve.
-              </div>
+              {coverOptional ? (
+                <div className={YELLOW} data-need-cover data-cover-optional>
+                  This week is published. Nobody else is on {spansText(gaps)}.
+                  This day is in an Allow gaps rule: pick who covers it, or
+                  approve without cover and press Got it.
+                </div>
+              ) : (
+                <div className={RED} data-need-cover>
+                  This week is published. Nobody else is on {spansText(gaps)},
+                  so pick who covers it before you approve.
+                </div>
+              )}
               <div className="grid gap-[3px]">
                 <label className={LABEL} htmlFor={`${titleId}-cover`}>
                   Who covers {clockRange(start, end)}
@@ -665,7 +706,9 @@ export function LeaveRequestDialog({
                   disabled={req.can_decide === false}
                   onChange={(e) => setCover(e.target.value)}
                 >
-                  <option value="">Pick someone</option>
+                  <option value="">
+                    {coverOptional ? "No cover" : "Pick someone"}
+                  </option>
                   {coverList.map((c) => (
                     <option
                       key={c.id}
@@ -713,6 +756,14 @@ export function LeaveRequestDialog({
           />
         </div>
       )}
+      {ackGaps ? (
+        <GapAckBox
+          gaps={ackGaps}
+          rules={data.rules}
+          busy={busy === "approve"}
+          onGotIt={() => void approve(true)}
+        />
+      ) : null}
       <ErrorBox
         text={
           blockText ??

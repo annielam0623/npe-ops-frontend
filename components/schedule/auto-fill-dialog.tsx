@@ -1039,9 +1039,12 @@ function RulePicker({
   skipped: ReadonlySet<number>;
   onToggle: (index: number) => void;
 }) {
-  const optional = rules.filter((r) => r.type !== "shift_times").length;
+  const optional = rules.filter(
+    (r) => r.type !== "shift_times" && r.type !== "allow_gaps",
+  ).length;
   const ticked = rules.filter(
-    (r, i) => r.type !== "shift_times" && !skipped.has(i),
+    (r, i) =>
+      r.type !== "shift_times" && r.type !== "allow_gaps" && !skipped.has(i),
   ).length;
   return (
     <div className="flex flex-col gap-1.5" data-autofill-rules>
@@ -1054,6 +1057,8 @@ function RulePicker({
       </p>
       <div className="flex flex-col gap-1">
         {rules.map((r, i) => {
+          // 12-10：Allow gaps 不影响 Auto-fill（只在存 / 发布时放行空档），这里不列。
+          if (r.type === "allow_gaps") return null;
           const always = r.type === "shift_times";
           return (
             <label

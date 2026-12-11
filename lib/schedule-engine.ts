@@ -31,7 +31,8 @@ export type RuleType =
   | "coverage"
   | "exclude_from_rotation"
   | "max_per_shift_day"
-  | "weekly_hours_alert";
+  | "weekly_hours_alert"
+  | "allow_gaps";
 
 /** 规则清单里的一条；`enabled: false` 的引擎不看。params 的形状看下面各 *Params。 */
 export interface Rule {
@@ -39,6 +40,14 @@ export interface Rule {
   type: RuleType;
   enabled: boolean;
   params: Record<string, unknown>;
+  /**
+   * 12-10（后端 docs/interfaces/schedule-allow-gaps-2026-12-10.md §1，Annie Q7 / Q8）：每条规则可选的名字（1–60 字）和
+   * 起止日期（YYYY-MM-DD，含两头；to 空 = 不结束）。旧规则没有这三个键；没有和 null 当一回事。
+   * 这次只有 allow_gaps 按日期生效（from 必填，params 必须是 {}）；别的类型只存着，排班引擎不看。
+   */
+  name?: string | null;
+  from?: string | null;
+  to?: string | null;
 }
 
 /** 每种班次的上下班时间（排出来的班用）。{shift_type, start, end} */
