@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G420 Pickup Locations Event preview</title>
+<meta name="claude:search" content="Preview of adding a third type, Event, to the Pickup Locations settings page and the Dispatch Add hotel list. Shows mock screens with dark frame and white cards, three type checkboxes, an Event block, a three-group dropdown, help text and a phone view, with notes on data flow and one open question.">
+<style>
+/* VOICE: plain working preview, same look as ops (dark frame + white cards)
+   IDEA: the real Settings › Pickup Locations and Dispatch screens, mocked with sample data
+   PICTURE: the mocked screens themselves
+   COLOUR and TYPE: ops colours (#06101c frame, white cards, #3b82f6 submit), system sans
+   LAYOUT: notes band in Chinese, then mock screens in English, phone frame at the end */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#06101c;color:#e5e7eb;font:14px/1.55 -apple-system,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:24px max(3vw,14px) 60px}
+h1{font-size:24px;margin:0 0 4px;color:#fff}
+.sub{color:#9ca3af;font-size:13px;margin:0 0 18px}
+h2.sec{font-size:16px;color:#fff;margin:34px 0 10px;border-top:1px solid #1f2b3b;padding-top:18px}
+.note{background:#0d1a2b;border:1px solid #1f2b3b;border-radius:10px;padding:14px 16px;color:#d1d5db;font-size:13.5px}
+.note ol,.note ul{margin:6px 0 0;padding-left:20px}.note li{margin:3px 0}
+.note b{color:#fff}
+.tag-new{display:inline-block;background:#fde68a;color:#7c4a00;border-radius:5px;font-size:10.5px;font-weight:700;padding:0 5px;margin-left:6px;vertical-align:1px}
+.card{background:#fff;color:#1a1a1a;border:.5px solid rgba(0,0,0,.1);border-radius:12px;overflow:hidden;margin-bottom:20px}
+.ch{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-bottom:.5px solid rgba(0,0,0,.08);padding:12px 16px}
+.ct{font-size:13px;font-weight:600}
+.cnt{margin-left:8px;font-size:12px;font-weight:400;color:#6b7280}
+.tools{display:flex;gap:10px;align-items:center}
+.btn-exp{border:.5px solid rgba(0,0,0,.2);border-radius:7px;padding:6px 14px;font-size:12px;background:#fff}
+.search{width:180px;border:.5px solid rgba(0,0,0,.2);border-radius:6px;padding:4px 10px;font-size:12px;color:#9ca3af}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{border-bottom:.5px solid rgba(0,0,0,.08);padding:8px 12px;text-align:left;font-size:11px;font-weight:600}
+td{padding:9px 12px;vertical-align:middle;border-bottom:.5px solid rgba(0,0,0,.06)}
+tr:last-child td{border-bottom:0}
+.also{margin-left:6px;display:inline-block;border-radius:6px;background:#e0e7ff;padding:0 6px;font-size:10.5px;font-weight:600;color:#3730a3}
+.dep{margin-top:4px;font-size:11px;display:flex;gap:5px;align-items:center}
+.bx{display:inline-flex;gap:6px}.be{border:.5px solid rgba(0,0,0,.2);border-radius:6px;padding:3px 10px;font-size:11px;background:#fff}
+.bd{border:.5px solid #A32D2D;color:#A32D2D;border-radius:6px;padding:3px 10px;font-size:11px;background:#fff}
+.times{font-size:11.5px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:13px}
+.checks.sm{font-size:11px;gap:2px 12px}
+.checks label{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.newbox{outline:2px dashed #f59e0b;outline-offset:3px;border-radius:4px}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;padding:18px 20px;align-items:end}
+.fg label{display:block;font-size:12px;font-weight:500;margin-bottom:4px}
+.fg div{border:.5px solid rgba(0,0,0,.2);border-radius:7px;padding:7px 10px;font-size:13px;min-height:34px}
+.typerow{grid-column:span 3;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.submit{height:36px;border:0;border-radius:7px;background:#3b82f6;color:#fff;font-weight:600;padding:0 20px;font-size:13px}
+.err{color:#A32D2D;font-size:12.5px;padding:0 20px 14px}
+.ok{color:#15803d}
+.needs .ch{background:#fff8e1;color:#7C4A00;border-color:#f0d080;justify-content:flex-start}
+.needs{border-color:#f0d080}
+.save-s{height:30px;border:0;border-radius:7px;background:#3b82f6;color:#fff;font-weight:600;font-size:11px;padding:0 12px}
+.save-s[disabled]{opacity:.6}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.menu{background:#fff;color:#000;border:1px solid #cbd2dc;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:320px;font-size:13.5px;padding:4px 0}
+.menu div{padding:5px 12px;font-weight:500}
+.menu .sep{color:#3b82f6;font-weight:600}
+.menu .ph{color:#6b7280}
+.menu .hl{background:#fff7d6}
+.addstop{display:inline-block;border:1px dashed #9ca3af;border-radius:7px;padding:6px 30px 6px 11px;background:#fff;color:#111827;font-size:13.5px;margin-bottom:6px}
+.howto{background:#fff;color:#1a1a1a;border-radius:12px;padding:12px 18px;font-size:13px}
+.howto h3{margin:0 0 6px;font-size:13px}
+.howto li{margin:4px 0}
+.chg{background:#fef9c3}
+.del{color:#9ca3af;text-decoration:line-through}
+.phone{width:360px;max-width:100%;border:10px solid #111;border-radius:28px;background:#06101c;padding:10px 8px;margin:0 auto}
+.phone .card{margin-bottom:12px}
+.phone .ch{padding:10px 12px}
+.phone td{padding:8px 10px}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.flow div{background:#0d1a2b;border:1px solid #1f2b3b;border-radius:10px;padding:12px 14px;font-size:13px}
+.flow b{color:#fff;display:block;margin-bottom:4px}
+.q{background:#1e293b;border:1px solid #f59e0b;border-radius:10px;padding:14px 16px;font-size:13.5px}
+.q b{color:#fde68a}
+code{background:#1f2b3b;border-radius:4px;padding:0 4px;font-size:12px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+@media(max-width:760px){.cmp,.flow{grid-template-columns:minmax(0,1fr)}.form{grid-template-columns:minmax(0,1fr)}.typerow{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>G420 · Pickup Locations 加第三个类别「Event」— preview</h1>
+<p class="sub">模拟数据。下面的界面文字是英文原文（系统里就照这个）；说明用中文。已定 11 条 · 题 1 道。</p>
+
+<div class="note">
+<b>Annie 已定（不再问）</b>
+<ul>
+<li>Event 点给 Special Event 类产品用（BGB Bowl 往返大巴、机场接送、演唱会）。这个勾只决定页面分块和 Dispatch 下拉分组，<b>不限制哪些订单能配上这个点</b>。</li>
+<li>Dispatch「Add hotel」下拉单独一组 Event，<b>不算</b> Morning Relay 覆盖数。</li>
+<li>Event 点不填季节到站时间（没有 Times），接客时间用订单上的。</li>
+</ul>
+<b style="display:block;margin-top:10px">按已有规矩自己定的（11 条）</b>
+<ol>
+<li>Type 从两个勾变三个勾，Event 排第三；可以勾多个，一个点勾了几种就出现在几块里（同现在 Tour bus + Shuttle 两块都出现）。</li>
+<li>页面多第三块「Event」，在 Shuttle 块下面；标题带计数（「3 locations」）。一个搜索框三块一起搜（同现在）。</li>
+<li>Event 块像 Tour bus 块，但<b>没有 Times 列</b>，也<b>没有 Direction 列和「Tour bus departure」勾</b>（这两样只跟团车分车 / Morning Relay 有关，Shuttle 块现在也不出）。同一个点如果也勾了 Tour bus，在 Tour bus 块里照旧有这两样。</li>
+<li>Event 块一直显示；还没有 Event 点时写「No locations found.」（同另两块空时）。</li>
+<li>「also …」小标签三块互相标：一个点可以同时标两个，例如 Event 块里「also Tour bus」「also Shuttle」。</li>
+<li>Needs a type 黄条：三个都没勾才算没归类（现在只看两个勾，只勾 Event 的点会被误放进黄条——这次一起修）。黄条里也是三个勾。</li>
+<li>三个都不勾按 Add / Save：红字，用后端原话「Pick at least one type: Tour bus pick-up, Shuttle stop or Event pick-up.」（页面上先拦，后端也拦，同一句）。</li>
+<li>Dispatch「Add hotel」下拉分三组：Las Vegas（勾了 Tour bus 的）→「~~~~~ Shuttle Pick up ~~~~~」→「~~~~~ Event Pick up ~~~~~」，分隔行同现在的蓝字加粗、不能选；每组 A–Z；一个点只出现一次（按这个顺序放进第一个对上的组）；哪组空了那组的分隔行不出；还没归类的点照旧放在 Shuttle 组末尾。</li>
+<li>Dispatch「这个团还没有 Shuttle 上车点」提醒：只认勾了 Shuttle 的点。车上只加了 Event 点时，提醒照旧出（现在会被悄悄压掉——这次一起修）。</li>
+<li>只勾 Event 时，Add 表单不出 Shuttle 那句「add its times with Edit」提示；保存成功绿字「✓ Added」/「✓ Saved …」照旧。</li>
+<li>Action log 自动多记一条「Event pick-up: No → Yes」（后端已做，页面不用改）。</li>
+</ol>
+</div>
+
+<h2 class="sec">① Settings › Pickup Locations — Add New Location（Type 三个勾）</h2>
+<div class="card">
+  <div class="ch"><span class="ct">+ Add New Location</span></div>
+  <div class="form">
+    <div class="fg"><label>Hotel Name *</label><div>Allegiant Stadium</div></div>
+    <div class="fg"><label>Short (for SMS)</label><div>Allegiant Stadium, Gate 1 bus lot</div></div>
+    <div class="fg"><label>Photo URL</label><div style="color:#9ca3af">https://…</div></div>
+    <div></div>
+    <div class="typerow">
+      <span style="font-size:13px;font-weight:500">Type *</span>
+      <span class="checks">
+        <label><input type="checkbox"> Tour bus pick-up</label>
+        <label><input type="checkbox"> Shuttle stop</label>
+        <label class="newbox"><input type="checkbox" checked> Event pick-up</label>
+      </span>
+      <span class="tag-new">新</span>
+    </div>
+    <button class="submit">Add</button>
+  </div>
+</div>
+<p class="sub">三个都不勾按 Add 时（红字，改动留着，不发请求）：</p>
+<div class="card">
+  <div class="form" style="padding-bottom:8px">
+    <div class="typerow" style="grid-column:1/-1">
+      <span style="font-size:13px;font-weight:500">Type *</span>
+      <span class="checks">
+        <label><input type="checkbox"> Tour bus pick-up</label>
+        <label><input type="checkbox"> Shuttle stop</label>
+        <label><input type="checkbox"> Event pick-up</label>
+      </span>
+    </div>
+  </div>
+  <div class="err" role="alert">Pick at least one type: Tour bus pick-up, Shuttle stop or Event pick-up.</div>
+</div>
+<p class="sub">现在这句是「Tick Tour bus pick-up, Shuttle stop, or both.」（components/pickup-locations/pickup-locations-view.tsx:190、:257），改成后端那句。</p>
+
+<h2 class="sec">② 列表：Needs a type → Tour bus → Shuttle → Event（新）</h2>
+<div class="card needs">
+  <div class="ch"><span class="ct">Needs a type</span><span style="font-size:12px">1 location — tick Tour bus, Shuttle, Event, or more than one, then Save</span></div>
+  <table><thead><tr><th>Name</th><th>Short (for SMS)</th><th>Type</th><th></th></tr></thead>
+  <tbody><tr><td><strong>ZZ Test Arena</strong></td><td>—</td><td><span class="checks sm"><label><input type="checkbox"> Tour bus pick-up</label><label><input type="checkbox"> Shuttle stop</label><label class="newbox"><input type="checkbox"> Event pick-up</label></span></td><td><button class="save-s" disabled>Save</button></td></tr></tbody></table>
+</div>
+
+<div class="card">
+  <div class="ch"><span class="ct">Tour bus<span class="cnt">18 locations</span></span><span class="tools"><span class="btn-exp">⬇ Export</span><span class="search">Search…</span></span></div>
+  <div class="scroll"><table><thead><tr><th style="width:24%">Name</th><th>Direction</th><th>Short (for SMS)</th><th>Details</th><th>Map</th><th>Actions</th></tr></thead>
+  <tbody>
+  <tr><td><strong>Bellagio</strong><span class="also">also Event</span><div class="dep"><input type="checkbox"> Tour bus departure</div></td><td>South</td><td>Bellagio, Tour Bus Lobby</td><td>Main lobby, north valet…</td><td>🗺</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  <tr><td><strong>Caesars Palace</strong><div class="dep"><input type="checkbox"> Tour bus departure</div></td><td>South</td><td>Caesars, Taxi Lobby</td><td>Palace Tower taxi line…</td><td>🗺</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  <tr><td><strong>Treasure Island</strong><div class="dep"><input type="checkbox" checked> Tour bus departure</div></td><td>North</td><td>TI, Bus Lobby</td><td>Tour buses leave from…</td><td>🗺</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  </tbody></table></div>
+</div>
+
+<div class="card">
+  <div class="ch"><span class="ct">Shuttle<span class="cnt">9 stops</span><span class="cnt">· each stop is both the pick-up and the drop-off (Las Vegas: pick-up)</span></span><span style="font-size:12px">[ Winter 26/27 · today ] [ Spring 27 ] ✏ Edit seasons</span></div>
+  <div class="scroll"><table><thead><tr><th style="width:24%">Name</th><th style="background:rgba(252,211,77,.1)">Times — Winter 26/27</th><th>Short (for SMS)</th><th>Details</th><th>Actions</th></tr></thead>
+  <tbody>
+  <tr><td><strong>St George – Main St</strong></td><td class="times">Zion: 6:10 AM</td><td>St George, Main St stop</td><td>In front of the visitor…</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  <tr><td><strong>Harry Reid Airport – T1</strong><span class="also">also Event</span></td><td class="times">Zion: 5:20 AM</td><td>LAS T1, Door 6</td><td>Ground transportation…</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  </tbody></table></div>
+</div>
+
+<div class="card" style="outline:2px dashed #f59e0b;outline-offset:2px">
+  <div class="ch"><span class="ct">Event<span class="cnt">3 locations</span><span class="tag-new">新</span></span></div>
+  <div class="scroll"><table><thead><tr><th style="width:24%">Name</th><th>Short (for SMS)</th><th>Details</th><th>Map</th><th>Actions</th></tr></thead>
+  <tbody>
+  <tr><td><strong>Allegiant Stadium</strong></td><td>Allegiant Stadium, Gate 1 bus lot</td><td>Bus lot west of Gate 1…</td><td>🗺</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  <tr><td><strong>Bellagio</strong><span class="also">also Tour bus</span></td><td>Bellagio, Tour Bus Lobby</td><td>Main lobby, north valet…</td><td>🗺</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  <tr><td><strong>Harry Reid Airport – T1</strong><span class="also">also Shuttle</span></td><td>LAS T1, Door 6</td><td>Ground transportation…</td><td>🗺</td><td><span class="bx"><span class="be">✏ Edit</span><span class="bd">Delete</span></span></td></tr>
+  </tbody></table></div>
+</div>
+<p class="sub">Event 块：没有 Times、Direction、Tour bus departure。点 ✏ Edit 展开的编辑行同 Tour bus 块（字段 + Type 三个勾 + Save），没有时刻表。还没有 Event 点时表里一行「No locations found.」。</p>
+
+<h2 class="sec">③ Dispatch › Assign — 「Add hotel」下拉三组</h2>
+<div class="cmp">
+<div>
+<p class="sub">现在（components/dispatch/vehicle-row.tsx:574-575：没勾 Tour bus 的一律进 Shuttle 组）</p>
+<span class="addstop">Add hotel</span>
+<div class="menu">
+<div class="ph">Add hotel</div><div>Bellagio</div><div>Caesars Palace</div><div>Treasure Island</div>
+<div class="sep">~~~~~ Shuttle Pick up ~~~~~</div>
+<div class="hl">Allegiant Stadium</div><div>Harry Reid Airport – T1</div><div>St George – Main St</div>
+</div>
+</div>
+<div>
+<p class="sub">改成（Event 单独一组，一个点只出现一次）</p>
+<span class="addstop">Add hotel</span>
+<div class="menu">
+<div class="ph">Add hotel</div><div>Bellagio</div><div>Caesars Palace</div><div>Treasure Island</div>
+<div class="sep">~~~~~ Shuttle Pick up ~~~~~</div>
+<div>Harry Reid Airport – T1</div><div>St George – Main St</div>
+<div class="sep">~~~~~ Event Pick up ~~~~~</div>
+<div class="hl">Allegiant Stadium</div>
+</div>
+</div>
+</div>
+<p class="sub">Bellagio 勾了 Tour bus + Event → 只在 Las Vegas 组；机场 T1 勾了 Shuttle + Event → 只在 Shuttle 组；只勾 Event 的 Allegiant Stadium → Event 组。17 家酒店、Shuttle 站、Treasure Island 的位置都不变。</p>
+
+<h2 class="sec">④ How to use 新句（英文原文；黄底 = 改的，划线 = 删的）</h2>
+<div class="howto">
+<h3>How to use — Pickup Locations</h3>
+<ul>
+<li>Add a hotel: fill in Hotel Name (the only box you must fill) and whatever else you have, tick <span class="del">Tour bus pick-up, Shuttle stop, or both,</span> <span class="chg">at least one type (Tour bus pick-up, Shuttle stop, Event pick-up),</span> then click Add. “✓ Added” shows under the form and the hotel appears in the list.</li>
+<li><span class="chg">The list has three blocks: Tour bus, Shuttle and Event. A place with more than one type shows in each of its blocks, marked “also Tour bus”, “also Shuttle” or “also Event”. One search box covers all three.</span></li>
+<li>Needs a type: a yellow bar lists places with <span class="del">neither box ticked. Tick Tour bus, Shuttle, or both</span> <span class="chg">no type ticked. Tick at least one type</span> on each one, then Save.</li>
+<li><span class="chg">Event block: places for Special Event trips, such as game-day buses, airport transfers and concerts. They have no Times; the pick-up time comes from the order. Ticking Event does not change which orders match the place.</span> <span class="tag-new">新</span></li>
+<li style="color:#6b7280">（其余几句不变）</li>
+</ul>
+</div>
+<div class="howto" style="margin-top:14px">
+<h3>How to use — Dispatch</h3>
+<ul>
+<li>Morning Relay: pick each car’s hotels in Add hotel. 2nd Round: Copy 1st Round copies the cars, drivers and hotels.</li>
+<li><span class="chg">Add hotel lists Las Vegas hotels first, then Shuttle Pick up stops, then Event Pick up places, each A to Z. The type comes from Settings › Pickup Locations.</span> <span class="tag-new">新</span></li>
+<li style="color:#6b7280">（其余几句不变）</li>
+</ul>
+</div>
+
+<h2 class="sec">⑤ 手机版（&lt; 640px，照 components/ui/phone.tsx 的规矩）</h2>
+<div class="phone">
+  <div class="card">
+    <div class="ch"><span class="ct">+ Add New Location ▾</span></div>
+    <div style="padding:12px;font-size:13px">
+      <div class="fg" style="margin-bottom:10px"><label>Hotel Name *</label><div>Allegiant Stadium</div></div>
+      <div style="font-weight:500;margin-bottom:4px">Type *</div>
+      <span class="checks"><label><input type="checkbox"> Tour bus pick-up</label><label><input type="checkbox"> Shuttle stop</label><label><input type="checkbox" checked> Event pick-up</label></span>
+      <button class="submit" style="margin-top:10px;width:100%">Add</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ch"><span class="ct">Event<span class="cnt">3 locations</span></span></div>
+    <table><tbody>
+    <tr><td><strong>Allegiant Stadium</strong><div style="font-size:11px;color:#374151">Allegiant Stadium, Gate 1 bus lot</div></td><td style="text-align:right"><span class="be">✏ Edit</span></td></tr>
+    <tr><td><strong>Bellagio</strong><span class="also">also Tour bus</span></td><td style="text-align:right"><span class="be">✏ Edit</span></td></tr>
+    </tbody></table>
+  </div>
+</div>
+<p class="sub" style="text-align:center">Add 表单默认收起（▾），三个勾放不下一行时自动折行；Event 块的表格在手机上跟 Tour bus 块同样的排法；How to use 在页面最底。整页不能左右晃。</p>
+
+<h2 class="sec">⑥ 数据从哪来、到哪去</h2>
+<div class="flow">
+<div><b>从哪来</b>Settings › Pickup Locations 的 Type「Event pick-up」勾（Add 表单 / ✏ Edit / Needs a type 黄条）→ POST / PUT <code>/api/pickup-locations</code> 带 <code>is_event</code> → 存进 pickup_locations 表。</div>
+<div><b>到哪去</b>① Pickup Locations 页分块（Event 块、also 标签、Needs a type 判断）；② <code>/api/dispatch/day</code> 的 locations[] 带 <code>is_event</code> → Dispatch「Add hotel」下拉的 Event 组；③ Action log 记一条「Event pick-up: No → Yes」。</div>
+<div><b>不影响</b>订单配上车点（pickup_lookup 不看任何勾）；Morning Relay 覆盖数（只算 Tour bus）；Dispatch manifest 的 pickup_is_vegas（= Tour bus 勾）；Shuttle 上车点提醒（只认 Shuttle 勾）。后端没带 is_event 时页面照旧两块两组。</div>
+</div>
+
+<h2 class="sec">⑦ 要 Annie 定的（1 道）</h2>
+<div class="q">
+<b>Q1 · Settings › Pickup Locations › Type 第三个勾的文字</b><br>
+<b>现在：</b>另两个勾叫「Tour bus pick-up」「Shuttle stop」（components/pickup-locations/location-type.tsx:46、:58）。后端的报错原话和 Action log 用的是「Event pick-up」（后端接口说明第 1 节）。派工说明里勾的文字写的是「Event」。<br>
+<b>为什么问：</b>两处写法不一样，系统里的字要统一。<br>
+<b>A（推荐）：</b>勾叫「Event pick-up」——跟另两个勾的写法一样，也跟红字「Pick at least one type: Tour bus pick-up, Shuttle stop or Event pick-up.」和 Action log 对得上。块标题仍叫「Event」。（本页上面的样子就是 A）<br>
+<b>B：</b>勾叫「Event」——更短；红字和 Action log 里仍是「Event pick-up」（后端原话，不改）。
+</div>
+
+</div>
+</body>
+</html>
