@@ -82,6 +82,8 @@ export type {
   MultiReplyResult,
   MultiSearchOrder,
   MultiThreadMessage,
+  IgnoredSenders,
+  IgnoredSendersSaveResult,
   PublicMailboxLists,
   PublicMailboxSaveResult,
   UnhandledMessage,
