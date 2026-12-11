@@ -43,7 +43,9 @@ export interface Rule {
   /**
    * 12-10（后端 docs/interfaces/schedule-allow-gaps-2026-12-10.md §1，Annie Q7 / Q8）：每条规则可选的名字（1–60 字）和
    * 起止日期（YYYY-MM-DD，含两头；to 空 = 不结束）。旧规则没有这三个键；没有和 null 当一回事。
-   * 这次只有 allow_gaps 按日期生效（from 必填，params 必须是 {}）；别的类型只存着，排班引擎不看。
+   * G433（12-11 Annie「G433动手」，preview https://claude.ai/artifact/5mPbKoDQBVH76PCBen9hpo v3）：每种规则都只在自己的日期里执行——
+   * 单日规则看那一班的日期、Min rest / After a shift 看后一班的日期；数天数 / 时数的规则（Days per week、Min / Max days on a shift、
+   * Weekly hours alert）只查完全在日期里的整周（每 4 周的：4 周全在里面）。没写日期 = 跟以前一样每周都算。见 ruleOnDate / compile。
    */
   name?: string | null;
   from?: string | null;
@@ -158,6 +160,11 @@ export type DayShift = { type: string; start: string; end: string } | null;
 export interface WeekPlan {
   weekStart: string; // 周日 "YYYY-MM-DD"
   byEmployee: Record<number, DayShift[]>;
+  /**
+   * G433 ⑧（Annie「请假一律不计入最多和最少的限制」）：这一周每人「算一天」的日子——已批的整天请假、没上班的公司假日。
+   * 历史周用它算「每 4 周至少 n 天」的下限（跟上班的天取并集）；不传 = 没有。
+   */
+  credit?: Record<number, DayIndex[]>;
 }
 
 export interface PlannedShift {
@@ -252,10 +259,109 @@ function enabled<T>(rules: Rule[], type: RuleType): T[] {
     .map((r) => r.params as unknown as T);
 }
 
+/** G433：这条规则这一天在不在自己的日期里（from / to 含两头；没写 = 不限）。 */
+export function ruleOnDate(
+  r: Pick<Rule, "from" | "to">,
+  date: string,
+): boolean {
+  if (r.from && date < r.from) return false;
+  if (r.to && date > r.to) return false;
+  return true;
+}
+
+/** G433：数天数 / 时数的规则（按整周算；带日期的只查完全在日期里的周）。 */
+const COUNT_TYPES: ReadonlySet<RuleType> = new Set<RuleType>([
+  "days_per_week",
+  "min_days_on_shift",
+  "max_days_on_shift",
+  "weekly_hours_alert",
+]);
+
+/** 这一天是周几那一周的周日。 */
+export function weekStartOf(date: string): string {
+  return addDays(date, -dayOfDate(date));
+}
+
+/**
+ * G433：这一周（weekStart = 周日）照日期还生效的规则。数天数 / 时数的规则：整周（每 4 周的：这一周往前共 4 周）都在日期里才留；
+ * 单日规则：这一周有任何一天在日期里就留（哪几天由 compile 按天处理）。没给 weekStart = 不看日期（跟以前一样）。
+ */
+export function rulesForWeek(rules: Rule[], weekStart?: string): Rule[] {
+  if (!weekStart) return rules;
+  const last = addDays(weekStart, 6);
+  return rules.filter((r) => {
+    if (!r.from && !r.to) return true;
+    if (COUNT_TYPES.has(r.type)) {
+      const first =
+        r.type === "min_days_on_shift" &&
+        (r.params as { per?: string }).per === "4weeks"
+          ? addDays(weekStart, -21)
+          : weekStart;
+      return ruleOnDate(r, first) && ruleOnDate(r, last);
+    }
+    for (let d = 0; d < 7; d++)
+      if (ruleOnDate(r, addDays(weekStart, d))) return true;
+    return false;
+  });
+}
+
+/**
+ * G433 ⑧：周里的请假 → 每人「请了整天假」的星期几。按小时的请假（start_time / end_time 有值）不算请假天，那天照样能排班
+ * （同后端：只有整天的假挡排班，schedule.py G382）。
+ */
+export function fullDayLeave(
+  weekStart: string,
+  timeOff: readonly {
+    employee_id: number;
+    date: string;
+    start_time?: string | null;
+    end_time?: string | null;
+  }[],
+): Record<number, DayIndex[]> {
+  const out: Record<number, DayIndex[]> = {};
+  for (const t of timeOff) {
+    if (t.start_time || t.end_time) continue;
+    const d = Math.round(
+      (Date.parse(`${t.date}T00:00:00Z`) -
+        Date.parse(`${weekStart}T00:00:00Z`)) /
+        86_400_000,
+    );
+    if (d < 0 || d > 6) continue;
+    const list = (out[t.employee_id] ??= []);
+    if (!list.includes(d as DayIndex)) list.push(d as DayIndex);
+  }
+  return out;
+}
+
+/** G433 ⑧：一周的「算一天」的日子 = 整天请假 ∪ 没上班的公司假日（给 WeekPlan.credit）。 */
+export function creditDays(
+  plan: WeekPlan,
+  leave: Record<number, DayIndex[]>,
+  holidays: readonly DayIndex[],
+): Record<number, DayIndex[]> {
+  const out: Record<number, DayIndex[]> = {};
+  const ids = new Set([
+    ...Object.keys(plan.byEmployee).map(Number),
+    ...Object.keys(leave).map(Number),
+  ]);
+  for (const id of ids) {
+    const set = new Set<DayIndex>(leave[id] ?? []);
+    for (const d of holidays) if (!plan.byEmployee[id]?.[d]) set.add(d);
+    if (set.size) out[id] = [...set].sort();
+  }
+  return out;
+}
+
 // ───────────────────────── 规则解释 ─────────────────────────
 
+/** G433：Max per shift per day 带上规则自己的日期（例外照旧按例外的日期）。 */
+type MaxPerC = MaxPerShiftDayParams & { win?: Pick<Rule, "from" | "to"> };
+
 interface Compiled {
+  /** 这一周用得到的班次时间（哪一天都算；collectTypes 用）。 */
   times: Map<string, TimeRange>;
+  /** G433：每一天（0..6）每种班的时间：带日期的 Shift times 只在自己的日子里盖过没日期的。 */
+  timesByDay: Map<string, TimeRange>[];
   fixed: FixedShiftParams[];
   rotation: WeekendRotationParams[];
   cannot: CannotWorkParams[];
@@ -263,12 +369,20 @@ interface Compiled {
   minDays: MinDaysOnShiftParams[];
   maxDays: MaxDaysOnShiftParams[];
   minRest: number | null;
-  after: AfterShiftParams[];
+  /** G433：每一天（后一班的日子）的最少休息小时；没有 = null。 */
+  restByDay: (number | null)[];
+  /** G433：after_shift 照后一班的日子生效（on = 生效的星期几）。 */
+  after: (AfterShiftParams & { on: ReadonlySet<number> })[];
   coverage: CoverageParams[];
+  /** 整周都不参加轮换的人（以前的 excluded）。 */
   excluded: Set<number>;
-  maxPer: MaxPerShiftDayParams[];
+  /** G433：每人哪几天不参加轮换（带日期的 Exclude from rotation 只在那几天）。 */
+  excludedOn: Map<number, Set<number>>;
+  maxPer: MaxPerC[];
   /** 置顶 117：每人这一周 Leave 几天（generateWeek 填）。 */
   leaveDays: Map<number, number>;
+  /** G433 ⑧：每人这一周请了整天假的星期几（下限跟上班的天取并集）。 */
+  leaveOn: Map<number, Set<number>>;
   leaveCountsAsOff: boolean;
   /** 12-10：这一周的公司假日（星期几）。 */
   holidays: Set<number>;
@@ -276,34 +390,111 @@ interface Compiled {
   holidayOff: Map<number, number>;
 }
 
-function compile(rules: Rule[]): Compiled {
+/**
+ * 把规则清单整理成这一周用的样子。G433：给了 weekStart 就按日期——数天数 / 时数的规则只留整周在日期里的（rulesForWeek），
+ * 单日规则只在日期里的那几天生效（固定班 / 不能上 / Coverage 的天数取交集，轮值位置按那一天，Shift times / Min rest /
+ * After a shift / Exclude from rotation 按天）。没给 weekStart = 不看日期（跟以前一样）。
+ */
+function compile(all: Rule[], weekStart?: string): Compiled {
+  const rules = rulesForWeek(all, weekStart);
+  const act = (r: Rule): DayIndex[] =>
+    weekStart && (r.from || r.to)
+      ? WEEKDAYS.filter((d) => ruleOnDate(r, addDays(weekStart, d)))
+      : WEEKDAYS;
+  const on = (type: RuleType) =>
+    rules.filter((r) => r.enabled && r.type === type);
+  /** 规则的 days（不写 = 每天）跟生效的天取交集；整周都生效 = 原样。 */
+  const clip = <T extends { days?: DayIndex[] }>(r: Rule): T | null => {
+    const p = r.params as unknown as T;
+    const a = act(r);
+    if (a.length === 7) return p;
+    const days = (p.days?.length ? p.days : WEEKDAYS).filter((d) =>
+      a.includes(d),
+    );
+    return days.length ? { ...p, days } : null;
+  };
+  const timesByDay = WEEKDAYS.map(() => new Map<string, TimeRange>());
   const times = new Map<string, TimeRange>();
-  for (const t of enabled<ShiftTimesParams>(rules, "shift_times")) {
-    times.set(t.shift_type, { start: t.start, end: t.end });
+  // 没日期的先放、带日期的后放：特别时期的时间在自己的日子里盖过平常的（同一类里照旧后一条为准）。
+  const timeRules = on("shift_times");
+  for (const r of [
+    ...timeRules.filter((x) => !x.from && !x.to),
+    ...timeRules.filter((x) => x.from || x.to),
+  ]) {
+    const t = r.params as unknown as ShiftTimesParams;
+    const range = { start: t.start, end: t.end };
+    for (const d of act(r)) timesByDay[d].set(t.shift_type, range);
+    times.set(t.shift_type, range);
   }
-  const rests = enabled<MinRestParams>(rules, "min_rest").map((r) => r.hours);
+  const restByDay: (number | null)[] = WEEKDAYS.map(() => null);
+  for (const r of on("min_rest")) {
+    const h = (r.params as unknown as MinRestParams).hours;
+    for (const d of act(r)) restByDay[d] = Math.max(restByDay[d] ?? 0, h);
+  }
+  const rests = on("min_rest").map(
+    (r) => (r.params as unknown as MinRestParams).hours,
+  );
+  const excludedOn = new Map<number, Set<number>>();
+  for (const r of on("exclude_from_rotation")) {
+    const id = (r.params as unknown as ExcludeFromRotationParams).employee_id;
+    const set = excludedOn.get(id) ?? new Set<number>();
+    for (const d of act(r)) set.add(d);
+    excludedOn.set(id, set);
+  }
+  const fixed: FixedShiftParams[] = [];
+  for (const r of on("fixed_shift")) {
+    const p = r.params as unknown as FixedShiftParams;
+    const a = act(r);
+    const days = a.length === 7 ? p.days : p.days.filter((d) => a.includes(d));
+    if (days.length) fixed.push(days === p.days ? p : { ...p, days });
+  }
+  const rotation: WeekendRotationParams[] = [];
+  for (const r of on("weekend_rotation")) {
+    const p = r.params as unknown as WeekendRotationParams;
+    const a = act(r);
+    const slots =
+      a.length === 7 ? p.slots : p.slots.filter((s) => a.includes(s.day));
+    if (slots.length) rotation.push(slots === p.slots ? p : { ...p, slots });
+  }
   return {
     times,
-    fixed: enabled<FixedShiftParams>(rules, "fixed_shift"),
-    rotation: enabled<WeekendRotationParams>(rules, "weekend_rotation"),
-    cannot: enabled<CannotWorkParams>(rules, "cannot_work"),
+    timesByDay,
+    fixed,
+    rotation,
+    cannot: on("cannot_work")
+      .map((r) => clip<CannotWorkParams>(r))
+      .filter((x): x is CannotWorkParams => !!x),
     perWeek: enabled<DaysPerWeekParams>(rules, "days_per_week"),
     minDays: enabled<MinDaysOnShiftParams>(rules, "min_days_on_shift"),
     maxDays: enabled<MaxDaysOnShiftParams>(rules, "max_days_on_shift"),
     minRest: rests.length ? Math.max(...rests) : null,
-    after: enabled<AfterShiftParams>(rules, "after_shift"),
-    coverage: enabled<CoverageParams>(rules, "coverage"),
+    restByDay,
+    after: on("after_shift").map((r) => ({
+      ...(r.params as unknown as AfterShiftParams),
+      on: new Set<number>(act(r)),
+    })),
+    coverage: on("coverage")
+      .map((r) => clip<CoverageParams>(r))
+      .filter((x): x is CoverageParams => !!x),
     excluded: new Set(
-      enabled<ExcludeFromRotationParams>(rules, "exclude_from_rotation").map(
-        (r) => r.employee_id,
-      ),
+      [...excludedOn].filter(([, s]) => s.size === 7).map(([id]) => id),
     ),
-    maxPer: enabled<MaxPerShiftDayParams>(rules, "max_per_shift_day"),
+    excludedOn,
+    maxPer: on("max_per_shift_day").map((r) => ({
+      ...(r.params as unknown as MaxPerShiftDayParams),
+      win: r.from || r.to ? { from: r.from, to: r.to } : undefined,
+    })),
     leaveDays: new Map(),
+    leaveOn: new Map(),
     leaveCountsAsOff: false,
     holidays: new Set(),
     holidayOff: new Map(),
   };
+}
+
+/** G433：这个人这一天不参加轮换。 */
+function excludedOnDay(c: Compiled, id: number, day: number): boolean {
+  return !!c.excludedOn.get(id)?.has(day);
 }
 
 /** 这条规则的例外里，这一天这种班匹配到的（几条都匹配取小的）；没有 = null。 */
@@ -334,6 +525,8 @@ function capFor(
 ): number | null {
   let cap: number | null = null;
   for (const r of c.maxPer) {
+    // G433：规则自己的日期外，整条（连例外）都不管。
+    if (r.win && !ruleOnDate(r.win, date)) continue;
     const ex = exceptionMax(r, date, type);
     let v: number | null = ex;
     if (v == null) {
@@ -369,7 +562,11 @@ export function exceptionsOn(
   date: string,
 ): { shift_type: string | null; max: number }[] {
   const out = new Map<string, number>();
-  for (const r of enabled<MaxPerShiftDayParams>(rules, "max_per_shift_day")) {
+  for (const rule of rules) {
+    if (!rule.enabled || rule.type !== "max_per_shift_day") continue;
+    // G433：规则自己的日期外不算。
+    if (!ruleOnDate(rule, date)) continue;
+    const r = rule.params as unknown as MaxPerShiftDayParams;
     for (const x of r.exceptions ?? []) {
       if (date < x.from || date > (x.to || x.from)) continue;
       const k = x.shift_type ?? r.shift_type ?? "";
@@ -415,7 +612,7 @@ export function overCapacity(
   plan: WeekPlan,
   employees: EngineEmployee[],
 ): { day: DayIndex; type: string; count: number; max: number }[] {
-  const c = compile(rules);
+  const c = compile(rules, plan.weekStart);
   if (!c.maxPer.length) return [];
   const out: { day: DayIndex; type: string; count: number; max: number }[] = [];
   for (let d = 0; d < 7; d++) {
@@ -441,8 +638,15 @@ export function shiftHours(start: string, end: string): number {
 }
 
 /** 开着的「每周超几小时提醒」取最小的那条；没有 = null。 */
-export function weeklyHoursLimit(rules: Rule[]): number | null {
-  const list = enabled<WeeklyHoursAlertParams>(rules, "weekly_hours_alert");
+export function weeklyHoursLimit(
+  rules: Rule[],
+  /** G433：这一周（周日）；给了就只算整周在日期里的提醒规则。 */
+  weekStart?: string,
+): number | null {
+  const list = enabled<WeeklyHoursAlertParams>(
+    rulesForWeek(rules, weekStart),
+    "weekly_hours_alert",
+  );
   return list.length ? Math.min(...list.map((r) => r.hours)) : null;
 }
 
@@ -452,7 +656,7 @@ export function overHours(
   plan: WeekPlan,
   employees: EngineEmployee[],
 ): { employeeId: number; name: string; hours: number }[] {
-  const limit = weeklyHoursLimit(rules);
+  const limit = weeklyHoursLimit(rules, plan.weekStart);
   if (limit == null) return [];
   const out: { employeeId: number; name: string; hours: number }[] = [];
   for (const e of employees) {
@@ -472,11 +676,22 @@ export function weeklyTargetDays(
   leaveDays = 0,
   /** 12-10：这周假日里这个人没班的天数（算这周的一天）。 */
   holidayOffDays = 0,
+  /** G433：这一周（周日）；给了就只算整周在日期里的 Days per week。 */
+  weekStart?: string,
 ): number | null {
-  const c = compile(rules);
+  const c = compile(rules, weekStart);
   if (leaveDays > 0) c.leaveDays.set(employeeId, leaveDays);
   if (holidayOffDays > 0) c.holidayOff.set(employeeId, holidayOffDays);
   return targetDays(c, employeeId);
+}
+
+/** G433 ⑧：这个人这周 Days per week 的上限（只数上的班，请假 / 假日不扣）；没有规则 = null。 */
+export function weeklyMaxDays(
+  rules: Rule[],
+  employeeId: number,
+  weekStart?: string,
+): number | null {
+  return maxDaysPerWeek(compile(rules, weekStart), employeeId);
 }
 
 /** 置顶 119：这一天这种班 Coverage 要至少几个人（几条取大的）；没有 = 0。 */
@@ -484,9 +699,11 @@ export function coverageMinOn(
   rules: Rule[],
   day: DayIndex,
   type: string,
+  /** G433：这一周（周日）；给了就只算这一天在日期里的 Coverage。 */
+  weekStart?: string,
 ): number {
   let min = 0;
-  for (const r of compile(rules).coverage) {
+  for (const r of compile(rules, weekStart).coverage) {
     if (r.shift_type !== type) continue;
     if (r.days && r.days.length && !r.days.includes(day)) continue;
     min = Math.max(min, r.min);
@@ -499,8 +716,14 @@ export function roundHours(h: number): number {
   return Math.round(h * 100) / 100;
 }
 
-function timesFor(c: Compiled, type: string, fallback: TimeRange): TimeRange {
-  return c.times.get(type) ?? fallback;
+function timesFor(
+  c: Compiled,
+  type: string,
+  fallback: TimeRange,
+  /** G433：哪一天的班（带日期的 Shift times 只管自己的日子）。 */
+  day: number,
+): TimeRange {
+  return c.timesByDay[day]?.get(type) ?? fallback;
 }
 
 function canWork(
@@ -535,6 +758,52 @@ function targetDays(c: Compiled, employeeId: number): number | null {
   const hol = c.holidayOff.get(employeeId) ?? 0;
   if (target != null && hol > 0) target = Math.max(0, target - hol);
   return target;
+}
+
+/** G433 ⑧：Days per week 的上限（at most / exactly 的「不能多」）：只数上的班，请假、假日都不扣（几条取小的）；没有规则 = null。 */
+function maxDaysPerWeek(c: Compiled, employeeId: number): number | null {
+  let max: number | null = null;
+  for (const r of c.perWeek) {
+    if (r.employee_ids && !r.employee_ids.includes(employeeId)) continue;
+    max = max == null ? r.n : Math.min(max, r.n);
+  }
+  return max;
+}
+
+/** G433 ⑧：这个人这一周「算一天」的日子：整天请假 ∪ 没上班的公司假日。 */
+function creditOn(c: Compiled, employeeId: number, week: DayShift[]): Set<number> {
+  const out = new Set<number>(c.leaveOn.get(employeeId) ?? []);
+  for (const d of c.holidays) if (!week[d]) out.add(d);
+  return out;
+}
+
+/** G433 ⑧：「至少 n 天」这边数的天 = 上班（match 的班）的天 ∪ 算一天的日子。 */
+function daysWithCredit(
+  week: DayShift[],
+  credit: ReadonlySet<number> | readonly number[] | undefined,
+  match: (s: NonNullable<DayShift>) => boolean = () => true,
+): number {
+  const set = new Set<number>(credit ?? []);
+  week.forEach((s, d) => {
+    if (s && match(s)) set.add(d);
+  });
+  return set.size;
+}
+
+/** 「每 4 周」的历史那几周：每周这种班的天 ∪ 那周算一天的日子。 */
+function historyMinDays(
+  plans: WeekPlan[],
+  employeeId: number,
+  type: string,
+): number {
+  let n = 0;
+  for (const p of plans)
+    n += daysWithCredit(
+      p.byEmployee[employeeId] ?? [],
+      p.credit?.[employeeId],
+      (s) => s.type === type,
+    );
+  return n;
 }
 
 /** 12-10：这一周哪几天是公司假日（holidays[] 的日期 → 星期几；不在这一周的不算）。 */
@@ -611,12 +880,16 @@ function followOk(
   c: Compiled,
   prev: DayShift,
   next: { type: string; start: string },
+  /** G433：后一班是星期几（Min rest / After a shift 按后一班的日子）。 */
+  day: number,
 ): boolean {
   if (!prev) return true;
-  if (c.minRest != null && restHours(prev.end, next.start) < c.minRest) {
+  const rest = c.restByDay[day] ?? null;
+  if (rest != null && restHours(prev.end, next.start) < rest) {
     return false;
   }
   for (const r of c.after) {
+    if (!r.on.has(day)) continue;
     if (prev.type === r.if_worked && next.type === r.then_cannot) return false;
   }
   return true;
@@ -635,10 +908,11 @@ export function findViolations(
   /** 12-10：这一周的公司假日（星期几）：没班的人算一天、固定班那天不算没排、那天不查 Coverage。 */
   holidays?: DayIndex[],
 ): string[] {
-  const c = compile(rules);
+  const c = compile(rules, plan.weekStart);
   for (const [id, ds] of Object.entries(leave ?? {})) {
     const n = leaveCount(ds, holidays);
     if (n) c.leaveDays.set(Number(id), n);
+    c.leaveOn.set(Number(id), new Set(ds));
   }
   setHolidayOff(
     c,
@@ -663,7 +937,7 @@ export function findViolations(
         );
       }
       const before: DayShift = d === 0 ? prevLast : days[d - 1];
-      if (!followOk(c, before, s)) {
+      if (!followOk(c, before, s, d)) {
         out.push(
           `${name(e.id)} day ${d}: not enough rest after the previous shift`,
         );
@@ -674,18 +948,22 @@ export function findViolations(
         `${name(e.id)} works a shift type more days than "at most" allows`,
       );
     }
-    const t = targetDays(c, e.id);
+    // G433 ⑧（Annie「请假一律不计入最多和最少的限制」）：不能多 = 只数上的班；不能少 = 上的班 ∪ 整天请假 ∪ 没上班的假日。
+    const n = maxDaysPerWeek(c, e.id);
     const worked = days.filter(Boolean).length;
+    const counted = daysWithCredit(days, creditOn(c, e.id, days));
     const rule = c.perWeek.find(
       (r) => !r.employee_ids || r.employee_ids.includes(e.id),
     );
-    if (rule && rule.mode === "exactly" && worked !== (t ?? rule.n)) {
+    if (rule && n != null && rule.mode === "exactly" && counted < n) {
       out.push(
-        `${name(e.id)} works ${worked} days, rule says exactly ${t ?? rule.n}`,
+        `${name(e.id)} works ${worked} days, rule says exactly ${n - (counted - worked)}`,
       );
     }
-    if (rule && rule.mode === "max" && t != null && worked > t) {
-      out.push(`${name(e.id)} works ${worked} days, rule says at most ${t}`);
+    if (rule && n != null && worked > n) {
+      out.push(
+        `${name(e.id)} works ${worked} days, rule says ${rule.mode === "exactly" ? "exactly" : "at most"} ${n}`,
+      );
     }
   }
   for (const f of c.fixed) {
@@ -756,7 +1034,7 @@ function countWeekendSlot(
 }
 
 export function generateWeek(input: GenerateInput): GenerateResult {
-  const c = compile(input.rules);
+  const c = compile(input.rules, input.weekStart);
   // 置顶 117：Leave 的天当作「这个人这天不能上任何班」，并记下天数给 Days per week 用。
   c.leaveCountsAsOff = input.leaveCountsAsOff ?? false;
   const onLeave = (id: number, d: number) =>
@@ -767,6 +1045,7 @@ export function generateWeek(input: GenerateInput): GenerateResult {
     c.cannot.push({ employee_id: Number(id), days: uniq });
     const n = leaveCount(uniq, input.holidays);
     if (n) c.leaveDays.set(Number(id), n);
+    c.leaveOn.set(Number(id), new Set(uniq));
   }
   // 12-10：公司假日那天整组谁都不能排新班（保留的班照留，见 0）。
   if (input.holidays?.length)
@@ -786,8 +1065,12 @@ export function generateWeek(input: GenerateInput): GenerateResult {
   const prevLast = (id: number): DayShift =>
     input.previous?.byEmployee[id]?.[6] ?? null;
   const dateOf = (d: number) => addDays(input.weekStart, d);
-  const mk = (type: string, override?: Partial<TimeRange>): DayShift => {
-    const t = timesFor(c, type, input.fallbackTimes);
+  const mk = (
+    type: string,
+    day: number,
+    override?: Partial<TimeRange>,
+  ): DayShift => {
+    const t = timesFor(c, type, input.fallbackTimes, day);
     return {
       type,
       start: override?.start ?? t.start,
@@ -823,7 +1106,10 @@ export function generateWeek(input: GenerateInput): GenerateResult {
       if (onLeave(f.employee_id, d)) continue;
       // 12-10：固定班碰到公司假日也让路（那格写假日名）。
       if (c.holidays.has(d)) continue;
-      days[f.employee_id][d] = mk(f.shift_type, { start: f.start, end: f.end });
+      days[f.employee_id][d] = mk(f.shift_type, d, {
+        start: f.start,
+        end: f.end,
+      });
     }
   }
 
@@ -841,7 +1127,8 @@ export function generateWeek(input: GenerateInput): GenerateResult {
   }
   // 1c) 固定班 / 保留的班本身就超过每周天数（置顶 110 题 1）：固定班不动，写进预览。
   for (const e of emps) {
-    const t = targetDays(c, e.id);
+    // G433 ⑧：上限只数上的班（请假、假日都不扣）。
+    const t = maxDaysPerWeek(c, e.id);
     const n = days[e.id].filter(Boolean).length;
     if (t != null && n > t) {
       problems.push({
@@ -888,6 +1175,8 @@ export function generateWeek(input: GenerateInput): GenerateResult {
       slot: { day: DayIndex; shift_type: string },
     ) => {
       if (days[e.id][slot.day]) return false;
+      // G433：这一天不参加轮换（带日期的 Exclude from rotation）。
+      if (excludedOnDay(c, e.id, slot.day)) return false;
       if (!canWork(c, e.id, slot.day, slot.shift_type)) return false;
       // 置顶 118：这种班这周已经到「每周最多几天」。
       {
@@ -903,12 +1192,18 @@ export function generateWeek(input: GenerateInput): GenerateResult {
       // 置顶 110 题 1 A：固定班 + 轮值超过每周天数 ⇒ 这周轮值跳过这个人，换下一位。
       const cap = targetDays(c, e.id);
       if (cap != null && days[e.id].filter(Boolean).length >= cap) return false;
-      const t = timesFor(c, slot.shift_type, input.fallbackTimes);
+      const t = timesFor(c, slot.shift_type, input.fallbackTimes, slot.day);
       const before = slot.day === 0 ? prevLast(e.id) : days[e.id][slot.day - 1];
-      if (!followOk(c, before, { type: slot.shift_type, start: t.start }))
+      if (
+        !followOk(c, before, { type: slot.shift_type, start: t.start }, slot.day)
+      )
         return false;
       const after = slot.day === 6 ? null : days[e.id][slot.day + 1];
-      if (after && !followOk(c, mk(slot.shift_type), after)) return false;
+      if (
+        after &&
+        !followOk(c, mk(slot.shift_type, slot.day), after, slot.day + 1)
+      )
+        return false;
       return true;
     };
     const weekendTotal = (e: EngineEmployee) =>
@@ -950,7 +1245,7 @@ export function generateWeek(input: GenerateInput): GenerateResult {
         cur[i] = e;
         used.add(e.id);
         // 同一个人在同一个周末被两个位置占了：先写进去让后面的 okFor 看得见
-        days[e.id][slot.day] = mk(slot.shift_type);
+        days[e.id][slot.day] = mk(slot.shift_type, slot.day);
         dfs(i + 1, total + oc);
         days[e.id][slot.day] = null;
         used.delete(e.id);
@@ -972,7 +1267,7 @@ export function generateWeek(input: GenerateInput): GenerateResult {
         });
         return;
       }
-      days[e.id][slot.day] = mk(slot.shift_type);
+      days[e.id][slot.day] = mk(slot.shift_type, slot.day);
     });
   }
 
@@ -1000,7 +1295,10 @@ export function generateWeek(input: GenerateInput): GenerateResult {
     const n = need.get(e.id) ?? 0;
     const base = days[e.id];
     if (n === 0) return [base.slice()];
-    const free = WEEKDAYS.filter((d) => !base[d] && !rotationDays.has(d));
+    // G433：带日期的 Exclude from rotation：那几天只排固定班，不补排。
+    const free = WEEKDAYS.filter(
+      (d) => !base[d] && !rotationDays.has(d) && !excludedOnDay(c, e.id, d),
+    );
     const out: Pattern[] = [];
     const choose = (start: number, picked: DayIndex[]) => {
       if (picked.length === n) {
@@ -1018,7 +1316,7 @@ export function generateWeek(input: GenerateInput): GenerateResult {
       const d = picked[i];
       for (const type of types) {
         if (!canWork(c, e.id, d, type)) continue;
-        cur[d] = mk(type);
+        cur[d] = mk(type, d);
         assign(i + 1, picked, cur);
         cur[d] = null;
       }
@@ -1033,7 +1331,7 @@ export function generateWeek(input: GenerateInput): GenerateResult {
       const s = p[d];
       if (!s) continue;
       const before: DayShift = d === 0 ? prevLast(id) : p[d - 1];
-      if (!followOk(c, before, s)) return false;
+      if (!followOk(c, before, s, d)) return false;
     }
     return true;
   };
@@ -1089,11 +1387,17 @@ export function generateWeek(input: GenerateInput): GenerateResult {
       const targets = minDaysTargets(c, r, emps);
       for (const e of targets) {
         const pat = choice.get(e.id)!;
-        const thisWeek = pat.filter((x) => x && x.type === r.shift_type).length;
+        // G433 ⑧：这种班的天 ∪ 整天请假 ∪ 没上班的假日（每 4 周的再加前 3 周，同样取并集）。
+        const thisWeek = daysWithCredit(
+          pat,
+          creditOn(c, e.id, pat),
+          (x) => x.type === r.shift_type,
+        );
         const have =
           r.per === "week"
             ? thisWeek
-            : thisWeek + countType(histWithPrev.slice(-3), e.id, r.shift_type);
+            : thisWeek +
+              historyMinDays(histWithPrev.slice(-3), e.id, r.shift_type);
         if (have < r.n) s += 200 * (r.n - have);
       }
     }
@@ -1204,13 +1508,16 @@ export function generateWeek(input: GenerateInput): GenerateResult {
     if (r.per !== "week" && input.reportFourWeekMinDays === false) continue;
     const targets = minDaysTargets(c, r, emps);
     for (const e of targets) {
-      const thisWeek = days[e.id].filter(
-        (x) => x && x.type === r.shift_type,
-      ).length;
+      const thisWeek = daysWithCredit(
+        days[e.id],
+        creditOn(c, e.id, days[e.id]),
+        (x) => x.type === r.shift_type,
+      );
       const have =
         r.per === "week"
           ? thisWeek
-          : thisWeek + countType(histWithPrev.slice(-3), e.id, r.shift_type);
+          : thisWeek +
+            historyMinDays(histWithPrev.slice(-3), e.id, r.shift_type);
       if (have < r.n) {
         problems.push({
           message: `${e.name}: only ${have} ${r.shift_type} day(s), the rule wants at least ${r.n} per ${r.per === "week" ? "week" : "4 weeks"}.`,
@@ -1319,11 +1626,12 @@ export function seedFromBase(input: {
   /** 12-10：公司假日（同 GenerateInput.holidays）：不照抄、也不算「因为规则改了」（不进 dropped）。 */
   holidays?: DayIndex[];
 }): { seed: WeekPlan; dropped: BaseDrop[] } {
-  const c = compile(input.rules);
+  const c = compile(input.rules, input.weekStart);
   c.leaveCountsAsOff = input.leaveCountsAsOff ?? false;
   for (const [id, ds] of Object.entries(input.leave ?? {})) {
     const n = leaveCount(ds, input.holidays);
     if (n) c.leaveDays.set(Number(id), n);
+    c.leaveOn.set(Number(id), new Set(ds));
   }
   setHolidayOff(
     c,
@@ -1363,7 +1671,7 @@ export function seedFromBase(input: {
       else if (rotating(d, b.type)) reason = "Weekend rotation";
       else if (!canWork(c, e.id, day, b.type)) reason = "Cannot work";
       else if (fixed && fixed.shift_type !== b.type) reason = "Fixed shift";
-      else if (!followOk(c, before, b)) reason = "Rest between shifts";
+      else if (!followOk(c, before, b, d)) reason = "Rest between shifts";
       if (reason) {
         dropped.push({ employeeId: e.id, day, reason });
         continue;
