@@ -198,6 +198,7 @@ export function SpecialDaysPanel({
       <div hidden={tab !== "Days"}>
         <DaysTab
           cats={cats}
+          catsVersion={catsKey}
           onDirtyChange={setDaysDirty}
           onPreview={onPreview}
           onUnauthorized={onUnauthorized}
@@ -223,12 +224,15 @@ export function SpecialDaysPanel({
 
 function DaysTab({
   cats,
+  catsVersion,
   onDirtyChange,
   onPreview,
   onUnauthorized,
   visible,
 }: {
   cats: SpecialDayCategory[] | null;
+  /** 类别每存一次加 1：后端当场重算冲突（契约 4 条之 4），这边重读列表、收起旧冲突清单。 */
+  catsVersion: number;
   onDirtyChange: (dirty: boolean) => void;
   onPreview: (data: SpecialDaysPreviewData | null) => void;
   onUnauthorized: () => void;
@@ -248,7 +252,15 @@ function DaysTab({
   >({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
-  const [conflicts, setConflicts] = useState<SpecialDayConflict[]>([]);
+  // 冲突清单只来自保存回包；类别存过以后后端已重算，旧清单不再显示（at ≠ catsVersion）。
+  const [conflictState, setConflictState] = useState<{
+    at: number;
+    items: SpecialDayConflict[];
+  }>({ at: catsVersion, items: [] });
+  const conflicts =
+    conflictState.at === catsVersion ? conflictState.items : [];
+  const setConflicts = (items: SpecialDayConflict[]) =>
+    setConflictState({ at: catsVersion, items });
   const info = usePhoneInfo("About Special days");
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -270,7 +282,7 @@ function DaysTab({
         else setList({ kind: "error", message: describeError(e) });
       });
     return () => controller.abort();
-  }, [showPast, listKey, onUnauthorized]);
+  }, [showPast, listKey, catsVersion, onUnauthorized]);
 
   const kinds = useMemo(
     () => (list.kind === "ready" ? list.kinds : []),

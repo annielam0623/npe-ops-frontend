@@ -169,6 +169,19 @@ async function run() {
     await evaluate(`const b = $('[data-sd-conflicts]'); const a = b?.querySelector('a'); return !!b && b.textContent.includes('2 orders on these days already chose a lunch that is no longer offered.') && b.textContent.includes('not changed') && b.textContent.includes('Notice') && b.textContent.includes('2 Beef') && a.getAttribute('href') === '/manifests?date=${d1}&tab=bus&order=R-9001';`),
   );
 
+  // 契约 4.1 之 4：类别存过（后端当场重算冲突）⇒ Days 重读列表、旧冲突黄框收起
+  await evaluate("[...document.querySelectorAll('[role=tab]')].find(b => b.textContent.trim() === 'Categories').click();");
+  await waitFor("document.querySelector('[data-sd-cat=road_closure] [data-sd-cat-label]')");
+  await evaluate("$set($('[data-sd-cat=road_closure] [data-sd-cat-label]'), 'ZZ Test closure');");
+  await evaluate("$('[data-sd-cat-save]').click();");
+  await waitFor("$('[data-sd-cat-note]')?.dataset.sdCatNote === 'ok'");
+  await evaluate("[...document.querySelectorAll('[role=tab]')].find(b => b.textContent.trim() === 'Days').click();");
+  check(
+    "类别存过：Days 列表重读（行上是新类别名），上次保存的冲突黄框收起（后端已重算，不显示旧冲突）",
+    (await waitFor("$('[data-sd-row=\"2\"]')?.textContent.includes('ZZ Test closure')")) && !(await evaluate("return !!$('[data-sd-conflicts]');")),
+    await evaluate("return $('[data-sd-row=\"2\"]')?.textContent;"),
+  );
+
   // 范围存（date_from / date_to）+ 非午餐类别 + Ticket
   await evaluate("$('[data-sd-open-add]').click();");
   await waitFor("document.querySelector('[data-sd-form=add]')");
