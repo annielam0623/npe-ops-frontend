@@ -95,6 +95,10 @@ let lists = {
   exceptions: [],
 };
 
+// Ignored senders（12-11）：ctl.ignored 打开才有这个接口（默认 404 = 后端没上线，页面不出这块）；
+// ctl.ignored400 ⇒ PUT 回 400（detail 原样显示）。
+let ignored = ["noreply@rezdy.com", "no-reply@reply.getyourguide.com", "no-reply@ticketure.com"];
+
 /** 处理了返回 true。entry = 这次请求的日志条目（带上 body）。 */
 async function handle({ p, req, res, url, ctl, entry, send, readBody }) {
   if (p === "/booking-notes/multi/search-orders") {
@@ -121,6 +125,19 @@ async function handle({ p, req, res, url, ctl, entry, send, readBody }) {
     if (pub && entry.body.order_number === "ZZG4204")
       return send(res, 409, { detail: "This order cannot take this email." }), true;
     return send(res, 200, { ok: true, order_number: entry.body.order_number, module: null, moved: 1, lane: "tour", note_id: entry.body.note_id ?? null }), true;
+  }
+  if (p === "/booking-notes/multi/ignored-senders") {
+    if (!ctl.ignored) return send(res, 404, { detail: "Not Found" }), true;
+    if (ctl.role === "staff" || ctl.role === "supervisor") return send(res, 403, { detail: "Admin access required" }), true;
+    if (req.method === "PUT") {
+      entry.body = await readBody(req);
+      if (ctl.ignored400) return send(res, 400, { detail: "This address cannot be ignored." }), true;
+      const emails = (entry.body && entry.body.emails) || [];
+      const changed = JSON.stringify(emails) !== JSON.stringify(ignored);
+      ignored = emails;
+      return send(res, 200, { ok: true, changed, emails: ignored }), true;
+    }
+    return send(res, 200, { emails: ignored }), true;
   }
   if (p === "/booking-notes/multi/public-mailboxes") {
     if (ctl.role === "staff" || ctl.role === "supervisor") return send(res, 403, { detail: "Admin access required" }), true;

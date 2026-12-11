@@ -1,6 +1,6 @@
 // 用 Chrome DevTools 协议驱动 headless Chrome，检查 G422 公共邮箱 + G425 电话 AI 留言：
 // Dashboard › Messages › Multi Orders 的新卡（公共邮箱对上 / 对不上、搜索挑单、Phone AI message + Morning、Not a guest — dismiss、
-// ?multi_orders= 高亮、How to use 两句、手机版），普通卡不变，以及 Settings › Public Mailboxes（三块一个 Save）。
+// ?multi_orders= 高亮、How to use 两句、手机版），普通卡不变，以及 Settings › Public Mailboxes（三块一个 Save；第四块 Ignored senders 另一个接口、404 不出）。
 // preview https://claude.ai/artifact/Dfi5xZLZnpcRmM7QrNaVrj v3（Annie 2026-12-09「两个都动手」）。
 // 前提：g422-mock（= mt-mock + g422-data）在 8799，next dev 在 3198。
 const { spawn } = require("child_process");
@@ -81,7 +81,7 @@ async function openDashboard(query = "") {
 }
 
 async function run() {
-  await ctl({ multi: true, g422: true, dismiss409: false, role: "admin", multi404: false });
+  await ctl({ multi: true, g422: true, dismiss409: false, role: "admin", multi404: false, ignored: false, ignored400: false });
   await openDashboard();
   await waitFor(`${card(PUB_MATCHED, 9001)}`);
 
@@ -264,6 +264,40 @@ async function run() {
   await evaluate(`$setValue(${blk("exceptions")}.querySelector('input'), 'yoko@zztest-qsm.example'); ${blk("exceptions")}.querySelector('[data-pm-add]').click();`);
   await evaluate(`document.querySelector('[data-pm-save]').click();`);
   check("后端 400：红字 Not saved. + 后端那句英文，改动留着", await waitFor(`$txt(document.querySelector('[data-pm-result]')) === 'Not saved. “yoko@zztest-qsm.example” is in both Public addresses and Not public.' && getComputedStyle(document.querySelector('[data-pm-result] [role=alert]')).color === 'rgb(248, 113, 113)'`) && (await evaluate(`return !!document.querySelector('[data-pm-chip="yoko@zztest-qsm.example"][data-added]');`)));
+  // Ignored senders（12-11）：第四块，另一个接口；默认 404 ⇒ 不出。
+  check("Ignored senders：后端 404 ⇒ 不出这块、说明里不出那一句", await evaluate(`return !document.querySelector('[data-pm-block=ignored]') && !document.querySelector('[data-pm-ignored-intro]');`));
+  await ctl({ ignored: true, ignored400: false });
+  await goto(`${APP}/settings/public-mailboxes`);
+  await waitFor(`document.querySelector('[data-pm-block=ignored]')`, 60000);
+  await evaluate(HELPERS);
+  check("Ignored senders：第四块，排在 Not public 下面", (await evaluate(`return [...document.querySelectorAll('[data-pm-block] h2')].map(h => h.textContent).join('|');`)) === "Start of address|Public addresses|Not public|Ignored senders");
+  check("Ignored senders：读出 3 个种子地址 + 说明原文", (await evaluate(`return $txt(${blk("ignored")}.querySelector('[data-pm-count]'));`)) === "3 addresses" && (await evaluate(`return [...${blk("ignored")}.querySelectorAll('[data-pm-chip]')].map(c => c.dataset.pmChip).join('|');`)) === "noreply@rezdy.com|no-reply@reply.getyourguide.com|no-reply@ticketure.com" && (await evaluate(`return ${blk("ignored")}.textContent.includes('Email from these addresses is not taken in (no order thread, no card). Add the full address.');`)));
+  check("Ignored senders：页头说明多一句", (await evaluate(`return $txt(document.querySelector('[data-pm-ignored-intro]'));`)) === "Add an address under Ignored senders to stop its emails coming in (e.g. booking-platform notifications).");
+  await evaluate(`$setValue(${blk("ignored")}.querySelector('input'), 'rezdy.com'); ${blk("ignored")}.querySelector('[data-pm-add]').click();`);
+  check("Ignored senders：不是完整地址 ⇒ Enter a full email address.", await waitFor(`$txt(${blk("ignored")}.querySelector('[role=alert]')) === 'Enter a full email address.'`));
+  const xss = '<b>zz</b>"q@zztest.example';
+  await evaluate(`$setValue(${blk("ignored")}.querySelector('input'), ${JSON.stringify(xss)}); ${blk("ignored")}.querySelector('[data-pm-add]').click();`);
+  check("Ignored senders：带 < > \" 的地址只当文字显示（不出 <b>）", await waitFor(`[...${blk("ignored")}.querySelectorAll('[data-pm-chip][data-added]')].some(c => c.dataset.pmChip === ${JSON.stringify(xss)} && c.textContent.includes(${JSON.stringify(xss)}) && !c.querySelector('b'))`));
+  await evaluate(`${blk("ignored")}.querySelector('[data-pm-chip="noreply@rezdy.com"] button').click();`);
+  const putsBefore = (await mockLog()).filter((e) => e.method === "PUT").length;
+  await evaluate(`document.querySelector('[data-pm-save]').click();`);
+  check("Ignored senders Save：Saved 绿字", await waitFor(`$txt(document.querySelector('[data-pm-result]')) === 'Saved' && getComputedStyle(document.querySelector('[data-pm-result] span')).color === 'rgb(74, 222, 128)'`));
+  let puts = (await mockLog()).filter((e) => e.method === "PUT").slice(putsBefore);
+  check("Ignored senders Save：只 PUT ignored-senders 一次（三张名单没改不 PUT），emails = 去掉划掉的 + 新加的", puts.length === 1 && puts[0].path === "/booking-notes/multi/ignored-senders" && JSON.stringify(puts[0].body) === JSON.stringify({ emails: ["no-reply@reply.getyourguide.com", "no-reply@ticketure.com", xss] }), JSON.stringify(puts));
+  check("Ignored senders 存完：3 addresses、没有 New / 划线、Save 又灰", (await evaluate(`return $txt(${blk("ignored")}.querySelector('[data-pm-count]'));`)) === "3 addresses" && (await evaluate(`return !document.querySelector('[data-added],[data-removed]') && document.querySelector('[data-pm-save]').disabled;`)));
+  await ctl({ ignored400: true });
+  await evaluate(`$setValue(${blk("ignored")}.querySelector('input'), 'alerts@zztest.example'); ${blk("ignored")}.querySelector('[data-pm-add]').click();`);
+  await evaluate(`document.querySelector('[data-pm-save]').click();`);
+  check("Ignored senders 400：红字写明 Ignored senders not saved. + 后端原话，改动留着", await waitFor(`$txt(document.querySelector('[data-pm-result]')) === 'Ignored senders not saved. This address cannot be ignored.' && getComputedStyle(document.querySelector('[data-pm-result] [role=alert]')).color === 'rgb(248, 113, 113)'`) && (await evaluate(`return !!document.querySelector('[data-pm-chip="alerts@zztest.example"][data-added]');`)));
+  // 一好一坏：三张名单 400（同一地址在两块）、Ignored senders 存上。
+  await ctl({ ignored400: false });
+  await evaluate(`$setValue(${blk("exceptions")}.querySelector('input'), 'yoko@zztest-qsm.example'); ${blk("exceptions")}.querySelector('[data-pm-add]').click();`);
+  const putsBefore2 = (await mockLog()).filter((e) => e.method === "PUT").length;
+  await evaluate(`document.querySelector('[data-pm-save]').click();`);
+  check("两部分一起存、一好一坏：红字 Public mailbox lists not saved. + 原话，绿字 Ignored senders saved.", await waitFor(`$txt(document.querySelector('[data-pm-result]')) === 'Public mailbox lists not saved. “yoko@zztest-qsm.example” is in both Public addresses and Not public. Ignored senders saved.'`) && (await evaluate(`const r = document.querySelector('[data-pm-result]'); return getComputedStyle(r.querySelector('[data-pm-part=lists] [role=alert]')).color === 'rgb(248, 113, 113)' && getComputedStyle(r.querySelector('[data-pm-part=ignored] span')).color === 'rgb(74, 222, 128)';`)), await evaluate(`return $txt(document.querySelector('[data-pm-result]'));`));
+  puts = (await mockLog()).filter((e) => e.method === "PUT").slice(putsBefore2);
+  check("一好一坏：两个接口各 PUT 一次；存上的 New 清掉，没存上的（Not public 那条）留着、Save 还亮", puts.map((e) => e.path).sort().join() === "/booking-notes/multi/ignored-senders,/booking-notes/multi/public-mailboxes" && (await evaluate(`return !${blk("ignored")}.querySelector('[data-added]') && !!${blk("exceptions")}.querySelector('[data-pm-chip="yoko@zztest-qsm.example"][data-added]') && !document.querySelector('[data-pm-save]').disabled;`)), JSON.stringify(puts.map((e) => e.path)));
+  await ctl({ ignored: false });
 
   // 手机：说明收进 i、Add 默认收起。
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
