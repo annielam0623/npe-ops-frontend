@@ -1469,6 +1469,9 @@ export function ManifestView() {
                           layout={!!layout}
                           columns={!!data.tour.bus_column_options?.length}
                           autoFit={data.blocks.some((b) => b.auto_fit != null)}
+                          fitOnePage={data.blocks.some(
+                            (b) => b.auto_fit?.fit_pt !== undefined,
+                          )}
                         />
                       </div>
                     )}
@@ -1745,17 +1748,30 @@ function GoneCard({ gone }: { gone: ManifestGoneGuest[] }) {
 function AutoFitLine({ fit }: { fit: ManifestAutoFit }) {
   const over = fit.pages > 1 || !fit.one_page;
   return (
-    <span
-      data-auto-fit={over ? "over" : "ok"}
-      className={cn(
-        "self-center text-[12.5px] font-bold whitespace-nowrap print:hidden max-sm:whitespace-normal",
-        over ? "text-[#b91c1c]" : "text-[#1f2937]",
-      )}
-    >
-      Auto fit: guest text {ptText(fit.guest_pt)}pt · {fit.pages}{" "}
-      {fit.pages === 1 ? "page" : "pages"}
-      {over ? " (too many guests for one page)" : ""}
-    </span>
+    <>
+      <span
+        data-auto-fit={over ? "over" : "ok"}
+        className={cn(
+          "self-center text-[12.5px] font-bold whitespace-nowrap max-sm:whitespace-normal print:hidden",
+          over ? "text-[#b91c1c]" : "text-[#1f2937]",
+        )}
+      >
+        Auto fit: guest text {ptText(fit.guest_pt)}pt · {fit.pages}{" "}
+        {fit.pages === 1 ? "page" : "pages"}
+        {over ? " (too many guests for one page)" : ""}
+      </span>
+      {/* Fit on one page（preview D69baw9raVNRiVkGmQC9E4 v2 ②）：只给放不下的车，后端回了 fit_pt 才有这一句；勾在打印页上。 */}
+      {over && fit.fit_pt !== undefined ? (
+        <span
+          data-auto-fit-hint={fit.fit_pt == null ? "long" : "fit"}
+          className="self-center text-[12.5px] font-bold whitespace-nowrap text-[#92400e] max-sm:whitespace-normal print:hidden"
+        >
+          {fit.fit_pt == null
+            ? "· Too long for one page: download the Excel to adjust"
+            : `· Fits on one page at ${ptText(fit.fit_pt)}pt: tick it on the print page`}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -3444,6 +3460,9 @@ const LAYOUT_TAIL =
   "The text size card above each bus changes one day's sheet on top of the everyday size.";
 const LAYOUT_AUTO_FIT_TAIL =
   "Guest text on the printout and in Excel is sized for each bus automatically (see Auto fit).";
+/** Fit on one page（preview D69baw9raVNRiVkGmQC9E4 v2 ⑦ 原文）：后端回了 fit_pt 才加这一条。 */
+const FIT_ONE_PAGE_HOW_TO =
+  "Fit on one page: on the print page, a bus that runs a few rows onto a second page shows a tick box above it. Tick it to print that bus on one page with slightly smaller guest text (at most 2pt below Min). A bus that is too long for that says so: download the Excel and adjust it there. Nothing is saved; the box is unticked every time you open the print page.";
 const AUTO_FIT_HOW_TO =
   "Auto fit: when you print or download, each bus gets the biggest guest text that fits on one page, between Min and Max in ⚙ Colours, text & page › Text (only a Super Admin can change them). The line next to Print shows the size and the number of pages; red means the guests do not fit on one page even at Min, so it prints on more pages. In the text size card, Page only changes Regular / Bold; Column and Row still make text bigger or smaller on top of the automatic size, and the page is fitted again. The screen is not changed.";
 
@@ -3451,10 +3470,12 @@ function HowToUse({
   layout,
   columns,
   autoFit = false,
+  fitOnePage = false,
 }: {
   layout: boolean;
   columns: boolean;
   autoFit?: boolean;
+  fitOnePage?: boolean;
 }) {
   return (
     // .howto-d（旧页的蓝框，默认收起）
@@ -3492,6 +3513,9 @@ function HowToUse({
           </li>
         ) : null}
         {autoFit ? <li data-how-to-auto-fit>{AUTO_FIT_HOW_TO}</li> : null}
+        {fitOnePage ? (
+          <li data-how-to-fit-one-page>{FIT_ONE_PAGE_HOW_TO}</li>
+        ) : null}
         {columns ? <li>{COLUMNS_HOW_TO}</li> : null}
         <li>
           Changes to the Version, text size, a guest&rsquo;s bus, the yellow
