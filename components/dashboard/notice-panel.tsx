@@ -333,7 +333,7 @@ export function NoticePanel({
       )}
     >
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="db-title flex items-center gap-2 text-[15px]">
+        <h2 className="db-title flex items-center gap-2 text-[18px]">
           <span
             aria-hidden
             className="size-2 rounded-full bg-[#dc3545] shadow-[0_0_0_3px_rgba(220,53,69,.3),0_0_12px_-1px_#dc3545]"

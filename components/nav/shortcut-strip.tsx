@@ -446,7 +446,7 @@ export function ShortcutStrip({
       >
         {bar || fit.hideLabels ? null : (
           <span
-            className="db-title shrink-0 text-[.92em] font-bold tracking-[.03em] whitespace-nowrap text-white/70"
+            className="db-title shrink-0 text-[1.15em] font-bold tracking-[.03em] whitespace-nowrap text-white/70"
             title="Drag a page here from the ☰ menu, or click its pin · drag to reorder · × to remove"
           >
             My shortcuts
@@ -507,7 +507,7 @@ export function ShortcutStrip({
             {bar ? null : (
               <span
                 data-m-label
-                className="shrink-0 text-[.92em] font-bold tracking-[.03em] whitespace-nowrap"
+                className="shrink-0 text-[1.15em] font-bold tracking-[.03em] whitespace-nowrap"
               >
                 My shortcuts
               </span>

@@ -110,7 +110,7 @@ export function EmployeeTasks({
       )}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="db-title flex items-center gap-2 text-[15px]">
+        <h2 className="db-title flex items-center gap-2 text-[18px]">
           <span
             aria-hidden
             className="size-2 shrink-0 rounded-full bg-[#3b82f6] shadow-[0_0_0_3px_rgba(59,130,246,.3),0_0_12px_-1px_#3b82f6]"
