@@ -11,6 +11,7 @@
 - 第一件：群发短信 / 邮件分开写（12-10 Annie「群发分开写动手」；家里「明天吧」）⇒ b9 推分支 / C→B 上 main（v198 已执行）→ 19 合 main 重跑 task/broadcast-split @ 455ca646 → 核对包 → 后端 PASS → 推。
 - 今天主窗口自己做：概览网页更新（家里被自动权限拦，Annie「B」挪到今天；内容见 12-10 晚交接最后一条）。
 - 7 天清单（12-04 至 12-10，Annie 提过、没做完）已列给 Annie：① 群发分开写 ② 换班通知（Leon 员工行没绑账号 / 邮箱多一个 s，Annie 改；后端缺口：删班不关孤儿换班申请；她的 Notice 2639 在库里，待她刷新确认）③ G412 ④ Guest Page 换行 ⑤ Veronica Tracking 图标（查 Team 勾）⑥ Leon 卡加成员。
+- d1 09:4x：① 群发（G434）b9 已推 origin/task/broadcast-split @ 0003d68b，重跑审查，之后 Annie 在 b9 窗口答 C→B + 签 release.py 再上 main，SHA 到了发 f8。② 换班缺口：Annie 早上对 0f 方案说「继续」，0f 做 swap-slot-removed（删班时关掉指向它的换班申请，closed_reason "shift_removed"，通知两人 + 排班负责人；Risk C，v200 放宽两个 CHECK，Annie 先跑，b9 之后上 main）；前端要加 closed_reason = "shift_removed" 的显示文字，0f 做完发字段。Leon 的员工行 / 邮箱昨晚家里已修（roster #10 绑账号 15）。
 
 ## 2026-12-10 晚 交接：前端主窗口 `今天前端主窗口`[561d12]（家里）
 - **上 main（Annie「今天必须做完」三件全完）**：G430 Special days a0f3d131（W1 f2f845）、排班 Allow gaps c8166a43（W3 24）、G420 Pickup Locations Event 04f1cc71（W2 b4）。后端都已 PASS、都已上 main。📌 Annie 线上验收见下面当天记录各条。
