@@ -10,6 +10,7 @@
 - 开工 15:18：pull 到 origin/main fbf20de8（Forecast Sold / Avail）；公司 f8 的当天记录在 task/progress-1210-f8 @ 540719e2、没写收工交接 ⇒ 本窗口合进 main。资源：空闲内存 14.5 / 31.7 GB，node 1、chrome 19。在线：后端主窗口 [c058fe]（家里）；前端只有本窗口。后端 origin/main 15e25252（0f 司机 QR 换行 + G416），b9 群发、a4 G430 都还没上 main（等 Annie 在后端窗口答「C→B」+ release 签名）。
 - 远端前端分支：task/broadcast-split @ 455ca646（19，mock，等 b9）；task/g430-special-days-fe @ 6ca05457（c8，mock，等 a4）。
 - 7 天清单（12-04 至 12-10，Annie 提过、没做完）已列给 Annie，也已发后端主窗口 [c058fe]。
+- ✅ Annie（原话）「1-2今天完成」⇒ ① 群发短信 / 邮件分开写 ② G430 Special days 今天必须做完（过了 21:30 也要做完）。两件前端代码都已写好，卡在后端 b9 / a4 上 main（Annie 在后端窗口答「C→B」+ release 签名）⇒ 已告诉后端主窗口 [c058fe]，请它上 main 后发 SHA。家里请 Annie 开 2 个前端工作窗口：W1 接群发（origin/task/broadcast-split），W2 接 G430（origin/task/g430-special-days-fe）。各开各的 worktree，先合最新 main 重跑检查；后端 SHA 到了再合 main 重跑 → 核对包 → 后端 PASS → 推。
 
 ## 2026-12-10（周四）前端主窗口 `npe-ops-frontend-f8`[fa1f83]（公司电脑；只分工和汇报，不写代码；14:30 下班）
 - 开工：origin/main 7693465d（2f 夜里 QR 换行 + seats 文字上线记录），今天分支 task/progress-1210-f8（main 在 worktree C:\Code\ops-74）。资源：空闲内存 39.5 / 61.8 GB，node 0、chrome 36。在线：后端主窗口 npe-confirmation-service-d1 [2e7626]；前端只有本窗口。后端 origin/main c2225427（12-09 家里交接补记：G432/G431 前端已上、v197 已跑、G430 下一步）。
