@@ -951,8 +951,8 @@ async function run() {
   const cellText = (day, label) => evaluate(`const e = document.querySelector('${SUB(label)} td[data-day="${day}"]'); return e ? e.textContent.split(String.fromCharCode(160)).join(' ').split(' ').filter(Boolean).join(' ') : null;`);
   const stateOf = (day, label) => evaluate(`const e = document.querySelector('${SUB(label)} td[data-day="${day}"] [data-sold-avail]'); return e ? e.dataset.state : null;`);
   check(
-    "页头条：Antelope seats: updated … · estimate + Refresh 键",
-    await evaluate(`const b = document.querySelector('[data-canyon-bar]'); return b.textContent.includes('Antelope seats: updated') && b.textContent.includes('· estimate') && b.querySelector('[data-canyon-refresh]').textContent === 'Refresh';`),
+    "页头条：Seats: updated … · estimate + Refresh 键（全部产品 Sold / Avail，Annie 2026-12-10）",
+    await evaluate(`const b = document.querySelector('[data-canyon-bar]'); return b.textContent.includes('Seats: updated') && !b.textContent.includes('Antelope seats') && b.textContent.includes('· estimate') && b.querySelector('[data-canyon-refresh]').textContent === 'Refresh';`),
   );
   check(
     "Upper / Lower / X 行名后面写 Sold / Avail，Avail 是浅蓝",

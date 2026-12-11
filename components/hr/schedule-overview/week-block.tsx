@@ -46,6 +46,9 @@ export const CARD: Record<ShiftColor, string> = {
 /* Off / 整天请假 / 按小时请假：同一种莫兰蒂黄（preview 色板 B）；等批的虚线框、违规橙框、空档红字照旧。 */
 const OFF_CLS =
   "flex flex-1 items-center rounded-[6px] border border-[#bfae6a] bg-[#ece6c6] px-2 py-1 text-[12.5px] leading-tight font-bold text-[#4f4416]";
+/* 12-10 Annie「假日那格标清楚是什么假日」：公司假日没班、没请假的格子写假日名（淡红底、玫瑰红字，同日期栏）。 */
+const HOL_CLS =
+  "flex flex-1 items-center rounded-[6px] border border-[#fda4af] bg-[#ffe4e6] px-2 py-1 text-[12px] leading-tight font-bold text-[#be123c]";
 const LEAVE_CLS =
   "flex flex-1 flex-col justify-center rounded-[6px] border border-[#a89550] bg-[#e3d7a4] px-2 py-1 text-[12.5px] leading-tight font-extrabold text-[#4a3d0f]";
 const PEND_CLS =
@@ -475,7 +478,15 @@ export function WeekBlock(p: WeekBlockProps) {
             {pend.start_time ? null : <span className="font-semibold">waiting</span>}
           </button>
         ) : null}
-        {emp != null && !mine.length && !off && !pend ? <div className={OFF_CLS}>Off</div> : null}
+        {emp != null && !mine.length && !off && !pend ? (
+          isHoliday ? (
+            <div data-ov-holiday-cell={date} className={HOL_CLS}>
+              {holidayLabel(holidayOf.get(date)!)}
+            </div>
+          ) : (
+            <div className={OFF_CLS}>Off</div>
+          )
+        ) : null}
       </div>
     );
   };
