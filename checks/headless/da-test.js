@@ -3280,6 +3280,35 @@ async function cclRemovedRed() {
   await waitFor(`${red}.length === 1`, 30000);
   await helpers();
   check("CCL 红卡：加回来那次没存 ⇒ 重开还是红的", await evaluate(`return ${red}.length === 1;`));
+  // 12-11 Annie「我点击了apply，但是没有地方可以存，然后刷新又恢复原样了」：改版里只有 not_in_ccl（条上 0 changes）+ 一行读不懂
+  // ⇒ Apply 完页面什么都不变、没有 Save 可按 ⇒ Apply 直接整天存一次（带 ccl_import_id），排车不变；重开不再出条。
+  {
+    await ctl({ cclOnlyHidden: true });
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-04`);
+    promptAnswer = null;
+    await waitFor("document.querySelector('section[aria-label=CCL]')", 30000);
+    await helpers();
+    const bar = await evaluate("return document.querySelector('section[aria-label=CCL]').textContent;");
+    check("只有 not_in_ccl 的改版：条写 · 0 changes、1 line of CCL's message could not be read", bar.includes("· 0 changes") && bar.includes("1 line of CCL's message could not be read"), bar.slice(0, 300));
+    const ids0 = await evaluate("return [...document.querySelectorAll('.vrow')].length;");
+    const b0 = (await mockLog()).length;
+    await evaluate("$btn('Apply changes').click();");
+    const sv = (await waitReq(b0, isSave))[0];
+    check("0 changes Apply：直接整天存一次（POST /api/dispatch/day，带 ccl_import_id 95），不再是没有 Save 可按", sv?.path === "/api/dispatch/day" && sv?.body?.ccl_import_id === 95, JSON.stringify(sv && { path: sv.path, id: sv.body?.ccl_import_id }));
+    check("0 changes Apply：存的车一台不少、not_in_ccl 那台（relay_2）照样在", (sv?.body?.rows ?? []).length === ids0 && (sv?.body?.rows ?? []).some((r) => r.shift === "relay_2"), JSON.stringify({ n: (sv?.body?.rows ?? []).length, ids0 }));
+    await waitFor("!document.querySelector('section[aria-label=CCL]')", 10000);
+    check("0 changes Apply：条收起，没有 Unsaved changes", await evaluate("return !document.querySelector('section[aria-label=CCL]') && ![...document.querySelectorAll('[data-unit-state]')].some((e) => e.dataset.unitState === 'dirty');"));
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-04`);
+    promptAnswer = null;
+    await waitFor("document.querySelector('.vrow')", 30000);
+    await helpers();
+    await sleep(800);
+    check("0 changes Apply 之后刷新：CCL 条不再出来", await evaluate("return !document.querySelector('section[aria-label=CCL]');"));
+    await ctl({ cclOnlyHidden: false });
+  }
+
   // Send：红框 + 灰键（Q1 B）
   await goto(`${APP}/dispatch?date=2026-11-04&tab=send`);
   await waitFor(`${gbox}?.querySelector('tbody tr') && ${dbox}?.querySelector('tbody tr')`, 30000);

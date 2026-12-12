@@ -1,4 +1,9 @@
-import type { RelayBus, RelayGuest, RelayPull } from "@/lib/dispatch-api";
+import type {
+  RelayBus,
+  RelayDayBus,
+  RelayGuest,
+  RelayPull,
+} from "@/lib/dispatch-api";
 import { orientationOf, type Orientation } from "@/lib/relay-list-settings-api";
 
 /**
@@ -162,7 +167,41 @@ export const busKey = (b: {
 }) =>
   b.id != null ? `id:${b.id}` : `${b.tour}|${b.label ?? ""}|${b.van ?? ""}`;
 
+/** G443：一辆大巴的键「团|字母|车号」，同后端 relay_excel._bus_key（客人身上的 bus 没有 manifest_id）。 */
+export const dayBusKey = (b: {
+  tour: string;
+  label: string | null;
+  van: string | null;
+}) => `${b.tour}|${b.label ?? ""}|${b.van ?? ""}`;
+
+/**
+ * G443（a4 契约）：车单底部空一行以下的大巴 = 当天其他大巴——day_buses 去掉这台车自己色条里已有的键（团|字母|车号），
+ * 每个键只列一次，按团名再按字母排（不分大小写，同后端 casefold）。旧后端没有 day_buses ⇒ []。
+ */
+export function otherDayBuses(
+  own: readonly RelayBus[],
+  day: readonly RelayDayBus[] | undefined,
+): RelayBus[] {
+  if (!day?.length) return [];
+  const seen = new Set(own.map(dayBusKey));
+  const rest: RelayBus[] = [];
+  for (const d of day) {
+    const k = dayBusKey(d);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    rest.push({ ...d });
+  }
+  const fold = (s: string | null | undefined) => (s ?? "").toLowerCase();
+  return rest.sort(
+    (a, b) =>
+      fold(a.tour).localeCompare(fold(b.tour)) ||
+      fold(a.label).localeCompare(fold(b.label)),
+  );
+}
+
+
 /** 去重、按团名再按字母排（同一个团的车排在一起，总表图例按团分栏）。 */
+
 function uniqueBuses(list: (RelayBus | null | undefined)[]): RelayBus[] {
   const seen = new Map<string, RelayBus>();
   for (const b of list) if (b && !seen.has(busKey(b))) seen.set(busKey(b), b);

@@ -259,6 +259,13 @@ http
     if (p === "/api/dispatch/relay-pull") {
       if (ctl.fail500) return send(res, 500, { detail: "Internal Server Error" });
       const body = relayPull(url.searchParams.get("date"));
+      // G443：ctl.dayBuses ⇒ 顶层 day_buses = 当天全部大巴（同 car.tour_buses 的字段，没有 sections）；BZ A 故意给两遍（只列一次）。
+      if (ctl.dayBuses) {
+        const strip = ({ sections: _x, ...b }) => b;
+        const bz = { label: "A", tour: "Bryce&Zion", tour_short: "BZ", driver: "ZZ Tom", guide: "ZZ Ann", van: "2410", color: "#c9e7b1", manifest_id: 5 };
+        body.day_buses = [strip({ ...BUS.west, manifest_id: 2 }), bz, strip({ ...BUS.antB, manifest_id: 3 }), strip({ ...BUS.antA, manifest_id: 3 }), strip({ ...BUS.south, manifest_id: 1 }), { ...bz }];
+      }
+
       // 后端 07：summary_text_size[轮] = {sheet, text_size, history}；车上 text_size_sheet（没车号 = null）/ text_size / text_size_history。
       if (ctl.textSize) {
         const EMPTY = { page: {}, columns: {}, rows: {}, ...(ctl.spacing ? { spacing: {} } : {}) };
