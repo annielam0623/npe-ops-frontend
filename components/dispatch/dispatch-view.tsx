@@ -292,6 +292,12 @@ export function DispatchView() {
   const [prefill, setPrefill] = useState<DispatchPrefill | null>(null);
   const [banner, setBanner] = useState<Banner>("none");
   const [cclImportId, setCclImportId] = useState<number | null>(null);
+  /**
+   * 12-11 Annie「我点击了apply，但是没有地方可以存，然后刷新又恢复原样了」：改版 Apply 完页面上什么都没变
+   * （只有不列、不计数的 not_in_ccl），没有 Save 可按，这份 CCL 就一直是 pending、刷新又出来。
+   * 这时 Apply 直接整天存一次（带 ccl_import_id，后端标 applied），排车本身一点不变。
+   */
+  const [cclAckPending, setCclAckPending] = useState(false);
   // 红卡的 Keep 键：后端有这个接口才出（GET 回 405 = 有；旧后端 404 = 没有，不出键）。
   const [canKeep, setCanKeep] = useState(false);
   useEffect(() => {
@@ -1983,11 +1989,23 @@ export function DispatchView() {
       .map((r) => (r.id != null && byId.has(r.id) ? byId.get(r.id)! : r))
       .filter((r) => !(r.id != null && drop.has(r.id)))
       .concat(added);
-    edit(next);
+    // 页面上原来没有没存的、Apply 完也没有要存的 ⇒ 没有 Save 可按：直接整天存一次，记下这份 CCL 已处理。
+    // 原来就有没存的改动：那些单元的 Save 是蓝的，按了照样整天存（cclImportId 有值），不在这里替 staff 存。
+    const nothingToSave =
+      !unsaved && countChanges(base, withoutAutoWindows(next)) === 0;
+    if (!nothingToSave) edit(next);
     setCclImportId(prefill.import_id);
     setBanner("none");
     setRevisionLater(false);
+    if (nothingToSave) setCclAckPending(true);
   }
+  // 等 cclImportId 进了 save() 再存（save 读的是这一轮渲染的 cclImportId）。
+  useEffect(() => {
+    if (!cclAckPending || cclImportId == null) return;
+    setCclAckPending(false);
+    void saveRef.current();
+  }, [cclAckPending, cclImportId]);
+
 
   function addVehicle(shift: string, tour: number | null, order?: string) {
     if (!L) return;

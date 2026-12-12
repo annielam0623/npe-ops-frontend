@@ -358,7 +358,10 @@ const TOUR_OF = { TS1: 7, TI1: 3, HD3: 4 };
 const inTour = (tour) => (o) => tour == null || TOUR_OF[o] === Number(tour);
 const tourCarRound = () => (ctl.tourCarTI ? ["TS1", "TI1", "HD3"] : ctl.tourCar && !ctl.tourCarNoCar ? ["HD1", "HD2"] : []);
 const ccl = (o) => ({ line_id: 345, driver_text: "FREDDY", guide_text: null, vehicle_text: "768", is_driver_guide: false, route_label: null, ccl_note: null, driver_candidates: [], guide_candidates: [], ...o });
+const cclHidden = { import_id: 95, title: "NPE 11/4:", status: "pending", is_revision: true, raw_content: "NPE 11/4:\nANTELOPE\nPAULY JR - PENDING", applied: false, rows: [],
+  unread: [{ raw_line: "PAULY JR - PENDING", ccl_section: "ANTELOPE", reason: "No vehicle number" }], closures: [] };
 const prefills = {
+
   "2026-11-03": { import_id: 90, title: "NPE 11/3: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
     rows: [row({ shift: "relay", driver_hr_id: 5, vehicle_id: 12, ccl: ccl({ line_id: 390, driver_text: "BRUCE W", vehicle_text: "1328" }) })],
     unread: [], closures: [], changes: [{ kind: "removed", row_id: 951, kept_for_note: true }, { kind: "removed", row_id: 952 }, { kind: "changed", row_id: 953, ccl_row: 0, fields: ["driver"] }] },
@@ -558,6 +561,7 @@ http.createServer(async (req, res) => {
     saved[b.date] = b.rows.map((r, i) => row({ ...r, id: 1000 + i, ccl: slimCcl(r.ccl_line_id), ccl_line_id: undefined, ...(r.farm_out ? { partner_name: r.partner_id === 1 ? "Partner A" : r.partner_id === 2 ? "Partner B" : null } : {}) }));
     bump(b.date);
     if (b.ccl_import_id && prefills[b.date]) prefills[b.date].status = "applied";
+    if (b.ccl_import_id === cclHidden.import_id) cclHidden.status = "applied";
     const typed = b.rows.map((r) => r.driver_typed_name).filter(Boolean);
     return send(res, 200, { ok: true, saved: b.rows.length, ccl_applied: !!b.ccl_import_id, typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}), ...(ctl.reletter ? { farm_out_relettered: ctl.reletter } : {}) });
   }
@@ -613,6 +617,13 @@ http.createServer(async (req, res) => {
     const back = row({ shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, vehicle_id: 13, bus_label: "A", ccl: ccl({ line_id: 392, driver_text: "BRUCE W", vehicle_text: "1960", route_label: "WESTRIM" }) });
     return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: { import_id: 92, title: "NPE 11/4: Revision 2", status: "pending", is_revision: true, raw_content: "rev2", applied: false, rows: [back], unread: [], closures: [],
       changes: ctl.cclReAdd === "added" ? [{ kind: "added", ccl_row: 0 }] : ctl.cclReAdd === "same" ? [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: [], unmatched: [{ field: "guide", ccl_text: "JOHNNY" }] }] : [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: ["driver", "bus_label"] }] } });
+  }
+  // 12-11 Annie「点击了apply，但是没有地方可以存，然后刷新又恢复原样了」：改版里只有 not_in_ccl（条上 0 changes）+ 一行读不懂。
+  // ctl.cclOnlyHidden ⇒ 11-04 发这份；整天存带 ccl_import_id 95 ⇒ applied、之后不再发。
+  if (p === "/api/dispatch/imports/day" && q.date === "2026-11-04" && ctl.cclOnlyHidden) {
+    if (cclHidden.status !== "pending") return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: null });
+    const mine = (saved["2026-11-04"] ?? []).find((r) => r.shift === "relay_2");
+    return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: { ...cclHidden, changes: [{ kind: "removed", row_id: mine?.id ?? -1, kept: true, reason: "not_in_ccl" }] } });
   }
   if (p === "/api/dispatch/imports/day") return send(res, 200, { last_ok: "10/04 02:13 PM", prefill: ctl.hideRev && q.date === "2026-10-07" ? null : (prefills[q.date] ?? null) });
   if (p === "/api/dispatch/imports/pull") {
