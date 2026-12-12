@@ -15,7 +15,14 @@ import { cn } from "@/lib/utils";
 import type { DispatchDay, DispatchPrivateOrder, DispatchRow } from "@/types";
 
 import { RowSave, type UnitSaveState } from "./unit-save";
-import { seatShortHint, seatShortTitle, type SeatShort } from "./seat-short";
+import {
+  relaySeatShortHint,
+  relaySeatShortTitle,
+  seatShortHint,
+  seatShortTitle,
+  type RelaySeatShort,
+  type SeatShort,
+} from "./seat-short";
 
 import {
   alsoDriving as alsoBy,
@@ -1016,6 +1023,8 @@ export interface RowProps {
   shuttleAsk?: number;
   /** ⑦ 座位不够（Annie 2026-11-27 QS1 A）：卡上琥珀色一条，只提示。只有 Bus 车块用。 */
   seatShort?: SeatShort;
+  /** Morning Relay 座位提醒（Annie 12-11「A 动手」）：这台 relay 车这一轮的客人比座位多。 */
+  relaySeatShort?: RelaySeatShort;
   /** G388：这个团我们自己的车 2 台起，这台缺字母 / 字母重复：卡上红字一行、字母下拉框标出来。只标不拦。 */
   letterIssue?: string;
 }
@@ -1109,6 +1118,7 @@ export function RelayRow({
   onChange,
   onRemove,
   save,
+  relaySeatShort,
 }: RowProps) {
   const viewOnly = useViewOnly();
   const row = rows[idx];
@@ -1202,6 +1212,18 @@ export function RelayRow({
         />
         {save ? <RowSave s={save} stack /> : null}
       </div>
+      {/* Morning Relay 座位提醒（Annie 12-11「A 动手」，preview Ltn97mLqT8NYqnBqtBCY2s v1）：样子同 Bus 的 Not enough seats，整行宽。 */}
+      {relaySeatShort ? (
+        <div
+          data-seat-short
+          data-relay-seat-short
+          className="col-span-full -mt-2 rounded-[8px] border border-[#e7b75a] bg-[#fdf6e7] px-2.5 py-1.5 text-[12.5px] leading-[1.45] text-[#8a5a00] max-[860px]:mt-0"
+        >
+          <b className="font-[650]">{relaySeatShortTitle(relaySeatShort)}</b>
+          <br />
+          {relaySeatShortHint(relaySeatShort)}
+        </div>
+      ) : null}
       {/* 133（Annie「notes那个选择A，动手」）：Note 不再挤在司机那一栏，整行宽放在这一排最下面（同 Bus Tour 车卡）。 */}
       {viewOnly && !row.note ? null : (
         <div data-relay-note className="col-span-full -mt-2 max-[860px]:mt-0">
