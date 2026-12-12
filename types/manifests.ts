@@ -289,11 +289,20 @@ export interface ManifestHidden {
   rows: ManifestHiddenRow[];
 }
 
+/** 群发的渠道。 */
+export type BroadcastChannel = "sms" | "email";
+
 /** 群发查重（G62）：这一单这个团期已经收过一模一样的消息。 */
 export interface BroadcastAlreadySent {
   order_number: string;
+  /** 最近那次（12-10 按渠道查重以后取收过的渠道里最近一次）。 */
   sent_at: string;
   sent_by: string;
+  /**
+   * 12-10 群发 SMS / Email 分开写（后端 b9）：收过同一段的是哪几样（短信比 SMS text、邮件比 Email text）。
+   * 旧后端没有 ⇒ 当两样都收过（同原来整单跳过）。
+   */
+  channels?: BroadcastChannel[];
 }
 
 /** `POST /api/manifests/broadcast/check` 的返回（只读）。 */

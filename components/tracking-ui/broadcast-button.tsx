@@ -19,6 +19,13 @@ const BTN =
 export const BROADCAST_COUNT_HOW_TO =
   "The small number on 📣 Broadcast is how many broadcasts were sent for this date; click the number to see what was sent, when and by whom.";
 
+/**
+ * 12-10 群发 SMS / Email 分开写（preview M97pQokQ5m3Ckt7Eti3FBN 第 ⑥ 节原文，Annie「群发分开写动手」）：
+ * Tour / Tickets Tracking 的 How to use 都接在 Broadcast 那几句后面。
+ */
+export const BROADCAST_TEXTS_HOW_TO =
+  "Pick a template to fill in both texts, then change them if you need to. Both sends the SMS text by text message and the Email text by email. If the SMS text is too long, shorten it, or choose Email only. Guests who already got the same text by SMS or email are not sent it again unless you tick Send anyway.";
+
 export function broadcastCountLabel(n: number) {
   return `${n} ${n === 1 ? "broadcast" : "broadcasts"} sent for this date — click to see ${n === 1 ? "it" : "them"}`;
 }
@@ -132,9 +139,29 @@ export function BroadcastButton({
                   <span>{b.created_at}</span>
                   <span>· {b.sent_by}</span>
                 </summary>
-                <p className="px-3 pb-2 text-[11px] leading-[1.5] whitespace-pre-wrap text-[#4a3a1a]">
-                  {b.message_body}
-                </p>
+                {/* 12-10 群发分开写：有不一样的 Email text 就两段都写（同 Broadcasting Log 弹框）。 */}
+                {b.email_body != null && b.email_body !== b.message_body ? (
+                  <div className="px-3 pb-2 text-[11px] leading-[1.5] whitespace-pre-wrap text-[#4a3a1a]">
+                    {b.message_body ? (
+                      <p data-bcount-sms>
+                        <b>SMS text</b>
+                        {"\n"}
+                        {b.message_body}
+                      </p>
+                    ) : null}
+                    {b.email_body ? (
+                      <p data-bcount-email className={b.message_body ? "mt-1.5" : undefined}>
+                        <b>Email text</b>
+                        {"\n"}
+                        {b.email_body}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="px-3 pb-2 text-[11px] leading-[1.5] whitespace-pre-wrap text-[#4a3a1a]">
+                    {b.message_body}
+                  </p>
+                )}
               </details>
             ))}
           </div>

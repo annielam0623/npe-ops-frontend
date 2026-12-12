@@ -1,5 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 import type {
+  IgnoredSenders,
+  IgnoredSendersSaveResult,
   MultiAssignResult,
   MultiDismissResult,
   MultiReplyResult,
@@ -109,5 +111,28 @@ export function savePublicMailboxes(
   return apiFetch<PublicMailboxSaveResult>(
     "/booking-notes/multi/public-mailboxes",
     { method: "PUT", body: lists },
+  );
+}
+
+/**
+ * Ignored senders（Annie 2026-12-11「两件都动手」）：admin / Super Admin。
+ * 后端没上线时 404 ⇒ 页面不出这一块。
+ */
+export function fetchIgnoredSenders(
+  signal?: AbortSignal,
+): Promise<IgnoredSenders> {
+  return apiFetch<IgnoredSenders>("/booking-notes/multi/ignored-senders", {
+    cache: "no-store",
+    signal,
+  });
+}
+
+/** 整份名单一起存；400 时 detail 是一句英文。 */
+export function saveIgnoredSenders(
+  emails: string[],
+): Promise<IgnoredSendersSaveResult> {
+  return apiFetch<IgnoredSendersSaveResult>(
+    "/booking-notes/multi/ignored-senders",
+    { method: "PUT", body: { emails } },
   );
 }

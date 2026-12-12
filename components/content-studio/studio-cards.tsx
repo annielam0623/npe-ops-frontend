@@ -12,6 +12,8 @@ import {
   BC_VARS,
   type BroadcastSet,
   bcBodyKey,
+  bcEmailKey,
+  BC_EMAIL_MAX,
   bcTitleKey,
   fillSample,
   isWebLink,
@@ -1018,7 +1020,10 @@ export function PickupOrderCard({ studio }: { studio: Studio }) {
   );
 }
 
-/** 群发模板一个槽位：标题 + 正文（短信，按展开后算字数）。5–8 号能删。 */
+/**
+ * 群发模板一个槽位：名字 + SMS text（一行，按展开后算字数）+ Email text（多行，12-10 群发分开写，
+ * preview https://claude.ai/artifact/M97pQokQ5m3Ckt7Eti3FBN ①）。一张卡一个 Save，三样一起存。5–8 号能删。
+ */
 export function BroadcastSlotCard({
   set,
   index,
@@ -1030,14 +1035,19 @@ export function BroadcastSlotCard({
 }) {
   const tKey = bcTitleKey(set, index);
   const bKey = bcBodyKey(set, index);
+  const eKey = bcEmailKey(set, index);
   const title = studio.draft(tKey);
   const body = studio.draft(bKey);
+  const email = studio.draft(eKey);
   const builtin = index <= BC_BUILTIN;
   const dirty =
-    title !== studio.savedValue(tKey) || body !== studio.savedValue(bKey);
+    title !== studio.savedValue(tKey) ||
+    body !== studio.savedValue(bKey) ||
+    email !== studio.savedValue(eKey);
   const { state, savedAt, error, run } = useCardSave(studio);
   const [deleting, setDeleting] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const emailRef = useRef<HTMLTextAreaElement>(null);
   const smsText = fillSample(body.trim());
   const sms = templateSms(smsText, body.trim());
   const setName = set === "tour" ? "Tour" : "Tickets";
@@ -1047,6 +1057,12 @@ export function BroadcastSlotCard({
     const start = el?.selectionStart ?? body.length;
     const end = el?.selectionEnd ?? body.length;
     studio.setDraft(bKey, body.slice(0, start) + v + body.slice(end));
+  }
+  function insertEmail(v: string) {
+    const el = emailRef.current;
+    const start = el?.selectionStart ?? email.length;
+    const end = el?.selectionEnd ?? email.length;
+    studio.setDraft(eKey, email.slice(0, start) + v + email.slice(end));
   }
 
   return (
@@ -1090,9 +1106,20 @@ export function BroadcastSlotCard({
         </div>
       }
     >
+      <label
+        htmlFor={`bc-${set}-${index}-sms`}
+        className="mb-0.5 block text-[11px] font-bold text-[#1a1a1a] night:text-white/80"
+      >
+        SMS text{" "}
+        <span className="font-normal text-[#5b6472] night:text-white/45">
+          · one line, Enter adds a space
+        </span>
+      </label>
       <textarea
+        id={`bc-${set}-${index}-sms`}
         ref={ref}
-        aria-label={`Template ${index} body`}
+        aria-label={`Template ${index} SMS text`}
+        data-bc-sms
         value={body}
         rows={3}
         onFocus={() => studio.setActive(bKey)}
@@ -1112,6 +1139,27 @@ export function BroadcastSlotCard({
       >
         ≈ {sms.text}
       </p>
+      <label
+        htmlFor={`bc-${set}-${index}-email`}
+        className="mt-2.5 mb-0.5 block text-[11px] font-bold text-[#1a1a1a] night:text-white/80"
+      >
+        Email text{" "}
+        <span className="font-normal text-[#5b6472] night:text-white/45">
+          · Enter starts a new line, a blank line starts a new paragraph
+        </span>
+      </label>
+      <textarea
+        id={`bc-${set}-${index}-email`}
+        ref={emailRef}
+        aria-label={`Template ${index} Email text`}
+        data-bc-email
+        value={email}
+        rows={5}
+        onFocus={() => studio.setActive(eKey)}
+        onChange={(e) => studio.setDraft(eKey, e.target.value)}
+        className={textareaClass(false)}
+      />
+      <InsertBar vars={BC_VARS} onInsert={insertEmail} />
       <CardFooter
         dirty={dirty}
         state={state}
@@ -1120,16 +1168,19 @@ export function BroadcastSlotCard({
         onCancel={() => {
           studio.setDraft(tKey, studio.savedValue(tKey));
           studio.setDraft(bKey, studio.savedValue(bKey));
+          studio.setDraft(eKey, studio.savedValue(eKey));
         }}
         onSave={() =>
-          void run([tKey, bKey], () => {
+          void run([tKey, bKey, eKey], () => {
             if (builtin && !title.trim()) {
               return "Built-in templates must keep a name. Clearing it would remove the template from the broadcast list, which is the same as deleting it.";
             }
-            if (!title.trim() && body.trim()) {
+            if (!title.trim() && (body.trim() || email.trim())) {
               return "Give this template a name, or delete it with the trash icon. A template without a name is saved but never shows up in the broadcast list.";
             }
             if (sms.over) return sms.problem("broadcast template");
+            if (email.length > BC_EMAIL_MAX)
+              return `The email text is too long (${email.length.toLocaleString("en-US")} / ${BC_EMAIL_MAX.toLocaleString("en-US")} characters).`;
             return null;
           })
         }
@@ -1143,7 +1194,8 @@ export function BroadcastSlotCard({
           onConfirm={async () => {
             studio.setDraft(tKey, "");
             studio.setDraft(bKey, "");
-            const r = await studio.save([tKey, bKey]);
+            studio.setDraft(eKey, "");
+            const r = await studio.save([tKey, bKey, eKey]);
             setDeleting(false);
             return r.failed.length
               ? { status: "error", message: r.failed[0].message }

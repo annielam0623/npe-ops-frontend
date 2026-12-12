@@ -736,8 +736,11 @@ http
       if (ctl.w3) {
         const rows = orders.filter((o) => !skipped.includes(o)).map((o) => w3Row(o, body.send_sms !== false, body.send_email !== false, ctl.w3[o]));
         const count = (k) => rows.filter((r) => r.outcome === k).length;
-        return send(res, 200, { checked_at: "2026-10-07T18:41:00+00:00", skipped: skipped.map(bcSent), recipient_count: n,
-          results: n ? [{ module: "tour", broadcast_id: 301, recipient_count: n, sms_sent: rows.filter((r) => r.sms_outcome === "sent").length, sms_failed: rows.filter((r) => r.sms_outcome === "failed").length,
+        // 12-10 群发分开写：ctl.bcHalf = { 订单号: [跳过的渠道] } ⇒ 这单只跳过一个渠道（另一个照发、在 results 里）。
+        const half = Object.entries(ctl.bcHalf ?? {}).filter(([o]) => orders.includes(o) && !skipped.includes(o)).map(([o, channels]) => ({ ...bcSent(o), channels }));
+        return send(res, 200, { checked_at: "2026-10-07T18:41:00+00:00", skipped: [...skipped.map(bcSent), ...half], recipient_count: n,
+          results: n ? [{ module: "tour", broadcast_id: 301,
+ recipient_count: n, sms_sent: rows.filter((r) => r.sms_outcome === "sent").length, sms_failed: rows.filter((r) => r.sms_outcome === "failed").length,
             email_sent: rows.filter((r) => r.email_outcome === "sent").length, email_failed: 0, sent: count("sent"), failed: count("failed"), no_contact: count("no_contact"), not_sent: count("not_sent"), results: rows }] : [] });
       }
       return send(res, 200, { checked_at: "2026-10-07T18:41:00+00:00", skipped: skipped.map(bcSent), recipient_count: n,

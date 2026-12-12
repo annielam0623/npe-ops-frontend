@@ -12,7 +12,10 @@ export type BodyCellEntry = {
   module: string;
   group_filter: string;
   template_name: string | null;
+  /** SMS text（以前只有这一段）。 */
   message_body: string;
+  /** 12-10 群发分开写（后端 b9）：Email text；老记录 null / 没有 ⇒ 只显示 message_body。 */
+  email_body?: string | null;
   recipient_count?: number;
   sent_by: string;
 };
@@ -30,7 +33,8 @@ export function BodyCell({
   showTemplate: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const body = entry.message_body || "";
+  // 表里照旧显示 SMS text 前 60 字；只发了 Email（短信那段空）就显示 Email text。
+  const body = entry.message_body || entry.email_body || "";
   const long = body.length > MESSAGE_PREVIEW;
   const templateName = entry.template_name || "Custom message";
   return (
@@ -117,7 +121,32 @@ function BodyDialog({
           data-body-full
           className="overflow-y-auto px-4 py-3.5 whitespace-pre-wrap [overflow-wrap:anywhere]"
         >
-          {entry.message_body}
+          {/* 12-10（preview ④）：有 Email text、跟短信那段不一样 ⇒ 分开显示两段；老记录 / 两段一样照旧一段。 */}
+          {entry.email_body != null && entry.email_body !== entry.message_body ? (
+            <>
+              {entry.message_body ? (
+                <section data-body-sms>
+                  <h3 className="mb-1 text-[12px] font-bold text-[#5b6472]">
+                    SMS text
+                  </h3>
+                  {entry.message_body}
+                </section>
+              ) : null}
+              {entry.email_body ? (
+                <section
+                  data-body-email
+                  className={entry.message_body ? "mt-3.5" : undefined}
+                >
+                  <h3 className="mb-1 text-[12px] font-bold text-[#5b6472]">
+                    Email text
+                  </h3>
+                  {entry.email_body}
+                </section>
+              ) : null}
+            </>
+          ) : (
+            entry.message_body
+          )}
         </div>
         <footer className="flex justify-end border-t border-[#e5e7eb] px-4 py-2.5">
           <button

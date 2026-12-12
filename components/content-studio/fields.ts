@@ -641,8 +641,14 @@ export const BC_BUILTIN = 4;
 export const BC_VARS = ["{first_name}", "{tour_date}"];
 export const bcTitleKey = (set: BroadcastSet, i: number) =>
   `tmpl__bcast__${set}__t${i}__title`;
+/** SMS text（12-10 起这个键只是短信那段）。 */
 export const bcBodyKey = (set: BroadcastSet, i: number) =>
   `tmpl__bcast__${set}__t${i}__body`;
+/** 12-10 群发分开写（后端 b9 v198 从 __body 复制）：Email text。 */
+export const bcEmailKey = (set: BroadcastSet, i: number) =>
+  `tmpl__bcast__${set}__t${i}__email_body`;
+/** Email text 总长上限（后端同）。 */
+export const BC_EMAIL_MAX = 20000;
 export const bcSigKey = (set: BroadcastSet) => `tmpl__bcast__${set}__signature`;
 
 // ── Farm out Notice（转单通知，每家合作公司一份）─────────────────────────────

@@ -36,6 +36,13 @@ import {
   sendManifestTickets,
   sendManifestTour,
 } from "@/lib/manifests-api";
+import {
+  EMPTY_EMAIL_TEXT,
+  EMPTY_SMS_TEXT,
+  alreadyGot,
+  alreadyGotLine,
+  skippedLabel,
+} from "@/lib/broadcast-api";
 import { chunk, SEND_BATCH_SIZE } from "@/lib/send-batches";
 import { sendBatchHref } from "@/lib/send-log-api";
 import { SmsProblem } from "@/components/ui/sms-problem";
@@ -98,6 +105,8 @@ import { SelectMenu } from "@/components/ui/select-menu";
 
 /** 消息正文上限（Annie 2026-10-25「设为5000字」，邮件也管）；后端 BROADCAST_MAX_CHARS 是 20,000，比这宽。SMS 另有 300 字的限制。 */
 const MESSAGE_MAX = 5000;
+/** 12-10 群发分开写：Email text 只有总长上限（后端 b9 同）。 */
+const EMAIL_MAX = 20000;
 // 不写 "Hi {first_name}, "：后端 broadcast_send.sms_message 每条短信自动加（G151），写了客人收到两遍（ae 2026-11-18）。
 const DEFAULT_MESSAGE =
   "This is National Park Express about your tour on {tour_date}. ";
@@ -288,7 +297,10 @@ export function MessageDialog({
 }) {
   // 打开时拍一份：发完页面会重拉、清掉勾选，弹窗里的名单不能跟着变。
   const [rows] = useState(rowsProp);
+  // 12-10 群发 SMS / Email 分开写（preview https://claude.ai/artifact/M97pQokQ5m3Ckt7Eti3FBN ②，Annie「群发分开写动手」）：
+  // 勾了 SMS 出 SMS text 格、勾了 Email 出 Email text 格，默认两格都是原来那段默认字；没有模板、没有签名（照旧）。
   const [text, setText] = useState(DEFAULT_MESSAGE);
+  const [emailText, setEmailText] = useState(DEFAULT_MESSAGE);
   const [sms, setSms] = useState(true);
   const [email, setEmail] = useState(true);
   const [phase, setPhase] = useState<MessagePhase>({
@@ -326,13 +338,8 @@ export function MessageDialog({
     placeholders: true,
     display: broadcastSmsText(text.trim(), "Guest", date),
   });
-  // 超了 / 有坏字 ⇒ SMS 灰掉、取消勾选、改勾 Email；改回限内不自动勾回
-  // （Annie 2026-11-17「同意全部推荐，动手」，样稿 KnNXFz77T9jQerCUYBMrNz 题 2 A）。
-  const smsBlocked = text.trim() !== "" && length.over;
-  if (smsBlocked && (sms || !email)) {
-    setSms(false);
-    setEmail(true);
-  }
+  // 12-10（preview 已定第 5 条）：超了 / 有坏字不再自动取消 SMS——SMS 格红字红框、Review 不能按，staff 自己改短或取消 SMS。
+  const smsBlocked = sms && text.trim() !== "" && length.over;
   /** 名单里有邮箱列、但邮箱是空的订单数（没有邮箱列就不说）。 */
   const noEmail = distinctOrders(
     rows.filter(
@@ -340,14 +347,19 @@ export function MessageDialog({
     ),
   ).length;
 
+
   /** 校验 → 问后端谁已经收过这条一模一样的消息（同一团期，Tracking 发的也算）→ 确认页。 */
   async function review() {
     const body = text.trim();
+    const emailBody = emailText.trim();
     let error: string | null = null;
-    if (!body) error = "Please enter a message.";
-    else if (!sms && !email) error = "Choose SMS, Email or both.";
-    else if (body.length > MESSAGE_MAX)
-      error = `The message is too long (${body.length.toLocaleString("en-US")} / ${MESSAGE_MAX.toLocaleString("en-US")} characters).`;
+    if (!sms && !email) error = "Choose SMS, Email or both.";
+    else if (sms && !body) error = EMPTY_SMS_TEXT;
+    else if (email && !emailBody) error = EMPTY_EMAIL_TEXT;
+    else if (sms && body.length > MESSAGE_MAX)
+      error = `The SMS text is too long (${body.length.toLocaleString("en-US")} / ${MESSAGE_MAX.toLocaleString("en-US")} characters).`;
+    else if (email && emailBody.length > EMAIL_MAX)
+      error = `The email text is too long (${emailBody.length.toLocaleString("en-US")} / ${EMAIL_MAX.toLocaleString("en-US")} characters).`;
     if (error) {
       setPhase({ kind: "edit", error });
       return;
@@ -357,7 +369,10 @@ export function MessageDialog({
       const check = await checkManifestBroadcast({
         date,
         row_keys: rows.map((r) => r.row_key),
-        message: body,
+        message: sms ? body : "",
+        ...(email ? { email_body: emailBody } : {}),
+        send_sms: sms,
+        send_email: email,
       });
       setAnyway(new Set());
       setPhase({ kind: "review", check });
@@ -382,7 +397,8 @@ export function MessageDialog({
       const result = await broadcastManifest({
         date,
         row_keys: rows.map((r) => r.row_key),
-        message: text.trim(),
+        message: sms ? text.trim() : "",
+        ...(email ? { email_body: emailText.trim() } : {}),
         send_sms: sms,
         send_email: email,
         ...(again.length
@@ -446,8 +462,7 @@ export function MessageDialog({
             {phase.result.skipped?.length ? (
               <p data-broadcast-skipped>
                 Skipped {phase.result.skipped.length} (already got this
-                message):{" "}
-                {phase.result.skipped.map((s) => s.order_number).join(", ")}.
+                message): {phase.result.skipped.map(skippedLabel).join(", ")}.
               </p>
             ) : null}
             {phase.result.results.map((r) => (
@@ -487,9 +502,16 @@ export function MessageDialog({
 
   if (phase.kind === "review" || phase.kind === "sending") {
     const { check } = phase;
-    const already = check.already_sent;
-    const againCount = already.filter((s) => anyway.has(s.order_number)).length;
-    const toSend = Math.max(0, guests - already.length) + againCount;
+    // 12-10 按渠道查重：只算勾了的渠道；收过一样、另一样没收过的单照发（不算跳过）。
+    const already = check.already_sent.filter((s) =>
+      alreadyGot(s).some((ch) => (ch === "sms" ? sms : email)),
+    );
+    const fullySkipped = (s: (typeof already)[number]) =>
+      (!sms || alreadyGot(s).includes("sms")) &&
+      (!email || alreadyGot(s).includes("email"));
+    const blocked = already.filter(fullySkipped);
+    const againCount = blocked.filter((s) => anyway.has(s.order_number)).length;
+    const toSend = Math.max(0, guests - blocked.length) + againCount;
     const allAgain = already.length > 0 && againCount === already.length;
     const nameOf = new Map(
       rows.map((r) => [r.order_number, String(r.values.guest_name ?? "")]),
@@ -531,15 +553,26 @@ export function MessageDialog({
         }
       >
         <p>Channel: {channelText}</p>
-        <div className={cn(OK_BOX, "whitespace-pre-wrap")}>{text.trim()}</div>
+        {sms ? (
+          <div data-confirm-sms>
+            <b className="text-[12px]">SMS text</b>
+            <div className={cn(OK_BOX, "whitespace-pre-wrap")}>{text.trim()}</div>
+          </div>
+        ) : null}
+        {email ? (
+          <div data-confirm-email>
+            <b className="text-[12px]">Email text</b>
+            <div className={cn(OK_BOX, "whitespace-pre-wrap")}>
+              {emailText.trim()}
+            </div>
+          </div>
+        ) : null}
         {already.length ? (
           <>
             <div data-broadcast-already className={NOTE_BOX}>
-              {already.length === guests
-                ? toSend
-                  ? `All ${plural(guests, "order")} already got this exact message for this tour date. Only the ones ticked Send anyway get it again.`
-                  : "Everyone already got this message. Tick Send anyway to send it again."
-                : `${already.length} of ${plural(guests, "order")} already got this exact message for this tour date. They are skipped unless you tick Send anyway.`}
+              {blocked.length === guests && !toSend
+                ? "Everyone already got this message. Tick Send anyway to send it again."
+                : `${already.length} of ${plural(guests, "order")} already got the same text for this tour date. What they already got is skipped unless you tick Send anyway. Anything they have not got still goes out.`}
             </div>
             <ListTable
               label="Already got this message"
@@ -576,6 +609,9 @@ export function MessageDialog({
                     <span className={DUP_BADGE}>
                       Sent by {s.sent_by || "staff"} on{" "}
                       {formatLaDateTime(s.sent_at)}
+                    </span>{" "}
+                    <span data-already-got className="text-[11px]">
+                      {alreadyGotLine(s, sms, email)}
                     </span>
                   </td>
                   <td className={TD}>
@@ -622,7 +658,12 @@ export function MessageDialog({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || smsBlocked}
+            title={
+              smsBlocked
+                ? "Shorten the SMS text, or untick SMS to send by Email only."
+                : undefined
+            }
             onClick={() => void review()}
             className={sendClass(busy)}
           >
@@ -638,35 +679,12 @@ export function MessageDialog({
         logged in Broadcasting Log. Orders that already got the exact same
         message for this tour date are skipped unless you tick Send anyway.
       </p>
-      <textarea
-        aria-label="Message"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        className="min-h-[110px] w-full resize-y rounded-md border border-stone-300 px-2 py-1.5 font-[inherit] text-[13px] text-stone-900 night:border-white/15 night:bg-white/[.06] night:text-white night:[color-scheme:dark]"
-      />
-      {text.trim() ? (
-        <p
-          data-sms-count
-          className={cn(
-            "text-[11px]",
-            length.over ? "font-semibold text-red-700" : "text-[#1a1a1a]",
-          )}
-        >
-          {length.length.toLocaleString("en-US")} / {length.limit} chars
-        </p>
-      ) : null}
       <div className="flex flex-wrap gap-3.5">
-        <label
-          className={cn(
-            "inline-flex items-center gap-1.5",
-            smsBlocked && "cursor-not-allowed opacity-40",
-          )}
-        >
+        <label className="inline-flex items-center gap-1.5">
           <input
             type="checkbox"
             className={CHECK_BIG}
             checked={sms}
-            disabled={smsBlocked}
             onChange={(e) => setSms(e.target.checked)}
           />{" "}
           SMS
@@ -681,19 +699,70 @@ export function MessageDialog({
           Email
         </label>
       </div>
-      {smsBlocked ? (
-        <SmsProblem
-          typed={text.trim()}
-          verdict={length}
-          placeholders
-          counted={'counting the "Hi (name)," greeting, the longest guest name and the date'}
-          tail={
-            noEmail
-              ? `${noEmail} selected ${noEmail === 1 ? "order has" : "orders have"} no email and will not get it.`
-              : null
-          }
-          onReplace={() => setText((t) => toPlainSms(t))}
-        />
+      {sms ? (
+        <div data-message-sms-box className="flex flex-col gap-1">
+          <label htmlFor="manifest-sms-text" className="text-[12px] font-bold">
+            SMS text
+          </label>
+          <textarea
+            id="manifest-sms-text"
+            aria-label="SMS text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className={cn(
+              "min-h-[90px] w-full resize-y rounded-md border border-stone-300 px-2 py-1.5 font-[inherit] text-[13px] text-stone-900 night:border-white/15 night:bg-white/[.06] night:text-white night:[color-scheme:dark]",
+              (smsBlocked ||
+                (phase.kind === "edit" && phase.error === EMPTY_SMS_TEXT)) &&
+                "border-red-600 outline outline-1 outline-red-600",
+            )}
+          />
+          {text.trim() ? (
+            <p
+              data-sms-count
+              className={cn(
+                "text-[11px]",
+                length.over ? "font-semibold text-red-700" : "text-[#1a1a1a]",
+              )}
+            >
+              {length.length.toLocaleString("en-US")} / {length.limit} chars
+            </p>
+          ) : null}
+          {smsBlocked ? (
+            <SmsProblem
+              typed={text.trim()}
+              verdict={length}
+              placeholders
+              choose
+              counted={'counting the "Hi (name)," greeting, the longest guest name and the date'}
+              tail={
+                noEmail
+                  ? `${noEmail} selected ${noEmail === 1 ? "order has" : "orders have"} no email and will not get it.`
+                  : null
+              }
+              onReplace={() => setText((t) => toPlainSms(t))}
+
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {email ? (
+        <div data-message-email-box className="flex flex-col gap-1">
+          <label htmlFor="manifest-email-text" className="text-[12px] font-bold">
+            Email text
+          </label>
+          <textarea
+            id="manifest-email-text"
+            aria-label="Email text"
+            value={emailText}
+            onChange={(e) => setEmailText(e.target.value)}
+            className={cn(
+              "min-h-[110px] w-full resize-y rounded-md border border-stone-300 px-2 py-1.5 font-[inherit] text-[13px] text-stone-900 night:border-white/15 night:bg-white/[.06] night:text-white night:[color-scheme:dark]",
+              phase.kind === "edit" &&
+                phase.error === EMPTY_EMAIL_TEXT &&
+                "border-red-600 outline outline-1 outline-red-600",
+            )}
+          />
+        </div>
       ) : null}
       {phase.kind === "edit" && phase.error ? (
         <p role="alert" className={ERR_BOX}>
@@ -1184,6 +1253,12 @@ function BroadcastResults({
 }) {
   const c = countOutcomes(outcomes.map((o) => o.outcome));
   const skipped = result.skipped?.length ?? 0;
+  // 12-10 群发分开写：skipped[] 也有只跳过一个渠道的单（另一个渠道照发、在 outcomes 里）。
+  // Skipped 格只算整单都没发的，Total 按单数算，不重复。
+  const sentOrders = new Set(outcomes.map((o) => o.order));
+  const fullySkipped = (result.skipped ?? []).filter(
+    (s) => !sentOrders.has(s.order_number),
+  ).length;
   return (
     <>
       <div className={cn(RESULT_SUMMARY, "mb-0")} data-broadcast-outcomes>
@@ -1197,10 +1272,10 @@ function BroadcastResults({
         ))}
         <ResultStat
           label="Skipped"
-          value={skipped}
+          value={fullySkipped}
           className="text-[#BA7517]"
         />
-        <ResultStat label="Total" value={outcomes.length + skipped} />
+        <ResultStat label="Total" value={outcomes.length + fullySkipped} />
       </div>
       {outcomes.length ? (
         <div role="status" className={OK_BOX}>
@@ -1219,7 +1294,8 @@ function BroadcastResults({
       {skipped ? (
         <p data-broadcast-skipped>
           Skipped {skipped} (already got this message):{" "}
-          {result.skipped?.map((s) => s.order_number).join(", ")}.
+          {result.skipped?.map(skippedLabel).join(", ")}.
+
         </p>
       ) : null}
       <OutcomeTable heads={["Email", "SMS"]} outcomes={outcomes} />

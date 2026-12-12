@@ -8,13 +8,20 @@ import { usePhoneCollapse, usePhoneInfo } from "@/components/ui/phone";
 import { plex } from "@/components/ui/plex-font";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchCurrentUser } from "@/lib/auth-api";
-import { fetchPublicMailboxes, savePublicMailboxes } from "@/lib/dashboard-api";
+import {
+  fetchIgnoredSenders,
+  fetchPublicMailboxes,
+  saveIgnoredSenders,
+  savePublicMailboxes,
+} from "@/lib/dashboard-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 import type { PublicMailboxLists } from "@/types";
 
-type ListKey = keyof PublicMailboxLists;
+/** 三张公共邮箱名单（一个接口）+ Ignored senders（另一个接口）。 */
+type ListKey = keyof PublicMailboxLists | "ignored";
+type Lists = Record<ListKey, string[]>;
 
 type View =
   | { kind: "loading" }
@@ -28,16 +35,31 @@ interface Draft {
   removed: string[];
 }
 
-const EMPTY: PublicMailboxLists = { prefixes: [], emails: [], exceptions: [] };
+/** 一次 Save 里每个接口的结果：lists = 三张公共邮箱名单，ignored = Ignored senders。 */
+interface PartResult {
+  part: "lists" | "ignored";
+  ok: boolean;
+  message?: string;
+}
+
+const PART_LABEL: Record<PartResult["part"], string> = {
+  lists: "Public mailbox lists",
+  ignored: "Ignored senders",
+};
+
+const PM_KEYS = ["prefixes", "emails", "exceptions"] as const;
+
+const EMPTY: Lists = { prefixes: [], emails: [], exceptions: [], ignored: [] };
 const NO_DRAFT: Record<ListKey, Draft> = {
   prefixes: { added: [], removed: [] },
   emails: { added: [], removed: [] },
   exceptions: { added: [], removed: [] },
+  ignored: { added: [], removed: [] },
 };
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
-/** 三块的名字、说明、输入框提示、校验（块名照后端 24 接口第 3 节）。 */
+/** 四块的名字、说明、输入框提示、校验（前三块块名照后端 24 接口第 3 节）。 */
 const BLOCKS: {
   key: ListKey;
   title: string;
@@ -70,10 +92,22 @@ const BLOCKS: {
     placeholder: "name@example.com",
     check: (v) => (isEmail(v) ? "" : "Enter a full email address."),
   },
+  {
+    key: "ignored",
+    title: "Ignored senders",
+    unit: ["address", "addresses"],
+    help: "Email from these addresses is not taken in (no order thread, no card). Add the full address.",
+    placeholder: "name@example.com",
+    check: (v) => (isEmail(v) ? "" : "Enter a full email address."),
+  },
 ];
 
 const LEAVE_MESSAGE =
   "You have unsaved changes to the public mailbox lists. Leave without saving?";
+
+const isDirty = (d: Draft) => d.added.length > 0 || d.removed.length > 0;
+const merged = (saved: string[], d: Draft) =>
+  saved.filter((v) => !d.removed.includes(v)).concat(d.added);
 
 /**
  * Settings › Public Mailboxes（G422，preview https://claude.ai/artifact/Dfi5xZLZnpcRmM7QrNaVrj v3，
@@ -83,15 +117,21 @@ const LEAVE_MESSAGE =
  * - Saved 绿字；失败红字，照抄后端那句英文 detail；有没存的改动时离开页面先问。
  * 数据从哪来：后端 settings（种子 = 方案的开头词 + Annie 在名单 Excel 圈的「算」）；到哪去：后端收信时判公共邮箱，下一封信起生效；
  * 每次改动后端写 action_log（entity public_mailboxes）。
+ *
+ * 第四块 Ignored senders（preview https://claude.ai/artifact/MkuWnpyaC82q1vrLrVRuw2，Annie 2026-12-11「两件都动手」）：
+ * - 接口另一个：GET / PUT /booking-notes/multi/ignored-senders {emails}；GET 404（后端没上线）⇒ 这块和说明里那一句都不出；
+ * - 同一个底部 Save：哪部分改了就只 PUT 哪部分；有一部分失败时，红字写明是哪部分（另一部分存上了的写绿字）。
+ * - 地址只当纯文字显示（可能带 < > "），不用 innerHTML。
+ * 数据从哪来：后端设置（种子 3 个平台 no-reply 地址）；到哪去：后端收信时跳过这些发件人，下一封信起不建订单对话、不出 Multi Orders 卡。
  */
 export function PublicMailboxesView() {
   const [view, setView] = useState<View>({ kind: "loading" });
-  const [saved, setSaved] = useState<PublicMailboxLists>(EMPTY);
+  const [saved, setSaved] = useState<Lists>(EMPTY);
   const [draft, setDraft] = useState<Record<ListKey, Draft>>(NO_DRAFT);
+  /** 后端有 ignored-senders 接口（GET 不是 404）才出第四块。 */
+  const [hasIgnored, setHasIgnored] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<
-    { ok: true } | { ok: false; message: string } | null
-  >(null);
+  const [result, setResult] = useState<PartResult[] | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const redirectingRef = useRef(false);
   const info = usePhoneInfo("About public mailboxes");
@@ -115,9 +155,16 @@ export function PublicMailboxesView() {
           setView({ kind: "forbidden" });
           return;
         }
-        const lists = await fetchPublicMailboxes(signal);
+        const [lists, ignored] = await Promise.all([
+          fetchPublicMailboxes(signal),
+          fetchIgnoredSenders(signal).catch((error: unknown) => {
+            if (isStatus(error, 404)) return null;
+            throw error;
+          }),
+        ]);
         if (signal.aborted) return;
-        setSaved(normalize(lists));
+        setSaved({ ...normalize(lists), ignored: clean(ignored?.emails) });
+        setHasIgnored(ignored !== null);
         setDraft(NO_DRAFT);
         setView({ kind: "ready" });
       } catch (error) {
@@ -130,9 +177,10 @@ export function PublicMailboxesView() {
     return () => controller.abort();
   }, [reloadKey, redirectToLogin]);
 
-  const dirty = BLOCKS.some(
-    ({ key }) => draft[key].added.length > 0 || draft[key].removed.length > 0,
-  );
+  const blocks = BLOCKS.filter((b) => b.key !== "ignored" || hasIgnored);
+  const listsDirty = PM_KEYS.some((k) => isDirty(draft[k]));
+  const ignoredDirty = hasIgnored && isDirty(draft.ignored);
+  const dirty = listsDirty || ignoredDirty;
   useLeaveGuard(dirty, LEAVE_MESSAGE);
 
   function change(key: ListKey, next: Draft) {
@@ -142,27 +190,51 @@ export function PublicMailboxesView() {
 
   async function save() {
     if (!dirty || saving) return;
-    const body = Object.fromEntries(
-      BLOCKS.map(({ key }) => [
-        key,
-        saved[key]
-          .filter((v) => !draft[key].removed.includes(v))
-          .concat(draft[key].added),
-      ]),
-    ) as unknown as PublicMailboxLists;
     setSaving(true);
     setResult(null);
-    try {
-      const res = await savePublicMailboxes(body);
-      setSaved(normalize(res));
-      setDraft(NO_DRAFT);
-      setResult({ ok: true });
-    } catch (error) {
-      if (isStatus(error, 401)) redirectToLogin();
-      else setResult({ ok: false, message: describeError(error) });
-    } finally {
-      setSaving(false);
+    const tasks: Promise<PartResult>[] = [];
+    let unauthorized = false;
+    const fail = (part: PartResult["part"]) => (error: unknown) => {
+      if (isStatus(error, 401)) unauthorized = true;
+      return { part, ok: false, message: describeError(error) };
+    };
+    if (listsDirty) {
+      const body = Object.fromEntries(
+        PM_KEYS.map((k) => [k, merged(saved[k], draft[k])]),
+      ) as unknown as PublicMailboxLists;
+      tasks.push(
+        savePublicMailboxes(body).then((res) => {
+          const next = normalize(res);
+          setSaved((prev) => ({ ...prev, ...next }));
+          setDraft((prev) => ({
+            ...prev,
+            prefixes: NO_DRAFT.prefixes,
+            emails: NO_DRAFT.emails,
+            exceptions: NO_DRAFT.exceptions,
+          }));
+          return { part: "lists" as const, ok: true };
+        }, fail("lists")),
+      );
     }
+    if (ignoredDirty) {
+      tasks.push(
+        saveIgnoredSenders(merged(saved.ignored, draft.ignored)).then(
+          (res) => {
+            setSaved((prev) => ({ ...prev, ignored: clean(res.emails) }));
+            setDraft((prev) => ({ ...prev, ignored: NO_DRAFT.ignored }));
+            return { part: "ignored" as const, ok: true };
+          },
+          fail("ignored"),
+        ),
+      );
+    }
+    const parts = await Promise.all(tasks);
+    setSaving(false);
+    if (unauthorized) {
+      redirectToLogin();
+      return;
+    }
+    setResult(parts);
   }
 
   return (
@@ -176,6 +248,13 @@ export function PublicMailboxesView() {
           guests. An address is public if it is in Public addresses, or it
           starts with a Start of address word and is not in Not public. Changes
           apply to the next email after you save.
+          {view.kind === "ready" && hasIgnored ? (
+            <span data-pm-ignored-intro>
+              {" "}
+              Add an address under Ignored senders to stop its emails coming in
+              (e.g. booking-platform notifications).
+            </span>
+          ) : null}
         </p>
         {info.button}
       </div>
@@ -199,7 +278,7 @@ export function PublicMailboxesView() {
         </ErrorBanner>
       ) : (
         <>
-          {BLOCKS.map((b) => (
+          {blocks.map((b) => (
             <ListBlock
               key={b.key}
               block={b}
@@ -230,13 +309,7 @@ export function PublicMailboxesView() {
               data-pm-result
               className="text-[12.5px] font-semibold"
             >
-              {result?.ok ? (
-                <span className="text-[#4ade80]">Saved</span>
-              ) : result ? (
-                <span role="alert" className="text-[#f87171]">
-                  Not saved. {result.message}
-                </span>
-              ) : null}
+              <SaveResult parts={result} />
             </span>
           </div>
         </>
@@ -245,12 +318,47 @@ export function PublicMailboxesView() {
   );
 }
 
-/** 后端回来的三张单去掉空值；缺哪张当空的（老后端 / 半截数据不让页面崩）。 */
-function normalize(lists: Partial<PublicMailboxLists>): PublicMailboxLists {
-  const clean = (a: unknown) =>
-    Array.isArray(a)
-      ? a.filter((x): x is string => typeof x === "string" && !!x.trim())
-      : [];
+/**
+ * 全存上 ⇒ Saved（绿）；只存一部分且失败 ⇒「Not saved. detail」（三张名单的照旧），
+ * Ignored senders 失败写明「Ignored senders not saved.」；两部分一起存、一好一坏 ⇒ 各写一句，好的绿、坏的红。
+ */
+function SaveResult({ parts }: { parts: PartResult[] | null }) {
+  if (!parts || parts.length === 0) return null;
+  if (parts.every((p) => p.ok))
+    return <span className="text-[#4ade80]">Saved</span>;
+  const mixed = parts.length > 1;
+  return (
+    <>
+      {parts.map((p, i) => (
+        <span key={p.part} data-pm-part={p.part}>
+          {i > 0 ? " " : null}
+          {p.ok ? (
+            <span className="text-[#4ade80]">{PART_LABEL[p.part]} saved.</span>
+          ) : (
+            <span role="alert" className="text-[#f87171]">
+              {mixed || p.part === "ignored"
+                ? `${PART_LABEL[p.part]} not saved.`
+                : "Not saved."}{" "}
+              {p.message}
+            </span>
+          )}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** 去掉空值；不是数组当空的（老后端 / 半截数据不让页面崩）。 */
+function clean(a: unknown): string[] {
+  return Array.isArray(a)
+    ? a.filter((x): x is string => typeof x === "string" && !!x.trim())
+    : [];
+}
+
+/** 后端回来的三张单去掉空值；缺哪张当空的。 */
+function normalize(
+  lists: Partial<PublicMailboxLists>,
+): Pick<Lists, (typeof PM_KEYS)[number]> {
   return {
     prefixes: clean(lists.prefixes),
     emails: clean(lists.emails),
