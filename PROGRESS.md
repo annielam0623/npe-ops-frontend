@@ -144,6 +144,7 @@
 - 12-11 晚 G443 前端（19）做完只推分支 task/g443-relay-day-buses @ efdd46cf：按 a4 更正的 key「tour|label|van」去重排序；车页原色条照旧 → 空一行 → 其余巴士同样色条、不带人数；车自己没色条也先空一行（同后端 Excel）；旧后端不变。rl 171（新 5 项）、rp 23；tsc/eslint/build OK，0 CR。等 a4 main SHA → 合 main 重跑 rl/rp/nav + build 再推。
 - 12-11 晚 ✅ G443 打印 Relay list 前端（19）上 main efdd46cf（后端 d8394628 已核在 main）：rl 171、rp 23、nav 42；tsc/eslint/build OK，0 CR。G443 前后端都完。Trello：今日完成加 G443、CCL Apply 两张；进行中加 G435、Relay 座位提醒两张。
 - 12-11 晚 Annie（在 d1，22:3x）：「不能手动，把手头这两件做完」（手动 = 收工）⇒ 前端这件是 Relay 座位提醒（c8），今晚不管多晚做完推 main；已告 c8。
+- 12-11 约 23:30 Annie：「那我去睡觉，你负责把在做的全部执行上线」⇒ 前端今晚做完推 main：c8 Relay 座位提醒（da 808 过，合 main 后重跑中）；d9 接着做 G435 其余部分（No account linked、停用班标记 + 覆盖跳过、两个停用确认框、说明文字）。已告 d1。
 - 12-11 晚 Annie 问「在assign relay酒店的时候，我们有没有计算这些酒店的客人和车的容量是否匹配」⇒ f8 查：没有（seat-short.ts:5-13 只查 Bus 车，不查 Morning Relay；11/03 出过 23 座勾了 39 位）；看板「Relay 车勾酒店时核座位」等的那题给她 A 只提醒 / B 挡住 ⇒ Annie「A，出preview」⇒ 派 c8 出 preview（数据来源、两轮分开、同一酒店两台车怎么算、TI 等排除、Schedule check 一项、英文原文）。不是动手。
 - 12-11 晚 ✅ G435 第一块 Team「Edit contact」（d9）上 main 0bb24a93：Super Admin 行只有账号主人看得到，框只改 Email / Mobile，403 原文红字；Team How to use 加一句（只 Super Admin 看）。tp 250 全过（新 10 项）；tsc/eslint/build OK，0 CR。其余 G435 在 task/g435-fe 下次接着做。
 - 12-11 晚 Relay 座位提醒 preview v1（c8）：https://claude.ai/artifact/Ltn97mLqT8NYqnBqtBCY2s ，0 题。数据：relay-pull rounds[轮][].guests[].pax 按 car.id 对排车行（页面已读这个接口，只用了 need_a_look）；两轮分开；同一酒店两台车照 split() 全算给接的那台；TI / Need a look 不算；Farm out 要算（需要后端：car 加 farm_out_pax，可后补）；座位 = 座位数 + 当天调整；没存的车不出；Schedule check 加一条；不加开关。英文原文见 preview。前端 2–3 小时，后端约 30 分钟。等 Annie「动手」。另记：「共用酒店、另一台车接不到人」现在没提醒，另议。
