@@ -122,6 +122,7 @@
 - **写给 staff 的英文稿（在回复里给了 Annie）**：No show 用法邮件、Follow up 简版、chargeback 那段、请假线上申请两封。
 - **窗口**：19 / c8 [7b5662] / d9 都已停，worktree 干净。
 - **Trello / 概览网页**：Trello 今日完成加 12/11 卡 4 张 + 群发卡改名移入（G434）；进行中加「Bus Manifest 打印 Fit on one page」「客人页显示换行」。概览网页 v43（1797052689-fe15，仍 public）：截至日期改 12-11，今日完成补 12/10 六张 + 12/11 五张（28 → 39），进行中去掉群发 / Special days 两张、加上面两张。
+- 12-11 约 21:50 Annie：「今天晚上工作到11pm」⇒ 已通知 d1（可以今晚出 relay 司机页「所有巴士」preview，等动手；a4 的 print-fit / g433-leave 能上就发 SHA）和 19 / c8 / d9 待命到 23:00。
 - 12-11 0f 新后端（未上 main）：Annie bug「订单通知也跑到我们的系统里来了」+「动手，营销邮件也拦，旧的删掉」⇒ Multi Orders 公共邮箱设置页加第 4 块「Ignored senders」（GET/PUT /api/booking-notes/multi/ignored-senders，404 时隐藏；种子 noreply@rezdy.com、no-reply@reply.getyourguide.com、no-reply@ticketure.com）+ How to use 一句；带 List-Unsubscribe 又不提我们单号的群发信自动不进卡片（无 UI）。新设置块 ⇒ 派 d9 先做 preview，Annie 同意再做。
 - 12-11 Ignored senders preview（d9）：https://claude.ai/artifact/MkuWnpyaC82q1vrLrVRuw2 。照抄同页名单块（public-mailboxes-view.tsx:40-76 / ListBlock :271-452，灰绿 Add 暂存 + 页底一个蓝 Save）；路径 /booking-notes/multi/ignored-senders（0f 更正，同 lib/dashboard-api.ts:95-114）；提示改「…Add the full address.」（块是加一个个地址，不是多行框）；本页没有 How to use，那句接在页顶说明段末尾，块隐藏时一起隐藏。等 Annie「动手」。
 - 12-11 G433 第 2 步最终语义（a4；Annie 每周规则选「从下一个整周开始」）：周日–周六整周 7 天都在窗口内才查；单日规则按当天；min_rest/after_shift 按后一天；没设窗口不变。全文见后端 docs/interfaces/schedule-allow-gaps-2026-12-10.md §6（task/rule-date-window）。⇒ f8 派 c8 做 preview（Rules 弹框灰字、How to use、例子、数据流、现在：file:line），等 Annie「动手」才改代码；上线等后端先上 main。
