@@ -139,6 +139,7 @@
 - 12-11 晚 Annie 对 G443 v3：「好的，然后在司机电子版的页面，在客人的order#和tour后面，再把巴士的number 和A/B写上去」⇒「好的」不算动手，问她一次；司机电子页每位客人 order# + tour 后面加车号 + A/B，转 a4 并进 G443 preview v4（后端模板）。
 - 12-11 晚 Annie：「第四版」⇒ G443 等 v4 preview 看完再一起动手。
 - 12-11 晚 G443 preview v4（a4，同链接）：司机电子页每位 relay 客人灰字「order # · 团简称」后面加「 · 车号=字母」（例 CHDTEST101 · Antelope · 2456=A，跟色条结尾同一写法）；只有一台车只写车号、没车号只写字母、没分车不加。打印单和 Excel 这一项不变。纯后端模板。等 Annie 动手（v3 打印车页其余巴士 + v4 一起）。
+- 12-11 晚 Annie「动手」（G443 v3 + v4）⇒ 后端 a4（relay-pull day_buses + 司机页其余巴士 + 客人行「 · 车号=字母」）先上；前端打印 Relay list 车页派 19 task/g443-relay-day-buses（CCL bug 之后或下次），等 a4 main SHA 再推。
 - 12-11 晚 Annie 问「在assign relay酒店的时候，我们有没有计算这些酒店的客人和车的容量是否匹配」⇒ f8 查：没有（seat-short.ts:5-13 只查 Bus 车，不查 Morning Relay；11/03 出过 23 座勾了 39 位）；看板「Relay 车勾酒店时核座位」等的那题给她 A 只提醒 / B 挡住 ⇒ Annie「A，出preview」⇒ 派 c8 出 preview（数据来源、两轮分开、同一酒店两台车怎么算、TI 等排除、Schedule check 一项、英文原文）。不是动手。
 - 12-11 晚 ✅ G435 第一块 Team「Edit contact」（d9）上 main 0bb24a93：Super Admin 行只有账号主人看得到，框只改 Email / Mobile，403 原文红字；Team How to use 加一句（只 Super Admin 看）。tp 250 全过（新 10 项）；tsc/eslint/build OK，0 CR。其余 G435 在 task/g435-fe 下次接着做。
 - 12-11 晚 Relay 座位提醒 preview v1（c8）：https://claude.ai/artifact/Ltn97mLqT8NYqnBqtBCY2s ，0 题。数据：relay-pull rounds[轮][].guests[].pax 按 car.id 对排车行（页面已读这个接口，只用了 need_a_look）；两轮分开；同一酒店两台车照 split() 全算给接的那台；TI / Need a look 不算；Farm out 要算（需要后端：car 加 farm_out_pax，可后补）；座位 = 座位数 + 当天调整；没存的车不出；Schedule check 加一条；不加开关。英文原文见 preview。前端 2–3 小时，后端约 30 分钟。等 Annie「动手」。另记：「共用酒店、另一台车接不到人」现在没提醒，另议。
