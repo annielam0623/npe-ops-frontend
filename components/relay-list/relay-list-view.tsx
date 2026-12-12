@@ -21,6 +21,7 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import {
   downloadRelayListExcel,
   fetchRelayPull,
+  type RelayDayBus,
   type RelayGuest,
   type RelayPull,
 } from "@/lib/dispatch-api";
@@ -31,8 +32,10 @@ import {
   busLegend,
   busName,
   buildRound,
+  dayBusKey,
   hotelText,
   newGroup,
+  otherDayBuses,
   RELAY_LIST_ROUNDS,
   type RelayCarSheet,
   type RelayRoundList,
@@ -559,7 +562,11 @@ function Sheets({
     const round = rounds.find((r) => r.cars.some((c) => c.carId === onlyCar));
     const car = round?.cars.find((c) => c.carId === onlyCar);
     return car && round ? (
-      <CarSheet car={car} dateShort={dates.short} />
+      <CarSheet
+        car={car}
+        dateShort={dates.short}
+        dayBuses={data.day_buses}
+      />
     ) : (
       <p className="text-[13px] text-[#cbd5e1]">
         This car is not on the saved Morning Relay for this day.
@@ -586,7 +593,12 @@ function Sheets({
           {r.cars
             .filter((c) => c.rows.length > 0)
             .map((c) => (
-              <CarSheet key={c.key} car={c} dateShort={dates.short} />
+              <CarSheet
+                key={c.key}
+                car={c}
+                dateShort={dates.short}
+                dayBuses={data.day_buses}
+              />
             ))}
         </Fragment>
       ))}
@@ -799,10 +811,14 @@ function TotalSheet({
 function CarSheet({
   car,
   dateShort,
+  dayBuses,
 }: {
   car: RelayCarSheet;
   dateShort: string;
+  /** G443：当天全部大巴（relay-pull day_buses）；旧后端 undefined ⇒ 照旧。 */
+  dayBuses?: RelayDayBus[];
 }) {
+  const otherBuses = otherDayBuses(car.buses, dayBuses);
   const hotelStyle = useHotelStyle();
   const sheet = car.textSheet;
   const font = useRelayCellFont(sheet, useContext(RelayLookContext).carPx);
@@ -886,7 +902,7 @@ function CarSheet({
             </tr>
           </tbody>
         </table>
-        {car.buses.length ? (
+        {car.buses.length || otherBuses.length ? (
           <div className="mt-5">
             {car.buses.map((b) => (
               <div
@@ -898,8 +914,27 @@ function CarSheet({
                 {busBar(b)}
               </div>
             ))}
+            {/* G443：空一行（一条色条高），再列当天其他大巴：同样写法、同样颜色，没有人数、标题、框。 */}
+            {/* 自己没有色条时也空一行（同后端 Excel：Total Pax 下空一行再列）。 */}
+            {otherBuses.length ? (
+              <div data-relay-day-gap aria-hidden className="rl-bar">
+                {" "}
+              </div>
+            ) : null}
+            {otherBuses.map((b) => (
+              <div
+                key={`day:${dayBusKey(b)}`}
+
+                data-relay-day-bus
+                className="rl-bar"
+                style={b.color ? { background: b.color } : undefined}
+              >
+                {busBar(b)}
+              </div>
+            ))}
           </div>
         ) : null}
+
       </section>
     </>
   );
