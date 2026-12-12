@@ -75,6 +75,7 @@ import type {
 } from "@/types";
 
 import { AlsoWorksAsDialog } from "./also-works-as-dialog";
+import { EditContactDialog } from "./edit-contact-dialog";
 import { AssignTeamsDialog } from "./assign-teams-dialog";
 import {
   assignableRolesFor,
@@ -148,6 +149,7 @@ type DialogState =
   | { kind: "delete-person"; user: AdminUser; member: TeamMemberUser }
   /** G397 Role 列下「Also works as…」（只给 Super Admin）。按 id 找人，存好后行上的小标跟着变。 */
   | { kind: "also"; userId: number }
+  | { kind: "edit-contact"; userId: number }
   | null;
 
 const LAYOUT_PREF = "team_list_layout";
@@ -701,6 +703,12 @@ export function TeamView() {
           : undefined,
         // G397：只给 Super Admin；不跟 can_edit 走（Super Admin 那一行、给自己也能设，7e 核过：接口只挂 require_superadmin）。
         // 行上再按 hasFieldExtras 判断（后端带了 field_roles、不是外勤 / partner / 待注册）。
+        // G435：Super Admin 那几行 can_edit 恒 false，后端另给 can_edit_contact（只有账号主人是 true）⇒ 出「Edit contact」。
+        // 表格只在这一行没有 Edit 键时才出它。
+        onEditContact:
+          m.can_edit_contact === true
+            ? () => setDialog({ kind: "edit-contact", userId: m.id })
+            : undefined,
         onAlsoWorksAs: viewerIsSuperAdmin
           ? () => setDialog({ kind: "also", userId: m.id })
           : undefined,
@@ -1069,6 +1077,25 @@ export function TeamView() {
                 onClose={closeDialog}
                 onUnauthorized={redirectToLogin}
                 onSaved={(result) => handleFieldRolesSaved(target.id, result)}
+              />
+            ) : null;
+          })()
+        : null}
+
+      {view.kind === "ready" && dialog?.kind === "edit-contact"
+        ? (() => {
+            const target = view.users.find((u) => u.id === dialog.userId);
+            return target ? (
+              <EditContactDialog
+                key={target.id}
+                user={target}
+                onClose={closeDialog}
+                onUnauthorized={redirectToLogin}
+                onSaved={() => {
+                  setDialog(null);
+                  setNotice(`${displayNameOf(target)}'s contact was saved.`);
+                  void refreshList();
+                }}
               />
             ) : null;
           })()
@@ -1504,6 +1531,12 @@ function TeamHowTo({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           that opens. They are logged out straight away. Reactivate lets them
           back in.
         </li>
+        {isSuperAdmin ? (
+          <li data-howto-edit-contact>
+            A Super Admin&apos;s email and mobile can be changed only by the
+            account owner: click Edit contact on their row.
+          </li>
+        ) : null}
         <li>
           {isSuperAdmin
             ? "Delete an account for good: click Edit on their row, then Delete at the bottom left, then Yes. It cannot be undone. If they still have task handovers or Dispatch records it cannot be deleted; the box says why and offers Deactivate instead. Super Admin accounts and your own account cannot be deleted or edited here."
