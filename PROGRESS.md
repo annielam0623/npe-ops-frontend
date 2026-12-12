@@ -125,6 +125,9 @@
 - 12-11 约 21:50 Annie：「今天晚上工作到11pm」⇒ 已通知 d1（可以今晚出 relay 司机页「所有巴士」preview，等动手；a4 的 print-fit / g433-leave 能上就发 SHA）和 19 / c8 / d9 待命到 23:00。
 - 12-11 晚 a4：forecast-avail-tg 上 main f7889edb（剩余座位基准只算 Rezdy，TG 镜像单不再算两次；例 12/12 Lower 363 → 361，下次拉数自动更正），前端不用改。接下来 g433-leave、print-fit-one-page。
 - 12-11 晚 a4：g433-leave 上 main 312e91cb（整天假从 exactly / at least 里扣，提示写降低后的数；上限不变；按小时假、上班当天的假不重复算）⇒ G433 前后端全部上线，发布时后端提醒与前端 Analysis 一致。print-fit-one-page 合并中。
+- 12-11 晚 ✅ 打印「Fit on one page」前端（c8）上 main c9eea958（后端 a4 002d93d6，pytest 5806 绿；依据「两件都动手」）：mf 420、tsc/eslint/build OK、0 CR。线上看：Dispatch › Bus Manifest 一页放不下的车，Auto fit 行后多棕字一句；打印页那台车上方有勾。
+- 12-11 晚 ✅ 客人页换行（后端 0f）上 main 4b5f53d4：Edit text 打的换行在客人页和 ops 预览 iframe 显示为换行；前端不用改。
+- Trello / 概览网页（晚间补）：两张卡移进今日完成；概览网页 v45（今日完成 41、进行中 40，仍 public）。
 - 12-11 0f 新后端（未上 main）：Annie bug「订单通知也跑到我们的系统里来了」+「动手，营销邮件也拦，旧的删掉」⇒ Multi Orders 公共邮箱设置页加第 4 块「Ignored senders」（GET/PUT /api/booking-notes/multi/ignored-senders，404 时隐藏；种子 noreply@rezdy.com、no-reply@reply.getyourguide.com、no-reply@ticketure.com）+ How to use 一句；带 List-Unsubscribe 又不提我们单号的群发信自动不进卡片（无 UI）。新设置块 ⇒ 派 d9 先做 preview，Annie 同意再做。
 - 12-11 Ignored senders preview（d9）：https://claude.ai/artifact/MkuWnpyaC82q1vrLrVRuw2 。照抄同页名单块（public-mailboxes-view.tsx:40-76 / ListBlock :271-452，灰绿 Add 暂存 + 页底一个蓝 Save）；路径 /booking-notes/multi/ignored-senders（0f 更正，同 lib/dashboard-api.ts:95-114）；提示改「…Add the full address.」（块是加一个个地址，不是多行框）；本页没有 How to use，那句接在页顶说明段末尾，块隐藏时一起隐藏。等 Annie「动手」。
 - 12-11 G433 第 2 步最终语义（a4；Annie 每周规则选「从下一个整周开始」）：周日–周六整周 7 天都在窗口内才查；单日规则按当天；min_rest/after_shift 按后一天；没设窗口不变。全文见后端 docs/interfaces/schedule-allow-gaps-2026-12-10.md §6（task/rule-date-window）。⇒ f8 派 c8 做 preview（Rules 弹框灰字、How to use、例子、数据流、现在：file:line），等 Annie「动手」才改代码；上线等后端先上 main。
