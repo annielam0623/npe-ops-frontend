@@ -107,6 +107,21 @@
 - 12-11 d1 回：G368 后端待办是旧的，前端 6e5c31ff 早已上线，无事；G427「草稿看着变了、库里没变」来自 12-08 d2 交接（无 Annie 原话），即 b7 f5f90107 修的「存设置悄悄丢总览草稿」，按已完成处理。
 - 12-11 19 核：Quick Replies 换行（③）12-09 已由 f650f761 修好上 main（quick-replies-panel.tsx:551-565 / :759-771 textarea，Enter 换行；:237 保留 \n；:795 pre-line；qr-test.js:228-241 真按键检查），qr 66/66。无新提交。
 - 12-11 d9 查 Guest Page 换行：纯后端。guest.py:345-346 `_k()` 原样插入 Edit text 值（允许 HTML），打的 \n 只是空白；「+ Add line」行已用 tc_guest_edit.py:114-116 line_html()（\n → <br>）。改法：`_k` 里先 line_html()；加测试、指纹测试须不变；风险：存的 HTML 值里标签间有换行会多出 <br>，先只读查。前端不用改（Content Studio 预览是后端渲染的 iframe）。已整段转 d1 派后端。
+- 12-11 Annie 新需求（原话）：「在relay 每个司机的页面上，除了他要接的客人属于那个tour和哪个巴士的显示条，再增加当天所有的巴士的信息条，方便relay司机遇到公司客人的时候可以回答其他tour bus的问题」⇒ 只记录，新功能先 preview、等动手；司机页是后端模板（driver_home），已转 d1 派 preview。前端如 ops Driver preview 要跟着改再说。
+
+### 12-11 交接（f8，约 21:30 收工；今天延到 18:30，实际做到 21 点多）
+- **今天上 main（前端）**：G434 群发分开写 1d2dcfdc（19）；G433 规则日期窗口 + 请假 d9f8876d（c8）；Dashboard 标题放大 066589b8、换班 shift_removed 显示 77565501、Save this record 3b563fda、Ignored senders f661bc28（d9）。
+- **后端已上 main 的配套**：G434 12ee3d7c、ignored-senders defbf5e2、swap-slot-removed 5c7dc600、G433 日期窗口 c6e64bf3。
+- **没完 / 下一步**：
+  1. Bus Manifest「Fit on one page」：前端 task/print-fit-one-page **d37ce716**（c8，mf 420、How to use 有 Auto fit 就显示），等后端 a4 task/print-fit-one-page 上 main → 合最新 main、重跑 mf + tsc/eslint/build → 推 main。preview v2：https://claude.ai/artifact/D69baw9raVNRiVkGmQC9E4 。
+  2. G433 后端请假部分（a4 task/g433-leave，审核 PASS，未上 main）：上了以后发布时的后端提醒才和前端 Analysis 一致。
+  3. 客人页换行：纯后端（guest.py:345 `_k` 加 line_html），改法已交 d1，前端不用改。
+  4. Relay 司机页加当天所有巴士信息条：新需求，等后端出 preview。
+  5. 登记未修：checks/schedule-leave-test.mjs main 上本来就坏（import 的 hourlyLeaveGaps 11-26 已删）；手机 390 主管 Today's tasks 任务名被挤；Notice limit 50 / 133 未读；HR overview Employees 不显示离职员工。
+- **等 Annie**：Veronica Tracking 图标（她自己 Reset 或查 Team 勾）；换班 Notice 2639 点 Check history 核；G412；Leon 卡加成员；G416 How to use 别名那句；Downloads 表 12-04 剩 2 题。
+- **写给 staff 的英文稿（在回复里给了 Annie）**：No show 用法邮件、Follow up 简版、chargeback 那段、请假线上申请两封。
+- **窗口**：19 / c8 [7b5662] / d9 都已停，worktree 干净。
+- **Trello / 概览网页**：Trello 今日完成加 12/11 卡 4 张 + 群发卡改名移入（G434）；进行中加「Bus Manifest 打印 Fit on one page」「客人页显示换行」。概览网页 v43（1797052689-fe15，仍 public）：截至日期改 12-11，今日完成补 12/10 六张 + 12/11 五张（28 → 39），进行中去掉群发 / Special days 两张、加上面两张。
 - 12-11 0f 新后端（未上 main）：Annie bug「订单通知也跑到我们的系统里来了」+「动手，营销邮件也拦，旧的删掉」⇒ Multi Orders 公共邮箱设置页加第 4 块「Ignored senders」（GET/PUT /api/booking-notes/multi/ignored-senders，404 时隐藏；种子 noreply@rezdy.com、no-reply@reply.getyourguide.com、no-reply@ticketure.com）+ How to use 一句；带 List-Unsubscribe 又不提我们单号的群发信自动不进卡片（无 UI）。新设置块 ⇒ 派 d9 先做 preview，Annie 同意再做。
 - 12-11 Ignored senders preview（d9）：https://claude.ai/artifact/MkuWnpyaC82q1vrLrVRuw2 。照抄同页名单块（public-mailboxes-view.tsx:40-76 / ListBlock :271-452，灰绿 Add 暂存 + 页底一个蓝 Save）；路径 /booking-notes/multi/ignored-senders（0f 更正，同 lib/dashboard-api.ts:95-114）；提示改「…Add the full address.」（块是加一个个地址，不是多行框）；本页没有 How to use，那句接在页顶说明段末尾，块隐藏时一起隐藏。等 Annie「动手」。
 - 12-11 G433 第 2 步最终语义（a4；Annie 每周规则选「从下一个整周开始」）：周日–周六整周 7 天都在窗口内才查；单日规则按当天；min_rest/after_shift 按后一天；没设窗口不变。全文见后端 docs/interfaces/schedule-allow-gaps-2026-12-10.md §6（task/rule-date-window）。⇒ f8 派 c8 做 preview（Rules 弹框灰字、How to use、例子、数据流、现在：file:line），等 Annie「动手」才改代码；上线等后端先上 main。
