@@ -145,7 +145,14 @@ import {
   SingleBusGuests,
   TourSeatingNotes,
 } from "./seating";
-import { seatShortByIdx, seatShortIssues, type SeatShort } from "./seat-short";
+import {
+  relayGuestCounts,
+  relaySeatShortByIdx,
+  relaySeatShortIssues,
+  seatShortByIdx,
+  seatShortIssues,
+  type SeatShort,
+} from "./seat-short";
 import { StepBox, useStepInfoHide } from "./step-box";
 import { PhoneMore, usePhoneInfo } from "@/components/ui/phone";
 import { lockedByText, useEditLock } from "./use-edit-lock";
@@ -474,11 +481,17 @@ export function DispatchView() {
   const [needLook, setNeedLook] = useState<{ date: string; n: number } | null>(
     null,
   );
+  /** Morning Relay 座位提醒（Annie 12-11「A 动手」）：同一次 relay-pull 里每台 relay 车（行 id）这一轮的客人数。 */
+  const [relayCounts, setRelayCounts] = useState<{
+    date: string;
+    byId: Map<number, number>;
+  } | null>(null);
   const noCarDate = day?.run_date;
   /** 一份 relay-pull ⇒ Need a look 数（Schedule check、G307 Send 顶上提醒）+ 每轮没车停的酒店。 */
   const applyRelayPull = useCallback((date: string, pull: RelayPull) => {
     const list = pull.need_a_look ?? [];
     setNeedLook({ date, n: list.length });
+    setRelayCounts({ date, byId: relayGuestCounts(pull) });
     if (list.length && !list.some((g) => g.round)) {
       setRelayNoCar(null);
       return;
@@ -516,6 +529,7 @@ export function DispatchView() {
         if (gone) return;
         setRelayNoCar(null);
         setNeedLook(null);
+        setRelayCounts(null);
       },
     );
     return () => {
@@ -699,13 +713,26 @@ export function DispatchView() {
       L ? seatShortByIdx(rows, base, seating, L) : new Map<number, SeatShort>(),
     [rows, base, seating, L],
   );
-  const railExtra = useMemo(
+  /** Morning Relay 座位提醒（preview Ltn97mLqT8NYqnBqtBCY2s v1）：relay 车这一轮的客人比座位多，同上只提示。 */
+  const relaySeatShort = useMemo(
     () =>
-      farmOutIssues === undefined || !L
-        ? farmOutIssues
-        : [...seatShortIssues(seatShort, rows, L), ...farmOutIssues],
-    [farmOutIssues, seatShort, rows, L],
+      L
+        ? relaySeatShortByIdx(
+            rows,
+            base,
+            relayCounts?.date === L.day.run_date ? relayCounts.byId : null,
+            L,
+          )
+        : new Map<number, never>(),
+    [rows, base, relayCounts, L],
   );
+  const railExtra = useMemo(() => {
+    if (!L) return farmOutIssues;
+    const relay = relaySeatShortIssues(relaySeatShort, rows, L);
+    if (farmOutIssues === undefined)
+      return relay.length ? relay : farmOutIssues;
+    return [...seatShortIssues(seatShort, rows, L), ...relay, ...farmOutIssues];
+  }, [farmOutIssues, seatShort, relaySeatShort, rows, L]);
   const analysis = useMemo(
     () =>
       L
@@ -1659,7 +1686,9 @@ export function DispatchView() {
       // 只记后端换过字母的那几台：存的那一两秒里 staff 又改的字母不盖掉。
       const letterOf = new Map(
         savedRows.flatMap((r, i) =>
-          r.bus_label !== toSave[i].bus_label ? [[r.id, r.bus_label] as const] : [],
+          r.bus_label !== toSave[i].bus_label
+            ? [[r.id, r.bus_label] as const]
+            : [],
         ),
       );
       // 存的那一两秒里这一块又被改了（加 / 删 / 改了某台车）：不拿存之前的样子盖回去，
@@ -2790,6 +2819,7 @@ export function DispatchView() {
                           save: unitSaveState(unitOf(rows[i])),
                           shuttleAsk: analysis.shuttleAsk.get(i),
                           seatShort: seatShort.get(i),
+                          relaySeatShort: relaySeatShort.get(i),
                           letterIssue: analysis.letters.rows.get(i)?.card,
                         });
                         const renderSec = (s: Sec, cardIdx: number) => {
@@ -3840,6 +3870,14 @@ function HowToUse({
           Morning Relay: pick each car&rsquo;s hotels in Add hotel. 2nd Round:
           Copy 1st Round copies the cars, drivers and hotels.
         </li>
+        {/* Morning Relay 座位提醒（Annie 12-11「A 动手」，preview Ltn97mLqT8NYqnBqtBCY2s v1 ③ 原文）。 */}
+        <li data-howto-relay-seats>
+          Morning Relay: if the guests at a car&rsquo;s hotels in that round are
+          more than its seats, the card and Schedule check show &ldquo;Not
+          enough seats&rdquo; in amber. It is only a reminder: you can still
+          save and send (a car may make two trips). The count is the guests the
+          relay list gives that car, from the last Save.
+        </li>
         {/* G420（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA ④ 原文）。 */}
         <li data-howto-add-hotel-groups>
           Add hotel lists Las Vegas hotels first, then Shuttle Pick up stops,
@@ -3852,8 +3890,8 @@ function HowToUse({
           for a Bus Tour a guide. If the driver also guides, pick Driver &amp;
           Guide; an empty guide box no longer counts as Driver &amp; Guide. A
           vehicle that isn&rsquo;t complete: its driver and guide are not
-          texted, and its guests&rsquo; reminder is held until you fill it in
-          or press Send anyway. Farm out cars are not checked.
+          texted, and its guests&rsquo; reminder is held until you fill it in or
+          press Send anyway. Farm out cars are not checked.
         </li>
         <li>
           &quot;Not on a bus&quot; (orange) lists orders with no room. Drag an

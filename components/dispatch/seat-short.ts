@@ -1,6 +1,7 @@
 import type { DispatchRow, DispatchSeating } from "@/types";
 import { isCclRemoved } from "@/lib/ccl-removed";
-import { META, secOf, type Lookup, type RailIssue } from "./config";
+import type { RelayPull } from "@/lib/dispatch-api";
+import { META, isRelay, secOf, type Lookup, type RailIssue } from "./config";
 
 /**
  * ⑦ Not enough seats (Annie 2026-11-27「QS1选A，动手」, preview J1z29Ssgx412iBfzsToeyC v3): a Bus car with more
@@ -107,6 +108,90 @@ export function seatShortIssues(
           ? `Move ${s(x.short, "guest")} to Bus ${x.to.label} or change to a bigger vehicle.`
           : "Change to a bigger vehicle or add a bus."
       }`,
+      idx: i,
+    };
+  });
+}
+
+/**
+ * Morning Relay 座位提醒（Annie 12-11「A 动手」，preview Ltn97mLqT8NYqnBqtBCY2s v1 ④ 12 条）：relay 车这一轮要接的客人
+ * 比座位多 ⇒ 卡上琥珀框 + Schedule check 琥珀一条，只提醒，照样能存能发（一台车可能跑两趟）。
+ * - 客人 = relay-pull（Main manifest → 已存的排车 → 后端 split()）给这台车（car.id = 行 id）这一轮的 guests 人数之和，
+ *   人数空着的单算 1；Farm out 的不管（Annie 12-11「不用管farm out的」）。两轮各算各的（每轮一行）。
+ *   同一轮两台车共用一家酒店：split() 把这家客人全给一台，照它算（跟司机名单一样）。TI / Need a look 不在车上，不算。
+ * - 座位 = 页面上现在选的车 + 当天调整，最少 1；没座位数 = 不出（同 Bus）。
+ * - 这张卡的酒店改了没存、新加没存的车：不出（客人数是按已存的排车算的，宁可不出也不出错数）。
+ */
+export interface RelaySeatShort {
+  seats: number;
+  guests: number;
+  short: number;
+}
+
+/** relay-pull ⇒ 每台 relay 车（行 id）这一轮的客人数。 */
+export function relayGuestCounts(pull: RelayPull): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const [round, blocks] of Object.entries(pull.rounds ?? {})) {
+    if (!isRelay(round)) continue;
+    for (const b of blocks) {
+      if (b.car.id == null) continue;
+      const n = b.guests.reduce((t, g) => t + (g.pax ?? 1), 0);
+      out.set(b.car.id, (out.get(b.car.id) ?? 0) + n);
+    }
+  }
+  return out;
+}
+
+const sameStops = (a: number[], b: number[]) =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
+
+export function relaySeatShortByIdx(
+  rows: DispatchRow[],
+  base: DispatchRow[],
+  counts: Map<number, number> | null,
+  L: Lookup,
+): Map<number, RelaySeatShort> {
+  const out = new Map<number, RelaySeatShort>();
+  if (!counts) return out;
+  rows.forEach((r, i) => {
+    if (!isRelay(r.shift) || r.id == null || r.farm_out || isCclRemoved(r))
+      return;
+    const saved = base.find((b) => b.id === r.id);
+    if (!saved || saved.shift !== r.shift) return;
+    if (!sameStops(r.location_ids, saved.location_ids)) return;
+    const guests = counts.get(r.id);
+    if (guests == null) return;
+    const v = L.vehicle(r.vehicle_id)?.seats;
+    if (v == null) return;
+    const seats = Math.max(1, v + (r.seat_adjustment ?? 0));
+    if (guests > seats) out.set(i, { seats, guests, short: guests - seats });
+  });
+  return out;
+}
+
+/** 卡上琥珀框第 1 句（粗）。 */
+export function relaySeatShortTitle(x: RelaySeatShort): string {
+  return `Not enough seats: ${s(x.seats, "seat")}, ${s(x.guests, "guest")} at these hotels — ${x.short} short.`;
+}
+
+/** 卡上琥珀框第 2 句。 */
+export function relaySeatShortHint(x: RelaySeatShort): string {
+  return `Fine if this car makes two trips. If not, move a hotel to another relay car in this round, or change to a vehicle with at least ${s(x.guests, "seat")}.`;
+}
+
+/** Schedule check（琥珀），Fix › 到那张卡。 */
+export function relaySeatShortIssues(
+  short: Map<number, RelaySeatShort>,
+  rows: DispatchRow[],
+  L: Lookup,
+): RailIssue[] {
+  return [...short.entries()].map(([i, x]) => {
+    const r = rows[i];
+    const round = META.round_names[r.shift] ?? r.shift;
+    const van = L.vehicle(r.vehicle_id)?.van_no ?? "?";
+    return {
+      title: `${round}: #${van} is ${s(x.short, "seat")} short`,
+      detail: `${s(x.guests, "guest")} at its hotels, ${s(x.seats, "seat")}. Fine if it makes two trips; if not, move a hotel to another car or change to a bigger vehicle.`,
       idx: i,
     };
   });
