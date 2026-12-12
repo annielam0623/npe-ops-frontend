@@ -66,6 +66,8 @@ export interface RowExtras {
   inviteRenewed?: boolean;
   /** G397：开「Also works as」小框（只给 Super Admin）。没有 = 不出链接。 */
   onAlsoWorksAs?: () => void;
+  /** G435：开「Edit contact」小框（只改 Email / Mobile）。只在这一行没有 Edit 键时出（Super Admin 那几行给账号主人）。 */
+  onEditContact?: () => void;
 }
 
 /**
@@ -492,6 +494,18 @@ function UserRow({
                 )}
               >
                 Edit
+              </button>
+            ) : extra?.onEditContact ? (
+              <button
+                type="button"
+                data-edit-contact
+                onClick={extra.onEditContact}
+                className={cn(
+                  SMALL_BUTTON_CLASS,
+                  "border border-[#e5e7eb] bg-[#f3f4f6] px-3 font-medium whitespace-nowrap text-[#1a1a1a] night:border-white/10 night:bg-white/[.07] night:text-white/75",
+                )}
+              >
+                Edit contact
               </button>
             ) : null}
             <RowActions user={user} role={role} busy={busy} actions={actions} />

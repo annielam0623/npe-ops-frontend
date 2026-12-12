@@ -85,6 +85,8 @@ export interface TeamMemberUser {
   can_edit?: boolean;
   /** can_edit = false 时的原因（英文原话，照显示），例如「Only a Super Admin can change another admin.」。 */
   edit_block_reason?: string | null;
+  /** G435：这一行的 Email / Mobile 能不能改。Super Admin 那几行只有账号主人是 true（can_edit 恒 false）；其余 = can_edit。没带 = 后端还旧。 */
+  can_edit_contact?: boolean;
   // ── G397（后端 7e）：另外也是司机 / 导游。没带 = 后端还旧，页面不出小标和「Also works as…」。
   field_roles?: FieldRole[];
   hr_profile?: TeamHrProfile | null;
