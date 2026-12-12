@@ -42,8 +42,15 @@ import { DayRuleDialog, dayRuleTarget } from "./day-rule-dialog";
 
 interface WeekGridProps {
   weekStart: string;
-  /** 在职的人；已经按「自己在最上面」排好。 */
+  /**
+   * 在职的人；已经按「自己在最上面」排好。G435：名单停用、这一周还有留着的班的人排在最后（is_active = false，名字变灰 +「(deactivated)」）。
+   */
   employees: ScheduleEmployee[];
+  /**
+   * G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 3 节）：已经停用的人（名单停用或账号停用）的 id——他们的班红框 +
+   * 「Deactivated — reassign this shift」，不算覆盖。不传 = 没有。
+   */
+  inactiveIds?: ReadonlySet<number>;
   /** 当前登录的人对应的名单项（按名字对上），没对上就是 null。 */
   meId: number | null;
   slots: ScheduleSlot[];
@@ -159,6 +166,7 @@ export function WeekGrid({
   onReorder,
   movedRows,
   holidays,
+  inactiveIds,
 }: WeekGridProps) {
   const holidayOf = holidayByDate(holidays as HolidayDay[] | undefined);
   // 拖员工行：正拖着哪一行、放下会落在哪一行的前 / 后（蓝线）。
@@ -265,6 +273,9 @@ export function WeekGrid({
             canEdit={canEdit}
             notCounted={
               slot.employee_id != null && notCounted.has(slot.employee_id)
+            }
+            inactive={
+              slot.employee_id != null && !!inactiveIds?.has(slot.employee_id)
             }
             selected={selectedSlotId === slot.id}
             mark={marks?.get(slot.id)}
@@ -481,7 +492,8 @@ export function WeekGrid({
               onReorder
                 ? {
                     // 自己那一行固定在最上面，不拖、也不当落点（题 ⑥A）。
-                    canDrag: e.id !== meId,
+                    // G435：停用的人那一行（只为留着的班显示）不排顺序。
+                    canDrag: e.id !== meId && e.is_active,
                     dragging: rowDrag === e.id,
                     dropLine:
                       rowDrop?.id === e.id && rowDrag !== e.id
@@ -496,11 +508,14 @@ export function WeekGrid({
                       setRowDrop(null);
                     },
                     onDragOver: (after) =>
-                      e.id !== meId && setRowDrop({ id: e.id, after }),
+                      e.id !== meId &&
+                      e.is_active &&
+                      setRowDrop({ id: e.id, after }),
                     onDrop: (dragId, after) => {
                       setRowDrag(null);
                       setRowDrop(null);
-                      if (e.id === meId || dragId === e.id) return;
+                      if (e.id === meId || !e.is_active || dragId === e.id)
+                        return;
                       onReorder(dragId, e.id, after);
                     },
                   }
@@ -687,9 +702,22 @@ function PersonRow({
             className="h-2.5 w-2.5 shrink-0 rounded-full"
             style={{ backgroundColor: personDotColor(employee.id) }}
           />
-          <span className="min-w-0 [overflow-wrap:normal]">
+          <span
+            className={cn(
+              "min-w-0 [overflow-wrap:normal]",
+              !employee.is_active && "text-white/45",
+            )}
+          >
             {employee.name}
           </span>
+          {employee.is_active ? null : (
+            <span
+              data-row-deactivated
+              className="shrink-0 text-[11px] font-normal text-white/45"
+            >
+              (deactivated)
+            </span>
+          )}
         </span>
         {/* 半屏适配 Q5 A：Test / Not counted 放到名字下面一行，名字永远整个显示（原来挤在一行，名字被压成一列字母）。 */}
         {employee.is_test || notCounted ? (
@@ -929,6 +957,7 @@ function SlotCard({
   label,
   canEdit,
   notCounted = false,
+  inactive = false,
   selected,
   mark,
   error,
@@ -948,6 +977,8 @@ function SlotCard({
   canEdit: boolean;
   /** 这个人不算值班人头：卡片变淡、虚线框（preview ②A）。 */
   notCounted?: boolean;
+  /** G435：这个人已经停用——红框 +「Deactivated — reassign this shift」（同空档的红）。 */
+  inactive?: boolean;
   selected: boolean;
   /** 没存的改动（整周一个 Save）；undefined = 和库里一样。 */
   /** 置顶 110 题 6：这一天这种班超过人数上限（琥珀框，不拦）。 */
@@ -989,6 +1020,7 @@ function SlotCard({
       }}
       data-slot-id={slot.id}
       data-not-counted={notCounted || undefined}
+      data-slot-inactive={inactive || undefined}
       data-mark={deleted ? "deleted" : words.join(" ") || undefined}
       data-slot-error={error || undefined}
       data-slot-over-cap={overCap || undefined}
@@ -1009,6 +1041,9 @@ function SlotCard({
         // 造成空档：红的优先于琥珀色（没存的改动）和删掉的灰。
         gaps?.length &&
           "border-2 border-solid border-red-500 bg-red-500/[.16] opacity-100 ring-0",
+        inactive &&
+          !deleted &&
+          "border-2 border-solid !border-red-500 !bg-red-500/[.14] opacity-100",
         live && "cursor-grab",
         overCap && "outline-2 outline-offset-1 outline-[#f59e0b]",
         selected && "ring-2 ring-sky-400/70",
@@ -1085,6 +1120,14 @@ function SlotCard({
       >
         {formatClock(slot.start_time)} – {formatClock(slot.end_time)}
       </button>
+      {inactive && !deleted ? (
+        <span
+          data-inactive-note
+          className="text-[10.5px] leading-tight font-bold text-[#fca5a5]"
+        >
+          Deactivated — reassign this shift
+        </span>
+      ) : null}
       {gaps?.length ? (
         <span
           data-gap-note

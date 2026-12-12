@@ -1011,6 +1011,24 @@ export function ScheduleView() {
   // 页面上画的 = 库里的 + 暂存（整周一个 Save）。live 去掉了删掉还没存的班，空档 / Day timeline 照它算（B9 Q3）。
   const derived = readyWeek ? applyDraft(readyWeek.slots, draft) : null;
   const liveSlots = derived?.live ?? [];
+  // G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 3 节）：停用的人（名单停用 = is_active false；账号停用 = 后端给班标 employee_inactive）
+  // 在这一周留着的班——卡片红框 +「Deactivated — reassign this shift」、不算覆盖；名单停用的人这一周有班才多一行（灰名字 +「(deactivated)」），
+  // 没班的周照旧不显示。停用的人只有能改排班的人拿得到（fetchScheduleEmployees 带 include_inactive）。
+  // employee_inactive 只看库里的班（暂存里改派给别人的那张还带着原来的标记）；名单停用的按 is_active 看库里 + 页面上的班。
+  const inactiveIds = new Set<number>();
+  for (const s of readyWeek?.slots ?? [])
+    if (s.employee_id != null && s.employee_inactive === true)
+      inactiveIds.add(s.employee_id);
+  for (const s of [...(readyWeek?.slots ?? []), ...liveSlots])
+    if (
+      s.employee_id != null &&
+      employees.some((e) => e.id === s.employee_id && !e.is_active)
+    )
+      inactiveIds.add(s.employee_id);
+  const weekRows = [
+    ...orderedEmployees,
+    ...employees.filter((e) => !e.is_active && inactiveIds.has(e.id)),
+  ];
   const movedFrom = new Map<number, number | null>();
   for (const [id, e] of Object.entries(draft.edits)) {
     if (e.employee_id === undefined) continue;
@@ -1028,9 +1046,11 @@ export function ScheduleView() {
   // Working hours 按星期几（Annie 2026-11-02，后端 v144 work_hours；旧后端每天都是 work_window）。
   const hoursOf = hoursOfSettings(settings);
   // 测试用的人（Annie 2026-10-30 选 A）和设成不算人头的人（Annie 11-02「Anita不算的」）：不算进空档。
-  const testIds = new Set(
-    employees.filter((e) => !coversGaps(e)).map((e) => e.id),
-  );
+  // G435：停用的人留着的班也不算覆盖（同后端 _NOT_COVERING_SQL）。
+  const testIds = new Set([
+    ...employees.filter((e) => !coversGaps(e)).map((e) => e.id),
+    ...inactiveIds,
+  ]);
   // 卡片上直接标空档（置顶 17）：这次改动新造成的空档记到造成它的那张卡上，补上就没了。
   const gapNotes =
     readyWeek && derived
@@ -1217,6 +1237,7 @@ export function ScheduleView() {
             section={secKey}
             initialStart={weekStart}
             employees={orderedEmployees.filter((e) => e.is_active)}
+            inactiveEmployees={employees.filter((e) => !e.is_active)}
             shiftTypes={settings.shift_types}
             rules={rules}
             onUnauthorized={redirectToLogin}
@@ -1455,7 +1476,8 @@ export function ScheduleView() {
             <WeekBody
               state={week}
               weekStart={weekStart}
-              employees={orderedEmployees}
+              employees={weekRows}
+              inactiveIds={inactiveIds}
               meId={meEmployee?.id ?? null}
               settings={settings}
               canEdit={canEdit}
@@ -2378,6 +2400,7 @@ function WeekBody({
   state,
   weekStart,
   employees,
+  inactiveIds,
   meId,
   settings,
   canEdit,
@@ -2413,6 +2436,8 @@ function WeekBody({
   state: WeekState;
   weekStart: string;
   employees: ScheduleEmployee[];
+  /** G435：停用的人的 id（他们的班红框、提示改派）。 */
+  inactiveIds?: ReadonlySet<number>;
   meId: number | null;
   settings: ScheduleSettings;
   canEdit: boolean;
@@ -2478,6 +2503,7 @@ function WeekBody({
         weekStart={weekStart}
         holidays={state.week.holidays}
         employees={employees}
+        inactiveIds={inactiveIds}
         meId={meId}
         slots={draftView?.slots ?? state.week.slots}
         marks={draftView?.marks}

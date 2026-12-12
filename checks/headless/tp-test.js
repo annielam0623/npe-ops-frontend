@@ -727,6 +727,16 @@ async function fill(page, label, value) {
     return d.innerText.includes("Could not delete.") && d.innerText.includes("This account is still linked to dispatch or task records, so it cannot be deleted. Deactivate it instead.") && yes.disabled && [...d.querySelectorAll("button")].some((b) => b.innerText.trim() === "Deactivate instead");
   }));
   await click(page, "Deactivate instead", "dialog");
+  // G435：Deactivate instead 打开同一个 Deactivate User 确认框（多一段排班的话），不再一点就停用。
+  await waitText(page, "Deactivate User");
+  check("G435 Deactivate instead: opens the Deactivate User box with the Staff Schedule paragraph, nothing deactivated yet", await page.evaluate(() => {
+    const d = document.querySelector('[role="dialog"]');
+    const p = d?.querySelector("[data-deactivate-schedule-note]")?.textContent.replace(/\s+/g, " ").trim();
+    return !!d && !document.querySelector("[data-delete-person-confirm]") && d.innerText.includes("Deactivate ZZ Test Staff? They will be logged out immediately") &&
+      p === "If they are on the Staff Schedule, their shifts from today on in weeks that are not published yet are removed. Shifts in published weeks stay and are marked “Deactivated — reassign this shift”; give each one to someone else.";
+  }));
+  check("G435 Deactivate instead: no deactivate request before confirming", !(await rowText(page, "@zz.test")).includes("Inactive"));
+  await click(page, "Deactivate", "dialog");
   await waitText(page, "ZZ Test Staff was deactivated.");
   await page.waitForFunction(() => [...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes("@zz.test"))?.innerText.includes("Inactive"), { timeout: 15000 }).catch(() => {});
   check("Deactivate instead: box closes, row now Inactive", !(await page.$("[data-delete-person-confirm]")) && (await rowText(page, "@zz.test")).includes("Inactive"));
@@ -1382,6 +1392,7 @@ async function fill(page, label, value) {
     check("G435 owner: Edit contact on Leon's and her own Super Admin row", (await rowHas("Leon Chen", "[data-edit-contact]")) && (await rowHas("@annie", "[data-edit-contact]")));
     check("G435 owner: normal rows keep Edit, no Edit contact", (await rowHas("Grace Liu", "button")) && !(await rowHas("Grace Liu", "[data-edit-contact]")) && (await page.evaluate(() => [...[...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes("Grace Liu")).querySelectorAll("button")].some((b) => b.innerText.trim() === "Edit"))));
     check("G435 How to use (Super Admin): Edit contact line", await page.evaluate(() => document.querySelector("[data-howto-edit-contact]")?.textContent.replace(/\s+/g, " ").trim() === "A Super Admin's email and mobile can be changed only by the account owner: click Edit contact on their row."));
+    check("G435 How to use: Deactivate item adds the Staff Schedule sentence", await page.evaluate(() => (document.querySelector("[data-howto-deactivate-schedule]")?.textContent || "").replace(/\s+/g, " ").trim() === "If they are on the Staff Schedule, their shifts from today on in weeks that are not published yet are removed; shifts in published weeks stay, marked “Deactivated — reassign this shift”, for you to give to someone else."));
     await openContact("Leon Chen");
     check("G435 box: title Edit contact — Leon Chen, current email loaded, Save grey until changed", await page.evaluate(() => {
       const d = document.querySelector("[data-edit-contact-dialog]");

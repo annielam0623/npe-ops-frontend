@@ -1123,12 +1123,8 @@ export function TeamView() {
               `${displayNameOf(dialog.user)} was deleted.`,
             )
           }
-          onDeactivate={() =>
-            runDialogAction(
-              () => deactivateUser(dialog.user.id),
-              `${displayNameOf(dialog.user)} was deactivated.`,
-            )
-          }
+          // G435：「Deactivate instead」打开同一个 Deactivate User 确认框（要写清排班会怎样），不再一点就停用。
+          onDeactivate={() => setDialog({ kind: "deactivate", user: dialog.user })}
           onClose={() =>
             setDialog({
               kind: "member",
@@ -1268,7 +1264,10 @@ function UsersDialogs({
 }: {
   dialog: DialogState;
   teams: Team[];
-  runAction: (action: () => Promise<unknown>) => Promise<ActionResult>;
+  runAction: (
+    action: () => Promise<unknown>,
+    done?: string,
+  ) => Promise<ActionResult>;
   toFailure: (error: unknown) => ActionFailure;
   onRefresh: () => void;
   onBasicInvite: () => void;
@@ -1372,12 +1371,24 @@ function UsersDialogs({
           confirmLabel="Deactivate"
           busyLabel="Deactivating…"
           danger
-          onConfirm={() => runAction(() => deactivateUser(dialog.user.id))}
+          onConfirm={() =>
+            runAction(
+              () => deactivateUser(dialog.user.id),
+              `${displayNameOf(dialog.user)} was deactivated.`,
+            )
+          }
           onClose={onClose}
         >
           <p>
             Deactivate {displayNameOf(dialog.user)}? They will be logged out
             immediately and cannot log back in until reactivated.
+          </p>
+          {/* G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 4 节）：后端停用账号时同时处理排班。 */}
+          <p data-deactivate-schedule-note>
+            If they are on the Staff Schedule, their shifts from today on in
+            weeks that are not published yet are removed. Shifts in published
+            weeks stay and are marked &ldquo;Deactivated &mdash; reassign this
+            shift&rdquo;; give each one to someone else.
           </p>
         </ConfirmDialog>
       );
@@ -1529,7 +1540,13 @@ function TeamHowTo({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         <li>
           Stop someone logging in: click Deactivate, then Deactivate in the box
           that opens. They are logged out straight away. Reactivate lets them
-          back in.
+          back in.{" "}
+          <span data-howto-deactivate-schedule>
+            If they are on the Staff Schedule, their shifts from today on in
+            weeks that are not published yet are removed; shifts in published
+            weeks stay, marked &ldquo;Deactivated &mdash; reassign this
+            shift&rdquo;, for you to give to someone else.
+          </span>
         </li>
         {isSuperAdmin ? (
           <li data-howto-edit-contact>

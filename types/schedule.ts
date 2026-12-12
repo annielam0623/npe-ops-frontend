@@ -77,6 +77,11 @@ export interface ScheduleEmployee {
   sort_order?: number | null;
   /** G411：所属组的 key（reservation_team / admin_office）；旧后端没有 = Reservation Team。 */
   section?: string;
+  /**
+   * G435：这一行绑上了 ops 登录账号没有（后端 list_employees，schedule.py:743-748）。false = 名单显示「No account linked」；
+   * 没带（旧后端）= 什么都不显示。
+   */
+  account_linked?: boolean;
 }
 
 /** PUT /api/schedule/employees/{id} 的请求体（supervisor 及以上）：没传的字段不动；email 传空字符串 = 清掉。 */
@@ -122,6 +127,11 @@ export interface ScheduleSlot {
   updated_by: number | null;
   /** ISO 字符串。 */
   updated_at: string | null;
+  /**
+   * G435：这个班的人已经停用（名单停用或账号停用；后端 get_week，schedule.py:1292）。已发布周里留着、等改派：
+   * 卡片红框 + 「Deactivated — reassign this shift」，不算覆盖（检查空档时跳过）。没带 = false。
+   */
+  employee_inactive?: boolean;
 }
 
 /** POST /api/schedule/weeks/{week_start}/slots 的请求体（supervisor 及以上）：新加一个时段。 */

@@ -29,7 +29,8 @@ export function DeletePersonDialog({
   /** 还是 Active 的账号才给「Deactivate instead」。 */
   canDeactivate: boolean;
   onDelete: () => Promise<ActionResult>;
-  onDeactivate: () => Promise<ActionResult>;
+  /** G435：打开 Deactivate User 确认框（不在这里直接停用）。 */
+  onDeactivate: () => void;
   onClose: () => void;
 }) {
   const titleId = useId();
@@ -80,7 +81,7 @@ export function DeletePersonDialog({
           {error && canDeactivate && isStillLinked(error) ? (
             <button
               type="button"
-              onClick={() => void run(onDeactivate)}
+              onClick={onDeactivate}
               disabled={busy}
               className="mr-auto cursor-pointer rounded-[8px] border border-[#fed7aa] bg-[#fff4e5] px-3.5 py-2 text-[13px] font-semibold text-[#c2410c] disabled:cursor-not-allowed disabled:opacity-60 night:border-amber-400/30 night:bg-amber-400/10 night:text-amber-200"
             >

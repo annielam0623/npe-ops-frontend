@@ -295,7 +295,8 @@ function gapsFor(weekData) {
     const winStart = minutesOf(day.start_time);
     const winEnd = minutesOf(day.end_time);
     // 不算值班人头的人（counts_for_coverage = false）的班不算覆盖，同后端 _week_gaps。
-    const notCounted = new Set(employees.filter((e) => e.counts_for_coverage === false).map((e) => e.id));
+    // G435：停用的人（名单停用 / ctl.g435Inactive = 账号停用）的班也不算，同后端 _NOT_COVERING_SQL。
+    const notCounted = new Set(employees.filter((e) => e.counts_for_coverage === false || !e.is_active || (ctl.g435Inactive || []).includes(e.id)).map((e) => e.id));
     const intervals = weekData.slots
       .filter((s) => s.date === date && s.employee_id != null && !notCounted.has(s.employee_id))
       .map((s) => [minutesOf(s.start_time), minutesOf(s.end_time)])
@@ -386,6 +387,12 @@ function weekPayload(weekData) {
   } else {
     out.slots = weekData.slots.map(({ note, ...rest }) => rest);
   }
+  // G435（后端 get_week schedule.py:1292）：停用的人的班标 employee_inactive。只在 ctl.g435 开着时带（= 后端上了这个字段）。
+  if (ctl.g435)
+    out.slots = (out.slots || weekData.slots).map((s) => ({
+      ...s,
+      employee_inactive: s.employee_id != null && (!employees.find((e) => e.id === s.employee_id)?.is_active || (ctl.g435Inactive || []).includes(s.employee_id)),
+    }));
   return out;
 }
 
@@ -441,6 +448,12 @@ http
     if (p === "/__sends") return send(res, 200, sendLog);
     if (p === "/__ctl") {
       Object.assign(ctl, await readBody(req));
+      // G435：ctl.g435SetActive = {id, active} 直接改名单的 is_active（造「名单停用、已发布周里还有班」）。
+      if (ctl.g435SetActive) {
+        const e = employees.find((x) => x.id === ctl.g435SetActive.id);
+        if (e) e.is_active = ctl.g435SetActive.active;
+        ctl.g435SetActive = null;
+      }
       // G382（6e 2026-11-25）：ctl.g382Seed = 周日 "YYYY-MM-DD" ⇒ 那周已发布：Anita 周一 Mid + 2–4 PM 按小时请假（PTO），
       // Lizzie 周二整天 Sick（带 kind_label）；下一周是草稿。用来查 Staff Schedule 搬家后的只读样子（g382-staff-test.js）。
       if (ctl.g382Seed) {
@@ -847,7 +860,10 @@ http
     if (p === "/api/schedule/employees" && req.method === "GET") {
       const all = url.searchParams.get("include_inactive") === "1" && ctl.role !== "staff";
       const byOrder = (a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || a.name.localeCompare(b.name) || a.id - b.id;
-      return send(res, 200, { employees: (all ? employees : employees.filter((e) => e.is_active)).slice().sort(byOrder) });
+      const list = (all ? employees : employees.filter((e) => e.is_active)).slice().sort(byOrder);
+      // G435（后端 list_employees schedule.py:743-748）：ctl.g435 开着才带 account_linked；ctl.g435Unlinked = 没绑账号的 id，
+      // ctl.g435Emails = {id: email} 只改 GET 回的邮箱（造「同邮箱另一行已绑」）。
+      return send(res, 200, { employees: ctl.g435 ? list.map((e) => ({ ...e, email: (ctl.g435Emails || {})[e.id] ?? e.email, account_linked: !(ctl.g435Unlinked || []).includes(e.id) })) : list });
     }
     // 存排班表的员工顺序（后端 schedule-employee-flags）：在用的人整份按新顺序，缺 / 多 / 重复 ⇒ 400。
     if (p === "/api/schedule/employees/order" && req.method === "PUT") {

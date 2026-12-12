@@ -173,6 +173,9 @@ export function WeekBlock(p: WeekBlockProps) {
   const notCounted = new Set(
     p.canEdit ? p.employees.filter((e) => !e.is_test && e.counts_for_coverage === false).map((e) => e.id) : [],
   );
+  // G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 3 节）：停用的人（名单停用）留在已发布周里的班——卡片红框 +「Deactivated — reassign」，
+  // 不算覆盖（overview-view 的 skip 里也排除了）。range 只带员工的 is_active，没有每个班的 employee_inactive（账号停用的人要等后端加）。
+  const inactive = new Set(p.employees.filter((e) => !e.is_active).map((e) => e.id));
   const label = (k: string) => p.shiftTypes.find((t) => t.key === k)?.label ?? k;
   const catLabel = (o: DraftOff) => o.kind_label || leaveCategoryLabel(p.categories, o.kind);
   const status = p.info?.status ?? "draft";
@@ -203,6 +206,7 @@ export function WeekBlock(p: WeekBlockProps) {
     const gapNote = p.gapCards?.get(s.key);
     const faded = s.employee_id != null && notCounted.has(s.employee_id);
     const overCap = !!p.checks?.overKeys.has(s.key);
+    const gone = s.employee_id != null && inactive.has(s.employee_id);
     return (
       <div
         key={s.key}
@@ -233,9 +237,11 @@ export function WeekBlock(p: WeekBlockProps) {
           faded && "border-dashed opacity-55",
           // 造成空档：红的优先于改动的虚线和变淡（同旧卡片）。
           gapNote?.length && "border-2 border-solid border-red-500 bg-red-100 text-red-900 opacity-100",
+          gone && "border-2 border-solid !border-red-500 !bg-red-50 opacity-100",
           p.onPick && p.picked === s.key && "ring-2 ring-sky-500",
         )}
         {...(faded ? { "data-ov-not-counted": "" } : {})}
+        {...(gone ? { "data-ov-inactive": "" } : {})}
         {...(overCap ? { "data-slot-over-cap": "" } : {})}
         {...(gapNote?.length ? { "data-ov-gap-card": "" } : {})}
         {...(p.errorKey != null && p.errorKey === s.key ? { "data-ov-error": "" } : {})}
@@ -289,6 +295,11 @@ export function WeekBlock(p: WeekBlockProps) {
         >
           {time}
         </span>
+        {gone ? (
+          <span data-ov-inactive-note className="text-[10.5px] leading-tight font-bold text-[#b91c1c]">
+            Deactivated — reassign
+          </span>
+        ) : null}
         {gapNote?.length ? (
           <span data-gap-note className="text-[10.5px] leading-tight font-bold text-[#b91c1c]">
             {gapSentence(gapNote)}
@@ -613,6 +624,7 @@ export function WeekBlock(p: WeekBlockProps) {
               key={e.id}
               id={e.id}
               name={e.name}
+              inactive={!e.is_active}
               mine={e.id === p.meId}
               flags={
                 e.is_test || notCounted.has(e.id) ? (
@@ -740,6 +752,7 @@ interface RowReorder {
 function Row({
   id,
   name,
+  inactive = false,
   mine = false,
   flags,
   hours,
@@ -749,6 +762,8 @@ function Row({
 }: {
   id: number;
   name: string;
+  /** G435：停用的人（这一周还有留着的班才有这一行）：名字变灰 +「(deactivated)」。 */
+  inactive?: boolean;
   mine?: boolean;
   /** 22：名字下面一行 Test / Not counted（照旧 week-grid.tsx:679-685）。 */
   flags?: ReactNode;
@@ -820,7 +835,12 @@ function Row({
               <span aria-hidden className="w-2.5 shrink-0 max-sm:hidden" />
             )
           ) : null}
-          <span className="truncate">{name}</span>
+          <span className={cn("truncate", inactive && "text-[#94a3b8]")}>{name}</span>
+          {inactive ? (
+            <span data-ov-deactivated className="shrink-0 text-[11px] font-normal text-[#94a3b8]">
+              (deactivated)
+            </span>
+          ) : null}
         </span>
         {flags}
         {hours}

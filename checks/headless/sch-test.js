@@ -396,8 +396,55 @@ async function runReadOnly() {
   await goto(`${APP}/schedule`);
   check("未登录跳旧后台登录页，带 next", await waitFor("location.pathname === '/auth/login' && location.search.includes('next=')"));
   await ctl({ fail401: false, role: "supervisor" });
+  await g435ReadOnly();
 
   for (const s of MOVED_SECTIONS) skip(s, MOVED);
+}
+
+// ── G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 3 节，Annie 2026-12-11「动手」；后端 30a67e18）：只读周表上停用的人留着的班——
+//    红框 + Deactivated — reassign this shift；名单停用的人这周有班才多一行（灰名字 + (deactivated)）；账号停用的只有卡变红。
+//    Employees 框 / 空档在 HR 总览（g382ov-test）。
+async function g435ReadOnly() {
+  await ctl({ role: "supervisor", tick: null, g435: true, g435Inactive: [] });
+  const GW = "2027-06-06";
+  const gd = (i) => { const [y, m, d] = GW.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10); };
+  const gslots = [
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => ({ date: gd(i), shift_type: "open", start_time: "02:00", end_time: "12:00", employee_id: 1 })),
+    ...[1, 2, 3, 4, 5, 6].map((i) => ({ date: gd(i), shift_type: "close", start_time: "11:30", end_time: "21:30", employee_id: 2 })),
+    { date: gd(0), shift_type: "close", start_time: "11:30", end_time: "21:30", employee_id: 5 },
+  ];
+  await fetch(MOCK + "/api/schedule/weeks/" + GW);
+  const gbk = await fetch(MOCK + "/api/schedule/weeks/" + GW + "/slots/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replace: true, slots: gslots }) });
+  await ctl({ publishAs: GW });
+  check("G435 (setup) published week of 6/6/2027: Veronica opens daily, Lizzie closes Mon–Sat, Anita closes Sun", gbk.ok, String(gbk.status));
+  await openPage(APP + "/schedule?week=" + GW);
+  await waitFor("!!document.querySelector('[data-cell=\"5|" + GW + "\"] [data-slot-id]')", 30000);
+  check("G435 (before) nobody flagged, no (deactivated) row", await evaluate("return !document.querySelector('[data-slot-inactive]') && !document.querySelector('[data-row-deactivated]');"));
+
+  await ctl({ g435SetActive: { id: 5, active: false } });
+  await openPage(APP + "/schedule?week=" + GW);
+  await waitFor("!!document.querySelector('[data-sch-grid]')", 30000);
+  check("G435 grid: deactivated Anita gets a row this week, greyed, with (deactivated)", (await waitFor("!!document.querySelector('[data-person-row=\"5\"] [data-row-deactivated]')")) && (await evaluate("return document.querySelector('[data-person-row=\"5\"] [data-row-deactivated]').textContent.trim() === '(deactivated)';")));
+  check("G435 grid: her Sunday shift has a red frame + Deactivated — reassign this shift", await evaluate(
+    "const c = document.querySelector('[data-cell=\"5|" + GW + "\"] [data-slot-id]'); return !!c && c.dataset.slotInactive === 'true' && /^(rgb\\(239, 68, 68\\)|oklch\\(0\\.637 0\\.237 25)/.test(getComputedStyle(c).borderTopColor) && c.querySelector('[data-inactive-note]')?.textContent === 'Deactivated — reassign this shift';"),
+    await evaluate("return document.querySelector('[data-cell=\"5|" + GW + "\"]')?.outerHTML.slice(0, 400) ?? 'none';"));
+  check("G435 grid: only her shift is flagged", await evaluate("return document.querySelectorAll('[data-slot-inactive]').length === 1;"));
+  // 别的周她没有班 ⇒ 照旧不显示（6/13 那周只排 Veronica）。
+  const GW2 = "2027-06-13";
+  await fetch(MOCK + "/api/schedule/weeks/" + GW2);
+  await fetch(MOCK + "/api/schedule/weeks/" + GW2 + "/slots/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replace: true, slots: [{ date: GW2, shift_type: "open", start_time: "02:00", end_time: "12:00", employee_id: 1 }] }) });
+  await ctl({ publishAs: GW2 });
+  await openPage(APP + "/schedule?week=" + GW2);
+  await waitFor("!!document.querySelector('[data-sch-grid] [data-slot-id]')", 30000);
+  check("G435 grid: a week where she has no shifts shows no row for her", !(await evaluate("return !!document.querySelector('[data-person-row=\"5\"]');")));
+
+  await ctl({ g435SetActive: { id: 5, active: true } });
+  await ctl({ g435Inactive: [2] });
+  await openPage(APP + "/schedule?week=" + GW);
+  await waitFor("!!document.querySelector('[data-cell=\"2|" + gd(1) + "\"] [data-slot-id]')", 30000);
+  check("G435 account deactivated (roster still active): Lizzie's 6 cards flagged, her row not greyed, Anita normal", await evaluate(
+    "const ls = [...document.querySelectorAll('[data-slot-id]')].filter((c) => c.closest('[data-cell]')?.dataset.cell.startsWith('2|')); return ls.length === 6 && ls.every((c) => c.dataset.slotInactive === 'true') && !document.querySelector('[data-person-row=\"2\"] [data-row-deactivated]') && !document.querySelector('[data-person-row=\"5\"] [data-row-deactivated]') && !document.querySelector('[data-cell=\"5|" + GW + "\"] [data-slot-inactive]');"));
+  await ctl({ g435: false, g435Inactive: [] });
 }
 
 // 全部按照勾选（原 runTicks，搬家后）：这页不再出 Auto-fill / + Add employee / Publish；改查 Manage 链接——有 schedule.edit 勾或 Super Admin 才出
@@ -835,6 +882,28 @@ async function run() {
   // 停用 / 恢复
   const zzId = (await (await fetch(`${MOCK}/api/schedule/employees`)).json()).employees.find((e) => e.name === 'ZZ Test Dlg').id;
   await evaluate(`$btn('Deactivate', ${empRow(zzId)}).click();`);
+  // G435：Deactivate 先出确认框（原文同 preview VadCGNZF8VWYFMfSDoD6Cj 第 4 节）；Cancel 不发请求，Esc 只关确认框。
+  let deFrom = (await mockLog()).length;
+  check("G435 Deactivate opens the confirm box with the preview text (title, 3 lines, Cancel / red Deactivate)", (await waitFor("!!document.querySelector('[data-deactivate-confirm]')")) && (await evaluate(`
+    const d = document.querySelector('[data-deactivate-confirm]');
+    const t = d.textContent.replace(/\\s+/g, ' ');
+    const ok = d.querySelector('[data-deactivate-confirm-ok]');
+    return t.includes('Deactivate ZZ Test Dlg?') && t.includes('Their shifts from today on in weeks that are not published yet will be removed.') &&
+      t.includes('Shifts in published weeks stay on the schedule, marked \u201cDeactivated \u2014 reassign this shift\u201d. Give each one to someone else.') &&
+      t.includes('Past shifts stay. Reactivating does not bring removed shifts back.') && !!$btn('Cancel', d) && ok.textContent.trim() === 'Deactivate' && getComputedStyle(ok).backgroundColor === 'rgb(220, 38, 38)';`)));
+  await evaluate("$btn('Cancel', document.querySelector('[data-deactivate-confirm]')).click();");
+  await sleep(300);
+  check("G435 Cancel: box closes, no PUT, row still active", !(await evaluate("return !!document.querySelector('[data-deactivate-confirm]');")) && (await since(deFrom, (e) => e.method === "PUT")).length === 0 && !(await evaluate(`return ${empRow(zzId)}.textContent.includes('(deactivated)');`)));
+  await evaluate(`$btn('Deactivate', ${empRow(zzId)}).click();`);
+  await waitFor("!!document.querySelector('[data-deactivate-confirm]')");
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));");
+  await sleep(300);
+  check("G435 Esc closes only the confirm box, Employees box stays", !(await evaluate("return !!document.querySelector('[data-deactivate-confirm]');")) && (await evaluate("return !!document.querySelector('[role=dialog] [data-employee-add]');")));
+  await evaluate(`$btn('Deactivate', ${empRow(zzId)}).click();`);
+  await waitFor("!!document.querySelector('[data-deactivate-confirm]')");
+  deFrom = (await mockLog()).length;
+  await evaluate("document.querySelector('[data-deactivate-confirm-ok]').click();");
+  check("G435 Deactivate in the box: one PUT {is_active:false}, box closes", (await waitFor("!document.querySelector('[data-deactivate-confirm]')")) && JSON.stringify((await since(deFrom, (e) => e.method === "PUT"))[0]?.body) === '{"is_active":false}');
   check("停用：这一行写 (deactivated)、键变 Reactivate", await waitFor(`${empRow(zzId)}.textContent.includes('(deactivated)') && !!$btn('Reactivate', ${empRow(zzId)})`));
   emps = (await (await fetch(`${MOCK}/api/schedule/employees?include_inactive=1`)).json()).employees;
   check("服务端 is_active = false", emps.find((e) => e.id === zzId)?.is_active === false);
@@ -848,6 +917,8 @@ async function run() {
   check("邮箱重复：显示后端原话、编辑框还在", await waitFor("document.querySelector('[role=dialog] [role=alert]')?.textContent.includes('already on the schedule roster') && !!document.querySelector('[role=dialog] [data-employee-edit]')"));
   await evaluate("$btn('Cancel', document.querySelector('[role=dialog] [data-employee-edit]')).click();");
   await evaluate(`$btn('Deactivate', ${empRow(zzId)}).click();`);
+  await waitFor("!!document.querySelector('[data-deactivate-confirm]')");
+  await evaluate("document.querySelector('[data-deactivate-confirm-ok]').click();");
   await waitFor(`${empRow(zzId)}.textContent.includes('(deactivated)')`);
   await evaluate("$btn('Close', document.querySelector('[role=dialog]')).click();");
   await waitFor("!document.querySelector('[role=dialog]')");

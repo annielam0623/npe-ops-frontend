@@ -535,7 +535,8 @@ function OverviewSection({
     const rg = load.kind === "ready" ? load.range : null;
     if (!rg || !hoursOf) return null;
     const weeksList = Array.from({ length: rg.weeks }, (_, i) => addDaysYmd(rg.from, i * 7));
-    const skip = new Set(rg.employees.filter((e) => !countsForCoverage(e)).map((e) => e.id));
+    // G435：停用的人留着的班也不算覆盖（同后端 _NOT_COVERING_SQL）。
+    const skip = new Set(rg.employees.filter((e) => !countsForCoverage(e) || !e.is_active).map((e) => e.id));
     // 只留洛杉矶「现在」起的将来那部分（同后端 future_gaps）。
     const now = { date: laToday(), minute: laMinuteOfDay() };
     return liveGaps(weeksList, base, draft, rg.gaps, hoursOf, skip, now);

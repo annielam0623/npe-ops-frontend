@@ -68,6 +68,11 @@ interface WeekCalc {
   holidays: DayIndex[];
   holidayOf: Map<string, HolidayDay>;
   status: string;
+  /**
+   * G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 3 节）：员工 id → 这一周停用的人留着的班（后端 employee_inactive，或名单停用的人）。
+   * 不进 plan（不算覆盖、不进规则检查），只在格子里红框 +「Deactivated — reassign」。
+   */
+  gone: Record<number, DayShift[]>;
 }
 
 function dayIndex(weekStart: string, date: string): number {
@@ -85,6 +90,8 @@ function planFromWeek(
   for (const e of employees) byEmployee[e.id] = new Array(7).fill(null);
   for (const s of week.slots) {
     if (s.employee_id == null || !byEmployee[s.employee_id]) continue;
+    if (s.employee_inactive) continue; // G435：停用的人的班不算（goneFromWeek 单独显示）
+
     const d = dayIndex(week.week_start, s.date);
     if (d < 0 || d > 6 || byEmployee[s.employee_id][d]) continue;
     byEmployee[s.employee_id][d] = {
@@ -94,6 +101,25 @@ function planFromWeek(
     };
   }
   return { weekStart: week.week_start, byEmployee };
+}
+
+/** G435：停用的人留着的班（后端标 employee_inactive，或这个人不在在职名单里但在 inactive 名单里）。 */
+function goneFromWeek(
+  week: ScheduleWeek,
+  inactive: readonly ScheduleEmployee[],
+): Record<number, DayShift[]> {
+  const out: Record<number, DayShift[]> = {};
+  const off = new Set(inactive.map((e) => e.id));
+  for (const s of week.slots) {
+    if (s.employee_id == null) continue;
+    if (!s.employee_inactive && !off.has(s.employee_id)) continue;
+    const d = dayIndex(week.week_start, s.date);
+    if (d < 0 || d > 6) continue;
+    const row = (out[s.employee_id] ??= new Array(7).fill(null));
+    if (!row[d])
+      row[d] = { type: s.shift_type, start: s.start_time, end: s.end_time };
+  }
+  return out;
 }
 
 function leaveFromWeek(week: ScheduleWeek): Record<number, DayIndex[]> {
@@ -138,6 +164,7 @@ type Mark = { ok: boolean | null; notes: string[] };
 export function OverviewView({
   initialStart,
   employees,
+  inactiveEmployees = [],
   shiftTypes,
   rules,
   onUnauthorized,
@@ -149,6 +176,8 @@ export function OverviewView({
   initialStart: string;
   /** 排班表里的人（已按页面顺序排好、只含在职的）。 */
   employees: ScheduleEmployee[];
+  /** G435：名单停用的人（只有能改排班的人拿得到）：这一周还有留着的班才多一行。 */
+  inactiveEmployees?: ScheduleEmployee[];
   shiftTypes: ScheduleShiftType[];
   /** null = 规则接口没上线：只出排班表，不出逐条规则。 */
   rules: Rule[] | null;
@@ -221,6 +250,7 @@ export function OverviewView({
           ),
           holidayOf: holidayByDate(w.holidays),
           status: w.status,
+          gone: goneFromWeek(w, inactiveEmployees),
         }))
       : [];
 
@@ -345,6 +375,7 @@ export function OverviewView({
               key={c.ws}
               c={c}
               employees={employees}
+              inactiveEmployees={inactiveEmployees}
               types={activeTypes}
               rules={enabledRules}
               labelOf={labelOf}
@@ -532,17 +563,26 @@ function Legend({ types }: { types: ScheduleShiftType[] }) {
 function WeekBlock({
   c,
   employees,
+  inactiveEmployees,
   types,
   rules,
   labelOf,
 }: {
   c: WeekCalc;
   employees: ScheduleEmployee[];
+  inactiveEmployees: ScheduleEmployee[];
   types: ScheduleShiftType[];
   rules: Rule[];
   labelOf: (key: string) => string;
 }) {
   const dates = DAY_LABELS.map((_, i) => shiftYmd(c.ws, i));
+  // G435：名单停用、这一周还有留着的班的人排在最后（灰名字 +「(deactivated)」）。
+  const rows = [
+    ...employees,
+    ...inactiveEmployees.filter(
+      (e) => !employees.some((x) => x.id === e.id) && c.gone[e.id],
+    ),
+  ];
   return (
     <div data-overview-week={c.ws} className={cn(CARD, "min-w-0 p-3")}>
       <div className="mb-2 flex items-baseline gap-2">
@@ -577,8 +617,9 @@ function WeekBlock({
             </tr>
           </thead>
           <tbody>
-            {employees.map((e) => {
+            {rows.map((e) => {
               const days = c.plan.byEmployee[e.id] ?? [];
+              const gone = c.gone[e.id] ?? [];
               const leave = c.fullLeave[e.id] ?? [];
               const worked = days.filter(Boolean).length;
               const hours = roundHours(
@@ -599,7 +640,9 @@ function WeekBlock({
               );
               const most = weeklyMaxDays(rules, e.id, c.ws);
               const over = most != null && worked > most;
-              const wrong = (target != null && worked < target) || over;
+              // G435：停用的人那一行只为留着的班显示，不查天数。
+              const wrong =
+                e.is_active && ((target != null && worked < target) || over);
               return (
                 <tr key={e.id} data-overview-person={e.id}>
                   <th className="sticky left-0 z-10 bg-[#0d1b2e] pr-2 text-left">
@@ -608,18 +651,46 @@ function WeekBlock({
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: personDotColor(e.id) }}
                       />
-                      {e.name}
+                      <span className={cn(!e.is_active && "text-white/45")}>
+                        {e.name}
+                      </span>
+                      {e.is_active ? null : (
+                        <span
+                          data-overview-deactivated
+                          className="text-[11px] font-normal text-white/45"
+                        >
+                          (deactivated)
+                        </span>
+                      )}
                     </span>
                   </th>
                   {dates.map((d, i) => {
                     const s = days[i];
+                    const g = gone[i];
                     return (
                       <td
                         key={d}
                         data-overview-cell={`${e.id}|${d}`}
                         className="p-0"
                       >
-                        {s ? (
+                        {!s && g ? (
+                          <div
+                            data-overview-inactive
+                            className={cn(
+                              "flex min-h-[44px] flex-col justify-center gap-0.5 rounded-[6px] border px-2 py-1 leading-tight",
+                              shiftCardClass(g.type),
+                              "border-2 border-solid !border-red-500 !bg-red-500/[.14]",
+                            )}
+                          >
+                            <b className="text-[12px]">{labelOf(g.type)}</b>
+                            <span className="font-mono text-[10px] font-semibold whitespace-nowrap text-white">
+                              {formatClock(g.start)} – {formatClock(g.end)}
+                            </span>
+                            <span className="text-[10.5px] leading-tight font-bold text-[#fca5a5]">
+                              Deactivated — reassign
+                            </span>
+                          </div>
+                        ) : s ? (
                           <div
                             className={cn(
                               "flex min-h-[44px] flex-col justify-center gap-0.5 rounded-[6px] border px-2 py-1 leading-tight",
