@@ -61,15 +61,32 @@ export function EmployeesDialog({
   const [error, setError] = useState<string | null>(null);
   /** G411 ④：换组被拦（有本周及以后的班）——红框跟在那一行下面，写清楚哪几周哪几天、该怎么做。 */
   const [blocked, setBlocked] = useState<{ id: number; info: FutureShiftsError } | null>(null);
+  /** G435：点了 Deactivate、等确认的那个人（停用会删掉未发布周里今天起的班，不再是一点就存）。 */
+  const [confirming, setConfirming] = useState<ScheduleEmployee | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
+  const confirmingRef = useRef(false);
+  confirmingRef.current = confirming != null;
   const movable = !!section && (sections?.length ?? 0) > 1;
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      // 确认框开着：Esc 只关确认框。
+      if (confirmingRef.current) setConfirming(null);
+      else onClose();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
+
+  async function confirmDeactivate() {
+    if (!confirming || deactivating) return;
+    setDeactivating(true);
+    const id = confirming.id;
+    await run(() => onUpdate(id, { is_active: false }));
+    setDeactivating(false);
+    setConfirming(null);
+  }
 
   async function run(
     action: () => Promise<EmployeeUpdateResult>,
@@ -128,8 +145,16 @@ export function EmployeesDialog({
         <p className="text-[12px] text-white/80">
           Use the same email they sign in to ops with, so they also get the
           in-app notice when a week is published. People without an email
-          don&apos;t get the publish email. Deactivated people disappear from
-          the schedule; past shifts stay. Untick &ldquo;Counts toward
+          don&apos;t get the publish email.{" "}
+          <span data-employees-deactivate-note>
+            Deactivating someone removes their shifts from today on in weeks
+            that are not published yet. Shifts in published weeks stay, marked
+            &ldquo;Deactivated &mdash; reassign this shift&rdquo;, until you give
+            them to someone else. Past shifts stay. &ldquo;No account
+            linked&rdquo; means no Team account has this email yet: add the
+            same email to their Team account and it links by itself.
+          </span>{" "}
+          Untick &ldquo;Counts toward
           coverage&rdquo; for someone whose shifts shouldn&apos;t fill a gap
           &mdash; their shifts still show and they still get notices.
           {movable ? (
@@ -190,6 +215,10 @@ export function EmployeesDialog({
                   {!e.is_test && e.counts_for_coverage === false ? (
                     <NotCountedTag />
                   ) : null}
+                  {/* G435：没绑上 ops 账号（后端 account_linked = false）；测试的人不标，没带这个字段不标。 */}
+                  {!e.is_test && e.account_linked === false ? (
+                    <NoAccountTag />
+                  ) : null}
                   {e.is_active ? null : (
                     <span className="text-[11px] font-normal">
                       (deactivated)
@@ -197,7 +226,17 @@ export function EmployeesDialog({
                   )}
                 </span>
                 {e.email ? (
-                  <span className="text-[13px] text-slate-200">{e.email}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-[13px] text-slate-200">{e.email}</span>
+                    {!e.is_test && e.account_linked === false ? (
+                      <span
+                        data-no-account-hint={e.id}
+                        className="text-[11.5px] text-white/55"
+                      >
+                        {linkHint(e, employees)}
+                      </span>
+                    ) : null}
+                  </span>
                 ) : (
                   <span data-no-email className="text-[13px] text-[#fde68a]">
                     No email — gets no publish email
@@ -244,13 +283,17 @@ export function EmployeesDialog({
                   >
                     Edit
                   </button>
+                  {/* G435：Deactivate 先出确认框（会删掉未发布周里今天起的班）；Reactivate 照旧一点就存。 */}
                   <button
                     type="button"
-                    onClick={() =>
-                      void run(() =>
-                        onUpdate(e.id, { is_active: !e.is_active }),
-                      )
-                    }
+                    data-employee-active-toggle={e.id}
+                    onClick={() => {
+                      if (e.is_active) {
+                        setError(null);
+                        setConfirming(e);
+                      } else
+                        void run(() => onUpdate(e.id, { is_active: true }));
+                    }}
                     className={DARK_SECONDARY_BUTTON_CLASS}
                   >
                     {e.is_active ? "Deactivate" : "Reactivate"}
@@ -260,6 +303,97 @@ export function EmployeesDialog({
             ),
           )}
           <AddRow onAdd={async (input) => run(() => onAdd(input))} />
+        </div>
+      </div>
+      {confirming ? (
+        <DeactivateConfirm
+          name={confirming.name}
+          busy={deactivating}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => void confirmDeactivate()}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * G435：没绑账号那一行邮箱下面的灰字。同一个框里另一行在用、已绑账号、邮箱一样（不分大小写）⇒ 这个邮箱的账号已经绑在那一行
+ * （后端 bind_roster_to_account 不绑第二行，schedule.py:828-841）；别的组看不到，照常写「Add this email…」。
+ */
+function linkHint(e: ScheduleEmployee, all: readonly ScheduleEmployee[]): string {
+  const mail = e.email.trim().toLowerCase();
+  const other = all.find(
+    (o) =>
+      o.id !== e.id &&
+      o.is_active &&
+      o.account_linked === true &&
+      (o.email ?? "").trim().toLowerCase() === mail,
+  );
+  return other
+    ? `This email’s account is already linked to ${other.name}’s row`
+    : "Add this email to their Team account to link it";
+}
+
+/** G435：名单 Deactivate 的确认框（preview VadCGNZF8VWYFMfSDoD6Cj 第 4 节原文）。 */
+function DeactivateConfirm({
+  name,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  name: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const titleId = useId();
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4"
+      onClick={(ev) => {
+        ev.stopPropagation();
+        if (ev.target === ev.currentTarget && !busy) onCancel();
+      }}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-deactivate-confirm
+        className="flex w-full max-w-[460px] flex-col gap-2.5 rounded-xl border border-white/10 bg-[#0d1b2e] p-5 text-[13px] text-white/85 shadow-[0_8px_40px_rgba(0,0,0,.45)]"
+      >
+        <h3 id={titleId} className="text-[16px] font-semibold text-white">
+          Deactivate {name}?
+        </h3>
+        <p>
+          Their shifts from today on in weeks that are not published yet will
+          be removed.
+        </p>
+        <p>
+          Shifts in published weeks stay on the schedule, marked
+          &ldquo;Deactivated &mdash; reassign this shift&rdquo;. Give each one
+          to someone else.
+        </p>
+        <p>Past shifts stay. Reactivating does not bring removed shifts back.</p>
+        <div className="mt-1 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className={DARK_SECONDARY_BUTTON_CLASS}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            data-deactivate-confirm-ok
+            onClick={onConfirm}
+            disabled={busy}
+            className="cursor-pointer rounded-[9px] border border-red-600 bg-red-600 px-3.5 py-1.5 text-[13px] font-bold text-white hover:bg-red-700 disabled:cursor-default disabled:opacity-60"
+          >
+            {busy ? "Deactivating…" : "Deactivate"}
+          </button>
         </div>
       </div>
     </div>
@@ -462,6 +596,18 @@ export function TestTag() {
       className="rounded bg-white/10 px-1 text-[10px] font-semibold text-white/60"
     >
       Test
+    </span>
+  );
+}
+
+/** G435：名单这一行没绑上 ops 账号（琥珀色，同 Not counted）。 */
+function NoAccountTag() {
+  return (
+    <span
+      data-no-account-tag
+      className="rounded bg-amber-400/15 px-1 text-[10px] font-semibold whitespace-nowrap text-amber-300"
+    >
+      No account linked
     </span>
   );
 }

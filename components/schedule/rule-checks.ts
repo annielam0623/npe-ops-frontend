@@ -104,7 +104,8 @@ export function ruleChecks(
   }
 
   const overHours = new Map<number, number>();
-  const limit = weeklyHoursLimit(on);
+  // G433：带日期的提醒规则只管整周在日期里的周。
+  const limit = weeklyHoursLimit(on, weekStart);
   // 只有一周里还有今天或以后的日子才提醒（同后端口径：数照旧按整周算）。
   const weekEnd = new Date(Date.parse(`${weekStart}T00:00:00Z`) + 6 * 86400000)
     .toISOString()

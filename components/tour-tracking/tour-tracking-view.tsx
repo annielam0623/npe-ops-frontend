@@ -15,6 +15,7 @@ import {
 } from "@/components/tracking-ui/banners";
 import {
   BROADCAST_COUNT_HOW_TO,
+  BROADCAST_TEXTS_HOW_TO,
   BroadcastButton,
   BroadcastCountDot,
 } from "@/components/tracking-ui/broadcast-button";
@@ -966,7 +967,7 @@ export function TourTrackingView() {
                 // 4⑤ A 改名「⬇ CSV」；⬆ Upload 藏了（题 7 A），那句删掉。
                 "⬇ CSV saves everything for this date, whatever columns are showing: every column of the uploaded manifest, then the status columns. Older orders have no manifest columns, so those cells are blank.",
                 // 照旧页面（`a5b3bfd`）这一条替换了原来 ops 自己写的「📣 Broadcast sends … Untick anyone」那句。
-                `Broadcast sends one message to many guests at once. By tour picks guests from the tours you check. By pickup location ignores tour and groups today’s guests by where they get picked up — pick one or more locations, review the names, then send. Guests whose pickup spot is not in Settings → Pickup Locations show up under “Not found” so you can still message them; add an alias there later to merge the spelling.${sync ? ` ${SYNC_BROADCAST_HOW_TO}` : ""} Each guest in the list shows their pickup location and time when you pick by tour, and their tour and pickup time when you pick by pickup location. ${BROADCAST_COUNT_HOW_TO}`,
+                `Broadcast sends one message to many guests at once. By tour picks guests from the tours you check. By pickup location ignores tour and groups today’s guests by where they get picked up — pick one or more locations, review the names, then send. Guests whose pickup spot is not in Settings → Pickup Locations show up under “Not found” so you can still message them; add an alias there later to merge the spelling.${sync ? ` ${SYNC_BROADCAST_HOW_TO}` : ""} Each guest in the list shows their pickup location and time when you pick by tour, and their tour and pickup time when you pick by pickup location. ${BROADCAST_COUNT_HOW_TO} ${BROADCAST_TEXTS_HOW_TO}`,
               ]}
               warning="If the list does not load, click ↻ Refresh or reload the page. If it still fails, take a screenshot and tell Annie."
             />

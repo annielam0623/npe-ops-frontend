@@ -394,10 +394,16 @@ async function run() {
   await sleep(100);
   // 群发短信最多 300 个字符（Annie 2026-10-15）：签名（换行 + - NPE Tickets）14 字，正文 286 字 = 正好 300。
   const counter = () => evaluate(`const p = ${dialog}.querySelector('[data-sms-count]'); return p ? { text: p.textContent.trim(), red: p.className.includes('c0392b') } : null;`);
-  const setBody = async (v) => { await evaluate(`$setValue(${dialog}.querySelector('textarea'), ${JSON.stringify(v)});`); await sleep(100); };
+  // 12-10 群发分开写：SMS / Email 各一个框；这段只测 SMS 框，Email 框先填一句（Both 要两段都有字）。
+  const setBody = async (v) => { await evaluate(`$setValue(${dialog}.querySelector('[aria-label="SMS text"]'), ${JSON.stringify(v)});`); await sleep(100); };
+  await evaluate(`$setValue(${dialog}.querySelector('[aria-label="Email text"]'), 'ZZ email');`);
+  await sleep(100);
+  const sendOff = () => evaluate(`return $btn('📣 Send broadcast', ${dialog}).disabled;`);
+  const pickCh = async (label) => { await evaluate(`[...${dialog}.querySelectorAll('button[aria-pressed]')].find(b => b.textContent.trim() === ${JSON.stringify(label)}).click();`); await sleep(100); };
   const chan = () => evaluate(`return Object.fromEntries([...${dialog}.querySelectorAll('button[aria-pressed]')].filter(b => ['Both', 'SMS only', 'Email only'].includes(b.textContent.trim())).map(b => [b.textContent.trim(), (b.getAttribute('aria-pressed') === 'true' ? 'on' : 'off') + (b.disabled ? ',disabled' : '')]));`);
   const problem = () => evaluate(`const b = ${dialog}.querySelector('[data-sms-problem]'); return b ? { text: b.textContent, cls: b.className, marks: [...b.querySelectorAll('[data-sms-bad-char]')].map(m => m.textContent), why: [...b.querySelectorAll('[data-sms-why-line]')].map(l => l.textContent.trim()), replace: !!b.querySelector('[data-sms-replace]') } : null;`);
-  const BLOCKED = JSON.stringify({ Both: "off,disabled", "SMS only": "off,disabled", "Email only": "on" });
+  // 12-10：不再自动改 Email only、渠道键不灰；Send 灰掉，staff 自己缩短或选 Email only。
+  const BLOCKED = JSON.stringify({ Both: "on", "SMS only": "off", "Email only": "off" });
   // 规则照后端 sms.py（ae 2026-11-18）：每条前面加 "Hi ZZ, "（7）+ 正文 + 签名（换行 + - NPE Tickets）14；纯 GSM 两段 306。
   await setBody("x".repeat(285));
   let ctr = await counter();
@@ -412,24 +418,25 @@ async function run() {
   let pb = await problem();
   const bcText = await evaluate(`return ${dialog}.textContent;`);
   const noEmailN = (/· (\d+) no email/.exec(bcText) || [])[1];
-  check("SMS 超两段 门票群发 307：计数红 307 / 306 chars、Both / SMS only 灰掉、自动选 Email only", ctr && ctr.text === "307 / 306 chars" && ctr.red && JSON.stringify(await chan()) === BLOCKED, JSON.stringify({ ctr, ch: await chan() }));
+  check("SMS 超两段 门票群发 307：计数红 307 / 306 chars、不自动换渠道（Both 照旧、键不灰）、Send 灰", ctr && ctr.text === "307 / 306 chars" && ctr.red && JSON.stringify(await chan()) === BLOCKED && (await sendOff()), JSON.stringify({ ctr, ch: await chan() }));
   check("门票群发 307：原因块（深色红字）Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the signature and the longest guest name)…",
-    pb && pb.cls.includes("text-red-300") && pb.text.includes("Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the signature and the longest guest name). An SMS can be at most 306 characters (2 text messages); longer ones are cut off or not delivered. Shorten it to send by SMS, or it goes by Email only."), JSON.stringify(pb));
+    pb && pb.cls.includes("text-red-300") && pb.text.includes("Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the signature and the longest guest name). An SMS can be at most 306 characters (2 text messages); longer ones are cut off or not delivered. Shorten the SMS text, or choose Email only."), JSON.stringify(pb));
   check("门票群发：没邮箱人数提醒和 Will send 一致（N selected guest(s) have no email and will not get it.）",
     pb && (noEmailN ? pb.text.includes(`${noEmailN} selected guest(s) have no email and will not get it.`) : !pb.text.includes("have no email")), JSON.stringify({ noEmailN, t: pb && pb.text.slice(-120) }));
-  before = (await mockLog()).length;
+  await pickCh("Email only");
+  check("超两段 → 选 Email only：SMS 框收起、原因块没了、Send 能按", !(await problem()) && !(await sendOff()) && !(await evaluate(`return !!${dialog}.querySelector('[data-broadcast-sms-box]');`)));
   await evaluate(`$btn('📣 Send broadcast', ${dialog}).click();`);
   await waitFor(`$btn('Yes, send now', ${dialog})`);
   const emailConfirm = await evaluate(`return ${dialog}.textContent;`);
-  check("超两段：Send 不再问 Yes / No，直接进确认、只发邮件（没有 SMS）", !(await evaluate(`return !!$btn('No, edit the message', ${dialog}) || !!${dialog}.querySelector('[data-too-long]');`)) &&
+  check("Email only：Send 不问 Yes / No，直接进确认、只发邮件（没有 SMS）", !(await evaluate(`return !!$btn('No, edit the message', ${dialog}) || !!${dialog}.querySelector('[data-too-long]');`)) &&
     emailConfirm.includes("Send this message to") && /\d+ email\(s\) will go out/.test(emailConfirm) && !/\d+ SMS and/.test(emailConfirm), emailConfirm.slice(-300));
   await evaluate(`$btn('Back', ${dialog}).click();`);
   await sleep(100);
+  // 换回 Both：SMS 框原文还在（307），删回 306 字不红，再测坏字
+  await pickCh("Both");
+  check("换回 Both：SMS 框原文还在、照旧标红", (await counter())?.text === "307 / 306 chars" && !!(await problem()));
   await setBody("x".repeat(285));
-  check("删回 306 字（题 2 A）：不自动选回 Both，仍 Email only，Both / SMS only 能选了", JSON.stringify(await chan()) === JSON.stringify({ Both: "off", "SMS only": "off", "Email only": "on" }) && !(await problem()), JSON.stringify(await chan()));
-  // 换回 Both，测坏字
-  await evaluate(`[...${dialog}.querySelectorAll('button[aria-pressed]')].find(b => b.textContent.includes('Both')).click();`);
-  await sleep(100);
+  check("删回 306 字：不红、没有原因块、Send 能按", !(await counter()).red && !(await problem()) && !(await sendOff()), JSON.stringify(await chan()));
   await setBody("Café señor über Ç at 7");
   ctr = await counter();
   check("群发：é ñ ü Ç 不算坏字、不红（Hi ZZ, 7 + 22 + 签名 14 = 43）、Both 照旧", ctr && ctr.text === "43 / 306 chars" && !ctr.red && (await chan()).Both === "on", JSON.stringify(ctr));
@@ -454,28 +461,30 @@ async function run() {
   await setBody("Bus is “late” – sorry 😀 €");
   pb = await problem();
   check("群发多个字：弯引号 / 破折号不标红，只标 😀 €：SMS can't send 2 characters…、两句原因、没有 Replace（换不了）、不写 Too long",
-    pb && pb.text.includes("SMS can't send 2 characters in this message (marked in red below). Fix them to send by SMS, or it goes by Email only.") &&
+    pb && pb.text.includes("SMS can't send 2 characters in this message (marked in red below). Fix them in the SMS text, or choose Email only.") &&
     JSON.stringify(pb.marks) === JSON.stringify(["😀", "€"]) &&
     JSON.stringify(pb.why) === JSON.stringify(["😀 is an emoji. SMS can't send emoji. Remove it.", "€ is a character SMS can't send. Remove it."]) &&
     !pb.replace && !pb.text.includes("Too long"), JSON.stringify(pb));
+  check("群发坏字：Send 灰掉（不自动改 Email only）", await sendOff());
+  await pickCh("Email only");
   before = (await mockLog()).length;
   await evaluate(`$btn('📣 Send broadcast', ${dialog}).click();`);
   await waitFor(`$btn('Yes, send now', ${dialog})`);
   const spConfirm = await evaluate(`return ${dialog}.textContent;`);
-  check("群发坏字 → Send：直接只发邮件进确认", /\d+ email\(s\) will go out/.test(spConfirm) && !/\d+ SMS and/.test(spConfirm), spConfirm.slice(-300));
+  check("群发坏字 → 选 Email only → Send：只发邮件进确认", /\d+ email\(s\) will go out/.test(spConfirm) && !/\d+ SMS and/.test(spConfirm), spConfirm.slice(-300));
   await evaluate(`$btn('Yes, send now', ${dialog}).click();`);
   await waitFor(`${dialog}.textContent.includes('Broadcast sent.')`);
   const spBc = (await since(before, (e) => e.path === "/booking-notes/broadcast/send"))[0]?.body;
-  // tk-mock 按 latin1 读请求体，这里按 UTF-8 还原再比。
-  check("群发坏字 → 只发 Email：send_sms false、send_email true、原文 + 签名", spBc && !spBc.send_sms && spBc.send_email && Buffer.from(spBc.message_body, "latin1").toString("utf8") === "Bus is “late” – sorry 😀 €\n- NPE Tickets", JSON.stringify(spBc && { s: spBc.send_sms, e: spBc.send_email, m: spBc.message_body }));
+  check("Email only：send_sms false、send_email true、message_body 空、email_body = Email 框 + 签名", spBc && !spBc.send_sms && spBc.send_email && spBc.message_body === "" && spBc.email_body === "ZZ email\n- NPE Tickets", JSON.stringify(spBc && { s: spBc.send_sms, e: spBc.send_email, m: spBc.message_body, eb: spBc.email_body }));
   await evaluate(`$btn('Done', ${dialog}).click();`);
   await sleep(150);
   await evaluate("$btn('📣 Broadcast').click();");
   await waitFor(`${dialog} && ${dialog}.textContent.includes('Wind alert')`);
   await evaluate(`[...${dialog}.querySelectorAll('label')].find(l => l.textContent.trim() === 'All').querySelector('input').click();`);
   await sleep(100);
-  await setBody("ZZ select test");
   await evaluate(`[...${dialog}.querySelectorAll('button[aria-pressed]')].find(b => b.textContent.includes('Email only')).click();`);
+  await sleep(100);
+  await evaluate(`$setValue(${dialog}.querySelector('[aria-label="Email text"]'), 'ZZ select test');`);
   await sleep(100);
   // 全选 / 单选（Annie 2026-10-13）
   check("群发名单：有 Select all、默认全勾", await evaluate(`const all = ${dialog}.querySelector('[data-select-all]'); return !!all && all.checked && [...${dialog}.querySelectorAll('[data-recipient-list] input[type=checkbox]:not([data-select-all])')].every(c => c.checked);`));
@@ -549,7 +558,8 @@ async function run() {
     await waitFor(already);
     const ck = (await since(before, (e) => e.path === "/booking-notes/broadcast/check"))[0]?.body;
     check("G62 查重请求：团期、正文、U-TC 两单", ck?.tour_date === today && (ck?.order_numbers ?? []).slice().sort().join(",") === "CHDZZ1,CHDZZ2" && ck?.message_body === "Hi {first_name}, wind on {tour_date}.\n- NPE Tickets", JSON.stringify(ck));
-    check("G62 确认框：Send this message to 1 guest(s) now?；CHDZZ2 一行写名字、Sent by veronica on Oct 9, 3:00 PM、Send anyway 不勾", await evaluate(`const r = ${dialog}.querySelector('label[data-already="CHDZZ2"]'); return ${dialog}.textContent.includes('Send this message to 1 guest(s) now?') && ${already}.textContent.includes('1 already got this exact message for this tour date.') && r.textContent.includes('ZZ Test Bravo') && r.textContent.includes('Sent by veronica on Oct 9, 3:00 PM') && !r.querySelector('input[data-anyway="CHDZZ2"]').checked && !${yesBtn}.disabled;`), await evaluate(`return ${dialog}.textContent.slice(-500);`));
+    check("G62 确认框：Send this message to 1 guest(s) now?；CHDZZ2 一行写名字、Sent by veronica on Oct 9, 3:00 PM、Send anyway 不勾", await evaluate(`const r = ${dialog}.querySelector('label[data-already="CHDZZ2"]'); return ${dialog}.textContent.includes('Send this message to 1 guest(s) now?') && ${already}.textContent.includes('1 already got the same text for this tour date.') &&
+ r.textContent.includes('ZZ Test Bravo') && r.textContent.includes('Sent by veronica on Oct 9, 3:00 PM') && !r.querySelector('input[data-anyway="CHDZZ2"]').checked && !${yesBtn}.disabled;`), await evaluate(`return ${dialog}.textContent.slice(-500);`));
     await evaluate(`${anyAll}.click();`);
     check("G62 Send anyway (all)：CHDZZ2 勾上、变 2 guest(s)", await evaluate(`return ${dialog}.querySelector('input[data-anyway="CHDZZ2"]').checked && ${dialog}.textContent.includes('Send this message to 2 guest(s) now?');`));
     before = (await mockLog()).length;

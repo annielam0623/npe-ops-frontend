@@ -58,6 +58,10 @@ const ownItems = () => people.find((x) => x.id === viewerId())?.items || [];
 //   多一个 David H（id 77，admin，没连 HR；HR 54「David H」both 没连账号 —— 照 7e 上午查的生产现状）。
 //   frfail=1：下一次 PUT field-roles 回 400「已连别的账号」。
 let g397 = false, frFail = false, hr = [];
+// G435（后端 30a67e18）：g435=1 ⇒ 每行带 can_edit_contact（Super Admin 那几行 = 看的人是不是账号主人；其余 = can_edit），
+// 多一个 Super Admin「Leon Chen」；g435owner=0 ⇒ 看的人不是账号主人；g435stale=1 ⇒ 列表照旧给 true、PUT …/contact 回 403。
+let g435 = false, g435owner = true, g435stale = false;
+const OWNER_ONLY = "Only the account owner can change a Super Admin's email or mobile.";
 const POS = (d, g) => (d && g ? "both" : d ? "driver" : g ? "guide" : "");
 const linkedHr = (uid) => hr.find((h) => h.user_id === uid) || null;
 const hrProfileOf = (uid) => { const h = linkedHr(uid); return h ? { id: h.id, name: h.name, position: h.position } : null; };
@@ -103,6 +107,7 @@ function reset() {
   extraLog.length = 0;
   g212 = false;
   g397 = false; frFail = false; resetHr();
+  g435 = false; g435owner = true; g435stale = false;
   viewer = "superadmin"; detailFail = 0; delFail = ""; contact404 = false; importBad = false; importFail = false; importConflict = false; nohome = false; nodefault = false; acctype = false; typeFail = false; team500 = false; team403 = false;
   people = [
     person(1, "annie", "Annie", ALL, { role: "superadmin", team_ids: [1, 2] }),
@@ -133,7 +138,8 @@ const row = (p) => {
     Object.assign(r, { role: p.role, is_active: p.is_active, initials: null, is_self: p.id === viewerId(),
       created_by: "annie", created_at: "2026-09-27T03:30:00+00:00",
       invite_token: !p.invite_used && !reason ? tokenOf(p) : null,
-      can_edit: reason === null, edit_block_reason: reason });
+      can_edit: reason === null, edit_block_reason: reason,
+      ...(g435 ? { can_edit_contact: p.role === "superadmin" ? g435owner : reason === null } : {}) });
   }
   if (g397) Object.assign(r, { field_roles: fieldRolesOf(p), hr_profile: hrProfileOf(p.id) });
   return r;
@@ -193,6 +199,12 @@ http.createServer((req, res) => {
       if (q.importbad) importBad = q.importbad === "1";
       if (q.importfail) importFail = q.importfail === "1";
       if (q.importconflict) importConflict = q.importconflict === "1";
+      if (q.g435 === "1" && !g435) {
+        g435 = true;
+        people.push(person(nextId++, "leon", "Leon Chen", [], { role: "superadmin", email: "leon@zztest.example", phone: "(702) 555-0100" }));
+      }
+      if (q.g435owner) g435owner = q.g435owner === "1";
+      if (q.g435stale) g435stale = q.g435stale === "1";
       if (q.hrphone) people.find((x) => x.id === Number(q.hrphone)).hr_phone = "(702) 555-0199";
       if (q.g212 === "1" && !g212) {
         g212 = true;
@@ -388,6 +400,7 @@ http.createServer((req, res) => {
         const who = people.find((x) => x.id === Number(ctm[1]));
         // 后端 G219（acbae995）：账号不在了也是 {field, message}，status 404。
         if (!who || contact404) { contact404 = false; return send(res, 404, { detail: { field: "email", message: "That account is not on the Team page any more. Reload the page." } }); }
+        if (g435 && who.role === "superadmin" && (!g435owner || g435stale)) return send(res, 403, { detail: OWNER_ONLY });
         const email = body.email;
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { detail: { field: "email", message: "Email address looks wrong." } });
         const other = email && people.find((x) => x.id !== who.id && (x.email || "").toLowerCase() === email.toLowerCase());

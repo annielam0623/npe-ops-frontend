@@ -188,7 +188,7 @@ function DorHowToUse() {
           </>,
           <>
             Add every call, text, WhatsApp or email to the guest in the{" "}
-            <b>Contact log</b>. Contacts can&rsquo;t be edited or deleted.
+            <b>Contact log</b>. Records can&rsquo;t be edited or deleted.
           </>,
           <>
             Choose the <b>Guest decision</b> and click Save. Declined or No

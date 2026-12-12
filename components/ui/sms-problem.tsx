@@ -23,6 +23,7 @@ export function SmsProblem({
   placeholders,
   counted,
   noEmail = false,
+  choose = false,
   tail,
   onReplace,
   dark = false,
@@ -35,6 +36,8 @@ export function SmsProblem({
   placeholders: boolean;
   counted?: string;
   noEmail?: boolean;
+  /** 12-10 群发分开写：结尾写「…, or choose Email only.」（不自动改渠道）。 */
+  choose?: boolean;
   tail?: string | null;
   onReplace?: () => void;
   /** 深色弹窗（Tickets 群发、Morning 对话框）。 */
@@ -58,7 +61,7 @@ export function SmsProblem({
       {bad.length ? (
         <>
           <p data-sms-bad-head>
-            {badCharsHead(badCharCount(typed, placeholders), noEmail)}
+            {badCharsHead(badCharCount(typed, placeholders), noEmail, choose)}
           </p>
           <div
             data-sms-mirror
@@ -113,7 +116,7 @@ export function SmsProblem({
       ) : null}
       {long ? (
         <p data-sms-too-long className={bad.length ? "mt-1.5" : undefined}>
-          {tooLongText(verdict, counted, noEmail)}
+          {tooLongText(verdict, counted, noEmail, choose)}
         </p>
       ) : null}
       {tail ? <p className="mt-1">{tail}</p> : null}

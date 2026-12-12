@@ -883,7 +883,27 @@ async function toolbar114Checks() {
   await cdp("Emulation.clearDeviceMetricsOverride");
   await sleep(300);
   await ctl({ reset: true, layoutReset: true, textSize: false, spacing: false, edit: false, many: 0 });
+
+  // ── G443（Annie 12-11「动手」，preview D7271ZKiKLiSQJradNe6K7 v4）：车单自己的色条照旧，空一行，再列当天其他大巴 ──
+  await ctl({ dayBuses: true });
+  await open(URL0);
+  {
+    const s901 = await evaluate(`const s = document.querySelector('[data-relay-car="901"]'); const own = [...s.querySelectorAll('[data-relay-bus]')]; const gap = [...s.querySelectorAll('[data-relay-day-gap]')]; const day = [...s.querySelectorAll('[data-relay-day-bus]')];
+      const kids = [...own[0].parentElement.children];
+      return { own: own.map(x => x.textContent.trim()), gaps: gap.length, gapH: gap[0] ? Math.round(gap[0].getBoundingClientRect().height) : 0, barH: Math.round(own[0].getBoundingClientRect().height), gapBg: gap[0] ? getComputedStyle(gap[0]).backgroundColor : '',
+        day: day.map(x => x.textContent.trim()), dayBg: day.map(x => getComputedStyle(x).backgroundColor), order: kids.map(k => k.hasAttribute('data-relay-bus') ? 'own' : k.hasAttribute('data-relay-day-gap') ? 'gap' : 'day').join(','), cls: day.every(x => x.className === 'rl-bar') };`);
+    check("G443 Relay 1（901）：自己的 3 条色条照旧（Antelope A / B、South C）", s901.own.length === 3 && s901.own.includes("Antelope: ZZ Luis + ZZ Scarlett - 2056=A") && s901.own.includes("South: ZZ Carlos + ZZ Glenn - 1855=C"), JSON.stringify(s901.own));
+    check("G443 901：色条 → 空一行（一条色条高、没底色）→ 当天其他大巴", s901.order === "own,own,own,gap,day,day" && s901.gaps === 1 && Math.abs(s901.gapH - s901.barH) <= 1 && s901.gapBg === "rgba(0, 0, 0, 0)", JSON.stringify(s901));
+    check("G443 901：其他大巴只列自己没有的、一辆一次（BZ 给了两遍只出一次），按团名再字母：BZ A、West；同 .rl-bar 写法、团色，不写人数",
+      JSON.stringify(s901.day) === JSON.stringify(["BZ: ZZ Tom + ZZ Ann - 2410=A", "West: ZZ Leo + ZZ Teresa - 1456"]) && s901.cls && JSON.stringify(s901.dayBg) === JSON.stringify([rgb("#c9e7b1"), rgb("#6861a6")]), JSON.stringify(s901));
+    const all = await evaluate(`return [...document.querySelectorAll('[data-relay-car]')].map(s => { const own = [...s.querySelectorAll('[data-relay-bus]')].map(x => x.textContent.trim()); const day = [...s.querySelectorAll('[data-relay-day-bus]')].map(x => x.textContent.trim()); return { car: s.dataset.relayCar, own, day, gaps: s.querySelectorAll('[data-relay-day-gap]').length }; });`);
+    check("G443 每张车单：自己色条 + 下面其他大巴 = 当天 5 辆各一次、最多一个空行", all.length > 1 && all.every((c) => c.gaps <= 1 && new Set([...c.own, ...c.day]).size === c.own.length + c.day.length && c.own.length + c.day.length === 5 && (c.day.length ? c.gaps === 1 : c.gaps === 0)), JSON.stringify(all));
+  }
+  await ctl({ dayBuses: false });
+  await open(URL0);
+  check("G443 旧后端（没有 day_buses）：车单照旧，没有空行、没有其他大巴", await evaluate("return !document.querySelector('[data-relay-day-gap], [data-relay-day-bus]') && document.querySelectorAll('[data-relay-car=\"901\"] [data-relay-bus]').length === 3;"));
 }
+
 
 main().catch((e) => {
   console.error(e);

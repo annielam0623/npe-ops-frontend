@@ -364,6 +364,12 @@ export interface ManifestAutoFit {
   guest_pt: number;
   pages: number;
   one_page: boolean;
+  /**
+   * Fit on one page（Annie 12-11「两件都动手」，preview D69baw9raVNRiVkGmQC9E4 v2）：放不下的车，后端在 Min−2 … Min 之间
+   * 找能放进一页的最大字号；number = 打印页上能勾「Fit on one page」，null = 太长（让 staff 下载 Excel 自己调）。
+   * 没有这个键 = 旧后端，照今天显示。
+   */
+  fit_pt?: number | null;
 }
 
 export interface ManifestView {

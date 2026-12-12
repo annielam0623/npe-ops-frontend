@@ -88,8 +88,12 @@ function reset() {
   empOrder = Object.values(EMP);
   Object.assign(ctl, {
     meName: null,
+    // 0f 2026-12-11：往来记录（{ "周|员工": events[] }）；null ⇒ 照旧 404（History 不出）。
+    history: null,
     people: {},
     empFlags: {},
+    g435Unlinked: null,
+    g435Emails: {},
     pending: {},
     unsent: undefined,
     forceStale: false,
@@ -359,6 +363,13 @@ function rangeDates(from, weeks) {
   return Array.from({ length: weeks * 7 }, (_, i) => addDays(from, i));
 }
 
+// G435（后端 list_employees schedule.py:743-748）：ctl.g435Unlinked 设了 ⇒ 名单带 account_linked（这些 id = false）；
+// ctl.g435Emails = {id: email} 只改名单 GET 回的邮箱（造「同邮箱另一行已绑」）。
+function g435Emp(e) {
+  if (!ctl.g435Unlinked) return e;
+  return { ...e, email: (ctl.g435Emails || {})[e.id] ?? e.email, account_linked: !ctl.g435Unlinked.includes(e.id) };
+}
+
 function canSee() {
   return ctl.viewer !== "none";
 }
@@ -460,7 +471,7 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps", "history", "g435Unlinked", "g435Emails"]) if (k in b) ctl[k] = b[k];
       if (b.reset) ackSeen.length = 0;
       return send(res, 200, { ok: true, ctl });
     }
@@ -523,7 +534,7 @@ http
       }
       if (p === "/api/schedule/employees" && method === "GET") {
         const all = [...Object.values(EMP).map((id) => ({ id, name: NAMES[id] })), ...g411.added];
-        return send(res, 200, { employees: all.filter((e) => secOf(e.id) === sec).map((e, i) => ({ id: e.id, name: e.name, email: e.email ?? `zztest${e.id}@example.com`, is_active: true, sort_order: i + 1, section: secOf(e.id) })) });
+        return send(res, 200, { employees: all.filter((e) => secOf(e.id) === sec).map((e, i) => g435Emp({ id: e.id, name: e.name, email: e.email ?? `zztest${e.id}@example.com`, is_active: true, sort_order: i + 1, section: secOf(e.id) })) });
       }
       if (p === "/api/schedule/employees" && method === "POST") {
         const e = { id: 900 + g411.added.length, name: String(body?.name || "").trim(), email: String(body?.email || "").trim() };
@@ -947,6 +958,14 @@ http
       return send(res, 200, { request: { ...r, kind_label: catLabel(r.kind) } });
     }
 
+    // 往来记录（Responses 卡里每人 History）：ctl.history 有这一周这个人才给，否则 404（同后端没上 / 没发布，页面不出 History）。
+    const hm = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})\/employees\/(\d+)\/history$/.exec(p);
+    if (hm && method === "GET") {
+      const events = (ctl.history || {})[`${hm[1]}|${hm[2]}`];
+      if (!events) return send(res, 404, { detail: "Not found" });
+      return send(res, 200, { week_start: hm[1], employee_id: Number(hm[2]), name: "", events });
+    }
+
     // 总览的 Responses 卡（对照表 56）：GET weeks/{w}/confirmations，跟 range 的 change_requests 同一份；没建的周 404。
     const cfm = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})\/confirmations$/.exec(p);
     if (cfm && method === "GET") {
@@ -1022,7 +1041,7 @@ http
     if (p === "/api/settings/schedule" && method === "GET")
       return send(res, 200, { work_window: WINDOW, shift_types: Object.entries(TYPES).map(([key, t], i) => ({ key, label: t.label, sort_order: i + 1, is_active: true, default_start_time: t.start, default_end_time: t.end, color: key })) });
     if (p === "/api/schedule/employees" && method === "GET") {
-      return send(res, 200, { employees: Object.values(EMP).map((id, i) => ({ id, name: NAMES[id], email: `zztest${id}@example.com`, is_active: true, sort_order: i + 1 })) });
+      return send(res, 200, { employees: Object.values(EMP).map((id, i) => g435Emp({ id, name: NAMES[id], email: `zztest${id}@example.com`, is_active: true, sort_order: i + 1 })) });
     }
     // ctl.rules：浅色底板字色检查（Annie 2026-11-27「检查所有浅色底板，这个是staff schedule的rules」）用几条规则。
     if (p === "/api/schedule/rules" && method === "GET") return send(res, 200, { version: 1, rules: ctl.rules || [] });

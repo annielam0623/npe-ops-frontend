@@ -1332,6 +1332,7 @@ async function run() {
   await g411Checks();
   await g411SwitchChecks();
   await g427Checks();
+  await g435Checks();
 
   // ── 手机 390 ──（带 roll=1：绿字那一行也不能撑宽页面）
   await ctl({ reset: true, viewer: "editor", canPublish: true });
@@ -1388,6 +1389,30 @@ async function responsesCardChecks() {
     const posts = (await mockLog()).slice(before).filter((x) => /confirmation-requests/.test(x.path));
     const err = await evaluate("return document.querySelector('[data-ov-edit-error]')?.textContent ?? '';");
     check("56 有没存的排班改动时点 Approve：拦下、红框说先存，不调接口", posts.length === 0 && /Save or discard your schedule changes first/.test(err), JSON.stringify({ posts: posts.length, err }));
+  });
+  // 0f 2026-12-11：换班里的班被排班的人删掉，后端自动关（closed_reason shift_removed）⇒ 照 other_swap / week_started 一样写一句灰字。
+  await maybe("56 发布后换班被关：班被删掉（shift_removed）写 Closed: a shift in this swap was removed from the schedule", async () => {
+    const SEED_SWAP = [{ week_start: "2026-11-22", id: 86, kind: "swap", status: "closed", after_publish: true, closed_reason: "shift_removed",
+      from: { employee_id: 4, name: "ZZ Test Jing" }, my_slot: { id: 99902, date: "2026-11-24", shift_type: "close", start_time: "13:00", end_time: "21:30" },
+      their_slot: { id: 99903, date: "2026-11-25", shift_type: "open", start_time: "06:00", end_time: "14:00" }, peer: { employee_id: 2, name: "ZZ Test Lizzie" },
+      date: null, shift_type: null, peer_timed_out: false, created_at: "2026-11-20T18:00:00+00:00", decided_at: "2026-11-21T18:00:00+00:00" }];
+    const slotH = (date, shift_type) => ({ date, shift_type, start_time: shift_type === "open" ? "06:00" : "13:00", end_time: shift_type === "open" ? "14:00" : "21:30" });
+    await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [], seedChange: SEED_SWAP,
+      people: { "2026-11-22": [{ employee_id: 4, answer: "accepted" }] },
+      history: { "2026-11-22|4": [{ id: 1, at: "2026-11-21T18:00:00+00:00", kind: "request_closed_shift_removed", by: "ZZ Test Max", by_kind: "staff", lines: [], channels: [],
+        request_kind: "swap", from_slot: slotH("2026-11-24", "close"), request: slotH("2026-11-25", "open"), peer: "ZZ Test Lizzie", requester: "ZZ Test Jing" }] } });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await waitFor("document.querySelector('[data-swap-id=\"86\"]')", 8000);
+    const t = await evaluate("return document.querySelector('[data-swap-id=\"86\"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '';");
+    check("56 发布后换班被关：班被删掉（shift_removed）写 Closed: a shift in this swap was removed from the schedule",
+      t.includes("Closed: a shift in this swap was removed from the schedule") && !t.includes("Closed when published"), t);
+    // 往来记录：新事件 request_closed_shift_removed 写一句灰字（同 other_swap 的写法）。
+    await waitFor("document.querySelector('[data-history-toggle=\"4\"]')", 8000);
+    await evaluate("document.querySelector('[data-history-toggle=\"4\"]')?.click(); return 1;");
+    await waitFor("document.querySelector('[data-history-row=\"4\"] [data-history-event]')", 8000);
+    const h = await evaluate("return [...document.querySelectorAll('[data-history-row=\"4\"] [data-history-event]')].map((e) => e.dataset.historyEvent + ' | ' + e.querySelector('[data-history-body]').innerText.replace(/\\s+/g, ' ').trim());");
+    check("56 往来记录：request_closed_shift_removed 写 Swap closed — a shift in this swap was removed from the schedule: Jing's … ↔ Lizzie's …",
+      h.length === 1 && h[0].startsWith("request_closed_shift_removed | Swap closed — a shift in this swap was removed from the schedule: ZZ Test Jing’s ") && h[0].includes("↔ ZZ Test Lizzie’s "), JSON.stringify(h));
   });
 }
 
@@ -2230,6 +2255,75 @@ async function g411SwitchChecks() {
     const ok = await waitFor(`document.querySelector('[data-ov-section="admin_office"]')?.getAttribute('aria-pressed') === 'true'`, 10000);
     const store = await evaluate(`return localStorage.getItem('schedule.section');`);
     check("G411 ① 都没选过、本人（viewer 名字对上 ZZ Test Nadia）在 Admin：默认 Admin，不记进这台电脑", ok && store === null, JSON.stringify({ on: await pressed(), store }));
+  });
+  await ctl({ reset: true });
+}
+
+// ── G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 2、3、4 节，Annie 2026-12-11「动手」；后端 30a67e18）──
+//    Employees 框：No account linked + 灰字 + 新说明；Deactivate 先出确认框。总览：停用的人留着的班红框 + Deactivated — reassign，不算覆盖。
+async function g435Checks() {
+  const clickEdit = (label) => evaluate(`[...document.querySelectorAll('button[data-ov-edit]')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.click(); return 1;`);
+  const er = (id) => `document.querySelector('[role=dialog] [data-employee-row="${id}"]')`;
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [], g411: { on: true }, g435Unlinked: [2, 3], g435Emails: { 3: "zztest1@example.com" } });
+  if (!(await openOverview(`${PAGE}&section=reservation_team`))) return todo("G435 Employees / deactivated shifts");
+  await maybe("G435 Employees: No account linked tag + hints + help text", async () => {
+    await clickEdit("Employees");
+    await waitFor(er(3), 10000);
+    const m = await evaluate(`const g = (id) => { const r = document.querySelector('[role=dialog] [data-employee-row="' + id + '"]'); return { tag: r?.querySelector('[data-no-account-tag]')?.textContent ?? null, hint: r?.querySelector('[data-no-account-hint]')?.textContent ?? null }; };
+      return { v: g(1), l: g(2), n: g(3), note: document.querySelector('[data-employees-deactivate-note]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '', old: document.querySelector('[role=dialog]').textContent.includes('Deactivated people disappear') };`);
+    check("G435 Employees: amber No account linked on unlinked rows only (Lizzie, Nadia), not on Veronica", m.v.tag === null && m.l.tag === "No account linked" && m.n.tag === "No account linked", JSON.stringify(m));
+    check("G435 Employees: hint Add this email to their Team account to link it", m.l.hint === "Add this email to their Team account to link it" && m.v.hint === null, JSON.stringify(m.l));
+    check("G435 Employees: same email as a linked active row ⇒ already linked to ZZ Test Veronica’s row", m.n.hint === "This email’s account is already linked to ZZ Test Veronica’s row", JSON.stringify(m.n));
+    check("G435 Employees: help text replaced with the preview wording", !m.old && m.note === "Deactivating someone removes their shifts from today on in weeks that are not published yet. Shifts in published weeks stay, marked “Deactivated — reassign this shift”, until you give them to someone else. Past shifts stay. “No account linked” means no Team account has this email yet: add the same email to their Team account and it links by itself.", m.note);
+  });
+  await maybe("G435 Employees: Deactivate asks first (Cancel = no request; Deactivate = PUT is_active false)", async () => {
+    let from = (await mockLog()).length;
+    await evaluate(`$btn('Deactivate', ${er(2)}).click(); return 1;`);
+    const open = await waitFor("!!document.querySelector('[data-deactivate-confirm]')", 5000);
+    const t = await evaluate("return document.querySelector('[data-deactivate-confirm]')?.textContent.replace(/\\s+/g, ' ') ?? '';");
+    check("G435 Deactivate opens Deactivate ZZ Test Lizzie? with the 3 preview lines",
+      open && t.includes("Deactivate ZZ Test Lizzie?") && t.includes("Their shifts from today on in weeks that are not published yet will be removed.") &&
+        t.includes("Shifts in published weeks stay on the schedule, marked “Deactivated — reassign this shift”. Give each one to someone else.") &&
+        t.includes("Past shifts stay. Reactivating does not bring removed shifts back."), t);
+    await evaluate("$btn('Cancel', document.querySelector('[data-deactivate-confirm]')).click(); return 1;");
+    await sleep(300);
+    check("G435 Cancel: no PUT, box gone", !(await evaluate("return !!document.querySelector('[data-deactivate-confirm]');")) && !(await mockLog()).slice(from).some((l) => l.method === "PUT"));
+    await evaluate(`$btn('Deactivate', ${er(2)}).click(); return 1;`);
+    await waitFor("!!document.querySelector('[data-deactivate-confirm]')", 5000);
+    from = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-deactivate-confirm-ok]').click(); return 1;");
+    await waitFor("!document.querySelector('[data-deactivate-confirm]')", 5000);
+    await sleep(300);
+    const put = (await mockLog()).slice(from).filter((l) => l.method === "PUT");
+    check("G435 Deactivate in the box: one PUT {is_active:false} to employee 2", put.length === 1 && put[0].path === "/api/schedule/employees/2" && JSON.stringify(put[0].body) === '{"is_active":false}', JSON.stringify(put));
+    await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Close')?.click(); return 1;");
+  });
+
+  // 总览：12/1 Open 的人名单停用（range 的 is_active false）⇒ 卡片红框 + Deactivated — reassign、名字灰 + (deactivated)；
+  // 删掉这张不算「造成空档」（它本来就不算覆盖）。
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [] });
+  if (!(await openOverview())) return;
+  const W2 = "2026-11-29";
+  const found = await evaluate(`const all = [...document.querySelectorAll('[data-ov-week="${W2}"] [data-ov-cell$="|2026-12-01"] [data-ov-shift]')];
+    const o = all.find((s) => /^Open/.test(s.textContent.trim()) && !s.closest('[data-ov-cell^="null"]'));
+    return o ? [o.dataset.ovShift, o.closest('[data-ov-cell]').dataset.ovCell.split('|')[0]] : null;`);
+  if (!found) return check("G435 overview: found the Tue 12/1 Open shift", false);
+  const [okey, oemp] = found;
+  await ctl({ empFlags: { [oemp]: { is_active: false } } });
+  if (!(await openOverview())) return;
+  await maybe("G435 overview: deactivated person's shift red + Deactivated — reassign, row greyed (deactivated)", async () => {
+    await waitFor(`document.querySelector('[data-ov-shift="${okey}"]')`, 10000);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-shift="${okey}"]'); const r = document.querySelector('[data-ov-week="${W2}"] [data-person-row="${oemp}"]');
+      return { inactive: c?.hasAttribute('data-ov-inactive'), note: c?.querySelector('[data-ov-inactive-note]')?.textContent.trim(), border: c ? getComputedStyle(c).borderTopColor : null, row: r?.querySelector('[data-ov-deactivated]')?.textContent.trim() ?? null };`);
+    check("G435 overview: deactivated person's shift red + Deactivated — reassign, row greyed (deactivated)", m.inactive && m.note === "Deactivated — reassign" && /^(rgb\(239, 68, 68\)|oklch\(0\.637 0\.237 25)/.test(m.border || "") && m.row === "(deactivated)", JSON.stringify({ found, m }));
+  });
+  await maybe("G435 overview: removing that shift is not flagged as leaving a gap (it never covered)", async () => {
+    await evaluate(`document.querySelector('[data-ov-remove="${okey}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-removed="${okey}"]')`, 5000);
+    await sleep(300);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-removed="${okey}"]'); return { red: c?.hasAttribute('data-ov-gap-card'), gaps: [...document.querySelectorAll('[data-ov-week="${W2}"] [data-ov-gap]')].map((g) => g.dataset.ovGap) };`);
+    check("G435 overview: removing that shift is not flagged as leaving a gap (it never covered)", m.red === false && m.gaps.includes("2026-12-01 02:00"), JSON.stringify(m));
+    await evaluate(`document.querySelector('[data-ov-undo="${okey}"]')?.click(); return 1;`);
   });
   await ctl({ reset: true });
 }

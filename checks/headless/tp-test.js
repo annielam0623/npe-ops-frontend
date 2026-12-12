@@ -727,6 +727,16 @@ async function fill(page, label, value) {
     return d.innerText.includes("Could not delete.") && d.innerText.includes("This account is still linked to dispatch or task records, so it cannot be deleted. Deactivate it instead.") && yes.disabled && [...d.querySelectorAll("button")].some((b) => b.innerText.trim() === "Deactivate instead");
   }));
   await click(page, "Deactivate instead", "dialog");
+  // G435：Deactivate instead 打开同一个 Deactivate User 确认框（多一段排班的话），不再一点就停用。
+  await waitText(page, "Deactivate User");
+  check("G435 Deactivate instead: opens the Deactivate User box with the Staff Schedule paragraph, nothing deactivated yet", await page.evaluate(() => {
+    const d = document.querySelector('[role="dialog"]');
+    const p = d?.querySelector("[data-deactivate-schedule-note]")?.textContent.replace(/\s+/g, " ").trim();
+    return !!d && !document.querySelector("[data-delete-person-confirm]") && d.innerText.includes("Deactivate ZZ Test Staff? They will be logged out immediately") &&
+      p === "If they are on the Staff Schedule, their shifts from today on in weeks that are not published yet are removed. Shifts in published weeks stay and are marked “Deactivated — reassign this shift”; give each one to someone else.";
+  }));
+  check("G435 Deactivate instead: no deactivate request before confirming", !(await rowText(page, "@zz.test")).includes("Inactive"));
+  await click(page, "Deactivate", "dialog");
   await waitText(page, "ZZ Test Staff was deactivated.");
   await page.waitForFunction(() => [...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes("@zz.test"))?.innerText.includes("Inactive"), { timeout: 15000 }).catch(() => {});
   check("Deactivate instead: box closes, row now Inactive", !(await page.$("[data-delete-person-confirm]")) && (await rowText(page, "@zz.test")).includes("Inactive"));
@@ -1359,6 +1369,56 @@ async function fill(page, label, value) {
     await page.waitForSelector("[data-field-page]", { timeout: 8000 }).catch(() => {});
     check("G397 admin: tags shown, no Also works as… link anywhere", JSON.stringify(await tags("@David_H")) === '["+ Driver"]' && (await page.$$("[data-also-link]")).length === 0);
     check("G397 admin: own field page (Guide) in sidebar", await page.$$eval("[data-field-page]", (as) => as.length >= 1 && as.every((a) => a.getAttribute("href") === "/guide")));
+    await ctl("reset=1");
+  }
+
+  // ── G435 Edit contact（preview v2 第 1 节，Annie 2026-12-11「动手」；后端 30a67e18；mock g435=1）──
+  {
+    const OWNER_ONLY = "Only the account owner can change a Super Admin's email or mobile.";
+    const rowHas = (who, sel) => page.evaluate((who, sel) => !![...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(who))?.querySelector(sel), who, sel);
+    const openContact = async (who) => {
+      await page.evaluate((who) => [...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(who)).querySelector("[data-edit-contact]").click(), who);
+      await page.waitForSelector("[data-edit-contact-dialog] input[type=email]", { timeout: 8000 });
+    };
+    // type=email 的格子三击选不中原文：用原生 setter + input 事件（React 认得）。
+    const setEmail = (v) => page.evaluate((v) => {
+      const el = document.querySelector("[data-edit-contact-dialog] input[type=email]");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, v);
+    await ctl("reset=1&g212=1&g435=1");
+    await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+    await waitText(page, "Leon Chen", 60000);
+    check("G435 owner: Edit contact on Leon's and her own Super Admin row", (await rowHas("Leon Chen", "[data-edit-contact]")) && (await rowHas("@annie", "[data-edit-contact]")));
+    check("G435 owner: normal rows keep Edit, no Edit contact", (await rowHas("Grace Liu", "button")) && !(await rowHas("Grace Liu", "[data-edit-contact]")) && (await page.evaluate(() => [...[...document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes("Grace Liu")).querySelectorAll("button")].some((b) => b.innerText.trim() === "Edit"))));
+    check("G435 How to use (Super Admin): Edit contact line", await page.evaluate(() => document.querySelector("[data-howto-edit-contact]")?.textContent.replace(/\s+/g, " ").trim() === "A Super Admin's email and mobile can be changed only by the account owner: click Edit contact on their row."));
+    check("G435 How to use: Deactivate item adds the Staff Schedule sentence", await page.evaluate(() => (document.querySelector("[data-howto-deactivate-schedule]")?.textContent || "").replace(/\s+/g, " ").trim() === "If they are on the Staff Schedule, their shifts from today on in weeks that are not published yet are removed; shifts in published weeks stay, marked “Deactivated — reassign this shift”, for you to give to someone else."));
+    await openContact("Leon Chen");
+    check("G435 box: title Edit contact — Leon Chen, current email loaded, Save grey until changed", await page.evaluate(() => {
+      const d = document.querySelector("[data-edit-contact-dialog]");
+      return d.querySelector("h2").innerText === "Edit contact — Leon Chen" && d.querySelector("input[type=email]").value === "leon@zztest.example" && d.querySelector("[data-edit-contact-save]").disabled && !d.innerText.includes("Access");
+    }));
+    await setEmail("leon.new@zztest.example");
+    await page.click("[data-edit-contact-save]");
+    await page.waitForFunction(() => !document.querySelector("[data-edit-contact-dialog]"), { timeout: 8000 }).catch(() => {});
+    check("G435 Save: box closes, notice, row shows the new email", !(await page.$("[data-edit-contact-dialog]")) && (await waitText(page, "Leon Chen's contact was saved.", 8000).then(() => true, () => false)) && (await waitText(page, "leon.new@zztest.example", 8000).then(() => true, () => false)));
+    await ctl("g435stale=1");
+    await openContact("Leon Chen");
+    await setEmail("leon.again@zztest.example");
+    await page.click("[data-edit-contact-save]");
+    await page.waitForSelector("[data-edit-contact-error]", { timeout: 8000 }).catch(() => {});
+    check("G435 403: backend sentence as-is in red, box stays open", await page.evaluate((s) => {
+      const e = document.querySelector("[data-edit-contact-error]");
+      return !!e && e.innerText.trim() === s && getComputedStyle(e).color === "rgb(185, 28, 28)" && !!document.querySelector("[data-edit-contact-dialog]");
+    }, OWNER_ONLY));
+    await page.evaluate(() => [...document.querySelectorAll("[data-edit-contact-dialog] button")].find((b) => b.innerText.trim() === "Cancel").click());
+    check("G435 Cancel with changes: asks Discard your changes?", await waitText(page, "Discard your changes?", 5000).then(() => true, () => false));
+    await page.click("[data-edit-contact-discard]");
+    check("G435 Discard closes the box", await page.waitForFunction(() => !document.querySelector("[data-edit-contact-dialog]"), { timeout: 5000 }).then(() => true, () => false));
+    await ctl("g435owner=0&g435stale=0");
+    await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+    await waitText(page, "Leon Chen", 60000);
+    check("G435 not the owner: no Edit contact on any row", (await page.$$("[data-edit-contact]")).length === 0);
     await ctl("reset=1");
   }
 

@@ -23,7 +23,7 @@ function w3Row(order, useSms, useEmail, kind) {
   const raw = (c, ch) => (c === "sent" ? (ch === "sms" ? "sent:SM1" : "sent") : c === "failed" ? "failed: Invalid phone" : c === "no_address" ? (ch === "sms" ? "skipped - no phone" : "skipped - no email") : null);
   return { order_number: order, sms_status: raw(sms, "sms"), email_status: raw(email, "email"), outcome, sms_outcome: sms, email_outcome: email };
 }
-const ctl = { partner: false, fail401: false, confFail: false, pref: null, newMsg: false, importBad: false, notesActionBy: "", slowTake: 0, extraRow: false, staleAction: false, modifyMsg: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, w3: null, w3Note: "", autoAction: false };
+const ctl = { partner: false, fail401: false, confFail: false, pref: null, newMsg: false, importBad: false, notesActionBy: "", slowTake: 0, extraRow: false, staleAction: false, modifyMsg: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, w3: null, w3Note: "", autoAction: false, bcCh: null };
 const log = [];
 function send(res, status, body) { res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(body)); }
 function readRaw(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c).toString("utf8"))); }); }
@@ -54,7 +54,14 @@ let rows = [
 const notes = {};
 // G62 群发查重：check 回的 checked_at；已收过的每单「谁、几点」发的（洛杉矶 Oct 9, 3:00 PM）。
 const BC_CHECKED_AT = "2026-10-10T16:00:00+00:00";
-const bcSent = (o) => ({ order_number: o, sent_at: "2026-10-09T22:00:00+00:00", sent_by: "veronica" });
+// 12-10 群发 SMS / Email 分开写（后端 b9 契约）：ctl.bcCh = { 订单号: ["sms"] | ["email"] | ["sms","email"] } ⇒ 按渠道查重（带 channels）；
+// 没设 = 旧后端（不带 channels，整单算收过）。只看这次勾了的渠道（send_sms / send_email）。
+const bcSent = (o, body) => {
+  const base = { order_number: o, sent_at: "2026-10-09T22:00:00+00:00", sent_by: "veronica" };
+  if (!ctl.bcCh) return base;
+  const ticked = (c) => (c === "sms" ? body?.send_sms !== false : body?.send_email !== false);
+  return { ...base, channels: (ctl.bcCh[o] || ["sms", "email"]).filter(ticked) };
+};
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
@@ -183,28 +190,35 @@ http.createServer(async (req, res) => {
     }
     return send(res, 200, { notes: [{ id: 1, booking_id: 0, author_username: "", direction: "sms_in", body: "Hi from guest", sms_status: null, email_status: null, created_at: "2026-10-09 09:00" }, { id: 2, booking_id: 0, author_username: "voice_agent", direction: "voice_in", body: "Guest called: no confirmation yet", sms_status: null, email_status: null, created_at: "2026-10-09 09:30" }, ...snAsBooking(o), ...(notes[o] || [])], guest_note: "", action_taken_by: ctl.notesActionBy || "" });
   }
-  if (p === "/api/broadcast-templates") return send(res, 200, { tour: { templates: [{ name: "t1", label: "Weather delay", body: "Hi {first_name}, weather on {tour_date}." }], signature: "- NPE" }, tix: { templates: [], signature: "" } });
+  // 12-10：模板带 email_body（Email text，多行）。
+  if (p === "/api/broadcast-templates") return send(res, 200, { tour: { templates: [{ name: "t1", label: "Weather delay", body: "Hi {first_name}, weather on {tour_date}.", email_body: "Weather on {tour_date}.\n\nLunch stays the same." }], signature: "- NPE" }, tix: { templates: [], signature: "" } });
   // G62 群发查重（只读）：ctl.bcAlready = 这个团期已收过这条消息的订单号；ctl.bcCheckFail = 状态码。
   if (p === "/booking-notes/broadcast/check") {
     const body = JSON.parse(await readRaw(req)); entry.body = body;
     if (ctl.bcCheckFail) return send(res, ctl.bcCheckFail, { detail: "Check failed (mock)." });
-    return send(res, 200, { checked_at: BC_CHECKED_AT, already_sent: (body.order_numbers ?? []).filter((o) => ctl.bcAlready.includes(o)).map(bcSent) });
+    const hits = (body.order_numbers ?? []).filter((o) => ctl.bcAlready.includes(o)).map((o) => bcSent(o, body));
+    return send(res, 200, { checked_at: BC_CHECKED_AT, already_sent: hits.filter((a) => !a.channels || a.channels.length) });
   }
   // G62：收过的默认跳过（send_anyway + preview_at 才再发）；bcRace = 查重之后才被别人发了的；bcBusy = 409。全跳过 ⇒ broadcast_id null。
   if (p === "/booking-notes/broadcast/send") {
     const body = JSON.parse(await readRaw(req)); entry.body = body;
     if (ctl.bcBusy) return send(res, 409, { detail: "Someone is already sending a message for this day. Wait a minute and try again." });
+    // 12-10（b9）：勾了的那样是空的 ⇒ 400，什么都没发。
+    if (body.send_sms && !String(body.message_body ?? "").trim()) return send(res, 400, { detail: "Write the SMS text first." });
+    if (body.send_email && "email_body" in body && !String(body.email_body ?? "").trim()) return send(res, 400, { detail: "Write the email text first." });
     const anyway = new Set(body.preview_at ? body.send_anyway ?? [] : []);
-    const skip = (o) => ctl.bcRace.includes(o) || (ctl.bcAlready.includes(o) && !anyway.has(o));
+    // 12-10：按渠道——勾了的渠道都收过才整单跳过；只收过一样 = 另一样照发（不算 skipped）。
+    const fully = (o) => { const a = bcSent(o, body); return !a.channels || (a.channels.length > 0 && ["sms", "email"].filter((c) => (c === "sms" ? body.send_sms : body.send_email)).every((c) => a.channels.includes(c))); };
+    const skip = (o) => ctl.bcRace.includes(o) || (ctl.bcAlready.includes(o) && !anyway.has(o) && fully(o));
     const skipped = [...new Set(body.recipients.map((r) => r.order_number).filter(skip))];
     const n = body.recipients.filter((r) => !skip(r.order_number)).length;
     // 置顶 109 W3（后端 ceba9aaa）：ctl.w3 = { 订单号: "failed" | "no_contact" | "no_number" }（其余 sent）⇒ 带四个数 + 逐单 results。
     if (ctl.w3) {
       const results = body.recipients.filter((r) => !skip(r.order_number)).map((r) => w3Row(r.order_number, body.send_sms, body.send_email, ctl.w3[r.order_number]));
       const count = (k) => results.filter((r) => r.outcome === k).length;
-      return send(res, 200, { broadcast_id: n ? 9 : null, recipient_count: n, sms_sent: results.filter((r) => r.sms_outcome === "sent").length, sms_failed: results.filter((r) => r.sms_outcome === "failed").length, email_sent: results.filter((r) => r.email_outcome === "sent").length, email_failed: 0, skipped: skipped.map(bcSent), checked_at: "2026-10-10T16:01:00+00:00", sent: count("sent"), failed: count("failed"), no_contact: count("no_contact"), not_sent: count("not_sent"), results });
+      return send(res, 200, { broadcast_id: n ? 9 : null, recipient_count: n, sms_sent: results.filter((r) => r.sms_outcome === "sent").length, sms_failed: results.filter((r) => r.sms_outcome === "failed").length, email_sent: results.filter((r) => r.email_outcome === "sent").length, email_failed: 0, skipped: skipped.map((o) => bcSent(o, body)), checked_at: "2026-10-10T16:01:00+00:00", sent: count("sent"), failed: count("failed"), no_contact: count("no_contact"), not_sent: count("not_sent"), results });
     }
-    return send(res, 200, { broadcast_id: n ? 9 : null, recipient_count: n, sms_sent: n, sms_failed: 0, email_sent: 0, email_failed: 0, skipped: skipped.map(bcSent), checked_at: "2026-10-10T16:01:00+00:00" });
+    return send(res, 200, { broadcast_id: n ? 9 : null, recipient_count: n, sms_sent: n, sms_failed: 0, email_sent: 0, email_failed: 0, skipped: skipped.map((o) => bcSent(o, body)), checked_at: "2026-10-10T16:01:00+00:00" });
   }
   if (p === "/send/tour-tracking-import-preview") {
     const raw = await readRaw(req);

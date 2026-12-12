@@ -247,7 +247,13 @@ export function saveManifestSectionCfm(input: {
 export function checkManifestBroadcast(input: {
   date: string;
   row_keys: string[];
+  /** SMS text（12-10 起；只发 Email 时可以空）。 */
   message: string;
+  /** 12-10 群发分开写（后端 b9）：Email text；勾了 Email 才带。 */
+  email_body?: string;
+  /** 12-10：只查勾了的渠道。 */
+  send_sms?: boolean;
+  send_email?: boolean;
 }): Promise<ManifestBroadcastCheck> {
   return apiFetch<ManifestBroadcastCheck>("/api/manifests/broadcast/check", {
     method: "POST",
@@ -264,7 +270,10 @@ export function checkManifestBroadcast(input: {
 export function broadcastManifest(input: {
   date: string;
   row_keys: string[];
+  /** SMS text。 */
   message: string;
+  /** 12-10：Email text（勾了 Email 才带；没给 ⇒ 后端邮件照旧用 message）。 */
+  email_body?: string;
   send_sms: boolean;
   send_email: boolean;
   send_anyway?: string[];

@@ -15,7 +15,9 @@ export function howToSections(sections: readonly { label: string }[]): string {
 export const HOW_TO_USE_ALLOW_GAPS: readonly string[] = [
   // 后端 887c05 核对：空档只在已发布的周拦（草稿周照旧随便存）⇒ 原文加「On a published week」「in a published week」。
   "Allow gaps: when you are short-staffed, add an Allow gaps rule in Rules with a From date (To is optional; leave it empty to keep it on until you turn it off). On a published week, a change on those days that leaves nobody on shows the gaps and a Got it button; press Got it to save it anyway. Publishing, approving leave and approving shift changes work the same way. Gaps on other days in a published week still can’t be saved. Allowed gaps still show under Gaps, marked (allowed).",
-  "Give a rule a Name so it is easy to find. Every rule can have From / To dates; for now only Allow gaps uses them.",
+  // G433 preview v3 ② + ⑧（Annie「G433动手」）：原文照样稿，两页同一句。
+  "Give a rule a Name so it is easy to find. Every rule can have From / To dates for a special period, such as holiday opening hours: it then only applies on those days (both included; leave To empty to keep it on). A rule about one day or one shift uses that day; rest between two shifts uses the later shift’s day. Rules that count days or hours (Days per week, Minimum / Maximum days on a shift, Weekly hours alert) still count whole Sunday–Saturday weeks; with dates, they count only the weeks fully inside them. A rule with no dates applies every week, as before.",
+  "Approved full-day leave is left out of Days per week, Minimum / Maximum days on a shift and Weekly hours alert: each leave day lowers the minimum by one, and a maximum counts only the days worked, so a week with leave does not show “not enough days”. Leave by the hour is not a leave day, and requests still waiting for approval don’t count.",
 ];
 
 export const HOW_TO_USE: readonly string[] = [

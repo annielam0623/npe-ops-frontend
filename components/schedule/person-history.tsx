@@ -264,11 +264,14 @@ function Body({
     }
     case "request_closed_week_started":
     case "request_closed_other_swap":
+    case "request_closed_shift_removed":
       return (
         <span className={SUB}>
           {e.kind === "request_closed_week_started"
             ? "Swap closed — the week started"
-            : "Swap closed — one of the shifts was swapped with someone else"}
+            : e.kind === "request_closed_shift_removed"
+              ? "Swap closed — a shift in this swap was removed from the schedule"
+              : "Swap closed — one of the shifts was swapped with someone else"}
           {swapPair ? `: ${swapPair}` : ""}.
         </span>
       );

@@ -75,6 +75,7 @@ import type {
 } from "@/types";
 
 import { AlsoWorksAsDialog } from "./also-works-as-dialog";
+import { EditContactDialog } from "./edit-contact-dialog";
 import { AssignTeamsDialog } from "./assign-teams-dialog";
 import {
   assignableRolesFor,
@@ -148,6 +149,7 @@ type DialogState =
   | { kind: "delete-person"; user: AdminUser; member: TeamMemberUser }
   /** G397 Role 列下「Also works as…」（只给 Super Admin）。按 id 找人，存好后行上的小标跟着变。 */
   | { kind: "also"; userId: number }
+  | { kind: "edit-contact"; userId: number }
   | null;
 
 const LAYOUT_PREF = "team_list_layout";
@@ -701,6 +703,12 @@ export function TeamView() {
           : undefined,
         // G397：只给 Super Admin；不跟 can_edit 走（Super Admin 那一行、给自己也能设，7e 核过：接口只挂 require_superadmin）。
         // 行上再按 hasFieldExtras 判断（后端带了 field_roles、不是外勤 / partner / 待注册）。
+        // G435：Super Admin 那几行 can_edit 恒 false，后端另给 can_edit_contact（只有账号主人是 true）⇒ 出「Edit contact」。
+        // 表格只在这一行没有 Edit 键时才出它。
+        onEditContact:
+          m.can_edit_contact === true
+            ? () => setDialog({ kind: "edit-contact", userId: m.id })
+            : undefined,
         onAlsoWorksAs: viewerIsSuperAdmin
           ? () => setDialog({ kind: "also", userId: m.id })
           : undefined,
@@ -1074,6 +1082,25 @@ export function TeamView() {
           })()
         : null}
 
+      {view.kind === "ready" && dialog?.kind === "edit-contact"
+        ? (() => {
+            const target = view.users.find((u) => u.id === dialog.userId);
+            return target ? (
+              <EditContactDialog
+                key={target.id}
+                user={target}
+                onClose={closeDialog}
+                onUnauthorized={redirectToLogin}
+                onSaved={() => {
+                  setDialog(null);
+                  setNotice(`${displayNameOf(target)}'s contact was saved.`);
+                  void refreshList();
+                }}
+              />
+            ) : null;
+          })()
+        : null}
+
       {view.kind === "ready" && dialog?.kind === "contact" ? (
         view.team ? (
           <ContactDutiesDialog
@@ -1096,12 +1123,8 @@ export function TeamView() {
               `${displayNameOf(dialog.user)} was deleted.`,
             )
           }
-          onDeactivate={() =>
-            runDialogAction(
-              () => deactivateUser(dialog.user.id),
-              `${displayNameOf(dialog.user)} was deactivated.`,
-            )
-          }
+          // G435：「Deactivate instead」打开同一个 Deactivate User 确认框（要写清排班会怎样），不再一点就停用。
+          onDeactivate={() => setDialog({ kind: "deactivate", user: dialog.user })}
           onClose={() =>
             setDialog({
               kind: "member",
@@ -1241,7 +1264,10 @@ function UsersDialogs({
 }: {
   dialog: DialogState;
   teams: Team[];
-  runAction: (action: () => Promise<unknown>) => Promise<ActionResult>;
+  runAction: (
+    action: () => Promise<unknown>,
+    done?: string,
+  ) => Promise<ActionResult>;
   toFailure: (error: unknown) => ActionFailure;
   onRefresh: () => void;
   onBasicInvite: () => void;
@@ -1345,12 +1371,24 @@ function UsersDialogs({
           confirmLabel="Deactivate"
           busyLabel="Deactivating…"
           danger
-          onConfirm={() => runAction(() => deactivateUser(dialog.user.id))}
+          onConfirm={() =>
+            runAction(
+              () => deactivateUser(dialog.user.id),
+              `${displayNameOf(dialog.user)} was deactivated.`,
+            )
+          }
           onClose={onClose}
         >
           <p>
             Deactivate {displayNameOf(dialog.user)}? They will be logged out
             immediately and cannot log back in until reactivated.
+          </p>
+          {/* G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 4 节）：后端停用账号时同时处理排班。 */}
+          <p data-deactivate-schedule-note>
+            If they are on the Staff Schedule, their shifts from today on in
+            weeks that are not published yet are removed. Shifts in published
+            weeks stay and are marked &ldquo;Deactivated &mdash; reassign this
+            shift&rdquo;; give each one to someone else.
           </p>
         </ConfirmDialog>
       );
@@ -1502,8 +1540,20 @@ function TeamHowTo({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         <li>
           Stop someone logging in: click Deactivate, then Deactivate in the box
           that opens. They are logged out straight away. Reactivate lets them
-          back in.
+          back in.{" "}
+          <span data-howto-deactivate-schedule>
+            If they are on the Staff Schedule, their shifts from today on in
+            weeks that are not published yet are removed; shifts in published
+            weeks stay, marked &ldquo;Deactivated &mdash; reassign this
+            shift&rdquo;, for you to give to someone else.
+          </span>
         </li>
+        {isSuperAdmin ? (
+          <li data-howto-edit-contact>
+            A Super Admin&apos;s email and mobile can be changed only by the
+            account owner: click Edit contact on their row.
+          </li>
+        ) : null}
         <li>
           {isSuperAdmin
             ? "Delete an account for good: click Edit on their row, then Delete at the bottom left, then Yes. It cannot be undone. If they still have task handovers or Dispatch records it cannot be deleted; the box says why and offers Deactivate instead. Super Admin accounts and your own account cannot be deleted or edited here."

@@ -349,8 +349,28 @@ export interface RelayBlockedCar {
   missing?: IncompleteMissing[];
 }
 
+/**
+ * G443（Annie 12-11「动手」，preview D7271ZKiKLiSQJradNe6K7 v4）：relay-pull 顶层 day_buses = 当天全部大巴
+ * （排车页的大巴行，不含 Farm out），每张车单在自己那几条色条下面空一行再列剩下的。旧后端没有这个键。
+ */
+export interface RelayDayBus {
+  manifest_id: number;
+  label: string | null;
+  tour: string;
+  tour_short?: string;
+  driver: string | null;
+  guide: string | null;
+  van: string | null;
+  color: string | null;
+  orientation?: "portrait" | "landscape";
+}
+
 export interface RelayPull {
+
   run_date: string;
+  /** G443：当天全部大巴（见 RelayDayBus）；旧后端没有 ⇒ 车单照旧。 */
+  day_buses?: RelayDayBus[];
+
   round_labels: Record<string, { name: string; when: string }>;
   rounds: Record<
     string,

@@ -1,6 +1,8 @@
 import {
+  creditDays,
   type DayIndex,
   type DayShift,
+  fullDayLeave,
   generateWeek,
   holidayWeekdays,
   type PlannedShift,
@@ -32,7 +34,14 @@ export function planOf(week: ScheduleWeek, employees: { id: number }[]): WeekPla
     if (d < 0 || d > 6 || byEmployee[s.employee_id][d]) continue;
     byEmployee[s.employee_id][d] = { type: s.shift_type, start: s.start_time, end: s.end_time };
   }
-  return { weekStart: week.week_start, byEmployee };
+  const plan: WeekPlan = { weekStart: week.week_start, byEmployee };
+  // G433 ⑧：这一周「算一天」的日子（整天请假 ∪ 没上班的公司假日），历史周算「每 4 周至少 n 天」用。
+  plan.credit = creditDays(
+    plan,
+    fullDayLeave(week.week_start, week.time_off ?? []),
+    holidayWeekdays(week.week_start, (week.holidays ?? []).map((h) => h.date)),
+  );
+  return plan;
 }
 
 function dayOf(weekStart: string, date: string): number {
@@ -109,11 +118,8 @@ export function planRoll(input: {
       previous = planOf(w, active);
       return;
     }
-    const leave: Record<number, DayIndex[]> = {};
-    for (const t of w.time_off ?? []) {
-      const d = dayOf(w.week_start, t.date);
-      if (d >= 0 && d <= 6) (leave[t.employee_id] ??= []).push(d as DayIndex);
-    }
+    // G433 ⑧：只有整天的假算请假天（按小时的那天照样能排班）。
+    const leave: Record<number, DayIndex[]> = fullDayLeave(w.week_start, w.time_off ?? []);
     // 12-10 Annie「遇到假日就skip假日」：这一周的公司假日（后端 holidays[]，Reservation = []）那天谁都不排。
     const holidays = holidayWeekdays(w.week_start, (w.holidays ?? []).map((h) => h.date));
     const base = withoutOff(previous ?? { weekStart: w.week_start, byEmployee: {} });

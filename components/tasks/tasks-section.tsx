@@ -137,7 +137,7 @@ export function TasksSection({
           aria-label="Today's tasks (loading)"
           className="db-section mb-[18px] rounded-[16px] border border-white/[.14] px-[18px] py-4"
         >
-          <h2 className="db-title text-[15px]">Today’s tasks</h2>
+          <h2 className="db-title text-[18px]">Today’s tasks</h2>
           <p className="mt-1 text-[12.5px] text-white/60">Loading…</p>
         </section>
       );
@@ -149,7 +149,7 @@ export function TasksSection({
           aria-label="Today's tasks (error)"
           className="mb-[18px] rounded-[16px] border border-[#f87171]/35 bg-[#f87171]/[.06] px-[18px] py-4"
         >
-          <h2 className="text-[15px] font-semibold">Today’s tasks</h2>
+          <h2 className="text-[18px] font-semibold">Today’s tasks</h2>
           <p className="mt-1 text-[12.5px] text-[#fca5a5]">
             Could not load today’s tasks: {state.message}
           </p>

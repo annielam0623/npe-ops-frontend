@@ -174,18 +174,20 @@ async function run() {
   // ── 联系记录：只加，必填照契约 ──
   let from = (await mockLog()).length;
   const CL = "$item(5).querySelector('[data-contact-log]')";
-  await evaluate(`$btnIn(${CL}, 'Save contact').click();`);
+  await evaluate(`$btnIn(${CL}, 'Save this record').click();`);
   check("联系记录：没选 Reached? 就 Save ⇒「Please fill in: Reached?.」、不发请求", (await waitFor(`${CL}.querySelector('[role=alert]')?.textContent === 'Please fill in: Reached?.'`)) && (await posts(from, "/api/operation-reports/5/contacts")).length === 0);
   await evaluate(`$btnIn(${CL}, 'Yes').click();`);
   await waitFor(`${CL}.querySelector('textarea')`);
-  await evaluate(`$btnIn(${CL}, 'Save contact').click();`);
+  await evaluate(`$btnIn(${CL}, 'Save this record').click();`);
   check("联系上了没写客人说了什么 ⇒「Please fill in: What the guest said.」", await waitFor(`${CL}.querySelector('[role=alert]')?.textContent === 'Please fill in: What the guest said.'`));
   await evaluate(`await $sel(${CL}.querySelector('[aria-label="Contact method"]'), 'whatsapp'); $setValue(${CL}.querySelector('[aria-label="Contact date"]'), '2026-11-26'); $setValue(${CL}.querySelector('[aria-label="Contact time"]'), '10:40'); $setValue(${CL}.querySelector('textarea'), '  ZZ Was waiting at Resorts World. OK to go on Nov 29.  ');`);
-  await evaluate(`$btnIn(${CL}, 'Save contact').click();`);
+  await evaluate(`$btnIn(${CL}, 'Save this record').click();`);
   await waitFor(`${CL}.querySelector('[data-contact-saved]')`);
   const cp = (await posts(from, "/api/operation-reports/5/contacts"))[0]?.body;
-  check("Save contact：POST {method whatsapp, contacted_at 带偏移 2026-11-26T10:40 -08:00, reached true, guest_said 去空格}", cp && cp.method === "whatsapp" && /^2026-11-26T10:40(:00)?(\.000)?-08:00$/.test(cp.contacted_at) && cp.reached === true && cp.guest_said === "ZZ Was waiting at Resorts World. OK to go on Nov 29.", JSON.stringify(cp));
-  check("存好：列表多一行「WhatsApp · by Lizzie」+ 绿 Reached + 客人原话；绿字 Saved；Save contact 是蓝色", await evaluate(`const li = ${CL}.querySelector('[data-contact-id]'); const s = ${CL}.querySelector('[data-contact-saved]'); return li.textContent.includes('WhatsApp · by Lizzie') && li.textContent.includes('Reached') && li.textContent.includes('ZZ Was waiting at Resorts World') && getComputedStyle(s).color === 'rgb(74, 222, 128)' && getComputedStyle($btnIn(${CL}, 'Save contact')).backgroundColor === 'rgb(59, 130, 246)';`));
+  check("Save this record：POST {method whatsapp, contacted_at 带偏移 2026-11-26T10:40 -08:00, reached true, guest_said 去空格}", cp && cp.method === "whatsapp" && /^2026-11-26T10:40(:00)?(\.000)?-08:00$/.test(cp.contacted_at) && cp.reached === true && cp.guest_said === "ZZ Was waiting at Resorts World. OK to go on Nov 29.", JSON.stringify(cp));
+  check("存好：列表多一行「WhatsApp · by Lizzie」+ 绿 Reached + 客人原话；绿字 Saved；Save this record 是蓝色", await evaluate(`const li = ${CL}.querySelector('[data-contact-id]'); const s = ${CL}.querySelector('[data-contact-saved]'); return li.textContent.includes('WhatsApp · by Lizzie') && li.textContent.includes('Reached') && li.textContent.includes('ZZ Was waiting at Resorts World') && getComputedStyle(s).color === 'rgb(74, 222, 128)' && getComputedStyle($btnIn(${CL}, 'Save this record')).backgroundColor === 'rgb(59, 130, 246)';`));
+  // Annie 2026-12-11「叫save this record」「动手」：键名和灰字都改成 record。
+  check("联系记录：键写 Save this record（没有 Save contact），灰字 Records can’t be edited or deleted.", await evaluate(`const t = ${CL}.textContent; return !!$btnIn(${CL}, 'Save this record') && !t.includes('Save contact') && t.includes('Records can’t be edited or deleted.') && !t.includes('Contacts can’t');`));
 
   // ── Guest decision：先选后存（T2 A：跟进人在这里）──
   const GD = "$item(5).querySelector('[data-guest-decision]')";
@@ -263,7 +265,7 @@ async function run() {
   await waitFor(`!${dialog}`);
 
   // ── How to use：页面最底、默认折叠 ──
-  check("/daily-report 最底 How to use，默认折叠，No show 几条原文", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); const t = d?.textContent ?? ''; return !!d && !d.open && t.includes('For a No show, type the order # and pick the tour date.') && t.includes('Contacts can’t be edited or deleted.') && t.includes('Declined or No reply needs a follow-up person and a date: that person gets a task in My tasks on that day.') && t.includes('It never closes by itself: set Status to Resolved.') && t.includes('Farm out orders follow the same steps.') && t.includes('Marking No show in Morning Tracking logs a No show report for you.');"));
+  check("/daily-report 最底 How to use，默认折叠，No show 几条原文", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); const t = d?.textContent ?? ''; return !!d && !d.open && t.includes('For a No show, type the order # and pick the tour date.') && t.includes('Records can’t be edited or deleted.') && !t.includes('Contacts can’t') && t.includes('Declined or No reply needs a follow-up person and a date: that person gets a task in My tasks on that day.') && t.includes('It never closes by itself: set Status to Resolved.') && t.includes('Farm out orders follow the same steps.') && t.includes('Marking No show in Morning Tracking logs a No show report for you.');"));
 
   // ── 手机：类别 2 × 2、Earlier records 收起 ──
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

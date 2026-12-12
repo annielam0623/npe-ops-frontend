@@ -117,7 +117,8 @@ async function main() {
 
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
-    await (process.env.DA_ONLY === "g368" ? g368() : run());
+    // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -3190,6 +3191,7 @@ async function run() {
   await cclFillOnly();
   await cclKeep();
   await seatShort();
+  await relaySeats();
   await otherDay();
   await g368();
 
@@ -3278,6 +3280,35 @@ async function cclRemovedRed() {
   await waitFor(`${red}.length === 1`, 30000);
   await helpers();
   check("CCL 红卡：加回来那次没存 ⇒ 重开还是红的", await evaluate(`return ${red}.length === 1;`));
+  // 12-11 Annie「我点击了apply，但是没有地方可以存，然后刷新又恢复原样了」：改版里只有 not_in_ccl（条上 0 changes）+ 一行读不懂
+  // ⇒ Apply 完页面什么都不变、没有 Save 可按 ⇒ Apply 直接整天存一次（带 ccl_import_id），排车不变；重开不再出条。
+  {
+    await ctl({ cclOnlyHidden: true });
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-04`);
+    promptAnswer = null;
+    await waitFor("document.querySelector('section[aria-label=CCL]')", 30000);
+    await helpers();
+    const bar = await evaluate("return document.querySelector('section[aria-label=CCL]').textContent;");
+    check("只有 not_in_ccl 的改版：条写 · 0 changes、1 line of CCL's message could not be read", bar.includes("· 0 changes") && bar.includes("1 line of CCL's message could not be read"), bar.slice(0, 300));
+    const ids0 = await evaluate("return [...document.querySelectorAll('.vrow')].length;");
+    const b0 = (await mockLog()).length;
+    await evaluate("$btn('Apply changes').click();");
+    const sv = (await waitReq(b0, isSave))[0];
+    check("0 changes Apply：直接整天存一次（POST /api/dispatch/day，带 ccl_import_id 95），不再是没有 Save 可按", sv?.path === "/api/dispatch/day" && sv?.body?.ccl_import_id === 95, JSON.stringify(sv && { path: sv.path, id: sv.body?.ccl_import_id }));
+    check("0 changes Apply：存的车一台不少、not_in_ccl 那台（relay_2）照样在", (sv?.body?.rows ?? []).length === ids0 && (sv?.body?.rows ?? []).some((r) => r.shift === "relay_2"), JSON.stringify({ n: (sv?.body?.rows ?? []).length, ids0 }));
+    await waitFor("!document.querySelector('section[aria-label=CCL]')", 10000);
+    check("0 changes Apply：条收起，没有 Unsaved changes", await evaluate("return !document.querySelector('section[aria-label=CCL]') && ![...document.querySelectorAll('[data-unit-state]')].some((e) => e.dataset.unitState === 'dirty');"));
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-11-04`);
+    promptAnswer = null;
+    await waitFor("document.querySelector('.vrow')", 30000);
+    await helpers();
+    await sleep(800);
+    check("0 changes Apply 之后刷新：CCL 条不再出来", await evaluate("return !document.querySelector('section[aria-label=CCL]');"));
+    await ctl({ cclOnlyHidden: false });
+  }
+
   // Send：红框 + 灰键（Q1 B）
   await goto(`${APP}/dispatch?date=2026-11-04&tab=send`);
   await waitFor(`${gbox}?.querySelector('tbody tr') && ${dbox}?.querySelector('tbody tr')`, 30000);
@@ -3467,6 +3498,55 @@ async function cclKeep() {
 
 // 日期大号红字；确认键 "Yes, I need to send for Mon, Oct 5"（不能写 Send anyway）；Cancel 什么都不发；Yes 才发、带 confirm_date。
 // 今天 = 不弹框、不带 confirm_date。三个接口（relay-send 各轮 / 团车、driver-notice/send、guide-notice/send）都核。
+// ── Morning Relay 座位提醒（Annie 12-11「A 动手」，preview Ltn97mLqT8NYqnBqtBCY2s v1）──
+// relay 车这一轮的客人（relay-pull 给这台车的）比座位多 ⇒ 卡上琥珀框 + Schedule check 一条，只提示。
+async function relaySeats() {
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-24`);
+  promptAnswer = null;
+  await waitFor("document.querySelectorAll('.vrow').length === 6", 30000);
+  await helpers();
+  await waitFor("document.querySelector('[data-relay-seat-short]')", 15000);
+  const card = (sec, van) => `[...document.querySelectorAll('section[data-sec="${sec}"] .vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text.startsWith('${van}'))`;
+  const line = (sec, van) => `(${card(sec, van)}?.querySelector('[data-relay-seat-short]')?.textContent ?? null)`;
+  await waitFor(`!!${line("relay", "2207")}`, 15000);
+  const a = await evaluate(`return ${line("relay", "2207")};`);
+  check("Relay 座位：1st Round 2207（23 座，39 位）琥珀框「Not enough seats: 23 seats, 39 guests at these hotels — 16 short.」+ 第 2 句（人数空着的单算 1）",
+    a === "Not enough seats: 23 seats, 39 guests at these hotels — 16 short.Fine if this car makes two trips. If not, move a hotel to another relay car in this round, or change to a vehicle with at least 39 seats.", String(a));
+  check("Relay 座位：琥珀色（#8a5a00 字、#fdf6e7 底），跟 Bus 的一样", await evaluate(`const s = getComputedStyle(${card("relay", "2207")}.querySelector('[data-relay-seat-short]')); return s.color === 'rgb(138, 90, 0)' && s.backgroundColor === 'rgb(253, 246, 231)';`));
+  check("Relay 座位：座位够的（2211，14 座 11 位）、没填座位数的（2215，30 位）不出", await evaluate(`return ${line("relay", "2211")} === null && ${line("relay", "2215")} === null;`));
+  check("Relay 座位：两轮分开——2nd Round 的 2207 只有 20 位 ⇒ 不出", await evaluate(`return ${line("relay_2", "2207")} === null;`));
+  check("Relay 座位：同一轮共用 MGM——split() 把 12 位全给 2211（14 座）⇒ 2219（10 座）、2211 都不出；整页只有 1 条", await evaluate(`return ${line("relay_2", "2219")} === null && ${line("relay_2", "2211")} === null && document.querySelectorAll('[data-relay-seat-short]').length === 1;`));
+  // Schedule check
+  await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
+  await waitFor("document.getElementById('schedule-check')");
+  const li = (t) => `[...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].find((l) => l.textContent.includes(${JSON.stringify(t)}))`;
+  const it = await evaluate(`return ${li("1st Round: #2207 is 16 seats short")}?.textContent ?? null;`);
+  check("Relay 座位 Schedule check：「1st Round: #2207 is 16 seats short」+「39 guests at its hotels, 23 seats. Fine if it makes two trips; if not, move a hotel to another car or change to a bigger vehicle.」",
+    !!it && it.includes("39 guests at its hotels, 23 seats. Fine if it makes two trips; if not, move a hotel to another car or change to a bigger vehicle."), String(it));
+  check("Relay 座位 Schedule check：只有这一条 seats short；琥珀色的「!」", await evaluate(`const all = [...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].filter((l) => l.textContent.includes('seats short')); const m = ${li("#2207 is 16 seats short")}.firstElementChild; return all.length === 1 && m.textContent === '!' && getComputedStyle(m).color === 'rgb(251, 191, 36)';`));
+  await evaluate("window.scrollTo(0, document.body.scrollHeight);");
+  await sleep(200);
+  await evaluate(`${li("#2207 is 16 seats short")}.querySelector('[data-issue-fix]').click();`);
+  await sleep(1200);
+  check("Relay 座位 Schedule check 的 Fix ›：滚到 1st Round 2207 那张卡", await evaluate(`const r = ${card("relay", "2207")}.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0;`));
+  // How to use
+  check("Relay 座位 How to use：加一句（preview ③ 原文）", await evaluate(`return document.querySelector('[data-howto-relay-seats]')?.textContent.replace(/\\s+/g, ' ').trim() === 'Morning Relay: if the guests at a car’s hotels in that round are more than its seats, the card and Schedule check show “Not enough seats” in amber. It is only a reminder: you can still save and send (a car may make two trips). The count is the guests the relay list gives that car, from the last Save.';`));
+  // 换车马上算（座位来自页面）：1st Round 2211 换成 2219（10 座）⇒ 11 位多 1
+  const bIdx = await evaluate(`return ${card("relay", "2211")}.dataset.idx;`);
+  await pick(`${card("relay", "2211")}.querySelector('[data-f=vehicle]')`, "24");
+  await sleep(300);
+  const b = await evaluate(`return document.querySelector('.vrow[data-idx="${bIdx}"] [data-relay-seat-short]')?.textContent ?? null;`);
+  check("Relay 座位：换车马上算——2211 换成 2219（10 座）⇒「10 seats, 11 guests at these hotels — 1 short」（没存）", !!b && b.startsWith("Not enough seats: 10 seats, 11 guests at these hotels — 1 short."), String(b));
+  // 酒店改了没存 ⇒ 不出（客人数是按已存的排车算的）
+  const aIdx = await evaluate(`return ${card("relay", "2207")}.dataset.idx;`);
+  await evaluate(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-drop="101"]').click();`);
+  await sleep(300);
+  check("Relay 座位：2207 拿掉 MGM（没存）⇒ 那一条和 Schedule check 那条都不出", await evaluate(`return !document.querySelector('.vrow[data-idx="${aIdx}"] [data-relay-seat-short]') && !${li("#2207 is 16 seats short")};`));
+  // 新加、没存的车不出：直接看 relaySeatShort 只对存过的行——新车没有 id，页面上不会有这一条
+  check("Relay 座位：只提示——Save 键照常能按（没被挡）", await evaluate("const b = [...document.querySelectorAll('button')].find((x) => /^Save\\b/.test(x.textContent.trim())); return !!b && !b.disabled;"));
+}
+
 // ── ⑦ Not enough seats（Annie 2026-11-27「QS1选A，动手」，preview J1z29Ssgx412iBfzsToeyC v3）──
 // Bus 车坐的客人比座位多 ⇒ 卡上琥珀色一条 + Schedule check 琥珀色一条（Fix › 到这张卡），只提示，不挡发送。
 // 座位 = 页面上现在选的车 + 当天调整（不用先存）；客人 = 存着的座位表。Relay、没填座位数的车不出。

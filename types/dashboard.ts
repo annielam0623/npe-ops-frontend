@@ -144,3 +144,13 @@ export interface PublicMailboxSaveResult extends PublicMailboxLists {
   ok: boolean;
   changed: string[];
 }
+
+/** GET / PUT /booking-notes/multi/ignored-senders：这些发件人的信收信时直接跳过（不建订单对话、不出卡）。 */
+export interface IgnoredSenders {
+  emails: string[];
+}
+
+export interface IgnoredSendersSaveResult extends IgnoredSenders {
+  ok: boolean;
+  changed: boolean;
+}

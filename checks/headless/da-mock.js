@@ -46,6 +46,8 @@ const row = (o) => ({ id: null, shift: "relay", driver_hr_id: null, vehicle_id: 
 // G82（后端 draft，2026-10-16）：2026-10-23 有 3 张 Rezdy Private 订单、3 台 Private 车。ctl.noG82 = 后端没上线（不带订单字段）。
 const PRIVATE_DAY = "2026-10-23";
 const SEAT_DAY = "2026-11-06";
+// Morning Relay 座位提醒（Annie 12-11「A 动手」，preview Ltn97mLqT8NYqnBqtBCY2s v1）：11/03 那种 23 座车接 39 位。
+const RELAY_SEAT_DAY = "2026-11-24";
 const PRIVATE_SEATS = { 11: null, 14: 14, 15: 24, 16: 56 };
 const privateOrders = () => [
   { order_number: "CHDWNB38F", guest_name: "ZZ Test Guest", pax: 4, product: "Private Upper Antelope Canyon", pickup_time: "5:30 AM", pickup_location: "Sunset Station", notes: "Pickup Point: Sunset Station at 6:00AM / Main Valet. ZZ Test wheelchair guest." },
@@ -111,6 +113,16 @@ saved[SEAT_DAY] = [
   row({ id: 4103, shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, guide_hr_id: 6, vehicle_id: 18, bus_label: "B", location_ids: [101] }),
   row({ id: 4104, shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, guide_hr_id: 6, vehicle_id: 10, bus_label: "C", location_ids: [101] }),
   row({ id: 4105, shift: "bus_tour", manifest_id: 4, driver_hr_id: 3, guide_hr_id: 6, vehicle_id: 19, bus_label: null, location_ids: [100] }),
+];
+// Morning Relay 座位提醒：1st Round 2207（23 座）39 位 ⇒ 少 16；2211（14 座）11 位够；2215 没填座位数 30 位 ⇒ 不出。
+// 2nd Round 2207 20 位够（两轮分开）；2219（10 座）和 2211 都排了 MGM：split() 把 12 位全给后面的 2211 ⇒ 都不出。
+saved[RELAY_SEAT_DAY] = [
+  row({ id: 5101, shift: "relay", driver_hr_id: 1, vehicle_id: 21, location_ids: [100, 101] }),
+  row({ id: 5102, shift: "relay", driver_hr_id: 2, vehicle_id: 22, location_ids: [102] }),
+  row({ id: 5106, shift: "relay", driver_hr_id: 3, vehicle_id: 23, location_ids: [103] }),
+  row({ id: 5103, shift: "relay_2", driver_hr_id: 1, vehicle_id: 21, location_ids: [100] }),
+  row({ id: 5104, shift: "relay_2", driver_hr_id: 4, vehicle_id: 24, location_ids: [101] }),
+  row({ id: 5105, shift: "relay_2", driver_hr_id: 5, vehicle_id: 22, location_ids: [101] }),
 ];
 // G71 编辑锁专用：10-20 两轮各一台；10-21 空、照抄 10-20；10-22 只有 1st Round（Copy 1st Round）。
 saved["2026-10-20"] = [
@@ -289,6 +301,7 @@ function day(date) {
     // seats：Settings → Vehicles 填的座位数（2026-10-16 紧急加的字段），没填是 null。1960（id 13）填了 59，专给开车窗那组检查用。
     vehicles: [{ id: 10, van_no: "768", has_tracking: true, seats: null }, { id: 11, van_no: "2056", has_tracking: false, seats: null }, { id: 12, van_no: "1328", has_tracking: true, seats: null }, { id: 13, van_no: "1960", has_tracking: true, seats: 59 },
       ...(date === SEAT_DAY ? [{ id: 17, van_no: "2077", has_tracking: true, seats: ctl.g432 ? 19 : 14 }, { id: 18, van_no: "2088", has_tracking: true, seats: 40 }, { id: 19, van_no: "2099", has_tracking: true, seats: 10 }, { id: 20, van_no: "2010", has_tracking: true, seats: 5 }] : []),
+      ...(date === RELAY_SEAT_DAY ? [{ id: 21, van_no: "2207", has_tracking: true, seats: 23 }, { id: 22, van_no: "2211", has_tracking: true, seats: 14 }, { id: 23, van_no: "2215", has_tracking: true, seats: null }, { id: 24, van_no: "2219", has_tracking: true, seats: 10 }] : []),
       ...(date === PRIVATE_DAY ? [{ id: 14, van_no: "612", has_tracking: true, seats: 14 }, { id: 15, van_no: "22", has_tracking: true, seats: 24 }, { id: 16, van_no: "41", has_tracking: true, seats: 56 }] : [])],
     // ctl.hotelGroups：后端 21 给每个点带 is_tour_bus / is_shuttle（Add hotel 分 Las Vegas / Shuttle pick up 两组）；默认不带 = 后端还没上。
     locations: ctl.hotelGroups ? [
@@ -358,7 +371,10 @@ const TOUR_OF = { TS1: 7, TI1: 3, HD3: 4 };
 const inTour = (tour) => (o) => tour == null || TOUR_OF[o] === Number(tour);
 const tourCarRound = () => (ctl.tourCarTI ? ["TS1", "TI1", "HD3"] : ctl.tourCar && !ctl.tourCarNoCar ? ["HD1", "HD2"] : []);
 const ccl = (o) => ({ line_id: 345, driver_text: "FREDDY", guide_text: null, vehicle_text: "768", is_driver_guide: false, route_label: null, ccl_note: null, driver_candidates: [], guide_candidates: [], ...o });
+const cclHidden = { import_id: 95, title: "NPE 11/4:", status: "pending", is_revision: true, raw_content: "NPE 11/4:\nANTELOPE\nPAULY JR - PENDING", applied: false, rows: [],
+  unread: [{ raw_line: "PAULY JR - PENDING", ccl_section: "ANTELOPE", reason: "No vehicle number" }], closures: [] };
 const prefills = {
+
   "2026-11-03": { import_id: 90, title: "NPE 11/3: Revision", status: "pending", is_revision: true, raw_content: "rev", applied: false,
     rows: [row({ shift: "relay", driver_hr_id: 5, vehicle_id: 12, ccl: ccl({ line_id: 390, driver_text: "BRUCE W", vehicle_text: "1328" }) })],
     unread: [], closures: [], changes: [{ kind: "removed", row_id: 951, kept_for_note: true }, { kind: "removed", row_id: 952 }, { kind: "changed", row_id: 953, ccl_row: 0, fields: ["driver"] }] },
@@ -558,6 +574,7 @@ http.createServer(async (req, res) => {
     saved[b.date] = b.rows.map((r, i) => row({ ...r, id: 1000 + i, ccl: slimCcl(r.ccl_line_id), ccl_line_id: undefined, ...(r.farm_out ? { partner_name: r.partner_id === 1 ? "Partner A" : r.partner_id === 2 ? "Partner B" : null } : {}) }));
     bump(b.date);
     if (b.ccl_import_id && prefills[b.date]) prefills[b.date].status = "applied";
+    if (b.ccl_import_id === cclHidden.import_id) cclHidden.status = "applied";
     const typed = b.rows.map((r) => r.driver_typed_name).filter(Boolean);
     return send(res, 200, { ok: true, saved: b.rows.length, ccl_applied: !!b.ccl_import_id, typed_alert: typed.length ? "not_set_up" : null, typed_names: typed, farm_out: { revoked: [], already_notified: [] }, ...(ctl.driverFollow ? { driver_follow: ctl.driverFollow } : {}), ...(ctl.reletter ? { farm_out_relettered: ctl.reletter } : {}) });
   }
@@ -614,6 +631,13 @@ http.createServer(async (req, res) => {
     return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: { import_id: 92, title: "NPE 11/4: Revision 2", status: "pending", is_revision: true, raw_content: "rev2", applied: false, rows: [back], unread: [], closures: [],
       changes: ctl.cclReAdd === "added" ? [{ kind: "added", ccl_row: 0 }] : ctl.cclReAdd === "same" ? [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: [], unmatched: [{ field: "guide", ccl_text: "JOHNNY" }] }] : [{ kind: "changed", row_id: red?.id ?? -1, ccl_row: 0, fields: ["driver", "bus_label"] }] } });
   }
+  // 12-11 Annie「点击了apply，但是没有地方可以存，然后刷新又恢复原样了」：改版里只有 not_in_ccl（条上 0 changes）+ 一行读不懂。
+  // ctl.cclOnlyHidden ⇒ 11-04 发这份；整天存带 ccl_import_id 95 ⇒ applied、之后不再发。
+  if (p === "/api/dispatch/imports/day" && q.date === "2026-11-04" && ctl.cclOnlyHidden) {
+    if (cclHidden.status !== "pending") return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: null });
+    const mine = (saved["2026-11-04"] ?? []).find((r) => r.shift === "relay_2");
+    return send(res, 200, { last_ok: "11/04 02:13 PM", prefill: { ...cclHidden, changes: [{ kind: "removed", row_id: mine?.id ?? -1, kept: true, reason: "not_in_ccl" }] } });
+  }
   if (p === "/api/dispatch/imports/day") return send(res, 200, { last_ok: "10/04 02:13 PM", prefill: ctl.hideRev && q.date === "2026-10-07" ? null : (prefills[q.date] ?? null) });
   if (p === "/api/dispatch/imports/pull") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
@@ -642,6 +666,19 @@ http.createServer(async (req, res) => {
       : { id: 804, van: "1841", driver: "ROBERT L", ...(ctl.tourCarBlocked ? { problems: [ctl.g368Guide ? G368_GUIDE : "Bus 1841 has no driver"] } : {}), ...b2(ctl.tourCarNoCar ? null : "A") };
     // 第二台车：客人都在 Bus A 上，这台空车（团名只能靠后端的 tour_name）。
     const tourCarSecond = ctl.tourCarB2 && !ctl.tourCarNoCar ? [{ car: { id: 805, van: "2205", driver: "ZZ DRIVER", ...b2("B") }, guests: [] }] : [];
+    if (q.date === RELAY_SEAT_DAY) {
+      // n 位客人：每单 2 位，单数时最后一单人数空着（算 1 位）。
+      let oid = 0;
+      const guests = (n, hotel) => { const out = []; for (let k = n; k > 0; k -= 2) { oid++; out.push(g({ id: 900 + oid, order_number: `RS${oid}`, pickup_location: hotel, pax: k === 1 ? null : 2 })); } return out; };
+      const car = (id, van, driver) => ({ id, van, driver, location_ids: [] });
+      return send(res, 200, { run_date: q.date, checked_at: RELAY_PULL_AT, round_labels: { relay: { name: "Morning Relay · 1st Round", when: "4:30 - 5:15 AM" }, relay_2: { name: "Morning Relay · 2nd Round", when: "5:40 - 6:30 AM" } },
+        rounds: {
+          relay: [{ car: car(5101, "2207", "FREDDY"), guests: [...guests(20, "Excalibur"), ...guests(19, "MGM")] }, { car: car(5102, "2211", "GIA"), guests: guests(11, "Treasure Island") }, { car: car(5106, "2215", "OLD JOE"), guests: guests(30, "Old Motel") }],
+          relay_2: [{ car: car(5103, "2207", "FREDDY"), guests: guests(20, "Excalibur") }, { car: car(5104, "2219", "Bruce O"), guests: [] }, { car: car(5105, "2211", "Bruce W"), guests: guests(12, "MGM") }],
+          tour_car: [],
+        },
+        need_a_look: [], departure: 0 });
+    }
     return send(res, 200, { run_date: q.date, checked_at: RELAY_PULL_AT, round_labels: { relay: { name: "Morning Relay · 1st Round", when: "4:30 - 5:15 AM" }, relay_2: { name: "Morning Relay · 2nd Round", when: "5:40 - 6:30 AM" }, tour_car: { name: "Morning Relay · Own bus", when: "" } },
       rounds: {
         relay: [...(ctl.relayOnlyBad ? [] : [{ car: { id: 801, van: "768", driver: "FREDDY", ...(ctl.relayNoTracking ? { has_tracking: false } : {}) }, guests: [g({ id: 1, order_number: "R1", ...sentMeta("R1") }), g({ id: 2, order_number: "R2", ...sentMeta("R2"), changed: ["pickup time 4:45 AM → 5:00 AM"], ...(ctl.relayFollowed ? { driver_followed: { from: "BRUCE", to: "FREDDY", at: "2026-10-05T04:10:00-07:00", by: "annie" } } : {}) }), g({ id: 3, order_number: "R3", ...sentMeta("R3"), relay_status: "no_show" }), ...extra, ...hotelGuests] }]),

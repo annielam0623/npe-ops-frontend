@@ -15,6 +15,7 @@ import {
 } from "@/components/tracking-ui/banners";
 import {
   BROADCAST_COUNT_HOW_TO,
+  BROADCAST_TEXTS_HOW_TO,
   BroadcastButton,
   BroadcastCountDot,
 } from "@/components/tracking-ui/broadcast-button";
@@ -883,7 +884,7 @@ export function TicketsTrackingView() {
                 // 4⑤ A 改名「⬇ CSV」；⬆ Upload 藏了，那句删掉（4⑥ B，同 Tour Tracking）。
                 "⬇ CSV saves everything for this date, whatever columns are showing: every column of the uploaded manifest, then the status columns. Older orders have no manifest columns, so those cells are blank.",
                 // 4③ A：Broadcast 键上的小数字。
-                ...(noBroadcast ? [] : [BROADCAST_COUNT_HOW_TO]),
+                ...(noBroadcast ? [] : [BROADCAST_COUNT_HOW_TO, BROADCAST_TEXTS_HOW_TO]),
                 // 这页 How to use 没有 Broadcast 那一条 ⇒ 放最后。
                 ...(sync && !noBroadcast ? [SYNC_BROADCAST_HOW_TO] : []),
               ]}

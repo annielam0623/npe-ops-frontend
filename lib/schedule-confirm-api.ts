@@ -39,9 +39,14 @@ export type RequestStatus =
 /**
  * G298 请求关掉的原因（只 status = closed 有；8e 合同 2026-11-18）：published = 第一次 Publish（G138）；
  * week_started = 那一周开始了（题 4 A）；other_swap = 里面的班被别的换班换走了（题 3 B）。旧后端没有 ⇒ 当 published。
+ * shift_removed = 里面的班被排班的人删掉了（0f 2026-12-11，Annie 12-10 换班 Leon 那件事；后端删班时自动关）。
  * 排班的人手动改过这两个班：不关，Agree / Approve 回 409「This shift changed after the request — look again.」。
  */
-export type RequestClosedReason = "published" | "week_started" | "other_swap";
+export type RequestClosedReason =
+  | "published"
+  | "week_started"
+  | "other_swap"
+  | "shift_removed";
 
 export type RequestKind = "swap" | "move" | "add";
 

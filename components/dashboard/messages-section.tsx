@@ -230,7 +230,7 @@ export function MessagesSection({
         <span className="inline-flex items-center gap-[9px]">
           <h2
             id="messages-title"
-            className="db-title inline-flex items-center gap-[8px] text-[15px] tracking-[-.01em]"
+            className="db-title inline-flex items-center gap-[8px] text-[18px] tracking-[-.01em]"
           >
             Messages
             {/* 红胶囊永远是「未处理的数量」；0 时不挂（下面是绿色的全部处理完）。 */}

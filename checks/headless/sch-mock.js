@@ -37,6 +37,8 @@ function historyOf(week, id) {
       { id: 43, at: "2026-10-31T18:06:00+00:00", kind: "request_closed_week_started", by_kind: "system", request_kind: "swap", from_slot: slot(0, "close"), request: slot(4, "close"), peer: "Veronica", requester: "Nadia" },
       { id: 44, at: "2026-10-31T18:07:00+00:00", kind: "request_closed_other_swap", by: "Max", by_kind: "staff", lines: [], channels: [], request_kind: "swap", from_slot: slot(0, "close"), request: slot(4, "close"), peer: "Veronica", requester: "Nadia" },
       { id: 45, at: "2026-10-31T18:08:00+00:00", kind: "request_closed_week_started", by_kind: "system", request_kind: "swap" },
+      // 0f 2026-12-11：班被删掉、后端关掉（detail 同 other_swap，by_kind staff + by）。
+      { id: 46, at: "2026-10-31T18:09:00+00:00", kind: "request_closed_shift_removed", by: "Max", by_kind: "staff", lines: [], channels: [], request_kind: "swap", from_slot: slot(0, "close"), request: slot(4, "close"), peer: "Veronica", requester: "Nadia" },
     ], { g138: true });
   }
   if (!histories[key]) {
@@ -72,14 +74,15 @@ const SWAPS = [
 // G298 / 前端 142（ctl.pubSwaps）：已发布的 9/27 那周，发布后的换班（after_publish）。
 // 951 Nadia 的 Sun Close ⇄ Veronica 的 Thu Close（Veronica 已同意）——批了 Veronica 周日 Close、周一 Open ⇒ 晚接早，挡；
 // 952 Jing 的 Tue Close ⇄ Lizzie 的 Fri Close（Lizzie 已同意，能批）；953 Lizzie 的 Mon Close ⇄ Jing 的 Fri Open（等 Jing）；
-// 954 撤回了；955 那周开始关掉了。
-const pubState = { 951: "pending", 952: "pending", 953: "awaiting_peer", 954: "withdrawn", 955: "closed" };
+// 954 撤回了；955 那周开始关掉了；956 里面的班被删了、后端关掉（0f 2026-12-11）。
+const pubState = { 951: "pending", 952: "pending", 953: "awaiting_peer", 954: "withdrawn", 955: "closed", 956: "closed" };
 const PUB_SWAPS = [
   { id: 951, from: [3, "Nadia", "2026-09-27", "close"], peer: [1, "Veronica", "2026-10-01", "close"] },
   { id: 952, from: [4, "Jing", "2026-09-29", "close"], peer: [2, "Lizzie", "2026-10-02", "close"] },
   { id: 953, from: [2, "Lizzie", "2026-09-28", "close"], peer: [4, "Jing", "2026-10-02", "open"] },
   { id: 954, from: [3, "Nadia", "2026-09-27", "close"], peer: [2, "Lizzie", "2026-09-30", "close"] },
   { id: 955, from: [1, "Veronica", "2026-09-30", "open"], peer: [3, "Nadia", "2026-10-01", "open"], closed_reason: "week_started" },
+  { id: 956, from: [2, "Lizzie", "2026-09-28", "close"], peer: [3, "Nadia", "2026-10-01", "open"], closed_reason: "shift_removed" },
 ];
 function pubSwaps(ws) {
   if (!ctl.pubSwaps || ws !== "2026-09-27") return [];
@@ -292,7 +295,8 @@ function gapsFor(weekData) {
     const winStart = minutesOf(day.start_time);
     const winEnd = minutesOf(day.end_time);
     // 不算值班人头的人（counts_for_coverage = false）的班不算覆盖，同后端 _week_gaps。
-    const notCounted = new Set(employees.filter((e) => e.counts_for_coverage === false).map((e) => e.id));
+    // G435：停用的人（名单停用 / ctl.g435Inactive = 账号停用）的班也不算，同后端 _NOT_COVERING_SQL。
+    const notCounted = new Set(employees.filter((e) => e.counts_for_coverage === false || !e.is_active || (ctl.g435Inactive || []).includes(e.id)).map((e) => e.id));
     const intervals = weekData.slots
       .filter((s) => s.date === date && s.employee_id != null && !notCounted.has(s.employee_id))
       .map((s) => [minutesOf(s.start_time), minutesOf(s.end_time)])
@@ -383,6 +387,12 @@ function weekPayload(weekData) {
   } else {
     out.slots = weekData.slots.map(({ note, ...rest }) => rest);
   }
+  // G435（后端 get_week schedule.py:1292）：停用的人的班标 employee_inactive。只在 ctl.g435 开着时带（= 后端上了这个字段）。
+  if (ctl.g435)
+    out.slots = (out.slots || weekData.slots).map((s) => ({
+      ...s,
+      employee_inactive: s.employee_id != null && (!employees.find((e) => e.id === s.employee_id)?.is_active || (ctl.g435Inactive || []).includes(s.employee_id)),
+    }));
   return out;
 }
 
@@ -438,6 +448,12 @@ http
     if (p === "/__sends") return send(res, 200, sendLog);
     if (p === "/__ctl") {
       Object.assign(ctl, await readBody(req));
+      // G435：ctl.g435SetActive = {id, active} 直接改名单的 is_active（造「名单停用、已发布周里还有班」）。
+      if (ctl.g435SetActive) {
+        const e = employees.find((x) => x.id === ctl.g435SetActive.id);
+        if (e) e.is_active = ctl.g435SetActive.active;
+        ctl.g435SetActive = null;
+      }
       // G382（6e 2026-11-25）：ctl.g382Seed = 周日 "YYYY-MM-DD" ⇒ 那周已发布：Anita 周一 Mid + 2–4 PM 按小时请假（PTO），
       // Lizzie 周二整天 Sick（带 kind_label）；下一周是草稿。用来查 Staff Schedule 搬家后的只读样子（g382-staff-test.js）。
       if (ctl.g382Seed) {
@@ -844,7 +860,10 @@ http
     if (p === "/api/schedule/employees" && req.method === "GET") {
       const all = url.searchParams.get("include_inactive") === "1" && ctl.role !== "staff";
       const byOrder = (a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || a.name.localeCompare(b.name) || a.id - b.id;
-      return send(res, 200, { employees: (all ? employees : employees.filter((e) => e.is_active)).slice().sort(byOrder) });
+      const list = (all ? employees : employees.filter((e) => e.is_active)).slice().sort(byOrder);
+      // G435（后端 list_employees schedule.py:743-748）：ctl.g435 开着才带 account_linked；ctl.g435Unlinked = 没绑账号的 id，
+      // ctl.g435Emails = {id: email} 只改 GET 回的邮箱（造「同邮箱另一行已绑」）。
+      return send(res, 200, { employees: ctl.g435 ? list.map((e) => ({ ...e, email: (ctl.g435Emails || {})[e.id] ?? e.email, account_linked: !(ctl.g435Unlinked || []).includes(e.id) })) : list });
     }
     // 存排班表的员工顺序（后端 schedule-employee-flags）：在用的人整份按新顺序，缺 / 多 / 重复 ⇒ 400。
     if (p === "/api/schedule/employees/order" && req.method === "PUT") {

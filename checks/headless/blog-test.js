@@ -236,7 +236,7 @@ async function run() {
   const firstBytes = await evaluate("return window.__blob ? [...new Uint8Array(await window.__blob.slice(0, 3).arrayBuffer())] : [];");
   const name = await evaluate("return window.__download;");
   check("导出文件名", name === `broadcasting_log_${today}.csv`, name);
-  check("导出带 BOM、表头、引号转义", firstBytes.join(",") === "239,187,191" && csv.includes("Product,Tour Day,Module,Group,Template,Message,Recipients,SMS Sent,SMS Failed,Email Sent,Email Failed,Sent By,Sent At") && csv.includes('""quoted""') && csv.includes("Custom message"), csv.slice(0, 200));
+  check("导出带 BOM、表头、引号转义", firstBytes.join(",") === "239,187,191" && csv.includes("Product,Tour Day,Module,Group,Template,Message,Email message,Recipients,SMS Sent,SMS Failed,Email Sent,Email Failed,Sent By,Sent At") && csv.includes('""quoted""') && csv.includes("Custom message"), csv.slice(0, 200));
 
   // ── Tour tracking 按接站点群发的记录：绿色 Pickup 标签（后端 2026-10-09 `a5b3bfd`）──
   await ctl({ pickupRow: true });

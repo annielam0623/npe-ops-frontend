@@ -4,12 +4,19 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
+  type BroadcastAlreadySent,
   type BroadcastCheckResult,
   type BroadcastSendResult,
   type BroadcastTemplate,
+  EMPTY_EMAIL_TEXT,
+  EMPTY_SMS_TEXT,
+  alreadyGot,
+  alreadyGotLine,
   checkBroadcast,
   fetchBroadcastTemplates,
   sendBroadcast,
+  skippedLabel,
+  templateEmailBody,
 } from "@/lib/broadcast-api";
 import { LA_TIME_ZONE } from "@/lib/la-date";
 import { SmsProblem } from "@/components/ui/sms-problem";
@@ -241,7 +248,10 @@ export function BroadcastDialog({
   );
   const groups = audience === "mtlv" ? MTLV_GROUPS : GROUPS;
   const [templateName, setTemplateName] = useState("");
+  // 12-10 群发 SMS / Email 分开写（preview https://claude.ai/artifact/M97pQokQ5m3Ckt7Eti3FBN ，Annie「群发分开写动手」）：
+  // 两格，选模板时一起带出、都能改；Channel 只出要发的那格。
   const [body, setBody] = useState("");
+  const [emailText, setEmailText] = useState("");
   const [channel, setChannel] = useState<Channel>("both");
   /** 取消勾选的收件人（默认全勾）。 */
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
@@ -320,7 +330,12 @@ export function BroadcastDialog({
   const emailReach = picked.filter((c) => c.email).length;
 
   const trimmed = body.trim();
-  const finalBody = signature ? `${trimmed}\n${signature}` : trimmed;
+  const emailTrimmed = emailText.trim();
+  // 签名一份，两段后面都接（空的那段不接）。
+  const withSignature = (t: string) =>
+    t && signature ? `${t}\n${signature}` : t;
+  const finalBody = withSignature(trimmed);
+  const finalEmail = withSignature(emailTrimmed);
   // 照后端 broadcast_send.sms_overflow 算：每位有手机号的客人实际收到的短信（"Hi 名字, " + 展开 + 签名）取最紧的那条，
   // 坏字只查 staff 写的（含签名，挖掉 {first_name} {tour_date}）。
   const sms = smsVerdict({
@@ -337,10 +352,8 @@ export function BroadcastDialog({
     placeholders: true,
     display: broadcastSmsText(finalBody, "Guest", tourDate),
   });
-  // 超了 / 有坏字 ⇒ Both、SMS only 灰掉，自动改选 Email only；改回限内不自动选回去
-  // （Annie 2026-11-17「同意全部推荐，动手」，样稿 KnNXFz77T9jQerCUYBMrNz 题 2 A）。
-  const smsBlocked = trimmed !== "" && sms.over;
-  if (smsBlocked && channel !== "email") setChannel("email");
+  // 12-10（preview 已定第 5 条）：超了 / 有坏字不再自动改 Email only——SMS 格红字红框、Send 不能按，staff 自己改短或选 Email only。
+  const smsBlocked = wantSms && trimmed !== "" && sms.over;
   const smsCounterText = `${sms.length.toLocaleString("en-US")} / ${sms.limit} chars`;
 
   function productLabel(): string {
@@ -361,7 +374,9 @@ export function BroadcastDialog({
   }
 
   function validate(): string | null {
-    if (!trimmed) return "Please enter a message.";
+    if (wantSms && !trimmed) return EMPTY_SMS_TEXT;
+    if (wantEmail && !emailTrimmed) return EMPTY_EMAIL_TEXT;
+    if (smsBlocked) return "Shorten the SMS text, or choose Email only.";
     if (mode === "pickup") {
       if (!selectedPickups.length)
         return "Please select at least one pickup location.";
@@ -378,8 +393,11 @@ export function BroadcastDialog({
     try {
       const result = await checkBroadcast({
         tour_date: tourDate,
-        message_body: finalBody,
+        message_body: wantSms ? finalBody : "",
+        ...(wantEmail ? { email_body: finalEmail } : {}),
         order_numbers: [...new Set(picked.map((c) => c.orderNumber))],
+        send_sms: wantSms,
+        send_email: wantEmail,
       });
       setAnyway(new Set());
       setPhase({ kind: "confirm", check: result });
@@ -415,7 +433,8 @@ export function BroadcastDialog({
           templates
             ?.find((t) => t.name === templateName)
             ?.label.slice(0, 200) || null,
-        message_body: finalBody,
+        message_body: wantSms ? finalBody : "",
+        ...(wantEmail ? { email_body: finalEmail } : {}),
         recipients: picked.map((c) => ({
           order_number: c.orderNumber,
           customer_name: c.name,
@@ -454,10 +473,22 @@ export function BroadcastDialog({
   const busy = phase.kind === "sending" || phase.kind === "checking";
   const checked =
     phase.kind === "confirm" || phase.kind === "sending" ? phase.check : null;
-  const already = checked?.already_sent ?? [];
-  const alreadySet = new Set(already.map((s) => s.order_number));
+  // 12-10 按渠道查重：只算这次勾了的渠道；收过的那样跳过、没收过的照发，两样都收过 = 整单跳过。
+  const already = (checked?.already_sent ?? []).filter((s) =>
+    alreadyGot(s).some((ch) => (ch === "sms" ? wantSms : wantEmail)),
+  );
+  const alreadyOf = new Map<string, BroadcastAlreadySent>(
+    already.map((s) => [s.order_number, s]),
+  );
+  /** 这一单这一样会不会发（没收过，或勾了 Send anyway）。 */
+  const goes = (order: string, ch: "sms" | "email") => {
+    const a = alreadyOf.get(order);
+    return !a || anyway.has(order) || !alreadyGot(a).includes(ch);
+  };
   const willGet = picked.filter(
-    (c) => !alreadySet.has(c.orderNumber) || anyway.has(c.orderNumber),
+    (c) =>
+      (wantSms && goes(c.orderNumber, "sms")) ||
+      (wantEmail && goes(c.orderNumber, "email")),
   );
   const allAgain =
     already.length > 0 && already.every((s) => anyway.has(s.order_number));
@@ -533,8 +564,7 @@ export function BroadcastDialog({
             {phase.result.skipped?.length ? (
               <p data-broadcast-skipped>
                 Skipped {phase.result.skipped.length} (already got this
-                message):{" "}
-                {phase.result.skipped.map((s) => s.order_number).join(", ")}.
+                message): {phase.result.skipped.map(skippedLabel).join(", ")}.
               </p>
             ) : null}
             {doneOutcomes ? (
@@ -745,40 +775,107 @@ export function BroadcastDialog({
                 onChange={(next) => {
                   setTemplateName(next);
                   const t = templates?.find((x) => x.name === next);
-                  if (t) setBody(t.body);
+                  if (t) {
+                    setBody(t.body);
+                    setEmailText(templateEmailBody(t));
+                  }
                 }}
                 className={cn(
                   "mb-2 w-full rounded-md border px-2.5 py-[7px] text-[13px]",
                   skin.select,
                 )}
               />
-              <textarea
-                aria-label="Message"
-                value={body}
-                disabled={phase.kind !== "edit"}
-                onChange={(event) => setBody(event.target.value)}
-                rows={3}
-                placeholder="Message body... (supports {first_name} and {tour_date})"
-                className={cn(
-                  "block w-full resize-y rounded-md border px-2.5 py-2 font-[inherit] text-[13px]",
-                  skin.textarea,
-                )}
-              />
+              {wantSms ? (
+                <div data-broadcast-sms-box className="mb-2">
+                  <label
+                    htmlFor="broadcast-sms-text"
+                    className={cn("mb-0.5 block text-[11.5px] font-bold", skin.text)}
+                  >
+                    SMS text
+                  </label>
+                  <textarea
+                    id="broadcast-sms-text"
+                    aria-label="SMS text"
+                    value={body}
+                    disabled={phase.kind !== "edit"}
+                    onChange={(event) => setBody(event.target.value)}
+                    rows={3}
+                    placeholder="SMS text... (supports {first_name} and {tour_date})"
+                    className={cn(
+                      "block w-full resize-y rounded-md border px-2.5 py-2 font-[inherit] text-[13px]",
+                      skin.textarea,
+                      (smsBlocked ||
+                        (phase.kind === "edit" &&
+                          phase.error === EMPTY_SMS_TEXT)) &&
+                        "border-[#dc2626] outline outline-1 outline-[#dc2626]",
+                    )}
+                  />
+                  {trimmed ? (
+                    <p
+                      data-sms-count
+                      className={cn(
+                        "mt-1 text-[11px]",
+                        sms.over
+                          ? "font-semibold text-[#c0392b]"
+                          : skin.counter,
+                      )}
+                    >
+                      {smsCounterText}
+                    </p>
+                  ) : null}
+                  {smsBlocked ? (
+                    <SmsProblem
+                      typed={finalBody}
+                      verdict={sms}
+                      placeholders
+                      choose
+                      counted={'counting the "Hi (name)," greeting, the signature and the longest guest name'}
+                      tail={
+                        picked.length - emailReach
+                          ? `${picked.length - emailReach} selected guest(s) have no email and will not get it.`
+                          : null
+                      }
+
+                      onReplace={
+                        phase.kind === "edit"
+                          ? () => setBody((b) => toPlainSms(b))
+                          : undefined
+                      }
+                      dark={theme === "tickets"}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+              {wantEmail ? (
+                <div data-broadcast-email-box>
+                  <label
+                    htmlFor="broadcast-email-text"
+                    className={cn("mb-0.5 block text-[11.5px] font-bold", skin.text)}
+                  >
+                    Email text
+                  </label>
+                  <textarea
+                    id="broadcast-email-text"
+                    aria-label="Email text"
+                    value={emailText}
+                    disabled={phase.kind !== "edit"}
+                    onChange={(event) => setEmailText(event.target.value)}
+                    rows={5}
+                    placeholder="Email text... (supports {first_name} and {tour_date})"
+                    className={cn(
+                      "block w-full resize-y rounded-md border px-2.5 py-2 font-[inherit] text-[13px]",
+                      skin.textarea,
+                      phase.kind === "edit" &&
+                        phase.error === EMPTY_EMAIL_TEXT &&
+                        "border-[#dc2626] outline outline-1 outline-[#dc2626]",
+                    )}
+                  />
+                </div>
+              ) : null}
               <p className={cn("mt-1 text-[11px]", skin.muted)}>
                 Supports {"{first_name}"} and {"{tour_date}"}
                 {signature ? " · the signature is added automatically" : ""}
               </p>
-              {trimmed ? (
-                <p
-                  data-sms-count
-                  className={cn(
-                    "mt-1 text-[11px]",
-                    sms.over ? "font-semibold text-[#c0392b]" : skin.counter,
-                  )}
-                >
-                  {smsCounterText}
-                </p>
-              ) : null}
             </Step>
 
             <Step title="Step 4 — Channel" className={skin.step}>
@@ -788,42 +885,23 @@ export function BroadcastDialog({
                     key={c.value}
                     type="button"
                     aria-pressed={channel === c.value}
-                    disabled={
-                      phase.kind !== "edit" ||
-                      (smsBlocked && c.value !== "email")
-                    }
-                    onClick={() => setChannel(c.value)}
+                    disabled={phase.kind !== "edit"}
+                    onClick={() => {
+                      setChannel(c.value);
+                      if (phase.kind === "edit" && phase.error)
+                        setPhase({ kind: "edit", error: null });
+                    }}
                     className={cn(
                       "cursor-pointer rounded-md px-4 py-[7px] text-[12px] disabled:cursor-not-allowed",
                       channel === c.value
                         ? cn("border border-transparent font-bold", skin.active)
                         : cn("border font-semibold", skin.idle),
-                      smsBlocked && c.value !== "email" && "opacity-40",
                     )}
                   >
                     {c.label}
                   </button>
                 ))}
               </div>
-              {smsBlocked ? (
-                <SmsProblem
-                  typed={finalBody}
-                  verdict={sms}
-                  placeholders
-                  counted={'counting the "Hi (name)," greeting, the signature and the longest guest name'}
-                  tail={
-                    picked.length - emailReach
-                      ? `${picked.length - emailReach} selected guest(s) have no email and will not get it.`
-                      : null
-                  }
-                  onReplace={
-                    phase.kind === "edit"
-                      ? () => setBody((b) => toPlainSms(b))
-                      : undefined
-                  }
-                  dark={theme === "tickets"}
-                />
-              ) : null}
             </Step>
 
             <div
@@ -963,11 +1041,27 @@ export function BroadcastDialog({
                     ? `Send this message to ${willGet.length} guest(s) now?`
                     : "Everyone already got this message. Tick Send anyway to send it again."}
                 </p>
+                {/* 12-10：确认时两段都看得到（preview ③）。 */}
+                <div data-broadcast-confirm-texts className="my-1.5 flex flex-col gap-1 text-[12px]">
+                  {wantSms ? (
+                    <div>
+                      <b className="text-[11px]">SMS text</b>
+                      <p className="line-clamp-3 whitespace-pre-wrap">{finalBody}</p>
+                    </div>
+                  ) : null}
+                  {wantEmail ? (
+                    <div>
+                      <b className="text-[11px]">Email text</b>
+                      <p className="line-clamp-3 whitespace-pre-wrap">{finalEmail}</p>
+                    </div>
+                  ) : null}
+                </div>
                 {already.length ? (
                   <div data-broadcast-already className="my-1.5">
                     <p>
-                      {already.length} already got this exact message for this
-                      tour date. They are skipped unless you tick Send anyway.
+                      {already.length} already got the same text for this tour
+                      date. What they already got is skipped unless you tick
+                      Send anyway. Anything they have not got still goes out.
                     </p>
                     <label className="mt-1 inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold">
                       <input
@@ -1011,6 +1105,9 @@ export function BroadcastDialog({
                             Sent by {s.sent_by || "staff"} on{" "}
                             {sentWhen(s.sent_at)}
                           </span>
+                          <span data-already-got className="text-[11px]">
+                            {alreadyGotLine(s, wantSms, wantEmail)}
+                          </span>
                           <span className="ml-auto text-[11px]">
                             Send anyway
                           </span>
@@ -1023,10 +1120,10 @@ export function BroadcastDialog({
                   <p>
                     {[
                       wantSms
-                        ? `${willGet.filter((c) => c.phone).length} SMS`
+                        ? `${willGet.filter((c) => c.phone && goes(c.orderNumber, "sms")).length} SMS`
                         : null,
                       wantEmail
-                        ? `${willGet.filter((c) => c.email).length} email(s)`
+                        ? `${willGet.filter((c) => c.email && goes(c.orderNumber, "email")).length} email(s)`
                         : null,
                     ]
                       .filter(Boolean)
@@ -1059,6 +1156,12 @@ export function BroadcastDialog({
                       if (problem) setPhase({ kind: "edit", error: problem });
                       else void check();
                     }}
+                    disabled={smsBlocked}
+                    title={
+                      smsBlocked
+                        ? "Shorten the SMS text, or choose Email only."
+                        : undefined
+                    }
                     className={skin.sendBtn}
                   >
                     📣 Send broadcast

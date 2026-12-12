@@ -700,7 +700,10 @@ async function run() {
   await waitFor(`${dialog}.querySelector('textarea').value !== ''`);
   {
     const counter = () => evaluate(`const p = ${dialog}.querySelector('[data-sms-count]'); return p ? { text: p.textContent.trim(), red: p.className.includes('c0392b') } : null;`);
-    const setBody = async (v) => { await evaluate(`$setValue(${dialog}.querySelector('textarea'), ${JSON.stringify(v)});`); await sleep(100); };
+    // 12-10 群发分开写：只改 SMS 框（模板已经填了 Email 框）。
+    const setBody = async (v) => { await evaluate(`$setValue(${dialog}.querySelector('[aria-label="SMS text"]'), ${JSON.stringify(v)});`); await sleep(100); };
+    const sendOff = () => evaluate(`return $btn('📣 Send broadcast', ${dialog}).disabled;`);
+    const BOTH_ON = JSON.stringify({ Both: "on", "SMS only": "off", "Email only": "off" });
     const chan = () => evaluate(`return Object.fromEntries([...${dialog}.querySelectorAll('button[aria-pressed]')].filter(b => ['Both', 'SMS only', 'Email only'].includes(b.textContent.trim())).map(b => [b.textContent.trim(), (b.getAttribute('aria-pressed') === 'true' ? 'on' : 'off') + (b.disabled ? ',disabled' : '')]));`);
     const problem = () => evaluate(`const b = ${dialog}.querySelector('[data-sms-problem]'); return b ? { text: b.textContent, marks: [...b.querySelectorAll('[data-sms-bad-char]')].map(m => m.textContent), why: [...b.querySelectorAll('[data-sms-why-line]')].map(l => l.textContent.trim()), replace: !!b.querySelector('[data-sms-replace]') } : null;`);
     // 规则照后端 sms.py（ae 2026-11-18）：每条短信前面加 "Hi 名字, "，按最长那位算；两段 = 纯 GSM 306 / 有 > U+00FF 的字 134。
@@ -715,14 +718,14 @@ async function run() {
     ctr = await counter();
     let ch = await chan();
     let pb = await problem();
-    check("SMS 超两段 群发 307：计数红 307 / 306 chars；Both / SMS only 灰掉、自动选 Email only", ctr && ctr.text === "307 / 306 chars" && ctr.red &&
-      JSON.stringify(ch) === JSON.stringify({ Both: "off,disabled", "SMS only": "off,disabled", "Email only": "on" }), JSON.stringify({ ctr, ch }));
+    check("SMS 超两段 群发 307：计数红 307 / 306 chars；不自动换渠道（Both 照旧、键不灰）、Send 灰", ctr && ctr.text === "307 / 306 chars" && ctr.red &&
+      JSON.stringify(ch) === BOTH_ON && (await sendOff()), JSON.stringify({ ctr, ch }));
     check("群发 307：原因块写 Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the signature and the longest guest name)…",
-      pb && pb.text.includes("Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the signature and the longest guest name). An SMS can be at most 306 characters (2 text messages); longer ones are cut off or not delivered. Shorten it to send by SMS, or it goes by Email only.") && pb.marks.length === 0, JSON.stringify(pb));
+      pb && pb.text.includes("Too long for SMS: 307 / 306 characters (1 over, counting the \"Hi (name),\" greeting, the signature and the longest guest name). An SMS can be at most 306 characters (2 text messages); longer ones are cut off or not delivered. Shorten the SMS text, or choose Email only.") && pb.marks.length === 0, JSON.stringify(pb));
     await setBody("Hi {first_name}, the bus is “late” — sorry…");
     ctr = await counter();
-    check("弯引号 / 长破折号 / 省略号：后端自动换成普通字符，不算坏字、不红、不灰 SMS（仍 Email only，不自动选回）；… 按换完的 ... 算字数",
-      ctr && !ctr.red && !(await problem()) && JSON.stringify(await chan()) === JSON.stringify({ Both: "off", "SMS only": "off", "Email only": "on" }) &&
+    check("弯引号 / 长破折号 / 省略号：后端自动换成普通字符，不算坏字、不红、Send 能按；… 按换完的 ... 算字数",
+      ctr && !ctr.red && !(await problem()) && JSON.stringify(await chan()) === BOTH_ON && !(await sendOff()) &&
       ctr.text === `${12 + "Hi Joaquín, the bus is \"late\" - sorry...".length + 6} / 306 chars`, JSON.stringify({ ctr, ch: await chan() }));
     await setBody("Hi {first_name}, Δ ok");
     ctr = await counter();
@@ -740,26 +743,29 @@ async function run() {
     pb = await problem();
     check("群发：一模一样的 {first_name} {tour_date} 不标红；staff 写的 ó 才算坏字（不标名字里的 í）", ctr && ctr.red && pb && JSON.stringify(pb.marks) === JSON.stringify(["ó"]), JSON.stringify({ ctr, pb }));
     check("群发坏字：第一句 SMS can't send 1 character in this message (marked in red below)…、原因 ó is a letter with an accent SMS can't send. Use o instead.、有 Replace、不写 Too long",
-      pb && pb.text.includes("SMS can't send 1 character in this message (marked in red below). Fix them to send by SMS, or it goes by Email only.") &&
+      pb && pb.text.includes("SMS can't send 1 character in this message (marked in red below). Fix them in the SMS text, or choose Email only.") &&
       JSON.stringify(pb.why) === JSON.stringify(["ó is a letter with an accent SMS can't send. Use o instead."]) && pb.replace && !pb.text.includes("Too long"), JSON.stringify(pb));
-    check("群发坏字：Both / SMS only 灰、Email only", JSON.stringify(await chan()) === JSON.stringify({ Both: "off,disabled", "SMS only": "off,disabled", "Email only": "on" }), JSON.stringify(await chan()));
+    check("群发坏字：不自动换渠道、Send 灰、SMS 框红框", JSON.stringify(await chan()) === BOTH_ON && (await sendOff()) && (await evaluate(`return ${dialog}.querySelector('[aria-label="SMS text"]').className.includes('dc2626');`)), JSON.stringify(await chan()));
+    // 自己选 Email only ⇒ SMS 框收起、Send 能按、直接进确认（不问 Yes / No）；再选回 Both，SMS 框原文还在
+    await evaluate(`[...${dialog}.querySelectorAll('button[aria-pressed]')].find(b => b.textContent.trim() === 'Email only').click();`);
+    await sleep(100);
     before = (await mockLog()).length;
     await evaluate(`$btn('📣 Send broadcast', ${dialog}).click();`);
     await waitFor(`$btn('Yes, send now', ${dialog})`);
-    check("群发坏字：Send 不再问 Yes / No，直接进确认（不再有 data-too-long、No, edit the message）",
+    check("群发坏字 → 选 Email only：Send 不问 Yes / No，直接进确认（没有 data-too-long、No, edit the message）",
       await evaluate(`return !${dialog}.querySelector('[data-too-long]') && !$btn('No, edit the message', ${dialog}) && ${dialog}.textContent.includes('Send this message to');`));
     await evaluate(`$btn('Back', ${dialog}).click();`);
+    await sleep(100);
+    await evaluate(`[...${dialog}.querySelectorAll('button[aria-pressed]')].find(b => b.textContent.trim() === 'Both').click();`);
     await sleep(100);
     await evaluate(`${dialog}.querySelector('[data-sms-replace]').click();`);
     await sleep(150);
     ctr = await counter();
-    check("Replace with plain characters：ó 换成 o、计数不红、原因块收起", (await evaluate(`return ${dialog}.querySelector('textarea').value;`)) === "Hi {first_name}, see you on {tour_date}. Gracias, adios" && ctr && !ctr.red && !(await problem()), JSON.stringify(ctr));
-    check("回到限内（题 2 A）：不自动选回 Both，仍是 Email only，Both / SMS only 能选了", JSON.stringify(await chan()) === JSON.stringify({ Both: "off", "SMS only": "off", "Email only": "on" }), JSON.stringify(await chan()));
-    await evaluate(`[...${dialog}.querySelectorAll('button[aria-pressed]')].find(b => b.textContent.trim() === 'Both').click();`);
-    await sleep(100);
+    check("Replace with plain characters：ó 换成 o、计数不红、原因块收起", (await evaluate(`return ${dialog}.querySelector('[aria-label="SMS text"]').value;`)) === "Hi {first_name}, see you on {tour_date}. Gracias, adios" && ctr && !ctr.red && !(await problem()), JSON.stringify(ctr));
+    check("回到限内：Both 照旧、Send 能按", JSON.stringify(await chan()) === BOTH_ON && !(await sendOff()), JSON.stringify(await chan()));
     await evaluate(`$btn('📣 Send broadcast', ${dialog}).click();`);
     await waitFor(`$btn('Yes, send now', ${dialog})`);
-    check("群发：名字里有 í、正文普通字符、自己选回 Both ⇒ 直接进确认（照发 SMS）", await evaluate(`return !${dialog}.querySelector('[data-sms-problem]') && ${dialog}.textContent.includes('Send this message to') && /SMS/.test(${dialog}.textContent);`));
+    check("群发：名字里有 í、正文普通字符、Both ⇒ 直接进确认（照发 SMS）", await evaluate(`return !${dialog}.querySelector('[data-sms-problem]') && ${dialog}.textContent.includes('Send this message to') && /SMS/.test(${dialog}.textContent);`));
     await evaluate(`$btn('Back', ${dialog}).click();`);
     await sleep(100);
     // 客人名字带 Ł（> U+00FF）⇒ 这位的短信按 UCS-2 算，上限 134（后端 sms_segments 看最终文字）
@@ -781,7 +787,8 @@ async function run() {
     pb = await problem();
     check("名字带 Ł：135 / 134 变红、SMS 灰掉，原因写 A guest name has Ł, so an SMS can be at most 134 characters",
       ctr && ctr.text === "135 / 134 chars" && ctr.red && pb && pb.text.includes("A guest name has Ł, so an SMS can be at most 134 characters (2 text messages)") &&
-      JSON.stringify(await chan()) === JSON.stringify({ Both: "off,disabled", "SMS only": "off,disabled", "Email only": "on" }), JSON.stringify({ ctr, pb }));
+      JSON.stringify(await chan()) === BOTH_ON && (await sendOff()), JSON.stringify({ ctr, pb }));
+
     await ctl({ wideName: false, specialName: true });
   }
   await evaluate(`$btn('Cancel', ${dialog}).click();`);
@@ -853,7 +860,7 @@ async function run() {
   await waitFor(already);
   const ck = (await since(before, (e) => e.path === "/booking-notes/broadcast/check"))[0]?.body;
   check("G62 发之前先 POST /booking-notes/broadcast/check：团期、带签名的正文、勾的单号；还没发", ck?.tour_date === D && ck?.message_body === "Hi {first_name}, weather on {tour_date}.\n- NPE" && (ck?.order_numbers ?? []).slice().sort().join(",") === "T01,T05" && (await since(before, (e) => e.path === "/booking-notes/broadcast/send")).length === 0, JSON.stringify(ck));
-  check("G62 确认框：Send this message to 1 guest(s) now?；写 1 already got …；T05 一行写名字、Sent by veronica on Oct 9, 3:00 PM、Send anyway 不勾", await evaluate(`const t = ${dialog}.textContent; const r = ${dialog}.querySelector('label[data-already="T05"]'); return t.includes('Send this message to 1 guest(s) now?') && ${already}.textContent.includes('1 already got this exact message for this tour date. They are skipped unless you tick Send anyway.') && ${dialog}.querySelectorAll('label[data-already]').length === 1 && r.textContent.includes('ZZ Five') && r.textContent.includes('Sent by veronica on Oct 9, 3:00 PM') && !r.querySelector('input[data-anyway="T05"]').checked && !${anyAll}.checked && /(^|[^0-9])1 SMS/.test(t) && !${yesBtn}.disabled;`), await evaluate(`return ${dialog}.textContent.slice(-500);`));
+  check("G62 确认框：Send this message to 1 guest(s) now?；写 1 already got …；T05 一行写名字、Sent by veronica on Oct 9, 3:00 PM、Send anyway 不勾", await evaluate(`const t = ${dialog}.textContent; const r = ${dialog}.querySelector('label[data-already="T05"]'); return t.includes('Send this message to 1 guest(s) now?') && ${already}.textContent.includes('1 already got the same text for this tour date. What they already got is skipped unless you tick Send anyway. Anything they have not got still goes out.') && ${dialog}.querySelectorAll('label[data-already]').length === 1 && r.textContent.includes('ZZ Five') && r.textContent.includes('Sent by veronica on Oct 9, 3:00 PM') && !r.querySelector('input[data-anyway="T05"]').checked && !${anyAll}.checked && /(^|[^0-9])1 SMS/.test(t) && !${yesBtn}.disabled;`), await evaluate(`return ${dialog}.textContent.slice(-500);`));
   await evaluate(`${dialog}.querySelector('input[data-anyway="T05"]').click();`);
   check("G62 勾 T05 的 Send anyway：变 2 guest(s)、Send anyway (all) 跟着勾上", await evaluate(`return ${dialog}.textContent.includes('Send this message to 2 guest(s) now?') && /(^|[^0-9])2 SMS/.test(${dialog}.textContent) && ${anyAll}.checked;`));
   before = (await mockLog()).length;

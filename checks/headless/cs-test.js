@@ -363,7 +363,7 @@ async function run() {
   await evaluate("$btn('Save', $card('Tour template 1')).click();");
   await sleep(300);
   check("内置模板名字不能清空", (await evaluate("return $card('Tour template 1').textContent;")).includes("Built-in templates must keep a name") && (await since(before, (e) => e.path.endsWith("/save"))).length === 0);
-  await evaluate("$setValue($card('Tour template 6').querySelector('[aria-label=\"Template 6 body\"]'), 'body only');");
+  await evaluate("$setValue($card('Tour template 6').querySelector('[aria-label=\"Template 6 SMS text\"]'), 'body only');");
   await evaluate("$btn('Save', $card('Tour template 6')).click();");
   await sleep(300);
   check("有正文没名字不让存", (await evaluate("return $card('Tour template 6').textContent;")).includes("Give this template a name"));
@@ -372,19 +372,20 @@ async function run() {
   await waitFor(dialog);
   await evaluate(`$btn('Delete', ${dialog}).click();`);
   saves = await waitSaves(before, 2);
-  check("删除 5 号：标题和正文都存成空", saves.length === 2 && saves.every((x) => x.body.value === "") && saves[0].body.key === "tmpl__bcast__tour__t5__title", JSON.stringify(saves.map((x) => x.body)));
-  check("签名卡", await evaluate("return !!$card('✍ Signature') && $card('✍ Signature').textContent.includes('Appended to the end of every Tour broadcast.');"));
+  check("删除 5 号：标题、SMS 正文、Email 正文都存成空（12-10 群发分开写）", saves.length === 3 && saves.every((x) => x.body.value === "") && saves.map((x) => x.body.key).join(",") === "tmpl__bcast__tour__t5__title,tmpl__bcast__tour__t5__body,tmpl__bcast__tour__t5__email_body", JSON.stringify(saves.map((x) => x.body)));
+  check("签名卡：SMS 和 Email 两段都加（12-10）", await evaluate("return !!$card('✍ Signature') && $card('✍ Signature').textContent.includes('Added under the SMS text and under the Email text of every Tour broadcast.');"), await evaluate("return $card('✍ Signature')?.textContent.slice(0, 200);"));
+
 
   // 群发模板：最多 300 字（示例展开后）、只能普通字符；已存的有特殊字符照常显示，只在存的时候拦（Annie 2026-10-15）
   const t3 = "Tour template 3";
   sc = await smsCounter(t3);
-  check("已存的模板有特殊字符：照常显示原文、计数点名变红、还没报错", (await evaluate(`return $card('${t3}').querySelector('[aria-label="Template 3 body"]').value;`)) === "Hi {first_name} – “3”" &&
+  check("已存的模板有特殊字符：照常显示原文、计数点名变红、还没报错", (await evaluate(`return $card('${t3}').querySelector('[aria-label="Template 3 SMS text"]').value;`)) === "Hi {first_name} – “3”" &&
     sc && sc.text.endsWith(" - SMS can't use these characters: – “ ”") && sc.red && !(await cardErr(t3)), JSON.stringify(sc));
   await evaluate(`$setValue($card('${t3}').querySelector('[aria-label="Template 3 name"]'), 'ZZ Test renamed');`);
   saved = await trySave(t3);
   txt = await cardErr(t3);
   check("只改名字也拦：This broadcast template has characters SMS can't use: – “ ”. Remove them before saving.", txt.includes("This broadcast template has characters SMS can't use: – “ ”. Remove them before saving.") && saved === 0, txt);
-  const t3body = `$card('${t3}').querySelector('[aria-label="Template 3 body"]')`;
+  const t3body = `$card('${t3}').querySelector('[aria-label="Template 3 SMS text"]')`;
   // {first_name} 示例 Sarah（5）："Hi Sarah " 9 + 291 = 300
   await evaluate(`$setValue(${t3body}, 'Hi {first_name} ' + 'x'.repeat(291));`);
   await sleep(100);
