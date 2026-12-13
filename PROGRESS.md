@@ -23,6 +23,7 @@
   - ✅ **G435 尾巴 + Tracking 删不掉 上 main 38357567**（71，快进；依据 Annie 12-11「动手」+ 12-12「1」、「Tracking 删不掉动手」；后端 490c2910）。G435 前后端都完。📌 Annie 线上：HR › Schedule 总览，Team 停用、名单还在职的人的班红框「Deactivated — reassign」；任何页面 My shortcuts 的 Tracking 三圆标没有 ×，删过的人（Veronica）打开就回来。
 - 第 2 个窗口还没开 ⇒ G444 先派给 71（等 PASS 期间做；task/g444-agency-emails-fe；先出 preview 给 Annie，同时写代码；5 点 + 接口全文已发）。
 - 📌 **G444 preview**（71）https://claude.ai/artifact/TKhg7Amn5su1Df6HuugVYc （worktree C:\Code\ops-wt-71b，代码同时在写）：Annie 定的 ①–⑤ 照做、0 题。71 自定：订单页卡放 Chat history 下面最底、每封一行（时间·发件·主题·📎数）、一次展开一封、空时「No agency emails for this order.」、老信灰字说明；Tracking 抽屉块放 Main manifest 链接下、对话上，浅灰底，约 4 行内滚动，没信不出；Order List 灰蓝小信封 + tooltip「Has agency emails」；Multi Orders 前端只画后端卡（messages-section.tsx:188）不改逻辑，但 Messages How to use「Public mailbox cards are…」改句（preview 第 5 节）；手机每封两行、Reply 才展开；订单页 How to use 新句。已给 Annie，等她同意 + 后端 SHA。
+  - 后端补判据（[427e1a]，不改调用）：一封信挂到它点到的每张单（正文 / 主题 / 引用 / HTML / 附件里的单号），orders 列全；最多亮一张（按来源顺序第一处只指向一张才亮）。例：回复点名 CHD-C + 附件 20 张 ⇒ 21 张挂、只亮 CHD-C。已转 71，提醒「Also on」长列表要能折行 / 收起。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
