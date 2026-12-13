@@ -146,7 +146,9 @@ import {
   TourSeatingNotes,
 } from "./seating";
 import {
+  relayFillByIdx,
   relayGuestCounts,
+  relayHotelCounts,
   relaySeatShortByIdx,
   relaySeatShortIssues,
   seatShortByIdx,
@@ -485,13 +487,19 @@ export function DispatchView() {
   const [relayCounts, setRelayCounts] = useState<{
     date: string;
     byId: Map<number, number>;
+    /** Morning Relay 填位（Annie 12-13「动手」）：同一次读里每台车每家酒店的人数。 */
+    byHotel: Map<number, Map<number, number>>;
   } | null>(null);
   const noCarDate = day?.run_date;
   /** 一份 relay-pull ⇒ Need a look 数（Schedule check、G307 Send 顶上提醒）+ 每轮没车停的酒店。 */
   const applyRelayPull = useCallback((date: string, pull: RelayPull) => {
     const list = pull.need_a_look ?? [];
     setNeedLook({ date, n: list.length });
-    setRelayCounts({ date, byId: relayGuestCounts(pull) });
+    setRelayCounts({
+      date,
+      byId: relayGuestCounts(pull),
+      byHotel: relayHotelCounts(pull),
+    });
     if (list.length && !list.some((g) => g.round)) {
       setRelayNoCar(null);
       return;
@@ -726,6 +734,12 @@ export function DispatchView() {
         : new Map<number, never>(),
     [rows, base, relayCounts, L],
   );
+  /** Morning Relay 填位（preview NUv3d4u5xznXjesDSYQrkt）：每台 relay 车常显客人 / 座位 + 每家酒店人数。 */
+  const relayFill = useMemo(() => {
+    if (!L) return new Map<number, never>();
+    const c = relayCounts?.date === L.day.run_date ? relayCounts : null;
+    return relayFillByIdx(rows, base, c?.byId ?? null, c?.byHotel ?? null, L);
+  }, [rows, base, relayCounts, L]);
   const railExtra = useMemo(() => {
     if (!L) return farmOutIssues;
     const relay = relaySeatShortIssues(relaySeatShort, rows, L);
@@ -2820,6 +2834,7 @@ export function DispatchView() {
                           shuttleAsk: analysis.shuttleAsk.get(i),
                           seatShort: seatShort.get(i),
                           relaySeatShort: relaySeatShort.get(i),
+                          relayFill: relayFill.get(i),
                           letterIssue: analysis.letters.rows.get(i)?.card,
                         });
                         const renderSec = (s: Sec, cardIdx: number) => {
@@ -3870,13 +3885,16 @@ function HowToUse({
           Morning Relay: pick each car&rsquo;s hotels in Add hotel. 2nd Round:
           Copy 1st Round copies the cars, drivers and hotels.
         </li>
-        {/* Morning Relay 座位提醒（Annie 12-11「A 动手」，preview Ltn97mLqT8NYqnBqtBCY2s v1 ③ 原文）。 */}
+        {/* Morning Relay 填位（Annie 12-13「动手」，preview NUv3d4u5xznXjesDSYQrkt ① 原文；取代 12-11 座位提醒那句）。 */}
         <li data-howto-relay-seats>
-          Morning Relay: if the guests at a car&rsquo;s hotels in that round are
-          more than its seats, the card and Schedule check show &ldquo;Not
-          enough seats&rdquo; in amber. It is only a reminder: you can still
-          save and send (a car may make two trips). The count is the guests the
-          relay list gives that car, from the last Save.
+          Morning Relay: under each car&rsquo;s vehicle you see its guests in
+          that round, its seats, and how many seats are free, &ldquo;Full&rdquo;,
+          or how many short. Each hotel shows its guests for that car. If a car
+          is short, the line turns amber and the card and Schedule check show
+          &ldquo;Not enough seats&rdquo;. It is only a reminder: you can still
+          save and send (a car may make two trips). The numbers are the guests
+          the relay list gives that car, from the last Save; after you change a
+          car&rsquo;s hotels, Save to update them.
         </li>
         {/* G420（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA ④ 原文）。 */}
         <li data-howto-add-hotel-groups>
