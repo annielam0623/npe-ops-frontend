@@ -2315,7 +2315,7 @@ async function g435Checks() {
     await waitFor(`document.querySelector('[data-ov-shift="${okey}"]')`, 10000);
     const m = await evaluate(`const c = document.querySelector('[data-ov-shift="${okey}"]'); const r = document.querySelector('[data-ov-week="${W2}"] [data-person-row="${oemp}"]');
       return { inactive: c?.hasAttribute('data-ov-inactive'), note: c?.querySelector('[data-ov-inactive-note]')?.textContent.trim(), border: c ? getComputedStyle(c).borderTopColor : null, row: r?.querySelector('[data-ov-deactivated]')?.textContent.trim() ?? null };`);
-    check("G435 overview: deactivated person's shift red + Deactivated — reassign, row greyed (deactivated)", m.inactive && m.note === "Deactivated — reassign" && /^(rgb\(239, 68, 68\)|oklch\(0\.637 0\.237 25)/.test(m.border || "") && m.row === "(deactivated)", JSON.stringify({ found, m }));
+    check("G435 overview: deactivated person's shift red + Deactivated — reassign, row greyed (deactivated)", m.inactive && m.note === "Deactivated — reassign" && /^(rgb\(239, 68, 68\)|oklch\(0\.637 0\.237 25|lab\(55\.48)/.test(m.border || "") && m.row === "(deactivated)", JSON.stringify({ found, m }));
   });
   await maybe("G435 overview: removing that shift is not flagged as leaving a gap (it never covered)", async () => {
     await evaluate(`document.querySelector('[data-ov-remove="${okey}"]').click(); return 1;`);
@@ -2323,6 +2323,27 @@ async function g435Checks() {
     await sleep(300);
     const m = await evaluate(`const c = document.querySelector('[data-ov-removed="${okey}"]'); return { red: c?.hasAttribute('data-ov-gap-card'), gaps: [...document.querySelectorAll('[data-ov-week="${W2}"] [data-ov-gap]')].map((g) => g.dataset.ovGap) };`);
     check("G435 overview: removing that shift is not flagged as leaving a gap (it never covered)", m.red === false && m.gaps.includes("2026-12-01 02:00"), JSON.stringify(m));
+    await evaluate(`document.querySelector('[data-ov-undo="${okey}"]')?.click(); return 1;`);
+  });
+
+  // G435 尾巴（后端 490c2910，Annie 12-12「1」）：只在 Team 停用、名单还在职（is_active true）⇒ range 班上 employee_inactive true；
+  // 同周视图：卡片红框 + Deactivated — reassign、不算空档；行不变灰（名单还在职，同 sch-test「her row not greyed」）。
+  await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [] });
+  await ctl({ inactiveSlotEmps: [Number(oemp)] });
+  if (!(await openOverview())) return;
+  await maybe("G435 tail: account deactivated (roster active) ⇒ shift red + Deactivated — reassign, row not greyed", async () => {
+    await waitFor(`document.querySelector('[data-ov-shift="${okey}"]')`, 10000);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-shift="${okey}"]'); const r = document.querySelector('[data-ov-week="${W2}"] [data-person-row="${oemp}"]');
+      const mine = [...document.querySelectorAll('[data-ov-cell^="${oemp}|"] [data-ov-shift]')];
+      return { inactive: c?.hasAttribute('data-ov-inactive'), note: c?.querySelector('[data-ov-inactive-note]')?.textContent.trim(), border: c ? getComputedStyle(c).borderTopColor : null, row: r ? (r.querySelector('[data-ov-deactivated]')?.textContent.trim() ?? null) : 'no-row', mine: mine.length, mineFlagged: mine.filter((x) => x.hasAttribute('data-ov-inactive')).length, others: document.querySelectorAll('[data-ov-inactive]').length };`);
+    check("G435 tail: account deactivated (roster active) ⇒ shift red + Deactivated — reassign, row not greyed", m.inactive && m.note === "Deactivated — reassign" && /^(rgb\(239, 68, 68\)|oklch\(0\.637 0\.237 25|lab\(55\.48)/.test(m.border || "") && m.row === null && m.mine > 0 && m.mineFlagged === m.mine && m.others === m.mine, JSON.stringify({ found, m }));
+  });
+  await maybe("G435 tail: removing that shift is not flagged as leaving a gap (it never covered)", async () => {
+    await evaluate(`document.querySelector('[data-ov-remove="${okey}"]').click(); return 1;`);
+    await waitFor(`document.querySelector('[data-ov-removed="${okey}"]')`, 5000);
+    await sleep(300);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-removed="${okey}"]'); return { red: c?.hasAttribute('data-ov-gap-card'), gaps: [...document.querySelectorAll('[data-ov-week="${W2}"] [data-ov-gap]')].map((g) => g.dataset.ovGap) };`);
+    check("G435 tail: removing that shift is not flagged as leaving a gap (it never covered)", m.red === false && m.gaps.includes("2026-12-01 02:00"), JSON.stringify(m));
     await evaluate(`document.querySelector('[data-ov-undo="${okey}"]')?.click(); return 1;`);
   });
   await ctl({ reset: true });

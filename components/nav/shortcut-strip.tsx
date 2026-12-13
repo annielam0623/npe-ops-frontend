@@ -182,9 +182,8 @@ export function ShortcutStrip({
     bar && !isHere("dashboard") && allowed("dashboard")
       ? ["dashboard", ...chips]
       : chips;
-  const hasTracking =
-    list.includes(TRACKING_WIDGET_ID) &&
-    TRACKING_CIRCLES.some((c) => perms.canOpen(c.href));
+  // Tracking 删不掉（Annie 2026-12-12「Tracking 删不掉动手」）：固定最左、没有 ×；只看有没有 Morning / Tour / Tickets 任何一个的查看权限。
+  const hasTracking = TRACKING_CIRCLES.some((c) => perms.canOpen(c.href));
   const fixedFirst = (id: NavModuleId) => bar && id === "dashboard";
 
   /** 放到 beforeId 前面（没有就放最后）；已经在条上的就是挪位置。 */
@@ -369,19 +368,6 @@ export function ShortcutStrip({
         compact
         hideLabel={short || (live && fit.hideLabels)}
       />
-      <button
-        data-phone-keep
-        type="button"
-        aria-label={`Remove ${labels[TRACKING_WIDGET_ID]} from shortcuts`}
-        disabled={saving || !live}
-        tabIndex={live ? undefined : -1}
-        onClick={() =>
-          setShortcuts(list.filter((x) => x !== TRACKING_WIDGET_ID))
-        }
-        className="flex h-full w-[1.7em] items-center justify-center text-[.95em] text-white/45 hover:text-white disabled:cursor-wait"
-      >
-        ×
-      </button>
     </div>
   );
 
