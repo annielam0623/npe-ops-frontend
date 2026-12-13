@@ -14,6 +14,8 @@
 - Annie（原话）「第三点已经解决了」⇒ Veronica Tracking 图标划掉。
 - 新（Annie 原话）「我需要你把trcing和dashboard设置为无法删除的默认」⇒ 记录，等「动手」。本窗口查代码（components/nav/shortcut-strip.tsx）：Dashboard 在别的页面的 shortcut 条上本来就固定最前、没有 ×（:178-192）；Tracking 小部件（Morning / Tour / Tickets 三个圆标）有 ×（:375-379），删了存 tracking_hidden 记号不再补回（nav-context.tsx:125-128，Veronica 那次多半就是这样）。方案：去掉 Tracking 的 ×，读 shortcuts 时忽略 tracking_hidden，已删掉的人（含 Veronica）自动回来；Tracking 固定最左、不能拖走；没有 Morning / Tour / Tickets 查看权限的人照旧不显示。其余不变。已问 Annie 是否现在动手。
 - ✅ Annie（原话）「Tracking 删不掉动手」⇒ 照上面方案 1–4 做（去 ×、固定最左不能拖走、忽略 tracking_hidden 让删过的人自动回来、没权限照旧不显示；Dashboard 不改）。跟 G435 一行一起派给同一个前端工作窗口，等 Annie 开窗口。
+- 派工：新窗口 **npe-ops-frontend-71** [0d0f36] ⇒ G435 尾巴（week-block.tsx:177 接 employee_inactive）+ Tracking 删不掉，分支 task/g435-tail-tracking-fixed（自开 worktree），不出 preview；核对包 → 后端 [75cdff] PASS → 推。全背景已发。
+- 新（经后端主窗口 [75cdff]；Annie 21:2x 原话「动手，今天做完」）**公共邮箱（旅行社）来信挂到订单上、跟客人对话分开**。后端派「主窗口任务分配」[427e1a]，接口文档直接发本窗口。前端（Annie 已定，不再问）：① 订单页最下面单独一块「Agency emails」：时间、发件地址、主题、点开全文、附件打开 / 下载；块里直接回复旅行社；跟客人对话分开；② Order List 每行有旅行社邮件 ⇒ 小信封图标；③ Multi Orders：对不上任何单的公共邮箱来信不再出卡（后端过滤，前端核卡片没在本地另外拼）、挂上单的也不出卡；④ 订单页 How to use 补一句 Agency emails（折叠）。不加开关。先 preview 给 Annie 看再推；核对包后端审 PASS 再推。要第 2 个前端工作窗口（71 在做 G435 + Tracking），已请 Annie 开。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
