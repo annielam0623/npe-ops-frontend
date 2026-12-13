@@ -29,7 +29,7 @@
   - 新窗口没开、71 在等 G444 ⇒ **G83 staff preview 派 71**（只 preview，G444 一有动静优先回 G444）。全背景已发。
   - 📌 **G83 staff preview**（71）https://claude.ai/artifact/D3zQ1CCw3SkcGGYm3Xhcmu （样本 V23，6 标签）。前端 0 新题；自定 9 条（Quotation 占位页改正式、两入口同一张报价 + 同建 Workspace 任务、按钮叫 Generate quote 同 TCQ、TCQ 深色卡片版式、停用 = 取消 Active 再 Save、照片 4 / 5 张两版式、价格空格挡 Generate、Default texts 第 5 标签 + Reset、照片上限暂 5 MB）。已发后端 [75cdff] 合成给 Annie；后端 3 题（成本另加、CCL 名字、有效期 14 天）由后端问。
   - Annie（原话，经后端）「三个问题都同意推荐」：成本不另加、加不打印的内部备注；车型页不留 CCL 名字；有效期默认 14 天、staff 可改（同 preview）。后端方案已对齐前端 9 条（Generate quote；New quote 同建 Workspace 任务），今晚定稿，**明天开工实现**（前端写代码要等 Annie「动手」+ 后端接口）。
-  - Annie 补（原话，经后端）「要能自己加hotle，名字，详情，价格，图片等」⇒ Library › Hotels 框加 Rate per night + Rate note（内部参考，不印 PDF；后端 pt_hotels.rate_per_night / rate_note）。已叫 71 更新 preview（同链接）。
+  - Annie 补（原话，经后端）「要能自己加hotle，名字，详情，价格，图片等」⇒ Library › Hotels 框加 Rate per night + Rate note（内部参考，不印 PDF；后端 pt_hotels.rate_per_night / rate_note）。已叫 71 更新 preview（同链接）。⇒ 71 已补（Hotels 框虚线「Price · Internal, not printed on the quote」+ 列表灰字 Rate / night 列 + How to use 一句；不自动算进每人价），已转后端。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
