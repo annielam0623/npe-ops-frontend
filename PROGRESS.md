@@ -49,7 +49,7 @@
   - ✅ **Relay 填位 上 main e7109d24**（71，快进；依据 Annie「我需要显示填位的状态」+ 12-13 00:0x「动手」）。📌 Annie 线上：Dispatch › Morning Relay 每台车选车框下「N guests · N seats · N free / Full / N short」，酒店名后带当轮人数。
 - ✅ Annie（原话，前端主窗口）「G444 也动手」⇒ 照 G444 preview 现版。前端代码 8df9d167 已完；卡在后端 agency 接口上 main（origin/main 仍 490c2910），已问后端时间；到了 71 合 main 重跑 → 核对包 → PASS → 推。
   - Annie「权限框点了」⇒ ✅ **G444 后端上 main bc4a5b82**（[427e1a]，本窗口核在 origin/main）：接口同文档；by-order 不再返回旅行社邮件；Multi Orders 不出公共邮箱卡；v202 已建（新信整封 + 附件存，老信只有回复正文）。已叫 71 合 main 重跑 → 核对包。
-  - 后端补修（Annie 指出 G283：回复了就算处理过）：Agency 回复发送成功 + 信只挂一张单 ⇒ 那张单标已处理（不亮），同 by-order；CR-4「回复不改需要处理」作废。已叫 71：回复后照 by-order 刷新亮灯、查改说明句、加 mock 用例。等后端 SHA。
+  - 后端补修（Annie 指出 G283：回复了就算处理过）：Agency 回复发送成功 + 信只挂一张单 ⇒ 那张单标已处理（不亮），同 by-order；CR-4「回复不改需要处理」作废。已叫 71：回复后照 by-order 刷新亮灯、查改说明句、加 mock 用例。等后端 SHA。⇒ 后端补修上 main 192481fa（action_taken_by = 回复的人；失败照旧亮；多单不碰；形状不变），已转 71。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
