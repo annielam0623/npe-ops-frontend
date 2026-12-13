@@ -48,6 +48,9 @@ const PRIVATE_DAY = "2026-10-23";
 const SEAT_DAY = "2026-11-06";
 // Morning Relay 座位提醒（Annie 12-11「A 动手」，preview Ltn97mLqT8NYqnBqtBCY2s v1）：11/03 那种 23 座车接 39 位。
 const RELAY_SEAT_DAY = "2026-11-24";
+// Morning Relay 填位（Annie 12-13「动手」，preview NUv3d4u5xznXjesDSYQrkt）：截图那三台车 + 那几家酒店。
+const RELAY_FILL_DAY = "2026-11-25";
+const FILL_LOCS = [["Plaza", 200], ["Circus Circus", 201], ["Westgate", 202], ["Mandalay Bay", 203], ["Horseshoe", 204], ["Virgin", 205], ["Bellagio", 206], ["ZZ Motel", 207], ["ZZ Inn", 208], ["ZZ Farm Hotel", 209], ["ZZ Red Hotel", 210]];
 const PRIVATE_SEATS = { 11: null, 14: 14, 15: 24, 16: 56 };
 const privateOrders = () => [
   { order_number: "CHDWNB38F", guest_name: "ZZ Test Guest", pax: 4, product: "Private Upper Antelope Canyon", pickup_time: "5:30 AM", pickup_location: "Sunset Station", notes: "Pickup Point: Sunset Station at 6:00AM / Main Valet. ZZ Test wheelchair guest." },
@@ -123,6 +126,21 @@ saved[RELAY_SEAT_DAY] = [
   row({ id: 5103, shift: "relay_2", driver_hr_id: 1, vehicle_id: 21, location_ids: [100] }),
   row({ id: 5104, shift: "relay_2", driver_hr_id: 4, vehicle_id: 24, location_ids: [101] }),
   row({ id: 5105, shift: "relay_2", driver_hr_id: 5, vehicle_id: 22, location_ids: [101] }),
+];
+// 填位：1st 1725（15 座）11 位 4 free；1328（14 座）14 位 Full；2719（14 座）17 位 3 short；2215 没座位数；没选车；
+// Farm out、CCL 红卡、没酒店的不出。2nd 1725 7 位（一位认不出酒店，只算总数）；1328 0 位；2719 relay-pull 里没有 ⇒ 只灰字座位。
+saved[RELAY_FILL_DAY] = [
+  row({ id: 6101, shift: "relay", driver_hr_id: 4, vehicle_id: 31, location_ids: [200, 201, 202] }),
+  row({ id: 6102, shift: "relay", driver_hr_id: 1, vehicle_id: 32, location_ids: [203, 204, 205] }),
+  row({ id: 6103, shift: "relay", driver_hr_id: 2, vehicle_id: 33, location_ids: [100, 206] }),
+  row({ id: 6104, shift: "relay", driver_hr_id: 3, vehicle_id: 34, location_ids: [207] }),
+  row({ id: 6105, shift: "relay", driver_hr_id: 5, vehicle_id: null, location_ids: [208] }),
+  row({ id: 6106, shift: "relay", driver_hr_id: null, vehicle_id: 35, location_ids: [209], farm_out: true }),
+  row({ id: 6107, shift: "relay", driver_hr_id: null, vehicle_id: 36, location_ids: [210], ccl_removed: true }),
+  row({ id: 6108, shift: "relay", driver_hr_id: null, vehicle_id: 37, location_ids: [] }),
+  row({ id: 6111, shift: "relay_2", driver_hr_id: 4, vehicle_id: 31, location_ids: [200, 201, 202] }),
+  row({ id: 6112, shift: "relay_2", driver_hr_id: 1, vehicle_id: 32, location_ids: [203] }),
+  row({ id: 6113, shift: "relay_2", driver_hr_id: 2, vehicle_id: 33, location_ids: [100] }),
 ];
 // G71 编辑锁专用：10-20 两轮各一台；10-21 空、照抄 10-20；10-22 只有 1st Round（Copy 1st Round）。
 saved["2026-10-20"] = [
@@ -302,6 +320,8 @@ function day(date) {
     vehicles: [{ id: 10, van_no: "768", has_tracking: true, seats: null }, { id: 11, van_no: "2056", has_tracking: false, seats: null }, { id: 12, van_no: "1328", has_tracking: true, seats: null }, { id: 13, van_no: "1960", has_tracking: true, seats: 59 },
       ...(date === SEAT_DAY ? [{ id: 17, van_no: "2077", has_tracking: true, seats: ctl.g432 ? 19 : 14 }, { id: 18, van_no: "2088", has_tracking: true, seats: 40 }, { id: 19, van_no: "2099", has_tracking: true, seats: 10 }, { id: 20, van_no: "2010", has_tracking: true, seats: 5 }] : []),
       ...(date === RELAY_SEAT_DAY ? [{ id: 21, van_no: "2207", has_tracking: true, seats: 23 }, { id: 22, van_no: "2211", has_tracking: true, seats: 14 }, { id: 23, van_no: "2215", has_tracking: true, seats: null }, { id: 24, van_no: "2219", has_tracking: true, seats: 10 }] : []),
+      ...(date === RELAY_FILL_DAY ? [{ id: 31, van_no: "1725", has_tracking: true, seats: 15 }, { id: 32, van_no: "1328F", has_tracking: true, seats: 14 }, { id: 33, van_no: "2719", has_tracking: true, seats: 14 }, { id: 34, van_no: "2215F", has_tracking: true, seats: null },
+        { id: 35, van_no: "3501", has_tracking: true, seats: 10 }, { id: 36, van_no: "3601", has_tracking: true, seats: 10 }, { id: 37, van_no: "3701", has_tracking: true, seats: 10 }] : []),
       ...(date === PRIVATE_DAY ? [{ id: 14, van_no: "612", has_tracking: true, seats: 14 }, { id: 15, van_no: "22", has_tracking: true, seats: 24 }, { id: 16, van_no: "41", has_tracking: true, seats: 56 }] : [])],
     // ctl.hotelGroups：后端 21 给每个点带 is_tour_bus / is_shuttle（Add hotel 分 Las Vegas / Shuttle pick up 两组）；默认不带 = 后端还没上。
     locations: ctl.hotelGroups ? [
@@ -313,7 +333,7 @@ function day(date) {
     ].map((l) => (ctl.eventStops ? { ...l, is_event: l.is_tour_bus == null && l.is_shuttle == null ? null : l.id === 101 } : l)).concat(ctl.eventStops ? [
       { id: 108, name: "ZZ Test Stadium", active: true, is_tour_bus: false, is_shuttle: false, is_event: true }, { id: 109, name: "ZZ Test Arena", active: true, is_tour_bus: false, is_shuttle: false, is_event: true },
       { id: 110, name: "ZZ Test Airport", active: true, is_tour_bus: false, is_shuttle: true, is_event: true },
-    ] : []) : [{ id: 100, name: "Excalibur", active: true }, { id: 101, name: "MGM", active: true }, { id: 102, name: "Treasure Island", active: true }, { id: 103, name: "Old Motel", active: false }],
+    ] : []) : [{ id: 100, name: "Excalibur", active: true }, { id: 101, name: "MGM", active: true }, { id: 102, name: "Treasure Island", active: true }, { id: 103, name: "Old Motel", active: false }].concat(date === RELAY_FILL_DAY ? FILL_LOCS.map(([name, id]) => ({ id, name, active: true })) : []),
     tours: [{ id: 3, display_name: "West Rim Bus Tour", is_active: true, own_section: true, time_note: null, default_location_ids: [101, 102] }, { id: 4, display_name: "Hoover Dam", is_active: true, own_section: true, time_note: null, default_location_ids: [] }, { id: 9, display_name: "Old Tour", is_active: false, own_section: false, time_note: null, default_location_ids: [] }],
     guides: [{ id: 2, name: "GIA" }, { id: 6, name: "PAM" }],
     ...(ctl.noMeta ? {} : { meta: ctl.altMeta ? {
@@ -666,6 +686,30 @@ http.createServer(async (req, res) => {
       : { id: 804, van: "1841", driver: "ROBERT L", ...(ctl.tourCarBlocked ? { problems: [ctl.g368Guide ? G368_GUIDE : "Bus 1841 has no driver"] } : {}), ...b2(ctl.tourCarNoCar ? null : "A") };
     // 第二台车：客人都在 Bus A 上，这台空车（团名只能靠后端的 tour_name）。
     const tourCarSecond = ctl.tourCarB2 && !ctl.tourCarNoCar ? [{ car: { id: 805, van: "2205", driver: "ZZ DRIVER", ...b2("B") }, guests: [] }] : [];
+    if (q.date === RELAY_FILL_DAY) {
+      let oid = 0;
+      // n 位客人在一家酒店：每单 2 位，单数时最后一单人数空着（算 1 位）；locId null = 认不出的酒店。
+      const gl = (n, hotel, locId) => { const out = []; for (let k = n; k > 0; k -= 2) { oid++; out.push(g({ id: 950 + oid, order_number: `RF${oid}`, pickup_location: hotel, location_id: locId, pax: k === 1 ? null : 2 })); } return out; };
+      const car = (id, van, driver) => ({ id, van, driver, location_ids: [] });
+      return send(res, 200, { run_date: q.date, checked_at: RELAY_PULL_AT, round_labels: { relay: { name: "Morning Relay · 1st Round", when: "4:30 - 5:15 AM" }, relay_2: { name: "Morning Relay · 2nd Round", when: "5:40 - 6:30 AM" } },
+        rounds: {
+          relay: [
+            { car: car(6101, "1725", "Bruce O"), guests: [...gl(4, "Plaza", 200), ...gl(5, "Circus Circus", 201), ...gl(2, "Westgate", 202)] },
+            { car: car(6102, "1328F", "FREDDY"), guests: [...gl(6, "Mandalay Bay", 203), ...gl(3, "Horseshoe", 204), ...gl(5, "Virgin", 205)] },
+            { car: car(6103, "2719", "GIA"), guests: [...gl(9, "Excalibur", 100), ...gl(8, "Bellagio", 206)] },
+            { car: car(6104, "2215F", "OLD JOE"), guests: gl(5, "ZZ Motel", 207) },
+            { car: car(6105, null, "Bruce W"), guests: gl(3, "ZZ Inn", 208) },
+            { car: car(6107, "3601", null), guests: gl(4, "ZZ Red Hotel", 210) },
+            { car: car(6108, "3701", null), guests: [] },
+          ],
+          relay_2: [
+            { car: car(6111, "1725", "Bruce O"), guests: [...gl(2, "Plaza", 200), ...gl(3, "Circus Circus", 201), ...gl(1, "Westgate", 202), ...gl(1, "Somewhere", null)] },
+            { car: car(6112, "1328F", "FREDDY"), guests: [] },
+          ],
+          tour_car: [],
+        },
+        need_a_look: [], departure: 0 });
+    }
     if (q.date === RELAY_SEAT_DAY) {
       // n 位客人：每单 2 位，单数时最后一单人数空着（算 1 位）。
       let oid = 0;
