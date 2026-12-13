@@ -21,6 +21,8 @@ export interface DayOfTourLeg {
 /** GET /api/operations/orders 的一行。缺的值是字符串 "—"（不是 null），日期是显示用的文字。 */
 export interface OrderRow {
   order_number: string;
+  /** G444（后端 agency-emails-2026-12-12 第 4 条）：这张单（或它的 TG / Rezdy 孪生单）有旅行社邮件 ⇒ 单号旁边小信封。旧后端没有。 */
+  has_agency_email?: boolean;
   lane: string;
   name: string;
   email: string;

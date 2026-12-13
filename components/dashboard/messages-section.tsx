@@ -148,8 +148,8 @@ const HELP_ITEMS = [
   "Today’s Pickup: This morning’s send list. Tour & Tickets: Today onward.",
   "Scroll within each panel to see more. Click a message to reply to the guest right here.",
   "Replied to the guest and it went out (SMS or email sent)? It counts as handled and leaves the list. No reply needed? Select Take action to remove it. It reappears if the guest messages again.",
-  // G422 / G425（preview v3 第 4 节原文，Annie 2026-12-09「两个都动手」）。
-  "Public mailbox cards are emails from agencies and partners who book for many guests. Each email gets its own card. If the system could not tell which booking it is about, click Assign to order, search by order number, guest name or phone, and pick the booking. Not about any booking (ads, spam)? Click Not a guest — dismiss.",
+  // G444（preview TKhg7Amn5su1Df6HuugVYc 第 5 节原文）：公共邮箱的信不再出卡（后端过滤），挂在每张提到的单上；取代 G422 那句。
+  "Emails from agencies and partners no longer get cards here. They show on each order they mention, under Agency emails at the bottom of the order page and in the Tracking chat window.",
   'Phone AI message cards are calls the phone AI could not match to a booking. Find the booking, click Assign, then call the guest back on the "Call back on" number.',
 ];
 

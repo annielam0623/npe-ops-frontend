@@ -118,6 +118,7 @@ async function main() {
     await refreshChecks();
     await staffNoteChecks();
     await mirrorChecks();
+    await g444Checks();
   } finally {
     ws.close();
     chrome.kill();
@@ -1118,6 +1119,93 @@ async function tgPackFull(cellOf) {
   await waitFor("document.querySelector('main h1')", 30000);
   await sleep(500);
   check("tg-pack-full Rezdy 单页面（CHDSN2）：没有黄框、没有 from", await evaluate("return !document.querySelector('[data-counted-as]') && !document.querySelector('[data-from-order]');"));
+}
+
+// ── G444 旅行社邮件（preview TKhg7Amn5su1Df6HuugVYc 第 1、3、5 节；agency-mock.js）──
+async function g444Checks() {
+  await ctl({ partner: null, staffPerms: null, agency: true, agencyFail: false, agencyReply: "sent", agencyReset: true, mirror: false, tripguru: false, g405: false });
+  // Order List 小信封
+  await goto(`${APP}/orders`);
+  await waitFor("document.querySelectorAll('tbody tr').length === 50");
+  await helpers();
+  const env = await evaluate("return [...document.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('[data-agency-envelope]')).map(tr => tr.querySelector('a').textContent);");
+  check("G444 Order List：has_agency_email 的单号旁边小信封（CHDZZ1、CHDZZ3），别的没有；鼠标提示 Has agency emails", env.join() === "CHDZZ1,CHDZZ3" && (await evaluate("return document.querySelector('[data-agency-envelope]').title === 'Has agency emails';")), JSON.stringify(env));
+  check("G444 Order List How to use 加了信封那句", await evaluate("return document.body.textContent.includes('An envelope next to an order number means the order has agency emails. Open the order to read them at the bottom of the page.');"));
+  // 订单页
+  const card = "document.querySelector('[data-agency-emails=card]')";
+  await goto(`${APP}/orders/CHDTESTORDER1`);
+  await waitFor(`${card} && ${card}.querySelector('[data-agency-row]')`, 30000);
+  await helpers();
+  const c = await evaluate(`const s = ${card}; const secs = [...document.querySelectorAll('main section')]; return { last: secs[secs.length - 1] === s || !secs.slice(secs.indexOf(s) + 1).some(x => !s.contains(x)), title: [...s.querySelector('h3').childNodes].filter(n => n.nodeName !== 'BUTTON').map(n => n.textContent).join(' ').replace(/\\s+/g,' ').trim(), rows: [...s.querySelectorAll('[data-agency-row]')].map(r => r.textContent.replace(/\\s+/g,' ').trim()) };`);
+  check("G444 订单页：最下面单独一块 Agency emails 3；新的在前，每行 时间 · 发件地址 · 主题 · 📎", c.last && c.title === "Agency emails 3" && c.rows.length === 3 && c.rows[0].startsWith("12/12 09:14") && c.rows[0].includes("info@zztest-agency.com") && c.rows[0].includes("12-12 SR list") && c.rows[0].includes("📎 1") && c.rows[1].startsWith("12/12 07:05") && c.rows[2].startsWith("12/11 16:02") && !c.rows[2].includes("📎"), JSON.stringify(c));
+  check("G444 订单页 How to use 加了 Agency emails 那句（英文）", await evaluate("return document.querySelector('[data-order-howto]').textContent.includes('Agency emails at the bottom of the page are emails from agencies and partners that mention this order.');"));
+  // 老信：没附件 + 灰字
+  // 名单信（后端判据：附件里的单号全挂）：Also on 20 张，先列 8 个 + 「+12 more」，点开全列，折行不撑破卡片。
+  await evaluate(`${card}.querySelectorAll('[data-agency-row]')[1].click();`);
+  await waitFor(`${card}.querySelector('[data-agency-also]')`);
+  const al = await evaluate(`const s = ${card}; const a = s.querySelector('[data-agency-also]'); return { label: a.firstElementChild.textContent, n: a.querySelectorAll('a').length, more: a.querySelector('[data-agency-also-more]')?.textContent, fits: a.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1 && s.scrollWidth <= s.clientWidth + 1 };`);
+  await evaluate(`${card}.querySelector('[data-agency-also-more]').click();`);
+  await sleep(200);
+  const al2 = await evaluate(`const s = ${card}; const a = s.querySelector('[data-agency-also]'); const tops = new Set([...a.querySelectorAll('a')].map(x => Math.round(x.getBoundingClientRect().top))); return { n: a.querySelectorAll('a').length, more: a.querySelector('[data-agency-also-more]')?.textContent, rows: tops.size, fits: s.scrollWidth <= s.clientWidth + 1 && a.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1 };`);
+  check("G444 名单信挂 21 张：Also on (20): 先列 8 个 + 「+12 more」，点开 20 个、折成几行、不撑破卡片，键变 Show less", al.label === "Also on (20):" && al.n === 8 && al.more === "+12 more" && al.fits && al2.n === 20 && al2.more === "Show less" && al2.rows >= 2 && al2.fits, JSON.stringify({ al, al2 }));
+  await evaluate(`${card}.querySelectorAll('[data-agency-row]')[2].click();`);
+  await waitFor(`${card}.querySelector('[data-agency-old]')`);
+  check("G444 12/12 以前的老信：灰字 Received before 12/12/2026: only the reply text was kept, no attachments.；没有 Also on（只挂这一张）", await evaluate(`const s = ${card}; return s.querySelector('[data-agency-old]')?.textContent === 'Received before 12/12/2026: only the reply text was kept, no attachments.' && !s.querySelector('[data-agency-also]') && !s.querySelector('[data-agency-attachment]');`));
+  // 一次只展开一封
+  await evaluate(`${card}.querySelectorAll('[data-agency-row]')[0].click();`);
+  await sleep(200);
+  const o = await evaluate(`const s = ${card}; return { open: s.querySelectorAll('[data-agency-open]').length, att: [...s.querySelectorAll('[data-agency-attachment]')].map(a => [a.getAttribute('href'), a.textContent.replace(/\\s+/g,' ').trim()]), also: [...s.querySelectorAll('[data-agency-also] a')].map(a => [a.textContent, a.getAttribute('href')]), reps: [...s.querySelectorAll('[data-agency-reply]')].map(r => r.textContent.replace(/\\s+/g,' ').trim()), sub: s.textContent.includes('Sends to info@zztest-agency.com · Subject: Re: 12-12 SR list') };`);
+  check("G444 展开：一次只开一封；附件 SR list.xlsx 18 KB 链到 /booking-notes/agency/attachments/12；Also on 别的单（CHDZZ3、T02）能点；Replies 带 Sent；写明发到哪、主题 Re: …", o.open === 1 && o.att.length === 1 && o.att[0][0] === "/booking-notes/agency/attachments/12" && o.att[0][1].includes("SR list.xlsx") && o.att[0][1].includes("18 KB") && o.also.map((x) => x[0]).join() === "CHDZZ3,T02" && o.also[0][1] === "/orders/CHDZZ3" && o.reps.length === 1 && o.reps[0].includes("ZZ Test Staff") && o.reps[0].includes("Sent") && o.sub, JSON.stringify(o));
+  // 回复：400 红字 detail 原文
+  await ctl({ agencyReply: "400" });
+  await evaluate(`$setValue(${card}.querySelector('[data-agency-reply-text]'), '@Lily ZZ Test');`);
+  await evaluate(`${card}.querySelector('[data-agency-send]').click();`);
+  await waitFor(`${card}.querySelector('[data-agency-result]')`, 8000);
+  const bad = await evaluate(`const p = ${card}.querySelector('[data-agency-result]'); return { tone: p.dataset.agencyResult, text: p.textContent, color: getComputedStyle(p).color, kept: ${card}.querySelector('[data-agency-reply-text]').value };`);
+  check("G444 回复 400：红字 Not sent: + detail 原文，写的字留着", bad.tone === "bad" && bad.text === "Not sent: Replies to agencies cannot mention colleagues. Remove the @mention." && bad.color === "rgb(220, 38, 38)" && bad.kept === "@Lily ZZ Test", JSON.stringify(bad));
+  // 回复：发送失败（status failed）红字
+  await ctl({ agencyReply: "failed" });
+  await evaluate(`$setValue(${card}.querySelector('[data-agency-reply-text]'), 'ZZ Test try');`);
+  await evaluate(`${card}.querySelector('[data-agency-send]').click();`);
+  await waitFor(`${card}.querySelector('[data-agency-result]')?.textContent.startsWith('Not sent.')`, 8000);
+  check("G444 回复发失败（status failed）：红字 Not sent. The email did not go out; try again.；Replies 里那条写 Not sent", await evaluate(`const s = ${card}; return s.querySelector('[data-agency-result]').textContent === 'Not sent. The email did not go out; try again.' && [...s.querySelectorAll('[data-agency-reply]')].some(r => r.textContent.includes('ZZ Test try') && r.textContent.includes('Not sent'));`));
+  // 回复成功
+  await ctl({ agencyReply: "sent" });
+  const b0 = (await mockLog()).length;
+  await evaluate(`$setValue(${card}.querySelector('[data-agency-reply-text]'), 'ZZ Test thanks');`);
+  await evaluate(`${card}.querySelector('[data-agency-send]').click();`);
+  await waitFor(`${card}.querySelector('[data-agency-result]')?.dataset.agencyResult === 'ok'`, 8000);
+  const post = (await since(b0, (e) => e.path === "/booking-notes/agency/reply")).pop();
+  const ok = await evaluate(`const s = ${card}; const p = s.querySelector('[data-agency-result]'); return { text: p.textContent, color: getComputedStyle(p).color, box: s.querySelector('[data-agency-reply-text]').value, reps: s.querySelectorAll('[data-agency-reply]').length };`);
+  check("G444 回复成功：POST {note_id 8061, body}，绿字 Sent to info@zztest-agency.com，框清空，重读后 Replies 多一条", post?.body?.note_id === 8061 && post.body.body === "ZZ Test thanks" && ok.text === "Sent to info@zztest-agency.com" && ok.color === "rgb(22, 163, 74)" && ok.box === "" && ok.reps === 3, JSON.stringify({ post, ok }));
+  // 没有信 / 读不到
+  await goto(`${APP}/orders/CHDZZ8J8VYD`);
+  await waitFor(`${card} && !${card}.textContent.includes('Loading…')`, 30000);
+  check("G444 没有旅行社信的单：卡片照出，写 No agency emails for this order.", await evaluate(`return ${card}.querySelector('[data-agency-empty]')?.textContent === 'No agency emails for this order.';`));
+  await ctl({ agencyFail: true });
+  await goto(`${APP}/orders/CHDTESTORDER1`);
+  await waitFor(`${card} && ${card}.querySelector('[data-agency-error]')`, 30000);
+  check("G444 读不到：红字 Could not load agency emails.", await evaluate(`return ${card}.querySelector('[data-agency-error]').textContent === 'Could not load agency emails.';`));
+  // partner 不出
+  await ctl({ agencyFail: false, partner: ["orders.view", "messages.view", "messages.reply"] });
+  await goto(`${APP}/orders/CHDTESTORDER1`);
+  await waitFor("document.querySelector('main h1')", 30000);
+  await sleep(1200);
+  check("G444 partner：订单页不出 Agency emails", !(await evaluate(`return !!${card};`)));
+  // 手机：回复框默认收起，点 Reply 展开
+  await ctl({ partner: null });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await goto(`${APP}/orders/CHDTESTORDER1`);
+  await waitFor(`${card} && ${card}.querySelector('[data-agency-row]')`, 30000);
+  await evaluate(`${card}.querySelector('[data-agency-row]').click();`);
+  await waitFor(`${card}.querySelector('[data-agency-open]')`);
+  const ph = await evaluate(`const s = ${card}; const vis = (e) => !!e && getComputedStyle(e).display !== 'none'; return { form: vis(s.querySelector('[data-agency-reply-form]')), btn: vis(s.querySelector('[data-agency-phone-reply]')), i: vis(s.querySelector('[data-phone-info]')), wide: document.documentElement.scrollWidth <= innerWidth + 1 };`);
+  await evaluate(`${card}.querySelector('[data-agency-phone-reply]').click();`);
+  await sleep(200);
+  const ph2 = await evaluate(`const s = ${card}; return getComputedStyle(s.querySelector('[data-agency-reply-form]')).display !== 'none' && !s.querySelector('[data-agency-phone-reply]');`);
+  check("G444 手机：卡片标题后有「i」；回复框默认收起、有 Reply 键，点了才展开；整页不左右晃", ph.i && !ph.form && ph.btn && ph.wide && ph2, JSON.stringify({ ph, ph2 }));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ agency: false });
 }
 
 /** G405 截图：设了 SHOT_DIR 才存（同上面几段的做法）。 */

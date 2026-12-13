@@ -116,7 +116,7 @@ async function run() {
   check("普通卡不变：没单的卡照旧有分隔线（空 ul）", await evaluate(`return !!${card(MULTI_ZERO)}.querySelector('ul');`));
 
   // ── How to use ──
-  check("How to use 两句新原文", await evaluate(`const t = document.getElementById('messages-howto').textContent; return t.includes('Public mailbox cards are emails from agencies and partners who book for many guests. Each email gets its own card. If the system could not tell which booking it is about, click Assign to order, search by order number, guest name or phone, and pick the booking. Not about any booking (ads, spam)? Click Not a guest — dismiss.') && t.includes('Phone AI message cards are calls the phone AI could not match to a booking. Find the booking, click Assign, then call the guest back on the "Call back on" number.');`));
+  check("How to use 两句新原文（G444 起公共邮箱那句换成 Agency emails 那句）", await evaluate(`const t = document.getElementById('messages-howto').textContent; return t.includes('Emails from agencies and partners no longer get cards here. They show on each order they mention, under Agency emails at the bottom of the order page and in the Tracking chat window.') && !t.includes('Public mailbox cards are') && t.includes('Phone AI message cards are calls the phone AI could not match to a booking. Find the booking, click Assign, then call the guest back on the "Call back on" number.');`));
 
   // ── 搜索挑单（对不上卡 9002）──
   await evaluate(`$btn('Assign to order', ${card(PUB_UNMATCHED, 9002)}).click();`);

@@ -23,6 +23,7 @@ import { SmsProblem } from "@/components/ui/sms-problem";
 import { smsVerdict, toPlainSms } from "@/lib/sms-limit";
 import { LA_TIME_ZONE } from "@/lib/la-date";
 import { usePermissions } from "@/lib/staff-permissions";
+import { AgencyEmails } from "@/components/agency-emails/agency-emails";
 import { cn } from "@/lib/utils";
 import type { BookingNote, NoteCreate, NoteLine } from "@/types";
 
@@ -886,6 +887,21 @@ function ConversationModalInner({
           )}
         />
       ) : null}
+
+      {/* G444（preview TKhg7Amn5su1Df6HuugVYc，Annie 2026-12-12「动手，今天做完」）：这张单的旅行社邮件，对话上面单独一块
+          （客人对话已不带旅行社信）；没有就不出。同订单页那块、同一接口，能回复（messages.reply）。 */}
+      <AgencyEmails
+        orderNumber={orderNumber}
+        variant="drawer"
+        tone={dark ? "dark" : "light"}
+        canReply={!noReply}
+        onUnauthorized={onUnauthorized}
+        onReplied={() => {
+          // 同回复客人（上面 send 的写法）：抽屉顶的处理状态 + 表格（亮灯 / 需要处理）跟着重读。
+          void loadNotes();
+          onChanged();
+        }}
+      />
 
       {theme === "tickets" ? (
         // 门票页：Take Action 是标题下面一行勾选框（旧页面 #nmActionCb）。

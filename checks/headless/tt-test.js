@@ -119,6 +119,7 @@ async function main() {
   try {
     await run();
     await staffNoteDialogChecks();
+    await g444DrawerChecks();
   } finally {
     ws.close();
     chrome.kill();
@@ -163,6 +164,60 @@ async function open(qs = `?date=${D}`) {
   if (qs) await waitFor(`location.search === ${JSON.stringify(qs)}`);
   await waitFor("document.querySelector('tr[data-id]') || document.body.textContent.includes('No records found')");
   await helpers();
+}
+
+// ── G444 旅行社邮件：抽屉里对话上面一块（preview TKhg7Amn5su1Df6HuugVYc 第 2 节；agency-mock.js）──
+async function g444DrawerChecks() {
+  const ag = `${dialog}.querySelector('[data-agency-emails=drawer]')`;
+  const openT = async (id) => {
+    await evaluate(`${cell(id, "notes")}.querySelector('[role=button]').click();`);
+    await waitFor(`${dialog} && !${dialog}.textContent.includes('Loading…')`);
+    await sleep(700);
+  };
+  const close = async () => {
+    await evaluate(`${dialog}?.querySelector('[aria-label=Close]')?.click();`);
+    await waitFor(`!${dialog}`);
+  };
+  await ctl({ partner: false, partnerCodes: null, staffPerms: null, sn: false, agency: false, agencyFail: false, agencyReply: "sent", mlinks: null });
+  await open();
+  await openT(2);
+  check("G444 抽屉：这单没有旅行社信 ⇒ 不出 Agency emails 块（抽屉跟以前一样）", !(await evaluate(`return !!${ag};`)));
+  await close();
+  await ctl({ agency: true });
+  await openT(2);
+  const b = await evaluate(`const a = ${ag}; if (!a) return null; const list = ${dialog}.querySelector('[data-agency-emails] + *') ; return { title: [...a.querySelector('h3').childNodes].map(n => n.textContent).join(' ').replace(/\\s+/g,' ').trim(), rows: [...a.querySelectorAll('[data-agency-row]')].map(r => r.textContent.replace(/\\s+/g,' ').trim()), beforeConv: !!(a.compareDocumentPosition(${dialog}.querySelector('textarea')) & Node.DOCUMENT_POSITION_FOLLOWING), maxH: getComputedStyle(a.querySelector('div')).maxHeight };`);
+  check("G444 抽屉：有旅行社信 ⇒ 对话上面一块「Agency emails 1」，一行 12/12 09:14 · 主题 · 📎 1，块最高 230px 里滚动", !!b && b.title === "Agency emails 1" && b.rows.length === 1 && b.rows[0].startsWith("12/12 09:14") && b.rows[0].includes("12-12 SR list") && b.rows[0].includes("📎 1") && b.beforeConv && b.maxH === "230px", JSON.stringify(b));
+  await evaluate(`${ag}.querySelector('[data-agency-row]').click();`);
+  await waitFor(`${ag}.querySelector('[data-agency-open]')`);
+  const o = await evaluate(`const a = ${ag}; return { from: a.textContent.includes('From info@zztest-agency.com'), body: a.querySelector('[data-agency-body]').textContent.includes('Please find attached the SR list'), att: a.querySelector('[data-agency-attachment]')?.getAttribute('href'), also: [...a.querySelectorAll('[data-agency-also] a')].map(x => x.textContent), send: a.querySelector('[data-agency-send]').disabled, sendBg: getComputedStyle(a.querySelector('[data-agency-send]')).backgroundColor };`);
+  check("G444 抽屉展开：From 地址、全文、附件链接 /booking-notes/agency/attachments/12、Also on CHDTESTORDER1 / CHDZZ3；没写字 Send 灰；Send 蓝 #3b82f6", o.from && o.body && o.att === "/booking-notes/agency/attachments/12" && o.also.join() === "CHDTESTORDER1,CHDZZ3" && o.send === true && o.sendBg === "rgb(59, 130, 246)", JSON.stringify(o));
+  const b0 = (await mockLog()).length;
+  await evaluate(`$setValue(${ag}.querySelector('[data-agency-reply-text]'), 'ZZ Test thanks from tracking');`);
+  await evaluate(`${ag}.querySelector('[data-agency-send]').click();`);
+  await waitFor(`${ag}.querySelector('[data-agency-result]')`, 8000);
+  const post = (await since(b0, (e) => e.path === "/booking-notes/agency/reply" && e.method === "POST")).pop();
+  const r = await evaluate(`const a = ${ag}; const p = a.querySelector('[data-agency-result]'); return { tone: p.dataset.agencyResult, text: p.textContent, color: getComputedStyle(p).color, replies: [...a.querySelectorAll('[data-agency-reply]')].map(x => x.textContent), box: a.querySelector('[data-agency-reply-text]').value };`);
+  check("G444 抽屉回复：POST /booking-notes/agency/reply {note_id 8061, body}；绿字 Sent to info@zztest-agency.com；回的话出现在 Replies；框清空；没碰客人对话接口", post?.body?.note_id === 8061 && post.body.body === "ZZ Test thanks from tracking" && r.tone === "ok" && r.text === "Sent to info@zztest-agency.com" && r.color === "rgb(22, 163, 74)" && r.replies.some((x) => x.includes("ZZ Test thanks from tracking")) && r.box === "" && !(await since(b0, (e) => e.method === "POST" && e.path.startsWith("/booking-notes/by-order"))).length, JSON.stringify({ post, r }));
+  // G444 补修（G283）：这封挂 3 张单 ⇒ 回了也不改处理状态，T02 仍是 ⚠️ Take action。
+  check("G444 抽屉回复：信挂 3 张单 ⇒ 回了不标处理，T02 仍是 ⚠️ Take action", await evaluate(`return ${cell(2, "notes")}.textContent.includes('Take action');`), await evaluate(`return ${cell(2, "notes")}.textContent;`));
+  await close();
+  // 只挂 T02 一张单的信：回复发成功 ⇒ 后端标已处理；抽屉顶 / 表格照回复客人后的刷新方式重读。
+  await ctl({ agencySolo: true });
+  await openT(2);
+  const footer = `[...${dialog}.querySelectorAll('button')].find((b) => /Mark as actioned|Actioned by/.test(b.textContent))?.textContent.trim()`;
+  check("G444 补修：回复前 T02 抽屉底是「✓ Mark as actioned」", (await evaluate(`return ${footer};`)) === "✓ Mark as actioned", await evaluate(`return ${footer};`));
+  await evaluate(`[...${ag}.querySelectorAll('[data-agency-row]')].find((r) => r.textContent.includes('T02 pickup time')).click();`);
+  await waitFor(`${ag}.querySelector('[data-agency-reply-text]')`);
+  await evaluate(`$setValue(${ag}.querySelector('[data-agency-reply-text]'), 'ZZ Test yes 7am works');`);
+  await evaluate(`${ag}.querySelector('[data-agency-send]').click();`);
+  await waitFor(`${ag}.querySelector('[data-agency-result]')`, 8000);
+  check("G444 补修：只挂一张单的信回复发成功 ⇒ 抽屉底变「✓ Actioned by Annie」", await waitFor(`${footer} === '✓ Actioned by Annie'`, 8000), await evaluate(`return ${footer};`));
+  check("G444 补修：表格 T02 的 Notes 格变「✓ Annie」、不再是 ⚠️ Take action", await waitFor(`${cell(2, "notes")}.textContent.includes('✓ Annie') && !${cell(2, "notes")}.textContent.includes('Take action')`, 8000), await evaluate(`return ${cell(2, "notes")}.textContent;`));
+  // 撤回，后面的检查要 T02 还是没处理。
+  await evaluate(`[...${dialog}.querySelectorAll('button')].find((b) => b.textContent.trim() === '✓ Actioned by Annie').click();`);
+  await waitFor(`${footer} === '✓ Mark as actioned'`, 8000);
+  await close();
+  await ctl({ agency: false, agencySolo: false });
 }
 
 // ── ★ Note 打通 + @（Annie 2026-11-21 动手；后端合同 v1 第 7 / 8 点；Q6 A 客人消息不能 @）──

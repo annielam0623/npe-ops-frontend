@@ -37,6 +37,7 @@ import { useTick } from "@/lib/use-tick";
 import { cn } from "@/lib/utils";
 import { PageLink } from "@/components/ui/page-link";
 import { OrderStaffNotesCard } from "@/components/staff-notes/order-staff-notes-card";
+import { AGENCY_EMAILS_HOW_TO, AgencyEmails } from "@/components/agency-emails/agency-emails";
 import { TripGuruDetails } from "./tripguru-details";
 import { Masked, RezdyDetails } from "./rezdy-details";
 import { visibleOtherPhone } from "@/lib/other-phone";
@@ -195,6 +196,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
           sendTour={canSendTour}
           lifecycle={lifecycleOn}
           lifecycleChat={lifecycleOn && perms.canMessages("messages.view")}
+          agency={perms.canMessages("messages.view")}
         />
       )}
       {state.kind === "loading" ? (
@@ -630,6 +632,16 @@ function OrderBody({
       )}
       {canChat ? (
         <OrderChatHistory order={o} guestOnly={!!staffNotes} from={from} />
+      ) : null}
+      {/* G444（preview TKhg7Amn5su1Df6HuugVYc，Annie 2026-12-12「动手，今天做完」）：旅行社邮件，页面最下面单独一块，跟客人对话分开。
+          messages.view 才出（同客人对话的权限）；partner 不出。 */}
+      {!partner && bodyPerms.canMessages("messages.view") ? (
+        <AgencyEmails
+          orderNumber={o.order_number}
+          variant="card"
+          canReply={bodyPerms.canMessages("messages.reply")}
+          onUnauthorized={onUnauthorized}
+        />
       ) : null}
     </>
   );
@@ -1677,6 +1689,7 @@ function HowToUse({
   sendTour,
   lifecycle,
   lifecycleChat = false,
+  agency = false,
 }: {
   money: boolean;
   refresh: boolean;
@@ -1685,6 +1698,8 @@ function HowToUse({
   lifecycle: boolean;
   /** 看得到 Chat history（开关 + messages.view）：多 Chat history 那句。 */
   lifecycleChat?: boolean;
+  /** G444：看得到 Agency emails（messages.view，非 partner）：多那一句。 */
+  agency?: boolean;
 }) {
   return (
     // 样式照 send_morning.html 的蓝框；Annie 2026-11-19「然后how to use默认折叠」「动手」：改成 details，默认收起，点标题展开。
@@ -1763,6 +1778,7 @@ function HowToUse({
           &quot;Counted on CHDxxx&quot;. Open the Rezdy booking to work on it:
           notes, Main Manifest and sending all use that one.
         </li>
+        {agency ? <li>{AGENCY_EMAILS_HOW_TO}</li> : null}
         <li>
           Ticket barcodes are hidden; click show to see one.
           {money
