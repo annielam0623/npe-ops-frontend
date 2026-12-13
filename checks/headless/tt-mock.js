@@ -3,6 +3,7 @@ const http = require("http");
 const anyDate = require("./anydate-mock");
 const staffPerm = require("./staff-perm-mock");
 const staffNotes = require("./staff-notes-mock");
+const agencyMock = require("./agency-mock");
 // ★ Note 打通（后端合同 v1 第 7 点）：ctl.sn ⇒ /api/staff-notes 有；T02 两个产品、T01 一个产品。
 // 对话框的混合列表照旧走 /booking-notes/by-order，★ Note 也在里面（同一张 booking_notes，id 相同）。
 staffNotes.SN_ORDERS.T02 = {
@@ -74,6 +75,8 @@ http.createServer(async (req, res) => {
   if (ctl.fail401) return send(res, 401, { detail: "Authentication required" });
   if (staffPerm(ctl, p, res, send)) return; // 10c：模拟员工权限总开关开着的员工 / Super Admin（staff-perm-mock.js）
   if (await staffNotes(ctl, req, url, res, send, (r) => readRaw(r).then((t) => (t ? JSON.parse(t) : null)), log)) return;
+  // G444 旅行社邮件（agency-mock.js）：抽屉里那块。
+  if (await agencyMock(ctl, req, url, res, send, (r) => readRaw(r).then((t) => (t ? JSON.parse(t) : null)), log)) return;
   if (p.startsWith("/api/operations/orders/")) {
     const o = orderDetail132(decodeURIComponent(p.split("/").pop()), ctl.mlinks);
     return o ? send(res, 200, o) : send(res, 404, { detail: "Not found" });

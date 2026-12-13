@@ -3,6 +3,7 @@
 const http = require("http");
 const staffPerm = require("./staff-perm-mock");
 const staffNotes = require("./staff-notes-mock");
+const agencyMock = require("./agency-mock");
 const ctl = { fail401: false, failExport: false, partner: null, mirror: false };
 // Mirror 占位数据：CHDZZ2 ↔ NPE-ZZ1001；CHDZZ4 对上两张 TripGuru 单。
 // 形状照后端 95 合同（95281e41）：[{order_number, source, matched_by}]，按单号排。
@@ -208,6 +209,7 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     Object.assign(ctl, await readBody(req));
+    if (ctl.agencyReset) { agencyMock.reset(); ctl.agencyReset = false; }
     // G297：ctl.resetHotel ⇒ CHDZZ8J8VYD 的酒店重新变空（Refresh from Rezdy 会补上 Excalibur）。
     if (ctl.resetHotel) { detail.CHDZZ8J8VYD.product.pickup_location = ""; ctl.resetHotel = false; }
     return send(res, 200, ctl);
@@ -237,6 +239,7 @@ http.createServer(async (req, res) => {
     return send(res, 201, { note: n });
   }
   if (await staffNotes(ctl, req, url, res, send, readBody, log)) return;
+  if (await agencyMock(ctl, req, url, res, send, readBody, log)) return; // G444
   const q = url.searchParams;
   if (ctl.partner && p === "/api/me") {
     return send(res, 200, { id: 9, username: "zzpartner", display_name: "ZZ Test Partner", initials: "ZP", role: "partner", is_admin: false, is_superadmin: false, is_supervisor: false });
@@ -264,6 +267,8 @@ http.createServer(async (req, res) => {
     // Mirror（占位形状，等后端 95 合同）：ctl.mirror ⇒ 每行带 mirror（另一个渠道的孪生单；没有 = []）。
     if (ctl.mirror) records = records.map((r) => ({ ...r, mirror: MIRROR[r.order_number] ?? [] }));
     if (ctl.countedAs) records = records.map((r) => ({ ...r, counted_as: ctl.countedAs[r.order_number] ?? [] }));
+    // G444：ctl.agency ⇒ 每行带 has_agency_email（CHDZZ1 / CHDZZ3 true）。
+    if (ctl.agency) records = records.map((r) => ({ ...r, has_agency_email: agencyMock.has(r.order_number) }));
     return send(res, 200, { total: rows.length, page, pages: Math.ceil(rows.length / 50), records });
   }
   if (p === "/api/operations/orders/export") {

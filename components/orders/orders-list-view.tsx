@@ -586,6 +586,8 @@ export function OrdersListView() {
               "Click 📅 Tour date to change the range (Custom: pick both dates, then Apply).",
               "Use Source to show only Rezdy orders or only TripGuru orders; All shows both. The list, the record count and ⬇ Export all follow it. Clear sets it back to All.",
               "Click an Order # to open the order.",
+              // G444（preview TKhg7Amn5su1Df6HuugVYc 第 5 节原文）。
+              "An envelope next to an order number means the order has agency emails. Open the order to read them at the bottom of the page.",
               "The Source column shows where an order came from: Rezdy or TripGuru. TripGuru orders open read-only. Pickup time, pickup location and agent are blank for TripGuru orders for now.",
               ...(showMirror
                 ? [
@@ -653,6 +655,18 @@ function Tag({
   );
 }
 
+/** G444：有旅行社邮件的单号旁边一个灰蓝色小信封（preview 第 3 节）；鼠标移上去 Has agency emails。 */
+function AgencyEnvelope() {
+  return (
+    <span data-agency-envelope title="Has agency emails" className="ml-1.5 inline-block align-[-2px]">
+      <svg width="14" height="11" viewBox="0 0 14 11" role="img" aria-label="Has agency emails">
+        <rect x=".75" y=".75" width="12.5" height="9.5" rx="1.5" fill="none" stroke="#5b7fa8" strokeWidth="1.3" />
+        <path d="M1.2 1.4 7 6l5.8-4.6" fill="none" stroke="#5b7fa8" strokeWidth="1.3" />
+      </svg>
+    </span>
+  );
+}
+
 function OrderTableRow({
   row: r,
   showAgent,
@@ -675,6 +689,7 @@ function OrderTableRow({
         >
           {r.order_number}
         </Link>
+        {r.has_agency_email ? <AgencyEnvelope /> : null}
         {r.matched_agent_ref ? (
           <span
             data-matched-agent-ref
