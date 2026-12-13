@@ -39,6 +39,7 @@
   - 71 已更新（版本 1797145982-460a）：New quote 小框 Start blank / Start from a sample；Library Samples 标签（Edit 改名、Open in the quote editor、Save sample 无 Generate、停用同素材）；从样本开始草稿黄框提醒核价；改样本 = quotation.rates_edit。已转后端。
   - ~~📌 等 Annie：G83 样本带不带价~~（作废，见下条）
   - ⚠ Annie 在 71 窗口更正（原话）「样本只是报价最终出来的模板，显示每样东西放置在哪里，然后全部出来是什么样，然后点一下，就根据staff输入的报价及行程生成模板那样的图文报价」⇒ 样本 = 成品 PDF 的**版式模板（layout）**，不是复制内容。第一种 = V23 的样子（Southwest Dark）；她明天给的每份做一种新 layout；staff 在编辑页选一种（默认 Southwest Dark），报价存 layout key、生成时冻结；版式在后端 fpdf2 代码里实现。is_template 方案作废。preview 已改（版本 1797146135-4232：去掉从样本开始和黄框；编辑页第 6 块 Layout；Library Samples → Layouts，画每页每块内容来源）。已转后端改方案。G83 仍暂停，等 Annie 看这一版。
+  - ✅ Annie（原话，在后端主窗口）「可以，G83 明天照这个做」⇒ preview 版本 1797146135-4232（Layout 版）定稿，**明天开工**。后端方案已改（is_template 作废；layout key 在代码注册表、随报价冻结；第一种 Southwest Dark）。明天后端派窗口、契约发前端主窗口 ⇒ 派前端写 task/g83-private-tour-fe。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
