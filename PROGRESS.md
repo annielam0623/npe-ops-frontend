@@ -46,6 +46,7 @@
   - 后端转 Annie 23:3x（原话）「今晚做，先出 preview 给我看」⇒ **今晚必须做完**。preview 已出；71 G444 代码已完（8df9d167，等后端接口 + Annie 动手），这件 Annie 动手后 71 接，不另开窗口也不挡 G444。
   - ✅ 12-13 00:0x Annie（原话，在后端主窗口）「动手」⇒ Relay 填位照 preview v 1797148108-484f 写，今晚做完。派 71 task/relay-fill-status；核对包 → 后端 PASS → 推。G444 的「动手」后端还在跟 Annie 确认是否同算。
   - 71：Relay 填位 task/relay-fill-status @ e7109d24，tsc / eslint / build 过，新 da 21/21；完整 da / mf / nav 在跑。⇒ 核对包：5 文件 +283/−10（seat-short.ts relayHotelCounts / relayFillByIdx / relayFillState；vehicle-row.tsx RelayFillLine + chip 人数；dispatch-view.tsx byHotel + How to use 换句；da-mock / da-test 21 条）；da 834、mf 420、nav 42；无 CR；后端不用改。已转后端等 PASS。⇒ 后端 **PASS**；小事（新车 r.id == null 不带 Save to update）本窗口定不改，preview ② B 原文就是「新车没存过：只显示灰字座位数」。已叫 71 推 main。
+  - ✅ **Relay 填位 上 main e7109d24**（71，快进；依据 Annie「我需要显示填位的状态」+ 12-13 00:0x「动手」）。📌 Annie 线上：Dispatch › Morning Relay 每台车选车框下「N guests · N seats · N free / Full / N short」，酒店名后带当轮人数。
 - ✅ Annie（原话，前端主窗口）「G444 也动手」⇒ 照 G444 preview 现版。前端代码 8df9d167 已完；卡在后端 agency 接口上 main（origin/main 仍 490c2910），已问后端时间；到了 71 合 main 重跑 → 核对包 → PASS → 推。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
