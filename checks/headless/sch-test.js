@@ -426,7 +426,7 @@ async function g435ReadOnly() {
   await waitFor("!!document.querySelector('[data-sch-grid]')", 30000);
   check("G435 grid: deactivated Anita gets a row this week, greyed, with (deactivated)", (await waitFor("!!document.querySelector('[data-person-row=\"5\"] [data-row-deactivated]')")) && (await evaluate("return document.querySelector('[data-person-row=\"5\"] [data-row-deactivated]').textContent.trim() === '(deactivated)';")));
   check("G435 grid: her Sunday shift has a red frame + Deactivated — reassign this shift", await evaluate(
-    "const c = document.querySelector('[data-cell=\"5|" + GW + "\"] [data-slot-id]'); return !!c && c.dataset.slotInactive === 'true' && /^(rgb\\(239, 68, 68\\)|oklch\\(0\\.637 0\\.237 25)/.test(getComputedStyle(c).borderTopColor) && c.querySelector('[data-inactive-note]')?.textContent === 'Deactivated — reassign this shift';"),
+    "const c = document.querySelector('[data-cell=\"5|" + GW + "\"] [data-slot-id]'); return !!c && c.dataset.slotInactive === 'true' && /^(rgb\\(239, 68, 68\\)|oklch\\(0\\.637 0\\.237 25|lab\\(55\\.48)/.test(getComputedStyle(c).borderTopColor) && c.querySelector('[data-inactive-note]')?.textContent === 'Deactivated — reassign this shift';"),
     await evaluate("return document.querySelector('[data-cell=\"5|" + GW + "\"]')?.outerHTML.slice(0, 400) ?? 'none';"));
   check("G435 grid: only her shift is flagged", await evaluate("return document.querySelectorAll('[data-slot-inactive]').length === 1;"));
   // 别的周她没有班 ⇒ 照旧不显示（6/13 那周只排 Veronica）。

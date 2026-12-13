@@ -71,6 +71,8 @@ export interface WeekBlockProps {
   today: string;
   /** 已排好：自己那一行在最前（同旧 /schedule SV:549-553）。 */
   employees: OverviewEmployee[];
+  /** G435：停用的人的员工 id（名单停用 + 账号停用，overview-view inactiveIdsOf）；没传 = 只看 is_active。 */
+  inactiveIds?: ReadonlySet<number>;
   /** 当前登录的人对应哪个员工：那一行高亮（同旧 WG:644）。 */
   meId?: number | null;
   /** 有 Max people 规则、能改时：点列头日期开单日例外（同旧 WG:366）。 */
@@ -174,8 +176,9 @@ export function WeekBlock(p: WeekBlockProps) {
     p.canEdit ? p.employees.filter((e) => !e.is_test && e.counts_for_coverage === false).map((e) => e.id) : [],
   );
   // G435（preview VadCGNZF8VWYFMfSDoD6Cj 第 3 节）：停用的人（名单停用）留在已发布周里的班——卡片红框 +「Deactivated — reassign」，
-  // 不算覆盖（overview-view 的 skip 里也排除了）。range 只带员工的 is_active，没有每个班的 employee_inactive（账号停用的人要等后端加）。
-  const inactive = new Set(p.employees.filter((e) => !e.is_active).map((e) => e.id));
+  // 不算覆盖（overview-view 的 skip 里也排除了）。名单停用看员工的 is_active；账号停用看 range 班上的 employee_inactive（后端 490c2910，
+  // overview-view 的 inactiveIdsOf 汇成 inactiveIds 传进来）。灰行「(deactivated)」同周视图只看名单 is_active（账号停用的人名单还在职，行不变灰）。
+  const inactive = new Set([...p.employees.filter((e) => !e.is_active).map((e) => e.id), ...(p.inactiveIds ?? [])]);
   const label = (k: string) => p.shiftTypes.find((t) => t.key === k)?.label ?? k;
   const catLabel = (o: DraftOff) => o.kind_label || leaveCategoryLabel(p.categories, o.kind);
   const status = p.info?.status ?? "draft";

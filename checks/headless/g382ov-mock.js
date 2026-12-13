@@ -92,6 +92,8 @@ function reset() {
     history: null,
     people: {},
     empFlags: {},
+    // G435 尾巴（后端 490c2910）：这些员工 id 的班在 range 里标 employee_inactive true（Team 账号停用、名单还在职）；其余 false。
+    inactiveSlotEmps: [],
     g435Unlinked: null,
     g435Emails: {},
     pending: {},
@@ -398,7 +400,10 @@ function rangeBody(from, weeks) {
     })),
     // 后端 hr-schedule-range-fields（51f92354）：ctl.empFlags[id] = { email, is_test, counts_for_coverage } 原样并进去（不给就照旧只有三个键）。
     employees: empOrder.map((id) => ({ id, name: NAMES[id], is_active: true, ...((ctl.empFlags || {})[id] || {}) })),
-    slots: state.slots.filter((s) => inRange(s.date)),
+    // G435 尾巴（后端 490c2910）：每个班都带 employee_inactive（来源同 /week 的 _inactive_employee_ids；没排人的班 false）。
+    slots: state.slots
+      .filter((s) => inRange(s.date))
+      .map((s) => ({ ...s, employee_inactive: s.employee_id != null && (ctl.inactiveSlotEmps || []).includes(s.employee_id) })),
     time_off: state.time_off.filter((t) => inRange(t.date)).map(timeOffOut),
     // 过去的问题不提醒（2026-11-27）：ctl.extraViolations / extraGaps 原样加进去（模拟后端还没滤过去的时候）。
     gaps: [...gapsFor(state.slots, state.time_off, dates), ...(ctl.extraGaps || [])],
@@ -471,7 +476,7 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps", "history", "g435Unlinked", "g435Emails"]) if (k in b) ctl[k] = b[k];
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps", "history", "g435Unlinked", "g435Emails", "inactiveSlotEmps"]) if (k in b) ctl[k] = b[k];
       if (b.reset) ackSeen.length = 0;
       return send(res, 200, { ok: true, ctl });
     }

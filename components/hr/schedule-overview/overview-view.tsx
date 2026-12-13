@@ -208,6 +208,16 @@ function unsavedSummary(ops: readonly RangeOp[]): string {
  * 对照表 20：在用的人按 `order`（id 新顺序）重新排，停用的人留在原来的位置（range 的员工按 sort_order 排，含停用的）。
  * order 里没有的在用的人（别人刚加的）排在最后。
  */
+/**
+ * G435 尾巴（后端 490c2910）：停用的人——名单停用（is_active false），或 Team 账号停用但名单还开着（range 班上的 employee_inactive，
+ * 来源同 /week 的 _inactive_employee_ids）。同周视图 schedule-view.tsx inactiveIds：只看库里的班（暂存里改派给别人的那张还带着原来的标记）。
+ */
+export function inactiveIdsOf(rg: { employees: readonly { id: number; is_active: boolean }[]; slots: readonly ScheduleSlot[] }): Set<number> {
+  const ids = new Set(rg.employees.filter((e) => !e.is_active).map((e) => e.id));
+  for (const s of rg.slots) if (s.employee_id != null && s.employee_inactive === true) ids.add(s.employee_id);
+  return ids;
+}
+
 export function placeOrder<T extends { id: number; is_active: boolean }>(list: readonly T[], order: readonly number[]): T[] {
   const byId = new Map(list.map((e) => [e.id, e]));
   const active = [
@@ -535,8 +545,11 @@ function OverviewSection({
     const rg = load.kind === "ready" ? load.range : null;
     if (!rg || !hoursOf) return null;
     const weeksList = Array.from({ length: rg.weeks }, (_, i) => addDaysYmd(rg.from, i * 7));
-    // G435：停用的人留着的班也不算覆盖（同后端 _NOT_COVERING_SQL）。
-    const skip = new Set(rg.employees.filter((e) => !countsForCoverage(e) || !e.is_active).map((e) => e.id));
+    // G435：停用的人留着的班也不算覆盖（同后端 _NOT_COVERING_SQL）：名单停用（is_active false）+ 账号停用（range 班上的 employee_inactive）。
+    const skip = new Set([
+      ...rg.employees.filter((e) => !countsForCoverage(e) || !e.is_active).map((e) => e.id),
+      ...inactiveIdsOf(rg),
+    ]);
     // 只留洛杉矶「现在」起的将来那部分（同后端 future_gaps）。
     const now = { date: laToday(), minute: laMinuteOfDay() };
     return liveGaps(weeksList, base, draft, rg.gaps, hoursOf, skip, now);
@@ -1276,6 +1289,8 @@ function OverviewSection({
   const meEmployee = meName ? r.employees.find((e) => e.is_active && e.name.trim().toLowerCase() === meName) : undefined;
   // 对照表 20：拖过没存的顺序先排上（只排在用的人，停用的留在原位）。
   const ordered = orderDraft ? placeOrder(r.employees, orderDraft) : r.employees;
+  // G435：停用的人（名单停用 + 账号停用）——卡片红框 +「Deactivated — reassign」（同周视图；灰行「(deactivated)」照旧只给名单停用的人）。
+  const inactiveIds = inactiveIdsOf(r);
   const rowEmployees = meEmployee ? [meEmployee, ...ordered.filter((e) => e.id !== meEmployee.id)] : ordered;
   const savedActive = r.employees.filter((e) => e.is_active).map((e) => e.id);
   const movedRows = new Set(orderDraft ? orderDraft.filter((id, i) => savedActive[i] !== id) : []);
@@ -1687,6 +1702,7 @@ function OverviewSection({
                 }
                 today={today}
                 employees={rowEmployees}
+                inactiveIds={inactiveIds}
                 meId={meEmployee?.id ?? null}
                 onDayRule={onDayRule}
                 exceptionsByDate={exceptionsByDate}
