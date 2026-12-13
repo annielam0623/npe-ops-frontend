@@ -44,6 +44,7 @@
   - Annie（原话，前端主窗口）「我需要显示填位的状态」⇒ 新显示 ⇒ 派 71 出 preview（每台 relay 车常显 guests / seats，没满 / 刚好 / 超三种；可选每家酒店人数；没存 / 没数据时的样子）。等 preview → Annie「动手」。
   - 📌 **Relay 填位 preview**（71）https://claude.ai/artifact/NUv3d4u5xznXjesDSYQrkt （v 1797148108-484f）：每台 relay 车选车框下一行「11 guests · 15 seats · 4 free」/「14 guests · 14 seats · Full」/「17 guests · 14 seats · 3 short」（超琥珀，原琥珀框不变）；酒店 chip 后加当轮人数；没存灰字「15 seats · Save to update guests」、只换车座位即时变；读不到只显座位；没座位数「seats not set in Vehicles」、没车「no vehicle」；没酒店不出；0 人显示 0；Farm out / CCL 不出；How to use 换句；不加开关；后端不用改。0 题，已给 Annie 等「动手」。
   - 后端转 Annie 23:3x（原话）「今晚做，先出 preview 给我看」⇒ **今晚必须做完**。preview 已出；71 G444 代码已完（8df9d167，等后端接口 + Annie 动手），这件 Annie 动手后 71 接，不另开窗口也不挡 G444。
+  - ✅ 12-13 00:0x Annie（原话，在后端主窗口）「动手」⇒ Relay 填位照 preview v 1797148108-484f 写，今晚做完。派 71 task/relay-fill-status；核对包 → 后端 PASS → 推。G444 的「动手」后端还在跟 Annie 确认是否同算。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
