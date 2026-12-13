@@ -20,6 +20,7 @@
   - G444 加第 ⑤ 项（后端主窗口定，Annie 方案「亮了要能处理」的必要部分）：只挂一张单的旅行社信会让那张单在 Tracking 亮起来，但 by-order 对话已滤掉旅行社信 ⇒ **Tracking 抽屉也加一块「Agency emails」**（跟对话分开，同订单页那块、同一个 agency/by-order 接口、能回复）。后端文档会补「Tracking 抽屉也用」。⇒ [427e1a] 补：抽屉也用 agency/by-order，权限同 by-order（messages.view）。
 - 71 核对包 G435 尾巴 + Tracking：origin/task/g435-tail-tracking-fixed @ 38357567（基于 618f8203，10 文件）。tsc 0、eslint 0 error、build 过；g382ov 156、sch 96、dr 92、nav 42、ns 72、g382ov-contract 53；无 CR。跟派工不同 1 处（本窗口同意）：账号停用、名单还在职的人行不变灰（周视图就是这样，schedule-view.tsx:1028-1031；派工写「灰行」是写错）。检查套 G435 红框正则加认 lab()（新版 Chrome）。已转后端 [75cdff] 等 PASS。
   - ⇒ 后端 **PASS**（38357567；条件：确认 Tracking 是「改成删不掉」不是报 bug ⇒ 本窗口回 Annie 两句原话，确认）。已叫 71 合最新 main 推。
+  - ✅ **G435 尾巴 + Tracking 删不掉 上 main 38357567**（71，快进；依据 Annie 12-11「动手」+ 12-12「1」、「Tracking 删不掉动手」；后端 490c2910）。G435 前后端都完。📌 Annie 线上：HR › Schedule 总览，Team 停用、名单还在职的人的班红框「Deactivated — reassign」；任何页面 My shortcuts 的 Tracking 三圆标没有 ×，删过的人（Veronica）打开就回来。
 - 第 2 个窗口还没开 ⇒ G444 先派给 71（等 PASS 期间做；task/g444-agency-emails-fe；先出 preview 给 Annie，同时写代码；5 点 + 接口全文已发）。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
