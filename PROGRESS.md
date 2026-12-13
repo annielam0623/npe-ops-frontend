@@ -9,6 +9,7 @@
 ## 2026-12-12（周六）前端主窗口 `前端主窗口`[b5477e]（家里 AnnieLam；Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：本分支 task/progress-1210-f8 = origin/main 618f8203 + 49bae212（本记录）。资源：空闲内存 42.6 / 61.8 GB，node 0、chrome 47。在线：后端主窗口 [75cdff]、后端 npe-confirmation-service-4b [427e1a]；前端只有本窗口。后端 origin/main ff04605d（12-11 晚交接，G435 range slot 尾巴还在待办）。
 - 7 天清单（12-05 至 12-11，Annie 提过、没做完）已列给 Annie：① G435 range slot employee_inactive ② G416 别名句 ③ Veronica Tracking 图标 ④ Leon 卡加成员。等她选。
+- ✅ Annie（原话）「1」⇒ G435 range slot employee_inactive 今天必须做完（依据她 12-11 约 23:00 的「动手」）。已发后端主窗口 [75cdff] 派后端，SHA 到了发本窗口；前端要 1 个工作窗口（week-block.tsx:177 接字段 + 检查套 → 核对包 → 后端 PASS → 推），已请 Annie 开（空闲 42.6 GB）。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
