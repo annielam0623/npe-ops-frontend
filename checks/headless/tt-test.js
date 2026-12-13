@@ -198,8 +198,26 @@ async function g444DrawerChecks() {
   const post = (await since(b0, (e) => e.path === "/booking-notes/agency/reply" && e.method === "POST")).pop();
   const r = await evaluate(`const a = ${ag}; const p = a.querySelector('[data-agency-result]'); return { tone: p.dataset.agencyResult, text: p.textContent, color: getComputedStyle(p).color, replies: [...a.querySelectorAll('[data-agency-reply]')].map(x => x.textContent), box: a.querySelector('[data-agency-reply-text]').value };`);
   check("G444 抽屉回复：POST /booking-notes/agency/reply {note_id 8061, body}；绿字 Sent to info@zztest-agency.com；回的话出现在 Replies；框清空；没碰客人对话接口", post?.body?.note_id === 8061 && post.body.body === "ZZ Test thanks from tracking" && r.tone === "ok" && r.text === "Sent to info@zztest-agency.com" && r.color === "rgb(22, 163, 74)" && r.replies.some((x) => x.includes("ZZ Test thanks from tracking")) && r.box === "" && !(await since(b0, (e) => e.method === "POST" && e.path.startsWith("/booking-notes/by-order"))).length, JSON.stringify({ post, r }));
+  // G444 补修（G283）：这封挂 3 张单 ⇒ 回了也不改处理状态，T02 仍是 ⚠️ Take action。
+  check("G444 抽屉回复：信挂 3 张单 ⇒ 回了不标处理，T02 仍是 ⚠️ Take action", await evaluate(`return ${cell(2, "notes")}.textContent.includes('Take action');`), await evaluate(`return ${cell(2, "notes")}.textContent;`));
   await close();
-  await ctl({ agency: false });
+  // 只挂 T02 一张单的信：回复发成功 ⇒ 后端标已处理；抽屉顶 / 表格照回复客人后的刷新方式重读。
+  await ctl({ agencySolo: true });
+  await openT(2);
+  const footer = `[...${dialog}.querySelectorAll('button')].find((b) => /Mark as actioned|Actioned by/.test(b.textContent))?.textContent.trim()`;
+  check("G444 补修：回复前 T02 抽屉底是「✓ Mark as actioned」", (await evaluate(`return ${footer};`)) === "✓ Mark as actioned", await evaluate(`return ${footer};`));
+  await evaluate(`[...${ag}.querySelectorAll('[data-agency-row]')].find((r) => r.textContent.includes('T02 pickup time')).click();`);
+  await waitFor(`${ag}.querySelector('[data-agency-reply-text]')`);
+  await evaluate(`$setValue(${ag}.querySelector('[data-agency-reply-text]'), 'ZZ Test yes 7am works');`);
+  await evaluate(`${ag}.querySelector('[data-agency-send]').click();`);
+  await waitFor(`${ag}.querySelector('[data-agency-result]')`, 8000);
+  check("G444 补修：只挂一张单的信回复发成功 ⇒ 抽屉底变「✓ Actioned by Annie」", await waitFor(`${footer} === '✓ Actioned by Annie'`, 8000), await evaluate(`return ${footer};`));
+  check("G444 补修：表格 T02 的 Notes 格变「✓ Annie」、不再是 ⚠️ Take action", await waitFor(`${cell(2, "notes")}.textContent.includes('✓ Annie') && !${cell(2, "notes")}.textContent.includes('Take action')`, 8000), await evaluate(`return ${cell(2, "notes")}.textContent;`));
+  // 撤回，后面的检查要 T02 还是没处理。
+  await evaluate(`[...${dialog}.querySelectorAll('button')].find((b) => b.textContent.trim() === '✓ Actioned by Annie').click();`);
+  await waitFor(`${footer} === '✓ Mark as actioned'`, 8000);
+  await close();
+  await ctl({ agency: false, agencySolo: false });
 }
 
 // ── ★ Note 打通 + @（Annie 2026-11-21 动手；后端合同 v1 第 7 / 8 点；Q6 A 客人消息不能 @）──

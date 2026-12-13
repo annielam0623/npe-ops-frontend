@@ -1,5 +1,7 @@
 // G444 旅行社邮件的模拟接口（后端 docs/interfaces/agency-emails-2026-12-12.md），orders-mock / tt-mock 共用。
 // ctl.agency：true ⇒ AGENCY 里的单有信；ctl.agencyFail ⇒ by-order 500；ctl.agencyReply："sent"（默认）| "failed" | "400" | "500"。
+// ctl.agencySolo：T02 多一封只挂这一张单的信（8072）。G444 补修（G283「回复了就算处理过」）：回复发成功、这封信只挂一张单
+// ⇒ 后端把那张单标已处理（同 by-order 回复客人）；这里调 onHandled(单号)，由各 mock 自己改行。
 // 只连 localhost，不真发。
 const AGENCY = () => [
   {
@@ -20,19 +22,24 @@ const AGENCY = () => [
     id: 8044, received_at: "2026-12-11 16:02", from_address: "ops@zztest-partner.net", subject: "Re: pickup change",
     body: "OK, the guest will be at the new pickup point at 6:40.", orders: ["CHDTESTORDER1"], attachments: [], replies: [],
   },
+  {
+    id: 8072, received_at: "2026-12-12 20:10", from_address: "solo@zztest-agency.com", subject: "T02 pickup time",
+    body: "Can the guest on T02 be picked up at 7am?", orders: ["T02"], attachments: [], replies: [],
+  },
 ];
+const SOLO = 8072;
 let store = null;
-const emailsOf = (order) => (store ||= AGENCY()).filter((e) => e.orders.includes(order));
+const emailsOf = (order, solo) => (store ||= AGENCY()).filter((e) => e.orders.includes(order) && (solo || e.id !== SOLO));
 const HAS = new Set(["CHDTESTORDER1", "CHDZZ3", "CHDZZ1"]);
 
-async function agencyMock(ctl, req, url, res, send, readBody, log) {
+async function agencyMock(ctl, req, url, res, send, readBody, log, onHandled) {
   const p = url.pathname;
   if (!p.startsWith("/booking-notes/agency/")) return false;
   const entry = log[log.length - 1];
   let m = p.match(/^\/booking-notes\/agency\/by-order\/([^/]+)$/);
   if (m && req.method === "GET") {
     if (ctl.agencyFail) { send(res, 500, { detail: "mock: boom" }); return true; }
-    send(res, 200, { emails: ctl.agency ? emailsOf(decodeURIComponent(m[1])) : [] });
+    send(res, 200, { emails: ctl.agency ? emailsOf(decodeURIComponent(m[1]), ctl.agencySolo) : [] });
     return true;
   }
   m = p.match(/^\/booking-notes\/agency\/attachments\/(\d+)$/);
@@ -51,6 +58,7 @@ async function agencyMock(ctl, req, url, res, send, readBody, log) {
     if (!e) { send(res, 404, { detail: "Not an agency email." }); return true; }
     const status = kind === "failed" ? "failed" : "sent";
     e.replies.push({ id: 9100 + e.replies.length, author: "ZZ Test Staff", body: String(body.body).trim(), created_at: "2026-12-12 21:45", email_status: status });
+    if (status === "sent" && e.orders.length === 1) onHandled?.(e.orders[0]);
     send(res, 200, { ok: true, channel: "email", status, outcome: status === "sent" ? "sent" : "failed", email_outcome: status, sms_outcome: "not_used" });
     return true;
   }

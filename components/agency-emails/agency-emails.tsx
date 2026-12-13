@@ -58,6 +58,7 @@ export function AgencyEmails({
   tone = "light",
   canReply,
   onUnauthorized,
+  onReplied,
 }: {
   orderNumber: string;
   variant: "card" | "drawer";
@@ -65,6 +66,11 @@ export function AgencyEmails({
   /** messages.reply：没有就只看不回。 */
   canReply: boolean;
   onUnauthorized?: () => void;
+  /**
+   * 回复后（后端回了结果，发成功或没发出都给）：外面重读处理状态。G444 补修（Annie 指出 G283「回复了就算处理过」）：
+   * 发成功、这封信只挂一张单时，后端把那张单标已处理，同 by-order 回复客人 ⇒ Tracking 抽屉照回复客人后的刷新方式重读。
+   */
+  onReplied?: () => void;
 }) {
   const [emails, setEmails] = useState<AgencyEmail[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -78,8 +84,10 @@ export function AgencyEmails({
   const info = usePhoneInfo("About agency emails", { onPaper: tone === "light" });
   // 抽屉那边传进来的 onUnauthorized 每次渲染都是新的：放 ref 里，不让它触发重读。
   const unauthRef = useRef(onUnauthorized);
+  const repliedRef = useRef(onReplied);
   useEffect(() => {
     unauthRef.current = onUnauthorized;
+    repliedRef.current = onReplied;
   });
 
   const load = useCallback(
@@ -140,6 +148,7 @@ export function AgencyEmails({
         }));
         await load();
       }
+      repliedRef.current?.();
     } catch (error) {
       if (isStatus(error, 401)) {
         unauthRef.current?.();

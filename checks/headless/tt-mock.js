@@ -76,7 +76,8 @@ http.createServer(async (req, res) => {
   if (staffPerm(ctl, p, res, send)) return; // 10c：模拟员工权限总开关开着的员工 / Super Admin（staff-perm-mock.js）
   if (await staffNotes(ctl, req, url, res, send, (r) => readRaw(r).then((t) => (t ? JSON.parse(t) : null)), log)) return;
   // G444 旅行社邮件（agency-mock.js）：抽屉里那块。
-  if (await agencyMock(ctl, req, url, res, send, (r) => readRaw(r).then((t) => (t ? JSON.parse(t) : null)), log)) return;
+  if (await agencyMock(ctl, req, url, res, send, (r) => readRaw(r).then((t) => (t ? JSON.parse(t) : null)), log,
+    (o) => { for (const r of rows) if (r.order_number === o) { r.action_taken_by = "Annie"; r.notes_unhandled = false; } })) return;
   if (p.startsWith("/api/operations/orders/")) {
     const o = orderDetail132(decodeURIComponent(p.split("/").pop()), ctl.mlinks);
     return o ? send(res, 200, o) : send(res, 404, { detail: "Not found" });

@@ -896,6 +896,11 @@ function ConversationModalInner({
         tone={dark ? "dark" : "light"}
         canReply={!noReply}
         onUnauthorized={onUnauthorized}
+        onReplied={() => {
+          // 同回复客人（上面 send 的写法）：抽屉顶的处理状态 + 表格（亮灯 / 需要处理）跟着重读。
+          void loadNotes();
+          onChanged();
+        }}
       />
 
       {theme === "tickets" ? (
