@@ -24,7 +24,7 @@ export function agencyAttachmentUrl(attachmentId: number): string {
 
 /**
  * 回给旅行社（⚠️ 真实发送）：发到那封信的 from_address，主题 Re: 原主题。权限 messages.reply。
- * 400 正文空 / @同事（detail 原文）；404 不是旅行社邮件。不进客人对话，不改订单「需要处理」。
+ * 400 正文空 / @同事（detail 原文）；404 不是旅行社邮件。不进客人对话；发送成功、信只挂一张单 ⇒ 那张单算处理过（G283，后端 192481fa）。
  */
 export function postAgencyReply(
   noteId: number,
