@@ -16,10 +16,13 @@ import type { DispatchDay, DispatchPrivateOrder, DispatchRow } from "@/types";
 
 import { RowSave, type UnitSaveState } from "./unit-save";
 import {
+  plural,
+  relayFillState,
   relaySeatShortHint,
   relaySeatShortTitle,
   seatShortHint,
   seatShortTitle,
+  type RelayFill,
   type RelaySeatShort,
   type SeatShort,
 } from "./seat-short";
@@ -1025,6 +1028,8 @@ export interface RowProps {
   seatShort?: SeatShort;
   /** Morning Relay 座位提醒（Annie 12-11「A 动手」）：这台 relay 车这一轮的客人比座位多。 */
   relaySeatShort?: RelaySeatShort;
+  /** Morning Relay 填位（Annie 12-13「动手」）：这台 relay 车这一轮的客人 / 座位，车下面一行 + 酒店 chip 人数。 */
+  relayFill?: RelayFill;
   /** G388：这个团我们自己的车 2 台起，这台缺字母 / 字母重复：卡上红字一行、字母下拉框标出来。只标不拦。 */
   letterIssue?: string;
 }
@@ -1037,11 +1042,14 @@ function Chips({
   L,
   numbered,
   onDrop,
+  counts,
 }: {
   row: DispatchRow;
   L: Lookup;
   numbered: boolean;
   onDrop: (id: number) => void;
+  /** Morning Relay 填位：每家酒店这一轮的客人数（没有这家 = 0）；null / 不给 = 不显示数字。 */
+  counts?: Map<number, number> | null;
 }) {
   const viewOnly = useViewOnly();
   if (!row.location_ids.length) return null;
@@ -1063,6 +1071,14 @@ function Chips({
             </span>
           ) : null}
           {L.locName(l)}
+          {counts ? (
+            <span
+              data-chip-count
+              className="text-[11.5px] font-[650] text-[#475569] tabular-nums"
+            >
+              {counts.get(l) ?? 0}
+            </span>
+          ) : null}
           {viewOnly ? null : (
             <>
               {" "}
@@ -1119,6 +1135,7 @@ export function RelayRow({
   onRemove,
   save,
   relaySeatShort,
+  relayFill,
 }: RowProps) {
   const viewOnly = useViewOnly();
   const row = rows[idx];
@@ -1180,6 +1197,7 @@ export function RelayRow({
         <CclHint row={row} field="vehicle" L={L} />
         <CclExtras row={row} />
         <GpsPill v={veh} />
+        {relayFill ? <RelayFillLine f={relayFill} /> : null}
         {alsoDrv.length ? (
           <Pill tone="warn">Also driven by {alsoDrv.join(", ")}</Pill>
         ) : null}
@@ -1197,6 +1215,7 @@ export function RelayRow({
           row={row}
           L={L}
           numbered={false}
+          counts={relayFill?.hotels}
           onDrop={(id) =>
             onChange({
               ...row,
@@ -1231,6 +1250,55 @@ export function RelayRow({
         </div>
       )}
     </fieldset>
+  );
+}
+
+/**
+ * Morning Relay 填位那一行（Annie 12-13「动手」，preview NUv3d4u5xznXjesDSYQrkt）：选车框下面。
+ * 没满：普通字 + 灰「N free」；刚好：黑粗「Full」；超了：整行琥珀 + 粗「N short」（琥珀框照旧）；
+ * 不知道人数 / 座位的：只显示知道的，灰字（宁可不出也不出错数）。普通文字，不做胶囊、不用蓝。
+ */
+function RelayFillLine({ f }: { f: RelayFill }) {
+  const st = relayFillState(f);
+  const seatTxt =
+    typeof f.seats === "number"
+      ? plural(f.seats, "seat")
+      : f.seats === "unset"
+        ? "seats not set in Vehicles"
+        : "no vehicle";
+  const cls = "text-[12.5px] leading-[1.35] tabular-nums [&_b]:font-[650]";
+  if (f.guests == null)
+    return (
+      <div data-relay-fill="unknown" className={cn(cls, "text-[#9ca3af]")}>
+        {seatTxt}
+        {f.stale ? " · Save to update guests" : ""}
+      </div>
+    );
+  const g = <b>{plural(f.guests, "guest")}</b>;
+  if (typeof f.seats !== "number")
+    return (
+      <div data-relay-fill="info" className={cn(cls, "text-[#1a1a1a]")}>
+        {g} · <span className="text-[#6b7280]">{seatTxt}</span>
+      </div>
+    );
+  const free = f.seats - f.guests;
+  return (
+    <div
+      data-relay-fill={st}
+      className={cn(
+        cls,
+        st === "short" ? "text-[#8a5a00]" : "text-[#1a1a1a]",
+      )}
+    >
+      {g} · {seatTxt} ·{" "}
+      {st === "room" ? (
+        <span className="text-[#6b7280]">{free} free</span>
+      ) : st === "full" ? (
+        <b>Full</b>
+      ) : (
+        <b>{-free} short</b>
+      )}
+    </div>
   );
 }
 

@@ -118,7 +118,7 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -3192,6 +3192,7 @@ async function run() {
   await cclKeep();
   await seatShort();
   await relaySeats();
+  await relayFill();
   await otherDay();
   await g368();
 
@@ -3531,7 +3532,7 @@ async function relaySeats() {
   await sleep(1200);
   check("Relay 座位 Schedule check 的 Fix ›：滚到 1st Round 2207 那张卡", await evaluate(`const r = ${card("relay", "2207")}.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0;`));
   // How to use
-  check("Relay 座位 How to use：加一句（preview ③ 原文）", await evaluate(`return document.querySelector('[data-howto-relay-seats]')?.textContent.replace(/\\s+/g, ' ').trim() === 'Morning Relay: if the guests at a car’s hotels in that round are more than its seats, the card and Schedule check show “Not enough seats” in amber. It is only a reminder: you can still save and send (a car may make two trips). The count is the guests the relay list gives that car, from the last Save.';`));
+  check("Relay 填位 How to use：换成 preview NUv3d4u5xznXjesDSYQrkt ① 原文（取代 12-11 那句）", await evaluate(`return document.querySelector('[data-howto-relay-seats]')?.textContent.replace(/\\s+/g, ' ').trim() === 'Morning Relay: under each car’s vehicle you see its guests in that round, its seats, and how many seats are free, “Full”, or how many short. Each hotel shows its guests for that car. If a car is short, the line turns amber and the card and Schedule check show “Not enough seats”. It is only a reminder: you can still save and send (a car may make two trips). The numbers are the guests the relay list gives that car, from the last Save; after you change a car’s hotels, Save to update them.';`));
   // 换车马上算（座位来自页面）：1st Round 2211 换成 2219（10 座）⇒ 11 位多 1
   const bIdx = await evaluate(`return ${card("relay", "2211")}.dataset.idx;`);
   await pick(`${card("relay", "2211")}.querySelector('[data-f=vehicle]')`, "24");
@@ -3545,6 +3546,63 @@ async function relaySeats() {
   check("Relay 座位：2207 拿掉 MGM（没存）⇒ 那一条和 Schedule check 那条都不出", await evaluate(`return !document.querySelector('.vrow[data-idx="${aIdx}"] [data-relay-seat-short]') && !${li("#2207 is 16 seats short")};`));
   // 新加、没存的车不出：直接看 relaySeatShort 只对存过的行——新车没有 id，页面上不会有这一条
   check("Relay 座位：只提示——Save 键照常能按（没被挡）", await evaluate("const b = [...document.querySelectorAll('button')].find((x) => /^Save\\b/.test(x.textContent.trim())); return !!b && !b.disabled;"));
+}
+
+// ── Morning Relay 填位（Annie 12-13「动手」，preview NUv3d4u5xznXjesDSYQrkt v1797148108-484f）──
+// 每台 relay 车选车框下面「N guests · N seats · N free / Full / N short」，酒店 chip 带这家人数；数字不可信时只出知道的（灰）。
+async function relayFill() {
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-25`);
+  promptAnswer = null;
+  await waitFor("document.querySelectorAll('section[data-sec^=relay] .vrow').length >= 10", 30000);
+  await helpers();
+  await waitFor("document.querySelector('[data-relay-fill=room]')", 15000);
+  const byHotel = (sec, h) => `[...document.querySelectorAll('section[data-sec="${sec}"] .vrow')].find((e) => [...e.querySelectorAll('[data-drop]')].some((c) => c.textContent.includes(${JSON.stringify(h)})))`;
+  const byVan = (sec, van) => `[...document.querySelectorAll('section[data-sec="${sec}"] .vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text === '${van}')`;
+  const fill = (r) => `(${r}?.querySelector('[data-relay-fill]') ?? null)`;
+  const txt = (r) => evaluate(`const f = ${fill(r)}; return f ? f.textContent.replace(/\\s+/g, ' ').trim() + ' |' + f.dataset.relayFill : null;`);
+  const chips = (r) => evaluate(`return JSON.stringify([...(${r}?.querySelectorAll('[data-chip-count]') ?? [])].map((c) => c.textContent));`);
+  const a = await txt(byHotel("relay", "Plaza"));
+  check("Relay 填位：没满——1st 1725（15 座 11 位）「11 guests · 15 seats · 4 free」", a === "11 guests · 15 seats · 4 free |room", String(a));
+  check("Relay 填位：没满的「4 free」灰字 #6b7280，整行黑字", await evaluate(`const f = ${fill(byHotel("relay", "Plaza"))}; return getComputedStyle(f).color === 'rgb(26, 26, 26)' && getComputedStyle(f.querySelector('span')).color === 'rgb(107, 114, 128)';`));
+  check("Relay 填位：这一行在 Vehicle 那一栏（同一格有选车框）", await evaluate(`const f = ${fill(byHotel("relay", "Plaza"))}; return !!f.parentElement.querySelector('[data-f=vehicle]');`));
+  const ac = await chips(byHotel("relay", "Plaza"));
+  check("Relay 填位：酒店 chip 人数 Plaza 4、Circus Circus 5、Westgate 2（人数空着的单算 1）", ac === '["4","5","2"]', ac);
+  const b = await txt(byHotel("relay", "Mandalay Bay"));
+  check("Relay 填位：刚好——1328（14 座 14 位）「14 guests · 14 seats · Full」，Full 黑粗", b === "14 guests · 14 seats · Full |full" && await evaluate(`const x = ${fill(byHotel("relay", "Mandalay Bay"))}.querySelectorAll('b')[1]; return x.textContent === 'Full' && getComputedStyle(x).color === 'rgb(26, 26, 26)' && Number(getComputedStyle(x).fontWeight) >= 600;`), String(b));
+  check("Relay 填位：1328 chip 6 / 3 / 5", (await chips(byHotel("relay", "Mandalay Bay"))) === '["6","3","5"]', await chips(byHotel("relay", "Mandalay Bay")));
+  const c = await txt(byHotel("relay", "Bellagio"));
+  check("Relay 填位：超了——2719（14 座 17 位）「17 guests · 14 seats · 3 short」整行琥珀 #8a5a00", c === "17 guests · 14 seats · 3 short |short" && await evaluate(`return getComputedStyle(${fill(byHotel("relay", "Bellagio"))}).color === 'rgb(138, 90, 0)';`), String(c));
+  check("Relay 填位：超了的琥珀框照旧（同 12-11 原文）", await evaluate(`return ${byHotel("relay", "Bellagio")}.querySelector('[data-relay-seat-short]')?.textContent.startsWith('Not enough seats: 14 seats, 17 guests at these hotels — 3 short.');`));
+  check("Relay 填位：2719 chip Excalibur 9、Bellagio 8", (await chips(byHotel("relay", "Bellagio"))) === '["9","8"]', await chips(byHotel("relay", "Bellagio")));
+  check("Relay 填位：不是胶囊、不是蓝色（没底色、没圆角、字不是 #3b82f6）", await evaluate(`return [...document.querySelectorAll('[data-relay-fill]')].every((f) => { const s = getComputedStyle(f); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.borderRadius === '0px' && s.color !== 'rgb(59, 130, 246)'; });`));
+  const d = await txt(byHotel("relay", "ZZ Motel"));
+  check("Relay 填位：车没座位数——「5 guests · seats not set in Vehicles」", d === "5 guests · seats not set in Vehicles |info", String(d));
+  const e = await txt(byHotel("relay", "ZZ Inn"));
+  check("Relay 填位：没选车——「3 guests · no vehicle」", e === "3 guests · no vehicle |info", String(e));
+  check("Relay 填位：Farm out、CCL 红卡、没酒店的车都不出这一行，也没有 chip 人数", await evaluate(`const fo = ${byHotel("relay", "ZZ Farm Hotel")}, red = ${byHotel("relay", "ZZ Red Hotel")}, empty = ${byVan("relay", "3701")}; return [fo, red, empty].every((r) => !r || (!r.querySelector('[data-relay-fill]') && !r.querySelector('[data-chip-count]'))) && !!red && !!empty;`));
+  const f2 = await txt(byHotel("relay_2", "Plaza"));
+  check("Relay 填位：两轮分开——2nd 1725「7 guests · 15 seats · 8 free」（一位认不出酒店：只算总数）", f2 === "7 guests · 15 seats · 8 free |room", String(f2));
+  check("Relay 填位：2nd 1725 chip 2 / 3 / 1（认不出酒店的那位不进 chip）", (await chips(byHotel("relay_2", "Plaza"))) === '["2","3","1"]', await chips(byHotel("relay_2", "Plaza")));
+  const g0 = await txt(byHotel("relay_2", "Mandalay Bay"));
+  check("Relay 填位：存过、这一轮没人——「0 guests · 14 seats · 14 free」，chip 0", g0 === "0 guests · 14 seats · 14 free |room" && (await chips(byHotel("relay_2", "Mandalay Bay"))) === '["0"]', String(g0));
+  const h = await txt(byHotel("relay_2", "Excalibur"));
+  check("Relay 填位：relay-pull 里没有这台车——只出灰字「14 seats」，chip 没数字", h === "14 seats |unknown" && (await chips(byHotel("relay_2", "Excalibur"))) === "[]" && await evaluate(`return getComputedStyle(${fill(byHotel("relay_2", "Excalibur"))}).color === 'rgb(156, 163, 175)';`), String(h));
+  // Schedule check 不变：只有 short 那台一条
+  await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
+  await waitFor("document.getElementById('schedule-check')");
+  check("Relay 填位：Schedule check 照旧只有 short 的一条「1st Round: #2719 is 3 seats short」", await evaluate(`const all = [...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].filter((l) => l.textContent.includes('seats short')); return all.length === 1 && all[0].textContent.includes('1st Round: #2719 is 3 seats short');`));
+  // 只换车（没存）：人数不变，座位马上跟新车
+  await pick(`${byHotel("relay", "Mandalay Bay")}.querySelector('[data-f=vehicle]')`, "31");
+  await sleep(300);
+  const sw = await txt(byHotel("relay", "Mandalay Bay"));
+  check("Relay 填位：1328 换成 1725（15 座，没存）⇒「14 guests · 15 seats · 1 free」，chip 人数照留", sw === "14 guests · 15 seats · 1 free |room" && (await chips(byHotel("relay", "Mandalay Bay"))) === '["6","3","5"]', String(sw));
+  // 酒店改了没存：人数藏起来，灰字 Save to update guests，chip 没数字
+  await evaluate(`${byHotel("relay", "Plaza")}.querySelector('[data-drop="202"]').click();`);
+  await sleep(300);
+  const st = await txt(byHotel("relay", "Plaza"));
+  check("Relay 填位：1725 拿掉 Westgate（没存）⇒ 灰字「15 seats · Save to update guests」，chip 没数字", st === "15 seats · Save to update guests |unknown" && (await chips(byHotel("relay", "Plaza"))) === "[]" && await evaluate(`return getComputedStyle(${fill(byHotel("relay", "Plaza"))}).color === 'rgb(156, 163, 175)';`), String(st));
+  check("Relay 填位：只是显示——Save 键照常能按", await evaluate("const b = [...document.querySelectorAll('button')].find((x) => /^Save\\b/.test(x.textContent.trim())); return !!b && !b.disabled;"));
 }
 
 // ── ⑦ Not enough seats（Annie 2026-11-27「QS1选A，动手」，preview J1z29Ssgx412iBfzsToeyC v3）──

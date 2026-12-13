@@ -145,6 +145,91 @@ export function relayGuestCounts(pull: RelayPull): Map<number, number> {
 const sameStops = (a: number[], b: number[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
+/** relay-pull ⇒ 每台 relay 车（行 id）这一轮每家酒店（location_id）的客人数；认不出酒店的客人（location_id 空）只算总数。 */
+export function relayHotelCounts(
+  pull: RelayPull,
+): Map<number, Map<number, number>> {
+  const out = new Map<number, Map<number, number>>();
+  for (const [round, blocks] of Object.entries(pull.rounds ?? {})) {
+    if (!isRelay(round)) continue;
+    for (const b of blocks) {
+      if (b.car.id == null) continue;
+      const m = out.get(b.car.id) ?? new Map<number, number>();
+      out.set(b.car.id, m);
+      for (const g of b.guests) {
+        if (g.location_id == null) continue;
+        m.set(g.location_id, (m.get(g.location_id) ?? 0) + (g.pax ?? 1));
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Morning Relay 填位（Annie 12-13「动手」，preview NUv3d4u5xznXjesDSYQrkt v1797148108-484f）：每台 relay 车常显
+ * 「N guests · N seats · N free / Full / N short」，每家酒店 chip 带这家这一轮的人数。规则同上面的座位提醒：
+ * - guests：只有页面上的酒店、轮次跟上次存的一样，且 relay-pull 里有这台车（后端每台 relay 车都给一块，没客人 = 0）才给；
+ *   酒店 / 轮次改了没存 ⇒ guests null + stale（灰字「Save to update guests」）；读不到 relay-pull / 新车没存过 ⇒ guests null。
+ * - seats：页面上现在选的车 + 当天调整，最少 1（换车马上跟）；没选车 = "none"，车没座位数 = "unset"。
+ * - 没酒店、Farm out、CCL 去掉的车：不出。
+ */
+export interface RelayFill {
+  guests: number | null;
+  seats: number | "unset" | "none";
+  stale: boolean;
+  /** guests 有数时每家酒店的人数；没有这家 = 0。 */
+  hotels: Map<number, number> | null;
+}
+
+export function relayFillByIdx(
+  rows: DispatchRow[],
+  base: DispatchRow[],
+  counts: Map<number, number> | null,
+  hotels: Map<number, Map<number, number>> | null,
+  L: Lookup,
+): Map<number, RelayFill> {
+  const out = new Map<number, RelayFill>();
+  rows.forEach((r, i) => {
+    if (!isRelay(r.shift) || r.farm_out || isCclRemoved(r)) return;
+    if (!r.location_ids.length) return;
+    const v = r.vehicle_id == null ? undefined : L.vehicle(r.vehicle_id);
+    const seats: RelayFill["seats"] = !v
+      ? "none"
+      : v.seats == null
+        ? "unset"
+        : Math.max(1, v.seats + (r.seat_adjustment ?? 0));
+    const saved = r.id == null ? undefined : base.find((b) => b.id === r.id);
+    const stale =
+      !!saved &&
+      (saved.shift !== r.shift ||
+        !sameStops(r.location_ids, saved.location_ids));
+    const guests =
+      saved && !stale && counts && r.id != null
+        ? (counts.get(r.id) ?? null)
+        : null;
+    out.set(i, {
+      guests,
+      seats,
+      stale,
+      hotels:
+        guests == null || r.id == null
+          ? null
+          : (hotels?.get(r.id) ?? new Map<number, number>()),
+    });
+  });
+  return out;
+}
+
+/** 填位那一行的状态：room / full / short（有人数也有座位数）；其他 = info（只显示知道的）。 */
+export function relayFillState(
+  f: RelayFill,
+): "room" | "full" | "short" | "info" {
+  if (f.guests == null || typeof f.seats !== "number") return "info";
+  return f.guests < f.seats ? "room" : f.guests === f.seats ? "full" : "short";
+}
+
+export const plural = s;
+
 export function relaySeatShortByIdx(
   rows: DispatchRow[],
   base: DispatchRow[],
