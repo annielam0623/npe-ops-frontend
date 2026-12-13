@@ -6,6 +6,14 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-12 晚 交接：前端主窗口 `前端主窗口`[b5477e]（家里，收工 12-13 凌晨，Annie「做完就收工」）
+- **今晚上 main（前端）**：38357567 G435 尾巴 + Tracking 删不掉（71）；e7109d24 Relay 填位 G445（71）；1bd78fcf G444 旅行社邮件挂订单（71，= 141f355a + 注释）。后端配套：490c2910（G435 range）、bc4a5b82 + 192481fa（G444）。都经后端 [75cdff] PASS。
+- 📌 **Annie 线上验收**：① HR › Schedule 总览，Team 停用、名单在职的人的班红框「Deactivated — reassign」；② My shortcuts 的 Tracking 三圆标没有 ×，删过的人自动回来；③ Dispatch › Morning Relay 每台车「N guests · N seats · N free / Full / N short」+ 酒店名后人数；④ 订单页最下面 / Tracking 抽屉「Agency emails」、Order List 小信封、Multi Orders 不再出公共邮箱卡、单单信回复成功即算处理过。
+- **明天**：G83 私人团报价——preview D3zQ1CCw3SkcGGYm3Xhcmu 版本 1797146135-4232（Layout 版）定稿，Annie「可以，G83 明天照这个做」；后端派窗口出契约后发前端主窗口 ⇒ 前端写 task/g83-private-tour-fe（71 已熟悉，worktree C:\Code\ops-wt-71 / -71b 留着、干净）。Annie 明天给其余版式样本；素材 / 样本导入是后端 C 级，Annie 看过再导。
+- **还在等 Annie（不在回复里重复问）**：G416 别名句；Leon 卡加成员；Downloads 表 12-04 剩 2 题。
+- **窗口**：71 [0d0f36] 已收工（dev server / Chrome 已关）。后端主窗口 [75cdff]、[427e1a]。
+- **Trello / 概览网页**：Trello 今日完成新建 G444、Tracking 删不掉两张；明天计划旧卡「Relay 车勾酒店时核座位」改名【12/12 新上线】Relay 填位（G445）挪今日完成（G435 收尾、G83 明天开工两张后端已建）。概览网页（基于后端 1797154190-7610）→ 1797154552-9836：截至改 12-12 晚，今日完成 46 → 49 加三张，明天计划 10 → 9 去掉旧 Relay 卡；仍 public。
+
 ## 2026-12-12（周六）前端主窗口 `前端主窗口`[b5477e]（家里 AnnieLam；Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：本分支 task/progress-1210-f8 = origin/main 618f8203 + 49bae212（本记录）。资源：空闲内存 42.6 / 61.8 GB，node 0、chrome 47。在线：后端主窗口 [75cdff]、后端 npe-confirmation-service-4b [427e1a]；前端只有本窗口。后端 origin/main ff04605d（12-11 晚交接，G435 range slot 尾巴还在待办）。
 - 7 天清单（12-05 至 12-11，Annie 提过、没做完）已列给 Annie：① G435 range slot employee_inactive ② G416 别名句 ③ Veronica Tracking 图标 ④ Leon 卡加成员。等她选。
