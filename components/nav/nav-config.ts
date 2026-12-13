@@ -319,13 +319,12 @@ export function isPinnable(id: NavModuleId): boolean {
 }
 
 /**
- * 没删过 Tracking 小部件的 shortcuts 都补上它：Dashboard 在就插在它后面，不在就放最前（Annie 2026-10-19）。
- * 用户删掉小部件时列表里会留一个记号（TRACKING_OFF_ID），有记号就不补。
+ * shortcuts 里没有 Tracking 小部件就补上：Dashboard 在就插在它后面，不在就放最前（Annie 2026-10-19）。
+ * Tracking 删不掉（Annie 2026-12-12「Tracking 删不掉动手」）：以前删掉时留的记号（TRACKING_OFF_ID）一律丢掉、照样补回，也不再写。
  */
 export function withTrackingWidget(ids: readonly NavModuleId[]): NavModuleId[] {
-  if (ids.includes(TRACKING_WIDGET_ID) || ids.includes(TRACKING_OFF_ID))
-    return [...ids];
-  const out = [...ids];
+  const out = ids.filter((id) => id !== TRACKING_OFF_ID);
+  if (out.includes(TRACKING_WIDGET_ID)) return out;
   const i = out.indexOf("dashboard");
   out.splice(i < 0 ? 0 : i + 1, 0, TRACKING_WIDGET_ID);
   return out;

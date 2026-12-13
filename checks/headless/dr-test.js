@@ -412,6 +412,10 @@ async function run() {
   await evaluate(`${sc}.querySelector('[data-menu-add=orders]').click();`);
   await waitSaved();
   check("菜单里 + 添加：加到最后并保存", (await evaluate(`return ${tiles};`)) === `${D0},forms,orders`, await evaluate(`return ${tiles};`));
+  {
+    const v = JSON.parse((await puts()).pop().body.value);
+    check("存的 shortcuts 一定带 tracking_widget、不写 tracking_hidden（12-12 Tracking 删不掉）", v.includes("tracking_widget") && !v.includes("tracking_hidden"), JSON.stringify(v));
+  }
   await evaluate(`${sc}.querySelector('button[aria-label="More shortcuts"]').click();`);
   await waitFor(`${sc}.querySelector('[data-shortcut-menu]')`);
   await evaluate(`[...${sc}.querySelectorAll('[data-shortcut-menu] button')].find(b => b.textContent.trim() === 'Reset to default').click();`);
@@ -432,9 +436,18 @@ async function run() {
   await ctl({ shortcuts: '["dispatch","dashboard","manifests"]' });
   await openDashboard();
   check("存量里有 Dashboard：在 Dashboard 页上它不显示（已经在它所属的页面），其余顺序不变，小部件在最左", (await evaluate(`return [...${sc}.querySelectorAll('[data-shortcut]')].map(li => li.dataset.shortcut).join(',');`)) === "tracking_widget,dispatch,manifests");
-  // 删掉小部件后留记号，再读出来不补回去；记号不显示。
+  // Tracking 删不掉（Annie 2026-12-12「Tracking 删不掉动手」）：以前删过留的 tracking_hidden 记号读出来一律忽略，小部件照样补回、没有 ×。
   await ctl({ shortcuts: '["tracking_hidden"]' });
   await openDashboard();
+  check(
+    "存过 tracking_hidden（以前删过 Tracking）：照样显示 Tracking 小部件，记号不显示",
+    (await evaluate(`return [...${sc}.querySelectorAll('[data-shortcut]')].map(li => li.dataset.shortcut).join(',');`)) === "tracking_widget",
+    await evaluate(`return [...${sc}.querySelectorAll('[data-shortcut]')].map(li => li.dataset.shortcut).join(',');`),
+  );
+  check(
+    "Tracking 小部件没有 ×（没有 Remove Tracking 键，小部件里没有 button），也不能拖（不带 draggable）",
+    await evaluate(`const w = ${sc}.querySelector('[data-shortcut=tracking_widget]'); return !!w && !w.querySelector('button') && !${sc}.querySelector('[aria-label^="Remove Tracking"]') && !w.closest('[draggable=true]') && !w.querySelector('[draggable=true]');`),
+  );
   check(
     "空的：写 Drag a page here from the ☰ menu, or click its pin",
     (await evaluate(`return ${sc}.textContent;`)).includes("Drag a page here from the ☰ menu, or click its pin"),

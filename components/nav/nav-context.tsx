@@ -27,7 +27,6 @@ import {
   resolveNav,
   type ResolvedGroup,
   TRACKING_OFF_ID,
-  TRACKING_WIDGET_ID,
   withTrackingWidget,
 } from "./nav-config";
 
@@ -113,7 +112,7 @@ export function NavProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (stored === undefined || touched) return;
-    // 存量的 shortcuts 里没有 Tracking 小部件（也没被用户删过）就补上；补的只在界面上，下次改动时一起存。
+    // 存量的 shortcuts 里没有 Tracking 小部件就补上（删过的也补回，12-12 Tracking 删不掉）；补的只在界面上，下次改动时一起存。
     const ids = withTrackingWidget(stored ?? defaults);
     committedRef.current = ids;
     setShortcutsState(ids);
@@ -121,11 +120,8 @@ export function NavProvider({ children }: { children: ReactNode }) {
 
   const setShortcuts = useCallback((next: readonly NavModuleId[]) => {
     if (savingRef.current) return;
-    // 小部件被删掉时留一个记号，下次读出来不再自动补回去；「恢复默认」会把小部件放回来。
-    const base = cleanShortcuts(next).filter((id) => id !== TRACKING_OFF_ID);
-    const ids = base.includes(TRACKING_WIDGET_ID)
-      ? base
-      : [...base, TRACKING_OFF_ID];
+    // Tracking 删不掉（Annie 2026-12-12）：存的时候一定带着小部件，不再写 tracking_hidden 记号。
+    const ids = withTrackingWidget(cleanShortcuts(next));
     const previous = committedRef.current;
     savingRef.current = true;
     setSaving(true);
