@@ -13,6 +13,7 @@
 - ✅ G435 尾巴后端上 main 490c2910（后端 [427e1a]，本窗口只读核过在 origin/main）：GET /api/schedule/range 的 slots[].employee_inactive: bool，来源同 /week（_inactive_employee_ids：名单行停用，或 Team 账号停用但名单行还开着）；没排人的班 false；section=all 也带；其余不变。⇒ 前端照周视图接（week-block.tsx:177），等 Annie 开前端工作窗口派。
 - Annie（原话）「第三点已经解决了」⇒ Veronica Tracking 图标划掉。
 - 新（Annie 原话）「我需要你把trcing和dashboard设置为无法删除的默认」⇒ 记录，等「动手」。本窗口查代码（components/nav/shortcut-strip.tsx）：Dashboard 在别的页面的 shortcut 条上本来就固定最前、没有 ×（:178-192）；Tracking 小部件（Morning / Tour / Tickets 三个圆标）有 ×（:375-379），删了存 tracking_hidden 记号不再补回（nav-context.tsx:125-128，Veronica 那次多半就是这样）。方案：去掉 Tracking 的 ×，读 shortcuts 时忽略 tracking_hidden，已删掉的人（含 Veronica）自动回来；Tracking 固定最左、不能拖走；没有 Morning / Tour / Tickets 查看权限的人照旧不显示。其余不变。已问 Annie 是否现在动手。
+- ✅ Annie（原话）「Tracking 删不掉动手」⇒ 照上面方案 1–4 做（去 ×、固定最左不能拖走、忽略 tracking_hidden 让删过的人自动回来、没权限照旧不显示；Dashboard 不改）。跟 G435 一行一起派给同一个前端工作窗口，等 Annie 开窗口。
 - 已回后端：G422 + G425 已上 main 87b9fdc9；G432 Annie 选 A，已上 81443d89；G418 Relay preview 已上 6c671048，等线上验收。前端 7 天清单：G435 range slot employee_inactive（等后端）、G416 别名句、Veronica 图标、Leon 卡成员；Downloads 表 12-04 剩 2 题。
 - ⛔ **G412 划掉**（后端更正）：Annie 12-11 原话「第7项保持原样，只要数据是对的就行。不用再提了」⇒ 负数照 Rezdy 原样显示，不再列进清单、不再问她。G435 尾巴：她今天选了做的话，后端派、SHA 发前端。
 
