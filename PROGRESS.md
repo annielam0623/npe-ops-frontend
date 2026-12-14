@@ -22,6 +22,7 @@
   - [68d67b] 已改：preview 改成先暂存、按 Save 才存（链接不变）。写接口只有一个 PUT /api/pickup-locations/tour-times {"changes":[{location_id, tour_type, stop_time|null}]} → 200 回整份（同 GET 形状，前端直接替换）；一个事务，有一格错就整批 400（英文 detail 写明哪一格，如「Horseshoe Hotel · Hoover Dam Tour: …」）；同一格出现两次 400；值没变不记 action_log。单格 PUT 不做。仍等 Annie 看 preview + 后端主窗口派工。
   - ✅ Annie（原话，经后端 [8ae05b]）「Q1 Q2 都按推荐，动手」⇒ 照 preview 版本 1797273322-71bb 做；后端 v204 等 Annie 执行，前端先 mock。派 9c9707 task/tour-pickup-times（G83 推完再开始，另开 worktree）。锁定的三选一决定（之后 [68d67b] 发 preview + 接口）：对不上且 staff 没选 ⇒ 当作没有接客时间：发送挡下这一单、Relay 进 Need a look、自动发送跳过，发 Notice 给当班，点进是订单页三选一（Rezdy / Ours / 手填）；Rezdy 没给时间而我们表里有 = 也算对不上；shuttle 也比对（用 Shuttle 块现有站点时间）。
   - 改派：新窗口 **主窗口任务分发** [683436]（公司电脑）报到 ⇒ Tour pickup times 改派给它（task/tour-pickup-times，自开 worktree），9c9707 只推 G83 后待命。全背景已发。空闲内存 2.2 GB，已叫两边 dev server / Chrome 一次一个、跑完就关。
+- 新（Annie 原话，在后端 [a14943] 窗口，转前端）「我要在每个update的黄标后面跟一个时间」⇒ 记录，先 preview，等「动手」。现状（[a14943] 查 + 本窗口核）：订单详情 UpdatedTag order-detail-view.tsx:760（用在 :336 状态旁、:778 每个改过的字段旁），时间只在悬停提示（lib/order-lifecycle.ts:750-759 最新一批 rezdy_changes，formatLaDateTime）；Order List orders-list-view.tsx:499 也有「Updated」。纯前端，后端不改。派 9c9707（G83 推完后）出 preview：全站 Updated 黄标清单 + 带时间样子 + 题（Order List 算不算「每个」、每个字段都带还是一页一处等）。
 
 ## 2026-12-12 晚 交接：前端主窗口 `前端主窗口`[b5477e]（家里，收工 12-13 凌晨，Annie「做完就收工」）
 - **今晚上 main（前端）**：38357567 G435 尾巴 + Tracking 删不掉（71）；e7109d24 Relay 填位 G445（71）；1bd78fcf G444 旅行社邮件挂订单（71，= 141f355a + 注释）。后端配套：490c2910（G435 range）、bc4a5b82 + 192481fa（G444）。都经后端 [75cdff] PASS。
