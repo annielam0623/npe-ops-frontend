@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-14（周一）前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie 指定主窗口；只分工和汇报，不写代码）
+- 开工：main 快进到 origin/main 1b64520c。在线：后端 今日后端主窗口 [8ae05b]；前端只有本窗口。后端 origin/main 7d0deb94（12-13 晚交接：今天 G83 开工、先对 G265）。
+- 7 天清单（12-07 至 12-13，Annie 提过、没做完）：① G83 私人团报价（12-12 定稿 + 「可以，G83 明天照这个做」；等后端出契约，前端写 task/g83-private-tour-fe）；② G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题——已问过，不再重复问。
+- 新（Annie 原话）「我记得原来的两台巴士之间的客人是可以drag的，现在怎么不可以了」⇒ 本窗口只读查代码：Dispatch 的 Arrange seats（components/dispatch/seating.tsx ArrangeBoard）**拖拽代码还在**——订单行 draggable={!disabled}（:224），每台车的列收 drop（:440-462）；最近几次改 seating.tsx（G432 513d6f6a、G388 2280486f、SelectMenu 531c7f90）没删拖拽。拖不动的条件（代码里的）：① 页面 busy / loading / stale（dispatch-view.tsx:2124 navDisabled，:2998、:3293 传进去）或正在挪（seatMoving）；② partner 只看账号（useViewOnly，:344）；③ 这个团的车字母没全填好时不出 Arrange seats 板（只有单车列表）；④ 只能在同一个团的车之间拖（:455 d.m !== tour.manifest_id 就不收）。未核：线上实际情况。已问 Annie 是哪一页、哪天、哪个团；拿到后派工作窗口复现（是 bug ⇒ 修，样子不变不用 preview）。
+
 ## 2026-12-12 晚 交接：前端主窗口 `前端主窗口`[b5477e]（家里，收工 12-13 凌晨，Annie「做完就收工」）
 - **今晚上 main（前端）**：38357567 G435 尾巴 + Tracking 删不掉（71）；e7109d24 Relay 填位 G445（71）；1bd78fcf G444 旅行社邮件挂订单（71，= 141f355a + 注释）。后端配套：490c2910（G435 range）、bc4a5b82 + 192481fa（G444）。都经后端 [75cdff] PASS。
 - 📌 **Annie 线上验收**：① HR › Schedule 总览，Team 停用、名单在职的人的班红框「Deactivated — reassign」；② My shortcuts 的 Tracking 三圆标没有 ×，删过的人自动回来；③ Dispatch › Morning Relay 每台车「N guests · N seats · N free / Full / N short」+ 酒店名后人数；④ 订单页最下面 / Tracking 抽屉「Agency emails」、Order List 小信封、Multi Orders 不再出公共邮箱卡、单单信回复成功即算处理过。
