@@ -13,7 +13,7 @@
 - **登记、没动**：os 套「Chat history 放在页面最下面」过期（G444 Agency emails 在下面）；前端注释 / mock 里的 502（后端已全改 503，行为不受影响）。
 - **还在等 Annie（不在回复里重复问）**：G416 别名句；Leon 卡加成员；Downloads 表 12-04 剩 2 题。今天的 Downloads 表（UPDATED 6 题）已答完。巴士拖客人 Annie 说不存在，划掉。
 - **窗口**：9c9707「Chrome 主窗口任务领取」（worktree C:\Code\ops-wt-g83，可清）、683436「主窗口任务分发」（C:\Code\ops-wt-tpt，留着等 v204）都待命，dev server / Chrome 已关。后端主窗口 [8ae05b]，后端 [a14943]（G83）、[68d67b]（Tour pickup times / PDF）。
-- **Trello / 概览网页**：Trello——G83 卡改【12/14 新上线】挪今日完成；新建【12/14 新上线】UPDATED 黄标带时间（今日完成）、【进行中】Tour pickup times。概览网页 → 1797285745-f5d6：截至改 12-14，今日完成 50 → 52（G83、UPDATED），明天计划 9 → 8（去掉 G83），进行中 40 → 41（Tour pickup times）；仍 public。
+- **Trello / 概览网页**：Trello——G83 卡改【12/14 新上线】挪今日完成；新建【12/14 新上线】UPDATED 黄标带时间（今日完成）、【进行中】Tour pickup times。概览网页 → 1797285745-f5d6：截至改 12-14，今日完成 50 → 52（G83、UPDATED），明天计划 9 → 8（去掉 G83），进行中 40 → 41（Tour pickup times）；后端随后加「Refresh from Rezdy 失败时 staff 看得到原因」（1797285766-6b12），本窗口再把接客时间卡照后端补全的 Trello 卡同步（含三选一、shuttle、电话 AI、v204 Annie 今晚在家执行）→ 1797285784-4f62；仍 public。
 
 ## 2026-12-14（周一）前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：main 快进到 origin/main 1b64520c。在线：后端 今日后端主窗口 [8ae05b]；前端只有本窗口。后端 origin/main 7d0deb94（12-13 晚交接：今天 G83 开工、先对 G265）。
