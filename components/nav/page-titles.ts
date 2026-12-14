@@ -33,6 +33,9 @@ const PAGE_TITLES: readonly [prefix: string, title: string][] = [
   ["/settings/hr", "Human Resource"],
   // dashboard 改版（Annie 2026-10-11）新加的页面，旧后台没有。
   ["/forms", "Forms"],
+  // G83 私人团报价（Annie 2026-12-12）。
+  ["/quotation/private-tour/library", "Private tour library"],
+  ["/quotation/private-tour", "Private tour quote"],
   ["/quotation", "Quotation"],
   ["/schedule", "Staff Schedule"],
   ["/my-schedule", "My schedule"],

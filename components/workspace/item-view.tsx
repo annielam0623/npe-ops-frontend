@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { PtItemQuotes } from "@/components/pt/item-quotes";
 import { TcqReview } from "@/components/tcq/tcq-review";
 import { CenteredPage } from "@/components/ui/centered-page";
 import { DARK_PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
@@ -387,6 +388,9 @@ function Ready({
           onItem={onItem}
           onUnauthorized={onUnauthorized}
         />
+      ) : item.destination_code === "private_tour" ? (
+        // G83：私人团报价在 Quotation › Private Tour 的编辑页里做，这里列这条任务的报价。
+        <PtItemQuotes itemId={item.id} onUnauthorized={onUnauthorized} />
       ) : (
         <Card title="Review">
           <p className="text-white/60" data-review-placeholder>
