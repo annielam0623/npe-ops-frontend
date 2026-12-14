@@ -11,6 +11,7 @@
 - 📌 **Annie 线上验收**：① HR › Schedule 总览，Team 停用、名单在职的人的班红框「Deactivated — reassign」；② My shortcuts 的 Tracking 三圆标没有 ×，删过的人自动回来；③ Dispatch › Morning Relay 每台车「N guests · N seats · N free / Full / N short」+ 酒店名后人数；④ 订单页最下面 / Tracking 抽屉「Agency emails」、Order List 小信封、Multi Orders 不再出公共邮箱卡、单单信回复成功即算处理过。
 - **明天**：G83 私人团报价——preview D3zQ1CCw3SkcGGYm3Xhcmu 版本 1797146135-4232（Layout 版）定稿，Annie「可以，G83 明天照这个做」；后端派窗口出契约后发前端主窗口 ⇒ 前端写 task/g83-private-tour-fe（71 已熟悉，worktree C:\Code\ops-wt-71 / -71b 留着、干净）。Annie 明天给其余版式样本；素材 / 样本导入是后端 C 级，Annie 看过再导。
 - **还在等 Annie（不在回复里重复问）**：G416 别名句；Leon 卡加成员；Downloads 表 12-04 剩 2 题。
+- 收工后 Annie 问（原话）「我记得我要求了realy司机的电子版页面在订单号和tour名字后面加上bus#和A/B，怎么现在没看到」⇒ 是 G443 v4（后端 068b79e5，12-11 上 main，driver_home.html g-order 后 bus_tag；field.py guest_bus_tag(g.bus)，没分到巴士 ⇒ 不显示）。本窗口只读核代码链路通；最可能那天巴士没排 / 没存。已请 Annie 给日期 + 司机，已转后端主窗口（[1adf76]）用线上数据查，是 bug 后端修。
 - **窗口**：71 [0d0f36] 已收工（dev server / Chrome 已关）。后端主窗口 [75cdff]、[427e1a]。
 - **Trello / 概览网页**：Trello 今日完成新建 G444、Tracking 删不掉两张；明天计划旧卡「Relay 车勾酒店时核座位」改名【12/12 新上线】Relay 填位（G445）挪今日完成（G435 收尾、G83 明天开工两张后端已建）。概览网页（基于后端 1797154190-7610）→ 1797154552-9836：截至改 12-12 晚，今日完成 46 → 49 加三张，明天计划 10 → 9 去掉旧 Relay 卡；仍 public。
 
