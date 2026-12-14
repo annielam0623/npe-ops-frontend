@@ -667,6 +667,13 @@ async function run() {
     check("TT：整批 400 ⇒ 红字照后端 detail 原文，三格改动都还在（一格都没存）", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=error]'); return r.textContent === 'Bellagio · Hoover Dam: this hotel is not a tour bus stop any more.' && r.className.includes('A32D2D') && ${TT}.querySelectorAll('[data-dirty]').length === 3;`));
     await ctl({ tourFail: false });
 
+    // 409（跟别人同时存撞上）：同 400，红字照 detail 原文、改动保留
+    await ctl({ tourConflict: true });
+    await evaluate(`${TT}.querySelector('[data-tour-times-save]').click();`);
+    await waitFor(`${TT}.querySelector('[data-tour-times-result=error]')?.textContent.startsWith('Someone else')`);
+    check("TT：409 撞上别人同时存 ⇒ 红字照 detail 原文，三格改动都还在、Save 还能按", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=error]'); return r.textContent === 'Someone else saved tour pickup times at the same time. Nothing was saved. Reload the page and try again.' && r.className.includes('A32D2D') && ${TT}.querySelectorAll('[data-dirty]').length === 3 && !${TT}.querySelector('[data-tour-times-save]').disabled;`));
+    await ctl({ tourConflict: false });
+
     // 存成功（先展开 Action Log：收起着时面板等下次展开才拉）
     await evaluate("$btn('▸').click();");
     await waitFor("document.body.textContent.includes('Annie Z')");

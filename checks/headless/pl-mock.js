@@ -1,6 +1,6 @@
 // 模拟后端：Pickup Locations 页。控制：POST /__ctl {fail401, staff, failList}；GET /__log。
 const http = require("http");
-const ctl = { fail401: false, staff: false, failList: false, depFail: false, split: false, timesFail: false, importFail: false, importConflict: false, previewBad: false, direction: false, dirFail: false, event: false, tourTimes: false, tourFail: false };
+const ctl = { fail401: false, staff: false, failList: false, depFail: false, split: false, timesFail: false, importFail: false, importConflict: false, previewBad: false, direction: false, dirFail: false, event: false, tourTimes: false, tourFail: false, tourConflict: false };
 // 置顶 72：POST /__ctl {direction:true} ⇒ GET 每行带 direction（后端 57 的形状），另加三家团车酒店；dirFail ⇒ PATCH /direction 400。
 const DIR_SEED = { Bellagio: "flexible", "Treasure Island": "flexible" };
 const DIR_EXTRA = [
@@ -231,6 +231,8 @@ http.createServer(async (req, res) => {
         if (!tt) return send(res, 400, { detail: `${where}: unknown tour.` });
         if (c.stop_time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.stop_time)) return send(res, 400, { detail: `${where}: time must be HH:MM.` });
       }
+      // 后端 [68d67b]：409 = 跟别人同时存撞上了。
+      if (ctl.tourConflict) return send(res, 409, { detail: "Someone else saved tour pickup times at the same time. Nothing was saved. Reload the page and try again." });
       if (ctl.tourFail) return send(res, 400, { detail: "Bellagio · Hoover Dam: this hotel is not a tour bus stop any more." });
       for (const c of changes) {
         tourTimes = tourTimes.filter((t) => !(t.location_id === c.location_id && t.tour_type === c.tour_type));
