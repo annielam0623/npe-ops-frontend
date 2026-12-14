@@ -30,6 +30,7 @@
   - ✅ Annie（原话）「UPDATED 黄标全按推荐--但是字体可以小一点，动手」⇒ U1 B、U2–U6 A；灰字时间比 preview 再小一号（比 UPDATED 标签字小）。派 9c9707 task/updated-tag-time；纯前端，过检查就推。Downloads 表 2026-12-14 这 6 题已答。
   - ✅ **UPDATED 黄标带时间上 main df06fe8a**（9c9707，功能 f51d0f6d）：lib/order-lifecycle.ts 加 formatUpdatedStamp（LA「10/11 9:01 AM」，非今年加年）/ latestRezdyUpdateAt；order-detail-view.tsx 每个黄标后灰字时间 9px（黄标 9.5px），行高 15px 不撑高，inline-flex nowrap 整块换行；悬停提示不变；Order List 不动。tsc 0、eslint 0 error、build 过；orders 264、nav 42、os 新 5 条过。本窗口看过电脑截图。注意：Guest 卡窄，Email 长值后「黄标 + 时间」会整块掉下一行（U6 A）。How to use「…hover to see when and the old value.」没改（悬停仍有旧值，句子仍对）。📌 Annie 线上：Rezdy 改过的单 → 订单详情，每个 UPDATED 后面小灰字时间。
   - os 套 1 条原有失败「Chat history · 放在页面最下面」：main 上同样失败，因 G444（12-12）在 Chat history 下面加了 Agency emails 块（Annie 定的位置）⇒ 检查套过期，不是 bug；登记，下次有人改 os 套时顺手改。
+- 后端 [8ae05b]：所有 502 改成 503（后端 main 7d70d096），回包不变。本窗口核前端行为不受影响：bug-reports / trello / task-board 按回包 missing / upstream_* 判断，不看状态码；pickup-move.tsx:281、export-dialog.tsx:26 本来就认 502 + 503；manifests-view.tsx:391 除 401 外都一样处理。只剩注释（lib/bug-reports-api.ts:74、bug-reports-trello-api.ts:11 / :168、task-board-api.ts:14、orders-api.ts:93）和 headless mock 写 502 ⇒ 登记，下次有人改到这些文件时顺手改。
 
 ## 2026-12-12 晚 交接：前端主窗口 `前端主窗口`[b5477e]（家里，收工 12-13 凌晨，Annie「做完就收工」）
 - **今晚上 main（前端）**：38357567 G435 尾巴 + Tracking 删不掉（71）；e7109d24 Relay 填位 G445（71）；1bd78fcf G444 旅行社邮件挂订单（71，= 141f355a + 注释）。后端配套：490c2910（G435 range）、bc4a5b82 + 192481fa（G444）。都经后端 [75cdff] PASS。
