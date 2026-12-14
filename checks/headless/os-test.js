@@ -619,6 +619,40 @@ async function run() {
     check("11-19 Updated 悬停：Refresh 写员工名、时间、旧值（空旧值写 —）",
       upd.phone && upd.phone.tip === "Updated by Refresh from Rezdy (Annie Z) 10/11/2026 9:01 AM · was +1 555 0000" && upd.email && upd.email.tip === "Updated by Refresh from Rezdy (Annie Z) 10/11/2026 9:01 AM · was —", JSON.stringify(upd));
     check("11-19 How to use 多一句 Updated 标签说明", upd.howto === true);
+    // 12-14 Updated 标签加时间（Annie「UPDATED 黄标全按推荐--但是字体可以小一点，动手」，preview LaDHqrEWkF95oabKASr9LW）。
+    {
+      const STAMPS = `return [...document.querySelectorAll('[data-order-updated-stamp]')].map(s => { const t = s.querySelector('[data-order-updated-tag]'); const w = s.querySelector('[data-order-updated-time]'); const tr = t.getBoundingClientRect(), wr = w?.getBoundingClientRect(), sr = s.getBoundingClientRect(); return { tag: t.textContent.trim(), tip: t.title, time: w?.textContent.trim(), next: t.nextElementSibling === w, tagPx: parseFloat(getComputedStyle(t).fontSize), timePx: w && parseFloat(getComputedStyle(w).fontSize), color: w && getComputedStyle(w).color, sameLine: !!wr && Math.abs(tr.bottom - wr.bottom) < 1.5 && wr.left >= tr.right, h: sr.height, inHead: !!s.closest('header') }; });`;
+      // 时间按浏览器所在的今天（洛杉矶）是哪年来算：2026 年内不带年。
+      const thisYear = await evaluate("return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric' }).format(new Date());");
+      const want = thisYear === "2026" ? "10/11 9:01 AM" : "10/11/2026 9:01 AM";
+      let st = await evaluate(STAMPS);
+      check(`12-14 每个黄标后面紧跟灰字时间「${want}」（洛杉矶，同一批同一时间），共 2 个`,
+        st.length === 2 && st.every((x) => x.tag === "Updated" && x.next && x.time === want), JSON.stringify(st));
+      check("12-14 时间字比标签小（9px < 9.5px）、灰 #6b7280、跟标签底边对齐同一行、不撑高行（≤ 16px）",
+        st.every((x) => x.timePx === 9 && x.tagPx === 9.5 && x.color === "rgb(107, 114, 128)" && x.sameLine && x.h <= 16), JSON.stringify(st));
+      check("12-14 悬停提示照旧（整句，带完整年份时间和旧值）",
+        st.some((x) => x.tip === "Updated by Refresh from Rezdy (Annie Z) 10/11/2026 9:01 AM · was +1 555 0000"), JSON.stringify(st));
+      // 跨年：最新一批是去年的 ⇒ 带年；Status 也改了 ⇒ 页头状态旁也有标签 + 时间（深底上浅灰）。
+      await ctl({ updOldYear: true });
+      await goto(`${APP}/orders/ZZTEST1`);
+      await waitFor("document.querySelectorAll('[data-order-updated-stamp]').length === 3", 60000);
+      st = await evaluate(STAMPS);
+      const head = st.find((x) => x.inHead);
+      check("12-14 跨年：不是今年 ⇒ 带年「10/11/2025 9:01 AM」，3 个都一样；页头状态旁那个也带、浅灰（白 55%）",
+        st.length === 3 && st.every((x) => x.time === "10/11/2025 9:01 AM" && x.sameLine) && head && /(255, 255, 255, 0\.55\)|^oklab\(0\.99\d* .* \/ 0\.55\)$)/.test(head.color) && head.tip === "Updated by Refresh from Rezdy (Annie Z) 10/11/2025 9:01 AM · was Pending", JSON.stringify(st));
+      // 手机：标签和时间绑成一块，不拆到两行；整页不左右晃。
+      await cdp("Emulation.setDeviceMetricsOverride", { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+      await goto(`${APP}/orders/ZZTEST1`);
+      await waitFor("document.querySelectorAll('[data-order-updated-stamp]').length === 3", 60000);
+      await sleep(300);
+      st = await evaluate(STAMPS);
+      check("12-14 手机 360：每个标签 + 时间同一行不拆开（块高 ≤ 16px）、整页不左右晃",
+        st.length === 3 && st.every((x) => x.sameLine && x.h <= 16) && (await evaluate("return document.documentElement.scrollWidth <= innerWidth + 1;")), JSON.stringify(st));
+      await cdp("Emulation.clearDeviceMetricsOverride");
+      await ctl({ updOldYear: false });
+      await goto(`${APP}/orders/ZZTEST1`);
+      await waitFor(`document.querySelector('[data-lifecycle-card] [data-lifecycle-field="Tour ended"]') && !document.querySelector('[data-lifecycle-card]').textContent.includes('…')`, 60000);
+    }
     // G361 Q5 A（preview UAhRhQfyGQYt2D8hWjHqZz ⑥）：Daily report 一格——键不在 ⇒ 不出；[] ⇒ None 灰；有没关的 ⇒ 黄、点了就地展开。
     {
       const DR = "document.querySelector('[data-lifecycle-card] [data-lifecycle-field=\"Daily report\"]')";

@@ -293,6 +293,11 @@ http
       let o = { ...ALL[on], ...(ctl.hold && on === "ZZTEST2" ? { status: "On Hold" } : {}) };
       // Mirror：订单详情顶层也带（后端 95 合同）。
       if (ctl.mirror) o = { ...o, mirror: MIRROR[on] ?? [] };
+      // 12-14 Updated 标签加时间：ctl.updOldYear ⇒ 最新一批挪到去年（2025）并多改一个 Status（页头状态旁也亮）。
+      if (on === "ZZTEST1" && ctl.updOldYear && o.rezdy_changes) {
+        const [first, ...rest] = o.rezdy_changes;
+        o = { ...o, rezdy_changes: [{ ...first, at: "2025-10-11T16:01:30Z", changes: [...first.changes, { field: "Status", before: "Pending", after: "Confirmed" }] }, ...rest.map((r) => ({ ...r, at: r.at.replace("2026", "2025") }))] };
+      }
       // 第 4 件：ctl.lunchCase 改 ZZTEST1 客人选的餐 / Bus 的餐（默认 = 客人 2 Turkey、Bus 1 Turkey 1 Veggie ⇒ 不一样、出橙字）。
       if (on === "ZZTEST1" && ctl.lunchCase && o.confirmations) {
         const c = ctl.lunchCase;
