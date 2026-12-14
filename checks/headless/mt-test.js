@@ -1383,7 +1383,7 @@ async function run() {
     check("Ana（导游）那一列：Hello, Ana；On board 2 / 3；A1003 ✓ Boarded 7:02 AM；A1004 是刚标的 No show", await evaluate(`const t = ${ana}.textContent; return t.includes('Hello, Ana') && t.includes('On board 2 / 3') && ${ana}.querySelector('[data-live-guest="A1003"] [data-mark-time]').textContent === '✓ Boarded 7:02 AM';`));
     // 搜索：客人那一行标黄
     await evaluate("$setValue(document.querySelector('input[type=search]'), 'A1003');");
-    check("置顶 78：订单号旁加团简写（A1001 · GC、A1003 · ZN）；简写空（A1002）或没有这个键（A1004）只写单号", await evaluate(`const has = (col, o, s) => [...col.querySelector('[data-live-guest="' + o + '"]').querySelectorAll('div,span')].some(e => e.textContent.trim() === s); return has(${mike}, 'A1001', 'A1001 · GC') && has(${ana}, 'A1003', 'A1003 · ZN') && has(${mike}, 'A1002', 'A1002') && !${mike}.querySelector('[data-live-guest="A1002"]').textContent.includes('A1002 ·') && has(${ana}, 'A1004', 'A1004') && !${ana}.querySelector('[data-live-guest="A1004"]').textContent.includes('A1004 ·');`));
+    check("置顶 78 + G443：relay 客人订单号 - 团简写（A1001 - GC，旧后端没 order_line / bus_tag）、导游列照旧 A1003 · ZN；简写空（A1002）或没有这个键（A1004）只写单号", await evaluate(`const has = (col, o, s) => [...col.querySelector('[data-live-guest="' + o + '"]').querySelectorAll('div,span')].some(e => e.textContent.trim() === s); return has(${mike}, 'A1001', 'A1001 - GC') && has(${ana}, 'A1003', 'A1003 · ZN') && has(${mike}, 'A1002', 'A1002') && !${mike}.querySelector('[data-live-guest="A1002"]').textContent.includes('A1002 -') && has(${ana}, 'A1004', 'A1004') && !${ana}.querySelector('[data-live-guest="A1004"]').textContent.includes('A1004 ·');`));
     check("搜索 A1003：Live drivers 里那位客人标黄", await waitFor(`${ana}.querySelector('[data-live-guest="A1003"]').className.includes('ring-yellow-400') && !${mike}.querySelector('[data-live-guest="A1001"]').className.includes('ring-yellow-400')`));
     await evaluate("$setValue(document.querySelector('input[type=search]'), '');");
     // 司机筛选：只看 Mike
@@ -1423,6 +1423,27 @@ async function run() {
       await ctl({ clearMark: "A1004" });
       check("Live drivers 每 30 秒刷新：35 秒内又读了一次 live-drivers 和 tracking；A1004 改回没标后页签数字变 1", (await waitFor(`(async () => true)() && document.querySelector('[data-ns-badge]')?.textContent === '1'`, 40000)) && (await mockLog()).slice(from).some((e) => e.path === "/api/notifications/morning-pickup/live-drivers") && (await mockLog()).slice(from).some((e) => e.path === "/api/notifications/morning-pickup/tracking"));
     }
+    // G443（Annie 2026-12-13「格式是CHD# - Sout - 1956 - A」）：relay 客人订单行 = 订单号 - 团简称 - 车号 - 字母，空的段省掉；
+    // 后端带 order_line 就照原样，没有就用 bus_tag（"2415=A" / "2415" / "A"）在前端拼。
+    const lineRound = async (relayLine) => {
+      await ctl({ relayLine });
+      await openTracking();
+      await evaluate("document.querySelector('[data-mt-tab=\"live\"]').click();");
+      await waitFor("document.querySelectorAll('[data-live-person]').length === 2");
+    };
+    const lineOf = (o) => `(() => { const g = ${mike}.querySelector('[data-live-guest="${o}"]'); return g ? [...g.querySelectorAll('div,span')].map(e => e.textContent.trim()) : []; })()`;
+    const lineCheck = async (name, o, want) => check(name, await waitFor(`${lineOf(o)}.includes(${JSON.stringify(want)})`), await evaluate(`return ${lineOf(o)}.slice(0, 6).join(' | ');`));
+    await lineRound({ A1001: { order_number: "CHDTEST1", short_tag: "GC", bus_tag: "2415=A", order_line: "CHDTEST1 - Sout - 1956 - A" }, A1002: { order_number: "CHDTEST2", short_tag: "South", bus_tag: "2415=A" } });
+    await lineCheck("G443：后端带 order_line ⇒ 照原样显示 CHDTEST1 - Sout - 1956 - A（不用 short_tag / bus_tag 拼）", "CHDTEST1", "CHDTEST1 - Sout - 1956 - A");
+    await lineCheck("G443：没有 order_line、bus_tag 2415=A ⇒ CHDTEST2 - South - 2415 - A", "CHDTEST2", "CHDTEST2 - South - 2415 - A");
+    await lineRound({ A1001: { order_number: "CHDTEST1", short_tag: "South", bus_tag: "2415", order_line: "" }, A1002: { order_number: "CHDTEST2", short_tag: "South", bus_tag: "A" } });
+    await lineCheck("G443：order_line 空、只有车号 2415 ⇒ CHDTEST1 - South - 2415", "CHDTEST1", "CHDTEST1 - South - 2415");
+    await lineCheck("G443：只有字母 A ⇒ CHDTEST2 - South - A", "CHDTEST2", "CHDTEST2 - South - A");
+    await lineRound({ A1001: { order_number: "CHDTEST1", short_tag: "South", bus_tag: "" }, A1002: { order_number: "CHDTEST2", short_tag: "", bus_tag: "2415=A" } });
+    await lineCheck("G443：没大巴（bus_tag 空）⇒ CHDTEST1 - South", "CHDTEST1", "CHDTEST1 - South");
+    await lineCheck("G443：没团简写 ⇒ CHDTEST2 - 2415 - A", "CHDTEST2", "CHDTEST2 - 2415 - A");
+    check("G443：导游列（团车客人）不变，仍 A1003 · ZN", await evaluate(`return [...${ana}.querySelector('[data-live-guest="A1003"]').querySelectorAll('div,span')].some(e => e.textContent.trim() === 'A1003 · ZN');`));
+    await ctl({ relayLine: null });
     // 403（开关被关）：页签里说一句，不白屏
     await ctl({ liveForbidden: true });
     await openTracking();

@@ -1,5 +1,6 @@
 // 模拟后端：Morning Tracking 页用到的接口 + dashboard 的两个接口。
 // 控制：POST /__ctl {endMinute, fail401, pref, morning400, morningDelay}；GET /__log 取请求记录。
+// G443：ctl.relayLine = { A1001: {...}, A1002: {...} } ⇒ Live drivers 里 Mike 的 relay 客人多带 / 改这些键（order_number、short_tag、bus_tag、order_line）。
 const http = require("http");
 const staffPerm = require("./staff-perm-mock");
 const outcomeMock = require("./outcome-mock");
@@ -44,7 +45,7 @@ const waKey = (order) => (ctl.wa ? { wa_url: WA_URL[order] ?? "" } : {});
 const relayGuest = (id, first, last, pax, order) => {
   const mk = LIVE_MARKS[order];
   const st = mk && mk.driver === "Mike" ? mk : null;
-  return { id, first_name: first, last_name: last, pax, order_number: order, short_tag: order === "A1001" ? "GC" : "", phone: "+15550000000", ...waKey(order), relay_status: st ? st.status : null, relay_status_at: st ? st.at : null, checked_in_at: order === "A1001" ? "5:31 AM" : "" };
+  return { id, first_name: first, last_name: last, pax, order_number: order, short_tag: order === "A1001" ? "GC" : "", phone: "+15550000000", ...waKey(order), relay_status: st ? st.status : null, relay_status_at: st ? st.at : null, checked_in_at: order === "A1001" ? "5:31 AM" : "", ...((ctl.relayLine && ctl.relayLine[order]) || {}) };
 };
 const tourGuest = (id, name, pax, order) => {
   const mk = LIVE_MARKS[order];

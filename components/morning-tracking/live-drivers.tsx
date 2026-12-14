@@ -506,6 +506,26 @@ function orderWithTag(g: { order_number: string; short_tag?: string | null }) {
   return tag ? `${g.order_number} · ${tag}` : g.order_number;
 }
 
+/**
+ * Relay 客人的订单行（G443，Annie 2026-12-13「格式是CHD# - Sout - 1956 - A」，同司机页 driver_home 的 order_line）：
+ * 订单号 - 团简称 - 车号 - 字母，空的段省掉。后端带了 order_line（非空）就照原样显示；
+ * 旧后端没有 ⇒ 用 bus_tag 拼：「2415=A」⇒ 2415 - A，「2415」⇒ 2415，「A」⇒ A。
+ * 导游列（guide_home）的团车客人仍是「订单号 · 简写」（orderWithTag），后端导游页没改，不动。
+ */
+function relayOrderLine(g: {
+  order_number: string;
+  short_tag?: string | null;
+  bus_tag?: string | null;
+  order_line?: string | null;
+}) {
+  const line = g.order_line?.trim();
+  if (line) return line;
+  return [g.order_number, g.short_tag, ...(g.bus_tag ?? "").split("=")]
+    .map((p) => (p ?? "").trim())
+    .filter(Boolean)
+    .join(" - ");
+}
+
 function hit(search: string, ...values: (string | null | undefined)[]) {
   return (
     !!search && values.some((v) => (v ?? "").toLowerCase().includes(search))
@@ -580,7 +600,7 @@ function RelayList({
                       </span>
                     </div>
                     <div className="mt-0.5 text-[12px] text-white">
-                      {orderWithTag(g)}
+                      {relayOrderLine(g)}
                     </div>
                   </div>
                   <div className="flex flex-col items-end text-right whitespace-nowrap">

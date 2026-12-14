@@ -174,6 +174,17 @@ export interface LiveRelayGuest {
   order_number: string;
   /** 团简写（同司机手机页 `{{ order_number }} · {{ short_tag }}`，置顶 78）；空 / 没有这个键 = 不显示。 */
   short_tag?: string | null;
+  /**
+   * G443：这位客人坐的大巴「车号=字母」（后端 relay_excel.guest_bus_tag()，例 "2415=A"；只有车号 "2415"；
+   * 车号没排只有字母 "A"；没大巴 ""）。旧后端没有这个键。
+   */
+  bus_tag?: string | null;
+  /**
+   * G443（Annie 2026-12-13「格式是CHD# - Sout - 1956 - A」）：后端拼好的订单行
+   * 「订单号 - 团简称 - 车号 - 字母」（relay_excel.driver_order_line()，同司机页 driver_home），空的段省掉。
+   * 没有 / 空 ⇒ 前端用 order_number、short_tag、bus_tag 照同一格式拼（live-drivers.tsx relayOrderLine）。
+   */
+  order_line?: string | null;
   phone?: string | null;
   /**
    * G357：WhatsApp 链接（后端 whatsapp_link.wa_me_url()，"https://wa.me/<digits>"，同司机页 driver_home 的 WhatsApp 键）。
