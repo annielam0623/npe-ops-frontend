@@ -15,7 +15,7 @@
   - W1 补：15 MB 指压缩前原图（存时压到最长边 1600px）；上限在 settings pt_photo_max_bytes ⇒ 前端按 GET /api/pt/photos 回的 max_bytes 显示，不写死。后端推 main 顺序：Annie 执行 v203 + pt_pdf 合进来后一起推，再发 SHA。
 - 派工：新窗口 **Chrome 主窗口任务领取** [9c9707]（公司电脑）⇒ G83 前端 task/g83-private-tour-fe（自开 worktree），照 preview 版本 1797146135-4232 先 mock 搭两页 + 检查套；后端 SHA 到了合 main 对接口 → 核对包 → 后端 PASS → 推。全背景已发。
   - [a14943] 回 9c9707 三题（抄本窗口）：① /api/pt/quotes 列表加 guests + option_codes，v203 主包上 main 后单独一笔、发 SHA；② hotel_note / vehicles_intro / budget_summary 前端不出可以，PDF 空不印；③ Preview 前自动 Save draft（Save 400 就停）同意。主包：v203 Annie 已跑，等她在 TablePlus 跑一条 SELECT 核对 → 降 B → deploy-guard → Annie release.py → 推。
-  - ✅ **G83 后端 + PDF 上 main 58ce521c**（7d0deb94..58ce521c，本窗口核在 origin/main；v203 生产生效；private_tour 去向默认关，上线时 Annie 在 Settings › My Workspace 打开）。已转 9c9707：对后端 main 的文档换真接口。列表 guests / option_codes 另一笔，[a14943] 推完直接发 9c9707 抄本窗口。
+  - ✅ **G83 后端 + PDF 上 main 58ce521c**（7d0deb94..58ce521c，本窗口核在 origin/main；v203 生产生效；private_tour 去向默认关，上线时 Annie 在 Settings › My Workspace 打开）。已转 9c9707：对后端 main 的文档换真接口。列表 guests / option_codes 另一笔 ✅ 上 main 0824c4c2（本窗口核在 origin/main），[a14943] 已直接发 9c9707。
 
 ## 2026-12-12 晚 交接：前端主窗口 `前端主窗口`[b5477e]（家里，收工 12-13 凌晨，Annie「做完就收工」）
 - **今晚上 main（前端）**：38357567 G435 尾巴 + Tracking 删不掉（71）；e7109d24 Relay 填位 G445（71）；1bd78fcf G444 旅行社邮件挂订单（71，= 141f355a + 注释）。后端配套：490c2910（G435 range）、bc4a5b82 + 192481fa（G444）。都经后端 [75cdff] PASS。
