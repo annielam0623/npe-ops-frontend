@@ -158,6 +158,11 @@ export type {
   PickupStopTime,
   ShuttleRoute,
   ShuttleSeason,
+  TourPickupChange,
+  TourPickupLocation,
+  TourPickupTime,
+  TourPickupTimes,
+  TourPickupTourType,
 } from "./pickup-locations";
 export type {
   MtlvTicketStatus,

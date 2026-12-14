@@ -6,6 +6,8 @@ import type {
   PickupLocationInput,
   ShuttleRoute,
   ShuttleSeason,
+  TourPickupChange,
+  TourPickupTimes,
 } from "@/types";
 
 /**
@@ -123,4 +125,30 @@ export async function fetchShuttleRoutes(
     { cache: "no-store", signal },
   );
   return r.routes;
+}
+
+// ── Tour pickup times（Annie 2026-12-14「Q1 Q2 都按推荐，动手」，preview NvWQxUpeqUGRJA5Yt3DgLs）──
+// 后端 [68d67b] 草案；后端还没上线时 GET 404，卡片不出。
+
+/** 每家 tour bus 酒店 × 每个团型的接客时间。 */
+export function fetchTourPickupTimes(
+  signal?: AbortSignal,
+): Promise<TourPickupTimes> {
+  return apiFetch<TourPickupTimes>("/api/pickup-locations/tour-times", {
+    cache: "no-store",
+    signal,
+  });
+}
+
+/**
+ * 一次存一批（一个事务）：有一格不对整批 400、一格都不存，detail 是英文原话（写明哪一格），直接显示。
+ * 成功回整份（同 GET 形状），直接替换。
+ */
+export function saveTourPickupTimes(
+  changes: TourPickupChange[],
+): Promise<TourPickupTimes> {
+  return apiFetch<TourPickupTimes>("/api/pickup-locations/tour-times", {
+    method: "PUT",
+    body: { changes },
+  });
 }

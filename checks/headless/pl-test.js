@@ -596,6 +596,107 @@ async function run() {
   await ctl({ direction: false });
   await ctl({ split: false });
 
+  // ── Tour pickup times（Annie 2026-12-14「Q1 Q2 都按推荐，动手」，preview NvWQxUpeqUGRJA5Yt3DgLs 版本 1797273322-71bb；后端 [68d67b] 草案）──
+  {
+    const TT = "document.querySelector('[data-block=tour-times]')";
+    const cellSel = (id, k) => `${TT}.querySelector('[data-tour-time-cell="${id}|${k}"]')`;
+    const inp = (id, k) => `${cellSel(id, k)}.querySelector('input[data-time-input]')`;
+    // 输入框离开时才整理（清空要靠这一下）：headless 里 focus / blur 不一定真发生，直接派 focusout（React onBlur 听这个）。
+    const type = (id, k, v) => evaluate(`const el = ${inp(id, k)}; el.focus(); $setValue(el, ${JSON.stringify(v)}); el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));`);
+    const openTT = async () => {
+      await openPage(`${APP}/settings/pickup-locations`);
+      await waitFor("document.querySelector('[data-block=shuttle]')");
+      await helpers();
+    };
+    await ctl({ split: true });
+    await openTT();
+    await sleep(400);
+    check("TT：后端还没有 tour-times（404）⇒ 不出卡片，How to use 不写这几条", await evaluate(`return !${TT} && !document.querySelector('[data-howto-tour-times]') && !document.body.textContent.includes('or tour pickup times');`));
+
+    await ctl({ tourTimes: true });
+    await openTT();
+    await waitFor(`${TT} && ${TT}.querySelector('tbody tr [data-tour-time-cell]')`);
+    check("TT：卡片在 Tour bus 块正下面（Shuttle 块之前）", await evaluate(`return document.querySelector('[data-block=tour]').nextElementSibling === ${TT} && ${TT}.nextElementSibling === document.querySelector('[data-block=shuttle]');`));
+    check("TT：列照 tour_types 数组顺序（Hotel | Upper Antelope | Hoover Dam | GC West Rim），不按字母排", await evaluate(`return [...${TT}.querySelectorAll('thead th')].map(th => th.textContent.trim()).join('|') === 'Hotel|Upper Antelope|Hoover Dam|GC West Rim';`));
+    check("TT：每家 tour bus 酒店一行（Bellagio、Treasure Island），按名字排", await evaluate(`return [...${TT}.querySelectorAll('tbody tr')].map(tr => tr.children[0].textContent).join('|') === 'Bellagio|Treasure Island';`));
+    check("TT：卡头写「5 times · 2 hotels」", await evaluate(`return ${TT}.querySelector('[data-tour-times-count]').textContent.replace(/\\s+/g,' ').trim() === '5 times · 2 hotels';`));
+    check("TT：Treasure Island · Hoover Dam 9:59 AM，下面灰字「Guest 9:44 AM」（减 15 分钟）", await evaluate(`const c = ${cellSel(2, "hoover_dam")}; return ${inp(2, "hoover_dam")}.dataset.value === '09:59' && c.querySelector('[data-guest-time]').textContent === 'Guest 9:44 AM';`));
+    check("TT：跨午夜照样往前推（00:10 ⇒ Guest 11:55 PM）", await evaluate(`return ${cellSel(2, "grand_canyon_west")}.querySelector('[data-guest-time]').textContent === 'Guest 11:55 PM';`));
+    check("TT：空格子 = 不比对：虚线框、没有 Guest 字", await evaluate(`const c = ${cellSel(1, "hoover_dam")}; return ${inp(1, "hoover_dam")}.dataset.value === '' && ${inp(1, "hoover_dam")}.className.includes('border-dashed') && c.querySelector('[data-guest-time]').textContent.trim() === '';`));
+    check("TT：说明文字（英文）在卡头下面", await evaluate(`return ${TT}.textContent.includes('Time the bus arrives at the hotel. Guests are told 15 minutes earlier. An empty cell means no check for that hotel and tour.');`));
+    check("TT：还没改 ⇒ Save 灰着、没有 Not saved yet", await evaluate(`return ${TT}.querySelector('[data-tour-times-save]').disabled && !${TT}.querySelector('[data-cell-unsaved]') && !${TT}.querySelector('[data-tour-times-pending]');`));
+    check("TT：How to use 补了 Tour pickup times 几条（英文）", await evaluate("const t = document.body.textContent.replace(/\\s+/g, ' '); return ['Tour pickup times: each row is a tour bus hotel, each column a tour.', 'Guests are told 15 minutes earlier, shown under the time as Guest.', 'The box turns orange and says Not saved yet.', 'then click Save under the table.', 'a red message says why and nothing is saved.', 'Add a time: type into an empty (dashed) box. Remove a time: clear the box. Both need Save.', 'Every change to a tour pickup time is listed in the Action Log', '(a row, the seasons, or tour pickup times), you are asked first.'].every((s) => t.includes(s));"));
+
+    let before = (await mockLog()).length;
+    await type(2, "hoover_dam", "10:05");
+    await type(1, "hoover_dam", "09:30");
+    await type(2, "grand_canyon_west", "");
+    await sleep(200);
+    check("TT：改三格 ⇒ 三格都标橙 + Not saved yet，下面写「3 changes not saved yet」，Save 能按", await evaluate(`return ${TT}.querySelectorAll('[data-dirty]').length === 3 && ${TT}.querySelectorAll('[data-cell-unsaved]').length === 3 && ${TT}.querySelector('[data-tour-times-pending]').textContent.replace(/\\s+/g,' ').trim() === '3 changes not saved yet' && !${TT}.querySelector('[data-tour-times-save]').disabled;`));
+    check("TT：改了的格 Guest 字跟着变（10:05 ⇒ Guest 9:50 AM；新填 9:30 ⇒ Guest 9:15 AM；清空 ⇒ 没有 Guest）", await evaluate(`return ${cellSel(2, "hoover_dam")}.querySelector('[data-guest-time]').textContent === 'Guest 9:50 AM' && ${cellSel(1, "hoover_dam")}.querySelector('[data-guest-time]').textContent === 'Guest 9:15 AM' && ${cellSel(2, "grand_canyon_west")}.querySelector('[data-guest-time]').textContent.trim() === '';`));
+    check("TT：还没按 Save ⇒ 一个 PUT 都没发（先暂存）", (await since(before, (e) => e.method === "PUT")).length === 0);
+    await evaluate("window.__asked = ''; window.confirm = (m) => { window.__asked = m; return false; };");
+    check("TT：有没存的格子 ⇒ 离开页面会拦（beforeunload 挂上）", await evaluate("const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented;"));
+    await evaluate("const a = document.createElement('a'); a.href = '/settings/vehicles'; a.textContent = 'zz-leave'; document.body.appendChild(a); a.click();");
+    await sleep(300);
+    check("TT：点站内链接 ⇒ 问「Leave without saving?」，选不离开就留在本页、改动还在", (await evaluate("return window.__asked;")).includes("Leave without saving?") && (await evaluate(`return location.pathname === '/settings/pickup-locations' && ${TT}.querySelectorAll('[data-dirty]').length === 3;`)));
+    await evaluate(`document.querySelectorAll('a').forEach(a => a.textContent === 'zz-leave' && a.remove());`);
+
+    // 搜索：没存的格子留着
+    await evaluate(`$setValue(${TT}.querySelector('[data-tour-times-search]'), 'treas');`);
+    await sleep(150);
+    check("TT：搜「treas」只剩 Treasure Island 一行", await evaluate(`return [...${TT}.querySelectorAll('tbody tr')].map(tr => tr.children[0].textContent).join('|') === 'Treasure Island';`));
+    await evaluate(`$setValue(${TT}.querySelector('[data-tour-times-search]'), '');`);
+    await sleep(150);
+    check("TT：清掉搜索 ⇒ 被藏起来那行的改动还在（3 格）", await evaluate(`return ${TT}.querySelectorAll('[data-dirty]').length === 3;`));
+
+    // 改回原值 ⇒ 不算改动
+    await type(1, "hoover_dam", "");
+    await sleep(150);
+    check("TT：改回原值（清空本来就空的格）⇒ 那格不再标橙，剩 2 changes", await evaluate(`return !${cellSel(1, "hoover_dam")}.hasAttribute('data-dirty') && ${TT}.querySelector('[data-tour-times-pending]').textContent.includes('2 changes not saved yet');`));
+    await type(1, "hoover_dam", "09:30");
+    await sleep(150);
+
+    // 整批 400
+    await ctl({ tourFail: true });
+    before = (await mockLog()).length;
+    await evaluate(`${TT}.querySelector('[data-tour-times-save]').click();`);
+    await waitFor(`${TT}.querySelector('[data-tour-times-result=error]')`);
+    const failPut = (await since(before, (e) => e.method === "PUT" && e.path === "/api/pickup-locations/tour-times"))[0];
+    check("TT：Save 发一个批量 PUT /api/pickup-locations/tour-times {changes:[3 格]}，清空的格 stop_time null", failPut && failPut.body.changes.length === 3 && failPut.body.changes.some((c) => c.location_id === 2 && c.tour_type === "hoover_dam" && c.stop_time === "10:05") && failPut.body.changes.some((c) => c.location_id === 1 && c.tour_type === "hoover_dam" && c.stop_time === "09:30") && failPut.body.changes.some((c) => c.location_id === 2 && c.tour_type === "grand_canyon_west" && c.stop_time === null), JSON.stringify(failPut?.body));
+    check("TT：整批 400 ⇒ 红字照后端 detail 原文，三格改动都还在（一格都没存）", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=error]'); return r.textContent === 'Bellagio · Hoover Dam: this hotel is not a tour bus stop any more.' && r.className.includes('A32D2D') && ${TT}.querySelectorAll('[data-dirty]').length === 3;`));
+    await ctl({ tourFail: false });
+
+    // 存成功（先展开 Action Log：收起着时面板等下次展开才拉）
+    await evaluate("$btn('▸').click();");
+    await waitFor("document.body.textContent.includes('Annie Z')");
+    before = (await mockLog()).length;
+    await evaluate(`${TT}.querySelector('[data-tour-times-save]').click();`);
+    await waitFor(`${TT}.querySelector('[data-tour-times-result=ok]')`);
+    await sleep(300);
+    check("TT：存成功 ⇒ 绿字「✓ Saved」，不再有橙格 / Not saved yet，Save 灰回去", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=ok]'); return r.textContent === '✓ Saved' && r.className.includes('3B6D11') && !${TT}.querySelector('[data-dirty]') && !${TT}.querySelector('[data-tour-times-pending]') && ${TT}.querySelector('[data-tour-times-save]').disabled;`));
+    check("TT：用后端回来的整份替换（Bellagio · Hoover Dam = 09:30，Treasure Island · GC West 空了，卡头 5 times）", await evaluate(`return ${inp(1, "hoover_dam")}.dataset.value === '09:30' && ${inp(2, "grand_canyon_west")}.dataset.value === '' && ${TT}.querySelector('[data-tour-times-count]').textContent.replace(/\\s+/g,' ').trim() === '5 times · 2 hotels';`));
+    check("TT：存完 Action Log 重拉（logVersion+1）", (await since(before, (e) => e.method === "GET" && e.path === "/api/pickup-locations/action-log")).length >= 1);
+    check("TT：存完没有没存的改动 ⇒ 离开不再拦", await evaluate("const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return !e.defaultPrevented;"));
+
+    // 停用的酒店不出
+    await fetch(`${MOCK}/api/pickup-locations/1/active`, { method: "PATCH", body: JSON.stringify({ active: false }) });
+    await openTT();
+    await waitFor(`${TT} && ${TT}.querySelector('tbody tr [data-tour-time-cell]')`);
+    check("TT：停用的酒店（Bellagio）不出行，卡头 1 hotel", await evaluate(`return [...${TT}.querySelectorAll('tbody tr')].map(tr => tr.children[0].textContent).join('|') === 'Treasure Island' && /· 1 hotel$/.test(${TT}.querySelector('[data-tour-times-count]').textContent.replace(/\\s+/g,' ').trim());`));
+    await fetch(`${MOCK}/api/pickup-locations/1/active`, { method: "PATCH", body: JSON.stringify({ active: true }) });
+
+    // 手机：表格在卡片里左右滑，整页不晃；说明收进 i
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await openTT();
+    await waitFor(`${TT} && ${TT}.querySelector('tbody tr [data-tour-time-cell]')`);
+    await sleep(300);
+    check("TT 手机：整页不左右晃、说明文字收进「i」", await evaluate(`return document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && !!${TT}.querySelector('[data-phone-info]') && ${TT}.querySelector('p').getBoundingClientRect().height === 0;`));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await ctl({ tourTimes: false });
+    await ctl({ split: false });
+  }
+
   // ── G420 第三个类别 Event（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA）──
   {
     await ctl({ split: true });
