@@ -6,6 +6,15 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
+- **今天上 main（前端）**：84565ab8 G83 私人团报价（9c9707；后端 58ce521c + 0824c4c2，[a14943] PASS）；df06fe8a UPDATED 黄标带时间（9c9707，纯前端）。
+- 📌 **Annie 线上验收**：① G83：先 Settings › My Workspace 打开 Private Tour Quotation → Quotation › Private Tour → New quote（名字用 ZZ Test）→ Preview PDF；Library 加素材；Generate 真取单号（同 TCQ 流水号）。② Rezdy 改过的单的订单详情，每个 UPDATED 后面小灰字时间。
+- **没做完 / 等着**：Tour pickup times 前端 origin/task/tour-pickup-times @ 4b75c954（683436，worktree C:\Code\ops-wt-tpt，mock，pl 175）⇒ 等 Annie 执行 v204、后端 [68d67b] 上 main 发 SHA → 合 main 对真接口重跑 → 后端 PASS → 推。三选一（Rezdy / Ours / 手填，GET/PUT /api/manifests/pickup-time + Main Manifest pickup_check）后端接口已写，等 [68d67b] 出 preview → Annie 动手 → 派前端。
+- **登记、没动**：os 套「Chat history 放在页面最下面」过期（G444 Agency emails 在下面）；前端注释 / mock 里的 502（后端已全改 503，行为不受影响）。
+- **还在等 Annie（不在回复里重复问）**：G416 别名句；Leon 卡加成员；Downloads 表 12-04 剩 2 题。今天的 Downloads 表（UPDATED 6 题）已答完。巴士拖客人 Annie 说不存在，划掉。
+- **窗口**：9c9707「Chrome 主窗口任务领取」（worktree C:\Code\ops-wt-g83，可清）、683436「主窗口任务分发」（C:\Code\ops-wt-tpt，留着等 v204）都待命，dev server / Chrome 已关。后端主窗口 [8ae05b]，后端 [a14943]（G83）、[68d67b]（Tour pickup times / PDF）。
+- **Trello / 概览网页**：Trello——G83 卡改【12/14 新上线】挪今日完成；新建【12/14 新上线】UPDATED 黄标带时间（今日完成）、【进行中】Tour pickup times。概览网页 → 1797285745-f5d6：截至改 12-14，今日完成 50 → 52（G83、UPDATED），明天计划 9 → 8（去掉 G83），进行中 40 → 41（Tour pickup times）；仍 public。
+
 ## 2026-12-14（周一）前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：main 快进到 origin/main 1b64520c。在线：后端 今日后端主窗口 [8ae05b]；前端只有本窗口。后端 origin/main 7d0deb94（12-13 晚交接：今天 G83 开工、先对 G265）。
 - 7 天清单（12-07 至 12-13，Annie 提过、没做完）：① G83 私人团报价（12-12 定稿 + 「可以，G83 明天照这个做」；等后端出契约，前端写 task/g83-private-tour-fe）；② G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题——已问过，不再重复问。
