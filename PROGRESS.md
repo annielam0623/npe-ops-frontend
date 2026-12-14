@@ -12,6 +12,7 @@
 - **明天**：G83 私人团报价——preview D3zQ1CCw3SkcGGYm3Xhcmu 版本 1797146135-4232（Layout 版）定稿，Annie「可以，G83 明天照这个做」；后端派窗口出契约后发前端主窗口 ⇒ 前端写 task/g83-private-tour-fe（71 已熟悉，worktree C:\Code\ops-wt-71 / -71b 留着、干净）。Annie 明天给其余版式样本；素材 / 样本导入是后端 C 级，Annie 看过再导。
 - **还在等 Annie（不在回复里重复问）**：G416 别名句；Leon 卡加成员；Downloads 表 12-04 剩 2 题。
 - 收工后 Annie 问（原话）「我记得我要求了realy司机的电子版页面在订单号和tour名字后面加上bus#和A/B，怎么现在没看到」⇒ 是 G443 v4（后端 068b79e5，12-11 上 main，driver_home.html g-order 后 bus_tag；field.py guest_bus_tag(g.bus)，没分到巴士 ⇒ 不显示）。本窗口只读核代码链路通；最可能那天巴士没排 / 没存。已请 Annie 给日期 + 司机，已转后端主窗口（[1adf76]）用线上数据查，是 bug 后端修。
+  - 后端查完：后端司机页没 bug（12-11～12-13 都带车号）；**前端缺口** components/morning-tracking/live-drivers.tsx:504-505 orderWithTag 只拼 short_tag（:583 relay 块、:881），没显示 bus_tag。Annie 定格式（原话）「查出bug马上修，格式是CHD# - Sout - 1956 - A」。后端改司机页格式 + Live drivers JSON 加 order_line。前端：派工作 agent（隔离 worktree，task/live-drivers-order-line）——有 order_line 原样显示，没有按同格式前端拼；核对包 → 后端 PASS → 推。另：后端说 Annie 定了「她的指令没有收工限制，随时马上执行」（后端写进它的 CLAUDE.md），已问 Annie 前端要不要也写。
 - **窗口**：71 [0d0f36] 已收工（dev server / Chrome 已关）。后端主窗口 [75cdff]、[427e1a]。
 - **Trello / 概览网页**：Trello 今日完成新建 G444、Tracking 删不掉两张；明天计划旧卡「Relay 车勾酒店时核座位」改名【12/12 新上线】Relay 填位（G445）挪今日完成（G435 收尾、G83 明天开工两张后端已建）。概览网页（基于后端 1797154190-7610）→ 1797154552-9836：截至改 12-12 晚，今日完成 46 → 49 加三张，明天计划 10 → 9 去掉旧 Relay 卡；仍 public。
 
