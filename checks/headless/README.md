@@ -64,6 +64,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | rp | /dispatch/relay-preview（Relay preview：两轮各一张、灰抬头、按酒店分组、不写司机 / 车号、色条带人数、Need a look 单列、只读只 GET、打印两页、手机、空 / 403 / 500 / 401） |
 | qr | /settings/quick-replies（G98 司机快捷回复：增 / 改 / 开关 / ↑↓ 排序 / 页内确认删除 / 前端先挡 / 400 原话 / 403 / Action Log） |
 | qs | /settings/quick-stats（G373 Quick Stats：空 / 查询中 / 有结果 / 超 5,000 行 / 被拒 / 出错 / 400 / 404 / 503、存卡片、卡片 Run / 改名 / 删前确认、History 所有人带 By、Excel 地址和文件名、admin / staff 403 无入口、401、手机） |
+| pt | G83 Private Tour 报价：/quotation 列表（Guests / 方案编号、revised as、旧后端没两字段照常）、/quotation/private-tour/{id} 编辑页（6 块、先填后存只发改了的块、方案 / 天 / 照片 4–5 张拆大小图 / 过夜城市筛酒店 / 最多 2 家 / 描述块 / inclusions、价格表空格红框挡 Generate、整数分、Preview 先存再出 + 400 原文、Generate 出号只读、Revise、离开要问）、素材库（6 标签、只发改了的字段、停用 = 取消 Active 再 Save、当场加城市、照片类型 / 大小按 max_bytes、Linked product、Default texts、没 rates_edit 只读）、My Workspace private_tour 任务页入口、手机 390、401 |
 | ptt | /settings/products 的 Tour type 列（单个 / 批量 / Action Log） |
 | addprod | /settings/products 的「+ Add product」面板（Rezdy 产品提前建档；rezdy-catalog 接口在 products-mock 里） |
 | sales | /sales-report |

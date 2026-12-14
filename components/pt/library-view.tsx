@@ -82,6 +82,7 @@ type View =
   | { kind: "ready"; libs: Libs };
 
 function mb(bytes: number): string {
+  if (bytes < 1048576) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const v = bytes / 1048576;
   return Number.isInteger(v) ? `${v} MB` : `${v.toFixed(1)} MB`;
 }
@@ -1053,7 +1054,7 @@ function CityField({
           data-pt-new-city
         >
           <input
-            className={cn(FIELD, "w-[160px]")}
+            className={cn(FIELD, "w-[160px]!")}
             placeholder="City name"
             value={name}
             maxLength={80}
@@ -1061,7 +1062,7 @@ function CityField({
             data-pt-city-name
           />
           <input
-            className={cn(FIELD, "w-[70px]")}
+            className={cn(FIELD, "w-[70px]!")}
             placeholder="State"
             value={state}
             maxLength={40}

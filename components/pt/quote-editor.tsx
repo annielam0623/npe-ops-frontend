@@ -413,7 +413,8 @@ const HOW_TO_EDIT = [
   "After that the quote is read-only: download the PDF and email it to the client. To change it, click Revise: it makes a new draft and gets a new number when you generate it.",
 ];
 
-type Msg = { ok: boolean; text: string } | null;
+/** link：弹窗被浏览器拦了时，在提示里给一个打开预览的链接（不离开编辑页）。 */
+type Msg = { ok: boolean; text: string; link?: string } | null;
 
 function Editor({
   quote,
@@ -453,9 +454,16 @@ function Editor({
   useLeaveGuard(dirty, "This quote has unsaved changes. Leave without saving?");
 
   const empty = useMemo(() => emptyCells(draft), [draft]);
-  const set = <S extends Section>(s: S, v: Draft[S]) => {
+  /** 改一块：给值，或给「按最新的那一块算」的函数（同一刻连点几下不会互相盖掉）。 */
+  const set = <S extends Section>(
+    s: S,
+    v: Draft[S] | ((cur: Draft[S]) => Draft[S]),
+  ) => {
     setMsg(null);
-    setDraft((d) => ({ ...d, [s]: v }));
+    setDraft((d) => ({
+      ...d,
+      [s]: typeof v === "function" ? (v as (c: Draft[S]) => Draft[S])(d[s]) : v,
+    }));
   };
 
   /** 有没存的改动就先存；存不了 ⇒ 显示 Save 的错误、返回 false。 */
@@ -500,12 +508,13 @@ function Editor({
       }
       const blob = await previewPtQuote(quote.id);
       const url = URL.createObjectURL(blob);
-      if (win) win.location.href = url;
-      else window.location.href = url;
-      setMsg({
-        ok: true,
-        text: dirty ? "Saved · preview opened" : "Preview opened",
-      });
+      const head = dirty ? "Saved · preview" : "Preview";
+      if (win) {
+        win.location.href = url;
+        setMsg({ ok: true, text: `${head} opened` });
+      } else {
+        setMsg({ ok: true, text: `${head} ready:`, link: url });
+      }
     } catch (error) {
       win?.close();
       if (isStatus(error, 401)) onUnauthorized();
@@ -530,11 +539,10 @@ function Editor({
     }
   }
 
-  const updateOption = (i: number, o: PtQuoteOption) =>
-    set(
-      "options",
-      draft.options.map((x, j) => (j === i ? o : x)),
-    );
+  const updateOption = (
+    key: string,
+    fn: (cur: PtQuoteOption) => PtQuoteOption,
+  ) => set("options", (list) => list.map((x) => (x.key === key ? fn(x) : x)));
 
   function addOption() {
     const key = newKey(
@@ -579,29 +587,25 @@ function Editor({
   function toggleVehicle(lv: PtVehicle) {
     const has = draft.vehicles.find((v) => v.library_id === lv.id);
     if (has) {
-      set(
-        "vehicles",
-        draft.vehicles.filter((v) => v !== has),
-      );
+      set("vehicles", (list) => list.filter((v) => v.library_id !== lv.id));
       return;
     }
     if (draft.vehicles.length >= 6) {
       setMsg({ ok: false, text: "Pick at most 6 vehicles." });
       return;
     }
-    const key = newKey(
-      "v",
-      draft.vehicles.map((v) => v.key),
-    );
     const lines = (s: string) =>
       (s || "")
         .split("\n")
         .map((x) => x.trim())
         .filter(Boolean);
-    set("vehicles", [
-      ...draft.vehicles,
+    set("vehicles", (list) => [
+      ...list.filter((v) => v.library_id !== lv.id),
       {
-        key,
+        key: newKey(
+          "v",
+          list.map((v) => v.key),
+        ),
         library_id: lv.id,
         name: lv.name,
         seats: lv.seats,
@@ -770,7 +774,7 @@ function Editor({
                 return n;
               })
             }
-            onChange={(next) => updateOption(i, next)}
+            onChange={(fn) => updateOption(o.key, fn)}
             onRemove={() =>
               set(
                 "options",
@@ -872,18 +876,19 @@ function Editor({
                               inputMode="decimal"
                               className={cn(
                                 FIELD,
-                                "w-[110px] text-right max-sm:w-[84px]",
-                                !val.trim() && "border-[#f87171]",
+                                "w-[110px]! text-right max-sm:w-[84px]!",
+                                !val.trim() && "border-[#f87171]!",
                               )}
                               value={val}
                               data-pt-cell={k}
                               aria-label={`${r.label} ${vehicleLabel(v)}`}
-                              onChange={(e) =>
-                                set("prices", {
-                                  ...draft.prices,
-                                  [k]: e.target.value,
-                                })
-                              }
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                set("prices", (cur) => ({
+                                  ...cur,
+                                  [k]: value,
+                                }));
+                              }}
                             />
                           </div>
                         </td>
@@ -1087,6 +1092,20 @@ function Editor({
               )}
             >
               {msg.text}
+              {msg.link ? (
+                <>
+                  {" "}
+                  <a
+                    href={msg.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={LINK}
+                    data-pt-preview-link
+                  >
+                    Open the preview
+                  </a>
+                </>
+              ) : null}
             </span>
           ) : dirty ? (
             <span className="font-semibold text-[#f87171]">
@@ -1127,7 +1146,8 @@ function OptionCard({
   meta: PtMeta;
   open: boolean;
   onToggle: () => void;
-  onChange: (o: PtQuoteOption) => void;
+  /** 给「按最新的方案算」的函数（同一刻连点几下不会互相盖掉）。 */
+  onChange: (fn: (cur: PtQuoteOption) => PtQuoteOption) => void;
   onRemove: () => void;
   onDragStart: () => void;
   onDrop: () => void;
@@ -1138,7 +1158,11 @@ function OptionCard({
   const [allHotels, setAllHotels] = useState(false);
   const [newIncl, setNewIncl] = useState("");
   const [note, setNote] = useState<string | null>(null);
-  const patch = (p: Partial<PtQuoteOption>) => onChange({ ...o, ...p });
+  const patch = (
+    p:
+      Partial<PtQuoteOption> | ((cur: PtQuoteOption) => Partial<PtQuoteOption>),
+  ) =>
+    onChange((cur) => ({ ...cur, ...(typeof p === "function" ? p(cur) : p) }));
 
   const head = (
     <div
@@ -1159,7 +1183,7 @@ function OptionCard({
         ⠿
       </span>
       <input
-        className={cn(FIELD, "w-16 text-center font-bold")}
+        className={cn(FIELD, "w-16! text-center font-bold!")}
         value={o.code}
         maxLength={10}
         aria-label="Code"
@@ -1238,13 +1262,16 @@ function OptionCard({
     ? [...new Set([...candidates, ...libs.photos.map((p) => p.id), ...picked])]
     : [...new Set([...candidates, ...picked])];
   function togglePhoto(id: number) {
-    const now = picked.includes(id)
-      ? picked.filter((x) => x !== id)
-      : picked.length < 5
-        ? [...picked, id]
-        : picked;
-    const { hero, small } = splitPhotos(now);
-    patch({ hero_photo_ids: hero, small_photo_ids: small });
+    patch((cur) => {
+      const was = joinPhotos(cur);
+      const now = was.includes(id)
+        ? was.filter((x) => x !== id)
+        : was.length < 5
+          ? [...was, id]
+          : was;
+      const { hero, small } = splitPhotos(now);
+      return { hero_photo_ids: hero, small_photo_ids: small };
+    });
   }
   const n = picked.length;
 
@@ -1256,30 +1283,35 @@ function OptionCard({
     const has = o.hotels.find((x) => x.library_id === h.id);
     setNote(null);
     if (has) {
-      patch({ hotels: o.hotels.filter((x) => x !== has) });
+      patch((cur) => ({
+        hotels: cur.hotels.filter((x) => x.library_id !== h.id),
+      }));
       return;
     }
     if (o.hotels.length >= 2) {
       setNote("Pick at most 2 hotels for one option.");
       return;
     }
-    patch({
-      hotels: [
-        ...o.hotels,
-        {
-          key: newKey(
-            "h",
-            o.hotels.map((x) => x.key),
-          ),
-          library_id: h.id,
-          name: h.name,
-          heading: h.heading,
-          description: h.description,
-          breakfast_included: h.breakfast_included,
-          photo_ids: photoIdsOf(h.photos),
-        },
-      ],
-    });
+    patch((cur) => ({
+      hotels:
+        cur.hotels.some((x) => x.library_id === h.id) || cur.hotels.length >= 2
+          ? cur.hotels
+          : [
+              ...cur.hotels,
+              {
+                key: newKey(
+                  "h",
+                  cur.hotels.map((x) => x.key),
+                ),
+                library_id: h.id,
+                name: h.name,
+                heading: h.heading,
+                description: h.description,
+                breakfast_included: h.breakfast_included,
+                photo_ids: photoIdsOf(h.photos),
+              },
+            ],
+    }));
   }
   const hotelChip = (h: PtHotel, withCity: boolean) => {
     const on = o.hotels.some((x) => x.library_id === h.id);
@@ -1312,11 +1344,16 @@ function OptionCard({
     ...o.inclusions.filter((x) => !meta.option_inclusions.includes(x)),
   ];
   function toggleIncl(t: string) {
-    const on = o.inclusions.includes(t);
-    const next = on
-      ? o.inclusions.filter((x) => x !== t)
-      : [...o.inclusions, t];
-    patch({ inclusions: inclusionChoices.filter((x) => next.includes(x)) });
+    patch((cur) => {
+      const next = cur.inclusions.includes(t)
+        ? cur.inclusions.filter((x) => x !== t)
+        : [...cur.inclusions, t];
+      const order = [
+        ...meta.option_inclusions,
+        ...next.filter((x) => !meta.option_inclusions.includes(x)),
+      ];
+      return { inclusions: order.filter((x) => next.includes(x)) };
+    });
   }
 
   return (
@@ -1351,7 +1388,7 @@ function OptionCard({
               </button>
             </div>
             <input
-              className={cn(FIELD, "my-1 font-semibold")}
+              className={cn(FIELD, "my-1 font-semibold!")}
               value={d.title}
               maxLength={200}
               placeholder="DAY 01 | Title"
@@ -1401,7 +1438,7 @@ function OptionCard({
                     ),
                   })
                 }
-                className={cn(FIELD, "w-auto px-1.5 py-[3px]")}
+                className={cn(FIELD, "w-auto! px-1.5! py-[3px]!")}
                 data-pt-overnight={i}
               />
               <span>· comes with the itinerary day, can change</span>
@@ -1420,7 +1457,7 @@ function OptionCard({
             ...libs.days.map((d) => ({ value: String(d.id), label: d.title })),
           ]}
           onChange={setPickDay}
-          className={cn(FIELD, "w-auto")}
+          className={cn(FIELD, "w-auto!")}
           data-pt-pick-day
         />
         <button
@@ -1571,7 +1608,7 @@ function OptionCard({
         >
           <div className="flex gap-2">
             <input
-              className={cn(FIELD, "font-semibold")}
+              className={cn(FIELD, "font-semibold!")}
               value={b.heading}
               maxLength={200}
               aria-label="Block heading"
@@ -1622,7 +1659,7 @@ function OptionCard({
             })),
           ]}
           onChange={setPickBlock}
-          className={cn(FIELD, "w-auto")}
+          className={cn(FIELD, "w-auto!")}
           data-pt-pick-block
         />
         <button
