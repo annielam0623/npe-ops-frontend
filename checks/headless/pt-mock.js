@@ -1,10 +1,11 @@
 // 模拟后端：G83 Private Tour 报价（后端 W1 [a14943]，confirm docs/interfaces/g83-private-tour-api.md）+ 工作项接口。
 // 只连本机，绝不连真实后端。校验（build_snapshot 的「Not ready yet」、价格格子）照后端 app/services/pt_quote.py 简化抄。
-// 控制：POST /__ctl {role, unauth, reset, failPreview, failGenerate, maxBytes, noListExtras, widgetsVisible}；GET /__log 看请求。
+// 控制：POST /__ctl {role, unauth, reset, failPreview, failGenerate, maxBytes, noListExtras, widgetsVisible, extract}；GET /__log 看请求。
+// extract（Hotels「Fill from screenshot」，后端 pt_hotel_extract.to_form 的形状）：full / partial / nocity / e400 / e503 / e500 / hang。
 const http = require("http");
 const { permsBody } = require("./role-standard");
 
-const ctl = { role: "superadmin", unauth: false, failPreview: "", failGenerate: "", maxBytes: 15728640, noListExtras: false };
+const ctl = { role: "superadmin", unauth: false, failPreview: "", failGenerate: "", maxBytes: 15728640, noListExtras: false, extract: "full", extractDelay: 0 };
 const log = [];
 
 function send(res, status, body) {
@@ -165,7 +166,8 @@ http
     const isMultipart = (req.headers["content-type"] || "").startsWith("multipart/");
     let body = null;
     if (raw && !isMultipart) body = JSON.parse(raw.toString() || "null");
-    log.push({ method: req.method, path: p, query: url.search, body: isMultipart ? { multipart: raw.length } : body });
+    const parts = isMultipart ? [...raw.toString("latin1").matchAll(/name="([^"]+)"(?:; filename="([^"]*)")?/g)].map((x) => ({ field: x[1], filename: x[2] })) : null;
+    log.push({ method: req.method, path: p, query: url.search, body: isMultipart ? { multipart: raw.length, parts } : body });
 
     if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("<h1>LEGACY LOGIN</h1>"); }
     if (p === "/api/me/permissions") return send(res, 200, permsBody(ctl.role));
@@ -199,6 +201,23 @@ http
       const q = (url.searchParams.get("q") || "").toLowerCase();
       const all = [{ product_code: "UAC01", product_name: "Upper Antelope Canyon Tour", internal_name: "" }, { product_code: "GCS01", product_name: "Grand Canyon South Rim", internal_name: "" }];
       return send(res, 200, { products: all.filter((x) => !q || x.product_code.toLowerCase().includes(q) || x.product_name.toLowerCase().includes(q)) });
+    }
+
+    // ── 酒店截图读字（不写库）──
+    if (p === "/api/pt/library/hotels/extract" && req.method === "POST") {
+      if (needRates()) return;
+      const mode = ctl.extract;
+      if (ctl.extractDelay) await new Promise((r) => setTimeout(r, ctl.extractDelay));
+      if (mode === "hang") return; // 不回答：页面自己超时
+      if (mode === "e400") return send(res, 400, { detail: "Couldn't read this image. Fill in by hand." });
+      if (mode === "e503") return send(res, 503, { detail: "Reading screenshots is not set up yet. Fill in by hand." });
+      if (mode === "e500") return send(res, 500, { detail: "Internal Server Error" });
+      if (mode === "partial")
+        return send(res, 200, { fields: { name: "ZZ Test Canyon View Lodge", address: "", city_id: null, heading: "", description: "", breakfast_included: null, rate_per_night: null, rate_note: "" }, city_read: "", city_matched: false });
+      if (mode === "nocity")
+        return send(res, 200, { fields: { name: "ZZ Test Red Cliffs Motel", address: "55 W Center St, Kanab, UT 84741", city_id: null, heading: "", description: "", breakfast_included: false, rate_per_night: null, rate_note: "" }, city_read: "Kanab, UT", city_matched: false });
+      return send(res, 200, { fields: { name: "ZZ Test Canyon View Lodge", address: "", city_id: 2, heading: "ZZ Test Canyon View Lodge | Lakeside Rooms Near Horseshoe Bend",
+        description: "A quiet lodge above the lake with free parking.", breakfast_included: true, rate_per_night: "189.50", rate_note: "from screenshot" }, city_read: "Page, AZ", city_matched: true });
     }
 
     // ── 素材库 ──

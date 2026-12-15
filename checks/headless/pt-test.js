@@ -421,8 +421,144 @@ async function run() {
   await evaluate("$q('[data-pt-edit=\"1\"]').click(); return 1;");
   await waitFor("$q('[data-pt-form=\"1\"]')");
   check("员工打开：输入框灰掉、没有 Save、没有 Upload", await evaluate("return $q('[data-pt-form=\"1\"] [data-pt-f=\"name\"]').disabled && !$q('[data-pt-form-save]') && !$q('[data-pt-upload]');"));
+  check("员工打开：没有 Fill from screenshot（同 Save，只给能改素材库的人）", await evaluate("return !$q('[data-pt-fill-open]');"));
   await evaluate("$q('[data-pt-ltab=\"texts\"]').click(); return 1;");
   check("员工 Default texts：写只有能改价目的人能看（不请求 settings）", await waitFor("$q('[data-pt-texts-locked]')") && (await mockLog()).every((l) => l.path !== "/api/pt/settings"));
+
+  // ── ④b Hotels「Fill from screenshot」（preview ThcgD1wWrdyoJyvRajMZ2Z 1797303306-b3f8）──
+  await ctl({ reset: true, role: "superadmin", extract: "full", extractDelay: 0 });
+  await open(LIB, "document.querySelector('[data-pt-items=\"hotels\"] tbody tr')");
+  const HOW7 = "Fill from screenshot (Hotels): on a new or open hotel, click Fill from screenshot and choose or drop up to 5 screenshots or a PDF of the hotel's page (JPG, PNG, WebP, HEIC or PDF up to 10 pages; 10 MB each, 20 MB in all), then click Read. The system fills in the name, address, city, heading, description, breakfast and rate. Boxes it could not read keep what was there. Check and change anything, then Save: nothing is saved until you do. If the city is not in the list yet, it shows the city it read; add it with + New city…, then Save. The files are not kept.";
+  check("How to use：第 7 条 Fill from screenshot（原文，跟在房价那条后面）", await evaluate("const li = $qa('details li').filter(l => l.offsetParent !== null || true).map(l => l.textContent); const i = li.indexOf(" + JSON.stringify(HOW7) + "); return i > 0 && li[i - 1].startsWith('Hotels have a rate per night') && li[i + 1].startsWith('Layouts shows');"));
+  await evaluate("$q('[data-pt-new-item]').click(); return 1;");
+  await waitFor("$q('[data-pt-form=\"new\"] [data-pt-fill-open]')");
+  const FB = "[data-pt-form=\"new\"] ";
+  check("新酒店：表单最上面一行 Fill from screenshot（灰框、不是蓝色）+ 说明", await evaluate("const b = $q('" + FB + "[data-pt-fill-open]'); const f = $q('" + FB + "[data-pt-fill]'); return b.textContent === 'Fill from screenshot' && $bg(b) !== '" + BLUE + "' && f.textContent.includes(\"Screenshots or a PDF of the hotel's page. The boxes below are filled in for you to check, then Save.\") && f.compareDocumentPosition($q('" + FB + "[data-pt-f=\"name\"]')) === Node.DOCUMENT_POSITION_FOLLOWING;"));
+  await evaluate("$q('" + FB + "[data-pt-fill-open]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-panel]')");
+  check("点开：按钮灰掉、拖放框 + 限制一行（原文）、Read 0 files 灰掉、Cancel", await evaluate("const p = $q('[data-pt-fill-panel]'); return $q('[data-pt-fill-open]').disabled && $q('[data-pt-fill-drop]').textContent.includes('Click or drag screenshots here') && p.textContent.includes('JPG, PNG, WebP, HEIC or PDF (up to 10 pages) · up to 5 files · 10 MB each, 20 MB in all') && $q('[data-pt-fill-read]').textContent === 'Read 0 files' && $q('[data-pt-fill-read]').disabled && !!$q('[data-pt-fill-cancel]') && $bg($q('[data-pt-fill-read]')) !== '" + BLUE + "';"));
+  const ftmp = fs.mkdtempSync(path.join(os.tmpdir(), "ptfill-"));
+  const mk = (name, size) => { const f = path.join(ftmp, name); fs.writeFileSync(f, size ? Buffer.concat([png, Buffer.alloc(Math.max(0, size - png.length))]) : Buffer.alloc(0)); return f; };
+  const fA = mk("booking-page-1.png", 1200), fB = mk("rate-sheet.pdf", 3400), fH = mk("IMG_2041.HEIC", 2800);
+  const six = [1, 2, 3, 4, 5, 6].map((i) => mk(`shot-${i}.png`, 500));
+  const fEmpty = mk("IMG_01.png", 0), fBig = mk("big.png", 11 * 1024 * 1024);
+  const f8 = [1, 2, 3].map((i) => mk(`page-${i}.png`, 8 * 1024 * 1024));
+  const setFills = async (files) => {
+    const doc = await cdp("DOM.getDocument", { depth: -1 });
+    const { nodeId } = await cdp("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "[data-pt-fill-input]" });
+    await cdp("DOM.setFileInputFiles", { nodeId, files });
+    await sleep(150);
+  };
+  const reopenFill = async () => { await evaluate("$q('[data-pt-fill-cancel]')?.click(); return 1;"); await sleep(100); await evaluate("$q('[data-pt-fill-open]').click(); return 1;"); await waitFor("$q('[data-pt-fill-panel]')"); };
+  const fillErr = () => evaluate("const e = $q('[data-pt-fill-err]'); return e ? e.textContent : '';");
+  await setFills(six);
+  check("页面先挡：6 个文件 ⇒ Upload at most 5 files at a time.（红字、Read 灰掉、没发请求）", (await fillErr()) === "Upload at most 5 files at a time." && (await evaluate("return $q('[data-pt-fill-read]').disabled && $color($q('[data-pt-fill-err]')) === '" + RED + "';")) && (await reqs("POST", /extract$/)).length === 0);
+  await evaluate("$q('[data-pt-fill-remove]').click(); return 1;");
+  await sleep(100);
+  check("× Remove file：剩 5 个、红字没了、Read 5 files", await evaluate("return $qa('[data-pt-fill-chip]').length === 5 && !$q('[data-pt-fill-err]') && $q('[data-pt-fill-read]').textContent === 'Read 5 files' && !$q('[data-pt-fill-read]').disabled && $q('[data-pt-fill-remove]').getAttribute('aria-label') === 'Remove file';"));
+  await reopenFill();
+  check("Cancel 再点开：文件清空", await evaluate("return $qa('[data-pt-fill-chip]').length === 0;"));
+  await setFills([fEmpty]);
+  check("页面先挡：空文件 ⇒ “IMG_01.png” is empty.", (await fillErr()) === "“IMG_01.png” is empty.");
+  await reopenFill();
+  await setFills([fBig]);
+  check("页面先挡：单个超 10 MB ⇒ 后端同一句（带文件名、MB）", (await fillErr()) === "“big.png” is 11.0 MB. Each file can be up to 10 MB — take a smaller screenshot.", await fillErr());
+  await reopenFill();
+  await setFills(f8);
+  check("页面先挡：合计超 20 MB ⇒ These files are too large together…", (await fillErr()) === "These files are too large together (over 20 MB). Upload fewer or smaller files.");
+  check("以上都没发请求", (await reqs("POST", /extract$/)).length === 0);
+  await reopenFill();
+  await setFills([fH]);
+  check("HEIC：不按类型挡（chip 显示名字和大小）", (await fillErr()) === "" && (await evaluate("return $q('[data-pt-fill-chip]').textContent.includes('IMG_2041.HEIC') && $q('[data-pt-fill-chip]').textContent.includes('3 KB');")));
+  await reopenFill();
+
+  // 填：读到的值换掉已有的，没读到的不动
+  await evaluate("$set($q('" + FB + "[data-pt-f=\"name\"]'), 'ZZ Test typed'); $set($q('" + FB + "[data-pt-f=\"address\"]'), '88 Lake Shore Dr, Page, AZ 86040'); return 1;");
+  await setFills([fA, fB]);
+  check("两个文件：Read 2 files", await evaluate("return $q('[data-pt-fill-read]').textContent === 'Read 2 files';"));
+  await ctl({ extract: "full", extractDelay: 1500 });
+  await evaluate("$q('[data-pt-fill-read]').click(); return 1;");
+  await sleep(250);
+  check("Reading…：键灰掉 + 2 分钟说明、Save 灰掉、× 收起、拖放框灰掉", await evaluate("const r = $q('[data-pt-fill-read]'); return r.textContent.includes('Reading…') && r.disabled && $q('[data-pt-fill-panel]').textContent.includes('This can take up to 2 minutes. Keep this page open.') && $q('" + FB + "[data-pt-form-save]').disabled && !$q('[data-pt-fill-remove]') && $q('[data-pt-fill-drop]').disabled && !$q('[data-pt-fill-cancel]');"));
+  await waitFor("$q('[data-pt-fill-done]')", 8000);
+  const ex = (await reqs("POST", /^\/api\/pt\/library\/hotels\/extract$/)).pop();
+  await ctl({ extractDelay: 0 }); // ⚠️ /__ctl 会清空请求记录：先读再改
+  check("请求：POST /api/pt/library/hotels/extract multipart，files 重复 2 个（带文件名）", ex && ex.body.parts.length === 2 && ex.body.parts.every((x) => x.field === "files") && ex.body.parts.map((x) => x.filename).join(",") === "booking-page-1.png,rate-sheet.pdf", JSON.stringify(ex?.body));
+  check("填完：框收起、一行 Filled from screenshot: …（只列填了的，Address 不在里面；不是绿字）", await evaluate("const d = $q('[data-pt-fill-done]'); return !$q('[data-pt-fill-panel]') && d.textContent === 'Filled from screenshot: Name, City, Heading, Description, Breakfast, Rate per night, Rate note. Check them, then Save.' && $color(d) !== '" + OK_GREEN + "';"), await evaluate("return $q('[data-pt-fill-done]')?.textContent;"));
+  check("读到的值换掉 staff 打的 Name；截图没有的 Address 保持 staff 打的", await evaluate("return $q('" + FB + "[data-pt-f=\"name\"]').value === 'ZZ Test Canyon View Lodge' && $q('" + FB + "[data-pt-f=\"address\"]').value === '88 Lake Shore Dr, Page, AZ 86040';"));
+  check("City / Heading / Description / 早餐 / 房价 / 备注 填上", await evaluate("return $q('" + FB + "[data-pt-f=\"city_id\"]').dataset.value === '2' && $q('" + FB + "[data-pt-f=\"heading\"]').value.startsWith('ZZ Test Canyon View Lodge | ') && $q('" + FB + "[data-pt-f=\"description\"]').value.startsWith('A quiet lodge') && $q('" + FB + "[data-pt-f=\"breakfast_included\"]').checked && $q('" + FB + "[data-pt-f=\"rate_per_night\"]').value === '189.50' && $q('" + FB + "[data-pt-f=\"rate_note\"]').value === 'from screenshot';"));
+  check("填过的格子浅蓝边，没填的（Address）照旧", await evaluate("const c = (k) => getComputedStyle($q('" + FB + "[data-pt-f=\"' + k + '\"]')).borderTopColor; return ['name','city_id','heading','description','rate_per_night','rate_note'].every(k => $q('" + FB + "[data-pt-f=\"' + k + '\"]').hasAttribute('data-pt-filled') && c(k) === c('name')) && (c('name') === 'rgba(125, 211, 252, 0.6)' || (c('name').startsWith('lab(80.') && c('name').endsWith('/ 0.6)'))) && !$q('" + FB + "[data-pt-f=\"address\"]').hasAttribute('data-pt-filled') && c('address') !== c('name');"), await evaluate("return getComputedStyle($q('" + FB + "[data-pt-f=\"name\"]')).borderTopColor + ' / ' + getComputedStyle($q('" + FB + "[data-pt-f=\"city_id\"]')).borderTopColor;"));
+  check("还没存：红字 Not saved yet、没有 POST hotels（只填页面）", (await evaluate("return $q('[data-pt-form=\"new\"]').textContent.includes('Not saved yet') && !$q('" + FB + "[data-pt-form-save]').disabled;")) && (await reqs("POST", /^\/api\/pt\/library\/hotels$/)).length === 0);
+  dialogAccept = false;
+  const dlg0 = dialogs;
+  await evaluate("$q('[data-pt-ltab=\"vehicles\"]').click(); return 1;");
+  await sleep(200);
+  check("填过没存：换标签被拦（问一句，选否留在 Hotels）", dialogs === dlg0 + 1 && (await evaluate("return $q('[data-pt-ltab=\"hotels\"]').getAttribute('aria-selected') === 'true' && !!$q('[data-pt-form=\"new\"]');")));
+  dialogAccept = true;
+  await evaluate("$q('" + FB + "[data-pt-form-save]').click(); return 1;");
+  await waitFor("$q('[data-pt-saved]')");
+  const hpost = (await reqs("POST", /^\/api\/pt\/library\/hotels$/)).pop();
+  check("Save：照旧 POST /api/pt/library/hotels，带填好的字段；照片、Active 没动", hpost && hpost.body.name === "ZZ Test Canyon View Lodge" && hpost.body.city_id === 2 && hpost.body.rate_per_night === "189.50" && hpost.body.rate_note === "from screenshot" && hpost.body.breakfast_included === true && hpost.body.address === "88 Lake Shore Dr, Page, AZ 86040" && hpost.body.is_active === true && JSON.stringify(hpost.body.photos) === "[]", JSON.stringify(hpost?.body));
+  check("Saved 绿字", await evaluate("return $q('[data-pt-saved]').textContent === 'Saved: ZZ Test Canyon View Lodge' && $color($q('[data-pt-saved]')) === '" + OK_GREEN + "';"));
+
+  // 只读到一部分：staff 原来的值都留着；Cancel 整个丢掉
+  await ctl({ extract: "partial" });
+  await evaluate("$q('[data-pt-edit=\"3\"]').click(); return 1;");
+  await waitFor("$q('[data-pt-form=\"3\"] [data-pt-fill-open]')");
+  check("编辑酒店：也有 Fill from screenshot", true);
+  await evaluate("$q('[data-pt-fill-open]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-panel]')");
+  await setFills([fA]);
+  await evaluate("$q('[data-pt-fill-read]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-done]')");
+  check("只读到名字：只换 Name；Address、早餐、房价、备注照旧（空值 / null 不清掉）", await evaluate("const F = (k) => $q('[data-pt-form=\"3\"] [data-pt-f=\"' + k + '\"]'); return F('name').value === 'ZZ Test Canyon View Lodge' && F('address').value === '202 S Village Loop Dr' && F('breakfast_included').checked === false && F('rate_per_night').value === '289.00' && F('rate_note').value === 'Group rate, 2027 season' && F('heading').value === 'Maswik Lodge — Peaceful Forest Retreat' && F('city_id').dataset.value === '3' && $q('[data-pt-fill-done]').textContent === 'Filled from screenshot: Name. Check them, then Save.' && !$q('[data-pt-city-hint]');"));
+  await evaluate("$q('[data-pt-form=\"3\"] [data-pt-form-cancel]').click(); return 1;");
+  await sleep(200);
+  await evaluate("$q('[data-pt-edit=\"3\"]').click(); return 1;");
+  await waitFor("$q('[data-pt-form=\"3\"]')");
+  check("Cancel：整个填的都丢掉（再打开是原来的 Maswik Lodge、没有蓝边）", await evaluate("return $q('[data-pt-form=\"3\"] [data-pt-f=\"name\"]').value === 'Maswik Lodge' && !$q('[data-pt-form=\"3\"] [data-pt-filled]') && !$q('[data-pt-fill-done]');") && (await reqs("PUT", /^\/api\/pt\/library\/hotels\/3$/)).length === 0);
+
+  // 城市对不上：黄字 + 「+ New city…」预先填好
+  await ctl({ extract: "nocity" });
+  await evaluate("$q('[data-pt-edit=\"4\"]').click(); return 1;");
+  await waitFor("$q('[data-pt-form=\"4\"] [data-pt-fill-open]')");
+  await evaluate("$q('[data-pt-fill-open]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-panel]')");
+  await setFills([fA]);
+  await evaluate("$q('[data-pt-fill-read]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-done]')");
+  check("城市对不上：City 不动、黄字 Read from screenshot: Kanab, UT — not in the list yet…", await evaluate("const h = $q('[data-pt-city-hint]'); return $q('[data-pt-form=\"4\"] [data-pt-f=\"city_id\"]').dataset.value === '3' && h && h.textContent === 'Read from screenshot: Kanab, UT — not in the list yet. Choose + New city… to add it.' && $color(h) === 'rgb(252, 211, 77)';"));
+  check("早餐读到「否」也算填（列进那一行）", await evaluate("return $q('[data-pt-fill-done]').textContent === 'Filled from screenshot: Name, Address, Breakfast. Check them, then Save.';"));
+  await evaluate("return $sel($q('[data-pt-form=\"4\"] [data-pt-f=\"city_id\"]'), '__new');");
+  await waitFor("$q('[data-pt-new-city]')");
+  check("+ New city…：城市名 Kanab、州 UT 已填好", await evaluate("return $q('[data-pt-city-name]').value === 'Kanab' && $q('[data-pt-city-state]').value === 'UT';"));
+  await evaluate("$q('[data-pt-city-add]').click(); return 1;");
+  await waitFor("!$q('[data-pt-new-city]')");
+  const cpost = (await reqs("POST", /^\/api\/pt\/library\/cities$/)).pop();
+  check("Add city：POST {Kanab, UT}、新城市选上、黄字没了", cpost && cpost.body.name === "Kanab" && cpost.body.state === "UT" && (await evaluate("return $q('[data-pt-form=\"4\"] [data-pt-f=\"city_id\"]').dataset.value !== '3' && !$q('[data-pt-city-hint]');")));
+  await evaluate("$q('[data-pt-form=\"4\"] [data-pt-form-cancel]').click(); return 1;");
+  await sleep(200);
+
+  // 出错：原话红字、表单不动、文件留着
+  const errCase = async (mode, expected, label) => {
+    await ctl({ extract: mode });
+    await evaluate("$q('[data-pt-fill-read]').click(); return 1;");
+    await waitFor("$q('[data-pt-fill-err]')", 8000);
+    check(label, (await fillErr()) === expected && (await evaluate("return $color($q('[data-pt-fill-err]')) === '" + RED + "' && $qa('[data-pt-fill-chip]').length === 1 && $q('[data-pt-fill-read]').textContent === 'Read 1 file' && !$q('[data-pt-fill-read]').disabled && $q('[data-pt-form=\"new\"] [data-pt-f=\"name\"]').value === '' && !$q('[data-pt-form=\"new\"] [data-pt-filled]') && !$q('[data-pt-fill-done]');")), await fillErr());
+  };
+  await evaluate("$q('[data-pt-new-item]').click(); return 1;");
+  await waitFor("$q('[data-pt-form=\"new\"] [data-pt-fill-open]')");
+  await evaluate("$q('[data-pt-fill-open]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-panel]')");
+  await setFills([fH]);
+  await errCase("e400", "Couldn't read this image. Fill in by hand.", "400：detail 原文红字、文件留着、表单不动、能再读");
+  await errCase("e503", "Reading screenshots is not set up yet. Fill in by hand.", "503：detail 原文红字");
+  await errCase("e500", "Could not read: Internal Server Error", "其他错误：Could not read: …");
+  await evaluate("const o = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => o(ms === 150000 ? 1500 : ms); return 1;");
+  await errCase("hang", "Reading took too long. Try again in a minute, or fill in by hand.", "超时（150 秒，测试里缩成 1.5 秒）：后端同一句");
+  check("出错后 Save 照旧能按（读完就放开）", await evaluate("return !$q('[data-pt-form=\"new\"] [data-pt-form-save]').disabled;"));
+  await ctl({ extract: "full", extractDelay: 0 });
+  await evaluate("$q('[data-pt-form=\"new\"] [data-pt-form-cancel]').click(); return 1;");
 
   // ── ⑤ 手机 390 ──
   await ctl({ role: "superadmin" });
@@ -435,6 +571,12 @@ async function run() {
   check("手机：How to use 在页面最底", await evaluate("const d = $qa('details').filter(x => x.offsetParent !== null); return d.length === 1 && d[0].getBoundingClientRect().top > $q('[data-pt-foot]').getBoundingClientRect().top - 5;"));
   await open(`${APP}/quotation/private-tour/library`, "document.querySelector('[data-pt-items] tbody tr')");
   check("手机：素材库表格在卡片里滑、整页不晃", await evaluate("return document.documentElement.scrollWidth <= window.innerWidth + 1;"));
+  await evaluate("$q('[data-pt-new-item]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-open]')");
+  check("手机：Fill from screenshot 照样显示、旁边说明藏起来", await evaluate("const b = $q('[data-pt-fill-open]'); const hint = [...$q('[data-pt-fill]').querySelectorAll('span')].find(s => s.textContent.startsWith('Screenshots or a PDF')); return b.offsetParent !== null && hint && getComputedStyle(hint).display === 'none';"));
+  await evaluate("$q('[data-pt-fill-open]').click(); return 1;");
+  await waitFor("$q('[data-pt-fill-panel]')");
+  check("手机：拖放框写 Tap to choose files、整页不晃", await evaluate("const sp = [...$q('[data-pt-fill-drop]').querySelectorAll('span')].filter(s => getComputedStyle(s).display !== 'none'); return sp.length === 1 && sp[0].textContent === 'Tap to choose files' && document.documentElement.scrollWidth <= window.innerWidth + 1;"));
   await cdp("Emulation.clearDeviceMetricsOverride");
 
   // ── 401 ──
