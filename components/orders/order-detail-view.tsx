@@ -39,7 +39,11 @@ import { useTick } from "@/lib/use-tick";
 import { cn } from "@/lib/utils";
 import { PageLink } from "@/components/ui/page-link";
 import { OrderStaffNotesCard } from "@/components/staff-notes/order-staff-notes-card";
-import { AGENCY_EMAILS_HOW_TO, AgencyEmails } from "@/components/agency-emails/agency-emails";
+import { PickupTimeChoiceCard } from "@/components/orders/pickup-time-choice";
+import {
+  AGENCY_EMAILS_HOW_TO,
+  AgencyEmails,
+} from "@/components/agency-emails/agency-emails";
 import { TripGuruDetails } from "./tripguru-details";
 import { Masked, RezdyDetails } from "./rezdy-details";
 import { visibleOtherPhone } from "@/lib/other-phone";
@@ -227,6 +231,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
           storedReadOnly={!state.order.editable}
           refresh={canRefresh ? refresh : null}
           sendTour={canSendTour ? { ...sendTour, urlDate } : null}
+          urlDate={urlDate}
           onSaved={() => void reload(undefined, true)}
           onUnauthorized={redirectToLogin}
         />
@@ -241,10 +246,13 @@ function OrderBody({
   storedReadOnly,
   refresh,
   sendTour,
+  urlDate,
   onSaved,
   onUnauthorized,
 }: {
   order: OrderDetail;
+  /** 网址的 tour_date（Notice 链接带的）：Pickup time 三选一按它取这一天（同 Send tour confirmation）。 */
+  urlDate: string | null;
   /** null = 不出 Send tour confirmation 键。 */
   sendTour: {
     state: SendOrderState;
@@ -293,6 +301,11 @@ function OrderBody({
   const sendDate = sendTour
     ? sendDateFor(sendTour.urlDate, o.product.tour_date)
     : null;
+  // G446 三选一（Annie 2026-12-14「三选一动手」）：Rezdy 接客时间跟 Pickup Locations 对不上、还没选 ⇒
+  // 订单号下面出 Pickup time 卡，Send tour confirmation 灰掉（后端本来也会挡下）。partner / TripGuru 单不出（后端不比 TG）。
+  const pickupDate = sendDateFor(urlDate, o.product.tour_date);
+  const showPickupChoice = !partner && !tripguru && !!pickupDate;
+  const [timeNeedsChoice, setTimeNeedsChoice] = useState(false);
   // G297：酒店空着——照后端 send_guard.no_pickup_location_orders：原始字段去掉空格后为空才算（「TBD」「—」都当有值，
   // 「—」只是页面显示空值的占位、库里没有）；门票单不算（没有接客）。
   // 有发送键的人才看到红字提醒、键灰掉；Rezdy 补好、Refresh from Rezdy 后重读，红字自动消失、键能按。
@@ -378,6 +391,17 @@ function OrderBody({
       </header>
       {refresh ? <RefreshResultCard state={refresh.state} /> : null}
       {hotelMissing ? <PickupMissingAlert tripguru={tripguru} /> : null}
+      {showPickupChoice ? (
+        <PickupTimeChoiceCard
+          orderNumber={o.order_number}
+          date={pickupDate}
+          hotel={String(o.product.pickup_location ?? "")
+            .replace(/^—$/, "")
+            .trim()}
+          onNeedsChoice={setTimeNeedsChoice}
+          onUnauthorized={onUnauthorized}
+        />
+      ) : null}
       {countedAs.length ? <CountedAsNotice orders={countedAs} /> : null}
       {/* 置顶 51 B：一点跳到 Main manifest 的那一单（标黄、预勾）；行尾是 Send tour confirmation（见上）。 */}
       <ManifestLinks
@@ -389,6 +413,7 @@ function OrderBody({
               busy={sendTour.state.kind === "busy"}
               date={sendDate}
               hotelMissing={hotelMissing}
+              timeNeedsChoice={showPickupChoice && timeNeedsChoice}
               onClick={() => {
                 if (sendDate) void sendTour.run(sendDate);
               }}
@@ -1588,11 +1613,11 @@ function DayOfTourCard({
         <>
           {from ? <FromOrderTag orderNumber={from} /> : null}
           <PageLink
-          href={trackingHref}
-          data-day-of-tour-open
-          className="ml-auto text-[11.5px] font-normal tracking-normal text-[#6b7280] normal-case underline night:text-white/55"
-        >
-          Open in Morning Tracking →
+            href={trackingHref}
+            data-day-of-tour-open
+            className="ml-auto text-[11.5px] font-normal tracking-normal text-[#6b7280] normal-case underline night:text-white/55"
+          >
+            Open in Morning Tracking →
           </PageLink>
         </>
       }
@@ -1817,6 +1842,19 @@ function HowToUse({
             the reason shows in red.
           </li>
         ) : null}
+        {/* G446 三选一（Annie 2026-12-14「三选一动手」，preview RE22HFcSjV5T8art2FvuFP How to use 第 2–6 条）。 */}
+        <li>
+          Pickup time (shows only when Rezdy&apos;s pickup time is different
+          from the time in Settings → Pickup Locations, or Rezdy has no time):
+          the order is held until you choose. Pick Rezdy time, Our time, or Type
+          a time (the time the bus gets to the hotel), then click Save choice.
+          Under each time you see what the guest is told (15 minutes earlier).
+          Then send the tour confirmation. Morning Relay and every later send
+          use the same choice; in Dispatch, the guest moves out of Need a look.
+          The Pickup time needs a choice notice clears by itself once the order
+          is sent. If the time is fixed in Rezdy and matches ours again, nothing
+          needs choosing.
+        </li>
         {/* G405（Annie 2026-12-03「TripGuru 样稿动手」）：样稿 1.6 原文；没有 money_view 去掉「 and TripGuru prices」。 */}
         <li>
           {money

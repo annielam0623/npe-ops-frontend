@@ -9,6 +9,8 @@ import type {
   ManifestSendTicketsResult,
   ManifestSendTourResult,
   ManifestTabKey,
+  PickupTimeChoice,
+  PickupTimeChoices,
 } from "@/types";
 
 /**
@@ -316,6 +318,39 @@ export function sendTourOrder(input: {
 }): Promise<ManifestSendTourResult> {
   return apiFetch<ManifestSendTourResult>("/api/manifests/send-tour-order", {
     method: "POST",
+    body: input,
+  });
+}
+
+/**
+ * G446 三选一（后端 370f8aba manifests_api.py get_pickup_time_choice，权限 manifests.view）：这张单这一天
+ * 在 Main Manifest 上要比对接客时间的产品。items 空 = 不用比对。
+ */
+export function fetchPickupTimeChoices(
+  date: string,
+  orderNumber: string,
+  signal?: AbortSignal,
+): Promise<PickupTimeChoices> {
+  const q = new URLSearchParams({ date, order_number: orderNumber });
+  return apiFetch<PickupTimeChoices>(`/api/manifests/pickup-time?${q}`, {
+    cache: "no-store",
+    signal,
+  });
+}
+
+/**
+ * G446 三选一：存一个产品的选择（权限 manifests.edit）。choice = manual 时 manual_time "HH:MM" 必填。
+ * 存好后端写 action_log、同步 Dispatch 名单；回包同 GET。400 detail 是英文原话（直接显示）。
+ */
+export function savePickupTimeChoice(input: {
+  date: string;
+  order_number: string;
+  product_code: string;
+  choice: PickupTimeChoice;
+  manual_time?: string;
+}): Promise<PickupTimeChoices> {
+  return apiFetch<PickupTimeChoices>("/api/manifests/pickup-time", {
+    method: "PUT",
     body: input,
   });
 }

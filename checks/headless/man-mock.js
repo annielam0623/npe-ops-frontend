@@ -474,6 +474,8 @@ function page(url) {
         ...(ctl.mismatch ? { cfm_mismatch: mismatchOf(r.order_number, key) } : {}),
         // tg-order-fields（后端 355d177e）：ctl.tgCheck = { 订单号: pickup_check 对象 }；开着时每行都带 tg_pickup_check（不在里面 = null）。
         ...(ctl.tgCheck ? { tg_pickup_check: ctl.tgCheck[r.order_number] ?? null } : {}),
+        // G446 三选一（后端 370f8aba manifest_list.py build_page）：ctl.timeCheck = { 订单号: pickup_check 对象 }；开着时每行都带（不在里面 = null）。
+        ...(ctl.timeCheck ? { pickup_check: ctl.timeCheck[r.order_number] ?? null } : {}),
         // 产品名标红：ctl.productDiffers = { 订单号: 大多数产品的主要文字 }；开着时每行都带两个键，不在里面的 false / null；没设 = 旧后端，不带。
         ...(ctl.productDiffers
           ? { product_differs: r.order_number in ctl.productDiffers, product_majority: ctl.productDiffers[r.order_number] ?? null }

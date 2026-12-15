@@ -105,6 +105,12 @@ export interface ManifestRow {
    */
   tg_pickup_check?: PickupCheck | null;
   /**
+   * G446 三选一（后端 370f8aba manifest_list.py build_page，Annie 2026-12-14「三选一动手」）：Rezdy 接客时间跟
+   * Pickup Locations 比。null = 不比（回程段、TG、表里这格空）；旧后端没有这个键。时间都是车到口径（没减 15）。
+   * choose = 对不上还没选 ⇒ 这一单所有发送都会留下，行上 pickup_time 已是 ""；chosen = 选过，pickup_time 已换成 effective。
+   */
+  pickup_check?: PickupTimeCheck | null;
+  /**
    * 门票 Cfm # 规则（后端 51ffe2ca，Annie 2026-11-06「全按推荐，动手」）：这个门票团不需要 Cfm #
    * （tix_tour_types.skip_confirmation_no，Hogan 两个团）⇒ 没号 / 号短都不挡。旧后端没有 ⇒ 当 false。
    */
@@ -423,4 +429,43 @@ export interface ManifestMatchCandidate {
   product_code: string;
   tour_date: string;
   pax: number | null;
+}
+
+// ── G446 三选一：Rezdy 接客时间跟我们的（Pickup Locations）对不上时 staff 选 Rezdy / Ours / 手填 ──
+
+export type PickupTimeStatus = "ok" | "choose" | "chosen";
+export type PickupTimeChoice = "rezdy" | "ours" | "manual";
+
+/** Manifest 行上的 pickup_check（后端 pickup_ours.check）：时间都是「9:40 AM」写法、车到口径；rezdy 可能是 ""（Rezdy 没给）。 */
+export interface PickupTimeCheck {
+  status: PickupTimeStatus;
+  rezdy: string;
+  ours: string;
+  choice: PickupTimeChoice | null;
+  manual: string | null;
+  /** 这一行该用的时间；choose 时 ""。 */
+  effective: string;
+}
+
+/** GET / PUT /api/manifests/pickup-time 的一项（一张单一天里要比对的一个产品）。guest_* = 告诉客人的（已减 15）。 */
+export interface PickupTimeItem {
+  product_code: string;
+  product_label: string;
+  status: PickupTimeStatus;
+  choice: PickupTimeChoice | null;
+  rezdy: string;
+  ours: string;
+  manual: string;
+  effective: string;
+  guest_rezdy: string;
+  guest_ours: string;
+  guest_effective: string;
+}
+
+export interface PickupTimeChoices {
+  order_number: string;
+  /** YYYY-MM-DD */
+  tour_date: string;
+  /** 空 = 这张单这天不用比对。 */
+  items: PickupTimeItem[];
 }

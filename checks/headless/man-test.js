@@ -1570,6 +1570,28 @@ async function run() {
     await ctl({ tgCheck: null });
   }
 
+  // ── G446 三选一（Annie 2026-12-14「三选一动手」，preview RE22HFcSjV5T8art2FvuFP）：Rezdy 接客时间跟 Pickup Locations 对不上 ⇒ 整行淡红 + 红标 + Choose；选过 ⇒ 绿标 ──
+  {
+    await ctl({ timeCheck: {
+      CHD1001: { status: "choose", rezdy: "11:40 PM", ours: "7:00 AM", choice: null, manual: null, effective: "" },
+      CHD1002: { status: "chosen", rezdy: "11:40 PM", ours: "7:15 AM", choice: "ours", manual: null, effective: "7:15 AM" },
+    } });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+    await waitFor("$box('CHD1001')?.closest('tr').querySelector('[data-pickup-time-tag]')");
+    const r1 = "$box('CHD1001').closest('tr')";
+    check("G446：没选的行（choose）整行淡红、data-pickup-choose", await evaluate(`const tr = ${r1}; return tr.hasAttribute('data-pickup-choose') && tr.className.includes('bg-[#fdeceb]');`), await evaluate(`return ${r1}.className;`));
+    check("G446：红标写「Rezdy 11:40 PM ≠ ours 7:00 AM」", await evaluate(`return ${r1}.querySelector('[data-pickup-time-tag=choose]').textContent.replace(/\\s+/g,' ').trim() === 'Rezdy 11:40 PM ≠ ours 7:00 AM';`), await evaluate(`return ${r1}.querySelector('[data-pickup-time-tag]')?.textContent;`));
+    check("G446：Choose 在新标签页开订单页、带 tour_date", await evaluate(`const a = ${r1}.querySelector('[data-pickup-time-choose]'); return a.textContent === 'Choose' && a.getAttribute('href') === '/orders/CHD1001?tour_date=${today}' && a.target === '_blank';`), await evaluate(`return ${r1}.querySelector('[data-pickup-time-choose]')?.outerHTML;`));
+    const r2 = "$box('CHD1002').closest('tr')";
+    check("G446：选过的行（chosen）绿标「Chosen: ours」，没有 Choose、整行不红", await evaluate(`const tr = ${r2}; return tr.querySelector('[data-pickup-time-tag=chosen]')?.textContent.replace(/\\s+/g,' ').trim() === 'Chosen: ours' && !tr.querySelector('[data-pickup-time-choose]') && !tr.hasAttribute('data-pickup-choose') && !tr.className.includes('bg-[#fdeceb]');`));
+    check("G446：How to use 补了一条（英文）", await evaluate("const t = document.body.textContent.replace(/\\s+/g, ' '); return t.includes('next to the pickup time means') && t.includes('is different from the time in Settings → Pickup Locations, or Rezdy has no time. That order is held');"));
+    await ctl({ timeCheck: { CHD1001: { status: "choose", rezdy: "", ours: "7:00 AM", choice: null, manual: null, effective: "" } } });
+    await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+    await waitFor("$box('CHD1001')?.closest('tr').querySelector('[data-pickup-time-tag]')");
+    check("G446：Rezdy 没给时间 ⇒「No time in Rezdy ≠ ours 7:00 AM」；不在 timeCheck 里的行没有标", await evaluate(`return ${r1}.querySelector('[data-pickup-time-tag=choose]').textContent.replace(/\\s+/g,' ').trim() === 'No time in Rezdy ≠ ours 7:00 AM' && !${r2}.querySelector('[data-pickup-time-tag]');`));
+    await ctl({ timeCheck: null });
+  }
+
   // ── G245（置顶 82，Annie「羚羊谷，请动手」）：Rezdy 的 Cfm # 跟产品不符 ⇒ 那一格红底白字、停上去 / 点一下出原因；发送时硬拦 ──
   {
     const TIP = "Wrong Cfm # for this product — Rezdy has it under Antelope Canyon X Confirmation #: 387826855. Fix it in Rezdy.";
@@ -2043,8 +2065,9 @@ async function run() {
     // 152 在前面（Order lookup 那条后面）加了一条「Click an order number…」⇒ 这两条各往后挪一位（第 16、17 条）；
     // 产品名标红（2026-11-17）在 sections 那条后面又加一条 ⇒ 再挪一位（第 17、18 条）。
     // G364（2026-11-19）在 Bus Tour / Tickets 那条后面加了 Lunch 那条 ⇒ 再挪一位（第 18、19 条）。
-    check("How to use 第 18 条（Cfm # 号短 + Send anyway）原句", i === 17, JSON.stringify(items[17]));
-    check("How to use 第 19 条（号短算没号 / No Cfm # needed）原句", items[18] === B, JSON.stringify(items[18]));
+    // G446（2026-12-14）在产品名标红那条后面加了 Pickup time 三选一那条 ⇒ 再挪一位（第 19、20 条）。
+    check("How to use 第 19 条（Cfm # 号短 + Send anyway）原句", i === 18, JSON.stringify(items[18]));
+    check("How to use 第 20 条（号短算没号 / No Cfm # needed）原句", items[19] === B, JSON.stringify(items[19]));
     const up = items.find((x) => x.startsWith("↑ Upload confirmation #s")) || "";
     check("How to use 原第 21 条（↑ Upload confirmation #s，现第 22 条）末加 Overwrite 默认勾那句", up.endsWith(C), JSON.stringify(up));
   }

@@ -5,6 +5,10 @@ const staffPerm = require("./staff-perm-mock");
 const staffNotes = require("./staff-notes-mock");
 const agencyMock = require("./agency-mock");
 const ctl = { fail401: false, failExport: false, partner: null, mirror: false };
+// G446：订单页 Pickup time 三选一的状态（ctl.pickupTime = "choose" 时重置）。
+let pickupState = null;
+function pickupReset() { pickupState = { order_number: "CHDZZ8J8VYD", tour_date: "2026-11-13", items: [{ product_code: "GCW01", product_label: "Grand Canyon West Rim Bus Tour", status: "choose", choice: null, rezdy: "11:40 PM", ours: "6:30 AM", manual: "", effective: "", guest_rezdy: "11:25 PM", guest_ours: "6:15 AM", guest_effective: "" }] }; }
+pickupReset();
 // Mirror 占位数据：CHDZZ2 ↔ NPE-ZZ1001；CHDZZ4 对上两张 TripGuru 单。
 // 形状照后端 95 合同（95281e41）：[{order_number, source, matched_by}]，按单号排。
 const MIRROR = {
@@ -208,7 +212,9 @@ http.createServer(async (req, res) => {
   const p = url.pathname;
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
-    Object.assign(ctl, await readBody(req));
+    const cb = await readBody(req);
+    Object.assign(ctl, cb);
+    if (cb && cb.pickupTime === "choose") pickupReset();
     if (ctl.agencyReset) { agencyMock.reset(); ctl.agencyReset = false; }
     // G297：ctl.resetHotel ⇒ CHDZZ8J8VYD 的酒店重新变空（Refresh from Rezdy 会补上 Excalibur）。
     if (ctl.resetHotel) { detail.CHDZZ8J8VYD.product.pickup_location = ""; ctl.resetHotel = false; }
@@ -350,6 +356,26 @@ http.createServer(async (req, res) => {
     d.guest = { ...d.guest, phone: "+15550109999" };
     d.activity_log = [{ id: 9001, event_type: "refreshed_from_rezdy", detail: `Refreshed from Rezdy — Phone: '${before}' → '+15550109999'`, actor: "ZZ Test Staff", actor_type: "staff", created_at: "11/9/2026 9:40 PM" }, ...(d.activity_log || [])];
     return send(res, 200, { ...base, result: "updated", message: "Updated from Rezdy: 2 field(s) changed.", changed: [{ field: "Phone", before, after: "+15550109999" }, { field: "Pickup time (P0ABCD)", before: null, after: "5:45 AM" }] });
+  }
+  // G446 三选一（后端 370f8aba manifests_api.py）：ctl.pickupTime = "choose" | "empty" | null（null = 旧后端 404）；
+  // ctl.pickupPut400 ⇒ PUT 回 400 原话。POST /__ctl {pickupTime:"choose"} 会把状态重置成没选。
+  if (p === "/api/manifests/pickup-time") {
+    if (!ctl.pickupTime) return send(res, 404, { detail: "Not Found" });
+    if (req.method === "PUT") {
+      const body = await readBody(req);
+      entry.body = body;
+      if (ctl.pickupPut400) return send(res, 400, { detail: "Rezdy's pickup time already matches ours. Nothing to choose." });
+      const it = pickupState.items.find((i) => i.product_code === body.product_code);
+      const fmt = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
+      const minus15 = (clock) => { const mm = /^(\d+):(\d+) (AM|PM)$/.exec(clock); if (!mm) return ""; let x = ((+mm[1] % 12) + (mm[3] === "PM" ? 12 : 0)) * 60 + +mm[2] - 15; x = (x + 1440) % 1440; return fmt(`${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`); };
+      it.status = "chosen"; it.choice = body.choice;
+      it.manual = body.choice === "manual" ? fmt(body.manual_time) : "";
+      it.effective = body.choice === "rezdy" ? it.rezdy : body.choice === "ours" ? it.ours : it.manual;
+      it.guest_effective = minus15(it.effective);
+      return send(res, 200, pickupState);
+    }
+    const q = new URL(req.url, "http://x").searchParams;
+    return send(res, 200, ctl.pickupTime === "empty" ? { order_number: q.get("order_number"), tour_date: q.get("date"), items: [] } : { ...pickupState, order_number: q.get("order_number"), tour_date: q.get("date") });
   }
   // G297：Order 页「Send tour confirmation」。ctl.sendTour = sent | nohotel | 400 | failed；没设 = sent。
   if (p === "/api/manifests/send-tour-order" && req.method === "POST") {

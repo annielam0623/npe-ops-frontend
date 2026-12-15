@@ -126,6 +126,8 @@ http.createServer(async (req, res) => {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (ctl.applyDelay) await new Promise((r) => setTimeout(r, ctl.applyDelay));
     if (ctl.applyFail) return send(res, 400, { detail: "Guest count not found in Quantities: R01" });
+    // G446（后端 370f8aba send.py apply_tour_confirmation）：ctl.applyHeld = [订单号…] ⇒ 回包带 held_time（这些单没写）。
+    if (ctl.applyHeld) return send(res, 200, { updated: 1, added: 0, kept_shuttle: [], held_time: ctl.applyHeld });
     return send(res, 200, { updated: 1, added: 1 });
   }
   send(res, 404, { detail: "mock: not found" });

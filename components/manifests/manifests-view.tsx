@@ -53,6 +53,7 @@ import type {
   ManifestTab,
   ManifestTabKey,
   PickupCheck,
+  PickupTimeCheck,
 } from "@/types";
 
 import { CfmUploadPanel } from "./cfm-upload-panel";
@@ -2107,6 +2108,15 @@ function ManifestTable({
       r.special_day_conflict && r.special_day_conflict.not_offered.length
         ? r.special_day_conflict
         : null;
+    // G446 三选一（Annie 2026-12-14「三选一动手」）：Rezdy 接客时间跟 Pickup Locations 对不上、还没选 ⇒ 整行同样的淡红，
+    // 时间格旁红标 + Choose（开订单页）；选过 ⇒ 绿标 Chosen。partner（只看）不标。
+    const timeCheck = viewOnly ? null : (r.pickup_check ?? null);
+    const timeChoose = timeCheck?.status === "choose";
+    const timeTagKey = fields.includes("pickup_time")
+      ? "pickup_time"
+      : fields.includes("guest_pickup_time")
+        ? "guest_pickup_time"
+        : fields[0];
     const rowTitle =
       [
         noLunchBooked && r.lunch_note ? r.lunch_note : "",
@@ -2120,6 +2130,7 @@ function ManifestTable({
         data-row={r.row_key}
         data-no-lunch-booked={noLunchBooked ? "" : undefined}
         data-special-day-conflict={sdConflict ? "" : undefined}
+        data-pickup-choose={timeChoose ? "" : undefined}
         title={rowTitle}
         data-highlight={r.row_key === highlight ? "" : undefined}
         className={cn(
@@ -2128,7 +2139,11 @@ function ManifestTable({
             ? "bg-[#fff3cd] hover:bg-[#ffecb3] night:bg-amber-400/15 night:hover:bg-amber-400/20"
             : sentTickets
               ? "bg-[#fff8e1] hover:bg-[#fff3cd] night:bg-amber-400/[.06] night:hover:bg-amber-400/10"
-              : missingCfm || unpaidFee || noLunchBooked || sdConflict
+              : missingCfm ||
+                  unpaidFee ||
+                  noLunchBooked ||
+                  sdConflict ||
+                  timeChoose
                 ? "bg-[#fdeceb] hover:bg-[#fbdedb] night:bg-rose-400/10 night:hover:bg-rose-400/15"
                 : "hover:bg-[#fafaf8] night:hover:bg-white/[.03]",
         )}
@@ -2235,6 +2250,11 @@ function ManifestTable({
             ) : (
               <Cell field={byKey.get(k)} row={r} fieldKey={k} />
             )}
+            {timeCheck &&
+            timeCheck.status !== "ok" &&
+            k === timeTagKey ? (
+              <PickupTimeTag check={timeCheck} row={r} />
+            ) : null}
             {r.shown_on === "order_date" &&
             r.reason_label &&
             (k === "product" || (i === 0 && !fields.includes("product"))) ? (
@@ -2826,6 +2846,56 @@ function TgPickupCheckCell({
   );
 }
 
+/**
+ * G446 三选一（preview https://claude.ai/artifact/RE22HFcSjV5T8art2FvuFP 版本 1797276299-52ad）：
+ * choose ⇒ 红标「Rezdy 11:40 PM ≠ ours 9:40 AM」+ 蓝字 Choose（新标签页开订单页，带 tour_date）；
+ * chosen ⇒ 绿标「Chosen: Rezdy / ours / typed」。时间是车到口径（后端 pickup_check，没减 15）。
+ */
+const PICKUP_CHOICE_SHORT: Record<string, string> = {
+  rezdy: "Rezdy",
+  ours: "ours",
+  manual: "typed",
+};
+
+function PickupTimeTag({
+  check,
+  row,
+}: {
+  check: PickupTimeCheck;
+  row: ManifestRow;
+}) {
+  const href = `/orders/${encodeURIComponent(row.order_number)}?tour_date=${encodeURIComponent(row.tour_date)}`;
+  if (check.status === "chosen")
+    return (
+      <span
+        data-pickup-time-tag="chosen"
+        className="ml-1.5 inline-block rounded-[4px] bg-[#dcfce7] px-1.5 py-px text-[11px] font-semibold whitespace-nowrap text-[#166534] [-webkit-print-color-adjust:exact] [print-color-adjust:exact] night:bg-emerald-400/15 night:text-emerald-300"
+      >
+        Chosen: {PICKUP_CHOICE_SHORT[check.choice ?? ""] ?? check.choice}
+      </span>
+    );
+  return (
+    <span className="ml-1.5 inline-flex flex-wrap items-center gap-1.5 whitespace-nowrap">
+      <span
+        data-pickup-time-tag="choose"
+        className="inline-block rounded-[4px] bg-[#fde2e2] px-1.5 py-px text-[11px] font-semibold text-[#A32D2D] [-webkit-print-color-adjust:exact] [print-color-adjust:exact] night:bg-red-400/15 night:text-red-300"
+      >
+        {check.rezdy ? `Rezdy ${check.rezdy}` : "No time in Rezdy"} ≠ ours{" "}
+        {check.ours}
+      </span>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-pickup-time-choose
+        className="text-[12px] text-[#3b82f6] hover:underline night:text-sky-300 print:hidden"
+      >
+        Choose
+      </a>
+    </span>
+  );
+}
+
 /** G245 Q2 A：表格上方黄字的半句（Annie 要去 Rezdy 改，所以两种改法都写）。 */
 const MISMATCH_HINT =
   "Orders with a red Cfm # can't be sent until the Cfm # is fixed in Rezdy or in the Cfm # cell.";
@@ -3062,6 +3132,17 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           example missing &quot;with Lunch&quot;. Hover over it to see what most
           of the section booked. Check the order in Order List before you count
           meals or tickets.
+        </>,
+        // G446 三选一（Annie 2026-12-14「三选一动手」，preview RE22HFcSjV5T8art2FvuFP How to use 第 1、4、5 条）。
+        <>
+          A red &quot;Rezdy … ≠ ours …&quot; next to the pickup time means
+          Rezdy&apos;s pickup time is different from the time in Settings →
+          Pickup Locations, or Rezdy has no time. That order is held: no tour
+          confirmation or pickup message is sent until someone chooses. Click
+          Choose to open the order, pick Rezdy time, Our time or Type a time,
+          then click Save choice. The tag turns green (Chosen) and every later
+          send uses that time. If the time is fixed in Rezdy and matches ours
+          again, nothing needs choosing.
         </>,
         <>
           <b>Bus Tour</b>: <b>Send tour confirmation</b>. Pick the tour type for

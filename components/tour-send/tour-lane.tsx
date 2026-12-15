@@ -248,17 +248,28 @@ export function TourLaneSection({
         guests: toApply.map(toGuest),
       });
       if (seq !== batchSeqRef.current) return;
+      // G446：接客时间要在订单页三选一的单后端没写（held_time）⇒ 这些行照旧是 Added / Changed，红字写明。
+      const heldTime = new Set(
+        (res.held_time ?? []).map((o) => String(o).trim()),
+      );
       // 存好了：这些行现在和系统一样。已勾的 Send anyway 照旧（按行号，行没变）。
       const rows = batch.rows.map((r) =>
-        toApply.includes(r)
+        toApply.includes(r) && !heldTime.has(String(r.order_number).trim())
           ? { ...r, upload_status: "unchanged" as const, changes: [] }
           : r,
       );
       setStep({ kind: "preview", batch: { ...batch, rows } });
-      setApply({
-        kind: "saved",
-        message: `Saved: ${res.updated} updated, ${res.added} added. Nothing was sent.`,
-      });
+      setApply(
+        heldTime.size
+          ? {
+              kind: "error",
+              message: `Not saved: ${[...heldTime].join(", ")}. The pickup time in Rezdy does not match Pickup Locations; choose a time on the order page, then Apply again. The other changes were saved (${res.updated} updated, ${res.added} added). Nothing was sent.`,
+            }
+          : {
+              kind: "saved",
+              message: `Saved: ${res.updated} updated, ${res.added} added. Nothing was sent.`,
+            },
+      );
     } catch (error) {
       if (isStatus(error, 401)) {
         onUnauthorized();

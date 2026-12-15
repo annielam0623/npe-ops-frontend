@@ -110,13 +110,14 @@ export function sendTourGroup(
 /**
  * 重新上传后「Apply」：Changed 写新值、Added 插进系统（Last Minute 那一块插的标 Last Minute）。
  * **不发任何消息**、不写 send_log；Removed 不碰。整批一个事务。
+ * held_time（G446，后端 370f8aba send.py apply_tour_confirmation）：接客时间要在订单页三选一、这次没写的订单号；旧后端没有。
  */
 export function applyTourUpload(body: {
   tour_type: string;
   tour_date: string;
   lane: "regular" | "last_minute";
   guests: TourGuest[];
-}): Promise<{ updated: number; added: number }> {
+}): Promise<{ updated: number; added: number; held_time?: string[] }> {
   return apiFetch("/send/tour-confirmation-apply", {
     method: "POST",
     body,

@@ -341,6 +341,14 @@ async function run() {
   const sentOrders = (await since(before, (e) => e.path.endsWith("-bulk"))).flatMap((b) => b.body.guests.map((x) => x.order_number));
   check("Removed 的单不发", !sentOrders.includes("R09") && sentOrders.join(",") === "R01,R02,R03", sentOrders.join(","));
 
+  // ── G446：Apply 时接客时间要在订单页三选一的单后端没写（held_time）⇒ 那一行照旧 Added，红字写明，其余照常存 ──
+  await upload("reupload", { applyHeld: ["R01"] });
+  await evaluate("$btn('Apply 2 changes').click();");
+  await waitFor(`${panel}.querySelector('[role=alert]')`);
+  check("G446 Apply：held_time 的单（R01）红字「Not saved: R01. … choose a time on the order page, then Apply again. The other changes were saved (1 updated, 0 added). Nothing was sent.」", (await evaluate(`return ${panel}.querySelector('[role=alert]').textContent;`)) === "Not saved: R01. The pickup time in Rezdy does not match Pickup Locations; choose a time on the order page, then Apply again. The other changes were saved (1 updated, 0 added). Nothing was sent.", await evaluate(`return ${panel}.querySelector('[role=alert]')?.textContent;`));
+  check("G446 Apply：R01 照旧 Added（没存），R02 变 No change，Apply 键剩 1 个", await evaluate(`return ${rowOf("R01")}.textContent.includes('Added') && ${rowOf("R02")}.textContent.includes('No change') && !!$btn('Apply 1 change');`));
+  await ctl({ applyHeld: null });
+
   // ── 拦截 ──
   await upload("blocked");
   check("拦截：人数算不出 / 同单内容不同 / 缺订单号；发送按钮禁用；CSV 编码提示", await evaluate(`const a = ${lane("tour_confirmation")}.querySelector('[role=alert]').textContent; return a.includes('Guest count not found in Quantities: B01') && a.includes('Listed twice in this file with different details: B02') && a.includes('No order number: No Order Guest') && [...${lane("tour_confirmation")}.querySelectorAll('button')].find(b => /— \\d+ order/.test(b.textContent)).disabled && ${lane("tour_confirmation")}.textContent.includes('This CSV is not saved as UTF-8.') && ${lane("tour_confirmation")}.textContent.includes('⛔ Fix the problems in the red box before sending');`));

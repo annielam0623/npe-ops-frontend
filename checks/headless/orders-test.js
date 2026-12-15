@@ -698,6 +698,63 @@ async function g297() {
   await waitFor("document.querySelector('[data-order-send-tour]')", 30000);
   check("G297 没有日期：键灰掉、旁边写 No tour date for this order, so it cannot be sent from here.", await evaluate("return document.querySelector('[data-order-send-tour]').disabled && document.querySelector('[data-order-send-no-date]')?.textContent === 'No tour date for this order, so it cannot be sent from here.';"));
   await shot("order-nodate");
+
+  // ── G446 三选一（Annie 2026-12-14「三选一动手」，preview RE22HFcSjV5T8art2FvuFP）：订单页 Pickup time 卡 ──
+  {
+    const C = "document.querySelector('[data-pickup-choice]')";
+    const opt = (v) => `${C}.querySelector('[data-pickup-option=${v}]')`;
+    await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-13`);
+    await waitFor("document.querySelector('[data-order-send-tour]')", 30000);
+    await sleep(500);
+    check("G446 旧后端（pickup-time 404）：不出 Pickup time 卡，Send 键照常能按", !(await evaluate(`return !!${C};`)) && (await evaluate("return !document.querySelector('[data-order-send-tour]').disabled && !document.querySelector('[data-order-send-no-time]');")));
+    await ctl({ pickupTime: "choose", pickupPut400: false });
+    before = (await mockLog()).length;
+    await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-13`);
+    await waitFor(`${C} && ${C}.querySelector('[data-pickup-option]')`, 30000);
+    await helpers();
+    const getReq = (await mockLog()).slice(before).find((e) => e.path === "/api/manifests/pickup-time" && e.method === "GET");
+    check("G446：按网址 tour_date 取 GET /api/manifests/pickup-time?date=2026-11-13&order_number=CHDZZ8J8VYD", !!getReq && getReq.query.includes("date=2026-11-13") && getReq.query.includes("order_number=CHDZZ8J8VYD"), JSON.stringify(getReq));
+    check("G446：卡在订单号下面、Main manifest 那一行之前，标签红字 Needs a choice，说明句带酒店名", await evaluate(`const c = ${C}; const st = c.querySelector('[data-pickup-choice-state]'); const links = document.querySelector('[data-manifest-links]'); return st.textContent === 'Needs a choice' && st.dataset.pickupChoiceState === 'choose' && c.textContent.includes('Rezdy and Pickup Locations disagree for Excalibur. Pick the time the bus gets to the hotel. The guest is told 15 minutes earlier.') && (!links || !!(c.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING));`), await evaluate(`return ${C}.textContent;`));
+    const opts = await evaluate(`return ['rezdy','ours','manual'].map((v) => [${C}.querySelector('[data-pickup-option=' + v + ']').textContent.replace(/\\s+/g, ' ').trim()]);`);
+    check("G446：三个选项 Rezdy time 11:40 PM（Guest is told 11:25 PM）/ Our time 6:30 AM（6:15 AM）/ Type a time（Guest is told —）", JSON.stringify(opts).includes("Rezdy time11:40 PMGuest is told 11:25 PM") && JSON.stringify(opts).includes("Our time6:30 AMGuest is told 6:15 AM") && JSON.stringify(opts).includes("Guest is told —"), JSON.stringify(opts));
+    check("G446：没选 ⇒ Send tour confirmation 灰掉、旁边红字 Choose a pickup time first.；Save choice 灰着", await evaluate(`return document.querySelector('[data-order-send-tour]').disabled && document.querySelector('[data-order-send-no-time]')?.textContent === 'Choose a pickup time first.' && ${C}.querySelector('[data-pickup-choice-save]').disabled;`));
+    before = (await mockLog()).length;
+    await evaluate(`${opt("ours")}.querySelector('input[type=radio]').click();`);
+    await sleep(200);
+    check("G446：点 Our time ⇒ 框变蓝、Not saved yet、Save choice 能按，还没发 PUT（先选后存）", (await evaluate(`return ${opt("ours")}.hasAttribute('data-on') && !!${C}.querySelector('[data-pickup-choice-unsaved]') && !${C}.querySelector('[data-pickup-choice-save]').disabled;`)) && (await mockLog()).slice(before).every((e) => e.method !== "PUT"));
+    check("G446：有没存的选择 ⇒ 离开页面会拦", await evaluate("const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented;"));
+    // 手填：Type a time 输入 07:05（同 Pickup Locations 的 TimePicker 用法）
+    await evaluate(`const el = ${opt("manual")}.querySelector('input[data-time-input]'); el.focus(); $setValue(el, '07:05'); el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));`);
+    await sleep(300);
+    check("G446：Type a time 填 7:05 ⇒ 自动选上这一项，下面 Guest is told 6:50 AM", await evaluate(`return ${opt("manual")}.hasAttribute('data-on') && ${opt("manual")}.querySelector('[data-pickup-option-guest]').textContent === 'Guest is told 6:50 AM';`), await evaluate(`return ${opt("manual")}.outerHTML;`));
+    before = (await mockLog()).length;
+    await evaluate(`${C}.querySelector('[data-pickup-choice-save]').click();`);
+    await waitFor(`${C}.querySelector('[data-pickup-choice-result=ok]')`, 8000);
+    const put = (await mockLog()).slice(before).find((e) => e.path === "/api/manifests/pickup-time" && e.method === "PUT");
+    check("G446：Save choice 发 PUT {date, order_number, product_code, choice:manual, manual_time:07:05}", put && put.body.date === "2026-11-13" && put.body.order_number === "CHDZZ8J8VYD" && put.body.product_code === "GCW01" && put.body.choice === "manual" && put.body.manual_time === "07:05", JSON.stringify(put?.body));
+    check("G446：存好 ⇒ 绿字「✓ Saved: Typed time 7:05 AM (guest 6:50 AM)」，标签变绿 Chosen，Send 键能按、红字没了", await evaluate(`const r = ${C}.querySelector('[data-pickup-choice-result=ok]'); const st = ${C}.querySelector('[data-pickup-choice-state]'); return r.textContent === '✓ Saved: Typed time 7:05 AM (guest 6:50 AM)' && getComputedStyle(r).color === 'rgb(59, 109, 17)' && st.textContent === 'Chosen' && !${C}.querySelector('[data-pickup-choice-unsaved]') && !document.querySelector('[data-order-send-tour]').disabled && !document.querySelector('[data-order-send-no-time]');`), await evaluate(`return ${C}.textContent;`));
+    check("G446：存完离开不再拦", await evaluate("const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return !e.defaultPrevented;"));
+    // 重开页面：选过的那项预先选上，写 Using …
+    await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-13`);
+    await waitFor(`${C} && ${C}.querySelector('[data-pickup-choice-current]')`, 30000);
+    check("G446：重开页面 ⇒ Type a time 预先选上、填着 7:05 AM，灰字 Using Typed time 7:05 AM (guest 6:50 AM).，Save 灰着", await evaluate(`return ${opt("manual")}.hasAttribute('data-on') && ${opt("manual")}.querySelector('input[data-time-input]').dataset.value === '07:05' && ${C}.querySelector('[data-pickup-choice-current]').textContent.replace(/\\s+/g,' ').trim() === 'Using Typed time 7:05 AM (guest 6:50 AM).' && ${C}.querySelector('[data-pickup-choice-save]').disabled;`), await evaluate(`return ${C}.textContent;`));
+    // 400：红字后端原话，选择留着
+    await ctl({ pickupPut400: true });
+    await evaluate(`${opt("ours")}.querySelector('input[type=radio]').click();`);
+    await sleep(150);
+    await evaluate(`${C}.querySelector('[data-pickup-choice-save]').click();`);
+    await waitFor(`${C}.querySelector('[data-pickup-choice-result=error]')`, 8000);
+    check("G446：后端 400 ⇒ 红字原话，Our time 还选着、Not saved yet 还在", await evaluate(`const r = ${C}.querySelector('[data-pickup-choice-result=error]'); return r.textContent === "Rezdy's pickup time already matches ours. Nothing to choose." && getComputedStyle(r).color === 'rgb(163, 45, 45)' && ${opt("ours")}.hasAttribute('data-on') && !!${C}.querySelector('[data-pickup-choice-unsaved]');`), await evaluate(`return ${C}.textContent;`));
+    await ctl({ pickupPut400: false });
+    check("G446：How to use 补了 Pickup time 一条（英文）", await evaluate("return document.querySelector('[data-order-howto]').textContent.replace(/\\s+/g,' ').includes('Pickup time (shows only when Rezdy') && document.querySelector('[data-order-howto]').textContent.includes('in Dispatch, the guest moves out of Need a look.');"));
+    // items 空（这张单这天不用比对）⇒ 不出卡
+    await ctl({ pickupTime: "empty" });
+    await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-13`);
+    await waitFor("document.querySelector('[data-order-send-tour]')", 30000);
+    await sleep(500);
+    check("G446：items 空 ⇒ 不出卡，Send 键能按", await evaluate(`return !${C} && !document.querySelector('[data-order-send-tour]').disabled;`));
+    await ctl({ pickupTime: null });
+  }
   // 判空照后端：去掉空格后为空才算；「TBD」当有值
   await goto(`${APP}/orders/CHDTBD?tour_date=2026-10-05`);
   await waitFor("document.querySelector('[data-order-send-tour]')", 30000);

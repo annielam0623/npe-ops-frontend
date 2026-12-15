@@ -78,12 +78,15 @@ export function SendTourButton({
   busy,
   date,
   hotelMissing = false,
+  timeNeedsChoice = false,
   onClick,
 }: {
   busy: boolean;
   date: string | null;
   /** 酒店空着：键灰掉，旁边写原因（红字提醒在订单号下面）。 */
   hotelMissing?: boolean;
+  /** G446：接客时间要先在 Pickup time 卡里选（后端也会挡下这一单）⇒ 键灰掉，旁边写原因。 */
+  timeNeedsChoice?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -101,10 +104,15 @@ export function SendTourButton({
           Add the pickup location first.
         </span>
       ) : null}
+      {date && !hotelMissing && timeNeedsChoice ? (
+        <span data-order-send-no-time className="text-[11.5px] text-[#f87171]">
+          Choose a pickup time first.
+        </span>
+      ) : null}
       <button
         type="button"
         data-order-send-tour
-        disabled={busy || !date || hotelMissing}
+        disabled={busy || !date || hotelMissing || timeNeedsChoice}
         onClick={onClick}
         className="h-[26px] cursor-pointer rounded-md bg-[#3b82f6] px-3 text-[12px] font-semibold text-white disabled:cursor-default disabled:opacity-60"
       >
