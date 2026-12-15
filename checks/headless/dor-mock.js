@@ -89,6 +89,9 @@ http.createServer(async (req, res) => {
     const body = JSON.parse((await raw(req)) || "{}");
     if (body.reset) { reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
+    // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
+    // tracking_cleared（后端这几种 changes 为空）。
+    if ("field" in body) { const r5 = reports.find((r) => r.id === 5); if (r5) Object.assign(r5.details, body.field ? { source: "driver", reported_by: "driver" } : { source: "tracking", reported_by: "office" }); }
     Object.assign(ctl, body, { reset: undefined });
     return send(res, 200, ctl);
   }
@@ -120,6 +123,9 @@ http.createServer(async (req, res) => {
     return send(res, 200, { readable: true, widgets: [{ key: "daily_operation_report", label: "Daily Operation Report", visibility: dorVis, default: "super_admin_only", visible_to_me: dorVis === "staff" || ctl.superadmin },
       // 统计行（本批新板块，默认只 Super Admin）：这套检查要看里面的 Open reports，当作已放给员工。
       { key: "dashboard_stats", label: "Today at a glance", visibility: "staff", default: "super_admin_only", visible_to_me: true },
+      // No show Order story（Annie 2026-12-15「新块取代旧的 Evidence，动手」）：跟订单生命周期开关走。ctl.story = 这个人看得到生命周期
+      // （不设 ⇒ 看不到 ⇒ 照旧出 Evidence，以前的检查不变）。
+      { key: "order_lifecycle", label: "Order lookup · Order lifecycle", visibility: ctl.story ? "staff" : "super_admin_only", default: "super_admin_only", visible_to_me: !!ctl.story },
       // 全部按照勾选：ctl.tick = { switchOn, codes } 时回员工权限总开关。
       ...(ctl.tick ? [{ key: "staff_permissions", label: "Staff permissions (ops gating)", visibility: ctl.tick.switchOn ? "staff" : "super_admin_only", default: "super_admin_only", visible_to_me: !!ctl.tick.switchOn }] : [])] });
   }
@@ -173,7 +179,7 @@ http.createServer(async (req, res) => {
         const resched = no ? { order_number: no, found: no === "CHDNS0009", tour_date: no === "CHDNS0009" ? "2026-11-29" : null, status: no === "CHDNS0009" ? "Confirmed" : "", live: no === "CHDNS0009", boarded: !!ctl.nsBoarded } : null;
         return { contacts: contacts.filter((c) => c.report_id === r.id), rescheduled: resched, ready_to_close: r.status === "waiting_reschedule" && !!resched && resched.boarded && resched.live };
       })();
-      return send(res, 200, { report: r, history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
+      return send(res, 200, { report: r, history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added, ...(ctl.field && r.id === 5 ? [{ at: "2026-11-26T07:50:00-08:00", by: "ZZ Driver Freddy L", action: "field_cleared", changes: [] }, { at: "2026-11-26T07:55:00-08:00", by: "ZZ Driver Freddy L", action: "field_reopened", changes: [] }, { at: "2026-11-26T08:10:00-08:00", by: "Lizzie", action: "tracking_cleared", changes: [] }] : [])], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
     }
     const mu = p.match(/^\/api\/operation-reports\/(\d+)\/updates$/);
     if (mu && req.method === "POST") {
@@ -265,18 +271,32 @@ http.createServer(async (req, res) => {
   if (p.startsWith("/api/operations/orders/") && req.method === "GET") {
     const o = decodeURIComponent(p.split("/").pop());
     if (o !== "CHDNS0001") return send(res, 404, { detail: "Order not found." });
+    // Order story：ctl.order403 ⇒ 能看 DOR 但没有订单详情权限。
+    if (ctl.order403) return send(res, 403, { detail: "You don't have permission to view orders." });
     return send(res, 200, {
       order_number: o, status: "Confirmed", source: "rezdy", booking_type: "", editable: true,
       guest: { name: "ZZ Test Guest", email: "azhou@nationalparkexpress.com", phone: "+1 702 555 0101", pax: 2 },
       product: { code: "GCW01", name: "Grand Canyon West Rim Day Tour", tour_date: "11/26/2026" },
       confirmations: [
         { module: "tour_confirmation", tour_date: "2026-11-26", status: "unanswered", submitted_at: null, send_state: "sent", sent_at: "2026-11-24T15:10:00-08:00", email_status: "delivered", sms_status: "delivered" },
-        { module: "morning", tour_date: "2026-11-26", status: "unanswered", submitted_at: null, send_state: "sent", sent_at: "2026-11-25T18:00:00-08:00", email_status: null, sms_status: "failed" },
+        { module: "morning_pickup", tour_date: "2026-11-26", status: "unanswered", submitted_at: null, send_state: "sent", sent_at: "2026-11-25T18:00:00-08:00", email_status: null, sms_status: "failed" },
       ],
       rezdy_changes: [{ at: "2026-11-25T10:00:00-08:00", source: "rezdy_push", by: "", changes: [{ field: "Pickup", before: "Resorts World", after: "Circus Circus" }] }],
       day_of_tour: [{ tour_date: "2026-11-26", leg: "", product_code: "GCW01", relay_mark: null, relay_original: null,
         bus_mark: { value: "no_show", label: "No show", by: "ZZ Test Driver", role: "guide", vehicle: "Bus 1328", at: "2026-11-26T07:40:00-08:00" }, bus_original: null }],
       staff_notes: [{ id: 31 }, { id: 32 }],
+      // Order story 用到的键（订单详情接口本来就有）：Booked / Received、对话（含早班，后端给 line）。
+      order_detail: { dateCreated: "2026-11-20T09:15:00-08:00" },
+      activity_log: [{ id: 901, event_type: "booking_created", detail: "Booking created", actor: "Rezdy", actor_type: "system", created_at: "11/20/2026 9:16 AM" }],
+      booking_notes: [
+        { id: 71, author: "ZZ Test Staff", direction: "sms_out", body: "Your tour on Nov 26: pickup 6:30 AM at Circus Circus.", sms_status: "delivered", email_status: "", created_at: "11/24/2026 3:10 PM", channel: "sms", line: "tour" },
+        { id: 72, author: "ZZ Test Staff", direction: "staff_note", body: "Called the hotel desk.", sms_status: "", email_status: "", created_at: "11/25/2026 9:00 AM", channel: null, line: "tour" },
+        { id: 73, author: "", direction: "email_in", body: "Old email without a line.", sms_status: "", email_status: "", created_at: "11/25/2026 10:00 AM", channel: null },
+        { id: 74, author: "ZZ Test Driver", direction: "sms_out", body: "Your driver is at Circus Circus now.", sms_status: "delivered", email_status: "", created_at: "11/26/2026 6:35 AM", channel: "sms", line: "morning" },
+        { id: 75, author: "", direction: "sms_in", body: "Coming down", sms_status: "", email_status: "", created_at: "11/26/2026 6:41 AM", channel: "sms", line: "morning" },
+        // G452：后端 line 取 tour / tickets / morning / null。
+        { id: 76, author: "ZZ Test Staff", direction: "email_out", body: "Your Hoover Dam tickets are attached.", sms_status: "", email_status: "sent", created_at: "11/26/2026 7:30 AM", channel: null, line: "tickets" },
+      ],
     });
   }
   if (p === "/api/voice/call-log/search" && req.method === "POST") {

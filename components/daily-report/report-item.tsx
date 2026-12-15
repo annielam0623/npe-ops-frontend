@@ -55,6 +55,9 @@ function detailRows(report: OperationReport): [string, string][] {
       rows.push(["Reported by", REPORTED_BY_LABEL[d.reported_by]]);
     if (d.reason) rows.push(["Reason", REASON_LABEL[d.reason]]);
     if (d.source === "tracking") rows.push(["Logged from", "Morning Tracking"]);
+    // G452：司机 / 导游在自己的页面上标 No show 自动建的（Reported by 那行后端也带 Driver / Guide）。
+    else if (d.source === "driver") rows.push(["Logged from", "Driver page"]);
+    else if (d.source === "guide") rows.push(["Logged from", "Guide page"]);
     return rows;
   }
   if (d.occurred_at) rows.push(["Time", formatWhen(d.occurred_at)]);
@@ -81,13 +84,24 @@ function describeChange(
 /** Updates 一条最多多少字（后端 G224 同一个上限）。 */
 const UPDATE_MAX = 2000;
 
+/** 后端自动做的几步（changes 为空），以前会显示成「Edited」。 */
+const HISTORY_ACTION_LABEL: Partial<
+  Record<OperationReportHistoryEntry["action"], string>
+> = {
+  tracking_cleared: "Closed (No show cleared in Morning Tracking)",
+  field_cleared: "Closed (No show withdrawn by driver or guide)",
+  field_reopened: "Reopened (marked No show again)",
+};
+
 function historyLine(entry: OperationReportHistoryEntry): string {
   const what =
     entry.action === "create"
       ? "Registered"
-      : entry.changes.length
-        ? entry.changes.map(describeChange).join(", ")
-        : "Edited";
+      : HISTORY_ACTION_LABEL[entry.action]
+        ? HISTORY_ACTION_LABEL[entry.action]
+        : entry.changes.length
+          ? entry.changes.map(describeChange).join(", ")
+          : "Edited";
   return `${what} by ${entry.by} · ${formatWhen(entry.at)}`;
 }
 
