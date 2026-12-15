@@ -10,6 +10,7 @@
 - 开工：本分支 task/main-1214-night 从 origin/main 4f213f75 拉（main 在 worktree C:\Code\ops-74）。资源：空闲内存 45.9 / 61.8 GB，node 0、chrome 25。在线：后端 今晚后端主窗口 [00e252]；前端只有本窗口。后端 origin/main abccab6f（12-14 交接：G446 接客时间 WIP、v204 Annie 今晚在家执行；G447 503 已完；G448 Rezdy key 跟 TripGuru 共用等 Annie）。
 - 7 天清单（12-08 至 12-14，Annie 提过、没做完）：① G446 Tour pickup times（12-14「Q1 Q2 都按推荐，动手」）：前端 origin/task/tour-pickup-times @ 4b75c954（mock）等 v204 + 后端 SHA；三选一前端未开工（等后端 preview → Annie 动手）。注意 worktree C:\Code\ops-wt-tpt 在公司电脑，家里接要从 origin 分支另开 worktree。② G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题——已问过，不再重复问。
 - 后端 [00e252] 要前端清单 ⇒ 已回（同上）；并核了它列的：G422 + G425 已上 87b9fdc9、G432 A 已上 81443d89、G418 已上 6c671048，不用再列。
+- 改名（后端主窗口-cf [00e252] 转 Annie 原话，在后端主窗口说的：「你们之前都会找出一个两位数的编码作为名字id」「让另外两个窗口也照这个办法改名。写到任务里去」）⇒ 本窗口面板标签改为「前端主窗口-91」（会话 id 91a385c6-…）；ListAgents 名字也跟着变，发消息用新名字（后端 = 后端主窗口-cf）。前端 CLAUDE.md 要不要同步这条：已问 Annie，等她说「写」（后端写法在它 CLAUDE.md 开工第 10 步，推完给 SHA）。
 
 ## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
 - **今天上 main（前端）**：84565ab8 G83 私人团报价（9c9707；后端 58ce521c + 0824c4c2，[a14943] PASS）；df06fe8a UPDATED 黄标带时间（9c9707，纯前端）。
