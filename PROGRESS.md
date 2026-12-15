@@ -24,6 +24,7 @@
   - 后端 extract 上 main e5d43530（code-reviewer + security-auditor PASS）。📌 preview https://claude.ai/artifact/ThcgD1wWrdyoJyvRajMZ2Z （版本 1797303306-b3f8，已对 e5d43530 核过：报错文字全用后端原文、前端只查数量 / 大小（同后端原文）、不查类型（HEIC 误挡）、超时 150 秒用后端同句）。灰色 Fill from screenshot 在表单最上；读到值就替换（提示行列出、Cancel 还原），没读到不动；城市对不上琥珀提示 + New city 预填；读取中锁 Save；不加开关；How to use 第 7 条。已发 Annie，等「动手」。
   - ✅ Annie（原话，前端窗口）「动手」⇒ 派工作 agent（隔离 worktree）写 task/pt-hotel-fill，照 preview 1797303306-b3f8 对真接口 e5d43530；核对包 → 后端 → PASS → 推。
   - 核对包（工作 agent）：origin/task/pt-hotel-fill @ ea4d6a89（功能 8d86e8b0 + 合 main 76514125），7 文件 +624/−11（新 components/pt/hotel-fill.tsx；library-view.tsx、pt-api.ts extractHotel、types、config、pt-mock/test）。接口对后端 812738c0 逐条过；tsc 0、eslint 0 error、build 过、pt 150（新 37）、nav 42。跟 preview 小差 6 条（超限 Read 灰、KB 写法、连读累加浅蓝边、城市提示换城市后消失、读取中 Cancel 中止、提示行列写入的格）。已发后端主窗口-cf 审。
+  - 后端子窗口-ca **PASS**（ea4d6a89 对 e5d43530 逐条：请求 / 预检原文 / 填值 / 城市拆分 80/40 / 错误 / 权限）；小事不用改：读到价格时 Rate note 换成 "from screenshot"（契约本来如此）。✅ **上 main a6807e46**（ea4d6a89 + PROGRESS，代码同测过的）。📌 Annie 线上：Quotation › Private Tour › Library › Hotels，新建 / 编辑酒店点 Fill from screenshot，选酒店页截图 → Read → 检查后 Save（只用 ZZ Test 名字）。
 - G446 派给 前端工作窗口-6a44 [6a44e4]（家里）：worktree C:\Code\ops-wt-6a-tpt，task/tour-pickup-times 合 main b5d7c05d + e5c82d03（mock 400/409 文字换后端原文）已推；tsc 0、eslint 0 error、build 过、pl 175、nav 42。只读预对后端 WIP 063c5019（GET/PUT /tour-times、权限 settings.pickup、400/409 detail、空 changes 400）全对上。等后端 main SHA 对最终版 → 核对包 → 后端 PASS → 推。
 
 ## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
