@@ -27,6 +27,7 @@
   - 后端子窗口-ca **PASS**（ea4d6a89 对 e5d43530 逐条：请求 / 预检原文 / 填值 / 城市拆分 80/40 / 错误 / 权限）；小事不用改：读到价格时 Rate note 换成 "from screenshot"（契约本来如此）。✅ **上 main a6807e46**（ea4d6a89 + PROGRESS，代码同测过的）。📌 Annie 线上：Quotation › Private Tour › Library › Hotels，新建 / 编辑酒店点 Fill from screenshot，选酒店页截图 → Read → 检查后 Save（只用 ZZ Test 名字）。
   - Annie 问（原话）「酒店的价格是变动的，除非要一个现在的底价才有价值这么做，你们的设计初衷是怎样的」⇒ 查：Library 酒店房价是内部参考、不进 PDF（pt_library.py:8、方案 :50/:68），报价价格是每张报价按格填；截图读价是后端顺带全读，没考虑价格会变。给 A 不读价 / B 读价不改备注 / C 不改。✅ Annie「截图不读价格，动手」⇒ 前端派工作 agent task/pt-hotel-fill-no-rate（applyFill 永不动 Rate per night / Rate note；How to use 第 7 条改「… description and breakfast; enter the rate yourself.」）；后端主窗口-cf 改 extract 不回价格 + 文档 §2a。各推各的。
 - G446 后端上 main 370f8aba（tour-times GET/PUT、manifests pickup-time GET/PUT、Manifest 行 pickup_check、上传回包 held_time）。6a44 先做 tour-times 对最终版。三选一 preview RE22HFcSjV5T8art2FvuFP：后端查不到 Annie 对它的「动手」原话（只有「Q1 Q2 都按推荐，动手」「preview 可以」「电话 AI 按 A 改」，不确定指哪份）⇒ 本窗口在前端窗口问 Annie，等「动手」。
+  - ✅ Annie（原话，前端窗口）「三选一动手」⇒ 派 6a44（tour-times 交核对包后接着做），新 worktree task/pickup-time-choice，照 preview RE22 1797276299-52ad + 后端 370f8aba；核对包 → 后端 PASS → 推。已告诉后端。
 - G446 派给 前端工作窗口-6a44 [6a44e4]（家里）：worktree C:\Code\ops-wt-6a-tpt，task/tour-pickup-times 合 main b5d7c05d + e5c82d03（mock 400/409 文字换后端原文）已推；tsc 0、eslint 0 error、build 过、pl 175、nav 42。只读预对后端 WIP 063c5019（GET/PUT /tour-times、权限 settings.pickup、400/409 detail、空 changes 400）全对上。等后端 main SHA 对最终版 → 核对包 → 后端 PASS → 推。
 
 ## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
