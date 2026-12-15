@@ -34,6 +34,25 @@ export function formatLaDateTime(iso: string | null | undefined): string {
 /** 新版 ICU 在 AM / PM 前用窄空格（U+202F），换成普通空格，跟接口的字串一样。 */
 const plainSpaces = (s: string) => s.replace(/[  ]/g, " ");
 
+/**
+ * Updated 标签后面的时间（Annie 2026-12-14「UPDATED 黄标全按推荐--但是字体可以小一点，动手」，preview LaDHqrEWkF95oabKASr9LW U2 A）：
+ * 洛杉矶时间「12/14 10:42 AM」，跟今天（洛杉矶）不是同一年才加年「12/14/2025 10:42 AM」。
+ */
+export function formatUpdatedStamp(
+  iso: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!iso) return "";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "";
+  const p = Object.fromEntries(
+    LA_DT.formatToParts(t).map((x) => [x.type, x.value]),
+  ) as Record<string, string>;
+  const thisYear = LA_DT.formatToParts(now).find((x) => x.type === "year")?.value;
+  const md = p.year === thisYear ? `${p.month}/${p.day}` : `${p.month}/${p.day}/${p.year}`;
+  return `${md} ${p.hour}:${p.minute} ${p.dayPeriod}`;
+}
+
 export function formatLaTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const t = new Date(iso).getTime();
@@ -744,13 +763,24 @@ const CELL_OF_FIELD: Record<string, RezdyCell> = {
   Status: "Status",
 };
 
-/** 格子 → 悬停文字「Updated from Rezdy <时间> · was <旧值>」；Refresh 的写按键的员工。 */
-export function latestRezdyUpdates(order: OrderDetail): Map<RezdyCell, string> {
-  const out = new Map<RezdyCell, string>();
+/** rezdy_changes 里时间最新的一批。 */
+function latestRezdyBatch(order: OrderDetail) {
   let latest: NonNullable<OrderDetail["rezdy_changes"]>[number] | null = null;
   for (const r of order.rezdy_changes ?? []) {
     if (!latest || Date.parse(r.at) > Date.parse(latest.at)) latest = r;
   }
+  return latest;
+}
+
+/** 最新一批 Rezdy 改动的时间（ISO），Updated 标签后面的灰字用；没有 = null。 */
+export function latestRezdyUpdateAt(order: OrderDetail): string | null {
+  return latestRezdyBatch(order)?.at ?? null;
+}
+
+/** 格子 → 悬停文字「Updated from Rezdy <时间> · was <旧值>」；Refresh 的写按键的员工。 */
+export function latestRezdyUpdates(order: OrderDetail): Map<RezdyCell, string> {
+  const out = new Map<RezdyCell, string>();
+  const latest = latestRezdyBatch(order);
   if (!latest) return out;
   const at = formatLaDateTime(latest.at);
   const head =

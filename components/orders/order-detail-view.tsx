@@ -17,6 +17,8 @@ import {
 import {
   CHAT_HOW_TO,
   LIFECYCLE_HOW_TO,
+  formatUpdatedStamp,
+  latestRezdyUpdateAt,
   latestRezdyUpdates,
   type RezdyCell,
 } from "@/lib/order-lifecycle";
@@ -305,9 +307,19 @@ function OrderBody({
     !partner && bodyVis.loaded && bodyVis.visible("order_lifecycle")
       ? latestRezdyUpdates(o)
       : new Map<RezdyCell, string>();
+  // 标签后面的灰字时间：同一页的标签都来自同一批，时间一样（洛杉矶）。
+  const updatedWhen = updates.size
+    ? formatUpdatedStamp(latestRezdyUpdateAt(o))
+    : "";
   const u = (cell: RezdyCell, v: unknown) => {
     const tip = updates.get(cell);
-    return tip ? <Updated tip={tip}>{v}</Updated> : v;
+    return tip ? (
+      <Updated tip={tip} when={updatedWhen}>
+        {v}
+      </Updated>
+    ) : (
+      v
+    );
   };
   return (
     <>
@@ -333,7 +345,11 @@ function OrderBody({
             : o.status}
         </span>
         {updates.has("Status") ? (
-          <UpdatedTag tip={updates.get("Status") ?? ""} />
+          <UpdatedTag
+            tip={updates.get("Status") ?? ""}
+            when={updatedWhen}
+            onDark
+          />
         ) : null}
         <span
           className={cn(
@@ -756,26 +772,61 @@ function OdRow({
 /**
  * 「Updated」小标签：琥珀底 + 深字，同 Refresh from Rezdy 键（refresh-from-rezdy.tsx），大小同 SOON、方角；
  * 不是按钮。值照常黑字，悬停看时间和旧值。
+ * 后面跟小灰字时间（Annie 2026-12-14「UPDATED 黄标全按推荐--但是字体可以小一点，动手」，preview LaDHqrEWkF95oabKASr9LW：
+ * U1 B 黄标不变、后面灰字；U2 A「12/14 10:42 AM」不同年份加年；U3 A 每个都带；U5 A 悬停照旧；U6 A 标签 + 时间绑成一块不拆开）。
+ * 时间 9px（标签 9.5px 粗体大写），行高同标签 15px ⇒ 底边对齐、不撑高行。onDark = 页头深色底上那个（状态旁）。
  */
-function UpdatedTag({ tip }: { tip: string }) {
+function UpdatedTag({
+  tip,
+  when,
+  onDark = false,
+}: {
+  tip: string;
+  when: string;
+  onDark?: boolean;
+}) {
   return (
     <span
-      data-order-updated-tag
-      title={tip}
-      className="ml-1.5 inline-block cursor-help rounded-[3px] bg-[#f59e0b] px-[5px] align-[1px] text-[9.5px] leading-[15px] font-bold tracking-[.06em] whitespace-nowrap text-[#1a1a1a] uppercase"
+      data-order-updated-stamp
+      className="ml-1.5 inline-flex h-[15px] items-end align-[1px] leading-[15px] whitespace-nowrap"
     >
-      Updated
+      <span
+        data-order-updated-tag
+        title={tip}
+        className="inline-block cursor-help rounded-[3px] bg-[#f59e0b] px-[5px] text-[9.5px] leading-[15px] font-bold tracking-[.06em] text-[#1a1a1a] uppercase"
+      >
+        Updated
+      </span>
+      {when ? (
+        <span
+          data-order-updated-time
+          className={cn(
+            "ml-1 inline-block h-[15px] text-[9px] leading-[15px] font-normal",
+            onDark ? "text-white/55" : "text-[#6b7280] night:text-white/45",
+          )}
+        >
+          {when}
+        </span>
+      ) : null}
     </span>
   );
 }
 
-function Updated({ tip, children }: { tip: string; children: unknown }) {
+function Updated({
+  tip,
+  when,
+  children,
+}: {
+  tip: string;
+  when: string;
+  children: unknown;
+}) {
   return (
     <span data-order-updated>
       <span title={tip} className="cursor-help">
         {isValidElement(children) ? children : show(children)}
       </span>
-      <UpdatedTag tip={tip} />
+      <UpdatedTag tip={tip} when={when} />
     </span>
   );
 }
