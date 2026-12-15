@@ -285,6 +285,43 @@ async function run() {
   check("没有 orders.view：Earlier records 没有 ★ Notes / No show marks 两段", await waitFor("document.querySelector('li[data-report-id=\"5\"] [data-earlier-records]')?.textContent.includes('No earlier records for this order.')"), await evaluate("return document.querySelector('li[data-report-id=\"5\"] [data-earlier-records]')?.textContent;"));
   await ctl({ superadmin: true, noOrdersView: false });
 
+  // ── Order story（Annie 2026-12-15「新块取代旧的 Evidence，动手」，preview 7kdChY67nJ5wxy3CLcQGNa）──
+  {
+    await ctl({ superadmin: true, story: true, order403: false });
+    await openReports(5);
+    const S = "document.querySelector('li[data-report-id=\"5\"] [data-order-story]')";
+    await waitFor(`${S} && ${S}.querySelector('[data-story-field]') && document.querySelector('li[data-report-id="5"] [data-earlier-records]')`, 30000);
+    check("Order story：看得到生命周期 ⇒ Evidence 不出，Order story 在原位（Guest decision 后面、Earlier records 前面）", await evaluate(`const li = document.querySelector('li[data-report-id="5"]'); const s = ${S}; const e = li.querySelector('[data-earlier-records]'); return !li.querySelector('[data-evidence]') && !!(li.querySelector('[data-contact-log]').compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(s.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) && s.textContent.includes('Order story (live from the order page)');`));
+    const f = await evaluate(`return Object.fromEntries([...${S}.querySelectorAll('[data-story-field]')].map((d) => [d.dataset.storyField, d.querySelector('dd').textContent.replace(/\\s+/g, ' ').trim()]));`);
+    check("Order story 格子同订单页：Booked 11/20/2026 9:15 AM、Received、Changes 1、Confirmation sent 11/24/2026 3:10 PM、Pickup reminder sent 11/25/2026 6:00 PM、Guest reply、餐、Van at hotel、Tour ended；没有 Daily report 格", f.Booked?.startsWith("11/20/2026 9:15 AM") && f.Received?.startsWith("11/20/2026 9:16 AM") && f.Changes === "1" && f["Confirmation sent"]?.startsWith("11/24/2026 3:10 PM") && f["Pickup reminder sent"]?.startsWith("11/25/2026 6:00 PM") && f["Last Minute"] === "Not sent" && "Guest reply" in f && "Guest's lunch pick" in f && "Bus manifest lunch" in f && "Van at hotel" in f && "Tour ended" in f && !("Daily report" in f), JSON.stringify(f));
+    check("Order story Changes：Rezdy 那条一行「Changed: Pickup ▸」", await evaluate(`const c = ${S}.querySelector('[data-story-changes]'); return !!c && c.querySelectorAll('li').length === 1 && c.textContent.includes('Changed: Pickup');`), await evaluate(`return ${S}.querySelector('[data-story-changes]')?.textContent;`));
+    check("Order story Day of tour：Nov 26, 2026；Relay No mark；Bus No show 红字 7:40 AM、ZZ Test Driver", await evaluate(`const d = ${S}.querySelector('[data-story-day-of-tour]'); const bus = d.querySelector('[data-story-mark=Bus]'); return d.textContent.includes('Nov 26, 2026') && d.querySelector('[data-story-mark=Relay]').textContent.includes('No mark') && bus.textContent.includes('7:40 AM') && bus.textContent.includes('ZZ Test Driver') && getComputedStyle(bus.querySelector('span')).color === 'rgb(248, 113, 113)';`), await evaluate(`return ${S}.querySelector('[data-story-day-of-tour]')?.textContent;`));
+    const chat = await evaluate(`return [...${S}.querySelectorAll('[data-story-chat] li')].map((l) => ({ line: l.dataset.storyChatLine, text: l.textContent.replace(/\\s+/g, ' ').trim() }));`);
+    check("Order story Chat history：新的在前 3 条（早班 2 条标 MORNING、没有 line 的不标），★ Note 不放这里，右上 Show all 4 ▾", chat.length === 3 && chat[0].line === "morning" && chat[0].text.includes("Coming down") && chat[0].text.includes("Morning") && chat[1].line === "morning" && chat[2].line === "" && chat[2].text.includes("Old email without a line.") && !chat.some((c) => c.text.includes("Called the hotel desk")) && (await evaluate(`return ${S}.querySelector('[data-story-chat-toggle]').textContent === 'Show all 4 ▾';`)), JSON.stringify(chat));
+    await evaluate(`${S}.querySelector('[data-story-chat-toggle]').click();`);
+    await sleep(150);
+    check("Show all ⇒ 4 条，最后一条是 Tour 线的确认短信；键变 Show less ▴", await evaluate(`const ls = [...${S}.querySelectorAll('[data-story-chat] li')]; return ls.length === 4 && ls[3].dataset.storyChatLine === 'tour' && ls[3].textContent.includes('Tour') && ${S}.querySelector('[data-story-chat-toggle]').textContent === 'Show less ▴';`));
+    check("Order story：Phone AI calls · 1（Super Admin），右上「Open order page →」链到 /orders/CHDNS0001", await waitFor(`${S}.querySelector('[data-story-voice]')?.textContent.includes('Phone AI calls · 1')`, 8000) && (await evaluate(`return ${S}.querySelector('[data-story-open-order]').getAttribute('href') === '/orders/CHDNS0001';`)));
+    check("How to use 多一句 Order story（看得到这块的人）", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); return d.textContent.replace(/\\s+/g, ' ').includes('Order story shows the order’s whole history, read live from the order page: when it was booked and changed, what was sent, the guest’s reply, Day of tour marks and every message, including the morning pickup chat. To reply to the guest, open the order page.');"));
+    // 403：能看 DOR、打不开订单页 ⇒ 一句灰字，别的块照常
+    await ctl({ order403: true });
+    await openReports(5);
+    await waitFor(`${S} && ${S}.querySelector('[data-story-forbidden]') && document.querySelector('li[data-report-id="5"] [data-earlier-records]')`, 30000);
+    check("订单详情 403 ⇒ Order story 只一句「You don’t have access to the order page, so the order story is not shown.」，没有 Open order page；Contact log、Earlier records 照常", await evaluate(`const li = document.querySelector('li[data-report-id="5"]'); return ${S}.querySelector('[data-story-forbidden]').textContent.replace(/\\s+/g, ' ').trim() === 'You don’t have access to the order page, so the order story is not shown.' && !${S}.querySelector('[data-story-open-order]') && !${S}.querySelector('[role=alert]') && !!li.querySelector('[data-contact-log]') && !!li.querySelector('[data-earlier-records]');`), await evaluate(`const li = document.querySelector('li[data-report-id="5"]'); return JSON.stringify({ story: ${S}.textContent, contact: !!li.querySelector('[data-contact-log]'), earlier: !!li.querySelector('[data-earlier-records]') });`));
+    await ctl({ order403: false });
+    // 手机：默认收起成一行，点标题打开
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await openReports(5);
+    await waitFor(`${S} && ${S}.querySelector('[data-story-field]')`, 30000);
+    const shut = await evaluate(`return getComputedStyle(${S}.querySelector('[data-story-field]').closest('.flex.flex-col.gap-3')).display;`);
+    await evaluate(`${S}.querySelector('button').click();`);
+    await sleep(200);
+    const opened = await evaluate(`return getComputedStyle(${S}.querySelector('[data-story-field]').closest('.flex.flex-col.gap-3')).display;`);
+    check("手机：Order story 默认收起成一行，点标题展开；整页不左右晃", shut === "none" && opened !== "none" && (await evaluate("return document.documentElement.scrollWidth <= window.innerWidth + 1;")), JSON.stringify({ shut, opened }));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await ctl({ story: false });
+  }
+
   // ── Dashboard 块计数 ──
   await goto(`${APP}/dashboard`);
   await waitFor("document.querySelector('[aria-label=\"Daily Operation Report\"]')", 60000);

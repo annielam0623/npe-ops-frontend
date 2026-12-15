@@ -230,6 +230,11 @@ export interface OrderDetail {
     created_at: string;
     /** bf 第 2 项（后端 bde07c1a）："whatsapp" = 走 WhatsApp（收 sms_in / 回 sms_out）；null = 旧行 / 邮件 / 备注；旧后端没有。 */
     channel?: "sms" | "whatsapp" | null;
+    /**
+     * No show Order story（后端主窗口-4a 2026-12-15 定，判据同 /booking-notes/by-order?line=）：这条对话是哪条线；
+     * 旧后端没有 ⇒ 不出 Tour / Morning 小标签。
+     */
+    line?: "morning" | "tour" | "tickets" | null;
   }[];
   /**
    * ★ Note 打通（Annie 2026-11-21 动手，preview 9BLMZq2ShCAZeVpbQ1j21A v3；后端合同 v1 第 6 点）：这单全部 ★ Note，

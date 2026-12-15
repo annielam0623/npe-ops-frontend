@@ -6,6 +6,7 @@ import { SelectMenu } from "@/components/ui/select-menu";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { addNoShowContact } from "@/lib/daily-report-api";
 import { laToday, laWallClockToIso } from "@/lib/la-date";
+import { usePageVisibility } from "@/lib/page-visibility";
 import { fetchOrder } from "@/lib/orders-api";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ import {
   formatWhen,
   formatYmd,
 } from "./config";
+import { OrderStory } from "./order-story";
 
 const FIELD =
   "w-full rounded-md border border-white/25 bg-[#0f2238] px-2 py-1 text-[12.5px] text-[#f8fafc] [color-scheme:dark] placeholder:text-white/35 disabled:opacity-60";
@@ -85,6 +87,10 @@ export function NoShowPanel({
   onPatch: (id: number, patch: OperationReportPatch) => Promise<string | null>;
   onUnauthorized: () => void;
 }) {
+  // Annie 2026-12-15「新块取代旧的 Evidence，动手」：Order story 取代 Evidence。生命周期跟订单页同一个开关（order_lifecycle，
+  // 默认只 Super Admin）：开关对这个人开着 ⇒ Order story；没开 ⇒ 照旧出 Evidence 摘要（看不到生命周期的人原来有的不拿掉）。
+  const vis = usePageVisibility();
+  const story = vis.loaded && vis.visible("order_lifecycle");
   return (
     <div data-no-show-panel className="flex flex-col gap-2.5">
       {readyToClose ? (
@@ -109,11 +115,20 @@ export function NoShowPanel({
         assignees={assignees}
         onPatch={onPatch}
       />
-      <Evidence
-        orderNumber={report.order_number ?? ""}
-        isSuperAdmin={isSuperAdmin}
-        onUnauthorized={onUnauthorized}
-      />
+      {!vis.loaded ? null : story ? (
+        <OrderStory
+          orderNumber={report.order_number ?? ""}
+          tourDate={report.details.tour_date || null}
+          isSuperAdmin={isSuperAdmin}
+          onUnauthorized={onUnauthorized}
+        />
+      ) : (
+        <Evidence
+          orderNumber={report.order_number ?? ""}
+          isSuperAdmin={isSuperAdmin}
+          onUnauthorized={onUnauthorized}
+        />
+      )}
     </div>
   );
 }
