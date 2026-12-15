@@ -6,6 +6,10 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-15（周二）前端主窗口 `前端主窗口`[7cce59]（ANNIELAM；Annie 指定主窗口；只分工和汇报，不写代码）
+- 开工：本分支 task/main-1215 从 origin/main 98a0b7b6 拉（main 在 worktree C:\Code\ops-74）。资源：空闲内存 50.0 / 61.8 GB，node 0、chrome 0。在线：后端主窗口-4a [9c99f9]；前端只有本窗口。后端 origin/main 3d92f9d2（12-14 晚交接 (2)：G446 前后端全部上线；G446 How to use 一句前端已补 65a2c29f）。
+- 7 天清单（12-08 至 12-14，Annie 提过、没做完）：G446、G83、请假 Not needed、UPDATED 时间都已上 main，等她线上验收；没做完的只剩已问过的（窗口名两位编码写不写进前端 CLAUDE.md、「不要瞎改」的意思、G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题）。后端登记、不阻塞的 G446 (A) 无 tour_date 只显示一天、(B) order_checks 不按 product_code 去重，等 Annie 排。
+
 ## 2026-12-14 晚 收工交接：前端主窗口 `前端主窗口-91`[120288]（家里 AnnieLam；Annie「三选一做完就收工，写交接」）
 - **今晚上 main（前端）**：d4ad98f7 批假 Not needed（工作 agent；后端主窗口-cf PASS）；a6807e46 G83 酒店 Fill from screenshot（工作 agent；后端 e5d43530，后端子窗口-ca PASS）；14144d03 截图不读价格（后端 f5aa0a7d；ca PASS）；e0b7c83e G446 Tour pickup times（6a44；后端 370f8aba，后端G446-6a PASS + F1 修）；a07c9378 G446 三选一（6a44；后端G446-6a PASS）。
 - 📌 **Annie 线上验收**：① HR › Schedule 总览整天假，每班下拉 Not needed（已发布周也有）；12/15 Jing 那种选 Not needed 直接批、格子 PTO、Gaps 不变。② Quotation › Private Tour › Library › Hotels：Fill from screenshot → Read → 检查后 Save（ZZ Test 名字）；房价 / Rate note 不被填。③ Settings › Pickup Locations「Tour pickup times」卡（101 格），改格变橙、Save 绿字、Action Log 有记录。④ Main Manifest 对不上的单整行淡红 +「Rezdy … ≠ ours …」+ Choose → 订单页 Pickup time 卡三选一 → Save choice → Chosen、Send 可按；Tour Confirmation 上传 Apply 被留下的单红字说明。发送会真发，只用 ZZ Test。
