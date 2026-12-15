@@ -3142,7 +3142,8 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           Choose to open the order, pick Rezdy time, Our time or Type a time,
           then click Save choice. The tag turns green (Chosen) and every later
           send uses that time. If the time is fixed in Rezdy and matches ours
-          again, nothing needs choosing.
+          again, nothing needs choosing. Every choice is listed in the Action
+          Log with who chose it and when.
         </>,
         <>
           <b>Bus Tour</b>: <b>Send tour confirmation</b>. Pick the tour type for

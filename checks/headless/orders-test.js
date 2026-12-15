@@ -746,7 +746,7 @@ async function g297() {
     await waitFor(`${C}.querySelector('[data-pickup-choice-result=error]')`, 8000);
     check("G446：后端 400 ⇒ 红字原话，Our time 还选着、Not saved yet 还在", await evaluate(`const r = ${C}.querySelector('[data-pickup-choice-result=error]'); return r.textContent === "Rezdy's pickup time already matches ours. Nothing to choose." && getComputedStyle(r).color === 'rgb(163, 45, 45)' && ${opt("ours")}.hasAttribute('data-on') && !!${C}.querySelector('[data-pickup-choice-unsaved]');`), await evaluate(`return ${C}.textContent;`));
     await ctl({ pickupPut400: false });
-    check("G446：How to use 补了 Pickup time 一条（英文）", await evaluate("return document.querySelector('[data-order-howto]').textContent.replace(/\\s+/g,' ').includes('Pickup time (shows only when Rezdy') && document.querySelector('[data-order-howto]').textContent.includes('in Dispatch, the guest moves out of Need a look.');"));
+    check("G446：How to use 补了 Pickup time 一条（英文）", await evaluate("return document.querySelector('[data-order-howto]').textContent.replace(/\\s+/g,' ').includes('Pickup time (shows only when Rezdy') && document.querySelector('[data-order-howto]').textContent.includes('in Dispatch, the guest moves out of Need a look.') && document.querySelector('[data-order-howto]').textContent.replace(/\\s+/g,' ').includes('Every choice is listed in the Action Log with who chose it and when.');"));
     // items 空（这张单这天不用比对）⇒ 不出卡
     await ctl({ pickupTime: "empty" });
     await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-13`);

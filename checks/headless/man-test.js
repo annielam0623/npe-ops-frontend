@@ -1584,7 +1584,7 @@ async function run() {
     check("G446：Choose 在新标签页开订单页、带 tour_date", await evaluate(`const a = ${r1}.querySelector('[data-pickup-time-choose]'); return a.textContent === 'Choose' && a.getAttribute('href') === '/orders/CHD1001?tour_date=${today}' && a.target === '_blank';`), await evaluate(`return ${r1}.querySelector('[data-pickup-time-choose]')?.outerHTML;`));
     const r2 = "$box('CHD1002').closest('tr')";
     check("G446：选过的行（chosen）绿标「Chosen: ours」，没有 Choose、整行不红", await evaluate(`const tr = ${r2}; return tr.querySelector('[data-pickup-time-tag=chosen]')?.textContent.replace(/\\s+/g,' ').trim() === 'Chosen: ours' && !tr.querySelector('[data-pickup-time-choose]') && !tr.hasAttribute('data-pickup-choose') && !tr.className.includes('bg-[#fdeceb]');`));
-    check("G446：How to use 补了一条（英文）", await evaluate("const t = document.body.textContent.replace(/\\s+/g, ' '); return t.includes('next to the pickup time means') && t.includes('is different from the time in Settings → Pickup Locations, or Rezdy has no time. That order is held');"));
+    check("G446：How to use 补了一条（英文）", await evaluate("const t = document.body.textContent.replace(/\\s+/g, ' '); return t.includes('next to the pickup time means') && t.includes('is different from the time in Settings → Pickup Locations, or Rezdy has no time. That order is held') && t.includes('Every choice is listed in the Action Log with who chose it and when.');"));
     await ctl({ timeCheck: { CHD1001: { status: "choose", rezdy: "", ours: "7:00 AM", choice: null, manual: null, effective: "" } } });
     await openPage(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
     await waitFor("$box('CHD1001')?.closest('tr').querySelector('[data-pickup-time-tag]')");

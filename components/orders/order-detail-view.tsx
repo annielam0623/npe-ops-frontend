@@ -1853,7 +1853,8 @@ function HowToUse({
           use the same choice; in Dispatch, the guest moves out of Need a look.
           The Pickup time needs a choice notice clears by itself once the order
           is sent. If the time is fixed in Rezdy and matches ours again, nothing
-          needs choosing.
+          needs choosing. Every choice is listed in the Action Log with who
+          chose it and when.
         </li>
         {/* G405（Annie 2026-12-03「TripGuru 样稿动手」）：样稿 1.6 原文；没有 money_view 去掉「 and TripGuru prices」。 */}
         <li>
