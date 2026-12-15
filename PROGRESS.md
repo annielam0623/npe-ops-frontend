@@ -12,7 +12,8 @@
 - 后端主窗口-4a 要前端清单 ⇒ 已回：G446 How to use 一句已上 65a2c29f、G432「seats needed」已上 81443d89，都不用列。
 - 工作窗口「主窗口任务分配」[c0746c] 报到（ANNIELAM）。
 - ✅ Annie（原话）「G446 的两条后续今天做」⇒ 今天必须做完。派 [c0746c] task/pickup-time-multiday（自开 worktree）：(A) 订单页没网址 tour_date 时对每个团期各查 GET /api/manifests/pickup-time、要选的都显示、onNeedsChoice 合起来、PUT 带那项的 date；(B) 前端按 (日期, product_code) 去重。(B) 修 bug 不 preview；(A) 版式有新东西（日期标题）就先出 preview 给 Annie、她「动手」再推。后端接口不用改；已问后端主窗口-4a：后端要不要也去重、同单同产品两行 pickup_check 会不会不同。核对包 → 后端审 PASS → 推。
-- ✅ Annie（原话）「把你的名字改成两位数的id，写到所有前窗的工作里，其他工作窗口也要这样做。然后自己改名」⇒ 本窗口会话 id 71e005fc-…（jsonl 搜到），改名「前端主窗口-71」[7cce59]；CLAUDE.md 开工必做第 0 条加「名字带两位编码」（同后端第 10 步）；已叫 [c0746c] 照改并报新名字 ⇒ 改名「前端工作窗口-b9」[c0746c]（会话 b932bd5c-…）。G446 日期来源：订单的 manifest_links（后端 manifest_list.order_links，Main Manifest 上这单的每一天，manifests.view），旧后端没有时退回 product.tour_date。（12-14 晚待答的「窗口名两位编码写不写进前端 CLAUDE.md」= 这次答了。）
+- ✅ Annie（原话）「把你的名字改成两位数的id，写到所有前窗的工作里，其他工作窗口也要这样做。然后自己改名」⇒ 本窗口会话 id 71e005fc-…（jsonl 搜到），改名「前端主窗口-71」[7cce59]；CLAUDE.md 开工必做第 0 条加「名字带两位编码」（同后端第 10 步）；已叫 [c0746c] 照改并报新名字 ⇒ 改名「前端工作窗口-b9」[c0746c]（会话 b932bd5c-…）。G446 日期来源：订单的 manifest_links（后端 manifest_list.order_links，Main Manifest 上这单的每一天，manifests.view），旧后端没有时退回 product.tour_date。
+- 后端主窗口-4a 回（查 pickup_ours.py）：① 后端 order_checks 也去重、形状不变，同 product_code 优先留 choose / chosen；② 同单同天同产品两行可能一行 OK 一行要选（酒店不同），选择按 (单号, 产品) 一份共用；现 save_choice 取 mine[0] 遇 OK 行报「already matches」选不了 ⇒ 后端修（另派子窗口，SHA 发前端）；manual 两行共用一个时间随 CR-3 / v205 再看。⇒ 已转 b9：前端先过滤 choose / chosen 再按 (日期, product_code) 去重，加一 ok 一 choose 用例。（12-14 晚待答的「窗口名两位编码写不写进前端 CLAUDE.md」= 这次答了。）
 
 ## 2026-12-14 晚 收工交接：前端主窗口 `前端主窗口-91`[120288]（家里 AnnieLam；Annie「三选一做完就收工，写交接」）
 - **今晚上 main（前端）**：d4ad98f7 批假 Not needed（工作 agent；后端主窗口-cf PASS）；a6807e46 G83 酒店 Fill from screenshot（工作 agent；后端 e5d43530，后端子窗口-ca PASS）；14144d03 截图不读价格（后端 f5aa0a7d；ca PASS）；e0b7c83e G446 Tour pickup times（6a44；后端 370f8aba，后端G446-6a PASS + F1 修）；a07c9378 G446 三选一（6a44；后端G446-6a PASS）。
