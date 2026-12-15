@@ -152,6 +152,12 @@
 0. 用 `ListAgents` 看一下自己这个对话的名字（形如 `npe-ops-frontend-<code> [<ref>]`），
    在这次交接 / 回复的开头报一下，方便别的窗口或后端用 `SendMessage` 找到自己。**每次开工都要报，不能省**；
    同时说明自己是主窗口还是工作窗口（主窗口由 Annie 开工时指定）。
+   **名字带两位编码**（Annie 2026-12-15，原话：「把你的名字改成两位数的id，写到所有前窗的工作里，其他工作窗口也要这样做。然后自己改名」；同后端 CLAUDE.md 开工第 10 步）：
+   - 每个前端窗口（主窗口、工作窗口都一样）开工时先找自己的会话 id，再用 `mcp__claude-vscode__renameSession`（ToolSearch 加载，`isAskedFor: true`）
+     改名成「<角色>-<会话 id 开头两位>」，例 `前端主窗口-71`、`前端工作窗口-6a`。面板标签和 `ListAgents` 里发消息用的名字一起变；
+     改完用 `ListAgents` 第一行「This session is …」核对，之后报名字、发消息都用新名字。工作窗口改完用 `SendMessage` 把新名字和会话 id 报给主窗口。
+   - 找会话 id：到 `%USERPROFILE%\.claude\projects\c--Code-npe-ops-frontend\` 下最近修改的几个 `*.jsonl` 里，
+     搜一句本窗口刚在回复里说过、别的窗口不会有的话（别用发给别人的消息原文，对方的记录里也有），对上的文件名就是会话 id。
 1. 看 `git status` 和当前分支；
 2. 读本仓库的 [PROGRESS.md](PROGRESS.md)，确认做到哪一步、下一步是什么；
 3. 只读查看后端仓库的 `NPE_前端迁移_项目规则.md` 第五节「接口清单与进度」，

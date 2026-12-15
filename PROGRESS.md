@@ -9,6 +9,10 @@
 ## 2026-12-15（周二）前端主窗口 `前端主窗口`[7cce59]（ANNIELAM；Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1215 从 origin/main 98a0b7b6 拉（main 在 worktree C:\Code\ops-74）。资源：空闲内存 50.0 / 61.8 GB，node 0、chrome 0。在线：后端主窗口-4a [9c99f9]；前端只有本窗口。后端 origin/main 3d92f9d2（12-14 晚交接 (2)：G446 前后端全部上线；G446 How to use 一句前端已补 65a2c29f）。
 - 7 天清单（12-08 至 12-14，Annie 提过、没做完）：G446、G83、请假 Not needed、UPDATED 时间都已上 main，等她线上验收；没做完的只剩已问过的（窗口名两位编码写不写进前端 CLAUDE.md、「不要瞎改」的意思、G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题）。后端登记、不阻塞的 G446 (A) 无 tour_date 只显示一天、(B) order_checks 不按 product_code 去重，等 Annie 排。
+- 后端主窗口-4a 要前端清单 ⇒ 已回：G446 How to use 一句已上 65a2c29f、G432「seats needed」已上 81443d89，都不用列。
+- 工作窗口「主窗口任务分配」[c0746c] 报到（ANNIELAM）。
+- ✅ Annie（原话）「G446 的两条后续今天做」⇒ 今天必须做完。派 [c0746c] task/pickup-time-multiday（自开 worktree）：(A) 订单页没网址 tour_date 时对每个团期各查 GET /api/manifests/pickup-time、要选的都显示、onNeedsChoice 合起来、PUT 带那项的 date；(B) 前端按 (日期, product_code) 去重。(B) 修 bug 不 preview；(A) 版式有新东西（日期标题）就先出 preview 给 Annie、她「动手」再推。后端接口不用改；已问后端主窗口-4a：后端要不要也去重、同单同产品两行 pickup_check 会不会不同。核对包 → 后端审 PASS → 推。
+- ✅ Annie（原话）「把你的名字改成两位数的id，写到所有前窗的工作里，其他工作窗口也要这样做。然后自己改名」⇒ 本窗口会话 id 71e005fc-…（jsonl 搜到），改名「前端主窗口-71」[7cce59]；CLAUDE.md 开工必做第 0 条加「名字带两位编码」（同后端第 10 步）；已叫 [c0746c] 照改并报新名字。（12-14 晚待答的「窗口名两位编码写不写进前端 CLAUDE.md」= 这次答了。）
 
 ## 2026-12-14 晚 收工交接：前端主窗口 `前端主窗口-91`[120288]（家里 AnnieLam；Annie「三选一做完就收工，写交接」）
 - **今晚上 main（前端）**：d4ad98f7 批假 Not needed（工作 agent；后端主窗口-cf PASS）；a6807e46 G83 酒店 Fill from screenshot（工作 agent；后端 e5d43530，后端子窗口-ca PASS）；14144d03 截图不读价格（后端 f5aa0a7d；ca PASS）；e0b7c83e G446 Tour pickup times（6a44；后端 370f8aba，后端G446-6a PASS + F1 修）；a07c9378 G446 三选一（6a44；后端G446-6a PASS）。
