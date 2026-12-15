@@ -13,6 +13,7 @@
 - 改名（后端主窗口-cf [00e252] 转 Annie 原话，在后端主窗口说的：「你们之前都会找出一个两位数的编码作为名字id」「让另外两个窗口也照这个办法改名。写到任务里去」）⇒ 本窗口面板标签改为「前端主窗口-91」（会话 id 91a385c6-…）；ListAgents 名字也跟着变，发消息用新名字（后端 = 后端主窗口-cf）。前端 CLAUDE.md 要不要同步这条：已问 Annie，等她说「写」（后端写法在它 CLAUDE.md 开工第 10 步，推完给 SHA）。
 - 后端主窗口-cf 转：Annie 定「今晚做完 G446」。后端子窗口 [3c609c] 在 task/pickup-time-ours（063c5019）收尾 → v204 → release → push 后发 SHA + 接口。前端：SHA 到了开工作 agent（隔离 worktree）接 4b75c954 对真接口重跑 → 核对包 → 后端 PASS → 推。三选一 preview https://claude.ai/artifact/RE22HFcSjV5T8art2FvuFP （版本 1797276299-52ad）前端没有 Annie 看过的记录 ⇒ 请后端今晚请她看，「动手」原话 + 接口形状发前端再开工。后端改名规则已上后端 main 902a4678。
 - 新（Annie 原话，经后端主窗口-cf）「改个规则，如果请假那天的班没有空缺就不需要把这个班转给别人」⇒ 记录，等后端开工确认 + Annie「动手」。本窗口只读核（main 07e02a54）components/hr/schedule-leave/leave-request-dialog.tsx：整天假每班下拉「Choose… / 顶班人 / Nobody (delete)」，delete 只在没发布的周出（:594、:632-634）；每班都要选才能批（:279、:313，提示 :423）；body.shifts give / delete（:326-335）；delete 留空档红框（:642-656）。已回后端，列了前端要改的点。
+  - Annie 补充（原话，前端窗口）「我不要你删掉这个班，就是写个不需要就可以了」⇒ 下拉加「不需要转」选项（建议英文 Not needed），不删班、不转人。已转后端写进开工确认（新 action、排班表上怎么显示 / 算不算 Gaps、已发布周给不给、Nobody (delete) 留不留）。仍等「动手」。
 
 ## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
 - **今天上 main（前端）**：84565ab8 G83 私人团报价（9c9707；后端 58ce521c + 0824c4c2，[a14943] PASS）；df06fe8a UPDATED 黄标带时间（9c9707，纯前端）。
