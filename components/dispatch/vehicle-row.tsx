@@ -56,6 +56,15 @@ import {
 const TYPE_NEW = "__type";
 const TYPED_KEEP = "__typed";
 const DRIVER_GUIDE = "__dg";
+/**
+ * 司机 / 导游下拉最后的「手打一个名字」：打字筛选时不被筛掉（pinned）；一个都对不上时紧接在黄底提示下面、默认停在它上面
+ * （Annie 2026-12-15 原话「如果没有match的名字，手打的提示就要调上来让staff看到」）。
+ */
+const TYPE_NEW_OPTION: SelectMenuOption = {
+  value: TYPE_NEW,
+  label: "Not in the list? Type a name...",
+  pinned: true,
+};
 
 /** 弹框要一个名字；取消或空 ⇒ null。空格规整、超长说出来让人改短（不悄悄截断）。 */
 function askText(
@@ -181,16 +190,30 @@ function DriverSelect({
   let found = false;
   const top: SelectMenuOption[] = [];
   const rest: SelectMenuOption[] = [];
+  // 打了字才出的人（Annie 2026-12-15 题 1 A）：不打字时名单照旧只列勾了这一段（或一项都没勾）、执照没过期的；
+  // 一打字，执照过期的（灰、不能选）跟在名单里，没勾这一段的另成一组「Not marked for <section> in Human Resource」，
+  // 能选，选了照旧：按钮写「名字 (not marked for this section)」，照常存（后端只过滤下拉、保存不拦，dispatch.py `_clean_rows`）。
+  // 起因：Nadia 在 Morning Relay 找不到只勾了别的段的 Michael R，就手打新建了一份重复档案。
+  // 数据从哪来：Human Resource 档案 → Dispatch 当天接口 day.drivers（Assignment、license_blocked），后端不改；
+  // 到哪去：选中的 driver_hr_id 照旧按 Save 存进 dispatch_assignment（先选后存）。
+  const unmarked: SelectMenuOption[] = [];
   for (const d of L.day.drivers) {
     const ok = canRun(d, row.shift);
     if (ok) ticked++;
-    if ((!ok || d.license_blocked) && d.id !== sel) continue;
+    const label = `${d.name}${d.license_blocked ? " (license expired)" : ""}${ok ? "" : " (not marked for this section)"}`;
+    if ((!ok || d.license_blocked) && d.id !== sel) {
+      const opt: SelectMenuOption = {
+        value: String(d.id),
+        label,
+        searchOnly: true,
+        ...(d.license_blocked ? { disabled: true } : {}),
+      };
+      (ok ? rest : unmarked).push(opt);
+      continue;
+    }
     if (d.id === sel) found = true;
     if (ok && !d.license_blocked) shown++;
-    const opt: SelectMenuOption = {
-      value: String(d.id),
-      label: `${d.name}${d.license_blocked ? " (license expired)" : ""}${ok ? "" : " (not marked for this section)"}`,
-    };
+    const opt: SelectMenuOption = { value: String(d.id), label };
     (cands.has(d.id) ? top : rest).push(opt);
   }
   const section =
@@ -224,7 +247,16 @@ function DriverSelect({
     ...(row.driver_typed_name
       ? [{ value: TYPED_KEEP, label: `${row.driver_typed_name} (typed)` }]
       : []),
-    { value: TYPE_NEW, label: "Not in the list? Type a name..." },
+    ...(unmarked.length
+      ? [
+          {
+            group: `Not marked for ${section} in Human Resource`,
+            options: unmarked,
+            showWhileSearching: true,
+          },
+        ]
+      : []),
+    TYPE_NEW_OPTION,
   ];
   return (
     <SelectMenu
@@ -232,6 +264,10 @@ function DriverSelect({
       aria-label="Driver"
       value={value}
       options={driverOptions}
+      searchThreshold={0}
+      noMatch={(q) =>
+        `No driver named “${q}”. Check the spelling, or check Human Resource before typing a new name.`
+      }
       onChange={(next) => onPick(next)}
       className={selCls(
         !hasDriver(row) &&
@@ -313,8 +349,13 @@ function GuideSelect({
         ...(row.guide_typed_name
           ? [{ value: TYPED_KEEP, label: `${row.guide_typed_name} (typed)` }]
           : []),
-        { value: TYPE_NEW, label: "Not in the list? Type a name..." },
+        TYPE_NEW_OPTION,
       ]}
+      // 一律出搜索框（Annie 2026-12-15）；导游名单本来就不按段过滤（day.guides 全部），没有「打字才出」的人。
+      searchThreshold={0}
+      noMatch={(q) =>
+        `No guide named “${q}”. Check the spelling, or check Human Resource before typing a new name.`
+      }
       onChange={(next) => onPick(next)}
       className={selCls(!hasGuide && TODO)}
     />
