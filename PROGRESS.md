@@ -6,6 +6,15 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-15 收工交接：前端主窗口 `前端主窗口-71`[7cce59]（ANNIELAM；Annie「收工」）
+- **今天上 main（前端）**：70b8e0c8 CLAUDE.md 窗口名带两位编码（Annie 原话「把你的名字改成两位数的id，写到所有前窗的工作里…」）；5e4797c3 No show Order story（b9；后端 PASS）；1bd92843 G452 收尾（line 标签 TOUR / MORNING / TICKETS、History field_cleared / field_reopened / tracking_cleared 文字、Logged from Driver / Guide page）；02ca5195 Dispatch 司机 / 导游下拉搜索（工作 agent；后端 PASS）。后端配套：G446 (B) 4e112590、G452 4cee0c68、电话查重 78a0170d。
+- 📌 **Annie 线上验收**：① Daily report › No show 登记 › Details：Guest decision 下面 Order story（格子、Changes、Day of tour、Chat history 最新 3 条 + Show all，带 TOUR / MORNING / TICKETS）；司机 / 导游现场标 No show 自动建的登记，History「Closed / Reopened」文字、「Logged from: Driver page」。② Dispatch › Morning Relay 司机下拉：一律有搜索框；打只勾别段的司机名出「Not marked for Morning Relay in Human Resource」组可选；打不存在的名字出黄底提示 + 顶上「Not in the list? Type a name...」默认高亮。
+- **结案 / 不做**：G446 两条后续——(A) 不是真问题（5f 查代码：按当天行挡、Notice 带当天日期），(B) 后端 4e112590 已修；Annie「G446前端改动不上线」⇒ task/pickup-time-multiday（e7a51911）不合 main，分支保留。
+- **还在等 Annie（不在回复里重复问）**：Manifest 搜索 preview https://claude.ai/artifact/Lb5RxaSZws57qxn56EmHow （现版 1797369845-8055；位置已定在选择条里）题 1 跳转 vs 筛表格（推 A 两者合一）、题 2 勾着没对上的行（推 A 永远显示 + 黄框）、题 3 命中列（推 A 不加列）⇒ 答完 +「动手」，谁接都行，从 main 开新 worktree。以前的：「不要瞎改」意思、G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题。
+- **后端在做、前端等**：HR 分项权限（Annie 原话「我还要把权限再分细一点，在HR里现在已经有4个分项了，我需要把它们单独列出来划权限」）——前端事实已发后端（Profile 靠 settings.hr.*、Schedule 靠 schedule.*、Working Record 开关 + 借 hr.view、Payroll 已有 settings.payroll.*），等后端开工确认给 Annie；前端以后要给 Schedule / Working Record 页签加判断、侧栏改「任一分项可看」。
+- **窗口**：前端工作窗口-b9 [c0746c] 已收工（没有 worktree；分支 task/pickup-time-multiday、task/no-show-* 留着）。司机下拉工作 agent 的 worktree C:\Code\npe-ops-ddsearch 可清。后端主窗口-4a [9c99f9]、后端子窗口-5f。本窗口没起 dev server。
+- **Trello / 概览网页**：Trello——今日完成新建【12/15 新上线】No show 完整经过 + 自动登记（G452）、【12/15 新上线】Dispatch 司机 / 导游下拉搜索；进行中新建【等 Annie】Main Manifest 搜索。概览网页 1797317176-ca6f → 1797372994-78f8（工作 agent）：截至改 12-15，今日完成 54 → 56、进行中 40 → 41（同上三张）；后端今天没改过；仍 public。进行中旧卡「No Show 记录【等 Annie】（6 题表）」可能跟 G452 重叠，没动，明天跟后端核。
+
 ## 2026-12-15（周二）前端主窗口 `前端主窗口`[7cce59]（ANNIELAM；Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1215 从 origin/main 98a0b7b6 拉（main 在 worktree C:\Code\ops-74）。资源：空闲内存 50.0 / 61.8 GB，node 0、chrome 0。在线：后端主窗口-4a [9c99f9]；前端只有本窗口。后端 origin/main 3d92f9d2（12-14 晚交接 (2)：G446 前后端全部上线；G446 How to use 一句前端已补 65a2c29f）。
 - 7 天清单（12-08 至 12-14，Annie 提过、没做完）：G446、G83、请假 Not needed、UPDATED 时间都已上 main，等她线上验收；没做完的只剩已问过的（窗口名两位编码写不写进前端 CLAUDE.md、「不要瞎改」的意思、G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题）。后端登记、不阻塞的 G446 (A) 无 tour_date 只显示一天、(B) order_checks 不按 product_code 去重，等 Annie 排。
