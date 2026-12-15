@@ -224,16 +224,15 @@ http.createServer(async (req, res) => {
       for (const c of changes) {
         const loc = locations.find((l) => l.id === c.location_id);
         const tt = TOUR_TYPES.find((t) => t.key === c.tour_type);
-        const where = `${loc?.hotel_name ?? "#" + c.location_id} · ${tt?.label ?? c.tour_type}`;
         const k = c.location_id + "|" + c.tour_type;
-        if (seen.has(k)) return send(res, 400, { detail: `${where}: listed twice.` });
+        if (seen.has(k)) return send(res, 400, { detail: "The same box is listed twice. Reload the page and try again." });
         seen.add(k);
-        if (!tt) return send(res, 400, { detail: `${where}: unknown tour.` });
-        if (c.stop_time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.stop_time)) return send(res, 400, { detail: `${where}: time must be HH:MM.` });
+        if (!tt) return send(res, 400, { detail: `${loc?.hotel_name ?? "#" + c.location_id}: tour ${c.tour_type} is not on the list any more. Reload the page and try again.` });
+        if (c.stop_time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.stop_time)) return send(res, 400, { detail: `Time not understood: ${String(c.stop_time).slice(0, 20)}. Use the time picker.` });
       }
-      // 后端 [68d67b]：409 = 跟别人同时存撞上了。
-      if (ctl.tourConflict) return send(res, 409, { detail: "Someone else saved tour pickup times at the same time. Nothing was saved. Reload the page and try again." });
-      if (ctl.tourFail) return send(res, 400, { detail: "Bellagio · Hoover Dam: this hotel is not a tour bus stop any more." });
+      // 后端 pickup_locations.py save_tour_times：409 = 跟别人同时存撞上了（IntegrityError）。报错原文照后端 pickup_tour_times.py。
+      if (ctl.tourConflict) return send(res, 409, { detail: "Someone else changed these times just now. Reload the page and try again." });
+      if (ctl.tourFail) return send(res, 400, { detail: "A hotel is no longer an active Tour bus pick-up. Reload the page and try again." });
       for (const c of changes) {
         tourTimes = tourTimes.filter((t) => !(t.location_id === c.location_id && t.tour_type === c.tour_type));
         if (c.stop_time) tourTimes.push({ ...c, updated_at: new Date().toISOString(), updated_by: "ZZ Test" });

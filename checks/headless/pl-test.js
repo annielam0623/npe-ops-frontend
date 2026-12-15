@@ -664,14 +664,14 @@ async function run() {
     await waitFor(`${TT}.querySelector('[data-tour-times-result=error]')`);
     const failPut = (await since(before, (e) => e.method === "PUT" && e.path === "/api/pickup-locations/tour-times"))[0];
     check("TT：Save 发一个批量 PUT /api/pickup-locations/tour-times {changes:[3 格]}，清空的格 stop_time null", failPut && failPut.body.changes.length === 3 && failPut.body.changes.some((c) => c.location_id === 2 && c.tour_type === "hoover_dam" && c.stop_time === "10:05") && failPut.body.changes.some((c) => c.location_id === 1 && c.tour_type === "hoover_dam" && c.stop_time === "09:30") && failPut.body.changes.some((c) => c.location_id === 2 && c.tour_type === "grand_canyon_west" && c.stop_time === null), JSON.stringify(failPut?.body));
-    check("TT：整批 400 ⇒ 红字照后端 detail 原文，三格改动都还在（一格都没存）", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=error]'); return r.textContent === 'Bellagio · Hoover Dam: this hotel is not a tour bus stop any more.' && r.className.includes('A32D2D') && ${TT}.querySelectorAll('[data-dirty]').length === 3;`));
+    check("TT：整批 400 ⇒ 红字照后端 detail 原文，三格改动都还在（一格都没存）", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=error]'); return r.textContent === 'A hotel is no longer an active Tour bus pick-up. Reload the page and try again.' && r.className.includes('A32D2D') && ${TT}.querySelectorAll('[data-dirty]').length === 3;`));
     await ctl({ tourFail: false });
 
     // 409（跟别人同时存撞上）：同 400，红字照 detail 原文、改动保留
     await ctl({ tourConflict: true });
     await evaluate(`${TT}.querySelector('[data-tour-times-save]').click();`);
     await waitFor(`${TT}.querySelector('[data-tour-times-result=error]')?.textContent.startsWith('Someone else')`);
-    check("TT：409 撞上别人同时存 ⇒ 红字照 detail 原文，三格改动都还在、Save 还能按", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=error]'); return r.textContent === 'Someone else saved tour pickup times at the same time. Nothing was saved. Reload the page and try again.' && r.className.includes('A32D2D') && ${TT}.querySelectorAll('[data-dirty]').length === 3 && !${TT}.querySelector('[data-tour-times-save]').disabled;`));
+    check("TT：409 撞上别人同时存 ⇒ 红字照 detail 原文，三格改动都还在、Save 还能按", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-result=error]'); return r.textContent === 'Someone else changed these times just now. Reload the page and try again.' && r.className.includes('A32D2D') && ${TT}.querySelectorAll('[data-dirty]').length === 3 && !${TT}.querySelector('[data-tour-times-save]').disabled;`));
     await ctl({ tourConflict: false });
 
     // 存成功（先展开 Action Log：收起着时面板等下次展开才拉）
