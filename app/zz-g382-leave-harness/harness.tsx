@@ -1,6 +1,6 @@
 "use client";
 
-// G382 请假框的检查页（checks/headless/g382-leave-test.js 用）：挂请假框 / 改班栏 + 模拟数据，页面里拦 fetch，不连后端。只在 next dev 下有（page.tsx 生产 404）。?d=hour|hourallow|reqallow|hourdraft|day|daydraft|fill|add|addday|types
+// G382 请假框的检查页（checks/headless/g382-leave-test.js 用）：挂请假框 / 改班栏 + 模拟数据，页面里拦 fetch，不连后端。只在 next dev 下有（page.tsx 生产 404）。?d=hour|hourallow|reqallow|hourdraft|day|daypub|daypuballow|fill|add|addday|types
 import { useEffect, useState } from "react";
 
 import {
@@ -27,6 +27,8 @@ declare global {
     __wg: { status: number; body: unknown } | null;
     /** 12-10 Allow gaps：设了 ⇒ POST …/approve 不带 ack_gaps=true 回 409 coverage_gap + acknowledgeable（这几段空档全 allowed）。 */
     __gapAck: { date: string; start_time: string; end_time: string }[] | null;
+    /** 设了 ⇒ POST …/approve 回 409 coverage_gap、acknowledgeable false（已发布周 Allow gaps 以外的空档，后端 EditGapError 原话）。 */
+    __gapBlock: { date: string; start_time: string; end_time: string }[] | null;
   }
 }
 
@@ -219,6 +221,7 @@ export default function Harness() {
     window.__fail = null;
     window.__wg = null;
     window.__gapAck = null;
+    window.__gapBlock = null;
     const real = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const url =
@@ -275,6 +278,18 @@ export default function Harness() {
               code: "coverage_gap",
               gaps: window.__gapAck.map((g) => ({ ...g, allowed: true })),
               acknowledgeable: true,
+            },
+          }),
+          { status: 409, headers: { "content-type": "application/json" } },
+        );
+      if (window.__gapBlock && method === "POST" && /\/approve(\?|$)/.test(url))
+        return new Response(
+          JSON.stringify({
+            detail: {
+              detail: "This change would leave a gap in coverage, so it wasn't saved.",
+              code: "coverage_gap",
+              gaps: window.__gapBlock.map((g) => ({ ...g, allowed: false })),
+              acknowledgeable: false,
             },
           }),
           { status: 409, headers: { "content-type": "application/json" } },
@@ -372,6 +387,14 @@ export default function Harness() {
       {d === "daypub" && (
         <LeaveRequestDialog
           data={data}
+          request={dayPubReq}
+          onDone={done}
+          onClose={close}
+        />
+      )}
+      {d === "daypuballow" && (
+        <LeaveRequestDialog
+          data={dataAllow}
           request={dayPubReq}
           onDone={done}
           onClose={close}
