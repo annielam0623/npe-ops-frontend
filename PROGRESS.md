@@ -18,6 +18,7 @@
   - 后端主窗口-cf 定（Annie 原话「你在选项里加一个，不需要填班的选项」「如果这个班会被用来统计成上班时间，那就要删；如果没有统计进去，就不需要删，看你是怎么计算的」）：留在名下的班会被算成上班 ⇒ **Not needed = 照现有 {slot_id, action:"delete"} 发，纯前端，后端不改**。要求：① 下拉第一项「Not needed」（不出 delete 字样），已发布 / 未发布周都给，并掉「Nobody (delete)」；② 黄条文字写出两种选法，按钮文字跟着选择；③ 留空档保留红框，Allow gaps 内走 Got it，外面后端拦、提示转给别人；④ give 不变；⑤ How to use 同改。Annie 验收：12/15 Jing 那种选 Not needed 直接批、格子 PTO、gap 数不变。⇒ 已派工作 agent 出 preview（不改代码），Annie「动手」再写。
   - ✅ Annie（原话，前端窗口）「动手」⇒ 派工作 agent（隔离 worktree）写 task/leave-not-needed（照上面 ①–⑤）；检查过后核对包发后端主窗口-cf → PASS → 推 main。preview agent 照常出完给 Annie 看 How to use。
   - preview https://claude.ai/artifact/4cFMY8PbqJZS7tsf6itoQi （版本 1797299841-7c71）：下拉「Choose…」占位 + 第一项 Not needed（草稿 / 已发布周都有，= delete，推翻 G382 Q2 A「已发布周不能删」）；黄条「… Give each one to someone, or choose Not needed if nobody has to work it, then approve.」；按钮 Approve / Move N shifts and approve；红框三种（草稿周 / 已发布 + Allow gaps 走 Got it / 已发布不在 Allow gaps 灰掉 Approve）；How to use = how-to.ts:26 新句。Annie（原话）「可以，动手」⇒ 写代码的 agent 已照 preview 做。
+- G446 派给 前端工作窗口-6a44 [6a44e4]（家里）：worktree C:\Code\ops-wt-6a-tpt，task/tour-pickup-times 合 main b5d7c05d + e5c82d03（mock 400/409 文字换后端原文）已推；tsc 0、eslint 0 error、build 过、pl 175、nav 42。只读预对后端 WIP 063c5019（GET/PUT /tour-times、权限 settings.pickup、400/409 detail、空 changes 400）全对上。等后端 main SHA 对最终版 → 核对包 → 后端 PASS → 推。
 
 ## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
 - **今天上 main（前端）**：84565ab8 G83 私人团报价（9c9707；后端 58ce521c + 0824c4c2，[a14943] PASS）；df06fe8a UPDATED 黄标带时间（9c9707，纯前端）。
