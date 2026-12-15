@@ -52,7 +52,8 @@ export interface NoShowClientDetails {
 }
 
 export interface NoShowServerDetails {
-  source: "manual" | "tracking";
+  /** G452（后端 9f0e5e65）：driver / guide = 司机 Relay 页、司机 Bus 页、导游 Bus 页标 No show 自动建的。 */
+  source: "manual" | "tracking" | "driver" | "guide";
   farm_out: boolean;
   follow_up_task_id: number;
   follow_up_task_for: string;
@@ -209,7 +210,17 @@ export interface OperationReportHistoryEntry {
   at: string;
   by: string;
   /** add_update：加了一条 Updates（G224），changes 为空，前端不显示。 */
-  action: "create" | "update" | "add_update";
+  /**
+   * tracking_cleared：Morning Tracking 撤回 No show 自动关；G452 field_cleared：司机 / 导游撤回自动关，field_reopened：又标回、重开同一份。
+   * 这三种 changes 为空。
+   */
+  action:
+    | "create"
+    | "update"
+    | "add_update"
+    | "tracking_cleared"
+    | "field_cleared"
+    | "field_reopened";
   changes: OperationReportHistoryChange[];
 }
 

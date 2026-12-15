@@ -89,6 +89,9 @@ http.createServer(async (req, res) => {
     const body = JSON.parse((await raw(req)) || "{}");
     if (body.reset) { reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
+    // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
+    // tracking_cleared（后端这几种 changes 为空）。
+    if ("field" in body) { const r5 = reports.find((r) => r.id === 5); if (r5) Object.assign(r5.details, body.field ? { source: "driver", reported_by: "driver" } : { source: "tracking", reported_by: "office" }); }
     Object.assign(ctl, body, { reset: undefined });
     return send(res, 200, ctl);
   }
@@ -176,7 +179,7 @@ http.createServer(async (req, res) => {
         const resched = no ? { order_number: no, found: no === "CHDNS0009", tour_date: no === "CHDNS0009" ? "2026-11-29" : null, status: no === "CHDNS0009" ? "Confirmed" : "", live: no === "CHDNS0009", boarded: !!ctl.nsBoarded } : null;
         return { contacts: contacts.filter((c) => c.report_id === r.id), rescheduled: resched, ready_to_close: r.status === "waiting_reschedule" && !!resched && resched.boarded && resched.live };
       })();
-      return send(res, 200, { report: r, history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
+      return send(res, 200, { report: r, history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added, ...(ctl.field && r.id === 5 ? [{ at: "2026-11-26T07:50:00-08:00", by: "ZZ Driver Freddy L", action: "field_cleared", changes: [] }, { at: "2026-11-26T07:55:00-08:00", by: "ZZ Driver Freddy L", action: "field_reopened", changes: [] }, { at: "2026-11-26T08:10:00-08:00", by: "Lizzie", action: "tracking_cleared", changes: [] }] : [])], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
     }
     const mu = p.match(/^\/api\/operation-reports\/(\d+)\/updates$/);
     if (mu && req.method === "POST") {
@@ -291,6 +294,8 @@ http.createServer(async (req, res) => {
         { id: 73, author: "", direction: "email_in", body: "Old email without a line.", sms_status: "", email_status: "", created_at: "11/25/2026 10:00 AM", channel: null },
         { id: 74, author: "ZZ Test Driver", direction: "sms_out", body: "Your driver is at Circus Circus now.", sms_status: "delivered", email_status: "", created_at: "11/26/2026 6:35 AM", channel: "sms", line: "morning" },
         { id: 75, author: "", direction: "sms_in", body: "Coming down", sms_status: "", email_status: "", created_at: "11/26/2026 6:41 AM", channel: "sms", line: "morning" },
+        // G452：后端 line 取 tour / tickets / morning / null。
+        { id: 76, author: "ZZ Test Staff", direction: "email_out", body: "Your Hoover Dam tickets are attached.", sms_status: "", email_status: "sent", created_at: "11/26/2026 7:30 AM", channel: null, line: "tickets" },
       ],
     });
   }

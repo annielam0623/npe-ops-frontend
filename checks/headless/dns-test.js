@@ -297,10 +297,11 @@ async function run() {
     check("Order story Changes：Rezdy 那条一行「Changed: Pickup ▸」", await evaluate(`const c = ${S}.querySelector('[data-story-changes]'); return !!c && c.querySelectorAll('li').length === 1 && c.textContent.includes('Changed: Pickup');`), await evaluate(`return ${S}.querySelector('[data-story-changes]')?.textContent;`));
     check("Order story Day of tour：Nov 26, 2026；Relay No mark；Bus No show 红字 7:40 AM、ZZ Test Driver", await evaluate(`const d = ${S}.querySelector('[data-story-day-of-tour]'); const bus = d.querySelector('[data-story-mark=Bus]'); return d.textContent.includes('Nov 26, 2026') && d.querySelector('[data-story-mark=Relay]').textContent.includes('No mark') && bus.textContent.includes('7:40 AM') && bus.textContent.includes('ZZ Test Driver') && getComputedStyle(bus.querySelector('span')).color === 'rgb(248, 113, 113)';`), await evaluate(`return ${S}.querySelector('[data-story-day-of-tour]')?.textContent;`));
     const chat = await evaluate(`return [...${S}.querySelectorAll('[data-story-chat] li')].map((l) => ({ line: l.dataset.storyChatLine, text: l.textContent.replace(/\\s+/g, ' ').trim() }));`);
-    check("Order story Chat history：新的在前 3 条（早班 2 条标 MORNING、没有 line 的不标），★ Note 不放这里，右上 Show all 4 ▾", chat.length === 3 && chat[0].line === "morning" && chat[0].text.includes("Coming down") && chat[0].text.includes("Morning") && chat[1].line === "morning" && chat[2].line === "" && chat[2].text.includes("Old email without a line.") && !chat.some((c) => c.text.includes("Called the hotel desk")) && (await evaluate(`return ${S}.querySelector('[data-story-chat-toggle]').textContent === 'Show all 4 ▾';`)), JSON.stringify(chat));
+    check("Order story Chat history：新的在前 3 条（门票那条标 TICKETS、早班 2 条标 MORNING），★ Note 不放这里，右上 Show all 5 ▾", chat.length === 3 && chat[0].line === "tickets" && chat[0].text.includes("Tickets") && chat[0].text.includes("Hoover Dam tickets") && chat[1].line === "morning" && chat[1].text.includes("Coming down") && chat[1].text.includes("Morning") && chat[2].line === "morning" && !chat.some((c) => c.text.includes("Called the hotel desk")) && (await evaluate(`return ${S}.querySelector('[data-story-chat-toggle]').textContent === 'Show all 5 ▾';`)), JSON.stringify(chat));
     await evaluate(`${S}.querySelector('[data-story-chat-toggle]').click();`);
     await sleep(150);
-    check("Show all ⇒ 4 条，最后一条是 Tour 线的确认短信；键变 Show less ▴", await evaluate(`const ls = [...${S}.querySelectorAll('[data-story-chat] li')]; return ls.length === 4 && ls[3].dataset.storyChatLine === 'tour' && ls[3].textContent.includes('Tour') && ${S}.querySelector('[data-story-chat-toggle]').textContent === 'Show less ▴';`));
+    const all5 = await evaluate(`return [...${S}.querySelectorAll('[data-story-chat] li')].map((l) => ({ line: l.dataset.storyChatLine, tag: l.children[1].textContent, text: l.textContent }));`);
+    check("Show all ⇒ 5 条；line null 那条（旧邮件）不出小标签，最后一条是 Tour 线确认短信标 TOUR；键变 Show less ▴", all5.length === 5 && all5[3].line === "" && all5[3].tag === "" && all5[3].text.includes("Old email without a line.") && all5[4].line === "tour" && all5[4].tag === "Tour" && (await evaluate(`return ${S}.querySelector('[data-story-chat-toggle]').textContent === 'Show less ▴';`)), JSON.stringify(all5));
     check("Order story：Phone AI calls · 1（Super Admin），右上「Open order page →」链到 /orders/CHDNS0001", await waitFor(`${S}.querySelector('[data-story-voice]')?.textContent.includes('Phone AI calls · 1')`, 8000) && (await evaluate(`return ${S}.querySelector('[data-story-open-order]').getAttribute('href') === '/orders/CHDNS0001';`)));
     check("How to use 多一句 Order story（看得到这块的人）", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); return d.textContent.replace(/\\s+/g, ' ').includes('Order story shows the order’s whole history, read live from the order page: when it was booked and changed, what was sent, the guest’s reply, Day of tour marks and every message, including the morning pickup chat. To reply to the guest, open the order page.');"));
     // 403：能看 DOR、打不开订单页 ⇒ 一句灰字，别的块照常
@@ -320,6 +321,17 @@ async function run() {
     check("手机：Order story 默认收起成一行，点标题展开；整页不左右晃", shut === "none" && opened !== "none" && (await evaluate("return document.documentElement.scrollWidth <= window.innerWidth + 1;")), JSON.stringify({ shut, opened }));
     await cdp("Emulation.clearDeviceMetricsOverride");
     await ctl({ story: false });
+  }
+
+  // ── G452：司机 / 导游现场标 No show 自动建的登记（后端 9f0e5e65）──
+  {
+    await ctl({ field: true });
+    await openReports(5);
+    await waitFor("$item(5).textContent.includes('History: ')", 30000);
+    const t = await evaluate("return $item(5).textContent.replace(/\\s+/g, ' ');");
+    check("G452 详情：Reported by Driver、Logged from Driver page", t.includes("Reported byDriver") && t.includes("Logged fromDriver page"), t.slice(0, 600));
+    check("G452 History：field_cleared / field_reopened / tracking_cleared 写成文字，不是 Edited", t.includes("Closed (No show withdrawn by driver or guide) by ZZ Driver Freddy L") && t.includes("Reopened (marked No show again) by ZZ Driver Freddy L") && t.includes("Closed (No show cleared in Morning Tracking) by Lizzie") && !t.includes("Edited by"), t.slice(t.indexOf("History:"), t.indexOf("History:") + 400));
+    await ctl({ field: false });
   }
 
   // ── Dashboard 块计数 ──
