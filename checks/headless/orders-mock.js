@@ -5,9 +5,15 @@ const staffPerm = require("./staff-perm-mock");
 const staffNotes = require("./staff-notes-mock");
 const agencyMock = require("./agency-mock");
 const ctl = { fail401: false, failExport: false, partner: null, mirror: false };
-// G446：订单页 Pickup time 三选一的状态（ctl.pickupTime = "choose" 时重置）。
-let pickupState = null;
-function pickupReset() { pickupState = { order_number: "CHDZZ8J8VYD", tour_date: "2026-11-13", items: [{ product_code: "GCW01", product_label: "Grand Canyon West Rim Bus Tour", status: "choose", choice: null, rezdy: "11:40 PM", ours: "6:30 AM", manual: "", effective: "", guest_rezdy: "11:25 PM", guest_ours: "6:15 AM", guest_effective: "" }] }; }
+// G446：订单页 Pickup time 三选一的状态，按日期（ctl.pickupTime = "choose" 时重置）。后端一次只查一天，没有的日期 ⇒ items []。
+// G446 后续：ctl.pickupMulti ⇒ 详情带 manifest_links 11-13 / 11-14 两天，11-14 另有一项 UAC01 要选（多日期单）；
+// ctl.pickupDup ⇒ 11-13 同一产品 GCW01 回两行（先一行 ok、再一行 choose，同后端 Main Manifest 分两行）。
+let pickupByDate = {};
+const pickItem = (o) => ({ product_code: "GCW01", product_label: "Grand Canyon West Rim Bus Tour", status: "choose", choice: null, rezdy: "11:40 PM", ours: "6:30 AM", manual: "", effective: "", guest_rezdy: "11:25 PM", guest_ours: "6:15 AM", guest_effective: "", ...o });
+function pickupReset() {
+  pickupByDate = { "2026-11-13": { order_number: "CHDZZ8J8VYD", tour_date: "2026-11-13", items: [...(ctl.pickupDup ? [pickItem({ status: "ok", rezdy: "6:30 AM", guest_rezdy: "6:15 AM" })] : []), pickItem()] } };
+  if (ctl.pickupMulti) pickupByDate["2026-11-14"] = { order_number: "CHDZZ8J8VYD", tour_date: "2026-11-14", items: [pickItem({ product_code: "UAC01", product_label: "Upper Antelope Canyon Bus Tour", rezdy: "4:30 AM", ours: "4:10 AM", guest_rezdy: "4:15 AM", guest_ours: "3:55 AM" })] };
+}
 pickupReset();
 // Mirror 占位数据：CHDZZ2 ↔ NPE-ZZ1001；CHDZZ4 对上两张 TripGuru 单。
 // 形状照后端 95 合同（95281e41）：[{order_number, source, matched_by}]，按单号排。
@@ -288,7 +294,7 @@ http.createServer(async (req, res) => {
     const id = decodeURIComponent(m[1]);
     const d = detail[id];
     // 置顶 51 B：ctl.mlinks = 新后端，详情带 manifest_links（一处）。
-    const ml = ctl.mlinks ? { manifest_links: [{ date: "2026-10-03", tab: "bus", tab_label: "Bus Tour", pill: "g:3", pill_label: "Bryce & Zion", row_keys: [`${id}|PBZ|2026-10-03`] }] } : {};
+    const ml = ctl.pickupMulti && id === "CHDZZ8J8VYD" ? { manifest_links: ["2026-11-14", "2026-11-13", "2026-11-14"].map((d, i) => ({ date: d, tab: "bus", tab_label: "Bus Tour", pill: `g:${i}`, pill_label: "ZZ", row_keys: [`${id}|X|${d}|${i}`] })) } : ctl.mlinks ? { manifest_links: [{ date: "2026-10-03", tab: "bus", tab_label: "Bus Tour", pill: "g:3", pill_label: "Bryce & Zion", row_keys: [`${id}|PBZ|2026-10-03`] }] } : {};
     // No show 改方向（Annie 2026-11-17「动手」，N3 A / N8 A）：ctl.dayOfTour = "legs" 新后端带 day_of_tour（今天团期去 / 回程 + 改期前的旧团期）；"empty" = 带了但没有标记。
     const DOT = {
       legs: [
@@ -365,7 +371,9 @@ http.createServer(async (req, res) => {
       const body = await readBody(req);
       entry.body = body;
       if (ctl.pickupPut400) return send(res, 400, { detail: "Rezdy's pickup time already matches ours. Nothing to choose." });
-      const it = pickupState.items.find((i) => i.product_code === body.product_code);
+      const pickupState = pickupByDate[body.date];
+      const it = pickupState && pickupState.items.find((i) => i.product_code === body.product_code && i.status !== "ok");
+      if (!it) return send(res, 400, { detail: `${body.order_number} has no pickup time to check on ${body.date}. Reload the page.` });
       const fmt = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
       const minus15 = (clock) => { const mm = /^(\d+):(\d+) (AM|PM)$/.exec(clock); if (!mm) return ""; let x = ((+mm[1] % 12) + (mm[3] === "PM" ? 12 : 0)) * 60 + +mm[2] - 15; x = (x + 1440) % 1440; return fmt(`${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`); };
       it.status = "chosen"; it.choice = body.choice;
@@ -375,7 +383,8 @@ http.createServer(async (req, res) => {
       return send(res, 200, pickupState);
     }
     const q = new URL(req.url, "http://x").searchParams;
-    return send(res, 200, ctl.pickupTime === "empty" ? { order_number: q.get("order_number"), tour_date: q.get("date"), items: [] } : { ...pickupState, order_number: q.get("order_number"), tour_date: q.get("date") });
+    const day = pickupByDate[q.get("date")];
+    return send(res, 200, ctl.pickupTime === "empty" || !day ? { order_number: q.get("order_number"), tour_date: q.get("date"), items: [] } : { ...day, order_number: q.get("order_number") });
   }
   // G297：Order 页「Send tour confirmation」。ctl.sendTour = sent | nohotel | 400 | failed；没设 = sent。
   if (p === "/api/manifests/send-tour-order" && req.method === "POST") {

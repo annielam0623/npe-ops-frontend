@@ -753,7 +753,49 @@ async function g297() {
     await waitFor("document.querySelector('[data-order-send-tour]')", 30000);
     await sleep(500);
     check("G446：items 空 ⇒ 不出卡，Send 键能按", await evaluate(`return !${C} && !document.querySelector('[data-order-send-tour]').disabled;`));
-    await ctl({ pickupTime: null });
+    // ── G446 后续 (A)：多日期的单（manifest_links 11-13 / 11-14），网址没带 tour_date ⇒ 每一天都查、都出 ──
+    const IT = `[...${C}.querySelectorAll('[data-pickup-choice-item]')]`;
+    const sendOff = "document.querySelector('[data-order-send-tour]').disabled";
+    await ctl({ pickupTime: "choose", pickupMulti: true, pickupDup: false });
+    before = (await mockLog()).length;
+    await goto(`${APP}/orders/CHDZZ8J8VYD`);
+    await waitFor(`${C} && ${IT}.length === 2`, 30000);
+    await helpers();
+    const gets = (await mockLog()).slice(before).filter((e) => e.path === "/api/manifests/pickup-time" && e.method === "GET").map((e) => new URLSearchParams(e.query).get("date"));
+    check("G446 (A)：没有网址 tour_date ⇒ Main manifest 上的每一天都查 GET pickup-time（11-13、11-14 都查，manifest_links 里重复的 11-14 不多出一段，不查别的日期；dev 的 StrictMode 会把第一轮中止重发，不数次数）", new Set(gets).size === 2 && gets.includes("2026-11-13") && gets.includes("2026-11-14"), JSON.stringify(gets));
+    const segs = await evaluate(`return ${IT}.map((e) => ({ date: e.dataset.pickupChoiceDate, code: e.dataset.pickupChoiceItem, day: e.querySelector('[data-pickup-choice-day]')?.textContent, state: e.dataset.status, head: e.querySelector('h3').textContent }));`);
+    check("G446 (A)：两段，订单团期 11-13 那天在前；标题写日期「· Fri, Nov 13, 2026」「· Sat, Nov 14, 2026」+ 产品名（照以前：卡里不止一段就写），都 Needs a choice", segs[0].date === "2026-11-13" && segs[0].code === "GCW01" && segs[0].day === "· Fri, Nov 13, 2026" && segs[1].date === "2026-11-14" && segs[1].code === "UAC01" && segs[1].day === "· Sat, Nov 14, 2026" && segs.every((x) => x.state === "choose") && segs[0].head.includes("· Grand Canyon West Rim Bus Tour") && segs[1].head.includes("· Upper Antelope Canyon Bus Tour"), JSON.stringify(segs));
+    check("G446 (A)：两天都没选 ⇒ Send tour confirmation 灰、红字 Choose a pickup time first.", await evaluate(`return ${sendOff} && document.querySelector('[data-order-send-no-time]')?.textContent === 'Choose a pickup time first.';`));
+    await shot("order-pickup-multiday", "[data-pickup-choice]");
+    // 只选 11-14 那天 ⇒ PUT 带 date 2026-11-14；11-13 还没选 ⇒ Send 照样灰
+    const seg2 = `${IT}[1]`;
+    await evaluate(`${seg2}.querySelector('[data-pickup-option=ours] input[type=radio]').click();`);
+    await sleep(150);
+    check("G446 (A)：只改了 11-14 那段 ⇒ 那段 Not saved yet，11-13 那段没有；离开页面会拦", await evaluate(`return !!${seg2}.querySelector('[data-pickup-choice-unsaved]') && !${IT}[0].querySelector('[data-pickup-choice-unsaved]') && (() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })();`));
+    before = (await mockLog()).length;
+    await evaluate(`${seg2}.querySelector('[data-pickup-choice-save]').click();`);
+    await waitFor(`${IT}[1].querySelector('[data-pickup-choice-result=ok]')`, 8000);
+    const put2 = (await mockLog()).slice(before).find((e) => e.path === "/api/manifests/pickup-time" && e.method === "PUT");
+    check("G446 (A)：存 11-14 那段 ⇒ PUT {date:2026-11-14, product_code:UAC01, choice:ours}", put2 && put2.body.date === "2026-11-14" && put2.body.product_code === "UAC01" && put2.body.choice === "ours", JSON.stringify(put2?.body));
+    check("G446 (A)：11-14 存好变 Chosen，11-13 还 Needs a choice ⇒ Send 照样灰（任何一天没选都灰）", await evaluate(`return ${IT}[1].dataset.status === 'chosen' && ${IT}[0].dataset.status === 'choose' && ${sendOff};`), JSON.stringify(await evaluate(`return ${IT}.map((e) => e.dataset.status);`)));
+    await evaluate(`${IT}[0].querySelector('[data-pickup-option=rezdy] input[type=radio]').click();`);
+    await sleep(150);
+    await evaluate(`${IT}[0].querySelector('[data-pickup-choice-save]').click();`);
+    await waitFor(`${IT}[0].dataset.status === 'chosen'`, 8000);
+    check("G446 (A)：两天都选好 ⇒ Send 能按、红字没了，离开不拦", await evaluate(`return !${sendOff} && !document.querySelector('[data-order-send-no-time]') && (() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return !e.defaultPrevented; })();`));
+    // 网址带 tour_date=2026-11-14 ⇒ 那天排最前，别的天照样出
+    await ctl({ pickupTime: "choose" });
+    await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-14`);
+    await waitFor(`${C} && ${IT}.length === 2`, 30000);
+    check("G446 (A)：网址 tour_date=2026-11-14 ⇒ 11-14 那段排最前，11-13 照样出", JSON.stringify(await evaluate(`return ${IT}.map((e) => e.dataset.pickupChoiceDate);`)) === JSON.stringify(["2026-11-14", "2026-11-13"]), JSON.stringify(await evaluate(`return ${IT}.map((e) => e.dataset.pickupChoiceDate);`)));
+    // ── G446 后续 (B)：同一天同一产品两行（一行 ok、一行 choose）⇒ 只出一段、是要选的那段 ──
+    await ctl({ pickupTime: "choose", pickupMulti: false, pickupDup: true });
+    await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-13`);
+    await waitFor(`${C} && ${IT}.length >= 1`, 30000);
+    await sleep(500);
+    const dup = await evaluate(`return ${IT}.map((e) => ({ code: e.dataset.pickupChoiceItem, state: e.dataset.status, day: !!e.querySelector('[data-pickup-choice-day]'), our: e.querySelector('[data-pickup-option=rezdy] [data-pickup-option-time]').textContent }));`);
+    check("G446 (B)：同产品两行（ok + choose）⇒ 只一段 GCW01、Needs a choice（Rezdy 11:40 PM 那行），标题不写日期，Send 灰", dup.length === 1 && dup[0].code === "GCW01" && dup[0].state === "choose" && !dup[0].day && dup[0].our === "11:40 PM" && (await evaluate(`return ${sendOff};`)), JSON.stringify(dup));
+    await ctl({ pickupTime: null, pickupDup: false });
   }
   // 判空照后端：去掉空格后为空才算；「TBD」当有值
   await goto(`${APP}/orders/CHDTBD?tour_date=2026-10-05`);

@@ -303,8 +303,11 @@ function OrderBody({
     : null;
   // G446 三选一（Annie 2026-12-14「三选一动手」）：Rezdy 接客时间跟 Pickup Locations 对不上、还没选 ⇒
   // 订单号下面出 Pickup time 卡，Send tour confirmation 灰掉（后端本来也会挡下）。partner / TripGuru 单不出（后端不比 TG）。
+  // G446 后续 (A)：多日期的单，每一天都要能选（没选的那天后端发送照样挡）⇒ 查 Main manifest 上这单的每一天
+  // （manifest_links 的日期，后端 manifest_list.order_links），网址 tour_date / 团期那天排最前；旧后端没有 manifest_links ⇒ 只查那一天（同以前）。
   const pickupDate = sendDateFor(urlDate, o.product.tour_date);
-  const showPickupChoice = !partner && !tripguru && !!pickupDate;
+  const pickupDates = pickupDatesFor(pickupDate, o.manifest_links);
+  const showPickupChoice = !partner && !tripguru && pickupDates.length > 0;
   const [timeNeedsChoice, setTimeNeedsChoice] = useState(false);
   // G297：酒店空着——照后端 send_guard.no_pickup_location_orders：原始字段去掉空格后为空才算（「TBD」「—」都当有值，
   // 「—」只是页面显示空值的占位、库里没有）；门票单不算（没有接客）。
@@ -394,7 +397,7 @@ function OrderBody({
       {showPickupChoice ? (
         <PickupTimeChoiceCard
           orderNumber={o.order_number}
-          date={pickupDate}
+          dates={pickupDates}
           hotel={String(o.product.pickup_location ?? "")
             .replace(/^—$/, "")
             .trim()}
@@ -1562,6 +1565,24 @@ function InternalNoteCard({ note }: { note: string }) {
 function ymdToMdy(ymd: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
   return m ? `${m[2]}/${m[3]}/${m[1]}` : ymd;
+}
+
+/**
+ * G446 后续 (A)：订单页 Pickup time 卡要查的团期 = first（网址 tour_date，没有就订单团期）+ Main manifest 上这单的其他天，
+ * first 排最前，其余按日期。旧后端没有 manifest_links ⇒ 只有 first（没有 first 也没有 links ⇒ []，不出卡）。
+ */
+function pickupDatesFor(
+  first: string | null,
+  links: OrderDetail["manifest_links"],
+): string[] {
+  const rest = [
+    ...new Set(
+      (links ?? [])
+        .map((l) => l.date)
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== first),
+    ),
+  ].sort();
+  return first ? [first, ...rest] : rest;
 }
 
 /** "2026-11-17" → "Tue, Nov 17, 2026"。 */

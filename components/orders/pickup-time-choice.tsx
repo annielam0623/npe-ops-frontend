@@ -65,21 +65,55 @@ type LoadState =
   | { kind: "loading" }
   | { kind: "hidden" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; data: PickupTimeChoices };
+  | { kind: "ready"; byDate: Record<string, PickupTimeChoices> };
+
+/** 一段：哪一天、哪个产品。 */
+export type DayItem = { date: string; item: PickupTimeItem };
+
+/** "2026-11-17" → "Tue, Nov 17, 2026"（同订单页 Day of tour 卡的写法）。 */
+function ymdLong(ymd: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd;
+  return new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/**
+ * G446 后续 (B)：同一单同一天、同一产品后端可能回两行（Main Manifest 上分了两行）⇒ 按 (日期, product_code) 只留一段；
+ * 选择本来就按 (order_number, product_code) 存，两行是同一个选择。重复里有还没选的 ⇒ 留没选的那条（不能把要选的藏掉）。
+ */
+export function dedupeDayItems(list: DayItem[]): DayItem[] {
+  const out: DayItem[] = [];
+  const at = new Map<string, number>();
+  for (const x of list) {
+    const k = `${x.date}|${x.item.product_code}`;
+    const i = at.get(k);
+    if (i === undefined) {
+      at.set(k, out.length);
+      out.push(x);
+    } else if (out[i].item.status !== "choose" && x.item.status === "choose")
+      out[i] = x;
+  }
+  return out;
+}
 
 /**
  * 卡片外面要知道的：还有没选的（发送键灰掉）。
- * date = 这张单这一天（网址 tour_date 优先，同 Send tour confirmation）；null ⇒ 不出。
+ * dates = 这张单要查的团期（G446 后续 (A)：Main manifest 上这单的每一天，网址 tour_date 那天排最前）；空 ⇒ 不出。
+ * 后端一次只查一天 ⇒ 每天查一次 GET pickup-time；任何一天还没选 ⇒ needs。
  */
 export function PickupTimeChoiceCard({
   orderNumber,
-  date,
+  dates,
   hotel,
   onNeedsChoice,
   onUnauthorized,
 }: {
   orderNumber: string;
-  date: string | null;
+  dates: string[];
   /** 订单的接客酒店（说明句里用）；没有 ⇒ 不写酒店名。 */
   hotel: string;
   onNeedsChoice: (needs: boolean) => void;
@@ -89,22 +123,28 @@ export function PickupTimeChoiceCard({
   const [reloadKey, setReloadKey] = useState(0);
   const unauthorizedRef = useRef(onUnauthorized);
   unauthorizedRef.current = onUnauthorized;
+  const datesKey = dates.join(",");
 
   useEffect(() => {
-    if (!date) {
+    const days = datesKey ? datesKey.split(",") : [];
+    if (!days.length) {
       setState({ kind: "hidden" });
       return;
     }
     const controller = new AbortController();
     (async () => {
       try {
-        const data = await fetchPickupTimeChoices(
-          date,
-          orderNumber,
-          controller.signal,
+        const all = await Promise.all(
+          days.map((d) =>
+            fetchPickupTimeChoices(d, orderNumber, controller.signal),
+          ),
         );
         if (controller.signal.aborted) return;
-        setState({ kind: "ready", data });
+        const byDate: Record<string, PickupTimeChoices> = {};
+        days.forEach((d, i) => {
+          byDate[d] = all[i];
+        });
+        setState({ kind: "ready", byDate });
       } catch (error) {
         if (controller.signal.aborted) return;
         if (isStatus(error, 401)) unauthorizedRef.current();
@@ -115,31 +155,35 @@ export function PickupTimeChoiceCard({
       }
     })();
     return () => controller.abort();
-  }, [date, orderNumber, reloadKey]);
+  }, [datesKey, orderNumber, reloadKey]);
 
-  const items =
+  const items: DayItem[] =
     state.kind === "ready"
-      ? state.data.items.filter(
-          (i) => i.status === "choose" || i.status === "chosen",
+      ? dedupeDayItems(
+          (datesKey ? datesKey.split(",") : []).flatMap((d) =>
+            (state.byDate[d]?.items ?? [])
+              .filter((i) => i.status === "choose" || i.status === "chosen")
+              .map((item) => ({ date: d, item })),
+          ),
         )
       : [];
-  const needs = items.some((i) => i.status === "choose");
+  const needs = items.some((x) => x.item.status === "choose");
   useEffect(() => {
     onNeedsChoice(needs);
   }, [needs, onNeedsChoice]);
 
-  const [dirtyCodes, setDirtyCodes] = useState<Set<string>>(new Set());
-  const onDirty = useCallback((code: string, dirty: boolean) => {
-    setDirtyCodes((s) => {
-      if (s.has(code) === dirty) return s;
+  const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(new Set());
+  const onDirty = useCallback((key: string, dirty: boolean) => {
+    setDirtyKeys((s) => {
+      if (s.has(key) === dirty) return s;
       const n = new Set(s);
-      if (dirty) n.add(code);
-      else n.delete(code);
+      if (dirty) n.add(key);
+      else n.delete(key);
       return n;
     });
   }, []);
   useLeaveGuard(
-    dirtyCodes.size > 0,
+    dirtyKeys.size > 0,
     "Your pickup time choice is not saved. Leave without saving?",
   );
 
@@ -168,18 +212,27 @@ export function PickupTimeChoiceCard({
     );
   if (!items.length) return null;
 
+  // 只有一天要选 ⇒ 跟以前一模一样（标题不写日期）；几天都有 ⇒ 每段标题写是哪天；产品名照以前，卡里不止一段就写。
+  const manyDays = new Set(items.map((x) => x.date)).size > 1;
   return (
     <section aria-label="Pickup time" data-pickup-choice className={CARD}>
-      {items.map((item, i) => (
+      {items.map(({ date, item }, i) => (
         <ChoiceItem
-          key={item.product_code}
+          key={`${date}|${item.product_code}`}
           item={item}
           showProduct={items.length > 1}
+          dayLabel={manyDays ? ymdLong(date) : ""}
           first={i === 0}
           hotel={hotel}
-          date={state.data.tour_date}
+          date={date}
           orderNumber={orderNumber}
-          onSaved={(data) => setState({ kind: "ready", data })}
+          onSaved={(data) =>
+            setState((s) =>
+              s.kind === "ready"
+                ? { kind: "ready", byDate: { ...s.byDate, [date]: data } }
+                : s,
+            )
+          }
           onDirty={onDirty}
           onUnauthorized={onUnauthorized}
         />
@@ -201,6 +254,7 @@ function draftOf(item: PickupTimeItem): Draft | null {
 function ChoiceItem({
   item,
   showProduct,
+  dayLabel,
   first,
   hotel,
   date,
@@ -211,6 +265,8 @@ function ChoiceItem({
 }: {
   item: PickupTimeItem;
   showProduct: boolean;
+  /** 几天都要选时，这一段是哪天（"Tue, Nov 17, 2026"）；只有一天 ⇒ ""。 */
+  dayLabel: string;
   first: boolean;
   hotel: string;
   date: string;
@@ -240,13 +296,11 @@ function ChoiceItem({
     ? `${stored.choice}|${stored.choice === "manual" ? stored.manual : ""}`
     : "";
   const dirty = !!draft && draftKey !== storedCmp;
+  const dirtyKey = `${date}|${item.product_code}`;
   useEffect(() => {
-    onDirty(item.product_code, dirty);
-  }, [dirty, item.product_code, onDirty]);
-  useEffect(
-    () => () => onDirty(item.product_code, false),
-    [item.product_code, onDirty],
-  );
+    onDirty(dirtyKey, dirty);
+  }, [dirty, dirtyKey, onDirty]);
+  useEffect(() => () => onDirty(dirtyKey, false), [dirtyKey, onDirty]);
 
   const canSave =
     dirty &&
@@ -339,6 +393,7 @@ function ChoiceItem({
   return (
     <div
       data-pickup-choice-item={item.product_code}
+      data-pickup-choice-date={date}
       data-status={item.status}
       className={cn(
         !first &&
@@ -347,6 +402,14 @@ function ChoiceItem({
     >
       <h3 className={TITLE}>
         Pickup time
+        {dayLabel ? (
+          <span
+            data-pickup-choice-day
+            className="font-semibold tracking-normal text-[#1a1a1a] normal-case night:text-white/85"
+          >
+            · {dayLabel}
+          </span>
+        ) : null}
         {showProduct ? (
           <span className="font-normal tracking-normal text-[#6b6b6b] normal-case night:text-white/55">
             · {item.product_label || item.product_code}
@@ -407,7 +470,7 @@ function ChoiceItem({
               <span className="flex items-center gap-1.5 font-semibold">
                 <input
                   type="radio"
-                  name={`pickup-choice-${item.product_code}`}
+                  name={`pickup-choice-${date}-${item.product_code}`}
                   value={o.value}
                   checked={on}
                   disabled={o.disabled || saving}
