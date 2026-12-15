@@ -6,6 +6,14 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-14 晚 收工交接：前端主窗口 `前端主窗口-91`[120288]（家里 AnnieLam；Annie「三选一做完就收工，写交接」）
+- **今晚上 main（前端）**：d4ad98f7 批假 Not needed（工作 agent；后端主窗口-cf PASS）；a6807e46 G83 酒店 Fill from screenshot（工作 agent；后端 e5d43530，后端子窗口-ca PASS）；14144d03 截图不读价格（后端 f5aa0a7d；ca PASS）；e0b7c83e G446 Tour pickup times（6a44；后端 370f8aba，后端G446-6a PASS + F1 修）；a07c9378 G446 三选一（6a44；后端G446-6a PASS）。
+- 📌 **Annie 线上验收**：① HR › Schedule 总览整天假，每班下拉 Not needed（已发布周也有）；12/15 Jing 那种选 Not needed 直接批、格子 PTO、Gaps 不变。② Quotation › Private Tour › Library › Hotels：Fill from screenshot → Read → 检查后 Save（ZZ Test 名字）；房价 / Rate note 不被填。③ Settings › Pickup Locations「Tour pickup times」卡（101 格），改格变橙、Save 绿字、Action Log 有记录。④ Main Manifest 对不上的单整行淡红 +「Rezdy … ≠ ours …」+ Choose → 订单页 Pickup time 卡三选一 → Save choice → Chosen、Send 可按；Tour Confirmation 上传 Apply 被留下的单红字说明。发送会真发，只用 ZZ Test。
+- **没做完 / 等着**：G446 Action Log——后端G446-6a 在补 Manifests Action Log 读 pickup_time_choices（_CFM_LOG 加 LogSource），推了发 SHA ⇒ 前端在订单页 How to use 补回「Every choice is listed in the Action Log with who chose it and when.」（6a44 worktree C:\Code\ops-wt-6a-ptc 留着；明天谁接都行，小改直接推）。后端后续（不用前端）：CR-3 选择按 (单号, 产品) 存、跨天共用（v205）；说明 B 同单同产品两行 items 重复（真出现时卡片重复一段、控制台 key 警告）。
+- **还在等 Annie（不在回复里重复问）**：① 窗口名带两位编码这条要不要写进前端 CLAUDE.md（后端写法见后端 CLAUDE.md 开工第 10 步，902a4678）；② 「后端写了的你们不要瞎改」是否 = 前端只照后端规则和接口做、不自己改规则（说「写」再进 CLAUDE.md）；G416 别名句；Leon 卡加成员；Downloads 表 12-04 剩 2 题。
+- **窗口**：前端工作窗口-6a44 [6a44e4]（worktree C:\Code\ops-wt-6a-tpt、C:\Code\ops-wt-6a-ptc）；工作 agent 的 worktree 在 .claude/worktrees/agent-*（leave / hotel-fill / no-rate，已上 main 可清；注意 no-rate 那个里有指向主目录 node_modules 的链接，删整个 worktree，别单独递归删 node_modules）。公司电脑上 683436 的 C:\Code\ops-wt-tpt 可清。后端主窗口-cf [00e252]、后端子窗口-ca、后端G446-6a。
+- **Trello / 概览网页**：Trello——G446 卡改【12/14 新上线】（含三选一）挪今日完成；新建【12/14 新上线】批假 Not needed。G83 卡后端已补酒店截图（不读价格），没重复建。概览网页 → 1797317176-ca6f：今日完成 52 → 54（G446、Not needed），进行中 41 → 40（G446 挪出）；仍 public。
+
 ## 2026-12-14 晚（家里 AnnieLam）前端主窗口 `今晚前端主窗口`[120288]（Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1214-night 从 origin/main 4f213f75 拉（main 在 worktree C:\Code\ops-74）。资源：空闲内存 45.9 / 61.8 GB，node 0、chrome 25。在线：后端 今晚后端主窗口 [00e252]；前端只有本窗口。后端 origin/main abccab6f（12-14 交接：G446 接客时间 WIP、v204 Annie 今晚在家执行；G447 503 已完；G448 Rezdy key 跟 TripGuru 共用等 Annie）。
 - 7 天清单（12-08 至 12-14，Annie 提过、没做完）：① G446 Tour pickup times（12-14「Q1 Q2 都按推荐，动手」）：前端 origin/task/tour-pickup-times @ 4b75c954（mock）等 v204 + 后端 SHA；三选一前端未开工（等后端 preview → Annie 动手）。注意 worktree C:\Code\ops-wt-tpt 在公司电脑，家里接要从 origin 分支另开 worktree。② G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题——已问过，不再重复问。
