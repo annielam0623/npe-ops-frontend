@@ -84,6 +84,12 @@ export function TourPickupTimesCard({
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<SaveResult>(null);
+  /** 重拉后丢掉了已不在名单上的酒店 / 团型的没存格（后端 F1）：出一行红字，下次改格或存好收起。 */
+  const [dropped, setDropped] = useState(false);
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  const locationsRef = useRef(locations);
+  locationsRef.current = locations;
   const info = usePhoneInfo("About tour pickup times", { onPaper: true });
   const unauthorizedRef = useRef(onUnauthorized);
   unauthorizedRef.current = onUnauthorized;
@@ -98,6 +104,31 @@ export function TourPickupTimesCard({
         if (controller.signal.aborted) return;
         setState({ kind: "ready", data });
         availableRef.current?.(true);
+        // 没存的格子里，酒店已不在 tour bus 名单（停用 / 取消 Tour bus）或团型已不在 tour_types 的，
+        // 存的时候后端整批 400、之后怎么改都存不进 ⇒ 重拉成功就丢掉，并告诉 staff。
+        const inactiveNow = new Set(
+          locationsRef.current
+            .filter((l) => l.is_active === false)
+            .map((l) => l.id),
+        );
+        const locIds = new Set(
+          data.locations
+            .map((l) => l.location_id)
+            .filter((id) => !inactiveNow.has(id)),
+        );
+        const types = new Set(data.tour_types.map((t) => t.key));
+        const keep: Record<string, string> = {};
+        let lost = 0;
+        for (const [k, v] of Object.entries(draftsRef.current)) {
+          const i = k.indexOf("|");
+          if (locIds.has(Number(k.slice(0, i))) && types.has(k.slice(i + 1)))
+            keep[k] = v;
+          else lost += 1;
+        }
+        if (lost) {
+          setDrafts(keep);
+          setDropped(true);
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
         if (isStatus(error, 401)) unauthorizedRef.current();
@@ -157,6 +188,7 @@ export function TourPickupTimesCard({
       return next;
     });
     setResult(null);
+    setDropped(false);
   }
 
   async function save() {
@@ -175,6 +207,7 @@ export function TourPickupTimesCard({
       const data = await saveTourPickupTimes(changes);
       setState({ kind: "ready", data });
       setDrafts({});
+      setDropped(false);
       setResult({ tone: "ok", text: "✓ Saved" });
       onSaved();
     } catch (error) {
@@ -357,6 +390,16 @@ export function TourPickupTimesCard({
             >
               {saving ? "Saving…" : "Save"}
             </button>
+            {dropped ? (
+              <span
+                role="alert"
+                data-tour-times-dropped
+                className={resultClass("error")}
+              >
+                Unsaved changes for hotels or tours no longer on the Tour bus
+                list were dropped.
+              </span>
+            ) : null}
             {result ? (
               <span
                 role={result.tone === "error" ? "alert" : "status"}

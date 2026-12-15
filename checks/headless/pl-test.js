@@ -693,6 +693,28 @@ async function run() {
     check("TT：停用的酒店（Bellagio）不出行，卡头 1 hotel", await evaluate(`return [...${TT}.querySelectorAll('tbody tr')].map(tr => tr.children[0].textContent).join('|') === 'Treasure Island' && /· 1 hotel$/.test(${TT}.querySelector('[data-tour-times-count]').textContent.replace(/\\s+/g,' ').trim());`));
     await fetch(`${MOCK}/api/pickup-locations/1/active`, { method: "PATCH", body: JSON.stringify({ active: true }) });
 
+    // 后端 F1：改了 Bellagio 一格没存，同页把 Bellagio 停用 ⇒ 卡片重拉后丢掉那格 + 红字，Save 不会整批 400
+    await openTT();
+    await waitFor(`${TT} && ${TT}.querySelector('tbody tr [data-tour-time-cell]')`);
+    await type(1, "upper_antelope", "05:20");
+    await sleep(200);
+    check("TT F1：改 Bellagio 一格 ⇒ 1 change not saved yet", await evaluate(`return ${TT}.querySelectorAll('[data-dirty]').length === 1 && ${TT}.querySelector('[data-tour-times-pending]')?.textContent.includes('1 change not saved yet');`));
+    await evaluate(`$btn('Deactivate', ${rowOf("Bellagio")}).click();`);
+    await waitFor(dialog);
+    await evaluate(`$btn('Deactivate', ${dialog}).click();`);
+    await waitFor(`${TT}.querySelector('[data-tour-times-dropped]')`);
+    check("TT F1：停用后重拉 ⇒ 那格丢掉：没有橙格 / not saved yet，Save 灰着", await evaluate(`return !${TT}.querySelector('[data-dirty]') && !${TT}.querySelector('[data-tour-times-pending]') && ${TT}.querySelector('[data-tour-times-save]').disabled && ![...${TT}.querySelectorAll('tbody tr')].some(tr => tr.children[0].textContent === 'Bellagio');`));
+    check("TT F1：红字「Unsaved changes for hotels or tours no longer on the Tour bus list were dropped.」", await evaluate(`const r = ${TT}.querySelector('[data-tour-times-dropped]'); return r.textContent.replace(/\\s+/g,' ').trim() === 'Unsaved changes for hotels or tours no longer on the Tour bus list were dropped.' && r.className.includes('A32D2D');`));
+    await type(2, "hoover_dam", "10:10");
+    await sleep(200);
+    check("TT F1：再改一格 ⇒ 红字收起，新改动照常暂存", await evaluate(`return !${TT}.querySelector('[data-tour-times-dropped]') && ${TT}.querySelectorAll('[data-dirty]').length === 1;`));
+    before = (await mockLog()).length;
+    await evaluate(`${TT}.querySelector('[data-tour-times-save]').click();`);
+    await waitFor(`${TT}.querySelector('[data-tour-times-result=ok]')`);
+    const f1Put = (await since(before, (e) => e.method === "PUT" && e.path === "/api/pickup-locations/tour-times"))[0];
+    check("TT F1：Save 只带还在名单上的格（Treasure Island），存成功", f1Put && f1Put.body.changes.length === 1 && f1Put.body.changes[0].location_id === 2, JSON.stringify(f1Put?.body));
+    await fetch(`${MOCK}/api/pickup-locations/1/active`, { method: "PATCH", body: JSON.stringify({ active: true }) });
+
     // 手机：表格在卡片里左右滑，整页不晃；说明收进 i
     await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await openTT();
