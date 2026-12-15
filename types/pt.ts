@@ -47,6 +47,26 @@ export interface PtHotel extends PtLibraryBase {
   photos: PtPhotoLink[];
 }
 
+/**
+ * POST /api/pt/library/hotels/extract 的回答（后端 pt_hotel_extract.to_form）。
+ * 读不出的：文字 ""，city_id / breakfast_included / rate_per_night null ⇒ 前端不填、不清掉已有的。
+ */
+export interface PtHotelExtract {
+  fields: {
+    name: string;
+    address: string;
+    city_id: number | null;
+    heading: string;
+    description: string;
+    breakfast_included: boolean | null;
+    rate_per_night: string | null;
+    rate_note: string;
+  };
+  /** 「Kanab, UT」：城市、州（读到的才有），都没读到 = ""。 */
+  city_read: string;
+  city_matched: boolean;
+}
+
 export interface PtDay extends PtLibraryBase {
   title: string;
   body: string;

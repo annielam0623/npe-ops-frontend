@@ -34,6 +34,7 @@ import type {
   PtCity,
   PtDay,
   PtHotel,
+  PtHotelExtract,
   PtKind,
   PtPhotoLink,
   PtProduct,
@@ -46,12 +47,14 @@ import {
   BLUE_SMALL_BUTTON,
   cityName,
   FIELD,
+  FILLED_FIELD,
   LABEL,
   PLAIN_BUTTON,
   PT_HOME,
   shortDay,
   SMALL_BUTTON,
 } from "./config";
+import { HotelFill } from "./hotel-fill";
 
 type ItemKind = Exclude<PtKind, "cities">;
 type TabKey = ItemKind | "layouts" | "texts";
@@ -95,6 +98,7 @@ function howTo(maxBytes: number): string[] {
     "Attractions and itinerary days can be linked to a product in Products. It is optional, only for reference, and never printed on a quote.",
     "Give every hotel and attraction a City, and every itinerary day the city it ends in (Overnight in). A quote then offers only the hotels in that city for that night.",
     "Hotels have a rate per night and a rate note for your reference when you work out prices. They are internal and never printed on a quote.",
+    "Fill from screenshot (Hotels): on a new or open hotel, click Fill from screenshot and choose or drop up to 5 screenshots or a PDF of the hotel's page (JPG, PNG, WebP, HEIC or PDF up to 10 pages; 10 MB each, 20 MB in all), then click Read. The system fills in the name, address, city, heading, description, breakfast and rate. Boxes it could not read keep what was there. Check and change anything, then Save: nothing is saved until you do. If the city is not in the list yet, it shows the city it read; add it with + New city…, then Save. The files are not kept.",
     "Layouts shows how each finished quote looks: what goes on each page and where it comes from in the quote editor. Staff pick a layout in the quote; new layouts are added from samples.",
     "Default texts are the pricing page texts every new quote starts with.",
     "Only people who can edit quotation rates can change the library; everyone else can look.",
@@ -532,6 +536,26 @@ function ItemsTab({
 
 type FormState = Record<string, unknown> & { photos?: PtPhotoLink[] };
 
+/** Fill from screenshot 会填的格子（表单上的顺序），后面是「Filled from screenshot: …」里的名字。 */
+const HOTEL_FILL: [string, string][] = [
+  ["name", "Name"],
+  ["city_id", "City"],
+  ["address", "Address"],
+  ["heading", "Heading"],
+  ["description", "Description"],
+  ["breakfast_included", "Breakfast"],
+  ["rate_per_night", "Rate per night"],
+  ["rate_note", "Rate note"],
+];
+
+/** 「Kanab, UT」⇒ + New city… 预先填的城市名 / 州（没逗号 = 只有城市名）。 */
+function splitCityRead(s: string): { name: string; state: string } {
+  const i = s.lastIndexOf(", ");
+  return i > 0
+    ? { name: s.slice(0, i).slice(0, 80), state: s.slice(i + 2).slice(0, 40) }
+    : { name: s.slice(0, 80), state: "" };
+}
+
 function blank(kind: ItemKind): FormState {
   const common = { is_active: true };
   if (kind === "days")
@@ -623,6 +647,11 @@ function ItemForm({
   const [f, setF] = useState<FormState>(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Hotels「Fill from screenshot」：读的时候 Save 灰掉；填过的格子浅蓝边、按钮旁一行；城市对不上时的黄字。
+  const [filling, setFilling] = useState(false);
+  const [filled, setFilled] = useState<string[]>([]);
+  const [filledLine, setFilledLine] = useState<string | null>(null);
+  const [cityRead, setCityRead] = useState<string | null>(null);
   const changedKeys = Object.keys(initial).filter(
     (k) => JSON.stringify(f[k]) !== JSON.stringify(initial[k]),
   );
@@ -635,8 +664,39 @@ function ItemForm({
   };
   const str = (k: string) => String(f[k] ?? "");
   const ro = !canEdit;
+  const fieldCls = (k: string) => (filled.includes(k) ? FILLED_FIELD : FIELD);
+
+  /** 只填有值的：文字 "" / null 不动（不清掉 staff 已经填的）；早餐只在是 / 否时动；照片、Active 不碰。 */
+  function applyFill(r: PtHotelExtract) {
+    const x = r.fields as unknown as Record<string, unknown>;
+    const patch: FormState = {};
+    const keys: string[] = [];
+    for (const [k, label] of HOTEL_FILL) {
+      const v = x[k];
+      const has =
+        k === "breakfast_included"
+          ? typeof v === "boolean"
+          : k === "city_id"
+            ? typeof v === "number"
+            : typeof v === "string" && v.trim() !== "";
+      if (!has) continue;
+      patch[k] = v;
+      keys.push(label);
+    }
+    setErr(null);
+    setF((cur) => ({ ...cur, ...patch }));
+    setFilled((old) => [...new Set([...old, ...Object.keys(patch)])]);
+    setFilledLine(
+      keys.length
+        ? `Filled from screenshot: ${keys.join(", ")}. Check them, then Save.`
+        : null,
+    );
+    const read = (r.city_read ?? "").trim();
+    setCityRead(!r.city_matched && read ? read : null);
+  }
 
   async function save() {
+    if (filling) return;
     const body: Record<string, unknown> = {};
     for (const k of item ? changedKeys : Object.keys(f)) {
       let v = f[k];
@@ -684,21 +744,23 @@ function ItemForm({
       {opts.rows ? (
         <textarea
           rows={opts.rows}
-          className={FIELD}
+          className={fieldCls(k)}
           value={str(k)}
           disabled={ro}
           placeholder={opts.placeholder}
           data-pt-f={k}
+          data-pt-filled={filled.includes(k) ? "" : undefined}
           onChange={(e) => set(k, e.target.value)}
         />
       ) : (
         <input
-          className={FIELD}
+          className={fieldCls(k)}
           value={str(k)}
           maxLength={opts.max}
           disabled={ro}
           placeholder={opts.placeholder}
           data-pt-f={k}
+          data-pt-filled={filled.includes(k) ? "" : undefined}
           onChange={(e) => set(k, e.target.value)}
         />
       )}
@@ -712,7 +774,17 @@ function ItemForm({
       cities={libs.cities}
       disabled={ro}
       allowNone={k === "overnight_city_id"}
-      onChange={(v) => set(k, v)}
+      filled={filled.includes(k)}
+      hint={
+        k === "city_id" && cityRead
+          ? `Read from screenshot: ${cityRead} — not in the list yet. Choose + New city… to add it.`
+          : null
+      }
+      suggest={k === "city_id" && cityRead ? splitCityRead(cityRead) : null}
+      onChange={(v) => {
+        set(k, v);
+        if (k === "city_id") setCityRead(null);
+      }}
       onCityAdded={(c) => setLibs((l) => ({ ...l, cities: [...l.cities, c] }))}
       onUnauthorized={onUnauthorized}
       field={k}
@@ -813,6 +885,14 @@ function ItemForm({
   } else if (kind === "hotels") {
     body = (
       <>
+        {canEdit ? (
+          <HotelFill
+            filledLine={filledLine}
+            onBusy={setFilling}
+            onFill={applyFill}
+            onUnauthorized={onUnauthorized}
+          />
+        ) : null}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
           {text("name", "Name", { max: 120 })}
           {city(
@@ -855,10 +935,13 @@ function ItemForm({
                 $
                 <input
                   inputMode="decimal"
-                  className={cn(FIELD, "max-w-[140px]")}
+                  className={cn(fieldCls("rate_per_night"), "max-w-[140px]")}
                   value={str("rate_per_night")}
                   disabled={ro}
                   data-pt-f="rate_per_night"
+                  data-pt-filled={
+                    filled.includes("rate_per_night") ? "" : undefined
+                  }
                   onChange={(e) => set("rate_per_night", e.target.value)}
                 />
               </span>
@@ -949,7 +1032,7 @@ function ItemForm({
             <button
               type="button"
               className={BLUE_BUTTON}
-              disabled={busy || (!!item && !dirty)}
+              disabled={busy || filling || (!!item && !dirty)}
               onClick={save}
               data-pt-form-save
             >
@@ -977,6 +1060,9 @@ function CityField({
   cities,
   disabled,
   allowNone,
+  filled = false,
+  hint = null,
+  suggest = null,
   onChange,
   onCityAdded,
   onUnauthorized,
@@ -987,6 +1073,12 @@ function CityField({
   cities: PtCity[];
   disabled: boolean;
   allowNone: boolean;
+  /** Fill from screenshot 填过、还没存：浅蓝边。 */
+  filled?: boolean;
+  /** 截图上读到、城市表里没有的城市（黄字）。 */
+  hint?: string | null;
+  /** 选「+ New city…」时预先填好的城市名 / 州。 */
+  suggest?: { name: string; state: string } | null;
   onChange: (v: number | null) => void;
   onCityAdded: (c: PtCity) => void;
   onUnauthorized: () => void;
@@ -1042,12 +1134,26 @@ function CityField({
           ...(disabled ? [] : [{ value: "__new", label: "+ New city…" }]),
         ]}
         onChange={(v) => {
-          if (v === "__new") setAdding(true);
-          else onChange(v ? Number(v) : null);
+          if (v === "__new") {
+            if (suggest && !name && !state) {
+              setName(suggest.name);
+              setState(suggest.state);
+            }
+            setAdding(true);
+          } else onChange(v ? Number(v) : null);
         }}
-        className={FIELD}
+        className={filled ? FILLED_FIELD : FIELD}
         data-pt-f={field}
+        data-pt-filled={filled ? "" : undefined}
       />
+      {hint ? (
+        <span
+          className="text-[12px] font-normal text-[#fcd34d]"
+          data-pt-city-hint
+        >
+          {hint}
+        </span>
+      ) : null}
       {adding ? (
         <div
           className="mt-1 flex flex-wrap items-center gap-2 font-normal"
