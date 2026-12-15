@@ -204,9 +204,16 @@ const out = (p) => p.evaluate(() => window.__out);
   }
   {
     const red = await page.$eval("[data-delete-gap]", (d) => d.innerText).catch(() => "");
-    check("day published: red note says give this shift to someone", /^Fri 11\/27: with the Close shift not needed, 12:00–4:00 PM has nobody on\. This week is published, so give this shift to someone before you approve\.$/.test(red), red);
+    check("day published: red note (hint only) says approving will be refused", red === "Fri 11/27: with the Close shift not needed, 12:00–4:00 PM has nobody on. This week is published: if nobody else is on then, approving will be refused — give this shift to someone instead.", red);
   }
-  check("day published blocked: Approve grey, title Give the Fri 11/27 Close shift to someone first", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Approve" && (await disabled(page, "[data-leave-approve]")) && (await page.$eval("[data-leave-approve]", (b) => b.title)) === "Give the Fri 11/27 Close shift to someone first");
+  check("day published: Approve enabled (gap only judged by backend), no extra tooltip", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Approve" && !(await disabled(page, "[data-leave-approve]")) && !(await page.$eval("[data-leave-approve]", (b) => b.title)));
+  await page.evaluate(() => { window.__gapBlock = [{ date: "2026-11-27", start_time: "12:00", end_time: "16:00" }]; });
+  await page.click("[data-leave-approve]");
+  await sleep(500);
+  c = (await calls(page)).pop();
+  check("day published: Approve sends action delete", c && c.url.endsWith("/leave-requests/74/approve") && c.body.shifts?.length === 1 && c.body.shifts[0].action === "delete", JSON.stringify(c));
+  t = await txt(page);
+  check("day published: backend 409 text + span in bottom red box, no Got it", t.includes("This change would leave a gap in coverage, so it wasn't saved.") && t.includes("• Fri 11/27 12:00–4:00 PM") && !(await page.$("[data-gap-ack-box]")), t.match(/This change[\s\S]{0,160}/)?.[0]);
   {
     const sel = await page.$eval("[data-move-slot] select", (s) => s.getAttribute("aria-label"));
     await selectVal(page, `select[aria-label="${sel}"]`, "4");

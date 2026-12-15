@@ -104,7 +104,8 @@ interface LeaveRequestDialogProps {
  * - 按天（Q1 A）：那几天的班逐个「Give to」别人或选「Not needed」（approve.shifts，Not needed = action delete），每个都处理了才能批。
  *   Not needed 已发布 / 没发布的周都给（Annie 2026-12-14「你在选项里加一个，不需要填班的选项」「可以，删掉就行」，「动手」）：
  *   留在名下的班会算上班，所以照旧发 delete；留空档出红框：草稿周进 Gaps；已发布周 Allow gaps 的日子照批、走 Got it；
- *   已发布周其余日子 Approve 灰、要转给别人（同按小时的 coverOk）。文字照 preview https://claude.ai/artifact/4cFMY8PbqJZS7tsf6itoQi 。
+ *   已发布周其余日子只提示（空档只听后端，后端 12-14 定 A）：Approve 照能按，后端拦就 409 原话出底部红框。
+ *   文字照 preview https://claude.ai/artifact/4cFMY8PbqJZS7tsf6itoQi 。
  * - 按小时（Q2 A）：已发布的周里会空出时段 ⇒ 必须选谁顶上（approve.cover），没选 Approve 是灰的；草稿周不用选，空档进 Gaps。
  * 后端是同一个事务，任一不成整条不批；400 / 409 原话放红框。
  */
@@ -286,7 +287,8 @@ export function LeaveRequestDialog({
   /*
    * Not needed 留空档（前端 deleteSlotGaps 估，过去的日子不算，同 11-27）：
    * draft = 草稿周进 Gaps；allow = 已发布周、那天在 Allow gaps 规则里（照批，后端回 acknowledgeable ⇒ Got it）；
-   * blocked = 已发布周其余日子 ⇒ Approve 灰，要转给别人（后端照样会拦，原话出底部红框）。
+   * blocked = 已发布周其余日子 ⇒ 只是提示（前端估的不算数：Working hours、假日、当天已过的时段前端不知道），
+   *   Approve 照能按；后端真拦 ⇒ 409 原话出底部红框（后端 12-14 选 A：空档只听后端）。
    */
   const notNeededGaps = daySlots
     .filter((s) => give[s.id] === NOT_NEEDED && s.date >= laToday())
@@ -301,7 +303,6 @@ export function LeaveRequestDialog({
             : ("blocked" as const),
     }))
     .filter((g) => g.left.length > 0);
-  const blockedGap = notNeededGaps.find((g) => g.mode === "blocked");
   // 12-10 Allow gaps：那天在 Allow gaps 规则里 ⇒ 顶班可选可不选；不选就照批，后端回 acknowledgeable ⇒ 黄框 Got it。
   const coverOptional = needCover && allowGapRulesOn(data.rules, from).length > 0;
   const coverOk =
@@ -336,7 +337,6 @@ export function LeaveRequestDialog({
     !statusPending &&
     !weekErrText &&
     unhandled.length === 0 &&
-    !blockedGap &&
     coverOk;
 
   function bodyOf(): ApproveBody {
@@ -451,9 +451,7 @@ export function LeaveRequestDialog({
                   ? `Pick who covers ${spansText(gaps)} first`
                   : unhandled.length
                     ? "Choose what happens to each shift first"
-                    : blockedGap
-                      ? `Give the ${dayLabel(blockedGap.slot.date)} ${label(blockedGap.slot.shift_type)} shift to someone first`
-                      : undefined
+                    : undefined
               }
               onClick={() => void approve()}
             >
@@ -675,7 +673,7 @@ export function LeaveRequestDialog({
                 ? "It shows under Gaps after you approve."
                 : mode === "allow"
                   ? "This day is in an Allow gaps rule: approve, then press Got it."
-                  : "This week is published, so give this shift to someone before you approve."}
+                  : "This week is published: if nobody else is on then, approving will be refused — give this shift to someone instead."}
             </div>
           ))}
         </>
