@@ -12,7 +12,8 @@ let pickupByDate = {};
 const pickItem = (o) => ({ product_code: "GCW01", product_label: "Grand Canyon West Rim Bus Tour", status: "choose", choice: null, rezdy: "11:40 PM", ours: "6:30 AM", manual: "", effective: "", guest_rezdy: "11:25 PM", guest_ours: "6:15 AM", guest_effective: "", ...o });
 function pickupReset() {
   pickupByDate = { "2026-11-13": { order_number: "CHDZZ8J8VYD", tour_date: "2026-11-13", items: [...(ctl.pickupDup ? [pickItem({ status: "ok", rezdy: "6:30 AM", guest_rezdy: "6:15 AM" })] : []), pickItem()] } };
-  if (ctl.pickupMulti) pickupByDate["2026-11-14"] = { order_number: "CHDZZ8J8VYD", tour_date: "2026-11-14", items: [pickItem({ product_code: "UAC01", product_label: "Upper Antelope Canyon Bus Tour", rezdy: "4:30 AM", ours: "4:10 AM", guest_rezdy: "4:15 AM", guest_ours: "3:55 AM" })] };
+  // ctl.pickupSame ⇒ 11-14 那项也是 GCW01（同一产品两天；后端选择按 (单号, 产品) 只存一份，存一天两天都变）。
+  if (ctl.pickupMulti) pickupByDate["2026-11-14"] = { order_number: "CHDZZ8J8VYD", tour_date: "2026-11-14", items: [ctl.pickupSame ? pickItem() : pickItem({ product_code: "UAC01", product_label: "Upper Antelope Canyon Bus Tour", rezdy: "4:30 AM", ours: "4:10 AM", guest_rezdy: "4:15 AM", guest_ours: "3:55 AM" })] };
 }
 pickupReset();
 // Mirror 占位数据：CHDZZ2 ↔ NPE-ZZ1001；CHDZZ4 对上两张 TripGuru 单。
@@ -380,6 +381,8 @@ http.createServer(async (req, res) => {
       it.manual = body.choice === "manual" ? fmt(body.manual_time) : "";
       it.effective = body.choice === "rezdy" ? it.rezdy : body.choice === "ours" ? it.ours : it.manual;
       it.guest_effective = minus15(it.effective);
+      // 同后端：选择按 (单号, 产品) 只存一份 ⇒ 别的天同一产品要选的行也跟着变。
+      for (const day of Object.values(pickupByDate)) for (const o of day.items) if (o !== it && o.product_code === it.product_code && o.status !== "ok") Object.assign(o, { status: it.status, choice: it.choice, manual: it.manual, effective: it.effective, guest_effective: it.guest_effective });
       return send(res, 200, pickupState);
     }
     const q = new URL(req.url, "http://x").searchParams;

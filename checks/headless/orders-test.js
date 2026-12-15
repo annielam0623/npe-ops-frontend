@@ -788,6 +788,20 @@ async function g297() {
     await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-14`);
     await waitFor(`${C} && ${IT}.length === 2`, 30000);
     check("G446 (A)：网址 tour_date=2026-11-14 ⇒ 11-14 那段排最前，11-13 照样出", JSON.stringify(await evaluate(`return ${IT}.map((e) => e.dataset.pickupChoiceDate);`)) === JSON.stringify(["2026-11-14", "2026-11-13"]), JSON.stringify(await evaluate(`return ${IT}.map((e) => e.dataset.pickupChoiceDate);`)));
+    // ── 后端审 CR-1：同一产品两天（选择按 (单号, 产品) 只存一份）⇒ 存一天，两段都变 Chosen、Send 不灰 ──
+    await ctl({ pickupTime: "choose", pickupMulti: true, pickupSame: true });
+    await goto(`${APP}/orders/CHDZZ8J8VYD`);
+    await waitFor(`${C} && ${IT}.length === 2`, 30000);
+    check("CR-1：同一产品 GCW01 在 11-13、11-14 两天都要选 ⇒ 两段，都 Needs a choice", JSON.stringify(await evaluate(`return ${IT}.map((e) => e.dataset.pickupChoiceDate + "|" + e.dataset.pickupChoiceItem + "|" + e.dataset.status);`)) === JSON.stringify(["2026-11-13|GCW01|choose", "2026-11-14|GCW01|choose"]), JSON.stringify(await evaluate(`return ${IT}.map((e) => e.dataset.status);`)));
+    before = (await mockLog()).length;
+    await evaluate(`${IT}[0].querySelector('[data-pickup-option=ours] input[type=radio]').click();`);
+    await sleep(150);
+    await evaluate(`${IT}[0].querySelector('[data-pickup-choice-save]').click();`);
+    await waitFor(`${IT}.every((e) => e.dataset.status === 'chosen')`, 8000);
+    const re = (await mockLog()).slice(before).filter((e) => e.path === "/api/manifests/pickup-time" && e.method === "GET").map((e) => new URLSearchParams(e.query).get("date"));
+    const cr1 = await evaluate(`return { all: ${IT}.every((e) => e.dataset.status === 'chosen'), cur: ${IT}[1].querySelector('[data-pickup-choice-current]')?.textContent.replace(/\\s+/g, ' ').trim(), send: ${sendOff}, why: !!document.querySelector('[data-order-send-no-time]') };`);
+    check("CR-1：存 11-13 那天 ⇒ 重取 11-14（GET date=2026-11-14，不重取 11-13），两段都 Chosen，11-14 写 Using Our time 6:30 AM (guest 6:15 AM).，Send 不灰、红字没了", re.includes("2026-11-14") && !re.includes("2026-11-13") && cr1.all && cr1.cur === "Using Our time 6:30 AM (guest 6:15 AM)." && !cr1.send && !cr1.why, JSON.stringify({ re, cr1 }));
+    await ctl({ pickupSame: false });
     // ── G446 后续 (B)：同一天同一产品两行（一行 ok、一行 choose）⇒ 只出一段、是要选的那段 ──
     await ctl({ pickupTime: "choose", pickupMulti: false, pickupDup: true });
     await goto(`${APP}/orders/CHDZZ8J8VYD?tour_date=2026-11-13`);

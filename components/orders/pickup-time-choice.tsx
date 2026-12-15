@@ -124,6 +124,10 @@ export function PickupTimeChoiceCard({
   const unauthorizedRef = useRef(onUnauthorized);
   unauthorizedRef.current = onUnauthorized;
   const datesKey = dates.join(",");
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     const days = datesKey ? datesKey.split(",") : [];
@@ -171,6 +175,42 @@ export function PickupTimeChoiceCard({
   useEffect(() => {
     onNeedsChoice(needs);
   }, [needs, onNeedsChoice]);
+
+  /**
+   * 后端审 CR-1：选择按 (order_number, product_code) 只存一份、不分日期 ⇒ 存完这一天，别的天有同一产品的也变了。
+   * 先放这一天 PUT 回来的，再把含同一产品的其他天重取一遍，页面跟后端一致（发送键马上跟着变）。重取失败 ⇒ 不动那天（刷新页面会对）。
+   */
+  const afterSave = useCallback(
+    (date: string, code: string, data: PickupTimeChoices) => {
+      const cur = stateRef.current;
+      const others =
+        cur.kind === "ready"
+          ? Object.keys(cur.byDate).filter(
+              (d) =>
+                d !== date &&
+                cur.byDate[d].items.some((i) => i.product_code === code),
+            )
+          : [];
+      setState((s) =>
+        s.kind === "ready"
+          ? { kind: "ready", byDate: { ...s.byDate, [date]: data } }
+          : s,
+      );
+      for (const d of others)
+        void fetchPickupTimeChoices(d, orderNumber).then(
+          (fresh) =>
+            setState((s) =>
+              s.kind === "ready"
+                ? { kind: "ready", byDate: { ...s.byDate, [d]: fresh } }
+                : s,
+            ),
+          (error) => {
+            if (isStatus(error, 401)) unauthorizedRef.current();
+          },
+        );
+    },
+    [orderNumber],
+  );
 
   const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(new Set());
   const onDirty = useCallback((key: string, dirty: boolean) => {
@@ -226,13 +266,7 @@ export function PickupTimeChoiceCard({
           hotel={hotel}
           date={date}
           orderNumber={orderNumber}
-          onSaved={(data) =>
-            setState((s) =>
-              s.kind === "ready"
-                ? { kind: "ready", byDate: { ...s.byDate, [date]: data } }
-                : s,
-            )
-          }
+          onSaved={(data) => afterSave(date, item.product_code, data)}
           onDirty={onDirty}
           onUnauthorized={onUnauthorized}
         />
