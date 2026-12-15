@@ -49,7 +49,8 @@ export interface PtHotel extends PtLibraryBase {
 
 /**
  * POST /api/pt/library/hotels/extract 的回答（后端 pt_hotel_extract.to_form）。
- * 读不出的：文字 ""，city_id / breakfast_included / rate_per_night null ⇒ 前端不填、不清掉已有的。
+ * 读不出的：文字 ""，city_id / breakfast_included null ⇒ 前端不填、不清掉已有的。
+ * 房价不读（Annie 2026-12-14）：rate_per_night / rate_note 可有可无，回了前端也不用。
  */
 export interface PtHotelExtract {
   fields: {
@@ -59,8 +60,9 @@ export interface PtHotelExtract {
     heading: string;
     description: string;
     breakfast_included: boolean | null;
-    rate_per_night: string | null;
-    rate_note: string;
+    /** 旧后端还会回；前端一律不用。 */
+    rate_per_night?: string | null;
+    rate_note?: string;
   };
   /** 「Kanab, UT」：城市、州（读到的才有），都没读到 = ""。 */
   city_read: string;

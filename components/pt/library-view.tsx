@@ -98,7 +98,7 @@ function howTo(maxBytes: number): string[] {
     "Attractions and itinerary days can be linked to a product in Products. It is optional, only for reference, and never printed on a quote.",
     "Give every hotel and attraction a City, and every itinerary day the city it ends in (Overnight in). A quote then offers only the hotels in that city for that night.",
     "Hotels have a rate per night and a rate note for your reference when you work out prices. They are internal and never printed on a quote.",
-    "Fill from screenshot (Hotels): on a new or open hotel, click Fill from screenshot and choose or drop up to 5 screenshots or a PDF of the hotel's page (JPG, PNG, WebP, HEIC or PDF up to 10 pages; 10 MB each, 20 MB in all), then click Read. The system fills in the name, address, city, heading, description, breakfast and rate. Boxes it could not read keep what was there. Check and change anything, then Save: nothing is saved until you do. If the city is not in the list yet, it shows the city it read; add it with + New city…, then Save. The files are not kept.",
+    "Fill from screenshot (Hotels): on a new or open hotel, click Fill from screenshot and choose or drop up to 5 screenshots or a PDF of the hotel's page (JPG, PNG, WebP, HEIC or PDF up to 10 pages; 10 MB each, 20 MB in all), then click Read. The system fills in the name, address, city, heading, description and breakfast; enter the rate yourself. Boxes it could not read keep what was there. Check and change anything, then Save: nothing is saved until you do. If the city is not in the list yet, it shows the city it read; add it with + New city…, then Save. The files are not kept.",
     "Layouts shows how each finished quote looks: what goes on each page and where it comes from in the quote editor. Staff pick a layout in the quote; new layouts are added from samples.",
     "Default texts are the pricing page texts every new quote starts with.",
     "Only people who can edit quotation rates can change the library; everyone else can look.",
@@ -544,8 +544,8 @@ const HOTEL_FILL: [string, string][] = [
   ["heading", "Heading"],
   ["description", "Description"],
   ["breakfast_included", "Breakfast"],
-  ["rate_per_night", "Rate per night"],
-  ["rate_note", "Rate note"],
+  // 不填房价：rate_per_night / rate_note 不在这里（Annie 2026-12-14「截图不读价格，动手」：
+  // 房价会变，截图上的价没用，还会盖掉 staff 写的 Rate note）。后端就算回了也不碰。
 ];
 
 /** 「Kanab, UT」⇒ + New city… 预先填的城市名 / 州（没逗号 = 只有城市名）。 */
@@ -666,7 +666,7 @@ function ItemForm({
   const ro = !canEdit;
   const fieldCls = (k: string) => (filled.includes(k) ? FILLED_FIELD : FIELD);
 
-  /** 只填有值的：文字 "" / null 不动（不清掉 staff 已经填的）；早餐只在是 / 否时动；照片、Active 不碰。 */
+  /** 只填有值的：文字 "" / null 不动（不清掉 staff 已经填的）；早餐只在是 / 否时动；照片、Active、房价 / Rate note 不碰。 */
   function applyFill(r: PtHotelExtract) {
     const x = r.fields as unknown as Record<string, unknown>;
     const patch: FormState = {};

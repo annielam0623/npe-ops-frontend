@@ -39,6 +39,8 @@ import {
 export type SavedNote = { id: number; text: string } | null;
 
 interface Props {
+  /** Tour pickup times 卡片（12-14），放在 Tour bus 块正下面；只在分块时出。 */
+  tourTimes?: ReactNode;
   /** ⬆ Import 键（main 上 import-pickup 加的，放在 Export 旁边）；没传就不出。 */
   importButton?: ReactNode;
   /** 全部（含停用）；分块、计数用。 */
@@ -224,6 +226,8 @@ export function LocationSections(props: Props) {
         )}
         {table(tour, "tour")}
       </section>
+
+      {props.tourTimes}
 
       <ShuttleBlock
         {...props}

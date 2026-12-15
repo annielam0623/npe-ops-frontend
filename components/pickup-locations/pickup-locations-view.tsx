@@ -57,6 +57,7 @@ import {
 } from "./location-type";
 import { type EditState } from "./locations-table";
 import { currentSeasons, routeNames, timesError } from "./shuttle-times";
+import { TourPickupTimesCard } from "./tour-pickup-times";
 
 type ViewState =
   | { kind: "loading" }
@@ -90,6 +91,10 @@ export function PickupLocationsView() {
   const [seasons, setSeasons] = useState<ShuttleSeason[]>([]);
   const [routes, setRoutes] = useState<ShuttleRoute[]>([]);
   const [seasonsDirty, setSeasonsDirty] = useState(false);
+  /** Tour pickup times 卡片里有没存的格子。 */
+  const [tourTimesDirty, setTourTimesDirty] = useState(false);
+  /** 后端已经有 tour-times 接口：How to use 出那几条。 */
+  const [tourTimesOn, setTourTimesOn] = useState(false);
   const [savedNote, setSavedNote] = useState<SavedNote>(null);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -466,6 +471,7 @@ export function PickupLocationsView() {
   // 有没存的改动（打开的编辑行改过、季节改过）时离开页面先问（全站规矩）。
   const dirty =
     seasonsDirty ||
+    tourTimesDirty ||
     Object.values(edits).some(
       (e) =>
         !!e.original && JSON.stringify(e.draft) !== JSON.stringify(e.original),
@@ -504,7 +510,7 @@ export function PickupLocationsView() {
         <>
           {/* How to use：电脑上照旧在最上面；手机上放到页面最底（Annie 2026-11-01 手机版规则）。 */}
           <div className="max-sm:hidden">
-            <HowToUse event={eventSupported} />
+            <HowToUse event={eventSupported} tourTimes={tourTimesOn} />
           </div>
 
           <section className={CARD_CLASS}>
@@ -630,6 +636,18 @@ export function PickupLocationsView() {
               setLogVersion((v) => v + 1);
             }}
             onSeasonsDirty={setSeasonsDirty}
+            tourTimes={
+              view.kind === "ready" ? (
+                <TourPickupTimesCard
+                  locations={locations}
+                  refreshKey={logVersion}
+                  onDirty={setTourTimesDirty}
+                  onAvailable={setTourTimesOn}
+                  onSaved={() => setLogVersion((v) => v + 1)}
+                  onUnauthorized={redirectToLogin}
+                />
+              ) : null
+            }
             onClassify={classify}
             savedNote={savedNote}
             onUnauthorized={redirectToLogin}
@@ -645,7 +663,7 @@ export function PickupLocationsView() {
             <ActionLog version={logVersion} onUnauthorized={redirectToLogin} />
           ) : null}
           <div className="sm:hidden">
-            <HowToUse event={eventSupported} />
+            <HowToUse event={eventSupported} tourTimes={tourTimesOn} />
           </div>
         </>
       )}
@@ -695,7 +713,14 @@ export function PickupLocationsView() {
 }
 
 /** event：后端已经带 is_event（G420）时用三块的说法（preview 6fMsRqciSu8AmuEMYJqgMA ④ 原文）。 */
-function HowToUse({ event }: { event: boolean }) {
+function HowToUse({
+  event,
+  tourTimes,
+}: {
+  event: boolean;
+  /** 后端有 tour-times 接口时补 Tour pickup times 那几条（preview NvWQxUpeqUGRJA5Yt3DgLs How to use 1–4、6）。 */
+  tourTimes: boolean;
+}) {
   return (
     <LegacyHowTo
       title="How to use — Pickup Locations"
@@ -707,25 +732,24 @@ function HowToUse({ event }: { event: boolean }) {
           <li data-howto-event>
             Add a hotel: fill in Hotel Name (the only box you must fill) and
             whatever else you have, tick at least one type (Tour bus pick-up,
-            Shuttle stop, Event pick-up), then click Add. &ldquo;✓
-            Added&rdquo; shows under the form and the hotel appears in the
-            list.
+            Shuttle stop, Event pick-up), then click Add. &ldquo;✓ Added&rdquo;
+            shows under the form and the hotel appears in the list.
           </li>
           <li>
-            The list has three blocks: Tour bus, Shuttle and Event. A place
-            with more than one type shows in each of its blocks, marked
-            &ldquo;also Tour bus&rdquo;, &ldquo;also Shuttle&rdquo; or
-            &ldquo;also Event&rdquo;. One search box covers all three.
+            The list has three blocks: Tour bus, Shuttle and Event. A place with
+            more than one type shows in each of its blocks, marked &ldquo;also
+            Tour bus&rdquo;, &ldquo;also Shuttle&rdquo; or &ldquo;also
+            Event&rdquo;. One search box covers all three.
           </li>
           <li>
-            Needs a type: a yellow bar lists places with no type ticked. Tick
-            at least one type on each one, then Save.
+            Needs a type: a yellow bar lists places with no type ticked. Tick at
+            least one type on each one, then Save.
           </li>
           <li>
-            Event block: places for Special Event trips, such as game-day
-            buses, airport transfers and concerts. They have no Times; the
-            pick-up time comes from the order. Ticking Event does not change
-            which orders match the place.
+            Event block: places for Special Event trips, such as game-day buses,
+            airport transfers and concerts. They have no Times; the pick-up time
+            comes from the order. Ticking Event does not change which orders
+            match the place.
           </li>
         </>
       ) : (
@@ -733,8 +757,8 @@ function HowToUse({ event }: { event: boolean }) {
           <li>
             Add a hotel: fill in Hotel Name (the only box you must fill) and
             whatever else you have, tick Tour bus pick-up, Shuttle stop, or
-            both, then click Add. &ldquo;✓ Added&rdquo; shows under the form
-            and the hotel appears in the list.
+            both, then click Add. &ldquo;✓ Added&rdquo; shows under the form and
+            the hotel appears in the list.
           </li>
           <li>
             The list has two blocks: Tour bus and Shuttle. A place that is both
@@ -747,6 +771,31 @@ function HowToUse({ event }: { event: boolean }) {
           </li>
         </>
       )}
+      {tourTimes ? (
+        <>
+          <li data-howto-tour-times>
+            Tour pickup times: each row is a tour bus hotel, each column a tour.
+            The time is when the bus arrives at the hotel. Guests are told 15
+            minutes earlier, shown under the time as Guest.
+          </li>
+          <li>
+            Change a time: click the box and type the new time. The box turns
+            orange and says Not saved yet. You can change as many boxes as you
+            like, then click Save under the table. &ldquo;✓ Saved&rdquo; shows
+            in green. If something is wrong, a red message says why and nothing
+            is saved.
+          </li>
+          <li>
+            Add a time: type into an empty (dashed) box. Remove a time: clear
+            the box. Both need Save. With no time, orders for that hotel and
+            tour are not checked.
+          </li>
+          <li>
+            Every change to a tour pickup time is listed in the Action Log with
+            the old time, the new time and who changed it.
+          </li>
+        </>
+      ) : null}
       <li>
         Shuttle block: pick a season with the season buttons (today&rsquo;s
         season is picked first and marked today). The Times column shows that
@@ -767,8 +816,8 @@ function HowToUse({ event }: { event: boolean }) {
         deleted.
       </li>
       <li>
-        If you leave the page with unsaved changes (a row or the seasons), you
-        are asked first.
+        If you leave the page with unsaved changes (a row, the seasons
+        {tourTimes ? ", or tour pickup times" : ""}), you are asked first.
       </li>
       <li>
         Photo URL is a web page the guest clicks. Map image is the picture
@@ -814,9 +863,9 @@ function HowToUse({ event }: { event: boolean }) {
       <li>
         Tour bus departure (only in the Tour bus block): tick it for a place
         where guests board the tour bus directly (Treasure Island). Guests
-        picked up there are listed in Tour bus pick up on Dispatch → Send,
-        under their tour&rsquo;s bus, and get the text with that bus&rsquo;s
-        driver and tracking. It saves as soon as you click.
+        picked up there are listed in Tour bus pick up on Dispatch → Send, under
+        their tour&rsquo;s bus, and get the text with that bus&rsquo;s driver
+        and tracking. It saves as soon as you click.
       </li>
       <li>
         If the list is wider than the window, scroll it sideways to see the

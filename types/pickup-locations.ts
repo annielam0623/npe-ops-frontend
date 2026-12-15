@@ -115,3 +115,38 @@ export interface PickupLogEntry {
   /** 带时区的 ISO。 */
   created_at: string;
 }
+
+// ── Tour pickup times（Annie 2026-12-14「Q1 Q2 都按推荐，动手」，preview NvWQxUpeqUGRJA5Yt3DgLs）──
+// 后端 [68d67b] 草案：GET / PUT /api/pickup-locations/tour-times。
+
+/** 团型一列：来自 manifest_section_tour_types，照数组顺序画列。 */
+export interface TourPickupTourType {
+  key: string;
+  label: string;
+}
+
+export interface TourPickupLocation {
+  location_id: number;
+  hotel_name: string;
+}
+
+export interface TourPickupTime {
+  location_id: number;
+  tour_type: string;
+  /** "HH:MM" 24 小时，大巴到酒店的时间（Rezdy 口径）；null = 不比对。 */
+  stop_time: string | null;
+  updated_at?: string | null;
+  updated_by?: string | null;
+}
+
+export interface TourPickupTimes {
+  tour_types: TourPickupTourType[];
+  locations: TourPickupLocation[];
+  times: TourPickupTime[];
+}
+
+export interface TourPickupChange {
+  location_id: number;
+  tour_type: string;
+  stop_time: string | null;
+}

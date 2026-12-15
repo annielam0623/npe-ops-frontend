@@ -1,6 +1,6 @@
 // 模拟后端：Pickup Locations 页。控制：POST /__ctl {fail401, staff, failList}；GET /__log。
 const http = require("http");
-const ctl = { fail401: false, staff: false, failList: false, depFail: false, split: false, timesFail: false, importFail: false, importConflict: false, previewBad: false, direction: false, dirFail: false, event: false };
+const ctl = { fail401: false, staff: false, failList: false, depFail: false, split: false, timesFail: false, importFail: false, importConflict: false, previewBad: false, direction: false, dirFail: false, event: false, tourTimes: false, tourFail: false, tourConflict: false };
 // 置顶 72：POST /__ctl {direction:true} ⇒ GET 每行带 direction（后端 57 的形状），另加三家团车酒店；dirFail ⇒ PATCH /direction 400。
 const DIR_SEED = { Bellagio: "flexible", "Treasure Island": "flexible" };
 const DIR_EXTRA = [
@@ -56,6 +56,27 @@ function splitData() {
     { ...base, id: 4, hotel_name: "Kanab – Visitor Center", instruction_short: "Kanab", is_tour_bus: false, is_shuttle: true, times: [] },
     { ...base, id: 5, hotel_name: "The Strat", instruction_short: "Strat", is_tour_bus: null, is_shuttle: null, times: [] },
   ];
+}
+// ── Tour pickup times（12-14，后端 [68d67b] 草案）：POST /__ctl {tourTimes:true} 才有这组接口（没开 = 404，同后端还没上线）；
+// tourFail ⇒ PUT 整批 400（detail 写明哪一格）。列故意不按字母排，检查前端照数组顺序画列。
+const TOUR_TYPES = [
+  { key: "upper_antelope", label: "Upper Antelope" },
+  { key: "hoover_dam", label: "Hoover Dam" },
+  { key: "grand_canyon_west", label: "GC West Rim" },
+];
+let tourTimes = [];
+function tourTimesSeed() {
+  tourTimes = [
+    { location_id: 1, tour_type: "upper_antelope", stop_time: "05:05" },
+    { location_id: 1, tour_type: "grand_canyon_west", stop_time: "06:15" },
+    { location_id: 2, tour_type: "upper_antelope", stop_time: "05:14" },
+    { location_id: 2, tour_type: "hoover_dam", stop_time: "09:59" },
+    { location_id: 2, tour_type: "grand_canyon_west", stop_time: "00:10" },
+  ].map((t) => ({ ...t, updated_at: "2026-12-14T16:00:00+00:00", updated_by: "Annie Z" }));
+}
+function tourTimesBody() {
+  const locs = locations.filter((l) => l.is_tour_bus).map((l) => ({ location_id: l.id, hotel_name: l.hotel_name }));
+  return { tour_types: TOUR_TYPES, locations: locs, times: tourTimes };
 }
 function overlapError(list) {
   const s = [...list].sort((a, b) => a.starts_on.localeCompare(b.starts_on));
@@ -149,6 +170,7 @@ http.createServer(async (req, res) => {
       for (const l of locations) if (!("direction" in l)) l.direction = DIR_SEED[l.hotel_name] ?? null;
       for (const x of DIR_EXTRA) locations.push({ id: nextId++, photo_url: null, instruction: "Meet at the front entrance", aliases: "", map_image_url: "", is_active: true, is_tour_departure: false, is_tour_bus: true, is_shuttle: false, times: [], ...x });
     }
+    if (b && b.tourTimes) tourTimesSeed();
     Object.assign(ctl, b);
     return send(res, 200, ctl);
   }
@@ -191,6 +213,32 @@ http.createServer(async (req, res) => {
       seasons = body.seasons.map((x) => ({ ...x, id: x.id ?? nextSeasonId++ }));
     }
     return send(res, 200, { seasons: [...seasons].sort((a, b) => a.starts_on.localeCompare(b.starts_on)) });
+  }
+  if (p === "/api/pickup-locations/tour-times") {
+    if (!ctl.tourTimes) return send(res, 404, { detail: "Not Found" });
+    if (req.method === "PUT") {
+      const body = await readBody(req);
+      entry.body = body;
+      const changes = body.changes || [];
+      const seen = new Set();
+      for (const c of changes) {
+        const loc = locations.find((l) => l.id === c.location_id);
+        const tt = TOUR_TYPES.find((t) => t.key === c.tour_type);
+        const k = c.location_id + "|" + c.tour_type;
+        if (seen.has(k)) return send(res, 400, { detail: "The same box is listed twice. Reload the page and try again." });
+        seen.add(k);
+        if (!tt) return send(res, 400, { detail: `${loc?.hotel_name ?? "#" + c.location_id}: tour ${c.tour_type} is not on the list any more. Reload the page and try again.` });
+        if (c.stop_time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.stop_time)) return send(res, 400, { detail: `Time not understood: ${String(c.stop_time).slice(0, 20)}. Use the time picker.` });
+      }
+      // 后端 pickup_locations.py save_tour_times：409 = 跟别人同时存撞上了（IntegrityError）。报错原文照后端 pickup_tour_times.py。
+      if (ctl.tourConflict) return send(res, 409, { detail: "Someone else changed these times just now. Reload the page and try again." });
+      if (ctl.tourFail) return send(res, 400, { detail: "A hotel is no longer an active Tour bus pick-up. Reload the page and try again." });
+      for (const c of changes) {
+        tourTimes = tourTimes.filter((t) => !(t.location_id === c.location_id && t.tour_type === c.tour_type));
+        if (c.stop_time) tourTimes.push({ ...c, updated_at: new Date().toISOString(), updated_by: "ZZ Test" });
+      }
+    }
+    return send(res, 200, tourTimesBody());
   }
   if (p === "/api/pickup-locations/shuttle-routes") {
     if (!ctl.split) return send(res, 404, { detail: "Not Found" });
