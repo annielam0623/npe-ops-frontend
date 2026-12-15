@@ -11,6 +11,7 @@
 - 7 天清单（12-08 至 12-14，Annie 提过、没做完）：① G446 Tour pickup times（12-14「Q1 Q2 都按推荐，动手」）：前端 origin/task/tour-pickup-times @ 4b75c954（mock）等 v204 + 后端 SHA；三选一前端未开工（等后端 preview → Annie 动手）。注意 worktree C:\Code\ops-wt-tpt 在公司电脑，家里接要从 origin 分支另开 worktree。② G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题——已问过，不再重复问。
 - 后端 [00e252] 要前端清单 ⇒ 已回（同上）；并核了它列的：G422 + G425 已上 87b9fdc9、G432 A 已上 81443d89、G418 已上 6c671048，不用再列。
 - 改名（后端主窗口-cf [00e252] 转 Annie 原话，在后端主窗口说的：「你们之前都会找出一个两位数的编码作为名字id」「让另外两个窗口也照这个办法改名。写到任务里去」）⇒ 本窗口面板标签改为「前端主窗口-91」（会话 id 91a385c6-…）；ListAgents 名字也跟着变，发消息用新名字（后端 = 后端主窗口-cf）。前端 CLAUDE.md 要不要同步这条：已问 Annie，等她说「写」（后端写法在它 CLAUDE.md 开工第 10 步，推完给 SHA）。
+- 后端主窗口-cf 转：Annie 定「今晚做完 G446」。后端子窗口 [3c609c] 在 task/pickup-time-ours（063c5019）收尾 → v204 → release → push 后发 SHA + 接口。前端：SHA 到了开工作 agent（隔离 worktree）接 4b75c954 对真接口重跑 → 核对包 → 后端 PASS → 推。三选一 preview https://claude.ai/artifact/RE22HFcSjV5T8art2FvuFP （版本 1797276299-52ad）前端没有 Annie 看过的记录 ⇒ 请后端今晚请她看，「动手」原话 + 接口形状发前端再开工。后端改名规则已上后端 main 902a4678。
 
 ## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
 - **今天上 main（前端）**：84565ab8 G83 私人团报价（9c9707；后端 58ce521c + 0824c4c2，[a14943] PASS）；df06fe8a UPDATED 黄标带时间（9c9707，纯前端）。
