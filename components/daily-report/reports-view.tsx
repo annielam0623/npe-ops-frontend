@@ -14,6 +14,7 @@ import {
   fetchReportAssignees,
   updateOperationReport,
 } from "@/lib/daily-report-api";
+import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePermissions } from "@/lib/staff-permissions";
 import { cn } from "@/lib/utils";
@@ -166,6 +167,9 @@ function Gate({
  * G361 Q6 A：/daily-report 页最底的 How to use（默认折叠；No show 那几句是 preview UAhRhQfyGQYt2D8hWjHqZz ⑧ 的原文）。
  */
 function DorHowToUse() {
+  // Order story（Annie 2026-12-15「新块取代旧的 Evidence，动手」）：跟订单生命周期同一个开关，看得到这块的人才多这一句。
+  const vis = usePageVisibility();
+  const story = vis.loaded && vis.visible("order_lifecycle");
   return (
     <div className="mt-2">
       <HowToUse
@@ -190,6 +194,17 @@ function DorHowToUse() {
             Add every call, text, WhatsApp or email to the guest in the{" "}
             <b>Contact log</b>. Records can&rsquo;t be edited or deleted.
           </>,
+          ...(story
+            ? [
+                <>
+                  <b>Order story</b> shows the order&rsquo;s whole history, read
+                  live from the order page: when it was booked and changed, what
+                  was sent, the guest&rsquo;s reply, Day of tour marks and every
+                  message, including the morning pickup chat. To reply to the
+                  guest, open the order page.
+                </>,
+              ]
+            : []),
           <>
             Choose the <b>Guest decision</b> and click Save. Declined or No
             reply needs a follow-up person and a date: that person gets a task

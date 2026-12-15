@@ -222,6 +222,70 @@ async function run() {
   check("司机不是 Driver + Guide：Driver Guide 灰掉并说明", await evaluate(`return ${opts(`${vrow(2)}.querySelector('[data-f=guide]')`)}.startsWith('Driver Guide (driver is not Driver + Guide)[x]');`));
   check("改了一处：Step 2 写 Unsaved changes（60 秒没操作才自动存）；没有 Save schedule / Discard 键",await evaluate(`return ${waiting} && ![...document.querySelectorAll('button')].some(b => ['Save schedule', 'Discard'].includes(b.textContent.trim()));`), await evaluate(`return ${saveState};`));
 
+  // 司机 / 导游下拉的搜索（Annie 2026-12-15「在下拉菜单那里加个手写输入框可以快速查找」；preview 1797364378-7fef，题 1 A / 已定 2 / 题 3 A）
+  {
+    // 点开 → 在搜索框里打字 → 读菜单（提示、分组、选项、默认停在哪一项）。
+    const menuAfter = (selExpr, text) => `
+      const btn = ${selExpr};
+      const list = await $selOpen(btn);
+      const menu = list.closest('[data-select-menu-list]');
+      const input = menu.querySelector('input[type=search]');
+      if (${JSON.stringify(text)} !== null) { $setValue(input, ${JSON.stringify(text ?? "")}); await new Promise((r) => setTimeout(r, 120)); }
+      const kids = [...menu.querySelectorAll('[data-select-nomatch], [data-select-group], [role=option]')];
+      return {
+        search: !!input,
+        focused: document.activeElement === input,
+        hint: menu.querySelector('[data-select-nomatch]')?.textContent || '',
+        order: kids.map((k) => k.matches('[data-select-nomatch]') ? 'HINT' : k.matches('[data-select-group]') ? 'G:' + k.textContent : (k.dataset.value + '=' + k.textContent.trim() + (k.getAttribute('aria-disabled') === 'true' ? '[x]' : '') + (k.hasAttribute('data-active') ? '[*]' : ''))),
+      };`;
+    const closeMenu = (selExpr) => evaluate(`await $selClose(${selExpr}); return true;`);
+    const DRV = `${vrow(0)}.querySelector('[data-f=driver]')`;
+    const GDE = `${vrow(1)}.querySelector('[data-f=guide]')`;
+
+    let m = await evaluate(menuAfter(DRV, null));
+    await closeMenu(DRV);
+    check("司机搜索：Relay 司机下拉只有几项也出搜索框、点开光标在框里；不打字不列没勾 Morning Relay 的 Bruce O、驾照过期的 OLD JOE", m.search && m.focused && !m.order.some((o) => o.startsWith("4=") || o.startsWith("3=")) && m.order[m.order.length - 1].startsWith("__type="), JSON.stringify(m));
+
+    m = await evaluate(menuAfter(DRV, "bruce"));
+    await closeMenu(DRV);
+    check("司机搜索：打 bruce ⇒ 勾了的 Bruce W 在前；另一组「Not marked for Morning Relay in Human Resource」列 Bruce O (not marked for this section)、能选；Type a name 留在最底；没有黄底提示", m.hint === "" && JSON.stringify(m.order) === JSON.stringify(["5=Bruce W[*]", "G:Not marked for Morning Relay in Human Resource", "4=Bruce O (not marked for this section)", "__type=Not in the list? Type a name..."]), JSON.stringify(m));
+
+    m = await evaluate(menuAfter(DRV, "old"));
+    await closeMenu(DRV);
+    check("司机搜索：打 old ⇒ 驾照过期的 OLD JOE (license expired) 搜得到但灰、不能选；算对上了（不出黄底提示），Type a name 在底、默认停在它上面", m.hint === "" && JSON.stringify(m.order) === JSON.stringify(["3=OLD JOE (license expired)[x]", "__type=Not in the list? Type a name...[*]"]), JSON.stringify(m));
+    const oldClick = await evaluate(`const list = await $selOpen(${DRV}); const menu = list.closest('[data-select-menu-list]'); $setValue(menu.querySelector('input[type=search]'), 'old'); await new Promise((r) => setTimeout(r, 120)); const before = ${DRV}.dataset.value; menu.querySelector('[role=option][data-value="3"]').click(); await new Promise((r) => setTimeout(r, 120)); const same = ${DRV}.dataset.value === before; await $selClose(${DRV}); return same;`);
+    check("司机搜索：点灰的 OLD JOE 没反应（值不变）", oldClick);
+
+    m = await evaluate(menuAfter(DRV, "zzq"));
+    check("司机搜索没对上：搜索框下第一行黄底提示（原文），紧接着 Not in the list? Type a name... 并默认停在它上面", m.hint === "No driver named “zzq”. Check the spelling, or check Human Resource before typing a new name." && JSON.stringify(m.order) === JSON.stringify(["HINT", "__type=Not in the list? Type a name...[*]"]), JSON.stringify(m));
+    const hintStyle = await evaluate(`const h = document.querySelector('[data-select-menu-list] [data-select-nomatch]'); const cs = getComputedStyle(h); const list = document.querySelector('[data-select-menu-list] [role=listbox]'); return cs.backgroundColor + '|' + cs.color + '|' + !!(h.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);`);
+    check("司机搜索没对上：提示黄底 #fdf6e7、字 #8a5a00，在选项上面", hintStyle === "rgb(253, 246, 231)|rgb(138, 90, 0)|true", hintStyle);
+    const d0 = dialogCount;
+    const before = await evaluate(`return ${DRV}.dataset.value;`);
+    await evaluate(`const input = document.querySelector('[data-select-menu-list] input[type=search]'); input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true;`);
+    await sleep(300);
+    check("司机搜索没对上：按 Enter 就是 Type a name（弹出手打框；取消后值不变）", dialogCount === d0 + 1 && (await evaluate(`return ${DRV}.dataset.value;`)) === before, `dialogs ${dialogCount - d0}`);
+    await closeMenu(DRV);
+
+    await evaluate(`const list = await $selOpen(${DRV}); const menu = list.closest('[data-select-menu-list]'); $setValue(menu.querySelector('input[type=search]'), 'bruce o'); await new Promise((r) => setTimeout(r, 120)); menu.querySelector('[role=option][data-value="4"]').click(); return true;`);
+    await sleep(200);
+    check("司机搜索：选了没勾这一段的 Bruce O ⇒ 照旧：值 4，按钮写 Bruce O (not marked for this section)", await evaluate(`return ${DRV}.dataset.value === '4' && ${DRV}.dataset.label === 'Bruce O (not marked for this section)';`), await evaluate(`return ${DRV}.dataset.value + ' / ' + ${DRV}.dataset.label;`));
+
+    m = await evaluate(menuAfter(GDE, null));
+    await closeMenu(GDE);
+    check("导游搜索：导游下拉也一律出搜索框（只有几项）", m.search && m.focused, JSON.stringify(m));
+    m = await evaluate(menuAfter(GDE, "pam"));
+    await closeMenu(GDE);
+    check("导游搜索：打 pam ⇒ PAM 在前，Type a name 在最底；没有提示", m.hint === "" && m.order[0].startsWith("6=PAM") && m.order[m.order.length - 1] === "__type=Not in the list? Type a name...", JSON.stringify(m));
+    m = await evaluate(menuAfter(GDE, "zzq"));
+    await closeMenu(GDE);
+    check("导游搜索没对上：黄底提示 No guide named …（原文）+ 紧接 Type a name、默认停在它上面", m.hint === "No guide named “zzq”. Check the spelling, or check Human Resource before typing a new name." && JSON.stringify(m.order) === JSON.stringify(["HINT", "__type=Not in the list? Type a name...[*]"]), JSON.stringify(m));
+
+    const veh = `${vrow(2)}.querySelector('[data-f=vehicle]')`;
+    const vm = await evaluate(`const list = await $selOpen(${veh}); const menu = list.closest('[data-select-menu-list]'); const r = !menu.querySelector('input[type=search]'); await $selClose(${veh}); return r;`);
+    check("其他下拉不受影响：同一行的 Vehicle 下拉（不到 15 项）照旧没有搜索框", vm);
+  }
+
   // 换司机：原来是 Driver Guide 的，导游跟着
   await pick(`${vrow(1)}.querySelector('[data-f=driver]')`, "5");
   check("原来司机兼导游、换成不是 Driver + Guide 的人：导游清空", await evaluate(`return ${vrow(1)}.querySelector('[data-f=guide]').value === '' && ${vrow(1)}.textContent.includes('Needs guide');`));
