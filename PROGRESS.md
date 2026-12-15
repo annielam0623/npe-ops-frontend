@@ -16,6 +16,7 @@
   - Annie 补充（原话，前端窗口）「我不要你删掉这个班，就是写个不需要就可以了」⇒ 下拉加「不需要转」选项（建议英文 Not needed），不删班、不转人。已转后端写进开工确认（新 action、排班表上怎么显示 / 算不算 Gaps、已发布周给不给、Nobody (delete) 留不留）。仍等「动手」。
   - Annie（前端窗口）「然后以后后端写了的你们不要瞎改，这个是本来后端就有的」⇒ 本窗口查后端历史：G282 fd3585c1（11-11）有班就不让批；G382 4753d47d（11-26）起每班必须 give / delete（leave_requests.py:433-468）——从来没有「不需要」选项，前端也没删过后端的东西；已如实回 Annie，问她「不要瞎改」的意思是否 = 前端只照后端规则和接口做、不自己改规则，说「写」再进 CLAUDE.md。
   - 后端主窗口-cf 定（Annie 原话「你在选项里加一个，不需要填班的选项」「如果这个班会被用来统计成上班时间，那就要删；如果没有统计进去，就不需要删，看你是怎么计算的」）：留在名下的班会被算成上班 ⇒ **Not needed = 照现有 {slot_id, action:"delete"} 发，纯前端，后端不改**。要求：① 下拉第一项「Not needed」（不出 delete 字样），已发布 / 未发布周都给，并掉「Nobody (delete)」；② 黄条文字写出两种选法，按钮文字跟着选择；③ 留空档保留红框，Allow gaps 内走 Got it，外面后端拦、提示转给别人；④ give 不变；⑤ How to use 同改。Annie 验收：12/15 Jing 那种选 Not needed 直接批、格子 PTO、gap 数不变。⇒ 已派工作 agent 出 preview（不改代码），Annie「动手」再写。
+  - ✅ Annie（原话，前端窗口）「动手」⇒ 派工作 agent（隔离 worktree）写 task/leave-not-needed（照上面 ①–⑤）；检查过后核对包发后端主窗口-cf → PASS → 推 main。preview agent 照常出完给 Annie 看 How to use。
 
 ## 2026-12-14 收工交接：前端主窗口 `今日前端主窗口`[2ac98c]（公司电脑；Annie「收工」）
 - **今天上 main（前端）**：84565ab8 G83 私人团报价（9c9707；后端 58ce521c + 0824c4c2，[a14943] PASS）；df06fe8a UPDATED 黄标带时间（9c9707，纯前端）。
