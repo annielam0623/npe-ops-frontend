@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 import { ApiError } from "@/types";
 import type {
+  PtHotelExtract,
   PtKind,
   PtLibraryMap,
   PtMeta,
@@ -67,6 +68,42 @@ export function saveLibraryItem<K extends PtKind>(
     id == null ? `/api/pt/library/${kind}` : `/api/pt/library/${kind}/${id}`,
     { method: id == null ? "POST" : "PUT", body },
   );
+}
+
+/** 页面最多等 150 秒（后端要求至少 120；next.config.ts 代理放了 5 分钟）。 */
+export const HOTEL_EXTRACT_TIMEOUT_MS = 150000;
+
+/**
+ * Hotels「Fill from screenshot」（G83 §2a，权限同改酒店 quotation.rates_edit）：
+ * multipart，字段名 `files` 重复 1–5 个。不写库、不存文件；只回表单字段，staff 按 Save 才存。
+ * 超时 ⇒ 抛 name === "TimeoutError" 的 DOMException；signal（关掉表单时）中止 ⇒ "AbortError"。
+ */
+export function extractHotel(
+  files: File[],
+  signal?: AbortSignal,
+): Promise<PtHotelExtract> {
+  const form = new FormData();
+  for (const f of files) form.append("files", f, f.name);
+  const timeout = AbortSignal.timeout(HOTEL_EXTRACT_TIMEOUT_MS);
+  return apiFetch("/api/pt/library/hotels/extract", {
+    method: "POST",
+    body: form,
+    signal: signal ? anySignal(signal, timeout) : timeout,
+  });
+}
+
+/** AbortSignal.any 老一点的 iPhone Safari（< 17.4）没有：自己接一下，保留先中止那个的 reason。 */
+function anySignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([a, b]);
+  const c = new AbortController();
+  for (const s of [a, b]) {
+    if (s.aborted) {
+      c.abort(s.reason);
+      break;
+    }
+    s.addEventListener("abort", () => c.abort(s.reason), { once: true });
+  }
+  return c.signal;
 }
 
 // ── 照片 ──

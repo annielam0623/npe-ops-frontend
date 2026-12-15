@@ -1277,6 +1277,12 @@ async function run() {
     const t = await evaluate(`return document.querySelector('${SEL.howTo}')?.textContent ?? '';`);
     check("G398 How to use 加了四周滚动的 4 条", t.includes("When you open this page, any empty week from this week to 3 weeks ahead is filled for you as a draft") && t.includes("Staff see four weeks: \"staff see\" in each week's title bar"), t.slice(-300));
   });
+  await maybe("Not needed（12-14）：How to use 请假那条写 give / Not needed，没有 delete", async () => {
+    const t = await evaluate(`return document.querySelector('${SEL.howTo}')?.textContent ?? '';`);
+    check("Not needed（12-14）：How to use 请假那条写 give / Not needed，没有 delete",
+      t.includes("Leave requests: click one to approve, reject, or change the date, hours or type first. For all-day leave, give each of that day’s shifts to someone, or choose Not needed if nobody has to work it; the day then shows only the leave, and that shift no longer counts as work. In a published week, Not needed that leaves nobody on works only on Allow gaps days (press Got it); on other days, give the shift to someone. For leave by the hour in a published week, pick who covers those hours before you approve.") &&
+      !t.includes("give that day’s shifts to someone or delete them"), t.slice(0, 300));
+  });
   await maybe("G398 别人在改第 4 周 ⇒ 跳过、黄字原文，不存", async () => {
     await ctl({ reset: true, viewer: "editor", canPublish: true, busyWeeks: [W4] });
     rollFrom = (await mockLog()).length;

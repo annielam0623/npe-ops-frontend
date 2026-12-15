@@ -23,7 +23,7 @@ export const HOW_TO_USE_ALLOW_GAPS: readonly string[] = [
 export const HOW_TO_USE: readonly string[] = [
   "This is the live schedule for several weeks in a row, one week under another. Pick 2, 4, 6 or 8 weeks. When the window is narrow, the times get smaller so each week still fits.",
   "Drag a shift to another person or day (also across weeks). Click an empty cell to add a shift or leave. Nothing is saved until you press Save.",
-  "Leave requests: click one to approve, reject, or change the date, hours or type first. For all-day leave, give that day’s shifts to someone or delete them in the same box. For leave by the hour in a published week, pick who covers those hours before you approve.",
+  "Leave requests: click one to approve, reject, or change the date, hours or type first. For all-day leave, give each of that day’s shifts to someone, or choose Not needed if nobody has to work it; the day then shows only the leave, and that shift no longer counts as work. In a published week, Not needed that leaves nobody on works only on Allow gaps days (press Got it); on other days, give the shift to someone. For leave by the hour in a published week, pick who covers those hours before you approve.",
   "Gaps: times with nobody on. Click Fill to pick someone who is free and doesn’t break a rule.",
   // 12-10 Allow gaps（preview https://claude.ai/artifact/JG8yBeaeVn3BfTowmH5SYr 第 ⑧ 节，Annie「排班动手」）：原文照样稿，两页同一句。
   ...HOW_TO_USE_ALLOW_GAPS,

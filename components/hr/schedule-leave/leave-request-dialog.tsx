@@ -58,6 +58,9 @@ import {
   type LeaveDialogData,
 } from "./ui";
 
+/** 下拉里「Not needed」的值：照后端原有的 {slot_id, action:"delete"} 发（界面上不出 delete 字样）。 */
+const NOT_NEEDED = "delete";
+
 const ROUTE_TEXT: Record<string, string> = {
   manager: "You are their manager",
   team_lead: "You are their team lead",
@@ -98,7 +101,11 @@ interface LeaveRequestDialogProps {
 /**
  * 批 / 驳回 / 调整请假（总览页顶「Leave requests」点开；只能批假的人看到的也是这个框，N3 A）。点了就存（同现在 leave-view）。
  * - Q11 A：批之前可以改类别、日期、时段，改了出黄框，员工收到的通知写改过的内容（approve.adjust）。
- * - 按天（Q1 A）：那几天的班逐个「Give to」别人或删掉（approve.shifts），每个都处理了才能批；已发布的周不能删（Q2 A）。
+ * - 按天（Q1 A）：那几天的班逐个「Give to」别人或选「Not needed」（approve.shifts，Not needed = action delete），每个都处理了才能批。
+ *   Not needed 已发布 / 没发布的周都给（Annie 2026-12-14「你在选项里加一个，不需要填班的选项」「可以，删掉就行」，「动手」）：
+ *   留在名下的班会算上班，所以照旧发 delete；留空档出红框：草稿周进 Gaps；已发布周 Allow gaps 的日子照批、走 Got it；
+ *   已发布周其余日子只提示（空档只听后端，后端 12-14 定 A）：Approve 照能按，后端拦就 409 原话出底部红框。
+ *   文字照 preview https://claude.ai/artifact/4cFMY8PbqJZS7tsf6itoQi 。
  * - 按小时（Q2 A）：已发布的周里会空出时段 ⇒ 必须选谁顶上（approve.cover），没选 Approve 是灰的；草稿周不用选，空档进 Gaps。
  * 后端是同一个事务，任一不成整条不批；400 / 409 原话放红框。
  */
@@ -277,6 +284,25 @@ export function LeaveRequestDialog({
   /* ── 能不能批 ── */
   const multiDayHours = hours && to !== from && to !== req.date_to;
   const unhandled = daySlots.filter((s) => !give[s.id]);
+  /*
+   * Not needed 留空档（前端 deleteSlotGaps 估，过去的日子不算，同 11-27）：
+   * draft = 草稿周进 Gaps；allow = 已发布周、那天在 Allow gaps 规则里（照批，后端回 acknowledgeable ⇒ Got it）；
+   * blocked = 已发布周其余日子 ⇒ 只是提示（前端估的不算数：Working hours、假日、当天已过的时段前端不知道），
+   *   Approve 照能按；后端真拦 ⇒ 409 原话出底部红框（后端 12-14 选 A：空档只听后端）。
+   */
+  const notNeededGaps = daySlots
+    .filter((s) => give[s.id] === NOT_NEEDED && s.date >= laToday())
+    .map((s) => ({
+      slot: s,
+      left: deleteSlotGaps(s, data.employees, data.slots, otherOff),
+      mode:
+        statusOf(s.date) !== "published"
+          ? ("draft" as const)
+          : allowGapRulesOn(data.rules, s.date).length
+            ? ("allow" as const)
+            : ("blocked" as const),
+    }))
+    .filter((g) => g.left.length > 0);
   // 12-10 Allow gaps：那天在 Allow gaps 规则里 ⇒ 顶班可选可不选；不选就照批，后端回 acknowledgeable ⇒ 黄框 Got it。
   const coverOptional = needCover && allowGapRulesOn(data.rules, from).length > 0;
   const coverOk =
@@ -325,7 +351,7 @@ export function LeaveRequestDialog({
       };
     if (daySlots.length)
       body.shifts = daySlots.map((s) =>
-        give[s.id] === "delete"
+        give[s.id] === NOT_NEEDED
           ? { slot_id: s.id, action: "delete" as const }
           : {
               slot_id: s.id,
@@ -382,7 +408,11 @@ export function LeaveRequestDialog({
   const activeCats = data.categories.filter(
     (c) => c.key === req.kind || (c.is_active && !data.hiddenKinds?.includes(c.key)),
   );
-  const approveText = daySlots.length ? "Move shifts and approve" : "Approve";
+  // 按钮字跟着选法（preview）：只数给了人的班——0 个 ⇒ Approve；1 个 ⇒ Move 1 shift and approve；N 个 ⇒ Move N shifts and approve。
+  const given = daySlots.filter((s) => give[s.id] && give[s.id] !== NOT_NEEDED).length;
+  const approveText = given
+    ? `Move ${given} shift${given === 1 ? "" : "s"} and approve`
+    : "Approve";
   const askedBits = [
     `Asked ${leaveTimeLabel(req.created_at).replace(/,? \d+:\d+ [AP]M$/, "")}`,
     req.route ? ROUTE_TEXT[req.route] : null,
@@ -576,10 +606,9 @@ export function LeaveRequestDialog({
         <>
           <div className={YELLOW}>
             {name} has {daySlots.length} shift{daySlots.length === 1 ? "" : "s"}{" "}
-            on {daySlots.length === 1 ? "this day" : "these days"}.{" "}
-            {published
-              ? "Give each one to someone, then approve."
-              : "Give each one to someone or delete it, then approve."}
+            on {daySlots.length === 1 ? "this day" : "these days"}. Give
+            each one to someone, or choose Not needed if nobody has to work
+            it, then approve.
           </div>
           <table className={MINI_TABLE}>
             <thead>
@@ -591,7 +620,6 @@ export function LeaveRequestDialog({
             </thead>
             <tbody>
               {daySlots.map((s) => {
-                const pub = statusOf(s.date) === "published";
                 const opts = coverCandidates(
                   s.date,
                   s.start_time,
@@ -620,6 +648,7 @@ export function LeaveRequestDialog({
                         }
                       >
                         <option value="">Choose…</option>
+                        <option value={NOT_NEEDED}>Not needed</option>
                         {opts.map((c) => (
                           <option
                             key={c.id}
@@ -629,9 +658,6 @@ export function LeaveRequestDialog({
                             {c.blocked ? `${c.name} — ${c.blocked}` : c.name}
                           </option>
                         ))}
-                        {pub ? null : (
-                          <option value="delete">Nobody (delete)</option>
-                        )}
                       </select>
                     </td>
                   </tr>
@@ -639,22 +665,17 @@ export function LeaveRequestDialog({
               })}
             </tbody>
           </table>
-          {daySlots
-            .filter((s) => give[s.id] === "delete")
-            .map((s) => {
-              // 过去的日子不提醒（Annie 2026-11-27「动手」）：后端的 Gaps 本来就只算今天以后。
-              const left =
-                s.date < laToday()
-                  ? []
-                  : deleteSlotGaps(s, data.employees, data.slots, otherOff);
-              return left.length ? (
-                <div key={s.id} className={RED} data-delete-gap={s.id}>
-                  {dayLabel(s.date)}: deleting the {label(s.shift_type)} leaves{" "}
-                  {spansText(left)} with nobody on. It shows under Gaps after
-                  you approve.
-                </div>
-              ) : null;
-            })}
+          {notNeededGaps.map(({ slot: s, left, mode }) => (
+            <div key={s.id} className={RED} data-delete-gap={s.id}>
+              {dayLabel(s.date)}: with the {label(s.shift_type)} shift not
+              needed, {spansText(left)} has nobody on.{" "}
+              {mode === "draft"
+                ? "It shows under Gaps after you approve."
+                : mode === "allow"
+                  ? "This day is in an Allow gaps rule: approve, then press Got it."
+                  : "This week is published: if nobody else is on then, approving will be refused — give this shift to someone instead."}
+            </div>
+          ))}
         </>
       ) : null}
 

@@ -39,6 +39,17 @@ const out = (p) => p.evaluate(() => window.__out);
   await page.setViewport({ width: 1280, height: 900 });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // 检查页的班在 2026-11-26 至 12-08；请假框「过去的日子不提醒」按今天算 ⇒ 把页面时钟定在 2026-11-25（LA 白天），空档红框才算得出来。
+  await page.evaluateOnNewDocument(() => {
+    const R = Date;
+    const off = new R("2026-11-25T18:00:00Z").getTime() - R.now();
+    window.__fakeNow = true;
+    // eslint-disable-next-line no-global-assign
+    Date = class extends R {
+      constructor(...a) { super(...(a.length ? a : [R.now() + off])); }
+      static now() { return R.now() + off; }
+    };
+  });
 
   /* 1. 按小时，已发布周（Q2 A） */
   await open(page, "hour");
@@ -142,30 +153,104 @@ const out = (p) => p.evaluate(() => window.__out);
   await open(page, "day");
   t = await txt(page);
   check("day: 2 shifts listed", (await page.$$("[data-move-slot]")).length === 2);
-  check("day: button text", t.includes("Move shifts and approve"));
+  check("day: nothing given yet ⇒ button Approve (no Move shifts wording)", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Approve" && !t.includes("Move shifts"));
   check("day: disabled until handled", await disabled(page, "[data-leave-approve]"));
   const s1 = await page.$$eval("[data-move-slot] select", (ss) => ss.map((s) => [...s.options].map((o) => ({ v: o.value, t: o.textContent, d: o.disabled }))));
-  check("day draft: delete option present", s1[0].some((o) => o.v === "delete"));
+  check("day draft: first option after Choose… is Not needed", s1.every((os) => os[0].t === "Choose…" && os[1].t === "Not needed" && os[1].v === "delete" && !os[1].d), JSON.stringify(s1[0].slice(0, 3)));
+  check("day draft: no Nobody (delete), no option text with delete", !s1.flat().some((o) => /delete|nobody/i.test(o.t)), JSON.stringify(s1[0]));
+  check("day: yellow bar shows both choices", t.includes("Jing has 2 shifts on these days. Give each one to someone, or choose Not needed if nobody has to work it, then approve."), t.match(/Jing has[^\n]*/)?.[0]);
+  check("day: no delete text in dialog", !/delete/i.test(await page.$eval('[role="dialog"]', (d) => d.innerText)));
   check("day: Anita greyed on Mon (has Close)", s1[0].some((o) => o.d && o.t.startsWith("Anita — Already on Close")), JSON.stringify(s1[0]));
   const sels = await page.$$("[data-move-slot] select");
   const firstSel = await sels[0].evaluate((s) => s.getAttribute("aria-label"));
-  await selectVal(page, `select[aria-label="${firstSel}"]`, "3");
   const secondSel = await sels[1].evaluate((s) => s.getAttribute("aria-label"));
+  // 两个都 Not needed ⇒ 按钮写 Approve
+  await selectVal(page, `select[aria-label="${firstSel}"]`, "delete");
   await selectVal(page, `select[aria-label="${secondSel}"]`, "delete");
-  t = await txt(page);
-  check("day: delete gap red note", !!(await page.$("[data-delete-gap]")), t.match(/deleting the[^\n]*/)?.[0]);
-  check("day: enabled when all handled", !(await disabled(page, "[data-leave-approve]")));
+  check("day: all Not needed ⇒ button Approve", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Approve" && !(await disabled(page, "[data-leave-approve]")));
+  await selectVal(page, `select[aria-label="${firstSel}"]`, "3");
+  check("day: 1 given + 1 Not needed ⇒ Move 1 shift and approve", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Move 1 shift and approve");
+  {
+    const red = await page.$eval("[data-delete-gap]", (d) => d.innerText).catch(() => "");
+    check("day draft: Not needed gap red note (preview wording)", /^Tue 12\/8: with the Mid shift not needed, .+ has nobody on\. It shows under Gaps after you approve\.$/.test(red) && !/delet/i.test(red), red);
+  }
+  check("day: enabled when all handled (draft gap doesn't block)", !(await disabled(page, "[data-leave-approve]")));
   await page.click("[data-leave-approve]");
   await sleep(400);
   c = (await calls(page)).pop();
-  check("day: body.shifts give + delete", c && c.body.shifts?.length === 2 && c.body.shifts[0].action === "give" && c.body.shifts[0].employee_id === 3 && c.body.shifts[1].action === "delete", JSON.stringify(c?.body));
+  check("day: body.shifts give + delete (Not needed sends action delete)", c && c.body.shifts?.length === 2 && c.body.shifts[0].action === "give" && c.body.shifts[0].employee_id === 3 && c.body.shifts[1].action === "delete" && !("employee_id" in c.body.shifts[1]), JSON.stringify(c?.body));
 
-  /* 3b. 按天，已发布周：不能删 */
+  // 都给人 ⇒ Move 2 shifts and approve；没选完 ⇒ 按已给人数显示、灰着、提示照旧
+  await open(page, "day");
+  {
+    const ss = await page.$$("[data-move-slot] select");
+    const lab = async (x) => x.evaluate((s) => s.getAttribute("aria-label"));
+    await selectVal(page, `select[aria-label="${await lab(ss[0])}"]`, "3");
+    check("day: 1 of 2 chosen ⇒ Move 1 shift and approve, grey, tooltip unchanged", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Move 1 shift and approve" && (await disabled(page, "[data-leave-approve]")) && (await page.$eval("[data-leave-approve]", (b) => b.title)) === "Choose what happens to each shift first");
+    await selectVal(page, `select[aria-label="${await lab(ss[1])}"]`, "3");
+    check("day: all given ⇒ Move 2 shifts and approve", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Move 2 shifts and approve");
+  }
+
+  /* 3b. 按天，已发布周：也有 Not needed（12-14）；留空档、不在 Allow gaps ⇒ Approve 灰 */
   await open(page, "daypub");
-  const s2 = await page.$$eval("[data-move-slot] select option", (o) => o.map((x) => x.value));
-  check("day published: no delete option", s2.length > 0 && !s2.includes("delete"), JSON.stringify(s2));
+  const s2 = await page.$$eval("[data-move-slot] select option", (o) => o.map((x) => ({ v: x.value, t: x.textContent })));
+  check("day published: Not needed option (value delete) right after Choose…", s2[1]?.t === "Not needed" && s2[1]?.v === "delete" && !s2.some((o) => /delete|nobody/i.test(o.t)), JSON.stringify(s2));
   t = await txt(page);
-  check("day published: give text", t.includes("Give each one to someone, then approve."));
+  check("day published: yellow bar shows both choices", t.includes("Nadia has 1 shift on this day. Give each one to someone, or choose Not needed if nobody has to work it, then approve."), t.match(/Nadia has[^\n]*/)?.[0]);
+  check("day published: tooltip choose first while unhandled", (await page.$eval("[data-leave-approve]", (b) => b.title)) === "Choose what happens to each shift first" && (await disabled(page, "[data-leave-approve]")));
+  {
+    const sel = await page.$eval("[data-move-slot] select", (s) => s.getAttribute("aria-label"));
+    await selectVal(page, `select[aria-label="${sel}"]`, "delete");
+  }
+  {
+    const red = await page.$eval("[data-delete-gap]", (d) => d.innerText).catch(() => "");
+    check("day published: red note (hint only) says approving will be refused", red === "Fri 11/27: with the Close shift not needed, 12:00–4:00 PM has nobody on. This week is published: if nobody else is on then, approving will be refused — give this shift to someone instead.", red);
+  }
+  check("day published: Approve enabled (gap only judged by backend), no extra tooltip", (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Approve" && !(await disabled(page, "[data-leave-approve]")) && !(await page.$eval("[data-leave-approve]", (b) => b.title)));
+  await page.evaluate(() => { window.__gapBlock = [{ date: "2026-11-27", start_time: "12:00", end_time: "16:00" }]; });
+  await page.click("[data-leave-approve]");
+  await sleep(500);
+  c = (await calls(page)).pop();
+  check("day published: Approve sends action delete", c && c.url.endsWith("/leave-requests/74/approve") && c.body.shifts?.length === 1 && c.body.shifts[0].action === "delete", JSON.stringify(c));
+  t = await txt(page);
+  check("day published: backend 409 text + span in bottom red box, no Got it", t.includes("This change would leave a gap in coverage, so it wasn't saved.") && t.includes("• Fri 11/27 12:00–4:00 PM") && !(await page.$("[data-gap-ack-box]")), t.match(/This change[\s\S]{0,160}/)?.[0]);
+  {
+    const sel = await page.$eval("[data-move-slot] select", (s) => s.getAttribute("aria-label"));
+    await selectVal(page, `select[aria-label="${sel}"]`, "4");
+    check("day published: give instead ⇒ red note gone, Move 1 shift and approve enabled", !(await page.$("[data-delete-gap]")) && (await page.$eval("[data-leave-approve]", (b) => b.textContent)) === "Move 1 shift and approve" && !(await disabled(page, "[data-leave-approve]")));
+  }
+
+  /* 3b2. 按天，已发布周 + Allow gaps：Not needed 留空档 ⇒ 照批 + Got it */
+  await open(page, "daypuballow");
+  {
+    const sel = await page.$eval("[data-move-slot] select", (s) => s.getAttribute("aria-label"));
+    await selectVal(page, `select[aria-label="${sel}"]`, "delete");
+    const red = await page.$eval("[data-delete-gap]", (d) => d.innerText).catch(() => "");
+    check("day allow gaps: red note says approve, then press Got it", /^Fri 11\/27: with the Close shift not needed, 12:00–4:00 PM has nobody on\. This day is in an Allow gaps rule: approve, then press Got it\.$/.test(red), red);
+    check("day allow gaps: Approve enabled", !(await disabled(page, "[data-leave-approve]")));
+  }
+  await page.evaluate(() => { window.__gapAck = [{ date: "2026-11-27", start_time: "12:00", end_time: "16:00" }]; });
+  await page.click("[data-leave-approve]");
+  await sleep(500);
+  c = (await calls(page)).pop();
+  check("day allow gaps: body sends action delete", c && c.body.shifts?.length === 1 && c.body.shifts[0].action === "delete", JSON.stringify(c?.body));
+  check("day allow gaps: yellow Got it shown, Approve grey", !!(await page.$("[data-gap-ack-got-it]")) && (await disabled(page, "[data-leave-approve]")));
+  await page.click("[data-gap-ack-got-it]");
+  await sleep(500);
+  c = (await calls(page)).pop();
+  check("day allow gaps: Got it re-sends with ack_gaps=true, action delete", c && /ack_gaps=true/.test(c.url) && c.body.shifts?.[0]?.action === "delete", JSON.stringify(c));
+
+  /* 3b3. 后端还是拒（例如规则刚关掉）：原话照旧出在底部红框，不加字 */
+  await open(page, "daypuballow");
+  {
+    const sel = await page.$eval("[data-move-slot] select", (s) => s.getAttribute("aria-label"));
+    await selectVal(page, `select[aria-label="${sel}"]`, "delete");
+  }
+  await page.evaluate(() => { window.__gapBlock = [{ date: "2026-11-27", start_time: "12:00", end_time: "16:00" }]; });
+  await page.click("[data-leave-approve]");
+  await sleep(500);
+  t = await txt(page);
+  check("day: backend 409 (not acknowledgeable) shown as is + span, no Got it", t.includes("This change would leave a gap in coverage, so it wasn't saved.") && t.includes("• Fri 11/27 12:00–4:00 PM") && !(await page.$("[data-gap-ack-box]")), t.match(/This change[\s\S]{0,160}/)?.[0]);
 
   /* 3c. Reject */
   await open(page, "daypub");

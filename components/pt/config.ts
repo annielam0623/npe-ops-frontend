@@ -15,6 +15,11 @@ import type {
 
 export const FIELD =
   "w-full rounded-[8px] border border-white/15 bg-[#081624] px-2.5 py-[7px] text-[13px] font-normal text-[#e6edf5] outline-none focus:border-white/35 disabled:opacity-60";
+/** Hotels「Fill from screenshot」填过、还没 Save 的格子：浅蓝边（preview ThcgD1wWrdyoJyvRajMZ2Z (d)）。 */
+export const FILLED_FIELD = FIELD.replace(
+  "border-white/15",
+  "border-[#7dd3fc]/60",
+);
 export const LABEL =
   "flex flex-col gap-[5px] text-[11.5px] font-semibold text-white/72";
 export const PLAIN_BUTTON =
