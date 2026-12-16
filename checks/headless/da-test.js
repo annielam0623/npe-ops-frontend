@@ -2413,6 +2413,28 @@ async function run() {
     await sleep(500);
     await ctl({ partner: false, partnerPerms: null, roster: "off", rosterVis: null });
 
+    // 后端 2026-12-15 起电话存成 +1XXXXXXXXXX：已有 +17025550188，staff 输入 702-555-0188 ⇒ 409 ⇒ 那一行照样标黄（按后端 phone_key 比）；
+    // 末 10 位相同的英国号 +447025550188 是另一个号码 ⇒ 不标黄（不按「后几位」比）。
+    await ctl({ roster: "on", rosterVis: "staff", rosterPlus1: true });
+    await openDispatch(rosterBtn);
+    await evaluate(`${rosterBtn}.click();`);
+    await waitFor("document.querySelector('[data-roster]')");
+    await addAs("driver", "ZZ Test Dup", "702-555-0188");
+    await waitFor(`${side("driver")}.querySelector('[data-roster-error]')`);
+    check(
+      "+1 存的号：输入 702-555-0188 ⇒ 409 原话，+17025550188 那一行标黄",
+      await evaluate(`return ${side("driver")}.querySelector('[data-roster-error]').textContent === 'This phone number is already on the list (ZZ Test PlusOne).' && [...${side("driver")}.querySelectorAll('tr[data-dup]')].some((r) => r.textContent.includes('ZZ Test PlusOne'));`),
+      await evaluate(`return ${side("driver")}.textContent.slice(0, 600);`),
+    );
+    check(
+      "+1 存的号：末 10 位相同的国际号 +447025550188 不标黄，只标黄一行",
+      await evaluate(`const d = [...${side("driver")}.querySelectorAll('tr[data-dup]')]; return d.length === 1 && !d.some((r) => r.textContent.includes('ZZ Test Intl')) && [...${side("driver")}.querySelectorAll('tr[data-roster-person]')].some((r) => r.textContent.includes('ZZ Test Intl'));`),
+      await evaluate(`return [...${side("driver")}.querySelectorAll('tr[data-dup]')].map((r) => r.textContent).join(' | ');`),
+    );
+    await goto("about:blank");
+    await sleep(500);
+    await ctl({ roster: "off", rosterVis: null, rosterPlus1: false });
+
     // ── 名单编辑（Annie 2026-11-03「Dispatch名单编辑-动手」，题 1–4 按推荐 A）──
     {
       const edBtn = (k, id) => `${side(k)}.querySelector('[data-roster-edit="${id}"]')`;

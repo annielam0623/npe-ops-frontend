@@ -283,9 +283,16 @@ function roster() {
     ...(ctl.rosterEdit ? { can_edit: true } : {}),
   };
 }
+// 同后端 dispatch_roster.phone_key()：只留数字，正好 10 位前面补 1，其余照完整数字（409 判重用）。
+function rosterPhoneKey(v) {
+  const d = String(v || "").replace(/\D/g, "");
+  return d.length === 10 ? "1" + d : d;
+}
 function rosterBase() {
   const ds = drivers.map((d) => ({ id: d.id, name: d.name, phone: PHONES[d.id], type: d.position === "both" ? "both" : "driver" }));
   const gs = [{ id: 2, name: "GIA", phone: PHONES[2], type: "both" }, { id: 6, name: "PAM", phone: PHONES[6], type: "guide" }];
+  // 后端 2026-12-15 起电话一律存成 +1XXXXXXXXXX：rosterPlus1 ⇒ 多两个司机，一个 +1 美国号、一个末 10 位相同的英国号（只是号码不同的两个人）。
+  if (ctl.rosterPlus1) ds.push({ id: 301, name: "ZZ Test PlusOne", phone: "+17025550188", type: "driver" }, { id: 302, name: "ZZ Test Intl", phone: "+447025550188", type: "driver" });
   return { drivers: [...ds, ...rosterExtra.filter((p) => p.type === "driver")], guides: [...gs, ...rosterExtra.filter((p) => p.type === "guide")] };
 }
 function day(date) {
@@ -498,7 +505,7 @@ http.createServer(async (req, res) => {
     const digits = String(b.phone || "").replace(/\D/g, "");
     if (!String(b.name || "").trim()) return send(res, 400, { detail: "Type a name." });
     if (digits.length < 7 || digits.length > 15) return send(res, 400, { detail: "The phone number needs 7 to 15 digits." });
-    const dup = all.find((x) => x.id !== id && String(x.phone || "").replace(/\D/g, "") === digits);
+    const dup = all.find((x) => x.id !== id && rosterPhoneKey(x.phone) === rosterPhoneKey(b.phone));
     if (dup) return send(res, 409, { detail: `This phone number is already on the list (${dup.name}).` });
     const name = b.name.trim();
     const oldName = me.name !== name ? me.name : null;
@@ -515,7 +522,7 @@ http.createServer(async (req, res) => {
     if (b.type !== "driver" && b.type !== "guide") return send(res, 400, { detail: "Choose driver or guide." });
     if (digits.length < 7 || digits.length > 15) return send(res, 400, { detail: "The phone number needs 7 to 15 digits." });
     const r = roster();
-    const dup = [...r.drivers, ...r.guides].find((x) => String(x.phone || "").replace(/\D/g, "") === digits);
+    const dup = [...r.drivers, ...r.guides].find((x) => rosterPhoneKey(x.phone) === rosterPhoneKey(b.phone));
     if (dup) return send(res, 409, { detail: `This phone number is already on the list (${dup.name}).` });
     const person = { id: 200 + rosterExtra.length, name: b.name.trim(), phone: b.phone.trim(), type: b.type };
     rosterExtra.push(person);

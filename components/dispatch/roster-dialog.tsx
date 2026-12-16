@@ -7,7 +7,7 @@ import { VisibilityControl } from "@/components/ui/visibility-control";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
   addRosterPerson,
-  phoneDigits,
+  phoneKey,
   type RosterEditResult,
   updateRosterPerson,
   type Roster,
@@ -133,7 +133,7 @@ export function RosterDialog({
         return;
       }
       const dup = isStatus(e, 409);
-      if (dup) setDupPhone(phoneDigits(phone));
+      if (dup) setDupPhone(phoneKey(phone));
       const error = isStatus(e, 403)
         ? "Your account can't change people here. Nothing was changed."
         : e instanceof TypeError
@@ -163,7 +163,7 @@ export function RosterDialog({
         onUnauthorized();
         return null;
       }
-      if (isStatus(e, 409)) setDupPhone(phoneDigits(phone));
+      if (isStatus(e, 409)) setDupPhone(phoneKey(phone));
       if (isStatus(e, 403))
         return "Your account can't add people here. Nothing was added.";
       return e instanceof TypeError
@@ -409,7 +409,7 @@ function Column({
           <tbody>
             {people.map((p) => {
               const isNew = added.has(p.id);
-              const isDup = !!dupPhone && phoneDigits(p.phone) === dupPhone;
+              const isDup = !!dupPhone && phoneKey(p.phone) === dupPhone;
               if (draft?.person.id === p.id) {
                 return (
                   <EditRows
