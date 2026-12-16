@@ -461,12 +461,26 @@ export interface ManifestSearchEntry {
   guest_name: string;
   phone: string;
   email: string;
+  /** Manifest 搜索（Annie 2026-12-15「动手」）：Agent、Agent reference、两个 Cfm #。partner / 没有 money_view 的人后端不给 Agent 两列（denied）⇒ ""，搜不到。 */
+  agent_name: string;
+  reseller_reference: string;
+  rezdy_cfm: string;
+  staff_cfm: string;
   pax: number | null;
 }
 
-const SEARCH_FIELDS = ["guest_name", "phone", "email", "pax"] as const;
+const SEARCH_FIELDS = [
+  "guest_name",
+  "phone",
+  "email",
+  "agent_name",
+  "reseller_reference",
+  "rezdy_cfm",
+  "staff_cfm",
+  "pax",
+] as const;
 
-/** 页面上的搜索：这一天全部标签、全部胶囊的订单（单号、姓名、电话、邮箱）。 */
+/** 页面上的搜索：这一天 Tours + Tickets 全部胶囊的订单（单号、姓名、电话、邮箱、Agent、Agent reference、Cfm #）。 */
 export async function fetchManifestSearchIndex(
   date: string,
   signal?: AbortSignal,
@@ -488,6 +502,10 @@ export async function fetchManifestSearchIndex(
         guest_name: text(row.values.guest_name),
         phone: text(row.values.phone),
         email: text(row.values.email),
+        agent_name: text(row.values.agent_name),
+        reseller_reference: text(row.values.reseller_reference),
+        rezdy_cfm: text(row.values.rezdy_cfm),
+        staff_cfm: text(row.values.staff_cfm),
         pax: typeof pax === "number" ? pax : null,
       });
     }

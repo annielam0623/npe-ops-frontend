@@ -6,9 +6,12 @@ import {
   usePhoneInfo,
 } from "@/components/ui/phone";
 import {
+  createContext,
   type CSSProperties,
   useCallback,
+  useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -115,7 +118,19 @@ import { NoteInput } from "./note-cell";
 import { StaffNoteCell } from "./staff-note-cell";
 import { UnsentAlert, unsentForTab } from "./unsent-alert";
 import { FieldPicker } from "./field-picker";
-import { ManifestSearch } from "./manifest-search";
+import {
+  dayLabel,
+  hitOf,
+  ManifestSearch,
+  markText,
+  matchEntries,
+  SEARCH_KEYS,
+  searchNeedle,
+  type SearchHit,
+  type SearchKey,
+  type SearchNeedle,
+  useManifestSearchIndex,
+} from "./manifest-search";
 import { SectionCfm } from "./section-cfm";
 import {
   SpecialDaysAlert,
@@ -159,9 +174,18 @@ const PRIMARY_ACTION_CLASS =
 /** Last Minute Order 键（Annie 2026-10-17）：白底蓝字 + 细蓝边框，和旁边实心蓝的发送键一眼分开；悬停淡蓝底。 */
 const LAST_MINUTE_CLASS =
   "inline-flex h-9 items-center justify-center rounded-[10px] border border-[#3b82f6] bg-white px-3.5 text-[13px] font-[650] whitespace-nowrap text-[#2563eb] hover:bg-[#eaf2ff] disabled:cursor-not-allowed disabled:opacity-50";
-/** 搜索框（ops 才有）：同 .btn 的深色半透明底。 */
+/** 搜索框（ops 才有）：同 .btn 的深色半透明底；放在选择条里宽 280（preview 3e），手机上整行宽。 */
 const SEARCH_INPUT_CLASS =
-  "h-9 w-[300px] max-w-full rounded-[10px] border border-white/10 bg-white/[.04] px-3 text-[13px] text-white placeholder:text-[#94a3b8] night:placeholder:text-white/45 focus:border-white/30 focus:outline-none";
+  "h-9 w-[280px] max-w-full max-sm:w-full rounded-[10px] border border-white/10 bg-white/[.04] px-3 text-[13px] text-white placeholder:text-[#94a3b8] night:placeholder:text-white/45 focus:border-white/30 focus:outline-none";
+/** 正在搜的词（表格里把对上的字标黄）；没在搜 = null。 */
+const SearchMark = createContext<SearchNeedle | null>(null);
+const SEARCH_KEY_SET: ReadonlySet<string> = new Set(SEARCH_KEYS);
+/** 搜索时勾着、但没对上搜索的行（题 2 A）：灰底。 */
+const KEPT_ROW_CLASS =
+  "bg-[#f3f4f6] hover:bg-[#eceef1] night:bg-white/[.05] night:hover:bg-white/[.07]";
+/** 搜索「Also on」里的胶囊（点了跳过去）：同深色底上的 .btn，不用蓝（蓝色只给提交键）。 */
+const ELSEWHERE_CHIP_CLASS =
+  "rounded-full border border-white/20 bg-white/[.06] px-2.5 py-0.5 text-[12px] whitespace-nowrap text-[#e2e8f0] hover:bg-white/[.12]";
 /** 旧页「No bookings for this date / filter.」：直接写在深色底上。 */
 const EMPTY_CLASS =
   "p-8 text-center text-[13px] text-[#aaa] night:text-white/35";
@@ -246,6 +270,13 @@ export function ManifestsView() {
   /** 搜索跳过来的那一行（row_key）：标黄、滚到眼前；手动换日期 / 标签 / 胶囊就不再标。 */
   const [highlight, setHighlight] = useState<string | null>(null);
   const scrolledToRef = useRef<string | null>(null);
+  /**
+   * Manifest 搜索词（Annie 2026-12-15「动手」，preview Lb5RxaSZws57qxn56EmHow 题 1-4 都 A）：
+   * 当前胶囊的表格按它筛，别处对上的列在选择条下面；换日期清空，换标签 / 胶囊留着（接着筛）。只在页面上，不存。
+   */
+  const [query, setQuery] = useState("");
+  /** 手机上「+N elsewhere」点开的别处名单。 */
+  const [elsewhereOpen, setElsewhereOpen] = useState(false);
   /** 置顶 51 B：?row= 带来的行，这一页拿到后用一次（预勾 + 去掉网址里的 row / tick）。 */
   const jumpRef = useRef<{ rows: string[]; tick: boolean } | null>(null);
   /** G380：Notice 链接带来的 ?order=（只有单号）：这一页拿到后找这单的行，标黄、滚到、勾上，用一次。 */
@@ -407,6 +438,7 @@ export function ManifestsView() {
     setPendingSend(null);
     setSelected(new Set());
     setHighlight(null);
+    setQuery("");
     setDate(day);
     setPill(first.pill);
   }
@@ -418,6 +450,7 @@ export function ManifestsView() {
     setSelected(new Set());
     setPendingSend(null);
     setHighlight(null);
+    setQuery("");
   }
 
   function changeTab(next: ManifestTabKey) {
@@ -438,8 +471,9 @@ export function ManifestsView() {
     setHighlight(null);
   }
 
-  /** 搜索结果：跳到那一单所在的标签 / 胶囊，标出那一行。 */
+  /** 搜索结果：跳到那一单所在的标签 / 胶囊，标出那一行；搜索词留着，到了那边接着筛。 */
   function jumpTo(entry: ManifestSearchEntry) {
+    setElsewhereOpen(false);
     if (entry.tab !== tab || entry.pill !== pill) {
       setSelected(new Set());
       setPendingSend(null);
@@ -479,10 +513,15 @@ export function ManifestsView() {
     });
   }
 
-  /** 当前页面里还没发过的订单（门票缺 Cfm # 的也算没发）。 */
+  /** 当前页面里还没发过的订单（门票缺 Cfm # 的也算没发）。搜索时只算对上搜索的行（preview 第 4 节第 3 条）。 */
   function unsentKeysOf(): string[] {
     return (shown?.rows ?? [])
-      .filter((row) => canSend(row) && !sentAt(row, tab))
+      .filter(
+        (row) =>
+          canSend(row) &&
+          !sentAt(row, tab) &&
+          (!hitKeys || hitKeys.has(row.row_key)),
+      )
       .map((row) => row.row_key);
   }
   /**
@@ -491,7 +530,15 @@ export function ManifestsView() {
    */
   function toggleUnsent(on: boolean) {
     const unsentKeys = unsentKeysOf();
-    if (on) setSelected(new Set(unsentKeys));
+    if (on && hitKeys) {
+      // 搜索时只动对上搜索的行：其中没发过的勾上、发过的取消；没对上、勾着的（Checked · not a search match）不动。
+      const scope = hitKeys;
+      setSelected((prev) => {
+        const next = new Set([...prev].filter((k) => !scope.has(k)));
+        for (const k of unsentKeys) next.add(k);
+        return next;
+      });
+    } else if (on) setSelected(new Set(unsentKeys));
     else
       setSelected((prev) => {
         const next = new Set(prev);
@@ -786,6 +833,103 @@ export function ManifestsView() {
       .querySelector(`tr[data-row="${CSS.escape(highlight)}"]`)
       ?.scrollIntoView({ block: "center" });
   }, [highlight, highlightShown]);
+
+  // ── Manifest 搜索（Annie 2026-12-15「动手」，preview Lb5RxaSZws57qxn56EmHow）──
+  // 数据从哪来：这一天 Tours + Tickets 全部胶囊（GET /api/manifests，索引另要单号 / 名字 / 电话 / 邮箱 / Agent / Agent reference / 两个 Cfm #）
+  // + 当前表格自己的格子。到哪去：只用来筛当前表格、列「Also on」，不写回、不存。
+  const needle = searchNeedle(query);
+  const searchIndex = useManifestSearchIndex(
+    date,
+    reloadKey,
+    !!needle,
+    redirectToLogin,
+  );
+  // 看不到 Agent 列的人（partner、没勾 money_view 的 CCL）按 Agent 搜不到：后端本来不给，前端再挡一道。
+  const hideAgent = !perms.canSeeMoney || perms.isPartner;
+  const dayHits = useMemo<SearchHit[]>(() => {
+    const n = searchNeedle(query);
+    if (!n || searchIndex.kind !== "ready") return [];
+    const entries = hideAgent
+      ? searchIndex.entries.map((e) => ({
+          ...e,
+          agent_name: "",
+          reseller_reference: "",
+        }))
+      : searchIndex.entries;
+    return matchEntries(entries, n);
+  }, [query, searchIndex, hideAgent]);
+  const searchGet =
+    (values: Record<string, unknown>, orderNumber: string) =>
+    (k: SearchKey): string =>
+      k === "order_number"
+        ? orderNumber
+        : hideAgent && (k === "agent_name" || k === "reseller_reference")
+          ? ""
+          : values[k] === null || values[k] === undefined
+            ? ""
+            : String(values[k]);
+  const isHere = (e: ManifestSearchEntry) =>
+    !!shown && e.tab === shown.tab && e.pill === (shown.pill ?? "");
+  /** 别的标签 / 胶囊里对上的（隐藏行、Admin fee 不在索引里，不算）。 */
+  const elsewhere = dayHits.filter((h) => !isHere(h.entry));
+  const hereByIndex = new Set(
+    dayHits.filter((h) => isHere(h.entry)).map((h) => h.entry.row_key),
+  );
+  /** 当前表格里对上搜索的行（索引对上的 + 格子里对上的；没在搜 = null）。 */
+  const hitKeys: ReadonlySet<string> | null =
+    needle && shown
+      ? new Set(
+          shown.rows
+            .filter(
+              (r) =>
+                hereByIndex.has(r.row_key) ||
+                !!hitOf(searchGet(r.values, r.order_number), needle),
+            )
+            .map((r) => r.row_key),
+        )
+      : null;
+  /** 题 2 A：勾着、但没对上搜索的行永远显示（灰底 + Checked · not a search match），屏幕上看到的勾就是会发的勾。 */
+  const keptRows =
+    hitKeys && shown
+      ? shown.rows.filter(
+          (r) =>
+            !hitKeys.has(r.row_key) && selected.has(r.row_key) && canSend(r),
+        )
+      : [];
+  const keptOrders = new Set(keptRows.map((r) => r.order_number)).size;
+  const visibleKeys: ReadonlySet<string> | null = hitKeys
+    ? new Set([...hitKeys, ...keptRows.map((r) => r.row_key)])
+    : null;
+  /** 「Also on」按胶囊合起来：每颗胶囊几单，点了跳到第一单。 */
+  const elsewhereGroups: {
+    key: string;
+    label: string;
+    orders: number;
+    first: ManifestSearchEntry;
+  }[] = [];
+  {
+    const byPill = new Map<
+      string,
+      { label: string; orders: Set<string>; first: ManifestSearchEntry }
+    >();
+    for (const { entry } of elsewhere) {
+      const k = `${entry.tab}|${entry.pill}`;
+      const g = byPill.get(k) ?? {
+        label: `${entry.tabLabel} › ${entry.pillLabel || "—"}`,
+        orders: new Set<string>(),
+        first: entry,
+      };
+      g.orders.add(entry.order_number);
+      byPill.set(k, g);
+    }
+    for (const [key, g] of byPill)
+      elsewhereGroups.push({
+        key,
+        label: g.label,
+        orders: g.orders.size,
+        first: g.first,
+      });
+  }
   const legacyCount = shown ? shown.rows.filter(isLegacy).length : 0;
   // 不能发的标签（admin_fee = CHD 组的 Admin fee，后端 G232）先不显示：样子还没给 Annie 看过。
   const tabs =
@@ -872,6 +1016,45 @@ export function ManifestsView() {
   const hidden = showHidden ? (shown?.hidden ?? null) : null;
   const hiddenRows = hidden?.rows ?? [];
   const seeingHidden = viewHidden && hiddenRows.length > 0;
+  /** 搜索：在看隐藏行那张表时，那张表本身照搜索词筛（题 4 A：隐藏行不算进「Also on」，照旧不能勾、不能发）。 */
+  const hiddenShown = needle
+    ? hiddenRows.filter(
+        (r) => !!hitOf(searchGet(r.values, r.order_number), needle),
+      )
+    : hiddenRows;
+  /** 选择条出不出（能发、不是 Admin fee、不在看隐藏行、这颗胶囊有行）。 */
+  const selectionBar =
+    !noSend && tabSendable && !seeingHidden && !!shown && shown.rows.length > 0;
+  const pillTitle = `${
+    shown?.tabs.find((t) => t.key === shown.tab)?.label ??
+    TAB_FALLBACK_LABEL[tab]
+  } › ${shown?.pills.find((p) => p.key === shown.pill)?.label ?? "—"}`;
+  const keptWarn = `${plural(keptOrders, "checked order")} ${keptOrders === 1 ? "is" : "are"} not in this search — ${keptOrders === 1 ? "it" : "they"} will be sent too.`;
+  const elsewhereOrders = elsewhereGroups.reduce((n, g) => n + g.orders, 0);
+  const elsewhereChips = elsewhereGroups.map((g) => (
+    <button
+      key={g.key}
+      type="button"
+      data-elsewhere={g.key}
+      onClick={() => jumpTo(g.first)}
+      className={ELSEWHERE_CHIP_CLASS}
+    >
+      {g.label} · {g.orders}
+    </button>
+  ));
+  const searchBox = (className: string) => (
+    <ManifestSearch
+      date={date}
+      query={query}
+      onQuery={setQuery}
+      index={searchIndex}
+      elsewhere={elsewhere}
+      hereCount={seeingHidden ? hiddenShown.length : (hitKeys?.size ?? 0)}
+      onJump={jumpTo}
+      inputClassName={SEARCH_INPUT_CLASS}
+      className={className}
+    />
+  );
   /** 只导页面上这一天：照旧在浏览器里拼（文件、文件名一字不差）。没有 manifests.export 的人点 Export 直接走这里。 */
   const exportShownDay = () => {
     if (!shown) return;
@@ -936,6 +1119,31 @@ export function ManifestsView() {
         return { ...cur, keys };
       });
   }, [highlightFolded, highlightSection]);
+  // 搜索：收起的场次组里有对上的 ⇒ 那组打开（preview 第 4 节第 7 条）。每个搜索词只打开一次，staff 之后自己再收起不会被弹开。
+  const hitFolded = hitKeys
+    ? [
+        ...new Set(
+          (shown?.rows ?? [])
+            .filter(
+              (r) => hitKeys.has(r.row_key) && !!r.section && folded.has(r.section),
+            )
+            .map((r) => r.section as string),
+        ),
+      ]
+    : [];
+  const hitFoldedKey = hitFolded.join("\n");
+  const unfoldedForRef = useRef("");
+  const unfoldFor = `${foldPage}|${query.trim().toLowerCase()}`;
+  useEffect(() => {
+    if (!hitFoldedKey || unfoldedForRef.current === unfoldFor) return;
+    unfoldedForRef.current = unfoldFor;
+    const open = hitFoldedKey.split("\n");
+    setFold((cur) => {
+      const keys = new Set(cur.keys);
+      for (const k of open) keys.delete(k);
+      return { ...cur, keys };
+    });
+  }, [hitFoldedKey, unfoldFor]);
   // 勾了、在收起的组里的（题 1 A：照样发，发送条上写明）。
   const foldedRows = shown
     ? shown.rows.filter(
@@ -1043,13 +1251,7 @@ export function ManifestsView() {
               >
                 Today
               </button>
-              <ManifestSearch
-                date={date}
-                version={reloadKey}
-                onJump={jumpTo}
-                onUnauthorized={redirectToLogin}
-                inputClassName={SEARCH_INPUT_CLASS}
-              />
+              {/* 搜索框挪到选择条里（Annie 2026-12-15「我喜欢放在这个位置」），这里原来那个去掉。 */}
               {/* 手机上 Columns / Export / Show hidden rows / Upload 收进「⋯」（Annie 2026-11-01 手机版规则）。 */}
               <PhoneMore>
                 <button
@@ -1381,11 +1583,19 @@ export function ManifestsView() {
               )}
             />
 
-            {!noSend &&
-            tabSendable &&
-            !seeingHidden &&
-            shown &&
-            shown.rows.length ? (
+            {/* 搜索：选择条不出的时候（没有发送权限、Admin fee、这一团没有单、看隐藏行）同一个位置出一条只有搜索框的条；
+                手机上一直是这一条（选择条没勾时藏起来、勾了浮在底部会被键盘挡住），整行宽，放在团胶囊下面。 */}
+            <div
+              data-search-bar
+              className={cn(
+                "mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3 py-2 text-[13px] max-sm:mb-2 max-sm:border-0 max-sm:bg-transparent max-sm:p-0",
+                selectionBar && "sm:hidden",
+              )}
+            >
+              {searchBox("max-sm:w-full")}
+            </div>
+
+            {selectionBar ? (
               // 勾选后的操作条（Annie 2026-10-09 样稿第 3 版）：几位几人、发确认 / 提醒、自定义消息、清空。
               <div
                 role="group"
@@ -1399,7 +1609,7 @@ export function ManifestsView() {
                     : "max-sm:hidden",
                 )}
               >
-                <span className="mr-auto text-[#cbd5e1] tabular-nums max-sm:min-w-0 max-sm:text-[12px] max-sm:leading-tight">
+                <span className="text-[#cbd5e1] tabular-nums max-sm:mr-auto max-sm:min-w-0 max-sm:text-[12px] max-sm:leading-tight">
                   {plural(pickedOrders, "order")}
                   <span className="max-sm:hidden"> selected</span> · {pickedPax}{" "}
                   pax
@@ -1407,6 +1617,16 @@ export function ManifestsView() {
                     ? ` (${foldedPicked.orders} in ${foldedPicked.groups === 1 ? "a collapsed group" : "collapsed groups"})`
                     : ""}
                 </span>
+                {/* 搜索框（Annie 2026-12-15「我喜欢放在这个位置」）：紧接在几位几人右边、发送键左边，宽 280；手机上在胶囊下面单独一行（上面那条）。 */}
+                {searchBox("max-sm:hidden")}
+                {keptOrders ? (
+                  <span
+                    data-search-kept-warn
+                    className="rounded-[6px] border border-[#f59e0b] bg-[#fef3c7] px-2 py-0.5 text-[12px] text-[#92400e] max-sm:hidden"
+                  >
+                    {keptWarn}
+                  </span>
+                ) : null}
                 {/* G380：电脑上放在勾选条中间那块空白（「N orders selected」和发送键之间，Annie 画红框的位置）。 */}
                 {/* 占住中间的空，单子多时红框在里面折行，不把发送键挤到第二行。 */}
                 <span className="flex min-w-0 flex-1 justify-center max-sm:hidden">
@@ -1417,6 +1637,11 @@ export function ManifestsView() {
                     className="min-w-0"
                   />
                 </span>
+                {/* 窄屏放不下时发送键整排换到第二行，搜索框留在第一行（preview 3e）。 */}
+                <span
+                  data-send-keys
+                  className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:[&>button]:shrink-0 max-sm:[&>button]:whitespace-nowrap"
+                >
                 {noConfirm ? null : (
                   <button
                     type="button"
@@ -1463,6 +1688,96 @@ export function ManifestsView() {
                     Clear
                   </button>
                 </PhoneMore>
+                </span>
+              </div>
+            ) : null}
+
+            {needle ? (
+              // 搜索结果一行（选择条下面、表格上面）：Showing N of M / Also on <日期>: [胶囊] / Clear search。
+              <div
+                data-search-summary
+                className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[#cbd5e1] night:text-white/70"
+              >
+                {seeingHidden ? (
+                  <span>
+                    Showing{" "}
+                    <b className="text-white">
+                      {hiddenShown.length} of {hiddenRows.length}
+                    </b>{" "}
+                    hidden rows that match &ldquo;{query.trim()}&rdquo;.
+                  </span>
+                ) : shown && shown.rows.length ? (
+                  <>
+                    <span data-search-showing className="max-sm:hidden">
+                      Showing{" "}
+                      <b className="text-white">
+                        {hitKeys?.size ?? 0} of {shown.rows.length}
+                      </b>{" "}
+                      rows in {pillTitle} that match &ldquo;{query.trim()}
+                      &rdquo;
+                      {keptRows.length
+                        ? `, plus ${plural(keptRows.length, "checked row")}`
+                        : ""}
+                      .
+                    </span>
+                    <span className="sm:hidden">
+                      <b className="text-white">
+                        {hitKeys?.size ?? 0} of {shown.rows.length}
+                      </b>{" "}
+                      match
+                    </span>
+                  </>
+                ) : null}
+                {searchIndex.kind === "loading" ? (
+                  <span className="text-[#94a3b8] night:text-white/45">
+                    Searching other tabs and groups…
+                  </span>
+                ) : searchIndex.kind === "error" ? (
+                  <span role="alert" className="text-[#fca5a5]">
+                    Could not search other tabs and groups:{" "}
+                    {searchIndex.message}
+                  </span>
+                ) : elsewhereGroups.length ? (
+                  <>
+                    <span className="max-sm:hidden">
+                      Also on {dayLabel(date)}:
+                    </span>
+                    <span className="contents max-sm:hidden">
+                      {elsewhereChips}
+                    </span>
+                    <button
+                      type="button"
+                      data-elsewhere-toggle
+                      aria-expanded={elsewhereOpen}
+                      onClick={() => setElsewhereOpen((v) => !v)}
+                      className={cn(ELSEWHERE_CHIP_CLASS, "sm:hidden")}
+                    >
+                      +{elsewhereOrders} elsewhere
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  data-search-clear
+                  onClick={() => {
+                    setQuery("");
+                    setElsewhereOpen(false);
+                  }}
+                  className="text-[#93c5fd] underline hover:text-white"
+                >
+                  <span className="max-sm:hidden">Clear search</span>
+                  <span className="sm:hidden">Clear</span>
+                </button>
+                {elsewhereOpen && elsewhereGroups.length ? (
+                  <span className="flex w-full flex-wrap gap-1.5 sm:hidden">
+                    {elsewhereChips}
+                  </span>
+                ) : null}
+                {keptOrders ? (
+                  <span className="w-full rounded-[6px] border border-[#f59e0b] bg-[#fef3c7] px-2 py-0.5 text-[12px] text-[#92400e] sm:hidden">
+                    <PhoneOneLine>{keptWarn}</PhoneOneLine>
+                  </span>
+                ) : null}
               </div>
             ) : null}
 
@@ -1569,17 +1884,55 @@ export function ManifestsView() {
               </p>
             ) : null}
 
-            {seeingHidden && shown && hidden ? (
-              <HiddenRowsSection
-                data={shown}
-                hidden={hidden}
-                rows={hiddenRows}
-                fields={fields.filter((k) => !k.startsWith("_"))}
-                loading={loading}
-              />
+            {seeingHidden && shown && hidden && hiddenShown.length ? (
+              <SearchMark.Provider value={needle}>
+                <HiddenRowsSection
+                  data={shown}
+                  hidden={hidden}
+                  rows={hiddenShown}
+                  fields={fields.filter((k) => !k.startsWith("_"))}
+                  loading={loading}
+                />
+              </SearchMark.Provider>
+            ) : seeingHidden && shown && hidden ? (
+              <div data-search-empty className={EMPTY_CLASS}>
+                No hidden row matches &ldquo;{query.trim()}&rdquo;.
+              </div>
             ) : null}
 
-            {!seeingHidden && shown && shown.rows.length ? (
+            {!seeingHidden &&
+            shown &&
+            shown.rows.length &&
+            visibleKeys &&
+            visibleKeys.size === 0 ? (
+              // 当前胶囊没有对上的：写清楚，别处有就列出来，点了跳过去（preview 3b / 3c）。
+              <div data-search-empty className={EMPTY_CLASS}>
+                {searchIndex.kind === "ready" && !elsewhereGroups.length ? (
+                  <p>
+                    No order on {dayLabel(date)} matches &ldquo;{query.trim()}
+                    &rdquo;. Check the date or the spelling.
+                  </p>
+                ) : (
+                  <p>
+                    No order in {pillTitle} matches &ldquo;{query.trim()}
+                    &rdquo;.
+                  </p>
+                )}
+                {elsewhereGroups.length ? (
+                  <p className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                    <span>Found on {dayLabel(date)} in:</span>
+                    {elsewhereChips}
+                  </p>
+                ) : searchIndex.kind === "loading" ? (
+                  <p className="mt-2">Searching this day…</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {!seeingHidden &&
+            shown &&
+            shown.rows.length &&
+            (!visibleKeys || visibleKeys.size > 0) ? (
               <section
                 // 团色条：同一个团在 Main manifest → Dispatch → Bus manifest 一路同一个颜色（认 Products
                 // → Manifest setup 配的颜色，G142；没配时按团名猜，lib/tour-colors.ts）。
@@ -1637,10 +1990,13 @@ export function ManifestsView() {
                     onChange={changeBusView}
                   />
                 ) : null}
+                <SearchMark.Provider value={needle}>
                 <ManifestTable
                   data={shown}
                   fields={fields}
                   selected={selected}
+                  hitKeys={hitKeys}
+                  visibleKeys={visibleKeys}
                   highlight={highlight}
                   selectable={!noSend && tabSendable}
                   onToggle={toggleRows}
@@ -1659,6 +2015,7 @@ export function ManifestsView() {
                   onFold={setFolded}
                   onUnauthorized={redirectToLogin}
                 />
+                </SearchMark.Provider>
               </section>
             ) : null}
 
@@ -1998,6 +2355,8 @@ function ManifestTable({
   data,
   fields,
   selected,
+  hitKeys,
+  visibleKeys,
   highlight,
   selectable,
   onToggle,
@@ -2018,6 +2377,10 @@ function ManifestTable({
   /** 显示的列（staff 选的，不含为勾选多要的辅助列）。 */
   fields: string[];
   selected: ReadonlySet<string>;
+  /** 搜索时对上搜索的行（没在搜 = null）：表头 ALL、节的全选只管这些。 */
+  hitKeys: ReadonlySet<string> | null;
+  /** 搜索时显示的行 = 对上的 + 勾着没对上的（没在搜 = null，全显示）。 */
+  visibleKeys: ReadonlySet<string> | null;
   /** 搜索跳过来的那一行，标黄。 */
   highlight: string | null;
   /** 有勾选框（勾选只为发送；partner 什么都不能发时没有）。 */
@@ -2061,8 +2424,19 @@ function ManifestTable({
     const at = rest.indexOf(to) + (forward ? 1 : 0);
     onReorder?.([...rest.slice(0, at), from, ...rest.slice(at)]);
   }
+  // 搜索时：只显示对上的 + 勾着没对上的（排在对上的下面）；ALL / 节的全选只管对上的行（preview 第 4 节第 3 条）。
+  const inScope = (r: ManifestRow) => !hitKeys || hitKeys.has(r.row_key);
+  const visible = (rows: ManifestRow[]) =>
+    visibleKeys
+      ? [
+          ...rows.filter((r) => hitKeys?.has(r.row_key)),
+          ...rows.filter(
+            (r) => visibleKeys.has(r.row_key) && !hitKeys?.has(r.row_key),
+          ),
+        ]
+      : rows;
   // 能勾的行（CHD 组的行不能勾，Select all / 节的全选都不带它们）。
-  const pickable = data.rows.filter(canSend);
+  const pickable = data.rows.filter((r) => canSend(r) && inScope(r));
   const allOn =
     pickable.length > 0 && pickable.every((r) => selected.has(r.row_key));
   // unsent 框：没发过的都勾了 = 勾；勾了一部分 = 半勾；一个没勾 = 空。
@@ -2117,6 +2491,8 @@ function ManifestTable({
       : fields.includes("guest_pickup_time")
         ? "guest_pickup_time"
         : fields[0];
+    // 搜索时勾着、但没对上搜索的行（题 2 A）。
+    const kept = !!hitKeys && !hitKeys.has(r.row_key);
     const rowTitle =
       [
         noLunchBooked && r.lunch_note ? r.lunch_note : "",
@@ -2133,11 +2509,14 @@ function ManifestTable({
         data-pickup-choose={timeChoose ? "" : undefined}
         title={rowTitle}
         data-highlight={r.row_key === highlight ? "" : undefined}
+        data-search-kept={kept ? "" : undefined}
         className={cn(
           "border-b-[0.5px] border-black/[.06] align-middle last:border-b-0 night:border-white/[.06]",
           r.row_key === highlight
             ? "bg-[#fff3cd] hover:bg-[#ffecb3] night:bg-amber-400/15 night:hover:bg-amber-400/20"
-            : sentTickets
+            : kept
+              ? KEPT_ROW_CLASS
+              : sentTickets
               ? "bg-[#fff8e1] hover:bg-[#fff3cd] night:bg-amber-400/[.06] night:hover:bg-amber-400/10"
               : missingCfm ||
                   unpaidFee ||
@@ -2266,6 +2645,14 @@ function ManifestTable({
                 {r.reason_label}
               </span>
             ) : null}
+            {i === 0 && kept ? (
+              <span
+                data-search-kept-label
+                className="ml-1.5 text-[11px] whitespace-nowrap text-[#6b7280] night:text-white/50"
+              >
+                Checked · not a search match
+              </span>
+            ) : null}
             {i === 0 && isLegacy(r) ? (
               <span
                 title="From data frozen before Aug 16, 2026 — booking questions and most Trip / Booking fields are empty"
@@ -2388,8 +2775,14 @@ function ManifestTable({
         <tbody>
           {sections.length
             ? sections.flatMap((sec) => {
-                const rows = data.rows.filter((r) => r.section === sec.key);
-                const keys = rows.filter(canSend).map((r) => r.row_key);
+                const rows = visible(
+                  data.rows.filter((r) => r.section === sec.key),
+                );
+                // 搜索时没有对上的组整组不显示（preview 第 4 节第 7 条）。
+                if (visibleKeys && !rows.length) return [];
+                const keys = rows
+                  .filter((r) => canSend(r) && inScope(r))
+                  .map((r) => r.row_key);
                 const on =
                   keys.length > 0 && keys.every((k) => selected.has(k));
                 const bg = sectionBg(
@@ -2500,7 +2893,7 @@ function ManifestTable({
                   ...(isFolded ? [] : numberRows(rows)),
                 ];
               })
-            : numberRows(data.rows)}
+            : numberRows(visible(data.rows))}
         </tbody>
       </table>
     </div>
@@ -2663,6 +3056,7 @@ function useOrderNumberCopy() {
 }
 
 function OrderLink({ orderNumber }: { orderNumber: string }) {
+  const needle = useContext(SearchMark);
   return (
     <a
       href={`/orders/${encodeURIComponent(orderNumber)}`}
@@ -2683,7 +3077,7 @@ function OrderLink({ orderNumber }: { orderNumber: string }) {
       }}
       className="cursor-pointer whitespace-nowrap select-text [-webkit-user-drag:none] hover:underline focus-visible:underline focus-visible:outline-none max-sm:after:absolute max-sm:after:inset-0 max-sm:after:content-['']"
     >
-      {orderNumber}
+      {needle ? markText(orderNumber, "order_number", needle) : orderNumber}
     </a>
   );
 }
@@ -2697,6 +3091,7 @@ function Cell({
   row: ManifestRow;
   fieldKey: string;
 }) {
+  const needle = useContext(SearchMark);
   const text = formatValue(field, row.values[fieldKey], row);
   // G333：不带餐却写了三明治 ⇒ Special requirements 原文下面一行红字原因，在 G364 橙字上面。
   const noLunch =
@@ -2754,7 +3149,9 @@ function Cell({
               : "whitespace-nowrap",
         )}
       >
-        {text}
+        {needle && SEARCH_KEY_SET.has(fieldKey)
+          ? markText(text, fieldKey as SearchKey, needle)
+          : text}
       </span>
       {noLunch}
       {sdConflict}
@@ -3052,9 +3449,13 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           orders are left out.
         </>,
         <>
-          <b>Search</b>: type an order #, guest name, phone or email. It looks
-          through every tab and group on this day. Click a result to jump to it;
-          the row is highlighted in yellow.
+          <b>Search</b>: in the box next to &ldquo;N orders selected&rdquo;,
+          type an order #, guest name, phone, email, agent, agent reference or
+          Cfm # (ours or Rezdy). The table shows only the matching rows. Rows
+          you already ticked stay on screen in grey (&ldquo;Checked · not a
+          search match&rdquo;) and are still sent. Matches in other tabs and
+          groups on this day are listed under the box (Also on); click one to
+          jump there. Clear search shows all rows again.
         </>,
         <>
           <b>Order lookup / Order details</b>: Open in Main manifest → opens the

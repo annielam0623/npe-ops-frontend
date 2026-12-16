@@ -2016,45 +2016,7 @@ async function run() {
   await waitFor("!$dialog()");
   await ctl({ sections: false, resetSent: true });
 
-  // ── 搜索（Annie 2026-10-11：页面上要能找单）：搜这一天全部标签 / 胶囊，点结果跳过去、标黄 ──
-  await openPage(`${APP}/manifests?date=${today}`);
-  await waitFor("$box('CHD1001')");
-  const search = "document.querySelector('input[aria-label=\"Search this day\\'s orders\"]')";
-  check("搜索框在日期那一排", await evaluate(`return !!${search};`));
-  from = (await mockLog()).length;
-  await evaluate(`${search}.focus(); $setValue(${search}, 'CHD2001');`);
-  await waitFor("document.querySelector('[data-result]')");
-  const idx = await since(from, isList);
-  check("第一次打字才拉索引：两个标签 + 其余胶囊，都只要 guest_name / phone / email / pax", idx.length === 5 && idx.every((e) => new URLSearchParams(e.query).get("fields") === "guest_name,phone,email,pax"), JSON.stringify(idx.map((e) => e.query)));
-  check("按单号搜：跨标签找到门票那单，写姓名、人数、在哪个标签 › 胶囊", await evaluate("const r = [...document.querySelectorAll('[data-result]')]; return r.length === 1 && r[0].textContent === 'CHD2001 · ZZ Ticket One · 2 paxTickets - SelfDrive › Antelope Canyon';"), await evaluate("return [...document.querySelectorAll('[data-result]')].map(b => b.textContent).join(' | ');"));
-  await evaluate("document.querySelector('[data-result]').click();");
-  await waitFor("document.querySelector('tr[data-highlight]')");
-  check("点结果：跳到 Tickets › Antelope Canyon，那一行标黄、地址栏跟着变", await evaluate("return document.querySelector('tr[data-highlight]').getAttribute('data-row').startsWith('CHD2001') && document.querySelector('[role=tab][aria-selected=true]').textContent.startsWith('Tickets') && location.search.includes('tab=tickets') && !document.querySelector('[data-result]');"));
-  from = (await mockLog()).length;
-  await evaluate(`$setValue(${search}, 'zz test');`);
-  await waitFor("document.querySelectorAll('[data-result]').length > 1");
-  check("按姓名搜（不分大小写）：4 单，跨 3 颗胶囊；索引不重拉", await evaluate("return [...document.querySelectorAll('[data-result]')].map(b => b.getAttribute('data-result').split('|')[0]).sort().join(',') === 'CHD1001,CHD1002,CHD1003,CHD1004';") && (await since(from, isList)).length === 0, await evaluate("return [...document.querySelectorAll('[data-result]')].map(b => b.textContent).join(' | ');"));
-  await evaluate(`$setValue(${search}, '(555) 000-0001');`);
-  await waitFor("document.querySelectorAll('[data-result]').length === 1");
-  check("按电话搜：只比数字", await evaluate("return document.querySelector('[data-result]').getAttribute('data-result').startsWith('CHD1001');"));
-  await evaluate(`${search}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));`);
-  await waitFor("document.querySelector('tr[data-highlight]')?.getAttribute('data-row').startsWith('CHD1001')");
-  check("回车选第一条：跳回 Bus Tour › Antelope，CHD1001 标黄", await evaluate("return document.querySelector('[role=tab][aria-selected=true]').textContent.startsWith('Bus') && document.querySelector('tr[data-highlight]').getAttribute('data-row').startsWith('CHD1001');"));
-  await evaluate(`$setValue(${search}, 'nobody here');`);
-  await sleep(200);
-  check("搜不到：写 No order on this day matches", await evaluate("return document.querySelector('[role=listbox]')?.textContent.includes('No order on this day matches');"));
-  await evaluate(`$setValue(${search}, 'c');`);
-  await sleep(150);
-  check("少于 2 个字不出结果框", await evaluate("return !document.querySelector('[role=listbox]');"));
-  await evaluate("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent.startsWith('Tickets')).click();");
-  await waitFor("document.querySelector('[role=tab][aria-selected=true]').textContent.startsWith('Tickets')");
-  check("手动换标签：不再标黄", await evaluate("return !document.querySelector('tr[data-highlight]');"));
-  {
-    // Annie 2026-10-14：框里写明只搜所选这一天（跟着日期变）。
-    const [y, mo, da] = today.split("-").map(Number);
-    const label = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, mo - 1, da)));
-    check("搜索框灰字写明搜哪一天：Search <日期> orders…", (await evaluate("return document.querySelector('input[aria-label=\"Search this day\\'s orders\"]').placeholder;")) === `Search ${label} orders: #, name, phone, email…`, await evaluate("return document.querySelector('input[aria-label=\"Search this day\\'s orders\"]').placeholder;"));
-  }
+  await searchChecks();
   {
     // 置顶 100 稿 1（Annie 2026-11-07「同意全部推荐-动手」）：第 15 条改、新第 16 条、第 21 条末加一句——一字不差
     const items = await evaluate("const d = [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')); return [...d.querySelectorAll('li')].map(l => l.textContent.replace(/\\s+/g, ' ').trim());");
@@ -2071,7 +2033,7 @@ async function run() {
     const up = items.find((x) => x.startsWith("↑ Upload confirmation #s")) || "";
     check("How to use 原第 21 条（↑ Upload confirmation #s，现第 22 条）末加 Overwrite 默认勾那句", up.endsWith(C), JSON.stringify(up));
   }
-  check("How to use 写了搜索", await evaluate("return [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent.includes('every tab and group on this day');"));
+  check("How to use 写了搜索（在选择条里的框、筛表格、勾着的照发、Also on）", await evaluate("return [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent.replace(/\\s+/g, ' ').includes('Search: in the box next to “N orders selected”, type an order #, guest name, phone, email, agent, agent reference or Cfm # (ours or Rezdy).');"));
 
   // ── Sync Rezdy 键去掉了（Annie 2026-10-30「不留，彻底删掉」；订单流固定）──
   await openPage(`${APP}/manifests?date=${today}&tab=bus`);
@@ -2437,6 +2399,7 @@ async function run() {
   await noLunchChecks();
   await g405ColumnChecks();
   await unsentChecks();
+  await searchHiddenChecks();
 
   // ── 未登录：跳 ops 自己的登录页带 next ──
   await ctl({ fail401: true });
@@ -2967,6 +2930,16 @@ async function sessionChecks() {
   await evaluate(`[...${tools}.querySelectorAll('button')].find((b) => b.textContent === 'Expand all').click();`);
   await sleep(150);
   check("153 Expand all：全部展开", await evaluate("return !document.querySelector('tr[data-folded]') && ['CHD2001', 'CHD2006', 'CHD2004', 'CHD2005', 'CHD2007'].every((o) => !!$box(o));"));
+  // Manifest 搜索 × 场次组（preview 第 4 节第 7 条）：收起的组里有对上的 ⇒ 那组自动打开；没有对上的组整组不显示。
+  await evaluate(`[...${tools}.querySelectorAll('button')].find((b) => b.textContent === 'Collapse all').click();`);
+  await sleep(150);
+  await evaluate("const el = [...document.querySelectorAll('input[aria-label=\"Search this day\\'s orders\"]')].find((e) => e.getBoundingClientRect().width > 0); el.focus(); $setValue(el, 'zz ticket rezdy');");
+  await waitFor("!!$box('CHD2005')");
+  check("搜索 × 场次组：收起的组里有对上的 ⇒ 那组自动打开（只剩 8:30 AM 那组），没对上的组整组不显示", await evaluate(`return !!$box('CHD2005') && ${heads}.length === 1 && !${head("8:30 AM")}.hasAttribute('data-folded') && document.querySelectorAll('tbody tr[data-row]').length === 1;`), await evaluate(`return ${heads}.map((tr) => tr.textContent).join(' | ');`));
+  await evaluate("document.querySelector('[data-search-clear]').click();");
+  await sleep(150);
+  await evaluate(`[...${tools}.querySelectorAll('button')].find((b) => b.textContent === 'Expand all').click();`);
+  await sleep(150);
 
   // 三层勾选：组头整场、单行、半选、Select all
   await evaluate(`${box("7:00 AM")}.click();`);
@@ -3572,6 +3545,249 @@ async function staffNoteManifestChecks() {
 }
 
 main();
+
+// ── Manifest 搜索（Annie 2026-12-15「Manifest 搜索三题都按推荐，动手」，preview Lb5RxaSZws57qxn56EmHow）──
+//    搜索框在选择条里（几位几人右边、发送键左边，宽 280）；当前胶囊直接筛 + 选择条下面列 Also on（题 1 A）；
+//    勾着没对上的行永远显示 + 黄框（题 2 A）；不加列（题 3 A）；隐藏行不算（题 4 A）。新字段 Agent / Agent reference / 两个 Cfm #。
+async function searchChecks() {
+  const SHOTS = process.env.SEARCH_SHOTS || "";
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    const { data } = await cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    require("fs").mkdirSync(SHOTS, { recursive: true });
+    require("fs").writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(data, "base64"));
+  };
+  const SEARCH_HELPERS = `
+    window.$search = () => [...document.querySelectorAll('input[aria-label="Search this day\\'s orders"]')].find((e) => e.getBoundingClientRect().width > 0) || null;
+    window.$type = (v) => { const el = $search(); el.focus(); $setValue(el, v); };
+    window.$vrows = () => [...document.querySelectorAll('tbody tr[data-row]')].map((tr) => tr.getAttribute('data-row').split('|')[0]);
+    window.$summary = () => { const s = document.querySelector('[data-search-summary]'); return s ? s.innerText.replace(/\\s+/g, ' ').trim() : null; };
+    window.$results = () => [...document.querySelectorAll('[data-result]')].map((b) => b.textContent);
+    window.$tabOn = () => document.querySelector('[role=tab][aria-selected=true]').textContent;
+  `;
+  const open = async (url) => {
+    await openPage(url);
+    await evaluate(SEARCH_HELPERS);
+  };
+  const [y, mo, da] = today.split("-").map(Number);
+  const dayText = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, mo - 1, da)));
+
+  // clearTour：两单团确认都当没发过（resetSent 会把 CHD1002 设成发过），测 unsent 框只动对上的行。
+  await ctl({ agentCols: true, agentDenied: false, sections: false, waiver: false, clearTour: true });
+  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+  await waitFor("$box('CHD1001') && $search()");
+  const headsBefore = await evaluate("return $heads().join('|');");
+
+  // 位置：在选择条里，紧接在「N orders selected · N pax」右边、发送键左边；宽 280；顶上日期那一排没有搜索框了。
+  {
+    const pos = await evaluate(`const s = $search(); const r = s.getBoundingClientRect(); const c = $bar().querySelector('span').getBoundingClientRect(); const send = $btn('Send tour confirmation', $bar()).getBoundingClientRect();
+      const top = document.querySelector('input[aria-label="Manifest date"]').parentElement;
+      return { inBar: !!s.closest('[data-selected-bar]'), w: Math.round(r.width), order: c.right <= r.left + 1 && r.right <= send.left + 1, gap: Math.round(r.left - c.right), sameRow: Math.abs(r.top + r.height / 2 - (send.top + send.height / 2)) < 6, topNone: !top.querySelector('input[type=search]'), standalone: !!document.querySelector('[data-search-bar]') && document.querySelector('[data-search-bar]').getBoundingClientRect().height === 0 };`);
+    check("搜索 位置：在选择条里，几位几人右边、发送键左边，同一行，宽 280；顶上旧搜索框去掉；单独那一条（手机 / 没有选择条时用）在电脑上藏着", pos.inBar && pos.w === 280 && pos.order && pos.gap <= 12 && pos.sameRow && pos.topNone && pos.standalone, JSON.stringify(pos));
+    const ph = await evaluate("return { p: $search().placeholder, t: $search().title };");
+    check("搜索 灰字「Search order #, name, phone, agent, cfm #…」，鼠标停上去写日期和全部字段", ph.p === "Search order #, name, phone, agent, cfm #…" && ph.t === `Search ${dayText} in Tours and Tickets: order #, guest name, phone, email, agent, agent reference, cfm # (ours or Rezdy)`, JSON.stringify(ph));
+  }
+  await shot("01-desktop-empty");
+
+  // 按单号搜，当前胶囊没有、别处有（preview 3b）
+  let from = (await mockLog()).length;
+  await evaluate("$type('CHD2001');");
+  await waitFor("document.querySelector('[data-search-empty]') && document.querySelector('[data-result]')");
+  {
+    const idx = await since(from, isList);
+    check("搜索 第一次打字才拉索引：两个标签 + 其余胶囊，多要 agent_name / reseller_reference / rezdy_cfm / staff_cfm", idx.length === 5 && idx.every((e) => new URLSearchParams(e.query).get("fields") === "guest_name,phone,email,agent_name,reseller_reference,rezdy_cfm,staff_cfm,pax"), JSON.stringify(idx.map((e) => e.query)));
+    const empty = await evaluate("const e = document.querySelector('[data-search-empty]'); return { t: e.innerText.replace(/\\s+/g, ' ').trim(), chips: [...e.querySelectorAll('[data-elsewhere]')].map((b) => b.dataset.elsewhere + '=' + b.textContent.trim()), rows: $vrows().length };");
+    check("搜索 当前胶囊没有：表格换成「No order in Bus Tour › Antelope Bus Tour matches “CHD2001”.」+「Found on <日期> in: Tickets - SelfDrive › Antelope Canyon · 1」", empty.rows === 0 && empty.t.startsWith("No order in Bus Tour › Antelope Bus Tour matches “CHD2001”.") && empty.t.includes(`Found on ${dayText} in:`) && JSON.stringify(empty.chips) === JSON.stringify(["tickets|t:antelope=Tickets - SelfDrive › Antelope Canyon · 1"]), JSON.stringify(empty));
+    check("搜索 下拉只列别处的：CHD2001 · 姓名 · 人数，在哪个标签 › 胶囊", JSON.stringify(await evaluate("return $results();")) === JSON.stringify(["CHD2001 · ZZ Ticket One · 2 paxTickets - SelfDrive › Antelope Canyon"]), JSON.stringify(await evaluate("return $results();")));
+  }
+  await shot("02-desktop-elsewhere");
+  await evaluate("document.querySelector('[data-result]').click();");
+  await waitFor("document.querySelector('tr[data-highlight]')?.getAttribute('data-row').startsWith('CHD2001')");
+  {
+    const j = await evaluate("return { tab: $tabOn(), q: $search().value, rows: $vrows(), url: location.search, mark: document.querySelector('tr[data-highlight] [data-order-link] mark')?.textContent, list: !!document.querySelector('[data-result]'), sum: $summary() };");
+    check("搜索 点结果：跳到 Tickets › Antelope Canyon、那一行标黄；搜索词留着，表格接着按这个词筛（只剩 CHD2001），单号里对上的字标黄", j.tab.startsWith("Tickets") && j.url.includes("tab=tickets") && j.q === "CHD2001" && JSON.stringify(j.rows) === '["CHD2001"]' && j.mark === "CHD2001" && !j.list && j.sum.startsWith("Showing 1 of"), JSON.stringify(j));
+  }
+
+  // 按 Agent 搜：Agent 列不在页面上也能搜到，不加列（题 3 A）
+  await evaluate("$type('viator');");
+  await waitFor("document.querySelectorAll('[data-search-empty] [data-elsewhere]').length === 2");
+  check("搜索 按 Agent（Viator）：Tickets 这颗没有，别处两颗各 1 单", JSON.stringify(await evaluate("return [...document.querySelectorAll('[data-search-empty] [data-elsewhere]')].map((b) => b.textContent.trim());")) === JSON.stringify(["Bus Tour › Antelope Bus Tour · 1", "Bus Tour › Grand Canyon West · 1"]), await evaluate("return document.querySelector('[data-search-empty]').innerText;"));
+  check("搜索 下拉写对上的是哪一项：Agent: Viator", await evaluate("return [...document.querySelectorAll('[data-result-hit]')].every((h) => h.dataset.resultHit === 'agent_name' && h.textContent === ' · Agent: Viator') && document.querySelectorAll('[data-result-hit]').length === 2;"));
+  await evaluate("document.querySelector('[data-search-empty] [data-elsewhere=\"bus|g:3\"]').click();");
+  await waitFor("$tabOn().startsWith('Bus') && $box('CHD1001')");
+  {
+    const v = await evaluate("return { rows: $vrows(), heads: $heads().join('|'), sum: $summary(), q: $search().value };");
+    check("搜索 点 Also on 的胶囊：跳到 Bus › Antelope，只剩 CHD1001；没加 Agent 列（列跟搜索前一样）", JSON.stringify(v.rows) === '["CHD1001"]' && v.heads === headsBefore && v.q === "viator", JSON.stringify(v));
+    check("搜索 选择条下面一行：Showing 1 of 2 rows in Bus Tour › Antelope Bus Tour that match “viator”. Also on <日期>: Bus Tour › Grand Canyon West · 1 Clear search", v.sum === `Showing 1 of 2 rows in Bus Tour › Antelope Bus Tour that match “viator”. Also on ${dayText}: Bus Tour › Grand Canyon West · 1 Clear search`, v.sum);
+    const below = await evaluate("const s = document.querySelector('[data-search-summary]').getBoundingClientRect(); const b = $bar().getBoundingClientRect(); const t = document.querySelector('table').getBoundingClientRect(); return s.top >= b.bottom - 1 && s.bottom <= t.top + 1;");
+    check("搜索 Showing / Also on / Clear search 在选择条下面、表格上面", below);
+  }
+  await shot("03-desktop-agent");
+
+  // 手动换胶囊：搜索词留着，接着筛
+  await evaluate("[...document.querySelectorAll('[role=group][aria-label=Group] button')].find((b) => b.textContent.startsWith('Grand Canyon West')).click();");
+  await waitFor("$box('CHD1003')");
+  check("搜索 手动换胶囊：搜索词留着，接着筛（Grand Canyon West 只剩 CHD1003）", await evaluate("return $search().value === 'viator' && JSON.stringify($vrows()) === '[\"CHD1003\"]';"), await evaluate("return JSON.stringify($vrows());"));
+
+  // Agent reference
+  await evaluate("$type('VIA-7788');");
+  await waitFor("document.querySelector('[data-result-hit]')");
+  check("搜索 按 Agent reference：下拉写「Agent reference: VIA-778812」", await evaluate("const h = document.querySelector('[data-result-hit]'); return h.dataset.resultHit === 'reseller_reference' && h.textContent === ' · Agent reference: VIA-778812' && document.querySelector('[data-result]').dataset.result.startsWith('CHD1001');"));
+  // Rezdy Cfm #：Enter 跳过去，Rezdy Cfm # 格里对上的字标黄
+  await evaluate("$type('RZ-1');");
+  await waitFor("document.querySelector('[data-result-hit=\"rezdy_cfm\"]')");
+  check("搜索 按 Cfm #（Rezdy 的号）：下拉写「Cfm # (Rezdy): RZ-1」", await evaluate("return document.querySelector('[data-result-hit=\"rezdy_cfm\"]').textContent === ' · Cfm # (Rezdy): RZ-1';"));
+  await evaluate("$search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));");
+  await waitFor("document.querySelector('tr[data-highlight]')?.getAttribute('data-row').startsWith('CHD1001')");
+  check("搜索 Enter 跳到第一条，Rezdy Cfm # 格里 RZ-1 标黄", await evaluate("const m = [...document.querySelectorAll('tr[data-highlight] mark[data-search-mark]')].map((x) => x.textContent); return m.includes('RZ-1') && JSON.stringify($vrows()) === '[\"CHD1001\"]';"), await evaluate("return document.querySelector('tr[data-highlight]').innerHTML.slice(0, 400);"));
+  // 电话只比数字
+  await evaluate("$type('(555) 000-0001');");
+  await waitFor("JSON.stringify($vrows()) === '[\"CHD1001\"]' && !document.querySelector('[data-search-empty]')");
+  check("搜索 按电话：只比数字，CHD1001 留下", await evaluate("return JSON.stringify($vrows()) === '[\"CHD1001\"]';"));
+  await evaluate("$type('c');");
+  await sleep(200);
+  check("搜索 少于 2 个字：不筛、没有结果行", await evaluate("return $vrows().length === 2 && !document.querySelector('[data-search-summary]') && !document.querySelector('[role=listbox]');"));
+  await evaluate("$type('nobody here');");
+  await waitFor("document.querySelector('[data-search-empty]')");
+  check("搜索 这一天都没有：「No order on <日期> matches “nobody here”. Check the date or the spelling.」", await evaluate(`return document.querySelector('[data-search-empty]').innerText.trim() === 'No order on ${dayText} matches “nobody here”. Check the date or the spelling.' && document.querySelector('[role=listbox]').textContent.includes('No order on ${dayText} matches');`));
+
+  // ── 勾选安全（题 2 A）：勾着没对上的行永远显示，屏幕上看到的勾就是会发的勾 ──
+  await evaluate("document.querySelector('[data-search-clear]').click();");
+  await waitFor("$vrows().length === 2 && !document.querySelector('[data-search-summary]')");
+  check("搜索 Clear search：搜索框清空、全部行回来", await evaluate("return $search().value === '';"));
+  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`); // 去掉上面跳转留下的标黄
+  await waitFor("$box('CHD1001') && $search()");
+  await evaluate("$box('CHD1001').click(); $box('CHD1002').click();");
+  await waitFor("$box('CHD1001').checked && $box('CHD1002').checked");
+  await evaluate("$type('zz test two');");
+  await waitFor("document.querySelector('[data-search-kept]')");
+  {
+    const k = await evaluate("const kept = document.querySelector('tr[data-search-kept]'); return { rows: $vrows(), kept: kept?.getAttribute('data-row').split('|')[0], label: kept?.querySelector('[data-search-kept-label]')?.textContent, bg: getComputedStyle(kept).backgroundColor, both: $box('CHD1001').checked && $box('CHD1002').checked, warn: document.querySelector('[data-search-kept-warn]')?.textContent, warnIn: !!document.querySelector('[data-search-kept-warn]')?.closest('[data-selected-bar]'), count: $bar().querySelector('span').textContent, sum: $summary() };");
+    check("搜索 打字不改勾选：CHD1001 没对上但勾着 ⇒ 照样显示，排在对上的 CHD1002 下面，灰底，写「Checked · not a search match」", JSON.stringify(k.rows) === '["CHD1002","CHD1001"]' && k.kept === "CHD1001" && k.label === "Checked · not a search match" && k.bg === "rgb(243, 244, 246)" && k.both, JSON.stringify(k));
+    check("搜索 选择条加黄框「1 checked order is not in this search — it will be sent too.」，几位几人照算两单", k.warn === "1 checked order is not in this search — it will be sent too." && k.warnIn && k.count.startsWith("2 orders selected"), JSON.stringify(k));
+    check("搜索 结果行写「…, plus 1 checked row.」", k.sum.includes("that match “zz test two”, plus 1 checked row."), k.sum);
+  }
+  await shot("04-desktop-kept");
+  await evaluate("document.querySelector('[data-select-all]').click();");
+  await waitFor("!$box('CHD1002').checked");
+  check("搜索 表头 ALL 只管对上的行：取消只取消 CHD1002，勾着没对上的 CHD1001 不动", await evaluate("return !$box('CHD1002').checked && $box('CHD1001').checked;"));
+  await evaluate("document.querySelector('[data-select-all]').click();");
+  await waitFor("$box('CHD1002').checked");
+  check("搜索 表头 ALL 再勾：只勾回 CHD1002", await evaluate("return $box('CHD1002').checked && $box('CHD1001').checked;"));
+  await evaluate("$btn('Send tour confirmation', $bar()).click();");
+  await waitFor("$dialog() && $dialog().querySelector('[data-pick]')");
+  check("搜索 发送弹窗的名单 = 屏幕上勾着的两单（CHD1001 没对上搜索也在，不会漏发；没勾的不会多发）", await evaluate("return !!$dialog().querySelector('[data-pick=\"CHD1001\"]') && !!$dialog().querySelector('[data-pick=\"CHD1002\"]') && $dialog().querySelectorAll('[data-pick]').length === 2;"), await evaluate("return [...$dialog().querySelectorAll('[data-pick]')].map((p) => p.dataset.pick).join(',');"));
+  await evaluate("$btn('Cancel', $dialog()).click();");
+  await waitFor("!$dialog()");
+  // unsent 框：只动对上的行
+  await evaluate("$box('CHD1001').click();");
+  await waitFor("!document.querySelector('[data-search-kept]')");
+  check("搜索 取消勾着没对上的 CHD1001 ⇒ 它从表里消失（不再勾着、也没对上）", await evaluate("return JSON.stringify($vrows()) === '[\"CHD1002\"]' && !document.querySelector('[data-search-kept-warn]');"));
+  await evaluate("$box('CHD1002').click();");
+  await waitFor("!$box('CHD1002').checked");
+  await evaluate("document.querySelector('[data-select-unsent]').click();");
+  await waitFor("$box('CHD1002').checked");
+  check("搜索 表头 unsent 框只勾对上搜索的没发过的行（CHD1002），没对上的 CHD1001 不勾", await evaluate("return $box('CHD1002').checked && !$box('CHD1001') && $bar().querySelector('span').textContent.startsWith('1 order selected');"), await evaluate("return $bar().querySelector('span').textContent;"));
+  await evaluate("$btn('Clear', $bar()).click();");
+
+  // 换日期：搜索词清空
+  await evaluate("$type('viator');");
+  await evaluate("document.querySelector('button[aria-label=\"Next day\"]').click();");
+  await waitFor(`new URLSearchParams(location.search).get('date') === '${shiftYmd(today, 1)}'`);
+  await sleep(300);
+  check("搜索 换日期：搜索词清空", await evaluate("return !!$search() && $search().value === '';"));
+  // 选择条不出（这一天没有单）：同一位置出一条只有搜索框的条
+  check("搜索 选择条不出时（这一天没有单）：同一个位置出一条只有搜索框的条", await evaluate("const b = document.querySelector('[data-search-bar]'); return !$bar() && !!b && b.getBoundingClientRect().height > 0 && b.contains($search()) && b.querySelectorAll('button').length === 0;"));
+  await evaluate("$type('CHD1001');");
+  await waitFor("document.querySelector('[role=listbox]')?.textContent.includes('No order on')");
+  check("搜索 没有单的日子也能搜：下拉写这一天没有", await evaluate("return document.querySelector('[role=listbox]').textContent.includes('No order on');"));
+
+  // 看不到 Agent 列的人（partner / 没有 money_view）：后端 denied，按 Agent 搜不到
+  await ctl({ agentDenied: true });
+  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+  await waitFor("$box('CHD1001') && $search()");
+  await evaluate("$type('viator');");
+  await waitFor("document.querySelector('[data-search-empty]') && document.querySelector('[role=listbox]')?.textContent.includes('No order on')");
+  check("搜索 看不到 Agent 列的人：按 Agent 搜不到（后端不给这两列）", await evaluate("return $vrows().length === 0 && !document.querySelector('[data-result]');"));
+  await ctl({ agentDenied: false });
+
+  // staff 填的 Cfm #（Brenda 胶囊，seedWaiver 给了 BR-102）
+  await ctl({ waiver: true, seedWaiver: true });
+  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+  await waitFor("$box('CHD1001') && $search()");
+  await evaluate("$type('BR-102');");
+  await waitFor("document.querySelector('[data-result-hit]')");
+  check("搜索 按 Cfm #（staff 填的号）：下拉写「Cfm #: BR-102」", await evaluate("const h = document.querySelector('[data-result-hit]'); return h.dataset.resultHit === 'staff_cfm' && h.textContent === ' · Cfm #: BR-102' && document.querySelector('[data-result]').dataset.result.startsWith('CHD2102');"));
+  await ctl({ waiver: false });
+
+  // 窄屏（900px）：放不下时发送键整排换到第二行，搜索框留在第一行
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
+  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+  await waitFor("$box('CHD1001') && $search()");
+  {
+    const n = await evaluate("const s = $search().getBoundingClientRect(); const c = $bar().querySelector('span').getBoundingClientRect(); const keys = [...document.querySelector('[data-send-keys]').querySelectorAll('button')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => Math.round(b.getBoundingClientRect().top)); return { searchRow1: Math.abs(s.top - c.top) < 12, keysBelow: keys.every((t) => t > s.bottom - 2), keysOneRow: Math.max(...keys) - Math.min(...keys) < 4, wide: document.documentElement.scrollWidth <= innerWidth + 1 };");
+    check("搜索 窄屏 900px：搜索框留在第一行（几位几人旁边），发送键整排换到第二行，整页不左右晃", n.searchRow1 && n.keysBelow && n.keysOneRow && n.wide, JSON.stringify(n));
+  }
+  await shot("05-narrow-900");
+
+  // 手机 390px：搜索框单独一行，整行宽，放在团胶囊下面、表格上面
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+  await waitFor("$box('CHD1001') && $search()");
+  {
+    const m = await evaluate("const s = $search(); const r = s.getBoundingClientRect(); const pills = document.querySelector('[role=group][aria-label=Group]').getBoundingClientRect(); const t = document.querySelector('table').getBoundingClientRect(); return { inBar: !!s.closest('[data-selected-bar]'), own: !!s.closest('[data-search-bar]'), w: Math.round(r.width), below: r.top >= pills.bottom - 1, above: r.bottom <= t.top + 1, ph: s.placeholder, wide: document.documentElement.scrollWidth <= innerWidth + 1 };");
+    check("搜索 手机 390：搜索框不在选择条里，单独一行、整行宽，在团胶囊下面、表格上面；整页不晃", !m.inBar && m.own && m.w >= 360 && m.below && m.above && m.wide, JSON.stringify(m));
+  }
+  await evaluate("$type('viator');");
+  await waitFor("document.querySelector('[data-elsewhere-toggle]')");
+  {
+    const m = await evaluate("const vis = (e) => !!e && e.getBoundingClientRect().width > 0; const s = document.querySelector('[data-search-summary]'); return { t: s.innerText.replace(/\\s+/g, ' ').trim(), toggle: vis(document.querySelector('[data-elsewhere-toggle]')), chips: [...s.querySelectorAll('[data-elsewhere]')].filter(vis).length, h: Math.round(s.getBoundingClientRect().height), wide: document.documentElement.scrollWidth <= innerWidth + 1 };");
+    check("搜索 手机：结果一行「1 of 2 match · +1 elsewhere · Clear」，别处收成一个键", m.t === "1 of 2 match +1 elsewhere Clear" && m.toggle && m.chips === 0 && m.h < 34 && m.wide, JSON.stringify(m));
+  }
+  await shot("06-phone-search");
+  await evaluate("document.querySelector('[data-elsewhere-toggle]').click();");
+  await waitFor("[...document.querySelectorAll('[data-search-summary] [data-elsewhere]')].some((b) => b.getBoundingClientRect().width > 0)");
+  check("搜索 手机：点「+1 elsewhere」展开别处的胶囊，点了跳过去", await evaluate("return [...document.querySelectorAll('[data-search-summary] [data-elsewhere]')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.textContent.trim()).join('|') === 'Bus Tour › Grand Canyon West · 1' && document.documentElement.scrollWidth <= innerWidth + 1;"));
+  await shot("07-phone-elsewhere");
+  await evaluate("[...document.querySelectorAll('[data-search-summary] [data-elsewhere]')].find((b) => b.getBoundingClientRect().width > 0).click();");
+  await waitFor("$box('CHD1003')");
+  check("搜索 手机：跳到 Grand Canyon West，搜索词留着", await evaluate("return $search().value === 'viator' && JSON.stringify($vrows()) === '[\"CHD1003\"]';"));
+  await evaluate("$box('CHD1003').click();");
+  await sleep(300);
+  check("搜索 手机：勾了以后底部浮条里没有搜索框（搜索框还在胶囊下面那一行）", await evaluate("const g = $bar(); return getComputedStyle(g).position === 'fixed' && ![...g.querySelectorAll('input[type=search]')].some((e) => e.getBoundingClientRect().width > 0) && !!$search().closest('[data-search-bar]');"));
+  await shot("08-phone-ticked");
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ agentCols: false, agentDenied: false, resetSent: true });
+}
+
+// 搜索 × 隐藏行（题 4 A）：放在最后跑（Show hidden rows 那段检查整份记录里没有 include_hidden 请求）。
+async function searchHiddenChecks() {
+  await ctl({ agentCols: true, sections: false });
+  const open = async (url) => {
+    await openPage(url);
+    await evaluate(`
+      window.$search = () => [...document.querySelectorAll('input[aria-label="Search this day\\'s orders"]')].find((e) => e.getBoundingClientRect().width > 0) || null;
+      window.$type = (v) => { const el = $search(); el.focus(); $setValue(el, v); };
+      window.$vrows = () => [...document.querySelectorAll('tbody tr[data-row]')].map((tr) => tr.getAttribute('data-row').split('|')[0]);
+      window.$summary = () => { const s = document.querySelector('[data-search-summary]'); return s ? s.innerText.replace(/\\s+/g, ' ').trim() : null; };
+    `);
+  };
+  // 隐藏行（题 4 A）：不算进 Also on；在看隐藏行那张表时，那张表照搜索词筛
+  await ctl({ hiddenMode: "today" });
+  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`);
+  await waitFor("$box('CHD1001')");
+  await evaluate("document.querySelector('input[aria-label=\"Show hidden rows\"]').click();");
+  await waitFor("document.querySelector('[data-hidden-pill]')");
+  await evaluate("$type('CHD-88041');");
+  await waitFor("document.querySelector('[role=listbox]')?.textContent.includes('No order on')");
+  check("搜索 隐藏行不在搜索范围（Also on 不列、下拉写这一天没有）", await evaluate("return !document.querySelector('[data-elsewhere]') && $vrows().length === 0;"));
+  await evaluate("document.querySelector('[data-hidden-pill]').click();");
+  await waitFor("document.querySelector('[data-hidden-section]')");
+  check("搜索 看隐藏行那张表：照搜索词筛（2 行剩 1 行），搜索框在只有搜索框的条里", await evaluate("return document.querySelectorAll('tr[data-hidden-row]').length === 1 && document.querySelector('tr[data-hidden-row]').textContent.includes('CHD-88041') && !!$search().closest('[data-search-bar]') && $summary().startsWith('Showing 1 of 2 hidden rows');"), await evaluate("return $summary();"));
+  await evaluate("document.querySelector('input[aria-label=\"Show hidden rows\"]').click();");
+
+  await ctl({ agentCols: false });
+}
 
 // ── G333（Annie 2026-11-20「这个订单在main manifest里标红，并在餐上写原因」，11-27「其他同意推荐，动手」；preview Nu5iBNZDo9NqVyqyPxVXRf ④）：
 //    lunch_no_booked ⇒ 整行淡红（同没填 Cfm # 的门票行），Special requirements 原文下面一行红字 lunch_note，在 G364 橙字上面 ──

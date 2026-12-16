@@ -164,6 +164,18 @@ const MONEY = [
   { key: "order_total", label: "Order total", group: "money", type: "money" },
   { key: "currency", label: "Currency", group: "money", type: "text" },
 ];
+// Manifest 搜索（Annie 2026-12-15）：ctl.agentCols 开着 = 目录有 Agent / Agent reference（同后端 manifest_fields.py:410-411）；
+// ctl.agentDenied 开着 = 没有 money_view 的人（后端把这两列放进 denied、不给值）。都没开 = 照旧（目录里没有，请求了算 unknown）。
+const AGENT_COLS = [
+  { key: "agent_name", label: "Agent", group: "booking", type: "text" },
+  { key: "reseller_reference", label: "Agent reference", group: "booking", type: "text" },
+];
+const AGENT_V = {
+  CHD1001: { agent_name: "Viator", reseller_reference: "VIA-778812" },
+  CHD1002: { agent_name: "Direct", reseller_reference: "" },
+  CHD1003: { agent_name: "Viator", reseller_reference: "VIA-990011" },
+  CHD2001: { agent_name: "GetYourGuide", reseller_reference: "GYG-55120" },
+};
 const BUS_QUESTION = { key: "q:0123456789", label: "Dietary needs?", group: "questions", type: "text" };
 const PAX_QUESTION = { key: "pq:abcdef0123", label: "Passport name (per guest)", group: "questions", type: "text" };
 
@@ -436,21 +448,22 @@ function page(url) {
   const questions = [];
   if (tabRows.some((r) => "q:0123456789" in r.v)) questions.push(BUS_QUESTION);
   if (tabRows.some((r) => "pq:abcdef0123" in r.v)) questions.push(PAX_QUESTION);
-  const catalog = [...(ctl.g405 ? withG405(BASE_CATALOG) : BASE_CATALOG), ...(ctl.g364 ? [SPECIAL_REQ] : []), ...(ctl.minus15 ? [GUEST_PICKUP] : []), ...(ctl.waiver ? WAIVER_FIELDS : []), ...questions, ...(moneyOpen ? MONEY : [])];
+  const catalog = [...(ctl.g405 ? withG405(BASE_CATALOG) : BASE_CATALOG), ...(ctl.agentCols && !ctl.agentDenied ? AGENT_COLS : []), ...(ctl.g364 ? [SPECIAL_REQ] : []), ...(ctl.minus15 ? [GUEST_PICKUP] : []), ...(ctl.waiver ? WAIVER_FIELDS : []), ...questions, ...(moneyOpen ? MONEY : [])];
   const known = new Set(catalog.map((f) => f.key));
   const moneyKeys = new Set(MONEY.map((f) => f.key));
   const asked_fields = url.searchParams.get("fields");
   const requested = asked_fields ? asked_fields.split(",").filter(Boolean) : DEFAULTS[tab];
   const fields = requested.filter((k) => known.has(k));
-  const denied = requested.filter((k) => !known.has(k) && moneyKeys.has(k));
-  const unknown = requested.filter((k) => !known.has(k) && !moneyKeys.has(k));
+  const agentKeys = new Set(ctl.agentDenied ? AGENT_COLS.map((f) => f.key) : []);
+  const denied = requested.filter((k) => !known.has(k) && (moneyKeys.has(k) || agentKeys.has(k)));
+  const unknown = requested.filter((k) => !known.has(k) && !moneyKeys.has(k) && !agentKeys.has(k));
   const sectionsOn = ctl.sections && tab === "bus" && pill === "g:3";
   const rows = tabRows
     .filter((r) => r.pill === pill)
     .map((r) => {
       const key = rowKey(r, date);
       const c = cfm.get(key);
-      const all = { ...r.v, ...(ctl.g405 ? { other_phone: "", pickup_address: "", pickup_instructions: "", ...G405_V[r.order_number] } : {}), order_number: r.order_number, staff_cfm: c?.confirmation_no ?? null, staff_cfm_by: c?.updated_by ?? null, staff_cfm_at: c?.updated_at ?? null,
+      const all = { ...r.v, ...(ctl.agentCols ? AGENT_V[r.order_number] : {}), ...(ctl.g405 ? { other_phone: "", pickup_address: "", pickup_instructions: "", ...G405_V[r.order_number] } : {}), order_number: r.order_number, staff_cfm: c?.confirmation_no ?? null, staff_cfm_by: c?.updated_by ?? null, staff_cfm_at: c?.updated_at ?? null,
         // ctl.sentPreset：这些单的团确认当作已经发过（11-24 有 NEW 的小节置顶检查用）。
         sent_tour_at: sentTour.get(key) ?? (ctl.sentPreset?.includes(r.order_number) ? "2026-11-23T10:00:00+00:00" : null), sent_tickets_at: sentTickets.get(key) ?? null,
         sent_tour_by: sentTour.has(key) ? "ZZ Test Staff" : null, sent_tickets_by: sentTickets.has(key) ? "ZZ Test Staff" : null,
