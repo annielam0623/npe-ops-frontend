@@ -25,9 +25,9 @@ export interface FieldRun {
   manifest_id: number | null;
   tour_name: string | null;
   van: string | null;
-  /** relay_assistant = 这台 relay 车上当助理（后端 migrate_v206，只记录、不算工资），带 driver_name。 */
+  /** relay_assistant = 这台 relay 车上当助理（后端 migrate_v206，只记录、不算工资）。 */
   as: "driver" | "guide" | "relay_assistant";
-  /** as = relay_assistant 时：本车司机名。 */
+  /** 后端 person_days 不发（只有快照 shifts[] 有），前端不要依赖。 */
   driver_name?: string;
   start_at: string | null;
   end_at: string | null;
@@ -105,7 +105,17 @@ export interface FieldSnapshotVersion {
 export type FieldGuestStatus = "picked_up" | "boarded" | "no_show" | null;
 
 export interface FieldSnapshotData {
-  shifts: Array<{ shift: string; title: string; van: string | null }>;
+  /** 那天只当了 Relay 助理（后端 field_snapshots，migrate_v206）；司机的快照没有这个键。 */
+  role?: "relay_assistant";
+  shifts: Array<{
+    shift: string;
+    title: string;
+    van: string | null;
+    /** 这台车上当助理时 = relay_assistant，带 driver_name；司机开的车带了助理时有 assistant_name。 */
+    as?: "relay_assistant";
+    driver_name?: string | null;
+    assistant_name?: string | null;
+  }>;
   stops: Array<{
     van: string | null;
     location_id: number | null;

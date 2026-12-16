@@ -860,6 +860,14 @@ async function runWorkingRecord() {
     check("Relay 助理 Working Record：合计「Days as Guide 1」照旧 + 单独一行「Days as Relay assistant (not paid) 1」", d1a < monthFrom || d1a > monthTo || (tt.includes("Days as Guide1") && tt.includes("Days as Relay assistant (not paid)1")), tt);
     await evaluate("document.querySelector('[data-wr-back]').click();");
     await waitFor(`document.querySelector('[data-wr-section="drivers"]')`);
+    // 只当助理的人（104 这天）：快照 kind=driver，卡头按 data.role 写 Relay assistant；Work 那行按 shifts[].as 写 (with 司机)。
+    await waitFor(`document.querySelector('[data-wr-cam="104|${d1a}"]')`, 10000);
+    await evaluate(`document.querySelector('[data-wr-cam="104|${d1a}"]').click();`);
+    await waitFor("document.querySelector('[data-wr-snapshot]')?.textContent.includes('Van 12')", 10000);
+    const sn = await evaluate("return document.querySelector('[data-wr-snapshot]').textContent;");
+    check("Relay 助理快照：只当助理 ⇒ 卡头「Relay assistant ·」不是 Driver；Work 写「Relay assistant (with ZZ Test Dan)」", sn.includes("Relay assistant ·") && !/Driver ·/.test(sn) && sn.includes("Relay assistant (with ZZ Test Dan)"), sn);
+    await evaluate("document.querySelector('[data-wr-snapshot]').closest('[role=dialog]')?.querySelector('button[aria-label=Close]')?.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));");
+    await waitFor("!document.querySelector('[data-wr-snapshot]')", 5000);
     await ctl({ wrAssist: false });
   }
 

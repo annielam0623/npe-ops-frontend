@@ -75,10 +75,12 @@ function wrPeople() {
       // 136：点过 Completed 的日子后端也回 source live（读现在的 Dispatch），但 status completed ⇒ 不画虚线框。
       { date: d1, role: "guide", source: "live", snapshot: true, runs: [run("bus_tour", "Bus tour Antelope Canyon", "2356", "guide"),
         // Relay 助理（后端 migrate_v206）：ctl.wrAssist ⇒ 同一天早上还在 relay 车上当助理（只记录、不算工资）。
-        ...(ctl.wrAssist ? [run("relay", "Hotel pickups to Treasure Island", "Van 12", "relay_assistant", { driver_name: "ZZ Test Dan" })] : [])] },
+        ...(ctl.wrAssist ? [run("relay", "Hotel pickups to Treasure Island", "Van 12", "relay_assistant")] : [])] },
     ] },
     { hr_id: 104, name: "ZZ Test Lee", position: "guide", days: [
       { date: d0, role: "guide", source: "completed", snapshot: false, runs: [run("bus_tour", "", "", "guide", { tour_name: "" })] },
+      // ctl.wrAssist ⇒ 这天只当了 Relay 助理（role relay_assistant，快照 kind 仍是 driver，见 wrSnapshots）。
+      ...(ctl.wrAssist ? [{ date: d1, role: "relay_assistant", source: "completed", snapshot: true, runs: [run("relay", "Hotel pickups to Treasure Island", "Van 12", "relay_assistant")] }] : []),
     ] },
     { hr_id: 105, name: "ZZ Test Nopos", position: "", days: [
       { date: d2, role: "driver", source: "completed", snapshot: false, runs: [run("bus_tour", "Bus tour West Rim", "2400", "driver")] },
@@ -102,6 +104,8 @@ function wrSnapshots() {
     [`101|${d1}|driver`]: [snap(101, "ZZ Test Dan", "driver", 1, "checked_out", "19:00", data("Bus tour South Rim", "2622")),
       snap(101, "ZZ Test Dan", "driver", 2, "after_completion", "19:12", { ...data("Bus tour South Rim", "2622"), sms: { sent: 4, by: [] } })],
     [`102|${d1}|driver`]: [snap(102, "ZZ Test Carlos", "driver", 1, "checked_out", "19:05", data("Bus tour South Rim", "2622"))],
+    // Relay 助理（后端 field_snapshots，migrate_v206）：只当助理 ⇒ kind driver + data.role relay_assistant；shifts[] 带 as / driver_name。
+    [`104|${d1}|driver`]: [snap(104, "ZZ Test Lee", "driver", 1, "checked_out", "19:20", { ...data("Hotel pickups to Treasure Island", "Van 12"), role: "relay_assistant", shifts: [{ shift: "relay", title: "Hotel pickups to Treasure Island", van: "Van 12", as: "relay_assistant", driver_name: "ZZ Test Dan" }] })],
     [`102|${d1}|guide`]: [snap(102, "ZZ Test Carlos", "guide", 1, "guide_time", "18:00", { ...data("Bus tour South Rim", "2622"), sms: { sent: 0, by: [] } })],
   };
 }

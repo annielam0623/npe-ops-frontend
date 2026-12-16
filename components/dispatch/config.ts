@@ -299,6 +299,8 @@ export function alsoOnVans(
  *  · is_driver：助理就是本车司机；
  *  · two_cars：同一轮（relay / relay_2）里这个人在另一台车上也是司机或助理。
  * 只比 HR 档案（手打名字不比，同名不等于同一个人）。
+ * ⚠️ 这是后端 app/services/dispatch.py `assistant_warnings()` 的复刻：改规则或文字要前后端一起改
+ * （da-test 的 relayAssistant 段按这些原句检查）。
  */
 export function assistantWarnings(
   rows: DispatchRow[],

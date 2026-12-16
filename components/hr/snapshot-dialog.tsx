@@ -97,7 +97,12 @@ export function SnapshotDialog({
               {target.name}
             </h3>
             <span className="text-[9.5px] font-bold tracking-[.09em] text-[#7ab3e0] uppercase">
-              {kind === "driver" ? "Driver" : "Guide"} ·{" "}
+              {kind === "guide"
+                ? "Guide"
+                : snap?.data.role === "relay_assistant"
+                  ? "Relay assistant"
+                  : "Driver"}{" "}
+              ·{" "}
               {dayHeader(target.date)}
             </span>
           </div>
@@ -183,6 +188,9 @@ export function SnapshotDialog({
                           <Td>
                             {hasText(s.title) ? s.title : "No tour name"}
                             {round ? ` · ${round}` : ""}
+                            {s.as === "relay_assistant"
+                              ? ` · Relay assistant${hasText(s.driver_name) ? ` (with ${s.driver_name})` : ""}`
+                              : ""}
                           </Td>
                           <Td>{hasText(s.van) ? s.van : "No van"}</Td>
                         </tr>
