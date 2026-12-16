@@ -225,7 +225,9 @@ export function HRView() {
   // 请假通知的链接（?tab=schedule）也一样照旧出 Schedule：批假人哪怕有别的 HR 勾、没有 Schedule 勾，也要能打开。
   const scheduleOnly =
     ready && !canProfile && !canScheduleTick && !showRecord && !showPayroll;
-  const showSchedule = canScheduleTick || askedSchedule || scheduleOnly;
+  // 能排班的人（schedule.edit）后端 range 也放行（G382 Q6 A），没有 Schedule 勾也出这个页签（后端 59 审 N2）。
+  const showSchedule =
+    canScheduleTick || tick("schedule.edit") || askedSchedule || scheduleOnly;
   const visibleTabs = TAB_ORDER.filter((t) =>
     t === "people"
       ? canProfile

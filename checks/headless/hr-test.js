@@ -878,6 +878,7 @@ async function runTabAccess() {
     { n: "Leave approver（没有 HR 勾，只 schedule.view）", role: { staff: true }, codes: ["dashboard.view", "schedule.view"], widgets: WR_ON, tabs: "Schedule", sel: "Schedule", side: false, profiles: false, forbidden: true },
     { n: "Driver office user（没有 HR 勾）", role: { staff: true }, codes: ["dashboard.view"], widgets: WR_ON, tabs: "Schedule", sel: "Schedule", side: false, profiles: false, forbidden: true },
     { n: "只有 Working Record 勾（开关开）⇒ 默认停 Working Record", role: { staff: true }, codes: ["dashboard.view", "settings.hr.record.view"], widgets: WR_ON, tabs: "record", sel: "record", side: true, profiles: false },
+    { n: "有 Profile 勾 + schedule.edit、没有 Schedule 勾 ⇒ 也出 Schedule（range 放行，N2）", role: { staff: true }, codes: ["dashboard.view", "schedule.view", "schedule.edit", "settings.hr.view"], widgets: WR_ON, tabs: "people,schedule", sel: "people", side: true, profiles: true },
     { n: "员工勾了 Payroll（不是 Admin 账号）⇒ 没有 Payroll 页签，只有 Schedule", role: { staff: true }, codes: ["dashboard.view", "settings.hr.schedule.view", "settings.payroll.view"], widgets: WR_ON, tabs: "schedule", sel: "schedule", side: true, profiles: false },
   ];
   for (const p of PEOPLE) {
