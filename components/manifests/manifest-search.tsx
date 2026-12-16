@@ -116,7 +116,8 @@ export function matchEntries(
 export type IndexState =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "ready"; entries: ManifestSearchEntry[] }
+  /** stale = 页面重拉了（例如发完一批），正在后台重拉；重拉期间照旧用这份，不让只靠电话 / 邮箱 / Agent 对上的行闪一下消失。 */
+  | { kind: "ready"; entries: ManifestSearchEntry[]; stale?: boolean }
   | { kind: "error"; message: string };
 
 /**
@@ -133,28 +134,42 @@ export function useManifestSearchIndex(
   /** 正在拉的索引：只在换日期 / 重拉 / 离开页面时取消（不能跟着 index 状态变化取消，否则刚发出去就被自己取消）。 */
   const requestRef = useRef<AbortController | null>(null);
 
+  // 换日期：旧索引作废。
   useEffect(() => {
     requestRef.current?.abort();
     requestRef.current = null;
     setIndex({ kind: "idle" });
-  }, [date, version]);
+  }, [date]);
+  // 页面重拉（version 变了）：有索引就标成 stale、后台重拉，重拉期间照旧用；没有就作废。
+  useEffect(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setIndex((cur) =>
+      cur.kind === "ready" ? { ...cur, stale: true } : { kind: "idle" },
+    );
+  }, [version]);
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  const stale = index.kind === "ready" && !!index.stale;
   useEffect(() => {
-    if (!wanted || !date || index.kind !== "idle") return;
+    if (!wanted || !date) return;
+    if (index.kind !== "idle" && !(stale && !requestRef.current)) return;
     const controller = new AbortController();
     requestRef.current = controller;
-    setIndex({ kind: "loading" });
+    if (index.kind === "idle") setIndex({ kind: "loading" });
     fetchManifestSearchIndex(date, controller.signal)
       .then((entries) => {
-        if (!controller.signal.aborted) setIndex({ kind: "ready", entries });
+        if (controller.signal.aborted) return;
+        requestRef.current = null;
+        setIndex({ kind: "ready", entries });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
+        requestRef.current = null;
         if (isStatus(error, 401)) onUnauthorized();
         else setIndex({ kind: "error", message: describeError(error) });
       });
-  }, [wanted, date, index.kind, onUnauthorized]);
+  }, [wanted, date, index.kind, stale, onUnauthorized]);
 
   return index;
 }

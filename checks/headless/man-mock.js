@@ -291,7 +291,12 @@ const BOOKED = {
   "CHD-88041": "2026-11-02T10:00:00Z", "CHD-88057": "2026-10-20T10:00:00Z", "CHD-88063": null, "CHD-88102": "2026-09-01T10:00:00Z", "CHD-88110": "2026-11-01T10:00:00Z",
 };
 const bookedOf = (o) => (ctl.busOrder ? { booked_at: BOOKED[o] ?? null } : {});
-const allRows = () => (ctl.bulk ? [...ROWS, ...BULK] : ROWS).concat(ctl.busOrder ? BUS_ORDER_ROWS : []).concat(ctl.sessions ? SESSION_ROWS : []).concat(ctl.cfmMix ? MIXED : []).concat(ctl.rezdyTix ? REZDY_ONLY : []).concat(ctl.waiver ? WAIVER_ROWS : []);
+// Manifest 搜索 NB-3：ctl.searchExtra 开着时 Antelope（g:3）多一单，没勾、也对不上搜索词，测发送名单「不多」。
+const SEARCH_EXTRA = [
+  { tab: "bus", pill: "g:3", order_number: "CHD1009", product_code: "ANT01", lane_source: "rezdy_bookings",
+    v: { guest_name: "ZZ Test Nine", phone: "+15550000009", pax: 1, product: "Antelope Bus", pickup_time: "7:30 AM", pickup_location: "Wynn" } },
+];
+const allRows = () => (ctl.bulk ? [...ROWS, ...BULK] : ROWS).concat(ctl.busOrder ? BUS_ORDER_ROWS : []).concat(ctl.sessions ? SESSION_ROWS : []).concat(ctl.cfmMix ? MIXED : []).concat(ctl.rezdyTix ? REZDY_ONLY : []).concat(ctl.waiver ? WAIVER_ROWS : []).concat(ctl.searchExtra ? SEARCH_EXTRA : []);
 let sendCalls = 0;
 const PILL_LABEL = {
   "g:3": "Antelope Bus Tour",

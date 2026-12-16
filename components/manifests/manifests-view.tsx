@@ -1119,13 +1119,17 @@ export function ManifestsView() {
         return { ...cur, keys };
       });
   }, [highlightFolded, highlightSection]);
-  // 搜索：收起的场次组里有对上的 ⇒ 那组打开（preview 第 4 节第 7 条）。每个搜索词只打开一次，staff 之后自己再收起不会被弹开。
-  const hitFolded = hitKeys
+  // 搜索：收起的场次组里有对上的、或有勾着没对上的（题 2 A：勾着的永远看得见）⇒ 那组打开（preview 第 4 节第 7 条）。
+  // 每个搜索词只打开一次，staff 之后自己再收起不会被弹开。
+  const hitFolded = visibleKeys
     ? [
         ...new Set(
           (shown?.rows ?? [])
             .filter(
-              (r) => hitKeys.has(r.row_key) && !!r.section && folded.has(r.section),
+              (r) =>
+                visibleKeys.has(r.row_key) &&
+                !!r.section &&
+                folded.has(r.section),
             )
             .map((r) => r.section as string),
         ),
