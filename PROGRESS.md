@@ -6,6 +6,10 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-15 晚（家里 AnniesPC）前端主窗口 `前端主窗口-84`[98361d]（Annie 指定主窗口；只分工和汇报，不写代码）
+- 开工：main 快进到 origin/main fc82eea5（主目录 D:\npe-ops-frontend，干净）。改名：会话 id 845ba2d3-…（jsonl 搜到开工那句）⇒ 「前端主窗口-84」，ListAgents 已核。资源：空闲内存 13.1 / 31.7 GB，node 1、chrome 32。在线：后端主窗口-59 [272dca]；另有新开的 npe-ops-frontend-12 [a1df29]、npe-confirmation-service-14 [03fb29]（还没报到）。后端 origin/main 93c4d1e4（12-15 公司交接：G451 / G452 / G453 / G446 后续；三份 SQL、G452 补建 6 单等 Annie 执行；Trello / 概览网页后端没动，留家里补）。
+- 7 天清单（12-09 至 12-15，Annie 提过、没做完）：前端——① Manifest 搜索（12-15 提，preview 第 2 版 Lb5RxaSZws57qxn56EmHow 等题 1-3 +「动手」）；② HR 分项权限（12-15 提，后端方案等她确认 + 答「Payroll 能不能给 Admin 以下」，定了前端改页签判断 / 侧栏）。后端（不用前端）——G83 素材 SQL、G451 合并 / Assignment SQL、G452 补建 6 单 `--apply`、G452 Excel 历史 No show、G453 第二步、电话统一 +1。已问过没答的只一句带过（不要瞎改、G416、Leon、Downloads 12-04 剩 2 题）。
+
 ## 2026-12-15 收工交接：前端主窗口 `前端主窗口-71`[7cce59]（ANNIELAM；Annie「收工」）
 - **今天上 main（前端）**：70b8e0c8 CLAUDE.md 窗口名带两位编码（Annie 原话「把你的名字改成两位数的id，写到所有前窗的工作里…」）；5e4797c3 No show Order story（b9；后端 PASS）；1bd92843 G452 收尾（line 标签 TOUR / MORNING / TICKETS、History field_cleared / field_reopened / tracking_cleared 文字、Logged from Driver / Guide page）；02ca5195 Dispatch 司机 / 导游下拉搜索（工作 agent；后端 PASS）。后端配套：G446 (B) 4e112590、G452 4cee0c68、电话查重 78a0170d。
 - 📌 **Annie 线上验收**：① Daily report › No show 登记 › Details：Guest decision 下面 Order story（格子、Changes、Day of tour、Chat history 最新 3 条 + Show all，带 TOUR / MORNING / TICKETS）；司机 / 导游现场标 No show 自动建的登记，History「Closed / Reopened」文字、「Logged from: Driver page」。② Dispatch › Morning Relay 司机下拉：一律有搜索框；打只勾别段的司机名出「Not marked for Morning Relay in Human Resource」组可选；打不存在的名字出黄底提示 + 顶上「Not in the list? Type a name...」默认高亮。
