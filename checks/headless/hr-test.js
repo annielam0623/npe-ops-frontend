@@ -117,6 +117,7 @@ async function main() {
     await runTicks();
     await runSpellings();
     await runWorkingRecord();
+    await runTabAccess();
   } finally {
     ws.close();
     chrome.kill();
@@ -883,4 +884,82 @@ async function runWorkingRecord() {
   await waitFor(`${cell(101, d1)}`);
   check("Working Record：看不到 Live drivers ⇒ 没有 📷（Q6 A），说明不提 📷", await evaluate("return !document.querySelector('[data-wr-cam]') && !document.querySelector('[data-working-record]').textContent.includes(\"📷 opens that day's snapshot\");"));
   await ctl({ widgets: null });
+}
+
+// ── HR 四页签分开划权限（Annie 2026-12-15「HR权限都动手」，preview 4XLq5tPzccajbdWGLqxiQZ 的 6 种示例人）──
+// 每个页签按自己的「看」：Profile = settings.hr.view，Schedule = settings.hr.schedule.view，
+// Working Record = settings.hr.record.view + 开关 hr_working_record，Payroll = settings.payroll.view + Admin 账号。
+// 默认停在第一个能看的；四个都看不到 ⇒ 只出 Schedule（批假人，能不能看由 range 判）；侧栏 Human Resource = 四个「看」任一项。
+async function runTabAccess() {
+  const SIDEBAR_HR = "!!document.querySelector('nav[aria-label=Main] a[href=\"/settings/hr\"]')";
+  const tabs = "[...document.querySelectorAll('[role=tab]')].map((t) => t.dataset.hrTab || t.textContent.trim()).join()";
+  const selected = "document.querySelector('[role=tab][aria-selected=true]')?.dataset.hrTab || document.querySelector('[role=tab][aria-selected=true]')?.textContent.trim()";
+  const WR_ON = [{ key: "hr_working_record", visibility: "staff", visible_to_me: true }];
+  const WR_OFF = [{ key: "hr_working_record", visibility: "super_admin_only", visible_to_me: false }];
+  const PEOPLE = [
+    { n: "Office staff（Profile Read only）", role: { staff: true }, codes: ["dashboard.view", "settings.hr.view"], widgets: WR_ON, tabs: "people", sel: "people", side: true, profiles: true },
+    { n: "Scheduler（只有 Schedule + Staff Schedule edit）", role: { staff: true }, codes: ["dashboard.view", "schedule.view", "schedule.edit", "settings.hr.schedule.view"], widgets: WR_ON, tabs: "schedule", sel: "schedule", side: true, profiles: false },
+    { n: "Supervisor（Profile + Schedule + Working Record，开关对员工开）", role: { supervisor: true }, codes: ["dashboard.view", "schedule.view", "settings.hr.view", "settings.hr.schedule.view", "settings.hr.record.view"], widgets: WR_ON, tabs: "people,schedule,record", sel: "people", side: true, profiles: true },
+    { n: "Supervisor（开关还是 Super Admin only ⇒ 没有 Working Record）", role: { supervisor: true }, codes: ["dashboard.view", "schedule.view", "settings.hr.view", "settings.hr.schedule.view", "settings.hr.record.view"], widgets: WR_OFF, tabs: "people,schedule", sel: "people", side: true, profiles: true },
+    { n: "Admin（四个全有，含 Payroll）", role: {}, codes: ["dashboard.view", "settings.hr.view", "settings.hr.edit", "settings.hr.schedule.view", "settings.hr.record.view", "settings.payroll.view", "settings.payroll.edit"], widgets: WR_ON, tabs: "people,schedule,record,payroll", sel: "people", side: true, profiles: true },
+    { n: "Leave approver（没有 HR 勾，只 schedule.view）", role: { staff: true }, codes: ["dashboard.view", "schedule.view"], widgets: WR_ON, tabs: "Schedule", sel: "Schedule", side: false, profiles: false, forbidden: true },
+    { n: "Driver office user（没有 HR 勾）", role: { staff: true }, codes: ["dashboard.view"], widgets: WR_ON, tabs: "Schedule", sel: "Schedule", side: false, profiles: false, forbidden: true },
+    { n: "只有 Working Record 勾（开关开）⇒ 默认停 Working Record", role: { staff: true }, codes: ["dashboard.view", "settings.hr.record.view"], widgets: WR_ON, tabs: "record", sel: "record", side: true, profiles: false },
+    { n: "有 Profile 勾 + schedule.edit、没有 Schedule 勾 ⇒ 也出 Schedule（range 放行，N2）", role: { staff: true }, codes: ["dashboard.view", "schedule.view", "schedule.edit", "settings.hr.view"], widgets: WR_ON, tabs: "people,schedule", sel: "people", side: true, profiles: true },
+    { n: "员工勾了 Payroll（不是 Admin 账号）⇒ 没有 Payroll 页签，只有 Schedule", role: { staff: true }, codes: ["dashboard.view", "settings.hr.schedule.view", "settings.payroll.view"], widgets: WR_ON, tabs: "schedule", sel: "schedule", side: true, profiles: false },
+  ];
+  for (const p of PEOPLE) {
+    await ctl({ staff: false, supervisor: false, superadmin: false, fail500: false, profiles403: false, ...p.role, tick: { switchOn: true, codes: p.codes }, widgets: p.widgets });
+    const before = (await mockLog()).length;
+    await goto(`${APP}/settings/hr`);
+    const ok = await waitFor(`document.querySelector('[role=tab][aria-selected=true]') && ${p.forbidden ? "document.querySelector('[data-schedule-overview-forbidden]')" : "true"}`, 30000);
+    await sleep(600);
+    // 侧栏默认收起成窄条：先点开再找 Human Resource。
+    await evaluate("document.querySelector('button[aria-label=\"Open menu\"]')?.click(); return 1;").catch(() => {});
+    await sleep(400);
+    const got = ok ? await evaluate(`return { tabs: ${tabs}, sel: ${selected}, side: ${SIDEBAR_HR}, people: !!document.querySelector('[data-hr-section]'), noAccess: !!document.querySelector('[data-no-access]') };`) : null;
+    const asked = (await since(before, (e) => e.path === "/api/hr/profiles")).length > 0;
+    // SHOT_DIR=… 时每种人截一张（核对包用）。
+    if (process.env.SHOT_DIR) {
+      const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+      require("fs").writeFileSync(require("path").join(process.env.SHOT_DIR, `hr-tabs-${PEOPLE.indexOf(p) + 1}.png`), Buffer.from(data, "base64"));
+    }
+    check(
+      `HR 页签 · ${p.n}：页签 ${p.tabs}、默认 ${p.sel}、侧栏 Human Resource ${p.side ? "有" : "没有"}、${p.profiles ? "请求" : "不请求"} /api/hr/profiles`,
+      !!got && got.tabs === p.tabs && got.sel === p.sel && got.side === p.side && asked === p.profiles && got.people === p.profiles && !got.noAccess,
+      JSON.stringify({ got, asked }),
+    );
+  }
+
+  // 请假通知链接 ?tab=schedule：批假人有 Profile 勾、没 Schedule 勾也照旧打开 Schedule（G382 Q6 A，range 判）。
+  await ctl({ staff: true, supervisor: false, tick: { switchOn: true, codes: ["dashboard.view", "schedule.view", "settings.hr.view"] }, widgets: WR_ON });
+  await goto(`${APP}/settings/hr?tab=schedule`);
+  await waitFor("document.querySelector('[data-schedule-overview-forbidden], [data-schedule-overview]')", 30000);
+  check(
+    "HR 页签 · ?tab=schedule（请假链接）：有 Profile 勾、没 Schedule 勾的批假人照旧停在 Schedule（Profile 页签也在）",
+    (await evaluate(`return ${tabs};`)) === "people,schedule" && (await evaluate(`return ${selected};`)) === "schedule",
+    await evaluate(`return ${tabs} + ' / ' + ${selected};`),
+  );
+  await ctl({ tick: { switchOn: true, codes: ["dashboard.view", "settings.hr.view", "settings.hr.schedule.view", "settings.hr.record.view"] } });
+  await goto(`${APP}/settings/hr?tab=schedule`);
+  await waitFor("document.querySelector('[role=tab][aria-selected=true]')", 30000);
+  await sleep(400);
+  check("HR 页签 · ?tab=schedule：能看 Profile 的人也先停 Schedule", (await evaluate(`return ${selected};`)) === "schedule");
+
+  // /api/hr/profiles 403 只挡 Profile 页签，不挡整页：Schedule 照旧能切过去。
+  await ctl({ profiles403: true });
+  await goto(`${APP}/settings/hr`);
+  await waitFor("document.body.textContent.includes('No access')", 30000);
+  const t403 = await evaluate(`return ${tabs};`);
+  await evaluate("document.querySelector('[data-hr-tab=schedule]').click(); return 1;");
+  const sched403 = await waitFor("document.querySelector('[data-schedule-overview-forbidden], [data-schedule-overview]') && document.querySelector('[data-hr-tab=schedule]').getAttribute('aria-selected') === 'true'", 10000);
+  check("HR 页签 · /api/hr/profiles 403：Profile 页签里写 No access，页签都还在，Schedule 照旧能打开", t403 === "people,schedule,record" && sched403, t403);
+
+  // Super Admin：四个全有（不看勾）。
+  await ctl({ staff: false, supervisor: false, superadmin: true, profiles403: false, tick: null, widgets: null });
+  await goto(`${APP}/settings/hr`);
+  await waitFor("document.body.textContent.includes('Alice Driver')", 30000);
+  await sleep(400);
+  check("HR 页签 · Super Admin：Profile / Schedule / Working Record / Payroll 全有，默认 Profile", (await evaluate(`return ${tabs};`)).startsWith("people,schedule,record,payroll") && (await evaluate(`return ${selected};`)) === "people", await evaluate(`return ${tabs};`));
+  await ctl({ superadmin: false, widgets: null });
 }

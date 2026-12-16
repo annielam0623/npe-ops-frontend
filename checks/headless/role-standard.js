@@ -13,6 +13,8 @@ const STAFF = [
 const SUPERVISOR = [
   ...STAFF,
   "schedule.edit", "schedule.publish", "tasks.view_all", "tasks.manage", "report.edit", "team.staff_add", "settings.hr.view",
+  // 后端 v205（HR 四页签分开划权限，2026-12-15）：supervisor 标准加 Schedule / Working Record 两个「看」。
+  "settings.hr.schedule.view", "settings.hr.record.view",
   "settings.schedule",
 ];
 const ADMIN = [

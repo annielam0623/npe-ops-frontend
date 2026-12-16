@@ -1008,9 +1008,10 @@ http
     }
     if (p === "/api/me/permissions" && method === "GET") {
       const codes = {
-        editor: ["schedule.view", "schedule.edit", ...(ctl.canPublish ? ["schedule.publish"] : []), "settings.hr.view", ...(ctl.canManageLeaveTypes ? ["settings.schedule"] : [])],
+        editor: ["schedule.view", "schedule.edit", ...(ctl.canPublish ? ["schedule.publish"] : []), "settings.hr.view", "settings.hr.schedule.view", "settings.hr.record.view", ...(ctl.canManageLeaveTypes ? ["settings.schedule"] : [])],
         approver: ["schedule.view"],
-        hrview: ["schedule.view", "settings.hr.view"],
+        // v205：现在有 settings.hr.view 的人上线时都播种了 Schedule / Working Record 两个「看」。
+        hrview: ["schedule.view", "settings.hr.view", "settings.hr.schedule.view", "settings.hr.record.view"],
         none: [],
       }[ctl.viewer] || [];
       return send(res, 200, { is_superadmin: false, permissions: codes.map((code) => ({ code, module: code.split(".")[0], wired: true })), default_home: "/dashboard" });

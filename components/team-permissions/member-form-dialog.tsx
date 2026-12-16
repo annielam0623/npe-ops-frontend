@@ -35,6 +35,7 @@ import {
   saveLeaveManager,
   type LeaveRouting,
 } from "@/lib/leave-api";
+import { usePageVisibility, type Visibility } from "@/lib/page-visibility";
 import { buildInviteUrl } from "@/lib/users-api";
 import { cn } from "@/lib/utils";
 import type {
@@ -1514,22 +1515,93 @@ function SettingsGroup({
       </button>
       {expanded ? (
         <div className="bg-[#fafafa] pl-[18px]">
-          {group.rows.map((row) => (
-            <AccessRowView
-              key={row.key}
-              row={row}
-              notActive={false}
-              items={items}
-              staffOnly={staffOnly}
-              ownItems={ownItems}
-              expanded={open.has(row.key)}
-              onToggle={() => onToggle(row.key)}
-              onItems={onItems}
-            />
-          ))}
+          {sectionChunks(group.rows).map((chunk) => {
+            const rows = chunk.rows.map((row) => (
+              <AccessRowView
+                key={row.key}
+                row={row}
+                notActive={false}
+                items={items}
+                staffOnly={staffOnly}
+                ownItems={ownItems}
+                expanded={open.has(row.key)}
+                onToggle={() => onToggle(row.key)}
+                onItems={onItems}
+              />
+            ));
+            if (!chunk.section) return rows;
+            // HR 四行（2026-12-15 preview 4XLq5tPzccajbdWGLqxiQZ）：「Human Resource」小标题 + 左边一道灰线。
+            return (
+              <div
+                key={`section:${chunk.section}`}
+                data-access-section={chunk.section}
+              >
+                <div className="border-t border-[#f3f4f6] px-3 pt-2 pb-0.5 text-[12px] font-semibold text-[#6b7280]">
+                  {chunk.section}
+                </div>
+                <div className="mb-1 ml-3 border-l-[3px] border-[#e5e7eb] pl-3.5">
+                  {rows}
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** 连续同一小标题的行放一起（没有小标题的每行照旧）。 */
+function sectionChunks(
+  rows: AccessRow[],
+): { section: string | undefined; rows: AccessRow[] }[] {
+  const out: { section: string | undefined; rows: AccessRow[] }[] = [];
+  for (const row of rows) {
+    const last = out[out.length - 1];
+    if (row.section && last?.section === row.section) last.rows.push(row);
+    else out.push({ section: row.section, rows: [row] });
+  }
+  return out;
+}
+
+/** HR › Working Record 行下「Now: …」用的页面开关档位名。 */
+const SWITCH_LABEL: Record<Visibility, string> = {
+  staff: "everyone",
+  admin: "admins and Super Admin",
+  super_admin_only: "Super Admin only",
+};
+
+/** 跳到另一行（Staff Schedule）并闪一下（preview：点「Staff Schedule › Read & edit ↑」）。 */
+function flashAccessRow(key: string) {
+  const el = document.querySelector<HTMLElement>(
+    `[data-access-row="${CSS.escape(key)}"]`,
+  );
+  if (!el) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  el.dataset.flash = "1";
+  if (!reduce) {
+    el.animate(
+      [
+        { backgroundColor: "#fef9c3" },
+        { backgroundColor: "#fef9c3", offset: 0.4 },
+        { backgroundColor: "transparent" },
+      ],
+      { duration: 1200 },
+    );
+  }
+}
+
+function SwitchNote() {
+  const vis = usePageVisibility();
+  return (
+    <p
+      data-access-switch-note="hr_working_record"
+      className="col-span-full m-0 text-[12px] text-[#4b5563]"
+    >
+      Also needs the Working Record page switch. Now:{" "}
+      {SWITCH_LABEL[vis.visibilityOf("hr_working_record")]}.
+    </p>
   );
 }
 
@@ -1567,7 +1639,10 @@ function AccessRowView({
   );
   const notes = row.all.filter((c) => ITEM_NOTES[c]).map((c) => ITEM_NOTES[c]);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-[#f3f4f6] px-3 py-2 first:border-t-0 max-sm:grid-cols-1">
+    <div
+      data-access-row={row.key}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-[#f3f4f6] px-3 py-2 first:border-t-0 max-sm:grid-cols-1"
+    >
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13.5px] font-semibold">
         {row.label}
         {notActive ? NOT_ACTIVE_TAG : null}
@@ -1696,6 +1771,37 @@ function AccessRowView({
           but partners can&apos;t send. It will be removed when you save.
         </p>
       ) : null}
+      {row.editFrom ? (
+        // HR › Schedule 的改 = Staff Schedule › Read & edit（schedule.edit）：这里只显示，不改（同一个勾不放两处）。
+        <p
+          data-access-edit-from={row.key}
+          className="col-span-full m-0 text-[12px] text-[#4b5563]"
+        >
+          Edit:{" "}
+          <span
+            data-edit-from-state
+            className={cn(
+              "font-semibold",
+              items.has(row.editFrom.code)
+                ? "text-[#166534]"
+                : "text-[#6b7280]",
+            )}
+          >
+            {items.has(row.editFrom.code) ? "Yes" : "No"}
+          </span>{" "}
+          · comes from{" "}
+          <button
+            type="button"
+            data-edit-from-link
+            onClick={() => flashAccessRow(row.editFrom!.rowKey)}
+            className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-[#2563eb]"
+          >
+            {row.editFrom.rowLabel} › Read &amp; edit ↑
+          </button>{" "}
+          ({row.editFrom.itemLabel})
+        </p>
+      ) : null}
+      {row.needsSwitch ? <SwitchNote /> : null}
       {ACCESS_NOTES[row.key] ? (
         <p className="col-span-full m-0 text-[12px] text-[#92400e]">
           {ACCESS_NOTES[row.key]}
@@ -1706,6 +1812,10 @@ function AccessRowView({
           {row.kind === "on-off" ? (
             <>
               <b className="text-[#1a1a1a]">Full access:</b> {names(row.all)}
+            </>
+          ) : row.kind === "read-only" ? (
+            <>
+              <b className="text-[#1a1a1a]">Read only:</b> {names(row.read)}
             </>
           ) : (
             <>

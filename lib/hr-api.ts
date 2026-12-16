@@ -9,7 +9,7 @@ import {
 } from "@/types";
 
 /**
- * Settings → Human Resource。全部 require_admin。
+ * Settings → Human Resource › Profile。看 = settings.hr.view，改 / 导入 / 导出 = settings.hr.edit（后端按勾挡）。
  * ⚠️ 没有并发控制：单个保存是整行覆盖（后存的赢），Edit list 只写改过的格子。
  */
 const API = "/api/hr";
