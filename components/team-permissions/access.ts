@@ -5,10 +5,11 @@ import type { PermModule } from "@/types";
  * Team 页的「档位」（Annie 2026-10-25，preview 第 4 版「动手」）：
  * 每个模块只分 Read only / Read & edit（「所有职权只包括read only，read & edit」）；发送、导出、发布、删除等都算 edit；
  * 分不出看和改的（只有一项，或没有「看」项）只有 None / Full access。
+ * 只有一个「看」、本身没有改的行（HR › Schedule、HR › Working Record，2026-12-15）是 None / Read only。
  * 后端仍按单项存（perm_user_items）：选档 = 把这一行的项换成对应的一组；读回来由项算档，对不上的是 custom，原样保留。
  */
 
-export type AccessKind = "read-edit" | "on-off";
+export type AccessKind = "read-edit" | "on-off" | "read-only";
 export type AccessLevel = "none" | "read" | "edit" | "custom";
 
 export interface AccessRow {
@@ -26,6 +27,20 @@ export interface AccessRow {
    * 别的账号这一行除了 None 都灰掉、标「Admin only」，后端也 400。
    */
   adminOnly?: boolean;
+  /** Settings 组里的小标题（HR 四行放在「Human Resource」下面）；同一小标题的行挨着放。 */
+  section?: string;
+  /**
+   * 这一行的「改」不在这一行勾，而是别的行的一项（HR › Schedule 的改 = Staff Schedule › Read & edit 的 schedule.edit）。
+   * 页面只显示有没有、带链接跳到那一行；这一行本身不改那一项（选档、Qd 灰掉都不算它）。
+   */
+  editFrom?: {
+    code: string;
+    rowKey: string;
+    rowLabel: string;
+    itemLabel: string;
+  };
+  /** 还要页面开关放行（HR › Working Record：hr_working_record）。 */
+  needsSwitch?: "hr_working_record";
 }
 
 export interface AccessGroup {
@@ -61,6 +76,20 @@ export const ACCESS_NOTES: Readonly<Record<string, string>> = {
 
 /** 导游工资两项合成一行 Payroll（None / Read only / Read & edit），只有 Admin 能给。 */
 const PAYROLL_PREFIX = "settings.payroll.";
+
+/**
+ * HR 四页签分开划权限（Annie 2026-12-15「HR权限都动手」，preview 4XLq5tPzccajbdWGLqxiQZ，后端 v205）：
+ * Settings 组里「Human Resource」小标题下四行 Profile / Schedule / Working Record / Payroll。
+ * Profile = settings.hr.view / edit；Schedule、Working Record 各只有一个「看」（None / Read only）；Payroll 照旧。
+ */
+const HR_PREFIX = "settings.hr.";
+export const HR_SCHEDULE_VIEW = "settings.hr.schedule.view";
+export const HR_RECORD_VIEW = "settings.hr.record.view";
+/** HR › Schedule 的改 = Staff Schedule 那一行的这一项（同一个勾不放两处）。 */
+const SCHEDULE_EDIT = "schedule.edit";
+const HR_SECTION = "Human Resource";
+const isHrCode = (code: string) =>
+  code.startsWith(HR_PREFIX) || code.startsWith(PAYROLL_PREFIX);
 /** 只有 Admin / Super Admin 账号能给的项（Payroll 两项）。 */
 export const isAdminOnlyCode = (code: string) =>
   code.startsWith(PAYROLL_PREFIX);
@@ -86,6 +115,83 @@ function moduleRow(
   };
 }
 
+/** 一行的「看」和「改」：多于一项分 Read only / Read & edit，只有一项是 Full access。 */
+function splitRow(codes: string[]): Pick<AccessRow, "kind" | "read" | "all"> {
+  const split = codes.length > 1;
+  return {
+    kind: split ? "read-edit" : "on-off",
+    read: split ? codes.filter(isView) : [],
+    all: codes,
+  };
+}
+
+/** Settings 组「Human Resource」小标题下的四行（catalog 里没有的项那一行就不出）。 */
+function buildHrRows(modules: PermModule[], codes: string[]): AccessRow[] {
+  const rows: AccessRow[] = [];
+  const base = { module: "settings", section: HR_SECTION } as const;
+  const profile = codes.filter(
+    (c) =>
+      c.startsWith(HR_PREFIX) && c !== HR_SCHEDULE_VIEW && c !== HR_RECORD_VIEW,
+  );
+  if (profile.length) {
+    rows.push({
+      ...base,
+      key: "settings.hr",
+      label: "Profile",
+      ...splitRow(profile),
+    });
+  }
+  if (codes.includes(HR_SCHEDULE_VIEW)) {
+    const scheduleMod = modules.find(
+      (m) =>
+        m.code !== "settings" && m.items.some((i) => i.code === SCHEDULE_EDIT),
+    );
+    rows.push({
+      ...base,
+      key: HR_SCHEDULE_VIEW,
+      label: "Schedule",
+      kind: "read-only",
+      read: [HR_SCHEDULE_VIEW],
+      all: [HR_SCHEDULE_VIEW],
+      ...(scheduleMod
+        ? {
+            editFrom: {
+              code: SCHEDULE_EDIT,
+              rowKey: scheduleMod.code,
+              rowLabel:
+                LABEL_OVERRIDES[scheduleMod.code] ?? scheduleMod.display_name,
+              itemLabel:
+                scheduleMod.items.find((i) => i.code === SCHEDULE_EDIT)
+                  ?.display_name ?? SCHEDULE_EDIT,
+            },
+          }
+        : {}),
+    });
+  }
+  if (codes.includes(HR_RECORD_VIEW)) {
+    rows.push({
+      ...base,
+      key: HR_RECORD_VIEW,
+      label: "Working Record",
+      kind: "read-only",
+      read: [HR_RECORD_VIEW],
+      all: [HR_RECORD_VIEW],
+      needsSwitch: "hr_working_record",
+    });
+  }
+  const payroll = codes.filter((c) => c.startsWith(PAYROLL_PREFIX));
+  if (payroll.length) {
+    rows.push({
+      ...base,
+      key: "settings.payroll",
+      label: "Payroll",
+      ...splitRow(payroll),
+      adminOnly: true,
+    });
+  }
+  return rows;
+}
+
 /** 去掉「Settings: 」前缀，组里每页只写页名。 */
 function settingsLabel(name: string) {
   return name.replace(/^Settings:\s*/i, "");
@@ -98,43 +204,22 @@ export function buildAccessGroups(modules: PermModule[]): AccessGroup[] {
   for (const mod of modules) {
     const codes = mod.items.map((i) => i.code);
     if (mod.code === "settings") {
-      const hr = codes.filter((c) => c.startsWith("settings.hr."));
       const rows: AccessRow[] = [];
-      if (hr.length) {
-        rows.push({
-          key: "settings.hr",
-          module: "settings",
-          label: "Human Resource (HR profiles)",
-          kind: hr.length > 1 ? "read-edit" : "on-off",
-          read: hr.length > 1 ? hr.filter(isView) : [],
-          all: hr,
-        });
-      }
-      const payroll = codes.filter((c) => c.startsWith(PAYROLL_PREFIX));
+      const hrRows = buildHrRows(modules, codes);
       for (const item of mod.items) {
-        if (item.code.startsWith(PAYROLL_PREFIX)) {
-          if (item.code !== payroll[0]) continue;
-          rows.push({
-            key: "settings.payroll",
-            module: "settings",
-            label: "Payroll",
-            kind: payroll.length > 1 ? "read-edit" : "on-off",
-            read: payroll.length > 1 ? payroll.filter(isView) : [],
-            all: payroll,
-            adminOnly: true,
-          });
+        if (isHrCode(item.code)) {
+          // 四行一起放在第一个 HR 项的位置。
+          rows.push(...hrRows.splice(0));
           continue;
         }
-        if (!item.code.startsWith("settings.hr.")) {
-          rows.push({
-            key: item.code,
-            module: "settings",
-            label: settingsLabel(item.display_name),
-            kind: "on-off",
-            read: [],
-            all: [item.code],
-          });
-        }
+        rows.push({
+          key: item.code,
+          module: "settings",
+          label: settingsLabel(item.display_name),
+          kind: "on-off",
+          read: [],
+          all: [item.code],
+        });
       }
       groups.push({
         kind: "group",
@@ -246,6 +331,7 @@ export function levelOf(
     return "none";
   }
   if (have === all.length) {
+    if (row.kind === "read-only") return "read";
     // partner 只剩「看」的行：全勾 = Read only（没有 Read & edit 可选）。
     return send.length &&
       row.kind === "read-edit" &&
@@ -300,6 +386,11 @@ export const LEVEL_OPTIONS: Readonly<
   "on-off": [
     { level: "none", label: "None" },
     { level: "edit", label: "Full access" },
+  ],
+  // 只有一个「看」、没有改（HR › Schedule、Working Record）：写 Read only，不写 Full access（preview 定）。
+  "read-only": [
+    { level: "none", label: "None" },
+    { level: "read", label: "Read only" },
   ],
 };
 

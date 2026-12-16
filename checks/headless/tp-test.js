@@ -159,7 +159,7 @@ async function fill(page, label, value) {
   check("sidebar has Team link for Super Admin", teamLink !== null,
     teamLink ? "" : (await page.$$eval("a", (as) => as.map((a) => a.getAttribute("href")).filter((h) => h && h.includes("settings")).join(","))));
 
-  // ── 编辑 Daniel（Supervisor 44 项）：每个模块三选一 / 两档 ──
+  // ── 编辑 Daniel（Supervisor 46 项，v205 起含 HR Schedule / Working Record 两个「看」）：每个模块三选一 / 两档 ──
   await click(page, "Edit", "@daniel");
   await waitText(page, "Copy access from");
   await page.waitForSelector('[role="group"][aria-label="Logs access"]');
@@ -174,7 +174,7 @@ async function fill(page, label, value) {
   check("Logs: view + export, no delete → Custom: 2 of 3, no option pressed", lg.custom === "Custom: 2 of 3" && lg.on === null, JSON.stringify(lg));
   check("Dashboard / Broadcast only None / Full access", (await access(page, "Dashboard")).options.join() === "None,Full access" && (await access(page, "Broadcast")).options.join() === "None,Full access");
   check("My Workspace = Full access (two options)", JSON.stringify(await access(page, "My Workspace / Quotation")) === JSON.stringify({ options: ["None", "Full access"], on: "Full access", custom: null }));
-  check("Settings folded: 1 of 14 pages", d.includes("1 of 14 pages"));
+  check("Settings folded: 3 of 16 pages (HR Profile / Schedule / Working Record)", d.includes("3 of 16 pages"));
   check("selected option is dark grey, not blue", await page.evaluate(() => {
     const b = document.querySelector('[role="group"][aria-label="Forms access"] button[aria-pressed="true"]');
     return getComputedStyle(b).backgroundColor === "rgb(55, 65, 81)";
@@ -192,15 +192,46 @@ async function fill(page, label, value) {
   await choose(page, "Staff Schedule", "Read only");
   check("Staff Schedule → Read only", (await access(page, "Staff Schedule")).on === "Read only");
   await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button[aria-expanded]')].find((x) => x.innerText.includes("pages")).click());
-  await page.waitForSelector('[role="group"][aria-label="Human Resource (HR profiles) access"]');
-  check("HR row: Read only now", (await access(page, "Human Resource (HR profiles)")).on === "Read only");
+  await page.waitForSelector('[role="group"][aria-label="Profile access"]');
+  check("HR row: Read only now", (await access(page, "Profile")).on === "Read only");
+  // HR 四页签分开划权限（2026-12-15 preview 4XLq5tPzccajbdWGLqxiQZ）：Settings 组「Human Resource」小标题下四行。
+  check("HR: 「Human Resource」小标题下 Profile / Schedule / Working Record / Payroll 四行，没有旧的 Human Resource (HR profiles) 行", await page.evaluate(() => {
+    const s = document.querySelector('[role="dialog"] [data-access-section="Human Resource"]');
+    const rows = s ? [...s.querySelectorAll("[data-access-row]")].map((r) => r.dataset.accessRow) : [];
+    return !!s && s.firstElementChild.textContent.trim() === "Human Resource" &&
+      JSON.stringify(rows) === JSON.stringify(["settings.hr", "settings.hr.schedule.view", "settings.hr.record.view", "settings.payroll"]) &&
+      !document.querySelector('[role="dialog"] [role="group"][aria-label="Human Resource (HR profiles) access"]');
+  }));
+  check("HR Profile: None / Read only / Read & edit", JSON.stringify((await access(page, "Profile")).options) === JSON.stringify(["None", "Read only", "Read & edit"]));
+  check("HR Schedule / Working Record: None / Read only（不是 Full access），supervisor 播种后都是 Read only",
+    JSON.stringify(await access(page, "Schedule")) === JSON.stringify({ options: ["None", "Read only"], on: "Read only", custom: null }) &&
+    JSON.stringify(await access(page, "Working Record")) === JSON.stringify({ options: ["None", "Read only"], on: "Read only", custom: null }),
+    JSON.stringify([await access(page, "Schedule"), await access(page, "Working Record")]));
+  // SHOT_DIR=… 时把 HR 四行截一张（核对包用）。
+  if (process.env.SHOT_DIR) {
+    const el = await page.$('[role="dialog"] [data-access-section="Human Resource"]');
+    if (el) await el.screenshot({ path: require("path").join(process.env.SHOT_DIR, "tp-hr-four-rows.png") });
+  }
+  const editFrom = () => page.evaluate(() => document.querySelector('[role="dialog"] [data-access-edit-from="settings.hr.schedule.view"]')?.innerText.replace(/\s+/g, " ").trim() ?? "");
+  check("HR Schedule 行下：Edit: No · comes from Staff Schedule › Read & edit ↑ (Edit Staff Schedule)（Staff Schedule 刚改成 Read only）",
+    (await editFrom()) === "Edit: No · comes from Staff Schedule › Read & edit ↑ (Edit Staff Schedule)", await editFrom());
+  await choose(page, "Staff Schedule", "Read & edit");
+  check("Staff Schedule → Read & edit ⇒ HR Schedule 行 Edit: Yes（绿字）", (await editFrom()).startsWith("Edit: Yes") && await page.evaluate(() => getComputedStyle(document.querySelector('[role="dialog"] [data-access-edit-from] [data-edit-from-state]')).color === "rgb(22, 101, 52)"), await editFrom());
+  await choose(page, "Staff Schedule", "Read only");
+  await page.evaluate(() => document.querySelector('[role="dialog"] [data-edit-from-link]').click());
+  check("点「Staff Schedule › Read & edit ↑」：跳到 Staff Schedule 那一行并闪一下", await page.waitForFunction(() => document.querySelector('[role="dialog"] [data-access-row="schedule"]')?.dataset.flash === "1", { timeout: 3000 }).then(() => true, () => false));
+  check("HR Working Record 行下：Also needs the Working Record page switch. Now: Super Admin only.",
+    await page.evaluate(() => document.querySelector('[role="dialog"] [data-access-switch-note="hr_working_record"]')?.textContent.trim() === "Also needs the Working Record page switch. Now: Super Admin only."));
+  await choose(page, "Schedule", "None");
+  check("HR Schedule → None（Profile、Working Record 不动）", (await access(page, "Schedule")).on === "None" && (await access(page, "Profile")).on === "Read only" && (await access(page, "Working Record")).on === "Read only");
+  await choose(page, "Schedule", "Read only");
   // 138 Payroll（V4 题 2 A）：两项合成一行；supervisor 账号除了 None 都灰掉、Admin only
   check("Payroll row: None / Read only / Read & edit, None now", JSON.stringify((await access(page, "Payroll"))?.options) === JSON.stringify(["None", "Read only", "Read & edit"]) && (await access(page, "Payroll")).on === "None", JSON.stringify(await access(page, "Payroll")));
   check("Settings group: no separate Payroll: View / Payroll: Edit rows", !(await access(page, "Payroll: View")) && !(await access(page, "Payroll: Edit")));
   check("Quotation rates row in Settings: None / Full access, None now", JSON.stringify(await access(page, "Quotation rates (rate card and event calendar)")) === JSON.stringify({ options: ["None", "Full access"], on: "None", custom: null }));
-  await choose(page, "Human Resource (HR profiles)", "Read & edit");
+  await choose(page, "Profile", "Read & edit");
   await choose(page, "Quotation rates (rate card and event calendar)", "Full access");
-  check("Settings group now 2 of 14 pages", (await dialogText(page)).includes("2 of 14 pages"));
+  check("Settings group now 4 of 16 pages", (await dialogText(page)).includes("4 of 16 pages"));
   await tick(page, "Refunds");
   await tick(page, "Tickets");
   await pickSel(page, ':is(select,[data-select-menu])[aria-label="Home page"]', "");
@@ -208,7 +239,7 @@ async function fill(page, label, value) {
   await waitNoText(page, "Copy access from");
   let b = await lastBody("PUT /api/team/members/5");
   const want = b?.items || [];
-  check("PUT: schedule edit/publish removed, HR edit + rates added, 44 items", want.length === 44 && !want.includes("schedule.edit") && !want.includes("schedule.publish") && want.includes("schedule.view") && want.includes("settings.hr.edit") && want.includes("quotation.rates_edit"), String(want.length));
+  check("PUT: schedule edit/publish removed, HR edit + rates added, 46 items（HR Schedule / Working Record 两个看还在）", want.length === 46 && want.includes("settings.hr.schedule.view") && want.includes("settings.hr.record.view") && !want.includes("schedule.edit") && !want.includes("schedule.publish") && want.includes("schedule.view") && want.includes("settings.hr.edit") && want.includes("quotation.rates_edit"), String(want.length));
   check("PUT: Custom Logs kept exactly (view + export, no delete)", want.includes("logs.view") && want.includes("logs.export") && !want.includes("logs.delete"));
   check("PUT: items sorted", JSON.stringify(want) === JSON.stringify([...want].sort()));
   check("PUT body: duties + teams + home null", b && JSON.stringify(b.duties) === '["guest_messages","refunds"]' && JSON.stringify(b.team_ids) === "[2,3,4]" && b.home_path === null, JSON.stringify(b && { ...b, items: undefined }));
@@ -221,7 +252,7 @@ async function fill(page, label, value) {
   check("staff Tasks = Read only (own tasks)", (await access(page, "Tasks")).on === "Read only");
   check("staff DOR = Custom 2 of 3 (view + log, cannot change yet)", (await access(page, "Daily Operation Report")).custom === "Custom: 2 of 3");
   check("staff My Workspace = Full access (no Custom)", (await access(page, "My Workspace / Quotation")).on === "Full access");
-  check("staff Settings 0 of 14 pages", (await dialogText(page)).includes("0 of 14 pages"));
+  check("staff Settings 0 of 16 pages", (await dialogText(page)).includes("0 of 16 pages"));
   // 照某人复制，取消不保存
   await page.evaluate(() => {
     const s = document.querySelector('[role="dialog"] :is(select,[data-select-menu])');
@@ -246,7 +277,7 @@ async function fill(page, label, value) {
   });
   await click(page, "Copy", "dialog");
   await waitText(page, "Copied access for 21 modules from Annie");
-  check("copy from Super Admin = everything (list without role: Payroll not blocked, backend 400 backs it up)", (await dialogText(page)).includes("14 of 14 pages"));
+  check("copy from Super Admin = everything (list without role: Payroll not blocked, backend 400 backs it up)", (await dialogText(page)).includes("16 of 16 pages"));
   await page.keyboard.press("Escape");
   await waitNoText(page, "Copy access from");
 
@@ -1147,7 +1178,7 @@ async function fill(page, label, value) {
     });
     await click(page, "Copy", "dialog");
     await waitText(page, "Copied access for");
-    check("copy from Super Admin into a supervisor: Payroll left out (13 of 14 pages, Payroll None)", (await dialogText(page)).includes("13 of 14 pages") && (await access(page, "Payroll")).on === "None", JSON.stringify(await access(page, "Payroll")));
+    check("copy from Super Admin into a supervisor: Payroll left out (15 of 16 pages, Payroll None)", (await dialogText(page)).includes("15 of 16 pages") && (await access(page, "Payroll")).on === "None", JSON.stringify(await access(page, "Payroll")));
     await page.keyboard.press("Escape");
     await waitNoText(page, "Copy access from");
     // 138 Payroll：Admin 账号三档都能选；Read only 只勾 view，Read & edit 两项都勾 ──

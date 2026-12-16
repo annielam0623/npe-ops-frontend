@@ -8,7 +8,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { ErrorBanner, Panel } from "@/components/ui/panel";
 import { describeError, isStatus } from "@/lib/api-errors";
-import { fetchCurrentUser } from "@/lib/auth-api";
 import { byTick, describeHrWriteError } from "@/lib/permissions";
 import { usePermissions } from "@/lib/staff-permissions";
 import {
@@ -56,13 +55,26 @@ import { isCellChanged, type ListEdits, PeopleTable } from "./people-table";
 import { ProfileDialog } from "./profile-dialog";
 import { WorkingRecord } from "./working-record";
 
+/** Profile 页签的名单（只有能看 Profile 的人才请求 /api/hr/profiles；403 只挡 Profile 页签，不挡整页）。 */
 type ViewState =
   | { kind: "loading" }
+  /** 看不到 Profile：不请求名单。 */
+  | { kind: "off" }
   | { kind: "forbidden" }
-  /** G382 Q6 A：没有 settings.hr.view，但可能是能批假的人 ⇒ 只出 Schedule 页签（总览自己判 403）。 */
-  | { kind: "schedule_only" }
   | { kind: "error"; message: string }
   | { kind: "ready"; profiles: HRProfile[] };
+
+type HRTab = "people" | "schedule" | "record" | "payroll";
+/** 默认停在第一个能看的页签（Profile → Schedule → Working Record → Payroll）。 */
+const TAB_ORDER: readonly HRTab[] = ["people", "schedule", "record", "payroll"];
+
+/** G382：请假通知给批复人的链接 /settings/hr?tab=schedule（后端 APPROVER_LINK）。 */
+function askedForSchedule(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("tab") === "schedule"
+  );
+}
 
 type DeleteState =
   | { kind: "ask"; profile: HRProfile }
@@ -112,16 +124,9 @@ function changedCells(
 
 export function HRView() {
   const [view, setView] = useState<ViewState>({ kind: "loading" });
-  /** 主管只读（Annie 2026-10-17）：增删改 / 批量 / 导入 / 导出只有 admin，主管看不到这些键。 */
-  const [canEdit, setCanEdit] = useState(false);
-  const [tab, setTabRaw] = useState<
-    "people" | "schedule" | "record" | "payroll"
-  >(() =>
-    // G382：请假通知给批复人的链接 /settings/hr?tab=schedule（后端 APPROVER_LINK）。
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("tab") === "schedule"
-      ? "schedule"
-      : "people",
+  const [askedSchedule] = useState(askedForSchedule);
+  const [tab, setTabRaw] = useState<HRTab>(() =>
+    askedForSchedule() ? "schedule" : "people",
   );
   /** 总览打开过就一直挂着（换页签不丢没存的改动）。 */
   const [scheduleMounted, setScheduleMounted] = useState(false);
@@ -130,7 +135,7 @@ export function HRView() {
   }, [tab]);
   /** 138：Payroll 页签有没存的改动（换页签先问，同离开页面）。 */
   const payrollDirty = useRef(false);
-  const setTab = (next: "people" | "schedule" | "record" | "payroll") => {
+  const setTab = (next: HRTab) => {
     if (
       tab === "payroll" &&
       next !== "payroll" &&
@@ -143,8 +148,6 @@ export function HRView() {
     if (next !== "payroll") payrollDirty.current = false;
     setTabRaw(next);
   };
-  /** Working Record 的 📷：morning.view（同 Live drivers），Super Admin 一律有。 */
-  const [canMorning, setCanMorning] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [layout, setLayout] = useState<ListLayout>(defaultLayout);
   /** 账号里存不了（后端不认 hr_list_layout 键，2026-10-04 起 main 已认）时只存在本机。 */
@@ -194,59 +197,70 @@ export function HRView() {
     [redirectToLogin],
   );
 
-  // Working Record 页签（置顶 86）：开关 hr_working_record，默认只 Super Admin；📷 还要能看 Live drivers（Q6 A）。
+  // HR 四页签分开划权限（Annie 2026-12-15「HR权限都动手」，preview 4XLq5tPzccajbdWGLqxiQZ）：每个页签按自己的「看」出，
+  // 只看勾（Super Admin 全有）。勾的意思见 lib/staff-permissions.ts HR_TAB_VIEW_CODES。
   const pageVisibility = usePageVisibility(redirectToLogin);
-  const showRecord = pageVisibility.visible("hr_working_record");
-  const canSnapshot =
-    canMorning && pageVisibility.visible("morning_live_drivers");
-
-  // 全部按照勾选（Annie 2026-10-30 置顶 10c）：改 HR 开关开着按勾（settings.hr.edit，同后端 settings_hr.py），关着照旧按角色。
   const tickPerms = usePermissions();
+  const ready = tickPerms.ready;
+  const tick = (code: string) =>
+    ready &&
+    byTick(tickPerms, code, { superAdmin: pageVisibility.isSuperAdmin });
+  /** Profile：看 = settings.hr.view；增删改 / Edit list / 导入 / Export to Excel = settings.hr.edit。 */
+  const canProfile = tick("settings.hr.view");
+  const canEdit = canProfile && tick("settings.hr.edit");
+  /** Schedule：看 = settings.hr.schedule.view；改总览 = schedule.edit，总览自己按 range 接口的 can_edit 判。 */
+  const canScheduleTick = tick("settings.hr.schedule.view");
+  // Working Record（置顶 86）：勾 settings.hr.record.view 和开关 hr_working_record 两道都要过（开关默认只 Super Admin）。
+  const showRecord =
+    tick("settings.hr.record.view") &&
+    pageVisibility.visible("hr_working_record");
+  // Working Record 的 📷：morning.view（同 Live drivers）+ 开关 morning_live_drivers（Q6 A）。
+  const canSnapshot =
+    tick("morning.view") && pageVisibility.visible("morning_live_drivers");
   // 138 Payroll 页签：只有给了 Payroll（settings.payroll.view）的 Admin 和 Super Admin；没有页面开关（合同 v2）。
   const showPayroll =
-    tickPerms.ready &&
-    tickPerms.can("settings.payroll.view") &&
+    tick("settings.payroll.view") &&
     (pageVisibility.isSuperAdmin || pageVisibility.me?.is_admin === true);
-  const tickPermsRef = useRef(tickPerms);
-  tickPermsRef.current = tickPerms;
+  // G382 Q6 A：四个页签都看不到的人（可能是能批假的 Manager / Team lead）只出 Schedule 页签，能不能看由 range 接口判。
+  // 请假通知的链接（?tab=schedule）也一样照旧出 Schedule：批假人哪怕有别的 HR 勾、没有 Schedule 勾，也要能打开。
+  const scheduleOnly =
+    ready && !canProfile && !canScheduleTick && !showRecord && !showPayroll;
+  const showSchedule = canScheduleTick || askedSchedule || scheduleOnly;
+  const visibleTabs = TAB_ORDER.filter((t) =>
+    t === "people"
+      ? canProfile
+      : t === "schedule"
+        ? showSchedule
+        : t === "record"
+          ? showRecord
+          : showPayroll,
+  );
+  const visibleKey = visibleTabs.join(",");
+  const firstTab = visibleTabs[0];
+  // 现在停的页签看不到了（勾 / 开关读回来）⇒ 换到第一个能看的。
   useEffect(() => {
-    if (!tickPerms.ready) return;
+    if (!ready || !firstTab) return;
+    setTabRaw((cur) => (visibleKey.split(",").includes(cur) ? cur : firstTab));
+  }, [ready, visibleKey, firstTab]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!canProfile) {
+      setView({ kind: "off" });
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     setView({ kind: "loading" });
-    (async () => {
-      try {
-        const me = await fetchCurrentUser(signal);
-        if (signal.aborted) return;
-        // 只看勾（Annie 2026-11-01「动手」）：看 = settings.hr.view，改 = settings.hr.edit。
-        if (
-          !byTick(tickPermsRef.current, "settings.hr.view", {
-            superAdmin: !!me.is_superadmin,
-          })
-        ) {
-          // G382 Q6 A：能批假的人（Manager / Team lead）没有这个勾也能打开 Schedule 总览；能不能看由 range 接口判。
-          setView({ kind: "schedule_only" });
-          setTabRaw("schedule");
-          return;
-        }
-        setCanEdit(
-          byTick(tickPermsRef.current, "settings.hr.edit", {
-            superAdmin: !!me.is_superadmin,
-          }),
-        );
-        setCanMorning(
-          byTick(tickPermsRef.current, "morning.view", {
-            superAdmin: !!me.is_superadmin,
-          }),
-        );
-        const profiles = await fetchHRProfiles(signal);
+    fetchHRProfiles(signal)
+      .then((profiles) => {
         if (!signal.aborted) setView({ kind: "ready", profiles });
-      } catch (error) {
+      })
+      .catch((error: unknown) => {
         if (!signal.aborted) applyLoadError(error);
-      }
-    })();
+      });
     return () => controller.abort();
-  }, [reloadKey, applyLoadError, tickPerms.ready, tickPerms.active]);
+  }, [reloadKey, applyLoadError, ready, canProfile]);
 
   // 列布局：本机缓存先画，账号里的到了再覆盖；没存过（null）或读不到就保持本机的。
   useEffect(() => {
@@ -624,7 +638,9 @@ export function HRView() {
         ) : null}
       </div>
 
-      {view.kind === "schedule_only" ? (
+      {!ready ? (
+        <p className="text-[13px] text-[#888] night:text-white/55">Loading…</p>
+      ) : scheduleOnly ? (
         <>
           <div role="tablist" className="mb-4 flex gap-2">
             <button
@@ -638,47 +654,35 @@ export function HRView() {
           </div>
           <ScheduleOverview />
         </>
-      ) : view.kind === "forbidden" ? (
-        <Panel>
-          <p className="font-medium text-stone-800 night:text-white/90">
-            No access
-          </p>
-          <p className="mt-1">
-            Driver and guide records are only open to supervisors and admins.
-          </p>
-        </Panel>
-      ) : view.kind === "error" ? (
-        <ErrorBanner
-          actionLabel="Retry"
-          onAction={() => setReloadKey((k) => k + 1)}
-        >
-          Could not load the list: {view.message}
-        </ErrorBanner>
       ) : (
         <>
           {/* Annie 2026-12-04「payroll用B，schedule用C，working record不要颜色吧，把4个tag的字体都设置成粗体」+「动手」
               （preview KyrSw6r75kxMhSmrmQUVjY）；手机上一排放不下（约 454px > 338px）⇒ flex-wrap。 */}
           <div role="tablist" className="mb-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "people"}
-              data-hr-tab="people"
-              onClick={() => setTab("people")}
-              className={hrTabClass("people", tab)}
-            >
-              Profile
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "schedule"}
-              data-hr-tab="schedule"
-              onClick={() => setTab("schedule")}
-              className={hrTabClass("schedule", tab)}
-            >
-              Schedule
-            </button>
+            {canProfile ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "people"}
+                data-hr-tab="people"
+                onClick={() => setTab("people")}
+                className={hrTabClass("people", tab)}
+              >
+                Profile
+              </button>
+            ) : null}
+            {showSchedule ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "schedule"}
+                data-hr-tab="schedule"
+                onClick={() => setTab("schedule")}
+                className={hrTabClass("schedule", tab)}
+              >
+                Schedule
+              </button>
+            ) : null}
             {showRecord ? (
               <button
                 type="button"
@@ -710,7 +714,7 @@ export function HRView() {
               </button>
             ) : null}
           </div>
-          {scheduleMounted || tab === "schedule" ? (
+          {showSchedule && (scheduleMounted || tab === "schedule") ? (
             <div hidden={tab !== "schedule"}>
               <ScheduleOverview />
             </div>
@@ -735,172 +739,198 @@ export function HRView() {
               />
             </>
           ) : null}
-          <div hidden={tab !== "people"}>
-            {banner && !editing ? (
-              <BannerLine banner={banner} onDismiss={() => showBanner(null)} />
-            ) : null}
-
-            {/* 置顶 86 题 1 / 2 A：Drivers（Driver、Driver + Guide）在上、Guides 在下，Position 没填的最下（有才出）。
-                按存好的 Position 分节：Edit list 里改了 Position，存好以后才挪节。列宽 / 顺序三节共用一份。 */}
-            {PROFILE_SECTIONS.map((section, index) => {
-              const list = profiles.filter(
-                (p) => profileSection(p.position) === section.key,
-              );
-              if (section.key === "unset" && !list.length) return null;
-              return (
-                <section
-                  key={section.key}
-                  data-hr-section={section.key}
-                  className={HR_CARD_CLASS}
-                >
-                  <div className={HR_CARD_HEADER_CLASS}>
-                    <h2 className={HR_CARD_TITLE_CLASS}>
-                      {section.title} — {list.length}
-                    </h2>
-                    <span className="text-[11.5px] text-[#1a1a1a] night:text-white/55">
-                      {section.note}
-                      {index === 0 ? (
-                        <>
-                          {" "}
-                          &nbsp;·&nbsp; License expiry is flagged 30 days ahead.
-                          &nbsp;·&nbsp; Drag titles to reorder, drag edges to
-                          resize —{" "}
-                          {layoutScope === "account"
-                            ? "saved to your account."
-                            : "saved in this browser."}
-                        </>
-                      ) : null}
-                    </span>
-                    {index === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => changeLayout(defaultLayout())}
-                        className={HR_BTN_CLASS}
-                      >
-                        Reset columns
-                      </button>
-                    ) : null}
-                  </div>
-                  <PeopleTable
-                    profiles={list}
-                    layout={tableLayout}
-                    onLayoutChange={changeLayout}
-                    editing={editing}
-                    edits={edits}
-                    locked={bulkSaving}
-                    cellError={editing ? cellError : null}
-                    onCellChange={(id, key, value) => {
-                      if (banner) showBanner(null);
-                      if (
-                        cellError?.profileId === id &&
-                        key === SPELLINGS_COLUMN
-                      )
-                        setCellError(null);
-                      setEdits((all) => ({
-                        ...all,
-                        [id]: { ...all[id], [key]: value },
-                      }));
-                    }}
-                    onEdit={canEdit ? (p) => openDialog(p) : undefined}
-                    placeholder={
-                      placeholder ??
-                      (list.length
-                        ? null
-                        : `No ${section.title.toLowerCase()} yet.`)
-                    }
-                    bottomOffset={editing ? SAVE_BAR_HEIGHT + 12 : 0}
-                  />
-                </section>
-              );
-            })}
-
-            {editing && view.kind === "ready" ? (
-              // .savebar：深色浮条，贴着窗口底边 12px（同旧页面 / 排班页）。
-              <div
-                className={cn(
-                  "sticky bottom-3 z-40 mt-4 mb-5 rounded-[12px] px-3.5 py-[11px] shadow-[0_10px_30px_rgba(0,0,0,.35)]",
-                  banner?.tone === "error"
-                    ? "bg-[rgba(40,12,12,.94)]"
-                    : banner?.tone === "ok"
-                      ? "bg-[rgba(9,28,20,.94)]"
-                      : "bg-[rgba(6,16,28,.94)]",
-                )}
+          {canProfile && view.kind === "forbidden" ? (
+            <div hidden={tab !== "people"}>
+              <Panel>
+                <p className="font-medium text-stone-800 night:text-white/90">
+                  No access
+                </p>
+                <p className="mt-1">
+                  Your account can&apos;t open HR profiles. Ask an admin for
+                  Human Resource › Profile access.
+                </p>
+              </Panel>
+            </div>
+          ) : canProfile && view.kind === "error" ? (
+            <div hidden={tab !== "people"}>
+              <ErrorBanner
+                actionLabel="Retry"
+                onAction={() => setReloadKey((k) => k + 1)}
               >
-                <div className="flex flex-wrap items-center gap-3">
-                  <span
-                    role="status"
-                    className={cn(
-                      "flex items-center gap-[9px] text-[13px]",
-                      banner?.tone === "error"
-                        ? "text-[#fecaca]"
-                        : banner?.tone === "ok"
-                          ? "text-[#bbf7d0]"
-                          : "text-[#e2e8f0]",
-                    )}
+                Could not load the list: {view.message}
+              </ErrorBanner>
+            </div>
+          ) : canProfile ? (
+            <div hidden={tab !== "people"}>
+              {banner && !editing ? (
+                <BannerLine
+                  banner={banner}
+                  onDismiss={() => showBanner(null)}
+                />
+              ) : null}
+
+              {/* 置顶 86 题 1 / 2 A：Drivers（Driver、Driver + Guide）在上、Guides 在下，Position 没填的最下（有才出）。
+                按存好的 Position 分节：Edit list 里改了 Position，存好以后才挪节。列宽 / 顺序三节共用一份。 */}
+              {PROFILE_SECTIONS.map((section, index) => {
+                const list = profiles.filter(
+                  (p) => profileSection(p.position) === section.key,
+                );
+                if (section.key === "unset" && !list.length) return null;
+                return (
+                  <section
+                    key={section.key}
+                    data-hr-section={section.key}
+                    className={HR_CARD_CLASS}
                   >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "h-2 w-2 flex-none rounded-full",
-                        banner?.tone === "error"
-                          ? "bg-[#f87171]"
-                          : banner?.tone === "ok"
-                            ? "bg-[#4ade80]"
-                            : "bg-[#fbbf24]",
-                      )}
+                    <div className={HR_CARD_HEADER_CLASS}>
+                      <h2 className={HR_CARD_TITLE_CLASS}>
+                        {section.title} — {list.length}
+                      </h2>
+                      <span className="text-[11.5px] text-[#1a1a1a] night:text-white/55">
+                        {section.note}
+                        {index === 0 ? (
+                          <>
+                            {" "}
+                            &nbsp;·&nbsp; License expiry is flagged 30 days
+                            ahead. &nbsp;·&nbsp; Drag titles to reorder, drag
+                            edges to resize —{" "}
+                            {layoutScope === "account"
+                              ? "saved to your account."
+                              : "saved in this browser."}
+                          </>
+                        ) : null}
+                      </span>
+                      {index === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => changeLayout(defaultLayout())}
+                          className={HR_BTN_CLASS}
+                        >
+                          Reset columns
+                        </button>
+                      ) : null}
+                    </div>
+                    <PeopleTable
+                      profiles={list}
+                      layout={tableLayout}
+                      onLayoutChange={changeLayout}
+                      editing={editing}
+                      edits={edits}
+                      locked={bulkSaving}
+                      cellError={editing ? cellError : null}
+                      onCellChange={(id, key, value) => {
+                        if (banner) showBanner(null);
+                        if (
+                          cellError?.profileId === id &&
+                          key === SPELLINGS_COLUMN
+                        )
+                          setCellError(null);
+                        setEdits((all) => ({
+                          ...all,
+                          [id]: { ...all[id], [key]: value },
+                        }));
+                      }}
+                      onEdit={canEdit ? (p) => openDialog(p) : undefined}
+                      placeholder={
+                        placeholder ??
+                        (list.length
+                          ? null
+                          : `No ${section.title.toLowerCase()} yet.`)
+                      }
+                      bottomOffset={editing ? SAVE_BAR_HEIGHT + 12 : 0}
                     />
-                    {banner
-                      ? banner.text
-                      : changeCount === 1
-                        ? "1 unsaved change"
-                        : `${changeCount} unsaved changes`}
-                  </span>
-                  <span className="flex-1" />
-                  <button
-                    type="button"
-                    disabled={bulkSaving || changeCount === 0}
-                    onClick={() => {
-                      setEdits({});
-                      showBanner(null);
-                    }}
-                    className={HR_BTN_CLASS}
-                  >
-                    Discard
-                  </button>
-                  <button
-                    type="button"
-                    disabled={bulkSaving || changeCount === 0}
-                    onClick={() => void saveList()}
-                    className={HR_BTN_SAVE_CLASS}
-                  >
-                    {bulkSaving ? "Saving…" : "Save changes"}
-                  </button>
+                  </section>
+                );
+              })}
+
+              {editing && view.kind === "ready" ? (
+                // .savebar：深色浮条，贴着窗口底边 12px（同旧页面 / 排班页）。
+                <div
+                  className={cn(
+                    "sticky bottom-3 z-40 mt-4 mb-5 rounded-[12px] px-3.5 py-[11px] shadow-[0_10px_30px_rgba(0,0,0,.35)]",
+                    banner?.tone === "error"
+                      ? "bg-[rgba(40,12,12,.94)]"
+                      : banner?.tone === "ok"
+                        ? "bg-[rgba(9,28,20,.94)]"
+                        : "bg-[rgba(6,16,28,.94)]",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span
+                      role="status"
+                      className={cn(
+                        "flex items-center gap-[9px] text-[13px]",
+                        banner?.tone === "error"
+                          ? "text-[#fecaca]"
+                          : banner?.tone === "ok"
+                            ? "text-[#bbf7d0]"
+                            : "text-[#e2e8f0]",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "h-2 w-2 flex-none rounded-full",
+                          banner?.tone === "error"
+                            ? "bg-[#f87171]"
+                            : banner?.tone === "ok"
+                              ? "bg-[#4ade80]"
+                              : "bg-[#fbbf24]",
+                        )}
+                      />
+                      {banner
+                        ? banner.text
+                        : changeCount === 1
+                          ? "1 unsaved change"
+                          : `${changeCount} unsaved changes`}
+                    </span>
+                    <span className="flex-1" />
+                    <button
+                      type="button"
+                      disabled={bulkSaving || changeCount === 0}
+                      onClick={() => {
+                        setEdits({});
+                        showBanner(null);
+                      }}
+                      className={HR_BTN_CLASS}
+                    >
+                      Discard
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkSaving || changeCount === 0}
+                      onClick={() => void saveList()}
+                      className={HR_BTN_SAVE_CLASS}
+                    >
+                      {bulkSaving ? "Saving…" : "Save changes"}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
 
-            {importOpen ? (
-              <ImportPanel
-                onClose={() => setImportOpen(false)}
-                onImported={() => void refresh()}
-                onUnauthorized={redirectToLogin}
+              {importOpen ? (
+                <ImportPanel
+                  onClose={() => setImportOpen(false)}
+                  onImported={() => void refresh()}
+                  onUnauthorized={redirectToLogin}
+                />
+              ) : null}
+
+              {view.kind === "ready" ? (
+                <HRLog version={logVersion} onUnauthorized={redirectToLogin} />
+              ) : null}
+
+              <HowToUse
+                title="How to use — Human Resource"
+                items={
+                  spellingsSupported
+                    ? [...HOW_TO_ITEMS, SPELLINGS_HOW_TO]
+                    : HOW_TO_ITEMS
+                }
+                warning="A red message means nothing was saved: fix the field and save again."
               />
-            ) : null}
-
-            {view.kind === "ready" ? (
-              <HRLog version={logVersion} onUnauthorized={redirectToLogin} />
-            ) : null}
-
-            <HowToUse
-              title="How to use — Human Resource"
-              items={
-                spellingsSupported
-                  ? [...HOW_TO_ITEMS, SPELLINGS_HOW_TO]
-                  : HOW_TO_ITEMS
-              }
-              warning="A red message means nothing was saved: fix the field and save again."
-            />
-          </div>
+            </div>
+          ) : null}
         </>
       )}
 

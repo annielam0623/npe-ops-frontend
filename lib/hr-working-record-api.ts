@@ -7,7 +7,7 @@ import type {
 
 /**
  * Human Resource › Working Record（置顶 86）。后端 18 定的形状，没上线时这两个接口 404。
- * 日历权限 settings.hr.view（≤ 93 天）；快照权限同 Live drivers（morning.view + 开关 morning_live_drivers）。
+ * 日历权限 settings.hr.record.view + 开关 hr_working_record（≤ 93 天，后端 v205 起）；快照权限同 Live drivers（morning.view + 开关 morning_live_drivers）。
  */
 
 /** 所有人（不带 hr_id）：周表、按月叠的周表、Export 用。 */

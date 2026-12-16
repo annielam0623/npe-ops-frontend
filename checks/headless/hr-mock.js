@@ -137,7 +137,7 @@ http.createServer(async (req, res) => {
   log.push(entry);
   if (ctl.fail401) return send(res, 401, { detail: "Authentication required" });
   // 全部按照勾选（置顶 10c）：ctl.tick = { switchOn, codes } 时回员工权限总开关和我的勾；没有 tick 照旧（接口 404 = 开关关着）。
-  if (ctl.tick && p === "/api/settings/dashboard-widgets") return send(res, 200, { readable: true, widgets: [{ key: "staff_permissions", label: "Staff permissions (ops gating)", visibility: ctl.tick.switchOn ? "staff" : "super_admin_only", default: "super_admin_only", visible_to_me: !!ctl.tick.switchOn }] });
+  if (ctl.tick && p === "/api/settings/dashboard-widgets") return send(res, 200, { readable: true, widgets: [{ key: "staff_permissions", label: "Staff permissions (ops gating)", visibility: ctl.tick.switchOn ? "staff" : "super_admin_only", default: "super_admin_only", visible_to_me: !!ctl.tick.switchOn }, ...(ctl.widgets || []).map((w) => ({ label: w.key, default: "super_admin_only", ...w }))] });
   if (ctl.tick && p === "/api/me/permissions") return send(res, 200, { is_superadmin: false, permissions: ctl.tick.codes.map((code) => ({ code, module: code.split(".")[0], wired: true })), default_home: "/dashboard" });
   // 只看勾（2026-11-01）：没设 tick 时按角色标准回。
   if (p === "/api/me/permissions") return send(res, 200, permsBody(ctl.superadmin ? "superadmin" : ctl.staff ? "staff" : ctl.supervisor ? "supervisor" : "admin"));
@@ -179,6 +179,8 @@ http.createServer(async (req, res) => {
     return send(res, 403, { detail: "You don't have access to the schedule overview." });
   }
   if (p === "/api/hr/profiles" && req.method === "GET") {
+    // HR 四页签（2026-12-15）：没有 settings.hr.view 的人后端 403（前端本该不请求）；profiles403 = 有勾也 403（只挡 Profile 页签）。
+    if (ctl.profiles403 || (ctl.tick && !ctl.tick.codes.includes("settings.hr.view"))) return send(res, 403, { detail: "You don't have permission: HR › Profile: View." });
     if (ctl.fail500) return send(res, 500, { detail: "Human Resource is misconfigured and has been disabled: x This needs a code fix, not a settings change." });
     return send(res, 200, { profiles: [...profiles].sort((a, b) => a.legal_name.localeCompare(b.legal_name)).map(withSpellings) });
   }

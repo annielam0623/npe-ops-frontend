@@ -41,6 +41,17 @@ export function fetchMyPermissions(
 }
 
 /**
+ * Human Resource 四个页签各自的「看」（Profile / Schedule / Working Record / Payroll，后端 v205）。
+ * Schedule 的改 = schedule.edit（Staff Schedule › Read & edit），Working Record 没有改，Payroll 只给 Admin 以上。
+ */
+export const HR_TAB_VIEW_CODES = [
+  "settings.hr.view",
+  "settings.hr.schedule.view",
+  "settings.hr.record.view",
+  "settings.payroll.view",
+] as const;
+
+/**
  * 每个页面要哪一项（任一项有就能打开）。按前缀匹配，最长的前缀优先；`null` = 谁都能开（不拦）。
  * 不在表里的路径：员工不拦，partner 不给。对照 preview 第 7 节。
  */
@@ -91,7 +102,9 @@ const ROUTE_PERMISSIONS: readonly (readonly [
   ["/settings/users", null],
   ["/settings/team", null],
   ["/settings/teams", ["settings.users"]],
-  ["/settings/hr", ["settings.hr.view"]],
+  // HR 四页签分开划权限（Annie 2026-12-15「HR权限都动手」，preview 4XLq5tPzccajbdWGLqxiQZ）：任一页签能看就出侧栏。
+  // 批假人一个勾都没有也能从请假链接进 Schedule 总览：permission-gate 的 SELF_GATED 放行，页面自己判。
+  ["/settings/hr", [...HR_TAB_VIEW_CODES]],
   ["/settings/transfer-charter", ["quotation.rates_edit"]],
   // Q8 A：新项 settings.workspace 要等后端迁移；没加之前谁都没有这一项 ⇒ 只有 Super Admin 能开。
   ["/settings/workspace", ["settings.workspace"]],

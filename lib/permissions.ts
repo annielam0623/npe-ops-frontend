@@ -19,7 +19,7 @@ export function describeHrWriteError(error: unknown): string {
 /**
  * 侧栏 Settings 组里**后端还按角色挡**的页（Team、Notifications、Quick Replies、Supplier……）：admin 看全部；
  * 主管只看到标了 `supervisorVisible` 的项。有权限码的页（lib/staff-permissions.ts ROUTE_PERMISSIONS）只按勾，不走这里
- * （只看勾，Annie 2026-11-01「动手」；HR 看 settings.hr.view、改 settings.hr.edit）。
+ * （只看勾，Annie 2026-11-01「动手」；HR 四个页签各看各的勾，见 HR_TAB_VIEW_CODES，2026-12-15）。
  */
 export function canSeeSettingsItem(
   me: PermissionUser,
