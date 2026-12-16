@@ -118,7 +118,7 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -3673,13 +3673,25 @@ async function relayFill() {
 // ── Relay 助理（Annie 2026-12-15「Relay助理和HR权限都动手」，preview 6825GgxW1Q8WXGdjYg8sib v4，后端 migrate_v206）──
 // 每台 Morning Relay 车司机框下「Needs assistant」；勾上从导游里挑（可手打）；提示只提示不拦；先选后存，每行都送三个字段。
 async function relayAssistant() {
+  // DA_ONLY=relayAssistant 单跑时 run() 没装弹框处理（手打助理要 prompt），这里补上。
+  if (process.env.DA_ONLY === "relayAssistant") {
+    const orig = ws.onmessage;
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.method === "Page.javascriptDialogOpening") {
+        void cdp("Page.handleJavaScriptDialog", promptAnswer === null ? { accept: false } : { accept: true, promptText: promptAnswer });
+        return;
+      }
+      orig(ev);
+    };
+  }
   promptAnswer = "";
   await goto(`${APP}/dispatch?date=2026-12-16`);
   promptAnswer = null;
   await waitFor("document.querySelectorAll('section[data-sec^=relay] .vrow').length >= 4", 30000);
   await helpers();
   await evaluate(AUTOSAVE_OFF);
-  const byVan = (secName, van) => `[...document.querySelectorAll('section[data-sec="${secName}"] .vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text === '${van}')`;
+  const byVan = (secName, van) => `[...document.querySelectorAll('section[data-sec="${secName}"] .vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text.split(' · ')[0] === '${van}')`;
   const box = (r) => `${r}.querySelector('[data-relay-assistant]')`;
   const tick = (r) => `${r}.querySelector('[data-needs-assistant]')`;
   const asel = (r) => `${r}.querySelector('[data-f=assistant]')`;
@@ -3732,7 +3744,7 @@ async function relayAssistant() {
   await pick(asel(byVan("relay", "1328")), "__type");
   promptAnswer = null;
   await sleep(200);
-  check("Relay 助理：手打 ⇒ 框写「ZZ Test Helper (typed)」，同轮提示只比 HR 档案（手打的不比）", await evaluate(`return $selLabel(${asel(byVan("relay", "1328"))}) === 'ZZ Test Helper (typed)';`) && (await warns(byVan("relay", "1328"))) === "[]" && (await warns(byVan("relay", "768"))) === "[]");
+  check("Relay 助理：手打 ⇒ 框写「ZZ Test Helper (typed)」，同轮提示只比 HR 档案（手打的不比）；768 的 GIA 还在开 2056（司机也算，同后端）⇒ 只剩 two_cars", await evaluate(`return $selLabel(${asel(byVan("relay", "1328"))}) === 'ZZ Test Helper (typed)';`) && (await warns(byVan("relay", "1328"))) === "[]" && (await warns(byVan("relay", "768"))) === JSON.stringify(["two_cars:GIA is also on another vehicle in this round."]), await warns(byVan("relay", "768")));
   req = await saveNow();
   rows = req.length ? req[req.length - 1].body.rows : [];
   check("Relay 助理：存——2056 取消勾 ⇒ false / null；1328 手打 ⇒ typed 名字、hr_id null", JSON.stringify([by("relay", 11), by("relay", 12)].map((r) => r && [r.needs_assistant, r.assistant_hr_id, r.assistant_typed_name])) === JSON.stringify([[false, null, null], [true, null, "ZZ Test Helper"]]), JSON.stringify(rows));

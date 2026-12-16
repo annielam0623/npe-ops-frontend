@@ -483,7 +483,7 @@ function AssistantPicker({
             onChange={pick}
             className={selCls(!has && TODO)}
           />
-          {!has && row.assistant_name ? (
+          {!row.assistant_typed_name && sel == null && row.assistant_name ? (
             <span className="text-[12px] leading-[1.35] text-[#8a5a00] [&_b]:text-[#8a5a00]">
               Assistant <b>{row.assistant_name}</b> was removed from Human
               Resource
