@@ -3664,41 +3664,45 @@ async function searchChecks() {
   check("搜索 Clear search：搜索框清空、全部行回来", await evaluate("return $search().value === '';"));
   // NB-3：Antelope 多一单 CHD1009（不勾、对不上），证明发送名单「不多」。
   await ctl({ searchExtra: true });
-  await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`); // 去掉上面跳转留下的标黄
-  await waitFor("$box('CHD1001') && $box('CHD1009') && $search()");
-  await evaluate("$box('CHD1001').click(); $box('CHD1002').click();");
-  await waitFor("$box('CHD1001').checked && $box('CHD1002').checked");
-  await evaluate("$type('zz test two');");
-  await waitFor("document.querySelector('[data-search-kept]')");
-  {
-    const k = await evaluate("const kept = document.querySelector('tr[data-search-kept]'); return { rows: $vrows(), kept: kept?.getAttribute('data-row').split('|')[0], label: kept?.querySelector('[data-search-kept-label]')?.textContent, bg: getComputedStyle(kept).backgroundColor, both: $box('CHD1001').checked && $box('CHD1002').checked, warn: document.querySelector('[data-search-kept-warn]')?.textContent, warnIn: !!document.querySelector('[data-search-kept-warn]')?.closest('[data-selected-bar]'), count: $bar().querySelector('span').textContent, sum: $summary() };");
-    check("搜索 打字不改勾选：CHD1001 没对上但勾着 ⇒ 照样显示，排在对上的 CHD1002 下面，灰底，写「Checked · not a search match」；没勾也没对上的 CHD1009 不显示", JSON.stringify(k.rows) === '["CHD1002","CHD1001"]' && k.kept === "CHD1001" && k.label === "Checked · not a search match" && k.bg === "rgb(243, 244, 246)" && k.both, JSON.stringify(k));
-    check("搜索 选择条加黄框「1 checked order is not in this search — it will be sent too.」，几位几人照算两单", k.warn === "1 checked order is not in this search — it will be sent too." && k.warnIn && k.count.startsWith("2 orders selected"), JSON.stringify(k));
-    check("搜索 结果行写「…, plus 1 checked row.」", k.sum.includes("that match “zz test two”, plus 1 checked row."), k.sum);
+  try {
+    await open(`${APP}/manifests?date=${today}&tab=bus&pill=g%3A3`); // 去掉上面跳转留下的标黄
+    await waitFor("$box('CHD1001') && $box('CHD1009') && $search()");
+    await evaluate("$box('CHD1001').click(); $box('CHD1002').click();");
+    await waitFor("$box('CHD1001').checked && $box('CHD1002').checked");
+    await evaluate("$type('zz test two');");
+    await waitFor("document.querySelector('[data-search-kept]')");
+    {
+      const k = await evaluate("const kept = document.querySelector('tr[data-search-kept]'); return { rows: $vrows(), kept: kept?.getAttribute('data-row').split('|')[0], label: kept?.querySelector('[data-search-kept-label]')?.textContent, bg: getComputedStyle(kept).backgroundColor, both: $box('CHD1001').checked && $box('CHD1002').checked, warn: document.querySelector('[data-search-kept-warn]')?.textContent, warnIn: !!document.querySelector('[data-search-kept-warn]')?.closest('[data-selected-bar]'), count: $bar().querySelector('span').textContent, sum: $summary() };");
+      check("搜索 打字不改勾选：CHD1001 没对上但勾着 ⇒ 照样显示，排在对上的 CHD1002 下面，灰底，写「Checked · not a search match」；没勾也没对上的 CHD1009 不显示", JSON.stringify(k.rows) === '["CHD1002","CHD1001"]' && k.kept === "CHD1001" && k.label === "Checked · not a search match" && k.bg === "rgb(243, 244, 246)" && k.both, JSON.stringify(k));
+      check("搜索 选择条加黄框「1 checked order is not in this search — it will be sent too.」，几位几人照算两单", k.warn === "1 checked order is not in this search — it will be sent too." && k.warnIn && k.count.startsWith("2 orders selected"), JSON.stringify(k));
+      check("搜索 结果行写「…, plus 1 checked row.」", k.sum.includes("that match “zz test two”, plus 1 checked row."), k.sum);
+    }
+    await shot("04-desktop-kept");
+    await evaluate("document.querySelector('[data-select-all]').click();");
+    await waitFor("!$box('CHD1002').checked");
+    check("搜索 表头 ALL 只管对上的行：取消只取消 CHD1002，勾着没对上的 CHD1001 不动", await evaluate("return !$box('CHD1002').checked && $box('CHD1001').checked;"));
+    await evaluate("document.querySelector('[data-select-all]').click();");
+    await waitFor("$box('CHD1002').checked");
+    check("搜索 表头 ALL 再勾：只勾回 CHD1002", await evaluate("return $box('CHD1002').checked && $box('CHD1001').checked;"));
+    await evaluate("$btn('Send tour confirmation', $bar()).click();");
+    await waitFor("$dialog() && $dialog().querySelector('[data-pick]')");
+    check("搜索 发送弹窗的名单 = 屏幕上勾着的两单（CHD1001 没对上搜索也在，不会漏发；没勾、没对上、藏起来的 CHD1009 不在，不会多发）", await evaluate("return !!$dialog().querySelector('[data-pick=\"CHD1001\"]') && !!$dialog().querySelector('[data-pick=\"CHD1002\"]') && !$dialog().querySelector('[data-pick=\"CHD1009\"]') && !$dialog().textContent.includes('CHD1009') && $dialog().querySelectorAll('[data-pick]').length === 2;"), await evaluate("return [...$dialog().querySelectorAll('[data-pick]')].map((p) => p.dataset.pick).join(',');"));
+    await evaluate("$btn('Cancel', $dialog()).click();");
+    await waitFor("!$dialog()");
+    // unsent 框：只动对上的行
+    await evaluate("$box('CHD1001').click();");
+    await waitFor("!document.querySelector('[data-search-kept]')");
+    check("搜索 取消勾着没对上的 CHD1001 ⇒ 它从表里消失（不再勾着、也没对上）", await evaluate("return JSON.stringify($vrows()) === '[\"CHD1002\"]' && !document.querySelector('[data-search-kept-warn]');"));
+    await evaluate("$box('CHD1002').click();");
+    await waitFor("!$box('CHD1002').checked");
+    await evaluate("document.querySelector('[data-select-unsent]').click();");
+    await waitFor("$box('CHD1002').checked");
+    check("搜索 表头 unsent 框只勾对上搜索的没发过的行（CHD1002），没对上的 CHD1001 不勾", await evaluate("return $box('CHD1002').checked && !$box('CHD1001') && $bar().querySelector('span').textContent.startsWith('1 order selected');"), await evaluate("return $bar().querySelector('span').textContent;"));
+    await evaluate("$btn('Clear', $bar()).click();");
+  } finally {
+    // 中途抛错也关掉，不把 CHD1009 留给后面的检查。
+    await ctl({ searchExtra: false });
   }
-  await shot("04-desktop-kept");
-  await evaluate("document.querySelector('[data-select-all]').click();");
-  await waitFor("!$box('CHD1002').checked");
-  check("搜索 表头 ALL 只管对上的行：取消只取消 CHD1002，勾着没对上的 CHD1001 不动", await evaluate("return !$box('CHD1002').checked && $box('CHD1001').checked;"));
-  await evaluate("document.querySelector('[data-select-all]').click();");
-  await waitFor("$box('CHD1002').checked");
-  check("搜索 表头 ALL 再勾：只勾回 CHD1002", await evaluate("return $box('CHD1002').checked && $box('CHD1001').checked;"));
-  await evaluate("$btn('Send tour confirmation', $bar()).click();");
-  await waitFor("$dialog() && $dialog().querySelector('[data-pick]')");
-  check("搜索 发送弹窗的名单 = 屏幕上勾着的两单（CHD1001 没对上搜索也在，不会漏发；没勾、没对上、藏起来的 CHD1009 不在，不会多发）", await evaluate("return !!$dialog().querySelector('[data-pick=\"CHD1001\"]') && !!$dialog().querySelector('[data-pick=\"CHD1002\"]') && !$dialog().querySelector('[data-pick=\"CHD1009\"]') && !$dialog().textContent.includes('CHD1009') && $dialog().querySelectorAll('[data-pick]').length === 2;"), await evaluate("return [...$dialog().querySelectorAll('[data-pick]')].map((p) => p.dataset.pick).join(',');"));
-  await evaluate("$btn('Cancel', $dialog()).click();");
-  await waitFor("!$dialog()");
-  // unsent 框：只动对上的行
-  await evaluate("$box('CHD1001').click();");
-  await waitFor("!document.querySelector('[data-search-kept]')");
-  check("搜索 取消勾着没对上的 CHD1001 ⇒ 它从表里消失（不再勾着、也没对上）", await evaluate("return JSON.stringify($vrows()) === '[\"CHD1002\"]' && !document.querySelector('[data-search-kept-warn]');"));
-  await evaluate("$box('CHD1002').click();");
-  await waitFor("!$box('CHD1002').checked");
-  await evaluate("document.querySelector('[data-select-unsent]').click();");
-  await waitFor("$box('CHD1002').checked");
-  check("搜索 表头 unsent 框只勾对上搜索的没发过的行（CHD1002），没对上的 CHD1001 不勾", await evaluate("return $box('CHD1002').checked && !$box('CHD1001') && $bar().querySelector('span').textContent.startsWith('1 order selected');"), await evaluate("return $bar().querySelector('span').textContent;"));
-  await evaluate("$btn('Clear', $bar()).click();");
-  await ctl({ searchExtra: false });
 
   // 换日期：搜索词清空
   await evaluate("$type('viator');");

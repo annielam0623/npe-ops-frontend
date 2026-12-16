@@ -169,7 +169,9 @@ export function useManifestSearchIndex(
         if (isStatus(error, 401)) onUnauthorized();
         else setIndex({ kind: "error", message: describeError(error) });
       });
-  }, [wanted, date, index.kind, stale, onUnauthorized]);
+    // version 也在依赖里：重拉（stale）还没回来又来一次重载，上面那个 effect 会取消它、但 index 还是 stale 不变；
+    // 跟着 version 重跑，这里看到 requestRef 空了就再起一次，不会一直停在旧索引上。
+  }, [wanted, date, version, index.kind, stale, onUnauthorized]);
 
   return index;
 }
