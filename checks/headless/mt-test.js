@@ -1458,6 +1458,24 @@ async function run() {
     check("只看数字的团车（tour_compact）：40 pax on this bus、团名、Guide: Ana、TI 12 / relay 26 / No show 2、3 orders 没分到车的提醒、Shuttle outbound 块（时间、接人点、产品、5 人 2 单）",
       await waitFor(`${sam} && ${sam}.textContent.includes('40pax on this bus') && ${sam}.textContent.includes('ZZ Test West Rim') && ${sam}.textContent.includes('Guide: Ana') && ${sam}.textContent.includes('3 orders on this tour have no bus yet and are not counted here. Call dispatch.') && !!${sam}.querySelector('[data-compact-shuttle]') && ['6:30 AM', 'ZZ Test Shuttle Stop', 'Shuttle outbound', 'ZZ Test Shuttle', '52 bookings'].every((t) => ${sam}.querySelector('[data-compact-shuttle]').textContent.includes(t)) && ['12Board at Treasure Island', '26Brought to TI by relay', '2No show (from guide)'].every((t) => ${sam}.textContent.includes(t))`),
       await evaluate(`return ${sam}?.textContent;`));
+    // Relay 助理（Annie 2026-12-15「动手」，后端 migrate_v206）：司机那列写「Assistant: …」；助理单独一列（同一个司机页），段上照后端 crew_line。
+    {
+      await ctl({ liveCompact: false, liveAssist: true });
+      await openTracking();
+      await evaluate("document.querySelector('[data-mt-tab=\"live\"]').click();");
+      const sue = "document.querySelector('[data-live-person=\"relay_assistant-14\"]')";
+      check("Relay 助理 Live drivers：多一列「ZZ Sue — relay assistant」，标签写 Relay assistant，抬头和段上都写「Relay assistant · Driver: Mike」",
+        await waitFor(`${sue} && ${sue}.querySelector('header').textContent.includes('ZZ Sue — relay assistant') && ${sue}.querySelector('header').textContent.includes('Relay assistant · Driver: Mike') && ${sue}.textContent.includes('Relay assistant') && ${sue}.querySelector('[data-live-crew]')?.textContent === 'Relay assistant · Driver: Mike' && !!${sue}.querySelector('[data-live-guest="A1001"]')`),
+        await evaluate(`return ${sue}?.textContent;`));
+      check("Relay 助理 Live drivers：司机 Mike 那列抬头和段上写「Assistant: ZZ Sue」，NPE 标签照旧 Driver",
+        await evaluate(`return ${mike}.querySelector('header').textContent.includes('Assistant: ZZ Sue') && ${mike}.querySelector('[data-live-crew]')?.textContent === 'Assistant: ZZ Sue' && !${mike}.textContent.includes('Relay assistant');`),
+        await evaluate(`return ${mike}?.querySelector('header')?.textContent;`));
+      await ctl({ liveAssist: false });
+      await openTracking();
+      await evaluate("document.querySelector('[data-mt-tab=\"live\"]').click();");
+      check("Relay 助理 Live drivers：旧后端（没有 crew_line）⇒ 没有那一行、没有助理那列", await waitFor("document.querySelectorAll('[data-live-person]').length === 2 && !document.querySelector('[data-live-crew]')"));
+      await ctl({ liveCompact: true });
+    }
     // G357：Live drivers 加 WhatsApp 键（Annie「A，WhatsApp 能点」）——按后端 wa_url 画，前端不判号码；Call 照旧灰。
     {
       const waOf = (who, o) => `${who}.querySelector('[data-live-guest="${o}"] [data-live-wa]')`;

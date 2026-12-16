@@ -321,6 +321,7 @@ export type {
   DispatchPrefill,
   DispatchPullResult,
   DispatchRow,
+  AssistantWarning,
   DispatchSaveResult,
   DispatchSectionSaveResult,
   DispatchPrivateMatchResult,

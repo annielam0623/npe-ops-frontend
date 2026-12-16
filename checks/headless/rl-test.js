@@ -220,6 +220,15 @@ async function run() {
   await open(URL0);
   await waitFor("document.querySelectorAll('[data-relay-total]').length === 2", 30000);
 
+  // Relay 助理（Annie 2026-12-15「动手」，后端 migrate_v206，同 relay_excel）：「司机 + 助理 - 车号」；兼大巴的「司机 + 导游 + 助理」。
+  await ctl({ assist: true });
+  await open(URL0);
+  await waitFor("document.querySelector('[data-relay-car=\"901\"] .rl-head')", 30000);
+  check("Relay 助理：普通 relay 车图例「Relay 1 · ZZ Bruce + ZZ Maria - 1724」（Relay 2 没助理照旧）", await evaluate("const r = [...document.querySelector('[data-relay-total=relay] .rl-legend tr').children].map(td => td.textContent.trim()); return JSON.stringify(r) === JSON.stringify(['Relay 1','ZZ Bruce + ZZ Maria - 1724','Relay 2','ZZ David - 1725']);"), await evaluate("return [...document.querySelector('[data-relay-total=relay] .rl-legend tr').children].map(td => td.textContent.trim()).join('|');"));
+  check("Relay 助理：分表抬头「Relay 1 ZZ Bruce + ZZ Maria - 1724」", await evaluate("return document.querySelector('[data-relay-car=\"901\"] .rl-head').textContent.replace(/\\s+/g, ' ').includes('Relay 1 ZZ Bruce + ZZ Maria - 1724');"));
+  check("Relay 助理：兼大巴的 1855 抬头「SOUTH C ZZ Carlos + ZZ Glenn + ZZ Sam - 1855=C」，总表图例同", await evaluate("const h = document.querySelector('[data-relay-car=\"902\"] .rl-head').textContent.replace(/\\s+/g, ' '); const cells = [...document.querySelectorAll('[data-relay-total=relay] .rl-legend td')].map(td => td.textContent.trim()); const i = cells.indexOf('SOUTH C'); return h.includes('SOUTH C ZZ Carlos + ZZ Glenn + ZZ Sam - 1855=C') && cells[i + 1] === 'ZZ Carlos + ZZ Glenn + ZZ Sam - 1855=C';"));
+  await ctl({ assist: false });
+
   // Relay Splits 抬头只读 relay 卡司机（Annie 2026-11-04 选 B）：relay 卡换了人开大巴那台车。
   await ctl({ swap: true });
   await open(URL0);

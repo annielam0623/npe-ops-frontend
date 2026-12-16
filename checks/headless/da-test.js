@@ -3257,6 +3257,7 @@ async function run() {
   await seatShort();
   await relaySeats();
   await relayFill();
+  await relayAssistant();
   await otherDay();
   await g368();
 
@@ -3667,6 +3668,87 @@ async function relayFill() {
   const st = await txt(byHotel("relay", "Plaza"));
   check("Relay 填位：1725 拿掉 Westgate（没存）⇒ 灰字「15 seats · Save to update guests」，chip 没数字", st === "15 seats · Save to update guests |unknown" && (await chips(byHotel("relay", "Plaza"))) === "[]" && await evaluate(`return getComputedStyle(${fill(byHotel("relay", "Plaza"))}).color === 'rgb(156, 163, 175)';`), String(st));
   check("Relay 填位：只是显示——Save 键照常能按", await evaluate("const b = [...document.querySelectorAll('button')].find((x) => /^Save\\b/.test(x.textContent.trim())); return !!b && !b.disabled;"));
+}
+
+// ── Relay 助理（Annie 2026-12-15「Relay助理和HR权限都动手」，preview 6825GgxW1Q8WXGdjYg8sib v4，后端 migrate_v206）──
+// 每台 Morning Relay 车司机框下「Needs assistant」；勾上从导游里挑（可手打）；提示只提示不拦；先选后存，每行都送三个字段。
+async function relayAssistant() {
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-12-16`);
+  promptAnswer = null;
+  await waitFor("document.querySelectorAll('section[data-sec^=relay] .vrow').length >= 4", 30000);
+  await helpers();
+  await evaluate(AUTOSAVE_OFF);
+  const byVan = (secName, van) => `[...document.querySelectorAll('section[data-sec="${secName}"] .vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text === '${van}')`;
+  const box = (r) => `${r}.querySelector('[data-relay-assistant]')`;
+  const tick = (r) => `${r}.querySelector('[data-needs-assistant]')`;
+  const asel = (r) => `${r}.querySelector('[data-f=assistant]')`;
+  const warns = (r) => evaluate(`return JSON.stringify([...${r}.querySelectorAll('[data-assistant-warning]')].map((w) => w.dataset.assistantWarning + ':' + w.textContent.trim()));`);
+  const r768 = byVan("relay", "768"), r1328 = byVan("relay", "1328"), r2056 = byVan("relay", "2056"), r2nd = byVan("relay_2", "768");
+  check("Relay 助理：勾了、选了人——768（FREDDY）勾着「Needs assistant」，Assistant 框是 GIA", await evaluate(`return ${tick(r768)}.checked && $selValue(${asel(r768)}) === '2' && $selLabel(${asel(r768)}) === 'GIA' && ${box(r768)}.textContent.includes('Needs assistant') && ${box(r768)}.textContent.includes('Assistant');`));
+  check("Relay 助理：勾框在司机那一栏（同一格有司机框），不是另起一栏", await evaluate(`return !!${box(r768)}.closest('.vrow > div')?.querySelector('[data-f=driver]');`));
+  check("Relay 助理：勾了没选人——1328 框是琥珀虚线（同空导游框），不拦", await evaluate(`const s = getComputedStyle(${asel(r1328)}); return ${tick(r1328)}.checked && $selValue(${asel(r1328)}) === '' && s.borderStyle === 'dashed' && s.color === 'rgb(138, 90, 0)';`));
+  check("Relay 助理：没勾——2056 只有勾选框，没有 Assistant 框（跟以前一样）", await evaluate(`return !${tick(r2056)}.checked && !${asel(r2056)};`));
+  check("Relay 助理：人已从 HR 删掉——2nd Round 768 写「Assistant OLD GUIDE was removed from Human Resource」，框不标琥珀", await evaluate(`return ${box(r2nd)}.textContent.includes('Assistant OLD GUIDE was removed from Human Resource') && getComputedStyle(${asel(r2nd)}).borderStyle !== 'dashed';`));
+  check("Relay 助理：团车（West Rim）没有勾选框", await evaluate(`return [...document.querySelectorAll('.vrow')].filter((e) => !e.closest('section[data-sec^=relay]')).every((e) => !e.querySelector('[data-relay-assistant]'));`));
+  const op = await evaluate(`return JSON.stringify((await $selOptions(${asel(r1328)})).map((o) => o.label));`);
+  check("Relay 助理：名单 = 当天导游（同 Bus Tour 导游框）+ 最后「Not in the list? Type a name...」", op === JSON.stringify(["Choose assistant...", "GIA", "PAM", "Not in the list? Type a name..."]), op);
+  check("Relay 助理：下拉一律有搜索框（同导游框）", await evaluate(`const l = await $selOpen(${asel(r1328)}); const ok = !!l?.parentElement?.querySelector('input'); await $selClose(${asel(r1328)}); return ok;`));
+  check("Relay 助理：How to use 加了后端给的原句", await evaluate(`return document.querySelector('[data-howto-relay-assistant]')?.textContent.replace(/\\s+/g, ' ').trim() === 'Tick Needs assistant on a Morning Relay car, then pick a guide (or type a name). The assistant gets the same text and link as the driver when you press Send to drivers. A typed-in name can’t receive the text.';`));
+  check("Relay 助理：打开时没有提示（GIA 只在 768 一台车上）", (await warns(r768)) === "[]");
+  // 同一轮两台车：1328 也选 GIA ⇒ 两台都出 two_cars，原句同后端
+  await pick(asel(r1328), "2");
+  await sleep(200);
+  const w1 = await warns(r1328), w0 = await warns(r768);
+  check("Relay 助理：1328 也选 GIA ⇒ 两台车都出「GIA is also on another vehicle in this round.」（琥珀小条，原句同后端）", w1 === JSON.stringify(["two_cars:GIA is also on another vehicle in this round."]) && w0 === w1, `${w0} ${w1}`);
+  check("Relay 助理：琥珀小条——#8a5a00 字、#fdf1dd 底，不是蓝色、不拦 Save", await evaluate(`const w = ${r1328}.querySelector('[data-assistant-warning]'); const s = getComputedStyle(w); const b = [...document.querySelectorAll('button')].find((x) => /^Save\\b/.test(x.textContent.trim())); return s.color === 'rgb(138, 90, 0)' && s.backgroundColor === 'rgb(253, 241, 221)' && !!b && !b.disabled;`));
+  check("Relay 助理：选了人 ⇒ 1328 不再是琥珀虚线", await evaluate(`return getComputedStyle(${asel(r1328)}).borderStyle !== 'dashed';`));
+  // 就是本车司机：2056 勾上、司机换 GIA、助理也选 GIA
+  await evaluate(`${tick(r2056)}.click();`);
+  await sleep(200);
+  check("Relay 助理：2056 勾上 ⇒ 出 Assistant 框（空、琥珀虚线）", await evaluate(`return ${tick(r2056)}.checked && !!${asel(r2056)} && $selValue(${asel(r2056)}) === '' && getComputedStyle(${asel(r2056)}).borderStyle === 'dashed';`));
+  await pick(`${r2056}.querySelector('[data-f=driver]')`, "2");
+  await pick(asel(r2056), "2");
+  await sleep(200);
+  const w2 = await warns(r2056);
+  check("Relay 助理：助理就是本车司机 ⇒「GIA is both the driver and the assistant of this car.」+ 同轮另一台车那条", w2 === JSON.stringify(["is_driver:GIA is both the driver and the assistant of this car.", "two_cars:GIA is also on another vehicle in this round."]), w2);
+  // 2nd Round 不算同一轮
+  check("Relay 助理：两轮分开算——2nd Round 那台没有提示", (await warns(r2nd)) === "[]");
+  // 存：每行都带三个键；团车 false / null
+  let req = await saveNow();
+  let rows = req.length ? req[req.length - 1].body.rows : [];
+  const by = (id, vanId) => rows.find((r) => r.shift === id && r.vehicle_id === vanId);
+  check("Relay 助理：保存时每一行都带 needs_assistant / assistant_hr_id / assistant_typed_name", rows.length >= 4 && rows.every((r) => "needs_assistant" in r && "assistant_hr_id" in r && "assistant_typed_name" in r) && rows.every((r) => !("assistant_name" in r)), JSON.stringify(rows));
+  check("Relay 助理：存的值——768 GIA、1328 GIA、2056 GIA（司机也是 GIA）、2nd Round 勾着没选人（后端留着已删的名字）", JSON.stringify([by("relay", 10), by("relay", 12), by("relay", 11), by("relay_2", 10)].map((r) => r && [r.needs_assistant, r.assistant_hr_id, r.assistant_typed_name])) === JSON.stringify([[true, 2, null], [true, 2, null], [true, 2, null], [true, null, null]]), JSON.stringify(rows));
+  check("Relay 助理：不是 relay 的车一律 false / null", rows.filter((r) => r.shift !== "relay" && r.shift !== "relay_2").every((r) => r.needs_assistant === false && r.assistant_hr_id === null && r.assistant_typed_name === null));
+  await waitFor(savedOk, 8000);
+  // 取消勾：框消失；存 ⇒ false / null；改动算 1 处
+  await evaluate(`${tick(byVan("relay", "2056"))}.click();`);
+  await sleep(200);
+  check("Relay 助理：取消勾 ⇒ Assistant 框和提示都不见", await evaluate(`return !${asel(byVan("relay", "2056"))} && !${byVan("relay", "2056")}.querySelector('[data-assistant-warning]');`));
+  check("Relay 助理：取消勾算没存的改动（先选后存）", await waitFor(waiting, 3000));
+  // 手打：1328 改成手打 ZZ Test Helper
+  promptAnswer = "ZZ Test Helper";
+  await pick(asel(byVan("relay", "1328")), "__type");
+  promptAnswer = null;
+  await sleep(200);
+  check("Relay 助理：手打 ⇒ 框写「ZZ Test Helper (typed)」，同轮提示只比 HR 档案（手打的不比）", await evaluate(`return $selLabel(${asel(byVan("relay", "1328"))}) === 'ZZ Test Helper (typed)';`) && (await warns(byVan("relay", "1328"))) === "[]" && (await warns(byVan("relay", "768"))) === "[]");
+  req = await saveNow();
+  rows = req.length ? req[req.length - 1].body.rows : [];
+  check("Relay 助理：存——2056 取消勾 ⇒ false / null；1328 手打 ⇒ typed 名字、hr_id null", JSON.stringify([by("relay", 11), by("relay", 12)].map((r) => r && [r.needs_assistant, r.assistant_hr_id, r.assistant_typed_name])) === JSON.stringify([[false, null, null], [true, null, "ZZ Test Helper"]]), JSON.stringify(rows));
+  await waitFor(savedOk, 8000);
+  // Send to driver：助理一行 + 勾了没选人的黄框
+  await ctl({ assist: true });
+  await evaluate("document.getElementById('tab-send').click();");
+  const dpa = "document.querySelector('section[aria-label=\"Send to drivers & guides\"]')";
+  await waitFor(`${dpa}?.querySelector('tr[data-key="hr:6"]')`, 15000);
+  const runs = (k) => evaluate(`return [...${dpa}.querySelector('tr[data-key="${k}"]').children].map((td) => td.textContent.trim()).join('|');`);
+  check("Relay 助理 Send to driver：PAM 一行 Runs「relay · 768 · Relay assistant (with FREDDY)」，能勾", (await runs("hr:6")).includes("relay · 768 · Relay assistant (with FREDDY)") && await evaluate(`const c = ${dpa}.querySelector('tr[data-key="hr:6"] input'); return c.checked && !c.disabled;`), await runs("hr:6"));
+  check("Relay 助理 Send to driver：手打的助理灰着不能勾，写后端原因「Typed in by hand, not in HR」", (await runs("typed:ZZ Test Helper")).includes("Typed in by hand, not in HR") && await evaluate(`return ${dpa}.querySelector('tr[data-key="typed:ZZ Test Helper"] input').disabled;`), await runs("typed:ZZ Test Helper"));
+  check("Relay 助理 Send to driver：司机那几行照旧（FREDDY「relay · 768」，不写 Relay assistant）", (await runs("hr:1")).includes("relay · 768") && !(await runs("hr:1")).includes("Relay assistant"));
+  const ym = await evaluate(`return ${dpa}.querySelector('[data-assistant-missing]')?.textContent.trim() ?? null;`);
+  check("Relay 助理 Send to driver：勾了没选人的车出黄框一句，不挡 Send", ym === "Morning Relay · 1st Round · 2056: Needs assistant is ticked but no assistant is picked. No assistant will be texted for this car." && await evaluate(`return !$btn('Send texts now', ${dpa}.querySelector('[aria-label="Send to driver"]')).disabled;`), String(ym));
+  await ctl({ assist: false });
 }
 
 // ── ⑦ Not enough seats（Annie 2026-11-27「QS1选A，动手」，preview J1z29Ssgx412iBfzsToeyC v3）──

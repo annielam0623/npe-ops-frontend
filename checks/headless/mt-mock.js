@@ -419,7 +419,14 @@ http
           tour_compact: { total: 40, first: "7:00 AM", guide: "Ana", my_relay: 0, ti: 12, other_relay: 26, no_show: 2, not_split: false, unplaced: 3,
             shuttles: [{ label: "Shuttle outbound", kind: "outbound", time: "6:30 AM", hotel: "ZZ Test Shuttle Stop", product: "ZZ Test Shuttle", pax: 5, bookings: 2 }] } }],
       };
-      return send(res, 200, { date, people: date === today ? [...livePeople(), ...(ctl.liveCompact ? [compact] : [])] : [] });
+      // Relay 助理（后端 migrate_v206）：ctl.liveAssist ⇒ Mike 那台车的段带 crew_line「Assistant: ZZ Sue」，ZZ Sue 单独一列 kind relay_assistant。
+      const ppl = livePeople();
+      if (ctl.liveAssist) {
+        const seg = ppl[0].segments[0];
+        ppl[0].segments[0] = { ...seg, my_role: "driver", driver_name: "Mike", assistant_name: "ZZ Sue", crew_line: "Assistant: ZZ Sue" };
+        ppl.push({ kind: "relay_assistant", hr_id: 14, name: "ZZ Sue", driver: "Mike", first_shift: "relay", error: false, segments: [{ ...seg, my_role: "relay_assistant", driver_name: "Mike", assistant_name: "ZZ Sue", crew_line: "Relay assistant · Driver: Mike" }], inbox: { unread_total: 0, threads: [] } });
+      }
+      return send(res, 200, { date, people: date === today ? [...ppl, ...(ctl.liveCompact ? [compact] : [])] : [] });
     }
     // No show 改方向：staff 改 Relay / Bus（PUT，value null = 回原始）；同一次写入记成已处理（action_taken）。
     if (p === "/api/notifications/morning-pickup/tracking/mark" && req.method === "PUT") {

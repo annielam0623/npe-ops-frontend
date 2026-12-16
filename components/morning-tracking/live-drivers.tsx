@@ -80,9 +80,11 @@ function vehicleLines(p: LivePerson): string[] {
         .filter(Boolean)
         .join(" · "),
     );
-  return (p.segments ?? []).map((s) =>
-    [s.van, s.kind, s.title, s.when].filter(Boolean).join(" · "),
-  );
+  return (p.segments ?? []).flatMap((s) => {
+    const line = [s.van, s.kind, s.title, s.when].filter(Boolean).join(" · ");
+    // Relay 助理（后端 migrate_v206）：段上那一行照后端 crew_line，没有 = ""（跟以前一样）。
+    return s.crew_line ? [line, s.crew_line] : [line];
+  });
 }
 
 export function LiveDriversBoard({
@@ -130,6 +132,7 @@ function PersonColumn({
   const [tab, setTab] = useState<"routes" | "messages">("routes");
   const k = marksOf(person);
   const guide = person.kind === "guide";
+  const assistant = person.kind === "relay_assistant";
   const first = person.name.split(/\s+/)[0] || person.name;
   const unread = person.inbox?.unread_total ?? 0;
   return (
@@ -140,7 +143,7 @@ function PersonColumn({
       <header className="border-b border-sky-400/40 bg-[#0f2744] px-3 py-2">
         <div className="text-[14.5px] font-bold">
           {person.name}
-          {guide ? " — guide" : ""}
+          {guide ? " — guide" : assistant ? " — relay assistant" : ""}
         </div>
         {vehicleLines(person).map((line, i) => (
           <div key={i} className="text-[12px] text-white">
@@ -164,7 +167,7 @@ function PersonColumn({
               NPE
             </span>
             <span className="text-[10px] font-bold tracking-[.09em] text-sky-400 uppercase">
-              {guide ? "Guide" : "Driver"}
+              {guide ? "Guide" : assistant ? "Relay assistant" : "Driver"}
             </span>
           </div>
         </div>
@@ -571,6 +574,11 @@ function RelayList({
           <div className="mt-0.5 pb-1.5 text-[12px] text-white">
             Picked up {s.picked_up}/{s.pax} · {s.no_show} no show
           </div>
+          {seg.crew_line ? (
+            <div data-live-crew className="pb-1.5 text-[12px] text-white">
+              {seg.crew_line}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {(seg.relay_blocks ?? []).map((b, i) => (

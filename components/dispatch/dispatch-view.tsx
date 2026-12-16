@@ -3885,6 +3885,13 @@ function HowToUse({
           Morning Relay: pick each car&rsquo;s hotels in Add hotel. 2nd Round:
           Copy 1st Round copies the cars, drivers and hotels.
         </li>
+        {/* Relay 助理（Annie 2026-12-15「动手」；原句后端 ee 给）。 */}
+        <li data-howto-relay-assistant>
+          Tick Needs assistant on a Morning Relay car, then pick a guide (or
+          type a name). The assistant gets the same text and link as the
+          driver when you press Send to drivers. A typed-in name can&rsquo;t
+          receive the text.
+        </li>
         {/* Morning Relay 填位（Annie 12-13「动手」，preview NUv3d4u5xznXjesDSYQrkt ① 原文；取代 12-11 座位提醒那句）。 */}
         <li data-howto-relay-seats>
           Morning Relay: under each car&rsquo;s vehicle you see its guests in

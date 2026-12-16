@@ -30,6 +30,7 @@ import {
 import {
   alsoDriving as alsoBy,
   alsoOnVans as alsoOn,
+  assistantWarnings,
   canRun,
   cclUnmatchedKept,
   isDriverGuide,
@@ -359,6 +360,147 @@ function GuideSelect({
       onChange={(next) => onPick(next)}
       className={selCls(!hasGuide && TODO)}
     />
+  );
+}
+
+/**
+ * Relay 助理（Annie 2026-12-15「Relay助理和HR权限都动手」，preview 6825GgxW1Q8WXGdjYg8sib v4）：
+ * 司机框下面「Needs assistant」勾选框；勾上出 Assistant 下拉（名单同 Bus Tour 导游框 = day.guides，带搜索，
+ * 最后「Not in the list? Type a name...」手打）。先选后存，随这一块的 Save 存；没勾 = 跟以前一样。
+ * 提示只提示、不拦（Annie「不要把这些条件规定得太死」）：勾了没选 = 琥珀虚线框；同轮两台车 / 就是本车司机 = 琥珀小条（判据同后端）。
+ * 数据从哪来：Human Resource（Position = Guide / Driver + Guide）→ GET /api/dispatch/day 的 guides；
+ * 到哪去：Save → dispatch_assignment 的 needs_assistant / assistant_hr_id / assistant_typed_name →
+ * Send to drivers 名单、司机页、Live drivers、Relay 单 / Excel、Working Record。
+ */
+function AssistantPicker({
+  rows,
+  idx,
+  L,
+  onChange,
+}: {
+  rows: DispatchRow[];
+  idx: number;
+  L: Lookup;
+  onChange: (next: DispatchRow) => void;
+}) {
+  const viewOnly = useViewOnly();
+  const row = rows[idx];
+  const on = row.needs_assistant === true;
+  if (viewOnly && !on) return null;
+  const sel = row.assistant_typed_name ? null : (row.assistant_hr_id ?? null);
+  const found = sel != null && !!L.guide(sel);
+  const value = row.assistant_typed_name
+    ? TYPED_KEEP
+    : sel != null
+      ? String(sel)
+      : "";
+  // 人从 HR 删掉了（只剩存下的名字）也不算「没选」：后端照样留着这个名字。
+  const has = !!(row.assistant_typed_name || sel != null || row.assistant_name);
+  const warns = on ? assistantWarnings(rows, idx, L) : [];
+  const pick = (next: string) => {
+    if (next === TYPED_KEEP) return;
+    if (next === TYPE_NEW) {
+      const typed = askText(
+        "Type the assistant's name. This person is not in Human Resource, so they can't get the text from Send to drivers.",
+        row.assistant_typed_name ?? null,
+        NAME_MAX,
+      );
+      if (!typed) return;
+      onChange({
+        ...row,
+        assistant_hr_id: null,
+        assistant_typed_name: typed,
+        assistant_name: null,
+      });
+      return;
+    }
+    onChange({
+      ...row,
+      assistant_hr_id: next ? Number(next) : null,
+      assistant_typed_name: null,
+      assistant_name: null,
+    });
+  };
+  return (
+    <div data-relay-assistant className="flex min-w-0 flex-col gap-1.5">
+      <label className="inline-flex w-fit cursor-pointer items-center gap-[7px] text-[12.5px] text-[#1a1a1a]">
+        <input
+          type="checkbox"
+          data-needs-assistant
+          checked={on}
+          onChange={(e) => onChange({ ...row, needs_assistant: e.target.checked })}
+          className="m-0 size-[15px] accent-[#3b82f6]"
+        />
+        Needs assistant
+      </label>
+      {on ? (
+        <div className="flex min-w-0 flex-col gap-1 pl-[22px]">
+          <span className="text-[11px] font-[650] tracking-[.04em] text-[#6b7280] uppercase">
+            Assistant
+          </span>
+          <SelectMenu
+            data-f="assistant"
+            aria-label="Assistant"
+            value={value}
+            options={[
+              { value: "", label: "Choose assistant..." },
+              ...L.day.guides.map((g) => ({
+                value: String(g.id),
+                label: g.name,
+              })),
+              ...(!L.day.guides.length
+                ? [
+                    {
+                      value: "",
+                      label:
+                        "No one is marked as Guide under Position in Human Resource",
+                      disabled: true,
+                    },
+                  ]
+                : []),
+              ...(sel != null && !found
+                ? [
+                    {
+                      value: String(sel),
+                      label: "Assistant no longer on the list",
+                    },
+                  ]
+                : []),
+              ...(row.assistant_typed_name
+                ? [
+                    {
+                      value: TYPED_KEEP,
+                      label: `${row.assistant_typed_name} (typed)`,
+                    },
+                  ]
+                : []),
+              TYPE_NEW_OPTION,
+            ]}
+            searchThreshold={0}
+            noMatch={(q) =>
+              `No guide named “${q}”. Check the spelling, or check Human Resource before typing a new name.`
+            }
+            onChange={pick}
+            className={selCls(!has && TODO)}
+          />
+          {!has && row.assistant_name ? (
+            <span className="text-[12px] leading-[1.35] text-[#8a5a00] [&_b]:text-[#8a5a00]">
+              Assistant <b>{row.assistant_name}</b> was removed from Human
+              Resource
+            </span>
+          ) : null}
+          {warns.map((w) => (
+            <span
+              key={w.kind}
+              data-assistant-warning={w.kind}
+              className="w-fit rounded-[10px] bg-[#fdf1dd] px-2 py-0.5 text-[11px] leading-[1.4] font-semibold text-[#8a5a00]"
+            >
+              {w.text}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -1230,6 +1372,7 @@ export function RelayRow({
             {also.length ? (
               <Pill tone="warn">Also on vehicle {also.join(", ")}</Pill>
             ) : null}
+            <AssistantPicker rows={rows} idx={idx} L={L} onChange={onChange} />
           </div>
         </div>
       </div>

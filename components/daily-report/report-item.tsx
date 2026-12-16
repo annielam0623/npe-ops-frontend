@@ -58,6 +58,9 @@ function detailRows(report: OperationReport): [string, string][] {
     // G452：司机 / 导游在自己的页面上标 No show 自动建的（Reported by 那行后端也带 Driver / Guide）。
     else if (d.source === "driver") rows.push(["Logged from", "Driver page"]);
     else if (d.source === "guide") rows.push(["Logged from", "Guide page"]);
+    // Relay 助理（后端 migrate_v206）：助理用的是同一个司机页。
+    else if (d.source === "relay_assistant")
+      rows.push(["Logged from", "Driver page (relay assistant)"]);
     return rows;
   }
   if (d.occurred_at) rows.push(["Time", formatWhen(d.occurred_at)]);

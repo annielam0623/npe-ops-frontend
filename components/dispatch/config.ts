@@ -1,5 +1,6 @@
 import type { DispatchDay, DispatchMeta, DispatchRow } from "@/types";
 import { isCclRemoved } from "@/lib/ccl-removed";
+import { assistantPayload } from "@/lib/dispatch-api";
 
 import { checkBusLetters, type LetterCheck } from "./bus-letters";
 
@@ -125,6 +126,11 @@ export function cloneRow(
       ? { ccl_changed: r.ccl_changed.map((u) => ({ ...u })) }
       : {}),
     ...(r.ccl_keep_pending ? { ccl_keep_pending: true } : {}),
+    // Relay 助理：没勾时也留着选过的人（页面上取消勾再勾回来还是同一个人；存时 assistantPayload 不送）。
+    needs_assistant: r.needs_assistant === true,
+    assistant_hr_id: r.assistant_hr_id || null,
+    assistant_typed_name: r.assistant_typed_name || null,
+    assistant_name: r.assistant_name || null,
   };
 }
 
@@ -151,7 +157,16 @@ export function rowKey(r: DispatchRow): string {
     [...r.location_ids].sort((a, b) => a - b).join(","),
     r.farm_out ? `fo${r.partner_id ?? ""}` : "",
     r.ccl_removed ? "cclx" : "",
+    assistantSig(r),
   ].join("|");
+}
+
+/** Relay 助理在签名里：按要送的值算（没勾时选过的人不算改动）。 */
+function assistantSig(r: DispatchRow): string {
+  const a = assistantPayload(r);
+  return a.needs_assistant
+    ? `as${a.assistant_hr_id ?? ""}:${a.assistant_typed_name ?? ""}`
+    : "";
 }
 
 /** 「N unsaved changes」按行数、按内容配对（不按下标）。 */
@@ -276,6 +291,51 @@ export function alsoOnVans(
     );
   });
   return out;
+}
+
+/**
+ * Relay 助理的琥珀提示（只提示，不拦）。判据和英文原句照后端 `dispatch.assistant_warnings()`（migrate_v206），
+ * 页面上没存也能马上看到，存后跟后端回包的一样：
+ *  · is_driver：助理就是本车司机；
+ *  · two_cars：同一轮（relay / relay_2）里这个人在另一台车上也是司机或助理。
+ * 只比 HR 档案（手打名字不比，同名不等于同一个人）。
+ */
+export function assistantWarnings(
+  rows: DispatchRow[],
+  idx: number,
+  L: Lookup,
+): { kind: "is_driver" | "two_cars"; text: string }[] {
+  const row = rows[idx];
+  const aid = assistantOf(row);
+  if (!isRelay(row.shift) || aid == null) return [];
+  const who = L.guide(aid)?.name || L.driverName(aid) || "The assistant";
+  const out: { kind: "is_driver" | "two_cars"; text: string }[] = [];
+  if (aid === row.driver_hr_id) {
+    out.push({
+      kind: "is_driver",
+      text: `${who} is both the driver and the assistant of this car.`,
+    });
+  }
+  const other = rows.some(
+    (r, i) =>
+      i !== idx &&
+      r.shift === row.shift &&
+      (r.driver_hr_id === aid || assistantOf(r) === aid),
+  );
+  if (other) {
+    out.push({
+      kind: "two_cars",
+      text: `${who} is also on another vehicle in this round.`,
+    });
+  }
+  return out;
+}
+
+/** 这台车勾了助理、从 HR 选了人 ⇒ 助理的 HR id；否则 null。 */
+function assistantOf(r: DispatchRow): number | null {
+  return isRelay(r.shift) && r.needs_assistant && !r.assistant_typed_name
+    ? (r.assistant_hr_id ?? null)
+    : null;
 }
 
 /** 同一块里这台车还被谁开着（只数有名有姓的司机）。 */

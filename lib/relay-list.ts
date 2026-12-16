@@ -108,15 +108,20 @@ export function vanText(b: {
   return b.label ? `${van}=${b.label}` : van;
 }
 
-/** 「Carlos + Glenn」：司机兼导游只写一次。 */
+/**
+ * 「Carlos + Glenn」：司机兼导游只写一次。
+ * Relay 助理（后端 migrate_v206，同 relay_excel.crew_text）：有 assistant ⇒ 后面再加「 + 助理」，跟司机 / 导游同名只写一次。
+ */
 export function crewText(b: {
   driver: string | null;
-  guide: string | null;
+  guide?: string | null;
+  assistant?: string | null;
 }): string {
   const d = (b.driver || "").trim();
   const g = (b.guide || "").trim();
-  if (d && g && d !== g) return `${d} + ${g}`;
-  return d || g || "No driver";
+  const crew = d && g && d !== g ? `${d} + ${g}` : d || g || "No driver";
+  const a = (b.assistant || "").trim();
+  return a && a !== d && a !== g ? `${crew} + ${a}` : crew;
 }
 
 /**
@@ -126,10 +131,17 @@ export function crewText(b: {
 export function relayCrew(
   relayDriver: string | null | undefined,
   bus: { driver: string | null; guide: string | null },
-): { driver: string | null; guide: string | null } {
+  /** 这台 relay 车的助理（car.assistant）；没有就不带这个键（同后端 relay_crew）。 */
+  assistant?: string | null,
+): { driver: string | null; guide: string | null; assistant?: string } {
   const d = (relayDriver || "").trim();
   const same = !!d && d.toLowerCase() === (bus.driver || "").trim().toLowerCase();
-  return { driver: d || null, guide: same ? bus.guide : null };
+  const a = (assistant || "").trim();
+  return {
+    driver: d || null,
+    guide: same ? bus.guide : null,
+    ...(a ? { assistant: a } : {}),
+  };
 }
 
 /** 大巴在图例 / 抬头上的名字：「SOUTH」「ANTELOPE A」（团简称没设就用团名）。 */
@@ -253,7 +265,8 @@ export function buildRound(
       buses,
       orientation: orientationOf(b.car.orientation ?? tb[0]?.orientation),
       tourBuses: tb,
-      driverVan: `${(b.car.driver || "No driver").trim()} - ${b.car.van || "No vehicle"}`,
+      // 有助理 ⇒「司机 + 助理 - 车号」（同后端 relay_excel 的 who）。
+      driverVan: `${crewText({ driver: b.car.driver, assistant: b.car.assistant })} - ${b.car.van || "No vehicle"}`,
       van: (b.car.van || "").trim(),
       textSheet: b.car.text_size_sheet ?? null,
     };
@@ -262,7 +275,10 @@ export function buildRound(
         ...base,
         title: tb.map(busName).join(" · "),
         who: tb
-          .map((x) => `${crewText(relayCrew(b.car.driver, x))} - ${vanText(x)}`)
+          .map(
+            (x) =>
+              `${crewText(relayCrew(b.car.driver, x, b.car.assistant))} - ${vanText(x)}`,
+          )
           .join(" · "),
         color: tb[0].color || NO_TOUR_COLOR,
         isBus: true,
@@ -294,7 +310,10 @@ export function buildRound(
   for (const b of blocks)
     for (const x of b.car.tour_buses ?? [])
       if (!relayCrewByBus.has(busKey(x)))
-        relayCrewByBus.set(busKey(x), relayCrew(b.car.driver, x));
+        relayCrewByBus.set(
+          busKey(x),
+          relayCrew(b.car.driver, x, b.car.assistant),
+        );
   const label = data.round_labels?.[round];
   return {
     round,

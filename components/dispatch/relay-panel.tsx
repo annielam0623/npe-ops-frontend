@@ -22,6 +22,8 @@ import { describeError, errorCode, isStatus } from "@/lib/api-errors";
 import { driverFollowedText } from "@/lib/driver-follow";
 import {
   type DriverNotice,
+  assistantMissingText,
+  driverRunText,
   fetchDriverNotice,
   fetchGuideNotice,
   fetchRelayPull,
@@ -1036,6 +1038,16 @@ export function RelayPanel({
           >
             <CclRemovedBlock cars={driverCclGone} />
             <IncompleteBlock cars={driverIncomplete} />
+            {/* Relay 助理（后端 migrate_v206）：勾了没选人的车，只提示、不拦 Send。 */}
+            {drivers.assistant_missing?.length ? (
+              <div data-assistant-missing className="px-[18px] pt-3">
+                <div className={cn(YELLOW_BOX, "mb-0")}>
+                  {drivers.assistant_missing.map((c) => (
+                    <div key={c.assignment_id}>{assistantMissingText(c)}</div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {drivers.people.length ? (
               <Table
                 head={
@@ -1081,9 +1093,7 @@ export function RelayPanel({
                     <td className={cn(TD, RP_PAD, MONO)}>{p.phone || "—"}</td>
                     <td className={cn(TD, RP_PAD)}>
                       {p.cars.map((c, j) => (
-                        <div key={j}>
-                          {[c.shift, c.tour, c.van].filter(Boolean).join(" · ")}
-                        </div>
+                        <div key={j}>{driverRunText(c)}</div>
                       ))}
                     </td>
                     <td

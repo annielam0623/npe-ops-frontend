@@ -4,7 +4,8 @@
  * 形状照后端 18 定的（94 转，没上线）：GET /api/field-calendar、GET /api/field-snapshots/{hr_id}。
  */
 
-export type FieldRole = "driver" | "guide" | "both";
+/** relay_assistant：那天只当了 Relay 助理（后端 migrate_v206，只记录、不算工资）；既开车又当助理那天照旧 driver。 */
+export type FieldRole = "driver" | "guide" | "both" | "relay_assistant";
 
 /**
  * 这一天的来源：not_completed = 没点 Completed，每晚存的排班；completed = 点了 Completed 那一版；
@@ -24,7 +25,10 @@ export interface FieldRun {
   manifest_id: number | null;
   tour_name: string | null;
   van: string | null;
-  as: "driver" | "guide";
+  /** relay_assistant = 这台 relay 车上当助理（后端 migrate_v206，只记录、不算工资），带 driver_name。 */
+  as: "driver" | "guide" | "relay_assistant";
+  /** as = relay_assistant 时：本车司机名。 */
+  driver_name?: string;
   start_at: string | null;
   end_at: string | null;
   /**

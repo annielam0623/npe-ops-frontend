@@ -74,7 +74,28 @@ function postRows(rows: DispatchRow[]) {
     seat_adjustment: r.seat_adjustment,
     // CCL 去掉的车（后端 32）：undefined 不送；有了原样送回，漏送 = 重开不红。
     ...cclRemovedPayload(r),
+    // Relay 助理（后端 migrate_v206）：每一行都送这三个键（不带键 = 后端沿用旧值，那是给旧页面的）；
+    // 不是 relay 车一律 false / null（后端只拦「非 relay 车带助理」）。没勾 ⇒ 不送人（后端也会存成没有助理）。
+    ...assistantPayload(r),
   }));
+}
+
+/** 一行要送的助理三个键。 */
+export function assistantPayload(r: DispatchRow): {
+  needs_assistant: boolean;
+  assistant_hr_id: number | null;
+  assistant_typed_name: string | null;
+} {
+  // 同后端 RELAY_SHIFTS（只有这两种车能带助理）。
+  const on =
+    (r.shift === "relay" || r.shift === "relay_2") &&
+    r.needs_assistant === true;
+  const typed = on ? r.assistant_typed_name?.trim() || null : null;
+  return {
+    needs_assistant: on,
+    assistant_hr_id: on && !typed ? (r.assistant_hr_id ?? null) : null,
+    assistant_typed_name: typed,
+  };
 }
 
 /**
@@ -382,6 +403,8 @@ export interface RelayPull {
         manifest_id?: number | null;
         van: string | null;
         driver: string | null;
+        /** Relay 助理名字（后端 migrate_v206）：勾了且填了人才有；没有 = null。旧后端没有这个键。 */
+        assistant?: string | null;
         /**
          * 这台车有没有实时定位（Vehicles 里有 Samsara 链接；后端 2026-11-03 fc880e40）。false 只标「No tracking」、
          * 不挡发送；没配车号的车后端也给 false（页面只在有车号时标）。旧后端没有 ⇒ 当 true。
@@ -644,8 +667,39 @@ export interface DriverNotice {
     sent_at?: string | null;
     sent_by?: string;
     failed_at?: string | null;
-    cars: { shift: string; van: string | null; tour: string | null }[];
+    /**
+     * role（后端 migrate_v206 Relay 助理）：driver / relay_assistant；助理那条带 driver = 本车司机名。
+     * 同一人当天既是司机又是助理 = 一行，cars 各一条。旧后端没有 role = driver。
+     */
+    cars: {
+      shift: string;
+      van: string | null;
+      tour: string | null;
+      role?: "driver" | "relay_assistant";
+      driver?: string;
+    }[];
   }[];
+  /** Relay 助理：勾了「Needs assistant」、HR 和手打都没填人的车（shift 是段名）。只提示不拦；旧后端没有。 */
+  assistant_missing?: AssistantMissing[];
+}
+
+export interface AssistantMissing {
+  assignment_id: number;
+  shift: string;
+  van: string | null;
+}
+
+/** Send to driver 表 Runs 一格里的一台车：「relay · 2061」，助理再加「· Relay assistant (with 司机)」。 */
+export function driverRunText(c: DriverNotice["people"][number]["cars"][number]): string {
+  const base = [c.shift, c.tour, c.van].filter(Boolean).join(" · ");
+  if (c.role !== "relay_assistant") return base;
+  const d = (c.driver || "").trim();
+  return `${base} · Relay assistant${d ? ` (with ${d})` : ""}`;
+}
+
+/** assistant_missing 一台车一句（Send to driver 黄框）。 */
+export function assistantMissingText(c: AssistantMissing): string {
+  return `${c.shift} · ${c.van || "No vehicle"}: Needs assistant is ticked but no assistant is picked. No assistant will be texted for this car.`;
 }
 
 /** Send to driver 会发给谁、发什么（只读）。 */

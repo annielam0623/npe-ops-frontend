@@ -9,7 +9,8 @@ const layoutMock = require("./print-layout-mock");
 const textStore = {};
 function readRaw(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c).toString("utf8"))); }); }
 
-const ctl = { fail401: false, fail500: false, old: false, many: false, swap: false, noSettings: false, edit: false, failPut: false };
+// assist：Relay 助理（后端 migrate_v206）——1724 带助理 ZZ Maria、1855（South 的大巴当 relay 车）带助理 ZZ Sam。
+const ctl = { fail401: false, fail500: false, old: false, many: false, swap: false, noSettings: false, edit: false, failPut: false, assist: false };
 if (process.env.MOCK_CTL) Object.assign(ctl, JSON.parse(process.env.MOCK_CTL));
 const log = [];
 
@@ -94,7 +95,7 @@ function relayPull(date) {
   const r1 = [
     {
       // 1724：站序 MGM（12）在 Aria（11）前面。
-      car: { id: 901, van: "1724", driver: "ZZ Bruce", ...(ctl.old ? {} : { location_ids: [12, 11], tour_buses: [], relay_color: "#fff605" }) },
+      car: { id: 901, van: "1724", driver: "ZZ Bruce", ...(ctl.assist ? { assistant: "ZZ Maria" } : {}), ...(ctl.old ? {} : { location_ids: [12, 11], tour_buses: [], relay_color: "#fff605" }) },
       guests: [
         rich({ id: 1, order_number: "CHDZZA01", name: "Zed Zane", pickup_location: "Aria Resort", location_id: 11, hotel: "Aria Resort", tour: "Antelope Canyon" }, { phone: "+15550100001", manifest_id: 3, product_short: "Lower", short_tag: "Lower", hotel_short: "Aria", bus: BUS.antA }),
         rich({ id: 2, order_number: "CHDZZA02", name: "Amy Abel", pax: 3, pickup_location: "Aria Resort", location_id: 11, hotel: "Aria Resort", tour: "Antelope Canyon" }, { phone: "+15550100002", manifest_id: 3, product_short: "CanyonX", short_tag: "CanyonX", hotel_short: "Aria", bus: BUS.antB }),
@@ -103,7 +104,7 @@ function relayPull(date) {
     },
     // 1855：当天也是 South C 的大巴，顺路接 Horseshoe。
     {
-      car: { id: 902, van: "1855", driver: "ZZ Carlos", ...(ctl.old ? {} : { location_ids: [14], tour_buses: [southCar()] }) },
+      car: { id: 902, van: "1855", driver: "ZZ Carlos", ...(ctl.assist ? { assistant: "ZZ Sam" } : {}), ...(ctl.old ? {} : { location_ids: [14], tour_buses: [southCar()] }) },
       guests: [rich({ id: 4, order_number: "CHDZZH01", name: "Hana Hill", pickup_time: "4:50 AM", pickup_location: "Horseshoe Las Vegas", location_id: 14, hotel: "Horseshoe Las Vegas", tour: "Antelope Canyon" }, { phone: "+15550100004", manifest_id: 3, product_short: "Upper", short_tag: "Upper", hotel_short: "Horseshoe", bus: BUS.antA })],
     },
     // 1725：还没存站点，没客人（不印分表，图例照列）。

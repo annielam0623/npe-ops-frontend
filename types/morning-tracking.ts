@@ -290,6 +290,15 @@ export interface LiveSegment {
   relay_blocks?: LiveStationBlock<LiveRelayGuest>[];
   relay_summary?: LiveSummary | null;
   relay_farm_out_guests?: LiveRelayGuest[] | null;
+  /**
+   * Relay 助理（后端 migrate_v206）：这个人在这台车上是 driver 还是 relay_assistant；司机 / 助理名字；
+   * crew_line = 司机页段上那一行（现成英文：助理「Relay assistant · Driver: John」，有助理的司机「Assistant: Sam」，没有 = ""）。
+   * 旧后端没有这几个键。
+   */
+  my_role?: "driver" | "relay_assistant";
+  driver_name?: string;
+  assistant_name?: string;
+  crew_line?: string;
 }
 
 export interface LiveGuideRun {
@@ -318,7 +327,10 @@ export interface LiveInboxThread {
 }
 
 export interface LivePerson {
-  kind: "driver" | "guide";
+  /** relay_assistant：只当 Relay 助理、不开车的人（同一份司机页，后端 migrate_v206）；既开车又当助理 = driver。 */
+  kind: "driver" | "guide" | "relay_assistant";
+  /** kind = relay_assistant 时：本车司机名（第一台车的）。 */
+  driver?: string;
   hr_id: number;
   name: string;
   first_shift?: string | null;

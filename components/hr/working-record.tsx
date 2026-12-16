@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type {
   FieldCalendarDay,
   FieldCalendarPerson,
+  FieldRole,
   FieldRun,
 } from "@/types/hr-working-record";
 
@@ -638,6 +639,13 @@ function PersonMonth({
               label="Days as Driver & Guide"
               value={totals.days.both}
             />
+            {/* Relay 助理（后端 migrate_v206）：只记录、不算工资；当过才出这一行。 */}
+            {totals.assistantDays ? (
+              <TotalsRow
+                label="Days as Relay assistant (not paid)"
+                value={totals.assistantDays}
+              />
+            ) : null}
             <TotalsHead label="By tour" />
             {totals.byTour.length ? (
               totals.byTour.map((t) => (
@@ -689,24 +697,32 @@ function TotalsRow({
   );
 }
 
-const ROLE_TEXT: Record<"driver" | "guide" | "both", string> = {
+const ROLE_TEXT: Record<FieldRole, string> = {
   driver: "text-[#1d4ed8] night:text-[#93c5fd]",
   guide: "text-[#7c3aed] night:text-[#c4b5fd]",
   both: "text-[#0f766e] night:text-[#5eead4]",
+  // Relay 助理：灰卡，看起来不像算钱的 Driver（蓝）/ Guide（紫）（preview 6825GgxW1Q8WXGdjYg8sib 第 5 节）。
+  relay_assistant: "text-[#57534e] night:text-[#d6d3d1]",
 };
 /** 卡片底色跟角色走（126，Annie 2026-11-12「全部选A，动手」）：中间一档，live 卡也上；night 用同色系深底、角色字换浅色。 */
-const ROLE_BG: Record<"driver" | "guide" | "both", string> = {
+const ROLE_BG: Record<FieldRole, string> = {
   driver: "bg-[#dbeafe] night:bg-[#1e3a8a]/50",
   guide: "bg-[#ede9fe] night:bg-[#4c1d95]/50",
   both: "bg-[#ccfbf1] night:bg-[#134e4a]/60",
+  relay_assistant: "bg-[#e7e5e4] night:bg-[#44403c]/60",
 };
 
-/** 同一段（同 shift + 段名 + 车）既开车又带团 ⇒ 合成一张「Driver & Guide」。 */
+/** 同一段（同 shift + 段名 + 车）既开车又带团 ⇒ 合成一张「Driver & Guide」。Relay 助理那趟单独一张灰卡、不合并。 */
 function groupRuns(runs: FieldRun[]) {
-  const out: Array<{ run: FieldRun; role: "driver" | "guide" | "both" }> = [];
+  const out: Array<{ run: FieldRun; role: FieldRole }> = [];
   for (const r of runs) {
+    if (r.as === "relay_assistant") {
+      out.push({ run: r, role: "relay_assistant" });
+      continue;
+    }
     const same = out.find(
       (x) =>
+        x.run.as !== "relay_assistant" &&
         x.run.shift === r.shift &&
         runTitle(x.run) === runTitle(r) &&
         (x.run.van ?? "") === (r.van ?? ""),
@@ -735,7 +751,7 @@ function DayJobs({
   return (
     <>
       {(jobs.length ? jobs : [null]).map((job, i) => {
-        const role = job?.role ?? (day.role === "both" ? "both" : day.role);
+        const role: FieldRole = job?.role ?? day.role;
         const title = job ? runTitle(job.run) : "";
         return (
           <span

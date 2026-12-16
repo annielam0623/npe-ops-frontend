@@ -16,6 +16,7 @@ export const ROLE_LABEL: Record<FieldRole, string> = {
   driver: "Driver",
   guide: "Guide",
   both: "Driver & Guide",
+  relay_assistant: "Relay assistant",
 };
 
 /** relay 两轮靠 shift 分（Dispatch 的 relay / relay_2）。 */
@@ -119,7 +120,12 @@ export function clock(iso: string | null | undefined): string | null {
 }
 
 export interface PersonTotals {
-  days: Record<FieldRole, number>;
+  days: Record<"driver" | "guide" | "both", number>;
+  /**
+   * Relay 助理（后端 migrate_v206，Annie 2026-12-15：只记录、不算工资）：当过助理的天数（同一天还开车 / 带团也算一天），
+   * 合计里单独一行「Days as Relay assistant (not paid)」。
+   */
+  assistantDays: number;
   /** 各段几次（一天两段各记 1 次），按次数多到少、再按名字。 */
   byTour: Array<{ title: string; count: number }>;
   /** 136：Dispatch 还没点 Completed 的天。 */
@@ -139,13 +145,15 @@ export function totalsOf(
 ): PersonTotals {
   const out: PersonTotals = {
     days: { driver: 0, guide: 0, both: 0 },
+    assistantDays: 0,
     byTour: [],
     notCompletedDays: 0,
   };
   const tours = new Map<string, number>();
   for (const d of days) {
     if (d.date < from || d.date > to) continue;
-    out.days[d.role] += 1;
+    if (d.role !== "relay_assistant") out.days[d.role] += 1;
+    if (d.runs.some((r) => r.as === "relay_assistant")) out.assistantDays += 1;
     if (isNotCompleted(d)) out.notCompletedDays += 1;
     for (const r of d.runs) {
       const t = runTitle(r) || "No tour name";
@@ -208,7 +216,11 @@ export function exportRows(
     rows.push([
       `${p.name} — total`,
       `${from} to ${to}`,
-      `Driver ${t.days.driver} · Guide ${t.days.guide} · Driver & Guide ${t.days.both}`,
+      `Driver ${t.days.driver} · Guide ${t.days.guide} · Driver & Guide ${t.days.both}${
+        t.assistantDays
+          ? ` · Relay assistant ${t.assistantDays} (not paid)`
+          : ""
+      }`,
       t.byTour.map((x) => `${x.title} ×${x.count}`).join(" / "),
       "",
       t.notCompletedDays ? `${t.notCompletedDays} day(s) not completed` : "",

@@ -80,6 +80,27 @@ export interface DispatchRow {
    * 只在页面上：红卡按了 Keep、还没存（先选后存）。页面上不红；存时先 POST /api/dispatch/ccl-keep 再存。不送回。见 lib/ccl-removed.ts。
    */
   ccl_keep_pending?: boolean;
+  /**
+   * Relay 助理（后端 migrate_v206，Annie 2026-12-15「动手」，preview 6825GgxW1Q8WXGdjYg8sib v4）：只有 relay / relay_2 车有。
+   * assistant_hr_id（从 day.guides 选）与 assistant_typed_name（手打）二选一；assistant_name 只读，人从 HR 删掉后记下的名字。
+   * ⚠️ 保存整天覆盖：needs_assistant / assistant_hr_id / assistant_typed_name 每一行都要送（不带键 = 后端沿用旧值，只给旧页面用）。
+   * 旧后端没有这几个键 ⇒ undefined，当没勾。
+   */
+  needs_assistant?: boolean;
+  assistant_hr_id?: number | null;
+  assistant_typed_name?: string | null;
+  /** 只显示，不送回。 */
+  assistant_name?: string | null;
+}
+
+/** Relay 助理的琥珀提示（后端 assistant_warnings，GET day / POST day / section 都带）：只提示不拦。 */
+export interface AssistantWarning {
+  assignment_id: number;
+  shift: string;
+  van: string | null;
+  kind: "is_driver" | "two_cars";
+  /** 现成英文句子，照着出。 */
+  text: string;
 }
 
 /** 改版 changed 里的一格：CCL 写的原文（空着 = ""）。 */
@@ -187,6 +208,8 @@ export interface DispatchDay {
   edit_lock?: DispatchEditLock | null;
   /** 编辑锁的计时（秒，G71）：前端照这几个数计时，不写死。 */
   edit_timing?: DispatchEditTiming;
+  /** Relay 助理提示（后端 migrate_v206）；旧后端没有。 */
+  assistant_warnings?: AssistantWarning[];
 }
 
 export interface DispatchEditLock {
@@ -235,6 +258,8 @@ export interface DispatchSaveResult {
   farm_out?: { revoked: string[]; already_notified: string[] };
   /** G388：这次保存里 Farm out 车的字母跟我们的车撞了，后端换成了空字母。旧后端没有这个键。 */
   farm_out_relettered?: FarmOutRelettered[];
+  /** Relay 助理提示（存后整天的，以后端为准）；旧后端没有。 */
+  assistant_warnings?: AssistantWarning[];
 }
 
 /** POST /api/dispatch/section：只存一个单元（后端 K，docs/interfaces/dispatch-section-save-2026-10-18.md）。 */
@@ -252,6 +277,8 @@ export interface DispatchSectionSaveResult {
   farm_out?: { revoked: string[]; already_notified: string[] };
   /** G388：同 DispatchSaveResult.farm_out_relettered。 */
   farm_out_relettered?: FarmOutRelettered[];
+  /** Relay 助理提示（存后整天的）；旧后端没有。 */
+  assistant_warnings?: AssistantWarning[];
 }
 
 export interface DispatchCopyResult {

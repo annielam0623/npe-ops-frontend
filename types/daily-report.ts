@@ -53,7 +53,8 @@ export interface NoShowClientDetails {
 
 export interface NoShowServerDetails {
   /** G452（后端 9f0e5e65）：driver / guide = 司机 Relay 页、司机 Bus 页、导游 Bus 页标 No show 自动建的。 */
-  source: "manual" | "tracking" | "driver" | "guide";
+  /** relay_assistant：Relay 助理在司机页上标的（后端 migrate_v206；reported_by 仍是 driver）。 */
+  source: "manual" | "tracking" | "driver" | "guide" | "relay_assistant";
   farm_out: boolean;
   follow_up_task_id: number;
   follow_up_task_for: string;

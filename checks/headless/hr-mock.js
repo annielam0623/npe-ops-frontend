@@ -73,7 +73,9 @@ function wrPeople() {
     ] },
     { hr_id: 103, name: "ZZ Test Lankun", position: "guide", days: [
       // 136：点过 Completed 的日子后端也回 source live（读现在的 Dispatch），但 status completed ⇒ 不画虚线框。
-      { date: d1, role: "guide", source: "live", snapshot: true, runs: [run("bus_tour", "Bus tour Antelope Canyon", "2356", "guide")] },
+      { date: d1, role: "guide", source: "live", snapshot: true, runs: [run("bus_tour", "Bus tour Antelope Canyon", "2356", "guide"),
+        // Relay 助理（后端 migrate_v206）：ctl.wrAssist ⇒ 同一天早上还在 relay 车上当助理（只记录、不算工资）。
+        ...(ctl.wrAssist ? [run("relay", "Hotel pickups to Treasure Island", "Van 12", "relay_assistant", { driver_name: "ZZ Test Dan" })] : [])] },
     ] },
     { hr_id: 104, name: "ZZ Test Lee", position: "guide", days: [
       { date: d0, role: "guide", source: "completed", snapshot: false, runs: [run("bus_tour", "", "", "guide", { tour_name: "" })] },

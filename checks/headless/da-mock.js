@@ -142,6 +142,16 @@ saved[RELAY_FILL_DAY] = [
   row({ id: 6112, shift: "relay_2", driver_hr_id: 1, vehicle_id: 32, location_ids: [203] }),
   row({ id: 6113, shift: "relay_2", driver_hr_id: 2, vehicle_id: 33, location_ids: [100] }),
 ];
+// Relay 助理（Annie 2026-12-15「动手」，后端 migrate_v206）：12-16 1st Round 三台——7101 FREDDY + 助理 GIA（2）；
+// 7102 JOHNNY 勾了没选人；7103 BOB 没勾；2nd Round 7104 FREDDY 勾了、助理已从 HR 删掉（只剩 assistant_name）；7105 West Rim 团车。
+const ASSIST_DAY = "2026-12-16";
+saved[ASSIST_DAY] = [
+  row({ id: 7101, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100], needs_assistant: true, assistant_hr_id: 2, assistant_typed_name: null, assistant_name: null }),
+  row({ id: 7102, shift: "relay", driver_hr_id: 4, vehicle_id: 12, location_ids: [101], needs_assistant: true, assistant_hr_id: null, assistant_typed_name: null, assistant_name: null }),
+  row({ id: 7103, shift: "relay", driver_hr_id: 5, vehicle_id: 11, location_ids: [102], needs_assistant: false, assistant_hr_id: null, assistant_typed_name: null, assistant_name: null }),
+  row({ id: 7104, shift: "relay_2", driver_hr_id: 1, vehicle_id: 10, location_ids: [100], needs_assistant: true, assistant_hr_id: null, assistant_typed_name: null, assistant_name: "OLD GUIDE" }),
+  row({ id: 7105, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, guide_hr_id: 6, vehicle_id: 13, bus_label: "A", location_ids: [102], needs_assistant: false, assistant_hr_id: null, assistant_typed_name: null, assistant_name: null }),
+];
 // G71 编辑锁专用：10-20 两轮各一台；10-21 空、照抄 10-20；10-22 只有 1st Round（Copy 1st Round）。
 saved["2026-10-20"] = [
   row({ id: 2001, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100] }),
@@ -800,7 +810,11 @@ http.createServer(async (req, res) => {
                ? { key: "hr:2", name: "GIA", phone: "+17025550103", can_send: true, why: "", cars: [{ shift: "bus_tour", van: "2056", tour: "West Rim Bus Tour" }] }
                : { key: "hr:2", name: "GIA", phone: "", can_send: false, why: "No mobile number in Human Resource", cars: [{ shift: "bus_tour", van: "2056", tour: "West Rim Bus Tour" }] },
              // driverAlt：排车存过之后多了一位能发的司机（测 Send texts now 先重读名单）。
-             ...(ctl.driverAlt ? [{ key: "typed:PAM", name: "PAM", phone: "+17025550102", can_send: true, why: "", cars: [{ shift: "relay_2", van: "1328", tour: null }] }] : [])]) });
+             ...(ctl.driverAlt ? [{ key: "typed:PAM", name: "PAM", phone: "+17025550102", can_send: true, why: "", cars: [{ shift: "relay_2", van: "1328", tour: null }] }] : []),
+             // Relay 助理（后端 migrate_v206）：ctl.assist ⇒ PAM 是 FREDDY 那台车的助理；手打的 ZZ Test Helper 发不了。
+             ...(ctl.assist ? [{ key: "hr:6", name: "PAM", phone: "+17025550106", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null, role: "relay_assistant", driver: "FREDDY" }] },
+               { key: "typed:ZZ Test Helper", name: "ZZ Test Helper", phone: "", can_send: false, why: "Typed in by hand, not in HR", cars: [{ shift: "relay", van: "1328", tour: null, role: "relay_assistant", driver: "JOHNNY" }] }] : [])]),
+    ...(ctl.assist ? { assistant_missing: [{ assignment_id: 7102, shift: "Morning Relay · 1st Round", van: "2056" }] } : {}) });
   if (p === "/api/dispatch/driver-notice/send") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (notToday(b)) return send(res, 400, { detail: NOT_TODAY(b.date) });
