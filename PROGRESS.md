@@ -6,6 +6,10 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-16（周三）前端主窗口 `前端主窗口-70`[435e97]（公司电脑 ANNIELAM；Annie 指定主窗口；只分工和汇报，不写代码）
+- 开工：本分支 task/main-1216 从 origin/main e1c54478 拉（main 在 worktree C:\Code\ops-74）。改名：会话 id 70979074-…（jsonl 搜到开工那句）⇒「前端主窗口-70」。资源：空闲内存 48.6 / 61.8 GB，node 0、chrome 0。在线：npe-confirmation-service-c2 [9bffba]（后端，刚开）；前端只有本窗口。后端 origin/main de4e7b46（午餐单 Last / First 关包）；公司电脑上后端交接文件还停在 12-15 下午（家里晚上那份不在这台）。
+- 7 天清单（12-09 至 12-15，Annie 提过、前端没做完）：前端没有没做完的——12-15 她点的 Manifest 搜索、HR 四页签、Relay 助理、午餐单 Last / First 都已上 main，等她线上验收。后端那边（不用前端）：G83 素材 SQL / G451 合并 + Assignment SQL 是否都执行完、G452 补建 6 单 `--apply`（12-15 晚还没写进生产）、G452 Excel 历史 No show（等她发文件）、G453 第二步、电话 +1（12-15 晚后端说今晚上线，未核）。等后端：G83 接客时间 pickup_needs_choice 接口（到了是新功能，先 preview）。已问过没答的只一句带过（不要瞎改、G416、Leon、Downloads 12-04 剩 2 题）。
+
 ## 2026-12-15 晚 收工交接：前端主窗口 `前端主窗口-84`[98361d]（家里 AnniesPC；Annie「做完收工，晚安」）
 - **今晚上 main（前端）**：fb34a604 Main manifest 搜索（Annie「Manifest 搜索三题都按推荐，动手」）；e314265d Dispatch 名单重复电话高亮按 phone_key（修 bug）；eb5416a1 HR 四页签分开权限；d2588183 Relay 车助理（Annie「Relay助理和HR权限都动手」）。都经后端主窗口-59 PASS。后端配套：HR 2724e92d（v205）、Relay 959b99e6（v206）、午餐单 Last / First 按 last name 排 4cb09c1e / de4e7b46（Annie「午餐单 1A 2A，动手」；前端不用改）。
 - 📌 **Annie 线上验收**：① Main manifest 选择条搜索框（当前胶囊只剩对上的行；勾着没对上的灰底 + 黄框；别处对上的列在下面）。② Settings › Team 编辑成员 Access 里「Human Resource」四行；Settings › Human Resource 按各页签权限出。③ Dispatch › Morning Relay「Needs assistant」+ 助理下拉 / 手打；Send to drivers、打印单、Live drivers、Working Record 显示助理。④ Bus Manifest 午餐单名字「Last / First」、每节按 last name 排。⑤ Dispatch 名单新建重复电话（打 10 位）能高亮已有的 +1 那条。
