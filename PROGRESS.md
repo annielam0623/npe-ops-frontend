@@ -22,6 +22,7 @@
   - Annie（原话）「我要给司机看的就是bus manifest的打印版、，」⇒ Q3 记为：内容就是打印版（同 C：全屏打印纸样，不重排、不做卡片）。不算动手。Q1 / Q2 已发她，未答。需要后端（照 Q1 推荐）：/driver 下按车只读打印页 + driver_home 加「Bus Manifest」键；等 Annie 答完再转 b3。
   - Annie（原话）「然后给司机的页面是这样：可以选择看打印版，也可以看电子版。电子版的话就是默认竖屏」⇒ 记为：司机页两个选择 Print version / Digital version；电子版默认竖屏。已叫同一 agent 改 preview（加两个入口、电子版竖屏画法、电子版是不是现有司机页卡片要查代码后定或出题、和 G209 的关系）。不算动手。
   - preview 第 2 版 1797540579-6a31：司机页每个 bus tour 段加「Bus Manifest · Print version ｜ Digital version」（不蓝，56px）；Print = 打印页原样横屏全屏 + 竖屏提示「Turn the iPad sideways」/「View anyway」；Digital = 竖屏每客一卡，列照 MANIFEST_COLUMNS（后端 services/tour_manifest.py:1945-1949；Lankun 多 Lunch :1951-1955），Special Requirements 黄底、节标题、确认框、合计格，横屏两列。已定电子版 = (ii) 新做、列跟打印版一样（依据：Annie 两句原话；现有卡片 driver_home.html:258-330 缺 Special Requirements / 节标题 / 确认框 / 合计格）。题 Q1（推荐 1 司机链接）、Q2（推荐 a 有导游的车也能看两版，原卡片照 G209）已发 Annie。需要后端 1–4：/driver 下 print 路由、digital 路由（require_driver_person，只放自己当天的车）、driver_home 入口、按 Q2 放行；前端自己：ops View only 44px 细栏 + 竖屏提示。等 Annie 答 + 「动手」再转 b3。
+  - Annie（原话）「然后把bus manifest的名字排列规则改一下，全部last name/frist name，然后按照last name的order来排列。把酒店的pick up time拿掉」⇒ 记为：Bus Manifest 名字一律 Last / First、按 last name 排、去掉 Pick-up Time。已叫同一 agent 先查现状（打印页 / ops 编辑页 / View only / Download / 导游页 / 平板两版）再出 preview 第 3 版。不算动手。
 - **Trello**（本会话今天有工具）：补了 12-16 今日完成 5 张（接客时间对比 + 红框、DOR 计数筛选、导游 / 司机页按姓排、No show 时间 SQL、午餐对账后端第一步）；进行中 5 张（午餐对账前端第一步、午餐第二步、G452 Excel【等 Annie】、G455【等 Annie】、DOR 总表）。Main Manifest 搜索卡 12-15 晚已在今日完成，不动。已告诉 b3 后端不用补。
 
 ## 2026-12-16 收工交接：前端主窗口 `前端主窗口-70`[435e97]（公司电脑 ANNIELAM；Annie「写完交接，收工」）
