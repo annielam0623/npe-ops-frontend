@@ -36,6 +36,7 @@ export type {
   ReportAssignee,
   ReportPerson,
   ReportStatus,
+  ReportCountType,
   ReportType,
 } from "./daily-report";
 export type {

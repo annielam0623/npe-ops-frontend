@@ -154,7 +154,7 @@ async function run() {
   await openReports();
 
   // ── 列表：计数、筛选、Farm out、跟进人只写文字（T2 A）──
-  check("计数多 No show 1（紫 #c4b5fd）", await evaluate("const s = [...document.querySelectorAll('main span')].find(x => x.textContent.trim() === 'No show 1'); return !!s && getComputedStyle(s).color === 'rgb(196, 181, 253)';"));
+  check("计数多 No show 1（紫 #c4b5fd）", await evaluate("const s = [...document.querySelectorAll('main [data-count-type]')].find(x => x.textContent.trim() === 'No show 1'); return !!s && getComputedStyle(s).color === 'rgb(196, 181, 253)';"));
   check("类型筛选多 No show", (await evaluate("return (await $selOptions(document.querySelector('[aria-label=\"Type filter\"]'))).map(o => o.label).join('|');")) === "All types|Complaint|Accident|Emergency|No show");
   check("No show 那一行：类型「NO SHOW」紫框、灰底白字 Farm out、第一行写客人名、没有 What happened 空段", await evaluate("const li = $item(5); const t = li.querySelector('span'); const f = li.querySelector('[data-farm-out]'); return t.textContent.trim() === 'No show' && getComputedStyle(t).color === 'rgb(196, 181, 253)' && !!f && f.textContent === 'Farm out' && getComputedStyle(f).backgroundColor === 'rgb(71, 85, 105)' && li.textContent.includes('ZZ Test Guest') && !li.querySelector('p.mt-1');"), await evaluate("return $item(5).outerHTML.slice(0, 600);"));
   check("T2 A：No show 底行没有 Follow-up 下拉，只写文字「Follow-up: not assigned yet」；Status 下拉照旧", await evaluate("const li = $item(5); const fu = li.querySelector('[aria-label=\"Follow-up of report 5\"]'); return (!fu || !$vis(fu)) && li.querySelector('[data-follow-up-text]').textContent === 'Follow-up: not assigned yet' && $vis(li.querySelector('[aria-label=\"Status of report 5\"]'));"));
@@ -337,7 +337,7 @@ async function run() {
   // ── Dashboard 块计数 ──
   await goto(`${APP}/dashboard`);
   await waitFor("document.querySelector('[aria-label=\"Daily Operation Report\"]')", 60000);
-  check("Dashboard 块计数多 No show", await waitFor("[...document.querySelectorAll('[aria-label=\"Daily Operation Report\"] span')].some(s => /^No show \\d+$/.test(s.textContent.trim()))"));
+  check("Dashboard 块计数多 No show", await waitFor("[...document.querySelectorAll('[aria-label=\"Daily Operation Report\"] [data-count-type]')].some(s => /^No show \\d+$/.test(s.textContent.trim()))"));
 }
 const laYmd = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 

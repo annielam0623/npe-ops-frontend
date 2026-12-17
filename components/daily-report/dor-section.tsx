@@ -16,11 +16,13 @@ import type {
   OperationReportList,
   OperationReportPatch,
   ReportAssignee,
+  ReportCountType,
 } from "@/types";
 
-import { DOR_CHANGED_EVENT, TYPE_LABEL, TYPE_TEXT_CLASS } from "./config";
+import { DOR_CHANGED_EVENT } from "./config";
 import { LogIncidentDialog } from "./log-incident-dialog";
 import { ReportItem } from "./report-item";
+import { COUNT_LABEL, TypeCounts } from "./type-counts";
 import { useDorVisible } from "./use-dor-visible";
 import { canEditReport, useReportEditor } from "./use-report-editor";
 import { VisibilityControl } from "@/components/ui/visibility-control";
@@ -109,6 +111,8 @@ function DorBlock({
   const [toast, setToast] = useState("");
   const [toastFailed, setToastFailed] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // 点顶上的计数筛选（只放页面里，不记住；存了某条重拉时保持）。
+  const [typeFilter, setTypeFilter] = useState<"" | ReportCountType>("");
 
   const reload = useCallback(() => {
     setReloadKey((k) => k + 1);
@@ -120,7 +124,10 @@ function DorBlock({
     const controller = new AbortController();
     (async () => {
       try {
-        const data = await fetchOperationReports({}, controller.signal);
+        const data = await fetchOperationReports(
+          typeFilter ? { type: typeFilter } : {},
+          controller.signal,
+        );
         if (!controller.signal.aborted) setState({ kind: "ready", data });
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -129,7 +136,7 @@ function DorBlock({
       }
     })();
     return () => controller.abort();
-  }, [reloadKey, onUnauthorized]);
+  }, [reloadKey, typeFilter, onUnauthorized]);
 
   // 跟进人下拉：能改哪一条（哪怕只是自己登记的）都要用；partner 不能改，不读。
   const editAny = !editor.partner;
@@ -173,15 +180,14 @@ function DorBlock({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="db-title text-[18px]">Daily operation report</h2>
         {data ? (
-          <span className="flex flex-wrap gap-x-3 text-[11.5px] font-bold">
-            {(["complaint", "accident", "emergency", "no_show"] as const).map(
-              (t) => (
-                <span key={t} className={TYPE_TEXT_CLASS[t]}>
-                  {TYPE_LABEL[t]} {data.counts[t] ?? 0}
-                </span>
-              ),
-            )}
-          </span>
+          <TypeCounts
+            counts={data.counts}
+            selected={typeFilter}
+            onSelect={setTypeFilter}
+            isSuperAdmin={isSuperAdmin}
+            // 手机上这排换到标题、按钮下面单独一行（preview 第 3 节）。
+            className="text-[11.5px] max-sm:order-3 max-sm:basis-full"
+          />
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
           {isSuperAdmin ? (
@@ -215,12 +221,22 @@ function DorBlock({
         </p>
       ) : items.length === 0 ? (
         <p className="mt-2 text-[12.5px] text-white/60">
-          No unresolved incidents.
+          {typeFilter
+            ? `No unresolved ${COUNT_LABEL[typeFilter]} records.`
+            : "No unresolved incidents."}
         </p>
       ) : (
         <>
           <p className="mt-0.5 mb-3 text-[12.5px] text-white/60">
-            Open and in-progress records only · {data?.total} unresolved
+            {typeFilter ? (
+              <>
+                <b className="text-[#f8fafc]">{COUNT_LABEL[typeFilter]} only</b>{" "}
+                · Open and in-progress records
+              </>
+            ) : (
+              "Open and in-progress records only"
+            )}{" "}
+            · {data?.total} unresolved
           </p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {items.map((report) => (

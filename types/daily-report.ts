@@ -2,6 +2,8 @@
 // 后端是权威，7d 会发最终样例，字段名以最终样例为准。
 
 export type ReportType = "complaint" | "accident" | "emergency" | "no_show";
+/** 顶上计数 / 列表 type 筛选用：多一个 lunch（后端 Lunch 类别上线后 counts 才有 lunch 键；表单等别处仍只用 ReportType）。 */
+export type ReportCountType = ReportType | "lunch";
 /** office = Office / Booking（G361 Q4）。 */
 export type ComplaintAbout = "driver" | "guide" | "itinerary" | "office";
 /** waiting_reschedule：只有 No show、选了 Accepted + 新单号后后端设（G361）。 */
@@ -175,6 +177,8 @@ export interface OperationReportCounts {
   emergency: number;
   /** G361 后端加；旧后端没有。 */
   no_show?: number;
+  /** 后端 Lunch 类别上线后才有；没有这个键 = 还没上线（前端不带 type=lunch，后端会 400）。 */
+  lunch?: number;
   total: number;
 }
 
@@ -189,7 +193,7 @@ export interface OperationReportList {
 export interface OperationReportQuery {
   /** 逗号分隔；不传 = 后端默认 open,in_progress。 */
   status?: string;
-  type?: ReportType;
+  type?: ReportCountType;
   /** "none" = 未分配。 */
   follow_up_user_id?: number | "none";
   order_number?: string;
