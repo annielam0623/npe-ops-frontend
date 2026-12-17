@@ -323,9 +323,24 @@ export function TourTable({
                         <FarmOutViewCard
                           farmOutView={row.farm_out_view}
                           ourPickup={
-                            [row.pickup_time, row.pickup_location]
-                              .filter(Boolean)
-                              .join(" · ") || "—"
+                            row.pickup_needs_choice ? (
+                              // G446 后续：时间还没选（pickup_time 空串），只写地点会让人以为时间正常。
+                              <>
+                                <span
+                                  data-pickup-needs-choice-farm
+                                  className="font-semibold text-[#A32D2D]"
+                                >
+                                  {PICKUP_CHOICE_TEXT}
+                                </span>
+                                {row.pickup_location
+                                  ? ` · ${row.pickup_location}`
+                                  : null}
+                              </>
+                            ) : (
+                              [row.pickup_time, row.pickup_location]
+                                .filter(Boolean)
+                                .join(" · ") || "—"
+                            )
                           }
                         />
                       </div>
@@ -387,6 +402,41 @@ function Bubble({
 }
 
 const DASH = <span className="text-[#1a1a1a]">—</span>;
+
+/** G446 后续：接客时间待选（pickup_needs_choice）的红框文字，Order # 格和 ⇄ Farmed out 卡共用。 */
+const PICKUP_CHOICE_TEXT = "Pickup time needs a choice";
+
+/**
+ * Order # 格：单号 + 红框「Pickup time needs a choice」+ 蓝字 Choose（新标签页开订单页三选一，
+ * 链接同 Main Manifest manifests-view.tsx PickupTimeTag）。行底色不变（preview Q1 A）。
+ * 电脑版同一行；手机 <640px 红框和 Choose 竖排在单号下面。
+ */
+function PickupChoiceTag({ row }: { row: TourTrackingRow }) {
+  const href = `/orders/${encodeURIComponent(row.order_number)}?tour_date=${encodeURIComponent(row.tour_date)}`;
+  return (
+    <span
+      data-pickup-needs-choice={row.id}
+      className="inline-flex items-center gap-1.5 align-middle max-sm:flex max-sm:flex-col max-sm:items-start max-sm:gap-[3px]"
+    >
+      <span>{row.order_number || "—"}</span>
+      <span
+        data-pickup-needs-choice-tag
+        className="inline-block rounded-[4px] border border-[#f1a9a9] bg-[#fde2e2] px-1.5 py-px text-[11px] font-semibold text-[#A32D2D] [-webkit-print-color-adjust:exact] [print-color-adjust:exact]"
+      >
+        {PICKUP_CHOICE_TEXT}
+      </span>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-pickup-needs-choice-link
+        className="text-[12px] font-normal text-[#3b82f6] hover:underline print:hidden"
+      >
+        Choose
+      </a>
+    </span>
+  );
+}
 
 function Cell({
   farmOpen,
@@ -478,7 +528,11 @@ function Cell({
     case "order_number":
       content = (
         <>
-          {row.order_number || "—"}
+          {row.pickup_needs_choice ? (
+            <PickupChoiceTag row={row} />
+          ) : (
+            row.order_number || "—"
+          )}
           {row.farm_out_view ? (
             <button
               type="button"
@@ -486,7 +540,11 @@ function Cell({
               aria-expanded={farmOpen}
               title="Show both pick-up sets"
               onClick={() => onToggleFarm(row.id)}
-              className="ml-1.5 cursor-pointer text-[11px] font-bold text-[#5b21b6]"
+              className={cn(
+                "ml-1.5 cursor-pointer text-[11px] font-bold text-[#5b21b6]",
+                // 手机上红框竖排时这颗键换到下一行，跟单号左对齐。
+                row.pickup_needs_choice && "max-sm:ml-0",
+              )}
             >
               ⇄ Farmed out {farmOpen ? "▴" : "▾"}
             </button>

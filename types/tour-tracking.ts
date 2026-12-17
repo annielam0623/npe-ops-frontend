@@ -15,6 +15,12 @@ export interface TourTrackingRow {
   pickup_time: string;
   pickup_location: string;
   /**
+   * G446 后续（后端 task/pickup-check-on-arrival 16f0c8ba notifications.py）：这单在 Main Manifest 上
+   * 接客时间跟 Settings → Pickup Locations 对不上、还没在订单页三选一里选；这种行 pickup_time 是空串。
+   * 选完后端马上同步回 false。旧后端没有这一项 ⇒ 当 false、页面不变。
+   */
+  pickup_needs_choice?: boolean;
+  /**
    * 对上 Settings → Pickup Locations 的哪一家（后端 2026-10-09 `a5b3bfd`，唯一判据 pickup_lookup.match_with_reason()）。
    * 0 / "" = 对不上（不猜）。群发「By pickup location」按它分组。旧后端没有这两项时当作对不上。
    */
