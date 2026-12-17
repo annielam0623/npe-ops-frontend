@@ -35,6 +35,7 @@
   - c7 receipt 第二步接口（包 dor-lunch-receipt，等 dor-lunch 上 main + v208）：每张小票各存份数、后端算合计；上传读完才回（读不出也 201 + read_error，同文件 409）；重读 POST …/read；改份数 PUT …/receipts/{rid}/totals；receipts[] read_totals / totals / source / edited_*；lunch.receipt {totals, source, count, by, at}；compare.receipt_delta；partner 只见份数。⇒ v8 改成按单张改，已叫 25 出 v9。
   - 新（Annie 原话）「如果导游最后报的跟餐馆的收据数字不同，需要sraff写处理结果」⇒ Guide ≠ Receipt 时出提示 + 处理结果框（照现有 DOR 写法），没写不能 Resolved。并进 v9（第二步）；已转 b3（c7 receipt 包：存处理结果、guide_vs_receipt、拒 Resolved）。
   - preview v9 1797489528-adba：receipt 按单张改（每张 Read: + 三格 + Save）、Receipt 行只读合计、Reading… 30 秒、Read again、全 0 不算、partner 只见份数。还没含处理结果（消息交叉）⇒ 已叫 25 出 v10。⇒ 📌 **preview v10** 1797489618-1cc8：现状 DOR 无 Resolution 字段（Updates report-item.tsx:391-450 流水；Guest decision no-show-panel.tsx:351-575 存 details；Status 无前置 report-item.tsx:263-280 / 后端 :708-740）⇒ Outcome 照 Guest decision 存 details；Guide ≠ Receipt 黄框 + Outcome + Save；没写选 Resolved 后端拒红字；How to use 一句。需要后端 3 点已转 b3。无题，等 Annie「动手」。⇒ c7 确认照做：details.outcome 走现有 PATCH（Lunch 只放行这一个键），outcome_by / at 后端填；lunch.guide_receipt_differ；拒 Resolved 400 原文同上。
+  - Annie（原话）「我需要这几列： pax， total， turkey， veg， beef」⇒ 小表列改 Pax / Total / Turkey / Veggie / Roast Beef（Total 前端算）。已叫 25 出 v11。
 - 新（Annie 原话）「导游 手机页面的名字排名也要用 last name的order来排」⇒ 导游页是后端 Jinja（field/guide_home.html），前端不改；已转后端主窗口-b3，请确认是站内按 last name 排还是整页、司机页要不要一起，照后端规矩等她「动手」。⇒ b3：照 12-15 午餐单「每节内排」⇒ 每个接客站里按 last name、站按时间不变；司机页问她一次；后端窗口跟她确认。
 
 ## 2026-12-15 晚 收工交接：前端主窗口 `前端主窗口-84`[98361d]（家里 AnniesPC；Annie「做完收工，晚安」）
