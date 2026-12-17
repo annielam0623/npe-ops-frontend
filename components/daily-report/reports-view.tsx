@@ -226,15 +226,18 @@ function DorHowToUse() {
           <>
             Marking No show in Morning Tracking logs a No show report for you.
           </>,
-          // DOR Lunch（preview v11 第 5 节，含第二步：小票读份数、Outcome）。
+          // DOR Lunch（preview v11 第 5 节，含第二步：小票读份数、Outcome；要点照后端 b3 12-17）。
           <>
             A <b>Lunch</b> record compares the lunch totals Dispatch submitted
             on the Bus Manifest with what the guide confirmed. Red means
-            different. Add the receipt photo; the counts are read from it. Check
-            them under each photo and click Save if you change one. If the
-            guide&rsquo;s count and the receipt are different, write what was
-            done in <b>Outcome</b>, then set Status to Resolved. Lunch records
-            can&rsquo;t be logged by hand.
+            different. When you add a receipt photo, the Turkey, Veggie and
+            Roast Beef counts are read from it. If a count is wrong, change it
+            and click Save. If it can&rsquo;t be read, click <b>Read again</b>{" "}
+            or type the counts in. Don&rsquo;t add the same receipt twice; if
+            one was added twice, set it to 0 0 0 and click Save. If the
+            guide&rsquo;s count and the receipt are different, the record is
+            marked red: write what was done in <b>Outcome</b> first, then set
+            Status to Resolved. Lunch records can&rsquo;t be logged by hand.
           </>,
           <>
             Use <b>Updates</b> for anything else you do. Updates cannot be

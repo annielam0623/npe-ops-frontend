@@ -78,20 +78,9 @@ export const NO_SHOW_SERVER_KEYS: readonly (keyof NoShowServerDetails)[] = [
   "ready_to_close_at",
 ];
 
-/**
- * DOR Lunch 第二步（后端包 dor-lunch-receipt，v208）：导游确认的 ≠ 小票合计时 staff 写的处理结果。
- * outcome 走现有 PATCH（Lunch 只放行这一个键）；outcome_by / outcome_at 后端填。
- */
-export interface LunchOutcomeDetails {
-  outcome: string;
-  outcome_by: string;
-  outcome_at: string;
-}
-
 export type ReportDetails = Partial<AccidentDetails> &
   Partial<NoShowClientDetails> &
-  Partial<NoShowServerDetails> &
-  Partial<LunchOutcomeDetails>;
+  Partial<NoShowServerDetails>;
 
 export interface OperationReport {
   id: number;
@@ -145,6 +134,8 @@ export interface LunchReceiptTotal {
   /** edited = 至少一张是 staff 改过的。 */
   source: "read" | "edited";
   count: number;
+  /** 没有份数的张数（读不出、也没人填）。 */
+  unread?: number;
   /** 最后改的人 / 时间（source edited 时有）。 */
   by: string | null;
   at: string | null;
@@ -203,16 +194,27 @@ export interface LunchDetail {
     against: "guide" | "current" | null;
     same: boolean;
     totals_delta: LunchTotals | null;
-    /** 第二步：小票合计 − Dispatch（前端不显示，自己逐格比）。 */
+    /** 第二步：小票合计跟谁比（导游没确认 ⇒ current = 现在的 Bus Manifest）。 */
+    receipt_against?: "guide" | "current" | null;
+    /** 第二步：小票合计 − receipt_against 那份（前端不显示）。 */
     receipt_delta?: LunchCounts3 | null;
   };
+  /** 第二步：导游确认的 vs 小票合计（前端不显示，用 guide_receipt_differ）。 */
+  guide_vs_receipt?: { same: boolean; delta: LunchCounts3 } | null;
   /**
    * 第二步（dor-lunch-receipt）：没有这个键 = 后端还没上第二步，Receipt 行 / 读份数 / Outcome 都不出；
    * null = 还没有（算进合计的）小票。
    */
   receipt?: LunchReceiptTotal | null;
-  /** 第二步：导游确认了、有小票合计、三种份数任一不同 ⇒ true（要写 Outcome 才能 Resolved）。 */
+  /** 第二步：小票合计跟 receipt_against 那份三种份数任一不同 ⇒ true（要写 Outcome 才能 Resolved）。 */
   guide_receipt_differ?: boolean;
+  /**
+   * 第二步：处理结果。写的时候走现有 PATCH {details: {outcome}}（Lunch 的 details 只收这一个键），
+   * 读的时候在这里；outcome_by / outcome_at 后端填。
+   */
+  outcome?: string | null;
+  outcome_by?: string | null;
+  outcome_at?: string | null;
 }
 
 /** 餐馆小票照片（只加不删；partner 拿到空列表）。 */
@@ -227,13 +229,15 @@ export interface LunchReceipt {
   // ── 第二步（dor-lunch-receipt）：后端没上第二步时这几个键都没有 ──
   /** 系统从照片读到的；读不出 = null。 */
   read_totals?: LunchCounts3 | null;
-  /** 现在算的（读到的或 staff 改过的）；全 0 = 这张不算。读不出又没人改 = null。 */
+  /** 读不出时后端原话（红字照写）；读出了 = ""。 */
+  read_error?: string | null;
+  read_at?: string | null;
+  /** 算进合计的（staff 改过的优先，否则读到的）；全 0 = 这张不算。没有份数 = null。 */
   totals?: LunchCounts3 | null;
-  source?: "read" | "edited" | null;
+  /** staff 改过这一张的份数。 */
+  edited?: boolean;
   edited_by?: string | null;
   edited_at?: string | null;
-  /** 读不出时后端原话（红字照写）。 */
-  read_error?: string | null;
 }
 
 /** No show 联系记录（只加，旧的在上）。 */

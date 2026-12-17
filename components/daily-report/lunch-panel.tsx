@@ -102,14 +102,26 @@ function receiptSub(r: LunchReceiptTotal): string {
   return `${from} · read from receipts`;
 }
 
-/** 导游确认的 vs 小票合计：后端给 guide_receipt_differ 就照它，没给前端自己比三种份数。 */
+/**
+ * 小票合计跟谁比（后端 compare.receipt_against）：导游确认了 = guide，导游没确认 = current（现在的 Bus Manifest）。
+ * 后端没给时照同样的规则自己定。
+ */
+function receiptAgainst(
+  l: LunchDetail,
+): { who: "guide" | "current"; totals: LunchCounts3 } | null {
+  const who = l.compare.receipt_against ?? (l.guide ? "guide" : "current");
+  const totals = who === "guide" ? l.guide?.totals : l.current?.totals;
+  return totals ? { who, totals } : null;
+}
+
+/** 小票合计 ≠ 上面那份：后端给 guide_receipt_differ 就照它，没给前端自己比三种份数。 */
 function guideReceiptDiffer(l: LunchDetail): boolean {
   if (typeof l.guide_receipt_differ === "boolean")
     return l.guide_receipt_differ;
-  if (!l.guide || !l.receipt) return false;
-  const g = l.guide.totals;
+  const a = receiptAgainst(l);
+  if (!a || !l.receipt) return false;
   const r = l.receipt.totals;
-  return KINDS.some((k) => g[k.key] !== r[k.key]);
+  return KINDS.some((k) => a.totals[k.key] !== r[k.key]);
 }
 
 const TD =
@@ -279,6 +291,13 @@ export function LunchPanel({
     rows.push(["Dispatch", dispatchLine(lunch)]);
   }
   const against = lunch?.dispatch?.totals ?? null;
+  /** 没有份数的小票张数（读不出、也没人填）：后端 lunch.receipt.unread；合计为 null 时自己数（partner 拿到空列表 = 0）。 */
+  const unread =
+    lunch?.receipt?.unread ??
+    (receipts ?? []).filter((r) => "totals" in r && !r.totals).length;
+  const unreadText = unread
+    ? `${unread} receipt${unread === 1 ? " has" : "s have"} no counts yet.${canUpload ? " Type them in or click Read again." : ""}`
+    : "";
   /** 后端上了第二步（详情里有 receipt 这个键，哪怕是 null）。 */
   const step2 = !!lunch && "receipt" in lunch;
   return (
@@ -385,7 +404,7 @@ export function LunchPanel({
                       testId="receipt"
                       label="Receipt"
                       shortLabel="Receipt"
-                      text="No receipt yet."
+                      text={unread ? "No counts yet." : "No receipt yet."}
                     />
                   )
                 ) : null}
@@ -399,6 +418,14 @@ export function LunchPanel({
               ? " Receipt = all receipts below added up. A receipt has no passenger count."
               : ""}
           </p>
+          {step2 && unreadText ? (
+            <p
+              data-receipt-unread
+              className="m-0 text-[11.5px] font-semibold text-[#fbbf24]"
+            >
+              {unreadText}
+            </p>
+          ) : null}
           {step2 ? (
             <LunchOutcome
               report={report}
@@ -451,19 +478,20 @@ function LunchOutcome({
   /** 有没存的 Outcome（离开提醒挂在 LunchPanel 上）。 */
   onDirty: (dirty: boolean) => void;
 }) {
-  const stored = report.details.outcome ?? "";
+  const stored = lunch.outcome ?? "";
   const [draft, setDraft] = useState(stored);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
   const [error, setError] = useState("");
-  // 别处改了这份报告（updated_at 变）⇒ 从存好的重来（自己刚存的也走这里）。
-  const updatedAt = report.updated_at;
+  /** 刚存好、详情还没重读回来那一会儿：当作已存（不闪「Not saved yet」）。 */
+  const [justSaved, setJustSaved] = useState<string | null>(null);
+  // 存好的 Outcome 变了（自己刚存的重读回来，或别人改了）⇒ 从存好的重来。别的重读（改小票份数）不动正在写的。
   useEffect(() => {
-    setDraft(report.details.outcome ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [updatedAt]);
-  const dirty = canEdit && canSee && draft.trim() !== stored;
+    setDraft(lunch.outcome ?? "");
+    setJustSaved(null);
+  }, [lunch.outcome, lunch.outcome_at]);
+  const dirty = canEdit && canSee && draft.trim() !== (justSaved ?? stored);
   useEffect(() => {
     onDirty(dirty);
   }, [dirty, onDirty]);
@@ -472,18 +500,20 @@ function LunchOutcome({
   const differ = guideReceiptDiffer(lunch);
   if (!canSee || (!differ && !stored)) return null;
 
-  const g = lunch.guide?.totals;
+  const a = receiptAgainst(lunch);
   const rc = lunch.receipt?.totals;
+  /** 导游没确认 ⇒ 跟现在的 Bus Manifest 比，字也跟着换。 */
+  const whoLong = a?.who === "current" ? "Bus Manifest" : "guide";
   const diffs =
-    g && rc
-      ? KINDS.filter((k) => g[k.key] !== rc[k.key]).map(
-          (k) => `${k.long}: guide ${g[k.key]}, receipt ${rc[k.key]}`,
+    a && rc
+      ? KINDS.filter((k) => a.totals[k.key] !== rc[k.key]).map(
+          (k) =>
+            `${k.long}: ${whoLong} ${a.totals[k.key]}, receipt ${rc[k.key]}`,
         )
       : [];
-  const stamp = [
-    report.details.outcome_by,
-    formatWhen(report.details.outcome_at),
-  ].filter(Boolean);
+  const stamp = [lunch.outcome_by, formatWhen(lunch.outcome_at)].filter(
+    Boolean,
+  );
 
   async function save() {
     if (state === "saving") return;
@@ -500,6 +530,7 @@ function LunchOutcome({
       setError(message);
       setState("error");
     } else {
+      setJustSaved(text);
       setState("saved");
     }
   }
@@ -514,7 +545,9 @@ function LunchOutcome({
           data-outcome-warn
           className="text-[12.5px] font-bold text-[#fbbf24]"
         >
-          The guide&rsquo;s count and the receipt are different
+          {a?.who === "current"
+            ? "The Bus Manifest count and the receipt are different"
+            : "The guide’s count and the receipt are different"}
           {diffs.length ? ` (${diffs.join("; ")})` : ""}. Write what was done
           before closing.
         </div>
@@ -872,7 +905,7 @@ function ReceiptCard({
   >("idle");
   const [error, setError] = useState("");
   // 这一张存过 / 重读过（后端回来的份数、来源变了）⇒ 三格从存好的重来；别的张变了不动这一张。
-  const storedKey = `${stored.turkey}|${stored.veggie}|${stored.beef}|${r.source ?? ""}|${r.edited_at ?? ""}`;
+  const storedKey = `${stored.turkey}|${stored.veggie}|${stored.beef}|${r.edited ? "e" : ""}|${r.edited_at ?? ""}`;
   useEffect(() => {
     setDraft(draftOf(r));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -941,7 +974,7 @@ function ReceiptCard({
   const source =
     counted && allZero(counted)
       ? "Not counted (all 0)"
-      : r.source === "edited"
+      : r.edited
         ? `Edited by ${r.edited_by || "someone"}${r.edited_at ? ` at ${formatWhen(r.edited_at)}` : ""}`
         : read
           ? "Read from receipt"
