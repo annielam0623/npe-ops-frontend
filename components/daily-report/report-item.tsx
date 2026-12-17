@@ -99,7 +99,8 @@ const HISTORY_ACTION_LABEL: Partial<
   field_reopened: "Reopened (marked No show again)",
   // DOR Lunch（lunch_reports.py 的 action_log）。
   lunch_submit: "Lunch submitted",
-  lunch_confirm: "Lunch confirmed by the guide",
+  // 司兼导的司机也能 Confirm（后端 field.py:514-518），不写「by the guide」。
+  lunch_confirm: "Lunch confirmed on the bus",
   add_receipt: "Receipt added",
 };
 

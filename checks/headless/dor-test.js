@@ -303,7 +303,7 @@ async function lunchChecks() {
   check("当天导游还没按：Guide 行黄字「The guide has not confirmed yet.」；Bus Manifest now 读不到写 —", await evaluate(`const n = $item(11).querySelector('[data-lunch-note="guide"]'); const c = $item(11).querySelector('[data-lunch-note="current"]'); return !!n && n.textContent === 'The guide has not confirmed yet.' && getComputedStyle(n).color === 'rgb(251, 191, 36)' && c?.textContent === '—';`));
   check("空的资料行不出（Bus 7 没司机、Bus 3 没午餐店）", await evaluate(`const k = (id) => [...$item(id).querySelectorAll('[data-lunch-panel] dt')].map(d => d.textContent); return !k(10).includes('Driver') && !k(11).includes('Lunch at') && k(10).includes('Lunch at');`));
   check("小表下一句说明（原文）", await evaluate(`return $item(9).querySelector('[data-lunch-panel]').textContent.includes('Red = different from what Dispatch submitted. Total = Turkey + Veggie + Roast Beef.');`));
-  check("History：Lunch 的 action 不显示成 Edited", await evaluate(`return !$item(9).textContent.includes('Edited by');`));
+  check("History：Lunch 的 action 写成文字（Lunch submitted / Lunch confirmed on the bus / Receipt added），不显示成 Edited", await evaluate(`const t = $item(9).textContent; return !t.includes('Edited by') && t.includes('Lunch submitted by ZZ Test Kevin · Dec 15, 5:04 PM') && t.includes('Lunch confirmed on the bus by ZZ Test Guide Maria · Dec 16, 11:20 AM') && t.includes('Receipt added by ZZ Test Guide Maria · Dec 16, 12:05 PM') && !t.includes('confirmed by the guide');`), await evaluate(`return [...$item(9).querySelectorAll('div')].map(d => d.textContent).find(x => x.startsWith('History:'));`));
 
   // Receipts
   const RC = `$item(9).querySelector('[data-lunch-receipts]')`;
