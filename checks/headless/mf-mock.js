@@ -161,7 +161,7 @@ http.createServer(async (req, res) => {
   const p = url.pathname;
   const q = Object.fromEntries(url.searchParams);
   if (p === "/__log") return send(res, 200, log);
-  if (p === "/__ctl") { const b = JSON.parse(await readRaw(req)); if (b.layoutReset) { layoutMock.reset(); relayStore.tour_colors = {}; delete b.layoutReset; } if (b.version) { state.version = b.version; delete b.version; } if (b.hiddenCols) { state.hiddenCols = b.hiddenCols; delete b.hiddenCols; }    if ("g333Note" in b) { const g = state.guests.find((x) => x.order_number === "CHD2"); if (b.g333Note) g.lunch_note = b.g333Note; else delete g.lunch_note; delete b.g333Note; }    if ("staffBoard" in b) { const g = state.guests.find((x) => x.order_number === "CHD3"); if (b.staffBoard) Object.assign(g, { boarding: "no_show", boarding_mark: { value: "no_show", label: "", by: "Lizzie", role: "staff", vehicle: null, at: "2026-10-05T09:15:00-07:00" }, boarding_staff_changed: true, boarding_original: { value: "boarded", label: "", by: "Ana", role: "guide", vehicle: "Bus A (2041)", at: "2026-10-05T07:02:00-07:00" } }); else { g.boarding = "boarded"; delete g.boarding_mark; delete g.boarding_staff_changed; delete g.boarding_original; } delete b.staffBoard; }
+  if (p === "/__ctl") { const b = JSON.parse(await readRaw(req)); if (b.lunchSeats) { for (const g of state.guests) g.bus_label = g.order_number === "CHD2" ? null : g.order_number.startsWith("CHD") && ["CHD1", "CHD3"].includes(g.order_number) ? "A" : g.bus_label; delete b.lunchSeats; } if (b.layoutReset) { layoutMock.reset(); relayStore.tour_colors = {}; delete b.layoutReset; } if (b.version) { state.version = b.version; delete b.version; } if (b.hiddenCols) { state.hiddenCols = b.hiddenCols; delete b.hiddenCols; }    if ("g333Note" in b) { const g = state.guests.find((x) => x.order_number === "CHD2"); if (b.g333Note) g.lunch_note = b.g333Note; else delete g.lunch_note; delete b.g333Note; }    if ("staffBoard" in b) { const g = state.guests.find((x) => x.order_number === "CHD3"); if (b.staffBoard) Object.assign(g, { boarding: "no_show", boarding_mark: { value: "no_show", label: "", by: "Lizzie", role: "staff", vehicle: null, at: "2026-10-05T09:15:00-07:00" }, boarding_staff_changed: true, boarding_original: { value: "boarded", label: "", by: "Ana", role: "guide", vehicle: "Bus A (2041)", at: "2026-10-05T07:02:00-07:00" } }); else { g.boarding = "boarded"; delete g.boarding_mark; delete g.boarding_staff_changed; delete g.boarding_original; } delete b.staffBoard; }
  Object.assign(ctl, b); return send(res, 200, ctl); }
   if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("LOGIN"); }
   const entry = { method: req.method, path: p, q };
@@ -239,6 +239,23 @@ http.createServer(async (req, res) => {
     entry.date = /name="date"\r\n\r\n([\d-]+)/.exec(raw)?.[1];
     ctl.done = { completed_by: "Annie", completed_at: "2026-10-05T16:00:00+00:00" };
     return send(res, 200, { ok: true });
+  }
+  // DOR Lunch（后端 8d3ce95d routers/tour_manifest.py:465-497，lunch_reports.submit / dispatch_status）：
+  // ctl.lunchStatus = "none"（默认，没交过）/ "same" / "changed" / 404 / 500；ctl.lunchSubmitFail = 400 原话。交成功 ⇒ 状态变 same。
+  if (p === "/api/dispatch/manifest/lunch/status") {
+    const st = ctl.lunchStatus || "none";
+    if (st === 404) return send(res, 404, { detail: "Not Found" });
+    if (st === 500) return send(res, 500, { detail: "mock status failed" });
+    const TT = (pax, turkey, veggie, beef) => ({ pax, turkey, veggie, beef });
+    const sub = { by: "ZZ Test Kevin", at: "2026-10-04T17:04:00-07:00", totals: TT(4, 3, 1, 0) };
+    const bus = (same) => ({ report_id: 9, submitted: sub, submits: [sub], guide: null, current_vs_submitted: { same, totals_before: sub.totals, totals_after: same ? sub.totals : TT(5, 1, 3, 1), totals_delta: same ? TT(0, 0, 0, 0) : TT(1, -2, 2, 1) } });
+    return send(res, 200, { buses: st === "none" ? {} : { A: bus(st === "same") } });
+  }
+  if (p === "/api/dispatch/manifest/lunch/submit" && req.method === "POST") {
+    entry.body = JSON.parse((await readRaw(req)) || "{}");
+    if (ctl.lunchSubmitFail) return send(res, 400, { detail: ctl.lunchSubmitFail });
+    ctl.lunchStatus = "same";
+    return send(res, 201, { report_id: 9, submitted: { by: "Lizzie", at: new Date().toISOString(), totals: { pax: 4, turkey: 3, veggie: 1, beef: 0 } }, submits: [] });
   }
   // manifestDelayMs：GET 慢一点回来，好看「存完到重读回来之间」页面是什么样子。
   if (p === "/api/dispatch/manifest") { if (ctl.manifestDelayMs) await new Promise((r) => setTimeout(r, ctl.manifestDelayMs)); return send(res, 200, view()); }

@@ -45,12 +45,44 @@ function seedNoShow() {
     details: { tour_date: "2026-11-26", product_code: "GCW01", product_name: "Grand Canyon West Rim Day Tour", pickup_location: "Circus Circus",
       driver_name: "ZZ Test Driver", guide_name: "ZZ Test Guide", vehicle: "Bus 1328", reported_by: "office", reason: "wrong_pickup_info", source: "tracking", farm_out: true } };
 }
-// Lunch 类别（后端还没上线）：ctl {lunch: true} 时列表多这一条、counts 多 lunch 键（只在列表接口里出现，不进 reports）。
-function seedLunch() {
-  return { id: 9, report_type: "lunch", complaint_about: null, headline: "Bus 12", order_number: null, subject_name: null,
-    what_happened: "ZZ Test Bus 12 - 2 lunches short.", status: "open", follow_up: null, created_by: person(8),
-    created_at: "2026-12-16T15:40:00-08:00", updated_at: "2026-12-16T15:40:00-08:00", resolved_at: null, resolved_by: null, details: {} };
+// Lunch 类别（后端 dor-lunch 8d3ce95d，lunch_reports.py）：ctl {lunch: true} 时列表多 id 9、counts 多 lunch 键；
+// ctl {lunchAll: true} 再多 10（导游没确认、现在 7 人 6 份）和 11（四个数一样、当天导游还没按）。
+// 详情形状照 lunch_reports.extras：lunch {…, dispatch, guide, current, submits, guide_not_confirmed, compare} + receipts。
+const T = (pax, turkey, veggie, beef) => ({ pax, turkey, veggie, beef });
+function lunchRow(id, sub, flags) {
+  return { id, report_type: "lunch", complaint_about: null, headline: sub, order_number: null, subject_name: sub,
+    what_happened: `Lunch check for ${sub} on Wed Dec 16, 2026.`, status: "open", follow_up: null, created_by: { username: "kevin", display_name: "ZZ Test Kevin" },
+    created_at: "2026-12-15T17:04:00-08:00", updated_at: "2026-12-16T11:20:00-08:00", resolved_at: null, resolved_by: null, details: {}, lunch_flags: flags };
 }
+function seedLunch() {
+  return lunchRow(9, "ZZ Test Grand Canyon South · Bus 12", { differences: true, guide_not_confirmed: false });
+}
+function seedLunchMore() {
+  return [lunchRow(10, "ZZ Test Antelope Canyon · Bus 7", { differences: false, guide_not_confirmed: true }),
+    lunchRow(11, "ZZ Test Grand Canyon South · Bus 3", { differences: false, guide_not_confirmed: false })];
+}
+const LUNCH_DETAIL = {
+  9: { run_date: "2026-12-16", manifest_id: 42, tour: "ZZ Test Grand Canyon South", bus_key: "B", bus_number: "12", guide_name: "ZZ Test Guide Maria", driver_name: "ZZ Test Driver Tom", restaurant: "ZZ Test Canyon Café",
+    dispatch: { by: "ZZ Test Kevin", at: "2026-12-15T17:04:00-08:00", totals: T(13, 11, 1, 1) }, guide: { by: "ZZ Test Guide Maria", at: "2026-12-16T11:20:00-08:00", totals: T(14, 8, 3, 3) },
+    submits: [{ by: "ZZ Test Kevin", at: "2026-12-15T16:30:00-08:00", totals: T(12, 10, 1, 1) }, { by: "ZZ Test Kevin", at: "2026-12-15T17:04:00-08:00", totals: T(13, 11, 1, 1) }],
+    guide_not_confirmed: false, current: { totals: T(14, 8, 3, 3) }, compare: { against: "guide", same: false, totals_delta: T(1, -3, 2, 2) } },
+  10: { run_date: "2026-12-16", manifest_id: 43, tour: "ZZ Test Antelope Canyon", bus_key: "A", bus_number: "7", guide_name: "ZZ Test Guide Leo", driver_name: "", restaurant: "ZZ Test Canyon Café",
+    dispatch: { by: "ZZ Test Kevin", at: "2026-12-15T17:20:00-08:00", totals: T(6, 4, 0, 2) }, guide: null,
+    submits: [{ by: "ZZ Test Kevin", at: "2026-12-15T17:20:00-08:00", totals: T(6, 4, 0, 2) }],
+    guide_not_confirmed: true, current: { totals: T(7, 4, 0, 2) }, compare: { against: "current", same: false, totals_delta: T(1, 0, 0, 0) } },
+  11: { run_date: "2026-12-16", manifest_id: 42, tour: "ZZ Test Grand Canyon South", bus_key: "A", bus_number: "3", guide_name: "ZZ Test Guide Ana", driver_name: "ZZ Test Driver Sam", restaurant: "",
+    dispatch: { by: "ZZ Test Kevin", at: "2026-12-16T10:48:00-08:00", totals: T(9, 5, 2, 2) }, guide: null,
+    submits: [{ by: "ZZ Test Kevin", at: "2026-12-16T10:48:00-08:00", totals: T(9, 5, 2, 2) }],
+    guide_not_confirmed: false, current: null, compare: { against: "current", same: true, totals_delta: null } },
+};
+function seedReceipts() {
+  return [{ id: 1, report_id: 9, file_name: "IMG_2040.jpg", content_type: "image/jpeg", size: 182000, uploaded_by: "ZZ Test Guide Maria", by_guide: true, uploaded_at: "2026-12-16T12:05:00-08:00" }];
+}
+let receipts = seedReceipts();
+let nextReceiptId = 2;
+// 1×1 PNG（看图接口回的图）。
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64");
+let lunchReports = [];
 let contacts = [];
 let nextContactId = 1;
 // 改期新单 CHDNS0009：ctl.nsBoarded = 新单已上车（ready_to_close）。
@@ -93,12 +125,13 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const body = JSON.parse((await raw(req)) || "{}");
-    if (body.reset) { reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
+    if (body.reset) { receipts = seedReceipts(); nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
     // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
     // tracking_cleared（后端这几种 changes 为空）。
     if ("field" in body) { const r5 = reports.find((r) => r.id === 5); if (r5) Object.assign(r5.details, body.field ? { source: "driver", reported_by: "driver" } : { source: "tracking", reported_by: "office" }); }
     Object.assign(ctl, body, { reset: undefined });
+    if ("lunch" in body || "lunchAll" in body || body.reset) lunchReports = ctl.lunch ? [seedLunch(), ...(ctl.lunchAll ? seedLunchMore() : [])] : [];
     return send(res, 200, ctl);
   }
   if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("LOGIN"); }
@@ -173,14 +206,35 @@ http.createServer(async (req, res) => {
       contacts.push(c);
       return send(res, 201, { contact: c });
     }
+    // DOR Lunch receipts（routers/operation_reports.py:137-177）：POST multipart file ⇒ 201 {receipt}；partner 403；GET 图片。
+    const mr = p.match(/^\/api\/operation-reports\/(\d+)\/receipts(?:\/(\d+))?$/);
+    if (mr && req.method === "POST" && !mr[2]) {
+      const body = await raw(req);
+      const fn = (/filename="([^"]*)"/.exec(body) || [])[1] || "";
+      entry.file_name = fn;
+      entry.multipart = /name="file"/.test(body);
+      if (ctl.partner) return send(res, 403, { detail: "Partners can read reports but cannot add receipts." });
+      const r = lunchReports.find((x) => x.id === Number(mr[1]));
+      if (!r) return send(res, 400, { detail: "Receipts can only be added to Lunch reports." });
+      if (ctl.receiptFail) return send(res, 400, { detail: "That file is not a picture we can read. Use JPG, PNG or WebP." });
+      const rc = { id: nextReceiptId++, report_id: r.id, file_name: fn, content_type: "image/jpeg", size: 1000, uploaded_by: "Lizzie", by_guide: false, uploaded_at: "2026-12-16T16:58:00-08:00" };
+      receipts.push(rc);
+      return send(res, 201, { receipt: rc });
+    }
+    if (mr && req.method === "GET" && mr[2]) {
+      if (ctl.partner) return send(res, 403, { detail: "Partners cannot view receipts." });
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "image/png");
+      return res.end(PNG);
+    }
     let m = p.match(/^\/api\/operation-reports\/(\d+)$/);
     if (m && req.method === "GET") {
-      const r = reports.find((x) => x.id === Number(m[1]));
+      const r = reports.find((x) => x.id === Number(m[1])) || lunchReports.find((x) => x.id === Number(m[1]));
       if (!r) return send(res, 404, { detail: "That report does not exist." });
       const mine = updates.filter((u) => u.report_id === r.id);
       // 加过 Updates 的，修改记录里多一条 add_update（changes 为空，前端不显示）。
       const added = mine.map((u) => ({ at: u.created_at, by: u.created_by.display_name, action: "add_update", changes: [] }));
-      const extras = r.report_type !== "no_show" ? {} : (() => {
+      const extras = r.report_type === "lunch" ? { lunch: LUNCH_DETAIL[r.id] || null, receipts: ctl.partner ? [] : receipts.filter((x) => x.report_id === r.id).map(({ report_id, ...x }) => x) } : r.report_type !== "no_show" ? {} : (() => {
         const no = r.details.new_order_number;
         const resched = no ? { order_number: no, found: no === "CHDNS0009", tour_date: no === "CHDNS0009" ? "2026-11-29" : null, status: no === "CHDNS0009" ? "Confirmed" : "", live: no === "CHDNS0009", boarded: !!ctl.nsBoarded } : null;
         return { contacts: contacts.filter((c) => c.report_id === r.id), rescheduled: resched, ready_to_close: r.status === "waiting_reschedule" && !!resched && resched.boarded && resched.live };
@@ -204,7 +258,7 @@ http.createServer(async (req, res) => {
     if (m && req.method === "PATCH") {
       const body = JSON.parse(await raw(req));
       entry.body = body;
-      const r = reports.find((x) => x.id === Number(m[1]));
+      const r = reports.find((x) => x.id === Number(m[1])) || lunchReports.find((x) => x.id === Number(m[1]));
       if (!r) return send(res, 404, { detail: "That report does not exist." });
       // G361 契约 §3：No show 的 details 整份替换 staff 那部分（系统键保留）；决定的必填照后端。
       if (r.report_type === "no_show" && body.details) {
@@ -237,7 +291,7 @@ http.createServer(async (req, res) => {
       const types = q.get("type") ? q.get("type").split(",") : [];
       if (types.some((t) => !TYPES.includes(t))) return send(res, 400, { detail: `type must be one or more of: ${TYPES.join(", ")}.` });
       let items = reports.filter((r) => statuses.includes(r.status));
-      if (ctl.lunch) items = items.concat(statuses.includes("open") ? [seedLunch()] : []);
+      if (ctl.lunch) items = items.concat(lunchReports.filter((r) => statuses.includes(r.status)));
       if (q.get("q")) items = items.filter((r) => (r.what_happened + (r.order_number || "")).toLowerCase().includes(q.get("q").toLowerCase()));
       if (q.get("follow_up_user_id") === "none") items = items.filter((r) => !r.follow_up);
       const c = counts(items);
@@ -249,6 +303,8 @@ http.createServer(async (req, res) => {
     if (p === "/api/operation-reports" && req.method === "POST") {
       const body = JSON.parse(await raw(req));
       entry.body = body;
+      // 手工建 Lunch ⇒ 400（operation_reports.py:189-190 NO_MANUAL）。
+      if (body.report_type === "lunch") return send(res, 400, { detail: "Lunch reports are made by Submit lunch on the Bus Manifest." });
       if (body.report_type === "no_show") {
         const missing = [...(!body.order_number ? ["order_number"] : []), ...(!body.details?.tour_date ? ["tour_date"] : [])];
         if (missing.length) return send(res, 400, { detail: "Please fill in: " + missing.join(", "), missing });

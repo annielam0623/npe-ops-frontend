@@ -411,6 +411,19 @@ async function run() {
       m.pt && m.n === 1 && !m.mark && !posts.some((e) => e.path === "/api/notices/96/read" || e.path === "/api/notices/read-all") && posts.length >= 1, JSON.stringify({ m, posts: posts.map((e) => e.path) }));
   }
 
+  // ── DOR Lunch：lunch_mismatch 标签「Lunch doesn't match」、不红、有 Got it、Open report → /daily-report?id=9（带 / 不带 can_got_it 两种）──
+  for (const flags of [true, false]) {
+    await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, confirmNotices: false, pickupNotice: false, g414Notices: false, pickupTimeNotice: false, lunchNotice: true, g414Flags: flags });
+    await goto(`${APP}/dashboard`);
+    await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('Bus 12')`);
+    await helpers();
+    const ln = await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('Bus 12')); if (!li) return null; const kind = li.querySelector('p'); const a = [...li.querySelectorAll('a')].find(x => x.textContent.includes('Open report')); const cs = getComputedStyle(li);
+      return { urgent: li.dataset.noticeUrgent || '', kind: kind.textContent, kindColor: getComputedStyle(kind).color, left: cs.borderLeftColor, href: a?.getAttribute('href'), gotIt: [...li.querySelectorAll('button')].some(b => b.textContent.trim() === 'Got it'), text: li.textContent };`);
+    check(`DOR Lunch lunch_mismatch（${flags ? "带 can_got_it" : "没字段"}）：标签 Lunch doesn't match（黄字不红、没红边）、标题正文照后端、Open report → /daily-report?id=9、有 Got it`,
+      !!ln && !ln.urgent && /Lunch doesn.t match/i.test(ln.kind) && ln.kindColor === "rgb(251, 191, 36)" && ln.left !== "rgb(248, 113, 113)" && ln.href === "/daily-report?id=9" && ln.gotIt && ln.text.includes("does not match what Dispatch submitted. Open the report to compare."), JSON.stringify(ln));
+  }
+  await ctl({ lunchNotice: false });
+
   // ── G414：发送类按后端 can_got_it 判断（voice_resend 不再出 Got it，后端对它的 /read 回 409）；旧回包没有字段时退回名单 ──
   for (const flags of [true, false]) {
     await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, g414Notices: true, g414Flags: flags });

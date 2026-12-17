@@ -113,6 +113,7 @@ async function main() {
   await cdp("Runtime.enable");
 
   try {
+    if (process.env.ONLY_LUNCH) { await runLunchSubmit(); throw new Error("ONLY_LUNCH done"); }
     await run();
     await halfScreenChecks({ cdp, evaluate, openPage, check, sleep, url: `${APP}/dispatch/manifest?date=2026-10-05&tour=3`, sel: "table", label: "Bus Manifest 编辑页", fitAt: [1920, 950], narrowAt: [{ width: 760, max: 800 }], scrollAt: [640] });
     await runLayout();
@@ -123,6 +124,7 @@ async function main() {
     await runViewOnly();
     await runPhoneFit();
     await runG333();
+    await runLunchSubmit();
   } finally {
     ws.close();
     chrome.kill();
@@ -2016,4 +2018,87 @@ async function runG333() {
   check("G333 How to use：Red text 那条加了「不带餐却写了三明治」那句（原因在红字下面）",
     await evaluate("return document.body.textContent.replace(/\\s+/g, ' ').includes('Red text can also mean the guest wrote sandwiches but has no lunch (a tour without lunch, a shuttle, or a No Lunch ticket). The reason is under the red text. Those sandwiches are not counted and are not on the lunch sheet. Check the order.');"));
   await ctl({ g333Note: "" });
+}
+
+// ── DOR Lunch：每台车午餐单底下 Submit lunch 三态（Annie 2026-12-16「Lunch 动手」，preview v11 第 2 节）──
+async function runLunchSubmit() {
+  const URL3 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
+  const SUB = "document.querySelector('[data-lunch] [data-lunch-submit]')";
+  const subBtn = `${SUB}.querySelector('button')`;
+  await ctl({ bmv: false, version: "general", busCols: false, partner: false, staffPerms: null, superAdmin: false, layout: false, canyon: false, canyonHoover: false, g198: true, textSize: false, unplacedLunch: true, lunchStatus: "none", lunchSubmitFail: "", lunchSeats: true, sameCrew: false, paper: false, southFooter: false, assist: false, manifestDelayMs: 0 });
+  let before = (await mockLog()).length;
+  await goto(URL3);
+  await waitFor(`${SUB} && ${subBtn}`, 60000);
+  await helpers();
+  const st = await since(before, "/api/dispatch/manifest/lunch/status");
+  check("Lunch：打开页面读一次 lunch/status（date + tour = manifest id）", st.length >= 1 && st[0].q?.date === "2026-10-05" && st[0].q?.tour === "3", JSON.stringify(st));
+  check("Lunch：只有 A 车（有午餐单）底下有 Submit lunch 一行；整团 Not on a bus yet 那张没有；B 车没午餐单", await evaluate(`return document.querySelectorAll('[data-lunch-submit]').length === 1 && ${SUB}.dataset.lunchSubmit === 'A' && !!document.querySelector('[data-lunch=not-on-bus]') && !document.querySelector('[data-lunch=not-on-bus] [data-lunch-submit]');`), await evaluate(`return [...document.querySelectorAll('[data-lunch-submit]')].map(x => x.dataset.lunchSubmit).join(',') + ' / ' + !!document.querySelector('[data-lunch=not-on-bus]');`));
+  check("Lunch 没交过：蓝色「Submit lunch」，没有 Submitted 字；打印不印（print:hidden）", await evaluate(`const b = ${subBtn}; return b.textContent === 'Submit lunch' && !b.disabled && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)' && ${SUB}.dataset.lunchState === 'new' && !${SUB}.querySelector('[data-lunch-submitted]') && ${SUB}.className.includes('print:hidden');`));
+  // 有没存的改动：不让交，红字说明
+  await evaluate(`const sel = document.querySelector('tr[data-guest=CHD3] :is(select,[data-select-menu])'); return $sel(sel, 'B');`);
+  await sleep(200);
+  before = (await mockLog()).length;
+  await evaluate(`${subBtn}.click(); return 1;`);
+  await sleep(300);
+  check("Lunch：有没存的改动按 Submit ⇒ 红字「Save your changes first. Submit lunch uses the saved bus.」，不发请求", (await evaluate(`const a = ${SUB}.querySelector('[role=alert]'); return !!a && a.textContent === 'Save your changes first. Submit lunch uses the saved bus.' && getComputedStyle(a).color === 'rgb(220, 38, 38)';`)) && !(await since(before, "/api/dispatch/manifest/lunch/submit")).length);
+  // 不存，重读页面（离开要问 ⇒ 直接换个新页面加载）
+  await cdp("Page.navigate", { url: "about:blank" });
+  await sleep(300);
+  await ctl({ lunchSubmitFail: "This bus has no lunch sheet (no restaurant for the tour, or nobody on it has lunch)." });
+  await goto(URL3);
+  await waitFor(`${SUB} && ${subBtn}?.textContent === 'Submit lunch'`, 60000);
+  await helpers();
+  await evaluate(`${subBtn}.click(); return 1;`);
+  check("Lunch：后端拒 ⇒ 红字「Not submitted: 后端原话」", await waitFor(`${SUB}.querySelector('[role=alert]')?.textContent === 'Not submitted: This bus has no lunch sheet (no restaurant for the tour, or nobody on it has lunch).'`, 5000));
+  await ctl({ lunchSubmitFail: "" });
+  before = (await mockLog()).length;
+  await evaluate(`${subBtn}.click(); return 1;`);
+  await waitFor(`${SUB}.dataset.lunchState === 'submitted'`, 5000);
+  const posts = await since(before, "/api/dispatch/manifest/lunch/submit");
+  check("Lunch：Submit ⇒ POST {date, manifest_id, bus_key}", posts.length === 1 && JSON.stringify(posts[0].body) === JSON.stringify({ date: "2026-10-05", manifest_id: 3, bus_key: "A" }), JSON.stringify(posts.map((e) => e.body)));
+  check("Lunch：交完重读状态 ⇒ 灰「Submitted」（点不了）+ 绿字 Submitted by …", (await waitFor(`${SUB}.querySelector('[data-lunch-submitted]')?.textContent.startsWith('Submitted by ZZ Test Kevin')`, 5000)) && (await evaluate(`const b = ${subBtn}; return b.textContent === 'Submitted' && b.disabled && getComputedStyle(b).opacity === '0.45';`)) && (await since(before, "/api/dispatch/manifest/lunch/status")).length >= 1);
+  // 交过、又变了
+  await ctl({ lunchStatus: "changed" });
+  await goto(URL3);
+  await waitFor(`${SUB}?.dataset.lunchState === 'changed'`, 60000);
+  await helpers();
+  check("Lunch 交过又变了：蓝「Submit update」+ 橙字只写变了的合计（Passengers 在前）", await evaluate(`const b = ${subBtn}; const c = ${SUB}.querySelector('[data-lunch-changed]'); return b.textContent === 'Submit update' && !b.disabled && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)' && c.textContent === 'Changed after it was submitted: Passengers +1, Turkey -2, Veggie +2, Roast Beef +1' && getComputedStyle(c).color === 'rgb(194, 65, 12)' && ${SUB}.querySelector('[data-lunch-submitted]').textContent === 'Submitted by ZZ Test Kevin on Oct 4, 5:04 PM';`), await evaluate(`return ${SUB}.textContent;`));
+  await evaluate(`${SUB}.scrollIntoView({ block: 'center' });`);
+  await sleep(300);
+  if (process.env.LUNCH_SHOTS) {
+    const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").mkdirSync(process.env.LUNCH_SHOTS, { recursive: true });
+    require("fs").writeFileSync(path.join(process.env.LUNCH_SHOTS, "bus-manifest-submit-desktop.png"), Buffer.from(data, "base64"));
+  }
+  check("How to use：多一句 Submit lunch（原文）", await evaluate(`return document.querySelector('[data-how-to-lunch-submit]')?.textContent.replace(/\\s+/g, ' ').trim() === 'After you give the lunch place the numbers, click Submit lunch under that bus’s lunch sheet. If the totals change, click Submit update. Save your other changes first. The Daily operation report compares what you submitted with what the guide confirmed.';`));
+  // 后端没这个接口：不出
+  await ctl({ lunchStatus: 404 });
+  await goto(URL3);
+  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
+  await sleep(1200);
+  check("Lunch：lunch/status 404（旧后端）⇒ 不出 Submit lunch", await evaluate(`return !document.querySelector('[data-lunch-submit]');`));
+  // 只看的人（partner 没 manifests.edit）不出、不读状态
+  await ctl({ lunchStatus: "none", partner: true });
+  before = (await mockLog()).length;
+  await goto(URL3);
+  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
+  await sleep(1200);
+  check("Lunch：只看的人不出 Submit lunch、不读 lunch/status", (await evaluate(`return !document.querySelector('[data-lunch-submit]');`)) && !(await since(before, "/api/dispatch/manifest/lunch/status")).length);
+  // 手机 390：不左右晃
+  await ctl({ partner: false, lunchStatus: "changed" });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await goto(URL3);
+    await waitFor(`${SUB}?.dataset.lunchState === 'changed'`, 60000);
+    await evaluate(`${SUB}.scrollIntoView({ block: 'center' });`);
+    await sleep(400);
+    check("手机：Submit 那一行在卡里折行，整页不左右晃", await evaluate(`return document.documentElement.scrollWidth <= window.innerWidth && ${SUB}.getBoundingClientRect().right <= window.innerWidth + 1;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth, ${SUB}.getBoundingClientRect().right]);`));
+    if (process.env.LUNCH_SHOTS) {
+      const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+      require("fs").writeFileSync(path.join(process.env.LUNCH_SHOTS, "bus-manifest-submit-phone.png"), Buffer.from(data, "base64"));
+    }
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await ctl({ g198: false, unplacedLunch: false, lunchStatus: "none" });
 }
