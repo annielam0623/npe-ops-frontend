@@ -437,6 +437,7 @@ http
         ctl.g202 = false; // 每次 reset 回到「后端 G202 没上线」，要测的套自己带 g202: true
         ctl.mentionNotices = false; // ★ Note @：要测的那段自己带 mentionNotices: true
         ctl.g398Notices = false; // G398：要测的那段自己带 g398Notices: true
+        ctl.pickupTimeNotice = false; // G446：要测的那段自己带 pickupTimeNotice: true
         delete b.reset;
       }
       // edge：加几条边界任务（AM / PM 分界 12:00 洛杉矶、每小时重复、没有截止时间），测 AM / PM 两张卡和 Anytime 条。
@@ -650,6 +651,8 @@ http
         ];
       }
       if (ctl.pickupNotice) items = [{ id: 97, type: "pickup_missing", title: "Pickup location missing: CHDZZ8J8VYD", body: "The tour confirmation for CHDZZ8J8VYD (Fri Nov 13, 2026) was not sent: the pickup location is empty in Rezdy. Add the pickup location to the order in Rezdy, click Refresh from Rezdy on the order, then click Send tour confirmation.<b>x</b>", created_at: new Date(Date.now() - 120 * 1000).toISOString(), is_read: false, read_at: null, ref: null, link: "/orders/CHDZZ8J8VYD?tour_date=2026-11-13" }, ...items];
+      // G446（后端 pickup_notice.py TIME_CATEGORY）：ctl.pickupTimeNotice ⇒ 「接客时间要三选一」，发送类（can_got_it false），href 到订单页带 tour_date。
+      if (ctl.pickupTimeNotice) items = [{ id: 96, type: "pickup_time_choice", title: "Pickup time needs a choice: CHDZZTIME01", body: "The tour confirmation for CHDZZTIME01 (Fri Dec 18, 2026) is held back: the pickup time in Rezdy does not match the time in Tour Tracking. Open the order and choose which pickup time to send.", created_at: new Date(Date.now() - 60 * 1000).toISOString(), is_read: false, read_at: null, ref: null, link: "/orders/CHDZZTIME01?tour_date=2026-12-18", can_got_it: false, can_wont_send: false }, ...items];
       // G414：ctl.g414Notices ⇒ voice_resend（发送类，后端标 can_got_it false）+ 一种前端不认识、后端标发送类的 + phone_invalid（照旧 Got it）。
       if (ctl.g414Notices) {
         const at = new Date(Date.now() - 100 * 1000).toISOString();
