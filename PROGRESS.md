@@ -6,6 +6,10 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-17（周四）前端主窗口 `前端主窗口-70`[621b76]（公司电脑 ANNIELAM；接昨天主窗口，Annie「开工」；只分工和汇报，不写代码）
+- 开工：分支 task/main-1217 从 task/main-1216（含 origin/main 09d58593）拉。资源：空闲 50.0 / 61.8 GB，node 0、chrome 0。在线：后端主窗口-b3 [fa2c20]、后端子窗口-05 [4bf04d]、后端子窗口-c7 [5044a3]；前端只有本窗口（25 未在线）。后端 origin/main c0971d8d（12-16 交接），DOR Lunch 后端 8d3ce95d 已在线上。Trello 工具今天在本会话可用 ⇒ 补昨天的卡。
+- 7 天清单（12-10 至 12-16，Annie 提过没做完）：① DOR Lunch 前端第一步（12-16「Lunch 动手」；25 WIP fb03a79f 只写了类型，后端 8d3ce95d 已上线）；② DOR Lunch 第二步 receipt 读份数 + Outcome（12-16；后端包 dor-lunch-receipt 未开工、要 v208，之后前端接）；③ G452 Excel 补建 70 份（12-16；脚本在后端 main，等 Annie 本人 `--apply`）；④ G455 导游页餐数跟着上车后的情况走（12-16「导游上车以后可能会有no show的，或者临时改的……」；后端先出方案）。已问 Annie 今天做哪几件。
+
 ## 2026-12-16 收工交接：前端主窗口 `前端主窗口-70`[435e97]（公司电脑 ANNIELAM；Annie「写完交接，收工」）
 - **今天上 main（前端，都经后端主窗口-b3 PASS，都在 origin/main 上核过）**：2363e9a1 Notice「Pickup time needs a choice」红框（Annie「我还需要在notice里显示，红框」「不改不消」）；07ffaebb Tour Tracking pickup_needs_choice 红框 + 蓝字 Choose（后端配套 a46954cf / e947e7c1）；09d58593 DOR 顶上计数点了筛选（Annie「计数筛选动手」），Lunch 格没后端前只给 Super Admin、挂 Soon。task/main-1216 已合到 09d58593。
 - 📌 **Annie 线上验收**：① Notice 里 pickup 时间三选一那条是红框、没有 Got it，订单页选好后自动消。② Tour Tracking 对不上的单号后面红框 + Choose，点了新标签打开订单页。③ DOR 顶上计数点一下只看那类、再点取消；Lunch 格只有 Super Admin 看到、灰色 Soon。
