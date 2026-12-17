@@ -26,6 +26,7 @@ async function mockLog() {
 
 let ws;
 let msgId = 0;
+const dialogs = [];
 const pending = new Map();
 function cdp(method, params = {}) {
   const id = ++msgId;
@@ -101,6 +102,11 @@ async function main() {
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
+    // 页面弹 confirm / alert 会卡住 Runtime.evaluate：记下来、按「取消」（留在本页），由检查项判断该不该弹。
+    if (msg.method === "Page.javascriptDialogOpening") {
+      dialogs.push(msg.params.message);
+      ws.send(JSON.stringify({ id: ++msgId, method: "Page.handleJavaScriptDialog", params: { accept: false } }));
+    }
     if (msg.id && pending.has(msg.id)) {
       const p = pending.get(msg.id);
       pending.delete(msg.id);
@@ -113,6 +119,7 @@ async function main() {
 
   try {
     await run();
+    check("整套没有意外弹出 confirm / alert", dialogs.length === 0, JSON.stringify(dialogs));
   } finally {
     ws.close();
     chrome.kill();
@@ -325,6 +332,21 @@ async function lunchChecks() {
   await evaluate(`${RC}.querySelector('[data-receipt-upload]').click();`);
   check("Receipts：后端拒 ⇒ 红字「文件名: 后端原话」，文件留在待传", (await waitFor(`[...${RC}.querySelectorAll('[data-receipt-error]')].some(x => x.textContent === 'bad.png: That file is not a picture we can read. Use JPG, PNG or WebP.')`)) && (await evaluate(`return ${RC}.querySelector('[data-receipt-chosen]')?.textContent === 'bad.png';`)));
   await ctl({ receiptFail: false });
+  // 同一页两条记录各挂离开提醒（use-leave-guard 整页一个看门的）：Bus 12 还有 bad.png 待传，在 Bus 7 传一张，传完不能弹「要离开吗」。
+  check("（Bus 12 还有一张待传：它的离开提醒开着）", await evaluate(`return $item(9).querySelector('[data-lunch-receipts] [data-receipt-chosen]')?.textContent === 'bad.png';`));
+  const dialogsBefore = dialogs.length;
+  await evaluate(`${setFiles(10, "dt.items.add(new File([new Uint8Array(500)], 'IMG_7001.jpg', { type: 'image/jpeg' }));")}`);
+  await waitFor(`$item(10).querySelector('[data-receipt-chosen]')`);
+  await evaluate(`$item(10).querySelector('[data-receipt-upload]').click();`);
+  await waitFor(`$item(10).querySelector('[data-receipt-uploaded]')`);
+  await sleep(1500);
+  check("两条记录都有离开提醒：Bus 7 传完不弹「要离开吗」，Bus 12 的待传照片还在", dialogs.length === dialogsBefore && (await evaluate(`return $item(9).querySelector('[data-receipt-chosen]')?.textContent === 'bad.png';`)), JSON.stringify(dialogs.slice(dialogsBefore)));
+  // 还在本页：两个提醒都撤了以后历史记录只剩本页一条（不多留哨兵）—— 点侧栏链接时 Bus 12 仍要问（取消 = 留下）。
+  const navBefore = dialogs.length;
+  await evaluate(`[...document.querySelectorAll('a[href="/dashboard"]')][0]?.click();`);
+  await sleep(600);
+  check("还有待传照片时点站内链接：问一次（用 Bus 12 那句），取消就留在本页", dialogs.length === navBefore + 1 && dialogs[dialogs.length - 1] === 'The photos you chose are not uploaded yet. Leave without uploading them?' && (await evaluate(`return location.pathname === '/daily-report';`)), JSON.stringify(dialogs.slice(navBefore)));
+  dialogs.length = dialogsBefore;
   check("Receipts：说明一句（原文）", await evaluate(`return ${RC}.textContent.includes('JPG, PNG or WebP, up to 10 MB each. Photos can be added, not deleted.');`));
 
   // Status 能关
