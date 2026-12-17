@@ -341,7 +341,7 @@ async function lunchChecks() {
   await waitFor(`$item(10).querySelector('[data-receipt-uploaded]')`);
   await sleep(1500);
   check("两条记录都有离开提醒：Bus 7 传完不弹「要离开吗」，Bus 12 的待传照片还在", dialogs.length === dialogsBefore && (await evaluate(`return $item(9).querySelector('[data-receipt-chosen]')?.textContent === 'bad.png';`)), JSON.stringify(dialogs.slice(dialogsBefore)));
-  // 还在本页：两个提醒都撤了以后历史记录只剩本页一条（不多留哨兵）—— 点侧栏链接时 Bus 12 仍要问（取消 = 留下）。
+  // Bus 7 的提醒撤了、Bus 12 的还开着（待传照片）：点侧栏链接仍要问一次，用 Bus 12 那句；取消 = 留在本页。
   const navBefore = dialogs.length;
   await evaluate(`[...document.querySelectorAll('a[href="/dashboard"]')][0]?.click();`);
   await sleep(600);

@@ -20,7 +20,8 @@ let removing: Promise<void> | null = null;
  * 同一页可以同时有好几个离开提醒（例如 Daily operation report 展开两条记录，各有没存的东西）。
  * 以前每个提醒各压一条哨兵、各挂监听：一个撤掉时 history.back() 的 popstate 会被另一个当成「要离开」弹 confirm。
  * 现在整页只有一个「看门的」：第一个提醒登记时挂上哨兵和监听，最后一个撤掉时才退哨兵；中间登记 / 撤销只改名单，不碰历史记录。
- * 要问的时候用最近登记的那个提醒：有自己弹窗（ask）的用最近那个 ask，否则用最近那个的 message。
+ * 要问的时候：最近登记的那个提醒有自己弹窗（ask）⇒ 用它；没有 ⇒ 先用它的 message 弹 confirm，
+ * 答应了再看更早登记的里有没有 ask（有就接着调最近那个 ask，例如 Save / Don't save），没有就直接离开。
  */
 interface GuardEntry {
   message: { current: string };
@@ -31,10 +32,14 @@ let nextEntryId = 1;
 /** 看门的还在：调它就撤（退哨兵、摘监听）。 */
 let stopKeeper: (() => void) | null = null;
 
-/** 现在该用哪句话 / 哪个弹窗问。 */
+/**
+ * 现在该怎么问：message = 最近那个提醒的话；ask = 登记过的里最近那个弹窗；
+ * confirmFirst = 最近那个没有弹窗、更早的有 ⇒ 先用 message 弹 confirm，答应了才调 ask。
+ */
 function currentAsk(): {
   message: string;
   ask: (() => Promise<boolean>) | undefined;
+  confirmFirst: boolean;
 } {
   const list = [...entries.values()];
   const last = list[list.length - 1];
@@ -42,6 +47,7 @@ function currentAsk(): {
   return {
     message: last?.message.current ?? "",
     ask: withAsk?.ask.current,
+    confirmFirst: !!withAsk && withAsk !== last,
   };
 }
 
@@ -84,11 +90,13 @@ function startKeeper(): () => void {
     if (!a || a.target === "_blank" || e.defaultPrevented) return;
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
       return;
-    const { ask, message } = currentAsk();
+    const { ask, message, confirmFirst } = currentAsk();
     if (ask) {
       e.preventDefault();
       e.stopPropagation();
       if (asking) return;
+      // 最近那个提醒没有弹窗：先问它那句，不答应就留下。
+      if (confirmFirst && !window.confirm(message)) return;
       asking = true;
       void ask().then(async (leave) => {
         asking = false;
@@ -140,13 +148,15 @@ function startKeeper(): () => void {
     if (leaving || !pushed) return;
     const st = e.state as HistoryState | null;
     const onBase = st?.[BASE_KEY] === token;
-    const { ask, message } = currentAsk();
+    const { ask, message, confirmFirst } = currentAsk();
     if (ask && onBase) {
       // 先回到哨兵上（还在这一页），再问；答应离开就一次退两步（跳过本页那一条）。
       e.stopImmediatePropagation();
       ignoreNext = true;
       window.history.forward();
       if (asking) return;
+      // 最近那个提醒没有弹窗：先问它那句，不答应就留在哨兵上（上面已经前进回去了）。
+      if (confirmFirst && !window.confirm(message)) return;
       asking = true;
       void ask().then(async (leave) => {
         asking = false;
@@ -243,7 +253,7 @@ function startKeeper(): () => void {
  * - 浏览器后退 / 前进是 popstate，地址已经变了才通知 ⇒ 先压一条同地址的哨兵记录，
  *   后退时落回本页那一条，问过再决定：留下就再前进回哨兵，离开就再后退一步。
  * 发送页用它：发送中跳走，剩下的批次没人看得到结果；排车页用它：没存的改动会丢。
- * 同一页好几个提醒同时开着也可以（见上面 entries）：只问一次，用最近登记的那个。
+ * 同一页好几个提醒同时开着也可以（见上面 entries）：按最近登记的那个问（它没有弹窗、更早的有 ⇒ 先 confirm 再弹窗）。
  *
  * ask（可选）：站内链接 / 浏览器后退时不用 window.confirm，改调页面自己的弹窗（例如 Save / Don't save / Cancel），
  * resolve(true) = 离开（页面已经存好或选了不存），false = 留下。关标签 / 刷新仍是浏览器自己的提示（字改不了）。
