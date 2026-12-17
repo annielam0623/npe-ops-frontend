@@ -33,6 +33,7 @@
   - da 对齐完：fcff2b4f（基于 6fb598a0）。tsc 0、eslint 0 error、build 过、dor 174、dr 92、tasks 211、nav 42。unread 黄字「1 receipt has no counts yet. Type them in or click Read again.」；How to use 全文已更新（含 0 0 0）。**已定（本窗口）**：红格仍按「跟 Dispatch 不同」（依据 v11 Annie「Lunch 动手」原文 Red = different from what Dispatch submitted；receipt_against 只管 guide_receipt_differ / Outcome）；导游没确认时黄框变体「The Bus Manifest count and the receipt are different (…)」同一黄框、只换比较来源，不出题。
   - 离开提醒老问题复现：同一页展开两条 Lunch，一条有选了没传的照片，在另一条传小票 ⇒ 误弹「The photos you chose are not uploaded yet…」。⇒ 派 da 单开 task/leave-guard-multi（从 main），修 use-leave-guard 支持多个并存（修 bug、样子不变），列全部使用处、跑相关套 + 新复现用例，b3 PASS 后先上 main，再合进 dor-lunch-receipt。
   - da 交：origin/task/leave-guard-multi = d4cb8c32（基于 6fb598a0），只改 lib/use-leave-guard.ts + dor-test（本窗口核过 diff stat、无 CR）。整页一个看门的、各提醒登记 / 撤销，首个登记才压哨兵、最后一个撤才退。38 个使用文件。tsc 0、eslint 0 error、build 过；dor 136、dr 92、dns 59、nav 42、mf 436、tasks 211、tt 264、man 730、da 875。复现用例旧 hook FAIL、新 hook 过。已发 b3 审，等 PASS。
+  - b3 PASS（无 BLOCKING）。非阻塞 4 点本窗口定：1 deps 改 [active] 保留；2 currentAsk 对齐（最新 guard 没 ask 时先 confirm 它的 message，再调较早的 ask）；3 leaving 标记不动（旧路径同样）；4 改 dor-test 注释。叫 da 改完合最新 main 重跑、推 main、报 SHA。
 - **Trello**（本会话今天有工具）：补了 12-16 今日完成 5 张（接客时间对比 + 红框、DOR 计数筛选、导游 / 司机页按姓排、No show 时间 SQL、午餐对账后端第一步）；进行中 5 张（午餐对账前端第一步、午餐第二步、G452 Excel【等 Annie】、G455【等 Annie】、DOR 总表）。Main Manifest 搜索卡 12-15 晚已在今日完成，不动。已告诉 b3 后端不用补。
 
 ## 2026-12-16 收工交接：前端主窗口 `前端主窗口-70`[435e97]（公司电脑 ANNIELAM；Annie「写完交接，收工」）
