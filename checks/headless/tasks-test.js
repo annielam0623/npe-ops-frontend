@@ -391,6 +391,26 @@ async function run() {
   }
   check("G297：别的 Notice 标签照旧黄字、没有红边", await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('Accident logged')); return !!li && !li.dataset.noticeUrgent && getComputedStyle(li.querySelector('p')).color === 'rgb(251, 191, 36)';`));
 
+  // ── G446：pickup_time_choice 跟 pickup_missing 一样红色（Annie 2026-12-16「我还需要在notice里显示，红框」「不改不消」）；
+  //    后端带 can_got_it false、和旧回包没有字段（退回 SEND_NOTICES 名单）两种都测 ──
+  for (const flags of [true, false]) {
+    await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, confirmNotices: true, pickupNotice: false, g414Notices: false, pickupTimeNotice: true, g414Flags: flags });
+    await goto(`${APP}/dashboard`);
+    await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('CHDZZTIME01')`);
+    await helpers();
+    const pt = await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('CHDZZTIME01')); if (!li) return null; const kind = li.querySelector('p'); const a = [...li.querySelectorAll('a')].find(x => x.textContent.includes('Open order')); const cs = getComputedStyle(li);
+      return { urgent: li.dataset.noticeUrgent, kind: kind.textContent, kindColor: getComputedStyle(kind).color, left: cs.borderLeftWidth + ' ' + cs.borderLeftColor, href: a?.getAttribute('href'), gotIt: [...li.querySelectorAll('button')].some(b => b.textContent.trim() === 'Got it') };`);
+    check(`G446 pickup_time_choice（${flags ? "后端带 can_got_it false" : "旧回包没字段，退回名单"}）：标签 Pickup time needs a choice 红字、左边 3px 红边、Open order → 去 /orders/CHDZZTIME01?tour_date=2026-12-18、没有 Got it`,
+      !!pt && pt.urgent === "true" && /pickup time needs a choice/i.test(pt.kind) && pt.kindColor === "rgb(248, 113, 113)" && pt.left === "3px rgb(248, 113, 113)" && pt.href === "/orders/CHDZZTIME01?tour_date=2026-12-18" && !pt.gotIt, JSON.stringify(pt));
+    const from3 = (await mockLog()).length;
+    await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
+    await sleep(700);
+    const posts = await since(from3, (e) => e.method === "POST" && e.path.startsWith("/api/notices/"));
+    const m = await evaluate(`const lis = [...${NOTICE}.querySelectorAll('li')]; return { n: lis.filter(l => l.dataset.noticeKind !== 'handover').length, pt: lis.some(l => l.textContent.includes('CHDZZTIME01')), mark: ${NOTICE}.textContent.includes('Mark all as read') };`);
+    check(`G446 pickup_time_choice（${flags ? "带字段" : "没字段"}）：Mark all as read 之后还在（没有 POST /api/notices/96/read、没调 read-all），别的清掉（不改不消）`,
+      m.pt && m.n === 1 && !m.mark && !posts.some((e) => e.path === "/api/notices/96/read" || e.path === "/api/notices/read-all") && posts.length >= 1, JSON.stringify({ m, posts: posts.map((e) => e.path) }));
+  }
+
   // ── G414：发送类按后端 can_got_it 判断（voice_resend 不再出 Got it，后端对它的 /read 回 409）；旧回包没有字段时退回名单 ──
   for (const flags of [true, false]) {
     await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, g414Notices: true, g414Flags: flags });

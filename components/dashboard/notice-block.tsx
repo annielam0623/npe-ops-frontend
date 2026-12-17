@@ -141,7 +141,7 @@ function useApiNotices(onUnauthorized: () => void) {
           (n) =>
             !n.is_read &&
             // 同事发来的站内消息（type message）没读就一直在，不只今天的（Annie「Q2 A 在notice里」）。
-            // 发送类（unsent_order / pickup_missing）也一样：没发出去就一直在，只靠后端发送成功后清（Annie 2026-12-04）。
+            // 发送类（unsent_order / pickup_missing / pickup_time_choice）也一样：没发出去就一直在，只靠后端发送成功后清（Annie 2026-12-04）。
             (n.type === "message" ||
               noticeIsSend(n) ||
               (n.actions.length === 0 && isToday(n))),

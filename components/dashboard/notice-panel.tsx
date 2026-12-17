@@ -29,6 +29,9 @@ const KIND_LABEL: Record<string, string> = {
   // G297（Annie 2026-11-12「我们还是在notice里吧，同时发给当班的人」）：团确认因酒店空着没发，红色；
   // 点进去到那张订单（href = /orders/<单号>?tour_date=…），补好酒店发成功后后端自动标已读。
   pickup_missing: "Pickup location missing",
+  // G446（Annie 2026-12-15「发notice，红框」、12-16「我还需要在notice里显示，红框」「不改不消」）：接客时间 Rezdy 和
+  // Tour Tracking 对不上、团确认押着没发，红色；点进订单页（href 带 tour_date）选好、发出去后后端自动消。
+  pickup_time_choice: "Pickup time needs a choice",
   // ★ Note @（Annie 2026-11-21 动手；后端合同 v1 第 4 点）：只站内、不发邮件，点进 Order details。
   mention: "Mention",
   // G380（Annie 2026-11-23 Q6–Q8）：Res team 当班的人收，点进 Main manifest 那一单（href 带 ?order=，勾上）；发出去后端自动消。
@@ -88,9 +91,14 @@ export function mentionDetailLine(notice: ApiNotice): string | null {
  * 发送类提醒（Annie 2026-12-04「把got it取消」「只有订单被发了以后才能从notice消掉」）：没有 Got it，
  * Mark all as read 也不碰，只靠后端发送成功后清（pickup_notice.py resolve / unsent_orders.py resolve_sent）。
  * 后端 G414（notice-send-wont-send-2026-12-04.md）每条带 can_got_it：false = 发送类（现在是 pickup_missing、
- * unsent_order、voice_resend），按它判断，不写死类型。旧回包没有这个字段时退回下面的名单。
+ * unsent_order、voice_resend、pickup_time_choice），按它判断，不写死类型。旧回包没有这个字段时退回下面的名单。
  */
-const SEND_NOTICES = new Set(["unsent_order", "pickup_missing", "voice_resend"]);
+const SEND_NOTICES = new Set([
+  "unsent_order",
+  "pickup_missing",
+  "pickup_time_choice",
+  "voice_resend",
+]);
 export function noticeIsSend(notice: ApiNotice): boolean {
   if (typeof notice.can_got_it === "boolean") return !notice.can_got_it;
   return SEND_NOTICES.has(notice.type);
@@ -103,7 +111,9 @@ export function noticeCanGotIt(notice: ApiNotice): boolean {
 
 /** 要马上处理的类型：标签红字、卡片左边一条红边。 */
 export function noticeUrgent(notice: ApiNotice): boolean {
-  return notice.type === "pickup_missing";
+  return (
+    notice.type === "pickup_missing" || notice.type === "pickup_time_choice"
+  );
 }
 
 const CLOCK = new Intl.DateTimeFormat("en-US", {
@@ -220,7 +230,9 @@ export function noticeLinkLabel(notice: ApiNotice): string {
           notice.type === "no_show" ||
           notice.type === "no_show_ready"
         ? "Open report →"
-        : notice.type === "pickup_missing" || notice.type === "mention"
+        : notice.type === "pickup_missing" ||
+            notice.type === "pickup_time_choice" ||
+            notice.type === "mention"
           ? "Open order →"
           : notice.type === "unsent_order"
             ? "Open in Main manifest →"
