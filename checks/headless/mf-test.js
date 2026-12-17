@@ -2077,13 +2077,33 @@ async function runLunchSubmit() {
   await waitFor(`document.querySelector('[data-lunch]')`, 60000);
   await sleep(1200);
   check("Lunch：lunch/status 404（旧后端）⇒ 不出 Submit lunch", await evaluate(`return !document.querySelector('[data-lunch-submit]');`));
-  // 只看的人（partner 没 manifests.edit）不出、不读状态
-  await ctl({ lunchStatus: "none", partner: true });
+  // 只看的员工（只勾 dispatch.view / manifests.view；preview v11）：不出键，只出状态文字；没交过整行不出；打印不印
+  await ctl({ lunchStatus: "changed", staffPerms: ["dispatch.view", "manifests.view"] });
+  before = (await mockLog()).length;
+  await goto(URL3);
+  await waitFor(`${SUB}?.dataset.lunchState === 'changed'`, 60000);
+  check("Lunch 只看的员工、交过又变了：读 lunch/status，没有键，绿字 Submitted by + 橙字变化，print:hidden", (await evaluate(`const s = ${SUB}; return s.hasAttribute('data-lunch-readonly') && !s.querySelector('button') && s.querySelector('[data-lunch-submitted]').textContent === 'Submitted by ZZ Test Kevin on Oct 4, 5:04 PM' && getComputedStyle(s.querySelector('[data-lunch-submitted]')).color === 'rgb(42, 107, 63)' && s.querySelector('[data-lunch-changed]').textContent === 'Changed after it was submitted: Passengers +1, Turkey -2, Veggie +2, Roast Beef +1' && s.className.includes('print:hidden');`)) && (await since(before, "/api/dispatch/manifest/lunch/status")).length >= 1, await evaluate(`return document.querySelector('[data-lunch-submit]')?.outerHTML;`));
+  await ctl({ lunchStatus: "same" });
+  await goto(URL3);
+  await waitFor(`${SUB}?.dataset.lunchState === 'submitted'`, 60000);
+  check("Lunch 只看的员工、交过没变：只有绿字 Submitted by，没有键、没有橙字", await evaluate(`const s = ${SUB}; return !s.querySelector('button') && !!s.querySelector('[data-lunch-submitted]') && !s.querySelector('[data-lunch-changed]');`));
+  await ctl({ lunchStatus: "none" });
+  await goto(URL3);
+  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
+  await sleep(1200);
+  check("Lunch 只看的员工、没交过：整行不出", await evaluate(`return !document.querySelector('[data-lunch-submit]');`));
+  await ctl({ lunchStatus: 403 });
+  await goto(URL3);
+  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
+  await sleep(1200);
+  check("Lunch：lunch/status 403 ⇒ 整行不出（不出红字）", await evaluate(`return !document.querySelector('[data-lunch-submit]') && !document.body.textContent.includes('Could not load lunch status');`));
+  // partner 不出、不读状态
+  await ctl({ lunchStatus: "changed", staffPerms: null, partner: true });
   before = (await mockLog()).length;
   await goto(URL3);
   await waitFor(`document.querySelector('[data-lunch]')`, 60000);
   await sleep(1200);
-  check("Lunch：只看的人不出 Submit lunch、不读 lunch/status", (await evaluate(`return !document.querySelector('[data-lunch-submit]');`)) && !(await since(before, "/api/dispatch/manifest/lunch/status")).length);
+  check("Lunch：partner 整行不出、不读 lunch/status", (await evaluate(`return !document.querySelector('[data-lunch-submit]');`)) && !(await since(before, "/api/dispatch/manifest/lunch/status")).length);
   // 手机 390：不左右晃
   await ctl({ partner: false, lunchStatus: "changed" });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

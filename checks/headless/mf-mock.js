@@ -245,6 +245,7 @@ http.createServer(async (req, res) => {
   if (p === "/api/dispatch/manifest/lunch/status") {
     const st = ctl.lunchStatus || "none";
     if (st === 404) return send(res, 404, { detail: "Not Found" });
+    if (st === 403) return send(res, 403, { detail: "You don't have permission to do this." });
     if (st === 500) return send(res, 500, { detail: "mock status failed" });
     const TT = (pax, turkey, veggie, beef) => ({ pax, turkey, veggie, beef });
     const sub = { by: "ZZ Test Kevin", at: "2026-10-04T17:04:00-07:00", totals: TT(4, 3, 1, 0) };

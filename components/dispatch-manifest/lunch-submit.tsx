@@ -71,6 +71,7 @@ export function LunchSubmit({
   status,
   statusError,
   blocked,
+  readOnly = false,
   onSubmitted,
   onUnauthorized,
 }: {
@@ -84,6 +85,8 @@ export function LunchSubmit({
   statusError: string | null;
   /** 页面上有没存的改动。 */
   blocked: boolean;
+  /** 只看的人（preview v11）：不出键，只出状态文字；没交过 / 读不到 ⇒ 整行不出。 */
+  readOnly?: boolean;
   /** 交成功了：父层重读 lunch/status。 */
   onSubmitted: () => void;
   onUnauthorized: () => void;
@@ -124,6 +127,27 @@ export function LunchSubmit({
       if (isStatus(e, 401)) onUnauthorized();
       setState({ kind: "error", message: describeError(e) });
     }
+  }
+
+  if (readOnly) {
+    if (!submitted) return null;
+    return (
+      <div
+        data-lunch-submit={busKey || "one"}
+        data-lunch-state={changed ? "changed" : "submitted"}
+        data-lunch-readonly
+        className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-dashed border-[#c8ced2] pt-2 text-[13px] print:hidden"
+      >
+        <span data-lunch-submitted className="text-[#2a6b3f]">
+          {submittedLine(submitted)}
+        </span>
+        {changed ? (
+          <span data-lunch-changed className="font-semibold text-[#c2410c]">
+            Changed after it was submitted: {lunchDeltaText(diff?.totals_delta)}
+          </span>
+        ) : null}
+      </div>
+    );
   }
 
   return (

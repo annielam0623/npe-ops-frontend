@@ -561,14 +561,16 @@ export function ManifestView() {
   const dirty = !viewOnly && isDirty(pending);
 
   // DOR Lunch Submit lunch 的状态（preview v11 第 2 节）：整团一次读，页面每次重读 / 存完（data 换了一份）、交完都重读。
-  // 只看的人不出 Submit，不读；后端没有这个接口（404）⇒ 不出 Submit。
+  // 只看的员工（dispatch.view 没 edit）照 preview v11 只看状态文字、不出键；后端 status 是 _view = require_perm("dispatch.view")
+  // （routers/tour_manifest.py:46、:481-487），partner 按勾也放行，但前端定 partner 整行不出、不读（主窗口-70 12-17）。
+  // 404（旧后端）/ 403 ⇒ 整行不出。
   const [lunchStatus, setLunchStatus] = useState<{
     buses: Record<string, LunchBusStatus> | null;
     error: string | null;
     missing?: boolean;
   } | null>(null);
   const [lunchKey, setLunchKey] = useState(0);
-  const wantLunch = !viewOnly && !!data?.blocks.some((b) => b.lunch);
+  const wantLunch = !perms.isPartner && !!data?.blocks.some((b) => b.lunch);
   useEffect(() => {
     if (!wantLunch || !params || !data) return;
     const controller = new AbortController();
@@ -577,7 +579,7 @@ export function ManifestView() {
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
         if (isStatus(e, 401)) redirectToLogin();
-        else if (isStatus(e, 404))
+        else if (isStatus(e, 404) || isStatus(e, 403))
           setLunchStatus({ buses: null, error: null, missing: true });
         else setLunchStatus({ buses: null, error: describeError(e) });
       });
@@ -1445,8 +1447,8 @@ export function ManifestView() {
                           }
                           onViewOnly={() => openPaper(block.bus_key || "all")}
                           lunchSubmit={
-                            // 整团（Not on a bus yet）那张不出；只看的人不出；没午餐单的车 block.lunch 为空、整张不出。
-                            !viewOnly &&
+                            // 整团（Not on a bus yet）那张不出；partner 不出；只看的员工只看状态文字；没午餐单的车 block.lunch 为空、整张不出。
+                            !perms.isPartner &&
                             block.lunch &&
                             !lunchStatus?.missing ? (
                               <LunchSubmit
@@ -1462,6 +1464,7 @@ export function ManifestView() {
                                 }
                                 statusError={lunchStatus?.error ?? null}
                                 blocked={dirty}
+                                readOnly={viewOnly}
                                 onSubmitted={() => setLunchKey((k) => k + 1)}
                                 onUnauthorized={redirectToLogin}
                               />
