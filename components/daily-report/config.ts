@@ -10,10 +10,12 @@ import type {
   PoliceReport,
   ReportDetails,
   ReportStatus,
+  ManualReportType,
   ReportType,
 } from "@/types";
 
-export const REPORT_TYPES: ReportType[] = [
+/** Log an incident 能选的类型：没有 Lunch（只由 Bus Manifest 的 Submit lunch / 导游 Confirm lunch 建，手工建后端 400）。 */
+export const REPORT_TYPES: ManualReportType[] = [
   "complaint",
   "accident",
   "emergency",
@@ -40,6 +42,7 @@ export const TYPE_LABEL: Record<ReportType, string> = {
   accident: "Accident",
   emergency: "Emergency",
   no_show: "No show",
+  lunch: "Lunch",
 };
 export const ABOUT_LABEL: Record<ComplaintAbout, string> = {
   driver: "Driver",
@@ -66,12 +69,15 @@ export const TYPE_COLOR_CLASS: Record<ReportType, string> = {
   emergency: "border-[#f87171]/55 text-[#f87171]",
   // G361 No show：紫（preview UAhRhQfyGQYt2D8hWjHqZz，同 11-18 样稿 N8XZn83rVNBUM7ASLkNsit）。
   no_show: "border-[#c4b5fd]/55 text-[#c4b5fd]",
+  // DOR Lunch：粉（同计数那排 Lunch，preview F6w5dCa6nZ7LwWe8B51Mhg）。
+  lunch: "border-[#f9a8d4]/55 text-[#f9a8d4]",
 };
 export const TYPE_TEXT_CLASS: Record<ReportType, string> = {
   complaint: "text-[#7dd3fc]",
   accident: "text-[#fbbf24]",
   emergency: "text-[#f87171]",
   no_show: "text-[#c4b5fd]",
+  lunch: "text-[#f9a8d4]",
 };
 export const STATUS_COLOR_CLASS: Record<ReportStatus, string> = {
   open: "border-[#fbbf24]/55 bg-[#fbbf24]/10 text-[#fbbf24]",
@@ -112,7 +118,7 @@ export function formatWhen(iso: string | null | undefined): string {
 }
 
 export interface ReportForm {
-  type: ReportType;
+  type: ManualReportType;
   about: ComplaintAbout;
   orderNumber: string;
   subject: string;

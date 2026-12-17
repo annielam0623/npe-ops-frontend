@@ -268,6 +268,102 @@ async function countFilterChecks() {
   await ctl({ superadmin: false, lunch: false });
 }
 
+// ── DOR Lunch 第一步（Annie 2026-12-16「Lunch 动手」，preview v11 F6w5dCa6nZ7LwWe8B51Mhg）──
+// 列表标记、3×5 小表（红格 / 1 short）、导游没确认两种黄字、Receipts（格式拦截、上传、partner 不出）、Status Resolved。
+const LUNCH_SHOTS = process.env.LUNCH_SHOTS || "";
+async function lunchShot(name) {
+  if (!LUNCH_SHOTS) return shot(name);
+  const { data } = await cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+  require("fs").mkdirSync(LUNCH_SHOTS, { recursive: true });
+  require("fs").writeFileSync(path.join(LUNCH_SHOTS, name), Buffer.from(data, "base64"));
+}
+const LROW = (id, row) => `$item(${id}).querySelector('[data-lunch-row="${row}"]')`;
+const LCELLS = (id, row) => `[...${LROW(id, row)}.querySelectorAll('td[data-col]')]`;
+const setFiles = (id, files) => `const inp = $item(${id}).querySelector('[data-lunch-receipts] input[type=file]'); const dt = new DataTransfer(); ${files} inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));`;
+
+async function lunchChecks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: true, lunchAll: true });
+  await goto(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('li[data-report-id="11"]')`);
+  await helpers();
+  await evaluate(H2);
+  check("Lunch 列表：9 标 Differences（红边红字），10 标 Guide did not confirm（黄），11 没标记", await evaluate(`const d = $item(9).querySelector('[data-lunch-flag="differences"]'); const g = $item(10).querySelector('[data-lunch-flag="guide-not-confirmed"]'); return !!d && d.textContent === 'Differences' && getComputedStyle(d).color === 'rgb(248, 113, 113)' && !!g && g.textContent === 'Guide did not confirm' && getComputedStyle(g).color === 'rgb(251, 191, 36)' && !$item(11).querySelector('[data-lunch-flag]') && !$item(9).querySelector('[data-lunch-flag="guide-not-confirmed"]');`));
+  check("Lunch 列表：不写「no order #」，标签粉色 Lunch、标题照后端 headline", await evaluate(`const t = $item(9).textContent; const tag = $item(9).querySelector('span'); return !t.includes('no order #') && tag.textContent.trim() === 'Lunch' && t.includes('ZZ Test Grand Canyon South · Bus 12') && t.includes('Lunch check for ZZ Test Grand Canyon South · Bus 12 on Wed Dec 16, 2026.');`));
+  check("别的类型照旧写 no order #", await evaluate(`return $item(1).textContent.includes('no order #');`));
+
+  await evaluate(`$btnIn($item(9), 'Details').click(); $btnIn($item(10), 'Details').click(); $btnIn($item(11), 'Details').click();`);
+  await waitFor(`${LROW(9, "dispatch")} && ${LROW(10, "guide")} && ${LROW(11, "current")}`);
+  check("Lunch 详情：资料行 Tour date / Bus / Guide / Driver / Lunch at / Dispatch（Submitted 2 times, last by … on Dec 15, 5:04 PM）", await evaluate(`const dl = $item(9).querySelector('[data-lunch-panel] dl'); const kv = Object.fromEntries([...dl.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])); return kv['Tour date'] === 'Dec 16, 2026' && kv.Bus === 'ZZ Test Grand Canyon South · Bus 12' && kv.Guide === 'ZZ Test Guide Maria' && kv.Driver === 'ZZ Test Driver Tom' && kv['Lunch at'] === 'ZZ Test Canyon Café' && kv.Dispatch === 'Submitted 2 times, last by ZZ Test Kevin on Dec 15, 5:04 PM';`), await evaluate(`return $item(9).querySelector('[data-lunch-panel] dl')?.textContent;`));
+  check("Lunch 小表：列头 Pax / Total / Turkey / Veggie / Roast Beef，三行 Dispatch (submitted) / Guide (confirmed) / Bus Manifest now", await evaluate(`const t = $item(9).querySelector('[data-lunch-table]'); const h = [...t.querySelectorAll('thead th')].slice(1).map(x => x.querySelector('span').textContent); const rows = [...t.querySelectorAll('tbody tr')].map(r => r.dataset.lunchRow); return h.join('|') === 'Pax|Total|Turkey|Veggie|Roast Beef' && rows.join('|') === 'dispatch|guide|current' && ${LROW(9, "dispatch")}.textContent.includes('Dispatch (submitted)') && ${LROW(9, "guide")}.textContent.includes('Guide (confirmed)') && ${LROW(9, "current")}.textContent.includes('Bus Manifest now');`));
+  check("Lunch 小表：Dispatch 13 / 13 / 11 / 1 / 1（Total 前端算），名字下写谁 · 时间", await evaluate(`return ${LCELLS(9, "dispatch")}.map(c => c.textContent).join('|') === '13|13|11|1|1' && ${LROW(9, "dispatch")}.textContent.includes('ZZ Test Kevin · Dec 15, 5:04 PM') && !${LROW(9, "dispatch")}.querySelector('[data-bad]');`));
+  check("Lunch 小表：Guide 14 / 14 / 8 / 3 / 3 跟 Dispatch 全不同 ⇒ 五格全红（淡红底、粗字）", await evaluate(`const c = ${LCELLS(9, "guide")}; return c.map(x => x.textContent).join('|') === '14|14|8|3|3' && c.every(x => x.hasAttribute('data-bad')) && /0\\.25\\)$/.test(getComputedStyle(c[0]).backgroundColor) && getComputedStyle(c[0]).fontWeight === '800';`), await evaluate(`return JSON.stringify(${LCELLS(9, "guide")}.map(x => [x.textContent, getComputedStyle(x).backgroundColor]));`));
+  check("Lunch 小表：Bus 7 现在 7 人 6 份 ⇒ Pax 红、Total 6 不红、下面橙字「1 short」", await evaluate(`const c = ${LCELLS(10, "current")}; const se = c[1].querySelector('[data-short-extra]'); return c[0].hasAttribute('data-bad') && c[0].textContent === '7' && !c[1].hasAttribute('data-bad') && !!se && se.textContent === '1 short' && getComputedStyle(se).color === 'rgb(251, 146, 60)' && !c.slice(2).some(x => x.hasAttribute('data-bad'));`), await evaluate(`return ${LROW(10, "current")}.outerHTML.slice(0, 600);`));
+  check("Lunch 小表：Total = Pax 时没有 short / extra 字", await evaluate(`return !${LROW(9, "dispatch")}.querySelector('[data-short-extra]') && !${LROW(9, "guide")}.querySelector('[data-short-extra]');`));
+  check("导游没确认（团期过了）：Guide 行黄字「The guide did not confirm.」", await evaluate(`const n = $item(10).querySelector('[data-lunch-note="guide"]'); return !!n && n.textContent === 'The guide did not confirm.' && getComputedStyle(n).color === 'rgb(251, 191, 36)';`));
+  check("当天导游还没按：Guide 行黄字「The guide has not confirmed yet.」；Bus Manifest now 读不到写 —", await evaluate(`const n = $item(11).querySelector('[data-lunch-note="guide"]'); const c = $item(11).querySelector('[data-lunch-note="current"]'); return !!n && n.textContent === 'The guide has not confirmed yet.' && getComputedStyle(n).color === 'rgb(251, 191, 36)' && c?.textContent === '—';`));
+  check("空的资料行不出（Bus 7 没司机、Bus 3 没午餐店）", await evaluate(`const k = (id) => [...$item(id).querySelectorAll('[data-lunch-panel] dt')].map(d => d.textContent); return !k(10).includes('Driver') && !k(11).includes('Lunch at') && k(10).includes('Lunch at');`));
+  check("小表下一句说明（原文）", await evaluate(`return $item(9).querySelector('[data-lunch-panel]').textContent.includes('Red = different from what Dispatch submitted. Total = Turkey + Veggie + Roast Beef.');`));
+  check("History：Lunch 的 action 写成文字（Lunch submitted / Lunch confirmed on the bus / Receipt added），不显示成 Edited", await evaluate(`const t = $item(9).textContent; return !t.includes('Edited by') && t.includes('Lunch submitted by ZZ Test Kevin · Dec 15, 5:04 PM') && t.includes('Lunch confirmed on the bus by ZZ Test Guide Maria · Dec 16, 11:20 AM') && t.includes('Receipt added by ZZ Test Guide Maria · Dec 16, 12:05 PM') && !t.includes('confirmed by the guide');`), await evaluate(`return [...$item(9).querySelectorAll('div')].map(d => d.textContent).find(x => x.startsWith('History:'));`));
+
+  // Receipts
+  const RC = `$item(9).querySelector('[data-lunch-receipts]')`;
+  check("Receipts：导游传的那张标「From guide」，图走 /api/operation-reports/9/receipts/1，点开新标签", await evaluate(`const li = ${RC}.querySelector('[data-receipt-id="1"]'); const a = li.querySelector('a'); return !!li.querySelector('[data-from-guide]') && li.textContent.includes('From guide · ZZ Test Guide Maria · Dec 16, 12:05 PM') && li.querySelector('img').getAttribute('src') === '/api/operation-reports/9/receipts/1' && a.target === '_blank';`));
+  check("Receipts：图片加载成功（同源接口带 cookie）", await waitFor(`${RC}.querySelector('img').complete && ${RC}.querySelector('img').naturalWidth === 1`));
+  check("Receipts：没有的写 No receipts yet.；Upload 蓝色，没选文件时灰着点不了", await evaluate(`const up = ${RC}.querySelector('[data-receipt-upload]'); return $item(10).querySelector('[data-lunch-receipts]').textContent.includes('No receipts yet.') && getComputedStyle(up).backgroundColor === 'rgb(59, 130, 246)' && up.disabled;`));
+  await evaluate(setFiles(9, `dt.items.add(new File(['x'], 'IMG_2042.HEIC', { type: 'image/heic' })); dt.items.add(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'BIG.jpg', { type: 'image/jpeg' }));`));
+  check("Receipts：HEIC、超过 10 MB 的 jpg 前端先拦，红字原文，不进待传", (await waitFor(`${RC}.querySelectorAll('[data-receipt-error]').length === 2`)) && (await evaluate(`const e = [...${RC}.querySelectorAll('[data-receipt-error]')].map(x => x.textContent); return e[0] === 'IMG_2042.HEIC: Only JPG, PNG or WebP photos up to 10 MB can be uploaded.' && e[1] === 'BIG.jpg: Only JPG, PNG or WebP photos up to 10 MB can be uploaded.' && getComputedStyle(${RC}.querySelector('[data-receipt-error]')).color === 'rgb(248, 113, 113)' && !${RC}.querySelector('[data-receipt-chosen]') && ${RC}.querySelector('[data-receipt-upload]').disabled;`)));
+  let before = (await mockLog()).length;
+  await evaluate(setFiles(9, `dt.items.add(new File(['jpg'], 'IMG_2041.jpg', { type: 'image/jpeg' }));`));
+  check("Receipts：选好的 jpg 列出文件名，Upload 亮起，还没传", (await waitFor(`${RC}.querySelector('[data-receipt-chosen]')?.textContent === 'IMG_2041.jpg'`)) && (await evaluate(`return !${RC}.querySelector('[data-receipt-upload]').disabled;`)) && !(await mockLog()).slice(before).some((e) => e.path.includes("/receipts")));
+  await evaluate(`${RC}.querySelector('[data-receipt-upload]').click();`);
+  check("Receipts：Upload ⇒ 绿字 Uploaded，新照片排在后面，待传清空", (await waitFor(`${RC}.querySelector('[data-receipt-uploaded]') && ${RC}.querySelectorAll('[data-receipt-id]').length === 2`)) && (await evaluate(`return getComputedStyle(${RC}.querySelector('[data-receipt-uploaded]')).color === 'rgb(74, 222, 128)' && !${RC}.querySelector('[data-receipt-chosen]') && !${RC}.querySelector('[data-receipt-id="2"] [data-from-guide]');`)));
+  const posts = (await mockLog()).slice(before).filter((e) => e.method === "POST" && e.path === "/api/operation-reports/9/receipts");
+  check("Receipts：POST /api/operation-reports/9/receipts multipart，字段名 file，带文件名", posts.length === 1 && posts[0].multipart && posts[0].file_name === "IMG_2041.jpg", JSON.stringify(posts));
+  await ctl({ receiptFail: true });
+  await evaluate(setFiles(9, `dt.items.add(new File(['png'], 'bad.png', { type: 'image/png' }));`));
+  await waitFor(`${RC}.querySelector('[data-receipt-chosen]')`);
+  await evaluate(`${RC}.querySelector('[data-receipt-upload]').click();`);
+  check("Receipts：后端拒 ⇒ 红字「文件名: 后端原话」，文件留在待传", (await waitFor(`[...${RC}.querySelectorAll('[data-receipt-error]')].some(x => x.textContent === 'bad.png: That file is not a picture we can read. Use JPG, PNG or WebP.')`)) && (await evaluate(`return ${RC}.querySelector('[data-receipt-chosen]')?.textContent === 'bad.png';`)));
+  await ctl({ receiptFail: false });
+  check("Receipts：说明一句（原文）", await evaluate(`return ${RC}.textContent.includes('JPG, PNG or WebP, up to 10 MB each. Photos can be added, not deleted.');`));
+
+  // Status 能关
+  before = (await mockLog()).length;
+  await evaluate(`await $sel($item(11).querySelector(':is(select,[data-select-menu])[aria-label^="Status"]'), 'resolved');`);
+  await sleep(500);
+  check("Lunch：Status 改 Resolved ⇒ PATCH {status: resolved}", (await mockLog()).slice(before).some((e) => e.method === "PATCH" && e.path === "/api/operation-reports/11" && e.body.status === "resolved"));
+
+  // 电脑截图（Bus 12 展开）
+  await evaluate(`$item(9).scrollIntoView();`);
+  await sleep(400);
+  await lunchShot("dor-lunch-desktop.png");
+
+  // 手机 390：列头 T / V / B、行名缩短，整页不左右晃
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await goto(`${APP}/daily-report?id=9`);
+    await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="guide"]')`);
+    await helpers();
+    await evaluate(H2);
+    check("手机：列头 Pax / Total / T / V / B，行名 Dispatch / Guide / Now", await evaluate(`const vis = (el) => [...el.querySelectorAll('span')].find(s => getComputedStyle(s).display !== 'none')?.textContent; const t = $item(9).querySelector('[data-lunch-table]'); return [...t.querySelectorAll('thead th')].slice(1).map(vis).join('|') === 'Pax|Total|T|V|B' && [...t.querySelectorAll('tbody tr')].map(r => vis(r.children[0])).join('|') === 'Dispatch|Guide|Now';`));
+    check("手机：小表放得下、整页不左右晃", await evaluate(`const t = $item(9).querySelector('[data-lunch-table]'); return document.documentElement.scrollWidth <= window.innerWidth && t.getBoundingClientRect().right <= window.innerWidth;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth, $item(9).querySelector('[data-lunch-table]').getBoundingClientRect().right]);`));
+    await evaluate(`$item(9).scrollIntoView();`);
+    await sleep(400);
+    await lunchShot("dor-lunch-phone.png");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+
+  // partner：小表照看，没有 Receipts（后端给空列表、看图 403）
+  await ctl({ supervisor: false, partner: true, tick: { switchOn: true, codes: ["report.view"] } });
+  await goto(`${APP}/daily-report?id=9`);
+  await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="guide"]')`);
+  await helpers();
+  await evaluate(H2);
+  check("partner：小表照看，没有 Receipts / Choose photos / Upload", await evaluate(`return !!$item(9).querySelector('[data-lunch-table]') && !$item(9).querySelector('[data-lunch-receipts]') && !$item(9).textContent.includes('Choose photos');`));
+  await ctl({ reset: true, partner: false, tick: null, supervisor: true, lunch: false, lunchAll: false });
+}
+
 async function run() {
   await ctl({ reset: true, supervisor: true, visible: true, widgets404: false, reports403: false, notifyOff: true });
 
@@ -552,6 +648,7 @@ async function run() {
   await ctl({ noUpdates: false });
 
   await countFilterChecks();
+  await lunchChecks();
 
   await ctl({ visible: false });
   before = (await mockLog()).length;

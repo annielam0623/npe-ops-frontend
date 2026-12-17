@@ -23,6 +23,7 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import {
   ATTR_LEN,
   fetchManifest,
+  fetchLunchStatus,
   CANYON_PARAM,
   MANIFEST_DOWNLOAD_URL,
   manifestGuideUrl,
@@ -133,7 +134,9 @@ import type {
   ManifestTextSize,
   ManifestVersion,
   ManifestView as ManifestData,
+  LunchBusStatus,
 } from "@/types";
+import { LunchSubmit } from "./lunch-submit";
 import { busManifestGuestLunchNote } from "@/lib/guest-lunch";
 
 /** 打印 / 下载前要提醒的单：餐和人数对不上（原来的）+ G364 客人选的不一样（只提醒，不拦）。 */
@@ -556,6 +559,32 @@ export function ManifestView() {
 
   const data = view.kind === "ready" ? view.data : null;
   const dirty = !viewOnly && isDirty(pending);
+
+  // DOR Lunch Submit lunch 的状态（preview v11 第 2 节）：整团一次读，页面每次重读 / 存完（data 换了一份）、交完都重读。
+  // 只看的员工（dispatch.view 没 edit）照 preview v11 只看状态文字、不出键；后端 status 是 _view = require_perm("dispatch.view")
+  // （routers/tour_manifest.py:46、:481-487），partner 按勾也放行，但前端定 partner 整行不出、不读（主窗口-70 12-17）。
+  // 404（旧后端）/ 403 ⇒ 整行不出。
+  const [lunchStatus, setLunchStatus] = useState<{
+    buses: Record<string, LunchBusStatus> | null;
+    error: string | null;
+    missing?: boolean;
+  } | null>(null);
+  const [lunchKey, setLunchKey] = useState(0);
+  const wantLunch = !perms.isPartner && !!data?.blocks.some((b) => b.lunch);
+  useEffect(() => {
+    if (!wantLunch || !params || !data) return;
+    const controller = new AbortController();
+    fetchLunchStatus(params.date, params.tour, controller.signal)
+      .then((s) => setLunchStatus({ buses: s.buses ?? {}, error: null }))
+      .catch((e: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isStatus(e, 401)) redirectToLogin();
+        else if (isStatus(e, 404) || isStatus(e, 403))
+          setLunchStatus({ buses: null, error: null, missing: true });
+        else setLunchStatus({ buses: null, error: describeError(e) });
+      });
+    return () => controller.abort();
+  }, [wantLunch, params, data, lunchKey, redirectToLogin]);
   /**
    * Canyon order 拖出来的顺序和分页（置顶 41，Annie 2026-11-01 改定「只管这一次」）：只在这一页上，不存、不算没存的改动；
    * 打印 / 下载时带给后端；换天、换团、重开页面都回到后端给的默认。整页 Save 重读后照旧保留。
@@ -1417,6 +1446,30 @@ export function ManifestView() {
                             guardOutput("print", busOrders(block.bus_key), go)
                           }
                           onViewOnly={() => openPaper(block.bus_key || "all")}
+                          lunchSubmit={
+                            // 整团（Not on a bus yet）那张不出；partner 不出；只看的员工只看状态文字；没午餐单的车 block.lunch 为空、整张不出。
+                            !perms.isPartner &&
+                            block.lunch &&
+                            !lunchStatus?.missing ? (
+                              <LunchSubmit
+                                date={params.date}
+                                manifestId={params.tour}
+                                busKey={block.bus_key}
+                                busNumber={block.bus_number}
+                                status={
+                                  lunchStatus === null
+                                    ? undefined
+                                    : (lunchStatus.buses?.[block.bus_key] ??
+                                      null)
+                                }
+                                statusError={lunchStatus?.error ?? null}
+                                blocked={dirty}
+                                readOnly={viewOnly}
+                                onSubmitted={() => setLunchKey((k) => k + 1)}
+                                onUnauthorized={redirectToLogin}
+                              />
+                            ) : null
+                          }
                         />
                       ))}
 
@@ -1786,6 +1839,7 @@ function BusCard({
   onStageTextSize,
   onPrintGuard,
   onViewOnly,
+  lunchSubmit = null,
 }: {
   data: ManifestData;
   params: { date: string; tour: number };
@@ -1805,6 +1859,8 @@ function BusCard({
   onPrintGuard: (go: () => void) => boolean;
   /** 151：这一台车的 View only。 */
   onViewOnly: () => void;
+  /** DOR Lunch：这台车午餐单底下的 Submit lunch 一行（没有 = null）。 */
+  lunchSubmit?: React.ReactNode;
 }) {
   const phone = usePhoneWidth();
   const version = versionOf(data);
@@ -2000,6 +2056,7 @@ function BusCard({
           dateLabel={data.date_label}
           block={block}
           tourSections={block.sections}
+          footer={lunchSubmit}
         />
       ) : null}
     </>
@@ -3189,6 +3246,7 @@ function LunchSheet({
   block,
   tourSections,
   countedAt,
+  footer = null,
 }: {
   lunch: ManifestLunch;
   /** 纸本颜色（后端 paper_colors）；没带 ⇒ 照旧写死的颜色。 */
@@ -3199,6 +3257,8 @@ function LunchSheet({
   tourSections: ManifestSection[];
   /** 没分车那张：名单几点拉的（M8 「Counted at …」，只在屏幕上）。 */
   countedAt?: Date | null;
+  /** 最底下一行（DOR Lunch 的 Submit lunch，只在屏幕上）。 */
+  footer?: React.ReactNode;
 }) {
   const look = useManifestLook();
   const LTD =
@@ -3402,6 +3462,7 @@ function LunchSheet({
           </a>
         </p>
       ) : null}
+      {footer}
     </section>
   );
 }
@@ -3585,6 +3646,13 @@ function HowToUse({
           bus yet are not printed; the print tab says how many.
         </li>
         <li>Click Download for an Excel copy with the same columns.</li>
+        {/* DOR Lunch（preview v11 第 5 节）。 */}
+        <li data-how-to-lunch-submit>
+          After you give the lunch place the numbers, click Submit lunch under
+          that bus&rsquo;s lunch sheet. If the totals change, click Submit
+          update. Save your other changes first. The Daily operation report
+          compares what you submitted with what the guide confirmed.
+        </li>
         <li>
           Sections, colours and Extras come from Settings → Products (Bus
           Manifest setup). A guest on an Extra (for example Heli) has the whole

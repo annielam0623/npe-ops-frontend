@@ -6,6 +6,8 @@ import { describeError } from "@/lib/api-errors";
 import { addReportUpdate, fetchOperationReport } from "@/lib/daily-report-api";
 import { cn } from "@/lib/utils";
 import type {
+  LunchDetail,
+  LunchReceipt,
   NoShowContact,
   NoShowRescheduled,
   OperationReport,
@@ -32,6 +34,7 @@ import {
 import { SelectMenu } from "@/components/ui/select-menu";
 import { EarlierRecords } from "./earlier-records";
 import { FARM_OUT_TAG_CLASS } from "./log-incident-dialog";
+import { LunchPanel } from "./lunch-panel";
 import { NoShowPanel, followUpDueText } from "./no-show-panel";
 
 const noop = () => undefined;
@@ -94,6 +97,11 @@ const HISTORY_ACTION_LABEL: Partial<
   tracking_cleared: "Closed (No show cleared in Morning Tracking)",
   field_cleared: "Closed (No show withdrawn by driver or guide)",
   field_reopened: "Reopened (marked No show again)",
+  // DOR Lunch（lunch_reports.py 的 action_log）。
+  lunch_submit: "Lunch submitted",
+  // 司兼导的司机也能 Confirm（后端 field.py:514-518），不写「by the guide」。
+  lunch_confirm: "Lunch confirmed on the bus",
+  add_receipt: "Receipt added",
 };
 
 function historyLine(entry: OperationReportHistoryEntry): string {
@@ -136,6 +144,11 @@ export function ReportItem({
   onUnauthorized?: () => void;
 }) {
   const isNoShow = report.report_type === "no_show";
+  const isLunch = report.report_type === "lunch";
+  const [lunch, setLunch] = useState<LunchDetail | null | undefined>(undefined);
+  const [receipts, setReceipts] = useState<LunchReceipt[] | null>(null);
+  /** 传完 receipt 重读详情（后端在 Updates 自动加了一行「Receipt added by …」）。 */
+  const [detailKey, setDetailKey] = useState(0);
   const [contacts, setContacts] = useState<NoShowContact[] | null>(null);
   const [rescheduled, setRescheduled] = useState<NoShowRescheduled | null>(
     null,
@@ -168,12 +181,14 @@ export function ReportItem({
         setContacts(detail.contacts ?? []);
         setRescheduled(detail.rescheduled ?? null);
         setReadyToClose(!!detail.ready_to_close);
+        setLunch(detail.lunch ?? null);
+        setReceipts(detail.receipts ?? []);
       })
       .catch((err) => {
         if (!controller.signal.aborted) setHistoryError(describeError(err));
       });
     return () => controller.abort();
-  }, [expanded, report.id, updatedAt]);
+  }, [expanded, report.id, updatedAt, detailKey]);
 
   async function patch(change: OperationReportPatch) {
     if (busy) return;
@@ -214,17 +229,12 @@ export function ReportItem({
         <span
           className={cn(
             "rounded-md border px-[7px] py-px text-[10px] font-extrabold tracking-[.06em] uppercase",
-            // Lunch（后端上线后点计数才会列出来）：标签照计数的粉色，不留空。
+            // 后端以后加的新类型没有颜色：灰边，不留空。
             TYPE_COLOR_CLASS[report.report_type] ??
-              ((report.report_type as string) === "lunch"
-                ? "border-[#f9a8d4]/55 text-[#f9a8d4]"
-                : "border-white/30 text-white/75"),
+              "border-white/30 text-white/75",
           )}
         >
-          {TYPE_LABEL[report.report_type] ??
-            ((report.report_type as string) === "lunch"
-              ? "Lunch"
-              : report.report_type)}
+          {TYPE_LABEL[report.report_type] ?? report.report_type}
           {report.complaint_about
             ? ` · ${ABOUT_LABEL[report.complaint_about]}`
             : ""}
@@ -237,9 +247,29 @@ export function ReportItem({
         {subject ? (
           <span className="text-[13.5px] font-bold">{subject}</span>
         ) : null}
-        <span className="font-mono text-[11.5px] text-white/60">
-          {report.order_number || "no order #"}
-        </span>
+        {/* Lunch 一台车一天一条，没有订单号，不写「no order #」（日期在下面 What happened 里）。 */}
+        {isLunch ? null : (
+          <span className="font-mono text-[11.5px] text-white/60">
+            {report.order_number || "no order #"}
+          </span>
+        )}
+        {/* Lunch 列表标记（后端 lunch_flags，只按四个合计算；preview v11 第 1 节）。 */}
+        {isLunch && report.lunch_flags?.differences ? (
+          <span
+            data-lunch-flag="differences"
+            className="rounded-md border border-[#f87171]/60 px-1.5 text-[11px] font-bold whitespace-nowrap text-[#f87171]"
+          >
+            Differences
+          </span>
+        ) : null}
+        {isLunch && report.lunch_flags?.guide_not_confirmed ? (
+          <span
+            data-lunch-flag="guide-not-confirmed"
+            className="rounded-md border border-[#fbbf24]/60 px-1.5 text-[11px] font-bold whitespace-nowrap text-[#fbbf24]"
+          >
+            Guide did not confirm
+          </span>
+        ) : null}
         <span className="ml-auto text-[11.5px] text-white/60">
           {formatWhen(report.created_at)} · by {report.created_by.display_name}
         </span>
@@ -380,6 +410,19 @@ export function ReportItem({
                 />
               ) : null}
             </div>
+          ) : null}
+          {isLunch ? (
+            <LunchPanel
+              reportId={report.id}
+              lunch={historyError ? null : lunch}
+              receipts={historyError ? [] : receipts}
+              canUpload={canAddUpdate}
+              onReceiptAdded={(r) => {
+                setReceipts((list) => [...(list ?? []), r]);
+                setDetailKey((k) => k + 1);
+              }}
+              onUnauthorized={onUnauthorized}
+            />
           ) : null}
           <div>
             {historyError

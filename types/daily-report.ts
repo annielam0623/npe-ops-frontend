@@ -1,9 +1,13 @@
 // Daily Operation Report（DOR）。形状来自后端设计稿 §3（task/dor-backend-design，2026-10-24）：
 // 后端是权威，7d 会发最终样例，字段名以最终样例为准。
 
-export type ReportType = "complaint" | "accident" | "emergency" | "no_show";
-/** 顶上计数 / 列表 type 筛选用：多一个 lunch（后端 Lunch 类别上线后 counts 才有 lunch 键；表单等别处仍只用 ReportType）。 */
-export type ReportCountType = ReportType | "lunch";
+/** lunch（DOR Lunch，后端 dor-lunch / migrate_v207）：只由 Bus Manifest 的 Submit lunch、导游 Confirm lunch 建，Log an incident 不出。 */
+export type ReportType =
+  "complaint" | "accident" | "emergency" | "no_show" | "lunch";
+/** 顶上计数 / 列表 type 筛选用（counts 有 lunch 键 = 后端 Lunch 已上线）。 */
+export type ReportCountType = ReportType;
+/** Log an incident 能建的类型（Lunch 不能手工建，后端 400）。 */
+export type ManualReportType = Exclude<ReportType, "lunch">;
 /** office = Office / Booking（G361 Q4）。 */
 export type ComplaintAbout = "driver" | "guide" | "itinerary" | "office";
 /** waiting_reschedule：只有 No show、选了 Accepted + 新单号后后端设（G361）。 */
@@ -96,6 +100,92 @@ export interface OperationReport {
   resolved_at: string | null;
   resolved_by: string | null;
   details: ReportDetails;
+  /** 只有 Lunch 有：列表上的两个标记（后端 list_flags，只按四个合计算）。 */
+  lunch_flags?: LunchFlags;
+}
+
+// ── DOR Lunch（后端 app/services/lunch_reports.py，只比合计：Annie 2026-12-16「总数多少，分项是多少就可以」）──
+
+/** 一份午餐单的合计：人数 + 三种三明治（= 午餐单底行）。 */
+export interface LunchTotals {
+  pax: number;
+  turkey: number;
+  veggie: number;
+  beef: number;
+}
+
+/** Dispatch 交的 / 导游确认的一份：谁、什么时候（洛杉矶 ISO）、四个合计。 */
+export interface LunchStamp {
+  by: string | null;
+  at: string | null;
+  totals: LunchTotals;
+}
+
+export interface LunchFlags {
+  differences: boolean;
+  guide_not_confirmed: boolean;
+}
+
+export interface LunchTotalsDiff {
+  same: boolean;
+  totals_before: LunchTotals;
+  totals_after: LunchTotals;
+  totals_delta: LunchTotals;
+}
+
+/** GET /api/dispatch/manifest/lunch/status 里一台车（只列已有 Lunch 报告的车）。 */
+export interface LunchBusStatus {
+  report_id: number;
+  submitted: LunchStamp | null;
+  /** 每次 Submit，最后一条最新。 */
+  submits: LunchStamp[];
+  /** same === false ⇒ Submit update + 橙字。 */
+  current_vs_submitted: LunchTotalsDiff | null;
+  guide: LunchStamp | null;
+}
+
+export interface LunchStatus {
+  buses: Record<string, LunchBusStatus>;
+}
+
+export interface LunchSubmitResult {
+  report_id: number;
+  submitted: LunchStamp;
+  submits: LunchStamp[];
+}
+
+/** 详情里的 lunch（GET /api/operation-reports/{id}）。 */
+export interface LunchDetail {
+  run_date: string;
+  manifest_id: number;
+  tour: string;
+  bus_key: string;
+  bus_number: string;
+  guide_name: string;
+  driver_name: string;
+  restaurant: string;
+  dispatch: LunchStamp | null;
+  guide: LunchStamp | null;
+  submits: LunchStamp[];
+  /** 团当天过了导游还没按 Confirm。 */
+  guide_not_confirmed: boolean;
+  current: { totals: LunchTotals } | null;
+  compare: {
+    against: "guide" | "current" | null;
+    same: boolean;
+    totals_delta: LunchTotals | null;
+  };
+}
+
+/** 餐馆小票照片（只加不删；partner 拿到空列表）。 */
+export interface LunchReceipt {
+  id: number;
+  file_name: string;
+  content_type: string;
+  size: number;
+  uploaded_by: string;
+  by_guide: boolean;
+  uploaded_at: string | null;
 }
 
 /** No show 联系记录（只加，旧的在上）。 */
@@ -225,7 +315,11 @@ export interface OperationReportHistoryEntry {
     | "add_update"
     | "tracking_cleared"
     | "field_cleared"
-    | "field_reopened";
+    | "field_reopened"
+    // DOR Lunch（lunch_reports.py）：Dispatch Submit lunch、导游 Confirm lunch、加 receipt。changes 为空。
+    | "lunch_submit"
+    | "lunch_confirm"
+    | "add_receipt";
   changes: OperationReportHistoryChange[];
 }
 
@@ -248,6 +342,9 @@ export interface OperationReportDetail {
   contacts?: NoShowContact[];
   rescheduled?: NoShowRescheduled | null;
   ready_to_close?: boolean;
+  /** 只有 Lunch 有（dor-lunch）。 */
+  lunch?: LunchDetail | null;
+  receipts?: LunchReceipt[];
 }
 
 export interface OperationReportInput {

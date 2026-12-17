@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 import type {
   DashboardWidgets,
+  LunchReceipt,
   DashboardWidgetVisibility,
   OperationReportCreateResult,
   OperationReportDetail,
@@ -162,4 +163,35 @@ export async function addNoShowContact(
     { method: "POST", body: input },
   );
   return result.contact;
+}
+
+/** DOR Lunch receipt：只收 JPG / PNG / WebP，每张 ≤10 MB（后端 lunch_reports.MAX_UPLOAD_BYTES，按文件内容认格式）。 */
+export const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
+
+/** 前端先拦：类型不对 / 太大 ⇒ 不传。浏览器认不出类型（空串）时看扩展名。 */
+export function receiptFileOk(file: File): boolean {
+  const typeOk = file.type
+    ? RECEIPT_TYPES.includes(file.type)
+    : /\.(jpe?g|png|webp)$/i.test(file.name);
+  return typeOk && file.size > 0 && file.size <= RECEIPT_MAX_BYTES;
+}
+
+/** 给 Lunch 报告传一张餐馆小票（multipart file）⇒ 201 {receipt}。只加不删；partner 后端 403；不是 Lunch 400。 */
+export async function uploadLunchReceipt(
+  reportId: number,
+  file: File,
+): Promise<LunchReceipt> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  const result = await apiFetch<{ receipt: LunchReceipt }>(
+    `/api/operation-reports/${reportId}/receipts`,
+    { method: "POST", body: form },
+  );
+  return result.receipt;
+}
+
+/** 一张小票的图片地址（同源 GET，带 cookie；partner 403）。<img src> / 新标签页直接用。 */
+export function lunchReceiptUrl(reportId: number, receiptId: number): string {
+  return `/api/operation-reports/${reportId}/receipts/${receiptId}`;
 }

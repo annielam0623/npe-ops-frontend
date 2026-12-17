@@ -226,6 +226,13 @@ function DorHowToUse() {
           <>
             Marking No show in Morning Tracking logs a No show report for you.
           </>,
+          // DOR Lunch（preview v11 第 5 节；第一步没有 Receipt 份数和 Outcome）。
+          <>
+            A <b>Lunch</b> record compares the lunch totals Dispatch submitted
+            on the Bus Manifest with what the guide confirmed. Red means
+            different. Add the receipt photo, then set Status to Resolved when
+            it is checked. Lunch records can&rsquo;t be logged by hand.
+          </>,
           <>
             Use <b>Updates</b> for anything else you do. Updates cannot be
             edited or deleted.

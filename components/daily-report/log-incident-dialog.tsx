@@ -26,8 +26,8 @@ import type {
   NoShowReportedBy,
   OperationReportCreateResult,
   PoliceReport,
+  ManualReportType,
   ReportAssignee,
-  ReportType,
 } from "@/types";
 
 import {
@@ -293,7 +293,7 @@ export function LogIncidentDialog({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-          <Segmented<ReportType>
+          <Segmented<ManualReportType>
             legend="Report type"
             options={REPORT_TYPES}
             value={form.type}
