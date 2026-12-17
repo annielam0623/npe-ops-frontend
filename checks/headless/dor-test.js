@@ -148,6 +148,126 @@ async function openDashboard() {
   await evaluate(H2);
 }
 
+// ── 顶上计数点了就筛选（Annie 2026-12-16「计数筛选动手」，preview HHyFVSwTmWL2kREuXzFPnn）──
+const SHOTS = path.join(__dirname, "logs");
+async function shot(name) {
+  const { data } = await cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+  require("fs").mkdirSync(SHOTS, { recursive: true });
+  require("fs").writeFileSync(path.join(SHOTS, name), Buffer.from(data, "base64"));
+}
+const CNT = (root, t) => `${root}.querySelector('[data-count-type="${t}"]')`;
+// 统计块的 Open reports 也拉同一个接口（limit=1），不算 DOR 块的列表请求。
+const listGets = (log) => log.filter((e) => e.path === "/api/operation-reports" && e.method === "GET" && !e.query.includes("limit=1"));
+
+async function countFilterChecks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, lunch: false, tick: null, partner: false });
+  let before = (await mockLog()).length;
+  await openDashboard();
+  await waitFor(`$ids('${BLOCK}').length === 3`);
+  const D = sel;
+  check("计数：Dashboard 四类是 button、没 aria-pressed=true、员工看不到 Lunch（还没上线）", await evaluate(`const b = [...${D}.querySelectorAll('[data-type-counts] button')]; return b.map(x => x.textContent).join('|') === 'Complaint 2|Accident 1|Emergency 0|No show 0' && b.every(x => x.getAttribute('aria-pressed') === 'false') && !${CNT(D, "lunch")};`));
+  check("计数：纯彩色字（无底色、无边框、不是蓝色），颜色照旧", await evaluate(`const b = [...${D}.querySelectorAll('[data-type-counts] button')]; const s = b.map(x => getComputedStyle(x)); return s.every(x => x.backgroundColor === 'rgba(0, 0, 0, 0)' && x.borderTopWidth === '0px' && !x.color.includes('59, 130, 246')) && s[0].color === 'rgb(125, 211, 252)' && s[3].color === 'rgb(196, 181, 253)' && s[0].fontSize === '11.5px';`));
+  await evaluate(`${CNT(D, "complaint")}.click();`);
+  await waitFor(`$ids('${BLOCK}').join(',') === '3,2'`);
+  let gets = listGets((await mockLog()).slice(before));
+  check("点 Complaint：请求带 type=complaint，列表只剩 Complaint（3、2）", gets.some((e) => e.query.includes("type=complaint")));
+  check("点 Complaint：上面那行「Complaint only · Open and in-progress records · 2 unresolved」", await evaluate(`return ${D}.textContent.replace(/\\s+/g, ' ').includes('Complaint only · Open and in-progress records · 2 unresolved');`));
+  check("点 Complaint：它粗下划线 + aria-pressed，其余 40% 透明；别的数不变", await evaluate(`const c = ${CNT(D, "complaint")}, a = ${CNT(D, "accident")}; const sc = getComputedStyle(c), sa = getComputedStyle(a); return c.getAttribute('aria-pressed') === 'true' && sc.textDecorationLine.includes('underline') && sc.textDecorationThickness === '2px' && sc.opacity === '1' && sa.opacity === '0.4' && a.textContent === 'Accident 1';`));
+  await shot("dor-count-filter-desktop.png");
+  await evaluate(`${CNT(D, "accident")}.click();`);
+  check("点 Accident：直接换成 Accident（只剩 1）", (await waitFor(`$ids('${BLOCK}').join(',') === '1'`)) && (await evaluate(`return ${CNT(D, "accident")}.getAttribute('aria-pressed') === 'true' && ${CNT(D, "complaint")}.getAttribute('aria-pressed') === 'false';`)));
+  await evaluate(`${CNT(D, "emergency")}.click();`);
+  check("点 Emergency 0：也能点，空时写 No unresolved Emergency records.", await waitFor(`${D}.textContent.includes('No unresolved Emergency records.')`));
+  before = (await mockLog()).length;
+  await evaluate(`${CNT(D, "emergency")}.click();`);
+  await waitFor(`$ids('${BLOCK}').length === 3`);
+  gets = listGets((await mockLog()).slice(before));
+  check("再点 Emergency：取消，请求不带 type，回到全部 3 条 + 原来那行", gets.length >= 1 && gets.every((e) => !e.query.includes("type=")) && (await evaluate(`return ${D}.textContent.replace(/\\s+/g, ' ').includes('Open and in-progress records only · 3 unresolved') && ![...${D}.querySelectorAll('[data-type-counts] button')].some(b => b.getAttribute('aria-pressed') === 'true' || getComputedStyle(b).opacity !== '1');`)));
+  check("计数是键盘可用的 button（type=button，能 focus）", await evaluate(`const c = ${CNT(D, "complaint")}; c.focus(); return document.activeElement === c && c.type === 'button';`));
+  // 存了某条重拉时保持筛选
+  await evaluate(`${CNT(D, "complaint")}.click();`);
+  await waitFor(`$ids('${BLOCK}').join(',') === '3,2'`);
+  before = (await mockLog()).length;
+  await evaluate(`await $sel($item(2).querySelector(':is(select,[data-select-menu])[aria-label^="Status"]'), 'resolved');`);
+  await waitFor(`$ids('${BLOCK}').join(',') === '3'`);
+  gets = listGets((await mockLog()).slice(before));
+  check("选着 Complaint 时改了一条：重拉仍带 type=complaint，筛选保持", gets.length >= 1 && gets.every((e) => e.query.includes("type=complaint")) && (await evaluate(`return ${CNT(D, "complaint")}.getAttribute('aria-pressed') === 'true';`)));
+  check("「View reports →」不带筛选（仍是 /daily-report）", await evaluate(`return [...${D}.querySelectorAll('a')].some(a => a.textContent.includes('View reports') && a.getAttribute('href') === '/daily-report');`));
+  await openDashboard();
+  await waitFor(`$ids('${BLOCK}').length >= 1`);
+  check("刷新后不记住：回到全部、都没选", await evaluate(`return ![...${D}.querySelectorAll('[data-type-counts] button')].some(b => b.getAttribute('aria-pressed') === 'true');`));
+
+  // Super Admin、Lunch 还没上线：灰字 + SOON，点不了，不发 type=lunch
+  await ctl({ reset: true, superadmin: true, visible: true, supervisor: true, lunch: false });
+  before = (await mockLog()).length;
+  await openDashboard();
+  await waitFor(`$ids('${BLOCK}').length === 3`);
+  check("Super Admin、Lunch 未上线：排最后的是灰色「Lunch SOON」，不是 button", await evaluate(`const l = ${CNT(D, "lunch")}; const all = [...${D}.querySelectorAll('[data-count-type]')]; return !!l && l.tagName !== 'BUTTON' && all[all.length - 1] === l && l.textContent.replace(/\\s+/g, '') === 'LunchSOON' && l.getAttribute('aria-disabled') === 'true' && /(0\\.45\\))$/.test(getComputedStyle(l).color);`), await evaluate(`const l = ${CNT(D, "lunch")}; return JSON.stringify([l && l.tagName, l && l.textContent, l && getComputedStyle(l).color, [...${D}.querySelectorAll('[data-count-type]')].map(x => x.dataset.countType)]);`));
+  await evaluate(`${CNT(D, "lunch")}.click();`);
+  await sleep(800);
+  check("Super Admin 点灰色 Lunch：不发请求、不筛选", !listGets((await mockLog()).slice(before)).some((e) => e.query.includes("type=")) && (await evaluate(`return $ids('${BLOCK}').length === 3;`)));
+
+  // Lunch 上线（counts 有 lunch 键）：粉色可点、员工也看得到
+  await ctl({ reset: true, superadmin: false, supervisor: false, visible: true, lunch: true });
+  before = (await mockLog()).length;
+  await openDashboard();
+  await waitFor(`$ids('${BLOCK}').length === 4`);
+  check("Lunch 上线后：员工看到粉色「Lunch 1」button，排最后", await evaluate(`const l = ${CNT(D, "lunch")}; return !!l && l.tagName === 'BUTTON' && l.textContent === 'Lunch 1' && getComputedStyle(l).color === 'rgb(249, 168, 212)' && [...${D}.querySelectorAll('[data-count-type]')].pop() === l;`));
+  await evaluate(`${CNT(D, "lunch")}.click();`);
+  await waitFor(`$ids('${BLOCK}').join(',') === '9'`);
+  check("点 Lunch：请求 type=lunch，列表只剩 Lunch 那条，标签写 Lunch（粉）", listGets((await mockLog()).slice(before)).some((e) => e.query.includes("type=lunch")) && (await evaluate(`const tag = $item(9).querySelector('span'); return tag.textContent.trim() === 'Lunch' && getComputedStyle(tag).color === 'rgb(249, 168, 212)' && ${D}.textContent.includes('Lunch only');`)));
+
+  // /daily-report：点计数 = Type 下拉选这一类，两边同步
+  await ctl({ reset: true, superadmin: false, supervisor: true, visible: true, lunch: false });
+  await goto(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('li[data-report-id]')`);
+  await helpers();
+  await evaluate(H2);
+  const M = "document.querySelector('main')";
+  const typeSel = `document.querySelector('[aria-label="Type filter"]')`;
+  check("/daily-report：计数排同样是 button，员工看不到 Lunch，Type 下拉里没有 Lunch", (await evaluate(`return [...${M}.querySelectorAll('[data-type-counts] button')].length === 4 && !${CNT(M, "lunch")};`)) && !(await evaluate(`return (await $selOptions(${typeSel})).some(o => o.value === 'lunch');`)));
+  before = (await mockLog()).length;
+  await evaluate(`${CNT(M, "complaint")}.click();`);
+  await waitFor(`$ids('main').join(',') === '3,2'`);
+  check("/daily-report 点 Complaint：Type 下拉跟着变成 Complaint，请求 type=complaint", (await evaluate(`return $selValue(${typeSel}) === 'complaint';`)) && listGets((await mockLog()).slice(before)).some((e) => e.query.includes("type=complaint")));
+  await evaluate(`await $sel(${typeSel}, 'accident');`);
+  check("/daily-report 下拉选 Accident：计数里 Accident 变成选中", await waitFor(`${CNT(M, "accident")}.getAttribute('aria-pressed') === 'true' && ${CNT(M, "complaint")}.getAttribute('aria-pressed') === 'false'`));
+  await evaluate(`${CNT(M, "accident")}.click();`);
+  check("/daily-report 再点 Accident：取消，下拉回到 All types", await waitFor(`$selValue(${typeSel}) === '' && $ids('main').length === 3`));
+  await evaluate(`${CNT(M, "emergency")}.click();`);
+  check("/daily-report 点 Emergency 0：沿用 No reports match these filters.", await waitFor(`document.body.textContent.includes('No reports match these filters.')`));
+  check("/daily-report How to use 多一句（原文）", await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); return d.textContent.replace(/\\s+/g, ' ').includes('Click a count at the top (Complaint, Accident, Emergency, No show, Lunch) to see only that type. Click it again to see all.');`));
+  await ctl({ superadmin: true });
+  await goto(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('li[data-report-id]')`);
+  await helpers();
+  check("/daily-report Super Admin、Lunch 未上线：灰 Lunch SOON，Type 下拉仍没有 Lunch", (await evaluate(`const l = ${CNT(M, "lunch")}; return !!l && l.tagName !== 'BUTTON' && l.textContent.includes('SOON');`)) && !(await evaluate(`return (await $selOptions(${typeSel})).some(o => o.value === 'lunch');`)));
+  await ctl({ superadmin: false, lunch: true });
+  await goto(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('li[data-report-id]')`);
+  await helpers();
+  check("/daily-report Lunch 上线后：粉色 Lunch 1 可点，Type 下拉多 Lunch", (await waitFor(`${CNT(M, "lunch")}?.tagName === 'BUTTON'`)) && (await evaluate(`return (await $selOptions(${typeSel})).some(o => o.value === 'lunch');`)));
+  check("Log an incident 类型里没有 Lunch", await evaluate(`$btn('+ Log an incident').click(); await new Promise(r => setTimeout(r, 600)); const d = document.querySelector('[role=dialog]'); const ok = !!d && !d.textContent.includes('Lunch'); d && [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancel')?.click(); return ok;`));
+
+  // 手机 390：计数换到标题下面单独一行，字不被缩，整页不左右晃
+  await ctl({ reset: true, superadmin: true, supervisor: true, visible: true, lunch: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await openDashboard();
+    await waitFor(`$ids('${BLOCK}').length === 3`);
+    await evaluate(`${CNT(D, "no_show")}.click();`);
+    await waitFor(`${D}.textContent.includes('No unresolved No show records.')`);
+    check("手机：计数在标题和按钮下面单独一行，字 11.5px（不被手机缩小规则改），选中样子同电脑", await evaluate(`const g = ${D}.querySelector('[data-type-counts]').getBoundingClientRect(); const h = ${D}.querySelector('h2').getBoundingClientRect(); const log = $btnIn(${D}, '+ Log an incident').getBoundingClientRect(); const n = ${CNT(D, "no_show")}; return g.top >= h.bottom && g.top >= log.bottom - 1 && getComputedStyle(n).fontSize === '11.5px' && getComputedStyle(n).textDecorationThickness === '2px';`));
+    check("手机：No show 空时写 No unresolved No show records.；整页不左右晃", await evaluate(`return document.documentElement.scrollWidth <= window.innerWidth;`));
+    await evaluate(`${D}.scrollIntoView();`);
+    await sleep(300);
+    await shot("dor-count-filter-phone.png");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await ctl({ superadmin: false, lunch: false });
+}
+
 async function run() {
   await ctl({ reset: true, supervisor: true, visible: true, widgets404: false, reports403: false, notifyOff: true });
 
@@ -430,6 +550,8 @@ async function run() {
   await evaluate(H2);
   check("详情没有 updates 字段（后端没上）：写 No updates yet.，不崩", await waitFor(`$item(1).querySelector('[data-report-updates]')?.textContent.includes('No updates yet.')`));
   await ctl({ noUpdates: false });
+
+  await countFilterChecks();
 
   await ctl({ visible: false });
   before = (await mockLog()).length;

@@ -25,15 +25,16 @@ import type {
   OperationReportPatch,
   OperationReportQuery,
   ReportAssignee,
-  ReportType,
+  ReportCountType,
 } from "@/types";
 
-import { REPORT_TYPES, TYPE_LABEL, TYPE_TEXT_CLASS } from "./config";
+import { REPORT_TYPES, TYPE_LABEL } from "./config";
 import { LOG_BUTTON_CLASS, savedFailure, savedMessage } from "./dor-section";
 import { LogIncidentDialog } from "./log-incident-dialog";
 import { ReportItem } from "./report-item";
 import { useDorVisible } from "./use-dor-visible";
 import { canEditReport, useReportEditor } from "./use-report-editor";
+import { COUNT_LABEL, lunchLive, TypeCounts } from "./type-counts";
 import { SelectMenu } from "@/components/ui/select-menu";
 
 const PAGE_SIZE = 50;
@@ -55,7 +56,7 @@ const INPUT_CLASS =
 
 interface Filters {
   status: StatusFilter;
-  type: "" | ReportType;
+  type: "" | ReportCountType;
   followUp: string; // "" 任何人 / "none" 未分配 / 用户 id
   from: string;
   to: string;
@@ -179,6 +180,10 @@ function DorHowToUse() {
           <>
             Click <b>+ Log an incident</b> to record a complaint, an accident,
             an emergency or a no show.
+          </>,
+          <>
+            Click a count at the top (Complaint, Accident, Emergency, No show,
+            Lunch) to see only that type. Click it again to see all.
           </>,
           <>
             For a <b>No show</b>, type the order # and pick the tour date. The
@@ -351,13 +356,14 @@ function Reports({
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {data ? (
-          <span className="flex flex-wrap gap-x-3 text-[12px] font-bold">
-            {REPORT_TYPES.map((t) => (
-              <span key={t} className={TYPE_TEXT_CLASS[t]}>
-                {TYPE_LABEL[t]} {data.counts[t] ?? 0}
-              </span>
-            ))}
-          </span>
+          // 点计数 = Type 下拉选这一类，两边同步（preview HHyFVSwTmWL2kREuXzFPnn 第 5 节 ④）。
+          <TypeCounts
+            counts={data.counts}
+            selected={filters.type}
+            onSelect={(next) => setFilter("type", next)}
+            isSuperAdmin={!!me.is_superadmin}
+            className="text-[12px]"
+          />
         ) : null}
         <button
           type="button"
@@ -401,8 +407,12 @@ function Reports({
               value: String(t),
               label: String(TYPE_LABEL[t]),
             })),
+            // Lunch：后端上线（counts 有 lunch 键）才出现，或正选着 Lunch 时留着。
+            ...(lunchLive(data?.counts) || filters.type === "lunch"
+              ? [{ value: "lunch", label: COUNT_LABEL.lunch }]
+              : []),
           ]}
-          onChange={(next) => setFilter("type", next as "" | ReportType)}
+          onChange={(next) => setFilter("type", next as "" | ReportCountType)}
           className={INPUT_CLASS}
         />
         <SelectMenu

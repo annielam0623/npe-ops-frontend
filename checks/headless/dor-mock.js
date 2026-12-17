@@ -45,6 +45,12 @@ function seedNoShow() {
     details: { tour_date: "2026-11-26", product_code: "GCW01", product_name: "Grand Canyon West Rim Day Tour", pickup_location: "Circus Circus",
       driver_name: "ZZ Test Driver", guide_name: "ZZ Test Guide", vehicle: "Bus 1328", reported_by: "office", reason: "wrong_pickup_info", source: "tracking", farm_out: true } };
 }
+// Lunch 类别（后端还没上线）：ctl {lunch: true} 时列表多这一条、counts 多 lunch 键（只在列表接口里出现，不进 reports）。
+function seedLunch() {
+  return { id: 9, report_type: "lunch", complaint_about: null, headline: "Bus 12", order_number: null, subject_name: null,
+    what_happened: "ZZ Test Bus 12 - 2 lunches short.", status: "open", follow_up: null, created_by: person(8),
+    created_at: "2026-12-16T15:40:00-08:00", updated_at: "2026-12-16T15:40:00-08:00", resolved_at: null, resolved_by: null, details: {} };
+}
 let contacts = [];
 let nextContactId = 1;
 // 改期新单 CHDNS0009：ctl.nsBoarded = 新单已上车（ready_to_close）。
@@ -77,7 +83,7 @@ function raw(req) {
 }
 function counts(items) {
   const c = { complaint: 0, accident: 0, emergency: 0, no_show: 0, total: items.length };
-  items.forEach((r) => (c[r.report_type] += 1));
+  items.forEach((r) => { if (r.report_type in c) c[r.report_type] += 1; });
   return c;
 }
 
@@ -225,12 +231,20 @@ http.createServer(async (req, res) => {
     if (p === "/api/operation-reports" && req.method === "GET") {
       const q = url.searchParams;
       const statuses = (q.get("status") || "open,in_progress,waiting_reschedule").split(",");
+      // 同后端 operation_reports.py:392-446：type 逗号分隔，只认 TYPES（ctl.lunch = Lunch 已上线，多认 lunch），不认识 ⇒ 400；
+      // counts 按「状态 + 其他筛选、不含类型筛选」算，列表 / total 才按类型筛。
+      const TYPES = ["complaint", "accident", "emergency", "no_show", ...(ctl.lunch ? ["lunch"] : [])];
+      const types = q.get("type") ? q.get("type").split(",") : [];
+      if (types.some((t) => !TYPES.includes(t))) return send(res, 400, { detail: `type must be one or more of: ${TYPES.join(", ")}.` });
       let items = reports.filter((r) => statuses.includes(r.status));
-      if (q.get("type")) items = items.filter((r) => r.report_type === q.get("type"));
+      if (ctl.lunch) items = items.concat(statuses.includes("open") ? [seedLunch()] : []);
       if (q.get("q")) items = items.filter((r) => (r.what_happened + (r.order_number || "")).toLowerCase().includes(q.get("q").toLowerCase()));
       if (q.get("follow_up_user_id") === "none") items = items.filter((r) => !r.follow_up);
+      const c = counts(items);
+      if (ctl.lunch) c.lunch = items.filter((r) => r.report_type === "lunch").length;
+      if (types.length) items = items.filter((r) => types.includes(r.report_type));
       items = [...items].sort((a, b) => b.id - a.id);
-      return send(res, 200, { items, counts: counts(items), total: items.length, limit: 50, offset: 0 });
+      return send(res, 200, { items, counts: c, total: items.length, limit: 50, offset: 0 });
     }
     if (p === "/api/operation-reports" && req.method === "POST") {
       const body = JSON.parse(await raw(req));

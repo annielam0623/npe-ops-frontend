@@ -214,10 +214,17 @@ export function ReportItem({
         <span
           className={cn(
             "rounded-md border px-[7px] py-px text-[10px] font-extrabold tracking-[.06em] uppercase",
-            TYPE_COLOR_CLASS[report.report_type],
+            // Lunch（后端上线后点计数才会列出来）：标签照计数的粉色，不留空。
+            TYPE_COLOR_CLASS[report.report_type] ??
+              ((report.report_type as string) === "lunch"
+                ? "border-[#f9a8d4]/55 text-[#f9a8d4]"
+                : "border-white/30 text-white/75"),
           )}
         >
-          {TYPE_LABEL[report.report_type]}
+          {TYPE_LABEL[report.report_type] ??
+            ((report.report_type as string) === "lunch"
+              ? "Lunch"
+              : report.report_type)}
           {report.complaint_about
             ? ` · ${ABOUT_LABEL[report.complaint_about]}`
             : ""}
