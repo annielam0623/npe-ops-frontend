@@ -3,6 +3,8 @@ import type {
   DispatchPendingItem,
   DispatchSyncResult,
   GuestListsDone,
+  LunchStatus,
+  LunchSubmitResult,
   ManifestCard,
   ManifestTextSize,
   ManifestVersion,
@@ -302,4 +304,33 @@ export const MANIFEST_DOWNLOAD_URL = "/admin/dispatch/manifest/download";
  */
 export function manifestGuideUrl(bus: number): string {
   return `/admin/dispatch/manifest/guide?bus=${encodeURIComponent(String(bus))}`;
+}
+
+/**
+ * DOR Lunch：Bus Manifest 每台车午餐单底下的 Submit lunch（后端 lunch_reports.submit）。
+ * 存这台车（已存的）午餐单四个合计、建 / 更新当天的 DOR Lunch；能再按，以最后一次为准。没午餐单的车 400（detail 原文）。
+ * busKey：团当天一台车 = ""，否则车字母（同 manifest 的 bus_key）。
+ */
+export function submitLunch(
+  date: string,
+  manifestId: number,
+  busKey: string,
+): Promise<LunchSubmitResult> {
+  return apiFetch<LunchSubmitResult>(`${API}/manifest/lunch/submit`, {
+    method: "POST",
+    body: { date, manifest_id: manifestId, bus_key: busKey },
+  });
+}
+
+/** 这一天这个团每台车的 Submit 状态（只列已交过的车；不在里面 = 没交过）。 */
+export function fetchLunchStatus(
+  date: string,
+  tour: number,
+  signal?: AbortSignal,
+): Promise<LunchStatus> {
+  return apiFetch<LunchStatus>(`${API}/manifest/lunch/status`, {
+    cache: "no-store",
+    signal,
+    query: { date, tour },
+  });
 }

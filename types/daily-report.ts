@@ -2,7 +2,8 @@
 // 后端是权威，7d 会发最终样例，字段名以最终样例为准。
 
 /** lunch（DOR Lunch，后端 dor-lunch / migrate_v207）：只由 Bus Manifest 的 Submit lunch、导游 Confirm lunch 建，Log an incident 不出。 */
-export type ReportType = "complaint" | "accident" | "emergency" | "no_show" | "lunch";
+export type ReportType =
+  "complaint" | "accident" | "emergency" | "no_show" | "lunch";
 /** 顶上计数 / 列表 type 筛选用（counts 有 lunch 键 = 后端 Lunch 已上线）。 */
 export type ReportCountType = ReportType;
 /** Log an incident 能建的类型（Lunch 不能手工建，后端 400）。 */
@@ -314,7 +315,11 @@ export interface OperationReportHistoryEntry {
     | "add_update"
     | "tracking_cleared"
     | "field_cleared"
-    | "field_reopened";
+    | "field_reopened"
+    // DOR Lunch（lunch_reports.py）：Dispatch Submit lunch、导游 Confirm lunch、加 receipt。changes 为空。
+    | "lunch_submit"
+    | "lunch_confirm"
+    | "add_receipt";
   changes: OperationReportHistoryChange[];
 }
 

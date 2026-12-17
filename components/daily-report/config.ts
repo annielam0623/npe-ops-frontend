@@ -10,10 +10,12 @@ import type {
   PoliceReport,
   ReportDetails,
   ReportStatus,
+  ManualReportType,
   ReportType,
 } from "@/types";
 
-export const REPORT_TYPES: ReportType[] = [
+/** Log an incident 能选的类型：没有 Lunch（只由 Bus Manifest 的 Submit lunch / 导游 Confirm lunch 建，手工建后端 400）。 */
+export const REPORT_TYPES: ManualReportType[] = [
   "complaint",
   "accident",
   "emergency",
@@ -116,7 +118,7 @@ export function formatWhen(iso: string | null | undefined): string {
 }
 
 export interface ReportForm {
-  type: ReportType;
+  type: ManualReportType;
   about: ComplaintAbout;
   orderNumber: string;
   subject: string;

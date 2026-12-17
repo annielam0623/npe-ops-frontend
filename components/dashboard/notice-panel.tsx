@@ -24,6 +24,9 @@ const KIND_LABEL: Record<string, string> = {
   // G361：登记 No show 发给当班的人（N5）；改期的新单上车 ⇒ 发给跟进人（Q10）。link 都是 /daily-report?id=N。
   no_show: "No show logged",
   no_show_ready: "No show ready to close",
+  // DOR Lunch（后端 lunch_reports.notify_mismatch，preview F6w5dCa6nZ7LwWe8B51Mhg 第 3 节）：导游 Confirm 的合计跟 Dispatch 交的不同 ⇒
+  // 发给当班的人；不红、有 Got it，link /daily-report?id=N，title / body 照后端原文。
+  lunch_mismatch: "Lunch doesn't match",
   // 同事在 Today's team 点名字发来的站内消息（Annie 2026-10-30「两件都动手」）。
   message: "Message",
   // G297（Annie 2026-11-12「我们还是在notice里吧，同时发给当班的人」）：团确认因酒店空着没发，红色；
@@ -45,9 +48,14 @@ const KIND_LABEL: Record<string, string> = {
  * G398：给排班的人的两种提醒（周二空周、周五 Publish）要去管理排班的地方——Settings › Human Resource › Schedule 总览
  * （打开就把空周排好；Publish 也在那里）。后端 link 是 /schedule?week=（员工只读的四周页），这两种改指总览；其余照后端 link。
  */
-const SCHEDULE_ADMIN_NOTICES = new Set(["schedule_empty_week", "schedule_publish_reminder"]);
+const SCHEDULE_ADMIN_NOTICES = new Set([
+  "schedule_empty_week",
+  "schedule_publish_reminder",
+]);
 export function noticeHref(notice: ApiNotice): string | null {
-  return SCHEDULE_ADMIN_NOTICES.has(notice.type) ? "/settings/hr?tab=schedule" : notice.link;
+  return SCHEDULE_ADMIN_NOTICES.has(notice.type)
+    ? "/settings/hr?tab=schedule"
+    : notice.link;
 }
 
 /** @ team 的那条：ref.to_team_name（@ 个人时 null）。 */
@@ -225,18 +233,19 @@ export function noticeLinkLabel(notice: ApiNotice): string {
     : SCHEDULE_ADMIN_NOTICES.has(notice.type)
       ? "Open the schedule →"
       : notice.type.startsWith("schedule_")
-      ? "See my schedule →"
-      : notice.type === "operation_report" ||
-          notice.type === "no_show" ||
-          notice.type === "no_show_ready"
-        ? "Open report →"
-        : notice.type === "pickup_missing" ||
-            notice.type === "pickup_time_choice" ||
-            notice.type === "mention"
-          ? "Open order →"
-          : notice.type === "unsent_order"
-            ? "Open in Main manifest →"
-            : "Open →";
+        ? "See my schedule →"
+        : notice.type === "operation_report" ||
+            notice.type === "no_show" ||
+            notice.type === "no_show_ready" ||
+            notice.type === "lunch_mismatch"
+          ? "Open report →"
+          : notice.type === "pickup_missing" ||
+              notice.type === "pickup_time_choice" ||
+              notice.type === "mention"
+            ? "Open order →"
+            : notice.type === "unsent_order"
+              ? "Open in Main manifest →"
+              : "Open →";
 }
 
 /** 右上角「Check history」（白边框普通按钮，不是蓝色：蓝色只给提交键）。 */

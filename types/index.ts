@@ -38,6 +38,16 @@ export type {
   ReportStatus,
   ReportCountType,
   ReportType,
+  ManualReportType,
+  LunchTotals,
+  LunchStamp,
+  LunchFlags,
+  LunchTotalsDiff,
+  LunchBusStatus,
+  LunchStatus,
+  LunchSubmitResult,
+  LunchDetail,
+  LunchReceipt,
 } from "./daily-report";
 export type {
   AllowedUser,
