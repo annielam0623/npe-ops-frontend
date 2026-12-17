@@ -6,6 +6,15 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-16 收工交接：前端主窗口 `前端主窗口-70`[435e97]（公司电脑 ANNIELAM；Annie「写完交接，收工」）
+- **今天上 main（前端，都经后端主窗口-b3 PASS，都在 origin/main 上核过）**：2363e9a1 Notice「Pickup time needs a choice」红框（Annie「我还需要在notice里显示，红框」「不改不消」）；07ffaebb Tour Tracking pickup_needs_choice 红框 + 蓝字 Choose（后端配套 a46954cf / e947e7c1）；09d58593 DOR 顶上计数点了筛选（Annie「计数筛选动手」），Lunch 格没后端前只给 Super Admin、挂 Soon。task/main-1216 已合到 09d58593。
+- 📌 **Annie 线上验收**：① Notice 里 pickup 时间三选一那条是红框、没有 Got it，订单页选好后自动消。② Tour Tracking 对不上的单号后面红框 + Choose，点了新标签打开订单页。③ DOR 顶上计数点一下只看那类、再点取消；Lunch 格只有 Super Admin 看到、灰色 Soon。
+- **进行中**：DOR Lunch 第一步（Annie「Lunch 动手」）——前端工作窗口-25，分支 task/dor-lunch WIP **fb03a79f**（基于 09d58593，没合 main），worktree C:\Code\npe-ops-wt-tt-pickup。做到：types/daily-report.ts 的 Lunch 类型 + config 标签 / 颜色，tsc 0，界面没动。下一步（25 自己列的）：① lib 接口 submit / status / receipt；② dispatch-manifest 新建 lunch-submit.tsx 按车挂在 LunchSheet；③ report-item.tsx Lunch 详情（3×5 小表、1 short / extra、导游没确认黄字、Receipts）+ Log an incident 改用 ManualReportType；④ Notice lunch_mismatch；⑤ How to use；⑥ mock + 检查套 + tsc / eslint / build；⑦ 核对包给后端。后端：v207 已执行、代码审完，等 Annie release（后端 origin/task/dor-lunch 5f018fa6）。第二步（Receipt 读份数 + Outcome）等后端 dor-lunch-receipt + v208。preview v11：https://claude.ai/artifact/F6w5dCa6nZ7LwWe8B51Mhg 。
+- **后端今天（b3 报）**：接客时间一进系统就对比 e947e7c1；导游 / 司机页每站按 last name 排 f461b346；G452 补建 6 单时间已改成真正 No show 时间（Annie 执行 SQL）；G452 Excel 历史约 70 份修 bug 中，上线后 Annie 看预览再跑 --apply；G453 第二步 79636548、电话 +1 c3c1fd16 已上 main（#61 Glenn Cohea 在 HR 重新保存一次即可）。
+- **还在等 Annie（不在回复里重复问）**：后端 Lunch release；G452 Excel --apply；以前的「不要瞎改」意思、G416 别名句、Leon 卡加成员、Downloads 表 12-04 剩 2 题。
+- **窗口 / 清理**：前端工作窗口-25 的 worktree C:\Code\npe-ops-wt-tt-pickup **在用（dor-lunch），别清**。可清：.claude/worktrees/agent-ae82f28f2181c2d4d、agent-a3cc1b437e2131dbd（node_modules 是 junction，删前先拆）；DOR 计数 / Lunch preview 用的 agent worktree 未核。本窗口没起 dev server；25 也已关。
+- **Trello / 概览网页**：Trello 没动——前端主窗口和后端主窗口-b3 这两个会话都没有 Trello 工具（MCP 没接上），下次有工具的窗口补：前端三张【12/16 新上线】、后端三张、Manifest 搜索挪今日完成、DOR Lunch 进行中。概览网页已改（版本 58）：截至 12-16；今日完成加 12/16 四张（接客时间对比 + 红框、DOR 计数筛选、last name 排序、No show 时间 SQL）+ Main Manifest 搜索改【12/15 新上线】挪过来；进行中加 Lunch 对账、Lunch 第二步、Excel 补建 No show。b3 说这次后端不改这页。
+
 ## 2026-12-16（周三）前端主窗口 `前端主窗口-70`[435e97]（公司电脑 ANNIELAM；Annie 指定主窗口；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1216 从 origin/main e1c54478 拉（main 在 worktree C:\Code\ops-74）。改名：会话 id 70979074-…（jsonl 搜到开工那句）⇒「前端主窗口-70」。资源：空闲内存 48.6 / 61.8 GB，node 0、chrome 0。在线：npe-confirmation-service-c2 [9bffba]（后端，刚开）；前端只有本窗口。后端 origin/main de4e7b46（午餐单 Last / First 关包）；公司电脑上后端交接文件还停在 12-15 下午（家里晚上那份不在这台）。
 - 7 天清单（12-09 至 12-15，Annie 提过、前端没做完）：前端没有没做完的——12-15 她点的 Manifest 搜索、HR 四页签、Relay 助理、午餐单 Last / First 都已上 main，等她线上验收。后端那边（不用前端）：G83 素材 SQL / G451 合并 + Assignment SQL 是否都执行完、G452 补建 6 单 `--apply`（12-15 晚还没写进生产）、G452 Excel 历史 No show（等她发文件）、G453 第二步、电话 +1（12-15 晚后端说今晚上线，未核）。等后端：G83 接客时间 pickup_needs_choice 接口（到了是新功能，先 preview）。已问过没答的只一句带过（不要瞎改、G416、Leon、Downloads 12-04 剩 2 题）。
