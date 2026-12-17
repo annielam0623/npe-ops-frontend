@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 import type {
   DashboardWidgets,
+  LunchCounts3,
   LunchReceipt,
   DashboardWidgetVisibility,
   OperationReportCreateResult,
@@ -187,6 +188,34 @@ export async function uploadLunchReceipt(
   const result = await apiFetch<{ receipt: LunchReceipt }>(
     `/api/operation-reports/${reportId}/receipts`,
     { method: "POST", body: form },
+  );
+  return result.receipt;
+}
+
+/**
+ * DOR Lunch 第二步（后端包 dor-lunch-receipt）：重读一张小票的份数 ⇒ 200 {receipt}。读完才回（最长约 30 秒）；
+ * 读不出照样 200，receipt.read_error 是后端原话。
+ */
+export async function rereadLunchReceipt(
+  reportId: number,
+  receiptId: number,
+): Promise<LunchReceipt> {
+  const result = await apiFetch<{ receipt: LunchReceipt }>(
+    `/api/operation-reports/${reportId}/receipts/${receiptId}/read`,
+    { method: "POST" },
+  );
+  return result.receipt;
+}
+
+/** 第二步：staff 改一张小票的三种份数（0–999 整数；全 0 = 这张不算）⇒ 200 {receipt}；400 detail 红字照写。 */
+export async function saveLunchReceiptTotals(
+  reportId: number,
+  receiptId: number,
+  totals: LunchCounts3,
+): Promise<LunchReceipt> {
+  const result = await apiFetch<{ receipt: LunchReceipt }>(
+    `/api/operation-reports/${reportId}/receipts/${receiptId}/totals`,
+    { method: "PUT", body: totals },
   );
   return result.receipt;
 }

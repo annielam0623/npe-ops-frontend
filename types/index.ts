@@ -48,6 +48,9 @@ export type {
   LunchSubmitResult,
   LunchDetail,
   LunchReceipt,
+  LunchCounts3,
+  LunchReceiptTotal,
+  LunchOutcomeDetails,
 } from "./daily-report";
 export type {
   AllowedUser,

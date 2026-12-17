@@ -76,7 +76,41 @@ const LUNCH_DETAIL = {
     guide_not_confirmed: false, current: null, compare: { against: "current", same: true, totals_delta: null } },
 };
 function seedReceipts() {
-  return [{ id: 1, report_id: 9, file_name: "IMG_2040.jpg", content_type: "image/jpeg", size: 182000, uploaded_by: "ZZ Test Guide Maria", by_guide: true, uploaded_at: "2026-12-16T12:05:00-08:00" }];
+  return [{ id: 1, report_id: 9, file_name: "IMG_2040.jpg", content_type: "image/jpeg", size: 182000, uploaded_by: "ZZ Test Guide Maria", by_guide: true, uploaded_at: "2026-12-16T12:05:00-08:00",
+    read_totals: C3(8, 2, 2), totals: C3(8, 2, 2), source: "read", edited_by: null, edited_at: null, read_error: null }];
+}
+// ── DOR Lunch 第二步（后端包 dor-lunch-receipt，G454 给前端的形状；上 main 后按真代码核对）──
+// ctl {receipt2: true}：详情 lunch 多 receipt（各张 totals 相加，全 0 的不算）/ guide_receipt_differ / compare.receipt_delta，
+// receipts[] 多 read_totals / totals / source / edited_by / edited_at / read_error；上传读完才回（ctl.readDelay 毫秒），
+// ctl.readFail ⇒ 读不出（201 + read_error）；同文件名 409；POST …/read 重读；PUT …/totals 改份数（ctl.totalsFail ⇒ 400）；
+// PATCH details 只收 outcome；guide_receipt_differ 且没 outcome ⇒ 拒 Resolved 400。不开 = 第一步的形状。
+function C3(turkey, veggie, beef) { return { turkey, veggie, beef }; }
+const STEP2_KEYS = ["read_totals", "totals", "source", "edited_by", "edited_at", "read_error"];
+const READ_ERROR = "Could not read the sandwich counts from this photo.";
+const NO_OUTCOME = "Write what was done in Outcome before setting Resolved.";
+function pubReceipt(rc) {
+  const { report_id, ...x } = rc;
+  if (!ctl.receipt2) STEP2_KEYS.forEach((k) => delete x[k]);
+  return x;
+}
+function receiptTotal(id) {
+  const list = receipts.filter((x) => x.report_id === id && x.totals && (x.totals.turkey || x.totals.veggie || x.totals.beef));
+  if (!list.length) return null;
+  const t = C3(0, 0, 0);
+  list.forEach((x) => { t.turkey += x.totals.turkey; t.veggie += x.totals.veggie; t.beef += x.totals.beef; });
+  const ed = receipts.filter((x) => x.report_id === id && x.source === "edited").sort((a, b) => String(a.edited_at).localeCompare(String(b.edited_at)));
+  const last = ed[ed.length - 1];
+  return { totals: t, source: last ? "edited" : "read", count: list.length, by: last ? last.edited_by : null, at: last ? last.edited_at : null };
+}
+function lunchDetail(id) {
+  const base = LUNCH_DETAIL[id];
+  if (!base || !ctl.receipt2) return base || null;
+  const receipt = receiptTotal(id);
+  const g = base.guide && base.guide.totals;
+  const differ = !!(g && receipt) && ["turkey", "veggie", "beef"].some((k) => g[k] !== receipt.totals[k]);
+  const d = base.dispatch && base.dispatch.totals;
+  const delta = receipt && d ? C3(receipt.totals.turkey - d.turkey, receipt.totals.veggie - d.veggie, receipt.totals.beef - d.beef) : null;
+  return { ...base, receipt, guide_receipt_differ: differ, compare: { ...base.compare, receipt_delta: delta } };
 }
 let receipts = seedReceipts();
 let nextReceiptId = 2;
@@ -217,9 +251,37 @@ http.createServer(async (req, res) => {
       const r = lunchReports.find((x) => x.id === Number(mr[1]));
       if (!r) return send(res, 400, { detail: "Receipts can only be added to Lunch reports." });
       if (ctl.receiptFail) return send(res, 400, { detail: "That file is not a picture we can read. Use JPG, PNG or WebP." });
-      const rc = { id: nextReceiptId++, report_id: r.id, file_name: fn, content_type: "image/jpeg", size: 1000, uploaded_by: "Lizzie", by_guide: false, uploaded_at: "2026-12-16T16:58:00-08:00" };
+      if (ctl.receipt2 && receipts.some((x) => x.report_id === r.id && x.file_name === fn)) return send(res, 409, { detail: "This receipt is already added." });
+      if (ctl.receipt2 && ctl.readDelay) await new Promise((ok) => setTimeout(ok, ctl.readDelay));
+      const read = ctl.readFail ? null : C3(0, 0, 1);
+      const rc = { id: nextReceiptId++, report_id: r.id, file_name: fn, content_type: "image/jpeg", size: 1000, uploaded_by: "Lizzie", by_guide: false, uploaded_at: "2026-12-16T16:58:00-08:00",
+        read_totals: read, totals: read, source: read ? "read" : null, edited_by: null, edited_at: null, read_error: read ? null : READ_ERROR };
       receipts.push(rc);
-      return send(res, 201, { receipt: rc });
+      return send(res, 201, { receipt: pubReceipt(rc) });
+    }
+    // 第二步：重读 / 改份数。
+    const mx = p.match(/^\/api\/operation-reports\/(\d+)\/receipts\/(\d+)\/(read|totals)$/);
+    if (mx) {
+      const rc = receipts.find((x) => x.report_id === Number(mx[1]) && x.id === Number(mx[2]));
+      if (!ctl.receipt2) return send(res, 404, { detail: "Not Found" });
+      if (ctl.partner) return send(res, 403, { detail: "Partners cannot change receipts." });
+      if (!rc) return send(res, 404, { detail: "That receipt does not exist." });
+      if (mx[3] === "read" && req.method === "POST") {
+        if (ctl.readDelay) await new Promise((ok) => setTimeout(ok, ctl.readDelay));
+        const read = ctl.readFail ? null : C3(0, 0, 1);
+        Object.assign(rc, { read_totals: read, read_error: read ? null : READ_ERROR }, read ? { totals: read, source: "read", edited_by: null, edited_at: null } : {});
+        return send(res, 200, { receipt: pubReceipt(rc) });
+      }
+      if (mx[3] === "totals" && req.method === "PUT") {
+        const body = JSON.parse((await raw(req)) || "{}");
+        entry.body = body;
+        if (ctl.totalsFail) return send(res, 400, { detail: "mock: the counts could not be saved." });
+        const bad = ["turkey", "veggie", "beef"].filter((k) => !Number.isInteger(body[k]) || body[k] < 0 || body[k] > 999);
+        if (bad.length) return send(res, 400, { detail: "Each count must be a whole number from 0 to 999." });
+        Object.assign(rc, { totals: C3(body.turkey, body.veggie, body.beef), source: "edited", edited_by: "ZZ Test Annie", edited_at: "2026-12-16T17:03:00-08:00" });
+        return send(res, 200, { receipt: pubReceipt(rc) });
+      }
+      return send(res, 405, { detail: "Method Not Allowed" });
     }
     if (mr && req.method === "GET" && mr[2]) {
       if (ctl.partner) return send(res, 403, { detail: "Partners cannot view receipts." });
@@ -234,7 +296,7 @@ http.createServer(async (req, res) => {
       const mine = updates.filter((u) => u.report_id === r.id);
       // 加过 Updates 的，修改记录里多一条 add_update（changes 为空，前端不显示）。
       const added = mine.map((u) => ({ at: u.created_at, by: u.created_by.display_name, action: "add_update", changes: [] }));
-      const extras = r.report_type === "lunch" ? { lunch: LUNCH_DETAIL[r.id] || null, receipts: ctl.partner ? [] : receipts.filter((x) => x.report_id === r.id).map(({ report_id, ...x }) => x) } : r.report_type !== "no_show" ? {} : (() => {
+      const extras = r.report_type === "lunch" ? { lunch: lunchDetail(r.id), receipts: ctl.partner ? [] : receipts.filter((x) => x.report_id === r.id).map(pubReceipt) } : r.report_type !== "no_show" ? {} : (() => {
         const no = r.details.new_order_number;
         const resched = no ? { order_number: no, found: no === "CHDNS0009", tour_date: no === "CHDNS0009" ? "2026-11-29" : null, status: no === "CHDNS0009" ? "Confirmed" : "", live: no === "CHDNS0009", boarded: !!ctl.nsBoarded } : null;
         return { contacts: contacts.filter((c) => c.report_id === r.id), rescheduled: resched, ready_to_close: r.status === "waiting_reschedule" && !!resched && resched.boarded && resched.live };
@@ -276,10 +338,20 @@ http.createServer(async (req, res) => {
         if (d.decision === "accepted") r.status = "waiting_reschedule";
         else if (d.decision && (r.status === "open" || r.status === "waiting_reschedule")) r.status = "in_progress";
       }
+      // 第二步：Lunch 的 details 只收 outcome（后端填 outcome_by / outcome_at）；要写 Outcome 的没写 ⇒ 拒 Resolved。
+      if (r.report_type === "lunch" && ctl.receipt2) {
+        if (body.details) {
+          if (Object.keys(body.details).some((k) => k !== "outcome")) return send(res, 400, { detail: "Only outcome can be changed on a Lunch report." });
+          const text = typeof body.details.outcome === "string" ? body.details.outcome.trim() : "";
+          if (!text) return send(res, 400, { detail: "Please fill in: outcome", missing: ["outcome"] });
+          r.details = { ...r.details, outcome: text, outcome_by: "ZZ Test Annie", outcome_at: "2026-12-16T17:10:00-08:00" };
+        }
+        if (body.status === "resolved" && lunchDetail(r.id)?.guide_receipt_differ && !r.details.outcome) return send(res, 400, { detail: NO_OUTCOME });
+      }
       if (body.status) { r.status = body.status; r.resolved_at = body.status === "resolved" ? "2026-10-24T12:00:00-07:00" : null; }
       if ("follow_up_user_id" in body) r.follow_up = person(body.follow_up_user_id);
       // 每次改都换（同后端）：前端靠 updated_at 变了才重拉详情。No show 才用跳动的，旧套照旧固定值。
-      r.updated_at = r.report_type === "no_show" ? new Date().toISOString() : "2026-10-24T12:00:00-07:00";
+      r.updated_at = r.report_type === "no_show" || (r.report_type === "lunch" && ctl.receipt2) ? new Date().toISOString() : "2026-10-24T12:00:00-07:00";
       return send(res, 200, { report: r });
     }
     if (p === "/api/operation-reports" && req.method === "GET") {

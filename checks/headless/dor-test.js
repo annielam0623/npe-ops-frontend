@@ -26,6 +26,7 @@ async function mockLog() {
 
 let ws;
 let msgId = 0;
+const dialogs = [];
 const pending = new Map();
 function cdp(method, params = {}) {
   const id = ++msgId;
@@ -101,6 +102,11 @@ async function main() {
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
+    // 页面弹 confirm / alert 会卡住 Runtime.evaluate：记下来、按「取消」（留在本页），由检查项判断该不该弹。
+    if (msg.method === "Page.javascriptDialogOpening") {
+      dialogs.push(msg.params.message);
+      ws.send(JSON.stringify({ id: ++msgId, method: "Page.handleJavaScriptDialog", params: { accept: false } }));
+    }
     if (msg.id && pending.has(msg.id)) {
       const p = pending.get(msg.id);
       pending.delete(msg.id);
@@ -112,7 +118,9 @@ async function main() {
   await cdp("Runtime.enable");
 
   try {
-    await run();
+    if (process.env.ONLY_LUNCH2) await lunch2Checks();
+    else await run();
+    check("整套没有意外弹出 confirm / alert", dialogs.length === 0, JSON.stringify(dialogs));
   } finally {
     ws.close();
     chrome.kill();
@@ -360,8 +368,147 @@ async function lunchChecks() {
   await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="guide"]')`);
   await helpers();
   await evaluate(H2);
+  check("第一步（后端没上第二步）：没有 Receipt 行、Outcome、读出的份数", await evaluate(`return !${LROW(9, "receipt")} && !$item(9).querySelector('[data-lunch-outcome]') && !$item(9).querySelector('[data-receipt-count]');`));
   check("partner：小表照看，没有 Receipts / Choose photos / Upload", await evaluate(`return !!$item(9).querySelector('[data-lunch-table]') && !$item(9).querySelector('[data-lunch-receipts]') && !$item(9).textContent.includes('Choose photos');`));
   await ctl({ reset: true, partner: false, tick: null, supervisor: true, lunch: false, lunchAll: false });
+}
+
+// ── DOR Lunch 第二步（Annie 12-16「receipt也要对账」「只对份数，系统从照片读」「如果导游最后报的跟餐馆的收据数字不同，需要sraff写处理结果」；
+// preview v11 第二步；后端包 dor-lunch-receipt 的形状先用 mock ctl.receipt2）──
+// Receipt 行（只读合计、Pax —、红格）、每张读出 / 读不出 / Read again、改数 Save、全 0 不算、Outcome 必填拒 Resolved、partner 只看、手机。
+const RC2 = (id) => `$item(9).querySelector('[data-receipt-id="${id}"]')`;
+const CNT2 = (id, k) => `${RC2(id)}.querySelector('[data-receipt-count="${k}"]')`;
+async function lunch2Checks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: true, lunchAll: true, receipt2: true, readFail: false, readDelay: 0, totalsFail: false });
+  await goto(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('li[data-report-id="11"]')`);
+  await helpers();
+  await evaluate(H2);
+  await evaluate(`$btnIn($item(9), 'Details').click(); $btnIn($item(10), 'Details').click();`);
+  await waitFor(`${LROW(9, "receipt")} && ${LROW(10, "receipt")}`);
+  check("第二步：小表多第 4 行 Receipt（行序 dispatch / guide / current / receipt）", await evaluate(`return [...$item(9).querySelectorAll('[data-lunch-table] tbody tr')].map(r => r.dataset.lunchRow).join('|') === 'dispatch|guide|current|receipt' && ${LROW(9, "receipt")}.textContent.includes('Receipt');`));
+  check("Receipt 行：— / 12 / 8 / 2 / 2；Pax 灰「—」不比；Total、三种份数跟 Dispatch 13 / 11 / 1 / 1 不同 ⇒ 红", await evaluate(`const c = ${LCELLS(9, "receipt")}; return c.map(x => x.textContent).join('|') === '—|12|8|2|2' && !c[0].hasAttribute('data-bad') && c.slice(1).every(x => x.hasAttribute('data-bad')) && !c[1].querySelector('[data-short-extra]');`), await evaluate(`return JSON.stringify(${LCELLS(9, "receipt")}.map(x => [x.textContent, x.hasAttribute('data-bad')]));`));
+  check("Receipt 行名字下小字：From 1 receipt · read from receipts", await evaluate(`return ${LROW(9, "receipt")}.children[0].textContent.includes('From 1 receipt · read from receipts');`));
+  check("没小票的车（Bus 7）：Receipt 行灰字 No receipt yet.", await evaluate(`const n = $item(10).querySelector('[data-lunch-note="receipt"]'); return !!n && n.textContent === 'No receipt yet.';`));
+  check("小表下说明多两句（原文）", await evaluate(`return $item(9).querySelector('[data-lunch-panel]').textContent.includes('Red = different from what Dispatch submitted. Total = Turkey + Veggie + Roast Beef. Receipt = all receipts below added up. A receipt has no passenger count.');`));
+  check("照片 1：Read: Turkey 8 · Veggie 2 · Roast Beef 2；三格 8 / 2 / 2；Save 灰着；小字 Read from receipt · Read again", await evaluate(`const li = ${RC2(1)}; const vis = [...li.querySelectorAll('[data-read-totals] span')].find(s => getComputedStyle(s).display !== 'none'); return vis?.textContent === 'Read: Turkey 8 · Veggie 2 · Roast Beef 2' && ['turkey','veggie','beef'].map(k => li.querySelector('[data-receipt-count="' + k + '"]').value).join('|') === '8|2|2' && li.querySelector('[data-receipt-save]').disabled && li.querySelector('[data-receipt-source]')?.textContent === 'Read from receipt · ' && !!li.querySelector('[data-receipt-reread]') && li.textContent.includes('From guide');`), await evaluate(`return ${RC2(1)}.textContent;`));
+  const warn = "The guide’s count and the receipt are different (Veggie: guide 3, receipt 2; Roast Beef: guide 3, receipt 2). Write what was done before closing.";
+  check("Guide ≠ Receipt：黄框原文 + Outcome 框 + 蓝 Save（没改灰着）", await evaluate(`const o = $item(9).querySelector('[data-lunch-outcome]'); const w = o?.querySelector('[data-outcome-warn]'); const s = o?.querySelector('[data-outcome-save]'); return !!o && w.textContent === ${JSON.stringify(warn)} && getComputedStyle(w).color === 'rgb(251, 191, 36)' && !!o.querySelector('textarea') && getComputedStyle(s).backgroundColor === 'rgb(59, 130, 246)' && s.disabled;`), await evaluate(`return $item(9).querySelector('[data-lunch-outcome]')?.textContent;`));
+  check("导游没确认的车：不出 Outcome 框", await evaluate(`return !$item(10).querySelector('[data-lunch-outcome]');`));
+  check("第二步：说明加一句「Each photo is read when it is uploaded.」", await evaluate(`return $item(9).querySelector('[data-lunch-receipts]').textContent.includes('JPG, PNG or WebP, up to 10 MB each. Photos can be added, not deleted. Each photo is read when it is uploaded.');`));
+
+  // 上传：读完才回 ⇒ Reading… + 30 秒那句；读不出 ⇒ 红字后端原话，三格空着
+  await ctl({ readFail: true, readDelay: 1500 });
+  await evaluate(`${setFiles(9, "dt.items.add(new File([new Uint8Array(500)], 'IMG_2041.jpg', { type: 'image/jpeg' }));")}`);
+  await waitFor(`$item(9).querySelector('[data-receipt-chosen]')`);
+  let before = (await mockLog()).length;
+  await evaluate(`$item(9).querySelector('[data-receipt-upload]').click();`);
+  check("上传中：Upload 变灰「Reading…」+ 灰字「This can take up to 30 seconds. Keep this page open.」", await waitFor(`(() => { const u = $item(9).querySelector('[data-receipt-upload]'); return u.disabled && u.textContent === 'Reading…' && $item(9).querySelector('[data-receipt-reading]')?.textContent === 'This can take up to 30 seconds. Keep this page open.'; })()`, 1400));
+  check("读不出：也算传成功（Uploaded 绿），照片 2 下红字后端原话，三格空着", (await waitFor(`${RC2(2)} && $item(9).querySelector('[data-receipt-uploaded]')`)) && (await evaluate(`const li = ${RC2(2)}; const e = li.querySelector('[data-read-error]'); return e?.textContent === 'Could not read the sandwich counts from this photo.' && getComputedStyle(e).color === 'rgb(248, 113, 113)' && ['turkey','veggie','beef'].every(k => li.querySelector('[data-receipt-count="' + k + '"]').value === '') && !li.querySelector('[data-read-totals]') && !li.querySelector('[data-receipt-source]');`)));
+  check("读不出的那张不算：Receipt 行仍是 From 1 receipt", await waitFor(`${LROW(9, "receipt")}.children[0].textContent.includes('From 1 receipt ·')`));
+  await ctl({ readDelay: 0 });
+  // 同一张再传 ⇒ 409 原话
+  await evaluate(`${setFiles(9, "dt.items.add(new File([new Uint8Array(500)], 'IMG_2041.jpg', { type: 'image/jpeg' }));")}`);
+  await waitFor(`$item(9).querySelector('[data-receipt-chosen]')`);
+  await evaluate(`$item(9).querySelector('[data-receipt-upload]').click();`);
+  check("同一张再传：红字「IMG_2041.jpg: This receipt is already added.」（后端 409 原话）", await waitFor(`[...$item(9).querySelectorAll('[data-receipt-error]')].some(x => x.textContent === 'IMG_2041.jpg: This receipt is already added.')`));
+
+  // 改数：先选后存
+  await evaluate(`$setValue(${CNT2(2, "turkey")}, '0'); $setValue(${CNT2(2, "veggie")}, '');`);
+  await sleep(200);
+  check("填了一部分：Save 亮（蓝）；按 ⇒ 红字「Please fill in: Veggie, Roast Beef.」，不发请求", await evaluate(`const s = ${RC2(2)}.querySelector('[data-receipt-save]'); return !s.disabled && getComputedStyle(s).backgroundColor === 'rgb(59, 130, 246)';`) && (await (async () => { before = (await mockLog()).length; await evaluate(`${RC2(2)}.querySelector('[data-receipt-save]').click();`); await sleep(300); return (await evaluate(`return ${RC2(2)}.querySelector('[data-receipt-card-error]')?.textContent === 'Please fill in: Veggie, Roast Beef.';`)) && !(await mockLog()).slice(before).some((e) => e.method === "PUT"); })()));
+  await evaluate(`$setValue(${CNT2(2, "veggie")}, '0'); $setValue(${CNT2(2, "beef")}, '1');`);
+  await ctl({ totalsFail: true });
+  await sleep(150);
+  await evaluate(`${RC2(2)}.querySelector('[data-receipt-save]').click();`);
+  check("后端拒 ⇒ 红字「Not saved: 后端原话」，三格留着", (await waitFor(`${RC2(2)}.querySelector('[data-receipt-card-error]')?.textContent === 'Not saved: mock: the counts could not be saved.'`)) && (await evaluate(`return ${CNT2(2, "beef")}.value === '1';`)));
+  await ctl({ totalsFail: false });
+  before = (await mockLog()).length;
+  await evaluate(`${RC2(2)}.querySelector('[data-receipt-save]').click();`);
+  check("Save ⇒ PUT /api/operation-reports/9/receipts/2/totals {turkey: 0, veggie: 0, beef: 1}，绿字 Saved", (await waitFor(`${RC2(2)}.querySelector('[data-receipt-saved]')`)) && (await mockLog()).slice(before).some((e) => e.method === "PUT" && e.path === "/api/operation-reports/9/receipts/2/totals" && JSON.stringify(e.body) === '{"turkey":0,"veggie":0,"beef":1}') && (await evaluate(`return getComputedStyle(${RC2(2)}.querySelector('[data-receipt-saved]')).color === 'rgb(74, 222, 128)';`)));
+  check("存好：Receipt 行跟着变 — / 13 / 8 / 2 / 3（Total 13 = Dispatch 不红，三种照红），小字 From 2 receipts · edited by ZZ Test Annie at Dec 16, 5:03 PM", await waitFor(`${LCELLS(9, "receipt")}.map(x => x.textContent).join('|') === '—|13|8|2|3' && !${LCELLS(9, "receipt")}[1].hasAttribute('data-bad') && ${LCELLS(9, "receipt")}.slice(2).every(x => x.hasAttribute('data-bad')) && ${LROW(9, "receipt")}.children[0].textContent.includes('From 2 receipts · edited by ZZ Test Annie at Dec 16, 5:03 PM')`), await evaluate(`return ${LROW(9, "receipt")}.textContent;`));
+  check("照片 2 小字：Edited by ZZ Test Annie at Dec 16, 5:03 PM · Read again", await evaluate(`return ${RC2(2)}.querySelector('[data-receipt-source]')?.textContent === 'Edited by ZZ Test Annie at Dec 16, 5:03 PM · ';`), await evaluate(`return ${RC2(2)}.textContent;`));
+  check("黄框跟着变：只差 Veggie（guide 3, receipt 2）", await waitFor(`$item(9).querySelector('[data-outcome-warn]')?.textContent.includes('(Veggie: guide 3, receipt 2).')`));
+
+  // 全 0 = 这张不算
+  await evaluate(`$setValue(${CNT2(2, "beef")}, '0');`);
+  await sleep(150);
+  await evaluate(`${RC2(2)}.querySelector('[data-receipt-save]').click();`);
+  check("全填 0 存 ⇒ 小字「Not counted (all 0)」，Receipt 行回到 From 1 receipt、8 / 2 / 2", (await waitFor(`${RC2(2)}.querySelector('[data-receipt-source]')?.textContent === 'Not counted (all 0) · '`)) && (await waitFor(`${LCELLS(9, "receipt")}.map(x => x.textContent).join('|') === '—|12|8|2|2' && ${LROW(9, "receipt")}.children[0].textContent.includes('From 1 receipt')`)));
+
+  // Read again（读出 0 / 0 / 1）：读的时候那张灰掉
+  await ctl({ readFail: false, readDelay: 1200 });
+  before = (await mockLog()).length;
+  await evaluate(`${RC2(2)}.querySelector('[data-receipt-reread]').click();`);
+  check("Read again：那张写 Reading…，三格和 Save 灰掉", await waitFor(`${RC2(2)}.querySelector('[data-receipt-rereading]')?.textContent === 'Reading…' && ${CNT2(2, "turkey")}.disabled && ${RC2(2)}.querySelector('[data-receipt-save]').disabled`, 1100));
+  check("Read again 读出：POST …/receipts/2/read；红字没了，Read: Turkey 0 · Veggie 0 · Roast Beef 1，三格 0 / 0 / 1，小字 Read from receipt", (await waitFor(`${RC2(2)}.querySelector('[data-read-totals]') && ${CNT2(2, "beef")}.value === '1'`)) && (await mockLog()).slice(before).some((e) => e.method === "POST" && e.path === "/api/operation-reports/9/receipts/2/read") && (await evaluate(`const li = ${RC2(2)}; return !li.querySelector('[data-read-error]') && [...li.querySelectorAll('[data-read-totals] span')].find(s => getComputedStyle(s).display !== 'none').textContent === 'Read: Turkey 0 · Veggie 0 · Roast Beef 1' && li.querySelector('[data-receipt-source]').textContent === 'Read from receipt · ';`)));
+  await ctl({ readDelay: 0 });
+  check("Read again 后 Receipt 行 8 / 2 / 3、From 2 receipts · read from receipts", await waitFor(`${LCELLS(9, "receipt")}.map(x => x.textContent).join('|') === '—|13|8|2|3' && ${LROW(9, "receipt")}.children[0].textContent.includes('From 2 receipts · read from receipts')`));
+
+  // Outcome：没写选 Resolved ⇒ 后端 400，红字原话，Status 不变
+  before = (await mockLog()).length;
+  await evaluate(`await $sel($item(9).querySelector(':is(select,[data-select-menu])[aria-label^="Status"]'), 'resolved');`);
+  check("没写 Outcome 选 Resolved：红字「Write what was done in Outcome before setting Resolved.」，Status 仍是 Open", (await waitFor(`[...$item(9).querySelectorAll('[role=alert]')].some(x => x.textContent === 'Write what was done in Outcome before setting Resolved.')`)) && (await mockLog()).slice(before).some((e) => e.method === "PATCH" && e.body.status === "resolved") && (await evaluate(`return $item(9).querySelector(':is(select,[data-select-menu])[aria-label^="Status"]').value === 'open';`)));
+  const OUT = "ZZ Test Called the café: they made only 2 Veggie. They will take one Veggie off the bill.";
+  await evaluate(`$setValue($item(9).querySelector('[data-lunch-outcome] textarea'), ${JSON.stringify(OUT)});`);
+  check("写了 Outcome：Save 亮，旁边灰字 Not saved yet", await waitFor(`!$item(9).querySelector('[data-outcome-save]').disabled && $item(9).querySelector('[data-lunch-outcome]').textContent.includes('Not saved yet')`));
+  check("（这时还有一张 409 的照片留在待传：离开提醒开着）", await evaluate(`return !!$item(9).querySelector('[data-receipt-chosen]');`));
+  const dialogsBefore = dialogs.length;
+  before = (await mockLog()).length;
+  await evaluate(`$item(9).querySelector('[data-outcome-save]').click();`);
+  check("Save ⇒ PATCH 只带 {details: {outcome}}；绿字 Saved +「· Outcome · ZZ Test Annie · Dec 16, 5:10 PM」", (await waitFor(`$item(9).querySelector('[data-outcome-saved]') && $item(9).querySelector('[data-outcome-stamp]')`)) && (await mockLog()).slice(before).some((e) => e.method === "PATCH" && e.path === "/api/operation-reports/9" && JSON.stringify(e.body) === JSON.stringify({ details: { outcome: OUT } })) && (await evaluate(`return getComputedStyle($item(9).querySelector('[data-outcome-saved]')).color === 'rgb(74, 222, 128)' && $item(9).querySelector('[data-outcome-stamp]').textContent === '· Outcome · ZZ Test Annie · Dec 16, 5:10 PM' && $item(9).querySelector('[data-lunch-outcome] textarea').value === ${JSON.stringify(OUT)};`)), await evaluate(`return $item(9).querySelector('[data-lunch-outcome]')?.textContent;`));
+  check("存 Outcome 不弹「要离开吗」（整块只挂一个离开提醒）", dialogs.length === dialogsBefore, JSON.stringify(dialogs.slice(dialogsBefore)));
+  check("History：Outcome 那条写成文字（mock 没给 changes 时照常不崩）", await evaluate(`return [...$item(9).querySelectorAll('div')].some(d => d.textContent.startsWith('History:'));`));
+  // 电脑截图（第二步：Receipt 行、两张小票、Outcome 存好）
+  await evaluate(`$item(9).scrollIntoView();`);
+  await sleep(400);
+  await lunchShot("dor-lunch2-desktop.png");
+  // 清空再存 ⇒ 前端拦
+  await evaluate(`$setValue($item(9).querySelector('[data-lunch-outcome] textarea'), '');`);
+  await sleep(150);
+  before = (await mockLog()).length;
+  await evaluate(`$item(9).querySelector('[data-outcome-save]').click();`);
+  await sleep(300);
+  check("清空 Outcome 再按 Save：红字「Please fill in: Outcome.」，不发请求", (await evaluate(`return [...$item(9).querySelectorAll('[data-lunch-outcome] [role=alert]')].some(x => x.textContent === 'Please fill in: Outcome.');`)) && !(await mockLog()).slice(before).some((e) => e.method === "PATCH"));
+  await evaluate(`$setValue($item(9).querySelector('[data-lunch-outcome] textarea'), ${JSON.stringify(OUT)});`);
+  await sleep(150);
+  before = (await mockLog()).length;
+  await evaluate(`await $sel($item(9).querySelector(':is(select,[data-select-menu])[aria-label^="Status"]'), 'resolved');`);
+  check("写过 Outcome：Resolved 能存（PATCH {status: resolved} 200）", await waitFor(`$item(9) && $item(9).textContent.includes('Resolved')`) || (await mockLog()).slice(before).some((e) => e.method === "PATCH" && e.body.status === "resolved"));
+
+  // 手机 390：Receipt 行缩名、整页不晃、照片卡占满一行、Read 用 T / V / B
+  await ctl({ reset: true, lunch: true, lunchAll: true, receipt2: true });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await goto(`${APP}/daily-report?id=9`);
+    await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="receipt"]')`);
+    await helpers();
+    await evaluate(H2);
+    check("手机：Receipt 行名 Receipt，四行行名 Dispatch / Guide / Now / Receipt", await evaluate(`const vis = (el) => [...el.querySelectorAll('span')].find(s => getComputedStyle(s).display !== 'none')?.textContent; return [...$item(9).querySelectorAll('[data-lunch-table] tbody tr')].map(r => vis(r.children[0])).join('|') === 'Dispatch|Guide|Now|Receipt';`));
+    check("手机：Read: T 8 · V 2 · B 2；照片卡占满一行；整页不左右晃", await evaluate(`const li = ${RC2(1)}; const vis = [...li.querySelectorAll('[data-read-totals] span')].find(s => getComputedStyle(s).display !== 'none'); const ul = li.parentElement.getBoundingClientRect(); return vis?.textContent === 'Read: T 8 · V 2 · B 2' && Math.abs(li.getBoundingClientRect().width - ul.width) < 2 && document.documentElement.scrollWidth <= window.innerWidth;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth]);`));
+    await evaluate(`$item(9).querySelector('[data-lunch-table]').scrollIntoView();`);
+    await sleep(400);
+    await lunchShot("dor-lunch2-phone.png");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+
+  // 看得到、不能改 Status 的员工：Outcome 只读
+  await ctl({ reset: true, supervisor: false, lunch: true, lunchAll: true, receipt2: true });
+  await goto(`${APP}/daily-report?id=9`);
+  await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-outcome]')`);
+  await helpers();
+  await evaluate(H2);
+  check("不能改 Status 的员工：Outcome 只读（No outcome yet.），没有框和 Save；小票三格照样能改", await evaluate(`const o = $item(9).querySelector('[data-lunch-outcome]'); return o.querySelector('[data-outcome-text]')?.textContent === 'No outcome yet.' && !o.querySelector('textarea') && !o.querySelector('[data-outcome-save]') && !!${RC2(1)}.querySelector('[data-receipt-save]');`));
+
+  // partner：只看份数（Receipt 行照显示），没有 Outcome、照片、三格、Read again、Upload
+  await ctl({ supervisor: false, partner: true, tick: { switchOn: true, codes: ["report.view"] } });
+  await goto(`${APP}/daily-report?id=9`);
+  await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="receipt"]')`);
+  await helpers();
+  await evaluate(H2);
+  check("partner：Receipt 行份数照显示；没有 Outcome / 照片 / 三格 / Read again / Upload", await evaluate(`return ${LCELLS(9, "receipt")}.map(x => x.textContent).join('|') === '—|12|8|2|2' && !$item(9).querySelector('[data-lunch-outcome]') && !$item(9).querySelector('[data-lunch-receipts]') && !$item(9).querySelector('[data-receipt-count]') && !$item(9).textContent.includes('Read again');`));
+  await ctl({ reset: true, partner: false, tick: null, supervisor: true, lunch: false, lunchAll: false, receipt2: false });
 }
 
 async function run() {
@@ -649,6 +796,7 @@ async function run() {
 
   await countFilterChecks();
   await lunchChecks();
+  await lunch2Checks();
 
   await ctl({ visible: false });
   before = (await mockLog()).length;

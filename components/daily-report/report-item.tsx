@@ -84,6 +84,9 @@ function describeChange(
     return `Status ${label(change.from)} → ${label(change.to)}`;
   }
   if (change.field === "follow_up_user_id") return "Follow-up changed";
+  // DOR Lunch 第二步：Outcome（details.outcome）。
+  if (change.field === "outcome" || change.field === "details.outcome")
+    return change.from ? "Outcome changed" : "Outcome added";
   return `${change.field} changed`;
 }
 
@@ -102,6 +105,9 @@ const HISTORY_ACTION_LABEL: Partial<
   // 司兼导的司机也能 Confirm（后端 field.py:514-518），不写「by the guide」。
   lunch_confirm: "Lunch confirmed on the bus",
   add_receipt: "Receipt added",
+  // 第二步（dor-lunch-receipt；action 名以后端上 main 的为准）。
+  receipt_edit: "Receipt counts changed",
+  receipt_read: "Receipt read again",
 };
 
 function historyLine(entry: OperationReportHistoryEntry): string {
@@ -413,12 +419,20 @@ export function ReportItem({
           ) : null}
           {isLunch ? (
             <LunchPanel
-              reportId={report.id}
+              report={report}
               lunch={historyError ? null : lunch}
               receipts={historyError ? [] : receipts}
               canUpload={canAddUpdate}
+              canEdit={canEdit}
+              onPatch={onPatch}
               onReceiptAdded={(r) => {
                 setReceipts((list) => [...(list ?? []), r]);
+                setDetailKey((k) => k + 1);
+              }}
+              onReceiptChanged={(r) => {
+                setReceipts((list) =>
+                  (list ?? []).map((x) => (x.id === r.id ? r : x)),
+                );
                 setDetailKey((k) => k + 1);
               }}
               onUnauthorized={onUnauthorized}

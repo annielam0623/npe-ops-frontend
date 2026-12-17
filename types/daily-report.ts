@@ -78,9 +78,20 @@ export const NO_SHOW_SERVER_KEYS: readonly (keyof NoShowServerDetails)[] = [
   "ready_to_close_at",
 ];
 
+/**
+ * DOR Lunch 第二步（后端包 dor-lunch-receipt，v208）：导游确认的 ≠ 小票合计时 staff 写的处理结果。
+ * outcome 走现有 PATCH（Lunch 只放行这一个键）；outcome_by / outcome_at 后端填。
+ */
+export interface LunchOutcomeDetails {
+  outcome: string;
+  outcome_by: string;
+  outcome_at: string;
+}
+
 export type ReportDetails = Partial<AccidentDetails> &
   Partial<NoShowClientDetails> &
-  Partial<NoShowServerDetails>;
+  Partial<NoShowServerDetails> &
+  Partial<LunchOutcomeDetails>;
 
 export interface OperationReport {
   id: number;
@@ -119,6 +130,24 @@ export interface LunchStamp {
   by: string | null;
   at: string | null;
   totals: LunchTotals;
+}
+
+/** 小票上的三种份数（没有人数）。 */
+export interface LunchCounts3 {
+  turkey: number;
+  veggie: number;
+  beef: number;
+}
+
+/** 第二步：所有小票加起来的合计（后端算；全 0 的那张不算）。 */
+export interface LunchReceiptTotal {
+  totals: LunchCounts3;
+  /** edited = 至少一张是 staff 改过的。 */
+  source: "read" | "edited";
+  count: number;
+  /** 最后改的人 / 时间（source edited 时有）。 */
+  by: string | null;
+  at: string | null;
 }
 
 export interface LunchFlags {
@@ -174,7 +203,16 @@ export interface LunchDetail {
     against: "guide" | "current" | null;
     same: boolean;
     totals_delta: LunchTotals | null;
+    /** 第二步：小票合计 − Dispatch（前端不显示，自己逐格比）。 */
+    receipt_delta?: LunchCounts3 | null;
   };
+  /**
+   * 第二步（dor-lunch-receipt）：没有这个键 = 后端还没上第二步，Receipt 行 / 读份数 / Outcome 都不出；
+   * null = 还没有（算进合计的）小票。
+   */
+  receipt?: LunchReceiptTotal | null;
+  /** 第二步：导游确认了、有小票合计、三种份数任一不同 ⇒ true（要写 Outcome 才能 Resolved）。 */
+  guide_receipt_differ?: boolean;
 }
 
 /** 餐馆小票照片（只加不删；partner 拿到空列表）。 */
@@ -186,6 +224,16 @@ export interface LunchReceipt {
   uploaded_by: string;
   by_guide: boolean;
   uploaded_at: string | null;
+  // ── 第二步（dor-lunch-receipt）：后端没上第二步时这几个键都没有 ──
+  /** 系统从照片读到的；读不出 = null。 */
+  read_totals?: LunchCounts3 | null;
+  /** 现在算的（读到的或 staff 改过的）；全 0 = 这张不算。读不出又没人改 = null。 */
+  totals?: LunchCounts3 | null;
+  source?: "read" | "edited" | null;
+  edited_by?: string | null;
+  edited_at?: string | null;
+  /** 读不出时后端原话（红字照写）。 */
+  read_error?: string | null;
 }
 
 /** No show 联系记录（只加，旧的在上）。 */
@@ -319,7 +367,10 @@ export interface OperationReportHistoryEntry {
     // DOR Lunch（lunch_reports.py）：Dispatch Submit lunch、导游 Confirm lunch、加 receipt。changes 为空。
     | "lunch_submit"
     | "lunch_confirm"
-    | "add_receipt";
+    | "add_receipt"
+    // 第二步：改了一张小票的份数 / 重读（名字以后端上 main 的为准）。
+    | "receipt_edit"
+    | "receipt_read";
   changes: OperationReportHistoryChange[];
 }
 
@@ -386,7 +437,7 @@ export interface OperationReportPatch {
   status?: ReportStatus;
   follow_up_user_id?: number | null;
   /** No show：整份替换 staff 能填的那部分（系统键后端保留）。 */
-  details?: Partial<NoShowClientDetails>;
+  details?: Partial<NoShowClientDetails> | { outcome: string };
 }
 
 export interface ReportAssignee {

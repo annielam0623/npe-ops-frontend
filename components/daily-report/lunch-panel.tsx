@@ -1,26 +1,40 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { lunchWhen } from "@/components/dispatch-manifest/lunch-submit";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
   lunchReceiptUrl,
   receiptFileOk,
+  rereadLunchReceipt,
+  saveLunchReceiptTotals,
   uploadLunchReceipt,
 } from "@/lib/daily-report-api";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
-import type { LunchDetail, LunchReceipt, LunchTotals } from "@/types";
+import type {
+  LunchCounts3,
+  LunchDetail,
+  LunchReceipt,
+  LunchReceiptTotal,
+  LunchTotals,
+  OperationReport,
+  OperationReportPatch,
+} from "@/types";
 
 import { formatWhen, formatYmd } from "./config";
 
 /**
- * DOR Lunch 详情（Annie 2026-12-16「Lunch 动手」，preview v11 F6w5dCa6nZ7LwWe8B51Mhg 第 1 节，第一步）：
- * 资料几行 + 3 行 × 5 列小表（Dispatch submitted / Guide confirmed / Bus Manifest now × Pax / Total / Turkey / Veggie / Roast Beef）
+ * DOR Lunch 详情（Annie 2026-12-16「Lunch 动手」，preview v11 F6w5dCa6nZ7LwWe8B51Mhg）：
+ * 资料几行 + 小表（Dispatch submitted / Guide confirmed / Bus Manifest now [/ Receipt] × Pax / Total / Turkey / Veggie / Roast Beef）
  * + Receipts 照片。只比合计（Annie「总数多少，分项是多少就可以…只要数量对就行了」「我需要这几列： pax， total， turkey， veg， beef」）。
  * 跟 Dispatch 不同的格标红；Total = T + V + B（前端算）；Total ≠ Pax 橙色小字「1 short / 1 extra」（同导游页）。
- * 第二步（Receipt 行读份数、Outcome）等后端 dor-lunch-receipt（v208），这里不做。
+ *
+ * 第二步（后端包 dor-lunch-receipt，v208；Annie 12-16「receipt也要对账」「只对份数，系统从照片读」
+ * 「不是发notice，是当场标注出不同，然后让staff处理」「如果导游最后报的跟餐馆的收据数字不同，需要sraff写处理结果」）：
+ * 详情里有 lunch.receipt 这个键才出——小表第 4 行 Receipt（只读合计，不比 Pax）、每张照片下读到的份数 + 三格 + Save、
+ * Read again、Guide ≠ Receipt 黄框 + Outcome。后端没上第二步时这些都不出，页面同第一步。
  */
 
 type Col = "pax" | "total" | "turkey" | "veggie" | "beef";
@@ -31,12 +45,20 @@ const COLS: { key: Col; long: string; short: string }[] = [
   { key: "veggie", long: "Veggie", short: "V" },
   { key: "beef", long: "Roast Beef", short: "B" },
 ];
+const KINDS: { key: keyof LunchCounts3; long: string; short: string }[] = [
+  { key: "turkey", long: "Turkey", short: "T" },
+  { key: "veggie", long: "Veggie", short: "V" },
+  { key: "beef", long: "Roast Beef", short: "B" },
+];
 
-export function lunchTotal(t: LunchTotals): number {
+/** 小表一行：Receipt 行没有人数（pax null ⇒ 写 —，不比、不标 short / extra）。 */
+type RowTotals = LunchCounts3 & { pax: number | null };
+
+export function lunchTotal(t: LunchCounts3): number {
   return t.turkey + t.veggie + t.beef;
 }
 
-function cell(t: LunchTotals, key: Col): number {
+function cell(t: RowTotals, key: Col): number | null {
   return key === "total" ? lunchTotal(t) : t[key];
 }
 
@@ -45,6 +67,10 @@ export function shortExtra(t: LunchTotals): string {
   const d = lunchTotal(t) - t.pax;
   if (!d) return "";
   return d < 0 ? `${-d} short` : `${d} extra`;
+}
+
+function allZero(t: LunchCounts3): boolean {
+  return !t.turkey && !t.veggie && !t.beef;
 }
 
 function busTitle(l: LunchDetail): string {
@@ -66,10 +92,42 @@ function stampLine(by: string | null, at: string | null): string {
   return [by, formatWhen(at)].filter(Boolean).join(" · ");
 }
 
+/** Receipt 行名字下的小字：From 2 receipts · edited by 谁 at 时间 / read from receipts。 */
+function receiptSub(r: LunchReceiptTotal): string {
+  const from = `From ${r.count} receipt${r.count === 1 ? "" : "s"}`;
+  if (r.source === "edited" && r.by) {
+    const when = formatWhen(r.at);
+    return `${from} · edited by ${r.by}${when ? ` at ${when}` : ""}`;
+  }
+  return `${from} · read from receipts`;
+}
+
+/** 导游确认的 vs 小票合计：后端给 guide_receipt_differ 就照它，没给前端自己比三种份数。 */
+function guideReceiptDiffer(l: LunchDetail): boolean {
+  if (typeof l.guide_receipt_differ === "boolean")
+    return l.guide_receipt_differ;
+  if (!l.guide || !l.receipt) return false;
+  const g = l.guide.totals;
+  const r = l.receipt.totals;
+  return KINDS.some((k) => g[k.key] !== r[k.key]);
+}
+
 const TD =
   "border border-white/[.14] px-3 py-1 text-center whitespace-nowrap max-sm:px-1.5";
 const TD_NAME = cn(TD, "text-left font-bold");
 const BAD = "bg-[#f87171]/25 font-extrabold text-[#fecaca]";
+const SAVE =
+  "rounded-[9px] border border-[#3b82f6] bg-[#3b82f6] px-3.5 py-[5px] text-[12.5px] font-bold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-45";
+const LAB = "text-[11px] font-bold tracking-[.06em] text-white/45 uppercase";
+
+function Spinner() {
+  return (
+    <span
+      aria-hidden
+      className="mr-1.5 inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-white/25 border-t-white align-[-1px]"
+    />
+  );
+}
 
 function TotalsRow({
   label,
@@ -82,25 +140,35 @@ function TotalsRow({
   label: string;
   shortLabel: string;
   sub?: string;
-  totals: LunchTotals;
+  totals: RowTotals;
   /** 跟谁比（Dispatch 那份）；没有 ⇒ 不标红。 */
   against: LunchTotals | null;
   testId: string;
 }) {
-  const se = shortExtra(totals);
+  const se = totals.pax === null ? "" : shortExtra(totals as LunchTotals);
   return (
     <tr data-lunch-row={testId}>
       <td className={TD_NAME}>
         <span className="max-sm:hidden">{label}</span>
         <span className="sm:hidden">{shortLabel}</span>
         {sub ? (
-          <span className="block text-[10.5px] font-normal text-white/50 max-sm:hidden">
+          <span className="block max-w-[260px] text-[10.5px] font-normal whitespace-normal text-white/50 max-sm:hidden">
             {sub}
           </span>
         ) : null}
       </td>
       {COLS.map((c) => {
         const v = cell(totals, c.key);
+        if (v === null)
+          return (
+            <td
+              key={c.key}
+              data-col={c.key}
+              className={cn(TD, "text-white/45")}
+            >
+              —
+            </td>
+          );
         const bad = !!against && v !== cell(against, c.key);
         return (
           <td
@@ -160,25 +228,47 @@ function NoteRow({
 }
 
 export function LunchPanel({
-  reportId,
+  report,
   lunch,
   receipts,
   canUpload,
+  canEdit,
+  onPatch,
   onReceiptAdded,
+  onReceiptChanged,
   onUnauthorized,
 }: {
-  reportId: number;
+  report: OperationReport;
   /** undefined = 详情还在读；null = 后端没找到这台车的 Lunch 行。 */
   lunch: LunchDetail | null | undefined;
   /** null = 还在读。partner 拿到空列表、也不出 Receipts 这一块（canUpload = false）。 */
   receipts: LunchReceipt[] | null;
-  /** 能传 receipt（能看报告的员工；partner 不能，后端也 403）。 */
+  /** 能传 receipt、改份数、Read again（能看报告的员工；partner 不能，后端也 403）。 */
   canUpload: boolean;
+  /** 能改 Status 的人才能写 Outcome（同一个 PATCH，后端要同样的权限）。 */
+  canEdit: boolean;
+  onPatch: (id: number, patch: OperationReportPatch) => Promise<string | null>;
   onReceiptAdded: (r: LunchReceipt) => void;
+  /** 一张小票改了份数 / 重读过：换掉这一张，并重读详情（Receipt 行合计后端算）。 */
+  onReceiptChanged: (r: LunchReceipt) => void;
   onUnauthorized: () => void;
 }) {
+  // 整块只挂一个离开提醒（use-leave-guard 同一时刻只认一个哨兵：两个各自挂，一个撤掉时会把另一个触发成「要离开」）。
+  const [outcomeDirty, setOutcomeDirty] = useState(false);
+  const [receiptsPending, setReceiptsPending] = useState<
+    "" | "files" | "counts"
+  >("");
+  useLeaveGuard(
+    outcomeDirty || !!receiptsPending,
+    outcomeDirty
+      ? "The outcome you wrote is not saved yet. Leave without saving it?"
+      : receiptsPending === "counts"
+        ? "The receipt counts you changed are not saved yet. Leave without saving them?"
+        : "The photos you chose are not uploaded yet. Leave without uploading them?",
+  );
   if (lunch === undefined)
     return <p className="m-0 mb-2">Loading lunch counts…</p>;
+  const reportId = report.id;
   const rows: [string, string][] = [];
   if (lunch) {
     rows.push(["Tour date", formatYmd(lunch.run_date)]);
@@ -189,6 +279,8 @@ export function LunchPanel({
     rows.push(["Dispatch", dispatchLine(lunch)]);
   }
   const against = lunch?.dispatch?.totals ?? null;
+  /** 后端上了第二步（详情里有 receipt 这个键，哪怕是 null）。 */
+  const step2 = !!lunch && "receipt" in lunch;
   return (
     <div data-lunch-panel className="mb-2 flex flex-col gap-1">
       {lunch ? (
@@ -278,13 +370,45 @@ export function LunchPanel({
                     text="—"
                   />
                 )}
+                {step2 ? (
+                  lunch.receipt ? (
+                    <TotalsRow
+                      testId="receipt"
+                      label="Receipt"
+                      shortLabel="Receipt"
+                      sub={receiptSub(lunch.receipt)}
+                      totals={{ ...lunch.receipt.totals, pax: null }}
+                      against={against}
+                    />
+                  ) : (
+                    <NoteRow
+                      testId="receipt"
+                      label="Receipt"
+                      shortLabel="Receipt"
+                      text="No receipt yet."
+                    />
+                  )
+                ) : null}
               </tbody>
             </table>
           </div>
           <p className="m-0 mt-1 text-[11.5px]">
             Red = different from what Dispatch submitted. Total = Turkey +
             Veggie + Roast Beef.
+            {step2
+              ? " Receipt = all receipts below added up. A receipt has no passenger count."
+              : ""}
           </p>
+          {step2 ? (
+            <LunchOutcome
+              report={report}
+              lunch={lunch}
+              canEdit={canEdit}
+              canSee={canUpload}
+              onPatch={onPatch}
+              onDirty={setOutcomeDirty}
+            />
+          ) : null}
         </>
       ) : (
         <p className="m-0">Lunch counts are not available for this report.</p>
@@ -293,10 +417,171 @@ export function LunchPanel({
         <Receipts
           reportId={reportId}
           receipts={receipts}
+          step2={step2}
           onAdded={onReceiptAdded}
+          onChanged={onReceiptChanged}
+          onPending={setReceiptsPending}
           onUnauthorized={onUnauthorized}
         />
       ) : null}
+    </div>
+  );
+}
+
+const OUTCOME_MAX = 2000;
+
+/**
+ * 第二步 v10：导游确认的三种份数 ≠ 小票合计 ⇒ 黄框 + Outcome + 蓝 Save（先选后存），照 No show「Guest decision」的写法
+ * （no-show-panel.tsx GuestDecision）。存 details.outcome，走现有 PATCH；没写 Outcome 选 Resolved 后端 400，
+ * 红字在 Status 下面（report-item 现有的报错位置）。写过的 Outcome 两边后来一样了也照样显示。partner 不出。
+ */
+function LunchOutcome({
+  report,
+  lunch,
+  canEdit,
+  canSee,
+  onPatch,
+  onDirty,
+}: {
+  report: OperationReport;
+  lunch: LunchDetail;
+  canEdit: boolean;
+  canSee: boolean;
+  onPatch: (id: number, patch: OperationReportPatch) => Promise<string | null>;
+  /** 有没存的 Outcome（离开提醒挂在 LunchPanel 上）。 */
+  onDirty: (dirty: boolean) => void;
+}) {
+  const stored = report.details.outcome ?? "";
+  const [draft, setDraft] = useState(stored);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
+  const [error, setError] = useState("");
+  // 别处改了这份报告（updated_at 变）⇒ 从存好的重来（自己刚存的也走这里）。
+  const updatedAt = report.updated_at;
+  useEffect(() => {
+    setDraft(report.details.outcome ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [updatedAt]);
+  const dirty = canEdit && canSee && draft.trim() !== stored;
+  useEffect(() => {
+    onDirty(dirty);
+  }, [dirty, onDirty]);
+  useEffect(() => () => onDirty(false), [onDirty]);
+
+  const differ = guideReceiptDiffer(lunch);
+  if (!canSee || (!differ && !stored)) return null;
+
+  const g = lunch.guide?.totals;
+  const rc = lunch.receipt?.totals;
+  const diffs =
+    g && rc
+      ? KINDS.filter((k) => g[k.key] !== rc[k.key]).map(
+          (k) => `${k.long}: guide ${g[k.key]}, receipt ${rc[k.key]}`,
+        )
+      : [];
+  const stamp = [
+    report.details.outcome_by,
+    formatWhen(report.details.outcome_at),
+  ].filter(Boolean);
+
+  async function save() {
+    if (state === "saving") return;
+    const text = draft.trim();
+    if (!text) {
+      setError("Please fill in: Outcome.");
+      setState("error");
+      return;
+    }
+    setState("saving");
+    setError("");
+    const message = await onPatch(report.id, { details: { outcome: text } });
+    if (message) {
+      setError(message);
+      setState("error");
+    } else {
+      setState("saved");
+    }
+  }
+
+  return (
+    <div
+      data-lunch-outcome
+      className="mt-2.5 rounded-[10px] border border-[#fbbf24]/45 bg-[#fbbf24]/[.06] px-3 py-2.5"
+    >
+      {differ ? (
+        <div
+          data-outcome-warn
+          className="text-[12.5px] font-bold text-[#fbbf24]"
+        >
+          The guide&rsquo;s count and the receipt are different
+          {diffs.length ? ` (${diffs.join("; ")})` : ""}. Write what was done
+          before closing.
+        </div>
+      ) : null}
+      <div className={cn(LAB, "mt-2 mb-1")}>Outcome</div>
+      {canEdit ? (
+        <>
+          <textarea
+            aria-label={`Outcome of report ${report.id}`}
+            value={draft}
+            maxLength={OUTCOME_MAX}
+            rows={2}
+            placeholder="What was done…"
+            disabled={state === "saving"}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (state !== "saving") setState("idle");
+            }}
+            className="w-full resize-y rounded-md border border-white/25 bg-[#0f2238] px-2 py-1.5 text-[13px] text-[#f8fafc] [color-scheme:dark] placeholder:text-white/35 disabled:opacity-60"
+          />
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <button
+              type="button"
+              data-outcome-save
+              onClick={() => void save()}
+              disabled={state === "saving" || !dirty}
+              className={SAVE}
+            >
+              {state === "saving" ? "Saving…" : "Save"}
+            </button>
+            {state === "error" ? (
+              <span role="alert" className="text-xs text-[#f87171]">
+                {error}
+              </span>
+            ) : dirty ? (
+              <span className="text-xs text-white/60">Not saved yet</span>
+            ) : (
+              <>
+                {state === "saved" ? (
+                  <span data-outcome-saved className="text-xs text-[#4ade80]">
+                    Saved
+                  </span>
+                ) : null}
+                {stored && stamp.length ? (
+                  <span data-outcome-stamp className="text-xs text-white/60">
+                    {state === "saved" ? "· " : ""}Outcome · {stamp.join(" · ")}
+                  </span>
+                ) : null}
+              </>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p
+            data-outcome-text
+            className="m-0 text-[13px] break-words whitespace-pre-wrap text-[#f8fafc]"
+          >
+            {stored || "No outcome yet."}
+          </p>
+          {stored && stamp.length ? (
+            <div className="mt-0.5 text-[11.5px] text-white/50">
+              {stamp.join(" · ")}
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
@@ -306,12 +591,19 @@ const BAD_FILE = "Only JPG, PNG or WebP photos up to 10 MB can be uploaded.";
 function Receipts({
   reportId,
   receipts,
+  step2,
   onAdded,
+  onChanged,
+  onPending,
   onUnauthorized,
 }: {
   reportId: number;
   receipts: LunchReceipt[] | null;
+  step2: boolean;
   onAdded: (r: LunchReceipt) => void;
+  onChanged: (r: LunchReceipt) => void;
+  /** 有没存的份数 / 选了没传的照片（离开提醒挂在 LunchPanel 上）。 */
+  onPending: (what: "" | "files" | "counts") => void;
   onUnauthorized: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -323,11 +615,25 @@ function Receipts({
     | { kind: "done"; n: number }
     | { kind: "error"; lines: string[] }
   >({ kind: "idle" });
+  /** 改了份数还没存的那几张（一个离开提醒管全部）。 */
+  const [dirtyIds, setDirtyIds] = useState<number[]>([]);
   const uploading = state.kind === "uploading";
-  useLeaveGuard(
-    files.length > 0 && !uploading,
-    "The photos you chose are not uploaded yet. Leave without uploading them?",
-  );
+  const pendingFiles = files.length > 0 && !uploading;
+  const pending = dirtyIds.length ? "counts" : pendingFiles ? "files" : "";
+  useEffect(() => {
+    onPending(pending);
+  }, [pending, onPending]);
+  useEffect(() => () => onPending(""), [onPending]);
+
+  const markDirty = useCallbackStable((id: number, dirty: boolean) => {
+    setDirtyIds((cur) =>
+      dirty
+        ? cur.includes(id)
+          ? cur
+          : [...cur, id]
+        : cur.filter((x) => x !== id),
+    );
+  });
 
   function choose(list: FileList | null) {
     const picked = Array.from(list ?? []);
@@ -368,46 +674,32 @@ function Receipts({
 
   return (
     <div data-lunch-receipts className="mt-2">
-      <div className="mb-1 text-[11px] font-bold tracking-[.06em] text-white/45 uppercase">
-        Receipts
-      </div>
+      <div className={cn(LAB, "mb-1")}>Receipts</div>
       {receipts === null ? (
         <p className="m-0">Loading receipts…</p>
       ) : receipts.length ? (
         <ul className="m-0 flex list-none flex-wrap items-start gap-2.5 p-0">
-          {receipts.map((r) => (
-            <li
-              key={r.id}
-              data-receipt-id={r.id}
-              className="w-[150px] text-[11px] text-white/55"
-            >
-              <a
-                href={lunchReceiptUrl(reportId, r.id)}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`Open ${r.file_name || "receipt"}`}
-                className="block h-[120px] overflow-hidden rounded-lg border border-white/20 bg-white/5"
+          {receipts.map((r) =>
+            step2 ? (
+              <ReceiptCard
+                key={r.id}
+                reportId={reportId}
+                receipt={r}
+                onChanged={onChanged}
+                onDirty={markDirty}
+                onUnauthorized={onUnauthorized}
+              />
+            ) : (
+              <li
+                key={r.id}
+                data-receipt-id={r.id}
+                className="w-[150px] text-[11px] text-white/55"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- 后端给的原图（带 cookie 的同源接口），不走 next/image */}
-                <img
-                  src={lunchReceiptUrl(reportId, r.id)}
-                  alt={r.file_name || "Receipt"}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              </a>
-              <div className="mt-1 break-words">
-                {r.by_guide ? (
-                  <span data-from-guide className="text-[#f8fafc]">
-                    From guide ·{" "}
-                  </span>
-                ) : null}
-                {[r.uploaded_by, formatWhen(r.uploaded_at)]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
-            </li>
-          ))}
+                <ReceiptPhoto reportId={reportId} receipt={r} height={120} />
+                <UploadedLine receipt={r} />
+              </li>
+            ),
+          )}
         </ul>
       ) : (
         <p className="m-0">No receipts yet.</p>
@@ -441,10 +733,26 @@ function Receipts({
           data-receipt-upload
           disabled={uploading || !files.length}
           onClick={() => void upload()}
-          className="rounded-[9px] border border-[#3b82f6] bg-[#3b82f6] px-3.5 py-[5px] text-[12.5px] font-bold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-45"
+          className={SAVE}
         >
-          {uploading ? "Uploading…" : "Upload"}
+          {uploading ? (
+            step2 ? (
+              <>
+                <Spinner />
+                Reading…
+              </>
+            ) : (
+              "Uploading…"
+            )
+          ) : (
+            "Upload"
+          )}
         </button>
+        {uploading && step2 ? (
+          <span data-receipt-reading className="text-xs text-white/45">
+            This can take up to 30 seconds. Keep this page open.
+          </span>
+        ) : null}
         {state.kind === "done" ? (
           <span data-receipt-uploaded className="text-xs text-[#4ade80]">
             Uploaded
@@ -453,6 +761,7 @@ function Receipts({
       </div>
       <p className="m-0 mt-1 text-[11.5px]">
         JPG, PNG or WebP, up to 10 MB each. Photos can be added, not deleted.
+        {step2 ? " Each photo is read when it is uploaded." : ""}
       </p>
       {[...rejected, ...(state.kind === "error" ? state.lines : [])].map(
         (line, i) => (
@@ -467,5 +776,268 @@ function Receipts({
         ),
       )}
     </div>
+  );
+}
+
+/** 每次渲染都拿到最新的 fn，但返回的函数引用不变（给子组件 effect 的依赖用）。 */
+function useCallbackStable<A extends unknown[]>(
+  fn: (...args: A) => void,
+): (...args: A) => void {
+  const ref = useRef(fn);
+  useEffect(() => {
+    ref.current = fn;
+  });
+  const [stable] = useState(
+    () =>
+      (...args: A) =>
+        ref.current(...args),
+  );
+  return stable;
+}
+
+function ReceiptPhoto({
+  reportId,
+  receipt,
+  height,
+}: {
+  reportId: number;
+  receipt: LunchReceipt;
+  height: number;
+}) {
+  return (
+    <a
+      href={lunchReceiptUrl(reportId, receipt.id)}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Open ${receipt.file_name || "receipt"}`}
+      style={{ height }}
+      className="block overflow-hidden rounded-lg border border-white/20 bg-white/5"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- 后端给的原图（带 cookie 的同源接口），不走 next/image */}
+      <img
+        src={lunchReceiptUrl(reportId, receipt.id)}
+        alt={receipt.file_name || "Receipt"}
+        loading="lazy"
+        className="h-full w-full object-cover"
+      />
+    </a>
+  );
+}
+
+function UploadedLine({ receipt: r }: { receipt: LunchReceipt }) {
+  return (
+    <div className="mt-1 break-words">
+      {r.by_guide ? (
+        <span data-from-guide className="text-[#f8fafc]">
+          From guide ·{" "}
+        </span>
+      ) : null}
+      {[r.uploaded_by, formatWhen(r.uploaded_at)].filter(Boolean).join(" · ")}
+    </div>
+  );
+}
+
+type Draft = Record<keyof LunchCounts3, string>;
+
+function draftOf(r: LunchReceipt): Draft {
+  const t = r.totals ?? r.read_totals ?? null;
+  return {
+    turkey: t ? String(t.turkey) : "",
+    veggie: t ? String(t.veggie) : "",
+    beef: t ? String(t.beef) : "",
+  };
+}
+
+/**
+ * 第二步 v9：一张小票——照片、谁传的、读到的份数（或读不出的后端原话）、三格 + 蓝 Save（改了才亮）、
+ * 来源小字（Read from receipt / Edited by 谁 at 时间 / Not counted (all 0)）、Read again。
+ */
+function ReceiptCard({
+  reportId,
+  receipt: r,
+  onChanged,
+  onDirty,
+  onUnauthorized,
+}: {
+  reportId: number;
+  receipt: LunchReceipt;
+  onChanged: (r: LunchReceipt) => void;
+  onDirty: (id: number, dirty: boolean) => void;
+  onUnauthorized: () => void;
+}) {
+  const stored = draftOf(r);
+  const [draft, setDraft] = useState<Draft>(stored);
+  const [state, setState] = useState<
+    "idle" | "saving" | "saved" | "reading" | "error"
+  >("idle");
+  const [error, setError] = useState("");
+  // 这一张存过 / 重读过（后端回来的份数、来源变了）⇒ 三格从存好的重来；别的张变了不动这一张。
+  const storedKey = `${stored.turkey}|${stored.veggie}|${stored.beef}|${r.source ?? ""}|${r.edited_at ?? ""}`;
+  useEffect(() => {
+    setDraft(draftOf(r));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedKey]);
+  const dirty = KINDS.some((k) => draft[k.key] !== stored[k.key]);
+  useEffect(() => {
+    onDirty(r.id, dirty);
+  }, [dirty, r.id, onDirty]);
+  useEffect(() => () => onDirty(r.id, false), [r.id, onDirty]);
+
+  const busy = state === "saving" || state === "reading";
+  const counted = r.totals ?? null;
+  const read = r.read_totals ?? null;
+
+  async function save() {
+    if (busy) return;
+    const empty = KINDS.filter((k) => !draft[k.key].trim()).map((k) => k.long);
+    if (empty.length) {
+      setError(`Please fill in: ${empty.join(", ")}.`);
+      setState("error");
+      return;
+    }
+    if (KINDS.some((k) => !/^\d{1,3}$/.test(draft[k.key].trim()))) {
+      setError("Use whole numbers from 0 to 999.");
+      setState("error");
+      return;
+    }
+    setState("saving");
+    setError("");
+    try {
+      const saved = await saveLunchReceiptTotals(reportId, r.id, {
+        turkey: Number(draft.turkey),
+        veggie: Number(draft.veggie),
+        beef: Number(draft.beef),
+      });
+      setState("saved");
+      onChanged(saved);
+    } catch (e) {
+      if (isStatus(e, 401)) {
+        onUnauthorized();
+        return;
+      }
+      setError(`Not saved: ${describeError(e)}`);
+      setState("error");
+    }
+  }
+
+  async function readAgain() {
+    if (busy) return;
+    setState("reading");
+    setError("");
+    try {
+      const again = await rereadLunchReceipt(reportId, r.id);
+      setState("idle");
+      onChanged(again);
+    } catch (e) {
+      if (isStatus(e, 401)) {
+        onUnauthorized();
+        return;
+      }
+      setError(`Not read: ${describeError(e)}`);
+      setState("error");
+    }
+  }
+
+  const source =
+    counted && allZero(counted)
+      ? "Not counted (all 0)"
+      : r.source === "edited"
+        ? `Edited by ${r.edited_by || "someone"}${r.edited_at ? ` at ${formatWhen(r.edited_at)}` : ""}`
+        : read
+          ? "Read from receipt"
+          : "";
+
+  return (
+    <li
+      data-receipt-id={r.id}
+      className="w-[230px] rounded-[10px] border border-white/12 p-2 text-[11.5px] text-white/55 max-sm:w-full"
+    >
+      <ReceiptPhoto reportId={reportId} receipt={r} height={110} />
+      <UploadedLine receipt={r} />
+      {r.read_error ? (
+        <div data-read-error className="mt-1 break-words text-[#f87171]">
+          {r.read_error}
+        </div>
+      ) : read ? (
+        <div data-read-totals className="mt-1 text-[#f8fafc]">
+          <span className="max-sm:hidden">
+            Read: {KINDS.map((k) => `${k.long} ${read[k.key]}`).join(" · ")}
+          </span>
+          <span className="sm:hidden">
+            Read: {KINDS.map((k) => `${k.short} ${read[k.key]}`).join(" · ")}
+          </span>
+        </div>
+      ) : null}
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        {KINDS.map((k) => (
+          <label
+            key={k.key}
+            className="flex items-center gap-[3px] text-white/60"
+            title={k.long}
+          >
+            {k.short}
+            <input
+              type="text"
+              inputMode="numeric"
+              data-receipt-count={k.key}
+              aria-label={`${k.long} on receipt ${r.file_name || r.id}`}
+              value={draft[k.key]}
+              maxLength={3}
+              disabled={busy}
+              onChange={(e) => {
+                const v = e.target.value.replace(/\D/g, "");
+                setDraft((cur) => ({ ...cur, [k.key]: v }));
+                if (!busy) setState("idle");
+              }}
+              className="w-[38px] rounded-md border border-white/30 bg-[#0f2238] px-1.5 py-px text-center text-[#f8fafc] [color-scheme:dark] disabled:opacity-50"
+            />
+          </label>
+        ))}
+        <button
+          type="button"
+          data-receipt-save
+          onClick={() => void save()}
+          disabled={busy || !dirty}
+          className={cn(SAVE, "px-3 py-[3px]")}
+        >
+          {state === "saving" ? "Saving…" : "Save"}
+        </button>
+        {state === "saved" && !dirty ? (
+          <span data-receipt-saved className="text-[#4ade80]">
+            Saved
+          </span>
+        ) : null}
+      </div>
+      {state === "error" ? (
+        <div
+          role="alert"
+          data-receipt-card-error
+          className="mt-1 break-words text-[#f87171]"
+        >
+          {error}
+        </div>
+      ) : null}
+      <div className="mt-1">
+        {state === "reading" ? (
+          <span data-receipt-rereading>
+            <Spinner />
+            Reading…
+          </span>
+        ) : (
+          <>
+            {source ? <span data-receipt-source>{source} · </span> : null}
+            <button
+              type="button"
+              data-receipt-reread
+              disabled={busy}
+              onClick={() => void readAgain()}
+              className="underline underline-offset-2 hover:text-white disabled:opacity-50"
+            >
+              Read again
+            </button>
+          </>
+        )}
+      </div>
+    </li>
   );
 }
