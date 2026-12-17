@@ -120,6 +120,7 @@ async function main() {
     await run();
     await staffNoteDialogChecks();
     await g444DrawerChecks();
+    await pickupChoiceChecks();
   } finally {
     ws.close();
     chrome.kill();
@@ -1389,4 +1390,30 @@ async function run() {
   check("未登录跳旧后台登录页", (await evaluate("return location.href;")).startsWith(`${APP}/auth/login?next=`));
   await ctl({ fail401: false });
 }
+// ── G446 后续：接客时间待选红框（preview AeA2v7zt5WFgKePgpCuFX5，Q1 A 行底色不变）──
+async function pickupChoiceChecks() {
+  await ctl({ pickupChoice: true, sync: false, fail401: false, partner: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await open();
+  const box = "document.querySelector('[data-pickup-needs-choice]')";
+  const info = await evaluate(`const w = ${box}; if (!w) return null; const tag = w.querySelector('[data-pickup-needs-choice-tag]'); const a = w.querySelector('[data-pickup-needs-choice-link]'); const cs = getComputedStyle(tag); return { inT03: !!w.closest('tr[data-id="3"] td[data-c="order_number"]'), text: tag.textContent, bg: cs.backgroundColor, color: cs.color, border: cs.borderTopColor, href: a.getAttribute('href'), target: a.target, linkText: a.textContent.trim(), linkColor: getComputedStyle(a).color, sameLine: Math.abs(tag.getBoundingClientRect().top - w.firstElementChild.getBoundingClientRect().top) < 6, rowBg: getComputedStyle(document.querySelector('tr[data-id="3"]')).backgroundColor, n: document.querySelectorAll('[data-pickup-needs-choice]').length };`);
+  check("G446 红框：pickup_needs_choice true ⇒ T03 的 Order # 格单号后红框「Pickup time needs a choice」（底 #fde2e2、字 #A32D2D、边 #f1a9a9）", !!info && info.inT03 && info.text === "Pickup time needs a choice" && info.bg === "rgb(253, 226, 226)" && info.color === "rgb(163, 45, 45)" && info.border === "rgb(241, 169, 169)", JSON.stringify(info));
+  check("G446 红框：蓝字 Choose 链接 /orders/T03?tour_date=2026-10-10、新标签页打开；电脑版同一行", !!info && info.linkText === "Choose" && info.href === "/orders/T03?tour_date=2026-10-10" && info.target === "_blank" && info.linkColor === "rgb(59, 130, 246)" && info.sameLine, JSON.stringify(info));
+  check("G446 红框：false（T05）和没有这个字段的行（T01，旧后端）都不出；全页只有 1 个", !!info && info.n === 1 && !(await evaluate(`return !!${tr(5)}.querySelector('[data-pickup-needs-choice]') || !!${tr(1)}.querySelector('[data-pickup-needs-choice]');`)), JSON.stringify(info));
+  check("G446 Q1 A：红框这一行底色不变（不是 Main Manifest 的淡红 #fdeceb）", !!info && info.rowBg !== "rgb(253, 236, 235)", info && info.rowBg);
+  await evaluate("document.querySelector('[data-farm-out-toggle=\"3\"]').click(); return 1;");
+  await waitFor("document.querySelector('[data-farm-out-row=\"3\"]')", 5000);
+  const farm = await evaluate("const r = document.querySelector('[data-farm-out-row=\"3\"]'); const s = r?.querySelector('[data-pickup-needs-choice-farm]'); return s ? { text: s.parentElement.textContent, color: getComputedStyle(s).color } : null;");
+  check("G446 ⇄ Farmed out 卡：Our pickup 写红字「Pickup time needs a choice · 地点」", !!farm && farm.text.includes("Pickup time needs a choice · treasure island") && farm.color === "rgb(163, 45, 45)", JSON.stringify(farm));
+  check("G446 How to use 加的那一条（原文）", await evaluate("return [...document.querySelectorAll('details li')].some(li => li.textContent.replace(/\\s+/g, ' ').trim() === 'A red “Pickup time needs a choice” next to the order number means Rezdy’s pickup time is different from the time in Settings → Pickup Locations, or Rezdy has no time. Click Choose to open the order, pick Rezdy time, Our time or Type a time, then click Save choice.');"));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await openPage(`${APP}/tour-confirmation/tracking?date=${D}`);
+  await waitFor(box, 15000);
+  await sleep(400);
+  const ph = await evaluate(`const w = ${box}; const k = [...w.children].map((e) => e.getBoundingClientRect()); return { tops: k.map((r) => Math.round(r.top)), lefts: k.map((r) => Math.round(r.left)), noSway: document.documentElement.scrollWidth <= innerWidth + 1 };`);
+  check("G446 手机：单号、红框、Choose 竖排（一个在一个下面、左对齐）；整页不左右晃", ph.tops[0] < ph.tops[1] && ph.tops[1] < ph.tops[2] && new Set(ph.lefts).size === 1 && ph.noSway, JSON.stringify(ph));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ pickupChoice: false });
+}
+
 main().catch((e) => { console.error(e); process.exit(2); });

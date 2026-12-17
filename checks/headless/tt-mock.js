@@ -109,6 +109,8 @@ http.createServer(async (req, res) => {
     if (ctl.newMsg) out = rows.map((r) => (r.id === 3 ? { ...r, notes_count: 1, latest_note_body: "New!", latest_note_direction: "sms_in", latest_note_channel: "sms" } : r));
     if (ctl.staleAction) out = out.map((r) => (r.id === 4 ? { ...r, notes_unhandled: true } : r));
     if (ctl.modifyMsg) out = out.map((r) => (r.id === 2 ? { ...r, notes_count: 1, latest_note_body: "Thanks, see you", latest_note_direction: "sms_out", latest_note_channel: "sms", latest_note_author: "Annie" } : r));
+    // G446 后续 pickupChoice：T03 接客时间待选（pickup_time 空串），带 ⇄ Farmed out；T05 明确 false；其余没有这个字段（旧后端）。
+    if (ctl.pickupChoice) out = out.map((r) => (r.id === 3 ? { ...r, pickup_time: "", pickup_needs_choice: true, farm_out_view: { partner_pickup: { hotel: "ZZ Test Partner Lobby", checkin_time: "06:00", depart_time: "06:10" }, lead_with: "ours", notice_sent_at: null, notice_sent_by: null } } : r.id === 5 ? { ...r, pickup_needs_choice: false } : r));
     if (ctl.extraRow) out = [...out, row({ id: 7, order_number: "T07", guest_name: "ZZ Seven", first_name: "ZZSeven", phone: "+15550000007" })];
     // G189：shuttle 单（从 Manifests 发）：tour_type = shuttle:<产品代码>，带 shuttle_product_name；没有午餐 / MTLV。
     if (ctl.shuttle) out = [...out,
