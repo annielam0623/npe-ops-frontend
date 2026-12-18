@@ -36,6 +36,7 @@
   - **Annie 叫停**（原话：「不对啊，你怎么把所有manifest的格式给改了，我只是让你把last name那列放到first name前面就好了，没让你合并啊」）。已停：前端 878678cf、后端 a6f8c2da 都不上 main。线上只有后端 B0（Main manifest Guest 列本来一列，由「First Last」改「Last / First」，加 Participants）+ 前端 F0 b96d1bcf（搜索两种顺序、短信长度取名）。Bus Manifest 合并两列等都只在分支。已问 Annie：① Bus Manifest 两列分开、Last Name 挪到 First Name 前；② Main manifest Guest 列要「Last First」无斜杠还是保留「Last / First」；③ 其余（去 Pick-up Time、按姓排、去隔组底色、Send to driver）照做。等她答 + 「动手」。
   - Annie 问「为什么要有一杠在中间」「我们原来是什么样的」→ 查代码回：Main manifest Guest 原「First Last」一格；Bus Manifest 本来就两列、Last Name 在 First Name 前（manifest-view.tsx:197-233，三版式都是），线上没变。Annie：「那就不要改main manifest了」→ 已转 80：B0 退回「First Last」；前端 F0 不用动。Bus Manifest 其余几件由 80 收答复。
   - 后端已退回 B0：93db33e2（合并 db0402fa）上 main，已核 origin/main `_guest_name` = first + " " + last。Main manifest 回到「First Last」，前端 F0 不用动。a6 也会撤回 Bus Manifest 分支上的 B6 guest_name。
+  - Annie：「Pick-up Time 在relay里是一定要保留的哦」→ 已转 80 / a6：relay（Dispatch 发送面板、早班接客提醒等）的 Pick-up Time 一律不动；Bus Manifest 去不去 Pick-up Time 由 80 照这句跟她定。
 
 ## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
 - **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
