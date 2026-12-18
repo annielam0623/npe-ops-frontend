@@ -6,6 +6,15 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
+- **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
+- **Annie 授权（原话）**：「我去睡觉了，你就按照第九版的样子改好推上去就行了，不要再找我确认了」。
+- 📌 **Annie 验收**：Dashboard DOR 块卡片两行（类型·客人名·订单号·时间 / 状态·Follow-up·Details）；DOR 总表；Bus Manifest 午餐表 No show；DOR Lunch 卡片小票（要先有人在 Bus Manifest 按 Submit lunch 才有 Lunch 报告——生产到今晚 0 份）。
+- **未完（下个主窗口接）**：工作 agent 在 task/dor-dash-unresolved-default 去掉 Dashboard 未处理请求的 date_by=event（后端 924b0e5e 已默认补名；b3 非阻断）。收工时还没回报：查 origin 上这个分支，有提交就把核对包发 b3 审，PASS 后 fast-forward 推 main（Annie 已授权不再问）。
+- **其他还在等 Annie（不重复问）**：iPad Bus Manifest Q1–Q3；平板 5 处；b3 非阻断「新一天第一次拿到 {} 会整天停在 no tours today」没做（已告诉 Annie）；屏幕午餐表 No show 行份数不划线（打印版划线，已告诉 Annie，没改）。
+- **窗口 / 清理**：今晚没有工作窗口，全是 70 派的后台 agent（worktree 在 .claude/worktrees/agent-*，跑完的可清；node_modules 若是 junction 先拆）。旧 worktree C:\Code\npe-ops-wt-dorsum（fb4670f9 落后）、C:\Code\npe-ops-wt-lunch2 可清。
+- **Trello / 概览网页**：**没动**——断线重连后本会话的 Trello 和 artifacts 工具都断开（claude-artifacts 连不上）。下次有工具的窗口补：今日完成加 G455 前端、DOR 总表、No show 卡片、Lunch 小票、Read again 提醒、Williams relay（后端）；DOR 总表卡和 Lunch 第二步卡挪到今日完成【12/17 新上线】。
+
 ## 2026-12-17 收工交接：前端主窗口 `前端主窗口-70`[621b76]（公司电脑 ANNIELAM；Annie「写完交接，收工」）
 - **今天上 main（前端，b3 PASS，origin/main 核过）**：6fb598a0 DOR Lunch 第一步；0912caca 离开提醒不再互相误弹（use-leave-guard 单一看门 + 名单）。G452 Excel 补建 70 份（#11–#80）Annie 已 --apply，05 核过。
 - 📌 **Annie 线上验收**：① DOR 里 Lunch 小表（Dispatch / 导游 / Bus Manifest 五列，不同标红）；② 一页几块没存时离开只问一次、不弹错。
