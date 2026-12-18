@@ -29,6 +29,7 @@ import {
 import { SEND_TYPES, sendTypeShort } from "@/components/tickets-send/config";
 import { Modal } from "@/components/ui/modal";
 import { describeError, isStatus } from "@/lib/api-errors";
+import { firstNameOf } from "@/lib/guest-name";
 import {
   broadcastManifest,
   checkManifestBroadcast,
@@ -317,7 +318,8 @@ export function MessageDialog({
     .join(" + ");
   // 照后端 manifest_list.broadcast → broadcast_send.sms_overflow 算：每单（先出现的那一行）有手机号的客人实际收到的短信
   // （"Hi 名字, " + 展开 {first_name} / {tour_date}）取最紧的那条；坏字只查 staff 写的（挖掉两个占位符）。
-  // 名字：后端用订单的 first_name；行上只有 Guest（first + last），取第一个词（名是两个词时会少算，后端 400 兜底）。
+  // 名字：后端用订单的 first_name（不读 guest_name）。行上带了 first_name 就用它；不然从 Guest 取——后端 B0 起是「Last / First」
+  // 取 / 后面那段，旧格式「First Last」取第一个词（名是两个词时会少算，后端 400 兜底）。
   // 名单没有 Phone 列 ⇒ 每单都算。
   const smsRows = distinctOrders(rows)
     .map((o) => rows.find((r) => r.order_number === o))
@@ -329,11 +331,9 @@ export function MessageDialog({
     typed: text.trim(),
     finals: smsRows.map((r) => {
       const guest = String(r.values.guest_name ?? "").trim();
-      return broadcastSmsText(
-        text.trim(),
-        smsFirstName(guest.split(/\s+/)[0] ?? "", guest),
-        date,
-      );
+      const first =
+        String(r.values.first_name ?? "").trim() || firstNameOf(guest);
+      return broadcastSmsText(text.trim(), smsFirstName(first, guest), date);
     }),
     placeholders: true,
     display: broadcastSmsText(text.trim(), "Guest", date),

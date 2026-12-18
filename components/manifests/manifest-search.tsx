@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { describeError, isStatus } from "@/lib/api-errors";
+import { nameMatches } from "@/lib/guest-name";
 import {
   fetchManifestSearchIndex,
   type ManifestSearchEntry,
@@ -80,6 +81,8 @@ export function fieldMatches(
   if (!value) return false;
   if (key === "phone")
     return !!needle.digits && value.replace(/\D/g, "").includes(needle.digits);
+  // 名字（后端 B0 起「Last / First」）：「john smith」也能对上「Smith / John」。
+  if (key === "guest_name") return nameMatches(value, needle.text);
   return value.toLowerCase().includes(needle.text);
 }
 
