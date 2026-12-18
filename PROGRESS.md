@@ -6,6 +6,10 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-18 开工：前端主窗口 `前端主窗口-70`（Annie「开工」）
+- 分支 task/main-1218（从 main 拉）。补昨晚漏的 **Trello / 概览网页**：Trello 把 DOR 总表、Lunch 第二步、G455 移到「今日完成」标【12/17 新上线】，新建 Williams relay 后端 bug 卡；概览网页 1797615493-ae5f：日期改 12-18，今日完成加 4 张（DOR 总表 + Dashboard 卡片、Lunch 第二步、G455、Williams relay），进行中去掉 DOR 总表、Lunch 第二步两张。
+- 7 天内 Annie 提过没做完的，已列给 Annie 问今天做哪些（iPad Bus Manifest、Last/First 排序、司机页流程、平板 5 处）。
+
 ## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
 - **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
 - **Annie 授权（原话）**：「我去睡觉了，你就按照第九版的样子改好推上去就行了，不要再找我确认了」。
