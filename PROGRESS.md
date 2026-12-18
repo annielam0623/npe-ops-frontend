@@ -10,6 +10,7 @@
 - **今天上 main（前端，b3 PASS，origin/main 核过）**：6fb598a0 DOR Lunch 第一步；0912caca 离开提醒不再互相误弹（use-leave-guard 单一看门 + 名单）。G452 Excel 补建 70 份（#11–#80）Annie 已 --apply，05 核过。
 - 📌 **Annie 线上验收**：① DOR 里 Lunch 小表（Dispatch / 导游 / Bus Manifest 五列，不同标红）；② 一页几块没存时离开只问一次、不弹错。
 - **DOR 总表**（Annie「不用出preview了，动手」）：前端工作窗口-da 写完 origin/task/dor-summary @ **fb4670f9**（未合 main）；tsc 0、eslint 0 error、build 过、headless dor 198 / dr 92 / tasks 211 / nav 42 / dns 59 / ns 72 / tp 261 / mt 348。核对包 C:\Users\annzh\AppData\Local\Temp\claude\s\076423820686\scratchpad\dor-summary-review.md 已转 b3 审。后端 B1–B9 由后端子窗口-c7 做（worktree dor-summary），接口形状 da→c7 已对齐。**下一步**：b3 PASS + c7 上 main 拿 SHA → da 对齐字段、合最新 main 重跑、推 main → 主窗口核 SHA、Trello 挪今日完成。停刷新规则和 B9 见当天记录（Complaint 过点也一起停是按业务推的，已告诉 Annie，她不同意再改）。
+- ⚠️ **收工后 b3 审 DOR 总表 fb4670f9：FAIL**（已全文转 da，明天先改）：BLOCKING-1 停刷新后永不恢复（dor-section.tsx:252-266，跨 LA 日期也不恢复）→ 改「当天停」、换天恢复、去 "day" 态、加跨午夜检查；BLOCKING-2 summary-table.tsx 写死 STAR_TOURS CHD → 改看后端 tour_note（c7 加）。非阻断 6 条：按 id 去重、保存后 reload 保留旧数据、B1 上后带 date_by=event、今天没团时那行字换准确说法、Lunch tour_date null 别丢、Farm out 注释。b3 问的两点已答：整块一起停已告诉 Annie 她没反对；D20 在 v9 里。
 - **Lunch 第二步（小票）**：da 分支 origin/task/dor-lunch-receipt 4636351f（已合 main 0912caca），检查全过；等后端 c7 dor-lunch-receipt 上 main → da 对真接口 → b3 审 → 合 main。
 - **iPad Bus Manifest + 名字 Last / First 按姓排、去 Pick-up Time**：preview https://claude.ai/artifact/ANgC3P976BhKQiDxCEmbak v3；Q1–Q3 已问 Annie 未答（不重复问）；答了 + 动手后后端 1–10 转 b3、前端 1–6 派工作窗口。
 - **还在等 Annie（不重复问）**：iPad Q1–Q3；G455 后端方案；平板 5 处；12-16 交接里列的旧几项。
