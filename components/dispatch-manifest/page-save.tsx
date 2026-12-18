@@ -83,25 +83,31 @@ export function savedBusOf(data: ManifestData): Map<number, string> {
   return m;
 }
 
-/** 「7:15 AM」→ 分钟（读不懂排最后）。 */
-function minutesOf(t: string): number {
-  const m = /^\s*(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(t);
-  if (!m) return 24 * 60;
-  const ap = m[3]?.toUpperCase();
-  // 带 AM / PM：12 AM = 0 点、12 PM = 12 点；不带就当 24 小时。
-  const h = ap ? (Number(m[1]) % 12) + (ap === "PM" ? 12 : 0) : Number(m[1]);
-  return h * 60 + Number(m[2]);
+/**
+ * 同后端 _lunch_order()（12-18 B6：节里按 last name 排，Annie「按照last name的order来排列」）：last name → first name → 单号，
+ * 不分大小写；没有 last name 的按 first name 排进去。同一单的几行（往返）按这一单第一行的键排、挨着、保持原来先后。
+ * 只用在没存的换车（挪到新车的那一节里重排）；存了以后照后端给的顺序。
+ */
+function orderKey(g: ManifestGuest): [string, string, string] {
+  const last = (g.last_name ?? "").trim().toLowerCase();
+  const first = (g.first_name ?? "").trim().toLowerCase();
+  return [last || first, first, g.order_number ?? ""];
 }
-
-/** 同后端：接客时间 → 酒店 → first name → last name。 */
+const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 function sortGuests(guests: ManifestGuest[]): ManifestGuest[] {
-  return [...guests].sort(
-    (a, b) =>
-      minutesOf(a.pickup_time) - minutesOf(b.pickup_time) ||
-      a.pickup_location.localeCompare(b.pickup_location) ||
-      a.first_name.localeCompare(b.first_name) ||
-      a.last_name.localeCompare(b.last_name),
-  );
+  const keys = new Map<string, [string, string, string]>();
+  for (const g of guests)
+    if (!keys.has(g.order_number)) keys.set(g.order_number, orderKey(g));
+  return guests
+    .map((g, i) => ({ g, i, k: keys.get(g.order_number)! }))
+    .sort(
+      (a, b) =>
+        cmpStr(a.k[0], b.k[0]) ||
+        cmpStr(a.k[1], b.k[1]) ||
+        cmpStr(a.k[2], b.k[2]) ||
+        a.i - b.i,
+    )
+    .map((x) => x.g);
 }
 
 /**

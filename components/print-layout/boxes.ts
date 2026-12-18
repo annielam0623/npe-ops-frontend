@@ -12,14 +12,15 @@ export interface BoxDef {
   extra?: boolean;
 }
 
-/** Bus Manifest 表格的列（同 text-size.tsx 的列键）：每列都能整列上色，默认关。 */
+/**
+ * Bus Manifest 表格的列（同 text-size.tsx 的列键）：每列都能整列上色，默认关。
+ * 12-18 去掉 Pick-up Time、First Name（名字并成一格，沿用 last_name 的颜色）；存过的 col_pickup_time / col_first_name 不删、不用。
+ */
 const COLUMN_BOXES: BoxDef[] = (
   [
     ["order_number", "Order Number"],
-    ["pickup_time", "Pick-up Time"],
     ["pickup_location", "Pick-up Location"],
-    ["last_name", "Last Name"],
-    ["first_name", "First Name"],
+    ["last_name", "Last Name / First Name"],
     ["phone", "Phone"],
     ["pax", "Pax"],
     ["ticket", "Quantities"],

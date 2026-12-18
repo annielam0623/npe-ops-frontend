@@ -75,7 +75,12 @@ export interface ManifestGuest {
   boarding_staff_changed?: boolean;
   /** 导游原来标的；没标为 null。 */
   boarding_original?: TrackingMark | null;
+  /** 「First Last」（后端 _name）；页面上不再用它显示（Annie 12-18 Last 在前），只当兜底。 */
   name: string;
+  /**
+   * 后端 B6 拼好的「Last / First」（都空「(no name)」）。旧后端没有 ⇒ 前端用 last_name / first_name 自己拼（lib/guest-name）。
+   */
+  guest_name?: string;
   lunch_text: string;
   /** Quantities 的票种说明（例 "2 Adult, 1 Child (0-1 yrs)"）。 */
   ticket: string;
@@ -155,7 +160,10 @@ export interface ManifestGuestLunchDiffers {
 export interface ManifestGoneGuest {
   id: number;
   order_number: string;
+  /** 后端 B4 起「Last / First」（以前「First Last」）。另带了 last_name / first_name 时前端自己拼 Last / First。 */
   name: string;
+  first_name?: string;
+  last_name?: string;
   product: string;
   pickup_time: string;
   pickup_location: string;
@@ -507,4 +515,21 @@ export interface ManifestPaperColors {
   confirm_box?: string;
   /** 午餐单「没写口味、按 Turkey 算」整行。 */
   lunch_default_row?: string;
+}
+
+/**
+ * B8 driver-copy（Annie 12-18：司机看的 Print version = staff 按「Send to driver」那一刻的打印版定稿）。
+ * 一台车的状态：sent_at null = 没发过；changed_since_sent = 发过之后这台车的 manifest 又变了。
+ */
+export interface DriverCopyBusStatus {
+  /** 同 lunch/submit：团当天一台车 ""，多台车字母。 */
+  bus_key: string;
+  sent_at: string | null;
+  sent_by: string | null;
+  changed_since_sent: boolean;
+}
+
+/** GET /api/dispatch/manifest/driver-copy?date=&manifest_id= */
+export interface DriverCopyStatus {
+  buses: DriverCopyBusStatus[];
 }

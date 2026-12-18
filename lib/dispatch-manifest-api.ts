@@ -2,6 +2,8 @@ import { apiFetch } from "@/lib/api-client";
 import type {
   DispatchPendingItem,
   DispatchSyncResult,
+  DriverCopyBusStatus,
+  DriverCopyStatus,
   GuestListsDone,
   LunchStatus,
   LunchSubmitResult,
@@ -332,5 +334,34 @@ export function fetchLunchStatus(
     cache: "no-store",
     signal,
     query: { date, tour },
+  });
+}
+
+/**
+ * B8 Send to driver（Annie 2026-12-18「用send to driver以后的」：司机看的 Print version 是 staff 按这个键那一刻的打印版）。
+ * 后端命名 driver-copy（跟 Dispatch Step 5 发短信的「Send to drivers」分开），不发短信，只把这台车已存的打印版定下来。
+ * 权限 dispatch.edit 或 manifests.edit；400 detail 原话。busKey 同 submitLunch。
+ */
+export function sendDriverCopy(
+  date: string,
+  manifestId: number,
+  busKey: string,
+): Promise<DriverCopyBusStatus> {
+  return apiFetch<DriverCopyBusStatus>(`${API}/manifest/driver-copy`, {
+    method: "POST",
+    body: { date, manifest_id: manifestId, bus_key: busKey },
+  });
+}
+
+/** 这一天这个团每台车的 Send to driver 状态（权限 dispatch.view）。 */
+export function fetchDriverCopyStatus(
+  date: string,
+  manifestId: number,
+  signal?: AbortSignal,
+): Promise<DriverCopyStatus> {
+  return apiFetch<DriverCopyStatus>(`${API}/manifest/driver-copy`, {
+    cache: "no-store",
+    signal,
+    query: { date, manifest_id: manifestId },
   });
 }

@@ -1,5 +1,7 @@
 import type { ManifestAffiliate, ManifestView as ManifestData } from "@/types";
 
+import { guestNameOf } from "@/lib/guest-name";
+
 import { hotelMarks, sectionColor } from "./hotel-marks";
 
 const TH =
@@ -9,7 +11,8 @@ const TD =
 
 /**
  * Affiliate：被转单（Farm out）的客人，整个团一栏，放在所有车和 Not on a bus 之后（Annie 2026-10-18）。
- * 样子照 preview 第 6 版：只占整页一半、靠左，比主表小一号、灰色、行距紧；五列（订单号、接客时间、酒店、姓名、人数）；
+ * 样子照 preview 第 6 版：只占整页一半、靠左，比主表小一号、灰色、行距紧；四列（订单号、酒店、姓名、人数）——
+ * 12-18 跟车上的表一起去掉接客时间、姓名写「Last / First」（Annie「把酒店的pick up time拿掉」「last name在前」）；
  * 有 Affiliate 自己的小计行，没有任何总和（不和我们车上的人相加）；没有小字。
  * ⛔ 不出现合作公司名：栏标题只写 Affiliate，接口本来就不带 partner_name，这里也不渲染产品分节标题。
  * Hotel 格隔组标色同车上的表（每节各自数、只给 tour 节、颜色 = 节颜色）：打印页这一栏也标（Annie 2026-11-05
@@ -49,7 +52,6 @@ export function AffiliateCard({
           <thead>
             <tr>
               <th className={TH}>Order Number</th>
-              <th className={TH}>Pick-up Time</th>
               <th className={TH}>Pick-up Location</th>
               <th className={TH}>Name</th>
               <th className={`${TH} text-center`}>#</th>
@@ -63,7 +65,6 @@ export function AffiliateCard({
                 >
                   {g.order_number}
                 </td>
-                <td className={`${TD} whitespace-nowrap`}>{g.pickup_time}</td>
                 <td
                   className={TD}
                   data-hotel-mark={mark ? true : undefined}
@@ -71,15 +72,12 @@ export function AffiliateCard({
                 >
                   {g.pickup_location}
                 </td>
-                <td className={TD}>
-                  {[g.first_name, g.last_name].filter(Boolean).join(" ") ||
-                    g.name}
-                </td>
+                <td className={TD}>{guestNameOf(g)}</td>
                 <td className={`${TD} text-center font-semibold`}>{g.pax}</td>
               </tr>
             ))}
             <tr data-affiliate-total>
-              <td colSpan={4} className={`${TD} border-b-0 font-semibold`}>
+              <td colSpan={3} className={`${TD} border-b-0 font-semibold`}>
                 Affiliate total
               </td>
               <td className={`${TD} border-b-0 text-center font-semibold`}>
