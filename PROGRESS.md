@@ -31,6 +31,7 @@
   - 后端主窗口-80 审 F0 **PASS**（values.first_name 只在用户勾了 First name 列时才有，兜底对；guest_name 照 last_first()）⇒ ✅ **F0 上 main b96d1bcf**（3b80d1bb → b96d1bcf 快进，本窗口推、核过）。📌 Annie 验收：Main manifest 搜「john smith」能找到「Smith / John」。F1–F5 已由 80 转 a6 对 B6 / B8；Dispatch Step 1 同步预览 / Pending changes 名字后端不改。
   - a6 对过 F1–F5 字段全对（后端 task/manifest-driver-print 未推）。要前端补：没存换车挪进 shuttle 节照旧键（时间 → 酒店 → first → last → 行序）；新决定（Annie 经 80「酒店底色去掉，shuttle 节保留」）屏幕 hotelMarks 隔组底色去掉、⚙「Every other hotel group」本窗口定藏掉（值不删）。已叫 agent 改。changed_since_sent = 整页打印 sha256 比对，后端模板改版后旧定稿也显示 changed。
   - agent 改完 **2ced4da2**（origin/task/manifest-last-first）：guest-order.ts sortGuests（团节按姓、shuttle 节照旧键，5/5）；屏幕隔组底色去掉、shuttle 标题底色保留、⚙ hotel_group 藏（值不删、前端不再发）；mf 458/458、tsc / eslint 0 error / build。核对包已更新，已发 a6 审 + 问 View only 隔组底色。等 a6 PASS + B6 / B8 上 main → 合最新 main 重跑 → 推。
+  - a6 回：ops View only = 同一打印路由带 view=1、同一模板、同一 mark_hotel_groups()（共用 _print_context），Send to driver 定稿也走它 → 打印 / View only / Excel / Affiliate 都已停 Hotel 格隔组底色；纸上 shuttle 节本来不标。a6 审 PASS、上 main 后发 SHA。
 
 ## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
 - **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
