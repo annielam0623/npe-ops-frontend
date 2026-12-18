@@ -24,10 +24,13 @@ import {
   REASON_LABEL,
   REPORTED_BY_LABEL,
   STATUS_COLOR_CLASS,
+  STATUS_TAG_CLASS,
+  TYPE_TAG_CLASS,
   STATUS_LABEL,
   TYPE_COLOR_CLASS,
   TYPE_LABEL,
   formatWhen,
+  formatWhenFull,
   formatYmd,
   statusOptions,
 } from "./config";
@@ -76,6 +79,14 @@ function detailRows(report: OperationReport): [string, string][] {
   return rows;
 }
 
+function isOutcomeDetails(v: unknown): v is { outcome: string } {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    typeof (v as { outcome?: unknown }).outcome === "string"
+  );
+}
+
 function describeChange(
   change: OperationReportHistoryEntry["changes"][number],
 ) {
@@ -84,6 +95,14 @@ function describeChange(
     return `Status ${label(change.from)} → ${label(change.to)}`;
   }
   if (change.field === "follow_up_user_id") return "Follow-up changed";
+  // DOR Lunch 第二步：Outcome。后端 history 记成 field "details"，from / to 是整份 details（operation_reports._apply_lunch_rules）。
+  if (change.field === "outcome" || change.field === "details.outcome")
+    return change.from ? "Outcome changed" : "Outcome added";
+  if (change.field === "details" && isOutcomeDetails(change.to)) {
+    const from = isOutcomeDetails(change.from) ? change.from.outcome : "";
+    if (!change.to.outcome) return "Outcome cleared";
+    return from ? "Outcome changed" : "Outcome added";
+  }
   return `${change.field} changed`;
 }
 
@@ -102,6 +121,9 @@ const HISTORY_ACTION_LABEL: Partial<
   // 司兼导的司机也能 Confirm（后端 field.py:514-518），不写「by the guide」。
   lunch_confirm: "Lunch confirmed on the bus",
   add_receipt: "Receipt added",
+  // 第二步（后端 6f675005 lunch_reports.py 的 action_log 名）。上传后自动读一次也记 receipt_read，所以不写「again」。
+  receipt_totals: "Receipt counts changed",
+  receipt_read: "Receipt counts read",
 };
 
 function historyLine(entry: OperationReportHistoryEntry): string {
@@ -130,7 +152,13 @@ export function ReportItem({
   onPatch,
   isSuperAdmin = false,
   onUnauthorized = noop,
+  compact = false,
 }: {
+  /**
+   * preview v9（2g Dashboard 块、2a 总表里展开的卡）：卡片两行——① 类型 · 客人名 · 订单号 · 时间；② 状态 · Follow-up · Details。
+   * 一句话（what_happened）、登记人、Status / Follow-up 下拉都收进 Details 里（旧功能不删）。列表模式照旧（compact=false）。
+   */
+  compact?: boolean;
   report: OperationReport;
   canEdit: boolean;
   /** 能不能加 Updates：能看就能加，partner 不能（G224）。No show 的联系记录同一个口径。 */
@@ -218,7 +246,77 @@ export function ReportItem({
   // 加 Updates 在修改记录里是 add_update、没有 changes，不显示（Updates 下面已经列了）。
   const historyShown = history?.filter((h) => h.action !== "add_update");
   const followUpId = report.follow_up?.id;
-  const subject = report.headline || report.subject_name || "";
+  // 对谁：先用 subject_name（No show 的客人名，后端 date_by=event 时从订单补），再用后端的 headline。
+  // 后端 No show 的 headline = 存的 subject_name，空的就是订单号（operation_reports.headline），
+  // 和订单号一样的不当名字用，免得「CHDxxx CHDxxx」重复（Annie 12-17 线上截图）。
+  const order = report.order_number?.trim() || "";
+  const subject =
+    [report.subject_name, report.headline]
+      .map((s) => s?.trim() || "")
+      .find((s) => s && s !== order) ?? "";
+
+  const editControls = (
+    <>
+      <label className="flex items-center gap-1">
+        Status
+        <SelectMenu
+          aria-label={`Status of report ${report.id}`}
+          value={String(report.status)}
+          options={[
+            ...statusOptions(report.status).map((s) => ({
+              value: String(s),
+              label: String(STATUS_LABEL[s]),
+            })),
+          ]}
+          disabled={busy}
+          onChange={(next) =>
+            void patch({ status: next as ReportStatus })
+          }
+          className={SELECT_CLASS}
+        />
+      </label>
+      {/* T2 A：No show 的跟进人放在 Guest decision 里、跟决定一起存；这里只写文字（compact 的卡片第二行已经写了）。 */}
+      {isNoShow && !compact ? (
+        <span data-follow-up-text>
+          Follow-up:{" "}
+          {report.follow_up?.display_name ?? "not assigned yet"}
+          {followUpDueText(report)}
+        </span>
+      ) : null}
+      <label
+        className={cn("flex items-center gap-1", isNoShow && "hidden")}
+      >
+        Follow-up
+        <SelectMenu
+          aria-label={`Follow-up of report ${report.id}`}
+          value={String(followUpId ? String(followUpId) : "")}
+          options={[
+            { value: "", label: "Not assigned" },
+            // 跟进人已停用 / 不在下拉里时，也要有这一项，否则看起来像没指定。
+            ...(followUpId && !assignees.some((u) => u.id === followUpId)
+              ? [
+                  {
+                    value: String(String(followUpId)),
+                    label: String(report.follow_up?.display_name),
+                  },
+                ]
+              : []),
+            ...assignees.map((u) => ({
+              value: String(String(u.id)),
+              label: String(u.display_name),
+            })),
+          ]}
+          disabled={busy}
+          onChange={(next) =>
+            void patch({
+              follow_up_user_id: next ? Number(next) : null,
+            })
+          }
+          className={SELECT_CLASS}
+        />
+      </label>
+    </>
+  );
 
   return (
     <li
@@ -227,11 +325,11 @@ export function ReportItem({
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
+          data-type-tag
           className={cn(
-            "rounded-md border px-[7px] py-px text-[10px] font-extrabold tracking-[.06em] uppercase",
-            // 后端以后加的新类型没有颜色：灰边，不留空。
-            TYPE_COLOR_CLASS[report.report_type] ??
-              "border-white/30 text-white/75",
+            TYPE_TAG_CLASS,
+            // 后端以后加的新类型没有颜色：灰字，不留空。
+            TYPE_COLOR_CLASS[report.report_type] ?? "text-white/75",
           )}
         >
           {TYPE_LABEL[report.report_type] ?? report.report_type}
@@ -245,19 +343,30 @@ export function ReportItem({
           </span>
         ) : null}
         {subject ? (
-          <span className="text-[13.5px] font-bold">{subject}</span>
+          <span data-report-subject className="text-[13.5px] font-bold">
+            {subject}
+          </span>
         ) : null}
-        {/* Lunch 一台车一天一条，没有订单号，不写「no order #」（日期在下面 What happened 里）。 */}
+        {/* Lunch 一台车一天一条，没有订单号，不写「no order #」（日期在下面 What happened 里）。
+            没有客人名时订单号就是这一行的「对谁」，只写一次（v9 2g：拿不到名字退回订单号，不重复）。 */}
         {isLunch ? null : (
-          <span className="font-mono text-[11.5px] text-white/60">
-            {report.order_number || "no order #"}
+          <span
+            data-report-order
+            className={cn(
+              "font-mono",
+              !subject && order
+                ? "text-[12.5px] font-bold text-[#f8fafc]"
+                : "text-[11.5px] text-white/60",
+            )}
+          >
+            {order || "no order #"}
           </span>
         )}
         {/* Lunch 列表标记（后端 lunch_flags，只按四个合计算；preview v11 第 1 节）。 */}
         {isLunch && report.lunch_flags?.differences ? (
           <span
             data-lunch-flag="differences"
-            className="rounded-md border border-[#f87171]/60 px-1.5 text-[11px] font-bold whitespace-nowrap text-[#f87171]"
+            className="text-[11px] font-bold whitespace-nowrap text-[#f87171]"
           >
             Differences
           </span>
@@ -265,17 +374,22 @@ export function ReportItem({
         {isLunch && report.lunch_flags?.guide_not_confirmed ? (
           <span
             data-lunch-flag="guide-not-confirmed"
-            className="rounded-md border border-[#fbbf24]/60 px-1.5 text-[11px] font-bold whitespace-nowrap text-[#fbbf24]"
+            className="text-[11px] font-bold whitespace-nowrap text-[#fbbf24]"
           >
             Guide did not confirm
           </span>
         ) : null}
-        <span className="ml-auto text-[11.5px] text-white/60">
-          {formatWhen(report.created_at)} · by {report.created_by.display_name}
+        <span
+          data-report-when
+          className="ml-auto text-[11.5px] text-white/60"
+        >
+          {compact
+            ? formatWhenFull(report.created_at)
+            : `${formatWhen(report.created_at)} · by ${report.created_by.display_name}`}
         </span>
       </div>
 
-      {report.what_happened ? (
+      {report.what_happened && !compact ? (
         <p className="mt-1 text-[13.5px] break-words whitespace-pre-wrap">
           {report.what_happened}
         </p>
@@ -283,74 +397,18 @@ export function ReportItem({
 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/60">
         <span
-          className={cn(
-            "rounded-full border px-2.5 py-px text-[11.5px] font-bold",
-            STATUS_COLOR_CLASS[report.status],
-          )}
+          data-status-tag
+          className={cn(STATUS_TAG_CLASS, STATUS_COLOR_CLASS[report.status])}
         >
           {STATUS_LABEL[report.status]}
         </span>
-        {canEdit ? (
-          <>
-            <label className="flex items-center gap-1">
-              Status
-              <SelectMenu
-                aria-label={`Status of report ${report.id}`}
-                value={String(report.status)}
-                options={[
-                  ...statusOptions(report.status).map((s) => ({
-                    value: String(s),
-                    label: String(STATUS_LABEL[s]),
-                  })),
-                ]}
-                disabled={busy}
-                onChange={(next) =>
-                  void patch({ status: next as ReportStatus })
-                }
-                className={SELECT_CLASS}
-              />
-            </label>
-            {/* T2 A：No show 的跟进人放在 Guest decision 里、跟决定一起存；这里只写文字。 */}
-            {isNoShow ? (
-              <span data-follow-up-text>
-                Follow-up:{" "}
-                {report.follow_up?.display_name ?? "not assigned yet"}
-                {followUpDueText(report)}
-              </span>
-            ) : null}
-            <label
-              className={cn("flex items-center gap-1", isNoShow && "hidden")}
-            >
-              Follow-up
-              <SelectMenu
-                aria-label={`Follow-up of report ${report.id}`}
-                value={String(followUpId ? String(followUpId) : "")}
-                options={[
-                  { value: "", label: "Not assigned" },
-                  // 跟进人已停用 / 不在下拉里时，也要有这一项，否则看起来像没指定。
-                  ...(followUpId && !assignees.some((u) => u.id === followUpId)
-                    ? [
-                        {
-                          value: String(String(followUpId)),
-                          label: String(report.follow_up?.display_name),
-                        },
-                      ]
-                    : []),
-                  ...assignees.map((u) => ({
-                    value: String(String(u.id)),
-                    label: String(u.display_name),
-                  })),
-                ]}
-                disabled={busy}
-                onChange={(next) =>
-                  void patch({
-                    follow_up_user_id: next ? Number(next) : null,
-                  })
-                }
-                className={SELECT_CLASS}
-              />
-            </label>
-          </>
+        {compact ? (
+          <span data-follow-up-text>
+            Follow-up: {report.follow_up?.display_name ?? "not assigned yet"}
+            {isNoShow ? followUpDueText(report) : ""}
+          </span>
+        ) : canEdit ? (
+          editControls
         ) : (
           <span>
             Follow-up: {report.follow_up?.display_name ?? "not assigned yet"}
@@ -375,6 +433,25 @@ export function ReportItem({
 
       {expanded ? (
         <div className="mt-2 border-t border-white/10 pt-2 text-[12.5px] text-white/60">
+          {compact ? (
+            // v9：卡片上只留两行；一句话、登记人、改状态 / 跟进人的下拉在 Details 里（旧功能照旧能用）。
+            <div data-report-compact-extra className="mb-2 flex flex-col gap-1.5">
+              {report.what_happened ? (
+                <p className="m-0 text-[13px] break-words whitespace-pre-wrap text-[#f8fafc]">
+                  {report.what_happened}
+                </p>
+              ) : null}
+              <div className="text-[11.5px] text-white/50">
+                Logged by {report.created_by.display_name} ·{" "}
+                {formatWhenFull(report.created_at)}
+              </div>
+              {canEdit ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  {editControls}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {rows.length ? (
             <dl className="mb-1.5 grid grid-cols-[max-content_1fr] gap-x-2.5 gap-y-0.5">
               {rows.map(([k, v]) => (
@@ -413,12 +490,20 @@ export function ReportItem({
           ) : null}
           {isLunch ? (
             <LunchPanel
-              reportId={report.id}
+              report={report}
               lunch={historyError ? null : lunch}
               receipts={historyError ? [] : receipts}
               canUpload={canAddUpdate}
+              canEdit={canEdit}
+              onPatch={onPatch}
               onReceiptAdded={(r) => {
                 setReceipts((list) => [...(list ?? []), r]);
+                setDetailKey((k) => k + 1);
+              }}
+              onReceiptChanged={(r) => {
+                setReceipts((list) =>
+                  (list ?? []).map((x) => (x.id === r.id ? r : x)),
+                );
                 setDetailKey((k) => k + 1);
               }}
               onUnauthorized={onUnauthorized}

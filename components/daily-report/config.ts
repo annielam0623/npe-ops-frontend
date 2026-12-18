@@ -63,29 +63,29 @@ export const POLICE_LABEL: Record<PoliceReport, string> = {
 };
 
 // 颜色照 Annie 通过的设计稿（Log an incident 表单）。
-export const TYPE_COLOR_CLASS: Record<ReportType, string> = {
-  complaint: "border-[#7dd3fc]/50 text-[#7dd3fc]",
-  accident: "border-[#fbbf24]/55 text-[#fbbf24]",
-  emergency: "border-[#f87171]/55 text-[#f87171]",
-  // G361 No show：紫（preview UAhRhQfyGQYt2D8hWjHqZz，同 11-18 样稿 N8XZn83rVNBUM7ASLkNsit）。
-  no_show: "border-[#c4b5fd]/55 text-[#c4b5fd]",
-  // DOR Lunch：粉（同计数那排 Lunch，preview F6w5dCa6nZ7LwWe8B51Mhg）。
-  lunch: "border-[#f9a8d4]/55 text-[#f9a8d4]",
-};
+// 不画胶囊（Annie 2026-12-17「不要画胶囊了，好难看。」）：类型、状态、Farm out 等标签都只是彩色粗字，没有框、没有底色。
 export const TYPE_TEXT_CLASS: Record<ReportType, string> = {
   complaint: "text-[#7dd3fc]",
   accident: "text-[#fbbf24]",
   emergency: "text-[#f87171]",
+  // G361 No show：紫（preview UAhRhQfyGQYt2D8hWjHqZz，同 11-18 样稿 N8XZn83rVNBUM7ASLkNsit）。
   no_show: "text-[#c4b5fd]",
+  // DOR Lunch：粉（同计数那排 Lunch，preview F6w5dCa6nZ7LwWe8B51Mhg）。
   lunch: "text-[#f9a8d4]",
 };
+export const TYPE_COLOR_CLASS = TYPE_TEXT_CLASS;
+/** 类型标签：彩色粗体小字（大写），无框无底色。 */
+export const TYPE_TAG_CLASS =
+  "text-[10px] font-extrabold tracking-[.06em] uppercase";
 export const STATUS_COLOR_CLASS: Record<ReportStatus, string> = {
-  open: "border-[#fbbf24]/55 bg-[#fbbf24]/10 text-[#fbbf24]",
-  in_progress: "border-[#2dd4bf]/55 bg-[#2dd4bf]/10 text-[#2dd4bf]",
-  waiting_reschedule: "border-[#c4b5fd]/60 bg-[#c4b5fd]/10 text-[#c4b5fd]",
+  open: "text-[#fbbf24]",
+  in_progress: "text-[#2dd4bf]",
+  waiting_reschedule: "text-[#c4b5fd]",
   // 已处理 = 绿（Annie 2026-10-24：未读 / 未处理红，已处理绿，全站）
-  resolved: "border-[#28a745]/60 bg-[#28a745]/10 text-[#4ade80]",
+  resolved: "text-[#4ade80]",
 };
+/** 状态字：彩色粗字，无框无底色。 */
+export const STATUS_TAG_CLASS = "text-[11.5px] font-bold";
 
 /** 「对谁」那一栏的标签随投诉对象变（设计稿）。 */
 export function subjectLabel(type: ReportType, about: ComplaintAbout): string {
@@ -115,6 +115,14 @@ export function formatWhen(iso: string | null | undefined): string {
   if (Number.isNaN(at.getTime())) return "";
   const time = WHEN_TIME.format(at);
   return laToday(at) === laToday() ? time : `${WHEN_DATE.format(at)}, ${time}`;
+}
+
+/** 总是带日期：「Dec 17, 7:12 AM」（preview v9 2g 的卡片时间，今天的也写日期）。 */
+export function formatWhenFull(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  return `${WHEN_DATE.format(at)}, ${WHEN_TIME.format(at)}`;
 }
 
 export interface ReportForm {

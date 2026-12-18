@@ -216,6 +216,11 @@ export interface ManifestLunchRow {
   notes?: string;
   /** true = 三明治读不准，notes 是 Rezdy 原文、写红字。 */
   notes_check?: boolean;
+  /**
+   * G455（后端 0e314c0e `lunch_view()`）：上车后标了 No show ⇒ true：名字划线、标「No show」；
+   * 这一行的份数照原样显示，但不在 `totals` 里（前端别按行加）。旧后端不带 ⇒ 当 false。
+   */
+  no_show?: boolean;
 }
 
 /** G198：每台车后面接的 Bee's 午餐表（团没分配午餐店时为 null，不出）。 */
