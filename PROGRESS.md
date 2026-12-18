@@ -6,6 +6,16 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-17 收工交接：前端主窗口 `前端主窗口-70`[621b76]（公司电脑 ANNIELAM；Annie「写完交接，收工」）
+- **今天上 main（前端，b3 PASS，origin/main 核过）**：6fb598a0 DOR Lunch 第一步；0912caca 离开提醒不再互相误弹（use-leave-guard 单一看门 + 名单）。G452 Excel 补建 70 份（#11–#80）Annie 已 --apply，05 核过。
+- 📌 **Annie 线上验收**：① DOR 里 Lunch 小表（Dispatch / 导游 / Bus Manifest 五列，不同标红）；② 一页几块没存时离开只问一次、不弹错。
+- **DOR 总表**（Annie「不用出preview了，动手」）：前端工作窗口-da 写完 origin/task/dor-summary @ **fb4670f9**（未合 main）；tsc 0、eslint 0 error、build 过、headless dor 198 / dr 92 / tasks 211 / nav 42 / dns 59 / ns 72 / tp 261 / mt 348。核对包 C:\Users\annzh\AppData\Local\Temp\claude\s\076423820686\scratchpad\dor-summary-review.md 已转 b3 审。后端 B1–B9 由后端子窗口-c7 做（worktree dor-summary），接口形状 da→c7 已对齐。**下一步**：b3 PASS + c7 上 main 拿 SHA → da 对齐字段、合最新 main 重跑、推 main → 主窗口核 SHA、Trello 挪今日完成。停刷新规则和 B9 见当天记录（Complaint 过点也一起停是按业务推的，已告诉 Annie，她不同意再改）。
+- **Lunch 第二步（小票）**：da 分支 origin/task/dor-lunch-receipt 4636351f（已合 main 0912caca），检查全过；等后端 c7 dor-lunch-receipt 上 main → da 对真接口 → b3 审 → 合 main。
+- **iPad Bus Manifest + 名字 Last / First 按姓排、去 Pick-up Time**：preview https://claude.ai/artifact/ANgC3P976BhKQiDxCEmbak v3；Q1–Q3 已问 Annie 未答（不重复问）；答了 + 动手后后端 1–10 转 b3、前端 1–6 派工作窗口。
+- **还在等 Annie（不重复问）**：iPad Q1–Q3；G455 后端方案；平板 5 处；12-16 交接里列的旧几项。
+- **窗口 / 清理**：da 有两个分支在等（dor-summary、dor-lunch-receipt），worktree C:\Code\npe-ops-wt-lunch2 及 dor-summary 的 worktree 在用，别清。可清：.claude/worktrees/agent-ae82f28f2181c2d4d、agent-a3cc1b437e2131dbd（node_modules 是 junction，先拆再删）。本窗口没起 dev server；da 说已关。
+- **Trello / 概览网页**：Trello：G452 卡【12/17 完成】挪今日完成；新卡【12/17 新上线】离开提醒修复（今日完成）、【等 Annie】iPad Bus Manifest（进行中）；DOR 总表卡标题更新为「动手，前端写完在审，后端 9 项在做」。概览网页版本 1797553576-57d1：截至 12-17；今日完成加 Lunch 第一步、离开提醒、G452 完成三张；进行中 Lunch 对账卡改成 DOR 总表、Lunch 第二步改「前端写完等后端」、G452 卡换成 iPad Bus Manifest（等 Annie）。
+
 ## 2026-12-17（周四）前端主窗口 `前端主窗口-70`[621b76]（公司电脑 ANNIELAM；接昨天主窗口，Annie「开工」；只分工和汇报，不写代码）
 - 开工：分支 task/main-1217 从 task/main-1216（含 origin/main 09d58593）拉。资源：空闲 50.0 / 61.8 GB，node 0、chrome 0。在线：后端主窗口-b3 [fa2c20]、后端子窗口-05 [4bf04d]、后端子窗口-c7 [5044a3]；前端只有本窗口（25 未在线）。后端 origin/main c0971d8d（12-16 交接），DOR Lunch 后端 8d3ce95d 已在线上。Trello 工具今天在本会话可用 ⇒ 补昨天的卡。
 - 7 天清单（12-10 至 12-16，Annie 提过没做完）：① DOR Lunch 前端第一步（12-16「Lunch 动手」；25 WIP fb03a79f 只写了类型，后端 8d3ce95d 已上线）；② DOR Lunch 第二步 receipt 读份数 + Outcome（12-16；后端包 dor-lunch-receipt 未开工、要 v208，之后前端接）；③ G452 Excel 补建 70 份（12-16；脚本在后端 main，等 Annie 本人 `--apply`）；④ G455 导游页餐数跟着上车后的情况走（12-16「导游上车以后可能会有no show的，或者临时改的……」；后端先出方案）。已问 Annie 今天做哪几件。
