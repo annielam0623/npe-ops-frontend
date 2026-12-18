@@ -3370,29 +3370,53 @@ function LunchSheet({
                       {s.title}
                     </td>
                   </tr>
-                  {s.rows.map((r, i) => (
-                    <tr
-                      key={`${r.name}-${i}`}
-                      data-lunch-row={r.name}
-                      className={
-                        r.defaulted && !paper?.lunch_default_row
-                          ? "bg-[#fff200]"
-                          : undefined
-                      }
-                      style={
-                        r.defaulted && paper?.lunch_default_row
-                          ? { background: paper.lunch_default_row }
-                          : undefined
-                      }
-                    >
-                      <td className={LTD}>{r.name}</td>
-                      <td className={N}>{r.pax}</td>
-                      <td className={N}>{r.turkey}</td>
-                      <td className={N}>{r.veggie}</td>
-                      <td className={N}>{r.beef}</td>
-                      <LunchNotes row={r} hl={paper?.lunch_notes} />
-                    </tr>
-                  ))}
+                  {s.rows.map((r, i) => {
+                    // G455（Annie 2026-12-17「可以」）：上车后标了 No show 的客人留在单上——名字划线、后面标 No show，
+                    // 份数照原样显示；这一行后端已不算进 lunch.totals（合计只读 totals，前端不按行加）。
+                    // 黄底（按默认给 Turkey）同后端打印 / Excel：No show 的行不标黄。旧后端没有 no_show ⇒ 当 false，页面不变。
+                    const ns = !!r.no_show;
+                    const yellow = r.defaulted && !ns;
+                    return (
+                      <tr
+                        key={`${r.name}-${i}`}
+                        data-lunch-row={r.name}
+                        data-lunch-no-show-row={ns ? "" : undefined}
+                        className={
+                          yellow && !paper?.lunch_default_row
+                            ? "bg-[#fff200]"
+                            : undefined
+                        }
+                        style={
+                          yellow && paper?.lunch_default_row
+                            ? { background: paper.lunch_default_row }
+                            : undefined
+                        }
+                      >
+                        <td className={LTD}>
+                          {ns ? (
+                            <>
+                              <span data-lunch-name className="line-through">
+                                {r.name}
+                              </span>
+                              <span
+                                data-lunch-no-show
+                                className="ml-1.5 text-[13px] font-bold text-[#b3261e]"
+                              >
+                                No show
+                              </span>
+                            </>
+                          ) : (
+                            r.name
+                          )}
+                        </td>
+                        <td className={N}>{r.pax}</td>
+                        <td className={N}>{r.turkey}</td>
+                        <td className={N}>{r.veggie}</td>
+                        <td className={N}>{r.beef}</td>
+                        <LunchNotes row={r} hl={paper?.lunch_notes} />
+                      </tr>
+                    );
+                  })}
                 </Fragment>
               );
             })}

@@ -52,10 +52,15 @@ const T = (pax, turkey, veggie, beef) => ({ pax, turkey, veggie, beef });
 function lunchRow(id, sub, flags) {
   return { id, report_type: "lunch", complaint_about: null, headline: sub, order_number: null, subject_name: sub,
     what_happened: `Lunch check for ${sub} on Wed Dec 16, 2026.`, status: "open", follow_up: null, created_by: { username: "kevin", display_name: "ZZ Test Kevin" },
-    created_at: "2026-12-15T17:04:00-08:00", updated_at: "2026-12-16T11:20:00-08:00", resolved_at: null, resolved_by: null, details: {}, lunch_flags: flags };
+    created_at: "2026-12-15T17:04:00-08:00", updated_at: "2026-12-16T11:20:00-08:00", resolved_at: null, resolved_by: null, details: {}, lunch_flags: flags,
+    event_date: "2026-12-16", run_date: "2026-12-16", tour_name: sub.replace(/ · Bus.*/, ""), tour_date: "2026-12-16", tour_short: sub.includes("Antelope") ? "Lower" : "South", manifest_id: sub.includes("Antelope") ? 43 : 42, bus_number: sub.replace(/.*Bus /, ""), agent_name: null };
 }
 function seedLunch() {
   return lunchRow(9, "ZZ Test Grand Canyon South · Bus 12", { differences: true, guide_not_confirmed: false });
+}
+// ctl.lunchNoDate：一条 tour_date 为 null 的 Lunch（b3 非阻断 ⑤：不丢，归到表末尾 No date）。
+function lunchNoDate() {
+  return { ...lunchRow(12, "ZZ Test Unknown run · Bus 5", { differences: false, guide_not_confirmed: false }), event_date: null, run_date: null, tour_date: null, tour_short: null, manifest_id: null };
 }
 function seedLunchMore() {
   return [lunchRow(10, "ZZ Test Antelope Canyon · Bus 7", { differences: false, guide_not_confirmed: true }),
@@ -79,7 +84,8 @@ function seedReceipts() {
   return [{ id: 1, report_id: 9, file_name: "IMG_2040.jpg", content_type: "image/jpeg", size: 182000, uploaded_by: "ZZ Test Guide Maria", by_guide: true, uploaded_at: "2026-12-16T12:05:00-08:00",
     read_totals: C3(8, 2, 2), read_error: "", read_at: "2026-12-16T12:05:00-08:00", totals: C3(8, 2, 2), edited: false, edited_by: null, edited_at: null }];
 }
-// ── DOR Lunch 第二步（后端包 dor-lunch-receipt，G454 给前端的形状；上 main 后按真代码核对）──
+// ── DOR Lunch 第二步（后端 6f675005：app/services/lunch_reports.py receipt_summary / guide_vs_receipt / _file_out / reread_receipt /
+// set_receipt_totals / hide_outcome，app/routers/operation_reports.py，operation_reports._apply_lunch_rules；12-17 按真代码核对）──
 // ctl {receipt2: true}：详情 lunch 多 receipt（各张 totals 相加，全 0 的不算）/ guide_receipt_differ / compare.receipt_delta，
 // receipts[] 多 read_totals / read_error / read_at / totals / edited / edited_by / edited_at（b3 12-17 定的形状）；上传读完才回（ctl.readDelay 毫秒），
 // ctl.readFail ⇒ 读不出（201 + read_error）；同文件名 409；POST …/read 重读；PUT …/totals 改份数（ctl.totalsFail ⇒ 400）；
@@ -87,36 +93,45 @@ function seedReceipts() {
 // PATCH details 只收 outcome，读的时候在 lunch.outcome / outcome_by / outcome_at；guide_receipt_differ 且没 outcome ⇒ 拒 Resolved 400。不开 = 第一步的形状。
 function C3(turkey, veggie, beef) { return { turkey, veggie, beef }; }
 const STEP2_KEYS = ["read_totals", "read_error", "read_at", "totals", "edited", "edited_by", "edited_at"];
-const READ_ERROR = "Could not read the sandwich counts from this photo.";
+// lunch_reports.ERR_READ_NONE 原文；ERR_DUPLICATE / ERR_RESOLVE_OUTCOME 同下。
+const READ_ERROR = "No sandwich counts were found on this receipt. Enter the counts by hand.";
 const NO_OUTCOME = "Write what was done in Outcome before setting Resolved.";
 function pubReceipt(rc) {
   const { report_id, ...x } = rc;
   if (!ctl.receipt2) STEP2_KEYS.forEach((k) => delete x[k]);
   return x;
 }
+// 同 lunch_reports.receipt_summary：有份数的都算（0 / 0 / 0 也算一张）；by / at = 最后一次变化那张（改过 ⇒ edited_by，否则 uploaded_by）。
 function receiptTotal(id) {
-  const list = receipts.filter((x) => x.report_id === id && x.totals && (x.totals.turkey || x.totals.veggie || x.totals.beef));
+  const mine = receipts.filter((x) => x.report_id === id);
+  const list = mine.filter((x) => x.totals);
   if (!list.length) return null;
   const t = C3(0, 0, 0);
   list.forEach((x) => { t.turkey += x.totals.turkey; t.veggie += x.totals.veggie; t.beef += x.totals.beef; });
-  const ed = receipts.filter((x) => x.report_id === id && x.edited).sort((a, b) => String(a.edited_at).localeCompare(String(b.edited_at)));
-  const last = ed[ed.length - 1];
-  const unread = receipts.filter((x) => x.report_id === id && !x.totals).length;
-  return { totals: t, source: last ? "edited" : "read", count: list.length, unread, by: last ? last.edited_by : null, at: last ? last.edited_at : null };
+  const key = (f) => f.edited_at || f.read_at || f.uploaded_at || "";
+  const last = list.reduce((a, b) => (key(b) > key(a) ? b : a));
+  return { totals: t, source: list.some((x) => x.edited) ? "edited" : "read", count: list.length, unread: mine.length - list.length,
+    by: last.edited ? last.edited_by : last.uploaded_by, at: last.edited_at || last.read_at || last.uploaded_at };
 }
+// 修改历史（action_log）：add_receipt、receipt_read（上传后 / Read again）、receipt_totals、Outcome 的 update（field details，整份 details）。
+let rcLog = [];
 function lunchDetail(id) {
   const base = LUNCH_DETAIL[id];
   if (!base || !ctl.receipt2) return base || null;
   const receipt = receiptTotal(id);
   const against = base.guide ? "guide" : "current";
-  const a = against === "guide" ? base.guide.totals : base.current && base.current.totals;
+  // ctl.noShowBase：导游没确认时后端比的是 Bus Manifest 现在的数（G455 扣了 No show），跟小表 current 行可以不是同一个数——模拟少 1 份 Turkey
+  const cur = base.current && base.current.totals;
+  const a = against === "guide" ? base.guide.totals : cur && (ctl.noShowBase ? { ...cur, turkey: cur.turkey - 1 } : cur);
   const delta = receipt && a ? C3(receipt.totals.turkey - a.turkey, receipt.totals.veggie - a.veggie, receipt.totals.beef - a.beef) : null;
   const differ = !!delta && (delta.turkey !== 0 || delta.veggie !== 0 || delta.beef !== 0);
   const gv = receipt && base.guide ? C3(receipt.totals.turkey - base.guide.totals.turkey, receipt.totals.veggie - base.guide.totals.veggie, receipt.totals.beef - base.guide.totals.beef) : null;
   const r = lunchReports.find((x) => x.id === id) || {};
+  // partner：outcome 三个键给空（extras show_receipts=False），lunch.receipt 合计照给
+  const hide = !!ctl.partner;
   return { ...base, receipt, guide_receipt_differ: differ, guide_vs_receipt: gv ? { same: !gv.turkey && !gv.veggie && !gv.beef, delta: gv } : null,
     compare: { ...base.compare, receipt_against: receipt ? against : null, receipt_delta: delta },
-    outcome: r.outcome || null, outcome_by: r.outcome_by || null, outcome_at: r.outcome_at || null };
+    outcome: hide ? "" : r.outcome || "", outcome_by: hide ? "" : r.outcome_by || "", outcome_at: hide ? null : r.outcome_at || null };
 }
 let receipts = seedReceipts();
 let nextReceiptId = 2;
@@ -135,6 +150,50 @@ const PREFILL = {
     { tour_date: "2026-11-27", product_code: "HD01", product_name: "Hoover Dam Tour", guest_name: "ZZ Two Days", pickup_location: "Excalibur", driver_name: "", guide_name: "", vehicle: "", farm_out: false, on_main_manifest: true },
   ],
 };
+// DOR 总表（preview v9，2026-12-17）：ctl {summary: true} 多一批 No show（id 101–108，几天几个团，带 B3/B6/B8 的键）；
+// ctl {b6: false} 时去掉 tour_short / agent_name / tour_date（后端还没补的样子，前端用 product_name 兜底）；
+// ctl {b7: true} 回 counts_unresolved；ctl {departures: [分钟, …]}（相对现在，null = 拿不到）回 today_departures，{departures: []} = 今天没有团；
+// ctl {todayNs: true} 多一份团期今天、今天登记、已解决的 No show（id 110）。
+const LA_DAY = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+function nsRow(id, o) {
+  return { id, report_type: "no_show", complaint_about: null, headline: o.guest || o.order, order_number: o.order, subject_name: o.guest || null,
+    what_happened: "", status: o.status || "resolved", follow_up: null, created_by: person(8), created_at: o.created, updated_at: o.created, resolved_at: null, resolved_by: null,
+    event_date: o.date, tour_date: o.date, tour_short: o.short ?? null, manifest_id: o.mid ?? null, agent_name: o.agent ?? null, order_lane: "rezdy_bookings",
+    // tour_note（b3 BLOCKING-2）：只有 ctl.notes 时带这个键，没有 = 后端还没加的样子。
+    ...(ctl.notes ? { tour_note: o.note ?? null } : {}),
+    details: { tour_date: o.date, product_code: o.code || "", product_name: o.name || "", pickup_location: "", driver_name: o.driver || "", guide_name: o.guide || "", vehicle: "", reported_by: "office", reason: "guest_did_not_show", source: "manual", farm_out: false } };
+}
+// 后端真实句式（docs/interfaces/dor-summary-2026-12-17.md）：后半句只在后面有真团时才有。
+const NOTE_ADMIN = "The booking in Rezdy only had an Admin fee line on this date; the actual tour was on Nov 26, 2026.";
+const NOTE_WEST = "The booking in Rezdy only had an Admin fee line on this date.";
+function seedSummary() {
+  return [
+    nsRow(101, { order: "CHDSUM101", guest: "ZZ Test Gil", date: "2026-12-15", short: "Lower", mid: 11, code: "PV1RDJ", name: "ZZ Lower Antelope Canyon Tour", agent: "Klook", guide: "Scarlett G", driver: "Freddy L", status: "open", created: "2026-12-15T04:57:00-08:00" }),
+    nsRow(102, { order: "CHDSUM102", guest: "ZZ Test Jasmin", date: "2026-12-15", short: "South", mid: 12, code: "PGYQV2", name: "ZZ Grand Canyon South Rim Tour", agent: "Las Vegas Grand Canyon Tours", guide: "Carlos C", driver: "Carlos C", created: "2026-12-15T09:00:00-08:00" }),
+    nsRow(103, { order: "CHDSUM103", guest: "ZZ Test William", date: "2026-12-15", short: "South", mid: 12, code: "PFCM0U", name: "ZZ Grand Canyon South Rim Tour with Lunch", agent: null, guide: "Carlos C", driver: "Carlos C", created: "2026-12-15T08:00:00-08:00" }),
+    nsRow(104, { order: "CHDSUM104", guest: "ZZ Test Alix", date: "2026-12-14", short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Hotelbeds", guide: "Brandon L", driver: "WAYNE L", status: "in_progress", created: "2026-12-14T07:00:00-08:00" }),
+    nsRow(105, { order: "CHDSUM105", guest: "ZZ Test Phuong", date: "2026-12-13", short: "CHD", mid: 20, code: "PFYF01", name: "Admin fee", agent: "Viator", note: NOTE_ADMIN, created: "2026-12-13T07:00:00-08:00" }),
+    nsRow(106, { order: "CHDSUM106", guest: "ZZ Test Henry", date: "2026-12-13", short: "HD Bus Tour", mid: 14, code: "PJD1EQ", name: "ZZ Hoover Dam Bus Tour", agent: "Go City", guide: "Dan A", driver: "Dan A", status: "waiting_reschedule", created: "2026-12-13T08:00:00-08:00" }),
+    nsRow(107, { order: "CHDSUM107", guest: "ZZ Test Edwin", date: "2026-12-13", short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Hotelbeds", guide: "Joe-TG", driver: "Shannon H", note: NOTE_WEST, created: "2026-12-13T09:00:00-08:00" }),
+    nsRow(108, { order: "CHDSUM108", guest: "ZZ Test Heather", date: "2026-12-13", short: "West", mid: 13, code: "PBTPFU", name: "ZZ Grand Canyon West Rim Tour with Lunch", agent: "GetYourGuide", guide: "Brandon L", driver: "Luis R", note: NOTE_WEST, created: "2026-12-13T10:00:00-08:00" }),
+  ];
+}
+function seedToday() {
+  const today = LA_DAY();
+  return nsRow(110, { order: "CHDSUM110", guest: "ZZ Test Tom", date: today, short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Viator", guide: "Brandon L", driver: "Luis R", status: "resolved", created: new Date(Date.now() - 20 * 60_000).toISOString() });
+}
+const B_KEYS = ["event_date", "order_lane", "run_date", "tour_name", "tour_date", "tour_short", "manifest_id", "agent_name", "bus_number", "tour_note"];
+function outItem(r) {
+  if (ctl.b6 === false) { const o = { ...r }; B_KEYS.forEach((k) => delete o[k]); return o; }
+  if (r.report_type === "lunch" && !ctl.b4) { const o = { ...r }; B_KEYS.forEach((k) => delete o[k]); return o; }
+  return r;
+}
+function eventDay(r) {
+  if (r.report_type === "no_show") return r.details?.tour_date || LA_DAY(new Date(r.created_at));
+  if (r.report_type === "lunch") return r.tour_date || null;
+  if (r.report_type === "accident" && r.details?.occurred_at) return LA_DAY(new Date(r.details.occurred_at));
+  return LA_DAY(new Date(r.created_at));
+}
 let updates = seedUpdates();
 let nextUpdateId = 3;
 let reports = seed();
@@ -165,13 +224,15 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const body = JSON.parse((await raw(req)) || "{}");
-    if (body.reset) { receipts = seedReceipts(); nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
+    if (body.reset) Object.assign(ctl, { summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false });
+    if (body.reset) { receipts = seedReceipts(); rcLog = []; nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
     // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
     // tracking_cleared（后端这几种 changes 为空）。
     if ("field" in body) { const r5 = reports.find((r) => r.id === 5); if (r5) Object.assign(r5.details, body.field ? { source: "driver", reported_by: "driver" } : { source: "tracking", reported_by: "office" }); }
     Object.assign(ctl, body, { reset: undefined });
-    if ("lunch" in body || "lunchAll" in body || body.reset) lunchReports = ctl.lunch ? [seedLunch(), ...(ctl.lunchAll ? seedLunchMore() : [])] : [];
+    if ("summary" in body || "todayNs" in body || "notes" in body || body.reset) reports = reports.filter((r) => r.id < 100).concat(ctl.summary ? seedSummary() : [], ctl.todayNs ? [seedToday()] : []);
+    if ("lunch" in body || "lunchAll" in body || "lunchNoDate" in body || body.reset) lunchReports = ctl.lunch ? [seedLunch(), ...(ctl.lunchAll ? seedLunchMore() : []), ...(ctl.lunchNoDate ? [lunchNoDate()] : [])] : [];
     return send(res, 200, ctl);
   }
   if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("LOGIN"); }
@@ -263,6 +324,7 @@ http.createServer(async (req, res) => {
       const rc = { id: nextReceiptId++, report_id: r.id, file_name: fn, content_type: "image/jpeg", size: 1000, uploaded_by: "Lizzie", by_guide: false, uploaded_at: "2026-12-16T16:58:00-08:00",
         read_totals: read, read_error: read ? "" : READ_ERROR, read_at: "2026-12-16T16:58:00-08:00", totals: read, edited: false, edited_by: null, edited_at: null };
       receipts.push(rc);
+      if (ctl.receipt2) rcLog.push({ report_id: r.id, at: "2026-12-16T16:58:00-08:00", by: "Lizzie", action: "add_receipt", changes: [] }, { report_id: r.id, at: "2026-12-16T16:58:00-08:00", by: "Lizzie", action: "receipt_read", changes: [] });
       return send(res, 201, { receipt: pubReceipt(rc) });
     }
     // 第二步：重读 / 改份数。
@@ -275,16 +337,24 @@ http.createServer(async (req, res) => {
       if (mx[3] === "read" && req.method === "POST") {
         if (ctl.readDelay) await new Promise((ok) => setTimeout(ok, ctl.readDelay));
         const read = ctl.readFail ? null : C3(0, 0, 1);
-        Object.assign(rc, { read_totals: read, read_error: read ? "" : READ_ERROR, read_at: "2026-12-16T17:05:00-08:00" }, read ? { totals: read, edited: false, edited_by: null, edited_at: null } : {});
+        // reread_receipt：读出来的只放 read_totals，staff 改过的份数不动（totals = 改过的优先，否则读到的）
+        Object.assign(rc, { read_totals: read, read_error: read ? "" : READ_ERROR, read_at: "2026-12-16T17:05:00-08:00" });
+        if (!rc.edited) rc.totals = read;
+        rcLog.push({ report_id: rc.report_id, at: "2026-12-16T17:05:00-08:00", by: "ZZ Test Annie", action: "receipt_read", changes: [] });
         return send(res, 200, { receipt: pubReceipt(rc) });
       }
       if (mx[3] === "totals" && req.method === "PUT") {
         const body = JSON.parse((await raw(req)) || "{}");
         entry.body = body;
         if (ctl.totalsFail) return send(res, 400, { detail: "mock: the counts could not be saved." });
-        const bad = ["turkey", "veggie", "beef"].filter((k) => !Number.isInteger(body[k]) || body[k] < 0 || body[k] > 999);
-        if (bad.length) return send(res, 400, { detail: "Each count must be a whole number from 0 to 999." });
-        Object.assign(rc, { totals: C3(body.turkey, body.veggie, body.beef), edited: true, edited_by: "ZZ Test Annie", edited_at: "2026-12-16T17:03:00-08:00" });
+        // clean_counts 原文：三个都要给，0–999 整数
+        const LBL = { turkey: "Turkey", veggie: "Veggie", beef: "Roast Beef" };
+        const bad = ["turkey", "veggie", "beef"].filter((k) => typeof body[k] === "boolean" || !Number.isInteger(body[k]) || body[k] < 0 || body[k] > 999);
+        if (bad.length) return send(res, 400, { detail: `${LBL[bad[0]]} must be a whole number from 0 to 999.` });
+        const next = C3(body.turkey, body.veggie, body.beef);
+        if (rc.totals && JSON.stringify(rc.totals) === JSON.stringify(next)) return send(res, 200, { receipt: pubReceipt(rc) });   // 值没变 ⇒ 不写、不记
+        Object.assign(rc, { totals: next, edited: true, edited_by: "ZZ Test Annie", edited_at: "2026-12-16T17:03:00-08:00" });
+        rcLog.push({ report_id: rc.report_id, at: "2026-12-16T17:03:00-08:00", by: "ZZ Test Annie", action: "receipt_totals", changes: [] });
         return send(res, 200, { receipt: pubReceipt(rc) });
       }
       return send(res, 405, { detail: "Method Not Allowed" });
@@ -307,7 +377,7 @@ http.createServer(async (req, res) => {
         const resched = no ? { order_number: no, found: no === "CHDNS0009", tour_date: no === "CHDNS0009" ? "2026-11-29" : null, status: no === "CHDNS0009" ? "Confirmed" : "", live: no === "CHDNS0009", boarded: !!ctl.nsBoarded } : null;
         return { contacts: contacts.filter((c) => c.report_id === r.id), rescheduled: resched, ready_to_close: r.status === "waiting_reschedule" && !!resched && resched.boarded && resched.live };
       })();
-      return send(res, 200, { report: r, history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added, ...(r.report_type === "lunch" ? [{ at: "2026-12-15T17:04:00-08:00", by: "ZZ Test Kevin", action: "lunch_submit", changes: [] }, { at: "2026-12-16T11:20:00-08:00", by: "ZZ Test Guide Maria", action: "lunch_confirm", changes: [] }, { at: "2026-12-16T12:05:00-08:00", by: "ZZ Test Guide Maria", action: "add_receipt", changes: [] }] : []), ...(ctl.field && r.id === 5 ? [{ at: "2026-11-26T07:50:00-08:00", by: "ZZ Driver Freddy L", action: "field_cleared", changes: [] }, { at: "2026-11-26T07:55:00-08:00", by: "ZZ Driver Freddy L", action: "field_reopened", changes: [] }, { at: "2026-11-26T08:10:00-08:00", by: "Lizzie", action: "tracking_cleared", changes: [] }] : [])], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
+      return send(res, 200, { report: r, history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added, ...(r.report_type === "lunch" ? [{ at: "2026-12-15T17:04:00-08:00", by: "ZZ Test Kevin", action: "lunch_submit", changes: [] }, { at: "2026-12-16T11:20:00-08:00", by: "ZZ Test Guide Maria", action: "lunch_confirm", changes: [] }, { at: "2026-12-16T12:05:00-08:00", by: "ZZ Test Guide Maria", action: "add_receipt", changes: [] }, ...rcLog.filter((h) => h.report_id === r.id).map(({ report_id, ...h }) => (ctl.partner ? { ...h, changes: h.changes.filter((c) => c.field !== "details") } : h))] : []), ...(ctl.field && r.id === 5 ? [{ at: "2026-11-26T07:50:00-08:00", by: "ZZ Driver Freddy L", action: "field_cleared", changes: [] }, { at: "2026-11-26T07:55:00-08:00", by: "ZZ Driver Freddy L", action: "field_reopened", changes: [] }, { at: "2026-11-26T08:10:00-08:00", by: "Lizzie", action: "tracking_cleared", changes: [] }] : [])], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
     }
     const mu = p.match(/^\/api\/operation-reports\/(\d+)\/updates$/);
     if (mu && req.method === "POST") {
@@ -347,10 +417,14 @@ http.createServer(async (req, res) => {
       // 第二步：Lunch 的 details 只收 outcome（后端填 outcome_by / outcome_at）；要写 Outcome 的没写 ⇒ 拒 Resolved。
       if (r.report_type === "lunch" && ctl.receipt2) {
         if (body.details) {
-          if (Object.keys(body.details).some((k) => k !== "outcome")) return send(res, 400, { detail: "Only outcome can be changed on a Lunch report." });
+          // validate_update：details 只能是 {outcome}；空字符串 = 清掉（后端允许）
+          const keys = Object.keys(body.details);
+          if (keys.length !== 1 || keys[0] !== "outcome") return send(res, 400, { detail: "On a Lunch report only details.outcome can be changed." });
           const text = typeof body.details.outcome === "string" ? body.details.outcome.trim() : "";
-          if (!text) return send(res, 400, { detail: "Please fill in: outcome", missing: ["outcome"] });
-          Object.assign(r, { outcome: text, outcome_by: "ZZ Test Annie", outcome_at: "2026-12-16T17:10:00-08:00" });
+          if (text !== (r.outcome || "")) {
+            rcLog.push({ report_id: r.id, at: "2026-12-16T17:10:00-08:00", by: "ZZ Test Annie", action: "update", changes: [{ field: "details", from: { outcome: r.outcome || "", outcome_by: r.outcome_by || "" }, to: { outcome: text, outcome_by: text ? "ZZ Test Annie" : "" } }] });
+            Object.assign(r, text ? { outcome: text, outcome_by: "ZZ Test Annie", outcome_at: "2026-12-16T17:10:00-08:00" } : { outcome: "", outcome_by: "", outcome_at: null });
+          }
         }
         if (body.status === "resolved" && lunchDetail(r.id)?.guide_receipt_differ && !r.outcome) return send(res, 400, { detail: NO_OUTCOME });
       }
@@ -362,7 +436,8 @@ http.createServer(async (req, res) => {
     }
     if (p === "/api/operation-reports" && req.method === "GET") {
       const q = url.searchParams;
-      const statuses = (q.get("status") || "open,in_progress,waiting_reschedule").split(",");
+      const ALL = ["open", "in_progress", "waiting_reschedule", "resolved"];
+      const statuses = q.get("status") === "all" ? ALL : (q.get("status") || "open,in_progress,waiting_reschedule").split(",");
       // 同后端 operation_reports.py:392-446：type 逗号分隔，只认 TYPES（ctl.lunch = Lunch 已上线，多认 lunch），不认识 ⇒ 400；
       // counts 按「状态 + 其他筛选、不含类型筛选」算，列表 / total 才按类型筛。
       const TYPES = ["complaint", "accident", "emergency", "no_show", ...(ctl.lunch ? ["lunch"] : [])];
@@ -372,11 +447,33 @@ http.createServer(async (req, res) => {
       if (ctl.lunch) items = items.concat(lunchReports.filter((r) => statuses.includes(r.status)));
       if (q.get("q")) items = items.filter((r) => (r.what_happened + (r.order_number || "")).toLowerCase().includes(q.get("q").toLowerCase()));
       if (q.get("follow_up_user_id") === "none") items = items.filter((r) => !r.follow_up);
+      // B1：date_by=event 时 from / to 按事件日期；不带 date_by 的 from / to 照旧不筛（旧套不受影响）。
+      if (q.get("date_by") === "event") {
+        if (q.get("from")) items = items.filter((r) => (eventDay(r) || "") >= q.get("from"));
+        if (q.get("to")) items = items.filter((r) => (eventDay(r) || "") <= q.get("to"));
+      }
       const c = counts(items);
       if (ctl.lunch) c.lunch = items.filter((r) => r.report_type === "lunch").length;
+      const extra = {};
+      if (ctl.b7) {
+        let un = reports.filter((r) => ALL.slice(0, 3).includes(r.status));
+        if (ctl.lunch) un = un.concat(lunchReports.filter((r) => ALL.slice(0, 3).includes(r.status)));
+        if (q.get("follow_up_user_id") === "none") un = un.filter((r) => !r.follow_up);
+        if (q.get("q")) un = un.filter((r) => (r.what_happened + (r.order_number || "")).toLowerCase().includes(q.get("q").toLowerCase()));
+        extra.counts_unresolved = counts(un);
+        if (ctl.lunch) extra.counts_unresolved.lunch = un.filter((r) => r.report_type === "lunch").length;
+      }
+      if (ctl.departures === null) extra.today_departures = null; // 后端读不到
+      else if (Array.isArray(ctl.departures)) extra.today_departures = Object.fromEntries(ctl.departures.map((m, i) => [String(40 + i), m === null ? null : new Date(Date.now() + m * 60_000).toISOString()]));
       if (types.length) items = items.filter((r) => types.includes(r.report_type));
       items = [...items].sort((a, b) => b.id - a.id);
-      return send(res, 200, { items, counts: c, total: items.length, limit: 50, offset: 0 });
+      const total = items.length;
+      // 总表翻页（B2）：带 offset 时照 limit / offset 切。
+      const limit = Number(q.get("limit")) || 50, offset = Number(q.get("offset")) || 0;
+      // ctl.shift：翻页期间进来一条新报告，后面的往下挤一格 ⇒ 第二页起会重复上一页最后一条（b3 非阻断 ①）。
+      const from = ctl.shift && offset > 0 ? offset - 1 : offset;
+      if (q.has("offset") || ctl.page) items = items.slice(from, from + Math.min(limit, ctl.page || 200));
+      return send(res, 200, { items: items.map(outItem), counts: c, ...extra, total, limit, offset });
     }
     if (p === "/api/operation-reports" && req.method === "POST") {
       const body = JSON.parse(await raw(req));

@@ -9,18 +9,22 @@ import { HowToUse } from "@/components/ui/how-to-use";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchCurrentUser } from "@/lib/auth-api";
 import {
+  fetchAllOperationReports,
   fetchOperationReport,
   fetchOperationReports,
   fetchReportAssignees,
+  SERVER_EVENT_DATES,
   updateOperationReport,
 } from "@/lib/daily-report-api";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePermissions } from "@/lib/staff-permissions";
+import { useIsPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import type {
   CurrentUser,
   OperationReport,
+  OperationReportCounts,
   OperationReportList,
   OperationReportPatch,
   OperationReportQuery,
@@ -36,6 +40,14 @@ import { useDorVisible } from "./use-dor-visible";
 import { canEditReport, useReportEditor } from "./use-report-editor";
 import { COUNT_LABEL, lunchLive, TypeCounts } from "./type-counts";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { PhoneMore } from "@/components/ui/phone";
+import {
+  buildSummaryRows,
+  SummaryHeading,
+  SummaryTable,
+  summaryAvailable,
+  tourOptions,
+} from "./summary-table";
 
 const PAGE_SIZE = 50;
 
@@ -43,7 +55,8 @@ type StatusFilter = "unresolved" | "resolved" | "all";
 const STATUS_QUERY: Record<StatusFilter, string | undefined> = {
   unresolved: undefined, // 后端默认 open,in_progress
   resolved: "resolved",
-  all: "open,in_progress,resolved",
+  // 带上 waiting_reschedule（以前漏了：All 看不到「Waiting for rescheduled tour」的 No show）。
+  all: "open,in_progress,waiting_reschedule,resolved",
 };
 const STATUS_TABS: [StatusFilter, string][] = [
   ["unresolved", "Unresolved"],
@@ -182,8 +195,12 @@ function DorHowToUse() {
             an emergency or a no show.
           </>,
           <>
-            Click a count at the top (Complaint, Accident, Emergency, No show,
-            Lunch) to see only that type. Click it again to see all.
+            The counts at the top show unresolved reports only. Click a count
+            (Complaint, Accident, Emergency, No show, Lunch) to see a summary
+            table of that type by date and tour; it shows all reports — use
+            Unresolved / Resolved to narrow it. Click an order # to open Order
+            details in a new tab, or Details to open the report. Click the
+            count again to go back to the list.
           </>,
           <>
             For a <b>No show</b>, type the order # and pick the tour date. The
@@ -278,6 +295,17 @@ function Reports({
   const [toastFailed, setToastFailed] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+  // DOR 总表（preview v9，Annie 2026-12-17「动手」）：点顶上计数 = 下面换成这一类的总表；再点同一个回到列表。
+  const [summary, setSummary] = useState(false);
+  // 进总表时状态自动换到 All（Q2 A），回到列表恢复原来的选择。
+  const listStatusRef = useRef<StatusFilter>("unresolved");
+  const [tour, setTour] = useState("");
+  const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
+  const [sumState, setSumState] = useState<ListState>({ kind: "loading" });
+  // 顶上计数只数未处理（D14）：后端没回 counts_unresolved（B7）时，状态不是 Unresolved 就多取一次不带 status 的 counts。
+  const [unresolvedCounts, setUnresolvedCounts] =
+    useState<OperationReportCounts | null>(null);
+  const phone = useIsPhone();
 
   useEffect(() => {
     const timer = setTimeout(
@@ -288,6 +316,7 @@ function Reports({
   }, [search]);
 
   useEffect(() => {
+    if (summary) return;
     const controller = new AbortController();
     setExtra([]);
     (async () => {
@@ -304,7 +333,64 @@ function Reports({
       }
     })();
     return () => controller.abort();
-  }, [filters, reloadKey, onUnauthorized]);
+  }, [summary, filters, reloadKey, onUnauthorized]);
+
+  // 总表：这一类、这些筛选下的全部报告（后端每页 200，翻页取完，B2）；From / To 在前端按第一列日期筛（B1 之前）。
+  // 只有查询条件变了才换成 Loading；同样条件重拉（展开卡片里保存后的 reload）保留旧表，不闪、滚动不跳（b3 非阻断 ②）。
+  const sumKeyRef = useRef("");
+  useEffect(() => {
+    if (!summary || !filters.type) return;
+    const controller = new AbortController();
+    const q = toQuery(filters, 0);
+    const query: OperationReportQuery = {
+      status: q.status,
+      type: q.type,
+      follow_up_user_id: q.follow_up_user_id,
+      q: q.q,
+      // B1 开关（lib/daily-report-api.ts SERVER_EVENT_DATES，B1 已上 main，开着）：开着时 from / to 交给后端按事件日期筛；
+      // 关着时不带 from / to，全量取、前端按第一列日期筛（buildSummaryRows 里那道筛两种情况都留着，不会多出行）。
+      ...(SERVER_EVENT_DATES
+        ? { date_by: "event" as const, from: q.from, to: q.to }
+        : {}),
+    };
+    const key = JSON.stringify(query);
+    if (key !== sumKeyRef.current) {
+      sumKeyRef.current = key;
+      setSumState({ kind: "loading" });
+    }
+    fetchAllOperationReports(query, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setSumState({ kind: "ready", data });
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        if (isStatus(error, 401)) onUnauthorized();
+        else setSumState({ kind: "error", message: describeError(error) });
+      });
+    return () => controller.abort();
+  }, [summary, filters, reloadKey, onUnauthorized]);
+
+  useEffect(() => {
+    setUnresolvedCounts(null);
+    if (filters.status === "unresolved") return;
+    const controller = new AbortController();
+    const q = toQuery({ ...filters, status: "unresolved", type: "" }, 0);
+    fetchOperationReports(
+      {
+        follow_up_user_id: q.follow_up_user_id,
+        q: q.q,
+        // 总表里 From / To 指团期，不能拿登记日去数。
+        ...(summary ? {} : { from: q.from, to: q.to }),
+        limit: 1,
+      },
+      controller.signal,
+    )
+      .then((d) => {
+        if (!controller.signal.aborted) setUnresolvedCounts(d.counts);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [summary, filters, reloadKey]);
 
   // 跟进人下拉：筛选和改跟进人都要用；拿不到就只有「任何人 / 未分配」。
   useEffect(() => {
@@ -361,19 +447,158 @@ function Reports({
     setFilters((f) => ({ ...f, [key]: value }));
   }
 
+  function enterSummary(type: ReportCountType) {
+    if (!summary) listStatusRef.current = filters.status;
+    setFilters((f) => ({
+      ...f,
+      type,
+      status: summary ? f.status : "all",
+    }));
+    setSummary(true);
+    // 换类型时回到 All tours（v9 2f）。
+    setTour("");
+    setOpenIds(new Set());
+  }
+  function exitSummary() {
+    // 回到列表后再进总表算新的一次：先 Loading，不拿上一次的旧表顶着。
+    sumKeyRef.current = "";
+    setSummary(false);
+    setFilters((f) => ({ ...f, type: "", status: listStatusRef.current }));
+    setTour("");
+    setOpenIds(new Set());
+  }
+  function toggleOpen(id: number) {
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   const data = state.kind === "ready" ? state.data : null;
   const items = data ? [...data.items, ...extra] : [];
   const linkedId = linked?.id;
+  const sumData = sumState.kind === "ready" ? sumState.data : null;
+  const countSource = summary ? sumData : data;
+  const shownCounts: OperationReportCounts | null =
+    countSource?.counts_unresolved ??
+    (filters.status === "unresolved"
+      ? (countSource?.counts ?? null)
+      : unresolvedCounts);
+  // 换模式 / 换状态时新数据还没回来：先留着上一次的计数，不闪掉。
+  const [stickyCounts, setStickyCounts] =
+    useState<OperationReportCounts | null>(null);
+  useEffect(() => {
+    if (shownCounts) setStickyCounts(shownCounts);
+  }, [shownCounts]);
+  const counts = shownCounts ?? stickyCounts;
+  const sumType = summary && filters.type ? filters.type : null;
+  const sumReady =
+    sumType && sumData ? summaryAvailable(sumType, sumData.items) : false;
+  const allRows =
+    sumType && sumData && sumReady
+      ? buildSummaryRows(sumData.items, { from: filters.from, to: filters.to })
+      : [];
+  const tours = tourOptions(allRows);
+  const rows = tour ? allRows.filter((r) => r.tour === tour) : allRows;
+  const allUnresolved = allRows.reduce((n, r) => n + r.unresolved, 0);
+  const renderReport = (report: OperationReport) => (
+    <ReportItem
+      key={report.id}
+      report={report}
+      canEdit={canEditReport(report, editor)}
+      canAddUpdate={!editor.partner}
+      assignees={assignees}
+      defaultExpanded
+      onPatch={handlePatch}
+      isSuperAdmin={!!me.is_superadmin}
+      onUnauthorized={onUnauthorized}
+    />
+  );
+
+  const moreFilters = (
+    <>
+          <SelectMenu
+            aria-label="Type filter"
+            value={String(filters.type)}
+            options={[
+              { value: "", label: "All types" },
+              ...REPORT_TYPES.map((t) => ({
+                value: String(t),
+                label: String(TYPE_LABEL[t]),
+              })),
+              // Lunch：后端上线（counts 有 lunch 键）才出现，或正选着 Lunch 时留着。
+              ...(lunchLive(countSource?.counts) || filters.type === "lunch"
+                ? [{ value: "lunch", label: COUNT_LABEL.lunch }]
+                : []),
+            ]}
+            onChange={(next) => {
+              const t = next as "" | ReportCountType;
+              // 总表里从下拉选别的类型 = 换成那一类总表；All types = 回到列表（v9 第 3 节）。
+              if (summary) {
+                if (t) enterSummary(t);
+                else exitSummary();
+              } else setFilter("type", t);
+            }}
+            className={INPUT_CLASS}
+          />
+          <SelectMenu
+            aria-label="Follow-up filter"
+            value={String(filters.followUp)}
+            options={[
+              { value: "", label: "Anyone" },
+              { value: "none", label: "Not assigned" },
+              ...assignees.map((u) => ({
+                value: String(String(u.id)),
+                label: String(u.display_name),
+              })),
+            ]}
+            onChange={(next) => setFilter("followUp", next)}
+            className={INPUT_CLASS}
+          />
+          <input
+            type="date"
+            aria-label="From date"
+            value={filters.from}
+            max={filters.to || undefined}
+            onChange={(e) => setFilter("from", e.target.value)}
+            className={cn(INPUT_CLASS, "sm:order-2")}
+          />
+          <input
+            type="date"
+            aria-label="To date"
+            value={filters.to}
+            min={filters.from || undefined}
+            onChange={(e) => setFilter("to", e.target.value)}
+            className={cn(INPUT_CLASS, "sm:order-2")}
+          />
+          <input
+            type="search"
+            aria-label="Search reports"
+            placeholder="Search text or CHD#"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={cn(INPUT_CLASS, "min-w-[180px] flex-1 sm:order-2")}
+          />
+    </>
+  );
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {data ? (
-          // 点计数 = Type 下拉选这一类，两边同步（preview HHyFVSwTmWL2kREuXzFPnn 第 5 节 ④）。
+        {counts ? (
+          // 点计数 = 下面换成这一类的总表（v9 第 3 节）；总表里再点同一个 = 回到列表；Type 下拉同步。
           <TypeCounts
-            counts={data.counts}
+            counts={counts}
             selected={filters.type}
-            onSelect={(next) => setFilter("type", next)}
+            onSelect={(next) =>
+              next
+                ? enterSummary(next)
+                : summary
+                  ? exitSummary()
+                  : filters.type && enterSummary(filters.type)
+            }
             isSuperAdmin={!!me.is_superadmin}
             className="text-[12px]"
           />
@@ -411,61 +636,32 @@ function Reports({
             </button>
           ))}
         </div>
-        <SelectMenu
-          aria-label="Type filter"
-          value={String(filters.type)}
-          options={[
-            { value: "", label: "All types" },
-            ...REPORT_TYPES.map((t) => ({
-              value: String(t),
-              label: String(TYPE_LABEL[t]),
-            })),
-            // Lunch：后端上线（counts 有 lunch 键）才出现，或正选着 Lunch 时留着。
-            ...(lunchLive(data?.counts) || filters.type === "lunch"
-              ? [{ value: "lunch", label: COUNT_LABEL.lunch }]
-              : []),
-          ]}
-          onChange={(next) => setFilter("type", next as "" | ReportCountType)}
-          className={INPUT_CLASS}
-        />
-        <SelectMenu
-          aria-label="Follow-up filter"
-          value={String(filters.followUp)}
-          options={[
-            { value: "", label: "Anyone" },
-            { value: "none", label: "Not assigned" },
-            ...assignees.map((u) => ({
-              value: String(String(u.id)),
-              label: String(u.display_name),
-            })),
-          ]}
-          onChange={(next) => setFilter("followUp", next)}
-          className={INPUT_CLASS}
-        />
-        <input
-          type="date"
-          aria-label="From date"
-          value={filters.from}
-          max={filters.to || undefined}
-          onChange={(e) => setFilter("from", e.target.value)}
-          className={INPUT_CLASS}
-        />
-        <input
-          type="date"
-          aria-label="To date"
-          value={filters.to}
-          min={filters.from || undefined}
-          onChange={(e) => setFilter("to", e.target.value)}
-          className={INPUT_CLASS}
-        />
-        <input
-          type="search"
-          aria-label="Search reports"
-          placeholder="Search text or CHD#"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className={cn(INPUT_CLASS, "min-w-[180px] flex-1")}
-        />
+        {summary ? (
+          // Tour 下拉（v9 2f / D9–D12）：只在总表里；团简写 A→Z，后面是未处理数（0 不写）；不记住、不蓝。
+          <SelectMenu
+            aria-label="Tour filter"
+            value={tour}
+            options={[
+              {
+                value: "",
+                label: allUnresolved ? `All tours · ${allUnresolved}` : "All tours",
+              },
+              ...tours.map((t) => ({
+                value: t.tour,
+                label: t.unresolved ? `${t.tour} · ${t.unresolved}` : t.tour,
+              })),
+              ...(tour && !tours.some((t) => t.tour === tour)
+                ? [{ value: tour, label: tour }]
+                : []),
+            ]}
+            onChange={(next) => {
+              setTour(next);
+              setOpenIds(new Set());
+            }}
+            className={cn(INPUT_CLASS, "border-white/45 sm:order-1")}
+          />
+        ) : null}
+        {summary ? <PhoneMore label="More filters">{moreFilters}</PhoneMore> : moreFilters}
       </div>
 
       <p role="status" className="min-h-[18px] text-[12.5px] text-[#86efac]">
@@ -496,7 +692,58 @@ function Reports({
         </ul>
       ) : null}
 
-      {state.kind === "loading" ? (
+      {sumType ? (
+        sumState.kind === "loading" ? (
+          <Notice>Loading…</Notice>
+        ) : sumState.kind === "error" ? (
+          <ErrorBanner dark actionLabel="Retry" onAction={reload}>
+            Failed to load reports: {sumState.message}
+          </ErrorBanner>
+        ) : !sumReady ? (
+          // 后端 B4 之前 Lunch 没有团期：先照旧出列表（v9 B4）。
+          sumData?.items.length ? (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {sumData.items
+                .filter((r) => r.id !== linkedId)
+                .map((report) => (
+                  <ReportItem
+                    key={report.id}
+                    report={report}
+                    canEdit={canEditReport(report, editor)}
+                    canAddUpdate={!editor.partner}
+                    assignees={assignees}
+                    onPatch={handlePatch}
+                    isSuperAdmin={!!me.is_superadmin}
+                    onUnauthorized={onUnauthorized}
+                  />
+                ))}
+            </ul>
+          ) : (
+            <Notice>No reports match these filters.</Notice>
+          )
+        ) : (
+          <>
+            <SummaryHeading
+              type={sumType}
+              tour={tour}
+              unresolved={rows.reduce((n, r) => n + r.unresolved, 0)}
+              differences={rows.reduce((n, r) => n + r.differences, 0)}
+            />
+            {rows.length ? (
+              <SummaryTable
+                type={sumType}
+                rows={rows}
+                phone={phone}
+                openIds={openIds}
+                onToggle={toggleOpen}
+                renderReport={renderReport}
+              />
+            ) : (
+              <Notice>No reports match these filters.</Notice>
+            )}
+          </>
+        )
+      ) : state.kind === "loading" ? (
         <Notice>Loading…</Notice>
       ) : state.kind === "error" ? (
         <ErrorBanner dark actionLabel="Retry" onAction={reload}>

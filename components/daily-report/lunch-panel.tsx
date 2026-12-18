@@ -92,12 +92,31 @@ function stampLine(by: string | null, at: string | null): string {
   return [by, formatWhen(at)].filter(Boolean).join(" · ");
 }
 
-/** Receipt 行名字下的小字：From 2 receipts · edited by 谁 at 时间 / read from receipts。 */
-function receiptSub(r: LunchReceiptTotal): string {
-  const from = `From ${r.count} receipt${r.count === 1 ? "" : "s"}`;
-  if (r.source === "edited" && r.by) {
-    const when = formatWhen(r.at);
-    return `${from} · edited by ${r.by}${when ? ` at ${when}` : ""}`;
+/**
+ * Receipt 行名字下的小字：From 2 receipts · edited by 谁 at 时间 / read from receipts。
+ * 后端 receipt_summary（lunch_reports.py）的 count 把 0 / 0 / 0 的那张也算进去、by / at 是「最后一次变化」（可能是上传的人），
+ * 所以 staff 拿得到各张小票时：张数只数有份数且不全 0 的（同卡片上的「Not counted (all 0)」），
+ * 「edited by」取最后一张 staff 改过的那张的 edited_by / edited_at；拿不到（partner 空列表）时照后端的 count / by / at。
+ */
+function receiptSub(
+  r: LunchReceiptTotal,
+  receipts: LunchReceipt[] | null,
+): string {
+  const list = receipts && receipts.length ? receipts : null;
+  const n = list
+    ? list.filter((x) => x.totals && !allZero(x.totals)).length
+    : r.count;
+  const from = `From ${n} receipt${n === 1 ? "" : "s"}`;
+  if (r.source === "edited") {
+    const last = list
+      ?.filter((x) => x.edited)
+      .sort((a, b) =>
+        String(a.edited_at ?? "").localeCompare(String(b.edited_at ?? "")),
+      )
+      .at(-1);
+    const by = last ? last.edited_by : r.by;
+    const when = formatWhen(last ? (last.edited_at ?? null) : r.at);
+    if (by) return `${from} · edited by ${by}${when ? ` at ${when}` : ""}`;
   }
   return `${from} · read from receipts`;
 }
@@ -395,7 +414,7 @@ export function LunchPanel({
                       testId="receipt"
                       label="Receipt"
                       shortLabel="Receipt"
-                      sub={receiptSub(lunch.receipt)}
+                      sub={receiptSub(lunch.receipt, receipts)}
                       totals={{ ...lunch.receipt.totals, pax: null }}
                       against={against}
                     />
@@ -504,13 +523,19 @@ function LunchOutcome({
   const rc = lunch.receipt?.totals;
   /** 导游没确认 ⇒ 跟现在的 Bus Manifest 比，字也跟着换。 */
   const whoLong = a?.who === "current" ? "Bus Manifest" : "guide";
-  const diffs =
-    a && rc
-      ? KINDS.filter((k) => a.totals[k.key] !== rc[k.key]).map(
-          (k) =>
-            `${k.long}: ${whoLong} ${a.totals[k.key]}, receipt ${rc[k.key]}`,
-        )
-      : [];
+  // 后端 compare.receipt_delta = receipt − 比的那份（导游没确认 ⇒ Bus Manifest 现在的数，已扣 No show，G455；
+  // 跟 Dispatch 比较的基准不是同一个数，所以字写「Bus Manifest」）。有 delta 就照它倒推那份，没有才用小表上的数。
+  const delta = lunch.compare.receipt_delta ?? null;
+  const baseOf = (k: (typeof KINDS)[number]["key"]): number | null =>
+    rc && delta ? rc[k] - delta[k] : a ? a.totals[k] : null;
+  const diffs = rc
+    ? KINDS.filter((k) => {
+        const b = baseOf(k.key);
+        return b !== null && b !== rc[k.key];
+      }).map(
+        (k) => `${k.long}: ${whoLong} ${baseOf(k.key)}, receipt ${rc[k.key]}`,
+      )
+    : [];
   const stamp = [lunch.outcome_by, formatWhen(lunch.outcome_at)].filter(
     Boolean,
   );

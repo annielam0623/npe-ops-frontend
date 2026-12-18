@@ -102,6 +102,25 @@ export interface OperationReport {
   details: ReportDetails;
   /** 只有 Lunch 有：列表上的两个标记（后端 list_flags，只按四个合计算）。 */
   lunch_flags?: LunchFlags;
+  // ── DOR 总表（preview v9 第 5 节 B3 / B4 / B6 / B8）：后端补上之前没有这些键，前端照「没补之前」兜底。──
+  /** YYYY-MM-DD：No show = details.tour_date；Lunch = run_date；Complaint / Accident / Emergency 按订单号从 Main manifest 带（拿不到 null）。 */
+  tour_date?: string | null;
+  /** 团简写 product_short(fallback=True)，同 Relay 打印单。 */
+  tour_short?: string | null;
+  /** B1：date_by=event 用的那个日期（LA）；读不到时后端用登记日兜底。旧后端没有。 */
+  event_date?: string | null;
+  /** 订单从哪条线读的；Order details 只用 order_number 打开。 */
+  order_lane?: "rezdy_bookings" | "legacy" | "tripguru" | null;
+  /** 只 Lunch：run_date、团名。 */
+  run_date?: string | null;
+  tour_name?: string | null;
+  /** 后端给的这一条的团注释（例如那天 Rezdy 里只有 Admin fee 行）：有就在团简写后加「*」、表下列原文；前端不判断哪个团。 */
+  tour_note?: string | null;
+  manifest_id?: number | null;
+  /** 只 Lunch：车号。 */
+  bus_number?: string | null;
+  /** 订单的代理商名，口径同 Order List 的 Agent 列；没 orders.money_view 的人 / partner 后端给 null。 */
+  agent_name?: string | null;
 }
 
 // ── DOR Lunch（后端 app/services/lunch_reports.py，只比合计：Annie 2026-12-16「总数多少，分项是多少就可以」）──
@@ -128,7 +147,10 @@ export interface LunchCounts3 {
   beef: number;
 }
 
-/** 第二步：所有小票加起来的合计（后端算；全 0 的那张不算）。 */
+/**
+ * 第二步：所有小票加起来的合计（后端 lunch_reports.receipt_summary）。count = 有份数的张数（0 / 0 / 0 的也算一张，加起来是 0）；
+ * 一张都没有份数 ⇒ 整个是 null。
+ */
 export interface LunchReceiptTotal {
   totals: LunchCounts3;
   /** edited = 至少一张是 staff 改过的。 */
@@ -136,7 +158,7 @@ export interface LunchReceiptTotal {
   count: number;
   /** 没有份数的张数（读不出、也没人填）。 */
   unread?: number;
-  /** 最后改的人 / 时间（source edited 时有）。 */
+  /** 最后一次变化的那张：改过 ⇒ edited_by，没改过 ⇒ uploaded_by；at = edited_at / read_at / uploaded_at。 */
   by: string | null;
   at: string | null;
 }
@@ -327,6 +349,11 @@ export interface OperationReportCounts {
 export interface OperationReportList {
   items: OperationReport[];
   counts: OperationReportCounts;
+  /** B7：只数未处理的（open / in_progress / waiting_reschedule），不管请求带的 status；旧后端没有。 */
+  counts_unresolved?: OperationReportCounts;
+  /** B9：今天（LA）每个团的出发时刻 {manifest_id: LA ISO | null}；空对象 = 今天没有团；旧后端没有。 */
+  // 整个 key 为 null = 后端读不到（照刷，不显示停刷新那行字）；值为 null = 那个团出发时间不明，算没出发。
+  today_departures?: Record<string, string | null> | null;
   total: number;
   limit: number;
   offset: number;
@@ -339,6 +366,8 @@ export interface OperationReportQuery {
   /** "none" = 未分配。 */
   follow_up_user_id?: number | "none";
   order_number?: string;
+  /** B1：event = from / to 按事件日期筛（No show 团期、Lunch run_date、Accident 事发日；Complaint / Emergency 仍登记日）。 */
+  date_by?: "event";
   /** 洛杉矶日期 YYYY-MM-DD，含端点。 */
   from?: string;
   to?: string;
@@ -372,8 +401,8 @@ export interface OperationReportHistoryEntry {
     | "lunch_submit"
     | "lunch_confirm"
     | "add_receipt"
-    // 第二步：改了一张小票的份数 / 重读（名字以后端上 main 的为准）。
-    | "receipt_edit"
+    // 第二步（后端 6f675005 lunch_reports.py）：改了一张小票的份数 receipt_totals / 读份数 receipt_read（上传后、Read again 都记）。
+    | "receipt_totals"
     | "receipt_read";
   changes: OperationReportHistoryChange[];
 }

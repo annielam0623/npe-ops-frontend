@@ -24,6 +24,8 @@ import {
   REASON_LABEL,
   REPORTED_BY_LABEL,
   STATUS_COLOR_CLASS,
+  STATUS_TAG_CLASS,
+  TYPE_TAG_CLASS,
   STATUS_LABEL,
   TYPE_COLOR_CLASS,
   TYPE_LABEL,
@@ -76,6 +78,14 @@ function detailRows(report: OperationReport): [string, string][] {
   return rows;
 }
 
+function isOutcomeDetails(v: unknown): v is { outcome: string } {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    typeof (v as { outcome?: unknown }).outcome === "string"
+  );
+}
+
 function describeChange(
   change: OperationReportHistoryEntry["changes"][number],
 ) {
@@ -84,9 +94,14 @@ function describeChange(
     return `Status ${label(change.from)} → ${label(change.to)}`;
   }
   if (change.field === "follow_up_user_id") return "Follow-up changed";
-  // DOR Lunch 第二步：Outcome（details.outcome）。
+  // DOR Lunch 第二步：Outcome。后端 history 记成 field "details"，from / to 是整份 details（operation_reports._apply_lunch_rules）。
   if (change.field === "outcome" || change.field === "details.outcome")
     return change.from ? "Outcome changed" : "Outcome added";
+  if (change.field === "details" && isOutcomeDetails(change.to)) {
+    const from = isOutcomeDetails(change.from) ? change.from.outcome : "";
+    if (!change.to.outcome) return "Outcome cleared";
+    return from ? "Outcome changed" : "Outcome added";
+  }
   return `${change.field} changed`;
 }
 
@@ -105,9 +120,9 @@ const HISTORY_ACTION_LABEL: Partial<
   // 司兼导的司机也能 Confirm（后端 field.py:514-518），不写「by the guide」。
   lunch_confirm: "Lunch confirmed on the bus",
   add_receipt: "Receipt added",
-  // 第二步（dor-lunch-receipt；action 名以后端上 main 的为准）。
-  receipt_edit: "Receipt counts changed",
-  receipt_read: "Receipt read again",
+  // 第二步（后端 6f675005 lunch_reports.py 的 action_log 名）。上传后自动读一次也记 receipt_read，所以不写「again」。
+  receipt_totals: "Receipt counts changed",
+  receipt_read: "Receipt counts read",
 };
 
 function historyLine(entry: OperationReportHistoryEntry): string {
@@ -233,11 +248,11 @@ export function ReportItem({
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
+          data-type-tag
           className={cn(
-            "rounded-md border px-[7px] py-px text-[10px] font-extrabold tracking-[.06em] uppercase",
-            // 后端以后加的新类型没有颜色：灰边，不留空。
-            TYPE_COLOR_CLASS[report.report_type] ??
-              "border-white/30 text-white/75",
+            TYPE_TAG_CLASS,
+            // 后端以后加的新类型没有颜色：灰字，不留空。
+            TYPE_COLOR_CLASS[report.report_type] ?? "text-white/75",
           )}
         >
           {TYPE_LABEL[report.report_type] ?? report.report_type}
@@ -263,7 +278,7 @@ export function ReportItem({
         {isLunch && report.lunch_flags?.differences ? (
           <span
             data-lunch-flag="differences"
-            className="rounded-md border border-[#f87171]/60 px-1.5 text-[11px] font-bold whitespace-nowrap text-[#f87171]"
+            className="text-[11px] font-bold whitespace-nowrap text-[#f87171]"
           >
             Differences
           </span>
@@ -271,7 +286,7 @@ export function ReportItem({
         {isLunch && report.lunch_flags?.guide_not_confirmed ? (
           <span
             data-lunch-flag="guide-not-confirmed"
-            className="rounded-md border border-[#fbbf24]/60 px-1.5 text-[11px] font-bold whitespace-nowrap text-[#fbbf24]"
+            className="text-[11px] font-bold whitespace-nowrap text-[#fbbf24]"
           >
             Guide did not confirm
           </span>
@@ -289,10 +304,8 @@ export function ReportItem({
 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/60">
         <span
-          className={cn(
-            "rounded-full border px-2.5 py-px text-[11.5px] font-bold",
-            STATUS_COLOR_CLASS[report.status],
-          )}
+          data-status-tag
+          className={cn(STATUS_TAG_CLASS, STATUS_COLOR_CLASS[report.status])}
         >
           {STATUS_LABEL[report.status]}
         </span>

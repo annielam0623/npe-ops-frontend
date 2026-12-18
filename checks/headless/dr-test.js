@@ -296,8 +296,9 @@ async function run() {
     await evaluate("return document.querySelector('header').textContent;"),
   );
   check(
-    "Daily Operation Report：板块对我可见时画出来（标题 + Log an incident + 没有未结的提示），不再是占位框",
-    await evaluate("const t = document.querySelector('section[aria-label=\"Daily Operation Report\"]').textContent; return t.includes('Daily operation report') && t.includes('+ Log an incident') && t.includes('No unresolved incidents') && !t.includes('Coming in a later phase');"),
+    // DOR 总表 v9 D20 / D25（2026-12-17）：今天没有 No show、没有今天登记的 ⇒ 块默认收起，只留标题行 + › Show。
+    "Daily Operation Report：板块对我可见时画出来（标题 + Log an incident + 收起时的 Show），不再是占位框",
+    await evaluate("const s = document.querySelector('section[aria-label=\"Daily Operation Report\"]'); const t = s.textContent; return t.includes('Daily operation report') && t.includes('+ Log an incident') && s.hasAttribute('data-dor-collapsed') && s.querySelector('[data-dor-toggle]').textContent.includes('Show') && !t.includes('Coming in a later phase');"),
   );
   check(
     "Messages 窗口标题旁的未回数是红 #dc3545（和三个 tracking 页的未处理徽章同一个红）",

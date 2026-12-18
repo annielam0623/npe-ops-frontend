@@ -492,8 +492,8 @@ function LaneWindow({
  * 窗口只露出前两张卡片的高度（dashboard 改版，任务包阶段一），其余在窗口里滚动。卡片高度不固定（Multi Orders 卡、
  * 展开的回复框都更高），所以按前两张的实际高度算，卡片变高变矮跟着重算。不到三张不限高。
  */
-function useTwoCardHeight(
-  ref: RefObject<HTMLDivElement | null>,
+export function useTwoCardHeight(
+  ref: RefObject<HTMLElement | null>,
   collapsed: boolean,
 ): number | null {
   const [height, setHeight] = useState<number | null>(null);

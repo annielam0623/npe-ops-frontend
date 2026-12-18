@@ -12,6 +12,8 @@ import type { OrderContext, OrderReport } from "@/types";
 import {
   ABOUT_LABEL,
   STATUS_COLOR_CLASS,
+  STATUS_TAG_CLASS,
+  TYPE_TAG_CLASS,
   STATUS_LABEL,
   TYPE_COLOR_CLASS,
   TYPE_LABEL,
@@ -197,19 +199,13 @@ function ReportLine({
     <li data-earlier-report={report.id} className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
-          className={cn(
-            "rounded-md border px-[7px] py-px text-[10px] font-extrabold tracking-[.06em] uppercase",
-            TYPE_COLOR_CLASS[report.report_type],
-          )}
+          className={cn(TYPE_TAG_CLASS, TYPE_COLOR_CLASS[report.report_type])}
         >
           {type}
         </span>
         <span className="text-white/62">{formatWhen(report.created_at)}</span>
         <span
-          className={cn(
-            "rounded-full border px-2.5 py-px text-[11.5px] font-bold",
-            STATUS_COLOR_CLASS[report.status],
-          )}
+          className={cn(STATUS_TAG_CLASS, STATUS_COLOR_CLASS[report.status])}
         >
           {STATUS_LABEL[report.status]}
         </span>
