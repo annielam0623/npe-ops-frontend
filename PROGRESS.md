@@ -40,6 +40,7 @@
   - Annie：「Bus manifest 的 Pick-up Time 也保留，只是电子版的不保留」→ Bus Manifest 页面 / 打印 / View only / Excel 留 Pick-up Time；只有司机电子版页面去 Vegas pick up 时间。已转 80 / a6；前端分支要把 Pick-up Time 列和两列名字恢复，等 B 分支新形状。
   - Annie：「如果staff在bus manifest的页面隐藏了pick up time的话，打印版也要保持一致」→ 查 origin/main：打印已读 tour.bus_hidden_columns（后端 tour_manifest.py:205/2125/3857），存过即一致。已转 80 / a6：恢复 Pick-up Time 后打印 / View only / Excel / Affiliate / Send to driver 定稿都照藏列走。
   - a6 最终形状 c7c6d123（未上 main，等 Annie 跑 v209）：撤 B6 guest_name，列照原样（两列 + Pick-up Time），节内按姓、shuttle 按时间，纸上不涂酒店色；Affiliate 照藏列去列；B8 不变，表没建时 GET 回  500。已派 agent abd39652 把前端分支列恢复成 main 原样，保留 F0 / sortGuests / 去隔组底色 / Send to driver。
+  - agent 推 **0d580a9a**：列恢复成 main 原样（两列 + Pick-up Time，text-size / boxes 与 main diff 为空），保留 F0 / sortGuests / 去隔组底色 / Send to driver(layout)；GET 500 每车一行小红字、不坏页。mf 463/463、tsc / build / eslint 0 error、guest-order 5/5、guest-name 15/15。补派：屏幕 Affiliate 卡也照 bus_hidden_columns 去列（同后端打印）。
 
 ## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
 - **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
