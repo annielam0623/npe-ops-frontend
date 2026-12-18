@@ -27,6 +27,8 @@ async function mockLog() {
 let ws;
 let msgId = 0;
 const dialogs = [];
+// 弹窗默认按「取消」；个别检查要按「确定」时临时设 true，用完改回。
+let dialogAccept = false;
 const pending = new Map();
 function cdp(method, params = {}) {
   const id = ++msgId;
@@ -105,7 +107,7 @@ async function main() {
     // 页面弹 confirm / alert 会卡住 Runtime.evaluate：记下来、按「取消」（留在本页），由检查项判断该不该弹。
     if (msg.method === "Page.javascriptDialogOpening") {
       dialogs.push(msg.params.message);
-      ws.send(JSON.stringify({ id: ++msgId, method: "Page.handleJavaScriptDialog", params: { accept: false } }));
+      ws.send(JSON.stringify({ id: ++msgId, method: "Page.handleJavaScriptDialog", params: { accept: dialogAccept } }));
     }
     if (msg.id && pending.has(msg.id)) {
       const p = pending.get(msg.id);
@@ -471,13 +473,28 @@ async function lunch2Checks() {
   await evaluate(`${RC2(2)}.querySelector('[data-receipt-save]').click();`);
   check("全填 0 存 ⇒ 小字「Not counted (all 0)」，Receipt 行回到 From 1 receipt、8 / 2 / 2", (await waitFor(`${RC2(2)}.querySelector('[data-receipt-source]')?.textContent === 'Not counted (all 0) · '`)) && (await waitFor(`${LCELLS(9, "receipt")}.map(x => x.textContent).join('|') === '—|12|8|2|2' && ${LROW(9, "receipt")}.children[0].textContent.includes('From 1 receipt')`)));
 
-  // Read again（读出 0 / 0 / 1）：读的时候那张灰掉
-  await ctl({ readFail: false, readDelay: 1200 });
+  // b3 审：三格打了数没按 Save 时 Read again 会冲掉 ⇒ 先 confirm；取消不读、三格留着
+  const READ_AGAIN_ASK = "You have unsaved counts on this receipt. Read again will replace them. Continue?";
+  await ctl({ readFail: false, readDelay: 0 });
+  await evaluate(`$setValue(${CNT2(2, "turkey")}, '5');`);
+  await sleep(150);
+  let dlgBefore = dialogs.length;
   before = (await mockLog()).length;
   await evaluate(`${RC2(2)}.querySelector('[data-receipt-reread]').click();`);
+  await sleep(400);
+  check("有没存的份数时 Read again：先弹 confirm（原文）；取消 ⇒ 不发 POST …/read，三格仍 5 / 0 / 0，不出 Reading…", dialogs.length === dlgBefore + 1 && dialogs[dialogs.length - 1] === READ_AGAIN_ASK && !(await mockLog()).slice(before).some((e) => e.method === "POST" && e.path.endsWith("/read")) && (await evaluate(`const li = ${RC2(2)}; return ['turkey','veggie','beef'].map(k => li.querySelector('[data-receipt-count="' + k + '"]').value).join('|') === '5|0|0' && !li.querySelector('[data-receipt-rereading]') && !li.querySelector('[data-receipt-save]').disabled;`)), JSON.stringify(dialogs.slice(dlgBefore)));
+  dialogs.length = dlgBefore;
+  // Read again（读出 0 / 0 / 1）：确认替换后才读；读的时候那张灰掉
+  await ctl({ readDelay: 1200 });
+  dialogAccept = true;
+  before = (await mockLog()).length;
+  await evaluate(`${RC2(2)}.querySelector('[data-receipt-reread]').click();`);
+  dialogAccept = false;
+  check("确认替换：弹过一次 confirm 后才开始读（Reading…）", dialogs.length === dlgBefore + 1 && (await waitFor(`!!${RC2(2)}.querySelector('[data-receipt-rereading]')`, 1100)), JSON.stringify(dialogs.slice(dlgBefore)));
+  dialogs.length = dlgBefore;
   check("Read again：那张写 Reading…，三格和 Save 灰掉", await waitFor(`${RC2(2)}.querySelector('[data-receipt-rereading]')?.textContent === 'Reading…' && ${CNT2(2, "turkey")}.disabled && ${RC2(2)}.querySelector('[data-receipt-save]').disabled`, 1100));
   // 后端 reread_receipt：读出来的只放 read_totals，staff 改过的份数不动（这张改成了 0 / 0 / 0，照旧不算）
-  check("Read again 改过的那张：POST …/receipts/2/read；红字没了，Read: Turkey 0 · Veggie 0 · Roast Beef 1；三格仍 0 / 0 / 0，小字仍 Not counted (all 0)", (await waitFor(`${RC2(2)}.querySelector('[data-read-totals]') && !${RC2(2)}.querySelector('[data-receipt-rereading]')`)) && (await mockLog()).slice(before).some((e) => e.method === "POST" && e.path === "/api/operation-reports/9/receipts/2/read") && (await evaluate(`const li = ${RC2(2)}; return !li.querySelector('[data-read-error]') && [...li.querySelectorAll('[data-read-totals] span')].find(s => getComputedStyle(s).display !== 'none').textContent === 'Read: Turkey 0 · Veggie 0 · Roast Beef 1' && ['turkey','veggie','beef'].map(k => li.querySelector('[data-receipt-count="' + k + '"]').value).join('|') === '0|0|0' && li.querySelector('[data-receipt-source]').textContent === 'Not counted (all 0) · ';`)), await evaluate(`return ${RC2(2)}.textContent;`));
+  check("Read again 改过的那张：POST …/receipts/2/read；红字没了，Read: Turkey 0 · Veggie 0 · Roast Beef 1；三格换回存好的 0 / 0 / 0（打的 5 被替换），小字仍 Not counted (all 0)", (await waitFor(`${RC2(2)}.querySelector('[data-read-totals]') && !${RC2(2)}.querySelector('[data-receipt-rereading]')`)) && (await mockLog()).slice(before).some((e) => e.method === "POST" && e.path === "/api/operation-reports/9/receipts/2/read") && (await evaluate(`const li = ${RC2(2)}; return !li.querySelector('[data-read-error]') && [...li.querySelectorAll('[data-read-totals] span')].find(s => getComputedStyle(s).display !== 'none').textContent === 'Read: Turkey 0 · Veggie 0 · Roast Beef 1' && ['turkey','veggie','beef'].map(k => li.querySelector('[data-receipt-count="' + k + '"]').value).join('|') === '0|0|0' && li.querySelector('[data-receipt-source]').textContent === 'Not counted (all 0) · ';`)), await evaluate(`return ${RC2(2)}.textContent;`));
   await ctl({ readDelay: 0 });
   check("Read again 后 Receipt 行仍 12 / 8 / 2 / 2、From 1 receipt · edited by ZZ Test Annie（后端 count 含 0 / 0 / 0 那张，前端只数算进去的）", await waitFor(`${LCELLS(9, "receipt")}.map(x => x.textContent).join('|') === '—|12|8|2|2' && ${LROW(9, "receipt")}.children[0].textContent.includes('From 1 receipt · edited by ZZ Test Annie at Dec 16, 5:03 PM')`), await evaluate(`return ${LROW(9, "receipt")}.textContent;`));
   // Bus 12 还有一张 409 的照片待传（离开提醒开着）时在 Bus 7 传：整页一个看门的，传完不能弹「要离开吗」。
@@ -490,21 +507,20 @@ async function lunch2Checks() {
   check("导游没确认的车传了小票：跟现在的 Bus Manifest 比，黄框原文「The Bus Manifest count and the receipt are different (…)」+ Outcome", await waitFor(`$item(10).querySelector('[data-outcome-warn]')?.textContent === ${JSON.stringify(warn7)}`), await evaluate(`return $item(10).querySelector('[data-lunch-outcome]')?.textContent;`));
   check("Bus 7 Receipt 行红格仍按 Dispatch 比（preview v11：红 = 跟 Dispatch 不同）：— / 1 / 0 / 0 / 1，Total / Turkey / Roast Beef 红，Veggie 0 = Dispatch 0 不红", await evaluate(`const c = ${LCELLS(10, "receipt")}; return c.map(x => x.textContent).join('|') === '—|1|0|0|1' && c.map(x => x.hasAttribute('data-bad')).join() === 'false,true,true,false,true';`), await evaluate(`return JSON.stringify(${LCELLS(10, "receipt")}.map(x => [x.textContent, x.hasAttribute('data-bad')]));`));
   check("Bus 12 有待传照片时在 Bus 7 传完：不弹「要离开吗」，Bus 12 待传照片还在", dialogs.length === dialogs7 && (await evaluate(`return $item(9).querySelector('[data-receipt-chosen]')?.textContent === 'IMG_2041.jpg';`)), JSON.stringify(dialogs.slice(dialogs7)));
-  // CR-3：导游没确认时后端 receipt_delta 的基准是 Bus Manifest 现在的数（G455 扣了 No show），可以跟小表 current 行不同；黄框照 receipt_delta 写
-  await ctl({ noShowBase: true });
+  // 导游没确认时后端 receipt_delta 的基准 = 小表 Bus Manifest now 行（同一个 current，b3 12-17 核对后端）：黄框的 Bus Manifest 数跟小表那行一样
   await evaluate(`${setFiles(10, "dt.items.add(new File([new Uint8Array(500)], 'IMG_3002.jpg', { type: 'image/jpeg' }));")}`);
   await ctl({ readFail: true });
   await waitFor(`$item(10).querySelector('[data-receipt-chosen]')`);
   await evaluate(`$item(10).querySelector('[data-receipt-upload]').click();`);
   const RC10 = (id) => `$item(10).querySelector('[data-receipt-id="${id}"]')`;
   check("Bus 7 第二张读不出：红字后端原话（ERR_READ_NONE），三格空", (await waitFor(`${RC10(4)}?.querySelector('[data-read-error]')`)) && (await evaluate(`return ${RC10(4)}.querySelector('[data-read-error]').textContent === 'No sandwich counts were found on this receipt. Enter the counts by hand.' && ['turkey','veggie','beef'].every(k => ${RC10(4)}.querySelector('[data-receipt-count="' + k + '"]').value === '');`)));
-  const warn7b = "The Bus Manifest count and the receipt are different (Turkey: Bus Manifest 3, receipt 0; Roast Beef: Bus Manifest 2, receipt 1). Write what was done before closing.";
-  check("黄框数字照后端 compare.receipt_delta（Bus Manifest now，扣了 No show 的 Turkey 3），不拿小表 current 行的 4", await waitFor(`$item(10).querySelector('[data-outcome-warn]')?.textContent === ${JSON.stringify(warn7b)}`), await evaluate(`return $item(10).querySelector('[data-outcome-warn]')?.textContent;`));
+  check("读不出的第二张不算：黄框照旧（Turkey: Bus Manifest 4, …），黄框的 Bus Manifest 数 = 小表 Bus Manifest now 行 Turkey 4 / Roast Beef 2（后端 receipt_delta 跟 current 同基准）", (await waitFor(`$item(10).querySelector('[data-outcome-warn]')?.textContent === ${JSON.stringify(warn7)}`)) && (await evaluate(`const c = ${LCELLS(10, "current")}.map(x => x.textContent); return c[2] === '4' && c[4] === '2';`)), await evaluate(`return $item(10).querySelector('[data-outcome-warn]')?.textContent + ' / ' + ${LCELLS(10, "current")}.map(x => x.textContent).join('|');`));
   await ctl({ readFail: false });
   before = (await mockLog()).length;
+  dlgBefore = dialogs.length;
   await evaluate(`${RC10(4)}.querySelector('[data-receipt-reread]').click();`);
+  check("没改动时 Read again：不弹 confirm，直接读", dialogs.length === dlgBefore, JSON.stringify(dialogs.slice(dlgBefore)));
   check("没改过的那张 Read again 读出：POST …/receipts/4/read；三格 0 / 0 / 1，小字 Read from receipt；Bus 7 Receipt 行 — / 2 / 0 / 0 / 2、From 2 receipts · read from receipts", (await waitFor(`${RC10(4)}.querySelector('[data-receipt-count="beef"]').value === '1'`)) && (await mockLog()).slice(before).some((e) => e.method === "POST" && e.path === "/api/operation-reports/10/receipts/4/read") && (await evaluate(`return ${RC10(4)}.querySelector('[data-receipt-source]')?.textContent === 'Read from receipt · ' && !${RC10(4)}.querySelector('[data-read-error]');`)) && (await waitFor(`${LCELLS(10, "receipt")}.map(x => x.textContent).join('|') === '—|2|0|0|2' && ${LROW(10, "receipt")}.children[0].textContent.includes('From 2 receipts · read from receipts')`)), await evaluate(`return ${LROW(10, "receipt")}.textContent + ' / ' + ${RC10(4)}?.textContent;`));
-  await ctl({ noShowBase: false });
 
   // Outcome：没写选 Resolved ⇒ 后端 400，红字原话，Status 不变
   before = (await mockLog()).length;

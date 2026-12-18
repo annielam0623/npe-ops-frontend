@@ -120,9 +120,8 @@ function lunchDetail(id) {
   if (!base || !ctl.receipt2) return base || null;
   const receipt = receiptTotal(id);
   const against = base.guide ? "guide" : "current";
-  // ctl.noShowBase：导游没确认时后端比的是 Bus Manifest 现在的数（G455 扣了 No show），跟小表 current 行可以不是同一个数——模拟少 1 份 Turkey
-  const cur = base.current && base.current.totals;
-  const a = against === "guide" ? base.guide.totals : cur && (ctl.noShowBase ? { ...cur, turkey: cur.turkey - 1 } : cur);
+  // 导游没确认：后端比的就是小表 Bus Manifest now 行那个 current（同一个数，b3 12-17 核对），没有别的基准
+  const a = against === "guide" ? base.guide.totals : base.current && base.current.totals;
   const delta = receipt && a ? C3(receipt.totals.turkey - a.turkey, receipt.totals.veggie - a.veggie, receipt.totals.beef - a.beef) : null;
   const differ = !!delta && (delta.turkey !== 0 || delta.veggie !== 0 || delta.beef !== 0);
   const gv = receipt && base.guide ? C3(receipt.totals.turkey - base.guide.totals.turkey, receipt.totals.veggie - base.guide.totals.veggie, receipt.totals.beef - base.guide.totals.beef) : null;

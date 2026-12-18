@@ -980,11 +980,21 @@ function ReceiptCard({
 
   async function readAgain() {
     if (busy) return;
+    // 三格打了数没按 Save：重读会冲掉，先问（同 use-leave-guard 的 window.confirm）；取消就不读。
+    if (
+      dirty &&
+      !window.confirm(
+        "You have unsaved counts on this receipt. Read again will replace them. Continue?",
+      )
+    )
+      return;
     setState("reading");
     setError("");
     try {
       const again = await rereadLunchReceipt(reportId, r.id);
       setState("idle");
+      // 答应了替换：三格回到后端存好的（staff 改过的那张 storedKey 不变，effect 不会重置）。
+      setDraft(draftOf(again));
       onChanged(again);
     } catch (e) {
       if (isStatus(e, 401)) {
