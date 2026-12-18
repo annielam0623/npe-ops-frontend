@@ -37,6 +37,7 @@
   - Annie 问「为什么要有一杠在中间」「我们原来是什么样的」→ 查代码回：Main manifest Guest 原「First Last」一格；Bus Manifest 本来就两列、Last Name 在 First Name 前（manifest-view.tsx:197-233，三版式都是），线上没变。Annie：「那就不要改main manifest了」→ 已转 80：B0 退回「First Last」；前端 F0 不用动。Bus Manifest 其余几件由 80 收答复。
   - 后端已退回 B0：93db33e2（合并 db0402fa）上 main，已核 origin/main `_guest_name` = first + " " + last。Main manifest 回到「First Last」，前端 F0 不用动。a6 也会撤回 Bus Manifest 分支上的 B6 guest_name。
   - Annie：「Pick-up Time 在relay里是一定要保留的哦」→ 已转 80 / a6：relay（Dispatch 发送面板、早班接客提醒等）的 Pick-up Time 一律不动；Bus Manifest 去不去 Pick-up Time 由 80 照这句跟她定。
+  - Annie：「Bus manifest 的 Pick-up Time 也保留，只是电子版的不保留」→ Bus Manifest 页面 / 打印 / View only / Excel 留 Pick-up Time；只有司机电子版页面去 Vegas pick up 时间。已转 80 / a6；前端分支要把 Pick-up Time 列和两列名字恢复，等 B 分支新形状。
 
 ## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
 - **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
