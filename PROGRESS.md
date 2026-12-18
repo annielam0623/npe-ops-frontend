@@ -13,6 +13,8 @@
 ## 2026-12-18 12:39 接手：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；会话 1fdad504；Annie「开工你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 接上午公司的 70。worktree D:\npe-ops-wt-main1218（task/main-1218）。前端 origin/main 3b80d1bb，没有在审 / 待合的分支。后端 origin/main 19900612（12-17 晚交接）。资源：空闲 11.5 / 31.7 GB，chrome 33、node 1。在线：后端主窗口 [881a5a]，已报到。
 - 7 天清单（12-11 至 12-17，Annie 提过没做完）已重新列给 Annie：① 司机看 Bus Manifest 打印版（preview v3，等 Q1–Q3 + 动手）；② Bus Manifest 名字 Last / First、按姓排、去 Pick-up Time（同 v3）；③ 平板 5 处（等她定做不做）；④ DOR No show 卡显示餐（12-17 晚「然后餐也没有显示」，v9 没有，未做）。等她选今天做哪几件。
+- Annie（经后端主窗口-80）「全部今天做」⇒ ③ 平板 5 处、④ DOR No show 卡显示餐 已派两个后台 agent 出 preview（scratchpad\tablet5\、scratchpad\dor-noshow-lunch\）；①② 的 Q1–Q3 原文已发她。
+- Annie（原话）「司机页面这里，我觉得你跑偏了：司机要看到的是一个完整的，staff处理完了的在司机出发前给到他的打印版本取代纸质版本，或者他们临时决定在办公司打印也行。跟编辑一点关系也没有，所以不要把这个页面和ops操作编辑的页面挂钩，我要的是出现在打印preview里那样的最终版本，他们就是i用来看的」⇒ 记为：司机 Print version = 打印预览里那张最终纸样，只看，取代纸质版；跟 ops 编辑页 / View only 不挂钩（v3 Q1 选项 2「平板登 ops 账号」作废、v3「前端顺带 ops View only 细栏 44px」不做）。不算动手。新问她一题：司机看到的是打开那一刻的打印版（实时），还是 staff 按键「发给司机」那一刻的定稿（快照）。
 
 ## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
 - **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
