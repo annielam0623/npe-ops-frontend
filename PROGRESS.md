@@ -33,6 +33,7 @@
   - agent 改完 **2ced4da2**（origin/task/manifest-last-first）：guest-order.ts sortGuests（团节按姓、shuttle 节照旧键，5/5）；屏幕隔组底色去掉、shuttle 标题底色保留、⚙ hotel_group 藏（值不删、前端不再发）；mf 458/458、tsc / eslint 0 error / build。核对包已更新，已发 a6 审 + 问 View only 隔组底色。等 a6 PASS + B6 / B8 上 main → 合最新 main 重跑 → 推。
   - a6 回：ops View only = 同一打印路由带 view=1、同一模板、同一 mark_hotel_groups()（共用 _print_context），Send to driver 定稿也走它 → 打印 / View only / Excel / Affiliate 都已停 Hotel 格隔组底色；纸上 shuttle 节本来不标。a6 审 PASS、上 main 后发 SHA。
   - a6 加 B8 可选字段 layout（后端 a6f8c2da，在审）：driver-copy 的 POST body.layout / GET &layout= 带打印页同一串 ?layout=（staff 拖的节顺序 / 分页，≤2000 字），定稿 = 当次预览，changed_since_sent 跟它比。已派 agent abd39652 接上（有拖过才带、两处同串），改完再发 a6 审。
+  - **Annie 叫停**（原话：「不对啊，你怎么把所有manifest的格式给改了，我只是让你把last name那列放到first name前面就好了，没让你合并啊」）。已停：前端 878678cf、后端 a6f8c2da 都不上 main。线上只有后端 B0（Main manifest Guest 列本来一列，由「First Last」改「Last / First」，加 Participants）+ 前端 F0 b96d1bcf（搜索两种顺序、短信长度取名）。Bus Manifest 合并两列等都只在分支。已问 Annie：① Bus Manifest 两列分开、Last Name 挪到 First Name 前；② Main manifest Guest 列要「Last First」无斜杠还是保留「Last / First」；③ 其余（去 Pick-up Time、按姓排、去隔组底色、Send to driver）照做。等她答 + 「动手」。
 
 ## 2026-12-17 晚 收工交接：前端主窗口 `前端主窗口-70`[927591]（电脑带回家；Annie「继续开工到今晚930」…「写完交接，收工」）
 - **今晚上 main（都经 b3 PASS，70 在 origin/main 核过）**：16b66d31 G455 Bus Manifest 午餐表 No show 划线；094d21c3 DOR 总表（b3 FAIL 后改完复审）；1a8848b9 DOR No show 卡片照 v9 两行 + 客人名；9b172f6e DOR Lunch 第二步（小票读份数 + Outcome，对齐后端 6f675005）；ab85d5dc Read again 前有未存份数先 confirm。后端今晚：324e03b8 DOR 总表 B1–B10、6f675005 Lunch receipt、d4597735 Williams relay、924b0e5e 默认模式补 subject_name。
