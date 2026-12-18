@@ -107,6 +107,15 @@ export interface OperationReport {
   tour_date?: string | null;
   /** 团简写 product_short(fallback=True)，同 Relay 打印单。 */
   tour_short?: string | null;
+  /** B1：date_by=event 用的那个日期（LA）；读不到时后端用登记日兜底。旧后端没有。 */
+  event_date?: string | null;
+  /** 订单从哪条线读的；Order details 只用 order_number 打开。 */
+  order_lane?: "rezdy_bookings" | "legacy" | "tripguru" | null;
+  /** 只 Lunch：run_date、团名。 */
+  run_date?: string | null;
+  tour_name?: string | null;
+  /** 后端给的这一条的团注释（例如那天 Rezdy 里只有 Admin fee 行）：有就在团简写后加「*」、表下列原文；前端不判断哪个团。 */
+  tour_note?: string | null;
   manifest_id?: number | null;
   /** 只 Lunch：车号。 */
   bus_number?: string | null;
@@ -288,7 +297,8 @@ export interface OperationReportList {
   /** B7：只数未处理的（open / in_progress / waiting_reschedule），不管请求带的 status；旧后端没有。 */
   counts_unresolved?: OperationReportCounts;
   /** B9：今天（LA）每个团的出发时刻 {manifest_id: LA ISO | null}；空对象 = 今天没有团；旧后端没有。 */
-  today_departures?: Record<string, string | null>;
+  // 整个 key 为 null = 后端读不到（照刷，不显示停刷新那行字）；值为 null = 那个团出发时间不明，算没出发。
+  today_departures?: Record<string, string | null> | null;
   total: number;
   limit: number;
   offset: number;

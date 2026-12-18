@@ -13,6 +13,7 @@ import {
   fetchOperationReport,
   fetchOperationReports,
   fetchReportAssignees,
+  SERVER_EVENT_DATES,
   updateOperationReport,
 } from "@/lib/daily-report-api";
 import { usePageVisibility } from "@/lib/page-visibility";
@@ -329,20 +330,29 @@ function Reports({
   }, [summary, filters, reloadKey, onUnauthorized]);
 
   // 总表：这一类、这些筛选下的全部报告（后端每页 200，翻页取完，B2）；From / To 在前端按第一列日期筛（B1 之前）。
+  // 只有查询条件变了才换成 Loading；同样条件重拉（展开卡片里保存后的 reload）保留旧表，不闪、滚动不跳（b3 非阻断 ②）。
+  const sumKeyRef = useRef("");
   useEffect(() => {
     if (!summary || !filters.type) return;
     const controller = new AbortController();
-    setSumState({ kind: "loading" });
     const q = toQuery(filters, 0);
-    fetchAllOperationReports(
-      {
-        status: q.status,
-        type: q.type,
-        follow_up_user_id: q.follow_up_user_id,
-        q: q.q,
-      },
-      controller.signal,
-    )
+    const query: OperationReportQuery = {
+      status: q.status,
+      type: q.type,
+      follow_up_user_id: q.follow_up_user_id,
+      q: q.q,
+      // B1 开关（lib/daily-report-api.ts SERVER_EVENT_DATES，B1 已上 main，开着）：开着时 from / to 交给后端按事件日期筛；
+      // 关着时不带 from / to，全量取、前端按第一列日期筛（buildSummaryRows 里那道筛两种情况都留着，不会多出行）。
+      ...(SERVER_EVENT_DATES
+        ? { date_by: "event" as const, from: q.from, to: q.to }
+        : {}),
+    };
+    const key = JSON.stringify(query);
+    if (key !== sumKeyRef.current) {
+      sumKeyRef.current = key;
+      setSumState({ kind: "loading" });
+    }
+    fetchAllOperationReports(query, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setSumState({ kind: "ready", data });
       })
@@ -444,6 +454,8 @@ function Reports({
     setOpenIds(new Set());
   }
   function exitSummary() {
+    // 回到列表后再进总表算新的一次：先 Loading，不拿上一次的旧表顶着。
+    sumKeyRef.current = "";
     setSummary(false);
     setFilters((f) => ({ ...f, type: "", status: listStatusRef.current }));
     setTour("");

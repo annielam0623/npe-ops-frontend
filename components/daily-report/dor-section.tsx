@@ -12,6 +12,7 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import {
   fetchOperationReports,
   fetchReportAssignees,
+  SERVER_EVENT_DATES,
   updateOperationReport,
 } from "@/lib/daily-report-api";
 import { laToday } from "@/lib/la-date";
@@ -103,11 +104,11 @@ export function DorSection({
 const STOP_AFTER_MS = 30 * 60_000;
 
 /**
- * 今天的团是不是都过了「出发 + 30 分钟」（70 定的规则，B9）：today_departures 没有这个键（后端没上）⇒ false，照刷到当天结束；
+ * 今天的团是不是都过了「出发 + 30 分钟」（70 定的规则，B9）：today_departures 没有这个键（后端没上）或为 null（后端读不到）⇒ false，照刷；
  * 空对象（今天没有团）⇒ true；有一个团拿不到出发时间（null）⇒ false（算没出发）。
  */
 export function allDeparted(
-  departures: Record<string, string | null> | undefined,
+  departures: Record<string, string | null> | null | undefined,
   now: number,
 ): boolean {
   if (!departures) return false;
@@ -116,6 +117,19 @@ export function allDeparted(
     const at = Date.parse(iso);
     return !Number.isNaN(at) && now >= at + STOP_AFTER_MS;
   });
+}
+
+/**
+ * 停刷新的原因（null = 照刷）。today_departures 是带时区偏移的 ISO，Date.parse 直接读。
+ * 今天没有团（空对象）和都过点分开写那行字（b3 非阻断 ④）。
+ */
+export function stopReason(
+  departures: Record<string, string | null> | null | undefined,
+  now: number,
+): "departed" | "no_tours" | null {
+  if (!departures) return null;
+  if (Object.keys(departures).length === 0) return "no_tours";
+  return allDeparted(departures, now) ? "departed" : null;
 }
 
 function laDay(iso: string | null | undefined): string | null {
@@ -152,7 +166,9 @@ async function loadBlock(
           {
             type: "no_show",
             status: "all",
-            date_by: "event",
+            // B1 上 main 之前开关关着：不带 date_by，from / to 就是登记日今天（No show 是团当天或之后才登记的，
+            // 今天团期的基本都在里面），下面再按团期留今天的；开了以后按团期取。
+            ...(SERVER_EVENT_DATES ? { date_by: "event" as const } : {}),
             from: today,
             to: today,
             limit: 200,
@@ -197,11 +213,14 @@ function DorBlock({
   const [collapsed, setCollapsed] = useState(true);
   // 这一页里见过的报告：刷新拿到之前没有的 = 新进来的 ⇒ 自动展开（D24，不做已读）。
   const seenRef = useRef<Set<number> | null>(null);
-  // 刷新停了（D23 + Annie 12-17）：departed = 今天的团都过了出发 + 30 分钟（显示一行字）；day = 过了当天（LA）。
-  const [stopped, setStopped] = useState<"departed" | "day" | null>(null);
-  const departuresRef = useRef<Record<string, string | null> | undefined>(
-    undefined,
+  // 刷新停了（D23 + Annie 12-17）：departed = 今天的团都过了出发 + 30 分钟；no_tours = 今天（LA）没有团。
+  // 停着时每分钟只看一次 LA 日期（不发请求），换天就恢复 60 秒刷新（b3 BLOCKING-1）。
+  const [stopped, setStopped] = useState<"departed" | "no_tours" | null>(
+    null,
   );
+  const departuresRef = useRef<
+    Record<string, string | null> | null | undefined
+  >(undefined);
   const dayRef = useRef(laToday());
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -219,8 +238,8 @@ function DorBlock({
         if (controller.signal.aborted) return;
         setState(next);
         departuresRef.current = next.data.today_departures;
-        if (allDeparted(next.data.today_departures, Date.now()))
-          setStopped((s) => s ?? "departed");
+        const why = stopReason(next.data.today_departures, Date.now());
+        if (why) setStopped((s) => s ?? why);
         const today = laToday();
         if (seenRef.current === null) {
           seenRef.current = new Set(next.items.map((r) => r.id));
@@ -249,16 +268,32 @@ function DorBlock({
     return () => controller.abort();
   }, [reloadKey, typeFilter, onUnauthorized]);
 
-  // D23：每 60 秒刷新（同 Messages / Notice，标签页在后台就停、回来马上刷一次）；停了当天不再恢复。
+  // D23：每 60 秒刷新（同 Messages / Notice，标签页在后台就停、回来马上刷一次）。
+  // 停着时（都过了出发 + 30 分钟 / 今天没有团）：每分钟只看一次 LA 日期、不发请求；过了午夜（LA）就换 dayRef、
+  // 清掉停止态，回到 60 秒刷新，并马上刷一次拿新一天的 today_departures（b3 BLOCKING-1）。
   useEffect(() => {
-    if (stopped) return;
+    if (stopped) {
+      return setVisibleInterval(() => {
+        const today = laToday();
+        if (today === dayRef.current) return;
+        dayRef.current = today;
+        departuresRef.current = undefined;
+        setStopped(null);
+        setReloadKey((k) => k + 1);
+      }, POLL_INTERVAL_MS);
+    }
     return setVisibleInterval(() => {
-      if (laToday() !== dayRef.current) {
-        setStopped("day");
+      const today = laToday();
+      if (today !== dayRef.current) {
+        // 换天：昨天的出发时间不能拿来判断今天，先刷一次拿新的。
+        dayRef.current = today;
+        departuresRef.current = undefined;
+        setReloadKey((k) => k + 1);
         return;
       }
-      if (allDeparted(departuresRef.current, Date.now())) {
-        setStopped("departed");
+      const why = stopReason(departuresRef.current, Date.now());
+      if (why) {
+        setStopped(why);
         return;
       }
       setReloadKey((k) => k + 1);
@@ -416,9 +451,11 @@ function DorBlock({
         </>
       )}
 
-      {stopped === "departed" ? (
+      {stopped ? (
         <p data-dor-refresh-stopped className="mt-2 text-[12px] text-white/45">
-          Auto-refresh stopped · all buses departed over 30 min ago
+          {stopped === "no_tours"
+            ? "Auto-refresh stopped · no tours today"
+            : "Auto-refresh stopped · all buses departed over 30 min ago"}
         </p>
       ) : null}
 

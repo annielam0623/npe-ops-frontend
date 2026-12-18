@@ -21,6 +21,8 @@ import { COUNT_LABEL } from "./type-counts";
  */
 
 export const NO_TOUR = "No tour";
+/** 没有日期的那几行（排在表末尾，第一列写「No date」）。 */
+export const NO_DATE = "";
 
 const UNRESOLVED_SET = new Set(["open", "in_progress", "waiting_reschedule"]);
 export function isUnresolved(r: OperationReport): boolean {
@@ -38,9 +40,11 @@ export function summaryAvailable(
 
 /** 第一列的日期（D3 / B1）：No show、Lunch = 团期；Accident = 事发日；Complaint / Emergency = 登记日（LA）。 */
 export function eventDate(r: OperationReport): string | null {
+  // 后端 B1 的 event_date 口径相同（读不到时用登记日兜底），有就直接用。
+  if (r.event_date) return r.event_date;
   if (r.report_type === "no_show")
     return r.tour_date || r.details.tour_date || laDate(r.created_at);
-  if (r.report_type === "lunch") return r.tour_date || null;
+  if (r.report_type === "lunch") return r.tour_date || r.run_date || null;
   if (r.report_type === "accident")
     return laDate(r.details.occurred_at) || laDate(r.created_at);
   return laDate(r.created_at);
@@ -97,11 +101,11 @@ export function buildSummaryRows(
 ): SummaryRow[] {
   const map = new Map<string, SummaryRow>();
   for (const r of items) {
-    const date = eventDate(r);
-    if (!date) continue;
+    // 拿不到日期的（例如 Lunch 的 tour_date 是 null）不丢，归到表末尾「No date」（b3 非阻断 ⑤）；From / To 管不到它们。
+    const date = eventDate(r) ?? NO_DATE;
     // From / To 在总表里指第一列那个日期（v9 第 3 节；后端 B1 之前前端自己筛）。
-    if (range.from && date < range.from) continue;
-    if (range.to && date > range.to) continue;
+    if (date !== NO_DATE && range.from && date < range.from) continue;
+    if (date !== NO_DATE && range.to && date > range.to) continue;
     const tour = tourLabel(r);
     const key = `${date}|${tour}`;
     let row = map.get(key);
@@ -131,7 +135,12 @@ export function buildSummaryRows(
     row.second = secondLine(row.reports);
   }
   rows.sort((a, b) => {
-    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    if (a.date !== b.date) {
+      // NO_DATE 是空字符串，本来就排最后（新日期在上 = 字符串大的在上）；写明白。
+      if (a.date === NO_DATE) return 1;
+      if (b.date === NO_DATE) return -1;
+      return a.date < b.date ? 1 : -1;
+    }
     if (a.tour === NO_TOUR) return 1;
     if (b.tour === NO_TOUR) return -1;
     return a.tour.localeCompare(b.tour, "en", { sensitivity: "base" });
@@ -225,14 +234,19 @@ export function tourOptions(
     });
 }
 
-/** CHD 那几行（PFYF01 Admin fee 行）后面带「*」，原因写在表下注释（v9 2f / D17）。 */
-const STAR_TOURS = new Set(["CHD"]);
+/**
+ * 团注释（v9 2f）：只看后端每条报告的 tour_note，前端不判断哪个团（b3 BLOCKING-2）。
+ * 行里有一条带注释，团简写后就加「*」；表下把这些注释原文列出（去重）。后端没这个字段 ⇒ 不打星、不列。
+ */
+function rowNotes(row: SummaryRow): string[] {
+  return uniq(row.reports.map((r) => r.tour_note));
+}
 
-function TourName({ tour }: { tour: string }) {
+function TourName({ row }: { row: SummaryRow }) {
   return (
-    <b className={cn("block", tour === NO_TOUR && "text-white/60")}>
-      {tour}
-      {STAR_TOURS.has(tour) ? " *" : ""}
+    <b className={cn("block", row.tour === NO_TOUR && "text-white/60")}>
+      {row.tour}
+      {rowNotes(row).length ? " *" : ""}
     </b>
   );
 }
@@ -373,17 +387,20 @@ export function SummaryTable({
   /** 展开的报告卡（就是列表里那张 ReportItem，内容不改，D4）。 */
   renderReport: (report: OperationReport) => ReactNode;
 }) {
-  const star = rows.some((r) => STAR_TOURS.has(r.tour));
-  const footnote = star ? (
-    <p data-summary-footnote className="mt-1.5 text-[11.5px] text-white/45">
-      * CHD: on that day the booking in Rezdy only had an Admin fee line; the
-      real tour was 2–3 days later and is not given, so it is not guessed.
-    </p>
+  const notes = uniq(rows.flatMap(rowNotes));
+  const footnote = notes.length ? (
+    <div data-summary-footnote className="mt-1.5 text-[11.5px] text-white/45">
+      {notes.map((n) => (
+        <p key={n} data-summary-note>
+          * {n}
+        </p>
+      ))}
+    </div>
   ) : null;
 
   if (phone) {
     // 手机（v9 2b）：表头不要，日期小标题 + 每个团一张卡；卡片右上角只写未处理数。
-    let lastDate = "";
+    let lastDate: string | null = null;
     return (
       <div data-summary-table="phone" className="flex flex-col">
         {rows.map((row) => {
@@ -394,11 +411,12 @@ export function SummaryTable({
             <Fragment key={row.key}>
               {showDay ? (
                 <p
-                  data-summary-day={row.date}
+                  data-summary-day={row.date || "none"}
                   className="mt-3.5 mb-0.5 text-[12px] font-bold text-white/40"
                 >
-                  {WEEKDAY_FMT.format(ymdDate(row.date))},{" "}
-                  {shortDate(row.date)}
+                  {row.date === NO_DATE
+                    ? "No date"
+                    : `${WEEKDAY_FMT.format(ymdDate(row.date))}, ${shortDate(row.date)}`}
                 </p>
               ) : null}
               <div
@@ -409,7 +427,7 @@ export function SummaryTable({
                 )}
               >
                 <div className="flex justify-between gap-2">
-                  <TourName tour={row.tour} />
+                  <TourName row={row} />
                   {row.unresolved ? (
                     <span
                       data-summary-unresolved
@@ -446,7 +464,7 @@ export function SummaryTable({
     );
   }
 
-  let lastDate = "";
+  let lastDate: string | null = null;
   return (
     <div className="overflow-x-auto">
       <table
@@ -493,7 +511,9 @@ export function SummaryTable({
                       row.unresolved && "shadow-[inset_3px_0_0_#fbbf24]",
                     )}
                   >
-                    {newDay ? (
+                    {newDay && row.date === NO_DATE ? (
+                      "No date"
+                    ) : newDay ? (
                       <>
                         {shortDate(row.date)}
                         <small className="block text-[11.5px] font-normal text-white/40">
@@ -503,7 +523,7 @@ export function SummaryTable({
                     ) : null}
                   </td>
                   <td className={cell}>
-                    <TourName tour={row.tour} />
+                    <TourName row={row} />
                     {row.second ? (
                       <small className="text-[11.5px] text-white/40">
                         {row.second}
