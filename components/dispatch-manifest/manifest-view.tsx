@@ -66,7 +66,7 @@ import { usePermissions } from "@/lib/staff-permissions";
 import { usePageVisibility } from "@/lib/page-visibility";
 
 import { AffiliateCard } from "./affiliate-card";
-import { hotelMarks, sectionColor } from "./hotel-marks";
+import { sectionColor } from "./hotel-marks";
 import { FarmOutButton, usePartners } from "./farm-out-button";
 import { CanyonOrderPicker } from "./canyon-order";
 import {
@@ -1572,7 +1572,7 @@ export function ManifestView() {
                     </Stage.Provider>
 
                     {data.affiliate ? (
-                      <AffiliateCard affiliate={data.affiliate} data={data} />
+                      <AffiliateCard affiliate={data.affiliate} />
                     ) : null}
 
                     {data.gone?.length ? <GoneCard gone={data.gone} /> : null}
@@ -2848,10 +2848,9 @@ function SectionRows({
   const color = sectionColor(data, s);
   // 151：手机上节标题可以折行；黄框不许把表撑宽（auto-fit 网格的本来宽度约 770px）。
   const fit = useContext(FitContext);
-  // 版式设置（置顶 92）：隔组标色可以关；整列上色是最底下一层（格子自己的颜色、Extra 整行盖过它）。
+  // 版式设置（置顶 92）：整列上色是最底下一层（格子自己的颜色、Extra 整行盖过它）。
+  // 12-18 酒店隔组底色去掉（Annie「酒店底色去掉，shuttle 节保留」，同后端打印 / Excel）：Hotel 格不再标色；shuttle 节的节色照旧。
   const look = useManifestLook();
-  const marks =
-    s.kind === "tour" && look.hotelGroup ? hotelMarks(s.guests) : [];
   /** 一格的 className / style / 点击（字号来自 G197，编辑时可点选）。 */
   const cell = (col: ManifestColumnKey, g: ManifestGuest, className = TD) => {
     const e = font.edit(col, g.order_number);
@@ -2894,7 +2893,7 @@ function SectionRows({
           <SectionHeading section={s} />
         </td>
       </tr>
-      {s.guests.map((g, i) => (
+      {s.guests.map((g) => (
         <tr
           key={g.id}
           data-guest={g.order_number}
@@ -2916,25 +2915,16 @@ function SectionRows({
                   </td>
                 );
               case "pickup_location": {
-                // 酒店简称（定 7）；隔组标色照旧按订单原文比。名字长的在格里换行（定 8）。
+                // 酒店简称（定 7）。名字长的在格里换行（定 8）。12-18 起不再隔组标色。
                 const c = cell("pickup_location", g, WRAP_TD);
                 return (
                   <td
                     key={key}
                     {...c}
-                    data-hotel-mark={marks[i] || undefined}
                     title={
                       g.hotel_short && g.hotel_short !== g.pickup_location
                         ? g.pickup_location
                         : undefined
-                    }
-                    style={
-                      marks[i]
-                        ? {
-                            ...c.style,
-                            background: look.hotelGroupColor ?? color,
-                          }
-                        : c.style
                     }
                   >
                     {g.hotel_short ?? g.pickup_location}

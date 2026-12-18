@@ -55,6 +55,8 @@ export interface GuestListsDone {
 export interface ManifestGuest {
   id: number;
   order_number: string;
+  /** 名单行序（后端排序最后一个键，同序时稳定用）；旧数据可能没有。 */
+  row_no?: number;
   first_name: string;
   last_name: string;
   phone: string;

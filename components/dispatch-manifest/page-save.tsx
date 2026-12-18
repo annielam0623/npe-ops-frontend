@@ -5,6 +5,8 @@ import { createContext, useContext, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { LIGHT_BUTTON, YELLOW_BOX } from "@/components/tickets-send/legacy-ui";
 
+import { sortGuests } from "./guest-order";
+
 /** Save / Save and … 是提交键：统一蓝 #3b82f6（Annie 2026-11-19 Save 类一律蓝；形状同发送键）。 */
 const SAVE_KEY =
   "inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border-none bg-[#3b82f6] px-6 py-[9px] text-[13px] font-semibold text-white no-underline hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:bg-[#aaa]";
@@ -84,33 +86,6 @@ export function savedBusOf(data: ManifestData): Map<number, string> {
 }
 
 /**
- * 同后端 _lunch_order()（12-18 B6：节里按 last name 排，Annie「按照last name的order来排列」）：last name → first name → 单号，
- * 不分大小写；没有 last name 的按 first name 排进去。同一单的几行（往返）按这一单第一行的键排、挨着、保持原来先后。
- * 只用在没存的换车（挪到新车的那一节里重排）；存了以后照后端给的顺序。
- */
-function orderKey(g: ManifestGuest): [string, string, string] {
-  const last = (g.last_name ?? "").trim().toLowerCase();
-  const first = (g.first_name ?? "").trim().toLowerCase();
-  return [last || first, first, g.order_number ?? ""];
-}
-const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-function sortGuests(guests: ManifestGuest[]): ManifestGuest[] {
-  const keys = new Map<string, [string, string, string]>();
-  for (const g of guests)
-    if (!keys.has(g.order_number)) keys.set(g.order_number, orderKey(g));
-  return guests
-    .map((g, i) => ({ g, i, k: keys.get(g.order_number)! }))
-    .sort(
-      (a, b) =>
-        cmpStr(a.k[0], b.k[0]) ||
-        cmpStr(a.k[1], b.k[1]) ||
-        cmpStr(a.k[2], b.k[2]) ||
-        a.i - b.i,
-    )
-    .map((x) => x.g);
-}
-
-/**
  * Q4（Annie 改了推荐）：换了车的客人没存之前就在页面上挪到新车（同一节，没有就新起一节），
  * 原车那一节空了就拿掉。各节标题、合计行的人数还是库里的数，按 Save 重读后才对。
  */
@@ -153,7 +128,7 @@ export function applyMoves(
         const next = [...sections];
         next[i] = {
           ...next[i],
-          guests: sortGuests([...next[i].guests, guest]),
+          guests: sortGuests([...next[i].guests, guest], next[i].kind),
         };
         return next;
       }

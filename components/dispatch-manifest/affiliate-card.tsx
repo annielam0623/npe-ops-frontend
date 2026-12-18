@@ -1,8 +1,6 @@
-import type { ManifestAffiliate, ManifestView as ManifestData } from "@/types";
+import type { ManifestAffiliate } from "@/types";
 
 import { guestNameOf } from "@/lib/guest-name";
-
-import { hotelMarks, sectionColor } from "./hotel-marks";
 
 const TH =
   "border-b border-[#d1d5db] px-1.5 py-px text-left text-[10px] font-semibold text-[#9ca3af]";
@@ -15,22 +13,11 @@ const TD =
  * 12-18 跟车上的表一起去掉接客时间、姓名写「Last / First」（Annie「把酒店的pick up time拿掉」「last name在前」）；
  * 有 Affiliate 自己的小计行，没有任何总和（不和我们车上的人相加）；没有小字。
  * ⛔ 不出现合作公司名：栏标题只写 Affiliate，接口本来就不带 partner_name，这里也不渲染产品分节标题。
- * Hotel 格隔组标色同车上的表（每节各自数、只给 tour 节、颜色 = 节颜色）：打印页这一栏也标（Annie 2026-11-05
- * 「要打印，所有设置了的颜色都要打印，不要替staff做主」），屏幕上跟着标，两边一样。
+ * Hotel 格以前隔组标色；12-18 Annie「酒店底色去掉，shuttle 节保留」后去掉（同车上的表、同后端打印页）。
  */
-export function AffiliateCard({
-  affiliate,
-  data,
-}: {
-  affiliate: ManifestAffiliate;
-  data: ManifestData;
-}) {
-  const rows = affiliate.sections.flatMap((s) => {
-    const marks = s.kind === "tour" ? hotelMarks(s.guests) : [];
-    const color = sectionColor(data, s);
-    return s.guests.map((g, i) => ({ g, mark: marks[i] ? color : null }));
-  });
-  const guests = rows.map((r) => r.g);
+export function AffiliateCard({ affiliate }: { affiliate: ManifestAffiliate }) {
+  // 12-18 酒店隔组底色去掉（Annie「酒店底色去掉，shuttle 节保留」，同后端打印页）。
+  const guests = affiliate.sections.flatMap((s) => s.guests);
   if (guests.length === 0) return null;
   return (
     <section
@@ -58,20 +45,14 @@ export function AffiliateCard({
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ g, mark }) => (
+            {guests.map((g) => (
               <tr key={g.id} data-affiliate-guest={g.order_number}>
                 <td
                   className={`${TD} font-['Courier_New',monospace] whitespace-nowrap`}
                 >
                   {g.order_number}
                 </td>
-                <td
-                  className={TD}
-                  data-hotel-mark={mark ? true : undefined}
-                  style={mark ? { background: mark } : undefined}
-                >
-                  {g.pickup_location}
-                </td>
+                <td className={TD}>{g.pickup_location}</td>
                 <td className={TD}>{guestNameOf(g)}</td>
                 <td className={`${TD} text-center font-semibold`}>{g.pax}</td>
               </tr>
