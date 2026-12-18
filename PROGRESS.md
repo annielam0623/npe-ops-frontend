@@ -8,9 +8,9 @@
 
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
 - **今天上 main**：F0 **b96d1bcf**（lib/guest-name.ts；Manifest 搜索两种名字顺序都能找到；群发短信长度取名）。后端 B0「Last / First」已按 Annie「那就不要改main manifest了」退回（后端 93db33e2），Main manifest 回到「First Last」，F0 照常可用、不用动。
-- **①② Bus Manifest + 司机打印版（没上 main，停住）**：前端 origin/task/manifest-last-first = **0d580a9a**（agent abd39652 也可能刚推了 Affiliate 藏列的 WIP，以分支最新为准，核对包里写了状态）；后端 a6 task/manifest-driver-print = **c7c6d123**（没上 main；v209 Annie 已在生产跑完）。
+- **①② Bus Manifest + 司机打印版（没上 main，停住）**：前端 origin/task/manifest-last-first = **a7aa2da7**（叠在 0d580a9a 上；屏幕 Affiliate 卡已照 bus_hidden_columns 藏 order_number / pickup_time / pickup_location / pax，Name 总出；mf 465/465、tsc / build / eslint 0 error、guest-order 5/5、guest-name 15/15；屏幕 Affiliate 列序照旧，跟后端打印列序不同，没改）；后端 a6 task/manifest-driver-print = **c7c6d123**（没上 main；v209 Annie 已在生产跑完）。
   - Annie 定的口径：Bus Manifest 名字照旧两列、Last Name 在前（main 本来就是），不合并；Pick-up Time 保留（relay 里一定保留），**只有司机电子版（driver_home bus tour 段）不显示 Vegas 时间**、按姓排；staff 在页面藏了 Pick-up Time，打印也要一致（后端读 bus_hidden_columns）。
-  - 前端分支保留：sortGuests（团节按姓、shuttle 按时间）、屏幕去酒店隔组底色、⚙ hotel_group 藏、Send to driver（带 layout，GET 500 每车一行小红字）。补做中：屏幕 Affiliate 卡照 bus_hidden_columns 去列。
+  - 前端分支保留：sortGuests（团节按姓、shuttle 按时间）、屏幕去酒店隔组底色、⚙ hotel_group 藏、Send to driver（带 layout，GET 500 每车一行小红字）。屏幕 Affiliate 卡照藏列已做完（a7aa2da7）。
   - **下一步**：a6 审前端分支 PASS、后端上 main 发 SHA → 前端合最新 origin/main 重跑 tsc / eslint / build / mf / guest-order-unit / guest-name-unit → 推 main（fast-forward）→ 核 origin → 告诉 Annie 验收点（Bus Manifest 两列 + Pick-up Time 照旧、Send to driver 状态、司机页 Print version 小键、司机电子版 Vegas 按姓无时间）。核对包：C:\Users\annzh\AppData\Local\Temp\claude\s\517423292687\scratchpad\manifest-last-first\核对包.md（临时目录，内容已摘要在本节）。
 - **等 Annie**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` 第 3–12 题（Q1–2 已答：「用send to driver以后的，第二个同意推荐」）：Q3–5 No show 午餐（preview https://claude.ai/artifact/To6tTWcpgDAj4ALrz6Jn3a）、Q6 Guest decision 必选（她说过「我们一定要求staff在客人是否reschedule那里3个选项必须选一个」，推荐 A：没选不能 Resolved，前后端都拦）、Q7–12 平板 5 处（preview https://claude.ai/artifact/S9K3no6h3SwwSJoEdNjgh9）。答了也要等「动手」。
 - **AWS**：只登记，等 AWS-35；CLAUDE.md 仍写「继续用 Railway」，切换定了再请 Annie 改。
