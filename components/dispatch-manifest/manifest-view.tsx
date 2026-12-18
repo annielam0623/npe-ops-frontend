@@ -22,6 +22,7 @@ import { LineIcon } from "./line-icons";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
   ATTR_LEN,
+  driverCopyLayout,
   fetchDriverCopyStatus,
   fetchManifest,
   fetchLunchStatus,
@@ -590,6 +591,18 @@ export function ManifestView() {
       });
     return () => controller.abort();
   }, [wantLunch, params, data, lunchKey, redirectToLogin]);
+  /**
+   * Canyon order 拖出来的顺序和分页（置顶 41，Annie 2026-11-01 改定「只管这一次」）：只在这一页上，不存、不算没存的改动；
+   * 打印 / 下载时带给后端；换天、换团、重开页面都回到后端给的默认。整页 Save 重读后照旧保留。
+   */
+  const [canyon, setCanyon] = useState<{
+    key: string;
+    pages: string[][];
+  } | null>(null);
+  const canyonKey = params ? `${params.date}|${params.tour}` : "";
+  const canyonPages =
+    canyon && canyon.key === canyonKey ? canyon.pages : data?.tour.canyon_pages;
+
   // B8 Send to driver 的状态（Annie 12-18「用send to driver以后的」）：整团一次读，页面每次重读 / 存完（data 换了一份）都重读，
   // 发完直接换成后端回的那一份。partner 不读、不出；只看的员工只出状态字（同 Submit lunch）。404（旧后端）/ 403 ⇒ 整块不出。
   const [driverCopy, setDriverCopy] = useState<{
@@ -599,10 +612,23 @@ export function ManifestView() {
   } | null>(null);
   const wantDriverCopy =
     !perms.isPartner && !!data?.manifest && (data?.blocks.length ?? 0) > 0;
+  /**
+   * Canyon order 拖过的那串（同打印页 ?layout=，后端 a6 a6f8c2da）：发和读状态都带同一串，
+   * 司机拿到的就是眼前的预览；没拖过 / 超 2000 字不带（按默认顺序）。拖了就重读状态。
+   */
+  const driverLayout = driverCopyLayout(
+    canyon && canyon.key === canyonKey ? canyon.pages : null,
+    data?.tour.canyon_pages,
+  );
   useEffect(() => {
     if (!wantDriverCopy || !params || !data) return;
     const controller = new AbortController();
-    fetchDriverCopyStatus(params.date, params.tour, controller.signal)
+    fetchDriverCopyStatus(
+      params.date,
+      params.tour,
+      controller.signal,
+      driverLayout,
+    )
       .then((s) => {
         const buses: Record<string, DriverCopyBusStatus> = {};
         for (const b of s.buses ?? []) buses[b.bus_key ?? ""] = b;
@@ -616,19 +642,7 @@ export function ManifestView() {
         else setDriverCopy({ buses: null, error: describeError(e) });
       });
     return () => controller.abort();
-  }, [wantDriverCopy, params, data, redirectToLogin]);
-  /**
-   * Canyon order 拖出来的顺序和分页（置顶 41，Annie 2026-11-01 改定「只管这一次」）：只在这一页上，不存、不算没存的改动；
-   * 打印 / 下载时带给后端；换天、换团、重开页面都回到后端给的默认。整页 Save 重读后照旧保留。
-   */
-  const [canyon, setCanyon] = useState<{
-    key: string;
-    pages: string[][];
-  } | null>(null);
-  const canyonKey = params ? `${params.date}|${params.tour}` : "";
-  const canyonPages =
-    canyon && canyon.key === canyonKey ? canyon.pages : data?.tour.canyon_pages;
-
+  }, [wantDriverCopy, params, data, driverLayout, redirectToLogin]);
   /** 换车（Q4 改了：没存之前就在页面上挪到新车）。换回库里那辆 = 没改。 */
   function stageMove(guest: ManifestGuest, label: string) {
     if (!data) return;
@@ -1485,6 +1499,7 @@ export function ManifestView() {
                                 manifestId={params.tour}
                                 busKey={block.bus_key}
                                 busNumber={block.bus_number}
+                                layout={driverLayout}
                                 status={
                                   driverCopy === null
                                     ? undefined

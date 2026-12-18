@@ -54,6 +54,7 @@ export function DriverCopy({
   manifestId,
   busKey,
   busNumber,
+  layout,
   status,
   statusError,
   blocked,
@@ -65,6 +66,8 @@ export function DriverCopy({
   manifestId: number;
   busKey: string;
   busNumber: string;
+  /** staff 拖过的 Canyon order（同打印页 ?layout=）；没拖过 / 超长 = undefined。GET 状态要带同一串。 */
+  layout?: string;
   /** null = 这台车没发过；undefined = 状态还在读。 */
   status: DriverCopyBusStatus | null | undefined;
   /** 读状态失败的原话（读不到也能按 Send）。 */
@@ -95,7 +98,7 @@ export function DriverCopy({
     }
     setState({ kind: "sending" });
     try {
-      const r = await sendDriverCopy(date, manifestId, busKey);
+      const r = await sendDriverCopy(date, manifestId, busKey, layout);
       setState({ kind: "idle" });
       onSent({ ...r, bus_key: r.bus_key ?? busKey });
     } catch (e) {

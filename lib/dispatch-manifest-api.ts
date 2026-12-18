@@ -346,10 +346,16 @@ export function sendDriverCopy(
   date: string,
   manifestId: number,
   busKey: string,
+  layout?: string,
 ): Promise<DriverCopyBusStatus> {
   return apiFetch<DriverCopyBusStatus>(`${API}/manifest/driver-copy`, {
     method: "POST",
-    body: { date, manifest_id: manifestId, bus_key: busKey },
+    body: {
+      date,
+      manifest_id: manifestId,
+      bus_key: busKey,
+      ...(layout ? { layout } : {}),
+    },
   });
 }
 
@@ -358,10 +364,32 @@ export function fetchDriverCopyStatus(
   date: string,
   manifestId: number,
   signal?: AbortSignal,
+  layout?: string,
 ): Promise<DriverCopyStatus> {
   return apiFetch<DriverCopyStatus>(`${API}/manifest/driver-copy`, {
     cache: "no-store",
     signal,
-    query: { date, manifest_id: manifestId },
+    query: {
+      date,
+      manifest_id: manifestId,
+      ...(layout ? { [CANYON_PARAM]: layout } : {}),
+    },
   });
+}
+
+/**
+ * Send to driver 带的 Canyon order（后端 a6 task/manifest-driver-print a6f8c2da）：同打印页 `?layout=` 的那串 JSON，
+ * 只在 staff 拖过（和后端默认不同）时带；POST 和 GET 必须带同一串，否则拖过以后 GET 一直报 changed。
+ * 后端上限 2000 字，超了不带（按默认顺序发 / 比）。
+ */
+export const DRIVER_LAYOUT_MAX = 2000;
+
+export function driverCopyLayout(
+  pages: string[][] | null | undefined,
+  defaultPages: string[][] | null | undefined,
+): string | undefined {
+  if (!pages?.length) return undefined;
+  const s = JSON.stringify(pages);
+  if (defaultPages?.length && s === JSON.stringify(defaultPages)) return undefined;
+  return s.length > DRIVER_LAYOUT_MAX ? undefined : s;
 }

@@ -2199,8 +2199,50 @@ async function runDriverCopy() {
   before = (await mockLog()).length;
   await fresh({ driverCopy: "changed", partner: true });
   check("Send to driver：partner 整块不出、不读 driver-copy", (await evaluate(`return !document.querySelector('[data-driver-copy]');`)) && !(await since(before, "/api/dispatch/manifest/driver-copy")).length);
+  // Canyon order 拖过 ⇒ 发和读状态都带同一串 layout（后端 a6 a6f8c2da；同打印页 ?layout=）
+  {
+    const dnd = (from, to, where) => `const f = document.querySelector('${from}'); const t = document.querySelector('${to}'); const dt = new DataTransfer();
+      f.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt })); await new Promise((r) => setTimeout(r, 80));
+      const b = t.getBoundingClientRect(); const y = '${where}' === 'top' ? b.top + 2 : b.bottom - 2;
+      t.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y })); await new Promise((r) => setTimeout(r, 80));
+      t.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y })); await new Promise((r) => setTimeout(r, 80));
+      if (f.isConnected) f.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt })); return 1;`;
+    const L = JSON.stringify([["LOWER ANTELOPE", "UPPER ANTELOPE"], ["CANYON X"]]);
+    const gets = async (b) => (await since(b, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "GET");
+    before = (await mockLog()).length;
+    await fresh({ partner: false, canyon: true, driverCopy: "none", driverSentLayout: null });
+    await waitFor(`document.querySelector('[data-canyon-open]') && ${btnOf("A")}`, 15000);
+    const g0 = await gets(before);
+    check("Send to driver + Canyon order 没拖：GET 不带 layout", g0.length >= 1 && g0.every((e) => !("layout" in (e.q || {}))), JSON.stringify(g0.map((e) => e.q)));
+    before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-canyon-open]').click(); return 1;");
+    await waitFor("document.querySelector('[data-canyon-box]')");
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', "[data-canyon-newpage]", "top"));
+    await sleep(600);
+    const g1 = await gets(before);
+    check("Canyon order 拖过：马上重读状态，GET 带 layout = 打印页同一串", g1.length >= 1 && g1[g1.length - 1].q?.layout === L, JSON.stringify(g1.map((e) => e.q)));
+    check("Canyon order 拖过：Bus A 的 Print 链接 layout 是同一串", await evaluate(`const a = [...document.querySelectorAll('section[aria-label="Bus 2041=A"] a[href*="/manifest/print"]')][0]; return !!a && new URL(a.href).searchParams.get('layout') === ${JSON.stringify(L)};`), await evaluate(`return document.querySelector('section[aria-label="Bus 2041=A"] a[href*="/manifest/print"]')?.href;`));
+    await evaluate("document.querySelector('[data-canyon-done]').click(); return 1;");
+    before = (await mockLog()).length;
+    await evaluate(`${btnOf("A")}.click(); return 1;`);
+    const p1 = (await waitReq(before, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "POST")[0];
+    check("Send to driver 拖过：POST body 带同一串 layout", JSON.stringify(p1?.body) === JSON.stringify({ date: "2026-10-05", manifest_id: 3, bus_key: "A", layout: L }), JSON.stringify(p1?.body));
+    check("Send to driver 拖过发完：绿字，不出 Changed", await waitFor(`${DC("A")}?.dataset.driverCopyState === 'sent' && !${DC("A")}.querySelector('[data-driver-copy-changed]')`, 5000), await evaluate(`return ${DC("A")}?.textContent;`));
+    // 拖回默认：GET 不带 layout ⇒ 后端说和发出时不同 ⇒ Changed；再拖成发出时的顺序 ⇒ GET 带同一串 ⇒ 不出 Changed
+    await evaluate("document.querySelector('[data-canyon-open]').click(); return 1;");
+    await waitFor("document.querySelector('[data-canyon-box]')");
+    before = (await mockLog()).length;
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', '[data-canyon-page="0"]', "bottom"));
+    check("拖回默认顺序：GET 不带 layout，状态变 Changed after sending（和发出时的顺序不同）",
+      (await waitFor(`${DC("A")}?.dataset.driverCopyState === 'changed'`, 5000)) && (await gets(before)).every((e) => !("layout" in (e.q || {}))), JSON.stringify((await gets(before)).map((e) => e.q)));
+    before = (await mockLog()).length;
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', "[data-canyon-newpage]", "top"));
+    check("再拖成发出时的顺序：GET 带同一串 layout，状态回到 Sent、不出 Changed",
+      (await waitFor(`${DC("A")}?.dataset.driverCopyState === 'sent' && !${DC("A")}.querySelector('[data-driver-copy-changed]')`, 5000)) && (await gets(before)).some((e) => e.q?.layout === L), JSON.stringify((await gets(before)).map((e) => e.q)));
+    await evaluate("document.querySelector('[data-canyon-done]')?.click(); return 1;");
+  }
   // 名字兜底：旧后端没 guest_name ⇒ 前端自己拼 Last / First
-  await fresh({ partner: false, driverCopy: "none", noGuestName: true });
+  await fresh({ partner: false, canyon: false, driverCopy: "none", driverSentLayout: null, noGuestName: true });
   check("名字：旧后端没带 guest_name ⇒ 前端照 last_name / first_name 拼「Test3 / ZZ」", await evaluate(`return document.querySelector('tr[data-guest=CHD3]').children[2].textContent === 'Test3 / ZZ';`), await evaluate(`return document.querySelector('tr[data-guest=CHD3]').children[2].textContent;`));
   // 旧后端的藏列选项还有 Pick-up Time / First Name ⇒ 前端不列
   await fresh({ noGuestName: false, busCols: true, oldColOptions: true });
