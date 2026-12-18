@@ -1585,7 +1585,10 @@ export function ManifestView() {
                     </Stage.Provider>
 
                     {data.affiliate ? (
-                      <AffiliateCard affiliate={data.affiliate} />
+                      <AffiliateCard
+                        affiliate={data.affiliate}
+                        hidden={hiddenOf(shown ?? data)}
+                      />
                     ) : null}
 
                     {data.gone?.length ? <GoneCard gone={data.gone} /> : null}

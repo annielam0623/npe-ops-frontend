@@ -11,10 +11,32 @@ const TD =
  * 有 Affiliate 自己的小计行，没有任何总和（不和我们车上的人相加）；没有小字。
  * ⛔ 不出现合作公司名：栏标题只写 Affiliate，接口本来就不带 partner_name，这里也不渲染产品分节标题。
  * Hotel 格以前隔组标色；12-18 Annie「酒店底色去掉，shuttle 节保留」后去掉（同车上的表、同后端打印页）。
+ * 12-18 藏列同后端打印的 Affiliate（affiliate_columns，Annie「隐藏了pick up time的话，打印版也要保持一致」）：
+ * 车上的表藏了 order_number / pickup_time / pickup_location / pax 的，这里也不出（含没存的暂存值）；Name 一格总是出。
  */
-export function AffiliateCard({ affiliate }: { affiliate: ManifestAffiliate }) {
+/** 能藏的列（键同 bus_hidden_columns）；Name 不在这里，总是出。 */
+const HIDEABLE = ["order_number", "pickup_time", "pickup_location", "pax"];
+
+export function AffiliateCard({
+  affiliate,
+  hidden = [],
+}: {
+  affiliate: ManifestAffiliate;
+  /** 屏幕上这个团藏的列（同车上的表：没存的暂存值优先）。 */
+  hidden?: readonly string[];
+}) {
   const guests = affiliate.sections.flatMap((s) => s.guests);
   if (guests.length === 0) return null;
+  const show = (key: string) =>
+    !HIDEABLE.includes(key) || !hidden.includes(key);
+  const cols = [
+    "order_number",
+    "pickup_time",
+    "pickup_location",
+    "name",
+    "pax",
+  ].filter(show);
+  const pax = show("pax");
   return (
     <section
       aria-label="Affiliate"
@@ -34,37 +56,57 @@ export function AffiliateCard({ affiliate }: { affiliate: ManifestAffiliate }) {
         <table className="mt-0.5 w-full border-collapse">
           <thead>
             <tr>
-              <th className={TH}>Order Number</th>
-              <th className={TH}>Pick-up Time</th>
-              <th className={TH}>Pick-up Location</th>
+              {show("order_number") ? (
+                <th className={TH}>Order Number</th>
+              ) : null}
+              {show("pickup_time") ? (
+                <th className={TH}>Pick-up Time</th>
+              ) : null}
+              {show("pickup_location") ? (
+                <th className={TH}>Pick-up Location</th>
+              ) : null}
               <th className={TH}>Name</th>
-              <th className={`${TH} text-center`}>#</th>
+              {pax ? <th className={`${TH} text-center`}>#</th> : null}
             </tr>
           </thead>
           <tbody>
             {guests.map((g) => (
               <tr key={g.id} data-affiliate-guest={g.order_number}>
-                <td
-                  className={`${TD} font-['Courier_New',monospace] whitespace-nowrap`}
-                >
-                  {g.order_number}
-                </td>
-                <td className={`${TD} whitespace-nowrap`}>{g.pickup_time}</td>
-                <td className={TD}>{g.pickup_location}</td>
+                {show("order_number") ? (
+                  <td
+                    className={`${TD} font-['Courier_New',monospace] whitespace-nowrap`}
+                  >
+                    {g.order_number}
+                  </td>
+                ) : null}
+                {show("pickup_time") ? (
+                  <td className={`${TD} whitespace-nowrap`}>{g.pickup_time}</td>
+                ) : null}
+                {show("pickup_location") ? (
+                  <td className={TD}>{g.pickup_location}</td>
+                ) : null}
                 <td className={TD}>
                   {[g.first_name, g.last_name].filter(Boolean).join(" ") ||
                     g.name}
                 </td>
-                <td className={`${TD} text-center font-semibold`}>{g.pax}</td>
+                {pax ? (
+                  <td className={`${TD} text-center font-semibold`}>{g.pax}</td>
+                ) : null}
               </tr>
             ))}
             <tr data-affiliate-total>
-              <td colSpan={4} className={`${TD} border-b-0 font-semibold`}>
+              <td
+                colSpan={pax ? cols.length - 1 : cols.length}
+                className={`${TD} border-b-0 font-semibold`}
+              >
                 Affiliate total
+                {pax ? null : <> {affiliate.totals.pax}</>}
               </td>
-              <td className={`${TD} border-b-0 text-center font-semibold`}>
-                {affiliate.totals.pax}
-              </td>
+              {pax ? (
+                <td className={`${TD} border-b-0 text-center font-semibold`}>
+                  {affiliate.totals.pax}
+                </td>
+              ) : null}
             </tr>
           </tbody>
         </table>

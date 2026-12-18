@@ -1643,6 +1643,32 @@ async function runColumns() {
   check("Hide columns：没有编辑权（partner）⇒ 只有灰字「Hide columns: Special Requirements」、没有下拉", await evaluate("const t = document.querySelector('[data-columns-text]'); return !!t && t.textContent === 'Hide columns: Special Requirements' && !document.querySelector('[data-columns-button]');"));
   await ctl({ partner: false, hiddenCols: [] });
 
+  // 12-18 Affiliate 栏跟着藏列（同后端打印 affiliate_columns；Annie「隐藏了pick up time的话，打印版也要保持一致」）：存好的 + 没存的都算，Name 总是出
+  {
+    const affHeads = "[...document.querySelectorAll('[data-affiliate] thead th')].map((t) => t.textContent).join('|')";
+    const affRow = "[...document.querySelector('[data-affiliate] tr[data-affiliate-guest=CHD71]').children].map((t) => t.textContent).join('|')";
+    const affTotal = "[...document.querySelector('[data-affiliate-total]').children].map((t) => t.textContent + '@' + t.colSpan).join('|')";
+    await ctl({ affiliate: true, hiddenCols: ["pickup_time"] });
+    await goto(URL0);
+    await waitFor("document.querySelector('[data-affiliate]')", 60000);
+    await sleep(300);
+    const a0 = await evaluate(`return [${affHeads}, ${affRow}, ${affTotal}];`);
+    check("Affiliate 藏列：存好的藏了 Pick-up Time ⇒ Affiliate 栏也没有这列（Order Number / Pick-up Location / Name / #），小计行跟着少一格",
+      a0[0] === "Order Number|Pick-up Location|Name|#" && !a0[1].includes("7:30") && a0[1].includes("Fran Affil") && a0[2] === "Affiliate total@3|6@1", JSON.stringify(a0));
+    await tick("pax");
+    await tick("last_name");
+    await tick("order_number");
+    await sleep(300);
+    const a1 = await evaluate(`return [${affHeads}, ${affRow}, ${affTotal}];`);
+    check("Affiliate 藏列：没存的勾 #、Last Name、Order Number ⇒ Affiliate 马上少 # 和 Order Number，Name 一格照出（不跟 Last Name 藏），小计数字并进一格",
+      a1[0] === "Pick-up Location|Name" && a1[1] === "Paris Las Vegas|Fran Affil" && a1[2] === "Affiliate total 6@2", JSON.stringify(a1));
+    await tick("pax");
+    await tick("last_name");
+    await tick("order_number");
+    await waitFor(`${save}.disabled`, 3000);
+    await ctl({ affiliate: false, hiddenCols: [] });
+  }
+
   // 手机：不收进 ⋯；下拉不浮出来，在页头往下展开占整行
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await goto(URL0);
