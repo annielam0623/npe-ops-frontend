@@ -203,6 +203,7 @@ async function countFilterChecks() {
   // 存了某条重拉时保持筛选
   await evaluate(`${CNT(D, "complaint")}.click();`);
   await waitFor(`$ids('${BLOCK}').join(',') === '3,2'`);
+  await evaluate(`${OPEN_D(2)}; return 1;`);
   before = (await mockLog()).length;
   await evaluate(`await $sel($item(2).querySelector(':is(select,[data-select-menu])[aria-label^="Status"]'), 'resolved');`);
   await waitFor(`$ids('${BLOCK}').join(',') === '3'`);
@@ -576,6 +577,9 @@ async function lunch2Checks() {
   await ctl({ reset: true, partner: false, tick: null, supervisor: true, lunch: false, lunchAll: false, receipt2: false });
 }
 
+// Dashboard 卡片（compact）：点 Details 展开（已展开就不点），等一下再查。
+const OPEN_D = (id) => `await (async () => { const b = [...$item(${id}).querySelectorAll('button')].find(b => b.textContent === 'Details'); if (b) { b.click(); await new Promise(r => setTimeout(r, 400)); } })()`;
+
 async function run() {
   await ctl({ reset: true, supervisor: true, visible: true, widgets404: false, reports403: false, notifyOff: true });
 
@@ -590,6 +594,8 @@ async function run() {
 
   check("统计块 Open reports = 未结数 3；板块可见时才有这一项", await waitFor(`document.querySelector('[data-stat=reports]')?.textContent.replace('→', '').trim() === '3Open reports'`));
   // ── 2. 主管改状态 / 跟进人 ──
+  // preview v9 2g：Dashboard 卡片只有两行，Status / Follow-up 下拉收进 Details（compact）⇒ 先展开。
+  await evaluate(`${OPEN_D(2)}; return 1;`);
   let before = (await mockLog()).length;
   await evaluate(`await $sel($item(2).querySelector(':is(select,[data-select-menu])[aria-label^="Follow-up"]'), '9');`);
   await waitFor(`$item(2) && $item(2).querySelector(':is(select,[data-select-menu])[aria-label^="Follow-up"]').value === '9'`);
@@ -606,7 +612,7 @@ async function run() {
 
   // ── 员工：本人登记的能改，别人的只看（Annie 10-26 G187、10-30「只能本人改」；后端 _can_edit）──
   // 登录的是 lizzie（id 8）：报告 2、3 是她登记的，1 是 Annie 登记的。
-  const editable = (id) => `!!$item(${id}).querySelector('select, [data-select-menu]')`;
+  const editable = (id) => `(${OPEN_D(id)}, !!$item(${id}).querySelector('select, [data-select-menu]'))`;
   await ctl({ reset: true, supervisor: false });
   before = (await mockLog()).length;
   await openDashboard();
@@ -917,6 +923,8 @@ async function summaryChecks() {
   const tourSel = `document.querySelector('[aria-label="Tour filter"]')`;
   await openReports();
   check("总表：列表模式没有 Tour 下拉", await evaluate(`return !${tourSel};`));
+  // 列表模式（不带 date_by，后端不补客人名）：订单号只写一次、当「对谁」粗体；那一句照旧在卡片上（列表卡片不改）。
+  check("列表模式：No show 没有客人名时订单号只出现一次（不再「CHDSUM101 CHDSUM101」），那一句照旧", await waitFor(`(() => { const li = document.querySelector('li[data-report-id="101"]'); return li && !li.querySelector('[data-report-subject]') && li.textContent.split('CHDSUM101').length === 2 && li.querySelector('[data-report-order]').textContent === 'CHDSUM101' && li.textContent.includes('marked No show (Bus)'); })()`), await evaluate(`return document.querySelector('li[data-report-id="101"]')?.textContent;`));
   let before = (await mockLog()).length;
   await evaluate(`${CNT(M, "no_show")}.click();`);
   await waitFor(`!!${SUMQ}`);
@@ -941,6 +949,7 @@ async function summaryChecks() {
   // Details 原地展开报告卡（D4），再点收起
   await evaluate(`[...document.querySelectorAll('[data-summary-order="101"] button')].find(b => b.textContent === 'Details').click();`);
   check("总表：点 Details 在这一行下面展开那张报告卡（ReportItem，已展开），键变 Hide details", await waitFor(`document.querySelector('[data-summary-expand="2026-12-15|Lower"] li[data-report-id="101"]') && [...document.querySelectorAll('[data-summary-order="101"] button')].some(b => b.textContent === 'Hide details' && b.getAttribute('aria-expanded') === 'true')`));
+  check("展开的报告卡（v9 2a）：头两行 = 类型 · 客人名 · 订单号 · 时间 / 状态 · Follow-up · Hide details；订单号只一次；Status 下拉在下面", await evaluate(`const li = document.querySelector('li[data-report-id="101"]'); const r1 = li.children[0].textContent, r2 = li.children[1].textContent; return li.querySelector('[data-report-subject]').textContent === 'ZZ Test Gil' && r1.split('CHDSUM101').length === 2 && r1.includes('Dec 15, 4:57 AM') && r2.startsWith('Open') && r2.includes('Follow-up:') && r2.endsWith('Hide details') && !li.children[1].querySelector('select, [data-select-menu]') && !!li.querySelector('[data-report-compact-extra] :is(select,[data-select-menu])[aria-label^="Status"]');`), await evaluate(`return [...document.querySelector('li[data-report-id="101"]').children].slice(0, 2).map(e => e.textContent).join(' ‖ ');`));
   check("展开的报告卡：类型 NO SHOW 是彩色字，无框", await evaluate(`const t = document.querySelector('li[data-report-id="101"] [data-type-tag]'); const s = getComputedStyle(t); return t.textContent === 'No show' && s.borderTopWidth === '0px' && s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.color === 'rgb(196, 181, 253)' && s.fontWeight === '800';`));
   await sumShot("dor-summary-expanded.png");
   // b3 非阻断 ②：展开卡片里改状态（PATCH 后 reload）⇒ 表不换成 Loading、还是同一张表，展开的卡还开着，滚动不跳
@@ -1076,6 +1085,15 @@ async function summaryChecks() {
   const dp = JSON.parse(await evaluate(`return ${NO_PILLS(D)};`));
   check("Dashboard 块：没有胶囊（类型 / 状态都是彩色字）", dp.bad.length === 0 && dp.framed.length === 0 && dp.tags >= 4, JSON.stringify(dp));
   check("Dashboard：没开 B9（today_departures 不在）时不显示停刷新那行", await evaluate(`return !${D}.querySelector('[data-dor-refresh-stopped]');`));
+  // ── v9 2g 卡片（Annie 12-17「现在的no show根本跟你设计的是两回事」，线上：名字位置是订单号、订单号又一次、多一句 headline、Status 下拉）──
+  // mock 照生产形状：存的 subject_name 空、headline = 订单号、what_happened 一句；date_by=event 才补客人名。
+  check("v9 卡片：未处理那次请求也带 date_by=event（后端只在这时补客人名），没带 from / to", (await mockLog()).some((e) => e.path === "/api/operation-reports" && e.method === "GET" && !isTodayReq(e) && e.query.includes("date_by=event") && !e.query.includes("from=")));
+  check("v9 卡片：只有两行——① 类型 · 客人名 · 订单号 · 时间 ② 状态 · Follow-up · Details", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); const kids = [...li.children].filter(e => e.getBoundingClientRect().height > 0); const r1 = kids[0].textContent, r2 = kids[1].textContent; return kids.length === 2 && r1.startsWith('No show') && r1.includes('ZZ Test Gil') && r1.includes('CHDSUM101') && r1.includes('Dec 15, 4:57 AM') && !r1.includes(' by ') && r2.startsWith('Open') && r2.includes('Follow-up: not assigned yet') && r2.endsWith('Details');`), await evaluate(`return [...${D}.querySelector('li[data-report-id="101"]').children].map(e => e.textContent).join(' ‖ ');`));
+  check("v9 卡片：客人名粗体在前，订单号只出现一次（不是「CHDSUM101 CHDSUM101」）", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); return li.querySelector('[data-report-subject]').textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2;`));
+  check("v9 卡片：收起时没有 headline 那一句（what_happened）、没有 Status / Follow-up 下拉", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); return !li.textContent.includes('marked No show') && !li.querySelector('select, [data-select-menu]');`));
+  await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); [...li.querySelectorAll('button')].find(b => b.textContent === 'Details').click();`);
+  check("v9 卡片：点 Details 后那一句、Logged by、Status 下拉都在（旧功能没删）", await waitFor(`(() => { const li = ${D}.querySelector('li[data-report-id="101"]'); const x = li.querySelector('[data-report-compact-extra]'); return x && x.textContent.includes('marked No show (Bus)') && x.textContent.includes('Logged by Lizzie') && !!x.querySelector(':is(select,[data-select-menu])[aria-label^="Status"]'); })()`), await evaluate(`return ${D}.querySelector('li[data-report-id="101"]').textContent;`));
+  await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); [...li.querySelectorAll('button')].find(b => b.textContent === 'Hide details').click();`);
 
   // 今天团期有 No show（已解决也算）⇒ 进页面就展开
   await ctl({ todayNs: true });

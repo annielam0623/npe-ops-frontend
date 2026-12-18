@@ -117,6 +117,14 @@ export function formatWhen(iso: string | null | undefined): string {
   return laToday(at) === laToday() ? time : `${WHEN_DATE.format(at)}, ${time}`;
 }
 
+/** 总是带日期：「Dec 17, 7:12 AM」（preview v9 2g 的卡片时间，今天的也写日期）。 */
+export function formatWhenFull(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  return `${WHEN_DATE.format(at)}, ${WHEN_TIME.format(at)}`;
+}
+
 export interface ReportForm {
   type: ManualReportType;
   about: ComplaintAbout;

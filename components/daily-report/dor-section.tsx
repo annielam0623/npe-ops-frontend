@@ -160,7 +160,15 @@ async function loadBlock(
   const today = laToday();
   const wantToday = !typeFilter || typeFilter === "no_show";
   const [data, todays] = await Promise.all([
-    fetchOperationReports(typeFilter ? { type: typeFilter } : {}, signal),
+    // date_by=event 只为让后端补客人名（subject_name 只在 date_by=event 时从订单补，接口文档 dor-summary-2026-12-17.md）；
+    // 没带 from / to，过滤不变；顺序下面自己按登记时间排（D22），不靠后端。
+    fetchOperationReports(
+      {
+        ...(typeFilter ? { type: typeFilter } : {}),
+        ...(SERVER_EVENT_DATES ? { date_by: "event" as const } : {}),
+      },
+      signal,
+    ),
     wantToday
       ? fetchOperationReports(
           {
@@ -445,6 +453,7 @@ function DorBlock({
                 onPatch={handlePatch}
                 isSuperAdmin={isSuperAdmin}
                 onUnauthorized={onUnauthorized}
+                compact
               />
             ))}
           </ul>
