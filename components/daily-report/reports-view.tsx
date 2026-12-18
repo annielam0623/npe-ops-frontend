@@ -505,6 +505,7 @@ function Reports({
       canAddUpdate={!editor.partner}
       assignees={assignees}
       defaultExpanded
+      compact
       onPatch={handlePatch}
       isSuperAdmin={!!me.is_superadmin}
       onUnauthorized={onUnauthorized}
