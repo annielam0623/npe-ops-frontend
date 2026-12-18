@@ -939,8 +939,16 @@ async function summaryChecks() {
   const tourSel = `document.querySelector('[aria-label="Tour filter"]')`;
   await openReports();
   check("总表：列表模式没有 Tour 下拉", await evaluate(`return !${tourSel};`));
-  // 列表模式（不带 date_by，后端不补客人名）：订单号只写一次、当「对谁」粗体；那一句照旧在卡片上（列表卡片不改）。
-  check("列表模式：No show 没有客人名时订单号只出现一次（不再「CHDSUM101 CHDSUM101」），那一句照旧", await waitFor(`(() => { const li = document.querySelector('li[data-report-id="101"]'); return li && !li.querySelector('[data-report-subject]') && li.textContent.split('CHDSUM101').length === 2 && li.querySelector('[data-report-order]').textContent === 'CHDSUM101' && li.textContent.includes('marked No show (Bus)'); })()`), await evaluate(`return document.querySelector('li[data-report-id="101"]')?.textContent;`));
+  // 列表模式（不带 date_by）：后端 924b0e5e 起默认模式也补客人名 ⇒ 客人名粗体在前、订单号只写一次；那一句照旧在卡片上（列表卡片不改）。
+  check("列表模式：请求不带 date_by，No show 卡片显示客人名（ZZ Test Gil），订单号只出现一次，那一句照旧", (await waitFor(`(() => { const li = document.querySelector('li[data-report-id="101"]'); return li && li.querySelector('[data-report-subject]')?.textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2 && li.querySelector('[data-report-order]').textContent === 'CHDSUM101' && li.textContent.includes('marked No show (Bus)'); })()`)) && sumGets(await mockLog()).length > 0 && sumGets(await mockLog()).every((e) => !e.query.includes("date_by")), await evaluate(`return document.querySelector('li[data-report-id="101"]')?.textContent;`));
+  // ?id= 打开：单条 GET /api/operation-reports/{id} 也补客人名（924b0e5e）。
+  {
+    const b0 = (await mockLog()).length;
+    await goto(`${APP}/daily-report?id=101`);
+    check("?id=101：那条置顶，卡片显示客人名 ZZ Test Gil、订单号只一次；单条 GET 回的 subject_name 也是客人名", (await waitFor(`(() => { const li = document.querySelector('main li[data-report-id]'); return li && li.dataset.reportId === '101' && li.querySelector('[data-report-subject]')?.textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2; })()`)) && (await mockLog()).slice(b0).some((e) => e.path === "/api/operation-reports/101" && e.method === "GET") && (await evaluate(`return fetch('/api/operation-reports/101', { credentials: 'include' }).then(r => r.json()).then(j => j.report.subject_name === 'ZZ Test Gil' && j.report.headline === 'CHDSUM101');`)), await evaluate(`return document.querySelector('main li[data-report-id]')?.textContent;`));
+    await openReports();
+    await waitFor(`!!document.querySelector('li[data-report-id="101"]')`);
+  }
   let before = (await mockLog()).length;
   await evaluate(`${CNT(M, "no_show")}.click();`);
   await waitFor(`!!${SUMQ}`);
@@ -1102,8 +1110,11 @@ async function summaryChecks() {
   check("Dashboard 块：没有胶囊（类型 / 状态都是彩色字）", dp.bad.length === 0 && dp.framed.length === 0 && dp.tags >= 4, JSON.stringify(dp));
   check("Dashboard：没开 B9（today_departures 不在）时不显示停刷新那行", await evaluate(`return !${D}.querySelector('[data-dor-refresh-stopped]');`));
   // ── v9 2g 卡片（Annie 12-17「现在的no show根本跟你设计的是两回事」，线上：名字位置是订单号、订单号又一次、多一句 headline、Status 下拉）──
-  // mock 照生产形状：存的 subject_name 空、headline = 订单号、what_happened 一句；date_by=event 才补客人名。
-  check("v9 卡片：未处理那次请求也带 date_by=event（后端只在这时补客人名），没带 from / to", (await mockLog()).some((e) => e.path === "/api/operation-reports" && e.method === "GET" && !isTodayReq(e) && e.query.includes("date_by=event") && !e.query.includes("from=")));
+  // mock 照生产形状：存的 subject_name 空、headline = 订单号、what_happened 一句；后端 924b0e5e 起默认模式也补客人名。
+  {
+    const un = (await mockLog()).filter((e) => e.path === "/api/operation-reports" && e.method === "GET" && !isTodayReq(e));
+    check("v9 卡片：未处理那次请求不带 date_by（后端默认模式也补客人名，按登记时间取），没带 from / to", un.length > 0 && un.every((e) => !e.query.includes("date_by") && !e.query.includes("from=")), JSON.stringify(un.map((e) => e.query)));
+  }
   check("v9 卡片：只有两行——① 类型 · 客人名 · 订单号 · 时间 ② 状态 · Follow-up · Details", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); const kids = [...li.children].filter(e => e.getBoundingClientRect().height > 0); const r1 = kids[0].textContent, r2 = kids[1].textContent; return kids.length === 2 && r1.startsWith('No show') && r1.includes('ZZ Test Gil') && r1.includes('CHDSUM101') && r1.includes('Dec 15, 4:57 AM') && !r1.includes(' by ') && r2.startsWith('Open') && r2.includes('Follow-up: not assigned yet') && r2.endsWith('Details');`), await evaluate(`return [...${D}.querySelector('li[data-report-id="101"]').children].map(e => e.textContent).join(' ‖ ');`));
   check("v9 卡片：客人名粗体在前，订单号只出现一次（不是「CHDSUM101 CHDSUM101」）", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); return li.querySelector('[data-report-subject]').textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2;`));
   check("v9 卡片：收起时没有 headline 那一句（what_happened）、没有 Status / Follow-up 下拉", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); return !li.textContent.includes('marked No show') && !li.querySelector('select, [data-select-menu]');`));

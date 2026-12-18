@@ -156,7 +156,7 @@ const PREFILL = {
 const LA_DAY = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 function nsRow(id, o) {
   // 生产形状（ro_query 2026-12-17：80 份 No show 的 subject_name 全空、what_happened 全有一句）：存的 subject_name 空、
-  // headline = 订单号（operation_reports.headline）；客人名只在 date_by=event 时由后端从订单补（_guest，outItem 里换）。
+  // headline = 订单号（operation_reports.headline）；客人名由后端从订单补（_guest，fillName 里换；924b0e5e 起两种模式 + 单条 GET 都补）。
   return { id, report_type: "no_show", complaint_about: null, headline: o.order, order_number: o.order, subject_name: null, _guest: o.guest || null,
     what_happened: `Driver ${o.driver || "Freddy L"} marked No show (Bus) at 4:57 AM. Added later (G452).`, status: o.status || "resolved", follow_up: null, created_by: person(8), created_at: o.created, updated_at: o.created, resolved_at: null, resolved_by: null,
     event_date: o.date, tour_date: o.date, tour_short: o.short ?? null, manifest_id: o.mid ?? null, agent_name: o.agent ?? null, order_lane: "rezdy_bookings",
@@ -184,8 +184,15 @@ function seedToday() {
   return nsRow(110, { order: "CHDSUM110", guest: "ZZ Test Tom", date: today, short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Viator", guide: "Brandon L", driver: "Luis R", status: "resolved", created: new Date(Date.now() - 20 * 60_000).toISOString() });
 }
 const B_KEYS = ["event_date", "order_lane", "run_date", "tour_name", "tour_date", "tour_short", "manifest_id", "agent_name", "bus_number", "tour_note"];
-function outItem(r, byEvent = false) {
-  if ("_guest" in r) { const { _guest, ...o } = r; r = byEvent && !o.subject_name && _guest ? { ...o, subject_name: _guest } : o; }
+// 后端 924b0e5e（dor-summary-2026-12-17.md）：带不带 date_by=event、单条 GET 都按单号补空的 subject_name；
+// 只给 orders.view（ctl.noOrdersView = 没有）、partner 不补、Lunch 不补（Lunch 行没有 _guest），headline 不变。
+function fillName(r) {
+  if (!("_guest" in r)) return r;
+  const { _guest, ...o } = r;
+  return !ctl.partner && !ctl.noOrdersView && !o.subject_name && _guest ? { ...o, subject_name: _guest } : o;
+}
+function outItem(r) {
+  r = fillName(r);
   if (ctl.b6 === false) { const o = { ...r }; B_KEYS.forEach((k) => delete o[k]); return o; }
   if (r.report_type === "lunch" && !ctl.b4) { const o = { ...r }; B_KEYS.forEach((k) => delete o[k]); return o; }
   return r;
@@ -379,7 +386,7 @@ http.createServer(async (req, res) => {
         const resched = no ? { order_number: no, found: no === "CHDNS0009", tour_date: no === "CHDNS0009" ? "2026-11-29" : null, status: no === "CHDNS0009" ? "Confirmed" : "", live: no === "CHDNS0009", boarded: !!ctl.nsBoarded } : null;
         return { contacts: contacts.filter((c) => c.report_id === r.id), rescheduled: resched, ready_to_close: r.status === "waiting_reschedule" && !!resched && resched.boarded && resched.live };
       })();
-      return send(res, 200, { report: r, history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added, ...(r.report_type === "lunch" ? [{ at: "2026-12-15T17:04:00-08:00", by: "ZZ Test Kevin", action: "lunch_submit", changes: [] }, { at: "2026-12-16T11:20:00-08:00", by: "ZZ Test Guide Maria", action: "lunch_confirm", changes: [] }, { at: "2026-12-16T12:05:00-08:00", by: "ZZ Test Guide Maria", action: "add_receipt", changes: [] }, ...rcLog.filter((h) => h.report_id === r.id).map(({ report_id, ...h }) => (ctl.partner ? { ...h, changes: h.changes.filter((c) => c.field !== "details") } : h))] : []), ...(ctl.field && r.id === 5 ? [{ at: "2026-11-26T07:50:00-08:00", by: "ZZ Driver Freddy L", action: "field_cleared", changes: [] }, { at: "2026-11-26T07:55:00-08:00", by: "ZZ Driver Freddy L", action: "field_reopened", changes: [] }, { at: "2026-11-26T08:10:00-08:00", by: "Lizzie", action: "tracking_cleared", changes: [] }] : [])], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
+      return send(res, 200, { report: fillName(r), history: [{ at: r.created_at, by: "Annie", action: "create", changes: [] }, ...(r.status !== "open" ? [{ at: r.updated_at, by: "Annie", action: "update", changes: [{ field: "status", from: "open", to: r.status }] }] : []), ...added, ...(r.report_type === "lunch" ? [{ at: "2026-12-15T17:04:00-08:00", by: "ZZ Test Kevin", action: "lunch_submit", changes: [] }, { at: "2026-12-16T11:20:00-08:00", by: "ZZ Test Guide Maria", action: "lunch_confirm", changes: [] }, { at: "2026-12-16T12:05:00-08:00", by: "ZZ Test Guide Maria", action: "add_receipt", changes: [] }, ...rcLog.filter((h) => h.report_id === r.id).map(({ report_id, ...h }) => (ctl.partner ? { ...h, changes: h.changes.filter((c) => c.field !== "details") } : h))] : []), ...(ctl.field && r.id === 5 ? [{ at: "2026-11-26T07:50:00-08:00", by: "ZZ Driver Freddy L", action: "field_cleared", changes: [] }, { at: "2026-11-26T07:55:00-08:00", by: "ZZ Driver Freddy L", action: "field_reopened", changes: [] }, { at: "2026-11-26T08:10:00-08:00", by: "Lizzie", action: "tracking_cleared", changes: [] }] : [])], ...(ctl.noUpdates ? {} : { updates: mine }), ...extras });
     }
     const mu = p.match(/^\/api\/operation-reports\/(\d+)\/updates$/);
     if (mu && req.method === "POST") {
@@ -475,7 +482,7 @@ http.createServer(async (req, res) => {
       // ctl.shift：翻页期间进来一条新报告，后面的往下挤一格 ⇒ 第二页起会重复上一页最后一条（b3 非阻断 ①）。
       const from = ctl.shift && offset > 0 ? offset - 1 : offset;
       if (q.has("offset") || ctl.page) items = items.slice(from, from + Math.min(limit, ctl.page || 200));
-      return send(res, 200, { items: items.map((r) => outItem(r, q.get("date_by") === "event")), counts: c, ...extra, total, limit, offset });
+      return send(res, 200, { items: items.map((r) => outItem(r)), counts: c, ...extra, total, limit, offset });
     }
     if (p === "/api/operation-reports" && req.method === "POST") {
       const body = JSON.parse(await raw(req));
