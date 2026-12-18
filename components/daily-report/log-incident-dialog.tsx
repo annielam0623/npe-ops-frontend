@@ -52,8 +52,9 @@ import { SelectMenu } from "@/components/ui/select-menu";
 import { EarlierRecords, orderLooksComplete } from "./earlier-records";
 
 /** Dispatch 的 Farm out 灰底白字（farm-out-block.tsx:51-59），DOR 里照搬。 */
+// 不画胶囊（Annie 2026-12-17）：橙色粗体小字，无框无底色。
 export const FARM_OUT_TAG_CLASS =
-  "rounded-[5px] bg-[#475569] px-[7px] py-px text-[10px] font-bold tracking-[.06em] text-white uppercase";
+  "text-[10px] font-extrabold tracking-[.06em] text-[#fdba74] uppercase";
 
 const FIELD_CLASS =
   "w-full rounded-lg border border-white/20 bg-black/[.28] px-[9px] py-[7px] text-[13px] text-[#f8fafc] placeholder:text-white/35 [color-scheme:dark] focus:border-white/50 focus:outline-none";

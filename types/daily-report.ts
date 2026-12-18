@@ -102,6 +102,16 @@ export interface OperationReport {
   details: ReportDetails;
   /** 只有 Lunch 有：列表上的两个标记（后端 list_flags，只按四个合计算）。 */
   lunch_flags?: LunchFlags;
+  // ── DOR 总表（preview v9 第 5 节 B3 / B4 / B6 / B8）：后端补上之前没有这些键，前端照「没补之前」兜底。──
+  /** YYYY-MM-DD：No show = details.tour_date；Lunch = run_date；Complaint / Accident / Emergency 按订单号从 Main manifest 带（拿不到 null）。 */
+  tour_date?: string | null;
+  /** 团简写 product_short(fallback=True)，同 Relay 打印单。 */
+  tour_short?: string | null;
+  manifest_id?: number | null;
+  /** 只 Lunch：车号。 */
+  bus_number?: string | null;
+  /** 订单的代理商名，口径同 Order List 的 Agent 列；没 orders.money_view 的人 / partner 后端给 null。 */
+  agent_name?: string | null;
 }
 
 // ── DOR Lunch（后端 app/services/lunch_reports.py，只比合计：Annie 2026-12-16「总数多少，分项是多少就可以」）──
@@ -275,6 +285,10 @@ export interface OperationReportCounts {
 export interface OperationReportList {
   items: OperationReport[];
   counts: OperationReportCounts;
+  /** B7：只数未处理的（open / in_progress / waiting_reschedule），不管请求带的 status；旧后端没有。 */
+  counts_unresolved?: OperationReportCounts;
+  /** B9：今天（LA）每个团的出发时刻 {manifest_id: LA ISO | null}；空对象 = 今天没有团；旧后端没有。 */
+  today_departures?: Record<string, string | null>;
   total: number;
   limit: number;
   offset: number;
@@ -287,6 +301,8 @@ export interface OperationReportQuery {
   /** "none" = 未分配。 */
   follow_up_user_id?: number | "none";
   order_number?: string;
+  /** B1：event = from / to 按事件日期筛（No show 团期、Lunch run_date、Accident 事发日；Complaint / Emergency 仍登记日）。 */
+  date_by?: "event";
   /** 洛杉矶日期 YYYY-MM-DD，含端点。 */
   from?: string;
   to?: string;

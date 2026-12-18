@@ -1,7 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
@@ -9,9 +14,14 @@ import {
   fetchReportAssignees,
   updateOperationReport,
 } from "@/lib/daily-report-api";
+import { laToday } from "@/lib/la-date";
 import { cn } from "@/lib/utils";
+import { setVisibleInterval } from "@/lib/visible-poll";
+import { POLL_INTERVAL_MS } from "@/components/dashboard/config";
+import { useTwoCardHeight } from "@/components/dashboard/messages-section";
 import type {
   CurrentUser,
+  OperationReport,
   OperationReportCreateResult,
   OperationReportList,
   OperationReportPatch,
@@ -60,7 +70,9 @@ export function savedFailure(
 }
 
 /**
- * Dashboard「Daily operation report」块（Annie 2026-10-24 通过设计稿）：只列未结（Open / In progress），
+ * Dashboard「Daily operation report」块（Annie 2026-10-24 通过设计稿；2026-12-17 改成 DOR 总表 v9 2g / D20–D26）：
+ * 列未处理的 + 今天团期的 No show，最新在上，露两张块内滚；当天有 No show 或今天有登记就展开，否则收起；每 60 秒刷新，
+ * 新进来的自动展开；今天的团都过了出发 + 30 分钟就停刷新。
  * 右上「+ Log an incident」（白底深字，不是蓝色）。板块默认只 Super Admin 可见（visible_to_me），
  * 不可见时整块不画、也不请求 DOR 接口。
  */
@@ -87,10 +99,78 @@ export function DorSection({
   );
 }
 
+/** 出发 + 30 分钟后 No show 就不用刷新了（Annie 2026-12-17「no show在巴士出发后半个小时就不需要刷新了。」）。 */
+const STOP_AFTER_MS = 30 * 60_000;
+
+/**
+ * 今天的团是不是都过了「出发 + 30 分钟」（70 定的规则，B9）：today_departures 没有这个键（后端没上）⇒ false，照刷到当天结束；
+ * 空对象（今天没有团）⇒ true；有一个团拿不到出发时间（null）⇒ false（算没出发）。
+ */
+export function allDeparted(
+  departures: Record<string, string | null> | undefined,
+  now: number,
+): boolean {
+  if (!departures) return false;
+  return Object.values(departures).every((iso) => {
+    if (!iso) return false;
+    const at = Date.parse(iso);
+    return !Number.isNaN(at) && now >= at + STOP_AFTER_MS;
+  });
+}
+
+function laDay(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? null : laToday(at);
+}
+
 type ListState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; data: OperationReportList };
+  | {
+      kind: "ready";
+      data: OperationReportList;
+      /** 块里列的：未处理的 + 今天（团期，LA）的 No show（任何状态），最新在上（D22）。 */
+      items: OperationReport[];
+      todayNoShows: number;
+    };
+
+/**
+ * 一次拉取（D20–D23）：① 不带 status = 后端默认未处理，counts 也是未处理；② 今天团期的 No show（status=all，B1 date_by=event；
+ * 后端没上 B1 时 from / to 按登记日，前端再按团期留今天的）。
+ */
+async function loadBlock(
+  typeFilter: "" | ReportCountType,
+  signal: AbortSignal,
+): Promise<Extract<ListState, { kind: "ready" }>> {
+  const today = laToday();
+  const wantToday = !typeFilter || typeFilter === "no_show";
+  const [data, todays] = await Promise.all([
+    fetchOperationReports(typeFilter ? { type: typeFilter } : {}, signal),
+    wantToday
+      ? fetchOperationReports(
+          {
+            type: "no_show",
+            status: "all",
+            date_by: "event",
+            from: today,
+            to: today,
+            limit: 200,
+          },
+          signal,
+        )
+      : Promise.resolve(null),
+  ]);
+  const todayNs = (todays?.items ?? []).filter(
+    (r) => (r.tour_date || r.details.tour_date) === today,
+  );
+  const byId = new Map<number, OperationReport>();
+  for (const r of [...data.items, ...todayNs]) byId.set(r.id, r);
+  const items = [...byId.values()].sort(
+    (a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id,
+  );
+  return { kind: "ready", data, items, todayNoShows: todayNs.length };
+}
 
 function DorBlock({
   onUnauthorized,
@@ -113,6 +193,17 @@ function DorBlock({
   const [reloadKey, setReloadKey] = useState(0);
   // 点顶上的计数筛选（只放页面里，不记住；存了某条重拉时保持）。
   const [typeFilter, setTypeFilter] = useState<"" | ReportCountType>("");
+  // D20 / D24 / D25：进页面时今天有 No show（团期）或今天有登记的就展开，否则收起；不记住。
+  const [collapsed, setCollapsed] = useState(true);
+  // 这一页里见过的报告：刷新拿到之前没有的 = 新进来的 ⇒ 自动展开（D24，不做已读）。
+  const seenRef = useRef<Set<number> | null>(null);
+  // 刷新停了（D23 + Annie 12-17）：departed = 今天的团都过了出发 + 30 分钟（显示一行字）；day = 过了当天（LA）。
+  const [stopped, setStopped] = useState<"departed" | "day" | null>(null);
+  const departuresRef = useRef<Record<string, string | null> | undefined>(
+    undefined,
+  );
+  const dayRef = useRef(laToday());
+  const listRef = useRef<HTMLUListElement>(null);
 
   const reload = useCallback(() => {
     setReloadKey((k) => k + 1);
@@ -124,11 +215,31 @@ function DorBlock({
     const controller = new AbortController();
     (async () => {
       try {
-        const data = await fetchOperationReports(
-          typeFilter ? { type: typeFilter } : {},
-          controller.signal,
-        );
-        if (!controller.signal.aborted) setState({ kind: "ready", data });
+        const next = await loadBlock(typeFilter, controller.signal);
+        if (controller.signal.aborted) return;
+        setState(next);
+        departuresRef.current = next.data.today_departures;
+        if (allDeparted(next.data.today_departures, Date.now()))
+          setStopped((s) => s ?? "departed");
+        const today = laToday();
+        if (seenRef.current === null) {
+          seenRef.current = new Set(next.items.map((r) => r.id));
+          setCollapsed(
+            !(
+              next.todayNoShows > 0 ||
+              next.items.some((r) => laDay(r.created_at) === today)
+            ),
+          );
+        } else {
+          const seen = seenRef.current;
+          const fresh = next.items.filter((r) => !seen.has(r.id));
+          fresh.forEach((r) => seen.add(r.id));
+          // 新进来的自动展开，就算有人刚点了 Collapse（D24）；最新的在最上面，滚回顶上让它露出来。
+          if (fresh.length) {
+            setCollapsed(false);
+            listRef.current?.scrollTo?.({ top: 0 });
+          }
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
         if (isStatus(error, 401)) onUnauthorized();
@@ -137,6 +248,22 @@ function DorBlock({
     })();
     return () => controller.abort();
   }, [reloadKey, typeFilter, onUnauthorized]);
+
+  // D23：每 60 秒刷新（同 Messages / Notice，标签页在后台就停、回来马上刷一次）；停了当天不再恢复。
+  useEffect(() => {
+    if (stopped) return;
+    return setVisibleInterval(() => {
+      if (laToday() !== dayRef.current) {
+        setStopped("day");
+        return;
+      }
+      if (allDeparted(departuresRef.current, Date.now())) {
+        setStopped("departed");
+        return;
+      }
+      setReloadKey((k) => k + 1);
+    }, POLL_INTERVAL_MS);
+  }, [stopped]);
 
   // 跟进人下拉：能改哪一条（哪怕只是自己登记的）都要用；partner 不能改，不读。
   const editAny = !editor.partner;
@@ -163,13 +290,16 @@ function DorBlock({
     }
   }
 
-  const data = state.kind === "ready" ? state.data : null;
-  const items = data?.items ?? [];
+  const ready = state.kind === "ready" ? state : null;
+  const data = ready?.data ?? null;
+  const items = ready?.items ?? [];
+  const maxHeight = useTwoCardHeight(listRef, collapsed);
 
   return (
     <section
       aria-label="Daily Operation Report"
       data-staff-hidden={hiddenFromStaff || undefined}
+      data-dor-collapsed={collapsed || undefined}
       className={cn(
         "db-section mb-[18px] rounded-[16px] border px-[18px] py-4",
         hiddenFromStaff
@@ -196,6 +326,22 @@ function DorBlock({
               onUnauthorized={onUnauthorized}
             />
           ) : null}
+          {/* D25：同 Messages 的「⌄ Collapse / › Show」，收起时标题行留着。 */}
+          <button
+            type="button"
+            data-dor-toggle
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((c) => !c)}
+            className="inline-flex items-center gap-1.5 rounded px-0.5 py-1 text-[13px] font-semibold text-[#38bdf8] hover:text-[#7dd3fc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8]"
+          >
+            <span
+              aria-hidden
+              className={cn("transition-transform", collapsed && "-rotate-90")}
+            >
+              ⌄
+            </span>
+            {collapsed ? "Show" : "Collapse"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -219,7 +365,7 @@ function DorBlock({
             Retry
           </button>
         </p>
-      ) : items.length === 0 ? (
+      ) : collapsed ? null : items.length === 0 ? (
         <p className="mt-2 text-[12.5px] text-white/60">
           {typeFilter
             ? `No unresolved ${COUNT_LABEL[typeFilter]} records.`
@@ -227,18 +373,33 @@ function DorBlock({
         </p>
       ) : (
         <>
-          <p className="mt-0.5 mb-3 text-[12.5px] text-white/60">
+          <p
+            data-dor-line
+            className="mt-0.5 mb-3 text-[12.5px] text-white/60"
+          >
             {typeFilter ? (
               <>
                 <b className="text-[#f8fafc]">{COUNT_LABEL[typeFilter]} only</b>{" "}
-                · Open and in-progress records
+                ·{" "}
               </>
-            ) : (
-              "Open and in-progress records only"
-            )}{" "}
+            ) : null}
+            Newest first
+            {ready?.todayNoShows
+              ? " · today’s No shows (any status) and all unresolved reports"
+              : ""}{" "}
             · {data?.total} unresolved
+            {items.length > 2 ? " · 2 shown, scroll for the rest" : ""}
           </p>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {/* D21：一次露两张，其余在块里上下滚（同 Messages）。 */}
+          <ul
+            ref={listRef}
+            data-dor-list
+            style={maxHeight ? { maxHeight } : undefined}
+            className={cn(
+              "m-0 flex list-none flex-col gap-2 p-0",
+              maxHeight && "overflow-y-auto overscroll-contain pr-1",
+            )}
+          >
             {items.map((report) => (
               <ReportItem
                 key={report.id}
@@ -255,7 +416,18 @@ function DorBlock({
         </>
       )}
 
-      <div className="mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-1.5 text-[12.5px] text-white/60">
+      {stopped === "departed" ? (
+        <p data-dor-refresh-stopped className="mt-2 text-[12px] text-white/45">
+          Auto-refresh stopped · all buses departed over 30 min ago
+        </p>
+      ) : null}
+
+      <div
+        className={cn(
+          "mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-1.5 text-[12.5px] text-white/60",
+          collapsed && !toast && "hidden",
+        )}
+      >
         <span role="status" className="min-h-[18px] text-[#86efac]">
           {toast}
           {toastFailed ? (
@@ -269,7 +441,10 @@ function DorBlock({
         </span>
         <Link
           href="/daily-report"
-          className="text-[#f8fafc] underline underline-offset-[3px]"
+          className={cn(
+            "text-[#f8fafc] underline underline-offset-[3px]",
+            collapsed && "hidden",
+          )}
         >
           View reports →
         </Link>

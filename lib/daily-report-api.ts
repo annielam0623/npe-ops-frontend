@@ -70,6 +70,29 @@ export function fetchOperationReports(
   });
 }
 
+/**
+ * DOR 总表要一段时间的全部报告（preview v9 B2）：后端每页最多 200，连续翻页直到取完 total。
+ * 第一页的 counts / counts_unresolved 原样带回。
+ */
+export async function fetchAllOperationReports(
+  query: OperationReportQuery,
+  signal?: AbortSignal,
+): Promise<OperationReportList> {
+  const limit = 200;
+  const first = await fetchOperationReports({ ...query, limit, offset: 0 }, signal);
+  const items = [...first.items];
+  // 保险：最多翻 50 页（1 万条），后端 total 异常也不会一直请求。
+  for (let page = 1; items.length < first.total && page < 50; page++) {
+    const next = await fetchOperationReports(
+      { ...query, limit, offset: items.length },
+      signal,
+    );
+    if (!next.items.length) break;
+    items.push(...next.items);
+  }
+  return { ...first, items, limit: items.length, offset: 0 };
+}
+
 export function fetchOperationReport(
   id: number,
   signal?: AbortSignal,

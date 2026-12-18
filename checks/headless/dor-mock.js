@@ -52,7 +52,8 @@ const T = (pax, turkey, veggie, beef) => ({ pax, turkey, veggie, beef });
 function lunchRow(id, sub, flags) {
   return { id, report_type: "lunch", complaint_about: null, headline: sub, order_number: null, subject_name: sub,
     what_happened: `Lunch check for ${sub} on Wed Dec 16, 2026.`, status: "open", follow_up: null, created_by: { username: "kevin", display_name: "ZZ Test Kevin" },
-    created_at: "2026-12-15T17:04:00-08:00", updated_at: "2026-12-16T11:20:00-08:00", resolved_at: null, resolved_by: null, details: {}, lunch_flags: flags };
+    created_at: "2026-12-15T17:04:00-08:00", updated_at: "2026-12-16T11:20:00-08:00", resolved_at: null, resolved_by: null, details: {}, lunch_flags: flags,
+    tour_date: "2026-12-16", tour_short: sub.includes("Antelope") ? "Lower" : "South", manifest_id: sub.includes("Antelope") ? 43 : 42, bus_number: sub.replace(/.*Bus /, ""), agent_name: null };
 }
 function seedLunch() {
   return lunchRow(9, "ZZ Test Grand Canyon South · Bus 12", { differences: true, guide_not_confirmed: false });
@@ -95,6 +96,45 @@ const PREFILL = {
     { tour_date: "2026-11-27", product_code: "HD01", product_name: "Hoover Dam Tour", guest_name: "ZZ Two Days", pickup_location: "Excalibur", driver_name: "", guide_name: "", vehicle: "", farm_out: false, on_main_manifest: true },
   ],
 };
+// DOR 总表（preview v9，2026-12-17）：ctl {summary: true} 多一批 No show（id 101–108，几天几个团，带 B3/B6/B8 的键）；
+// ctl {b6: false} 时去掉 tour_short / agent_name / tour_date（后端还没补的样子，前端用 product_name 兜底）；
+// ctl {b7: true} 回 counts_unresolved；ctl {departures: [分钟, …]}（相对现在，null = 拿不到）回 today_departures，{departures: []} = 今天没有团；
+// ctl {todayNs: true} 多一份团期今天、今天登记、已解决的 No show（id 110）。
+const LA_DAY = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+function nsRow(id, o) {
+  return { id, report_type: "no_show", complaint_about: null, headline: o.guest || o.order, order_number: o.order, subject_name: o.guest || null,
+    what_happened: "", status: o.status || "resolved", follow_up: null, created_by: person(8), created_at: o.created, updated_at: o.created, resolved_at: null, resolved_by: null,
+    tour_date: o.date, tour_short: o.short ?? null, manifest_id: o.mid ?? null, agent_name: o.agent ?? null,
+    details: { tour_date: o.date, product_code: o.code || "", product_name: o.name || "", pickup_location: "", driver_name: o.driver || "", guide_name: o.guide || "", vehicle: "", reported_by: "office", reason: "guest_did_not_show", source: "manual", farm_out: false } };
+}
+function seedSummary() {
+  return [
+    nsRow(101, { order: "CHDSUM101", guest: "ZZ Test Gil", date: "2026-12-15", short: "Lower", mid: 11, code: "PV1RDJ", name: "ZZ Lower Antelope Canyon Tour", agent: "Klook", guide: "Scarlett G", driver: "Freddy L", status: "open", created: "2026-12-15T04:57:00-08:00" }),
+    nsRow(102, { order: "CHDSUM102", guest: "ZZ Test Jasmin", date: "2026-12-15", short: "South", mid: 12, code: "PGYQV2", name: "ZZ Grand Canyon South Rim Tour", agent: "Las Vegas Grand Canyon Tours", guide: "Carlos C", driver: "Carlos C", created: "2026-12-15T09:00:00-08:00" }),
+    nsRow(103, { order: "CHDSUM103", guest: "ZZ Test William", date: "2026-12-15", short: "South", mid: 12, code: "PFCM0U", name: "ZZ Grand Canyon South Rim Tour with Lunch", agent: null, guide: "Carlos C", driver: "Carlos C", created: "2026-12-15T08:00:00-08:00" }),
+    nsRow(104, { order: "CHDSUM104", guest: "ZZ Test Alix", date: "2026-12-14", short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Hotelbeds", guide: "Brandon L", driver: "WAYNE L", status: "in_progress", created: "2026-12-14T07:00:00-08:00" }),
+    nsRow(105, { order: "CHDSUM105", guest: "ZZ Test Phuong", date: "2026-12-13", short: "CHD", mid: 20, code: "PFYF01", name: "Admin fee", agent: "Viator", created: "2026-12-13T07:00:00-08:00" }),
+    nsRow(106, { order: "CHDSUM106", guest: "ZZ Test Henry", date: "2026-12-13", short: "HD Bus Tour", mid: 14, code: "PJD1EQ", name: "ZZ Hoover Dam Bus Tour", agent: "Go City", guide: "Dan A", driver: "Dan A", status: "waiting_reschedule", created: "2026-12-13T08:00:00-08:00" }),
+    nsRow(107, { order: "CHDSUM107", guest: "ZZ Test Edwin", date: "2026-12-13", short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Hotelbeds", guide: "Joe-TG", driver: "Shannon H", created: "2026-12-13T09:00:00-08:00" }),
+    nsRow(108, { order: "CHDSUM108", guest: "ZZ Test Heather", date: "2026-12-13", short: "West", mid: 13, code: "PBTPFU", name: "ZZ Grand Canyon West Rim Tour with Lunch", agent: "GetYourGuide", guide: "Brandon L", driver: "Luis R", created: "2026-12-13T10:00:00-08:00" }),
+  ];
+}
+function seedToday() {
+  const today = LA_DAY();
+  return nsRow(110, { order: "CHDSUM110", guest: "ZZ Test Tom", date: today, short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Viator", guide: "Brandon L", driver: "Luis R", status: "resolved", created: new Date(Date.now() - 20 * 60_000).toISOString() });
+}
+const B_KEYS = ["tour_date", "tour_short", "manifest_id", "agent_name", "bus_number"];
+function outItem(r) {
+  if (ctl.b6 === false) { const o = { ...r }; B_KEYS.forEach((k) => delete o[k]); return o; }
+  if (r.report_type === "lunch" && !ctl.b4) { const o = { ...r }; B_KEYS.forEach((k) => delete o[k]); return o; }
+  return r;
+}
+function eventDay(r) {
+  if (r.report_type === "no_show") return r.details?.tour_date || LA_DAY(new Date(r.created_at));
+  if (r.report_type === "lunch") return r.tour_date || null;
+  if (r.report_type === "accident" && r.details?.occurred_at) return LA_DAY(new Date(r.details.occurred_at));
+  return LA_DAY(new Date(r.created_at));
+}
 let updates = seedUpdates();
 let nextUpdateId = 3;
 let reports = seed();
@@ -125,12 +165,14 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const body = JSON.parse((await raw(req)) || "{}");
+    if (body.reset) Object.assign(ctl, { summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false });
     if (body.reset) { receipts = seedReceipts(); nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
     // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
     // tracking_cleared（后端这几种 changes 为空）。
     if ("field" in body) { const r5 = reports.find((r) => r.id === 5); if (r5) Object.assign(r5.details, body.field ? { source: "driver", reported_by: "driver" } : { source: "tracking", reported_by: "office" }); }
     Object.assign(ctl, body, { reset: undefined });
+    if ("summary" in body || "todayNs" in body || body.reset) reports = reports.filter((r) => r.id < 100).concat(ctl.summary ? seedSummary() : [], ctl.todayNs ? [seedToday()] : []);
     if ("lunch" in body || "lunchAll" in body || body.reset) lunchReports = ctl.lunch ? [seedLunch(), ...(ctl.lunchAll ? seedLunchMore() : [])] : [];
     return send(res, 200, ctl);
   }
@@ -284,7 +326,8 @@ http.createServer(async (req, res) => {
     }
     if (p === "/api/operation-reports" && req.method === "GET") {
       const q = url.searchParams;
-      const statuses = (q.get("status") || "open,in_progress,waiting_reschedule").split(",");
+      const ALL = ["open", "in_progress", "waiting_reschedule", "resolved"];
+      const statuses = q.get("status") === "all" ? ALL : (q.get("status") || "open,in_progress,waiting_reschedule").split(",");
       // 同后端 operation_reports.py:392-446：type 逗号分隔，只认 TYPES（ctl.lunch = Lunch 已上线，多认 lunch），不认识 ⇒ 400；
       // counts 按「状态 + 其他筛选、不含类型筛选」算，列表 / total 才按类型筛。
       const TYPES = ["complaint", "accident", "emergency", "no_show", ...(ctl.lunch ? ["lunch"] : [])];
@@ -294,11 +337,30 @@ http.createServer(async (req, res) => {
       if (ctl.lunch) items = items.concat(lunchReports.filter((r) => statuses.includes(r.status)));
       if (q.get("q")) items = items.filter((r) => (r.what_happened + (r.order_number || "")).toLowerCase().includes(q.get("q").toLowerCase()));
       if (q.get("follow_up_user_id") === "none") items = items.filter((r) => !r.follow_up);
+      // B1：date_by=event 时 from / to 按事件日期；不带 date_by 的 from / to 照旧不筛（旧套不受影响）。
+      if (q.get("date_by") === "event") {
+        if (q.get("from")) items = items.filter((r) => (eventDay(r) || "") >= q.get("from"));
+        if (q.get("to")) items = items.filter((r) => (eventDay(r) || "") <= q.get("to"));
+      }
       const c = counts(items);
       if (ctl.lunch) c.lunch = items.filter((r) => r.report_type === "lunch").length;
+      const extra = {};
+      if (ctl.b7) {
+        let un = reports.filter((r) => ALL.slice(0, 3).includes(r.status));
+        if (ctl.lunch) un = un.concat(lunchReports.filter((r) => ALL.slice(0, 3).includes(r.status)));
+        if (q.get("follow_up_user_id") === "none") un = un.filter((r) => !r.follow_up);
+        if (q.get("q")) un = un.filter((r) => (r.what_happened + (r.order_number || "")).toLowerCase().includes(q.get("q").toLowerCase()));
+        extra.counts_unresolved = counts(un);
+        if (ctl.lunch) extra.counts_unresolved.lunch = un.filter((r) => r.report_type === "lunch").length;
+      }
+      if (Array.isArray(ctl.departures)) extra.today_departures = Object.fromEntries(ctl.departures.map((m, i) => [String(40 + i), m === null ? null : new Date(Date.now() + m * 60_000).toISOString()]));
       if (types.length) items = items.filter((r) => types.includes(r.report_type));
       items = [...items].sort((a, b) => b.id - a.id);
-      return send(res, 200, { items, counts: c, total: items.length, limit: 50, offset: 0 });
+      const total = items.length;
+      // 总表翻页（B2）：带 offset 时照 limit / offset 切。
+      const limit = Number(q.get("limit")) || 50, offset = Number(q.get("offset")) || 0;
+      if (q.has("offset") || ctl.page) items = items.slice(offset, offset + Math.min(limit, ctl.page || 200));
+      return send(res, 200, { items: items.map(outItem), counts: c, ...extra, total, limit, offset });
     }
     if (p === "/api/operation-reports" && req.method === "POST") {
       const body = JSON.parse(await raw(req));
