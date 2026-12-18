@@ -26,14 +26,13 @@ export const TEXT_MIN = -2;
 export const TEXT_MAX = 10;
 export const PHONE_MAX = 4;
 
-/**
- * 表格每一列的键（存「整列」用，定了别改）。12-18 起没有 pickup_time、first_name 两列（Pick-up Time 拿掉、
- * 名字并成一格沿用 last_name）；库里存过这两个键的字号照存不删，只是不再有列用到。
- */
+/** 表格每一列的键（存「整列」用，定了别改）。 */
 export type ManifestColumnKey =
   | "order_number"
+  | "pickup_time"
   | "pickup_location"
   | "last_name"
+  | "first_name"
   | "phone"
   | "pax"
   | "ticket"

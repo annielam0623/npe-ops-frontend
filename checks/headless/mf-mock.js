@@ -26,9 +26,7 @@ const state = {
 };
 // 三版式的客人字段：CHD3 点了 1 B 2 V、只有 2 人 ⇒ 餐不符；CHD2 读不出 ⇒「-」、不符；CHD9（shuttle）不带餐。
 // G275 后端契约：能藏的列（顺序、名字照契约）。11-30 Annie「把全部列都设为可选隐藏项」⇒ 后端 8b 12 键（12-01 58 转：顺序如下，pax 的名字 "Pax"）；不认得的键 PUT 400。
-// 12-18 B6：后端不再给 pickup_time、first_name，last_name 叫「Last Name / First Name」；ctl.oldColOptions = 旧后端（前端也不列那两项）。
-const BUS_COLUMN_OPTIONS_OLD = [{ key: "order_number", label: "Order Number" }, { key: "pickup_time", label: "Pick-up Time" }, { key: "pickup_location", label: "Pick-up Location" }, { key: "last_name", label: "Last Name" }, { key: "first_name", label: "First Name" }, { key: "phone", label: "Customer Phone" }, { key: "pax", label: "Pax" }, { key: "ticket", label: "Quantities" }, { key: "notes", label: "Special Requirements" }, { key: "assist", label: "ASSIST" }, { key: "boarding", label: "✓" }, { key: "lunch", label: "Lunch" }];
-const BUS_COLUMN_OPTIONS = [{ key: "order_number", label: "Order Number" }, { key: "pickup_location", label: "Pick-up Location" }, { key: "last_name", label: "Last Name / First Name" }, { key: "phone", label: "Customer Phone" }, { key: "pax", label: "Pax" }, { key: "ticket", label: "Quantities" }, { key: "notes", label: "Special Requirements" }, { key: "assist", label: "ASSIST" }, { key: "boarding", label: "✓" }, { key: "lunch", label: "Lunch" }];
+const BUS_COLUMN_OPTIONS = [{ key: "order_number", label: "Order Number" }, { key: "pickup_time", label: "Pick-up Time" }, { key: "pickup_location", label: "Pick-up Location" }, { key: "last_name", label: "Last Name" }, { key: "first_name", label: "First Name" }, { key: "phone", label: "Customer Phone" }, { key: "pax", label: "Pax" }, { key: "ticket", label: "Quantities" }, { key: "notes", label: "Special Requirements" }, { key: "assist", label: "ASSIST" }, { key: "boarding", label: "✓" }, { key: "lunch", label: "Lunch" }];
 const BMV = {
   CHD1: { hotel_short: "Excalibur", lunch_slots: ["", "2 T", ""], lunch_mismatch: false },
   CHD2: { hotel_short: "Excalibur", lunch_slots: null, lunch_mismatch: true },
@@ -42,10 +40,7 @@ const G364 = {
 };
 const g364Of = (on) => G364[on] ?? { guest_lunch: null, manifest_lunch: null, guest_lunch_differs: false };
 const differsOrders = (gs, label) => gs.filter((g) => G364[g.order_number]?.guest_lunch_differs).map((g) => ({ order_number: g.order_number, guest: g.name, pax: g.pax, guest_lunch: G364[g.order_number].guest_lunch, manifest_lunch: G364[g.order_number].manifest_lunch, bus_label: label, tour: "Antelope Canyon" }));
-// B6（后端 12-18）：每行加 guest_name「Last / First」；ctl.noGuestName = 旧后端（没有这个键，前端自己拼）。
-const withGuestName = (g) => ctl.noGuestName ? g : { ...g, guest_name: [g.last_name, g.first_name].filter(Boolean).join(" / ") || "(no name)" };
-const bmvGuest = (g1) => {
-  const g0 = withGuestName(g1);
+const bmvGuest = (g0) => {
   const g = ctl.bmv ? { ...g0, pickup_time_short: g0.pickup_time.replace(/\s*[AP]M$/i, ""), ...(BMV[g0.order_number] || {}) } : g0;
   return ctl.g364 ? { ...g, ...g364Of(g.order_number) } : g;
 };
@@ -131,7 +126,7 @@ function view0() {
       ...(ctl.g198 ? { confirm_box: false } : ctl.g198Plain ? { confirm_box: true } : {}),
       ...(ctl.bmv ? { manifest_version: state.version, lunch_column: true } : {}),
       // 置顶 113（后端 3e 建议形状）：ctl.busCols = 新后端；ctl.noVendor = 这个团没排午餐店（Lunch 列本来就没有）。
-      ...(ctl.busCols ? { bus_hidden_columns: state.hiddenCols, bus_column_options: ctl.oldColOptions ? BUS_COLUMN_OPTIONS_OLD : BUS_COLUMN_OPTIONS, lunch_restaurant: ctl.noVendor ? null : { name: "ZZ Test Bee's", footer: "(TEXT) POC: ZZ TEST 555-0100" }, lunch_column: !ctl.noVendor && !state.hiddenCols.includes("lunch") } : {}) },
+      ...(ctl.busCols ? { bus_hidden_columns: state.hiddenCols, bus_column_options: BUS_COLUMN_OPTIONS, lunch_restaurant: ctl.noVendor ? null : { name: "ZZ Test Bee's", footer: "(TEXT) POC: ZZ TEST 555-0100" }, lunch_column: !ctl.noVendor && !state.hiddenCols.includes("lunch") } : {}) },
     shuttle_colors: { outbound: "#f8c9a0", inbound: "#b9d3f0" },
     extra_row_color: "#f8cbad",
     manifest: { id: 12, file_name: "ant.csv", uploaded_at: "2026-10-04T21:14:02+00:00", uploaded_by: "Annie" },
@@ -147,7 +142,7 @@ function view0() {
       totals: { pax: 6, guests: 2, boarded: 0, no_show: 0 }, empty_notes: true } } : {}),
     // G65：取消 / 改期留在名单上（不在车上、不算总数）。
     gone: [
-      { id: 21, order_number: "CHD21", name: "ZZ Test Cancel", first_name: "ZZ", last_name: "Test Cancel", product: "Lower Antelope", pickup_time: "6:15 AM", pickup_location: "MGM Grand", bus_label: "A", pax: 0, was_pax: 3, sync_status: "cancelled", sync_note: "Cancelled in Rezdy (Oct 14, 8:12 PM)" },
+      { id: 21, order_number: "CHD21", name: "ZZ Test Cancel", product: "Lower Antelope", pickup_time: "6:15 AM", pickup_location: "MGM Grand", bus_label: "A", pax: 0, was_pax: 3, sync_status: "cancelled", sync_note: "Cancelled in Rezdy (Oct 14, 8:12 PM)" },
       { id: 22, order_number: "CHD22", name: "ZZ Test Move", product: "Upper Antelope", pickup_time: "6:30 AM", pickup_location: "Excalibur", bus_label: null, pax: 0, was_pax: 2, sync_status: "moved", sync_note: "Moved to 10/15 South Rim" },
     ] };
 }
@@ -269,7 +264,7 @@ http.createServer(async (req, res) => {
     const st = ctl.driverCopy || "none";
     if (st === 404) return send(res, 404, { detail: "Not Found" });
     if (st === 403) return send(res, 403, { detail: "You don't have permission to do this." });
-    if (st === 500) return send(res, 500, { detail: "mock driver status failed" });
+    if (st === 500) return send(res, 500, { detail: "Could not load the sent status - try again." });
     const at = new Date(Date.now() - 3600e3).toISOString();
     // a6 a6f8c2da：GET 可带 &layout=（同打印页那串）；发过的车拿它和发出时带的 layout 比（都不带 = 默认顺序，算一样）。
     const layoutDiffers = st === "sent" && ctl.driverSentLayout != null && (q.layout || "") !== ctl.driverSentLayout;

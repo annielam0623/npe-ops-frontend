@@ -77,12 +77,7 @@ export interface ManifestGuest {
   boarding_staff_changed?: boolean;
   /** 导游原来标的；没标为 null。 */
   boarding_original?: TrackingMark | null;
-  /** 「First Last」（后端 _name）；页面上不再用它显示（Annie 12-18 Last 在前），只当兜底。 */
   name: string;
-  /**
-   * 后端 B6 拼好的「Last / First」（都空「(no name)」）。旧后端没有 ⇒ 前端用 last_name / first_name 自己拼（lib/guest-name）。
-   */
-  guest_name?: string;
   lunch_text: string;
   /** Quantities 的票种说明（例 "2 Adult, 1 Child (0-1 yrs)"）。 */
   ticket: string;
@@ -162,10 +157,7 @@ export interface ManifestGuestLunchDiffers {
 export interface ManifestGoneGuest {
   id: number;
   order_number: string;
-  /** 后端 B4 起「Last / First」（以前「First Last」）。另带了 last_name / first_name 时前端自己拼 Last / First。 */
   name: string;
-  first_name?: string;
-  last_name?: string;
   product: string;
   pickup_time: string;
   pickup_location: string;

@@ -142,7 +142,6 @@ import type {
 import { LunchSubmit } from "./lunch-submit";
 import { DriverCopy } from "./driver-copy";
 import { busManifestGuestLunchNote } from "@/lib/guest-lunch";
-import { guestNameOf, lastFirst } from "@/lib/guest-name";
 
 /** 打印 / 下载前要提醒的单：餐和人数对不上（原来的）+ G364 客人选的不一样（只提醒，不拦）。 */
 type OutputReminders = {
@@ -198,16 +197,13 @@ interface Column {
   label: string;
 }
 
-/**
- * General / Marcello 的列（Marcello = 字大的 General，定 14）。
- * 12-17 / 12-18（Annie「全部last name/frist name，然后按照last name的order来排列。把酒店的pick up time拿掉」，已「动手」）：
- * 三套都去掉 Pick-up Time；Last Name、First Name 并成一列（列键沿用 last_name，存过的字号 / 颜色 / 藏列都跟着），
- * 格里写「Last / First」。同后端 B6 的 MANIFEST / LANKUN / WEST_COLUMNS。
- */
+/** General / Marcello 的列（Marcello = 字大的 General，定 14）。 */
 const GENERAL_COLUMNS: Column[] = [
   { key: "order_number", label: "Order Number" },
+  { key: "pickup_time", label: "Pick-up Time" },
   { key: "pickup_location", label: "Pick-up Location" },
-  { key: "last_name", label: "Last Name / First Name" },
+  { key: "last_name", label: "Last Name" },
+  { key: "first_name", label: "First Name" },
   { key: "phone", label: "Customer Phone" },
   { key: "pax", label: "#" },
   { key: "ticket", label: "Quantities" },
@@ -217,20 +213,24 @@ const GENERAL_COLUMNS: Column[] = [
 /** Lankun 的列序（定 5，同后端 LANKUN_COLUMNS）；没有 ✓ 列。 */
 const LANKUN_COLUMNS: Column[] = [
   { key: "order_number", label: "Order #" },
+  { key: "pickup_time", label: "Time" },
   { key: "pickup_location", label: "Hotel" },
   { key: "phone", label: "Phone" },
   { key: "ticket", label: "Ticket" },
   { key: "pax", label: "Pax" },
-  { key: "last_name", label: "Last / First" },
+  { key: "last_name", label: "Last Name" },
+  { key: "first_name", label: "First Name" },
   { key: "notes", label: "Special Requirements" },
 ];
 
 /** West Rim 的列序（Annie 10-29，后端 20 转）：没有 ✓ 列。 */
 const WEST_COLUMNS: Column[] = [
   { key: "order_number", label: "Order #" },
+  { key: "pickup_time", label: "Time" },
   { key: "pickup_location", label: "Hotel" },
   { key: "phone", label: "Phone" },
-  { key: "last_name", label: "Last / First" },
+  { key: "last_name", label: "Last Name" },
+  { key: "first_name", label: "First Name" },
   { key: "pax", label: "Pax" },
   { key: "ticket", label: "Quantities" },
   { key: "notes", label: "Special Requirements" },
@@ -280,11 +280,9 @@ const FitContext = createContext<Fit>(null);
 const PORTRAIT_MQ = "(max-width: 639.98px)";
 const LANDSCAPE_MQ =
   "(min-width: 640px) and (max-width: 1023.98px) and (max-height: 500px) and (orientation: landscape)";
-/**
- * 竖屏只出这 5 列（加最后的 ✓；Lankun / West Rim 没有 ✓ 就是 4 列），其余横屏 / 电脑才出（题 ② A）。
- * 12-18 Pick-up Time 整列拿掉（Annie「把酒店的pick up time拿掉」），竖屏跟着少一列。
- */
+/** 竖屏只出这 6 列（加最后的 ✓；Lankun / West Rim 没有 ✓ 就是 5 列），其余横屏 / 电脑才出（题 ② A）。 */
 const PORTRAIT_KEYS: readonly ManifestColumnKey[] = [
+  "pickup_time",
   "pickup_location",
   "last_name",
   "pax",
@@ -1805,6 +1803,7 @@ function GoneCard({ gone }: { gone: ManifestGoneGuest[] }) {
             <tr>
               {[
                 "Order Number",
+                "Pick-up Time",
                 "Pick-up Location",
                 "Name",
                 "Product",
@@ -1828,11 +1827,9 @@ function GoneCard({ gone }: { gone: ManifestGoneGuest[] }) {
                 <td className="border border-[#c8ced2] px-[7px] py-[3px] align-middle font-['Courier_New',monospace] text-[13px] whitespace-nowrap line-through">
                   {g.order_number}
                 </td>
+                <td className={TD_SMALL}>{g.pickup_time}</td>
                 <td className={TD_SMALL}>{g.pickup_location}</td>
-                {/* 12-18 Last 在前：后端带了两格名字就自己拼，不然用后端的 name（B4 起已是 Last / First）。 */}
-                <td className={TD_SMALL}>
-                  {lastFirst(g.last_name, g.first_name) || g.name}
-                </td>
+                <td className={TD_SMALL}>{g.name}</td>
                 <td className={TD_SMALL}>{g.product}</td>
                 <td className={TD_SMALL}>{g.bus_label || "—"}</td>
                 <td className="border border-[#c8ced2] px-[7px] py-[3px] text-center align-middle text-[15px] font-extrabold whitespace-nowrap">
@@ -1961,7 +1958,7 @@ function BusCard({
 
   const names = new Map<string, string>();
   for (const s of block.sections)
-    for (const g of s.guests) names.set(g.order_number, guestNameOf(g));
+    for (const g of s.guests) names.set(g.order_number, g.name);
   const pickedLabel = picks
     .map((p) =>
       p.kind === "page"
@@ -2929,6 +2926,13 @@ function SectionRows({
                     {/* G65 主 Manifest 里找不到的单不再另提醒「check Rezdy」（Annie 2026-10-30「4 全按推荐 动手」；订单流固定：状态查 Order List）。 */}
                   </td>
                 );
+              case "pickup_time":
+                // 去掉 AM / PM（定 3）：只改显示，排序照原值。
+                return (
+                  <td key={key} {...cell("pickup_time", g)}>
+                    {g.pickup_time_short ?? g.pickup_time}
+                  </td>
+                );
               case "pickup_location": {
                 // 酒店简称（定 7）。名字长的在格里换行（定 8）。12-18 起不再隔组标色。
                 const c = cell("pickup_location", g, WRAP_TD);
@@ -2947,10 +2951,10 @@ function SectionRows({
                 );
               }
               case "last_name":
-                // 一格「Last / First」（12-18）：用后端 B6 的 guest_name，旧后端没有就自己拼。
+              case "first_name":
                 return (
                   <td key={key} {...cell(key, g, WRAP_TD)}>
-                    {guestNameOf(g)}
+                    {g[key]}
                   </td>
                 );
               case "phone":
@@ -3103,7 +3107,7 @@ function BusSelect({
   return (
     <span className="inline-flex flex-col items-start gap-0.5">
       <SelectMenu
-        aria-label={`Bus for ${guestNameOf(guest)}`}
+        aria-label={`Bus for ${guest.name}`}
         value={String(value)}
         options={[
           { value: "", label: "—" },
@@ -3639,9 +3643,9 @@ function HowToUse({
         <li>{VIEW_ONLY_HOW_TO[1]}</li>
         {/* 151 编辑页手机一屏（preview 3RS1yP6wErhpT9wJdXLuY5 How to use 第 1、2、4 句；第 3 句是 ③ A 的，③ 定 B 不加）。 */}
         <li>
-          On a phone held upright, each bus shows Pick-up Location, Last Name /
-          First Name, #, Special Requirements and ✓. Turn the phone sideways to
-          see every column.
+          On a phone held upright, each bus shows Pick-up Time, Pick-up
+          Location, Last Name, #, Special Requirements and ✓. Turn the phone
+          sideways to see every column.
         </li>
         <li>
           Tap ⛶ Full screen to show only the guest list. Tap A or B to switch
@@ -3734,10 +3738,10 @@ function HowToUse({
           bus yet are not printed; the print tab says how many.
         </li>
         <li>Click Download for an Excel copy with the same columns.</li>
-        {/* 12-18 名字 Last / First、节里按 last name 排（后端排），Pick-up Time 拿掉。 */}
+        {/* 12-18 节里按 last name 排（后端排；shuttle 节照旧按接客时间）。 */}
         <li data-how-to-names>
-          Names are shown as Last / First. In each section, guests are listed by
-          last name.
+          In each section, guests are listed by last name. Shuttle sections stay
+          in pick-up time order.
         </li>
         {/* B8 Send to driver（Annie 12-18「用send to driver以后的」）。 */}
         <li data-how-to-driver-copy>
@@ -3793,13 +3797,12 @@ function hasLunchVendor(d: ManifestData): boolean {
  * G275 下拉里的列序（Annie 11-26 H3 A / H4 A，preview JGCb9SzskKzcFh9fWXr4pU）：照 General 的列序（11-30 起全部列都能勾，没有锁住的）。
  * 能勾的键和名字照后端 tour.bus_column_options；后端多给了这里没排的键，接在最后。
  */
-/** 12-18 拿掉的两列键（Pick-up Time、First Name 并进 last_name）：后端旧数据里还有也不再出。 */
-const GONE_COLUMNS: readonly string[] = ["pickup_time", "first_name"];
-
 const HIDE_ORDER: string[] = [
   "order_number",
+  "pickup_time",
   "pickup_location",
   "last_name",
+  "first_name",
   "phone",
   "pax",
   "ticket",
@@ -3853,8 +3856,6 @@ function ColumnsPicker({
     };
   }, [open]);
 
-  // 12-18 没有 Pick-up Time、First Name 两列了：旧后端还给这两项也不列（勾了也没有列可藏）。
-  options = options.filter((o) => !GONE_COLUMNS.includes(o.key));
   const labelOf = new Map(options.map((o) => [o.key, o.label]));
   const applies = (key: string) =>
     (key !== "assist" || assistColumn) &&

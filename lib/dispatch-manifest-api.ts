@@ -390,6 +390,7 @@ export function driverCopyLayout(
 ): string | undefined {
   if (!pages?.length) return undefined;
   const s = JSON.stringify(pages);
-  if (defaultPages?.length && s === JSON.stringify(defaultPages)) return undefined;
+  if (defaultPages?.length && s === JSON.stringify(defaultPages))
+    return undefined;
   return s.length > DRIVER_LAYOUT_MAX ? undefined : s;
 }

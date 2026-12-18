@@ -1,7 +1,5 @@
 import type { ManifestAffiliate } from "@/types";
 
-import { guestNameOf } from "@/lib/guest-name";
-
 const TH =
   "border-b border-[#d1d5db] px-1.5 py-px text-left text-[10px] font-semibold text-[#9ca3af]";
 const TD =
@@ -9,14 +7,12 @@ const TD =
 
 /**
  * Affiliate：被转单（Farm out）的客人，整个团一栏，放在所有车和 Not on a bus 之后（Annie 2026-10-18）。
- * 样子照 preview 第 6 版：只占整页一半、靠左，比主表小一号、灰色、行距紧；四列（订单号、酒店、姓名、人数）——
- * 12-18 跟车上的表一起去掉接客时间、姓名写「Last / First」（Annie「把酒店的pick up time拿掉」「last name在前」）；
+ * 样子照 preview 第 6 版：只占整页一半、靠左，比主表小一号、灰色、行距紧；五列（订单号、接客时间、酒店、姓名、人数）；
  * 有 Affiliate 自己的小计行，没有任何总和（不和我们车上的人相加）；没有小字。
  * ⛔ 不出现合作公司名：栏标题只写 Affiliate，接口本来就不带 partner_name，这里也不渲染产品分节标题。
  * Hotel 格以前隔组标色；12-18 Annie「酒店底色去掉，shuttle 节保留」后去掉（同车上的表、同后端打印页）。
  */
 export function AffiliateCard({ affiliate }: { affiliate: ManifestAffiliate }) {
-  // 12-18 酒店隔组底色去掉（Annie「酒店底色去掉，shuttle 节保留」，同后端打印页）。
   const guests = affiliate.sections.flatMap((s) => s.guests);
   if (guests.length === 0) return null;
   return (
@@ -39,6 +35,7 @@ export function AffiliateCard({ affiliate }: { affiliate: ManifestAffiliate }) {
           <thead>
             <tr>
               <th className={TH}>Order Number</th>
+              <th className={TH}>Pick-up Time</th>
               <th className={TH}>Pick-up Location</th>
               <th className={TH}>Name</th>
               <th className={`${TH} text-center`}>#</th>
@@ -52,13 +49,17 @@ export function AffiliateCard({ affiliate }: { affiliate: ManifestAffiliate }) {
                 >
                   {g.order_number}
                 </td>
+                <td className={`${TD} whitespace-nowrap`}>{g.pickup_time}</td>
                 <td className={TD}>{g.pickup_location}</td>
-                <td className={TD}>{guestNameOf(g)}</td>
+                <td className={TD}>
+                  {[g.first_name, g.last_name].filter(Boolean).join(" ") ||
+                    g.name}
+                </td>
                 <td className={`${TD} text-center font-semibold`}>{g.pax}</td>
               </tr>
             ))}
             <tr data-affiliate-total>
-              <td colSpan={3} className={`${TD} border-b-0 font-semibold`}>
+              <td colSpan={4} className={`${TD} border-b-0 font-semibold`}>
                 Affiliate total
               </td>
               <td className={`${TD} border-b-0 text-center font-semibold`}>
