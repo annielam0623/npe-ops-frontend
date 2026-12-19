@@ -8,6 +8,7 @@
 
 ## 2026-12-18 晚 收工：前端主窗口 `前端主窗口-70`（公司电脑；Annie「收工写交接」）
 - 70 下午回到公司电脑后只回了 Annie 一条开工清单（那份清单没看到 1f 的进度，已过时），没派工、没改代码、没上 main。**今天的真实进度和下一步以下面 1f 的收工交接为准**（F0 b96d1bcf 已上 main；①② 前端 a7aa2da7 等 a6 PASS + 后端上 main；Downloads 12 题表 Q3–12 等 Annie）。
+- 后端 b3 预告（receipt-tails 还没上 main，WIP 79757524）：没有 report.edit、又不是登记人的员工改小票份数（PUT receipts/{rid}/totals）会回 403「You can only edit reports you created yourself.」。**前端不用改**：lunch-panel.tsx:971-977 用 describeError 显示后端原话，会红字显示「Not saved: …」；按钮先不藏（藏要改样子，得先 preview）。后端上 main 发 SHA 后在线上核一次。
 - **Trello / 概览网页**：没动——1f 收工时已更新（概览 1797637540-3718），70 之后没有新的事。
 
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
