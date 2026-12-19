@@ -6,6 +6,10 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-18 晚 收工：前端主窗口 `前端主窗口-70`（公司电脑；Annie「收工写交接」）
+- 70 下午回到公司电脑后只回了 Annie 一条开工清单（那份清单没看到 1f 的进度，已过时），没派工、没改代码、没上 main。**今天的真实进度和下一步以下面 1f 的收工交接为准**（F0 b96d1bcf 已上 main；①② 前端 a7aa2da7 等 a6 PASS + 后端上 main；Downloads 12 题表 Q3–12 等 Annie）。
+- **Trello / 概览网页**：没动——1f 收工时已更新（概览 1797637540-3718），70 之后没有新的事。
+
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
 - **今天上 main**：F0 **b96d1bcf**（lib/guest-name.ts；Manifest 搜索两种名字顺序都能找到；群发短信长度取名）。后端 B0「Last / First」已按 Annie「那就不要改main manifest了」退回（后端 93db33e2），Main manifest 回到「First Last」，F0 照常可用、不用动。
 - **①② Bus Manifest + 司机打印版（没上 main，停住）**：前端 origin/task/manifest-last-first = **a7aa2da7**（叠在 0d580a9a 上；屏幕 Affiliate 卡已照 bus_hidden_columns 藏 order_number / pickup_time / pickup_location / pax，Name 总出；mf 465/465、tsc / build / eslint 0 error、guest-order 5/5、guest-name 15/15；屏幕 Affiliate 列序照旧，跟后端打印列序不同，没改）；后端 a6 task/manifest-driver-print = **c7c6d123**（没上 main；v209 Annie 已在生产跑完）。
