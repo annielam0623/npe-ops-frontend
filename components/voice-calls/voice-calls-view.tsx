@@ -66,6 +66,10 @@ const BAD = "font-semibold text-[#A32D2D] night:text-red-300";
 const DATE_INPUT =
   "rounded-[7px] border-[0.5px] border-black/20 bg-paper px-2.5 py-1 font-[inherit] text-[13px] text-[#1a1a1a] focus:border-[#1a1a1a] focus:outline-none night:border-white/10 night:bg-white/[.04] night:text-white/90";
 
+/** ‹ › 前后一天（Annie 2026-12-19「AI动手」，preview VLfJK95G9a6aKSQeq1eGu3）：照 Main manifest 的 NAV_BTN_CLASS（manifests-view.tsx），高度同日期框。 */
+const NAV_BTN =
+  "flex h-7 w-7 items-center justify-center rounded-[7px] border-[0.5px] border-black/15 bg-paper text-[15px] text-[#1a1a1a] hover:bg-[#f5f5f3] disabled:cursor-not-allowed disabled:opacity-50 night:border-white/15 night:bg-white/[.04] night:text-white/80 night:hover:bg-white/[.08]";
+
 type LoadState =
   | { kind: "idle" }
   | { kind: "loading"; previous: VoiceCallLog | null }
@@ -327,10 +331,13 @@ export function VoiceCallsView() {
       </p>
 
       <div className={cn(FILTER_BAR, "mb-3")} data-voice-filters>
-        <label className="inline-flex items-center">
-          <span className="mr-1 text-[12px] text-[#1a1a1a] night:text-white/55">
+        <span className="inline-flex items-center">
+          <label
+            htmlFor="voice-date"
+            className="mr-1 text-[12px] text-[#1a1a1a] night:text-white/55"
+          >
             Date
-          </span>
+          </label>
           {byPhone ? (
             <span
               data-any-day
@@ -339,17 +346,40 @@ export function VoiceCallsView() {
               Any day (last {KEEP_DAYS} days)
             </span>
           ) : (
-            <input
-              type="date"
-              aria-label="Date"
-              value={date}
-              min={oldest || undefined}
-              max={today || undefined}
-              onChange={(e) => setDate(e.target.value || today)}
-              className={DATE_INPUT}
-            />
+            <span className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Previous day"
+                title="Previous day"
+                onClick={() => setDate(shiftYmd(date, -1))}
+                disabled={!date || !oldest || date <= oldest}
+                className={NAV_BTN}
+              >
+                ‹
+              </button>
+              <input
+                id="voice-date"
+                type="date"
+                aria-label="Date"
+                value={date}
+                min={oldest || undefined}
+                max={today || undefined}
+                onChange={(e) => setDate(e.target.value || today)}
+                className={DATE_INPUT}
+              />
+              <button
+                type="button"
+                aria-label="Next day"
+                title="Next day"
+                onClick={() => setDate(shiftYmd(date, 1))}
+                disabled={!date || !today || date >= today}
+                className={NAV_BTN}
+              >
+                ›
+              </button>
+            </span>
           )}
-        </label>
+        </span>
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
           <label
             htmlFor="voice-phone"
@@ -465,7 +495,7 @@ export function VoiceCallsView() {
       <HowToUse
         title="How to use — Phone AI Calls"
         items={[
-          "Pick the date of the call (Los Angeles time). Today is shown first.",
+          "Pick the date of the call (Los Angeles time). Today is shown first. Use ‹ and › next to the date to go to the previous or next day.",
           `Type the guest's phone number, or any part of it (at least ${VOICE_PHONE_MIN_DIGITS} digits), to find their calls on any day in the last ${KEEP_DAYS} days. Spaces, dashes and + are ignored.`,
           "Calls from before full numbers were saved show only the last 4 digits (for example •••• 0971). The Phone filter does not find them; look them up by date.",
           "Each row is one time the phone AI asked our system something. Request shows what it asked, Found shows how many bookings we sent back.",
