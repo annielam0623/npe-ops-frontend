@@ -23,6 +23,7 @@
 - **Annie 新意见（未动手）**：「还有，如果员工在标记no show的时候写了notes，要把这个内容放到最前面。我们的版面设计必须是先显示发生了什么事情，然后怎么处理的，剩下才是订单详情之类的东西」→ 派 preview agent 出 v2（发生了什么 → 怎么处理 → 订单详情），等 Annie 看、说动手。
   - v2 样稿同链接（1797748893-2b21）：Details 分三段 What happened / How it was handled / Order and tour。发现 Morning Tracking 的 No show notes 现在存成订单 ★ Note（manifest_noshow.py:274、no_show_reports.py:572-577），不挂在登记上，要后端把 note 挂到登记（如 mark_note {text, by, at}）。问 Annie 一题：收起卡片加一行「发生了什么」A（推荐）/ B 不加。
   - Annie：「就是把notes放到最前就可以了」→ 收窄：不做三段重排，只把 staff 标 No show 时写的 notes 放到最前。已回她具体做法、问是否动手。
+  - Annie 截图 DOR No show Details（红框：系统句 + Logged by），原话「你就把notes放到红框的第一行就好了，然后再是后面这两行」→ 照做：后端 mark_note {text, by, at}|null（列表 + 详情）已请 80 派 2f；前端排进 task/dor-resolved-result（agent a73d95f4），notes 放红框第一行，其余不动、卡片不加行。
 - Annie：「为什么lunch没有内容，现在到处都有数据，但是这里完全没有显示」→ 派诊断 agent 查前后端；已问她是 DOR 页还是 Dashboard 块。
 
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
