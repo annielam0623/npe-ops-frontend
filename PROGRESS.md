@@ -21,6 +21,7 @@
 - 后端 2f 定字段名（未上 main）：No show last_contact {guest_said, reached, method, at, by}|null、closed_by_field bool；Complaint / Accident / Emergency last_update {text, at, by}|null。已转前端 agent。
 - **DOR 页 Lunch 没内容，诊断**（只读 agent）：DOR Lunch 记录只有三处会建——ops Bus Manifest「Submit lunch」（后端 lunch_reports.py:277）、导游 / 司机页当天「Confirm lunch」（field.py:507/514）、现场传 receipt；没有自动建，也不补历史（lunch_reports.py:16、G454「历史不补」）。旧 confirm 的 Bus Manifest 没有 Submit lunch 键。别处的午餐数是 Bus Manifest 实时算的（tour_manifest.lunch_sheet），跟 DOR 是两条路。日期 / 筛选 / 开关逐项排除；最近 3 天提交没弄坏；mock Lunch 50/50。没连生产核：operation_report_lunch 行数。已问 Annie 选：A 后端每天每团每台有午餐单的车自动建（推荐）/ B 前端列当天有午餐单的车、没记录写 Not submitted / C 不改，靠 staff 按。
 - **Annie 新意见（未动手）**：「还有，如果员工在标记no show的时候写了notes，要把这个内容放到最前面。我们的版面设计必须是先显示发生了什么事情，然后怎么处理的，剩下才是订单详情之类的东西」→ 派 preview agent 出 v2（发生了什么 → 怎么处理 → 订单详情），等 Annie 看、说动手。
+  - v2 样稿同链接（1797748893-2b21）：Details 分三段 What happened / How it was handled / Order and tour。发现 Morning Tracking 的 No show notes 现在存成订单 ★ Note（manifest_noshow.py:274、no_show_reports.py:572-577），不挂在登记上，要后端把 note 挂到登记（如 mark_note {text, by, at}）。问 Annie 一题：收起卡片加一行「发生了什么」A（推荐）/ B 不加。
 - Annie：「为什么lunch没有内容，现在到处都有数据，但是这里完全没有显示」→ 派诊断 agent 查前后端；已问她是 DOR 页还是 Dashboard 块。
 
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
