@@ -14,6 +14,7 @@
 ## 2026-12-19 前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「继续」）
 - 概览网页补两张等 Annie 卡（1797747649-9971）。
 - **Annie：「Bus Manifest 那个可以上线了」** → 已转 80 / a6，请后端把 task/manifest-driver-print（含 G460）上 main 并发 SHA；派 agent abd39652 把前端 a7aa2da7 合最新 origin/main、重跑 tsc / eslint / build / mf / man / sd / guest-order / guest-name。等后端 SHA → 前端 fast-forward 推 main → 核 origin → 告诉 Annie 验收点。
+- ✅ **Bus Manifest + 司机打印版上线**：后端 a6 86c03741（合并 0c21f001）上 main；前端 a7aa2da7 fast-forward 上 main（b96d1bcf..a7aa2da7，origin 已核；mf 465 / man 730 / sd 62 / guest-order 5 / guest-name 15、tsc / build / eslint 0 error）。导游页 / 司兼导后端以后另推。
 - 后端 80：上 main 的是 5c3159b3 那版（司机页 + Send to driver + Print version；导游页 / 司兼导另推），排在 35 的 AWS 3、4 项后面，走 migrations 要 Annie 跑 release.py。
 - **Annie 新意见（DOR 卡片）**：截图 No show 卡（Resolved、Follow-up: not assigned yet），原话「这里resolved的具体内容需要明显，否则还要找半天看是什么结果。最好就就显示在预览里」。现在：结果（No show 的 decision / new_order_number、Lunch 的 outcome）只在展开 Details 后的 NoShowPanel 里（report-item.tsx:398-489、no-show-panel.tsx:351-600）。已派 preview agent 出样稿，先 preview、等动手。
   - 样稿 https://claude.ai/artifact/Cv9AAc5kjDyVEynaUBSUoC ，4 题已在回复里问 Annie（Q1 结果放第三行 A / 换 Follow-up B，推 A；Q2 Declined 带客人原话，推 B 先 A 后端补 guest_said；Q3 Complaint / Accident / Emergency 无结果字段，推 B 后端列表带最后一条 Update；Q4 DOR 总表行也显示，推 A）。截图那条是 G452 No show sheet 补建的，结果在 what_happened 第一行。
