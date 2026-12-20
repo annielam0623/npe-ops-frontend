@@ -203,7 +203,8 @@ function seedResults() {
     ns(123, { order: "CHDRES123", guest: "ZZ Test NoReply" }, { decision: "no_reply" }, ctl.resultFields ? { mark_note: null } : {}),
     ns(124, { order: "CHDRES124", guest: "ZZ Test Tracking" }, { source: "tracking", tracking_cleared_at: "2026-12-12T05:41:00-08:00" },
       { what_happened: "Marked No show in Morning Tracking (Bus column).", ...(ctl.resultFields ? { mark_note: { text: "ZZ Guest called at 5:10, overslept.\nWill call back about a new date.", by: "ZZ Test Anita", at: "2026-12-12T05:12:00-08:00" } } : {}) }),
-    ns(125, { order: "CHDRES125", guest: "ZZ Test Plain" }, {}, ctl.resultFields ? { last_contact: { guest_said: null, reached: false, method: "text", at: "2026-12-12T08:00:00-08:00", by: "ZZ Test Staff" } } : {}),
+    // 125：what_happened 空、没有 mark_note ⇒ 收起卡片没有「发生了什么」那一行。
+    ns(125, { order: "CHDRES125", guest: "ZZ Test Plain" }, {}, ctl.resultFields ? { what_happened: "", last_contact: { guest_said: null, reached: false, method: "text", at: "2026-12-12T08:00:00-08:00", by: "ZZ Test Staff" } } : { what_happened: "" }),
     // 司机 / 导游撤掉 No show 后自动关的（后端 closed_by_field）；旧后端没有这个键 ⇒ 兜底「Resolved by …」。
     ns(119, { order: "CHDRES119", guest: "ZZ Test Field" }, { source: "driver", reported_by: "driver" }, { resolved_by: "ZZ Driver Freddy L", ...(ctl.resultFields ? { closed_by_field: true } : {}) }),
     ns(126, { order: "CHDRES126", guest: "ZZ Test Waiting", status: "waiting_reschedule", ...today }, { decision: "accepted", new_order_number: "CHDZZNEW26" }, { resolved_by: null, resolved_at: null }),

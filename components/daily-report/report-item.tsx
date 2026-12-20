@@ -321,6 +321,12 @@ export function ReportItem({
 
   // No show 标记时写的备注（后端 mark_note；没有这个键 / null = 没有，这块不变）。
   const note = isNoShow ? report.mark_note : null;
+  const whatFull = (
+    (isNoShow && note?.text?.trim()) ||
+    report.what_happened ||
+    ""
+  ).trim();
+  const whatLine = whatFull.replace(/\s+/g, " ");
   const markNote = note?.text?.trim() ? (
     <div data-report-mark-note>
       <p className="m-0 text-[13px] break-words whitespace-pre-wrap text-[#f8fafc]">
@@ -404,6 +410,17 @@ export function ReportItem({
         </span>
       </div>
 
+      {/* 收起卡片第二行「发生了什么」（Annie 2026-12-19 preview v2 选 A「动手」）：No show 有 mark_note 用它，没有用 what_happened；
+          一行截断，全文在 title；两样都空 ⇒ 不出这一行。 */}
+      {compact && whatLine ? (
+        <div
+          data-report-what
+          title={whatFull}
+          className="mt-[3px] overflow-hidden text-[13px] text-ellipsis whitespace-nowrap text-[#f8fafc] [contain:inline-size]"
+        >
+          {whatLine}
+        </div>
+      ) : null}
       {/* 不是 compact 的卡（?id= 打开的那张，数据来自单条 GET 的 report）展开时：备注同样放在那一句上面；收起时不多行。 */}
       {!compact && expanded && markNote ? (
         <div className="mt-1">{markNote}</div>
