@@ -78,9 +78,47 @@ export const NO_SHOW_SERVER_KEYS: readonly (keyof NoShowServerDetails)[] = [
   "ready_to_close_at",
 ];
 
+/** Lunch 第二步（dor-lunch-receipt）：列表 / 详情的 details 里带处理结果（partner 后端去掉，lunch_reports.hide_outcome）。 */
+export interface LunchOutcomeDetails {
+  outcome: string | null;
+  outcome_by: string | null;
+  outcome_at: string | null;
+}
+
 export type ReportDetails = Partial<AccidentDetails> &
   Partial<NoShowClientDetails> &
-  Partial<NoShowServerDetails>;
+  Partial<NoShowServerDetails> &
+  Partial<LunchOutcomeDetails>;
+
+/** 列表项上的最后一条联系记录（只 No show；同详情 contacts 的最后一条）。后端 dor-resolved-result 加，旧后端没有。 */
+export interface ReportLastContact {
+  /** reached = false 时可能是 null。 */
+  guest_said: string | null;
+  reached: boolean;
+  method: ContactMethod;
+  /** 带偏移的 ISO。 */
+  at: string;
+  /** 显示名。 */
+  by: string;
+}
+
+/** No show 标记时写的备注（Annie 2026-12-19「你就把notes放到红框的第一行就好了」）。 */
+export interface ReportMarkNote {
+  text: string;
+  /** 显示名。 */
+  by: string;
+  /** 带偏移的 ISO。 */
+  at: string;
+}
+
+/** 列表项上的最后一条 Update（只 Complaint / Accident / Emergency）。后端 dor-resolved-result 加，旧后端没有。 */
+export interface ReportLastUpdate {
+  text: string;
+  /** 带偏移的 ISO。 */
+  at: string;
+  /** 显示名。 */
+  by: string;
+}
 
 export interface OperationReport {
   id: number;
@@ -121,6 +159,15 @@ export interface OperationReport {
   bus_number?: string | null;
   /** 订单的代理商名，口径同 Order List 的 Agent 列；没 orders.money_view 的人 / partner 后端给 null。 */
   agent_name?: string | null;
+  // ── 收起卡片 / 总表行上的 Result（dor-resolved-result，Annie 2026-12-19「全部同意推荐…动手」）：后端补上之前没有这三个键。──
+  /** 只 No show：最后一条联系记录；Declined 且 guest_said 有字 ⇒「Declined: 原话」。 */
+  last_contact?: ReportLastContact | null;
+  /** 只 No show：司机 / 导游撤掉 No show 后自动关的（History 最后一条是 field_cleared）。 */
+  closed_by_field?: boolean;
+  /** 只 Complaint / Accident / Emergency：最后一条 Update，当结果显示（带它的 by / at）。 */
+  last_update?: ReportLastUpdate | null;
+  /** 只 No show：标 No show 时 staff 写的备注（列表、详情都带）。后端以后加，旧后端没有 ⇒ Details 那块不变。 */
+  mark_note?: ReportMarkNote | null;
 }
 
 // ── DOR Lunch（后端 app/services/lunch_reports.py，只比合计：Annie 2026-12-16「总数多少，分项是多少就可以」）──

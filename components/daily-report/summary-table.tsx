@@ -11,6 +11,7 @@ import {
   STATUS_LABEL,
   STATUS_TAG_CLASS,
 } from "./config";
+import { ResolvedResultInline } from "./resolved-result";
 import { COUNT_LABEL } from "./type-counts";
 
 /**
@@ -21,6 +22,8 @@ import { COUNT_LABEL } from "./type-counts";
  */
 
 export const NO_TOUR = "No tour";
+/** 总表的日期用橙色（Annie 2026-12-19「总表的日期换成橙色」；同 lunch-panel / order-story 的 #fb923c）。 */
+const DATE_COLOR = "text-[#fb923c]";
 /** 没有日期的那几行（排在表末尾，第一列写「No date」）。 */
 export const NO_DATE = "";
 
@@ -349,6 +352,8 @@ function OrderLine({
       >
         {STATUS_LABEL[report.status]}
       </span>
+      {/* Resolved 后面跟结果字（dor-resolved-result Q4 A），一行截断。 */}
+      <ResolvedResultInline report={report} />
       <button
         type="button"
         aria-expanded={open}
@@ -412,7 +417,10 @@ export function SummaryTable({
               {showDay ? (
                 <p
                   data-summary-day={row.date || "none"}
-                  className="mt-3.5 mb-0.5 text-[12px] font-bold text-white/40"
+                  className={cn(
+                    "mt-3.5 mb-0.5 text-[12px] font-bold",
+                    DATE_COLOR,
+                  )}
                 >
                   {row.date === NO_DATE
                     ? "No date"
@@ -505,9 +513,11 @@ export function SummaryTable({
               <Fragment key={row.key}>
                 <tr data-summary-row={row.key}>
                   <td
+                    data-summary-date={newDay ? row.date || "none" : undefined}
                     className={cn(
                       cell,
                       "font-bold whitespace-nowrap",
+                      DATE_COLOR,
                       row.unresolved && "shadow-[inset_3px_0_0_#fbbf24]",
                     )}
                   >

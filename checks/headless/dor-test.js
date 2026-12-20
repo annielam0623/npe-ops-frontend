@@ -123,6 +123,7 @@ async function main() {
     // ONLY_SUM=1：只跑 DOR 总表 + Dashboard 块那一组（调试用）。
     if (process.env.ONLY_LUNCH2) await lunch2Checks();
     else if (process.env.ONLY_SUM) await summaryChecks();
+    else if (process.env.ONLY_RES) await resultChecks();
     else await run();
     check("整套没有意外弹出 confirm / alert", dialogs.length === 0, JSON.stringify(dialogs));
   } finally {
@@ -885,6 +886,7 @@ async function run() {
   await lunchChecks();
   await lunch2Checks();
   await summaryChecks();
+  await resultChecks();
 
   await ctl({ visible: false });
   before = (await mockLog()).length;
@@ -1214,6 +1216,115 @@ async function summaryChecks() {
     await cdp("Emulation.clearDeviceMetricsOverride");
   }
   await ctl({ reset: true, summary: false, todayNs: false, departures: undefined, b7: false });
+}
+
+// ── Resolved 卡片 / 总表行的结果字（dor-resolved-result，preview Cv9AAc5kjDyVEynaUBSUoC，Annie 2026-12-19「全部同意推荐，总表的日期换成橙色动手」）──
+const LONG_SHEET = "ZZ Guest texted us last night and said they will not join the tour today, told them non-refundable, and asked us to email the receipt to the travel agent as well because the agent needs it for the insurance claim";
+const RES = (id) => `document.querySelector('li[data-report-id="${id}"] [data-report-result]')`;
+const resText = (id) => `(${RES(id)}?.textContent ?? null)`;
+const SR = (id) => `document.querySelector('[data-summary-order="${id}"] [data-summary-result]')`;
+const M_ = "document.querySelector('main')";
+// 收起卡片（compact）只在 Dashboard 块、总表里点 Details 展开的那张；/daily-report 列表模式的卡片不是 compact（不改）。
+async function summaryCards(type, ids) {
+  await openReports();
+  await evaluate(`${CNT(M_, type)}.click();`);
+  await waitFor(`!!${SUMQ} && ${ids.map((id) => `!!document.querySelector('[data-summary-order="${id}"]')`).join(" && ")}`);
+  await evaluate(`${JSON.stringify(ids)}.forEach(id => [...document.querySelectorAll('[data-summary-order="' + id + '"] button')].find(b => b.textContent === 'Details')?.click()); return 1;`);
+  const ok = await waitFor(ids.map((id) => `!!document.querySelector('li[data-report-id="${id}"]')`).join(" && "));
+  if (!ok) console.log("summaryCards: cards not open →", type, await evaluate(`return [...document.querySelectorAll('li[data-report-id]')].map(l => l.dataset.reportId).join(',');`));
+  return JSON.parse(await evaluate(`return JSON.stringify(Object.fromEntries(${JSON.stringify(ids)}.map(id => [id, document.querySelector('li[data-report-id="' + id + '"] [data-report-result]')?.textContent ?? null])));`));
+}
+async function resultChecks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, results: true, resultsToday: true, b7: true, lunch: true, b4: true });
+
+  // Dashboard 块（今天团期的 No show 不管状态都列）：收起的卡
+  await openDashboard();
+  await waitFor(`!!$item(121) && !!$item(126)`);
+  check("Dashboard 收起卡片：Resolved 的多第三行「Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM」", await evaluate(`const li = $item(121); const r = li.querySelector('[data-report-result]'); return li.children.length === 3 && li.children[2] === r && r.textContent === 'Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM';`), await evaluate(`return $item(121)?.textContent;`));
+  check("Dashboard 收起卡片：没处理的（Waiting、Open）还是两行，没有结果行", await evaluate(`return [126, 2].every(id => { const li = $item(id); return li && li.children.length === 2 && !li.querySelector('[data-report-result]'); });`));
+  check("Dashboard：Result 行绿字 + 「Result:」粗体；谁、时间灰字", await evaluate(`const r = $item(121).querySelector('[data-report-result]'); const b = r.querySelector('b'); const by = r.querySelector('span'); return getComputedStyle(r).color === 'rgb(74, 222, 128)' && b.textContent === 'Result:' && Number(getComputedStyle(b).fontWeight) >= 700 && by.textContent === ' · ZZ Test Staff, Dec 12, 9:12 AM' && /[ ,]0\\.5\\)$/.test(getComputedStyle(by).color);`), await evaluate(`const r = $item(121).querySelector('[data-report-result]'); const b = r.querySelector('b'); const by = r.querySelector('span'); return JSON.stringify([getComputedStyle(r).color, b?.textContent, getComputedStyle(b).fontWeight, by?.textContent, getComputedStyle(by).color]);`));
+  check("Dashboard：长结果（Sheet 那份）一行截断，卡片不变宽；全文在 title", await evaluate(`const r = $item(120)?.querySelector('[data-report-result]'); if (!r) return false; const s = getComputedStyle(r); const li = r.closest('li'); return s.whiteSpace === 'nowrap' && s.textOverflow === 'ellipsis' && s.overflowX === 'hidden' && r.scrollWidth > r.clientWidth && r.getBoundingClientRect().height < 24 && li.scrollWidth <= li.clientWidth + 1 && r.title === r.textContent;`), await evaluate(`const r = $item(120)?.querySelector('[data-report-result]'); return r && JSON.stringify({ sw: r.scrollWidth, cw: r.clientWidth, h: r.getBoundingClientRect().height });`));
+  await evaluate(`$btnIn($item(120), 'Details').click();`);
+  check("Dashboard：Details 里全文照旧（what_happened 三行都在）", await waitFor(`$item(120).querySelector('[data-report-compact-extra]')?.textContent.includes('Added from the No show sheet (row 3).')`));
+  await shot("dor-result-dashboard.png");
+
+  // 总表里展开的卡：每种结果
+  const ns = await summaryCards("no_show", [119, 120, 121, 122, 123, 124, 125, 126]);
+  check("mark_note 没有（旧后端）：Details 第一块不变，第一行就是 what_happened、再 Logged by", await evaluate(`const x = document.querySelector('li[data-report-id="124"] [data-report-compact-extra]'); return !!x && !x.querySelector('[data-report-mark-note]') && x.children[0].tagName === 'P' && x.children[0].textContent === 'Marked No show in Morning Tracking (Bus column).' && x.children[1].textContent.startsWith('Logged by ');`), await evaluate(`return document.querySelector('li[data-report-id="124"] [data-report-compact-extra]')?.innerHTML.slice(0, 300);`));
+  const co = await summaryCards("complaint", [127, 2]);
+  const em = await summaryCards("emergency", [4]);
+  const lu = await summaryCards("lunch", [128, 129]);
+  const texts = { ...ns, ...co, ...em, ...lu };
+  const T = (id, want) => check(`Result 行 #${id}：${want === null ? "不出" : want}`, texts[id] === want, JSON.stringify(texts[id]));
+  T(120, `Result: ${LONG_SHEET} · No show sheet, Dec 12, 4:40 AM`);
+  T(121, "Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(122, "Result: Declined · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(123, "Result: No reply · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(124, "Result: No show cleared in Morning Tracking · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(125, "Resolved by ZZ Test Staff, Dec 12, 9:12 AM");
+  T(119, "Resolved by ZZ Driver Freddy L, Dec 12, 9:12 AM");
+  T(127, "Resolved by ZZ Test Staff, Dec 13, 2:40 PM");
+  T(128, "Result: ZZ Restaurant charged 2 extra turkey, refund asked · ZZ Test Staff, Dec 17, 11:02 AM");
+  T(129, "Result: No differences · ZZ Test Staff, Dec 17, 11:02 AM");
+  T(4, "Resolved by jing, Oct 22, 11:00 AM");
+  T(126, null);
+  T(2, null);
+  check("Sheet 来的那份：只取 what_happened 第一行（不带 Sheet: / Added from 那两行）", !!texts[120] && !texts[120].includes("Sheet:") && !texts[120].includes("Added from"));
+  await openReports();
+  check("/daily-report 列表模式的卡片（不是 compact）不变：没有结果行", await evaluate(`$btnIn(document.querySelector('[aria-label="Status filter"]'), 'All').click(); return 1;`) && (await waitFor(`!!$item(121)`)) && (await evaluate(`return !document.querySelector('[data-report-result]');`)));
+
+  // 后端以后带的可选键：last_contact / closed_by_field（No show）、last_update（Complaint / Accident / Emergency）
+  await ctl({ resultFields: true });
+  const ns2 = await summaryCards("no_show", [119, 121, 122, 123, 124, 125]);
+  check("mark_note 有：备注在 Details 第一块的第一行（what_happened、Logged by 之上），下面灰字 Note by 谁 · 时间", await evaluate(`const x = document.querySelector('li[data-report-id="124"] [data-report-compact-extra]'); const n = x?.children[0]; if (!n || !n.matches('[data-report-mark-note]')) return false; const p = n.querySelector('p'); const by = n.children[1]; return p.textContent === 'ZZ Guest called at 5:10, overslept.\\nWill call back about a new date.' && getComputedStyle(p).whiteSpace === 'pre-wrap' && getComputedStyle(p).fontSize === '13px' && getComputedStyle(p).color === 'rgb(248, 250, 252)' && by.textContent === 'Note by ZZ Test Anita · Dec 12, 5:12 AM' && /[ ,]0\\.5\\)$/.test(getComputedStyle(by).color) && x.children[1].textContent === 'Marked No show in Morning Tracking (Bus column).' && x.children[2].textContent.startsWith('Logged by ');`), await evaluate(`return document.querySelector('li[data-report-id="124"] [data-report-compact-extra]')?.innerHTML.slice(0, 500);`));
+  check("mark_note: null：Details 第一块不变（第一行是 what_happened）", await evaluate(`const x = document.querySelector('li[data-report-id="123"] [data-report-compact-extra]'); return !!x && !x.querySelector('[data-report-mark-note]') && x.children[0].tagName === 'P' && x.children[1].textContent.startsWith('Logged by ');`));
+  check("mark_note：收起卡片不多行（结果行照旧，备注只在 Details 里）", await evaluate(`const li = document.querySelector('li[data-report-id="124"]'); return li.children[2].matches('[data-report-result]') && !li.children[2].textContent.includes('overslept') && li.querySelectorAll('[data-report-mark-note]').length === 1 && !!li.querySelector('[data-report-compact-extra] [data-report-mark-note]');`));
+  check("可选键 last_contact.guest_said：Declined 写「Declined: 原话」", ns2[122] === "Result: Declined: told them non-refundable · ZZ Test Staff, Dec 12, 9:12 AM", ns2[122]);
+  check("可选键 closed_by_field：写「No show cleared by the driver / guide」", ns2[119] === "Result: No show cleared by the driver / guide · ZZ Driver Freddy L, Dec 12, 9:12 AM", ns2[119]);
+  check("可选键 last_contact 没原话（guest_said null）：不是 Declined 的照旧兜底「Resolved by …」", ns2[125] === "Resolved by ZZ Test Staff, Dec 12, 9:12 AM", ns2[125]);
+  check("可选键：Accepted / No reply 不受影响", ns2[121] === "Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM" && ns2[123] === "Result: No reply · ZZ Test Staff, Dec 12, 9:12 AM");
+  const pills = JSON.parse(await evaluate(`return ${NO_PILLS(M_)};`));
+  check("Result 行 / 总表结果字不画胶囊", pills.bad.length === 0 && pills.framed.length === 0, JSON.stringify(pills));
+  const co2 = await summaryCards("complaint", [127]);
+  check("可选键 last_update：Complaint 用最后一条 Update 当结果（换行并成一行），谁 / 时间用那条的 by / at", co2[127] === "Result: ZZ Called guest, apologised, 20% refund approved · Jing, Dec 13, 2:30 PM", co2[127]);
+  check("总表行：Complaint 的结果字 = 最后一条 Update", await evaluate(`return ${SR(127)}?.textContent === 'ZZ Called guest, apologised, 20% refund approved';`));
+  await openReports();
+  await evaluate(`$btnIn(document.querySelector('[aria-label="Status filter"]'), 'All').click(); return 1;`);
+  await waitFor(`!!$item(124)`);
+  check("mark_note：/daily-report 列表模式收起的卡不多行（备注不出）", await evaluate(`return !$item(124).querySelector('[data-report-mark-note]');`));
+  await goto(`${APP}/daily-report?id=124`);
+  await waitFor(`document.querySelector('main li[data-report-id]')?.dataset.reportId === '124'`);
+  check("mark_note：?id=124 打开（数据来自单条 GET 的 report）：备注在那一句上面", await waitFor(`(() => { const li = document.querySelector('main li[data-report-id="124"]'); const n = li?.querySelector('[data-report-mark-note]'); const p = n && n.parentElement.nextElementSibling; return !!n && n.textContent.includes('overslept') && n.textContent.includes('Note by ZZ Test Anita · Dec 12, 5:12 AM') && p?.textContent === 'Marked No show in Morning Tracking (Bus column).'; })()`), await evaluate(`return document.querySelector('main li[data-report-id="124"]')?.innerHTML.slice(0, 400);`));
+
+  // 总表行（Q4 A）+ 日期橙色
+  await openReports();
+  await evaluate(`${CNT(M_, "no_show")}.click();`);
+  await waitFor(`!!document.querySelector('[data-summary-order="121"]')`);
+  check("总表行：Resolved 后面跟结果字（Accepted reschedule → CHDZZNEW22），绿字", await evaluate(`const r = ${SR(121)}; return r?.textContent === 'Accepted reschedule → CHDZZNEW22' && r.previousElementSibling.matches('[data-status-tag]') && getComputedStyle(r).color === 'rgb(74, 222, 128)';`));
+  check("总表行：Declined 带原话、Sheet 那份写 End Result、Tracking 那份写 cleared", await evaluate(`return ${SR(122)}?.textContent === 'Declined: told them non-refundable' && ${SR(120)}?.textContent === ${JSON.stringify(LONG_SHEET)} && ${SR(124)}?.textContent === 'No show cleared in Morning Tracking';`));
+  check("总表行：没有结果字的（只知道谁关的）和没处理的不加字", await evaluate(`return !!document.querySelector('[data-summary-order="125"]') && !${SR(125)} && !${SR(126)};`));
+  check("总表行：长结果一行截断，表格不被撑宽（不横向滚动）", await evaluate(`const r = ${SR(120)}; const s = getComputedStyle(r); const wrap = ${SUMQ}.parentElement; return s.whiteSpace === 'nowrap' && s.textOverflow === 'ellipsis' && r.scrollWidth > r.clientWidth && wrap.scrollWidth <= wrap.clientWidth + 1 && r.getBoundingClientRect().height < 22;`), await evaluate(`const r = ${SR(120)}; const w = ${SUMQ}.parentElement; return JSON.stringify({ sw: r.scrollWidth, cw: r.clientWidth, h: r.getBoundingClientRect().height, tw: w.scrollWidth, tcw: w.clientWidth });`));
+  check("总表日期橙色 #fb923c（电脑版日期格）", await evaluate(`const c = document.querySelector('td[data-summary-date="2026-12-12"]'); return !!c && c.textContent.startsWith('Dec 12') && getComputedStyle(c).color === 'rgb(251, 146, 60)';`), await evaluate(`const c = document.querySelector('td[data-summary-date="2026-12-12"]'); return c && getComputedStyle(c).color;`));
+  check("总表其他颜色不变：未处理数黄字、团名白字、星期灰字", await evaluate(`const u = document.querySelector('[data-summary-unresolved]'); const wk = document.querySelector('td[data-summary-date="2026-12-12"] small'); return (!u || getComputedStyle(u).color === 'rgb(251, 191, 36)') && getComputedStyle(document.querySelector('[data-summary-row] td:nth-child(2) b')).color === 'rgb(248, 250, 252)' && /[ ,]0\\.4\\)$/.test(getComputedStyle(wk).color);`), await evaluate(`const u = document.querySelector('[data-summary-unresolved]'); const wk = document.querySelector('td[data-summary-date="2026-12-12"] small'); return JSON.stringify([u && getComputedStyle(u).color, getComputedStyle(document.querySelector('[data-summary-row] td:nth-child(2) b')).color, wk && getComputedStyle(wk).color]);`));
+  await sumShot("dor-result-summary-desktop.png");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await openReports();
+    await evaluate(`${CNT(M_, "no_show")}.click();`);
+    await waitFor(`${SUMQ}?.dataset.summaryTable === 'phone' && !!document.querySelector('[data-summary-order="120"]')`);
+    check("手机总表：日期小标题橙色 #fb923c", await evaluate(`const d = document.querySelector('[data-summary-day="2026-12-12"]'); return !!d && getComputedStyle(d).color === 'rgb(251, 146, 60)';`));
+    check("手机总表：结果字一行截断，整页不左右晃", await evaluate(`const r = ${SR(120)}; return !!r && r.scrollWidth > r.clientWidth && document.documentElement.scrollWidth <= window.innerWidth;`), await evaluate(`return JSON.stringify({ dw: document.documentElement.scrollWidth, iw: window.innerWidth });`));
+    await evaluate(`[...document.querySelectorAll('[data-summary-order="120"] button')].find(b => b.textContent === 'Details').click();`);
+    await waitFor(`!!${RES(120)}`);
+    check("手机卡片：Result 行一行截断，整页不左右晃", await evaluate(`const r = ${RES(120)}; return !!r && r.scrollWidth > r.clientWidth && r.getBoundingClientRect().height < 24 && document.documentElement.scrollWidth <= window.innerWidth;`));
+    await sumShot("dor-result-summary-phone.png");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  // 离开页面再收尾：展开卡片的详情请求 / 轮询不要落到下一组检查的日志里。
+  await goto("about:blank");
+  await sleep(300);
+  await ctl({ reset: true, lunch: false, b4: false, b7: false });
 }
 
 main().catch((e) => {
