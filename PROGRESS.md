@@ -17,6 +17,7 @@
 - ✅ **Bus Manifest + 司机打印版上线**：后端 a6 86c03741（合并 0c21f001）上 main；前端 a7aa2da7 fast-forward 上 main（b96d1bcf..a7aa2da7，origin 已核；mf 465 / man 730 / sd 62 / guest-order 5 / guest-name 15、tsc / build / eslint 0 error）。导游页 / 司兼导后端以后另推。
 - Annie：「no show选A」→ 确认是「DOR No show 卡片收起时第一行下面加一行『发生了什么』（notes 优先，没有用 What happened，一行截断）」。已问是否动手。Annie：「动手」→ 排进 task/dor-resolved-result（agent a73d95f4）。
 - Daily Task（Annie 在后端窗口：「1. 加cindy lin为可以修改及增加删减的人，2. 可以在页面上加减或者修改任务，尤其是加新任务」）：前端已有入口（AddTaskRow / Edit / Daily task list，按 is_supervisor_view = tasks.view_all）；80 查生产 CLIN 三项权限都有、Tasks 开关 admin 档 → 前后端都满足，请 Annie 看 Cindy 实际页面。
+- Annie（后端窗口）：「现在task这里固定的任务都是写死的，我要能增加固定工作的编辑」→ 查 origin/main：已有，Dashboard「Today's tasks」标题行右边「Daily task list」键（主管视角），可新建 / 改 Task、Priority、How often、From / To、Opens page、Note、Active，明天生效；无硬删除 / 排序（G269）。已回 80，多半是没看到键；要更显眼或加删除 / 排序另出 preview。
 - **新需求（Annie 经 80）**：「你再检查一下，系统里所有有日历选择的地方，必须在日历的两边放两个箭头，可以点击进入前一天或者后一天」→ 派只读 agent 扫 ops 所有日期选择（单日 / From-To / 表单字段）有没有 ‹ ›；80 在问 Annie 表单日期字段要不要也加。改样子先 preview、等动手。
   - 扫完：71 个日期框，有 ‹ › 的 5 个（Dispatch / Main manifests / Morning / Tickets / Tour tracking；Bus Manifests 有箭头无日历），没有共用组件。没有的：(a) 选日 6、(b) From-To 8 组件 18 框（含共用 DateRangePresets）、(c) 表单 42 处。清单已发 80；等 Annie 答表单要不要加，再出 preview（含区间怎么走）。
   - Annie 定范围（经 80，截图 Phone AI calls Date 框）：「我说的是这种日历」→ 只做 (a) 单日 6 个（Phone AI calls、Test send、Tour send Tour Date、Tickets send Service Date、Schedule Period Start、Dispatch Imports Show days from），区间和表单不做。派 preview agent 出样稿（含共用组件建议、Period Start 跳周还是跳天）。
