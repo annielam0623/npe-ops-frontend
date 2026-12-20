@@ -18,6 +18,8 @@
 - **Annie 新意见（DOR 卡片）**：截图 No show 卡（Resolved、Follow-up: not assigned yet），原话「这里resolved的具体内容需要明显，否则还要找半天看是什么结果。最好就就显示在预览里」。现在：结果（No show 的 decision / new_order_number、Lunch 的 outcome）只在展开 Details 后的 NoShowPanel 里（report-item.tsx:398-489、no-show-panel.tsx:351-600）。已派 preview agent 出样稿，先 preview、等动手。
   - 样稿 https://claude.ai/artifact/Cv9AAc5kjDyVEynaUBSUoC ，4 题已在回复里问 Annie（Q1 结果放第三行 A / 换 Follow-up B，推 A；Q2 Declined 带客人原话，推 B 先 A 后端补 guest_said；Q3 Complaint / Accident / Emergency 无结果字段，推 B 后端列表带最后一条 Update；Q4 DOR 总表行也显示，推 A）。截图那条是 G452 No show sheet 补建的，结果在 what_happened 第一行。
 - **Annie：「全部同意推荐，总表的日期换成橙色动手」**（DOR 结果 4 题全选推荐 + 总表日期橙色）→ 派 agent（worktree，task/dor-resolved-result）做前端；需要后端两样（列表带 No show 最后一条 guest_said、Complaint / Accident / Emergency 最后一条 Update）已发 80 登记，前端先用可选字段接、不等后端先上。
+- 后端 2f 定字段名（未上 main）：No show last_contact {guest_said, reached, method, at, by}|null、closed_by_field bool；Complaint / Accident / Emergency last_update {text, at, by}|null。已转前端 agent。
+- **Annie 新意见（未动手）**：「还有，如果员工在标记no show的时候写了notes，要把这个内容放到最前面。我们的版面设计必须是先显示发生了什么事情，然后怎么处理的，剩下才是订单详情之类的东西」→ 派 preview agent 出 v2（发生了什么 → 怎么处理 → 订单详情），等 Annie 看、说动手。
 - Annie：「为什么lunch没有内容，现在到处都有数据，但是这里完全没有显示」→ 派诊断 agent 查前后端；已问她是 DOR 页还是 Dashboard 块。
 
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
