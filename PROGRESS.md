@@ -11,6 +11,10 @@
 - 后端 b3 预告（receipt-tails 还没上 main，WIP 79757524）：没有 report.edit、又不是登记人的员工改小票份数（PUT receipts/{rid}/totals）会回 403「You can only edit reports you created yourself.」。**前端不用改**：lunch-panel.tsx:971-977 用 describeError 显示后端原话，会红字显示「Not saved: …」；按钮先不藏（藏要改样子，得先 preview）。后端上 main 发 SHA 后在线上核一次。
 - **Trello / 概览网页**：没动——1f 收工时已更新（概览 1797637540-3718），70 之后没有新的事。
 
+## 2026-12-19 前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「继续」）
+- 概览网页补两张等 Annie 卡（1797747649-9971）。
+- **Annie：「Bus Manifest 那个可以上线了」** → 已转 80 / a6，请后端把 task/manifest-driver-print（含 G460）上 main 并发 SHA；派 agent abd39652 把前端 a7aa2da7 合最新 origin/main、重跑 tsc / eslint / build / mf / man / sd / guest-order / guest-name。等后端 SHA → 前端 fast-forward 推 main → 核 origin → 告诉 Annie 验收点。
+
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
 - **今天上 main**：F0 **b96d1bcf**（lib/guest-name.ts；Manifest 搜索两种名字顺序都能找到；群发短信长度取名）。后端 B0「Last / First」已按 Annie「那就不要改main manifest了」退回（后端 93db33e2），Main manifest 回到「First Last」，F0 照常可用、不用动。
 - **①② Bus Manifest + 司机打印版（没上 main，停住）**：前端 origin/task/manifest-last-first = **a7aa2da7**（叠在 0d580a9a 上；屏幕 Affiliate 卡已照 bus_hidden_columns 藏 order_number / pickup_time / pickup_location / pax，Name 总出；mf 465/465、tsc / build / eslint 0 error、guest-order 5/5、guest-name 15/15；屏幕 Affiliate 列序照旧，跟后端打印列序不同，没改）；后端 a6 task/manifest-driver-print = **c7c6d123**（没上 main；v209 Annie 已在生产跑完）。
