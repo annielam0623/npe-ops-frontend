@@ -2098,6 +2098,7 @@ function OverviewSection({
             data={dialogData(false)}
             request={dialog.request}
             onClose={close}
+            onStale={reloadRange}
             onDone={(result) => {
               close();
               setBanner({ tone: "ok", text: result === "approved" ? "Leave approved." : "Leave rejected." });

@@ -1181,6 +1181,52 @@ async function run() {
     await ctl({ extraViolations: [], extraGaps: [] });
   });
 
+  // ── 请假框 Approve / Reject 不能悄悄失败（2026-12-20 Annie：Veronica 12/30–1/03 那条点 Reject 没反应；后端查：员工 12-18 已撤回，
+  //    reject 回 409 already_decided「Veronica already withdrew this request.」）：can_decide false ⇒ 没有 Approve / Reject；
+  //    409 ⇒ 后端原话红框、框不关、底部只剩 Close，总览重读、过时那条从列表消失。
+  await ctl({ reset: true, viewer: "editor", canPublish: true });
+  if (!skipAll && !(await openOverview())) skipAll = true;
+  await maybe("请假框：can_decide false 没有 Approve / Reject；409 后端原话红框 + 重读列表", async () => {
+    const countOf = (sel) => evaluate(`const t = document.querySelector('${sel}')?.textContent ?? ''; const m = t.match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
+    const openReq = async (id) => {
+      await waitFor(`document.querySelector('[data-ov-pending="${id}"]')`, 8000);
+      await evaluate(`document.querySelector('[data-ov-pending="${id}"]').click(); return 1;`);
+      return waitFor(`document.querySelector('[role="dialog"] [data-leave-close], [role="dialog"] [data-leave-reject]')`, 8000);
+    };
+    const closeDialog = async () => {
+      await evaluate(`document.querySelector('[role="dialog"] button[aria-label="Close"]')?.click(); return 1;`);
+      await waitFor(`!document.querySelector('[role="dialog"]')`, 5000);
+    };
+
+    // ① can_decide false
+    await ctl({ cannotDecide: [71] });
+    await openOverview();
+    check("请假框 can_decide false：框打开了", await openReq(71));
+    const f = await evaluate(`const d = document.querySelector('[role="dialog"]'); return { approve: !!d.querySelector('[data-leave-approve]'), reject: !!d.querySelector('[data-leave-reject]'), close: !!d.querySelector('[data-leave-close]'), note: !!d.querySelector('input[maxlength="120"]') };`);
+    check("请假框 can_decide false：没有 Approve / Reject、没有 Note，只有 Close", !f.approve && !f.reject && f.close && !f.note, JSON.stringify(f));
+    await closeDialog();
+    await ctl({ cannotDecide: [] });
+
+    // ② 页面开着，员工撤回 ⇒ Reject 409
+    await openOverview();
+    const n0 = await countOf("[data-ov-leave-requests]");
+    await ctl({ withdrawLeave: [71] });
+    check("请假框 409：（撤回之后）框照样打开（页面没刷新，还当 pending）", await openReq(71));
+    const w0 = (await mockLog()).length;
+    await evaluate(`document.querySelector('[role="dialog"] [data-leave-reject]').click(); return 1;`);
+    const shown = await waitFor(`document.querySelector('[role="dialog"] [data-dialog-error]')?.textContent.includes('Nadia already withdrew this request.')`, 8000);
+    const box = await evaluate(`const e = document.querySelector('[role="dialog"] [data-dialog-error]'); if (!e) return null; const c = getComputedStyle(e).color.match(/\\d+/g).map(Number); const r = e.getBoundingClientRect(), p = e.closest('.overflow-y-auto').getBoundingClientRect(); return { text: e.textContent, rgb: c, inView: r.top >= p.top - 1 && r.bottom <= p.bottom + 1 };`);
+    check("请假框 409：后端原话「Nadia already withdrew this request.」红字、在框里看得见", shown && box && box.rgb[0] > box.rgb[1] + 60 && box.rgb[0] > box.rgb[2] + 60 && box.inView, JSON.stringify(box));
+    const posted = (await mockLog()).slice(w0).filter((l) => /leave-requests\/71\/reject$/.test(l.path)).length;
+    check("请假框 409：真的发了 POST reject（一次）", posted === 1, String(posted));
+    const after = await evaluate(`const d = document.querySelector('[role="dialog"]'); return d ? { approve: !!d.querySelector('[data-leave-approve]'), reject: !!d.querySelector('[data-leave-reject]'), close: !!d.querySelector('[data-leave-close]') } : null;`);
+    check("请假框 409：框不关，Approve / Reject 收起、只剩 Close", !!after && !after.approve && !after.reject && after.close, JSON.stringify(after));
+    const gone = await waitFor(`!document.querySelector('[data-ov-pending="71"]')`, 8000);
+    const n1 = await countOf("[data-ov-leave-requests]");
+    check("请假框 409：总览重读，撤回的那条不在格子里、Leave requests 少一条", gone && n1 === n0 - 1, `${n0} → ${n1}`);
+    await closeDialog();
+  });
+
   // ── 过去的请求不列、不计数（Annie 2026-11-27「P1选A，动手」）：请假 date_to 早于今天（11-25）的不列；跨过今天的、以后的照旧。
   //    改班请求看它的日子（取最晚那天）；页面上虚线的待批请假卡过去的日子也不出。
   await ctl({ reset: true, viewer: "editor", canPublish: true });

@@ -103,6 +103,8 @@ function reset() {
     extraGaps: [],
     extraLeave: [],
     extraChange: [],
+    // 2026-12-20：这些请假 id 在 range 里 can_decide false（后端 decided 列表里不是 pending 的那种）。
+    cannotDecide: [],
     viewer: "editor",
     canPublish: true,
     canManageLeaveTypes: true,
@@ -412,7 +414,7 @@ function rangeBody(from, weeks) {
       .filter((r) => r.status === "pending")
       // 只能批假的人（approver）：只回自己能批的那条（Nadia 的）。can_decide 给页面判断按钮。
       .filter((r) => ctl.viewer !== "approver" || r.employee_id === EMP.N)
-      .map((r) => ({ ...r, kind_label: catLabel(r.kind), can_decide: ctl.viewer !== "hrview", shifts: shiftsOf(r), would_gap: r.start_time ? wouldGap(r, r.date_from, r.start_time, r.end_time) : null }))
+      .map((r) => ({ ...r, kind_label: catLabel(r.kind), can_decide: ctl.viewer !== "hrview" && !(ctl.cannotDecide || []).includes(r.id), shifts: shiftsOf(r), would_gap: r.start_time ? wouldGap(r, r.date_from, r.start_time, r.end_time) : null }))
       // 过去的请求不列（2026-11-27 P1 A）：ctl.extraLeave / extraChange 原样加进去（模拟后端还没滤过去的）。
       .concat((ctl.extraLeave || []).map((x) => leaveReq(...x))),
     change_requests: canEdit()
@@ -476,7 +478,10 @@ http
       if (b.g411) Object.assign(g411, b.g411);
       // 56 Responses 卡：往请求表里加几条（带 week_start），GET range / confirmations / approve 都按它走。
       if (Array.isArray(b.seedChange)) state.change_requests.push(...b.seedChange);
-      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps", "history", "g435Unlinked", "g435Emails", "inactiveSlotEmps"]) if (k in b) ctl[k] = b[k];
+      // 2026-12-20 Veronica 那条：员工在页面打开之后撤回（页面上还是 pending，批 / 驳回 ⇒ 409 already_decided）。
+      if (Array.isArray(b.withdrawLeave))
+        for (const r of state.leave_requests) if (b.withdrawLeave.includes(r.id)) r.status = "withdrawn";
+      for (const k of ["viewer", "canPublish", "canManageLeaveTypes", "weekStatus", "fail", "today", "selfEmp", "extraViolations", "extraGaps", "extraLeave", "extraChange", "cannotDecide", "lockMode", "superAdmin", "takenWeeks", "busyWeeks", "lockedAtSave", "renewTokens", "rules", "confirmMeta", "ruleViolationAtSave", "meName", "unsent", "forceStale", "people", "pending", "noDefaultOpen", "publishedAt", "empFlags", "logGets", "carry", "carryFail", "hol", "approveGaps", "history", "g435Unlinked", "g435Emails", "inactiveSlotEmps"]) if (k in b) ctl[k] = b[k];
       if (b.reset) ackSeen.length = 0;
       return send(res, 200, { ok: true, ctl });
     }
@@ -910,7 +915,9 @@ http
       const r = state.leave_requests.find((x) => x.id === Number(lm[1]));
       if (!r) return send(res, 404, { detail: "Leave request not found." });
       if (ctl.viewer === "approver" && r.employee_id !== EMP.N) return send(res, 403, { detail: "You can't decide this leave request." });
-      if (r.status !== "pending") return conflict(res, "This request was already decided.", "already_decided", { request: r });
+      // 原话同后端 services/leave_requests.py _already()。
+      if (r.status !== "pending")
+        return conflict(res, r.status === "withdrawn" ? `${r.employee_name} already withdrew this request.` : `This request was already ${r.status} by ${r.decided_by_name || "someone else"}.`, "already_decided", { request: r });
       const note = body && body.note;
       if (note && String(note).length > 120) return send(res, 400, { detail: "Note must be at most 120 characters." });
       // 12-10 Allow gaps：ctl.approveGaps = [gap…] ⇒ 批这张假会留下这些空档（不在 ack 时 409 coverage_gap）。

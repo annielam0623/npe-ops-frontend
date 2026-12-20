@@ -98,11 +98,11 @@ function daysText(r: Pick<LeaveRequest, "date_from" | "date_to" | "days">) {
 
 /** 409 already_decided（已被批 / 驳回 / 撤回）：后端带原话 + 最新的那条。 */
 function isAlreadyDecided(e: unknown): boolean {
-  return (
-    e instanceof ApiError &&
-    e.status === 409 &&
-    (e.body as { code?: unknown } | null)?.code === "already_decided"
-  );
+  if (!(e instanceof ApiError) || e.status !== 409) return false;
+  // 后端 routers/leave_requests.py 套两层 {detail: {detail, code, request}}；leave-mock 是一层：两种都认。
+  const body = e.body as { code?: unknown; detail?: unknown } | null;
+  const inner = typeof body?.detail === "object" ? (body.detail as { code?: unknown } | null) : null;
+  return body?.code === "already_decided" || inner?.code === "already_decided";
 }
 
 function StatusLines({ r }: { r: LeaveRequest }) {
