@@ -16,6 +16,7 @@
   - History 偏差：Action log 用共用 ActionLogPanel，键名「▸ Action Log」（同 Dispatch 等页），不是「Show activity log」；翻页是它的 Show more。固定任务的 log 只有 tasks.manage 看得到（后端规矩）。
 - **等 Annie 动手**：Lunch 订餐快照（样稿 https://claude.ai/artifact/1BqVd5viUzZbr7z4jtEeTP ，6 题已答：Q1 第二天的团、Q2 整团总数、Q3 Bus Manifest Submit lunch 键藏、Q4 推 A 留第一次快照不覆盖、Q5 不发 Notice、Q6 Bus Manifest now 灰字留）。动手后后端要：task 模板 / daily_tasks 加 lunch_restaurant_id、toggle_done 时调 snapshot_for_restaurant、Differences 只比导游 vs 收据、全部写 action_log。
 - **后端在做（经 80）**：班次任务邮件——下班前 20 分钟发员工本人（完成 / 没完成 / 准时或迟）、下班后 30 分钟发总结（CC Annie、Cindy），总开关默认关；后端给接口后前端做 Settings 开关。
+- **班次任务邮件（后端 2f 定接口，未上 main）**：开关 daily_task_shift_summary（Notifications 页自动列出）；GET/PUT /api/settings/task-shift-summary（before/after 分钟 0–240、cc_user_ids ≤10，Super Admin）；history 加 late_minutes。样稿 https://claude.ai/artifact/4XThxQtEAWRhmggYFhqowu ，3 题已问 Annie（Q1 设置放卡片里 A / 单独页 B，推 A；Q2「质量」= 准时 / 迟 N 分钟 / 没做 / 交接 A，或加主管评分 B，推 A；Q3 抄送每人一封 A / 每天一封汇总 B，推 A）。等答 + 动手 + 后端上 main。实现注意：FALLBACK_TEXT 只能一个 sample，要支持两封；CONFIRM 补专门确认文字。
 - **旧的没答**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` Q3–12（不再在回复里问）。
 - **清理**：.claude/worktrees 下 agent-a8c53abdc9fb8fef4（task/tasks-history 已合）、agent-abd39652…（已合）等可删，先断 node_modules junction。
 - **Trello / 概览网页**：Trello 卡 342（iPad Bus Manifest）改【12/19 新上线】移「今日完成」；新建「今日完成」3 张【12/19 新上线】（Phone AI 箭头、DOR 处理结果、Today's tasks 键 + History）；「进行中」新建【等 Annie】午餐订餐快照。概览网页 1797756246-1e65：日期改 12-19，今日完成加 4 张（69→73），进行中 iPad 卡换成午餐快照卡。
