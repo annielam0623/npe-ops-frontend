@@ -14,6 +14,8 @@
 ## 2026-12-19 前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「继续」）
 - 概览网页补两张等 Annie 卡（1797747649-9971）。
 - **Annie：「Bus Manifest 那个可以上线了」** → 已转 80 / a6，请后端把 task/manifest-driver-print（含 G460）上 main 并发 SHA；派 agent abd39652 把前端 a7aa2da7 合最新 origin/main、重跑 tsc / eslint / build / mf / man / sd / guest-order / guest-name。等后端 SHA → 前端 fast-forward 推 main → 核 origin → 告诉 Annie 验收点。
+- 后端 80：上 main 的是 5c3159b3 那版（司机页 + Send to driver + Print version；导游页 / 司兼导另推），排在 35 的 AWS 3、4 项后面，走 migrations 要 Annie 跑 release.py。
+- **Annie 新意见（DOR 卡片）**：截图 No show 卡（Resolved、Follow-up: not assigned yet），原话「这里resolved的具体内容需要明显，否则还要找半天看是什么结果。最好就就显示在预览里」。现在：结果（No show 的 decision / new_order_number、Lunch 的 outcome）只在展开 Details 后的 NoShowPanel 里（report-item.tsx:398-489、no-show-panel.tsx:351-600）。已派 preview agent 出样稿，先 preview、等动手。
 
 ## 2026-12-18 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie 经 80 转：「我现在要回公司，除了AWS这部分，你暂停一下其他工作，写给交接收工，我回公司电脑继续」）
 - **今天上 main**：F0 **b96d1bcf**（lib/guest-name.ts；Manifest 搜索两种名字顺序都能找到；群发短信长度取名）。后端 B0「Last / First」已按 Annie「那就不要改main manifest了」退回（后端 93db33e2），Main manifest 回到「First Last」，F0 照常可用、不用动。
