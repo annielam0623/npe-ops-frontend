@@ -20,6 +20,7 @@
 - Annie（后端窗口）：「现在task这里固定的任务都是写死的，我要能增加固定工作的编辑」→ 查 origin/main：已有，Dashboard「Today's tasks」标题行右边「Daily task list」键（主管视角），可新建 / 改 Task、Priority、How often、From / To、Opens page、Note、Active，明天生效；无硬删除 / 排序（G269）。已回 80，多半是没看到键；要更显眼或加删除 / 排序另出 preview。
   - Annie：「前端能看到的只是增加临时任务的」→ 核：键和 AddTaskRow 同在 SupervisorTasks（supervisor-view.tsx:117 / :166），无额外条件，11-14 上 main（072218fe）；结论是键不显眼、名字看不出能改固定任务。已回 80、跟 Annie 说位置，问要不要改名 / 放显眼（preview）。
   - Annie（经 80，截图圈键）：「我看到了，把它弄成一个一看就可以点击执行的键吧」→ 只改键的外观和文字，行为位置不变；派 preview agent 出 2–3 个样子。
+  - Annie：「然后功能键最好都放在一起，不要一个在头顶一个在脚底，太混乱了」→ Tasks 块：Daily task list 在标题行、加临时任务（AddTaskRow）在底部；并进同一份 preview，提议两个操作放一起。
 - Phone AI calls 日期 ‹ › 样稿 https://claude.ai/artifact/VLfJK95G9a6aKSQeq1eGu3（照 Main manifest 箭头样子，到 min / max 变灰，How to use 第 1 条加一句），无问题。Annie：「AI动手」→ 派 agent（worktree，task/ai-calls-day-arrows）。
 - **新需求（Annie 经 80）**：「你再检查一下，系统里所有有日历选择的地方，必须在日历的两边放两个箭头，可以点击进入前一天或者后一天」→ 派只读 agent 扫 ops 所有日期选择（单日 / From-To / 表单字段）有没有 ‹ ›；80 在问 Annie 表单日期字段要不要也加。改样子先 preview、等动手。
   - 扫完：71 个日期框，有 ‹ › 的 5 个（Dispatch / Main manifests / Morning / Tickets / Tour tracking；Bus Manifests 有箭头无日历），没有共用组件。没有的：(a) 选日 6、(b) From-To 8 组件 18 框（含共用 DateRangePresets）、(c) 表单 42 处。清单已发 80；等 Annie 答表单要不要加，再出 preview（含区间怎么走）。
