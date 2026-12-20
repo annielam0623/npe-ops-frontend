@@ -590,13 +590,19 @@ async function run() {
   reqs = await since(from, (e) => e.method === "PUT" && /\/due$/.test(e.path));
   check("改时间调 PUT …/due，带新的 due_at", reqs.length === 1 && typeof reqs[0].body?.due_at === "string", JSON.stringify(reqs));
 
-  // ── 加任务 ──
+  // ── 加任务（12-19 P1：表单平时收起，点「+ Add task for today」才展开）──
+  check("加任务表单默认收起；+ Add task for today aria-expanded=false", await evaluate("return !$q('[data-add-task-form]') && !$q('input[placeholder=\"What needs to be done\"]') && $q('[data-add-task-toggle]').getAttribute('aria-expanded') === 'false';"));
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await waitFor("$q('[data-add-task-form]')");
+  check("点 + Add task for today：表单在两个键下面、任务列表上面展开，aria-expanded=true", await evaluate("const fm = $q('[data-add-task-form]').getBoundingClientRect(); const acts = $q('[data-task-actions]').getBoundingClientRect(); const tl = $q('[data-timeline-scroll]').getBoundingClientRect(); return fm.top >= acts.bottom && fm.bottom <= tl.top && $q('[data-add-task-toggle]').getAttribute('aria-expanded') === 'true';"));
+  check("表单里的 Add 照旧蓝色", await evaluate("return getComputedStyle($btn('Add')).backgroundColor === 'rgb(59, 130, 246)';"));
   from = (await mockLog()).length;
   await evaluate("const inp = $q('input[placeholder=\"What needs to be done\"]'); $setValue(inp, 'ZZ Test one-off task');");
   await evaluate("$btn('Add').click();");
   await sleep(600);
   reqs = await since(from, (e) => e.method === "POST" && e.path === "/api/tasks/today");
   check("Add 调 POST /api/tasks/today：title + assigned_admin_user_id=null，不再带 role / assigned_to_username", reqs.length === 1 && reqs[0].body?.title === "ZZ Test one-off task" && reqs[0].body?.assigned_admin_user_id === null && !("role" in reqs[0].body) && !("assigned_to_username" in reqs[0].body), JSON.stringify(reqs));
+  check("Add 成功后表单还开着（preview 没写收起，照派工默认留着）", await evaluate("return !!$q('[data-add-task-form]');"));
   check("新任务（没设时间）在 Anytime 里，写 All shift", await evaluate("const li = $row('ZZ Test one-off task'); return !!li && $part('any').contains(li) && li.querySelector('[data-task-who]').textContent === 'All shift';"));
 
   // ── 主管加任务：可指定今天在班的某个人（后端 G160；Annie 2026-10-23「主管加任务：动手」）──
@@ -625,6 +631,26 @@ async function run() {
   await evaluate("$btn('Add').click();");
   await sleep(600);
   check("改好后再点 Add：加上了、红字消失", await evaluate("return !!$li('ZZ Test for Jing') && ![...document.querySelectorAll('section[aria-label=\"Today\\'s tasks\"] [role=alert]')].some((x) => x.textContent.includes('No active staff'));"));
+
+  // 收起表单：没填东西不问；填了没 Add 的先问，选取消就不收
+  await evaluate("window.__asked = 0; window.confirm = () => { window.__asked++; return false; };");
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await sleep(200);
+  check("没填东西时点 + Add task for today 收起，不问", await evaluate("return window.__asked === 0 && !$q('[data-add-task-form]');"));
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await waitFor("$q('[data-add-task-form]')");
+  await evaluate("$setValue($q('input[placeholder=\"What needs to be done\"]'), 'ZZ Test unsaved');");
+  await sleep(100);
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await sleep(200);
+  check("填了没 Add 时收起先问；取消 ⇒ 表单和文字都留着", await evaluate("return window.__asked === 1 && $q('input[placeholder=\"What needs to be done\"]')?.value === 'ZZ Test unsaved';"));
+  await evaluate("window.confirm = () => { window.__asked++; return true; };");
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await sleep(200);
+  check("确定丢掉 ⇒ 表单收起", await evaluate("return window.__asked === 2 && !$q('[data-add-task-form]');"));
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await waitFor("$q('[data-add-task-form]')");
+  check("再展开是空的", await evaluate("return $q('input[placeholder=\"What needs to be done\"]').value === '';"));
 
   // ── 本批新板块 / 功能的开关（Annie 2026-10-25「从 my task 开始的所有新板块都要有这个开关，只有 super admin 可以控制」）──
   // 三档：Everyone（staff）/ Admins（admin）/ Super Admin only。后端还没登记 key 时按前端默认值算（统计行、Today's team、Reply 只 Super Admin）。
@@ -736,17 +762,27 @@ async function runDailyTaskList() {
   // 员工：没有 Daily task list 键
   await ctl({ reset: true, me: "lizzie", supervisor: false, admin: false, superadmin: false, notices: false, gates: "open" });
   await openDashboard();
-  check("139 · 员工（My tasks）没有 Daily task list 键", await evaluate("return !!$tasksSection() && !document.querySelector('[data-daily-task-list-open]');"));
+  check("139 · 员工（My tasks）没有 Edit fixed tasks / Add task for today 键", await evaluate("return !!$tasksSection() && !document.querySelector('[data-daily-task-list-open]') && !document.querySelector('[data-add-task-toggle]');"));
 
   await ctl({ reset: true, me: "annie", supervisor: true, admin: false, superadmin: false, notices: false, gates: "open" });
   await openDashboard();
   await waitFor("document.querySelector('[data-daily-task-list-open]')");
-  check("139 · 主管：Today's tasks 标题行右边有 Daily task list 键，不是蓝色（ghost）", await evaluate("const b = document.querySelector('[data-daily-task-list-open]'); const h = $tasksSection().querySelector('h2').getBoundingClientRect(); const r = b.getBoundingClientRect(); return $tasksSection().contains(b) && b.textContent === 'Daily task list' && r.left > h.right && Math.abs(r.top - h.top) < 20 && getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)';"));
+  // 12-19 Look C + P1（Annie「选C」「动手」）：两个键并排在说明文字下面，Annie 12-19 改成白底黑字（#fff / #000），13.5px 粗、34px 高、圆角 10px
+  const KEY_STYLE = "(b) => { const c = getComputedStyle(b); return c.backgroundColor === 'rgb(255, 255, 255)' && c.color === 'rgb(0, 0, 0)' && c.fontSize === '13.5px' && c.fontWeight === '700' && Math.round(b.getBoundingClientRect().height) === 34 && c.borderTopLeftRadius === '10px' && !!b.querySelector('svg'); }";
+  check("12-19 · 两个键：Edit fixed tasks / Add task for today，白底黑字（13.5px 粗、34px 高、圆角 10、带图标）", await evaluate(`const st = ${KEY_STYLE}; const e = document.querySelector('[data-daily-task-list-open]'); const a = document.querySelector('[data-add-task-toggle]'); return e.textContent.trim() === 'Edit fixed tasks' && a.textContent.trim() === 'Add task for today' && st(e) && st(a);`), await evaluate("const e = document.querySelector('[data-daily-task-list-open]'); const c = getComputedStyle(e); return [e.textContent, c.backgroundColor, c.color, c.fontSize, c.fontWeight, e.getBoundingClientRect().height, c.borderTopLeftRadius].join('|');"));
+  check("12-19 · 标题行没有键，只有 Visible to 开关那一格", await evaluate("const row = $tasksSection().querySelector('h2').parentElement; return row.querySelectorAll('button:not([role=radio])').length === 0 && !row.contains(document.querySelector('[data-daily-task-list-open]'));"), await evaluate("return $tasksSection().querySelector('h2').parentElement.innerHTML.slice(0, 400);"));
+  check("12-19 · 两个键并排在灰色说明文字下面、任务列表上面", await evaluate("const e = document.querySelector('[data-daily-task-list-open]').getBoundingClientRect(); const a = document.querySelector('[data-add-task-toggle]').getBoundingClientRect(); const ps = $tasksSection().querySelectorAll(':scope > p'); const lastP = ps[ps.length - 1].getBoundingClientRect(); const tl = $tasksSection().querySelector('[data-timeline-scroll]').getBoundingClientRect(); return Math.abs(e.top - a.top) < 2 && a.left > e.right && e.top >= lastP.bottom && e.bottom <= tl.top;"));
+  // 手机宽：两个键都露在外面（不进 ⋯），跟全站一起缩到 26px、13px 字
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  check("12-19 · 手机宽 390：两个键都看得见，缩成 26px 高、13px 字；整页不左右晃", await evaluate("return [...document.querySelectorAll('[data-daily-task-list-open],[data-add-task-toggle]')].every((b) => { const r = b.getBoundingClientRect(); const c = getComputedStyle(b); return r.width > 0 && Math.round(r.height) === 26 && c.fontSize === '13px' && r.right <= innerWidth; }) && document.documentElement.scrollWidth <= innerWidth;"), await evaluate("return [...document.querySelectorAll('[data-daily-task-list-open],[data-add-task-toggle]')].map((b) => [b.getBoundingClientRect().height, getComputedStyle(b).fontSize, b.getBoundingClientRect().right].join('/')).join(' ');"));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
   let from = (await mockLog()).length;
   await evaluate("document.querySelector('[data-daily-task-list-open]').click();");
   await waitFor("document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length === 4");
   let reqs = await since(from, (e) => e.method === "GET" && e.path === "/api/tasks/templates");
-  check("139 · 点键打开窗口：标题 Daily task list，GET /api/tasks/templates，列出 4 条", reqs.length === 1 && (await evaluate("const d = document.querySelector('[data-daily-task-list]'); return d.getAttribute('role') === 'dialog' && d.querySelector('h2').textContent === 'Daily task list' && d.textContent.includes('Changes start from tomorrow’s list.');")));
+  check("139 · 点 Edit fixed tasks 打开窗口：标题 Daily task list，GET /api/tasks/templates，列出 4 条", reqs.length === 1 && (await evaluate("const d = document.querySelector('[data-daily-task-list]'); return d.getAttribute('role') === 'dialog' && d.querySelector('h2').textContent === 'Daily task list' && d.textContent.includes('Changes start from tomorrow’s list.');")));
   const row = (id) => `document.querySelector('[data-daily-task-list] tr[data-template-id="${id}"]')`;
   check("139 · 列：Task / Priority / Time / How often / Opens；8:00 – 10:00 AM、Every day、Dispatch", await evaluate(`const h = [...document.querySelectorAll('[data-daily-task-list] th')].map(x => x.textContent.trim()); const c = [...${row(1)}.cells].map(x => x.textContent); return h.slice(0,5).join('|') === 'Task|Priority|Time|How often|Opens' && c[1] === 'High' && c[2] === '8:00 – 10:00 AM' && c[3] === 'Every day' && c[4] === 'Dispatch';`), await evaluate(`return [...${row(1)}.cells].map(x => x.textContent).join('|');`));
   check("139 · 跨上下午写全（8:00 AM – 9:30 PM）、Every hour", await evaluate(`const c = [...${row(2)}.cells].map(x => x.textContent); return c[2] === '8:00 AM – 9:30 PM' && c[3] === 'Every hour';`), await evaluate(`return [...${row(2)}.cells].map(x => x.textContent).join('|');`));

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { describeError } from "@/lib/api-errors";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { addTask } from "@/lib/tasks-api";
 import type { DailyTask, StaffShiftToday } from "@/types";
 
@@ -33,17 +34,32 @@ export function AddTaskRow({
   date,
   shifts,
   onAdded,
+  onDirtyChange,
 }: {
   date: string;
   /** 今天的班表，下拉的选项从这里来。 */
   shifts: StaffShiftToday[];
   onAdded: (task: DailyTask) => void;
+  /** 有没有填了还没 Add 的东西（外面「+ Add task for today」收起表单前要问）。 */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [title, setTitle] = useState("");
   const [dueTime, setDueTime] = useState("");
   const [assignee, setAssignee] = useState(EVERYONE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const dirty = title.trim() !== "" || dueTime !== "" || assignee !== EVERYONE;
+  // 全站规则：有没存的改动时离开页面先问。
+  useLeaveGuard(
+    dirty,
+    "You have a task you haven’t added yet. Leave without adding it?",
+  );
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  // 收起（卸载）时清掉外面的记号。
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   async function submit() {
     const trimmed = title.trim();
@@ -71,7 +87,10 @@ export function AddTaskRow({
   }
 
   return (
-    <div className="mt-5 rounded-lg border border-white/10 bg-white/[.02] p-3.5">
+    <div
+      data-add-task-form
+      className="mt-3 rounded-lg border border-white/10 bg-white/[.02] p-3.5"
+    >
       <input
         value={title}
         onChange={(event) => setTitle(event.target.value)}

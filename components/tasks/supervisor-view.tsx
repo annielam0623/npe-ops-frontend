@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { BlockGate } from "@/components/dashboard/widget-gates";
 import { describeError, isStatus } from "@/lib/api-errors";
@@ -14,7 +14,7 @@ import type {
 } from "@/types";
 
 import { AddTaskRow } from "./add-task-row";
-import { DailyTaskListButton } from "./daily-task-list";
+import { DailyTaskListButton, TASK_ACTION_KEY } from "./daily-task-list";
 import { EditTaskButton, TaskEditForm, useEditLeaveGuard } from "./task-edit";
 import {
   dayLabel,
@@ -58,6 +58,19 @@ export function SupervisorTasks({
     });
   }
   const [error, setError] = useState("");
+  // 「+ Add task for today」展开的加任务表单：平时收起；填了没 Add 的东西时收起前先问。
+  const [addOpen, setAddOpen] = useState(false);
+  const [addDirty, setAddDirty] = useState(false);
+  const onAddDirtyChange = useCallback((d: boolean) => setAddDirty(d), []);
+  function toggleAdd() {
+    if (
+      addOpen &&
+      addDirty &&
+      !window.confirm("You have a task you haven’t added yet. Discard it?")
+    )
+      return;
+    setAddOpen(!addOpen);
+  }
 
   const { done, total } = summarizeDone(tasks);
 
@@ -111,11 +124,11 @@ export function SupervisorTasks({
             · {done} of {total} done
           </span>
         </h2>
-        <span className="flex flex-wrap items-center gap-2 self-center">
-          {gate?.staffSwitch ? <span>{gate.staffSwitch}</span> : null}
-          {/* 139 = G269 题 3 A：固定任务列表的入口，只在 Supervisor / Admin 视角（tasks.manage）。 */}
-          <DailyTaskListButton onUnauthorized={onUnauthorized} />
-        </span>
+        {gate?.staffSwitch ? (
+          <span className="flex flex-wrap items-center gap-2 self-center">
+            <span>{gate.staffSwitch}</span>
+          </span>
+        ) : null}
       </div>
       <p className="mt-1 text-[12.5px] text-white/55">
         Fixed, time-based tasks for the shift — not everyone&rsquo;s whole
@@ -127,6 +140,38 @@ export function SupervisorTasks({
         Finish-by times are defaults — change any of them below. You are
         notified every time a task is passed over.
       </p>
+
+      {/* 两个功能键并排放在说明文字下面（preview P1 + Look C）；只在 Supervisor / Admin 视角。 */}
+      <div data-task-actions className="mt-3 flex flex-wrap gap-2">
+        <DailyTaskListButton onUnauthorized={onUnauthorized} />
+        <button
+          type="button"
+          data-add-task-toggle
+          aria-expanded={addOpen}
+          onClick={toggleAdd}
+          className={TASK_ACTION_KEY}
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M10 4v12M4 10h12" />
+          </svg>
+          Add task for today
+        </button>
+      </div>
+      {addOpen ? (
+        <AddTaskRow
+          date={date}
+          shifts={shifts}
+          onAdded={onChanged}
+          onDirtyChange={onAddDirtyChange}
+        />
+      ) : null}
 
       {error ? (
         <p role="alert" className="mt-3 text-[12.5px] text-[#f87171]">
@@ -162,8 +207,6 @@ export function SupervisorTasks({
           )}
         />
       </div>
-
-      <AddTaskRow date={date} shifts={shifts} onAdded={onChanged} />
     </section>
   );
 }

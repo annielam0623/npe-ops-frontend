@@ -151,7 +151,14 @@ function inputOf(
   };
 }
 
-/** 标题行右边的键（preview ① 虚线框那个）。 */
+/**
+ * Today's tasks 块说明文字下面那排键的第一个（Annie 2026-12-19 第 1 题「选C」、第 2 题按推荐 P1，「动手」；
+ * preview https://claude.ai/artifact/QTv7uRpQQfEsYNm26PWFJn Look C 的大小 / 形状 / 图标；颜色按 Annie 12-19「daily task的按键，用白底黑字吧」改成白底黑字）——只打开窗口、本身不存，
+ * 所以不用蓝色也不用灰绿。
+ */
+export const TASK_ACTION_KEY =
+  "inline-flex h-[34px] items-center gap-[7px] whitespace-nowrap rounded-[10px] border border-white bg-white px-3.5 text-[13.5px] font-bold text-black hover:bg-[#f1f5f9] aria-expanded:outline-2 aria-expanded:outline-offset-1 aria-expanded:outline-white/50 [&>svg]:size-[15px] [&>svg]:flex-none";
+
 export function DailyTaskListButton({
   onUnauthorized,
 }: {
@@ -164,9 +171,21 @@ export function DailyTaskListButton({
         type="button"
         data-daily-task-list-open
         onClick={() => setOpen(true)}
-        className="rounded-lg border border-white/20 bg-transparent px-[11px] py-1 text-[12.5px] font-semibold text-white hover:border-white/40"
+        className={TASK_ACTION_KEY}
       >
-        Daily task list
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M13.5 3.5l3 3L7 16H4v-3z" />
+          <path d="M11.5 5.5l3 3" />
+        </svg>
+        Edit fixed tasks
       </button>
       {open ? (
         <DailyTaskListDialog
