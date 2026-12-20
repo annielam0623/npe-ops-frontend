@@ -20,6 +20,7 @@
 - **新需求（Annie 经 80）**：「你再检查一下，系统里所有有日历选择的地方，必须在日历的两边放两个箭头，可以点击进入前一天或者后一天」→ 派只读 agent 扫 ops 所有日期选择（单日 / From-To / 表单字段）有没有 ‹ ›；80 在问 Annie 表单日期字段要不要也加。改样子先 preview、等动手。
   - 扫完：71 个日期框，有 ‹ › 的 5 个（Dispatch / Main manifests / Morning / Tickets / Tour tracking；Bus Manifests 有箭头无日历），没有共用组件。没有的：(a) 选日 6、(b) From-To 8 组件 18 框（含共用 DateRangePresets）、(c) 表单 42 处。清单已发 80；等 Annie 答表单要不要加，再出 preview（含区间怎么走）。
   - Annie 定范围（经 80，截图 Phone AI calls Date 框）：「我说的是这种日历」→ 只做 (a) 单日 6 个（Phone AI calls、Test send、Tour send Tour Date、Tickets send Service Date、Schedule Period Start、Dispatch Imports Show days from），区间和表单不做。派 preview agent 出样稿（含共用组件建议、Period Start 跳周还是跳天）。
+  - Annie 再收窄（经 80）：「只需要改AI的就好了」→ 只做 Settings › Phone AI calls 的 Date 框 ‹ ›（+ How to use 一句），其余 5 个和共用组件不做；后端旧页面已撤。preview 已改成只画这一页。
 - DOR 结果 + mark_note 前端 task/dor-resolved-result（d311dfe0，合 main 1ea95915）：dor 311/311、tsc / build / eslint 0 error；os 195/196（订单详情 Chat history 一项，未改那页，正核是否 main 上本来就不过）；后端四字段已上 main 1ce39e96。等核对包 → 后端审 → 推。closed_by_field 文案「No show cleared by the driver / guide」agent 定的，已告诉 Annie。
 - 后端 80：上 main 的是 5c3159b3 那版（司机页 + Send to driver + Print version；导游页 / 司兼导另推），排在 35 的 AWS 3、4 项后面，走 migrations 要 Annie 跑 release.py。
 - **Annie 新意见（DOR 卡片）**：截图 No show 卡（Resolved、Follow-up: not assigned yet），原话「这里resolved的具体内容需要明显，否则还要找半天看是什么结果。最好就就显示在预览里」。现在：结果（No show 的 decision / new_order_number、Lunch 的 outcome）只在展开 Details 后的 NoShowPanel 里（report-item.tsx:398-489、no-show-panel.tsx:351-600）。已派 preview agent 出样稿，先 preview、等动手。
