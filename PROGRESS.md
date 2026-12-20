@@ -23,7 +23,7 @@
   - Annie：「然后功能键最好都放在一起，不要一个在头顶一个在脚底，太混乱了」→ Tasks 块：Daily task list 在标题行、加临时任务（AddTaskRow）在底部；并进同一份 preview，提议两个操作放一起。
   - 样稿 https://claude.ai/artifact/QTv7uRpQQfEsYNm26PWFJn ：Q1 样子 A 实心灰蓝 #475569「Edit daily tasks」+「Add task for today」（推荐）/ B 亮边框 / C 浅灰实心；Q2 位置 P1 说明文字下面一行、加任务表单平时收起点开（推荐）/ P2 都放标题行。已问 Annie。
 - Phone AI calls 日期 ‹ › 样稿 https://claude.ai/artifact/VLfJK95G9a6aKSQeq1eGu3（照 Main manifest 箭头样子，到 min / max 变灰，How to use 第 1 条加一句），无问题。Annie：「AI动手」→ 派 agent（worktree，task/ai-calls-day-arrows）。
-  - 做完 83795ac4（2 文件 +90/−15；tsc 0、eslint 0 error、build、vc 54/54），可 ff，已发 80 审。
+  - 做完 83795ac4（2 文件 +90/−15；tsc 0、eslint 0 error、build、vc 54/54），可 ff。80：后端不审前端代码，照前端自己流程。主窗口看过 diff → ✅ 上 main 83795ac4（a7aa2da7..83795ac4，origin 已核）。
 - **新需求（Annie 经 80）**：「你再检查一下，系统里所有有日历选择的地方，必须在日历的两边放两个箭头，可以点击进入前一天或者后一天」→ 派只读 agent 扫 ops 所有日期选择（单日 / From-To / 表单字段）有没有 ‹ ›；80 在问 Annie 表单日期字段要不要也加。改样子先 preview、等动手。
   - 扫完：71 个日期框，有 ‹ › 的 5 个（Dispatch / Main manifests / Morning / Tickets / Tour tracking；Bus Manifests 有箭头无日历），没有共用组件。没有的：(a) 选日 6、(b) From-To 8 组件 18 框（含共用 DateRangePresets）、(c) 表单 42 处。清单已发 80；等 Annie 答表单要不要加，再出 preview（含区间怎么走）。
   - Annie 定范围（经 80，截图 Phone AI calls Date 框）：「我说的是这种日历」→ 只做 (a) 单日 6 个（Phone AI calls、Test send、Tour send Tour Date、Tickets send Service Date、Schedule Period Start、Dispatch Imports Show days from），区间和表单不做。派 preview agent 出样稿（含共用组件建议、Period Start 跳周还是跳天）。
