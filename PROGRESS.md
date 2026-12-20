@@ -23,6 +23,7 @@
   - Annie：「然后功能键最好都放在一起，不要一个在头顶一个在脚底，太混乱了」→ Tasks 块：Daily task list 在标题行、加临时任务（AddTaskRow）在底部；并进同一份 preview，提议两个操作放一起。
   - 样稿 https://claude.ai/artifact/QTv7uRpQQfEsYNm26PWFJn ：Q1 样子 A 实心灰蓝 #475569「Edit daily tasks」+「Add task for today」（推荐）/ B 亮边框 / C 浅灰实心；Q2 位置 P1 说明文字下面一行、加任务表单平时收起点开（推荐）/ P2 都放标题行。已问 Annie。
   - Annie：「选C」（确认是键的样子 Q1=C 浅灰实心「✎ Edit fixed tasks」+「+ Add task for today」）、「动手」。Q2 没答，照推荐 P1 做，已告诉她可改 P2。派 agent（worktree，task/tasks-action-buttons）。Annie：「daily task的按键，用白底黑字吧」→ 已转 agent 改白底黑字。
+- Annie：「然后P1」（确认位置 P1）；「我去睡觉了，你做完全部推上线，不要再问我了」→ Today's tasks 键做完检查过直接推；Lunch 快照只出样稿、题目整理进 PROGRESS / xlsx，不写代码（没有动手）；收工交接 + Trello / 概览网页。
 - Phone AI calls 日期 ‹ › 样稿 https://claude.ai/artifact/VLfJK95G9a6aKSQeq1eGu3（照 Main manifest 箭头样子，到 min / max 变灰，How to use 第 1 条加一句），无问题。Annie：「AI动手」→ 派 agent（worktree，task/ai-calls-day-arrows）。
   - 做完 83795ac4（2 文件 +90/−15；tsc 0、eslint 0 error、build、vc 54/54），可 ff。80：后端不审前端代码，照前端自己流程。主窗口看过 diff → ✅ 上 main 83795ac4（a7aa2da7..83795ac4，origin 已核）。
 - **新需求（Annie 经 80）**：「你再检查一下，系统里所有有日历选择的地方，必须在日历的两边放两个箭头，可以点击进入前一天或者后一天」→ 派只读 agent 扫 ops 所有日期选择（单日 / From-To / 表单字段）有没有 ‹ ›；80 在问 Annie 表单日期字段要不要也加。改样子先 preview、等动手。
