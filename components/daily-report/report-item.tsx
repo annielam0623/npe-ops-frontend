@@ -39,6 +39,7 @@ import { EarlierRecords } from "./earlier-records";
 import { FARM_OUT_TAG_CLASS } from "./log-incident-dialog";
 import { LunchPanel } from "./lunch-panel";
 import { NoShowPanel, followUpDueText } from "./no-show-panel";
+import { ResolvedResultLine } from "./resolved-result";
 
 const noop = () => undefined;
 
@@ -318,6 +319,26 @@ export function ReportItem({
     </>
   );
 
+  // No show 标记时写的备注（后端 mark_note；没有这个键 / null = 没有，这块不变）。
+  const note = isNoShow ? report.mark_note : null;
+  const whatFull = (
+    (isNoShow && note?.text?.trim()) ||
+    report.what_happened ||
+    ""
+  ).trim();
+  const whatLine = whatFull.replace(/\s+/g, " ");
+  const markNote = note?.text?.trim() ? (
+    <div data-report-mark-note>
+      <p className="m-0 text-[13px] break-words whitespace-pre-wrap text-[#f8fafc]">
+        {note.text}
+      </p>
+      <div className="text-[11.5px] text-white/50">
+        Note by {note.by}
+        {note.at ? ` · ${formatWhenFull(note.at)}` : ""}
+      </div>
+    </div>
+  ) : null;
+
   return (
     <li
       data-report-id={report.id}
@@ -389,6 +410,21 @@ export function ReportItem({
         </span>
       </div>
 
+      {/* 收起卡片第二行「发生了什么」（Annie 2026-12-19 preview v2 选 A「动手」）：No show 有 mark_note 用它，没有用 what_happened；
+          一行截断，全文在 title；两样都空 ⇒ 不出这一行。 */}
+      {compact && whatLine ? (
+        <div
+          data-report-what
+          title={whatFull}
+          className="mt-[3px] overflow-hidden text-[13px] text-ellipsis whitespace-nowrap text-[#f8fafc] [contain:inline-size]"
+        >
+          {whatLine}
+        </div>
+      ) : null}
+      {/* 不是 compact 的卡（?id= 打开的那张，数据来自单条 GET 的 report）展开时：备注同样放在那一句上面；收起时不多行。 */}
+      {!compact && expanded && markNote ? (
+        <div className="mt-1">{markNote}</div>
+      ) : null}
       {report.what_happened && !compact ? (
         <p className="mt-1 text-[13.5px] break-words whitespace-pre-wrap">
           {report.what_happened}
@@ -425,6 +461,9 @@ export function ReportItem({
         </button>
       </div>
 
+      {/* Resolved 的收起卡片多一行绿字结果（dor-resolved-result Q1 A）；没处理的卡不变。 */}
+      {compact ? <ResolvedResultLine report={report} /> : null}
+
       {error ? (
         <p role="alert" className="mt-1 text-xs text-[#f87171]">
           {error}
@@ -436,6 +475,8 @@ export function ReportItem({
           {compact ? (
             // v9：卡片上只留两行；一句话、登记人、改状态 / 跟进人的下拉在 Details 里（旧功能照旧能用）。
             <div data-report-compact-extra className="mb-2 flex flex-col gap-1.5">
+              {/* 标 No show 时写的备注放这块第一行（Annie 2026-12-19「你就把notes放到红框的第一行就好了，然后再是后面这两行」）。 */}
+              {markNote}
               {report.what_happened ? (
                 <p className="m-0 text-[13px] break-words whitespace-pre-wrap text-[#f8fafc]">
                   {report.what_happened}
