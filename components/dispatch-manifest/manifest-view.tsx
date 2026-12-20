@@ -22,6 +22,8 @@ import { LineIcon } from "./line-icons";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
   ATTR_LEN,
+  driverCopyLayout,
+  fetchDriverCopyStatus,
   fetchManifest,
   fetchLunchStatus,
   CANYON_PARAM,
@@ -65,7 +67,7 @@ import { usePermissions } from "@/lib/staff-permissions";
 import { usePageVisibility } from "@/lib/page-visibility";
 
 import { AffiliateCard } from "./affiliate-card";
-import { hotelMarks, sectionColor } from "./hotel-marks";
+import { sectionColor } from "./hotel-marks";
 import { FarmOutButton, usePartners } from "./farm-out-button";
 import { CanyonOrderPicker } from "./canyon-order";
 import {
@@ -135,8 +137,10 @@ import type {
   ManifestVersion,
   ManifestView as ManifestData,
   LunchBusStatus,
+  DriverCopyBusStatus,
 } from "@/types";
 import { LunchSubmit } from "./lunch-submit";
+import { DriverCopy } from "./driver-copy";
 import { busManifestGuestLunchNote } from "@/lib/guest-lunch";
 
 /** 打印 / 下载前要提醒的单：餐和人数对不上（原来的）+ G364 客人选的不一样（只提醒，不拦）。 */
@@ -597,6 +601,46 @@ export function ManifestView() {
   const canyonPages =
     canyon && canyon.key === canyonKey ? canyon.pages : data?.tour.canyon_pages;
 
+  // B8 Send to driver 的状态（Annie 12-18「用send to driver以后的」）：整团一次读，页面每次重读 / 存完（data 换了一份）都重读，
+  // 发完直接换成后端回的那一份。partner 不读、不出；只看的员工只出状态字（同 Submit lunch）。404（旧后端）/ 403 ⇒ 整块不出。
+  const [driverCopy, setDriverCopy] = useState<{
+    buses: Record<string, DriverCopyBusStatus> | null;
+    error: string | null;
+    missing?: boolean;
+  } | null>(null);
+  const wantDriverCopy =
+    !perms.isPartner && !!data?.manifest && (data?.blocks.length ?? 0) > 0;
+  /**
+   * Canyon order 拖过的那串（同打印页 ?layout=，后端 a6 a6f8c2da）：发和读状态都带同一串，
+   * 司机拿到的就是眼前的预览；没拖过 / 超 2000 字不带（按默认顺序）。拖了就重读状态。
+   */
+  const driverLayout = driverCopyLayout(
+    canyon && canyon.key === canyonKey ? canyon.pages : null,
+    data?.tour.canyon_pages,
+  );
+  useEffect(() => {
+    if (!wantDriverCopy || !params || !data) return;
+    const controller = new AbortController();
+    fetchDriverCopyStatus(
+      params.date,
+      params.tour,
+      controller.signal,
+      driverLayout,
+    )
+      .then((s) => {
+        const buses: Record<string, DriverCopyBusStatus> = {};
+        for (const b of s.buses ?? []) buses[b.bus_key ?? ""] = b;
+        setDriverCopy({ buses, error: null });
+      })
+      .catch((e: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isStatus(e, 401)) redirectToLogin();
+        else if (isStatus(e, 404) || isStatus(e, 403))
+          setDriverCopy({ buses: null, error: null, missing: true });
+        else setDriverCopy({ buses: null, error: describeError(e) });
+      });
+    return () => controller.abort();
+  }, [wantDriverCopy, params, data, driverLayout, redirectToLogin]);
   /** 换车（Q4 改了：没存之前就在页面上挪到新车）。换回库里那辆 = 没改。 */
   function stageMove(guest: ManifestGuest, label: string) {
     if (!data) return;
@@ -1446,6 +1490,36 @@ export function ManifestView() {
                             guardOutput("print", busOrders(block.bus_key), go)
                           }
                           onViewOnly={() => openPaper(block.bus_key || "all")}
+                          driverCopy={
+                            wantDriverCopy && !driverCopy?.missing ? (
+                              <DriverCopy
+                                date={params.date}
+                                manifestId={params.tour}
+                                busKey={block.bus_key}
+                                busNumber={block.bus_number}
+                                layout={driverLayout}
+                                status={
+                                  driverCopy === null
+                                    ? undefined
+                                    : (driverCopy.buses?.[block.bus_key] ??
+                                      null)
+                                }
+                                statusError={driverCopy?.error ?? null}
+                                blocked={dirty}
+                                readOnly={viewOnly}
+                                onSent={(st) =>
+                                  setDriverCopy((cur) => ({
+                                    buses: {
+                                      ...(cur?.buses ?? {}),
+                                      [block.bus_key]: st,
+                                    },
+                                    error: null,
+                                  }))
+                                }
+                                onUnauthorized={redirectToLogin}
+                              />
+                            ) : null
+                          }
                           lunchSubmit={
                             // 整团（Not on a bus yet）那张不出；partner 不出；只看的员工只看状态文字；没午餐单的车 block.lunch 为空、整张不出。
                             !perms.isPartner &&
@@ -1511,7 +1585,10 @@ export function ManifestView() {
                     </Stage.Provider>
 
                     {data.affiliate ? (
-                      <AffiliateCard affiliate={data.affiliate} data={data} />
+                      <AffiliateCard
+                        affiliate={data.affiliate}
+                        hidden={hiddenOf(shown ?? data)}
+                      />
                     ) : null}
 
                     {data.gone?.length ? <GoneCard gone={data.gone} /> : null}
@@ -1839,6 +1916,7 @@ function BusCard({
   onStageTextSize,
   onPrintGuard,
   onViewOnly,
+  driverCopy = null,
   lunchSubmit = null,
 }: {
   data: ManifestData;
@@ -1859,6 +1937,8 @@ function BusCard({
   onPrintGuard: (go: () => void) => boolean;
   /** 151：这一台车的 View only。 */
   onViewOnly: () => void;
+  /** B8：色条上 Print 旁边的 Send to driver（没有 = null）。 */
+  driverCopy?: React.ReactNode;
   /** DOR Lunch：这台车午餐单底下的 Submit lunch 一行（没有 = null）。 */
   lunchSubmit?: React.ReactNode;
 }) {
@@ -1953,6 +2033,7 @@ function BusCard({
               Print
             </a>
           ) : null}
+          {data.manifest ? driverCopy : null}
           {data.manifest && block.auto_fit ? (
             <AutoFitLine fit={block.auto_fit} />
           ) : null}
@@ -2782,10 +2863,9 @@ function SectionRows({
   const color = sectionColor(data, s);
   // 151：手机上节标题可以折行；黄框不许把表撑宽（auto-fit 网格的本来宽度约 770px）。
   const fit = useContext(FitContext);
-  // 版式设置（置顶 92）：隔组标色可以关；整列上色是最底下一层（格子自己的颜色、Extra 整行盖过它）。
+  // 版式设置（置顶 92）：整列上色是最底下一层（格子自己的颜色、Extra 整行盖过它）。
+  // 12-18 酒店隔组底色去掉（Annie「酒店底色去掉，shuttle 节保留」，同后端打印 / Excel）：Hotel 格不再标色；shuttle 节的节色照旧。
   const look = useManifestLook();
-  const marks =
-    s.kind === "tour" && look.hotelGroup ? hotelMarks(s.guests) : [];
   /** 一格的 className / style / 点击（字号来自 G197，编辑时可点选）。 */
   const cell = (col: ManifestColumnKey, g: ManifestGuest, className = TD) => {
     const e = font.edit(col, g.order_number);
@@ -2828,7 +2908,7 @@ function SectionRows({
           <SectionHeading section={s} />
         </td>
       </tr>
-      {s.guests.map((g, i) => (
+      {s.guests.map((g) => (
         <tr
           key={g.id}
           data-guest={g.order_number}
@@ -2857,25 +2937,16 @@ function SectionRows({
                   </td>
                 );
               case "pickup_location": {
-                // 酒店简称（定 7）；隔组标色照旧按订单原文比。名字长的在格里换行（定 8）。
+                // 酒店简称（定 7）。名字长的在格里换行（定 8）。12-18 起不再隔组标色。
                 const c = cell("pickup_location", g, WRAP_TD);
                 return (
                   <td
                     key={key}
                     {...c}
-                    data-hotel-mark={marks[i] || undefined}
                     title={
                       g.hotel_short && g.hotel_short !== g.pickup_location
                         ? g.pickup_location
                         : undefined
-                    }
-                    style={
-                      marks[i]
-                        ? {
-                            ...c.style,
-                            background: look.hotelGroupColor ?? color,
-                          }
-                        : c.style
                     }
                   >
                     {g.hotel_short ?? g.pickup_location}
@@ -3670,6 +3741,19 @@ function HowToUse({
           bus yet are not printed; the print tab says how many.
         </li>
         <li>Click Download for an Excel copy with the same columns.</li>
+        {/* 12-18 节里按 last name 排（后端排；shuttle 节照旧按接客时间）。 */}
+        <li data-how-to-names>
+          In each section, guests are listed by last name. Shuttle sections stay
+          in pick-up time order.
+        </li>
+        {/* B8 Send to driver（Annie 12-18「用send to driver以后的」）。 */}
+        <li data-how-to-driver-copy>
+          When a bus is ready, click Send to driver next to its Print. The
+          driver&rsquo;s Print version is the manifest as it was at that moment.
+          If the bus changes afterwards, it says &ldquo;Changed after sending —
+          send again&rdquo;; click Send to driver again. Save your changes
+          first.
+        </li>
         {/* DOR Lunch（preview v11 第 5 节）。 */}
         <li data-how-to-lunch-submit>
           After you give the lunch place the numbers, click Submit lunch under

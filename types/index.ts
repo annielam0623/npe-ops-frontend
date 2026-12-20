@@ -313,6 +313,8 @@ export type {
   ManifestTotals,
   ManifestVersion,
   ManifestView,
+  DriverCopyBusStatus,
+  DriverCopyStatus,
 } from "./dispatch-manifest";
 export type {
   DispatchImport,

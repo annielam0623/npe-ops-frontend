@@ -55,6 +55,8 @@ export interface GuestListsDone {
 export interface ManifestGuest {
   id: number;
   order_number: string;
+  /** 名单行序（后端排序最后一个键，同序时稳定用）；旧数据可能没有。 */
+  row_no?: number;
   first_name: string;
   last_name: string;
   phone: string;
@@ -507,4 +509,21 @@ export interface ManifestPaperColors {
   confirm_box?: string;
   /** 午餐单「没写口味、按 Turkey 算」整行。 */
   lunch_default_row?: string;
+}
+
+/**
+ * B8 driver-copy（Annie 12-18：司机看的 Print version = staff 按「Send to driver」那一刻的打印版定稿）。
+ * 一台车的状态：sent_at null = 没发过；changed_since_sent = 发过之后这台车的 manifest 又变了。
+ */
+export interface DriverCopyBusStatus {
+  /** 同 lunch/submit：团当天一台车 ""，多台车字母。 */
+  bus_key: string;
+  sent_at: string | null;
+  sent_by: string | null;
+  changed_since_sent: boolean;
+}
+
+/** GET /api/dispatch/manifest/driver-copy?date=&manifest_id= */
+export interface DriverCopyStatus {
+  buses: DriverCopyBusStatus[];
 }

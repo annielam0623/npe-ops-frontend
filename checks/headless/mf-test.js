@@ -114,6 +114,7 @@ async function main() {
 
   try {
     if (process.env.ONLY_LUNCH) { await runLunchSubmit(); throw new Error("ONLY_LUNCH done"); }
+    if (process.env.ONLY_DRIVER) { await runDriverCopy(); throw new Error("ONLY_DRIVER done"); }
     await run();
     await halfScreenChecks({ cdp, evaluate, openPage, check, sleep, url: `${APP}/dispatch/manifest?date=2026-10-05&tour=3`, sel: "table", label: "Bus Manifest 编辑页", fitAt: [1920, 950], narrowAt: [{ width: 760, max: 800 }], scrollAt: [640] });
     await runLayout();
@@ -125,6 +126,7 @@ async function main() {
     await runPhoneFit();
     await runG333();
     await runLunchSubmit();
+    await runDriverCopy();
   } finally {
     ws.close();
     chrome.kill();
@@ -448,7 +450,7 @@ async function run() {
   await helpers();
   check("没带 assist_column 的团：没有 ASSIST 列", await evaluate("return ![...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] thead th')].some(t => t.textContent.trim() === 'ASSIST');"));
   check("G198 纸本字号：正文 16.5px 粗体、人数 19px、节标题 17px、单号不再是等宽小字", await evaluate("const r = document.querySelector('tr[data-guest=CHD1]'); const cs = (el) => getComputedStyle(el); const t = r.children[1], pax = r.children[6], on = r.children[0]; const h = [...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] td')].find(td => td.textContent === 'LOWER ANTELOPE - 4 PAX'); return cs(t).fontSize === '16.5px' && cs(t).fontWeight === '700' && cs(pax).fontSize === '19px' && cs(on).fontSize === '16.5px' && !cs(on).fontFamily.includes('Courier') && cs(h).fontSize === '17px';"));
-  check("G198 酒店隔组标色：第一家不标、第二家（MGM Grand）首行用节颜色", await evaluate("const a = document.querySelector('tr[data-guest=CHD1]').children[2]; const b = document.querySelector('tr[data-guest=CHD3]').children[2]; return !a.hasAttribute('data-hotel-mark') && b.hasAttribute('data-hotel-mark') && b.style.background.includes('191, 227, 176');"));
+  check("12-18 酒店底色去掉：第一家、第二家（MGM Grand）都不标色", await evaluate("const a = document.querySelector('tr[data-guest=CHD1]').children[2]; const b = document.querySelector('tr[data-guest=CHD3]').children[2]; return !a.hasAttribute('data-hotel-mark') && !b.hasAttribute('data-hotel-mark') && !b.style.background;"));
   check("shuttle 节不标酒店色", await evaluate("return !document.querySelector('tr[data-guest=CHD9] [data-hotel-mark]');"));
   check("G198 后端没上线：节标题没有 CFM # / 没时间提示，黄框照旧；没有午餐表；G197 没有 Text size 键", await evaluate("const b = document.querySelector('section[aria-label=\"Bus 2041=A\"]'); return !b.textContent.includes('CFM #') && !document.querySelector('[data-no-tour-time]') && !!b.querySelector('[role=group][aria-label$=\"Confirmation Information\"]') && !document.querySelector('[data-lunch]') && !document.querySelector('[data-text-size-button]') && !document.querySelector('[data-text-size-history]');"));
   check("Extra 客人（Heli）整行用 extra_row_color 底色、别的行没有", await evaluate("return getComputedStyle(document.querySelector('tr[data-guest=CHD1]')).backgroundColor === 'rgb(248, 203, 173)' && !document.querySelector('tr[data-guest=CHD3]').style.background;"));
@@ -980,9 +982,7 @@ async function run() {
   check("Affiliate 栏：标题只写 Affiliate、栏标题右边写自己的人数 6 pax、没有小字", await evaluate("const a = document.querySelector('[data-affiliate]'); return a.textContent.startsWith('Affiliate') && a.querySelector('[data-affiliate-pax]').textContent === '6 pax' && !a.textContent.includes('for information only');"));
   check("五列：Order Number / Pick-up Time / Pick-up Location / Name / #，客人行 + Affiliate total 小计行", await evaluate("const a = document.querySelector('[data-affiliate]'); const h = [...a.querySelectorAll('th')].map(t => t.textContent).join('|'); const r = a.querySelector('tr[data-affiliate-guest=CHD71]'); return h === 'Order Number|Pick-up Time|Pick-up Location|Name|#' && r.textContent.includes('7:30 AM') && r.textContent.includes('Paris Las Vegas') && r.textContent.includes('Fran Affil') && a.querySelector('[data-affiliate-total]').textContent.includes('Affiliate total') && a.querySelector('[data-affiliate-total]').textContent.endsWith('6');"));
   check("Affiliate 栏在所有车和 Not on a bus 之后、取消 / 改期之前；不在车的块里", await evaluate("const a = document.querySelector('[data-affiliate]'); const before = [...document.querySelectorAll('section[aria-label^=\"Bus\"]')].every(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); const g = document.querySelector('section[data-gone]'); return before && (a.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) && !document.querySelector('section[aria-label^=\"Bus\"] tr[data-guest=CHD71]');"));
-  check("Affiliate 栏 Hotel 格隔组标色（同车上的表、同后端打印页；Annie 11-05「所有设置了的颜色都要打印」）：第一家 Paris 不标、第二家 Venetian 首行用节颜色 #bfe3b0",
-    await evaluate("const a = document.querySelector('[data-affiliate]'); const td = (o) => a.querySelector('tr[data-affiliate-guest=' + o + ']').children[2]; return !td('CHD71').dataset.hotelMark && td('CHD72').dataset.hotelMark === 'true' && getComputedStyle(td('CHD72')).backgroundColor === 'rgb(191, 227, 176)' && getComputedStyle(td('CHD71')).backgroundColor === 'rgba(0, 0, 0, 0)';"),
-    await evaluate("return [...document.querySelectorAll('[data-affiliate] tr[data-affiliate-guest] td:nth-child(3)')].map(t => t.outerHTML).join(' | ');"));
+  check("Affiliate 栏 Hotel 格不标色（12-18 Annie「酒店底色去掉」）", await evaluate("const a = document.querySelector('[data-affiliate]'); return !a.querySelector('[data-hotel-mark]') && getComputedStyle(a.querySelector('tr[data-affiliate-guest=CHD72]').children[2]).backgroundColor === 'rgba(0, 0, 0, 0)';"));
   check("半宽、靠左（宽度约为内容区的一半）、字比主表小", await evaluate("const a = document.querySelector('[data-affiliate]'); const p = a.parentElement.closest(':not([data-mf-page])').getBoundingClientRect(); const w = a.getBoundingClientRect(); const ratio = w.width / p.width; const fs = parseFloat(getComputedStyle(a.querySelector('td')).fontSize); const main = parseFloat(getComputedStyle(document.querySelector('tr[data-guest=CHD1] td')).fontSize); return ratio > 0.4 && ratio < 0.6 && Math.abs(w.left - p.left) < 2 && fs < main;"));
   check("页头只算我们车上的人（4 orders, 8 pax），不含 Affiliate 的 6 人、没有总和", await evaluate("const t = document.body.textContent; return t.includes('4 orders, 8 pax') && !t.includes('14 pax') && !t.includes('Total: 14');"));
   check("整页没有合作公司名（partner）", await evaluate("return !/partner/i.test(document.querySelector('main').textContent);"));
@@ -1504,32 +1504,26 @@ async function runAutoFit() {
   await ctl({ autoFit: false, textSize: false, layout: false, layoutReset: true, superAdmin: false });
 }
 
-// ── 置顶 92：隔组标色也能选颜色（Annie「要也让 staff 自己选颜色」；07：hotel_group.color null = 节色）──
+// ── 12-18 酒店隔组底色去掉（Annie「酒店底色去掉，shuttle 节保留」，同后端打印 / Excel）：屏幕 Hotel 格不标色、
+// ⚙ 版式设置里「Every other hotel group」不显示（存着的值不删）；shuttle 节底色照旧。（原置顶 92 隔组选色的用例作废）──
 async function runHotelColour() {
   const URL0 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
   const DLG = "document.querySelector('[data-manifest-layout]')";
-  const mark = "document.querySelector('[data-hotel-mark]')";
   await ctl({ layout: true, layoutReset: true, staffPerms: null, superAdmin: false, partner: false });
   await goto(URL0);
   await waitFor("document.querySelector('[data-layout-open]')", 60000);
   await helpers();
-  const before = await evaluate(`return getComputedStyle(${mark}).backgroundColor;`);
+  await sleep(300);
+  check("酒店底色去掉：Hotel 格都不标色（没有 data-hotel-mark；第二家 MGM 首行也是透明底）",
+    await evaluate("const td = document.querySelector('tr[data-guest=CHD3]').children[2]; return !document.querySelector('[data-hotel-mark]') && td.textContent.startsWith('MGM') && getComputedStyle(td).backgroundColor === 'rgba(0, 0, 0, 0)';"),
+    await evaluate("const td = document.querySelector('tr[data-guest=CHD3]').children[2]; return td.textContent + ' ' + getComputedStyle(td).backgroundColor;"));
+  check("酒店底色去掉：shuttle 节标题底色照旧（#f8c9a0）",
+    await evaluate("const h = [...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] td[colspan]')].find((td) => td.textContent.includes('SHUTTLE')); return !!h && getComputedStyle(h).backgroundColor === 'rgb(248, 201, 160)';"),
+    await evaluate("const h = [...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] td[colspan]')].find((td) => td.textContent.includes('SHUTTLE')); return h ? getComputedStyle(h).backgroundColor : 'none';"));
   await evaluate("document.querySelector('[data-layout-open]').click();");
   await waitFor(DLG);
-  check("隔组标色：没选颜色 ⇒ 写 Section colour + Choose a colour", await evaluate(`return ${DLG}.querySelector('[data-layout-own-colour="hotel_group"]')?.textContent === 'Section colour' && !!${DLG}.querySelector('[data-layout-pick-colour="hotel_group"]');`));
-  await evaluate(`${DLG}.querySelector('[data-layout-pick-colour="hotel_group"]').click();`);
-  await waitFor("document.querySelector(\"[aria-label='Every other hotel group (first row) colour code']\")");
-  await evaluate("$setValue(document.querySelector(\"[aria-label='Every other hotel group (first row) colour code']\"), '#ff00ff');");
-  check("隔组标色：选了 #ff00ff ⇒ 标色那格马上变（原来是节色）", await waitFor(`getComputedStyle(${mark}).backgroundColor === 'rgb(255, 0, 255)'`) && before !== "rgb(255, 0, 255)", before);
-  const lb = (await mockLog()).length;
-  await evaluate("document.querySelector('[data-layout-save]').click();");
-  await waitFor("document.querySelector('[data-layout-status=\"saved\"]')");
-  const put = (await mockLog()).slice(lb).find((e) => e.method === "PUT" && e.path === "/api/settings/print-layout");
-  check("隔组标色：Save ⇒ colours.all.hotel_group {on:null, color:#ff00ff}", JSON.stringify(put?.body) === JSON.stringify({ colours: { all: { hotel_group: { on: null, color: "#ff00ff" } } } }), JSON.stringify(put?.body));
-  await evaluate(`${DLG}.querySelector('[data-layout-reset="hotel_group"]').click();`);
-  check("隔组标色：Reset ⇒ 回 Section colour、标色那格回节色", await waitFor(`${DLG}.querySelector('[data-layout-own-colour="hotel_group"]') && getComputedStyle(${mark}).backgroundColor === '${before}'`));
-  await evaluate("document.querySelector('[data-layout-save]').click();");
-  await waitFor("document.querySelector('[data-layout-status=\"saved\"]')");
+  check("酒店底色去掉：⚙ 版式设置里没有「Every other hotel group」那一项；Shuttle 两项还在",
+    await evaluate(`const keys = [...${DLG}.querySelectorAll('[data-layout-box]')].map((r) => r.dataset.layoutBox); return !keys.includes('hotel_group') && keys.includes('shuttle_out') && keys.includes('shuttle_in') && !${DLG}.textContent.includes('Every other hotel group');`));
   await evaluate("$btn('Cancel', document.querySelector('[data-manifest-layout]')).click();");
   await ctl({ layout: false, layoutReset: true });
 }
@@ -1649,6 +1643,32 @@ async function runColumns() {
   check("Hide columns：没有编辑权（partner）⇒ 只有灰字「Hide columns: Special Requirements」、没有下拉", await evaluate("const t = document.querySelector('[data-columns-text]'); return !!t && t.textContent === 'Hide columns: Special Requirements' && !document.querySelector('[data-columns-button]');"));
   await ctl({ partner: false, hiddenCols: [] });
 
+  // 12-18 Affiliate 栏跟着藏列（同后端打印 affiliate_columns；Annie「隐藏了pick up time的话，打印版也要保持一致」）：存好的 + 没存的都算，Name 总是出
+  {
+    const affHeads = "[...document.querySelectorAll('[data-affiliate] thead th')].map((t) => t.textContent).join('|')";
+    const affRow = "[...document.querySelector('[data-affiliate] tr[data-affiliate-guest=CHD71]').children].map((t) => t.textContent).join('|')";
+    const affTotal = "[...document.querySelector('[data-affiliate-total]').children].map((t) => t.textContent + '@' + t.colSpan).join('|')";
+    await ctl({ affiliate: true, hiddenCols: ["pickup_time"] });
+    await goto(URL0);
+    await waitFor("document.querySelector('[data-affiliate]')", 60000);
+    await sleep(300);
+    const a0 = await evaluate(`return [${affHeads}, ${affRow}, ${affTotal}];`);
+    check("Affiliate 藏列：存好的藏了 Pick-up Time ⇒ Affiliate 栏也没有这列（Order Number / Pick-up Location / Name / #），小计行跟着少一格",
+      a0[0] === "Order Number|Pick-up Location|Name|#" && !a0[1].includes("7:30") && a0[1].includes("Fran Affil") && a0[2] === "Affiliate total@3|6@1", JSON.stringify(a0));
+    await tick("pax");
+    await tick("last_name");
+    await tick("order_number");
+    await sleep(300);
+    const a1 = await evaluate(`return [${affHeads}, ${affRow}, ${affTotal}];`);
+    check("Affiliate 藏列：没存的勾 #、Last Name、Order Number ⇒ Affiliate 马上少 # 和 Order Number，Name 一格照出（不跟 Last Name 藏），小计数字并进一格",
+      a1[0] === "Pick-up Location|Name" && a1[1] === "Paris Las Vegas|Fran Affil" && a1[2] === "Affiliate total 6@2", JSON.stringify(a1));
+    await tick("pax");
+    await tick("last_name");
+    await tick("order_number");
+    await waitFor(`${save}.disabled`, 3000);
+    await ctl({ affiliate: false, hiddenCols: [] });
+  }
+
   // 手机：不收进 ⋯；下拉不浮出来，在页头往下展开占整行
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await goto(URL0);
@@ -1674,6 +1694,9 @@ async function runLayout() {
   const phoneCell = "[...[...document.querySelectorAll('tbody tr')].find((tr) => (tr.textContent.includes('CHD2') || tr.textContent.includes('CHD3')) && tr.textContent.includes('+1555')).children].find((td) => td.textContent.trim() === '+1555')";
   const band = "document.querySelector('section[aria-label=\"Bus 2041=A\"]').firstElementChild";
   const firstTh = "document.querySelector('section[aria-label=\"Bus 2041=A\"] thead th')";
+  // 12-18 酒店隔组底色去掉后，开关的例子改用 Extra 整行（CHD1 是 Heli，默认 #f8cbad）。
+  const extraRow = "document.querySelector('tr[data-guest=CHD1]')";
+  const EXTRA = "rgb(248, 203, 173)";
   const open = async () => {
     await goto(URL0);
     await waitFor("document.querySelector('section[aria-label^=\"Bus\"]')", 60000);
@@ -1686,24 +1709,24 @@ async function runLayout() {
   await open();
   await sleep(500);
   check("版式设置：后端没上线（404）⇒ 没有 ⚙ Colours & page 键", !(await evaluate("return !!document.querySelector('[data-layout-open]');")));
-  const before0 = await evaluate(`return [${bg(lowerHead)}, ${bg(band)}, ${bg(firstTh)}, document.querySelectorAll('[data-hotel-mark]').length].join('|');`);
+  const before0 = await evaluate(`return [${bg(lowerHead)}, ${bg(band)}, ${bg(firstTh)}, ${bg(extraRow)}].join('|');`);
 
   await ctl({ layout: true, layoutReset: true });
   await open();
   await waitFor("document.querySelector('[data-layout-open]')");
-  const after0 = await evaluate(`return [${bg(lowerHead)}, ${bg(band)}, ${bg(firstTh)}, document.querySelectorAll('[data-hotel-mark]').length].join('|');`);
-  check("版式设置：上线了、没设过 ⇒ 单子一模一样（节标题、车抬头、表头、隔组标色）", before0 === after0, `${before0} vs ${after0}`);
+  const after0 = await evaluate(`return [${bg(lowerHead)}, ${bg(band)}, ${bg(firstTh)}, ${bg(extraRow)}].join('|');`);
+  check("版式设置：上线了、没设过 ⇒ 单子一模一样（节标题、车抬头、表头、Extra 整行）", before0 === after0, `${before0} vs ${after0}`);
   check("版式设置：How to use 多 Q11 那句", await evaluate("return document.body.textContent.includes('⚙ Colours, text & page: choose the colour of each box on the sheet, turn colouring on or off for each box, add or remove ticket colours and colour choices, set the everyday text size, and set the paper, Portrait or Landscape, and margins.');"));
 
   await evaluate("document.querySelector('[data-layout-open]').click();");
   await waitFor(DLG);
   check("版式设置：弹窗三页 Colours / Text / Page，Apply to All tours / 团名", await evaluate(`return [...${DLG}.querySelectorAll('[data-layout-tab]')].map((b) => b.textContent).join('|') === 'Colours|Text|Page' && ${DLG}.querySelector('[data-layout-scope="tour"]').textContent === 'Antelope Canyon' && ${DLG}.querySelector('[data-layout-scope="all"]').getAttribute('aria-pressed') === 'true';`));
-  check("版式设置：每种格一行（车抬头、节、Shuttle、隔组、Heli、Special Requirements、表头…、整列默认关）", await evaluate(`const keys = [...${DLG}.querySelectorAll('[data-layout-box]')].map((r) => r.dataset.layoutBox); return ['bus_header','section','shuttle_out','hotel_group','extra_row','notes','column_titles','lunch_mismatch','lunch_total_row','sandwich_head','col_phone','col_assist'].every((k) => keys.includes(k)) && !keys.includes('ticket_plus') && ${DLG}.querySelector('[data-layout-box="col_phone"] [data-layout-toggle]').dataset.layoutToggle === 'off';`));
+  check("版式设置：每种格一行（车抬头、节、Shuttle、Heli、Special Requirements、表头…、整列默认关；12-18 起没有隔组标色）", await evaluate(`const keys = [...${DLG}.querySelectorAll('[data-layout-box]')].map((r) => r.dataset.layoutBox); return !keys.includes('hotel_group') && ['bus_header','section','shuttle_out','extra_row','notes','column_titles','lunch_mismatch','lunch_total_row','sandwich_head','col_phone','col_assist'].every((k) => keys.includes(k)) && !keys.includes('ticket_plus') && ${DLG}.querySelector('[data-layout-box="col_phone"] [data-layout-toggle]').dataset.layoutToggle === 'off';`));
   check("版式设置：All tours 层的车抬头 / 节：提示先选团", await evaluate(`return ${DLG}.querySelector('[data-layout-box="section"]').textContent.includes('Pick Antelope Canyon above to set its colours.');`));
 
-  // 关掉隔组标色 ⇒ 马上没了；底下写没存
-  await evaluate(`${DLG}.querySelector('[data-layout-box="hotel_group"] [data-layout-toggle]').click();`);
-  check("版式设置：关掉「Every other hotel group」⇒ 单子上马上没有隔组标色、行左边橙线、底下 1 change not saved", await waitFor(`document.querySelectorAll('[data-hotel-mark]').length === 0 && ${DLG}.querySelector('[data-layout-box="hotel_group"]').className.includes('inset_3px') && document.querySelector('[data-layout-unsaved]')?.textContent === '1 change not saved'`));
+  // 关掉 Extra 整行 ⇒ 马上没了；底下写没存
+  await evaluate(`${DLG}.querySelector('[data-layout-box="extra_row"] [data-layout-toggle]').click();`);
+  check("版式设置：关掉「Extra guests (e.g. Heli), whole row」⇒ 单子上 Heli 那行马上没底色、行左边橙线、底下 1 change not saved", await waitFor(`${bg(extraRow)} !== '${EXTRA}' && ${DLG}.querySelector('[data-layout-box="extra_row"]').className.includes('inset_3px') && document.querySelector('[data-layout-unsaved]')?.textContent === '1 change not saved'`));
   // 整列 Phone 开上色
   await evaluate(`${DLG}.querySelector('[data-layout-box="col_phone"] [data-layout-toggle]').click();`);
   await setText("[aria-label='Phone column colour code']", "#dbeafe");
@@ -1764,8 +1787,8 @@ async function runLayout() {
   const b = put?.body ?? {};
   check("版式设置：Save ⇒ 一个 PUT print-layout?page=bus_manifest，只带改了的顶层键（colours / ticket_rules / page_setup，没 palette）",
     put?.q?.page === "bus_manifest" && JSON.stringify(Object.keys(b).sort()) === JSON.stringify(["colours", "page_setup", "ticket_rules"]), JSON.stringify(b));
-  check("版式设置：colours 是按格的差异（hotel_group {on:false, color:null}、col_phone {on:true, color}；团里 sections 节名小写）",
-    JSON.stringify(b.colours?.all?.hotel_group) === JSON.stringify({ on: false, color: null }) && JSON.stringify(b.colours?.all?.col_phone) === JSON.stringify({ on: true, color: "#dbeafe" }) && b.colours?.tours?.["3"]?.sections?.["lower antelope"] === "#ff0000", JSON.stringify(b.colours));
+  check("版式设置：colours 是按格的差异（extra_row {on:false, color:null}、col_phone {on:true, color}；团里 sections 节名小写）",
+    JSON.stringify(b.colours?.all?.extra_row) === JSON.stringify({ on: false, color: null }) && !("hotel_group" in (b.colours?.all ?? {})) && JSON.stringify(b.colours?.all?.col_phone) === JSON.stringify({ on: true, color: "#dbeafe" }) && b.colours?.tours?.["3"]?.sections?.["lower antelope"] === "#ff0000", JSON.stringify(b.colours));
   check("版式设置：ticket_rules 整张（5 条，最后一条 1 child）；page_setup letter / 8 mm",
     b.ticket_rules?.length === 5 && b.ticket_rules[4].contains === "1 child" && b.page_setup?.paper === "letter" && b.page_setup?.margin_mm === 8, JSON.stringify([b.ticket_rules, b.page_setup]));
   check("版式设置：车抬头 Bus A 另 PUT /api/settings/relay-list 的 tour_colors（只这一项）", JSON.stringify(rput?.body) === JSON.stringify({ tour_colors: { 3: { buses: { A: "#00ff00" } } } }), JSON.stringify(rput?.body));
@@ -1776,19 +1799,19 @@ async function runLayout() {
   await open();
   await waitFor("document.querySelector('[data-layout-open]')");
   await sleep(500);
-  check("版式设置：重开页面 ⇒ 存好的照样画（隔组标色关、电话列蓝、节标题红）", await evaluate(`return document.querySelectorAll('[data-hotel-mark]').length === 0 && ${bg(phoneCell)} === 'rgb(219, 234, 254)' && ${bg(lowerHead)} === 'rgb(255, 0, 0)';`));
+  check("版式设置：重开页面 ⇒ 存好的照样画（Extra 整行关、电话列蓝、节标题红）", await evaluate(`return ${bg(extraRow)} !== '${EXTRA}' && ${bg(phoneCell)} === 'rgb(219, 234, 254)' && ${bg(lowerHead)} === 'rgb(255, 0, 0)';`));
 
   // Reset all to paper ⇒ 全回默认（也要 Save）
   await evaluate("document.querySelector('[data-layout-open]').click();");
   await waitFor(DLG);
   await evaluate("document.querySelector('[data-layout-reset-all]').click();");
-  check("版式设置：Reset all to paper ⇒ 单子马上回原样（还没存）", await waitFor(`document.querySelectorAll('[data-hotel-mark]').length === 1 && ${bg(phoneCell)} !== 'rgb(219, 234, 254)'`));
+  check("版式设置：Reset all to paper ⇒ 单子马上回原样（还没存）", await waitFor(`${bg(extraRow)} === '${EXTRA}' && ${bg(phoneCell)} !== 'rgb(219, 234, 254)'`));
   lb = (await mockLog()).length;
   await evaluate("document.querySelector('[data-layout-save]').click();");
   await waitFor("document.querySelector('[data-layout-status=\"saved\"]')");
   const reset = (await mockLog()).slice(lb).find((e) => e.method === "PUT" && e.path === "/api/settings/print-layout");
   // 后端 07 按格合并：回默认 = 那一格 / 那一项送 null（palette / ticket_rules 整张 null）。
-  check("版式设置：Reset all 存 ⇒ 改过的每一格送 null（回默认）", reset?.body?.colours?.all?.hotel_group === null && reset?.body?.colours?.all?.col_phone === null && reset?.body?.colours?.tours?.["3"] === null && reset?.body?.ticket_rules === null && reset?.body?.page_setup?.paper === null && reset?.body?.page_setup?.margin_mm === null, JSON.stringify(reset?.body));
+  check("版式设置：Reset all 存 ⇒ 改过的每一格送 null（回默认）", reset?.body?.colours?.all?.extra_row === null && reset?.body?.colours?.all?.col_phone === null && reset?.body?.colours?.tours?.["3"] === null && reset?.body?.ticket_rules === null && reset?.body?.page_setup?.paper === null && reset?.body?.page_setup?.margin_mm === null, JSON.stringify(reset?.body));
   await evaluate("$btn('Cancel', document.querySelector('[data-manifest-layout]')).click();");
 
   // Discard：没存的丢掉，单子回去
@@ -1796,12 +1819,12 @@ async function runLayout() {
   await waitFor("document.querySelector('[data-layout-open]')");
   await evaluate("document.querySelector('[data-layout-open]').click();");
   await waitFor(DLG);
-  await evaluate(`${DLG}.querySelector('[data-layout-box="hotel_group"] [data-layout-toggle]').click();`);
-  await waitFor("document.querySelectorAll('[data-hotel-mark]').length === 0");
+  await evaluate(`${DLG}.querySelector('[data-layout-box="extra_row"] [data-layout-toggle]').click();`);
+  await waitFor(`${bg(extraRow)} !== '${EXTRA}'`);
   await evaluate("$btn('Cancel', document.querySelector('[data-manifest-layout]')).click();");
   await waitFor("document.querySelector('[data-layout-ask]')");
   await evaluate("$btn('Discard', document.querySelector('[data-layout-ask]')).click();");
-  check("版式设置：Discard ⇒ 弹窗关、单子回到存好的样子", await waitFor("!document.querySelector('[data-manifest-layout]') && document.querySelectorAll('[data-hotel-mark]').length === 1"));
+  check("版式设置：Discard ⇒ 弹窗关、单子回到存好的样子", await waitFor(`!document.querySelector('[data-manifest-layout]') && ${bg(extraRow)} === '${EXTRA}'`));
 
   // 只能看 Dispatch 的人：弹窗只读
   await ctl({ staffPerms: ["dispatch.view", "manifests.view"] });
@@ -2134,3 +2157,143 @@ async function runLunchSubmit() {
   }
   await ctl({ g198: false, unplacedLunch: false, lunchStatus: "none" });
 }
+
+// ── 12-18 B8 Send to driver（Annie「用send to driver以后的」）──
+async function runDriverCopy() {
+  const URL3 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
+  const DC = (k) => `document.querySelector('section[aria-label="Bus ${k === "A" ? "2041=A" : "2042=B"}"] [data-driver-copy]')`;
+  const btnOf = (k) => `${DC(k)}?.querySelector('[data-driver-copy-button]')`;
+  const fresh = async (extra = {}) => {
+    await cdp("Page.navigate", { url: "about:blank" });
+    await sleep(200);
+    await ctl(extra);
+    await goto(URL3);
+    await waitFor("document.querySelector('section[aria-label=\"Bus 2041=A\"]')", 60000);
+    await helpers();
+    await sleep(500);
+  };
+  await ctl({ bmv: true, version: "general", busCols: false, partner: false, staffPerms: null, superAdmin: false, layout: false, canyon: false, canyonHoover: false, g198: false, textSize: false, unplacedLunch: false, lunchStatus: "none", sameCrew: false, paper: false, southFooter: false, assist: false, manifestDelayMs: 0, driverCopy: "none", driverCopyFail: "", driverCopyAt: null, hiddenCols: [] });
+  let before = (await mockLog()).length;
+  await fresh();
+  await waitFor(`${btnOf("A")} && ${btnOf("B")}`, 15000);
+  const st = await since(before, "/api/dispatch/manifest/driver-copy");
+  check("Send to driver：打开页面 GET driver-copy 一次（date + manifest_id = 3）", st.length >= 1 && st[0].method === "GET" && st[0].q?.date === "2026-10-05" && st[0].q?.manifest_id === "3", JSON.stringify(st));
+  check("Send to driver 没发过：每台车色条上 Print 后面一个蓝色「Send to driver」（提交类 #3b82f6），打印不印（print:hidden）",
+    await evaluate(`const b = ${btnOf("A")}; const band = b.closest('section').firstElementChild; const kids = [...band.children]; const pi = kids.findIndex((x) => x.textContent.trim() === 'Print'); const di = kids.indexOf(${DC("A")}); return b.textContent === 'Send to driver' && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)' && ${DC("A")}.dataset.driverCopyState === 'new' && ${DC("A")}.className.includes('print:hidden') && pi >= 0 && di === pi + 1 && !!${btnOf("B")};`),
+    await evaluate(`return ${DC("A")}?.outerHTML;`));
+  // 有没存的改动：不让发
+  await evaluate(`const sel = document.querySelector('tr[data-guest=CHD3] :is(select,[data-select-menu])'); return $sel(sel, 'B');`);
+  await sleep(200);
+  before = (await mockLog()).length;
+  await evaluate(`${btnOf("A")}.click(); return 1;`);
+  await sleep(300);
+  check("Send to driver：有没存的改动 ⇒ 红字「Save your changes first. The driver gets the saved manifest.」，不发请求",
+    (await evaluate(`const a = ${DC("A")}.querySelector('[role=alert]'); return !!a && a.textContent === 'Save your changes first. The driver gets the saved manifest.' && getComputedStyle(a).color === 'rgb(185, 28, 28)';`)) && !(await since(before, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "POST").length);
+  // 失败：红字原话
+  await fresh({ driverCopyFail: "This bus has no saved manifest yet." });
+  before = (await mockLog()).length;
+  await evaluate(`${btnOf("A")}.click(); return 1;`);
+  const post = (await waitReq(before, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "POST")[0];
+  check("Send to driver：POST /api/dispatch/manifest/driver-copy {date, manifest_id: 3, bus_key: A}", JSON.stringify(post?.body) === JSON.stringify({ date: "2026-10-05", manifest_id: 3, bus_key: "A" }), JSON.stringify(post));
+  check("Send to driver：后端 400 ⇒ 红字「Not sent: 原话」，键还在", await waitFor(`${DC("A")}.querySelector('[role=alert]')?.textContent === 'Not sent: This bus has no saved manifest yet.' && getComputedStyle(${DC("A")}.querySelector('[role=alert]')).color === 'rgb(185, 28, 28)' && !!${btnOf("A")}`, 5000), await evaluate(`return ${DC("A")}?.textContent;`));
+  // 成功：绿字，不出键
+  await ctl({ driverCopyFail: "" });
+  await evaluate(`${btnOf("A")}.click(); return 1;`);
+  check("Send to driver 发成功：绿字「Sent to driver 时间 by Lizzie」（今天只写时间），A 车不再出键；B 车还是蓝键",
+    await waitFor(`/^Sent to driver \\d{1,2}:\\d{2} [AP]M by Lizzie$/.test(${DC("A")}.querySelector('[data-driver-copy-sent]')?.textContent || '') && getComputedStyle(${DC("A")}.querySelector('[data-driver-copy-sent]')).color === 'rgb(20, 83, 45)' && !${btnOf("A")} && ${DC("A")}.dataset.driverCopyState === 'sent' && !!${btnOf("B")}`, 5000),
+    await evaluate(`return ${DC("A")}?.outerHTML;`));
+  // 发过之后又变了
+  await fresh({ driverCopy: "changed", driverCopyAt: "2026-10-04T14:05:00Z" });
+  check("Send to driver 发过又变了：蓝键「Send to driver」+ 绿字 Sent to driver（别的天写日期）+ 橙字「Changed after sending — send again」",
+    await evaluate(`const s = ${DC("A")}; const c = s.querySelector('[data-driver-copy-changed]'); return s.dataset.driverCopyState === 'changed' && ${btnOf("A")}?.textContent === 'Send to driver' && s.querySelector('[data-driver-copy-sent]').textContent === 'Sent to driver Oct 4, 7:05 AM by ZZ Test Kevin' && c.textContent === 'Changed after sending — send again' && getComputedStyle(c).color === 'rgb(154, 52, 18)';`),
+    await evaluate(`return ${DC("A")}?.textContent;`));
+  // 只看的员工
+  await fresh({ driverCopy: "changed", staffPerms: ["dispatch.view", "manifests.view"] });
+  check("Send to driver 只看的员工：A 车只出状态字（绿 + 橙），没有键；B 车没发过整块不出",
+    await evaluate(`const s = ${DC("A")}; return !!s && s.hasAttribute('data-driver-copy-readonly') && !s.querySelector('button') && !!s.querySelector('[data-driver-copy-sent]') && !!s.querySelector('[data-driver-copy-changed]') && !${DC("B")};`),
+    await evaluate(`return ${DC("A")}?.outerHTML + ' | ' + ${DC("B")}?.outerHTML;`));
+  await fresh({ driverCopy: "none" });
+  check("Send to driver 只看的员工、都没发过：整块不出", await evaluate(`return !document.querySelector('[data-driver-copy]');`));
+  // 404 / 403 / 500
+  await fresh({ driverCopy: 404, staffPerms: null });
+  check("Send to driver：driver-copy 404（旧后端）⇒ 整块不出", await evaluate(`return !document.querySelector('[data-driver-copy]');`));
+  await fresh({ driverCopy: 403 });
+  check("Send to driver：driver-copy 403 ⇒ 整块不出、不出红字", await evaluate(`return !document.querySelector('[data-driver-copy]') && !document.body.textContent.includes('Could not load driver status');`));
+  await fresh({ driverCopy: 500 });
+  check("Send to driver：读状态 500（后端表还没建）⇒ 只多一行小红字「Could not load driver status: …」，键照样能按，页面照常（客人表还在）", await evaluate(`const s = ${DC("A")}; return !!${btnOf("A")} && s.querySelectorAll('[role=alert]').length === 1 && s.querySelector('[role=alert]')?.textContent === 'Could not load driver status: Could not load the sent status - try again.' && !!document.querySelector('tr[data-guest=CHD3]') && !!${btnOf("B")};`), await evaluate(`const s = ${DC("A")}; return JSON.stringify([s.querySelectorAll('[role=alert]').length, s.querySelector('[role=alert]')?.textContent, !!document.querySelector('tr[data-guest=CHD3]'), !!${btnOf("B")}]);`));
+  // partner
+  before = (await mockLog()).length;
+  await fresh({ driverCopy: "changed", partner: true });
+  check("Send to driver：partner 整块不出、不读 driver-copy", (await evaluate(`return !document.querySelector('[data-driver-copy]');`)) && !(await since(before, "/api/dispatch/manifest/driver-copy")).length);
+  // Canyon order 拖过 ⇒ 发和读状态都带同一串 layout（后端 a6 a6f8c2da；同打印页 ?layout=）
+  {
+    const dnd = (from, to, where) => `const f = document.querySelector('${from}'); const t = document.querySelector('${to}'); const dt = new DataTransfer();
+      f.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt })); await new Promise((r) => setTimeout(r, 80));
+      const b = t.getBoundingClientRect(); const y = '${where}' === 'top' ? b.top + 2 : b.bottom - 2;
+      t.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y })); await new Promise((r) => setTimeout(r, 80));
+      t.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y })); await new Promise((r) => setTimeout(r, 80));
+      if (f.isConnected) f.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt })); return 1;`;
+    const L = JSON.stringify([["LOWER ANTELOPE", "UPPER ANTELOPE"], ["CANYON X"]]);
+    const gets = async (b) => (await since(b, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "GET");
+    before = (await mockLog()).length;
+    await fresh({ partner: false, canyon: true, driverCopy: "none", driverSentLayout: null });
+    await waitFor(`document.querySelector('[data-canyon-open]') && ${btnOf("A")}`, 15000);
+    const g0 = await gets(before);
+    check("Send to driver + Canyon order 没拖：GET 不带 layout", g0.length >= 1 && g0.every((e) => !("layout" in (e.q || {}))), JSON.stringify(g0.map((e) => e.q)));
+    before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-canyon-open]').click(); return 1;");
+    await waitFor("document.querySelector('[data-canyon-box]')");
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', "[data-canyon-newpage]", "top"));
+    await sleep(600);
+    const g1 = await gets(before);
+    check("Canyon order 拖过：马上重读状态，GET 带 layout = 打印页同一串", g1.length >= 1 && g1[g1.length - 1].q?.layout === L, JSON.stringify(g1.map((e) => e.q)));
+    check("Canyon order 拖过：Bus A 的 Print 链接 layout 是同一串", await evaluate(`const a = [...document.querySelectorAll('section[aria-label="Bus 2041=A"] a[href*="/manifest/print"]')][0]; return !!a && new URL(a.href).searchParams.get('layout') === ${JSON.stringify(L)};`), await evaluate(`return document.querySelector('section[aria-label="Bus 2041=A"] a[href*="/manifest/print"]')?.href;`));
+    await evaluate("document.querySelector('[data-canyon-done]').click(); return 1;");
+    before = (await mockLog()).length;
+    await evaluate(`${btnOf("A")}.click(); return 1;`);
+    const p1 = (await waitReq(before, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "POST")[0];
+    check("Send to driver 拖过：POST body 带同一串 layout", JSON.stringify(p1?.body) === JSON.stringify({ date: "2026-10-05", manifest_id: 3, bus_key: "A", layout: L }), JSON.stringify(p1?.body));
+    check("Send to driver 拖过发完：绿字，不出 Changed", await waitFor(`${DC("A")}?.dataset.driverCopyState === 'sent' && !${DC("A")}.querySelector('[data-driver-copy-changed]')`, 5000), await evaluate(`return ${DC("A")}?.textContent;`));
+    // 拖回默认：GET 不带 layout ⇒ 后端说和发出时不同 ⇒ Changed；再拖成发出时的顺序 ⇒ GET 带同一串 ⇒ 不出 Changed
+    await evaluate("document.querySelector('[data-canyon-open]').click(); return 1;");
+    await waitFor("document.querySelector('[data-canyon-box]')");
+    before = (await mockLog()).length;
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', '[data-canyon-page="0"]', "bottom"));
+    check("拖回默认顺序：GET 不带 layout，状态变 Changed after sending（和发出时的顺序不同）",
+      (await waitFor(`${DC("A")}?.dataset.driverCopyState === 'changed'`, 5000)) && (await gets(before)).every((e) => !("layout" in (e.q || {}))), JSON.stringify((await gets(before)).map((e) => e.q)));
+    before = (await mockLog()).length;
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', "[data-canyon-newpage]", "top"));
+    check("再拖成发出时的顺序：GET 带同一串 layout，状态回到 Sent、不出 Changed",
+      (await waitFor(`${DC("A")}?.dataset.driverCopyState === 'sent' && !${DC("A")}.querySelector('[data-driver-copy-changed]')`, 5000)) && (await gets(before)).some((e) => e.q?.layout === L), JSON.stringify((await gets(before)).map((e) => e.q)));
+    await evaluate("document.querySelector('[data-canyon-done]')?.click(); return 1;");
+  }
+  await fresh({ partner: false, canyon: false, driverCopy: "none", driverSentLayout: null });
+  check("How to use：节里按 last name 排一句（shuttle 照接客时间）和 Send to driver 一句", await evaluate(`const t = document.body.textContent.replace(/\\s+/g, ' '); return t.includes('In each section, guests are listed by last name. Shuttle sections stay in pick-up time order.') && !t.includes('Names are shown as Last / First') && t.includes('When a bus is ready, click Send to driver next to its Print.') && t.includes('Changed after sending — send again');`));
+  // 手机 390：色条折行，不左右晃
+  await ctl({ busCols: false, driverCopy: "changed" });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await goto(URL3);
+    await waitFor(`${DC("A")}?.dataset.driverCopyState === 'changed'`, 60000);
+    await evaluate(`${DC("A")}.scrollIntoView({ block: 'center' });`);
+    await sleep(400);
+    check("手机 390：Send to driver 在色条里折行，整页不左右晃", await evaluate(`return document.documentElement.scrollWidth <= window.innerWidth && ${DC("A")}.getBoundingClientRect().right <= window.innerWidth + 1;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth, ${DC("A")}.getBoundingClientRect().right]);`));
+    if (process.env.DRIVER_SHOTS) {
+      const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+      require("fs").writeFileSync(path.join(process.env.DRIVER_SHOTS, "bus-manifest-driver-phone.png"), Buffer.from(data, "base64"));
+    }
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  if (process.env.DRIVER_SHOTS) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await goto(URL3);
+    await waitFor(`${DC("A")}?.dataset.driverCopyState === 'changed'`, 60000);
+    await sleep(500);
+    const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").writeFileSync(path.join(process.env.DRIVER_SHOTS, "bus-manifest-driver-desktop.png"), Buffer.from(data, "base64"));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await ctl({ driverCopy: "none", staffPerms: null, partner: false });
+}
+
