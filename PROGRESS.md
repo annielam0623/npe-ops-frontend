@@ -11,6 +11,15 @@
 - 后端 b3 预告（receipt-tails 还没上 main，WIP 79757524）：没有 report.edit、又不是登记人的员工改小票份数（PUT receipts/{rid}/totals）会回 403「You can only edit reports you created yourself.」。**前端不用改**：lunch-panel.tsx:971-977 用 describeError 显示后端原话，会红字显示「Not saved: …」；按钮先不藏（藏要改样子，得先 preview）。后端上 main 发 SHA 后在线上核一次。
 - **Trello / 概览网页**：没动——1f 收工时已更新（概览 1797637540-3718），70 之后没有新的事。
 
+## 2026-12-19 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「我去睡觉了，你做完全部推上线，不要再问我了」）
+- **今天上 main（前端，全部 fast-forward、origin 已核）**：a7aa2da7 Bus Manifest + Send to driver（后端 a6 86c03741）→ 83795ac4 Phone AI calls ‹ › → 448de4a5 DOR 结果行 / mark_note / 卡片「发生了什么」→ **430c0988 Today's tasks 功能键（P1 + 样子 C 白底黑字）+ 页脚 History**（含 0f2d930a；后端 b6096331）。tasks 分支 241/241、main 同时段 211/211；tsc 0、eslint 0 error、build 过。已告诉 80。
+  - History 偏差：Action log 用共用 ActionLogPanel，键名「▸ Action Log」（同 Dispatch 等页），不是「Show activity log」；翻页是它的 Show more。固定任务的 log 只有 tasks.manage 看得到（后端规矩）。
+- **等 Annie 动手**：Lunch 订餐快照（样稿 https://claude.ai/artifact/1BqVd5viUzZbr7z4jtEeTP ，6 题已答：Q1 第二天的团、Q2 整团总数、Q3 Bus Manifest Submit lunch 键藏、Q4 推 A 留第一次快照不覆盖、Q5 不发 Notice、Q6 Bus Manifest now 灰字留）。动手后后端要：task 模板 / daily_tasks 加 lunch_restaurant_id、toggle_done 时调 snapshot_for_restaurant、Differences 只比导游 vs 收据、全部写 action_log。
+- **后端在做（经 80）**：班次任务邮件——下班前 20 分钟发员工本人（完成 / 没完成 / 准时或迟）、下班后 30 分钟发总结（CC Annie、Cindy），总开关默认关；后端给接口后前端做 Settings 开关。
+- **旧的没答**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` Q3–12（不再在回复里问）。
+- **清理**：.claude/worktrees 下 agent-a8c53abdc9fb8fef4（task/tasks-history 已合）、agent-abd39652…（已合）等可删，先断 node_modules junction。
+- **Trello / 概览网页**：Trello 卡 342（iPad Bus Manifest）改【12/19 新上线】移「今日完成」；新建「今日完成」3 张【12/19 新上线】（Phone AI 箭头、DOR 处理结果、Today's tasks 键 + History）；「进行中」新建【等 Annie】午餐订餐快照。概览网页 1797756246-1e65：日期改 12-19，今日完成加 4 张（69→73），进行中 iPad 卡换成午餐快照卡。
+
 ## 2026-12-19 前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「继续」）
 - 概览网页补两张等 Annie 卡（1797747649-9971）。
 - **Annie：「Bus Manifest 那个可以上线了」** → 已转 80 / a6，请后端把 task/manifest-driver-print（含 G460）上 main 并发 SHA；派 agent abd39652 把前端 a7aa2da7 合最新 origin/main、重跑 tsc / eslint / build / mf / man / sd / guest-order / guest-name。等后端 SHA → 前端 fast-forward 推 main → 核 origin → 告诉 Annie 验收点。
