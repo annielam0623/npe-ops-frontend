@@ -16,6 +16,7 @@ import type {
 import { AddTaskRow } from "./add-task-row";
 import { DailyTaskListButton, TASK_ACTION_KEY } from "./daily-task-list";
 import { EditTaskButton, TaskEditForm, useEditLeaveGuard } from "./task-edit";
+import { TaskHistorySection } from "./task-history";
 import {
   dayLabel,
   dueStatus,
@@ -207,6 +208,9 @@ export function SupervisorTasks({
           )}
         />
       </div>
+
+      {/* 页脚 History（Annie 2026-12-19「就在页脚放个history就可以了」）。 */}
+      <TaskHistorySection today={date} onUnauthorized={onUnauthorized} />
     </section>
   );
 }

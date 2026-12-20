@@ -1,5 +1,12 @@
 import { apiFetch } from "@/lib/api-client";
-import type { DailyTask, TasksToday, TaskTemplate } from "@/types";
+import { fetchActionLog } from "@/lib/action-log";
+import type {
+  ActionLogPage,
+  DailyTask,
+  TaskHistory,
+  TasksToday,
+  TaskTemplate,
+} from "@/types";
 
 /** 任务框（阶段三）。后端 G131（2026-10-22 上线），接口说明 docs/interfaces/tasks-box-phase3-2026-10-21.md。 */
 const TODAY = "/api/tasks/today";
@@ -107,4 +114,27 @@ export function updateTaskTemplate(
     method: "PATCH",
     body: input,
   });
+}
+
+/**
+ * 页脚 History（后端 2f）：某一天每条任务谁负责、做没做完、几点做完、交接给了谁。
+ * 要 tasks.view_all（否则 403）；日期不对 400 {"detail":"date must be YYYY-MM-DD"}。
+ */
+export function fetchTaskHistory(
+  date: string,
+  signal?: AbortSignal,
+): Promise<TaskHistory> {
+  return apiFetch<TaskHistory>("/api/tasks/history", {
+    cache: "no-store",
+    signal,
+    query: { date },
+  });
+}
+
+/** 任务的 Action log（后端 2f，共用 action-log 形状；label = 任务 / 固定任务标题）。 */
+export function fetchTaskActionLog(
+  before: string | null,
+  signal?: AbortSignal,
+): Promise<ActionLogPage> {
+  return fetchActionLog("/api/tasks/action-log", before, signal);
 }

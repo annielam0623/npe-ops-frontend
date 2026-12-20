@@ -418,6 +418,36 @@ function noticesWire(list, url) {
   };
 }
 
+// ── 页脚 History（后端 2f）的样例 ──
+const laIso = (d, hm) => `${d}T${hm}:00-07:00`;
+function historyFor(d) {
+  const P = (u, n) => ({ username: u, display_name: n });
+  const base = { priority: "moderate", window_start: null, window_end: null, due_at: null, finish_by: null, assigned_to_username: null, assigned_to_display_name: null, done_by_username: null, done_by_display_name: null, done_at: null, late: false, pass_overs: [] };
+  if (d === DATE) {
+    const tasks = [
+      { ...base, id: 501, title: "ZZ Hist check overnight replies", window_start: "08:00", window_end: "09:00", due_at: laIso(d, "09:00"), responsible: [P("anita", "Anita")], assigned_to_username: "anita", assigned_to_display_name: "Anita", done: true, done_by_username: "anita", done_by_display_name: "Anita", done_at: laIso(d, "13:05") },
+      { ...base, id: 502, title: "ZZ Hist confirm pickups", due_at: laIso(d, "12:00"), responsible: [P("lizzie", "Lizzie"), P("jing", "Jing")], done: true, done_by_username: "jing", done_by_display_name: "Jing", done_at: laIso(d, "12:40"), late: true },
+      { ...base, id: 503, title: "ZZ Hist send reminders", due_at: laIso(d, "15:00"), responsible: [P("veronica", "Veronica")], done: false,
+        pass_overs: [{ from_username: "veronica", from_display_name: "Veronica", to_username: "nadia", to_display_name: "Nadia", note: "Half done", at: laIso(d, "14:10"), accepted_at: laIso(d, "14:15"), accepted_by_username: "nadia", accepted_by_display_name: "Nadia", finish_by: null, from_role: null }] },
+      { ...base, id: 504, title: "ZZ Hist close the day", responsible: [], done: false,
+        pass_overs: [{ from_username: "lizzie", from_display_name: "Lizzie", to_username: "mia", to_display_name: "Mia", note: "", at: laIso(d, "16:20"), accepted_at: null, accepted_by_username: null, accepted_by_display_name: null, finish_by: null, from_role: null }] },
+    ];
+    return { date: d, summary: { total: 4, done: 2, not_done: 2, late: 1, passed_over: 2 }, tasks };
+  }
+  if (d === "2026-10-15") {
+    return { date: d, summary: { total: 1, done: 0, not_done: 1, late: 0, passed_over: 0 }, tasks: [{ ...base, id: 401, title: "ZZ Hist yesterday task", responsible: [P("anita", "Anita")], done: false }] };
+  }
+  return { date: d, summary: { total: 0, done: 0, not_done: 0, late: 0, passed_over: 0 }, tasks: [] };
+}
+const TASK_LOG_PAGE1 = [
+  { id: "31-0", at: "2026-10-16T21:05:00Z", by: "Anita", action: "update", label: "ZZ Hist check overnight replies", what: "Status", from: "Not done", to: "Done" },
+  { id: "30-0", at: "2026-10-16T20:00:00Z", by: "Annie", action: "create", label: "ZZ Hist close the day", what: "Title", from: null, to: "ZZ Hist close the day" },
+  { id: "30-1", at: "2026-10-16T20:00:00Z", by: "Annie", action: "create", label: "ZZ Hist close the day", what: "Finish by", from: null, to: "5:00 PM" },
+];
+const TASK_LOG_PAGE2 = [
+  { id: "29-0", at: "2026-10-16T19:00:00Z", by: "Veronica", action: "update", label: "ZZ Hist send reminders", what: "Passed over to", from: null, to: "Nadia" },
+];
+
 function findTask(id) {
   return tasks.find((t) => t.id === id);
 }
@@ -438,6 +468,8 @@ http
         ctl.mentionNotices = false; // ★ Note @：要测的那段自己带 mentionNotices: true
         ctl.g398Notices = false; // G398：要测的那段自己带 g398Notices: true
         ctl.pickupTimeNotice = false; // G446：要测的那段自己带 pickupTimeNotice: true
+        ctl.historyForbidden = false; // 页脚 History：要测 403 / 400 的那段自己带
+        ctl.historyBad = false;
         delete b.reset;
       }
       // edge：加几条边界任务（AM / PM 分界 12:00 洛杉矶、每小时重复、没有截止时间），测 AM / PM 两张卡和 Anytime 条。
@@ -689,6 +721,22 @@ http
     if (p === "/api/notices/read-all" && req.method === "POST") {
       schedNotices.forEach((n) => { n.is_read = true; });
       return send(res, 200, { ok: true, unread_count: 0 });
+    }
+
+    // 页脚 History（后端 2f）：GET /api/tasks/history?date= 和 /api/tasks/action-log。
+    // ctl.historyForbidden ⇒ 403；ctl.historyBad 或日期格式不对 ⇒ 400 后端原话。
+    if (p === "/api/tasks/history" && req.method === "GET") {
+      if (ctl.historyForbidden) return send(res, 403, { detail: "Missing permission: tasks.view_all" });
+      const d = url.searchParams.get("date") || "";
+      if (ctl.historyBad || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return send(res, 400, { detail: "date must be YYYY-MM-DD" });
+      return send(res, 200, historyFor(d));
+    }
+    if (p === "/api/tasks/action-log" && req.method === "GET") {
+      if (ctl.historyForbidden) return send(res, 403, { detail: "Missing permission: tasks.view_all" });
+      const before = url.searchParams.get("before");
+      if (!before) return send(res, 200, { entries: TASK_LOG_PAGE1, next_cursor: "c-page2" });
+      if (before === "c-page2") return send(res, 200, { entries: TASK_LOG_PAGE2, next_cursor: null });
+      return send(res, 200, { entries: [], next_cursor: null });
     }
 
     if (p === "/api/tasks/templates" || p.startsWith("/api/tasks/templates/")) {

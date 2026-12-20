@@ -878,6 +878,90 @@ async function runDailyTaskList() {
 }
 
 // ── 139 = G269 今天任务的 Edit（preview ①；PATCH /api/tasks/today/{id} 按后端 25 草稿，mock）──
+// ── 页脚 History（Annie 2026-12-19「就在页脚放个history就可以了」「哪些工作出去」；后端 2f，mock 照接口说明）──
+async function runHistory() {
+  const H = "document.querySelector('[data-task-history]')";
+  const toggle = `${H}.querySelector('[data-task-history-toggle]')`;
+  const row = (id) => `document.querySelector('[data-history-task="${id}"]')`;
+  // 员工视角没有 History
+  await ctl({ reset: true, me: "lizzie", supervisor: false, admin: false, superadmin: false, notices: false, gates: "open" });
+  await openDashboard();
+  check("History · 员工（My tasks）没有 History", await evaluate(`return !!$tasksSection() && !${H};`));
+
+  await ctl({ reset: true, me: "annie", supervisor: true, admin: false, superadmin: false, notices: false, gates: "open" });
+  await openDashboard();
+  await waitFor(H);
+  let from = (await mockLog()).length;
+  check("History · 主管：在 Today's tasks 块最底下，默认收起、还没拉接口", await evaluate(`const sec = $tasksSection(); const h = ${H}; return sec.contains(h) && sec.lastElementChild === h && ${toggle}.getAttribute('aria-expanded') === 'false' && ${toggle}.textContent.includes('History') && !h.querySelector('[data-history-summary]');`) && (await since(0, (e) => e.path === "/api/tasks/history")).length === 0);
+  await evaluate(`${toggle}.click();`);
+  await waitFor(`${H}.querySelector('[data-history-summary]')`);
+  let reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · 展开：GET /api/tasks/history?date=今天（2026-10-16），日期框是今天，› 不能点", reqs.length === 1 && reqs[0].query.includes("date=2026-10-16") && (await evaluate(`return ${H}.querySelector('input[type=date]').value === '2026-10-16' && ${H}.querySelector('[aria-label="Next day"]').disabled;`)), JSON.stringify(reqs));
+  check("History · 汇总一行纯文字：2 of 4 done · 2 not done · 1 late · 2 passed over（不是胶囊、不蓝）", await evaluate(`const p = ${H}.querySelector('[data-history-summary]'); const c = getComputedStyle(p); return p.textContent === '2 of 4 done · 2 not done · 1 late · 2 passed over' && c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px';`), await evaluate(`return ${H}.querySelector('[data-history-summary]').textContent;`));
+  check("History · Done 绿字：Done 1:05 PM by Anita；负责人 Anita", await evaluate(`const r = ${row(501)}; const st = r.querySelector('[data-history-status] span'); return st.textContent === 'Done 1:05 PM by Anita' && getComputedStyle(st).color === 'rgb(74, 222, 128)' && r.querySelector('[data-history-who]').textContent === 'Anita' && !r.dataset.passedOver;`), await evaluate(`return ${row(501)}.textContent;`));
+  check("History · 迟了：Done 12:40 PM by Jing 后面橙色 · late；负责人 Lizzie, Jing", await evaluate(`const r = ${row(502)}; const sp = r.querySelectorAll('[data-history-status] > span'); return sp[0].textContent === 'Done 12:40 PM by Jing' && sp[1].textContent === ' · late' && getComputedStyle(sp[1]).color === 'rgb(251, 146, 60)' && r.querySelector('[data-history-who]').textContent === 'Lizzie, Jing';`), await evaluate(`return ${row(502)}.textContent;`));
+  check("History · Not done 红字", await evaluate(`const st = ${row(503)}.querySelector('[data-history-status] span'); return st.textContent === 'Not done' && getComputedStyle(st).color === 'rgb(248, 113, 113)';`));
+  check("History · 交接出去的：琥珀左边框一眼看得出；写 Passed over to Nadia at 2:10 PM · accepted 2:15 PM", await evaluate(`const r = ${row(503)}; return r.dataset.passedOver === 'true' && getComputedStyle(r).borderLeftWidth === '3px' && getComputedStyle(r).borderLeftColor === 'rgb(251, 191, 36)' && r.querySelector('[data-history-pass]').textContent === '↪ Passed over to Nadia at 2:10 PM · accepted 2:15 PM';`), await evaluate(`return ${row(503)}.textContent;`));
+  check("History · 没接受的交接：Passed over to Mia at 4:20 PM 后面橙色 · not accepted yet；没有负责人写 —", await evaluate(`const r = ${row(504)}; const pass = r.querySelector('[data-history-pass]'); const tail = pass.querySelector('span'); return r.dataset.passedOver === 'true' && pass.textContent === '↪ Passed over to Mia at 4:20 PM · not accepted yet' && getComputedStyle(tail).color === 'rgb(251, 146, 60)' && r.querySelector('[data-history-who]').textContent === '—';`), await evaluate(`return ${row(504)}.textContent;`));
+
+  // ‹ 前一天 / › 后一天
+  from = (await mockLog()).length;
+  await evaluate(`${H}.querySelector('[aria-label="Previous day"]').click();`);
+  await waitFor(`${row(401)}`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · ‹：请求 date=2026-10-15，列出那天的任务，› 能点了", reqs.length === 1 && reqs[0].query.includes("date=2026-10-15") && (await evaluate(`return ${H}.querySelector('input[type=date]').value === '2026-10-15' && !${H}.querySelector('[aria-label="Next day"]').disabled && ${H}.querySelector('[data-history-summary]').textContent === '0 of 1 done · 1 not done · 0 late · 0 passed over';`)), JSON.stringify(reqs));
+  from = (await mockLog()).length;
+  await evaluate(`${H}.querySelector('[aria-label="Previous day"]').click();`);
+  await waitFor(`${H}.textContent.includes('No tasks on this day.')`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · 再 ‹：date=2026-10-14，没任务写 No tasks on this day.", reqs.length === 1 && reqs[0].query.includes("date=2026-10-14"), JSON.stringify(reqs));
+  from = (await mockLog()).length;
+  await evaluate(`${H}.querySelector('[aria-label="Next day"]').click();`);
+  await waitFor(`${row(401)}`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · ›：回到 date=2026-10-15", reqs.length === 1 && reqs[0].query.includes("date=2026-10-15"), JSON.stringify(reqs));
+
+  // Action Log：共用面板，展开才拉，Show more 用 next_cursor
+  from = (await mockLog()).length;
+  const logBtn = `[...${H}.querySelectorAll('button')].find((b) => b.textContent.includes('Action Log'))`;
+  check("History · 下面有 Action Log（默认收起，没拉）", await evaluate(`return !!${logBtn} && ${logBtn}.getAttribute('aria-expanded') === 'false';`) && (await since(0, (e) => e.path === "/api/tasks/action-log")).length === 0);
+  await evaluate(`${logBtn}.click();`);
+  await waitFor(`${H}.querySelectorAll('[data-action-log] tbody tr').length === 3`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/action-log");
+  check("History · 展开 Action Log：GET /api/tasks/action-log?limit=50，3 行（时间、人、任务 · 字段、From → To）", reqs.length === 1 && reqs[0].query.includes("limit=50") && !reqs[0].query.includes("before") && (await evaluate(`const t = ${H}.querySelector('[data-action-log] tbody tr').textContent; return t.includes('Anita') && t.includes('ZZ Hist check overnight replies') && t.includes('Status') && t.includes('Not done') && t.includes('Done');`)), JSON.stringify(reqs));
+  from = (await mockLog()).length;
+  await evaluate(`[...${H}.querySelectorAll('[data-action-log] button')].find((b) => b.textContent === 'Show more').click();`);
+  await waitFor(`${H}.querySelectorAll('[data-action-log] tbody tr').length === 4`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/action-log");
+  check("History · Show more：带 before=c-page2，多一行 Passed over to Nadia；翻完写 That's everything.", reqs.length === 1 && reqs[0].query.includes("before=c-page2") && (await evaluate(`const a = ${H}.querySelector('[data-action-log]'); return a.textContent.includes('Passed over to') && a.textContent.includes('Nadia') && a.textContent.includes('That' + String.fromCharCode(39) + 's everything.') && ![...a.querySelectorAll('button')].some((b) => b.textContent === 'Show more');`)), JSON.stringify(reqs));
+
+  // 手机 390：整页不左右晃，History 不超出任务框
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  check("History · 手机宽 390：整页不左右晃，History 不超出任务框", await evaluate(`const h = ${H}.getBoundingClientRect(); const sec = $tasksSection().getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && h.right <= sec.right + 1 && h.left >= sec.left - 1;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, innerWidth]);`));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
+
+  // 400：后端原话红字，带 Retry
+  await ctl({ historyBad: true });
+  await evaluate(`${H}.querySelector('[aria-label="Next day"]').click();`);
+  await waitFor(`${H}.querySelector('[role=alert]')`);
+  check("History · 400：红字 Could not load the history: date must be YYYY-MM-DD，有 Retry", await evaluate(`const a = ${H}.querySelector('[role=alert]'); return a.textContent.includes('Could not load the history:') && a.textContent.includes('date must be YYYY-MM-DD') && !!a.querySelector('button');`), await evaluate(`return ${H}.querySelector('[role=alert]')?.textContent;`));
+  await ctl({ historyBad: false });
+  await evaluate(`${H}.querySelector('[role=alert] button').click();`);
+  await waitFor(`${row(501)}`);
+  check("History · Retry：重拉成功，红字消失", await evaluate(`return !${H}.querySelector('[role=alert]') && !!${row(501)};`));
+
+  // 403：整块藏起来
+  await ctl({ historyForbidden: true });
+  await openDashboard();
+  await waitFor(H);
+  await evaluate(`${toggle}.click();`);
+  await sleep(800);
+  check("History · 403（没 tasks.view_all）：整块藏起来", await evaluate(`return !!$tasksSection() && !${H};`));
+  await ctl({ historyForbidden: false });
+}
+
 async function runTodayEdit() {
   const f = (id, k) => `document.querySelector('[data-task-edit-form="${id}"] [data-field="${k}"]')`;
   const btnIn = (id, text) => `[...document.querySelector('[data-task-edit-form="${id}"]').querySelectorAll('button')].find(b => b.textContent === '${text}')`;
@@ -1030,6 +1114,7 @@ async function main() {
     await runMessaging();
     await runDailyTaskList();
     await runTodayEdit();
+    await runHistory();
   } finally {
     ws.close();
     chrome.kill();

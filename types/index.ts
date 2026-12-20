@@ -477,6 +477,9 @@ export type {
   TaskPassOver,
   TaskPassOverNotice,
   TaskPriority,
+  TaskHistory,
+  TaskHistoryPassOver,
+  TaskHistoryRow,
   TasksToday,
   TaskTemplate,
 } from "./tasks";
