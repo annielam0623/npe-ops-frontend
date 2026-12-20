@@ -20,7 +20,7 @@
 - **等 Annie**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` 第 3–12 题（Q1–2 已答：「用send to driver以后的，第二个同意推荐」）：Q3–5 No show 午餐（preview https://claude.ai/artifact/To6tTWcpgDAj4ALrz6Jn3a）、Q6 Guest decision 必选（她说过「我们一定要求staff在客人是否reschedule那里3个选项必须选一个」，推荐 A：没选不能 Resolved，前后端都拦）、Q7–12 平板 5 处（preview https://claude.ai/artifact/S9K3no6h3SwwSJoEdNjgh9）。答了也要等「动手」。
 - **AWS**：只登记，等 AWS-35；CLAUDE.md 仍写「继续用 Railway」，切换定了再请 Annie 改。
 - **清理**：agent worktree .claude/worktrees/agent-abd39652e50b43e95 还在用（分支没合）；旧的 agent-a3ccd…、agent-a866…、agent-ab177… 可以清（先断 node_modules junction）。
-- **Trello / 概览网页**：Trello 新建 3 张——「今日完成」【12/18 新上线】Manifest 搜客人名字两种顺序（F0）；「进行中」【等 Annie】DOR No show 午餐 + 改期必选、【等 Annie】平板 5 处。①② 卡（342 司机 iPad 定稿 + 按姓排）后端已更新，没动。概览网页 1797637540-3718：今日完成加 F0 一张（69）；进行中两张等 Annie 卡还没加到网页（收工赶时间），下个主窗口补。
+- **Trello / 概览网页**：Trello 新建 3 张——「今日完成」【12/18 新上线】Manifest 搜客人名字两种顺序（F0）；「进行中」【等 Annie】DOR No show 午餐 + 改期必选、【等 Annie】平板 5 处。①② 卡（342 司机 iPad 定稿 + 按姓排）后端已更新，没动。概览网页 1797637540-3718：今日完成加 F0 一张（69）；进行中两张等 Annie 卡 12/19 已补（1797747649-9971，进行中 43），并把旧的「平板上给司机看 Bus Manifest」卡改成现口径（两列 + Pick-up Time 照旧、等 Annie 确认上线）。
 
 ## 2026-12-18 开工：前端主窗口 `前端主窗口-70`（Annie「开工」）
 - 分支 task/main-1218（从 main 拉）。补昨晚漏的 **Trello / 概览网页**：Trello 把 DOR 总表、Lunch 第二步、G455 移到「今日完成」标【12/17 新上线】，新建 Williams relay 后端 bug 卡；概览网页 1797615493-ae5f：日期改 12-18，今日完成加 4 张（DOR 总表 + Dashboard 卡片、Lunch 第二步、G455、Williams relay），进行中去掉 DOR 总表、Lunch 第二步两张。
