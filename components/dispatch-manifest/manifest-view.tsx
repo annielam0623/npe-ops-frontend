@@ -347,6 +347,14 @@ const TD =
 /** 名字、酒店、票型：太长就在格里换行，不截断（定 8）；单号、时间、电话、人数、餐不折行。 */
 const WRAP_TD =
   "border border-[#c8ced2] px-[7px] py-[3px] align-middle whitespace-normal [overflow-wrap:anywhere]";
+/**
+ * 电脑屏（≥ 640px、不是手机缩字）上的名字 / 酒店 / 票型格：一个词不在中间拆开（Annie 2026-12-21「接近半屏的时候就开始出现挤压名字列，但不压缩speical req，这不合理」）。
+ * 原因：overflow-wrap:anywhere 让这几列最窄能缩到一个字母，自动表格变窄时先挤它们；改成 break-word 后最窄 = 最长的词，还放不下就横向滚动。打印、手机照旧。
+ */
+const WRAP_TD_WIDE = cn(
+  WRAP_TD,
+  "[@media_screen_and_(min-width:640px)]:[overflow-wrap:break-word]",
+);
 /** 取消 / 改期那一块照旧的小字（不是车上的名单）。 */
 const TD_SMALL = cn(TD, "text-[13.5px]");
 
@@ -2661,7 +2669,8 @@ function NotesCell({
             )
           : fit
             ? "[overflow-wrap:anywhere] whitespace-normal"
-            : "whitespace-nowrap",
+            : // 电脑屏变窄时 Special Requirements 先换行让出宽度（12-21）；宽度够时同 nowrap 一样一行，打印 / 手机照旧。
+              "whitespace-nowrap [@media_screen_and_(min-width:640px)]:whitespace-normal",
         editable && "cursor-text",
         staged && UNSAVED_RING,
       )}
@@ -2696,7 +2705,9 @@ function NotesCell({
           data-no-lunch-why
           className={cn(
             "block text-[11.5px] leading-[1.25] font-semibold text-[#c00000]",
-            fit ? "whitespace-normal" : "whitespace-nowrap",
+            fit
+              ? "whitespace-normal"
+              : "whitespace-nowrap [@media_screen_and_(min-width:640px)]:whitespace-normal",
           )}
         >
           {g.lunch_note}
@@ -2708,7 +2719,9 @@ function NotesCell({
           data-guest-lunch-differs
           className={cn(
             "block text-[11.5px] leading-[1.25] font-semibold text-[#c2410c]",
-            fit ? "whitespace-normal" : "whitespace-nowrap",
+            fit
+              ? "whitespace-normal"
+              : "whitespace-nowrap [@media_screen_and_(min-width:640px)]:whitespace-normal",
           )}
         >
           {busManifestGuestLunchNote(g.guest_lunch)}
@@ -2820,6 +2833,7 @@ function SectionRows({
   const marks =
     s.kind === "tour" && look.hotelGroup ? hotelMarks(s.guests) : [];
   /** 一格的 className / style / 点击（字号来自 G197，编辑时可点选）。 */
+  const wrapTd = fit ? WRAP_TD : WRAP_TD_WIDE;
   const cell = (col: ManifestColumnKey, g: ManifestGuest, className = TD) => {
     const e = font.edit(col, g.order_number);
     const fill =
@@ -2891,7 +2905,7 @@ function SectionRows({
                 );
               case "pickup_location": {
                 // 酒店简称（定 7）；隔组标色照旧按订单原文比。名字长的在格里换行（定 8）。
-                const c = cell("pickup_location", g, WRAP_TD);
+                const c = cell("pickup_location", g, wrapTd);
                 return (
                   <td
                     key={key}
@@ -2918,7 +2932,7 @@ function SectionRows({
               case "last_name":
               case "first_name":
                 return (
-                  <td key={key} {...cell(key, g, WRAP_TD)}>
+                  <td key={key} {...cell(key, g, wrapTd)}>
                     {g[key]}
                   </td>
                 );
@@ -2942,7 +2956,7 @@ function SectionRows({
                       "ticket",
                       g,
                       cn(
-                        WRAP_TD,
+                        wrapTd,
                         // 旧后端没带 ticket_color ⇒ 照旧带「+」亮黄。
                         g.ticket_color === undefined &&
                           g.ticket_hl &&
