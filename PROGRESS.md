@@ -29,6 +29,7 @@
 - **Dispatch 空 Multi-day 卡（80 转 Annie bug）**：「没有客人的multi day怎么会出现在这里」「客人取消了就是取消了…根本就是多余的一步」→ pax 0 且 buses 0 且 farm_out_buses 0 不出卡，不算 Needs saving / Step 1；有车照旧出；之前存过、首次加载只有取消单都不要求保存；活客人卡上「N cancelled / moved」不动。派 agent 在 task/dispatch-hide-empty-cards 修。
 - **自动分车规则改（后端 641178a9，80 告知）**：查了 Dispatch How to use（dispatch-view.tsx HowToUse）没写分车规矩，前端不用改。
 - **Annie 新意见（White Label）**：「你把是否需要换成合作方信息的这些东西都弄成可填写的不就行了」→ 样稿 v2（同链接 EJmpehWK7Z8ezSb5vXtJgH）每家合作方加「Where to use this partner's info」7 个勾（客人短信开头 / 客人邮件 / Tour 确认页 / 门票确认页 / Shuttle 确认页 / Bus Tracker / Your Bus），新合作方默认全勾，NPE 不显示；司机 / 餐厅 / 内部短信不列。新题 Q6：文案里写死的「National Park Express」换不换成 {operator_name}（推荐 A 换变量）。等 Annie 看 v2 + 动手；已预告 2f。2f 给了临时路径（/api/white-label/operators 等），正式字段 12-21 发。2f 提醒：群发模板将有 {operator_name}/{operator_phone} 占位符，前端字数 / 特殊字符检查要放行（待做）。
+- **Annie 改口（White Label）**：「不是，应该是整张卡出来，勾选默认用NPE的地方，没有勾选的就手动填」→ 复述（每字段一行「Use NPE」勾，默认勾 = 灰显 NPE 值，取消勾 = 自己填且必填；删按地方打勾块；W5 改为只有取消勾的项必填）后 Annie：「对，Q6 选 A」（写死的 National Park Express 换 {operator_name}）。样稿 v3 在出；已告诉 2f 排字段。v3 出来后等 Annie「动手」再做这部分。
 - **旧的没答**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` Q3–12（不再在回复里问）。
 - **清理**：.claude/worktrees 下 agent-a8c53abdc9fb8fef4（task/tasks-history 已合）、agent-abd39652…（已合）等可删，先断 node_modules junction。
 - **Trello / 概览网页**：Trello 卡 342（iPad Bus Manifest）改【12/19 新上线】移「今日完成」；新建「今日完成」3 张【12/19 新上线】（Phone AI 箭头、DOR 处理结果、Today's tasks 键 + History）；「进行中」新建【等 Annie】午餐订餐快照。概览网页 1797756246-1e65：日期改 12-19，今日完成加 4 张（69→73），进行中 iPad 卡换成午餐快照卡。
