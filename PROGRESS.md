@@ -19,7 +19,7 @@
 - **明天**：2f 发正式字段 → 派 agent（或新窗口）改 lib/white-label-api.ts + types + wl-mock，接线后去 SOON、按 Annie 验收放开；Annie 跑建表 SQL 后后端上线。群发模板 {operator_name}/{operator_phone} 占位符前端字数 / 特殊字符检查放行（2f 提醒，待做）。
 - **等 Annie**：Lunch 订餐快照「动手」（样稿 1BqVd5viUzZbr7z4jtEeTP）；旧表 12-18 Q3–12（不再问）。White Label 5 题 + Q6 已答，表 `Annie_待答题_2026-12-20_WhiteLabel_前端表.xlsx` 不用再填。
 - **清理**：.claude/worktrees 下 agent 工作树（a8c53abd… a689d8fa… a871dc34… a5fdbc90… abd39652… ab1ad9b7… aa84436f…）都已合，下次先删 node_modules 链接再删目录。
-- **Trello / 概览网页**：Trello 新建【12/20 新上线】Dispatch 不再出没客人的团卡；班次邮件卡改「前端 + 后端」写明 Notifications 设置卡；White Label 卡留「进行中」补前端已上线（SOON，等后端）；请假显眼卡后端已建，没动。概览网页见下一次 publish 版本。
+- **Trello / 概览网页**：Trello 新建【12/20 新上线】Dispatch 不再出没客人的团卡；班次邮件卡改「前端 + 后端」写明 Notifications 设置卡；White Label 卡留「进行中」补前端已上线（SOON，等后端）；请假显眼卡后端已建，没动。概览网页 1797836599-148d：日期改 12-20，今日完成 73→76（Dispatch 空团卡、请假显眼、班次邮件 3 张）。2f 回：后端照 lib/white-label-api.ts 形状做，前端不用改；Action Log 用 GET /api/white-label/action-log?before=&limit=（同 farm-out action-log 格式）；明天发「接口已上，可以接线」。
 
 ## 2026-12-19 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「我去睡觉了，你做完全部推上线，不要再问我了」）
 - **今天上 main（前端，全部 fast-forward、origin 已核）**：a7aa2da7 Bus Manifest + Send to driver（后端 a6 86c03741）→ 83795ac4 Phone AI calls ‹ › → 448de4a5 DOR 结果行 / mark_note / 卡片「发生了什么」→ **430c0988 Today's tasks 功能键（P1 + 样子 C 白底黑字）+ 页脚 History**（含 0f2d930a；后端 b6096331）。tasks 分支 241/241、main 同时段 211/211；tsc 0、eslint 0 error、build 过。已告诉 80。
