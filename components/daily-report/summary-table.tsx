@@ -10,15 +10,22 @@ import {
   STATUS_COLOR_CLASS,
   STATUS_LABEL,
   STATUS_TAG_CLASS,
+  TYPE_LABEL,
+  TYPE_TAG_CLASS,
+  TYPE_TEXT_CLASS,
 } from "./config";
 import { ResolvedResultInline } from "./resolved-result";
-import { COUNT_LABEL } from "./type-counts";
+import { COUNT_LABEL, COUNT_TYPES } from "./type-counts";
 
 /**
  * DOR 总表（preview v9 A7DcAPyFZVnabpJri3KCGD，Annie 2026-12-17「动手」）：点顶上计数后，下面换成这一类的
  * 「日期 × 团简写」总表。一行 = 一天 × 一个简写；第一行团简写，第二行代理商在前、再导游 / 司机（D13–D19）；
  * 行里每单一行（订单号 ↗ 新标签页开 Order details · 客人名 · 状态 · Details 原地展开报告卡）。
  * 计数只数未处理（D14）；不画胶囊（Annie 2026-12-17「不要画胶囊了，好难看。」），状态都是彩色字。
+ *
+ * 全部类型（混合总表，preview BFsCC3hXKgDPk7UajAvzLJ，Annie 2026-12-21「Daily Operation Report 总表 动手」）：
+ * 页面一打开就是它，type = null。行的合法不变（一天 × 一个简写，E2）；每单前面多一个彩色类型字（E3）；
+ * 一行里先按类型（计数那排的顺序）再按登记时间（E4）；第一列统称 Date（E5）；第二行合起来写（E6）。
  */
 
 export const NO_TOUR = "No tour";
@@ -32,13 +39,11 @@ export function isUnresolved(r: OperationReport): boolean {
   return UNRESOLVED_SET.has(r.status);
 }
 
-/** 后端 B4 上线前 Lunch 列表项没有 tour_date ⇒ 没法排总表，点 Lunch 先照旧出列表（v9 B4「没补之前」）。 */
-export function summaryAvailable(
-  type: ReportCountType,
-  items: OperationReport[],
-): boolean {
-  if (type !== "lunch") return true;
-  return items.every((r) => "tour_date" in r);
+/** 后端 B4 上线前 Lunch 列表项没有 tour_date ⇒ 没法排总表，先照旧出列表（v9 B4「没补之前」）。 */
+export function summaryAvailable(items: OperationReport[]): boolean {
+  return items
+    .filter((r) => r.report_type === "lunch")
+    .every((r) => "tour_date" in r);
 }
 
 /** 第一列的日期（D3 / B1）：No show、Lunch = 团期；Accident = 事发日；Complaint / Emergency = 登记日（LA）。 */
@@ -78,6 +83,8 @@ export const FIRST_COLUMN: Record<ReportCountType, string> = {
   complaint: "Date logged",
   emergency: "Date logged",
 };
+/** 混合总表第一列（E5）：每种报告用自己的日期，统称 Date。 */
+const MIXED_FIRST_COLUMN = "Date";
 const SUM_TITLE: Record<ReportCountType, string> = {
   no_show: "by tour date",
   lunch: "by tour date",
@@ -97,7 +104,10 @@ export interface SummaryRow {
   differences: number;
 }
 
-/** 同一天同一个简写合成一行（D17）；日期新的在上，同一天按简写 A→Z（No tour 最后），一行里按登记时间新到旧（D1 / D8）。 */
+/**
+ * 同一天同一个简写合成一行（D17）；日期新的在上，同一天按简写 A→Z（No tour 最后）；
+ * 一行里先按类型（计数那排的顺序，混合总表 E4）、同类型按登记时间新到旧（D1 / D8）。
+ */
 export function buildSummaryRows(
   items: OperationReport[],
   range: { from: string; to: string },
@@ -129,7 +139,10 @@ export function buildSummaryRows(
   const rows = [...map.values()];
   for (const row of rows) {
     row.reports.sort(
-      (a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id,
+      (a, b) =>
+        typeRank(a) - typeRank(b) ||
+        b.created_at.localeCompare(a.created_at) ||
+        b.id - a.id,
     );
     row.unresolved = row.reports.filter(isUnresolved).length;
     row.differences = row.reports.filter(
@@ -149,6 +162,11 @@ export function buildSummaryRows(
     return a.tour.localeCompare(b.tour, "en", { sensitivity: "base" });
   });
   return rows;
+}
+
+function typeRank(r: OperationReport): number {
+  const i = COUNT_TYPES.indexOf(r.report_type as ReportCountType);
+  return i < 0 ? COUNT_TYPES.length : i;
 }
 
 function uniq(list: (string | null | undefined)[]): string[] {
@@ -175,10 +193,37 @@ function crewText(guide: string, driver: string): string {
 /**
  * 第二行（D13–D19）：代理商放最前（去重，后端对没 money_view 的人给 null，这里就不写），然后导游 / 司机；
  * 同一行几组不同的导游司机用「/」隔开（D18）。
+ * 一行里有几种类型（混合总表，E6）：代理商整行去重；导游 / 司机从 No show、Accident 取，用「/」隔开；
+ * Complaint / Emergency 的团期不写这里，写在那一单自己后面（OrderLine）。
  */
 function secondLine(reports: OperationReport[]): string {
-  const type = reports[0]?.report_type;
+  const types = new Set(reports.map((r) => r.report_type));
   const agents = uniq(reports.map((r) => r.agent_name)).join(", ");
+  if (types.size > 1) {
+    const parts: string[] = [];
+    const ns = reports.filter((r) => r.report_type === "no_show");
+    if (ns.length) {
+      const groups = uniq(
+        ns.map((r) =>
+          crewText(
+            r.details.guide_name?.trim() ?? "",
+            r.details.driver_name?.trim() ?? "",
+          ),
+        ),
+      );
+      parts.push(
+        groups.length ? groups.join(" / ") : "Guide / Driver: not on the report",
+      );
+    }
+    const drivers = uniq(
+      reports
+        .filter((r) => r.report_type === "accident")
+        .map((r) => r.details.driver_name),
+    );
+    if (drivers.length) parts.push(`Driver: ${drivers.join(" / ")}`);
+    return [agents, parts.join(" / ")].filter(Boolean).join(" · ");
+  }
+  const type = reports[0]?.report_type;
   let crew = "";
   if (type === "no_show") {
     const groups = uniq(
@@ -200,9 +245,19 @@ function secondLine(reports: OperationReport[]): string {
     const dates = uniq(reports.map((r) => r.tour_date));
     if (dates.length) crew = `Tour date ${dates.map(shortDate).join(", ")}`;
     else if (reports.some((r) => "tour_date" in r && r.order_number))
-      crew = "Order not found in Main manifest";
+      crew = NOT_IN_MANIFEST;
   }
   return [agents, crew].filter(Boolean).join(" · ");
+}
+
+const NOT_IN_MANIFEST = "Order not found in Main manifest";
+
+/** 混合总表里 Complaint / Emergency 那一单后面的灰字（E6）：团期，或查不到。 */
+function tourDateNote(r: OperationReport): string {
+  if (r.report_type !== "complaint" && r.report_type !== "emergency") return "";
+  if (r.tour_date) return `Tour date ${shortDate(r.tour_date)}`;
+  if ("tour_date" in r && r.order_number) return NOT_IN_MANIFEST;
+  return "";
 }
 
 const DAY_FMT = new Intl.DateTimeFormat("en-US", {
@@ -254,31 +309,46 @@ function TourName({ row }: { row: SummaryRow }) {
   );
 }
 
+/**
+ * 表上面那行字。type = null（全部类型）：「All reports by date · 8 unresolved · 1 lunch with differences · Click a count to see one type.」；
+ * 一类：「No show by tour date · 3 unresolved · Click No show again to see all types.」（preview BFsCC3hXKgDPk7UajAvzLJ 第 7 节）。
+ * 右边是 List view（E9）。
+ */
 export function SummaryHeading({
   type,
   tour,
   unresolved,
   differences,
+  viewToggle,
 }: {
-  type: ReportCountType;
+  type: ReportCountType | null;
   tour: string;
   unresolved: number;
   differences: number;
+  viewToggle?: ReactNode;
 }) {
   return (
-    <p data-summary-heading className="text-[12.5px] text-white/60">
-      <b className="text-[#f8fafc]">
-        {COUNT_LABEL[type]} {SUM_TITLE[type]}
-      </b>
-      {tour ? ` · ${tour}` : ""} · {unresolved} unresolved
-      {type === "lunch" && differences
-        ? ` · ${differences} with differences`
-        : ""}
-      <span className="max-sm:hidden">
-        {" "}
-        · Click {COUNT_LABEL[type]} again to see the list.
-      </span>
-    </p>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
+      <p data-summary-heading className="text-white/60">
+        <b className="text-[#f8fafc]">
+          {type ? `${COUNT_LABEL[type]} ${SUM_TITLE[type]}` : "All reports by date"}
+        </b>
+        {tour ? ` · ${tour}` : ""} · {unresolved} unresolved
+        {differences && type === "lunch"
+          ? ` · ${differences} with differences`
+          : differences && !type
+            ? ` · ${differences} lunch with differences`
+            : ""}
+        <span className="max-sm:hidden">
+          {" "}
+          ·{" "}
+          {type
+            ? `Click ${COUNT_LABEL[type]} again to see all types.`
+            : "Click a count to see one type."}
+        </span>
+      </p>
+      {viewToggle}
+    </div>
   );
 }
 
@@ -288,22 +358,38 @@ function OrderLine({
   busLabel,
   open,
   onToggle,
+  mixed,
 }: {
   report: OperationReport;
   busLabel: string;
   open: boolean;
   onToggle: () => void;
+  /** 混合总表：前面写彩色类型字（E3），Complaint / Emergency 后面写团期（E6）。 */
+  mixed: boolean;
 }) {
   const isLunch = report.report_type === "lunch";
   const order = report.order_number;
   const who = [report.headline, report.subject_name]
     .map((s) => s?.trim())
     .find((s) => s && s !== order);
+  const note = mixed ? tourDateNote(report) : "";
   return (
     <div
       data-summary-order={report.id}
       className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-0.5"
     >
+      {mixed ? (
+        <span
+          data-summary-type={report.report_type}
+          className={cn(
+            TYPE_TAG_CLASS,
+            TYPE_TEXT_CLASS[report.report_type],
+            "shrink-0 sm:w-[76px]",
+          )}
+        >
+          {TYPE_LABEL[report.report_type]}
+        </span>
+      ) : null}
       {isLunch ? (
         <button
           type="button"
@@ -329,6 +415,11 @@ function OrderLine({
       {!isLunch && who ? (
         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
           {who}
+        </span>
+      ) : null}
+      {note ? (
+        <span data-summary-tour-date className="text-[11.5px] text-white/40">
+          {note}
         </span>
       ) : null}
       {isLunch ? (
@@ -384,7 +475,8 @@ export function SummaryTable({
   onToggle,
   renderReport,
 }: {
-  type: ReportCountType;
+  /** null = 全部类型（混合总表）。 */
+  type: ReportCountType | null;
   rows: SummaryRow[];
   phone: boolean;
   openIds: ReadonlySet<number>;
@@ -455,6 +547,7 @@ export function SummaryTable({
                       busLabel={buses.get(r.id) ?? "Bus"}
                       open={openIds.has(r.id)}
                       onToggle={() => onToggle(r.id)}
+                      mixed={!type}
                     />
                     {openIds.has(r.id) ? (
                       <ul className="m-0 mt-1 mb-1.5 list-none p-0">
@@ -482,10 +575,10 @@ export function SummaryTable({
         <thead>
           <tr className="text-left text-[11.5px] text-white/40">
             {[
-              FIRST_COLUMN[type],
+              type ? FIRST_COLUMN[type] : MIXED_FIRST_COLUMN,
               "Tour",
               "Unresolved",
-              type === "lunch" ? "Lunch check" : "Orders",
+              !type ? "Reports" : type === "lunch" ? "Lunch check" : "Orders",
             ].map((h) => (
               <th
                 key={h}
@@ -549,7 +642,8 @@ export function SummaryTable({
                         {row.unresolved}
                       </span>
                     ) : null}
-                    {type === "lunch" && row.differences ? (
+                    {/* 只有 Lunch 会有 differences，混合总表里也照写（E7）。 */}
+                    {(!type || type === "lunch") && row.differences ? (
                       <span className="block text-[11.5px] font-bold text-[#f87171]">
                         {row.differences} with differences
                       </span>
@@ -563,6 +657,7 @@ export function SummaryTable({
                         busLabel={buses.get(r.id) ?? "Bus"}
                         open={openIds.has(r.id)}
                         onToggle={() => onToggle(r.id)}
+                        mixed={!type}
                       />
                     ))}
                   </td>
