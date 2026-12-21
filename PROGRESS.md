@@ -18,6 +18,8 @@
 - 后端子窗口-72 发 White Label 正式形状（照 228cb74d 前端，路径字段没改；未上线，等 Annie 跑 v211 → release → v212）+ 群发 7 个占位符 {operator_name/brand/short/phone/phone_intl/email/website}。⇒ 派前端工作窗口-05（task/white-label-wire）：对齐去 TODO、mock 同形状、群发字数检查放行 7 个；后端上 main 前不去 SOON、不合 main。
 - 后端子窗口-c8 补充 G462：后端 task/lunch-ordered-snapshot a47dfb5f（未上 main，**等 Annie 执行 v213**）；改店连带未 Done 任务 + log；partner 的 ordered.by / task_name 空串；Daily task list How to use 英文 6 条——已转前端 agent。
 - 后端子窗口-04：G454 小票尾巴上 main b651d05f（改份数 403 同 PATCH；Read again 失败保留份数）。查 lunch-panel.tsx：403 红字「Not saved: …」（:976）、三格用 totals（:900-907）⇒ 前端不用改，已回 04。按钮不藏（要 preview）。
+- v213（G462）：Annie 要看 ⇒ 从后端 origin/task/lunch-ordered-snapshot @ be157b31 只读取 migrations/migrate_v213_lunch_ordered.sql，另存 Downloads 给她；c8 确认是最终版（db-schema-checker PASS）。Annie 执行后告诉 c8 只读核对。c8 另有一段可选 SQL（清旧规则 Lunch 红标，新代码上线后跑），c8 直接给她看。
+- 05 交回 White Label 接线：origin/task/white-label-wire @ **ff68fb3d**（基于 228cb74d，未合 main；worktree C:\Code\ops-wl05）。10 文件（api / types 对齐去 TODO；panel 前端先拦长度 / < > " / 邮箱，红字照后端原话；去 SOON 仍只 SA，404 兜底留；sms-limit + fields 7 个 {operator_*} 放行、字数按 NPE 值估）。tsc 0、eslint 0 error、build、wl 56、cs 292、sd 62、bcsplit 12、tt 264、man 730、单元 11；diff 无 CR（主窗口核）。核对包 C:\Users\annzh\AppData\Local\Temp\claude\s\795758177650\scratchpad\核对包-white-label-wire.md。等 72 上 main SHA（Annie 跑 v211 → release → v212）→ 05 合最新 main 重跑 → 推。
 
 ## 2026-12-18 晚 收工：前端主窗口 `前端主窗口-70`（公司电脑；Annie「收工写交接」）
 - 70 下午回到公司电脑后只回了 Annie 一条开工清单（那份清单没看到 1f 的进度，已过时），没派工、没改代码、没上 main。**今天的真实进度和下一步以下面 1f 的收工交接为准**（F0 b96d1bcf 已上 main；①② 前端 a7aa2da7 等 a6 PASS + 后端上 main；Downloads 12 题表 Q3–12 等 Annie）。
