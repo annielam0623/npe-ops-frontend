@@ -3,6 +3,8 @@
  * ⛔ 键名错一个字，保存就会 404（后端只改已有的键）。
  */
 
+import { OPERATOR_SAMPLE } from "@/lib/sms-limit";
+
 export interface TextField {
   key: string;
   label: string;
@@ -132,6 +134,8 @@ export const SHUTTLE_SAMPLE: Record<string, string> = {
   "{map_link}": "https://goo.gl/maps/Exc4l1bur",
   "{url}": "https://confirm.nationalparkexpress.com/s/9Kd4",
   "{qty}": "1",
+  // White Label：{operator_*} 按 NPE 的值估字数 / 预览（后端按每位客人的 operator 换）。
+  ...OPERATOR_SAMPLE,
 };
 export const SHUTTLE_SUBJECT_NOTE =
   "The subject is the same for every shuttle, like Tour emails: Shuttle Confirmation — product name — date [order #]. Nothing to fill in here.";
