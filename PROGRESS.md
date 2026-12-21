@@ -20,6 +20,7 @@
 - **Leave request Reject 没反应（80 转，bug）**：id 4 Veronica 12/18 已撤回，后端 409「Veronica already withdrew this request.」前端没显示。派 agent（worktree，task/leave-reject-409）：按 can_decide 显示 Approve / Reject，出错红字显示 detail 并刷新列表。✅ 上 main **2592ee5f**（430c0988..2592ee5f，origin 已核；红框原来在框底、会被其他提示盖住，现放最前并滚到可见；409 后只留 Close、总览重读；兼容后端两层 409 回包，Staff Schedule Leave 标签 409 也会刷新；g382ov 164/164、leave 59/59、tsc / build / eslint 0 error）。已回 80。
 - **Annie 新意见（经 80）**：「leave的request申请现在太不显眼了，要像message一样显眼而且放大让整个框都明显让人看到，waiting的数字就像其他未读信息一样用红色带数字的气泡显示」→ 样稿 https://claude.ai/artifact/7VttSniL1zQz1gzLVy1jvj ，3 题（L1 位置推 B HR + Dashboard 给批复人；L2 菜单气泡推 A 不挂；L3 其它 waiting 推 A）。
 - 待答累计 6 题（班次邮件 S1–S3 + 请假 L1–L3）→ Downloads `Annie_待答题_2026-12-20_前端表.xlsx`。
+- **Annie 填 12-20 表**（「填好了」）：S1「同意推荐」(A 设置放卡片里)；S2「A」；S3「A」；L1「A+NOTICE」；L2「A」；L3 备注「有未处理的都都挂气泡，总共有几个未处理数字就放几」。查：新请假提交时后端已给批复人写站内提醒（staff_notifications category leave_request → Dashboard Notice，leave_requests.py 文件头 / notices.py）+ 邮件。已问 Annie：L1 的 NOTICE 是现有这条就够，还是要一条「没批就一直挂着」的；L3 理解为组切换键（请假 + 换班合计）也换红气泡；以及两件是否动手。
 - **旧的没答**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` Q3–12（不再在回复里问）。
 - **清理**：.claude/worktrees 下 agent-a8c53abdc9fb8fef4（task/tasks-history 已合）、agent-abd39652…（已合）等可删，先断 node_modules junction。
 - **Trello / 概览网页**：Trello 卡 342（iPad Bus Manifest）改【12/19 新上线】移「今日完成」；新建「今日完成」3 张【12/19 新上线】（Phone AI 箭头、DOR 处理结果、Today's tasks 键 + History）；「进行中」新建【等 Annie】午餐订餐快照。概览网页 1797756246-1e65：日期改 12-19，今日完成加 4 张（69→73），进行中 iPad 卡换成午餐快照卡。
