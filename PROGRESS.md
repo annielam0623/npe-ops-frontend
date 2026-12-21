@@ -9,6 +9,7 @@
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
 - 7 天清单（12-14 至 12-20，Annie 提过没做完）已列给 Annie：① White Label 接正式接口 + 去 SOON（等 bf 接口、Annie 跑建表 SQL）；② 群发模板 {operator_name}/{operator_phone} 字数检查放行（White Label 配套）；③ Lunch 订餐快照（6 题已答，等动手）；④ DOR Lunch 在 Daily report 里 Submit lunch（样稿 XconKwzu8UR75GakjyKpsq，Q1/Q2 没答，可能被 ③ 取代）；⑤ 12-18 表 Q3–12（No show 卡显示餐、Guest decision 必选、平板 5 处）。等她选今天做哪几件。
+- ✅ Annie（原话）「Lunch 订餐快照动手」⇒ 照样稿 1BqVd5viUzZbr7z4jtEeTP + 12-19 六题答案（Q1 第二天的团；Q2 Ordered 存整团合计；Q3 Bus Manifest Submit lunch 键藏；Q4 A 不覆盖；Q5 不发 Notice；Q6 Bus Manifest now 灰字留）+「所有操作都需要log」。后端 B1–B6 已发后端主窗口-bf：转后端子窗口做（**要 Annie 再开一个后端窗口**），B1 加列走 v213，SQL 先给 Annie 看；接口形状子窗口直接发前端。前端派后台工作 agent（worktree，task/lunch-order-snapshot，先 mock）：Daily task list「Lunch order for」、Today's tasks 灰字、DOR Lunch 详情 Guide vs Receipt 主对比 + For reference、藏 Submit lunch、How to use。核对包 → 后端上 main 发 SHA → 接真接口 → 推 main。
 
 ## 2026-12-18 晚 收工：前端主窗口 `前端主窗口-70`（公司电脑；Annie「收工写交接」）
 - 70 下午回到公司电脑后只回了 Annie 一条开工清单（那份清单没看到 1f 的进度，已过时），没派工、没改代码、没上 main。**今天的真实进度和下一步以下面 1f 的收工交接为准**（F0 b96d1bcf 已上 main；①② 前端 a7aa2da7 等 a6 PASS + 后端上 main；Downloads 12 题表 Q3–12 等 Annie）。
