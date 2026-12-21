@@ -244,10 +244,13 @@ function DorHowToUse() {
             Marking No show in Morning Tracking logs a No show report for you.
           </>,
           // DOR Lunch（preview v11 第 5 节，含第二步：小票读份数、Outcome；要点照后端 b3 12-17）。
+          // 12-21 订餐快照（Annie「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP）：Lunch 从勾订餐任务时建，主对比 = 导游 vs 收据。
           <>
-            A <b>Lunch</b> record compares the lunch totals Dispatch submitted
-            on the Bus Manifest with what the guide confirmed. Red means
-            different. When you add a receipt photo, the Turkey, Veggie and
+            A <b>Lunch</b> record is made when the lunch-ordering task is
+            ticked Done on Today&rsquo;s tasks: the lunch counts at that moment
+            are saved as <b>Ordered</b>. On the tour day the guide confirms the
+            final count on the bus. Ordered and Bus Manifest now are for
+            reference only. When you add a receipt photo, the Turkey, Veggie and
             Roast Beef counts are read from it. If a count is wrong, change it
             and click Save. If it can&rsquo;t be read, click <b>Read again</b>{" "}
             or type the counts in. Don&rsquo;t add the same receipt twice; if

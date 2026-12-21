@@ -115,7 +115,28 @@ function receiptTotal(id) {
 }
 // 修改历史（action_log）：add_receipt、receipt_read（上传后 / Read again）、receipt_totals、Outcome 的 update（field details，整份 details）。
 let rcLog = [];
+// DOR Lunch 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」；形状照后端 G462 正式接口，后端代码还没上线）：
+// ctl {snapshot: true} ⇒ 详情 lunch 多 ordered {totals（整团）, bus_totals（这台车订餐那刻 | null）, buses, by, task_name, at, restaurant} | null
+// + ordered_vs_guide {same, totals_delta（导游 − bus_totals）} | null（导游没确认或 bus_totals null ⇒ null）；新数据 dispatch = null。
+// 9 = 订过、导游 +1；10 = 订餐时这台车还没排（bus_totals null，只有整团）；11 = 没订过（ordered null，快照上线前 Dispatch 交过 ⇒ dispatch 照留）。
+const ORDERED = {
+  9: { totals: T(40, 24, 8, 8), bus_totals: T(13, 7, 3, 3), buses: 3, by: "ZZ Test Mia", task_name: "South Lunch", at: "2026-12-15T13:05:00-08:00", restaurant: "ZZ Test Canyon Café" },
+  10: { totals: T(20, 12, 4, 4), bus_totals: null, buses: 0, by: "ZZ Test Mia", task_name: "Antelope Lunch", at: "2026-12-15T14:10:00-08:00", restaurant: "ZZ Test Canyon Café" },
+  11: null,
+};
 function lunchDetail(id) {
+  const d = lunchDetail0(id);
+  if (!d || !ctl.snapshot) return d;
+  // partner：ordered.by / task_name 给空串，数字照给（G462 补充）
+  const o0 = ORDERED[id] ?? null;
+  const o = o0 && ctl.partner ? { ...o0, by: "", task_name: "" } : o0;
+  const g = d.guide && d.guide.totals;
+  const b = o && o.bus_totals;
+  const delta = b && g ? T(g.pax - b.pax, g.turkey - b.turkey, g.veggie - b.veggie, g.beef - b.beef) : null;
+  return { ...d, dispatch: o ? null : d.dispatch, submits: o ? [] : d.submits, ordered: o,
+    ordered_vs_guide: delta ? { same: !delta.pax && !delta.turkey && !delta.veggie && !delta.beef, totals_delta: delta } : null };
+}
+function lunchDetail0(id) {
   const base = LUNCH_DETAIL[id];
   if (!base || !ctl.receipt2) return base || null;
   const receipt = receiptTotal(id);
@@ -269,7 +290,7 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const body = JSON.parse((await raw(req)) || "{}");
-    if (body.reset) Object.assign(ctl, { results: false, resultFields: false, resultsToday: false, summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false });
+    if (body.reset) Object.assign(ctl, { results: false, resultFields: false, resultsToday: false, summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false, snapshot: false });
     if (body.reset) { receipts = seedReceipts(); rcLog = []; nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
     // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /

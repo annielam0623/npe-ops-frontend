@@ -5,6 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { lunchWhen } from "@/components/dispatch-manifest/lunch-submit";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
+  detailHasOrdered,
+  lunchOrdered,
+  orderedDelta,
+  type LunchOrdered,
+} from "@/lib/lunch-order-snapshot";
+import {
   lunchReceiptUrl,
   receiptFileOk,
   rereadLunchReceipt,
@@ -23,7 +29,7 @@ import type {
   OperationReportPatch,
 } from "@/types";
 
-import { formatWhen, formatYmd } from "./config";
+import { formatWhen, formatWhenFull, formatYmd } from "./config";
 
 /**
  * DOR Lunch 详情（Annie 2026-12-16「Lunch 动手」，preview v11 F6w5dCa6nZ7LwWe8B51Mhg）：
@@ -35,6 +41,13 @@ import { formatWhen, formatYmd } from "./config";
  * 「不是发notice，是当场标注出不同，然后让staff处理」「如果导游最后报的跟餐馆的收据数字不同，需要sraff写处理结果」）：
  * 详情里有 lunch.receipt 这个键才出——小表第 4 行 Receipt（只读合计，不比 Pax）、每张照片下读到的份数 + 三格 + Save、
  * Read again、Guide ≠ Receipt 黄框 + Outcome。后端没上第二步时这些都不出，页面同第一步。
+ *
+ * 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP「DOR Lunch」Proposed；Q2 / Q6 A）：
+ * 详情 lunch 带 ordered 这个键（后端 G462，读法见 lib/lunch-order-snapshot.ts）⇒ 小表换成
+ * Guide (confirmed) / Receipt 在上（红色只标 Receipt ≠ 导游；导游没确认时照旧跟 Bus Manifest now 比），
+ * 灰色「For reference」区 Ordered（订餐时报给餐馆的数，导游跟它不同用橙字「Guide +1」写在 Total 下，不标红）/ Bus Manifest now；
+ * 资料行 Dispatch 换成 Ordered（谁 · 几点 · 哪条任务）；表下小字写整团 Ordered。没这个键（旧后端）⇒ 同上面的老样子。
+ * 快照上线前 Dispatch 交过、ordered 为 null 的老记录：资料行和参考区都多一行 Dispatch (submitted)，老数据不丢。
  */
 
 type Col = "pax" | "total" | "turkey" | "veggie" | "beef";
@@ -167,6 +180,8 @@ function TotalsRow({
   totals,
   against,
   testId,
+  reference = false,
+  notes,
 }: {
   label: string;
   shortLabel: string;
@@ -175,10 +190,20 @@ function TotalsRow({
   /** 跟谁比（Dispatch 那份）；没有 ⇒ 不标红。 */
   against: LunchTotals | null;
   testId: string;
+  /** 订餐快照的「For reference」区：灰字。 */
+  reference?: boolean;
+  /** 格子下面的橙色小字（Ordered 行的「Guide +1」）。 */
+  notes?: Partial<Record<Col, string>>;
 }) {
   const se = totals.pax === null ? "" : shortExtra(totals as LunchTotals);
   return (
-    <tr data-lunch-row={testId}>
+    <tr
+      data-lunch-row={testId}
+      data-lunch-ref={reference ? "" : undefined}
+      className={
+        reference ? "text-white/55 [&>td:first-child]:text-white/70" : undefined
+      }
+    >
       <td className={TD_NAME}>
         <span className="max-sm:hidden">{label}</span>
         <span className="sm:hidden">{shortLabel}</span>
@@ -217,6 +242,14 @@ function TotalsRow({
                 {se}
               </span>
             ) : null}
+            {notes?.[c.key] ? (
+              <span
+                data-ordered-delta
+                className="block text-[10.5px] font-bold text-[#fb923c]"
+              >
+                {notes[c.key]}
+              </span>
+            ) : null}
           </td>
         );
       })}
@@ -230,15 +263,21 @@ function NoteRow({
   text,
   testId,
   amber = false,
+  reference = false,
 }: {
   label: string;
   shortLabel: string;
   text: string;
   testId: string;
   amber?: boolean;
+  reference?: boolean;
 }) {
   return (
-    <tr data-lunch-row={testId}>
+    <tr
+      data-lunch-row={testId}
+      data-lunch-ref={reference ? "" : undefined}
+      className={reference ? "[&>td:first-child]:text-white/70" : undefined}
+    >
       <td className={TD_NAME}>
         <span className="max-sm:hidden">{label}</span>
         <span className="sm:hidden">{shortLabel}</span>
@@ -256,6 +295,43 @@ function NoteRow({
       </td>
     </tr>
   );
+}
+
+/**
+ * 资料行「Ordered」：By 谁 on Dec 19, 1:05 PM (South Lunch task)；没订过 ⇒ Not ordered yet。
+ * partner 拿到的 by / task_name 是空串（G462）⇒ 只写时间「Dec 19, 1:05 PM」，不出「By  on … ( task)」。
+ */
+function orderedLine(o: LunchOrdered | null): string {
+  if (!o) return "Not ordered yet";
+  const tail = o.task_name ? ` (${o.task_name} task)` : "";
+  if (o.by) {
+    const when = lunchWhen(o.at);
+    return `By ${o.by}${when ? ` ${when}` : ""}${tail}`;
+  }
+  return `${formatWhenFull(o.at)}${tail}` || "Ordered";
+}
+
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : String(n);
+}
+
+/**
+ * Ordered 行的橙字（导游确认 − Ordered）：总数不同 ⇒ Total 下「Guide +1」；总数一样但口味换了 ⇒ 写在换了的那几格；
+ * 只差人数 ⇒ 写在 Pax 下。全一样 ⇒ 不写。
+ */
+function orderedNotes(d: LunchTotals | null): Partial<Record<Col, string>> {
+  if (!d) return {};
+  const total = d.turkey + d.veggie + d.beef;
+  if (total) return { total: `Guide ${signed(total)}` };
+  const out: Partial<Record<Col, string>> = {};
+  for (const k of KINDS) if (d[k.key]) out[k.key] = `Guide ${signed(d[k.key])}`;
+  if (!Object.keys(out).length && d.pax) out.pax = `Guide ${signed(d.pax)}`;
+  return out;
+}
+
+/** 表下小字：整团的 Ordered（Q2：订餐按整团报给餐馆）。 */
+function tourTotalsLine(t: LunchTotals): string {
+  return `Ordered for the whole tour: Pax ${t.pax} · Turkey ${t.turkey} · Veggie ${t.veggie} · Roast Beef ${t.beef}`;
 }
 
 export function LunchPanel({
@@ -307,7 +383,13 @@ export function LunchPanel({
     if (lunch.guide_name) rows.push(["Guide", lunch.guide_name]);
     if (lunch.driver_name) rows.push(["Driver", lunch.driver_name]);
     if (lunch.restaurant) rows.push(["Lunch at", lunch.restaurant]);
-    rows.push(["Dispatch", dispatchLine(lunch)]);
+    if (!detailHasOrdered(lunch)) rows.push(["Dispatch", dispatchLine(lunch)]);
+    else {
+      const o = lunchOrdered(lunch);
+      rows.push(["Ordered", orderedLine(o)]);
+      // 快照上线前 Dispatch 交过的老记录：Dispatch 那行照留着。
+      if (!o && lunch.dispatch) rows.push(["Dispatch", dispatchLine(lunch)]);
+    }
   }
   const against = lunch?.dispatch?.totals ?? null;
   /** 没有份数的小票张数（读不出、也没人填）：后端 lunch.receipt.unread；合计为 null 时自己数（partner 拿到空列表 = 0）。 */
@@ -319,6 +401,17 @@ export function LunchPanel({
     : "";
   /** 后端上了第二步（详情里有 receipt 这个键，哪怕是 null）。 */
   const step2 = !!lunch && "receipt" in lunch;
+  /** 后端上了订餐快照（详情里有 ordered 这个键）。 */
+  const snapshot = !!lunch && detailHasOrdered(lunch);
+  const ordered = lunch && snapshot ? lunchOrdered(lunch) : null;
+  /** 订餐快照：Receipt 跟谁比（导游确认了 = 导游，没确认 = Bus Manifest now）。 */
+  const receiptBase =
+    lunch && snapshot
+      ? (lunch.compare.receipt_against ??
+          (lunch.guide ? "guide" : "current")) === "guide"
+        ? (lunch.guide?.totals ?? null)
+        : (lunch.current?.totals ?? null)
+      : null;
   return (
     <div data-lunch-panel className="mb-2 flex flex-col gap-1">
       {lunch ? (
@@ -351,88 +444,114 @@ export function LunchPanel({
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                {lunch.dispatch ? (
-                  <TotalsRow
-                    testId="dispatch"
-                    label="Dispatch (submitted)"
-                    shortLabel="Dispatch"
-                    sub={stampLine(lunch.dispatch.by, lunch.dispatch.at)}
-                    totals={lunch.dispatch.totals}
-                    against={null}
-                  />
-                ) : (
-                  <NoteRow
-                    testId="dispatch"
-                    label="Dispatch (submitted)"
-                    shortLabel="Dispatch"
-                    text="Dispatch has not submitted lunch."
-                    amber
-                  />
-                )}
-                {lunch.guide ? (
-                  <TotalsRow
-                    testId="guide"
-                    label="Guide (confirmed)"
-                    shortLabel="Guide"
-                    sub={stampLine(lunch.guide.by, lunch.guide.at)}
-                    totals={lunch.guide.totals}
-                    against={against}
-                  />
-                ) : (
-                  <NoteRow
-                    testId="guide"
-                    label="Guide (confirmed)"
-                    shortLabel="Guide"
-                    text={
-                      lunch.guide_not_confirmed
-                        ? "The guide did not confirm."
-                        : "The guide has not confirmed yet."
-                    }
-                    amber
-                  />
-                )}
-                {lunch.current ? (
-                  <TotalsRow
-                    testId="current"
-                    label="Bus Manifest now"
-                    shortLabel="Now"
-                    totals={lunch.current.totals}
-                    against={against}
-                  />
-                ) : (
-                  <NoteRow
-                    testId="current"
-                    label="Bus Manifest now"
-                    shortLabel="Now"
-                    text="—"
-                  />
-                )}
-                {step2 ? (
-                  lunch.receipt ? (
+              {snapshot ? (
+                <SnapshotRows
+                  lunch={lunch}
+                  ordered={ordered}
+                  step2={step2}
+                  receiptBase={receiptBase}
+                  receiptSubText={
+                    lunch.receipt ? receiptSub(lunch.receipt, receipts) : ""
+                  }
+                  unread={unread}
+                />
+              ) : (
+                <tbody>
+                  {lunch.dispatch ? (
                     <TotalsRow
-                      testId="receipt"
-                      label="Receipt"
-                      shortLabel="Receipt"
-                      sub={receiptSub(lunch.receipt, receipts)}
-                      totals={{ ...lunch.receipt.totals, pax: null }}
+                      testId="dispatch"
+                      label="Dispatch (submitted)"
+                      shortLabel="Dispatch"
+                      sub={stampLine(lunch.dispatch.by, lunch.dispatch.at)}
+                      totals={lunch.dispatch.totals}
+                      against={null}
+                    />
+                  ) : (
+                    <NoteRow
+                      testId="dispatch"
+                      label="Dispatch (submitted)"
+                      shortLabel="Dispatch"
+                      text="Dispatch has not submitted lunch."
+                      amber
+                    />
+                  )}
+                  {lunch.guide ? (
+                    <TotalsRow
+                      testId="guide"
+                      label="Guide (confirmed)"
+                      shortLabel="Guide"
+                      sub={stampLine(lunch.guide.by, lunch.guide.at)}
+                      totals={lunch.guide.totals}
                       against={against}
                     />
                   ) : (
                     <NoteRow
-                      testId="receipt"
-                      label="Receipt"
-                      shortLabel="Receipt"
-                      text={unread ? "No counts yet." : "No receipt yet."}
+                      testId="guide"
+                      label="Guide (confirmed)"
+                      shortLabel="Guide"
+                      text={
+                        lunch.guide_not_confirmed
+                          ? "The guide did not confirm."
+                          : "The guide has not confirmed yet."
+                      }
+                      amber
                     />
-                  )
-                ) : null}
-              </tbody>
+                  )}
+                  {lunch.current ? (
+                    <TotalsRow
+                      testId="current"
+                      label="Bus Manifest now"
+                      shortLabel="Now"
+                      totals={lunch.current.totals}
+                      against={against}
+                    />
+                  ) : (
+                    <NoteRow
+                      testId="current"
+                      label="Bus Manifest now"
+                      shortLabel="Now"
+                      text="—"
+                    />
+                  )}
+                  {step2 ? (
+                    lunch.receipt ? (
+                      <TotalsRow
+                        testId="receipt"
+                        label="Receipt"
+                        shortLabel="Receipt"
+                        sub={receiptSub(lunch.receipt, receipts)}
+                        totals={{ ...lunch.receipt.totals, pax: null }}
+                        against={against}
+                      />
+                    ) : (
+                      <NoteRow
+                        testId="receipt"
+                        label="Receipt"
+                        shortLabel="Receipt"
+                        text={unread ? "No counts yet." : "No receipt yet."}
+                      />
+                    )
+                  ) : null}
+                </tbody>
+              )}
             </table>
           </div>
+          {snapshot && ordered?.tour_totals ? (
+            <p
+              data-ordered-tour
+              className="m-0 mt-1 text-[11.5px] text-white/60"
+            >
+              {tourTotalsLine(ordered.tour_totals)}
+            </p>
+          ) : null}
           <p className="m-0 mt-1 text-[11.5px]">
-            Red = different from what Dispatch submitted. Total = Turkey +
-            Veggie + Roast Beef.
+            {snapshot
+              ? `${
+                  lunch.guide || !lunch.current
+                    ? "Red = the receipt is different from what the guide confirmed."
+                    : "Red = the receipt is different from Bus Manifest now (the guide did not confirm)."
+                } Ordered = the counts given to the restaurant when the order was placed. Total = Turkey + Veggie + Roast Beef.`
+              : "Red = different from what Dispatch submitted. Total = Turkey + Veggie + Roast Beef."}
             {step2
               ? " Receipt = all receipts below added up. A receipt has no passenger count."
               : ""}
@@ -471,6 +590,139 @@ export function LunchPanel({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * 订餐快照的小表身（preview「DOR Lunch」Proposed）：Guide (confirmed) / Receipt 在上，红色只标 Receipt ≠ receiptBase；
+ * 「For reference」灰字：Ordered（橙字写导游跟它差多少）/ Bus Manifest now。
+ */
+function SnapshotRows({
+  lunch,
+  ordered,
+  step2,
+  receiptBase,
+  receiptSubText,
+  unread,
+}: {
+  lunch: LunchDetail;
+  ordered: LunchOrdered | null;
+  step2: boolean;
+  receiptBase: LunchTotals | null;
+  receiptSubText: string;
+  unread: number;
+}) {
+  return (
+    <tbody>
+      {lunch.guide ? (
+        <TotalsRow
+          testId="guide"
+          label="Guide (confirmed)"
+          shortLabel="Guide"
+          sub={stampLine(lunch.guide.by, lunch.guide.at)}
+          totals={lunch.guide.totals}
+          against={null}
+        />
+      ) : (
+        <NoteRow
+          testId="guide"
+          label="Guide (confirmed)"
+          shortLabel="Guide"
+          text={
+            lunch.guide_not_confirmed
+              ? "The guide did not confirm."
+              : "The guide has not confirmed yet."
+          }
+          amber
+        />
+      )}
+      {step2 ? (
+        lunch.receipt ? (
+          <TotalsRow
+            testId="receipt"
+            label="Receipt"
+            shortLabel="Receipt"
+            sub={receiptSubText}
+            totals={{ ...lunch.receipt.totals, pax: null }}
+            against={receiptBase}
+          />
+        ) : (
+          <NoteRow
+            testId="receipt"
+            label="Receipt"
+            shortLabel="Receipt"
+            text={unread ? "No counts yet." : "No receipt yet."}
+          />
+        )
+      ) : null}
+      <tr data-lunch-sep>
+        <td
+          colSpan={6}
+          className="px-0 pt-1.5 pb-0.5 text-left text-[11px] font-bold text-white/45"
+        >
+          For reference
+        </td>
+      </tr>
+      {ordered?.totals ? (
+        <TotalsRow
+          testId="ordered"
+          label="Ordered"
+          shortLabel="Ordered"
+          sub={[
+            ordered.task_name ? `${ordered.task_name} task` : "",
+            formatWhen(ordered.at),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          totals={ordered.totals}
+          against={null}
+          reference
+          notes={orderedNotes(orderedDelta(lunch))}
+        />
+      ) : (
+        <NoteRow
+          testId="ordered"
+          label="Ordered"
+          shortLabel="Ordered"
+          text={
+            ordered
+              ? "Not on a bus when lunch was ordered. See the whole-tour count below."
+              : "Not ordered yet."
+          }
+          reference
+        />
+      )}
+      {/* 快照上线前 Dispatch 交过、又没有 Ordered 的老记录：Dispatch 那份也放在参考区。 */}
+      {!ordered && lunch.dispatch ? (
+        <TotalsRow
+          testId="dispatch"
+          label="Dispatch (submitted)"
+          shortLabel="Dispatch"
+          sub={stampLine(lunch.dispatch.by, lunch.dispatch.at)}
+          totals={lunch.dispatch.totals}
+          against={null}
+          reference
+        />
+      ) : null}
+      {lunch.current ? (
+        <TotalsRow
+          testId="current"
+          label="Bus Manifest now"
+          shortLabel="Now"
+          totals={lunch.current.totals}
+          against={null}
+          reference
+        />
+      ) : (
+        <NoteRow
+          testId="current"
+          label="Bus Manifest now"
+          shortLabel="Now"
+          text="—"
+          reference
+        />
+      )}
+    </tbody>
   );
 }
 

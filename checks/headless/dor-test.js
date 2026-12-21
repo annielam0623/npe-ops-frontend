@@ -122,6 +122,7 @@ async function main() {
   try {
     // ONLY_SUM=1：只跑 DOR 总表 + Dashboard 块那一组（调试用）。
     if (process.env.ONLY_LUNCH2) await lunch2Checks();
+    else if (process.env.ONLY_SNAP) await snapshotChecks();
     else if (process.env.ONLY_SUM) await summaryChecks();
     else if (process.env.ONLY_RES) await resultChecks();
     else await run();
@@ -412,7 +413,60 @@ async function lunchChecks() {
 // Receipt 行（只读合计、Pax —、红格）、每张读出 / 读不出 / Read again、改数 Save、全 0 不算、Outcome 必填拒 Resolved、partner 只看、手机。
 const RC2 = (id) => `$item(9).querySelector('[data-receipt-id="${id}"]')`;
 const CNT2 = (id, k) => `${RC2(id)}.querySelector('[data-receipt-count="${k}"]')`;
-const HOWTO_LUNCH = "A Lunch record compares the lunch totals Dispatch submitted on the Bus Manifest with what the guide confirmed. Red means different. When you add a receipt photo, the Turkey, Veggie and Roast Beef counts are read from it. If a count is wrong, change it and click Save. If it can\u2019t be read, click Read again or type the counts in. Don\u2019t add the same receipt twice; if one was added twice, set it to 0 0 0 and click Save. If the guide\u2019s count and the receipt are different, the record is marked red: write what was done in Outcome first, then set Status to Resolved. Lunch records can\u2019t be logged by hand.";
+// 12-21 订餐快照：开头换成「勾订餐任务时建、Ordered / Bus Manifest now 只做参考」。
+const HOWTO_LUNCH = "A Lunch record is made when the lunch-ordering task is ticked Done on Today\u2019s tasks: the lunch counts at that moment are saved as Ordered. On the tour day the guide confirms the final count on the bus. Ordered and Bus Manifest now are for reference only. When you add a receipt photo, the Turkey, Veggie and Roast Beef counts are read from it. If a count is wrong, change it and click Save. If it can\u2019t be read, click Read again or type the counts in. Don\u2019t add the same receipt twice; if one was added twice, set it to 0 0 0 and click Save. If the guide\u2019s count and the receipt are different, the record is marked red: write what was done in Outcome first, then set Status to Resolved. Lunch records can\u2019t be logged by hand.";
+// ── DOR Lunch 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP「DOR Lunch」Proposed；
+// 后端 B3 / B4 还没做，mock ctl.snapshot 照 lib/lunch-order-snapshot.ts 的暂定键名）──
+async function snapshotChecks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: true, lunchAll: true, receipt2: true, readFail: false, readDelay: 0, totalsFail: false, snapshot: true });
+  await goto(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('li[data-report-id="11"]')`);
+  await helpers();
+  await evaluate(H2);
+  await evaluate(`$btnIn($item(9), 'Details').click(); $btnIn($item(10), 'Details').click(); $btnIn($item(11), 'Details').click();`);
+  await waitFor(`${LROW(9, "ordered")} && ${LROW(10, "ordered")} && ${LROW(11, "ordered")}`);
+  const rowsOf = (id) => `[...$item(${id}).querySelectorAll('[data-lunch-table] tbody tr')].map(r => r.dataset.lunchRow || (r.hasAttribute('data-lunch-sep') ? 'sep' : '?')).join('|')`;
+  check("快照：行序 Guide / Receipt 在上，「For reference」分隔，Ordered / Bus Manifest now 在下（没有 Dispatch 行）", await evaluate(`return ${rowsOf(9)} === 'guide|receipt|sep|ordered|current' && $item(9).querySelector('[data-lunch-sep]').textContent === 'For reference';`), await evaluate(`return ${rowsOf(9)};`));
+  check("快照：资料行 Dispatch 换成 Ordered「By ZZ Test Mia on Dec 15, 1:05 PM (South Lunch task)」", await evaluate(`const dl = $item(9).querySelector('[data-lunch-panel] dl'); const kv = Object.fromEntries([...dl.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])); return kv.Ordered === 'By ZZ Test Mia on Dec 15, 1:05 PM (South Lunch task)' && !('Dispatch' in kv);`), await evaluate(`return $item(9).querySelector('[data-lunch-panel] dl')?.textContent;`));
+  check("快照：Guide 行不标红（14 / 14 / 8 / 3 / 3）", await evaluate(`const c = ${LCELLS(9, "guide")}; return c.map(x => x.textContent).join('|') === '14|14|8|3|3' && !c.some(x => x.hasAttribute('data-bad'));`));
+  check("快照：Receipt 行只在跟导游不同的格标红（— / 12 / 8 / 2 / 2 vs 导游 14 / 8 / 3 / 3 ⇒ Total、Veggie、Roast Beef 红，Turkey 不红）", await evaluate(`const c = ${LCELLS(9, "receipt")}; return c.map(x => x.textContent).join('|') === '—|12|8|2|2' && JSON.stringify(c.map(x => x.hasAttribute('data-bad'))) === '[false,true,false,true,true]';`), await evaluate(`return JSON.stringify(${LCELLS(9, "receipt")}.map(x => [x.textContent, x.hasAttribute('data-bad')]));`));
+  check("快照：Ordered 行灰字不标红，名字下「South Lunch task · Dec 15, 1:05 PM」，Total 下橙字「Guide +1」", await evaluate(`const r = ${LROW(9, "ordered")}; const c = ${LCELLS(9, "ordered")}; const d = c[1].querySelector('[data-ordered-delta]'); return r.hasAttribute('data-lunch-ref') && getComputedStyle(c[0]).color.endsWith('0.55)') && !c.some(x => x.hasAttribute('data-bad')) && r.children[0].textContent.includes('South Lunch task · Dec 15, 1:05 PM') && !!d && d.textContent === 'Guide +1' && getComputedStyle(d).color === 'rgb(251, 146, 60)' && c.filter(x => x.querySelector('[data-ordered-delta]')).length === 1;`), await evaluate(`return ${LROW(9, "ordered")}?.outerHTML.slice(0, 900);`));
+  check("快照：Bus Manifest now 在参考区，灰字不标红", await evaluate(`const r = ${LROW(9, "current")}; return r.hasAttribute('data-lunch-ref') && !r.querySelector('[data-bad]');`));
+  check("快照：表下小字整团 Ordered（原文）", await evaluate(`return $item(9).querySelector('[data-ordered-tour]')?.textContent === 'Ordered for the whole tour: Pax 40 · Turkey 24 · Veggie 8 · Roast Beef 8';`));
+  check("快照：小表下说明（原文）", await evaluate(`return $item(9).querySelector('[data-lunch-panel]').textContent.includes('Red = the receipt is different from what the guide confirmed. Ordered = the counts given to the restaurant when the order was placed. Total = Turkey + Veggie + Roast Beef. Receipt = all receipts below added up. A receipt has no passenger count.');`));
+  check("快照：Guide ≠ Receipt 照旧黄框 + Outcome", await evaluate(`return !!$item(9).querySelector('[data-lunch-outcome] [data-outcome-warn]');`));
+  // 10：导游没确认、订餐时这台车还没排
+  check("快照（Bus 7）：导游没确认 ⇒ Guide 行黄字；Ordered 行写「Not on a bus when lunch was ordered. See the whole-tour count below.」；整团小字照出", await evaluate(`const g = $item(10).querySelector('[data-lunch-note="guide"]'); const o = $item(10).querySelector('[data-lunch-note="ordered"]'); return g?.textContent === 'The guide did not confirm.' && o?.textContent === 'Not on a bus when lunch was ordered. See the whole-tour count below.' && $item(10).querySelector('[data-ordered-tour]')?.textContent === 'Ordered for the whole tour: Pax 20 · Turkey 12 · Veggie 4 · Roast Beef 4';`));
+  check("快照（Bus 7）：说明改成跟 Bus Manifest now 比（原文）", await evaluate(`return $item(10).querySelector('[data-lunch-panel]').textContent.includes('Red = the receipt is different from Bus Manifest now (the guide did not confirm).');`));
+  // 11：没订过（快照上线前 Dispatch 交过）
+  check("快照（Bus 3）：没订过 ⇒ 资料行 Ordered「Not ordered yet」+ Dispatch 那行照留；参考区 Ordered「Not ordered yet.」+ Dispatch (submitted) 灰字", await evaluate(`const kv = Object.fromEntries([...$item(11).querySelectorAll('[data-lunch-panel] dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])); return kv.Ordered === 'Not ordered yet' && kv.Dispatch.startsWith('Submitted 1 time') && $item(11).querySelector('[data-lunch-note="ordered"]')?.textContent === 'Not ordered yet.' && ${rowsOf(11)} === 'guide|receipt|sep|ordered|dispatch|current' && ${LROW(11, "dispatch")}.hasAttribute('data-lunch-ref') && !$item(11).querySelector('[data-ordered-tour]');`), await evaluate(`return ${rowsOf(11)};`));
+  await evaluate(`$item(9).querySelector('[data-lunch-table]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140);`);
+  await sleep(400);
+  await lunchShot("dor-lunch-snapshot-desktop.png");
+  // 手机
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await goto(`${APP}/daily-report?id=9`);
+    await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="ordered"]')`);
+    await helpers();
+    await evaluate(H2);
+    check("快照 手机：行名 Guide / Receipt / Ordered / Now；整页不左右晃", await evaluate(`const vis = (el) => [...el.querySelectorAll('span')].find(s => getComputedStyle(s).display !== 'none')?.textContent; const names = [...$item(9).querySelectorAll('[data-lunch-table] tbody tr[data-lunch-row]')].map(r => vis(r.children[0])).join('|'); return names === 'Guide|Receipt|Ordered|Now' && document.documentElement.scrollWidth <= window.innerWidth;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth]);`));
+    await evaluate(`$item(9).querySelector('[data-lunch-table]').scrollIntoView();`);
+    await sleep(400);
+    await lunchShot("dor-lunch-snapshot-phone.png");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  // partner：by / task_name 空串 ⇒ 只写时间，不出「By  on … ( task)」
+  await ctl({ supervisor: false, partner: true, tick: { switchOn: true, codes: ["report.view"] }, snapshot: true });
+  await goto(`${APP}/daily-report?id=9`);
+  await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="ordered"]')`);
+  await helpers();
+  await evaluate(H2);
+  check("快照 partner：资料行 Ordered 只写时间「Dec 15, 1:05 PM」；Ordered 行名字下也只有时间；数字照显示", await evaluate(`const kv = Object.fromEntries([...$item(9).querySelectorAll('[data-lunch-panel] dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])); const sub = ${LROW(9, "ordered")}.children[0].querySelector('span.block')?.textContent; return kv.Ordered === 'Dec 15, 1:05 PM' && sub === 'Dec 15, 1:05 PM' && ${LCELLS(9, "ordered")}.map(x => x.childNodes[0].textContent).join('|') === '13|13|7|3|3';`), await evaluate(`return JSON.stringify([...$item(9).querySelectorAll('[data-lunch-panel] dd')].map(d => d.textContent)) + ' ' + ${LROW(9, "ordered")}.children[0].textContent;`));
+  await ctl({ reset: true, partner: false, tick: null, supervisor: true, lunch: false, lunchAll: false, receipt2: false, snapshot: false });
+}
+
 async function lunch2Checks() {
   await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: true, lunchAll: true, receipt2: true, readFail: false, readDelay: 0, totalsFail: false });
   await goto(`${APP}/daily-report`);
@@ -885,6 +939,7 @@ async function run() {
   await countFilterChecks();
   await lunchChecks();
   await lunch2Checks();
+  await snapshotChecks();
   await summaryChecks();
   await resultChecks();
 

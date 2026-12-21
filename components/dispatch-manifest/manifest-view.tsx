@@ -25,7 +25,6 @@ import {
   driverCopyLayout,
   fetchDriverCopyStatus,
   fetchManifest,
-  fetchLunchStatus,
   CANYON_PARAM,
   MANIFEST_DOWNLOAD_URL,
   manifestGuideUrl,
@@ -136,10 +135,8 @@ import type {
   ManifestTextSize,
   ManifestVersion,
   ManifestView as ManifestData,
-  LunchBusStatus,
   DriverCopyBusStatus,
 } from "@/types";
-import { LunchSubmit } from "./lunch-submit";
 import { DriverCopy } from "./driver-copy";
 import { busManifestGuestLunchNote } from "@/lib/guest-lunch";
 
@@ -564,31 +561,8 @@ export function ManifestView() {
   const data = view.kind === "ready" ? view.data : null;
   const dirty = !viewOnly && isDirty(pending);
 
-  // DOR Lunch Submit lunch 的状态（preview v11 第 2 节）：整团一次读，页面每次重读 / 存完（data 换了一份）、交完都重读。
-  // 只看的员工（dispatch.view 没 edit）照 preview v11 只看状态文字、不出键；后端 status 是 _view = require_perm("dispatch.view")
-  // （routers/tour_manifest.py:46、:481-487），partner 按勾也放行，但前端定 partner 整行不出、不读（主窗口-70 12-17）。
-  // 404（旧后端）/ 403 ⇒ 整行不出。
-  const [lunchStatus, setLunchStatus] = useState<{
-    buses: Record<string, LunchBusStatus> | null;
-    error: string | null;
-    missing?: boolean;
-  } | null>(null);
-  const [lunchKey, setLunchKey] = useState(0);
-  const wantLunch = !perms.isPartner && !!data?.blocks.some((b) => b.lunch);
-  useEffect(() => {
-    if (!wantLunch || !params || !data) return;
-    const controller = new AbortController();
-    fetchLunchStatus(params.date, params.tour, controller.signal)
-      .then((s) => setLunchStatus({ buses: s.buses ?? {}, error: null }))
-      .catch((e: unknown) => {
-        if (controller.signal.aborted) return;
-        if (isStatus(e, 401)) redirectToLogin();
-        else if (isStatus(e, 404) || isStatus(e, 403))
-          setLunchStatus({ buses: null, error: null, missing: true });
-        else setLunchStatus({ buses: null, error: describeError(e) });
-      });
-    return () => controller.abort();
-  }, [wantLunch, params, data, lunchKey, redirectToLogin]);
+  // DOR Lunch「Submit lunch」去掉了（Annie 2026-12-21「Lunch 订餐快照动手」Q3：Ordered 只来自 Daily task 勾 Done 时的订餐快照，
+  // 不做 Update order）。lunch-submit.tsx 的 LunchSubmit 不再挂、不再读 lunch/status；后端接口留着不用。
   /**
    * Canyon order 拖出来的顺序和分页（置顶 41，Annie 2026-11-01 改定「只管这一次」）：只在这一页上，不存、不算没存的改动；
    * 打印 / 下载时带给后端；换天、换团、重开页面都回到后端给的默认。整页 Save 重读后照旧保留。
@@ -1516,30 +1490,6 @@ export function ManifestView() {
                                     error: null,
                                   }))
                                 }
-                                onUnauthorized={redirectToLogin}
-                              />
-                            ) : null
-                          }
-                          lunchSubmit={
-                            // 整团（Not on a bus yet）那张不出；partner 不出；只看的员工只看状态文字；没午餐单的车 block.lunch 为空、整张不出。
-                            !perms.isPartner &&
-                            block.lunch &&
-                            !lunchStatus?.missing ? (
-                              <LunchSubmit
-                                date={params.date}
-                                manifestId={params.tour}
-                                busKey={block.bus_key}
-                                busNumber={block.bus_number}
-                                status={
-                                  lunchStatus === null
-                                    ? undefined
-                                    : (lunchStatus.buses?.[block.bus_key] ??
-                                      null)
-                                }
-                                statusError={lunchStatus?.error ?? null}
-                                blocked={dirty}
-                                readOnly={viewOnly}
-                                onSubmitted={() => setLunchKey((k) => k + 1)}
                                 onUnauthorized={redirectToLogin}
                               />
                             ) : null
@@ -3753,13 +3703,6 @@ function HowToUse({
           If the bus changes afterwards, it says &ldquo;Changed after sending —
           send again&rdquo;; click Send to driver again. Save your changes
           first.
-        </li>
-        {/* DOR Lunch（preview v11 第 5 节）。 */}
-        <li data-how-to-lunch-submit>
-          After you give the lunch place the numbers, click Submit lunch under
-          that bus&rsquo;s lunch sheet. If the totals change, click Submit
-          update. Save your other changes first. The Daily operation report
-          compares what you submitted with what the guide confirmed.
         </li>
         <li>
           Sections, colours and Extras come from Settings → Products (Bus

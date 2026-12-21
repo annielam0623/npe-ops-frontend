@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { taskLunchOrdered } from "@/lib/lunch-order-snapshot";
 import type { DailyTask } from "@/types";
 
 import {
@@ -93,5 +94,34 @@ export function LinkOpen({ href, label }: { href: string; label: string }) {
     >
       Open {label} →
     </a>
+  );
+}
+
+/**
+ * DOR Lunch 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP「Today's tasks」）：
+ * 设了 Lunch order for 的任务勾 Done 后，照后端拼好的 lunch_ordered.line 原文写一行（不划线）：灰字；
+ * state failed 红字（失败红色规矩）；none / 后端没带 ⇒ 不出。
+ */
+export function LunchOrderNote({
+  task,
+  className,
+}: {
+  task: DailyTask;
+  className?: string;
+}) {
+  const o = taskLunchOrdered(task);
+  if (!o) return null;
+  return (
+    <p
+      data-lunch-order-note={o.state}
+      role={o.state === "failed" ? "alert" : undefined}
+      className={cn(
+        "text-[11.5px] font-normal",
+        o.state === "failed" ? "text-[#f87171]" : "text-white/50",
+        className,
+      )}
+    >
+      {o.line}
+    </p>
   );
 }

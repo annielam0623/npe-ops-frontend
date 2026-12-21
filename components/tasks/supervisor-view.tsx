@@ -26,7 +26,7 @@ import {
   summarizeDone,
   toLaHHMM,
 } from "./config";
-import { DayTag, LinkOpen, PriorityDot } from "./shared";
+import { DayTag, LinkOpen, LunchOrderNote, PriorityDot } from "./shared";
 import { TaskTimeline } from "./timeline";
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -396,6 +396,7 @@ function SupervisorTaskRow({
           <LinkOpen href={task.link_href} label={task.link_label} />
         </div>
       ) : null}
+      <LunchOrderNote task={task} className="pl-[22px]" />
       {pendingAccept ? (
         <p className="pl-[22px] text-[11px] font-semibold text-[#fbbf24]">
           Passing to {task.pass_over?.to_display_name} — not accepted yet

@@ -5,6 +5,13 @@ import { Fragment, useEffect, useId, useState } from "react";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
+  templateLunchId,
+  templateLunchInput,
+  templateLunchName,
+  templatesHaveLunch,
+} from "@/lib/lunch-order-snapshot";
+import { fetchRestaurants } from "@/lib/supplier-api";
+import {
   createTaskTemplate,
   fetchTaskTemplates,
   updateTaskTemplate,
@@ -12,6 +19,7 @@ import {
 } from "@/lib/tasks-api";
 import { cn } from "@/lib/utils";
 import type { TaskFrequency, TaskPriority, TaskTemplate } from "@/types";
+import type { LunchRestaurant } from "@/types/supplier";
 
 import { formatHHMM, PRIORITY_DOT_CLASS } from "./config";
 import { SelectMenu } from "@/components/ui/select-menu";
@@ -22,6 +30,10 @@ import { SelectMenu } from "@/components/ui/select-menu";
  * 列出每天固定生成的任务（/api/tasks/templates，只有 Supervisor / Admin = tasks.manage）。
  * 改动从明天的列表起生效（每天 23:59 Pacific 生成明天的）。后端没有删除，只能取消 Active 停用：灰色、标 OFF。
  * 规矩：表单里改了先暂存，按蓝色 Save 才存；有没存的改动时关窗口 / 换一条要先问。
+ *
+ * Lunch order for（DOR Lunch 订餐快照，Annie 2026-12-21「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP）：
+ * 选这条任务给 Supplier › Restaurant 的哪家店订餐；勾 Done 时后端存这家店负责的团第二天的午餐数（Ordered）。
+ * 后端模板没带这个键（旧后端）⇒ 不出这一格、不出 Lunch for 列、不发这个键。键名见 lib/lunch-order-snapshot.ts。
  */
 
 const PRIORITY_TEXT: Record<TaskPriority, string> = {
@@ -46,6 +58,16 @@ const DEFAULT_LINKS: { href: string; label: string }[] = [
 ];
 
 const DISCARD_MESSAGE = "You have unsaved changes. Discard them?";
+
+/** How to use 里订餐快照那几句（后端上了 G462 才出）。 */
+const LUNCH_HOW_TO = [
+  "To make a lunch-order task: open the template, pick the restaurant in Lunch order for, Save. Leave it empty for normal tasks.",
+  "When you have phoned the restaurant, tick the task Done. The system saves tomorrow’s lunch totals for every tour of that restaurant (whole tour: guests, Turkey, Veggie, Roast Beef). A grey line under the task shows what was saved.",
+  "Ticking it again later does not change the saved numbers. Unticking does not delete them.",
+  "“No lunch sheet … nothing saved” means no tour of that restaurant has lunch guests tomorrow (no guest list yet, or no lunch orders).",
+  "“could not be saved” means something went wrong. The task is still Done; tell a supervisor.",
+  "The saved numbers show in Daily operation report › Lunch as Ordered.",
+];
 
 function oftenText(t: TaskTemplate): string {
   if (t.frequency === "every_n_days") {
@@ -75,6 +97,8 @@ interface Draft {
   timeLimit: string;
   link: string;
   note: string;
+  /** Lunch order for：店 id 的字符串，"" = None。 */
+  lunch: string;
   active: boolean;
 }
 
@@ -88,6 +112,7 @@ const EMPTY_DRAFT: Draft = {
   timeLimit: "",
   link: "",
   note: "",
+  lunch: "",
   active: true,
 };
 
@@ -103,6 +128,7 @@ function draftOf(t: TaskTemplate): Draft {
     timeLimit: t.time_limit_minutes != null ? String(t.time_limit_minutes) : "",
     link: t.link_href ?? "",
     note: t.duty_note ?? "",
+    lunch: String(templateLunchId(t) ?? ""),
     active: t.is_active,
   };
 }
@@ -116,7 +142,8 @@ function checkDraft(d: Draft): string | null {
   if (!d.title.trim()) return "Write the task first.";
   if (d.frequency === "every_n_days") {
     const n = Number(d.everyN);
-    if (!Number.isInteger(n) || n < 1) return "Every … days needs a whole number.";
+    if (!Number.isInteger(n) || n < 1)
+      return "Every … days needs a whole number.";
   }
   if (d.frequency === "hourly" && (!d.from || !d.to))
     return "Every hour needs a From and To.";
@@ -134,9 +161,12 @@ function checkDraft(d: Draft): string | null {
 function inputOf(
   d: Draft,
   links: { href: string; label: string }[],
+  /** 后端上了 B1（模板带 lunch_restaurant_id）才带这一格；旧后端不发。 */
+  withLunch: boolean,
 ): Omit<TaskTemplateInput, "is_active" | "sort_order"> {
   const link = links.find((l) => l.href === d.link);
   return {
+    ...(withLunch ? templateLunchInput(d.lunch ? Number(d.lunch) : null) : {}),
     title: d.title.trim(),
     priority: d.priority,
     frequency: d.frequency,
@@ -228,6 +258,25 @@ function DailyTaskListDialog({
     return () => ctrl.abort();
   }, [onUnauthorized]);
 
+  // Lunch order for：后端模板带这个键才出、才读店名单（Supplier › Restaurant，只读用）。
+  const withLunch = templatesHaveLunch(templates ?? []);
+  const [restaurants, setRestaurants] = useState<LunchRestaurant[] | null>(
+    null,
+  );
+  const [restaurantsError, setRestaurantsError] = useState("");
+  useEffect(() => {
+    if (!withLunch) return;
+    const ctrl = new AbortController();
+    fetchRestaurants(ctrl.signal)
+      .then((list) => setRestaurants(list.restaurants))
+      .catch((err) => {
+        if (ctrl.signal.aborted) return;
+        if (isStatus(err, 401)) onUnauthorized();
+        else setRestaurantsError(describeError(err));
+      });
+    return () => ctrl.abort();
+  }, [withLunch, onUnauthorized]);
+
   const dirty = editing !== null && !sameDraft(draft, base);
 
   // 没存的改动：关标签 / 刷新时浏览器问一句（窗口里的 Close / 换一条在下面 confirm）。
@@ -283,6 +332,18 @@ function DailyTaskListDialog({
     return all;
   })();
 
+  /** 店名：先看店名单，读不到再用后端模板带的 lunch_restaurant_name，都没有写 Restaurant #id。 */
+  function restaurantName(id: number): string {
+    return (
+      restaurants?.find((r) => r.id === id)?.name ??
+      templates
+        ?.filter((t) => templateLunchId(t) === id)
+        .map(templateLunchName)
+        .find(Boolean) ??
+      `Restaurant #${id}`
+    );
+  }
+
   async function save() {
     if (!editing || busy) return;
     const problem = checkDraft(draft);
@@ -295,7 +356,7 @@ function DailyTaskListDialog({
     setError("");
     setSaved(false);
     try {
-      const input = inputOf(draft, links);
+      const input = inputOf(draft, links, withLunch);
       let result: TaskTemplate;
       if (editing.kind === "new") {
         const last = Math.max(0, ...(templates ?? []).map((t) => t.sort_order));
@@ -356,6 +417,11 @@ function DailyTaskListDialog({
         setSaved(false);
       }}
       links={links}
+      lunch={
+        withLunch
+          ? { restaurants, error: restaurantsError, nameOf: restaurantName }
+          : null
+      }
       busy={busy}
       error={error}
       saved={saved}
@@ -419,6 +485,8 @@ function DailyTaskListDialog({
                 "To change only today’s task, use Edit on Today’s tasks instead.",
                 "To stop a task, click Edit, untick Active, then click Save. It stays in this list in grey, marked OFF.",
                 "To add a task, click + Add task, fill it in, then click Save.",
+                // 订餐快照（G462，原文由后端子窗口-c8 12-21 给，字段名对齐表单的 Lunch order for）。
+                ...(withLunch ? LUNCH_HOW_TO : []),
               ]}
             />
           </div>
@@ -445,6 +513,9 @@ function DailyTaskListDialog({
                     <th className="px-2 py-1.5">Time</th>
                     <th className="px-2 py-1.5">How often</th>
                     <th className="px-2 py-1.5">Opens</th>
+                    {withLunch ? (
+                      <th className="px-2 py-1.5">Lunch for</th>
+                    ) : null}
                     <th className="px-2 py-1.5">
                       <span className="sr-only">Edit</span>
                     </th>
@@ -496,13 +567,23 @@ function DailyTaskListDialog({
                           >
                             {t.link_label ?? "—"}
                           </td>
+                          {withLunch ? (
+                            <td data-template-lunch className="px-2 py-2">
+                              {templateLunchId(t) != null
+                                ? restaurantName(templateLunchId(t) as number)
+                                : "—"}
+                            </td>
+                          ) : null}
                           <td className="px-2 py-2 text-right">
                             <button
                               type="button"
                               aria-label={`Edit ${t.title}`}
                               disabled={busy || isEditing}
                               onClick={() =>
-                                startEdit({ kind: "edit", id: t.id }, draftOf(t))
+                                startEdit(
+                                  { kind: "edit", id: t.id },
+                                  draftOf(t),
+                                )
                               }
                               className="rounded-lg border border-white/20 bg-transparent px-2 py-px text-[11.5px] font-semibold text-white hover:border-white/40 disabled:opacity-40"
                             >
@@ -512,7 +593,10 @@ function DailyTaskListDialog({
                         </tr>
                         {isEditing ? (
                           <tr>
-                            <td colSpan={6} className="p-0 pt-1 pb-2.5">
+                            <td
+                              colSpan={withLunch ? 7 : 6}
+                              className="p-0 pt-1 pb-2.5"
+                            >
                               {form}
                             </td>
                           </tr>
@@ -540,6 +624,7 @@ function TemplateForm({
   draft,
   onChange,
   links,
+  lunch,
   busy,
   error,
   saved,
@@ -550,6 +635,12 @@ function TemplateForm({
   draft: Draft;
   onChange: (d: Draft) => void;
   links: { href: string; label: string }[];
+  /** null = 后端模板没有这一格（旧后端），不出。restaurants null = 还在读。 */
+  lunch: {
+    restaurants: LunchRestaurant[] | null;
+    error: string;
+    nameOf: (id: number) => string;
+  } | null;
   busy: boolean;
   error: string;
   saved: boolean;
@@ -676,6 +767,9 @@ function TemplateForm({
             className={FIELD_INPUT}
           />
         </label>
+        {lunch ? (
+          <LunchOrderField draft={draft} set={set} lunch={lunch} busy={busy} />
+        ) : null}
         <label className={cn(FIELD_LABEL, "col-span-full")}>
           Note (optional)
           <input
@@ -730,6 +824,71 @@ function TemplateForm({
           </span>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Lunch order for（preview「Daily task list 设置」）：下拉 = None + Supplier › Restaurant 的店名，下面一行灰字写这家店负责的团。
+ * 先选后存：只改 draft，按表单的蓝色 Save 才存。
+ */
+function LunchOrderField({
+  draft,
+  set,
+  lunch,
+  busy,
+}: {
+  draft: Draft;
+  set: (k: "lunch", v: string) => void;
+  lunch: {
+    restaurants: LunchRestaurant[] | null;
+    error: string;
+    nameOf: (id: number) => string;
+  };
+  busy: boolean;
+}) {
+  const list = lunch.restaurants ?? [];
+  const picked = draft.lunch ? Number(draft.lunch) : null;
+  const options = [
+    { value: "", label: "None" },
+    ...list.map((r) => ({ value: String(r.id), label: r.name })),
+  ];
+  // 存着的店不在名单里（名单读不到 / 店删了）也留着这个选项，不丢现有的值。
+  if (picked !== null && !list.some((r) => r.id === picked))
+    options.push({ value: String(picked), label: lunch.nameOf(picked) });
+  const restaurant = list.find((r) => r.id === picked) ?? null;
+  const tours = restaurant?.groups.map((g) => g.display_name) ?? [];
+  return (
+    <div data-lunch-order-field className={cn(FIELD_LABEL, "col-span-full")}>
+      <span>Lunch order for (optional)</span>
+      <SelectMenu
+        data-field="lunch"
+        aria-label="Lunch order for"
+        value={draft.lunch}
+        options={options}
+        onChange={(next) => set("lunch", next)}
+        disabled={busy || (lunch.restaurants === null && !lunch.error)}
+        className={FIELD_INPUT}
+      />
+      <span
+        data-lunch-order-hint
+        className="text-[11.5px] font-normal text-white/55"
+      >
+        {picked === null
+          ? "Pick the restaurant this task orders lunch from. When the task is ticked Done, tomorrow’s lunch counts for that restaurant’s tours are saved as the order sent to the restaurant."
+          : restaurant
+            ? tours.length
+              ? `Tours with this restaurant: ${tours.join(", ")}. When this task is ticked Done, tomorrow’s lunch counts for these tours are saved as the order sent to the restaurant.`
+              : "No tours use this restaurant yet. Give it tours in Supplier › Restaurant, or nothing will be saved."
+            : lunch.restaurants === null && !lunch.error
+              ? "Loading restaurants…"
+              : "This restaurant is not in the restaurant list."}
+      </span>
+      {lunch.error ? (
+        <span role="alert" className="text-[11.5px] font-normal text-[#f87171]">
+          Could not load the restaurant list: {lunch.error}
+        </span>
+      ) : null}
     </div>
   );
 }
