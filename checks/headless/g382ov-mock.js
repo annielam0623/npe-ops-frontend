@@ -889,6 +889,21 @@ http
       return send(res, 200, { time_off: timeOffOut(t) });
     }
 
+    // GET leave-requests?status=pending（后端 leave_requests.queue；2026-12-20 leave-prominent：总览页白卡片上方的待批请假大块读它）。
+    //   条目 = range 的 leave_requests（同一个 queue()，不按日期范围滤），所有组都给、每条带 section；pending_count = 条数。
+    //   ctl.queueMissing = 老后端（404 ⇒ 页面退回用 range 里这一组的）。只回 pending；decided 给空。
+    if (p === "/api/schedule/leave-requests" && method === "GET") {
+      if (ctl.queueMissing) return send(res, 404, { detail: "Not Found" });
+      if (url.searchParams.get("status") !== "pending") return send(res, 200, { is_approver: ctl.viewer !== "none", pending_count: 0, requests: [] });
+      if (ctl.viewer === "none" || ctl.viewer === "hrview") return send(res, 200, { is_approver: false, pending_count: 0, requests: [] });
+      const secOf = (id) => (g411.on ? g411.sectionOf[id] || "reservation_team" : undefined);
+      const list = rangeBody("2026-11-22", 1).leave_requests.map((r) => ({ ...r, ...(g411.on ? { section: secOf(r.employee_id) } : {}) }));
+      const H = ctl.hol;
+      if (g411.on && H && H.request && (H.doc.sections || []).includes(secOf(H.request.employee_id)))
+        list.push({ ...H.request, section: secOf(H.request.employee_id), comp_balance: (H.balance || {})[H.request.employee_id] });
+      return send(res, 200, { is_approver: true, pending_count: list.length, requests: list });
+    }
+
     // GET leave-requests/{id}/would-gap?date=&start_time=&end_time=（后端 86）：权限同 approve；不能批 ⇒ 404、自己的 ⇒ 403；
     // 校验同 approve 的 adjust（一天、半点）；整天（两个时间都空）⇒ []；已处理 ⇒ 409 already_decided。
     const wgm = /^\/api\/schedule\/leave-requests\/(\d+)\/would-gap$/.exec(p);

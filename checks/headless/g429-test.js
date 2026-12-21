@@ -143,7 +143,7 @@ const SEL = {
   shift: "[data-ov-shift]", // 一个班（data-ov-shift=<slot key>）
   cell: "[data-ov-cell]", // 一格（data-ov-cell="<emp>|<date>"，emp 空 = Unassigned 那行 "null|…"）
   pending: "[data-ov-pending]", // 格子里待批的请假
-  leaveReqs: "[data-ov-leave-requests]", // Leave requests 栏
+  leaveReqs: "[data-ov-leave-block]", // 待批请假大块（2026-12-20 leave-prominent，原 Leave requests 黄条）
   changeReqs: "[data-ov-change-requests]", // Shift change requests 栏
   askSave: "[data-ov-ask-save]", // 「Save your changes first?」框
   howTo: "[data-how-to-use]",
@@ -389,13 +389,14 @@ async function run() {
       ok && m.t === "Thanksgiving Day" && m.fam === "Family Day" && m.c === "rgb(190, 18, 60)" && m.bg === "rgb(255, 241, 242)", JSON.stringify({ ok, m }));
   });
 
-  await maybe("提醒栏：调休申请行尾「· 2 comp days left」（批之前还剩几天）", async () => {
-    const t = await evaluate(`return document.querySelector('${SEL.leaveReqs}')?.textContent || '';`);
-    check("提醒栏：调休申请行尾「· 2 comp days left」（批之前还剩几天）", /ZZ Test Nadia.*Holidy · 2 comp days left/.test(t), t);
+  await maybe("待批请假大块：调休申请卡片「· 2 comp days left」（批之前还剩几天）", async () => {
+    await waitFor(`[...document.querySelectorAll('${SEL.leaveReqs} [data-ov-leave-card]')].some((c) => /Holidy/.test(c.textContent))`, 8000);
+    const t = await evaluate(`const c = [...document.querySelectorAll('${SEL.leaveReqs} [data-ov-leave-card]')].find((x) => /Holidy/.test(x.textContent)); return c ? c.textContent : '';`);
+    check("待批请假大块：调休申请卡片「· 2 comp days left」（批之前还剩几天）", /ZZ Test Nadia/.test(t) && /Holidy/.test(t) && /· 2 comp days left/.test(t), t);
   });
 
   await maybe("审批框：余额一行、Hours 灰掉；改成 3 天 ⇒ 红框超额、Approve 灰", async () => {
-    await evaluate(`[...document.querySelectorAll('${SEL.leaveReqs} button')].find((b) => /Holidy/.test(b.textContent)).click(); return 1;`);
+    await evaluate(`[...document.querySelectorAll('${SEL.leaveReqs} [data-ov-leave-card]')].find((c) => /Holidy/.test(c.textContent)).querySelector('[data-ov-leave-open]').click(); return 1;`);
     const ok = await waitFor("document.querySelector('[data-comp-balance]')", 8000);
     const m1 = await evaluate(`const d = document.querySelector('[data-comp-balance]').closest('[role=dialog]'); return { line: document.querySelector('[data-comp-balance]').textContent, hours: d.querySelector('[data-leave-hours-label] input').disabled, approve: d.querySelector('[data-leave-approve]').disabled };`);
     await evaluate(`const d = document.querySelector('[data-comp-balance]').closest('[role=dialog]'); const ins = [...d.querySelectorAll('input[type=date]')]; $setValue(ins[ins.length - 1], '2026-12-10'); return 1;`);
@@ -446,7 +447,8 @@ async function run() {
     await openHolRules();
     const panel = await evaluate(`return !!document.querySelector('[data-company-holidays]');`);
     await closeDialogs();
-    await evaluate(`[...document.querySelectorAll('${SEL.leaveReqs} button')][0]?.click(); return 1;`);
+    // 大块列所有组的：点这一组自己的第一条（别的组的会换组）。
+    await evaluate(`[...document.querySelectorAll('${SEL.leaveReqs} [data-ov-leave-card]:not([data-ov-leave-other])')][0]?.querySelector('[data-ov-leave-open]').click(); return 1;`);
     const ok = await waitFor("document.querySelector('[data-leave-approve]')", 8000);
     const opts = ok ? await evaluate(`return [...document.querySelector('[data-leave-approve]').closest('[role=dialog]').querySelector('select').options].map((o) => o.value);`) : [];
     check("Reservation Team：Rules 没有 Company holidays、周视图没有假日、请假框 Type 没有 Holidy、How to use 没有假日句",

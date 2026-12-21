@@ -342,7 +342,8 @@ const out = (p) => p.evaluate(() => window.__out);
   await page.goto(`${BASE}/zz-g382-leave-harness?d=bar`, { waitUntil: "networkidle0" });
   await page.waitForSelector("[data-change-requests-bar]");
   t = await txt(page);
-  check("bar: count only open ones", t.includes("Shift change requests · 2"));
+  // leave-prominent L3（Annie 2026-12-20「有未处理的都都挂气泡」）：「· 2」换成红色数字气泡。
+  check("bar: count only open ones (red bubble 2)", await page.$eval("[data-change-requests-bar] [data-count-bubble]", (b) => b.textContent === "2" && getComputedStyle(b).backgroundColor === "rgb(220, 53, 69)").catch(() => false) && t.includes("Shift change requests"));
   const items = await page.$$eval("[data-change-request]", (b) => b.map((x) => x.textContent));
   check("bar: newest first", items[0].startsWith("Jing asks to add a Mid shift on Wed 12/9"), JSON.stringify(items));
   await page.click('[data-change-request="81"]');
