@@ -138,6 +138,11 @@ const posts = async (from, path, method = "POST") => (await mockLog()).slice(fro
 
 async function openReports(id) {
   await goto(`${APP}/daily-report${id ? `?id=${id}` : ""}`);
+  // 2026-12-21 起一打开是全部类型总表（preview BFsCC3hXKgDPk7UajAvzLJ）：不带 id 的旧检查要看逐条列表 ⇒ 点 List view。
+  if (!id) {
+    await waitFor("document.querySelector('[data-dor-view-toggle=\"list\"]')", 60000);
+    await evaluate("document.querySelector('[data-dor-view-toggle=\"list\"]').click(); return 1;");
+  }
   await waitFor("document.querySelector('li[data-report-id]')", 60000);
   await helpers();
   await evaluate(H2);
