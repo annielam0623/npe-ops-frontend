@@ -14,6 +14,7 @@
 - Annie 截图 /daily-report，原话「为什么还是这个排列」⇒ 查 reports-view.tsx：打开默认逐条列表（:299），总表只在点计数后出（:450-465）。给她 A 一打开就是总表 / B 默认 No show 总表 / C 列表换两行卡。Annie（原话）「一打开就是总表，出preview」⇒ 选 A，派 c1 出 preview（只 preview）。等 preview → Annie「动手」。
   - 📌 preview（c1）https://claude.ai/artifact/BFsCC3hXKgDPk7UajAvzLJ ：无题，E1–E14 已定（打开 = 全部类型总表、状态 All 不记住；一行 = 一天 × 一团，单前彩色类型字；行内按类型再按时间新到旧；各类用自己的日期；第二行 agent 在前再导游 / 司机；点计数 = 单类总表、再点回全部；「List view」/「Summary table」切换；?id= 置顶展开；不要后端——event 模式翻页取全）。改动只在 reports-view.tsx、summary-table.tsx、How to use。留意：记录多了可能慢（线上条数未核）。已发 Annie，等「动手」再派回 c1。
 - 后端子窗口-c8 发 G462 Lunch 订餐快照正式字段（templates lunch_restaurant_id/_name；today / done 回包 lunch_ordered{state,tour_date,saved_at,by,line,tours}；DOR lunch.ordered{totals,bus_totals,…}、ordered_vs_guide），已原样转前端 agent。
+- 后端子窗口-72 发 White Label 正式形状（照 228cb74d 前端，路径字段没改；未上线，等 Annie 跑 v211 → release → v212）+ 群发 7 个占位符 {operator_name/brand/short/phone/phone_intl/email/website}。⇒ 派前端工作窗口-05（task/white-label-wire）：对齐去 TODO、mock 同形状、群发字数检查放行 7 个；后端上 main 前不去 SOON、不合 main。
 
 ## 2026-12-18 晚 收工：前端主窗口 `前端主窗口-70`（公司电脑；Annie「收工写交接」）
 - 70 下午回到公司电脑后只回了 Annie 一条开工清单（那份清单没看到 1f 的进度，已过时），没派工、没改代码、没上 main。**今天的真实进度和下一步以下面 1f 的收工交接为准**（F0 b96d1bcf 已上 main；①② 前端 a7aa2da7 等 a6 PASS + 后端上 main；Downloads 12 题表 Q3–12 等 Annie）。
