@@ -11,6 +11,16 @@
 - 后端 b3 预告（receipt-tails 还没上 main，WIP 79757524）：没有 report.edit、又不是登记人的员工改小票份数（PUT receipts/{rid}/totals）会回 403「You can only edit reports you created yourself.」。**前端不用改**：lunch-panel.tsx:971-977 用 describeError 显示后端原话，会红字显示「Not saved: …」；按钮先不藏（藏要改样子，得先 preview）。后端上 main 发 SHA 后在线上核一次。
 - **Trello / 概览网页**：没动——1f 收工时已更新（概览 1797637540-3718），70 之后没有新的事。
 
+## 2026-12-20 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「你写完就推上线吧，我明天去公司看」「然后我去睡觉了，你弄完就写交接」）
+
+- **今天上 main（前端，全部 fast-forward、origin 已核）**：2592ee5f Leave Reject 修正 → e22f39fe 班次任务汇总邮件设置卡 → af520dbc 请假显眼 + 红气泡 → d6c9b6ab Dispatch 不出空团卡 → 228cb74d White Label（Content Studio）。详细见 12-19 收工交接一节里 12-20 的条目。
+- **d6c9b6ab Dispatch 空团卡**（80 转 Annie）：uploaded 且 pax 0、buses 0、farm_out_buses 0、非 CCL 关团 ⇒ 不出卡、不进 Needs saving / no guests yet、Step 2 按没名单收起；有车照出；全藏时 Step 1 灰字「No guests on any bus tour this day.」（新文字，告诉 Annie）。da 884/884（新 9）。已回 80 提交号。
+- **228cb74d White Label**：Content Studio 第 9 张卡（只 Super Admin + SOON），按样稿 v3（EJmpehWK7Z8ezSb5vXtJgH）：合作方按钮 + 「+ New partner」灰绿；每格「Use NPE」勾（null = 跟 NPE，取消勾必填，logo 取消勾必须上传，PNG/JPG ≤1MB）；Partner label 必填（agent 加，Annie 没提过，明天请她看）；NPE 红框 Global、两个 Reply-To；代理只挂一家（别家用了灰掉）；先选后存，保存顺序 PUT → agents → logo；How to use；手机版。后端还没上（2f 明天做，Annie 要先跑建表 SQL），404 时整版可看、Save 禁用 + 灰字「Saving works once the server side is ready.」，404 时只有示例 NPE 一行，看合作方卡要点「+ New partner」。wl 49 / cs 292 / sd 62，tsc / eslint / build 0 错。临时接口在 lib/white-label-api.ts（TODO(white-label-api)），映射已发 2f；Action Log 读接口路径是猜的，要 2f 给。
+- **明天**：2f 发正式字段 → 派 agent（或新窗口）改 lib/white-label-api.ts + types + wl-mock，接线后去 SOON、按 Annie 验收放开；Annie 跑建表 SQL 后后端上线。群发模板 {operator_name}/{operator_phone} 占位符前端字数 / 特殊字符检查放行（2f 提醒，待做）。
+- **等 Annie**：Lunch 订餐快照「动手」（样稿 1BqVd5viUzZbr7z4jtEeTP）；旧表 12-18 Q3–12（不再问）。White Label 5 题 + Q6 已答，表 `Annie_待答题_2026-12-20_WhiteLabel_前端表.xlsx` 不用再填。
+- **清理**：.claude/worktrees 下 agent 工作树（a8c53abd… a689d8fa… a871dc34… a5fdbc90… abd39652… ab1ad9b7… aa84436f…）都已合，下次先删 node_modules 链接再删目录。
+- **Trello / 概览网页**：Trello 新建【12/20 新上线】Dispatch 不再出没客人的团卡；班次邮件卡改「前端 + 后端」写明 Notifications 设置卡；White Label 卡留「进行中」补前端已上线（SOON，等后端）；请假显眼卡后端已建，没动。概览网页见下一次 publish 版本。
+
 ## 2026-12-19 收工交接：前端主窗口 `前端主窗口-1f`[6aaa97]（家里 AnniesPC；Annie「我去睡觉了，你做完全部推上线，不要再问我了」）
 - **今天上 main（前端，全部 fast-forward、origin 已核）**：a7aa2da7 Bus Manifest + Send to driver（后端 a6 86c03741）→ 83795ac4 Phone AI calls ‹ › → 448de4a5 DOR 结果行 / mark_note / 卡片「发生了什么」→ **430c0988 Today's tasks 功能键（P1 + 样子 C 白底黑字）+ 页脚 History**（含 0f2d930a；后端 b6096331）。tasks 分支 241/241、main 同时段 211/211；tsc 0、eslint 0 error、build 过。已告诉 80。
   - History 偏差：Action log 用共用 ActionLogPanel，键名「▸ Action Log」（同 Dispatch 等页），不是「Show activity log」；翻页是它的 Show more。固定任务的 log 只有 tasks.manage 看得到（后端规矩）。
