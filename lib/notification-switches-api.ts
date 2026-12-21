@@ -100,3 +100,47 @@ export function saveUnsentOrderNoticeConfig(
     body: { team_id: teamId },
   });
 }
+
+/**
+ * 员工下班汇总邮件的设置（后端 2026-12-20 ad79b484，只 Super Admin 能读写）。开不开在 notification-switches 的
+ * daily_task_shift_summary。cc_users 是存着的抄送人现状：missing = 账号没了，active = 没停用，has_email = 有邮箱。
+ */
+export interface TaskShiftSummaryCcUser {
+  id: number;
+  name: string | null;
+  missing: boolean;
+  active: boolean;
+  has_email: boolean;
+}
+export interface TaskShiftSummaryConfig {
+  before_end_minutes: number;
+  after_end_minutes: number;
+  cc_user_ids: number[];
+  cc_users: TaskShiftSummaryCcUser[];
+}
+export type TaskShiftSummaryChanges = Partial<
+  Pick<
+    TaskShiftSummaryConfig,
+    "before_end_minutes" | "after_end_minutes" | "cc_user_ids"
+  >
+>;
+const TASK_SHIFT_SUMMARY_API = "/api/settings/task-shift-summary";
+
+export function fetchTaskShiftSummaryConfig(
+  signal?: AbortSignal,
+): Promise<TaskShiftSummaryConfig> {
+  return apiFetch<TaskShiftSummaryConfig>(TASK_SHIFT_SUMMARY_API, {
+    cache: "no-store",
+    signal,
+  });
+}
+
+/** 合并语义：只带改了的字段（分钟 0–240，抄送最多 10 人）；400 带一句英文，原样红字显示。返回整份。 */
+export function saveTaskShiftSummaryConfig(
+  changes: TaskShiftSummaryChanges,
+): Promise<TaskShiftSummaryConfig> {
+  return apiFetch<TaskShiftSummaryConfig>(TASK_SHIFT_SUMMARY_API, {
+    method: "PUT",
+    body: changes,
+  });
+}

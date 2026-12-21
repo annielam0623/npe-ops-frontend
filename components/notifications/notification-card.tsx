@@ -4,7 +4,10 @@ import { type ReactNode, useState } from "react";
 
 import { PageLink } from "@/components/ui/page-link";
 import { cn } from "@/lib/utils";
-import type { NotificationSwitch } from "@/types/notification-switches";
+import type {
+  NotificationSample,
+  NotificationSwitch,
+} from "@/types/notification-switches";
 
 import { confirmText, formatSince, normalizeSample } from "./config";
 
@@ -79,7 +82,10 @@ export function NotificationCard({
   const managed = item.managed_elsewhere === true;
   const notWired = item.wired === false;
   const canEdit = !managed && !notWired && item.can_edit === true;
-  const sample = normalizeSample(item.sample);
+  // 兜底文案有好几封样例时一封一个框；否则照旧一封。
+  const samples = (item.samples?.length ? item.samples : [item.sample])
+    .map(normalizeSample)
+    .filter((x): x is NotificationSample => x !== null);
   const since = on && !managed ? formatSince(item.enabled_at) : "";
   const [time, setTime] = useState(timeEditor?.saved ?? "");
   // 服务器返回的时间变了（存好后），输入框跟着回到已存的值。
@@ -238,16 +244,27 @@ export function NotificationCard({
           {item.recipients ? (
             <Fact term="Who gets it">{item.recipients}</Fact>
           ) : null}
-          {sample ? (
+          {samples.length ? (
             <Fact term="Sample">
-              <div className="rounded-[10px] border border-dashed border-white/25 bg-white/[.03] px-3 py-2 text-[12.5px] whitespace-pre-line">
-                {sample.subject ? (
-                  <span className="mb-1 block font-mono text-xs text-[#7dd3fc]">
-                    {sample.subject}
-                  </span>
-                ) : null}
-                {sample.body}
-              </div>
+              {samples.map((sample, i) => (
+                <div
+                  key={i}
+                  data-sample
+                  className="mb-2 rounded-[10px] border border-dashed border-white/25 bg-white/[.03] px-3 py-2 text-[12.5px] whitespace-pre-line last:mb-0"
+                >
+                  {sample.note ? (
+                    <span className="mb-1 block text-xs text-white/60">
+                      {sample.note}
+                    </span>
+                  ) : null}
+                  {sample.subject ? (
+                    <span className="mb-1 block font-mono text-xs text-[#7dd3fc]">
+                      {sample.subject}
+                    </span>
+                  ) : null}
+                  {sample.body}
+                </div>
+              ))}
             </Fact>
           ) : null}
         </dl>

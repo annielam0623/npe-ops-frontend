@@ -315,6 +315,7 @@ async function run() {
   await ctl({ allowFail: false, allowList: false });
 
   await g380Checks();
+  await shiftChecks();
 
   // ── 普通 admin ──
   await ctl({ reset: true, role: "admin", extras: false });
@@ -440,6 +441,126 @@ async function g380Checks() {
   check("G380 手机 390：下拉、Save 在屏幕里，整页不左右晃", ph.s <= 390 && ph.b <= 390 && ph.wide, JSON.stringify(ph));
   await cdp("Emulation.clearDeviceMetricsOverride");
   await ctl({ reset: true, g380: false });
+}
+
+// 员工下班汇总邮件（Annie 2026-12-20「两件都动手」，preview 4XThxQtEAWRhmggYFhqowu）：开关 daily_task_shift_summary（默认关）
+// + Super Admin 的分钟 / 抄送人设置（先选后存）+ Details 两封样例。
+async function shiftChecks() {
+  const isCfgPut = (e) => e.method === "PUT" && e.path === "/api/settings/task-shift-summary";
+  const box = "document.querySelector('[data-shift-summary]')";
+  const add = "document.querySelector('[data-shift-summary] button[data-select-menu]')";
+  const minIn = (f) => `document.querySelector('[data-shift-summary-minutes=${f}]')`;
+  const SAVE = "document.querySelector('[data-shift-summary-save]')";
+  const CANCEL = "document.querySelector('[data-shift-summary-cancel]')";
+  const openShift = async () => {
+    await open();
+    await evaluate(SELECT_HELPERS);
+    await waitFor(`${box} && ${add} && !${add}.disabled`, 10000);
+  };
+  await ctl({ reset: true, role: "superadmin", shift: true, shiftPut400: "", shiftWarn: false, shiftTen: false });
+  let from = (await mockLog()).length;
+  await openShift();
+  const card = await evaluate(`const c = $card('daily_task_shift_summary'); const keys = $keys(); return { label: c?.querySelector('h3')?.textContent, state: c?.querySelector('[data-state]')?.dataset.state, after: keys[keys.indexOf('daily_task_reminders') + 1] };`);
+  check("下班汇总：开关列表自动多一张「Daily tasks: shift summary emails」，默认 Off，紧跟在 Daily task reminders 后面", card.label === "Daily tasks: shift summary emails" && card.state === "off" && card.after === "daily_task_shift_summary", JSON.stringify(card));
+  await evaluate("$card('daily_task_shift_summary').querySelector('summary').click(); $card('daily_task_reminders').querySelector('summary').click(); return 1;");
+  const det = await evaluate("const c = $card('daily_task_shift_summary'); const boxes = [...c.querySelectorAll('[data-sample]')].map(b => b.textContent); return { n: boxes.length, b0: boxes[0] || '', b1: boxes[1] || '', text: c.textContent, other: $card('daily_task_reminders').querySelectorAll('[data-sample]').length };");
+  check("下班汇总 Details：When / Who gets it 照 preview，Sample 两封（下班前 / 下班后，各带一行小字和标题）", det.n === 2 && det.b0.startsWith("Before the shift ends · to Anita") && det.b0.includes("Your tasks before your shift ends at 2:30 PM") && det.b1.startsWith("After the shift ends · to Anita, and one copy each to Annie and Cindy") && det.b1.includes("Shift summary — Anita · Fri Dec 19 · 8:30 AM–2:30 PM") && det.b1.includes("Done late: Send last minute confirmations — 1:05 PM, 12 min late") && det.text.includes("last shift of the day ends (published Staff Schedule, Los Angeles time)") && det.text.includes("one separate copy to each person chosen"), JSON.stringify({ n: det.n, b0: det.b0.slice(0, 80), b1: det.b1.slice(0, 90) }));
+  check("别的卡不变：Daily task reminders 还是一封样例", det.other === 1, String(det.other));
+  const init = await evaluate(`return { b: ${minIn("before")}.value, a: ${minIn("after")}.value, chips: [...${box}.querySelectorAll('[data-shift-summary-cc]')].map(e => e.textContent.replace('×','').trim()), save: !!${SAVE}, cancel: !!${CANCEL} };`);
+  check("设置：Minutes before 20 / after 30，Copy the summary to ZZ Test，没改时没有 Save / Cancel", init.b === "20" && init.a === "30" && init.chips.join("|") === "ZZ Test" && !init.save && !init.cancel, JSON.stringify(init));
+  check("读了 GET /api/settings/task-shift-summary 和 /api/team/members", (await since(from, (e) => e.path === "/api/settings/task-shift-summary" && e.method === "GET")).length >= 1 && (await since(from, (e) => e.path === "/api/team/members")).length >= 1);
+  const opts = await evaluate(`return (await $selOptions(${add})).map(o => o.label);`);
+  check("+ Add person：候选按名字排，没邮箱的写 (no email)，没有已加的 ZZ Test、partner", JSON.stringify(opts) === JSON.stringify(["+ Add person", "Joy Chen", "Ken Ito (no email)", "Lina Park"]), JSON.stringify(opts));
+
+  // 先选后存：改分钟 → 出蓝 Save + Cancel，不发 PUT；Cancel 回到已存的。
+  from = (await mockLog()).length;
+  await evaluate(`$setValue(${minIn("after")}, '45'); return 1;`);
+  await waitFor(SAVE, 3000);
+  const dirty = await evaluate(`return { bg: getComputedStyle(${SAVE}).backgroundColor, cancel: !!${CANCEL} };`);
+  check("改 Minutes after 成 45：先暂存（没发 PUT），出蓝色 Save 和 Cancel", (await since(from, isCfgPut)).length === 0 && /59, 130, 246/.test(dirty.bg) && dirty.cancel, JSON.stringify(dirty));
+  await evaluate(`${CANCEL}.click(); return 1;`);
+  await sleep(200);
+  check("Cancel：回到 30，Save / Cancel 收起", await evaluate(`return ${minIn("after")}.value === '30' && !${SAVE} && !${CANCEL};`));
+
+  // 改分钟 + 加 Ken（没邮箱）：黄字提醒；离开要问；Save 只带改了的字段。
+  await evaluate(`$setValue(${minIn("after")}, '45'); return 1;`);
+  await evaluate(`await $sel(${add}, '9'); return 1;`);
+  await waitFor(`${box}.querySelector('[data-shift-summary-cc="9"]')`, 3000);
+  const warn = await evaluate(`const w = ${box}.querySelector('[data-shift-summary-warnings]'); return { chip: ${box}.querySelector('[data-shift-summary-cc="9"]').dataset.warn === 'true' && ${box}.querySelector('[data-shift-summary-cc="9"]').textContent.includes('⚠'), text: w?.textContent || '', color: w && getComputedStyle(w.querySelector('p')).color };`);
+  check("加 Ken Ito（没邮箱）：标签带 ⚠，黄字「Ken Ito has no email address. Ken Ito will not get a copy until one is added in Users.」", warn.chip && warn.text === "Ken Ito has no email address. Ken Ito will not get a copy until one is added in Users." && /253, 230, 138/.test(warn.color), JSON.stringify(warn));
+  await evaluate("window.__asked = 0; window.confirm = (m) => { window.__asked++; window.__askText = m; return false; }; return 1;");
+  await evaluate("const a = [...document.querySelectorAll('a[href]')].find(a => a.getAttribute('href') === '/dashboard'); a?.click(); return 1;");
+  await sleep(600);
+  check("没存就点站内链接：先问 Leave without saving?，答不走就还在本页", (await evaluate("return window.__asked;")) === 1 && (await evaluate("return location.pathname;")) === "/settings/notifications" && (await evaluate("return window.__askText;")).includes("shift summary settings are not saved yet"));
+  await evaluate(`${SAVE}.click(); return 1;`);
+  await waitFor("document.querySelector('[data-shift-summary-result=ok]')", 5000);
+  const puts = await since(from, isCfgPut);
+  const ok = await evaluate(`const r = document.querySelector('[data-shift-summary-result=ok]'); return { text: r?.textContent, color: r && getComputedStyle(r).color, save: !!${SAVE} };`);
+  check("Save：PUT 只带改了的 {after_end_minutes:45, cc_user_ids:[1,9]}，绿字 Saved，Save 收起", puts.length === 1 && JSON.stringify(puts[0].body) === '{"after_end_minutes":45,"cc_user_ids":[1,9]}' && ok.text === "Saved" && /74, 222, 128/.test(ok.color) && !ok.save, JSON.stringify({ puts, ok }));
+  await openShift();
+  check("重开页面：after 45，抄送 ZZ Test、Ken Ito", await evaluate(`return ${minIn("after")}.value === '45' && [...${box}.querySelectorAll('[data-shift-summary-cc]')].map(e => e.dataset.shiftSummaryCc).join() === '1,9';`));
+
+  // 超出 0–240：页面上就拦，红字，不发 PUT。
+  from = (await mockLog()).length;
+  await evaluate(`$setValue(${minIn("before")}, '300'); return 1;`);
+  await waitFor(SAVE, 3000);
+  await evaluate(`${SAVE}.click(); return 1;`);
+  await waitFor("document.querySelector('[data-shift-summary-result=error]')", 3000);
+  const bad = await evaluate(`const r = document.querySelector('[data-shift-summary-result=error]'); return { text: r?.textContent, color: r && getComputedStyle(r).color, save: !!${SAVE} };`);
+  check("Minutes before 300：红字「Not saved: Minutes must be between 0 and 240.」，不发 PUT，Save 还在", bad.text === "Not saved: Minutes must be between 0 and 240." && /248, 113, 113/.test(bad.color) && bad.save && (await since(from, isCfgPut)).length === 0, JSON.stringify(bad));
+  // 后端 400：原话红字。
+  await ctl({ shiftPut400: "No such user: 99" });
+  await evaluate(`$setValue(${minIn("before")}, '10'); return 1;`);
+  await sleep(150);
+  await evaluate(`${SAVE}.click(); return 1;`);
+  await waitFor("(document.querySelector('[data-shift-summary-result=error]')?.textContent || '').includes('No such user')", 5000);
+  const bad2 = await evaluate(`return { text: document.querySelector('[data-shift-summary-result=error]')?.textContent, v: ${minIn("before")}.value, save: !!${SAVE} };`);
+  check("后端 400：红字「Not saved: No such user: 99」，填的值和 Save 都还在", bad2.text === "Not saved: No such user: 99" && bad2.v === "10" && bad2.save, JSON.stringify(bad2));
+  await ctl({ shiftPut400: "" });
+
+  // 存着的抄送人：停用 / 不存在 / 没邮箱都黄字。
+  await ctl({ reset: true, shift: true, shiftWarn: true });
+  await openShift();
+  const ws = await evaluate(`return { warn: [...${box}.querySelectorAll('[data-shift-summary-cc][data-warn]')].map(e => e.dataset.shiftSummaryCc).join(), text: ${box}.querySelector('[data-shift-summary-warnings]')?.textContent || '' };`);
+  check("存着的抄送人：没邮箱（Ken）、停用（Old Staff）、不存在（User #44）都带 ⚠ 和黄字说明", ws.warn === "9,30,44" && ws.text.includes("Old Staff’s account is inactive. Old Staff will not get a copy.") && ws.text.includes("User #44 no longer exists."), JSON.stringify(ws));
+  // 满 10 人：+ Add person 灰掉。
+  await ctl({ reset: true, shift: true, shiftTen: true });
+  await open();
+  await evaluate(SELECT_HELPERS);
+  await waitFor(`${box} && ${add}`, 10000);
+  await sleep(500);
+  check("已抄送 10 人：+ Add person 灰掉", await evaluate(`return ${box}.querySelectorAll('[data-shift-summary-cc]').length === 10 && ${add}.disabled;`));
+
+  // 开关：打开先确认（三句照 preview），PUT {switches:{daily_task_shift_summary:true}}。
+  await ctl({ reset: true, shift: true });
+  await openShift();
+  from = (await mockLog()).length;
+  await evaluate("$sw('daily_task_shift_summary').click();");
+  await waitFor("$card('daily_task_shift_summary').querySelector('[role=alertdialog]')", 3000);
+  check("打开开关先确认：每个有任务的员工下班前 / 后各一封、抄送、No catch-up", await evaluate("const t = $card('daily_task_shift_summary').querySelector('[role=alertdialog]').textContent; return t.includes('Turn on “Daily tasks: shift summary emails”?') && t.includes('Every employee with tasks today will get an email before their last shift ends') && t.includes('Each summary is also sent to the people in “Copy the summary to”.') && t.includes('No catch-up: shifts that already ended before you turn this on get nothing.');"));
+  await evaluate("$btnIn($card('daily_task_shift_summary'), 'Turn on').click();");
+  await waitFor("$card('daily_task_shift_summary').querySelector('[data-state=on]')", 5000);
+  const swPut = await since(from, isPut);
+  check("Turn on：PUT {switches:{daily_task_shift_summary:true}}", swPut.length === 1 && swPut[0].body?.switches?.daily_task_shift_summary === true, JSON.stringify(swPut));
+
+  // 普通 admin：看得到卡（灰），没有设置、不请求 task-shift-summary（后端 403）。
+  await ctl({ reset: true, role: "admin", shift: true });
+  from = (await mockLog()).length;
+  await open();
+  await sleep(500);
+  check("普通 admin：有下班汇总卡、没有设置，不请求 /api/settings/task-shift-summary", (await evaluate("return !!$card('daily_task_shift_summary') && !document.querySelector('[data-shift-summary]');")) && (await since(from, (e) => e.path === "/api/settings/task-shift-summary")).length === 0);
+
+  // 手机 390：设置、Save 不出屏、整页不晃。
+  await ctl({ reset: true, role: "superadmin", shift: true });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await openShift();
+  await evaluate(`$setValue(${minIn("after")}, '40'); return 1;`);
+  await waitFor(SAVE, 3000);
+  const ph = await evaluate(`const r = (el) => el.getBoundingClientRect().right; return { box: r(${box}), add: r(${add}), save: r(${SAVE}), cancel: r(${CANCEL}), wide: document.documentElement.scrollWidth <= window.innerWidth + 1 };`);
+  check("手机 390：设置、+ Add person、Save / Cancel 在屏幕里，整页不左右晃", ph.box <= 390 && ph.add <= 390 && ph.save <= 390 && ph.cancel <= 390 && ph.wide, JSON.stringify(ph));
+  await evaluate(`${CANCEL}.click(); return 1;`);
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ reset: true, shift: false });
 }
 
 main().catch((e) => {

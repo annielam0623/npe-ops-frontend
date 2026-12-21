@@ -422,11 +422,11 @@ function noticesWire(list, url) {
 const laIso = (d, hm) => `${d}T${hm}:00-07:00`;
 function historyFor(d) {
   const P = (u, n) => ({ username: u, display_name: n });
-  const base = { priority: "moderate", window_start: null, window_end: null, due_at: null, finish_by: null, assigned_to_username: null, assigned_to_display_name: null, done_by_username: null, done_by_display_name: null, done_at: null, late: false, pass_overs: [] };
+  const base = { priority: "moderate", window_start: null, window_end: null, due_at: null, finish_by: null, assigned_to_username: null, assigned_to_display_name: null, done_by_username: null, done_by_display_name: null, done_at: null, late: false, late_minutes: null, pass_overs: [] };
   if (d === DATE) {
     const tasks = [
       { ...base, id: 501, title: "ZZ Hist check overnight replies", window_start: "08:00", window_end: "09:00", due_at: laIso(d, "09:00"), responsible: [P("anita", "Anita")], assigned_to_username: "anita", assigned_to_display_name: "Anita", done: true, done_by_username: "anita", done_by_display_name: "Anita", done_at: laIso(d, "13:05") },
-      { ...base, id: 502, title: "ZZ Hist confirm pickups", due_at: laIso(d, "12:00"), responsible: [P("lizzie", "Lizzie"), P("jing", "Jing")], done: true, done_by_username: "jing", done_by_display_name: "Jing", done_at: laIso(d, "12:40"), late: true },
+      { ...base, id: 502, title: "ZZ Hist confirm pickups", due_at: laIso(d, "12:00"), responsible: [P("lizzie", "Lizzie"), P("jing", "Jing")], done: true, done_by_username: "jing", done_by_display_name: "Jing", done_at: laIso(d, "12:40"), late: true, late_minutes: 40 },
       { ...base, id: 503, title: "ZZ Hist send reminders", due_at: laIso(d, "15:00"), responsible: [P("veronica", "Veronica")], done: false,
         pass_overs: [{ from_username: "veronica", from_display_name: "Veronica", to_username: "nadia", to_display_name: "Nadia", note: "Half done", at: laIso(d, "14:10"), accepted_at: laIso(d, "14:15"), accepted_by_username: "nadia", accepted_by_display_name: "Nadia", finish_by: null, from_role: null }] },
       { ...base, id: 504, title: "ZZ Hist close the day", responsible: [], done: false,
@@ -435,7 +435,8 @@ function historyFor(d) {
     return { date: d, summary: { total: 4, done: 2, not_done: 2, late: 1, passed_over: 2 }, tasks };
   }
   if (d === "2026-10-15") {
-    return { date: d, summary: { total: 1, done: 0, not_done: 1, late: 0, passed_over: 0 }, tasks: [{ ...base, id: 401, title: "ZZ Hist yesterday task", responsible: [P("anita", "Anita")], done: false }] };
+    // late_minutes: null + late: true = 后端没给分钟（照旧只写 · late）。
+    return { date: d, summary: { total: 1, done: 0, not_done: 1, late: 1, passed_over: 0 }, tasks: [{ ...base, id: 401, title: "ZZ Hist yesterday task", due_at: laIso(d, "10:00"), responsible: [P("anita", "Anita")], done: false, late: true, late_minutes: null }] };
   }
   return { date: d, summary: { total: 0, done: 0, not_done: 0, late: 0, passed_over: 0 }, tasks: [] };
 }

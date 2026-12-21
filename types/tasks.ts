@@ -178,6 +178,8 @@ export interface TaskHistoryRow {
   done_by_display_name: string | null;
   done_at: string | null;
   late: boolean;
+  /** 晚了多少分钟（后端 2026-12-20 加；不足 1 分钟算 1；不晚 = null）。旧后端没带 ⇒ 照旧只写 late。 */
+  late_minutes?: number | null;
   pass_overs: TaskHistoryPassOver[];
 }
 
