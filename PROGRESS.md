@@ -33,6 +33,8 @@
   - bf 再转：Annie 说 staff 没开翻译、没插件。主窗口查 app/layout.tsx:28 <html lang="zh-CN"> ⇒ 英文 Chrome 把整站当中文自动翻译（点过「总是翻译中文」就一直自动），解释两条旁证。⇒ 叫 c1 同分支 lang 改 "en"（先查依赖）+ 再确认干净浏览器同场景不崩。已回 bf：原因 + 修好前 staff 的绕法（地址栏翻译图标 → 显示原文 + Never translate this site，刷新再勾）。
   - Annie（原话）「这个staff是个美国人，她不会去选翻译的，所以我们的默认语言必须是en」⇒ 同 c1 在做的 lang="en"，照做。
   - ✅ **上 main eb823f4c**（621baa77 → eb823f4c 快进，主窗口 origin 核过 lang="en"）：app/layout.tsx lang="en"；Tour / Tickets / Morning 发送键整句一个 span；app/error.tsx 三句改英文（含兜底「An unknown error occurred. Please try again later.」）。lang 无依赖（无 :lang CSS、无读 documentElement.lang）。干净浏览器同场景不崩（不是 key / 重渲染问题）。tsc 0、eslint 0、build、tour 85、tsend 69、mt 352（翻译用例修前 FAIL 修后过）。只用 mock。📌 Annie / staff：刷新 ops 后 Chrome 不再自动翻译，勾 Send anyway 正常。
+- Annie（原话）「同意划掉」⇒ DOR Lunch 在 Daily report 里 Submit lunch（样稿 XconKwzu8UR75GakjyKpsq）不做（订餐快照取代，Submit lunch 已藏）。
+- **Trello / 概览网页**（Annie「Trello 和网页去更新吧」，14:3x）：Trello White Label、午餐订餐快照两张改【12/21 新上线】挪「今日完成」；新建【12/21 新上线】DOR 一打开就是总表、Bus Manifest 恢复时间 + 酒店排、发送页 Send anyway 崩溃修好。概览网页 1797894109-ca6e：日期 12-21，今日完成 76→81（5 张），进行中去掉午餐订餐快照 43→42（White Label 原本不在网页上）。
 - 前端工作窗口-49 [497fc212] 报到。
 - Annie（原话）「现在要做一个改动，把bus manifest的纸版还是恢复以前的按照pick up time和酒店名字排列，然后颜色区分酒店」⇒ 恢复旧样子，不出 preview。查后端 origin/main 8c00bcb7：团的节按 _lunch_order 排（tour_manifest.py:1022-1027），shuttle 节 时间 → 酒店 → first → last（:1031），mark_hotel_groups 一律不标（:2546-2554）。⇒ 后端（bf）：纸版（打印 / View only / Excel / Affiliate / Send to driver 定稿）团的节回 时间 → 酒店 → first → last → 行序，酒店隔组标色恢复；司机电子版、导游页、午餐单的 last name 排序不动。前端派 49（task/bus-manifest-hotel-order）：照 2ced4da2 之前改回 guest-order / page-save / affiliate-card 临时排序 + 屏幕 hotelMarks 隔组底色 + ⚙「Every other hotel group」（屏幕跟纸一致，Annie 11-05「一切都要如实反映」）。前后端一起上。
   - 后端 bf 派后端子窗口-04（G463），上 main 后 04 直接发 SHA。
