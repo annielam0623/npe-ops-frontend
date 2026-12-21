@@ -472,6 +472,30 @@ async function run() {
   await sleep(400);
   check("电脑：How to use — Tour Confirmation 照旧在第一块里、Last Minute 红字直接显示", await evaluate(`const vis = (el) => !!el && el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().width > 0; const noSway = document.documentElement.scrollWidth <= innerWidth + 1; const btn = (t, root = document) => [...root.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(t)); const h = [...document.querySelectorAll('details')].find((d) => d.textContent.includes('How to use — Tour Confirmation')); const red = [...document.querySelectorAll('p')].find((p) => p.textContent.includes('cancellation window')); return !!h && !!h.closest('[data-lane=tour_confirmation]') && vis(red);`));
 
+  // ── 12-21 现场：重传后只剩 1 行已发过的 changed + 1 行 Removed，勾 Send anyway 整页崩「removeChild … not a child of this node」。
+  // 干净浏览器 + 模拟 Chrome 翻译（翻译把每个文字节点换成 <font><font>文字</font></font>，同 Google 翻译的做法）各走一遍。
+  for (const translated of [false, true]) {
+    const tag = translated ? "模拟翻译" : "干净浏览器";
+    await upload("reuploadDupOnly");
+    await evaluate("window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message))); const ce = console.error; console.error = (...a) => { window.__errs.push(a.map(String).join(' ').slice(0, 200)); ce(...a); };");
+    const btnText = `return [...(${lane("tour_confirmation")}?.querySelectorAll('button') ?? [])].find(b => /order/.test(b.textContent) && b.textContent.includes('—'))?.textContent.replace(/\\s+/g, ' ').trim() ?? '';`;
+    if (translated) {
+      await evaluate(`const sec = ${lane("tour_confirmation")}; const w = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT); const ns = []; while (w.nextNode()) if (w.currentNode.nodeValue.trim()) ns.push(w.currentNode);
+        for (const n of ns) { const o = document.createElement('font'); o.style.verticalAlign = 'inherit'; const i = document.createElement('font'); i.style.verticalAlign = 'inherit'; i.textContent = n.nodeValue; o.appendChild(i); n.parentNode.replaceChild(o, n); }`);
+    }
+    const before0 = await evaluate(btnText);
+    await evaluate(`${rowOf("CHDKB1S6Z")}.querySelector('td:last-child input[type=checkbox]').click();`);
+    await sleep(600);
+    const alive = await evaluate(`return !!${lane("tour_confirmation")} && !document.body.textContent.includes('页面出错了');`);
+    const after1 = await evaluate(btnText);
+    check(`12-21 现场（${tag}）：勾 Send anyway 不崩，按钮 0 orders → 1 order`, alive && /— 0 orders/.test(before0) && /— 1 order /.test(after1 + " "), `${before0} → ${after1} | ${await evaluate("return (window.__errs || []).join(' / ') + ' ' + [...document.querySelectorAll('h1, h1 + p')].map(e => e.textContent).join(' :: ');")}`);
+    if (!alive) continue;
+    await evaluate(`${rowOf("CHDKB1S6Z")}.querySelector('td:last-child input[type=checkbox]').click();`);
+    await sleep(600);
+    const alive2 = await evaluate(`return !!${lane("tour_confirmation")} && !document.body.textContent.includes('页面出错了');`);
+    check(`12-21 现场（${tag}）：再取消勾也不崩，按钮回到 0 orders`, alive2 && /— 0 orders/.test(await evaluate(btnText)), await evaluate(btnText));
+  }
+
   await ctl({ fail401: true });
   await goto(`${APP}/tour-confirmation/send`);
   await waitFor("location.pathname === '/auth/login'");
