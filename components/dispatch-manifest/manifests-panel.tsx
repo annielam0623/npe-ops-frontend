@@ -16,6 +16,7 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import {
   fetchManifestCards,
   fetchPending,
+  isEmptyTourCard,
   markGuestListsDone,
   markPendingHandled,
 } from "@/lib/dispatch-manifest-api";
@@ -254,6 +255,14 @@ export function ManifestsPanel({
       (pendingByTour.get(p.manifest_id) ?? 0) + 1,
     );
 
+  // 一位客人都没有、也没排车的团（isEmptyTourCard）不出卡，也不算进下面的提醒（Annie 2026-12-20）。
+  const shownCards =
+    state.kind === "ready"
+      ? state.cards.filter(
+          (c) => !isEmptyTourCard(c, !!closedOf(c, closedTours)),
+        )
+      : [];
+
   // 置顶 115 P4 B：手机上 Step 1 默认收成一行；下面这些要处理的提醒有一条就自动展开——
   // 同步失败 / 有单读不进来、Completed 之后的变化、读不出来的红字、卡上有橙字（Needs saving、要多开车、要排座…）。
   // 没客人的团（「N tours with no guests yet」，即还没传名单的团）也算——问 Annie 的 P4 原文拿它当例子（d8 11-10 核）。
@@ -265,7 +274,7 @@ export function ManifestsPanel({
     (!viewOnly && pending.length > 0) ||
     state.kind === "error" ||
     (state.kind === "ready" &&
-      state.cards.some(
+      shownCards.some(
         (c) =>
           (!c.uploaded && !closedOf(c, closedTours)) ||
           !!warnState(c, closedOf(c, closedTours)),
@@ -322,9 +331,13 @@ export function ManifestsPanel({
         <p className={cn(MUTED, "m-0 text-[13px]")}>
           No bus tour sections on this day.
         </p>
+      ) : shownCards.length === 0 ? (
+        <p data-no-guest-tours className={cn(MUTED, "m-0 text-[13px]")}>
+          No guests on any bus tour this day.
+        </p>
       ) : (
         (() => {
-          const ordered = displayOrder(state.cards, pendingByTour, closedTours);
+          const ordered = displayOrder(shownCards, pendingByTour, closedTours);
           // 没客人的团（No guests yet，多半这天没单）收进最下面一行，点开才显示（Annie 2026-10-15）。
           // 收起时卡片照样画（hidden），Step 1 的 Check the bus 照常能用。
           const card = (c: ManifestCard) => (

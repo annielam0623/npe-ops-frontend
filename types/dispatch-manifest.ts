@@ -11,6 +11,8 @@ export interface ManifestCard {
   title: string;
   name: string;
   buses: number;
+  /** Farm out 的车数（不算进 buses）。旧后端没有。 */
+  farm_out_buses?: number;
   mode: ManifestMode;
   uploaded: boolean;
   /** 以下只在 uploaded 时有。 */

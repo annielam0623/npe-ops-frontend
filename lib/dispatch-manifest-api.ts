@@ -42,6 +42,21 @@ export async function fetchManifestCards(
   };
 }
 
+/**
+ * 名单上一位客人都没有（只剩取消 / 改期留在名单上的 0 人单）、也没排车（自己的车、Farm out 车都没有）的团：
+ * Step 1 不出这张卡，跟当天没名单的团一样，不要求保存、不算进 Step 1 的提醒（Annie 2026-12-20「没有客人的multi day怎么会出现在这里」「客人已经取消了」）。
+ * 排了车的照出（staff 要看到车才能拿掉）；CCL 关掉的团照旧出 Closed 卡（closed = true 时不藏）。
+ */
+export function isEmptyTourCard(c: ManifestCard, closed = false): boolean {
+  return (
+    !closed &&
+    c.uploaded &&
+    (c.pax ?? 0) === 0 &&
+    (c.buses ?? 0) === 0 &&
+    (c.farm_out_buses ?? 0) === 0
+  );
+}
+
 /** Step 1 全部团的名单都齐了：点 Completed（G33）。共享、持久化；任何一团名单变了后端自动清掉。 */
 export async function markGuestListsDone(date: string): Promise<void> {
   const form = new FormData();

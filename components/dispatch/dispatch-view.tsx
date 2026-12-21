@@ -45,7 +45,11 @@ import {
   keepsRemoved,
   keepsRemovedRed,
 } from "@/lib/ccl-removed";
-import { fetchManifest, syncManifests } from "@/lib/dispatch-manifest-api";
+import {
+  fetchManifest,
+  isEmptyTourCard,
+  syncManifests,
+} from "@/lib/dispatch-manifest-api";
 import {
   type DriverFollowResult,
   followSkippedText,
@@ -2490,10 +2494,20 @@ export function DispatchView() {
                     if (date !== stateRef.current.day?.run_date) return;
                     setTourCards({
                       date,
+                      // 一位客人都没有、也没排车的团（isEmptyTourCard）：Step 1 不出卡，Step 2 也当没名单（收起来，同没名单的团）。
                       byId: Object.fromEntries(
                         cards.map((c) => [
                           c.manifest_id,
-                          { uploaded: c.uploaded, pax: c.pax ?? 0 },
+                          {
+                            uploaded:
+                              c.uploaded &&
+                              !isEmptyTourCard(
+                                c,
+                                !!closedTours &&
+                                  c.manifest_id in closedTours,
+                              ),
+                            pax: c.pax ?? 0,
+                          },
                         ]),
                       ),
                       done,
