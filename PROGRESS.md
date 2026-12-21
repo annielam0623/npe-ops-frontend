@@ -21,6 +21,7 @@
 - **Annie 新意见（经 80）**：「leave的request申请现在太不显眼了，要像message一样显眼而且放大让整个框都明显让人看到，waiting的数字就像其他未读信息一样用红色带数字的气泡显示」→ 样稿 https://claude.ai/artifact/7VttSniL1zQz1gzLVy1jvj ，3 题（L1 位置推 B HR + Dashboard 给批复人；L2 菜单气泡推 A 不挂；L3 其它 waiting 推 A）。
 - 待答累计 6 题（班次邮件 S1–S3 + 请假 L1–L3）→ Downloads `Annie_待答题_2026-12-20_前端表.xlsx`。
 - **Annie 填 12-20 表**（「填好了」）：S1「同意推荐」(A 设置放卡片里)；S2「A」；S3「A」；L1「A+NOTICE」；L2「A」；L3 备注「有未处理的都都挂气泡，总共有几个未处理数字就放几」。查：新请假提交时后端已给批复人写站内提醒（staff_notifications category leave_request → Dashboard Notice，leave_requests.py 文件头 / notices.py）+ 邮件。已问 Annie：L1 的 NOTICE 是现有这条就够，还是要一条「没批就一直挂着」的；L3 理解为组切换键（请假 + 换班合计）也换红气泡；以及两件是否动手。
+- **Annie：「现有 Notice 就够，L3 理解对，两件都动手」** → L1 只做 HR › Schedule 大块，不加 Notice、不上 Dashboard；L3 所有未处理数（含组切换键请假 + 换班合计）都换红气泡。派两个 agent（worktree）：task/shift-summary（Notifications 卡设置区 + 两封样例 + History「N min late」）、task/leave-prominent。做完检查过直接推 main、回 80 / 2f。
 - **旧的没答**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` Q3–12（不再在回复里问）。
 - **清理**：.claude/worktrees 下 agent-a8c53abdc9fb8fef4（task/tasks-history 已合）、agent-abd39652…（已合）等可删，先断 node_modules junction。
 - **Trello / 概览网页**：Trello 卡 342（iPad Bus Manifest）改【12/19 新上线】移「今日完成」；新建「今日完成」3 张【12/19 新上线】（Phone AI 箭头、DOR 处理结果、Today's tasks 键 + History）；「进行中」新建【等 Annie】午餐订餐快照。概览网页 1797756246-1e65：日期改 12-19，今日完成加 4 张（69→73），进行中 iPad 卡换成午餐快照卡。
