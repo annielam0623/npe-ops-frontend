@@ -25,7 +25,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // data-theme 由下面的脚本在浏览器里设（全深色预览），和服务端渲染的不一样是预期的。
-    <html lang="zh-CN" suppressHydrationWarning>
+    // lang 写 en：页面文字全是英文；原来写 zh-CN，英文 Chrome 会把整页当中文自动翻译，翻译改过的文字一变就 removeChild 整页崩（2026-12-21 Tour 发送页现场）。
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>

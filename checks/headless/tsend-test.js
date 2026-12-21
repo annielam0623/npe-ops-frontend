@@ -222,6 +222,25 @@ async function run() {
   bulks = await since(before, (e) => e.path.endsWith("/send-bulk"));
   check("Send anyway：T01 在 guests 里、每批 send_anyway=['T01']", bulks.flatMap((b) => b.body.guests).some((g) => g.chd_number === "T01") && bulks.every((b) => JSON.stringify(b.body.send_anyway) === '["T01"]'));
 
+  // ── 12-21 Tour 发送页现场同类：计数跨过 1（「s」要删 / 插）时，开着浏览器翻译整页 removeChild 崩。干净 / 模拟翻译各走一遍。
+  for (const translated of [false, true]) {
+    const tag = translated ? "模拟翻译" : "干净浏览器";
+    await upload("normal", { serverSkip: [] });
+    if (translated) await evaluate(`const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT); const ns = []; while (w.nextNode()) if (w.currentNode.nodeValue.trim()) ns.push(w.currentNode); for (const n of ns) { const o = document.createElement('font'); o.style.verticalAlign = 'inherit'; const i = document.createElement('font'); i.style.verticalAlign = 'inherit'; i.textContent = n.nodeValue; o.appendChild(i); n.parentNode.replaceChild(o, n); }`);
+    const btnText = "return ([...document.querySelectorAll('main button')].find(b => /Send \\d+ Reminder/.test(b.textContent))?.textContent ?? '').replace(/\\s+/g, ' ').trim();";
+    const alive = "return !document.body.textContent.includes('Something went wrong on this page.') && !!document.querySelector('tbody tr');";
+    await evaluate("document.querySelector('thead input[aria-label=\"Select all\"]').click();");
+    await sleep(300);
+    const b0 = await evaluate(btnText);
+    await evaluate(`${rowOf("T01")}.querySelector('label input[type=checkbox]').click();`);
+    await sleep(500);
+    const ok1 = await evaluate(alive), b1 = await evaluate(btnText);
+    check(`12-21 同类（Tickets 发送键，${tag}）：Select all 取消后勾 T01 Send anyway 不崩，Send 0 Reminders → Send 1 Reminder`, ok1 && b0.includes("Send 0 Reminders") && b1.includes("Send 1 Reminder ("), `${b0} → ${b1} | ${await evaluate("return [...document.querySelectorAll('h1, h1 + p')].map(e => e.textContent).join(' :: ');")}`);
+    if (!ok1) continue;
+    await evaluate(`${rowOf("T01")}.querySelector('label input[type=checkbox]').click();`);
+    await sleep(500);
+    check(`12-21 同类（Tickets 发送键，${tag}）：再取消勾也不崩，回到 Send 0 Reminders`, (await evaluate(alive)) && (await evaluate(btnText)).includes("Send 0 Reminders"), await evaluate(btnText));
+  }
   // 全选 / 单选（Annie 2026-10-13：所有发送表格都要）
   await upload("normal", { serverSkip: [] });
   check("单选：没发过的默认勾上；已发过的勾选框灰着不勾（跟着 Send anyway）；第二次出现的灰着不勾", await evaluate(`return ${rowOf("T03")}.querySelector('[data-pick]').checked && !${rowOf("T03")}.querySelector('[data-pick]').disabled && !${rowOf("T01")}.querySelector('[data-pick]').checked && ${rowOf("T01")}.querySelector('[data-pick]').disabled && ${rowOf("T02", 1)}.querySelector('[data-pick]').disabled && !${rowOf("T02", 1)}.querySelector('[data-pick]').checked;`));

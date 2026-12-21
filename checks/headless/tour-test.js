@@ -486,13 +486,13 @@ async function run() {
     const before0 = await evaluate(btnText);
     await evaluate(`${rowOf("CHDKB1S6Z")}.querySelector('td:last-child input[type=checkbox]').click();`);
     await sleep(600);
-    const alive = await evaluate(`return !!${lane("tour_confirmation")} && !document.body.textContent.includes('页面出错了');`);
+    const alive = await evaluate(`return !!${lane("tour_confirmation")} && !document.body.textContent.includes('Something went wrong on this page.');`);
     const after1 = await evaluate(btnText);
     check(`12-21 现场（${tag}）：勾 Send anyway 不崩，按钮 0 orders → 1 order`, alive && /— 0 orders/.test(before0) && /— 1 order /.test(after1 + " "), `${before0} → ${after1} | ${await evaluate("return (window.__errs || []).join(' / ') + ' ' + [...document.querySelectorAll('h1, h1 + p')].map(e => e.textContent).join(' :: ');")}`);
     if (!alive) continue;
     await evaluate(`${rowOf("CHDKB1S6Z")}.querySelector('td:last-child input[type=checkbox]').click();`);
     await sleep(600);
-    const alive2 = await evaluate(`return !!${lane("tour_confirmation")} && !document.body.textContent.includes('页面出错了');`);
+    const alive2 = await evaluate(`return !!${lane("tour_confirmation")} && !document.body.textContent.includes('Something went wrong on this page.');`);
     check(`12-21 现场（${tag}）：再取消勾也不崩，按钮回到 0 orders`, alive2 && /— 0 orders/.test(await evaluate(btnText)), await evaluate(btnText));
   }
 
