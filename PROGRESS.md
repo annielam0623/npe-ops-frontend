@@ -26,6 +26,8 @@
 - Annie（原话）「v213 已经执行完了」⇒ 已转 c8 只读核对 + 上 main 发 SHA。
 - 前端工作窗口-49 [497fc212] 报到。
 - Annie（原话）「现在要做一个改动，把bus manifest的纸版还是恢复以前的按照pick up time和酒店名字排列，然后颜色区分酒店」⇒ 恢复旧样子，不出 preview。查后端 origin/main 8c00bcb7：团的节按 _lunch_order 排（tour_manifest.py:1022-1027），shuttle 节 时间 → 酒店 → first → last（:1031），mark_hotel_groups 一律不标（:2546-2554）。⇒ 后端（bf）：纸版（打印 / View only / Excel / Affiliate / Send to driver 定稿）团的节回 时间 → 酒店 → first → last → 行序，酒店隔组标色恢复；司机电子版、导游页、午餐单的 last name 排序不动。前端派 49（task/bus-manifest-hotel-order）：照 2ced4da2 之前改回 guest-order / page-save / affiliate-card 临时排序 + 屏幕 hotelMarks 隔组底色 + ⚙「Every other hotel group」（屏幕跟纸一致，Annie 11-05「一切都要如实反映」）。前后端一起上。
+  - 后端 bf 派后端子窗口-04（G463），上 main 后 04 直接发 SHA。
+  - 49 交：origin/task/bus-manifest-hotel-order @ **9aa38d69**（基于 228cb74d；worktree C:\Code\ops-49）。7 文件（guest-order 团节 = shuttle 同 key、page-save、manifest-view hotelMarks + How to use 一句、affiliate-card 底色 + 藏列留、layout-dialog Every other hotel group、两套检查）。tsc 0、eslint 0 error、build、mf 467、man 730、sd 62、guest-order 4、guest-name 过；无 CR。How to use 新句「In each section, guests are listed by pick-up time, then hotel. Every other hotel group is shaded in the Pick-up Location column.」。主窗口看过截图。核对包 C:\Users\annzh\AppData\Local\Temp\claude\s\596351883639\scratchpad\核对包-bus-manifest-hotel-order.md。等 04 SHA → 合 main 重跑推。
 
 ## 2026-12-18 晚 收工：前端主窗口 `前端主窗口-70`（公司电脑；Annie「收工写交接」）
 - 70 下午回到公司电脑后只回了 Annie 一条开工清单（那份清单没看到 1f 的进度，已过时），没派工、没改代码、没上 main。**今天的真实进度和下一步以下面 1f 的收工交接为准**（F0 b96d1bcf 已上 main；①② 前端 a7aa2da7 等 a6 PASS + 后端上 main；Downloads 12 题表 Q3–12 等 Annie）。
