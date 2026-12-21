@@ -22,6 +22,7 @@
 - 待答累计 6 题（班次邮件 S1–S3 + 请假 L1–L3）→ Downloads `Annie_待答题_2026-12-20_前端表.xlsx`。
 - **Annie 填 12-20 表**（「填好了」）：S1「同意推荐」(A 设置放卡片里)；S2「A」；S3「A」；L1「A+NOTICE」；L2「A」；L3 备注「有未处理的都都挂气泡，总共有几个未处理数字就放几」。查：新请假提交时后端已给批复人写站内提醒（staff_notifications category leave_request → Dashboard Notice，leave_requests.py 文件头 / notices.py）+ 邮件。已问 Annie：L1 的 NOTICE 是现有这条就够，还是要一条「没批就一直挂着」的；L3 理解为组切换键（请假 + 换班合计）也换红气泡；以及两件是否动手。
 - **Annie：「现有 Notice 就够，L3 理解对，两件都动手」** → L1 只做 HR › Schedule 大块，不加 Notice、不上 Dashboard；L3 所有未处理数（含组切换键请假 + 换班合计）都换红气泡。派两个 agent（worktree）：task/shift-summary（Notifications 卡设置区 + 两封样例 + History「N min late」）、task/leave-prominent。做完检查过直接推 main、回 80 / 2f。
+- ✅ **班次任务汇总邮件前端上 main e22f39fe**（2592ee5f..e22f39fe，origin 已核）：Notifications 卡说明 + 两封样例 + 专门 Turn on 文字；Super Admin 设置区（前 / 后分钟 0–240、Copy to 人名，最多 10，无邮箱 / 停用 / 已删琥珀提示，先选后存 + 离开拦截）；History「· N min late」。偏差（照现有卡片做法）：卡片描述用后端的、Turn on 框在设置区下面、Details 默认收起、多一条「已删的抄送人」提示。ns 92/92、tasks 242/242（前两次各 1 条 Online now 时间相关 flake，与改动无关）、tsc / build / eslint 0 error。已回 2f。开关仍默认关，Annie 自己开。
 - **旧的没答**：Downloads `Annie_待答题_2026-12-18_前端表.xlsx` Q3–12（不再在回复里问）。
 - **清理**：.claude/worktrees 下 agent-a8c53abdc9fb8fef4（task/tasks-history 已合）、agent-abd39652…（已合）等可删，先断 node_modules junction。
 - **Trello / 概览网页**：Trello 卡 342（iPad Bus Manifest）改【12/19 新上线】移「今日完成」；新建「今日完成」3 张【12/19 新上线】（Phone AI 箭头、DOR 处理结果、Today's tasks 键 + History）；「进行中」新建【等 Annie】午餐订餐快照。概览网页 1797756246-1e65：日期改 12-19，今日完成加 4 张（69→73），进行中 iPad 卡换成午餐快照卡。
