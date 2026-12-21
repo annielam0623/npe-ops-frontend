@@ -43,7 +43,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | catchup | /send-log、/order-log 日期范围、门票列设置 |
 | cs | /settings/content-studio |
 | sd | G430 Special days（mock 自己起 cs-mock / man-mock 当上游，ctl.upstream 切）：Content Studio › Special days（Days 列表 / Show the last 12 months、Pick days / From – to、62 天红字、内置类别锁 Tour、Lunch offered 至少一样、先选后存、蓝 Save / 绿 Saved / 400 原话红字、冲突黄框、改 Status 走 PUT、重复提醒、离开要问；Categories 内置只改名、停用、+ Add category 暂存）、Main manifest 黄框按标签分 + 冲突行淡红红字、partner 不标、手机 390 |
-| wl | Content Studio › White Label（暂定接口，mock 自己起 cs-mock 当上游）：只 Super Admin + SOON、合作方切换、Partner label、每格 Use NPE（灰只读 = NPE 值 / 取消勾必填）、Logo 类型 / 1 MB 红字、Use NPE 改回删 logo、agent 已被别家用灰掉、NPE 红框 Global 两个 Reply-To、先选后存、依次 PUT/POST → agents → logo、蓝 Save / 绿 Saved / 400 和 409 逐条红字、切合作方 / 回模块网格要问、Action Log 读自己的接口、404 照样画出 Save 不能点、手机 390 |
+| wl | Content Studio › White Label（后端正式形状，mock 校验原话照抄后端，自己起 cs-mock 当上游）：只 Super Admin、不挂 SOON、存前前端拦（太长 / < > " / 邮箱，原话同后端）、label 重名 409、合作方切换、Partner label、每格 Use NPE（灰只读 = NPE 值 / 取消勾必填）、Logo 类型 / 1 MB 红字、Use NPE 改回删 logo、agent 已被别家用灰掉、NPE 红框 Global 两个 Reply-To、先选后存、依次 PUT/POST → agents → logo、蓝 Save / 绿 Saved / 400 和 409 逐条红字、切合作方 / 回模块网格要问、Action Log 读自己的接口、404 照样画出 Save 不能点、手机 390 |
 | dr | dashboard 改版阶段一：侧栏（收起 / 平铺 / 拖拽 / 钉住）、My shortcuts、Messages 每窗两张、Forms、占位页、Settings → Navigation |
 | dbsec | Dashboard 排班分两组（G411，mock 用 tasks-mock 的 ctl.sections）：整周两张表自己组在上 + Your team、Today's team 两段、Admin 组班次名、Open schedule 带 section、空组不出 / 只剩一组不出组名、没发布那句、开关不分组、旧后端同以前、手机 |
 | dor | Daily Operation Report：Dashboard 块、Log an incident 弹窗（三类必填、Accident 日期 / Unknown）、/daily-report 页、visible_to_me=false / 404 不渲染 |

@@ -238,8 +238,9 @@ const MODULES: {
   },
   {
     // White Label（Annie 2026-12-20「White Label 全部同意推荐，动手」，preview https://claude.ai/artifact/EJmpehWK7Z8ezSb5vXtJgH ）：
-    // 第 9 张卡，不加开关。后端接口还没上线 ⇒ 没做完：只 Super Admin 看得到 + SOON（2026-12-20 主窗口转达）；
-    // 接口 404 时页面照样画出来、Save 不能点（white-label-panel.tsx）。做好、Annie 验收后去掉 soon 和这个限制。
+    // 第 9 张卡，不加开关。2026-12-20 后端没上线时只 Super Admin + SOON；2026-12-21 接上后端正式接口，去掉 SOON，
+    // 仍只 Super Admin 看得到（刚上线要 Annie 检查一段时间，放开给员工由 Annie 定）。
+    // 接口万一 404（release 没跑）页面照样画出来、Save 不能点（white-label-panel.tsx）。
     key: "wl",
     icon: "🏷️",
     title: "White Label",
@@ -247,7 +248,6 @@ const MODULES: {
     text: "Swap in a partner's operator details: name, logo, customer service phone and email, SMS brand and email sender, for guests booked through that partner's Rezdy agents.",
     tabs: [],
     accent: "#a78bfa",
-    soon: true,
   },
 ];
 
@@ -305,7 +305,7 @@ export function ContentStudioView() {
   const [wlPreview, setWlPreview] = useState<WhiteLabelPreviewData | null>(
     null,
   );
-  /** White Label 还没做完（后端接口未上线）：只 Super Admin 看得到、挂 SOON（Soon 规矩 2026-10-26）。 */
+  /** White Label 刚上线：只 Super Admin 看得到（放开给员工由 Annie 定）。 */
   const [superAdmin, setSuperAdmin] = useState(false);
   const redirectingRef = useRef(false);
 

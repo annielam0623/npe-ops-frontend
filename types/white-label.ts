@@ -2,12 +2,14 @@
  * Content Studio › White Label（Annie 2026-12-20「White Label 全部同意推荐，动手」，
  * preview https://claude.ai/artifact/EJmpehWK7Z8ezSb5vXtJgH ）。
  *
- * ⚠️ TODO(white-label-api)：后端（AWS2-2f）给的路径已对上，字段名明天定；下面的字段名是前端暂定的，定了以后照实改。
+ * 字段 = 后端正式形状（后端子窗口-72 2026-12-21，app/services/white_label.py _view）。
  */
 
 /** 一家运营方（后端 operator_profiles）：NPE（默认，is_default）或一家合作方。内容和 NPE 一套，只换这些运营方信息。 */
 export interface WhiteLabelPartner {
   id: number;
+  /** 后端内部名（页面不显示）。 */
+  slug?: string;
   is_default: boolean;
   /** 合作方在本页的名字（切换按钮上的字），只在这一页用；NPE 可以没有。 */
   label: string | null;
@@ -26,13 +28,27 @@ export interface WhiteLabelPartner {
   reply_to: string | null;
   /** 只有 NPE 有：门票邮件的 Reply-To（W1）。合作方一律 null。 */
   reply_to_tickets: string | null;
-  /** logo 图片地址（后端若只给 has_logo，前端用公开的 /brand/{id}/logo）。合作方没有自己的 logo = 用 NPE 的 logo。 */
+  /**
+   * logo 图片地址。合作方：只有自己有 logo 时才有值（没有 = null = Use NPE）；NPE：客人现在看到的图。
+   * 后端若只给 has_logo，前端用公开的 /brand/{id}/logo。
+   */
   logo_url?: string | null;
   has_logo?: boolean;
-  /** 后端有，页面不出开关（Annie：不加开关，勾了 agent 才算在用）。 */
+  /** 自己 logo 的大小（字节，没有 = 0）。页面没用。 */
+  logo_bytes?: number;
+  /** 后端有，页面不出开关（Annie：不加开关，勾了 agent 才算在用）；NPE 不能关。 */
   active?: boolean;
   updated_by: string | null;
   updated_at: string | null;
+  /** 挂在这家的 Rezdy agent（页面按 rezdy-agents 列表的 operator_id 算，这里只做参考）。 */
+  agents?: WhiteLabelAgentLink[];
+}
+
+export interface WhiteLabelAgentLink {
+  reseller_id: string;
+  agent_name: string;
+  created_at: string | null;
+  created_by: string;
 }
 
 /** 打勾用的 Rezdy agent（后端从 Order List 已有订单里汇总），带现在挂在哪一家（一个 agent 只能属于一家，W3）。 */

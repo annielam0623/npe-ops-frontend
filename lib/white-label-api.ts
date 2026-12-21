@@ -9,20 +9,22 @@ import type {
  * Content Studio › White Label（Annie 2026-12-20「White Label 全部同意推荐，动手」，
  * preview https://claude.ai/artifact/EJmpehWK7Z8ezSb5vXtJgH ）。
  *
- * ⚠️ TODO(white-label-api)：路径是后端 AWS2-2f 暂定给的（2026-12-20），字段名明天定；字段一定下来只改这个文件和
- * types/white-label.ts。权限同 Content Studio 其他编辑（settings.content）。读列表 404 = 后端还没上线：首页不出这张卡。
+ * 接口 = 后端正式形状（后端子窗口-72 2026-12-21，app/routers/white_label.py + app/services/white_label.py，migrate_v211），
+ * 权限 settings.content。读列表 404 = 后端还没上线（release 没跑）：页面照样画出来，Save 不能点（white-label-panel.tsx）。
  *
- *   GET  /api/white-label/operators                       → { items: WhiteLabelPartner[] }（NPE 默认一行 is_default=true）
+ *   GET  /api/white-label/operators                       → { items: WhiteLabelPartner[] }（NPE 第一个，is_default=true）
+ *   GET  /api/white-label/operators/{id}                  → { item }（页面没用）
  *   POST /api/white-label/operators                       body WhiteLabelOperatorInput → { item }
- *   PUT  /api/white-label/operators/{id}                  body WhiteLabelOperatorInput → { item }（含 active，页面不出开关、不发）
- *   GET  /api/white-label/rezdy-agents                    → { items: RezdyAgent[] }（reseller_id, agent_name, orders, operator_id, operator_name）
- *   POST /api/white-label/operators/{id}/agents           body { reseller_id }（已挂别家 ⇒ 409，detail 带那家名字）
- *   DELETE /api/white-label/operators/{id}/agents/{rid}
- *   POST /api/white-label/operators/{id}/logo             multipart file=<PNG/JPG ≤ 1 MB>
- *   DELETE /api/white-label/operators/{id}/logo
+ *   PUT  /api/white-label/operators/{id}                  同 body → { item }；没带的键不改；可选 active（页面不出开关、不发）
+ *   GET  /api/white-label/rezdy-agents                    → { items: RezdyAgent[] }（operator_name = 那家 label，没 label 用名字）
+ *   POST /api/white-label/operators/{id}/agents           body { reseller_id } → { item }；挂在别家 409
+ *                                                         "This agent is already ticked for <label>. Untick it there first."
+ *   DELETE /api/white-label/operators/{id}/agents/{rid}   → { item }
+ *   POST /api/white-label/operators/{id}/logo             multipart file（PNG/JPG ≤ 1 MB，后端按文件头查）→ { item }
+ *   DELETE /api/white-label/operators/{id}/logo           → { item }（回到用 NPE logo）
+ *   GET  /api/white-label/action-log?before=&limit=       → 统一 action_log_response（Content Studio 底部 Action Log）
  *   GET  /brand/{id}/logo                                 公开的 logo 图（邮件里用）
- *   Action Log：后端写进现有 action_log（entity operator_profiles / operator_profile_agents）；
- *   读接口暂定 GET /api/white-label/action-log（TODO：后端给了真实路径再改 WHITE_LABEL_ACTION_LOG）。
+ *   错误一律 { detail: 英文一句 }，页面原样红字。
  *
  * 「Use NPE」= 那一格的值发 null（后端 2f 2026-12-20 确认，没有单独的 use_npe 字段）；合作方没有自己的 logo = 用 NPE 的。
  * 「Partner label」= label（只在本页用，切换按钮上的字）。
@@ -43,6 +45,43 @@ export function logoProblem(file: File): string | null {
   if (!LOGO_TYPES.includes(file.type) || !["png", "jpg", "jpeg"].includes(ext))
     return "The logo must be a PNG or JPG file.";
   if (file.size > LOGO_MAX_BYTES) return "The logo must be 1 MB or smaller.";
+  return null;
+}
+
+/**
+ * 文字格的上限和页面上的名字：照后端 app/services/white_label.py 的 FIELDS（列宽 / 名字），存之前前端先拦，
+ * 红字和后端原话一字不差（所以 Reply-To 两格用后端的名字「Reply-To」「Tickets Reply-To」）。
+ */
+export const WHITE_LABEL_LIMITS: Record<
+  keyof WhiteLabelOperatorInput,
+  { max: number; name: string; email?: boolean }
+> = {
+  label: { max: 120, name: "Partner label" },
+  operator_name: { max: 120, name: "Operator name" },
+  cs_phone: { max: 40, name: "Customer service phone" },
+  cs_email: { max: 200, name: "Customer service email", email: true },
+  sms_brand: { max: 60, name: "SMS opening brand" },
+  email_sender_name: { max: 120, name: "Email sender name" },
+  reply_to: { max: 200, name: "Reply-To", email: true },
+  reply_to_tickets: { max: 200, name: "Tickets Reply-To", email: true },
+};
+const BAD_CHARS = /[<>"\r\n\t]/;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/**
+ * 一格要存的值（已 trim）有没有问题：后端 _clean_text 的三条（太长 / < > " 换行 / 邮箱格式），原话照抄；没问题 null。
+ * 空不在这里管（空的另外按「fill in …」提示）。
+ */
+export function whiteLabelTextProblem(
+  key: keyof WhiteLabelOperatorInput,
+  value: string,
+): string | null {
+  const { max, name, email } = WHITE_LABEL_LIMITS[key];
+  if (Array.from(value).length > max)
+    return `${name} is too long (at most ${max} characters).`;
+  if (BAD_CHARS.test(value)) return `${name} can't contain < > " or line breaks.`;
+  if (email && value && !EMAIL_RE.test(value))
+    return `${name}: this email address does not look right.`;
   return null;
 }
 
@@ -97,38 +136,47 @@ export async function updateWhiteLabelPartner(
 export async function attachRezdyAgent(
   id: number,
   resellerId: string,
-): Promise<void> {
-  await apiFetch<unknown>(`${API}/operators/${id}/agents`, {
-    method: "POST",
-    body: { reseller_id: resellerId },
-  });
+): Promise<WhiteLabelPartner> {
+  const res = await apiFetch<{ item: WhiteLabelPartner }>(
+    `${API}/operators/${id}/agents`,
+    { method: "POST", body: { reseller_id: resellerId } },
+  );
+  return res.item;
 }
 
 export async function detachRezdyAgent(
   id: number,
   resellerId: string,
-): Promise<void> {
-  await apiFetch<unknown>(
+): Promise<WhiteLabelPartner> {
+  const res = await apiFetch<{ item: WhiteLabelPartner }>(
     `${API}/operators/${id}/agents/${encodeURIComponent(resellerId)}`,
     { method: "DELETE" },
   );
+  return res.item;
 }
 
 export async function uploadWhiteLabelLogo(
   id: number,
   file: File,
-): Promise<void> {
+): Promise<WhiteLabelPartner> {
   const form = new FormData();
   form.append("file", file);
-  await apiFetch<unknown>(`${API}/operators/${id}/logo`, {
-    method: "POST",
-    body: form,
-  });
+  const res = await apiFetch<{ item: WhiteLabelPartner }>(
+    `${API}/operators/${id}/logo`,
+    { method: "POST", body: form },
+  );
+  return res.item;
 }
 
-/** 合作方的 Logo 改回「Use NPE」并存：删掉自己的 logo。 */
-export async function deleteWhiteLabelLogo(id: number): Promise<void> {
-  await apiFetch<unknown>(`${API}/operators/${id}/logo`, { method: "DELETE" });
+/** 合作方的 Logo 改回「Use NPE」并存：删掉自己的 logo（回到 NPE logo）。 */
+export async function deleteWhiteLabelLogo(
+  id: number,
+): Promise<WhiteLabelPartner> {
+  const res = await apiFetch<{ item: WhiteLabelPartner }>(
+    `${API}/operators/${id}/logo`,
+    { method: "DELETE" },
+  );
+  return res.item;
 }
 
 /**

@@ -164,8 +164,36 @@ const PUNCT_NORMALIZE: readonly [string, string][] = [
 ];
 const PUNCT_CHARS = new Set(PUNCT_NORMALIZE.map(([c]) => c));
 
-/** 后端 SMS_PLACEHOLDERS。 */
-const SMS_PLACEHOLDERS = ["{first_name}", "{tour_date}"] as const;
+/**
+ * White Label 的 operator 占位符（后端 operator_profile.PLACEHOLDERS / sms.SMS_PLACEHOLDERS，migrate_v212）：
+ * 后端发送前按每位客人那单的 operator 换掉，花括号不会发给客人。
+ * 前端不知道每位客人属于哪家，字数估算一律按 NPE 的值算（下面的值照后端 operator_profile.py 文件头的 NPE 示例）；
+ * 真正的两段上限由后端按每位客人的 operator 再查一次（broadcast_send.attach_operators）。
+ */
+export const OPERATOR_SAMPLE: Readonly<Record<string, string>> = {
+  "{operator_name}": "National Park Express",
+  "{operator_brand}": "NationalParkExpress",
+  "{operator_short}": "NPE",
+  "{operator_phone}": "702-948-4190",
+  "{operator_phone_intl}": "+1 (702) 948-4190",
+  "{operator_email}": "reservations@nationalparkexpress.com",
+  "{operator_website}": "www.nationalparkexpress.com",
+};
+
+/** 后端 SMS_PLACEHOLDERS（{first_name} {tour_date} + White Label 的 7 个）。 */
+const SMS_PLACEHOLDERS = [
+  "{first_name}",
+  "{tour_date}",
+  ...Object.keys(OPERATOR_SAMPLE),
+] as const;
+
+/** 把 {operator_*} 换成 NPE 的值（估算字数用，同后端先填 operator 再填名字 / 团期）。 */
+export function fillOperatorSample(text: string): string {
+  let s = text;
+  for (const [tok, v] of Object.entries(OPERATOR_SAMPLE))
+    s = s.split(tok).join(v);
+  return s;
+}
 
 /** normalize_sms_punctuation：发出去之前后端会这样换。 */
 export function normalizeSmsPunctuation(text: string): string {
@@ -295,13 +323,16 @@ export function smsFirstName(firstName: string, customerName: string): string {
   return parts[0] ?? "Guest";
 }
 
-/** 后端 broadcast_send.sms_message：一位客人实际收到的短信（"Hi 名字, " + 展开后的正文）。 */
+/**
+ * 后端 broadcast_send.sms_message：一位客人实际收到的短信（"Hi 名字, " + 展开后的正文）。
+ * {operator_*} 按 NPE 的值估（fillOperatorSample），合作方客人的实际长度由后端再查。
+ */
 export function broadcastSmsText(
   body: string,
   firstName: string,
   tourDate: string,
 ): string {
-  const msg = body
+  const msg = fillOperatorSample(body)
     .split("{first_name}")
     .join(firstName)
     .split("{tour_date}")
