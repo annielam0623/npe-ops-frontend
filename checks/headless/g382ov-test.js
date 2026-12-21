@@ -2199,7 +2199,7 @@ async function leaveBlockChecks() {
     const m = await evaluate(`const b = document.querySelector('${B}'); const card = document.querySelector('${SEL.root} section [data-ov-range]')?.closest('section');
       if (!b || !card) return { b: !!b, card: !!card };
       const s = getComputedStyle(b);
-      const probe = document.createElement('div'); probe.style.borderTop = '1px solid rgba(245, 185, 66, 0.55)'; b.appendChild(probe); const want = getComputedStyle(probe).borderTopColor; probe.remove();
+      const probe = document.createElement('div'); probe.className = 'border border-[#f5b942]/55'; /* 同一个 Tailwind 类（浏览器可能写成 lab()） */ b.appendChild(probe); const want = getComputedStyle(probe).borderTopColor; probe.remove();
       return { before: !!(b.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING), inside: card.contains(b), above: b.getBoundingClientRect().bottom <= card.getBoundingClientRect().top, radius: s.borderTopLeftRadius, border: s.borderTopColor, want };`);
     check("leave-prominent 大块在白卡片上方（不在卡片里）、是深色外框上的琥珀框、16px 圆角",
       m.before && !m.inside && m.above && m.radius === "16px" && m.border === m.want, JSON.stringify(m));
