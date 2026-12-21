@@ -25,6 +25,7 @@ import {
   NPE_PLACEHOLDER,
   updateWhiteLabelPartner,
   uploadWhiteLabelLogo,
+  whiteLabelTextProblem,
 } from "@/lib/white-label-api";
 import type {
   RezdyAgent,
@@ -46,7 +47,9 @@ import {
  * 取消勾 = 填自己的值（必填）。Logo 同理（勾着 = NPE logo；取消勾 = 必须上传）。按订单的 Rezdy agent 对上。
  * 「Partner label」只在本页用（切换按钮上的字），必填。
  * 不加开关：勾了 agent 存了才算在用。先选后存：文字、勾、logo 都暂存，蓝色 Save 才存；「+ New partner」灰绿只加在页面上。
- * 后端还没上线（404）：照样画出来（NPE 用示例值），Save 不能点，灰字一句说明。整块只 Super Admin 看得到、挂 SOON（见 content-studio-view）。
+ * 接口 = 后端正式形状（lib/white-label-api.ts）。存之前前端先按后端规矩查（必填、太长、< > " 换行、邮箱格式），红字同后端原话。
+ * 后端万一还没上线（读列表 404，例如 release 没跑）：照样画出来（NPE 用示例值），Save 不能点，灰字一句说明。
+ * 整块只 Super Admin 看得到（见 content-studio-view，放开给员工由 Annie 定）。
  * 数据从哪来：admin 在这里填 → 后端 operator_profiles / operator_profile_agents；Rezdy agent 列表来自 Order List 已有订单。
  * 到哪去：给客人的短信开头、邮件 From 显示名 / Reply-To / 头部 logo / 页脚客服电话邮箱、客人页（后端按订单 agent 换，
  * null 的格退回 NPE 当前的值）；Content Studio 底部 Action Log。
@@ -260,6 +263,23 @@ function missingFields(
   )
     miss.push("Logo (upload one, or tick Use NPE)");
   return miss;
+}
+
+/**
+ * 存之前按后端规矩查要存的字（太长 / < > " 换行 / 邮箱格式），原话同后端（lib/white-label-api.ts whiteLabelTextProblem）。
+ * 只查会发出去的：合作方的 Partner label 和取消了 Use NPE 的格；NPE 每格。空的由 missingFields 管。
+ */
+function formatProblems(draft: Draft, fields: FieldDef[]): string[] {
+  const out: string[] = [];
+  const add = (k: keyof WhiteLabelOperatorInput, v: string) => {
+    const p = v ? whiteLabelTextProblem(k, v) : null;
+    if (p) out.push(p);
+  };
+  if (!draft.isDefault) add("label", draft.label.trim());
+  for (const f of fields) {
+    if (!isLocked(draft, f.key)) add(f.key, draft.text[f.key].trim());
+  }
+  return out;
 }
 
 function editedLine(p: WhiteLabelPartner | null, offline: boolean) {
@@ -548,6 +568,16 @@ export function WhiteLabelPanel({
     if (missing.length) {
       setSaveState("error");
       setErrors([`Nothing was saved: fill in ${missing.join(", ")}.`]);
+      return;
+    }
+    const bad = formatProblems(draft, fields);
+    if (bad.length) {
+      setSaveState("error");
+      setErrors(
+        bad.length === 1
+          ? [`Nothing was saved: ${sentence(bad[0])}.`]
+          : ["Nothing was saved. Fix these, then click Save again:", ...bad],
+      );
       return;
     }
     setSaveState("saving");

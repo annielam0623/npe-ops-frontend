@@ -200,6 +200,23 @@ function seedSummary() {
     nsRow(108, { order: "CHDSUM108", guest: "ZZ Test Heather", date: "2026-12-13", short: "West", mid: 13, code: "PBTPFU", name: "ZZ Grand Canyon West Rim Tour with Lunch", agent: "GetYourGuide", guide: "Brandon L", driver: "Luis R", note: NOTE_WEST, created: "2026-12-13T10:00:00-08:00" }),
   ];
 }
+// DOR 一打开就是全部类型总表（preview BFsCC3hXKgDPk7UajAvzLJ，2026-12-21）：ctl {mixed: true} 多三份别的类型，
+// 跟 seedSummary 的 12-15 Lower（101）同一天同一团 / 同一天 No tour，用来查行内类型排序、第二行合写、Complaint 团期挪到单后面。
+function seedMixed() {
+  const base = { complaint_about: null, follow_up: null, created_by: person(8), resolved_at: null, resolved_by: null, order_lane: "rezdy_bookings", manifest_id: null, tour_note: null };
+  return [
+    { ...base, id: 131, report_type: "complaint", complaint_about: "guide", headline: "ZZ Test Mixer", order_number: "CHDMIX131", subject_name: "ZZ Test Mixer",
+      what_happened: "ZZ Guest says the guide skipped a stop.", status: "open", created_at: "2026-12-15T10:00:00-08:00", updated_at: "2026-12-15T10:00:00-08:00",
+      event_date: "2026-12-15", tour_date: "2026-12-13", tour_short: "Lower", manifest_id: 11, agent_name: "Klook", details: {} },
+    { ...base, id: 132, report_type: "accident", headline: "Bus 22", order_number: null, subject_name: "ZZ Driver K",
+      what_happened: "ZZ Mirror hit a pole at the lot.", status: "resolved", created_at: "2026-12-15T06:00:00-08:00", updated_at: "2026-12-15T07:00:00-08:00",
+      event_date: "2026-12-15", tour_date: null, tour_short: "Lower", agent_name: null,
+      details: { occurred_at: "2026-12-15T05:40:00-08:00", location: "Lot", vehicle_no: "Bus 22", driver_name: "ZZ Driver K", injuries: "None", police_report: "no" } },
+    { ...base, id: 133, report_type: "emergency", headline: "ZZ Guest fainted", order_number: null, subject_name: "ZZ Guest fainted",
+      what_happened: "ZZ Guest fainted at the lot.", status: "in_progress", created_at: "2026-12-15T11:00:00-08:00", updated_at: "2026-12-15T11:00:00-08:00",
+      event_date: "2026-12-15", tour_date: null, tour_short: null, agent_name: null, details: {} },
+  ];
+}
 function seedToday() {
   const today = LA_DAY();
   return nsRow(110, { order: "CHDSUM110", guest: "ZZ Test Tom", date: today, short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Viator", guide: "Brandon L", driver: "Luis R", status: "resolved", created: new Date(Date.now() - 20 * 60_000).toISOString() });
@@ -290,14 +307,14 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const body = JSON.parse((await raw(req)) || "{}");
-    if (body.reset) Object.assign(ctl, { results: false, resultFields: false, resultsToday: false, summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false, snapshot: false });
+    if (body.reset) Object.assign(ctl, { results: false, resultFields: false, resultsToday: false, summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false, mixed: false, snapshot: false });
     if (body.reset) { receipts = seedReceipts(); rcLog = []; nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
     // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
     // tracking_cleared（后端这几种 changes 为空）。
     if ("field" in body) { const r5 = reports.find((r) => r.id === 5); if (r5) Object.assign(r5.details, body.field ? { source: "driver", reported_by: "driver" } : { source: "tracking", reported_by: "office" }); }
     Object.assign(ctl, body, { reset: undefined });
-    if ("summary" in body || "todayNs" in body || "notes" in body || "results" in body || "resultFields" in body || "resultsToday" in body || body.reset) reports = reports.filter((r) => r.id < 100).concat(ctl.summary ? seedSummary() : [], ctl.todayNs ? [seedToday()] : [], ctl.results ? seedResults() : []);
+    if ("mixed" in body || "summary" in body || "todayNs" in body || "notes" in body || "results" in body || "resultFields" in body || "resultsToday" in body || body.reset) reports = reports.filter((r) => r.id < 100).concat(ctl.summary ? seedSummary() : [], ctl.todayNs ? [seedToday()] : [], ctl.results ? seedResults() : [], ctl.mixed ? seedMixed() : []);
     if ("lunch" in body || "lunchAll" in body || "lunchNoDate" in body || body.reset) lunchReports = ctl.lunch ? [seedLunch(), ...(ctl.lunchAll ? seedLunchMore() : []), ...(ctl.lunchNoDate ? [lunchNoDate()] : [])] : [];
     return send(res, 200, ctl);
   }

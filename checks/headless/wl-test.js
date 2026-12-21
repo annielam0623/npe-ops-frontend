@@ -1,6 +1,6 @@
 // Content Studio › White Label（Annie 2026-12-20「White Label 全部同意推荐，动手」+ Q6 A「Use NPE」逐格勾；
 // preview v3 https://claude.ai/artifact/EJmpehWK7Z8ezSb5vXtJgH ）。mock = wl-mock.js（cs-mock 做上游）。
-// 接口是暂定的（lib/white-label-api.ts），真接口定了 mock 和这里一起改。
+// 接口 = 后端正式形状（后端子窗口-72 2026-12-21，lib/white-label-api.ts），mock 的校验原话照抄后端。
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -99,12 +99,12 @@ async function openWl() {
 }
 
 async function run() {
-  // ── 首页卡片：只 Super Admin、SOON ──
+  // ── 首页卡片：只 Super Admin；接上正式接口后不挂 SOON ──
   await ctl({ reset: true });
   await openHome();
   check(
-    "首页：Super Admin 看到第 9 张卡「White Label」，标签 Partners，标题后挂 SOON",
-    await evaluate("const c = [...document.querySelectorAll('button')].find(b => b.textContent.includes('White Label') && b.textContent.includes('Partners')); return !!c && c.textContent.includes('SOON') && c.style.getPropertyValue('--ac') === '#a78bfa';"),
+    "首页：Super Admin 看到第 9 张卡「White Label」，标签 Partners，不再挂 SOON",
+    await evaluate("const c = [...document.querySelectorAll('button')].find(b => b.textContent.includes('White Label') && b.textContent.includes('Partners')); return !!c && !/soon/i.test(c.textContent) && c.style.getPropertyValue('--ac') === '#a78bfa';"),
   );
   await ctl({ notSuper: true });
   await openHome();
@@ -246,6 +246,57 @@ async function run() {
   await evaluate("$save().click();");
   await waitFor("document.querySelector('[data-save-ok]')");
   check("再按 Save：只补 agent，绿字 ✓ Saved", await evaluate("return !$('[data-wl-error]') && $('[data-wl-agent=\"296720\"] input').checked && !document.body.textContent.includes('unsaved change(s)');"));
+
+  // ── 存之前前端先拦（原话同后端 _clean_text）──
+  await evaluate("$set($f('cs_email'), 'not-an-email');");
+  await sleep(100);
+  w = (await mockLog()).length;
+  await evaluate("$save().click();");
+  await sleep(250);
+  check(
+    "邮箱格式不对：红字「Nothing was saved: Customer service email: this email address does not look right.」，不发请求",
+    (await evaluate("return $err();")) === "Nothing was saved: Customer service email: this email address does not look right." && !(await writes(w)).length,
+    await evaluate("return $err();"),
+  );
+  await evaluate("$set($f('sms_brand'), 'Gray <Line>'); $set($f('label'), 'L'.repeat(121));");
+  await sleep(100);
+  await evaluate("$save().click();");
+  await sleep(250);
+  check(
+    "几处都不对：头一句 + 逐条原话（太长 120、< > \"、邮箱），不发请求",
+    (await evaluate("return [...document.querySelectorAll('[data-wl-error] p')].map(p => p.textContent).join(' | ');")) ===
+      "Nothing was saved. Fix these, then click Save again: | Partner label is too long (at most 120 characters). | Customer service email: this email address does not look right. | SMS opening brand can't contain < > \" or line breaks." && !(await writes(w)).length,
+    await evaluate("return [...document.querySelectorAll('[data-wl-error] p')].map(p => p.textContent).join(' | ');"),
+  );
+  await evaluate("$tick('cs_email').click(); $set($f('sms_brand'), 'Gray Line'); $set($f('label'), 'Gray Line');");
+  await sleep(100);
+  check("勾回 Use NPE 的格不查（cs_email 里还是坏字，但发 null）", await evaluate("return $tick('cs_email').checked;"));
+  w = (await mockLog()).length;
+  await evaluate("$save().click();");
+  await waitFor("document.querySelector('[data-save-ok]')");
+  const wl3 = await writes(w);
+  check("改好再存：PUT 一次，cs_email 发 null，绿字 ✓ Saved", wl3.length === 1 && wl3[0].method === "PUT" && wl3[0].body?.cs_email === null, JSON.stringify(wl3));
+
+  // ── 后端 409 原话 ──
+  await evaluate("$('[data-wl-add]').click();");
+  await sleep(200);
+  await evaluate("$set($f('label'), 'gray line');");
+  await sleep(100);
+  await evaluate("$save().click();");
+  await waitFor("document.querySelector('[data-wl-error]')");
+  check(
+    "新合作方 label 跟别家重名（不分大小写）：后端 409 原话红字「Nothing was saved: A partner with this label already exists. Use a different label. Click Save again.」",
+    (await evaluate("return $err();")) === "Nothing was saved: A partner with this label already exists. Use a different label. Click Save again." && (await evaluate("return $sel() === 'new';")),
+    await evaluate("return $err();"),
+  );
+  acceptDialog = true;
+  await evaluate("$('[data-wl-pill=\"2\"]').click();");
+  await sleep(200);
+  // 后端 agent 409 原话（别家已勾）：直接打 mock 核对形状。
+  const r409 = await fetch(`${MOCK}/api/white-label/operators/2/agents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reseller_id: "288810" }) });
+  check("mock：agent 已挂别家 ⇒ 409「This agent is already ticked for ZZ Test Partner. Untick it there first.」", r409.status === 409 && (await r409.json()).detail === "This agent is already ticked for ZZ Test Partner. Untick it there first.");
+  const rOps = await (await fetch(`${MOCK}/api/white-label/operators`)).json();
+  check("mock 形状：NPE 第一个、合作方没自己 logo 时 logo_url null、带 slug / agents", rOps.items[0].is_default && rOps.items[1].logo_url === null && typeof rOps.items[1].slug === "string" && Array.isArray(rOps.items[1].agents));
 
   // ── Action Log ──
   w = (await mockLog()).length;
