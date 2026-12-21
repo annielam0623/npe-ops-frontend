@@ -197,7 +197,15 @@ function HistoryRow({ task }: { task: TaskHistoryRow }) {
           ) : (
             <span className={RED}>Not done</span>
           )}
-          {task.late ? <span className={ORANGE}> · late</span> : null}
+          {typeof task.late_minutes === "number" ? (
+            <span data-history-late className={ORANGE}>
+              {` · ${task.late_minutes} min late`}
+            </span>
+          ) : task.late ? (
+            <span data-history-late className={ORANGE}>
+              {" · late"}
+            </span>
+          ) : null}
         </span>
       </div>
       <span data-history-who className="text-[11.5px] text-white/50">

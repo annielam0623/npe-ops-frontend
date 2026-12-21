@@ -30,6 +30,10 @@ import {
 import { NotificationCard } from "./notification-card";
 import { PageVisibilityList } from "./page-visibility-list";
 import {
+  SHIFT_SUMMARY_KEY,
+  ShiftSummarySettings,
+} from "./shift-summary-settings";
+import {
   UNSENT_ORDER_NOTICE_KEY,
   UnsentTeamPicker,
 } from "./unsent-team-picker";
@@ -286,6 +290,9 @@ export function NotificationsView() {
                     // G380 Q7：发给哪个 team，只 Super Admin 看得到、能改（后端 GET / PUT 都只给 SA）。
                     item.key === UNSENT_ORDER_NOTICE_KEY && isSuper ? (
                       <UnsentTeamPicker onUnauthorized={redirectToLogin} />
+                    ) : // 下班汇总：分钟和抄送人（S1 放卡里开关下面；后端 GET / PUT 都只给 SA）。
+                    item.key === SHIFT_SUMMARY_KEY && isSuper ? (
+                      <ShiftSummarySettings onUnauthorized={redirectToLogin} />
                     ) : undefined
                   }
                   onToggle={() => {

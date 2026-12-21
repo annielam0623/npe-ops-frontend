@@ -2,6 +2,8 @@
 // GET /api/settings/notification-switches → { switches: [...] }；后端是权威，7d 的最终样例出来后核对字段名。
 
 export interface NotificationSample {
+  /** 样例上面一行小字（例：Before the shift ends · to Anita）；只有前端兜底文案用。 */
+  note?: string;
   subject?: string;
   body?: string;
 }
@@ -27,6 +29,8 @@ export interface NotificationSwitch {
   trigger?: string;
   recipients?: string;
   sample?: string | NotificationSample | null;
+  /** 前端兜底文案带好几个样例时用（例：下班汇总的「下班前」「下班后」两封）；后端给了 sample 就不用它。 */
+  samples?: NotificationSample[];
 }
 
 export interface NotificationSwitchList {
