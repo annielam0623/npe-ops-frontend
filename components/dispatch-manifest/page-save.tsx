@@ -128,7 +128,7 @@ export function applyMoves(
         const next = [...sections];
         next[i] = {
           ...next[i],
-          guests: sortGuests([...next[i].guests, guest], next[i].kind),
+          guests: sortGuests([...next[i].guests, guest]),
         };
         return next;
       }

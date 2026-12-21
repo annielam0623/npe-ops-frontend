@@ -47,8 +47,6 @@ import {
 
 /** 打印自动适配以后不再有起点字号的两种字（客人格、人数：系统按每台车算）。 */
 const AUTO_FIT_ELEMENTS = ["table_text", "pax"];
-/** 不再显示的格（12-18 Annie「酒店底色去掉，shuttle 节保留」：Hotel 格隔组底色后端打印 / Excel 已去掉）。 */
-const HIDDEN_BOXES: readonly string[] = ["hotel_group"];
 
 const SAVE_BTN =
   "h-8 cursor-pointer rounded-[8px] bg-[#3b82f6] px-[18px] text-[13px] font-bold text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-60";
@@ -259,10 +257,8 @@ export function ManifestLayoutDialog({
                 <BoxRows
                   boxes={BUS_MANIFEST_BOXES.filter(
                     (b) =>
-                      // 12-18「酒店底色去掉」：隔组标色不再起作用，这一项不显示（存着的值不删，后端按格合并）。
-                      !HIDDEN_BOXES.includes(b.key) &&
-                      (!layout.boxes.length ||
-                        layout.boxes.some((x) => x.key === b.key)),
+                      !layout.boxes.length ||
+                      layout.boxes.some((x) => x.key === b.key),
                   )}
                   settings={draft}
                   defaults={defaults}

@@ -2,10 +2,7 @@
  * Bus Manifest 没存的换车：客人先挪到新车那一节，前端在那一节里排（同后端 tour_manifest._sections 的节内顺序）。
  * 纯逻辑，不依赖 React（checks/headless/guest-order-unit.mjs 直接测）。
  */
-import type {
-  ManifestGuest,
-  ManifestSection,
-} from "../../types/dispatch-manifest";
+import type { ManifestGuest } from "../../types/dispatch-manifest";
 
 /** 「7:15 AM」→ 分钟（读不懂排最后）。 */
 function minutesOf(t: string): number {
@@ -30,20 +27,11 @@ const cmpKey = (a: Key, b: Key) => {
 };
 
 /**
- * 团的节：同后端 _lunch_order()（12-18 B6，Annie「按照last name的order来排列」）——last name（空用 first）→ first name → 单号，
- * 不分大小写；同一单的几行（往返）按这一单第一行的键排、挨着，再按行序稳定。
- */
-function tourKey(g: ManifestGuest): Key {
-  const last = low(g.last_name);
-  const first = low(g.first_name);
-  return [last || first, first, g.order_number ?? ""];
-}
-
-/**
- * shuttle 节（outbound / inbound）：照旧（Annie「shuttle 还是按照原来的规则」，同后端 _sections）——
+ * 团的节和 shuttle 节同一个键（12-21 Annie「恢复以前的按照pick up time和酒店名字排列，然后颜色区分酒店」，
+ * 取代 12-18 团的节按 last name；同后端 tour_manifest._sections）——
  * 接客时间 → 酒店 → 没有 first name 的排后 → first name → last name → 行序。
  */
-function shuttleKey(g: ManifestGuest): Key {
+function guestKey(g: ManifestGuest): Key {
   return [
     minutesOf(g.pickup_time),
     low(g.pickup_location),
@@ -56,28 +44,11 @@ function shuttleKey(g: ManifestGuest): Key {
 /**
  * 没存的换车（挪到新车的那一节里重排）用；存了以后照后端给的顺序。最后按 row_no（没有就按原来位置）稳定。
  */
-export function sortGuests(
-  guests: ManifestGuest[],
-  kind: ManifestSection["kind"],
-): ManifestGuest[] {
-  const rows = guests.map((g, i) => ({ g, i, r: g.row_no ?? i }));
-  if (kind !== "tour") {
-    return rows
-      .sort(
-        (a, b) =>
-          cmpKey(shuttleKey(a.g), shuttleKey(b.g)) || a.r - b.r || a.i - b.i,
-      )
-      .map((x) => x.g);
-  }
-  const keys = new Map<string, Key>();
-  for (const g of guests)
-    if (!keys.has(g.order_number)) keys.set(g.order_number, tourKey(g));
-  return rows
+export function sortGuests(guests: ManifestGuest[]): ManifestGuest[] {
+  return guests
+    .map((g, i) => ({ g, i, r: g.row_no ?? i }))
     .sort(
-      (a, b) =>
-        cmpKey(keys.get(a.g.order_number)!, keys.get(b.g.order_number)!) ||
-        a.r - b.r ||
-        a.i - b.i,
+      (a, b) => cmpKey(guestKey(a.g), guestKey(b.g)) || a.r - b.r || a.i - b.i,
     )
     .map((x) => x.g);
 }

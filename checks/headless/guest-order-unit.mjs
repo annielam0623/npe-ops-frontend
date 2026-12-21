@@ -1,5 +1,6 @@
 // 单元检查：Bus Manifest 没存换车时节内的临时排序（components/dispatch-manifest/guest-order.ts）。
-// 团的节按 last name（Annie 12-17）；shuttle 节照旧按接客时间 → 酒店 → first name（Annie「shuttle 还是按照原来的规则」）。
+// 12-21 起团的节和 shuttle 节同一个顺序：接客时间 → 酒店 → first name（没有的排后）→ last name → 行序
+// （Annie「恢复以前的按照pick up time和酒店名字排列，然后颜色区分酒店」，取代 12-18 团的节按 last name）。
 // node checks/headless/guest-order-unit.mjs
 import { sortGuests } from "../../components/dispatch-manifest/guest-order.ts";
 
@@ -21,8 +22,8 @@ const tour = [
   g("CHD6", "Adams", "Al", "7:00 AM", "Luxor", 5),
   g("CHD5", "Adams", "Ben", "4:00 PM", "Page", 9),
 ];
-eq("团的节：last → first → 单号，不分大小写；没有 last 的按 first（Carl）排进去；同一单两行挨着按行序", ids(sortGuests(tour, "tour")), ["CHD6#5", "CHD5#3", "CHD5#9", "CHD8#4", "CHD4#2", "CHD7#1"]);
-eq("团的节：同名同姓按单号", ids(sortGuests([g("CHD2", "Lee", "A", "", "", 2), g("CHD1", "Lee", "A", "", "", 1)], "tour")), ["CHD1#1", "CHD2#2"]);
+eq("团的节：接客时间 → 酒店（同 6:45 Bellagio 在 Caesars 前）；不按姓；同一单的回程（4:00 PM）按自己的时间排", ids(sortGuests(tour)), ["CHD8#4", "CHD7#1", "CHD4#2", "CHD5#3", "CHD6#5", "CHD5#9"]);
+eq("团的节：同时间同酒店 ⇒ 没 first name 的排后、first → last 不分大小写、再按行序", ids(sortGuests([g("CHD1", "Zed", "", "6:30 AM", "Aria", 1), g("CHD2", "b", "Bob", "6:30 AM", "aria", 2), g("CHD3", "A", "bob", "6:30 AM", "Aria", 3), g("CHD4", "A", "Bob", "6:30 AM", "Aria", 4)])), ["CHD3#3", "CHD4#4", "CHD2#2", "CHD1#1"]);
 
 // shuttle 节
 const sh = [
@@ -33,9 +34,8 @@ const sh = [
   g("CHD5", "Ann", "Ann", "6:30 AM", "Aria", 5),
   g("CHD6", "Zz", "Zz", "12:15 PM", "Aria", 6),
 ];
-eq("shuttle 节（outbound）：接客时间 → 酒店 → 没 first name 的排后 → first → last → 行序；不按姓", ids(sortGuests(sh, "outbound")), ["CHD5#5", "CHD4#4", "CHD3#3", "CHD2#2", "CHD1#1", "CHD6#6"]);
-eq("shuttle 节（inbound）同 outbound", ids(sortGuests(sh, "inbound")), ["CHD5#5", "CHD4#4", "CHD3#3", "CHD2#2", "CHD1#1", "CHD6#6"]);
-eq("没有 row_no 的按原来位置稳定", sortGuests([{ order_number: "B", last_name: "X", first_name: "Y" }, { order_number: "A", last_name: "X", first_name: "Y" }], "outbound").map((x) => x.order_number), ["B", "A"]);
+eq("shuttle 节（outbound）：接客时间 → 酒店 → 没 first name 的排后 → first → last → 行序；不按姓", ids(sortGuests(sh)), ["CHD5#5", "CHD4#4", "CHD3#3", "CHD2#2", "CHD1#1", "CHD6#6"]);
+eq("没有 row_no 的按原来位置稳定", sortGuests([{ order_number: "B", last_name: "X", first_name: "Y" }, { order_number: "A", last_name: "X", first_name: "Y" }]).map((x) => x.order_number), ["B", "A"]);
 
 console.log(bad ? `\n${bad} failed` : "\nall passed");
 process.exit(bad ? 1 : 0);
