@@ -118,7 +118,7 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -1571,6 +1571,8 @@ async function run() {
     check("关团 · 只看的人：Step 2 也写 CCL closed this tour；页面没有 CCL 预填蓝条", (await evaluate(`return ${sec("Hoover Dam")}.textContent.includes('CCL closed this tour for the day');`)) && !(await evaluate("return !!document.querySelector('section[aria-label=CCL]');")));
     await ctl({ closedHoover: null, superAdmin: false, staffPerms: null });
   }
+
+  await emptyCards();
 
   // ── 没客人的团收起来、有客人的写人数、Save 后滚到 Completed（Annie 2026-10-15）──
   // Completed 键只给 Super Admin（Annie 2026-11-08 选 A），这一段按 Super Admin 跑。
@@ -3900,6 +3902,56 @@ async function g432Seats() {
   check("G432 开几台车：60 人头、卡片 seats_used 59，Bus A 1960 59 座 ⇒ 不冒出 Bus B（按人头会冒出）", (await evaluate(LETTERS(3))) === "A", await evaluate(LETTERS(3)));
   await ctl({ g432Need: false });
   promptAnswer = "";
+}
+
+// ── 一位客人都没有、也没排车的团 Step 1 不出卡（Annie 2026-12-20「没有客人的multi day怎么会出现在这里」「客人已经取消了」）──
+// DA_ONLY=emptyCards 单跑。
+async function emptyCards() {
+  const step1 = `document.querySelector('section[aria-label="Guest lists"]')`;
+  const cardText = (id) => `(${step1}.querySelector('[data-card="${id}"]')?.textContent || '').replace(/\\s+/g, ' ')`;
+  const ids = `[...${step1}.querySelectorAll('[data-card]')].map(c => c.dataset.card).sort().join(',')`;
+  promptAnswer = "";
+  await ctl({ emptyCards: "mixed", superAdmin: true });
+  await goto(`${APP}/dispatch?date=2026-10-05`);
+  await waitFor(`${step1} && ${step1}.querySelector('[data-card="3"]')`, 30000);
+  await helpers();
+  await sleep(300);
+  check("空团 · Multi-day 0 人（只有 1 张取消单）、没排车：Step 1 不出卡，也不进「no guests yet」那一行", await evaluate(`return !${step1}.querySelector('[data-card="12"]') && !${step1}.textContent.includes('Multi-day');`), await evaluate(`return ${ids};`));
+  check("空团 · 0 人但排了 1 台车的 Hoover Dam 照出：「1 bus assigned · 0 guests loaded」+ 取消灰字", await evaluate(`const t = ${cardText(4)}; return t.includes('1 bus assigned · 0 guests loaded') && t.includes('1 cancelled / moved');`), await evaluate(`return ${cardText(4)};`));
+  check("空团 · 0 人、只有 Farm out 车的 Ghost Tour 照出", await evaluate(`return ${cardText(9)}.includes('Ghost Tour');`), await evaluate(`return ${ids};`));
+  check("空团 · Step 1 共 3 张卡（3、4、9）", (await evaluate(`return ${ids};`)) === "3,4,9", await evaluate(`return ${ids};`));
+  await ctl({ emptyCards: "allHidden" });
+  await goto(`${APP}/dispatch?date=2026-10-05`);
+  await waitFor(`${step1} && ${step1}.querySelector('[data-card="3"]') && document.querySelector('[data-guest-lists-done]')`, 30000);
+  await helpers();
+  await sleep(300);
+  check("空团 · 只剩藏起来的团：Step 1 只有 West Rim、没有 Needs saving、没有「no guests yet」行", (await evaluate(`return ${ids};`)) === "3" && !(await evaluate(`return ${step1}.textContent.includes('Needs saving') || ${step1}.textContent.includes('with no guests yet');`)), await evaluate(`return ${step1}.textContent.replace(/\\s+/g, ' ').slice(0, 400);`));
+  check("空团 · 只剩藏起来的团：Completed 键照常可点", await evaluate(`const b = $btn('Completed', document.getElementById('dispatch-completed')); return !!b && !b.disabled;`));
+  // Annie 2026-12-20「客人取消了就是取消了…不需要到这里来特地取消了」：只有取消单的团不要 staff 做任何事、不要求 Save。
+  const noSaveNeeded = async (label, before) => {
+    await sleep(1500);
+    const saves = (await mockLog()).slice(before).filter(isSave).length;
+    check(`空团 · ${label}：不要求 Save（没有「Assign is not saved yet」、没有 Needs saving、没发存的请求）`, saves === 0 && !(await evaluate(`return document.body.textContent.includes('Assign is not saved yet') || ${step1}.textContent.includes('Needs saving');`)), `saves=${saves}`);
+  };
+  {
+    // (b) 这一天第一次打开，Multi-day 只有取消单。
+    const before = (await mockLog()).length;
+    await goto(`${APP}/dispatch?date=2026-10-05`);
+    await waitFor(`${step1} && ${step1}.querySelector('[data-card="3"]')`, 30000);
+    await helpers();
+    await noSaveNeeded("第一次打开、只有取消单", before);
+  }
+  {
+    // (a) 存过（点过 Completed）、后来车拿掉存了、客人都取消了。
+    await ctl({ emptyCards: "wasSaved" });
+    const before = (await mockLog()).length;
+    await goto(`${APP}/dispatch?date=2026-10-05`);
+    await waitFor(`${step1} && ${step1}.querySelector('[data-card="3"]') && document.querySelector('[data-guest-lists-done]')`, 30000);
+    await helpers();
+    check("空团 · 存过后车拿掉、客人都取消：Step 1 不出 Multi-day 卡，Completed 状态照旧", (await evaluate(`return ${ids};`)) === "3" && (await evaluate("return document.getElementById('dispatch-completed').textContent.includes('Dispatch completed by Annie');")), await evaluate(`return ${ids};`));
+    await noSaveNeeded("存过后车拿掉、客人都取消", before);
+  }
+  await ctl({ emptyCards: null, superAdmin: false });
 }
 
 async function otherDay() {
