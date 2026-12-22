@@ -45,6 +45,8 @@
       - ⏳ **Stay signed in**：后端主窗口-24 转 Annie 定（原话「可以，动手」）——账号加「Stay signed in」开关，开了不再 9 小时被登出（约 400 天上限），第一个给 David H；只有 Super Admin 能在 Team 页开关，默认关，后端写 log。后端派 c9，接口形状 c9 做好发来。前端派 e1：先出 Team 页成员详情开关的 preview（只 Super Admin 显示、先选后存、How to use 一句、数据流一节），Annie 看过再写代码。
         - e1 preview 好了 https://claude.ai/artifact/79GY1sdGPL5wNXLZzu3FoL ：Edit 对话框 Contact 下一块「Stay signed in · Super Admin only」，先选后存（黄字 "Not saved yet. Press Save."），列表 Status 下灰字 "Stays signed in"（只 SA）。e1 已定：只给 Staff 类账号（Partner / White Label 不出）、只在 Edit 出（Add 不出）、admin 整块不出。现状核：后端 app/auth.py:47 TOKEN_EXPIRE_HOURS = 9。等 Annie 看 + c9 接口。
         - c9 接口（已直接发 e1）：GET /api/team/members[/{id}] 每行加 stay_signed_in + stay_signed_in_allowed；PUT /api/team/members/{id}/stay-signed-in {"on": bool}，只 Super Admin（其他 403），非 office 角色 400，回 {"id","stay_signed_in"}。后端分支 task/stay-signed-in 81e3ba35 审查中，没上 main。
+        - e1 按 c9 接口更新 preview（同链接；只 stay_signed_in_allowed 的办公室账号出开关；再登录一次才生效；关掉后超过 9 小时的下次开页面就登出）。Annie（原话）「同意，动手」⇒ 已派 e1 从 main 拉 task/stay-signed-in 写，等后端 main SHA 才推 main。
+      - 后端主窗口-24 问 AWS Secrets Manager 的 npe-ops/production（10-25 建）是不是前端的 ⇒ 主窗口查 origin/main 全历史（git log -S）没有引用、没有 @aws-sdk，PROGRESS 也没记，已回「没有」。
     - 平板 5 处（5–10）：后台 agent（worktree，task/tablet-five），纯前端；③ 只做确认框跟表宽缩（拆字 56c5958f 已修）。
 - Annie「gray line的表也填好了」⇒ Downloads\GrayLine_Morning_Tracking_待答题_2026-12-22.xlsx（后端 a6 出的题），她填：Q1「全部都给」（含电话、邮箱、Notes、WhatsApp、司机电话 / 名字、Agent、金额、内部备注、Samsara）；Q2「B」默认今天、前 7 天、明天；Q3「A」发过提醒才出现；Q4「A」受 WL 开关管，关着看不到；Q5「照推荐」/partner/morning-tracking，标题「Morning Pickup — Gray Line Las Vegas」；Q6「照推荐, 先开一个测试账号，然后我会手动改信息」。未说动手。已转后端主窗口-24 / a6 要方案和接口，前端出 preview。
   - Annie（原话）「Gray Line 页面出preview，加急」⇒ 不等后端，派后台 preview agent 马上出（读后端代码 / a6 分支对齐字段）。
