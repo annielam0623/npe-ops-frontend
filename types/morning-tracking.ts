@@ -35,6 +35,12 @@ export interface MorningTrackingRow {
    */
   arrived_at?: string | null;
   left_at?: string | null;
+  /**
+   * 这单当天团的简写（Annie 2026-12-22「Tour 列动手」）：后端按订单号到 Main manifest 取那天的团，
+   * Manifest setup 的 Short name（没设回落团名）；一单多团已拼好（例 "BZ / Hoover"）；Main manifest 没有 = null。
+   * 旧后端没有这个键（Tour 列整列不出）。前端只显示，不拼。
+   */
+  tour_short?: string | null;
   /** G234：发送后在 Dispatch 换了司机，链接已改跟新司机；没换过 = null（旧后端没有这个键）。driver 列已经是新司机。 */
   driver_followed?: DriverFollowed | null;
   /** 原始短信状态（例 "sent:SM…"、"delivered"、"undelivered"），前端按子串归类。 */

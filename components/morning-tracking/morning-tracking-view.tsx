@@ -559,6 +559,8 @@ export function MorningTrackingView() {
   };
   // 置顶 58：后端带了到 / 离时间才出 Arrived at / Left at 两列（旧后端没有这两个键）。
   const showArrivals = allRows.some((r) => "arrived_at" in r);
+  // Tour 列（Annie 2026-12-22）：后端带了 tour_short 键才出（旧后端没有这个键）。
+  const showTour = allRows.some((r) => "tour_short" in r);
   const visibleColumns = columnOrder.filter(
     (k) =>
       // 没勾 See prices, agent & commission（orders.money_view，题 8）：Agent 列整列不出（后端给的是空字符串）。
@@ -566,7 +568,8 @@ export function MorningTrackingView() {
       // 后端还没带司机标记（旧版）：Driver mark 列不出；带了 Relay / Bus 分开的新键（G321）：只出这两列。
       ((showMarks && !showSplit) || k !== "driver_mark") &&
       (showSplit || (k !== "relay_mark" && k !== "bus_mark")) &&
-      (showArrivals || (k !== "arrived_at" && k !== "left_at")),
+      (showArrivals || (k !== "arrived_at" && k !== "left_at")) &&
+      (showTour || k !== "tour_short"),
   );
   const livePeople = useMemo(() => {
     const people = live.kind === "ready" ? live.data.people : [];
