@@ -378,7 +378,10 @@ http
       // ns_unhandled 模拟「标在最后一次 Take action 之后」：No show 而且还没人点 Take action。
       // 置顶 58：ctl.arrivals = 新后端，每行带 arrived_at / left_at（A1001 到了又走、A1002 到了没走、其余 null）。
       const ARR = { A1001: { arrived_at: laIso("05:38"), left_at: laIso("05:46") }, A1002: { arrived_at: laIso("05:53"), left_at: null } };
-      const withArrivals = (r) => (ctl.arrivals ? { ...r, ...(ARR[r.order_number] || { arrived_at: null, left_at: null }) } : r);
+      // Tour 列（Annie 2026-12-22）：ctl.tour = 新后端，每行带 tour_short（键一直带）：有 / 多团已拼好 / null / 长名；没设 = 旧后端，没有这个键。
+      const TOUR = { A1001: "West", A1002: "BZ / Hoover", A1003: null, A1004: "Grand Canyon West Rim Skywalk Tour with Hoover Dam Photo Stop", A1005: "Lower" };
+      const withTour = (r) => (ctl.tour ? { ...r, tour_short: TOUR[r.order_number] ?? null } : r);
+      const withArrivals = (r0) => { const r = withTour(r0); return ctl.arrivals ? { ...r, ...(ARR[r.order_number] || { arrived_at: null, left_at: null }) } : r; };
       const withLive = (r0) => {
         const r = withArrivals(r0);
         if (!ctl.live) return r;

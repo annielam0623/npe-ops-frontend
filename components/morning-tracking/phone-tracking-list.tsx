@@ -212,6 +212,7 @@ function PhoneDetail({
   const add = (label: string, value: ReactNode) => items.push([label, value]);
 
   if (has("order_number")) add("Order #", row.order_number || "—");
+  if (has("tour_short")) add("Tour", row.tour_short || "—");
   if (has("checkin_status")) {
     add(
       "Check-in",
