@@ -33,6 +33,7 @@
   - 依据「全部都做」+ 主窗口 12-22 说过「填完表就派窗口出代码」⇒ 开工：
     - DOR No show 午餐（1A/2A/3C）+ Guest decision 必选（4A）：后台 agent（worktree，task/dor-noshow-lunch-decision）；后端 B1 / B2 + decision 422 已发后端主窗口-24。后端定形状（a2，未上 main）：no_show 报告多 lunch {has_lunch, turkey, veggie, beef, defaulted, changed, check, restaurant}|null（同日两团合计、改期用离开前的行）；PATCH 转 resolved 时 details.decision ∈ accepted / declined / no_reply，否则 422「Pick the guest decision (Accepted reschedule, Declined or No reply) before resolving.」，系统自动关单不拦。已转 agent。
     - 平板 5 处（5–10）：后台 agent（worktree，task/tablet-five），纯前端；③ 只做确认框跟表宽缩（拆字 56c5958f 已修）。
+- Annie「gray line的表也填好了」⇒ Downloads\GrayLine_Morning_Tracking_待答题_2026-12-22.xlsx（后端 a6 出的题），她填：Q1「全部都给」（含电话、邮箱、Notes、WhatsApp、司机电话 / 名字、Agent、金额、内部备注、Samsara）；Q2「B」默认今天、前 7 天、明天；Q3「A」发过提醒才出现；Q4「A」受 WL 开关管，关着看不到；Q5「照推荐」/partner/morning-tracking，标题「Morning Pickup — Gray Line Las Vegas」；Q6「照推荐, 先开一个测试账号，然后我会手动改信息」。未说动手。已转后端主窗口-24 / a6 要方案和接口，前端出 preview。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
