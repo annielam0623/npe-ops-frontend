@@ -227,6 +227,30 @@ async function run() {
   await evaluate(`$btn('Save', ${row(1)}).click();`);
   await waitFor(`${row(1)}.querySelector('[role=alert]')`);
   check("Edit：Caps 50 < Seats 54 ⇒ 那一行红字「Caps must be at least Seats (54).」，输入保留", (await evaluate(`return ${row(1)}.querySelector('[role=alert]').textContent;`)).includes("Caps must be at least Seats (54).") && (await evaluate(`return ${row(1)}.querySelector('[aria-label=Caps]').value;`)) === "50");
+  // 后端已知行为（主窗口 12-22）：车有 Caps 时清空 Seats / Seats 调到高于 Caps ⇒ 400；红字照原文，staff 同一次 Save 一起改 Caps 就能存
+  const seatsErr = async (seats, caps, msg) => {
+    await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Seats]'), '${seats}'); $setValue(${row(1)}.querySelector('[aria-label=Caps]'), '${caps}');`);
+    await evaluate(`$btn('Save', ${row(1)}).click();`);
+    await waitFor(`${row(1)}.querySelector('[role=alert]')?.textContent.includes(${JSON.stringify(msg)})`, 5000);
+    return (await evaluate(`return ${row(1)}.querySelector('[role=alert]')?.textContent || '';`)).includes(msg) && (await evaluate(`return ${row(1)}.querySelector('[aria-label=Seats]').value;`)) === String(seats);
+  };
+  check("Edit：有 Caps 56 时清空 Seats ⇒ 红字「Fill in Seats before Caps.」，输入保留", await seatsErr("", "56", "Fill in Seats before Caps."));
+  check("Edit：Seats 调到 60 > Caps 56 ⇒ 红字「Caps must be at least Seats (60).」，输入保留", await seatsErr("60", "56", "Caps must be at least Seats (60)."));
+  await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Seats]'), '50');`);
+  before = (await mockLog()).length;
+  await evaluate(`$btn('Save', ${row(1)}).click();`);
+  put = await waitReq(before, (e) => e.method === "PUT");
+  check("Edit：Seats 调低到 50（Caps 56）⇒ 存得了，不卡", put[0]?.body.seats === "50" && put[0]?.body.caps === "56" && (await waitFor(`!${row(1)}.querySelector('input')`, 5000)), JSON.stringify(put[0]?.body));
+  await evaluate(`$btn('Edit', ${row(1)}).click();`);
+  await sleep(150);
+  await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Seats]'), '60'); $setValue(${row(1)}.querySelector('[aria-label=Caps]'), '60');`);
+  before = (await mockLog()).length;
+  await evaluate(`$btn('Save', ${row(1)}).click();`);
+  put = await waitReq(before, (e) => e.method === "PUT");
+  check("Edit：Seats 60 + Caps 60 同一次 Save ⇒ 存好，Caps 显示 60（加大 Seats 不卡）", put[0]?.body.seats === "60" && (await waitFor(`${row(1)}.querySelector('[data-veh-caps]')?.textContent.trim() === '60'`, 5000)), JSON.stringify(put[0]?.body));
+  await evaluate(`$btn('Edit', ${row(1)}).click();`);
+  await sleep(150);
+  await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Seats]'), '54');`);
   await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Caps]'), '');`);
   before = (await mockLog()).length;
   await evaluate(`$btn('Save', ${row(1)}).click();`);
