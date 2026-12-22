@@ -23,6 +23,7 @@
     - 24 预告：Annie 要给 Gray Line 开合作方用的 Morning Tracking 页（看自家客人接客情况），a6 在出方案。
   - b. **Dispatch Send「Preview & send」被整页没存挡住**（Annie 认定 bug：今早 Hoover Dam 灰掉，因 West Rim 一处存不了）。现在：dispatch-view.tsx:3467-3487 unsaved 就出「Assign is not saved yet… send buttons are off」，:3521 RelayPanel dirty={unsaved}（整页）。a6 建议改按团 / 按 round 看，后端不用改。⇒ 先给 Annie 开工确认。
     - ✅ Annie（原话）「dispatch同意推荐，动手」⇒ 方案 A：按团看，只灰自己有没存改动的团；Morning Relay 按 round，一轮里任何团没存整轮灰；被挡处红字写明哪团、为什么；后端不改。派后台工作 agent（worktree，task/dispatch-send-per-tour）→ 核对包 → 主窗口核 → 推 main。
+- Annie（原话）「我需要在vehicle那里加一列，显示caps，就是这台车最大的容量，然后现在的seats就是我们默认的」⇒ 记录，未动手。查：Settings › Vehicles 固定列 Seats（types/vehicles.ts:9，How to use vehicles-view.tsx:1123「printed as TOTAL # OF PAX … seats left」）+ 自加文字列（extra-columns.tsx，代码不读）；Dispatch 当天临时调座位 seat_adjustment（seat-adjust.ts：≥54 座只能 +1，其余只能减，−10..+10；后端 dispatch.py 同口径校验）。已问 Annie Caps 只显示还是接 Dispatch（+ 上限改成到 Caps 为止），答了出 preview。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
