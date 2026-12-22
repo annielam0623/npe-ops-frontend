@@ -313,6 +313,8 @@ export type {
   ManifestTotals,
   ManifestVersion,
   ManifestView,
+  DriverCopyBusStatus,
+  DriverCopyStatus,
 } from "./dispatch-manifest";
 export type {
   DispatchImport,
@@ -475,6 +477,9 @@ export type {
   TaskPassOver,
   TaskPassOverNotice,
   TaskPriority,
+  TaskHistory,
+  TaskHistoryPassOver,
+  TaskHistoryRow,
   TasksToday,
   TaskTemplate,
 } from "./tasks";

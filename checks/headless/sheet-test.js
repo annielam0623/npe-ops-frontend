@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -223,9 +224,19 @@ async function run() {
   await sleep(100);
   check("Clear all：清空内容和加出的行，抬头保留", await evaluate("return document.getElementById('client').value === '' && document.querySelectorAll('.ws-itin .row').length === 8 && document.getElementById('co_addr1').value === '123 ZZ St' && document.getElementById('co_name').value === 'CHD Inc.';"));
 
-  // Open file
-  await setFile("input[type=file]", "work-sheet-test.json");
-  await waitFor("document.body.textContent.includes('Opened work-sheet-test.json')");
+  // Open file（拖放，Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」：拖错类型 / 一次拖两个出红字；再把 work-sheet-test.json 拖到工具条上，跟点选进同一流程）
+  await dropChecks({ evaluate, waitFor, check, sleep }, {
+    tag: "sheet Open file",
+    target: "input[type=file]",
+    good: { name: "zz-drop.json", type: "application/json", text: "{}" },
+    bad: { name: "zz-drop.txt", type: "text/plain" },
+    badText: "This box takes .json files only.",
+    single: true,
+    outside: true,
+  });
+  check("sheet Open file 拖放：工具条上有 Or drag a saved file onto this bar.", await evaluate("return document.querySelector('.ws-tools').textContent.includes('Or drag a saved file onto this bar.');"));
+  await evaluate(dropJs("input[type=file]", [{ name: "work-sheet-test.json", type: "application/json", text: require("fs").readFileSync(path.join(__dirname, "work-sheet-test.json"), "utf8") }]));
+  check("sheet Open file 拖放：拖进来的文件打开了（Opened work-sheet-test.json）", await waitFor("document.body.textContent.includes('Opened work-sheet-test.json')"));
   check("Open file：内容和宽度照文件、行数照文件", await evaluate("return document.getElementById('client').value === 'ZZ From File' && document.getElementById('it0_date').value === 'Oct 4' && document.querySelectorAll('.ws-itin .row').length === 8 && !!document.querySelector('.ws-page').style.getPropertyValue('--w-a');"));
   await setFile("input[type=file]", "guide-sheet-test.json");
   await waitFor("document.querySelector('[role=alert]') && !document.querySelector('[role=alert]').hidden");

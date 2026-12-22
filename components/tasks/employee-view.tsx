@@ -18,6 +18,7 @@ import { PassOverDialog } from "./pass-over-dialog";
 import {
   DueTag,
   LinkOpen,
+  LunchOrderNote,
   PassOverNote,
   PriorityDot,
   YesterdayTag,
@@ -289,6 +290,7 @@ function TaskRow({
           <YesterdayTag task={task} date={date} />
           {task.title}
         </p>
+        <LunchOrderNote task={task} className="mt-0.5" />
         {task.link_href && task.link_label ? (
           <div className="mt-0.5">
             <LinkOpen href={task.link_href} label={task.link_label} />

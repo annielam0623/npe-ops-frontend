@@ -5,20 +5,18 @@ import { useState } from "react";
 
 import { ShiftChangeRequestsBar } from "@/components/hr/schedule-requests";
 import type { ConfirmRequest } from "@/lib/schedule-confirm-api";
-import { compBalanceOf, compDays } from "@/lib/holiday-comp-api";
-import { clockRange, datesBetween, dayLabel } from "@/lib/schedule-leave";
-import type { OverviewLeaveRequest } from "@/lib/schedule-leave-api";
+import { clockRange, dayLabel } from "@/lib/schedule-leave";
 import { cn } from "@/lib/utils";
 import type { ScheduleGap, ScheduleShiftType, ScheduleViolation } from "@/types";
 
 /*
- * 页顶提醒栏（preview v3 第 1 节）：Leave requests（黄）、Gaps（红）、Rule problems（橙）、Shift change requests（灰，6e 的组件，N1 A）。
+ * 页顶提醒栏（preview v3 第 1 节）：Gaps（红）、Rule problems（橙）、Shift change requests（灰，6e 的组件，N1 A）。
+ * Leave requests 原来是这里的黄条，2026-12-20 起搬到白卡片上方的大块（leave-requests-block.tsx，Annie「两件都动手」L1 A）。
  * 没有内容的那条不出。手机上（< 640px）每条只露第一项 + 「+N」，点「+N」展开（同 6e 的改班栏）。
- * 只能批假的人（can_edit=false）：只有 Leave requests 能点；Gaps / Rule problems 只看不点；没有 Shift change requests（后端给 []）。
+ * 只能批假的人（can_edit=false）：Gaps / Rule problems 只看不点；没有 Shift change requests（后端给 []）。
  */
 
 const TONE = {
-  leave: "border-[#f5d27a] bg-[#fffbeb] text-[#78350f]",
   gap: "border-[#f3a5a5] bg-[#fef2f2] text-[#991b1b]",
   rule: "border-[#f7b27a] bg-[#fff7ed] text-[#9a3412]",
 } as const;
@@ -75,23 +73,6 @@ function Bar({
 
 const LINK = "cursor-pointer text-left underline underline-offset-2";
 
-export function leaveRequestLine(r: OverviewLeaveRequest): string {
-  const when =
-    r.start_time && r.end_time
-      ? `${dayLabel(r.date_from)} ${clockRange(r.start_time, r.end_time)}`
-      : r.date_from === r.date_to
-        ? dayLabel(r.date_from)
-        : `${dayLabel(r.date_from)} – ${dayLabel(r.date_to)}`;
-  const n = r.shifts?.length ?? 0;
-  // G429：调休申请带 comp_balance ⇒ 行尾「· N comp days left」（批这一张之前还剩几天；available 已扣了这一张）。
-  const b = compBalanceOf(r.comp_balance);
-  const comp =
-    b?.eligible && !r.start_time
-      ? ` · ${compDays(b.available + datesBetween(r.date_from, r.date_to).length)} left`
-      : "";
-  return `${r.employee_name} · ${when} · ${r.kind_label ?? r.kind}${!r.start_time && n ? ` (has ${n} ${n === 1 ? "shift" : "shifts"})` : ""}${comp}`;
-}
-
 export function gapLine(g: ScheduleGap, weekIsDraft: boolean): string {
   const why =
     g.reason?.kind === "leave"
@@ -103,47 +84,30 @@ export function gapLine(g: ScheduleGap, weekIsDraft: boolean): string {
 
 export function AlertBars({
   canEdit,
-  leaveRequests,
   gaps,
   violations,
   changeRequests,
   shiftTypes,
   isDraftWeek,
-  onLeave,
   onGap,
   onRule,
   onChangeRequest,
 }: {
   canEdit: boolean;
-  leaveRequests: OverviewLeaveRequest[];
   gaps: ScheduleGap[];
   violations: ScheduleViolation[];
   changeRequests: ConfirmRequest[];
   shiftTypes: ScheduleShiftType[];
   isDraftWeek: (date: string) => boolean;
-  onLeave: (r: OverviewLeaveRequest) => void;
   onGap: (g: ScheduleGap) => void;
   onRule: (v: ScheduleViolation) => void;
   onChangeRequest: (r: ConfirmRequest) => void;
 }) {
-  const pendingLeave = leaveRequests.filter((r) => r.status === "pending");
   const hasAny =
-    pendingLeave.length || gaps.length || violations.length || (canEdit && changeRequests.length);
+    gaps.length || violations.length || (canEdit && changeRequests.length);
   if (!hasAny) return null;
   return (
     <div className="grid grid-cols-1 gap-1.5 px-3.5 py-2.5 max-sm:px-2.5 max-sm:py-2 [&>*]:min-w-0">
-      {pendingLeave.length ? (
-        <Bar
-          tone="leave"
-          title={`Leave requests · ${pendingLeave.length} waiting`}
-          attr={{ "data-ov-leave-requests": "" }}
-          items={pendingLeave.map((r) => (
-            <button key={r.id} type="button" className={LINK} onClick={() => onLeave(r)}>
-              {leaveRequestLine(r)}
-            </button>
-          ))}
-        />
-      ) : null}
       {gaps.length ? (
         <Bar
           tone="gap"

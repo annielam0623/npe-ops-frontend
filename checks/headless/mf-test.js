@@ -114,6 +114,7 @@ async function main() {
 
   try {
     if (process.env.ONLY_LUNCH) { await runLunchSubmit(); throw new Error("ONLY_LUNCH done"); }
+    if (process.env.ONLY_DRIVER) { await runDriverCopy(); throw new Error("ONLY_DRIVER done"); }
     await run();
     await halfScreenChecks({ cdp, evaluate, openPage, check, sleep, url: `${APP}/dispatch/manifest?date=2026-10-05&tour=3`, sel: "table", label: "Bus Manifest 编辑页", fitAt: [1920, 950], narrowAt: [{ width: 760, max: 800 }], scrollAt: [640] });
     await runLayout();
@@ -125,6 +126,7 @@ async function main() {
     await runPhoneFit();
     await runG333();
     await runLunchSubmit();
+    await runDriverCopy();
   } finally {
     ws.close();
     chrome.kill();
@@ -1514,6 +1516,9 @@ async function runHotelColour() {
   await waitFor("document.querySelector('[data-layout-open]')", 60000);
   await helpers();
   const before = await evaluate(`return getComputedStyle(${mark}).backgroundColor;`);
+  check("隔组标色：shuttle 节标题底色照旧（#f8c9a0）",
+    await evaluate("const h = [...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] td[colspan]')].find((td) => td.textContent.includes('SHUTTLE')); return !!h && getComputedStyle(h).backgroundColor === 'rgb(248, 201, 160)';"),
+    await evaluate("const h = [...document.querySelectorAll('section[aria-label=\"Bus 2041=A\"] td[colspan]')].find((td) => td.textContent.includes('SHUTTLE')); return h ? getComputedStyle(h).backgroundColor : 'none';"));
   await evaluate("document.querySelector('[data-layout-open]').click();");
   await waitFor(DLG);
   check("隔组标色：没选颜色 ⇒ 写 Section colour + Choose a colour", await evaluate(`return ${DLG}.querySelector('[data-layout-own-colour="hotel_group"]')?.textContent === 'Section colour' && !!${DLG}.querySelector('[data-layout-pick-colour="hotel_group"]');`));
@@ -1648,6 +1653,32 @@ async function runColumns() {
   await waitFor("document.querySelector('[data-columns-text], [data-columns-button]')", 60000);
   check("Hide columns：没有编辑权（partner）⇒ 只有灰字「Hide columns: Special Requirements」、没有下拉", await evaluate("const t = document.querySelector('[data-columns-text]'); return !!t && t.textContent === 'Hide columns: Special Requirements' && !document.querySelector('[data-columns-button]');"));
   await ctl({ partner: false, hiddenCols: [] });
+
+  // 12-18 Affiliate 栏跟着藏列（同后端打印 affiliate_columns；Annie「隐藏了pick up time的话，打印版也要保持一致」）：存好的 + 没存的都算，Name 总是出
+  {
+    const affHeads = "[...document.querySelectorAll('[data-affiliate] thead th')].map((t) => t.textContent).join('|')";
+    const affRow = "[...document.querySelector('[data-affiliate] tr[data-affiliate-guest=CHD71]').children].map((t) => t.textContent).join('|')";
+    const affTotal = "[...document.querySelector('[data-affiliate-total]').children].map((t) => t.textContent + '@' + t.colSpan).join('|')";
+    await ctl({ affiliate: true, hiddenCols: ["pickup_time"] });
+    await goto(URL0);
+    await waitFor("document.querySelector('[data-affiliate]')", 60000);
+    await sleep(300);
+    const a0 = await evaluate(`return [${affHeads}, ${affRow}, ${affTotal}];`);
+    check("Affiliate 藏列：存好的藏了 Pick-up Time ⇒ Affiliate 栏也没有这列（Order Number / Pick-up Location / Name / #），小计行跟着少一格",
+      a0[0] === "Order Number|Pick-up Location|Name|#" && !a0[1].includes("7:30") && a0[1].includes("Fran Affil") && a0[2] === "Affiliate total@3|6@1", JSON.stringify(a0));
+    await tick("pax");
+    await tick("last_name");
+    await tick("order_number");
+    await sleep(300);
+    const a1 = await evaluate(`return [${affHeads}, ${affRow}, ${affTotal}];`);
+    check("Affiliate 藏列：没存的勾 #、Last Name、Order Number ⇒ Affiliate 马上少 # 和 Order Number，Name 一格照出（不跟 Last Name 藏），小计数字并进一格",
+      a1[0] === "Pick-up Location|Name" && a1[1] === "Paris Las Vegas|Fran Affil" && a1[2] === "Affiliate total 6@2", JSON.stringify(a1));
+    await tick("pax");
+    await tick("last_name");
+    await tick("order_number");
+    await waitFor(`${save}.disabled`, 3000);
+    await ctl({ affiliate: false, hiddenCols: [] });
+  }
 
   // 手机：不收进 ⋯；下拉不浮出来，在页头往下展开占整行
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -2033,104 +2064,165 @@ async function runG333() {
 }
 
 // ── DOR Lunch：每台车午餐单底下 Submit lunch 三态（Annie 2026-12-16「Lunch 动手」，preview v11 第 2 节）──
+// DOR Lunch：Submit lunch 去掉了（Annie 2026-12-21「Lunch 订餐快照动手」Q3：Ordered 只来自 Daily task 勾 Done 的订餐快照，不做 Update order）。
+// 原来的检查（preview v11 第 2 节：Submit lunch / Submitted / Submit update、只看的员工、partner、404 / 403、手机）换成「哪种状态都不出、不读 lunch/status」。
 async function runLunchSubmit() {
   const URL3 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
-  const SUB = "document.querySelector('[data-lunch] [data-lunch-submit]')";
-  const subBtn = `${SUB}.querySelector('button')`;
-  await ctl({ bmv: false, version: "general", busCols: false, partner: false, staffPerms: null, superAdmin: false, layout: false, canyon: false, canyonHoover: false, g198: true, textSize: false, unplacedLunch: true, lunchStatus: "none", lunchSubmitFail: "", lunchSeats: true, sameCrew: false, paper: false, southFooter: false, assist: false, manifestDelayMs: 0 });
+  for (const [status, label] of [["none", "没交过"], ["changed", "交过又变了"], ["same", "交过没变"]]) {
+    await ctl({ bmv: false, version: "general", busCols: false, partner: false, staffPerms: null, superAdmin: false, layout: false, canyon: false, canyonHoover: false, g198: true, textSize: false, unplacedLunch: true, lunchStatus: status, lunchSubmitFail: "", lunchSeats: true, sameCrew: false, paper: false, southFooter: false, assist: false, manifestDelayMs: 0 });
+    const before = (await mockLog()).length;
+    await goto(URL3);
+    await waitFor(`document.querySelector('[data-lunch]')`, 60000);
+    await sleep(1200);
+    check(`Lunch（${label}）：午餐单照出，底下没有 Submit lunch 那一行；不读 lunch/status`, (await evaluate(`return !!document.querySelector('[data-lunch]') && !document.querySelector('[data-lunch-submit]') && ![...document.querySelectorAll('button')].some(b => ['Submit lunch', 'Submit update', 'Submitted'].includes(b.textContent.trim()));`)) && !(await since(before, "/api/dispatch/manifest/lunch/status")).length);
+  }
+  check("How to use：Submit lunch 那句拿掉了", await evaluate(`return !document.querySelector('[data-how-to-lunch-submit]') && !document.body.textContent.includes('click Submit lunch');`));
+  if (process.env.LUNCH_SHOTS) {
+    await evaluate(`document.querySelector('section[data-lunch=""]')?.scrollIntoView({ block: 'end' });`);
+    await sleep(300);
+    const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").mkdirSync(process.env.LUNCH_SHOTS, { recursive: true });
+    require("fs").writeFileSync(path.join(process.env.LUNCH_SHOTS, "bus-manifest-no-submit.png"), Buffer.from(data, "base64"));
+  }
+  await ctl({ g198: false, unplacedLunch: false, lunchStatus: "none" });
+}
+
+// ── 12-18 B8 Send to driver（Annie「用send to driver以后的」）──
+async function runDriverCopy() {
+  const URL3 = `${APP}/dispatch/manifest?date=2026-10-05&tour=3`;
+  const DC = (k) => `document.querySelector('section[aria-label="Bus ${k === "A" ? "2041=A" : "2042=B"}"] [data-driver-copy]')`;
+  const btnOf = (k) => `${DC(k)}?.querySelector('[data-driver-copy-button]')`;
+  const fresh = async (extra = {}) => {
+    await cdp("Page.navigate", { url: "about:blank" });
+    await sleep(200);
+    await ctl(extra);
+    await goto(URL3);
+    await waitFor("document.querySelector('section[aria-label=\"Bus 2041=A\"]')", 60000);
+    await helpers();
+    await sleep(500);
+  };
+  await ctl({ bmv: true, version: "general", busCols: false, partner: false, staffPerms: null, superAdmin: false, layout: false, canyon: false, canyonHoover: false, g198: false, textSize: false, unplacedLunch: false, lunchStatus: "none", sameCrew: false, paper: false, southFooter: false, assist: false, manifestDelayMs: 0, driverCopy: "none", driverCopyFail: "", driverCopyAt: null, hiddenCols: [] });
   let before = (await mockLog()).length;
-  await goto(URL3);
-  await waitFor(`${SUB} && ${subBtn}`, 60000);
-  await helpers();
-  const st = await since(before, "/api/dispatch/manifest/lunch/status");
-  check("Lunch：打开页面读一次 lunch/status（date + tour = manifest id）", st.length >= 1 && st[0].q?.date === "2026-10-05" && st[0].q?.tour === "3", JSON.stringify(st));
-  check("Lunch：只有 A 车（有午餐单）底下有 Submit lunch 一行；整团 Not on a bus yet 那张没有；B 车没午餐单", await evaluate(`return document.querySelectorAll('[data-lunch-submit]').length === 1 && ${SUB}.dataset.lunchSubmit === 'A' && !!document.querySelector('[data-lunch=not-on-bus]') && !document.querySelector('[data-lunch=not-on-bus] [data-lunch-submit]');`), await evaluate(`return [...document.querySelectorAll('[data-lunch-submit]')].map(x => x.dataset.lunchSubmit).join(',') + ' / ' + !!document.querySelector('[data-lunch=not-on-bus]');`));
-  check("Lunch 没交过：蓝色「Submit lunch」，没有 Submitted 字；打印不印（print:hidden）", await evaluate(`const b = ${subBtn}; return b.textContent === 'Submit lunch' && !b.disabled && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)' && ${SUB}.dataset.lunchState === 'new' && !${SUB}.querySelector('[data-lunch-submitted]') && ${SUB}.className.includes('print:hidden');`));
-  // 有没存的改动：不让交，红字说明
+  await fresh();
+  await waitFor(`${btnOf("A")} && ${btnOf("B")}`, 15000);
+  const st = await since(before, "/api/dispatch/manifest/driver-copy");
+  check("Send to driver：打开页面 GET driver-copy 一次（date + manifest_id = 3）", st.length >= 1 && st[0].method === "GET" && st[0].q?.date === "2026-10-05" && st[0].q?.manifest_id === "3", JSON.stringify(st));
+  check("Send to driver 没发过：每台车色条上 Print 后面一个蓝色「Send to driver」（提交类 #3b82f6），打印不印（print:hidden）",
+    await evaluate(`const b = ${btnOf("A")}; const band = b.closest('section').firstElementChild; const kids = [...band.children]; const pi = kids.findIndex((x) => x.textContent.trim() === 'Print'); const di = kids.indexOf(${DC("A")}); return b.textContent === 'Send to driver' && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)' && ${DC("A")}.dataset.driverCopyState === 'new' && ${DC("A")}.className.includes('print:hidden') && pi >= 0 && di === pi + 1 && !!${btnOf("B")};`),
+    await evaluate(`return ${DC("A")}?.outerHTML;`));
+  // 有没存的改动：不让发
   await evaluate(`const sel = document.querySelector('tr[data-guest=CHD3] :is(select,[data-select-menu])'); return $sel(sel, 'B');`);
   await sleep(200);
   before = (await mockLog()).length;
-  await evaluate(`${subBtn}.click(); return 1;`);
+  await evaluate(`${btnOf("A")}.click(); return 1;`);
   await sleep(300);
-  check("Lunch：有没存的改动按 Submit ⇒ 红字「Save your changes first. Submit lunch uses the saved bus.」，不发请求", (await evaluate(`const a = ${SUB}.querySelector('[role=alert]'); return !!a && a.textContent === 'Save your changes first. Submit lunch uses the saved bus.' && getComputedStyle(a).color === 'rgb(220, 38, 38)';`)) && !(await since(before, "/api/dispatch/manifest/lunch/submit")).length);
-  // 不存，重读页面（离开要问 ⇒ 直接换个新页面加载）
-  await cdp("Page.navigate", { url: "about:blank" });
-  await sleep(300);
-  await ctl({ lunchSubmitFail: "This bus has no lunch sheet (no restaurant for the tour, or nobody on it has lunch)." });
-  await goto(URL3);
-  await waitFor(`${SUB} && ${subBtn}?.textContent === 'Submit lunch'`, 60000);
-  await helpers();
-  await evaluate(`${subBtn}.click(); return 1;`);
-  check("Lunch：后端拒 ⇒ 红字「Not submitted: 后端原话」", await waitFor(`${SUB}.querySelector('[role=alert]')?.textContent === 'Not submitted: This bus has no lunch sheet (no restaurant for the tour, or nobody on it has lunch).'`, 5000));
-  await ctl({ lunchSubmitFail: "" });
+  check("Send to driver：有没存的改动 ⇒ 红字「Save your changes first. The driver gets the saved manifest.」，不发请求",
+    (await evaluate(`const a = ${DC("A")}.querySelector('[role=alert]'); return !!a && a.textContent === 'Save your changes first. The driver gets the saved manifest.' && getComputedStyle(a).color === 'rgb(185, 28, 28)';`)) && !(await since(before, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "POST").length);
+  // 失败：红字原话
+  await fresh({ driverCopyFail: "This bus has no saved manifest yet." });
   before = (await mockLog()).length;
-  await evaluate(`${subBtn}.click(); return 1;`);
-  await waitFor(`${SUB}.dataset.lunchState === 'submitted'`, 5000);
-  const posts = await since(before, "/api/dispatch/manifest/lunch/submit");
-  check("Lunch：Submit ⇒ POST {date, manifest_id, bus_key}", posts.length === 1 && JSON.stringify(posts[0].body) === JSON.stringify({ date: "2026-10-05", manifest_id: 3, bus_key: "A" }), JSON.stringify(posts.map((e) => e.body)));
-  check("Lunch：交完重读状态 ⇒ 灰「Submitted」（点不了）+ 绿字 Submitted by …", (await waitFor(`${SUB}.querySelector('[data-lunch-submitted]')?.textContent.startsWith('Submitted by ZZ Test Kevin')`, 5000)) && (await evaluate(`const b = ${subBtn}; return b.textContent === 'Submitted' && b.disabled && getComputedStyle(b).opacity === '0.45';`)) && (await since(before, "/api/dispatch/manifest/lunch/status")).length >= 1);
-  // 交过、又变了
-  await ctl({ lunchStatus: "changed" });
-  await goto(URL3);
-  await waitFor(`${SUB}?.dataset.lunchState === 'changed'`, 60000);
-  await helpers();
-  check("Lunch 交过又变了：蓝「Submit update」+ 橙字只写变了的合计（Passengers 在前）", await evaluate(`const b = ${subBtn}; const c = ${SUB}.querySelector('[data-lunch-changed]'); return b.textContent === 'Submit update' && !b.disabled && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)' && c.textContent === 'Changed after it was submitted: Passengers +1, Turkey -2, Veggie +2, Roast Beef +1' && getComputedStyle(c).color === 'rgb(194, 65, 12)' && ${SUB}.querySelector('[data-lunch-submitted]').textContent === 'Submitted by ZZ Test Kevin on Oct 4, 5:04 PM';`), await evaluate(`return ${SUB}.textContent;`));
-  await evaluate(`${SUB}.scrollIntoView({ block: 'center' });`);
-  await sleep(300);
-  if (process.env.LUNCH_SHOTS) {
-    const { data } = await cdp("Page.captureScreenshot", { format: "png" });
-    require("fs").mkdirSync(process.env.LUNCH_SHOTS, { recursive: true });
-    require("fs").writeFileSync(path.join(process.env.LUNCH_SHOTS, "bus-manifest-submit-desktop.png"), Buffer.from(data, "base64"));
+  await evaluate(`${btnOf("A")}.click(); return 1;`);
+  const post = (await waitReq(before, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "POST")[0];
+  check("Send to driver：POST /api/dispatch/manifest/driver-copy {date, manifest_id: 3, bus_key: A}", JSON.stringify(post?.body) === JSON.stringify({ date: "2026-10-05", manifest_id: 3, bus_key: "A" }), JSON.stringify(post));
+  check("Send to driver：后端 400 ⇒ 红字「Not sent: 原话」，键还在", await waitFor(`${DC("A")}.querySelector('[role=alert]')?.textContent === 'Not sent: This bus has no saved manifest yet.' && getComputedStyle(${DC("A")}.querySelector('[role=alert]')).color === 'rgb(185, 28, 28)' && !!${btnOf("A")}`, 5000), await evaluate(`return ${DC("A")}?.textContent;`));
+  // 成功：绿字，不出键
+  await ctl({ driverCopyFail: "" });
+  await evaluate(`${btnOf("A")}.click(); return 1;`);
+  check("Send to driver 发成功：绿字「Sent to driver 时间 by Lizzie」（今天只写时间），A 车不再出键；B 车还是蓝键",
+    await waitFor(`/^Sent to driver \\d{1,2}:\\d{2} [AP]M by Lizzie$/.test(${DC("A")}.querySelector('[data-driver-copy-sent]')?.textContent || '') && getComputedStyle(${DC("A")}.querySelector('[data-driver-copy-sent]')).color === 'rgb(20, 83, 45)' && !${btnOf("A")} && ${DC("A")}.dataset.driverCopyState === 'sent' && !!${btnOf("B")}`, 5000),
+    await evaluate(`return ${DC("A")}?.outerHTML;`));
+  // 发过之后又变了
+  await fresh({ driverCopy: "changed", driverCopyAt: "2026-10-04T14:05:00Z" });
+  check("Send to driver 发过又变了：蓝键「Send to driver」+ 绿字 Sent to driver（别的天写日期）+ 橙字「Changed after sending — send again」",
+    await evaluate(`const s = ${DC("A")}; const c = s.querySelector('[data-driver-copy-changed]'); return s.dataset.driverCopyState === 'changed' && ${btnOf("A")}?.textContent === 'Send to driver' && s.querySelector('[data-driver-copy-sent]').textContent === 'Sent to driver Oct 4, 7:05 AM by ZZ Test Kevin' && c.textContent === 'Changed after sending — send again' && getComputedStyle(c).color === 'rgb(154, 52, 18)';`),
+    await evaluate(`return ${DC("A")}?.textContent;`));
+  // 只看的员工
+  await fresh({ driverCopy: "changed", staffPerms: ["dispatch.view", "manifests.view"] });
+  check("Send to driver 只看的员工：A 车只出状态字（绿 + 橙），没有键；B 车没发过整块不出",
+    await evaluate(`const s = ${DC("A")}; return !!s && s.hasAttribute('data-driver-copy-readonly') && !s.querySelector('button') && !!s.querySelector('[data-driver-copy-sent]') && !!s.querySelector('[data-driver-copy-changed]') && !${DC("B")};`),
+    await evaluate(`return ${DC("A")}?.outerHTML + ' | ' + ${DC("B")}?.outerHTML;`));
+  await fresh({ driverCopy: "none" });
+  check("Send to driver 只看的员工、都没发过：整块不出", await evaluate(`return !document.querySelector('[data-driver-copy]');`));
+  // 404 / 403 / 500
+  await fresh({ driverCopy: 404, staffPerms: null });
+  check("Send to driver：driver-copy 404（旧后端）⇒ 整块不出", await evaluate(`return !document.querySelector('[data-driver-copy]');`));
+  await fresh({ driverCopy: 403 });
+  check("Send to driver：driver-copy 403 ⇒ 整块不出、不出红字", await evaluate(`return !document.querySelector('[data-driver-copy]') && !document.body.textContent.includes('Could not load driver status');`));
+  await fresh({ driverCopy: 500 });
+  check("Send to driver：读状态 500（后端表还没建）⇒ 只多一行小红字「Could not load driver status: …」，键照样能按，页面照常（客人表还在）", await evaluate(`const s = ${DC("A")}; return !!${btnOf("A")} && s.querySelectorAll('[role=alert]').length === 1 && s.querySelector('[role=alert]')?.textContent === 'Could not load driver status: Could not load the sent status - try again.' && !!document.querySelector('tr[data-guest=CHD3]') && !!${btnOf("B")};`), await evaluate(`const s = ${DC("A")}; return JSON.stringify([s.querySelectorAll('[role=alert]').length, s.querySelector('[role=alert]')?.textContent, !!document.querySelector('tr[data-guest=CHD3]'), !!${btnOf("B")}]);`));
+  // partner
+  before = (await mockLog()).length;
+  await fresh({ driverCopy: "changed", partner: true });
+  check("Send to driver：partner 整块不出、不读 driver-copy", (await evaluate(`return !document.querySelector('[data-driver-copy]');`)) && !(await since(before, "/api/dispatch/manifest/driver-copy")).length);
+  // Canyon order 拖过 ⇒ 发和读状态都带同一串 layout（后端 a6 a6f8c2da；同打印页 ?layout=）
+  {
+    const dnd = (from, to, where) => `const f = document.querySelector('${from}'); const t = document.querySelector('${to}'); const dt = new DataTransfer();
+      f.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt })); await new Promise((r) => setTimeout(r, 80));
+      const b = t.getBoundingClientRect(); const y = '${where}' === 'top' ? b.top + 2 : b.bottom - 2;
+      t.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y })); await new Promise((r) => setTimeout(r, 80));
+      t.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y })); await new Promise((r) => setTimeout(r, 80));
+      if (f.isConnected) f.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt })); return 1;`;
+    const L = JSON.stringify([["LOWER ANTELOPE", "UPPER ANTELOPE"], ["CANYON X"]]);
+    const gets = async (b) => (await since(b, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "GET");
+    before = (await mockLog()).length;
+    await fresh({ partner: false, canyon: true, driverCopy: "none", driverSentLayout: null });
+    await waitFor(`document.querySelector('[data-canyon-open]') && ${btnOf("A")}`, 15000);
+    const g0 = await gets(before);
+    check("Send to driver + Canyon order 没拖：GET 不带 layout", g0.length >= 1 && g0.every((e) => !("layout" in (e.q || {}))), JSON.stringify(g0.map((e) => e.q)));
+    before = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-canyon-open]').click(); return 1;");
+    await waitFor("document.querySelector('[data-canyon-box]')");
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', "[data-canyon-newpage]", "top"));
+    await sleep(600);
+    const g1 = await gets(before);
+    check("Canyon order 拖过：马上重读状态，GET 带 layout = 打印页同一串", g1.length >= 1 && g1[g1.length - 1].q?.layout === L, JSON.stringify(g1.map((e) => e.q)));
+    check("Canyon order 拖过：Bus A 的 Print 链接 layout 是同一串", await evaluate(`const a = [...document.querySelectorAll('section[aria-label="Bus 2041=A"] a[href*="/manifest/print"]')][0]; return !!a && new URL(a.href).searchParams.get('layout') === ${JSON.stringify(L)};`), await evaluate(`return document.querySelector('section[aria-label="Bus 2041=A"] a[href*="/manifest/print"]')?.href;`));
+    await evaluate("document.querySelector('[data-canyon-done]').click(); return 1;");
+    before = (await mockLog()).length;
+    await evaluate(`${btnOf("A")}.click(); return 1;`);
+    const p1 = (await waitReq(before, "/api/dispatch/manifest/driver-copy")).filter((e) => e.method === "POST")[0];
+    check("Send to driver 拖过：POST body 带同一串 layout", JSON.stringify(p1?.body) === JSON.stringify({ date: "2026-10-05", manifest_id: 3, bus_key: "A", layout: L }), JSON.stringify(p1?.body));
+    check("Send to driver 拖过发完：绿字，不出 Changed", await waitFor(`${DC("A")}?.dataset.driverCopyState === 'sent' && !${DC("A")}.querySelector('[data-driver-copy-changed]')`, 5000), await evaluate(`return ${DC("A")}?.textContent;`));
+    // 拖回默认：GET 不带 layout ⇒ 后端说和发出时不同 ⇒ Changed；再拖成发出时的顺序 ⇒ GET 带同一串 ⇒ 不出 Changed
+    await evaluate("document.querySelector('[data-canyon-open]').click(); return 1;");
+    await waitFor("document.querySelector('[data-canyon-box]')");
+    before = (await mockLog()).length;
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', '[data-canyon-page="0"]', "bottom"));
+    check("拖回默认顺序：GET 不带 layout，状态变 Changed after sending（和发出时的顺序不同）",
+      (await waitFor(`${DC("A")}?.dataset.driverCopyState === 'changed'`, 5000)) && (await gets(before)).every((e) => !("layout" in (e.q || {}))), JSON.stringify((await gets(before)).map((e) => e.q)));
+    before = (await mockLog()).length;
+    await evaluate(dnd('[data-canyon-card="CANYON X"]', "[data-canyon-newpage]", "top"));
+    check("再拖成发出时的顺序：GET 带同一串 layout，状态回到 Sent、不出 Changed",
+      (await waitFor(`${DC("A")}?.dataset.driverCopyState === 'sent' && !${DC("A")}.querySelector('[data-driver-copy-changed]')`, 5000)) && (await gets(before)).some((e) => e.q?.layout === L), JSON.stringify((await gets(before)).map((e) => e.q)));
+    await evaluate("document.querySelector('[data-canyon-done]')?.click(); return 1;");
   }
-  check("How to use：多一句 Submit lunch（原文）", await evaluate(`return document.querySelector('[data-how-to-lunch-submit]')?.textContent.replace(/\\s+/g, ' ').trim() === 'After you give the lunch place the numbers, click Submit lunch under that bus’s lunch sheet. If the totals change, click Submit update. Save your other changes first. The Daily operation report compares what you submitted with what the guide confirmed.';`));
-  // 后端没这个接口：不出
-  await ctl({ lunchStatus: 404 });
-  await goto(URL3);
-  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
-  await sleep(1200);
-  check("Lunch：lunch/status 404（旧后端）⇒ 不出 Submit lunch", await evaluate(`return !document.querySelector('[data-lunch-submit]');`));
-  // 只看的员工（只勾 dispatch.view / manifests.view；preview v11）：不出键，只出状态文字；没交过整行不出；打印不印
-  await ctl({ lunchStatus: "changed", staffPerms: ["dispatch.view", "manifests.view"] });
-  before = (await mockLog()).length;
-  await goto(URL3);
-  await waitFor(`${SUB}?.dataset.lunchState === 'changed'`, 60000);
-  check("Lunch 只看的员工、交过又变了：读 lunch/status，没有键，绿字 Submitted by + 橙字变化，print:hidden", (await evaluate(`const s = ${SUB}; return s.hasAttribute('data-lunch-readonly') && !s.querySelector('button') && s.querySelector('[data-lunch-submitted]').textContent === 'Submitted by ZZ Test Kevin on Oct 4, 5:04 PM' && getComputedStyle(s.querySelector('[data-lunch-submitted]')).color === 'rgb(42, 107, 63)' && s.querySelector('[data-lunch-changed]').textContent === 'Changed after it was submitted: Passengers +1, Turkey -2, Veggie +2, Roast Beef +1' && s.className.includes('print:hidden');`)) && (await since(before, "/api/dispatch/manifest/lunch/status")).length >= 1, await evaluate(`return document.querySelector('[data-lunch-submit]')?.outerHTML;`));
-  await ctl({ lunchStatus: "same" });
-  await goto(URL3);
-  await waitFor(`${SUB}?.dataset.lunchState === 'submitted'`, 60000);
-  check("Lunch 只看的员工、交过没变：只有绿字 Submitted by，没有键、没有橙字", await evaluate(`const s = ${SUB}; return !s.querySelector('button') && !!s.querySelector('[data-lunch-submitted]') && !s.querySelector('[data-lunch-changed]');`));
-  await ctl({ lunchStatus: "none" });
-  await goto(URL3);
-  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
-  await sleep(1200);
-  check("Lunch 只看的员工、没交过：整行不出", await evaluate(`return !document.querySelector('[data-lunch-submit]');`));
-  await ctl({ lunchStatus: 403 });
-  await goto(URL3);
-  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
-  await sleep(1200);
-  check("Lunch：lunch/status 403 ⇒ 整行不出（不出红字）", await evaluate(`return !document.querySelector('[data-lunch-submit]') && !document.body.textContent.includes('Could not load lunch status');`));
-  // partner 不出、不读状态
-  await ctl({ lunchStatus: "changed", staffPerms: null, partner: true });
-  before = (await mockLog()).length;
-  await goto(URL3);
-  await waitFor(`document.querySelector('[data-lunch]')`, 60000);
-  await sleep(1200);
-  check("Lunch：partner 整行不出、不读 lunch/status", (await evaluate(`return !document.querySelector('[data-lunch-submit]');`)) && !(await since(before, "/api/dispatch/manifest/lunch/status")).length);
-  // 手机 390：不左右晃
-  await ctl({ partner: false, lunchStatus: "changed" });
+  await fresh({ partner: false, canyon: false, driverCopy: "none", driverSentLayout: null });
+  check("How to use：节里按接客时间 → 酒店排、隔组标色一句（12-21 恢复）和 Send to driver 一句", await evaluate(`const t = document.body.textContent.replace(/\\s+/g, ' '); return t.includes('In each section, guests are listed by pick-up time, then hotel. Every other hotel group is shaded in the Pick-up Location column.') && !t.includes('listed by last name') && !t.includes('Names are shown as Last / First') && t.includes('When a bus is ready, click Send to driver next to its Print.') && t.includes('Changed after sending — send again');`));
+  // 手机 390：色条折行，不左右晃
+  await ctl({ busCols: false, driverCopy: "changed" });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   try {
     await goto(URL3);
-    await waitFor(`${SUB}?.dataset.lunchState === 'changed'`, 60000);
-    await evaluate(`${SUB}.scrollIntoView({ block: 'center' });`);
+    await waitFor(`${DC("A")}?.dataset.driverCopyState === 'changed'`, 60000);
+    await evaluate(`${DC("A")}.scrollIntoView({ block: 'center' });`);
     await sleep(400);
-    check("手机：Submit 那一行在卡里折行，整页不左右晃", await evaluate(`return document.documentElement.scrollWidth <= window.innerWidth && ${SUB}.getBoundingClientRect().right <= window.innerWidth + 1;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth, ${SUB}.getBoundingClientRect().right]);`));
-    if (process.env.LUNCH_SHOTS) {
+    check("手机 390：Send to driver 在色条里折行，整页不左右晃", await evaluate(`return document.documentElement.scrollWidth <= window.innerWidth && ${DC("A")}.getBoundingClientRect().right <= window.innerWidth + 1;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth, ${DC("A")}.getBoundingClientRect().right]);`));
+    if (process.env.DRIVER_SHOTS) {
       const { data } = await cdp("Page.captureScreenshot", { format: "png" });
-      require("fs").writeFileSync(path.join(process.env.LUNCH_SHOTS, "bus-manifest-submit-phone.png"), Buffer.from(data, "base64"));
+      require("fs").writeFileSync(path.join(process.env.DRIVER_SHOTS, "bus-manifest-driver-phone.png"), Buffer.from(data, "base64"));
     }
   } finally {
     await cdp("Emulation.clearDeviceMetricsOverride");
   }
-  await ctl({ g198: false, unplacedLunch: false, lunchStatus: "none" });
+  if (process.env.DRIVER_SHOTS) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await goto(URL3);
+    await waitFor(`${DC("A")}?.dataset.driverCopyState === 'changed'`, 60000);
+    await sleep(500);
+    const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").writeFileSync(path.join(process.env.DRIVER_SHOTS, "bus-manifest-driver-desktop.png"), Buffer.from(data, "base64"));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await ctl({ driverCopy: "none", staffPerms: null, partner: false });
 }
+

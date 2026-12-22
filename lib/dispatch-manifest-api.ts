@@ -2,6 +2,8 @@ import { apiFetch } from "@/lib/api-client";
 import type {
   DispatchPendingItem,
   DispatchSyncResult,
+  DriverCopyBusStatus,
+  DriverCopyStatus,
   GuestListsDone,
   LunchStatus,
   LunchSubmitResult,
@@ -38,6 +40,21 @@ export async function fetchManifestCards(
     canComplete:
       typeof result.can_complete === "boolean" ? result.can_complete : null,
   };
+}
+
+/**
+ * 名单上一位客人都没有（只剩取消 / 改期留在名单上的 0 人单）、也没排车（自己的车、Farm out 车都没有）的团：
+ * Step 1 不出这张卡，跟当天没名单的团一样，不要求保存、不算进 Step 1 的提醒（Annie 2026-12-20「没有客人的multi day怎么会出现在这里」「客人已经取消了」）。
+ * 排了车的照出（staff 要看到车才能拿掉）；CCL 关掉的团照旧出 Closed 卡（closed = true 时不藏）。
+ */
+export function isEmptyTourCard(c: ManifestCard, closed = false): boolean {
+  return (
+    !closed &&
+    c.uploaded &&
+    (c.pax ?? 0) === 0 &&
+    (c.buses ?? 0) === 0 &&
+    (c.farm_out_buses ?? 0) === 0
+  );
 }
 
 /** Step 1 全部团的名单都齐了：点 Completed（G33）。共享、持久化；任何一团名单变了后端自动清掉。 */
@@ -333,4 +350,62 @@ export function fetchLunchStatus(
     signal,
     query: { date, tour },
   });
+}
+
+/**
+ * B8 Send to driver（Annie 2026-12-18「用send to driver以后的」：司机看的 Print version 是 staff 按这个键那一刻的打印版）。
+ * 后端命名 driver-copy（跟 Dispatch Step 5 发短信的「Send to drivers」分开），不发短信，只把这台车已存的打印版定下来。
+ * 权限 dispatch.edit 或 manifests.edit；400 detail 原话。busKey 同 submitLunch。
+ */
+export function sendDriverCopy(
+  date: string,
+  manifestId: number,
+  busKey: string,
+  layout?: string,
+): Promise<DriverCopyBusStatus> {
+  return apiFetch<DriverCopyBusStatus>(`${API}/manifest/driver-copy`, {
+    method: "POST",
+    body: {
+      date,
+      manifest_id: manifestId,
+      bus_key: busKey,
+      ...(layout ? { layout } : {}),
+    },
+  });
+}
+
+/** 这一天这个团每台车的 Send to driver 状态（权限 dispatch.view）。 */
+export function fetchDriverCopyStatus(
+  date: string,
+  manifestId: number,
+  signal?: AbortSignal,
+  layout?: string,
+): Promise<DriverCopyStatus> {
+  return apiFetch<DriverCopyStatus>(`${API}/manifest/driver-copy`, {
+    cache: "no-store",
+    signal,
+    query: {
+      date,
+      manifest_id: manifestId,
+      ...(layout ? { [CANYON_PARAM]: layout } : {}),
+    },
+  });
+}
+
+/**
+ * Send to driver 带的 Canyon order（后端 a6 task/manifest-driver-print a6f8c2da）：同打印页 `?layout=` 的那串 JSON，
+ * 只在 staff 拖过（和后端默认不同）时带；POST 和 GET 必须带同一串，否则拖过以后 GET 一直报 changed。
+ * 后端上限 2000 字，超了不带（按默认顺序发 / 比）。
+ */
+export const DRIVER_LAYOUT_MAX = 2000;
+
+export function driverCopyLayout(
+  pages: string[][] | null | undefined,
+  defaultPages: string[][] | null | undefined,
+): string | undefined {
+  if (!pages?.length) return undefined;
+  const s = JSON.stringify(pages);
+  if (defaultPages?.length && s === JSON.stringify(defaultPages))
+    return undefined;
+  return s.length > DRIVER_LAYOUT_MAX ? undefined : s;
 }

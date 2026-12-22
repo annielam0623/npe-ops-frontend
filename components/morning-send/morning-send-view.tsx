@@ -46,6 +46,7 @@ import {
 } from "./config";
 import { MorningPreviewStep } from "./morning-preview";
 import { MorningResults, type MorningSendStop } from "./morning-results";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { usePhoneInfo } from "@/components/ui/phone";
 import { confirmDateField, otherDayLabel, otherDayOf } from "@/lib/other-day";
 import { cn } from "@/lib/utils";
@@ -303,24 +304,29 @@ export function MorningSendView() {
             <h2 className={SEND_CARD_TITLE}>
               📋 Step 1 — Upload Manifest{info.button}
             </h2>
-            <div className={FORM_ROW}>
-              <label className={FORM_GROUP}>
-                Manifest (.csv)
-                <input
-                  key={fileInputKey}
-                  type="file"
-                  accept={CSV_ONLY_ACCEPT}
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0] ?? null;
-                    setFile(picked);
-                    setUploadError(
-                      picked && !isCsvFile(picked) ? CSV_ONLY_MESSAGE : null,
-                    );
-                  }}
-                  className={inputClass("blue")}
-                />
-              </label>
-            </div>
+            <FileDropZone>
+              <div className={FORM_ROW}>
+                <label className={FORM_GROUP}>
+                  Manifest (.csv)
+                  <input
+                    key={fileInputKey}
+                    type="file"
+                    accept={CSV_ONLY_ACCEPT}
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      setFile(picked);
+                      setUploadError(
+                        picked && !isCsvFile(picked) ? CSV_ONLY_MESSAGE : null,
+                      );
+                    }}
+                    className={inputClass("blue")}
+                  />
+                </label>
+                <span className="self-end pb-2 text-[11px] text-[#5b6472] max-sm:hidden">
+                  Or drag the file here.
+                </span>
+              </div>
+            </FileDropZone>
             <p className={cn(FORM_HINT, info.hide)}>
               Required columns: Order Number, Name, Phone, Pax, Pickup Time,
               Pickup Location, Agent, Driver, Bus#
@@ -470,7 +476,7 @@ function MorningHowToUse() {
       <li>
         Export the manifest from Rezdy for today&apos;s tours as a .csv file.
         Only CSV files can be uploaded. It needs the columns below, including
-        Driver and Bus#.
+        Driver and Bus#. You can also drag the file onto the Manifest box.
       </li>
       <li>
         Do not remove or rename any header row. The following columns must be

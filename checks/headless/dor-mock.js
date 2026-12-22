@@ -115,7 +115,28 @@ function receiptTotal(id) {
 }
 // 修改历史（action_log）：add_receipt、receipt_read（上传后 / Read again）、receipt_totals、Outcome 的 update（field details，整份 details）。
 let rcLog = [];
+// DOR Lunch 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」；形状照后端 G462 正式接口，后端代码还没上线）：
+// ctl {snapshot: true} ⇒ 详情 lunch 多 ordered {totals（整团）, bus_totals（这台车订餐那刻 | null）, buses, by, task_name, at, restaurant} | null
+// + ordered_vs_guide {same, totals_delta（导游 − bus_totals）} | null（导游没确认或 bus_totals null ⇒ null）；新数据 dispatch = null。
+// 9 = 订过、导游 +1；10 = 订餐时这台车还没排（bus_totals null，只有整团）；11 = 没订过（ordered null，快照上线前 Dispatch 交过 ⇒ dispatch 照留）。
+const ORDERED = {
+  9: { totals: T(40, 24, 8, 8), bus_totals: T(13, 7, 3, 3), buses: 3, by: "ZZ Test Mia", task_name: "South Lunch", at: "2026-12-15T13:05:00-08:00", restaurant: "ZZ Test Canyon Café" },
+  10: { totals: T(20, 12, 4, 4), bus_totals: null, buses: 0, by: "ZZ Test Mia", task_name: "Antelope Lunch", at: "2026-12-15T14:10:00-08:00", restaurant: "ZZ Test Canyon Café" },
+  11: null,
+};
 function lunchDetail(id) {
+  const d = lunchDetail0(id);
+  if (!d || !ctl.snapshot) return d;
+  // partner：ordered.by / task_name 给空串，数字照给（G462 补充）
+  const o0 = ORDERED[id] ?? null;
+  const o = o0 && ctl.partner ? { ...o0, by: "", task_name: "" } : o0;
+  const g = d.guide && d.guide.totals;
+  const b = o && o.bus_totals;
+  const delta = b && g ? T(g.pax - b.pax, g.turkey - b.turkey, g.veggie - b.veggie, g.beef - b.beef) : null;
+  return { ...d, dispatch: o ? null : d.dispatch, submits: o ? [] : d.submits, ordered: o,
+    ordered_vs_guide: delta ? { same: !delta.pax && !delta.turkey && !delta.veggie && !delta.beef, totals_delta: delta } : null };
+}
+function lunchDetail0(id) {
   const base = LUNCH_DETAIL[id];
   if (!base || !ctl.receipt2) return base || null;
   const receipt = receiptTotal(id);
@@ -179,9 +200,62 @@ function seedSummary() {
     nsRow(108, { order: "CHDSUM108", guest: "ZZ Test Heather", date: "2026-12-13", short: "West", mid: 13, code: "PBTPFU", name: "ZZ Grand Canyon West Rim Tour with Lunch", agent: "GetYourGuide", guide: "Brandon L", driver: "Luis R", note: NOTE_WEST, created: "2026-12-13T10:00:00-08:00" }),
   ];
 }
+// DOR 一打开就是全部类型总表（preview BFsCC3hXKgDPk7UajAvzLJ，2026-12-21）：ctl {mixed: true} 多三份别的类型，
+// 跟 seedSummary 的 12-15 Lower（101）同一天同一团 / 同一天 No tour，用来查行内类型排序、第二行合写、Complaint 团期挪到单后面。
+function seedMixed() {
+  const base = { complaint_about: null, follow_up: null, created_by: person(8), resolved_at: null, resolved_by: null, order_lane: "rezdy_bookings", manifest_id: null, tour_note: null };
+  return [
+    { ...base, id: 131, report_type: "complaint", complaint_about: "guide", headline: "ZZ Test Mixer", order_number: "CHDMIX131", subject_name: "ZZ Test Mixer",
+      what_happened: "ZZ Guest says the guide skipped a stop.", status: "open", created_at: "2026-12-15T10:00:00-08:00", updated_at: "2026-12-15T10:00:00-08:00",
+      event_date: "2026-12-15", tour_date: "2026-12-13", tour_short: "Lower", manifest_id: 11, agent_name: "Klook", details: {} },
+    { ...base, id: 132, report_type: "accident", headline: "Bus 22", order_number: null, subject_name: "ZZ Driver K",
+      what_happened: "ZZ Mirror hit a pole at the lot.", status: "resolved", created_at: "2026-12-15T06:00:00-08:00", updated_at: "2026-12-15T07:00:00-08:00",
+      event_date: "2026-12-15", tour_date: null, tour_short: "Lower", agent_name: null,
+      details: { occurred_at: "2026-12-15T05:40:00-08:00", location: "Lot", vehicle_no: "Bus 22", driver_name: "ZZ Driver K", injuries: "None", police_report: "no" } },
+    { ...base, id: 133, report_type: "emergency", headline: "ZZ Guest fainted", order_number: null, subject_name: "ZZ Guest fainted",
+      what_happened: "ZZ Guest fainted at the lot.", status: "in_progress", created_at: "2026-12-15T11:00:00-08:00", updated_at: "2026-12-15T11:00:00-08:00",
+      event_date: "2026-12-15", tour_date: null, tour_short: null, agent_name: null, details: {} },
+  ];
+}
 function seedToday() {
   const today = LA_DAY();
   return nsRow(110, { order: "CHDSUM110", guest: "ZZ Test Tom", date: today, short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", agent: "Viator", guide: "Brandon L", driver: "Luis R", status: "resolved", created: new Date(Date.now() - 20 * 60_000).toISOString() });
+}
+// dor-resolved-result（preview Cv9AAc5kjDyVEynaUBSUoC，Annie 2026-12-19）：ctl {results: true} 多一批已解决的（id 119–129），
+// 每种结果一份（含 Lunch 128 / 129，放在 reports 里）；ctl {resultFields: true} 再带后端以后加的 last_contact / closed_by_field / mark_note（No show）/ last_update（Complaint 等）。
+const LONG_SHEET = "ZZ Guest texted us last night and said they will not join the tour today, told them non-refundable, and asked us to email the receipt to the travel agent as well because the agent needs it for the insurance claim";
+function seedResults() {
+  const at = "2026-12-12T09:12:00-08:00";
+  // ctl {resultsToday: true}：120 / 121 / 126 的团期换成今天 ⇒ Dashboard 块（今天团期的 No show 不管状态）也列出来。
+  const today = ctl.resultsToday ? { date: LA_DAY() } : {};
+  const ns = (id, o, details, extra = {}) => {
+    const r = nsRow(id, { date: "2026-12-12", short: "West", mid: 13, code: "PEE0Y0", name: "ZZ Grand Canyon West Rim Tour", status: "resolved", created: "2026-12-12T05:00:00-08:00", ...o });
+    return { ...r, resolved_by: "ZZ Test Staff", resolved_at: at, ...extra, details: { ...r.details, ...details } };
+  };
+  const rows = [
+    ns(120, { order: "CHDRES120", guest: "ZZ Test Sheet", ...today }, {}, { resolved_by: "No show sheet", resolved_at: "2026-12-12T04:40:00-08:00",
+      what_happened: `${LONG_SHEET}\nSheet: Tour type: West · Guest: ZZ TEST / SHEET\nAdded from the No show sheet (row 3).` }),
+    ns(121, { order: "CHDRES121", guest: "ZZ Test Accepted", ...today }, { decision: "accepted", new_order_number: "CHDZZNEW22" }),
+    ns(122, { order: "CHDRES122", guest: "ZZ Test Declined" }, { decision: "declined" }, ctl.resultFields ? { last_contact: { guest_said: "told them non-refundable", reached: true, method: "phone", at: "2026-12-12T09:00:00-08:00", by: "ZZ Test Staff" } } : {}),
+    // mark_note: null（后端有这个键、没有备注）；不开 resultFields = 没有这个键（旧后端 / 没 orders.view / partner）。
+    ns(123, { order: "CHDRES123", guest: "ZZ Test NoReply" }, { decision: "no_reply" }, ctl.resultFields ? { mark_note: null } : {}),
+    ns(124, { order: "CHDRES124", guest: "ZZ Test Tracking" }, { source: "tracking", tracking_cleared_at: "2026-12-12T05:41:00-08:00" },
+      { what_happened: "Marked No show in Morning Tracking (Bus column).", ...(ctl.resultFields ? { mark_note: { text: "ZZ Guest called at 5:10, overslept.\nWill call back about a new date.", by: "ZZ Test Anita", at: "2026-12-12T05:12:00-08:00" } } : {}) }),
+    // 125：what_happened 空、没有 mark_note ⇒ 收起卡片没有「发生了什么」那一行。
+    ns(125, { order: "CHDRES125", guest: "ZZ Test Plain" }, {}, ctl.resultFields ? { what_happened: "", last_contact: { guest_said: null, reached: false, method: "text", at: "2026-12-12T08:00:00-08:00", by: "ZZ Test Staff" } } : { what_happened: "" }),
+    // 司机 / 导游撤掉 No show 后自动关的（后端 closed_by_field）；旧后端没有这个键 ⇒ 兜底「Resolved by …」。
+    ns(119, { order: "CHDRES119", guest: "ZZ Test Field" }, { source: "driver", reported_by: "driver" }, { resolved_by: "ZZ Driver Freddy L", ...(ctl.resultFields ? { closed_by_field: true } : {}) }),
+    ns(126, { order: "CHDRES126", guest: "ZZ Test Waiting", status: "waiting_reschedule", ...today }, { decision: "accepted", new_order_number: "CHDZZNEW26" }, { resolved_by: null, resolved_at: null }),
+    { id: 127, report_type: "complaint", complaint_about: "driver", headline: "ZZ Test Driver", order_number: "CHDRES127", subject_name: "ZZ Test Driver",
+      what_happened: "ZZ Guest says the driver was rude.", status: "resolved", follow_up: person(9), created_by: person(9),
+      created_at: "2026-12-12T08:15:00-08:00", updated_at: at, resolved_at: "2026-12-13T14:40:00-08:00", resolved_by: "ZZ Test Staff", details: {},
+      ...(ctl.resultFields ? { last_update: { text: "ZZ Called guest, apologised,\n20% refund approved", at: "2026-12-13T14:30:00-08:00", by: "Jing" } } : {}) },
+  ];
+  const lunch = (id, sub, flags, details) => ({ ...lunchRow(id, sub, flags), status: "resolved", resolved_by: "ZZ Test Staff", resolved_at: "2026-12-17T11:02:00-08:00", details });
+  rows.push(lunch(128, "ZZ Test Grand Canyon South · Bus 31", { differences: true, guide_not_confirmed: false },
+    { outcome: "ZZ Restaurant charged 2 extra turkey, refund asked", outcome_by: "ZZ Test Staff", outcome_at: "2026-12-17T11:00:00-08:00" }));
+  rows.push(lunch(129, "ZZ Test Grand Canyon South · Bus 32", { differences: false, guide_not_confirmed: false }, {}));
+  return rows;
 }
 const B_KEYS = ["event_date", "order_lane", "run_date", "tour_name", "tour_date", "tour_short", "manifest_id", "agent_name", "bus_number", "tour_note"];
 // 后端 924b0e5e（dor-summary-2026-12-17.md）：带不带 date_by=event、单条 GET 都按单号补空的 subject_name；
@@ -233,14 +307,14 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const body = JSON.parse((await raw(req)) || "{}");
-    if (body.reset) Object.assign(ctl, { summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false });
+    if (body.reset) Object.assign(ctl, { results: false, resultFields: false, resultsToday: false, summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false, mixed: false, snapshot: false });
     if (body.reset) { receipts = seedReceipts(); rcLog = []; nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
     // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
     // tracking_cleared（后端这几种 changes 为空）。
     if ("field" in body) { const r5 = reports.find((r) => r.id === 5); if (r5) Object.assign(r5.details, body.field ? { source: "driver", reported_by: "driver" } : { source: "tracking", reported_by: "office" }); }
     Object.assign(ctl, body, { reset: undefined });
-    if ("summary" in body || "todayNs" in body || "notes" in body || body.reset) reports = reports.filter((r) => r.id < 100).concat(ctl.summary ? seedSummary() : [], ctl.todayNs ? [seedToday()] : []);
+    if ("mixed" in body || "summary" in body || "todayNs" in body || "notes" in body || "results" in body || "resultFields" in body || "resultsToday" in body || body.reset) reports = reports.filter((r) => r.id < 100).concat(ctl.summary ? seedSummary() : [], ctl.todayNs ? [seedToday()] : [], ctl.results ? seedResults() : [], ctl.mixed ? seedMixed() : []);
     if ("lunch" in body || "lunchAll" in body || "lunchNoDate" in body || body.reset) lunchReports = ctl.lunch ? [seedLunch(), ...(ctl.lunchAll ? seedLunchMore() : []), ...(ctl.lunchNoDate ? [lunchNoDate()] : [])] : [];
     return send(res, 200, ctl);
   }

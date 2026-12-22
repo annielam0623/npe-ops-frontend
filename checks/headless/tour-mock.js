@@ -41,6 +41,16 @@ function rows(scenario) {
       compare: { reupload: true, removed: [{ order_number: "R09", name: "ZZ Gone", pax: 2, pickup_time: "6:30 AM", pickup_location: "Excalibur" }], counts: {} },
     };
   }
+  // 12-21 现场（west-bus-2026-12-25 (2).csv 重传）：只剩 1 行 changed + 已发过（duplicate），另 1 行 Removed；勾 Send anyway 后整页 removeChild 崩。
+  if (scenario === "reuploadDupOnly") {
+    return {
+      rows: [
+        row({ order_number: "CHDKB1S6Z", name: "ZZ Test Changed", quantities: "Adult: 4", pax: 4, qty_label: "Adult: 4", upload_status: "changed", duplicate: true, sent_label: "Sent by Lizzie on 12/18 3:10 PM", changes: [{ col: "Quantities", old: "Adult: 2", new: "Adult: 4" }] }),
+      ],
+      listed_twice_conflicts: [],
+      compare: { reupload: true, removed: [{ order_number: "CHD8ZEFBK", name: "ZZ Test Gone", pax: 2, pickup_time: "6:30 AM", pickup_location: "Excalibur" }], counts: {} },
+    };
+  }
   if (scenario === "blocked") {
     return {
       rows: [

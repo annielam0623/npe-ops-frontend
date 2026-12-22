@@ -12,6 +12,7 @@ import {
 
 import { CenteredPage } from "@/components/ui/centered-page";
 import { plex } from "@/components/ui/dark-page";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { SelectMenu } from "@/components/ui/select-menu";
 import { describeError, isStatus } from "@/lib/api-errors";
@@ -1292,7 +1293,7 @@ function PhotosField({
   const [err, setErr] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  async function upload(files: FileList | null) {
+  async function upload(files: FileList | File[] | null) {
     const file = files?.[0];
     if (inputRef.current) inputRef.current.value = "";
     if (!file) return;
@@ -1326,75 +1327,85 @@ function PhotosField({
         Photos{" "}
         <span className="font-normal text-white/55">
           · JPG, PNG or WebP, up to {mb(maxBytes)} each · ★ = cover
+          {disabled ? null : (
+            <span className="max-sm:hidden"> · or drag a photo here</span>
+          )}
         </span>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2">
-        {value.map((p, i) => (
-          <div
-            key={p.photo_id}
-            className={cn(
-              "relative aspect-[4/3] overflow-hidden rounded-[8px] border-2 bg-[#334155]",
-              p.is_cover ? "border-[#3b82f6]" : "border-transparent",
-            )}
-            data-pt-photo-link={p.photo_id}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={photoUrl(p.photo_id)}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-            <button
-              type="button"
-              disabled={disabled}
-              title={p.is_cover ? "Cover photo" : "Make this the cover"}
-              aria-label={p.is_cover ? "Cover photo" : "Make this the cover"}
-              data-pt-cover={p.photo_id}
-              onClick={() =>
-                onChange(value.map((x, j) => ({ ...x, is_cover: j === i })))
-              }
+      <FileDropZone
+        dark
+        disabled={disabled || busy}
+        onFiles={(files) => void upload(files)}
+        onReject={setErr}
+      >
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2">
+          {value.map((p, i) => (
+            <div
+              key={p.photo_id}
               className={cn(
-                "absolute top-1 left-1 grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold",
-                p.is_cover
-                  ? "bg-[#3b82f6] text-white"
-                  : "bg-black/50 text-white/70",
+                "relative aspect-[4/3] overflow-hidden rounded-[8px] border-2 bg-[#334155]",
+                p.is_cover ? "border-[#3b82f6]" : "border-transparent",
               )}
+              data-pt-photo-link={p.photo_id}
             >
-              ★
-            </button>
-            {disabled ? null : (
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={photoUrl(p.photo_id)}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+              />
               <button
                 type="button"
-                aria-label="Remove photo"
-                data-pt-photo-remove={p.photo_id}
-                onClick={() => {
-                  const rest = value.filter((_, j) => j !== i);
-                  if (p.is_cover && rest[0])
-                    rest[0] = { ...rest[0], is_cover: true };
-                  onChange(rest);
-                }}
-                className="absolute top-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[12px] text-white"
+                disabled={disabled}
+                title={p.is_cover ? "Cover photo" : "Make this the cover"}
+                aria-label={p.is_cover ? "Cover photo" : "Make this the cover"}
+                data-pt-cover={p.photo_id}
+                onClick={() =>
+                  onChange(value.map((x, j) => ({ ...x, is_cover: j === i })))
+                }
+                className={cn(
+                  "absolute top-1 left-1 grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold",
+                  p.is_cover
+                    ? "bg-[#3b82f6] text-white"
+                    : "bg-black/50 text-white/70",
+                )}
               >
-                ×
+                ★
               </button>
-            )}
-          </div>
-        ))}
-        {disabled ? null : (
-          <label className="flex aspect-[4/3] cursor-pointer items-center justify-center rounded-[8px] border border-dashed border-white/30 text-[12px] text-white/70">
-            {busy ? "Uploading…" : "+ Upload"}
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              disabled={busy}
-              data-pt-upload
-              onChange={(e) => upload(e.target.files)}
-            />
-          </label>
-        )}
-      </div>
+              {disabled ? null : (
+                <button
+                  type="button"
+                  aria-label="Remove photo"
+                  data-pt-photo-remove={p.photo_id}
+                  onClick={() => {
+                    const rest = value.filter((_, j) => j !== i);
+                    if (p.is_cover && rest[0])
+                      rest[0] = { ...rest[0], is_cover: true };
+                    onChange(rest);
+                  }}
+                  className="absolute top-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[12px] text-white"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+          {disabled ? null : (
+            <label className="flex aspect-[4/3] cursor-pointer items-center justify-center rounded-[8px] border border-dashed border-white/30 text-[12px] text-white/70">
+              {busy ? "Uploading…" : "+ Upload"}
+              <input
+                ref={inputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                disabled={busy}
+                data-pt-upload
+                onChange={(e) => upload(e.target.files)}
+              />
+            </label>
+          )}
+        </div>
+      </FileDropZone>
       {err ? (
         <p
           className="mt-1.5 text-[12.5px] font-semibold text-[#f87171]"

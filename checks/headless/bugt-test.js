@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -228,7 +229,11 @@ async function run() {
   check("空评论：Please enter a comment or select a file", (await evaluate(`return $card('${C1}').textContent;`)).includes("Please enter a comment or select a file"));
   check("Send 是蓝色提交键", (await evaluate(`return getComputedStyle($btn('Send', $card('${C1}'))).backgroundColor;`)) === "rgb(59, 130, 246)");
   await evaluate(`$setValue($card('${C1}').querySelector('textarea'), 'ZZ hello');`);
-  await setFiles("article input[type=file]", ["bugt-shot.png"]);
+  // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：评论附件虚线框能拖；下面用拖进来的 bugt-shot.png 跑原来的检查（先传文件再发评论）。
+  await dropChecks({ evaluate, waitFor, check, sleep }, { tag: "bugt Comment attachments", target: "article input[type=file]", good: { name: "zz-drop.png", type: "image/png" }, outside: true });
+  check("bugt Comment attachments 拖放：虚线框写「📎 Click or drag files here」", await evaluate(`return $card('${C1}').textContent.includes('📎 Click or drag files here');`));
+  await evaluate(dropJs("article input[type=file]", [{ name: "bugt-shot.png", type: "image/png", text: require("fs").readFileSync(path.join(__dirname, "bugt-shot.png"), "latin1") }]));
+  check("bugt Comment attachments 拖放：放下后列出 📄 bugt-shot.png（同点选）", await waitFor(`$card('${C1}').textContent.includes('📄 bugt-shot.png')`, 3000));
   await sleep(100);
   before = (await mockLog()).length;
   await evaluate(`$btn('Send', $card('${C1}')).click();`);

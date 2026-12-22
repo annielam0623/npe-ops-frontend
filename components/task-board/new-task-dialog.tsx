@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { localMidnight } from "@/components/bug-reports/config";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { Modal } from "@/components/ui/modal";
 import { isStatus } from "@/lib/api-errors";
 import {
@@ -265,7 +266,7 @@ export function NewTaskDialog({
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
-          <div className="mb-3.5">
+          <FileDropZone multiple disabled={locked} className="mb-3.5">
             <span className={LABEL}>Attachments</span>
             <button
               type="button"
@@ -273,7 +274,7 @@ export function NewTaskDialog({
               onClick={() => fileRef.current?.click()}
               className="w-full cursor-pointer rounded-[6px] border border-dashed border-[#cbd5e1] p-3 text-center text-[12px] text-[#1a1a1a] disabled:cursor-not-allowed disabled:text-[#94a3b8] night:border-white/10 night:text-white/45"
             >
-              点击选择文件
+              Click or drag files here
             </button>
             <input
               ref={fileRef}
@@ -292,7 +293,7 @@ export function NewTaskDialog({
                 {files.map((f) => f.name).join("、")}
               </div>
             ) : null}
-          </div>
+          </FileDropZone>
           {error ? (
             <p
               role="alert"

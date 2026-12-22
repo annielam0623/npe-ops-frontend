@@ -160,10 +160,11 @@ export function HalfHourSelect({
   );
 }
 
-export function ErrorBox({ text }: { text: string | null }) {
+export function ErrorBox({ text, id }: { text: string | null; id?: string }) {
   if (!text) return null;
   return (
     <div
+      id={id}
       role="alert"
       data-dialog-error
       className={`${RED} whitespace-pre-line`}

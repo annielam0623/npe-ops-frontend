@@ -123,6 +123,12 @@ export function TourPreview({
   const notTicked = pickable.filter((i) => unpicked.has(i)).length;
   const allPicked = pickable.length > 0 && notTicked === 0;
   const toSend = rows.length - skippedDups - twice - notTicked;
+  // 旧页面 Last Minute 默认是 ⚡，换了方式才是方式的图标。
+  const sendIcon =
+    batch.lane === "last_minute" && sendType === "combined"
+      ? "⚡"
+      : SEND_ICON[sendType];
+  const sendText = `${sendIcon} ${lane.sendLabel} — ${toSend} order${toSend === 1 ? "" : "s"} (${sendTypeShort(sendType)})`;
   const blocked = blockReasons(rows, batch.conflicts);
   const allDups = dupIdx.length > 0 && dupIdx.every((i) => sendAnyway.has(i));
   const guests = csv ? rows.reduce((s, r) => s + (r.pax || 0), 0) : null;
@@ -429,12 +435,9 @@ export function TourPreview({
               onClick={onSend}
               className={sendButtonClass(lane.theme)}
             >
-              {/* 旧页面 Last Minute 默认是 ⚡，换了方式才是方式的图标。 */}
-              {batch.lane === "last_minute" && sendType === "combined"
-                ? "⚡"
-                : SEND_ICON[sendType]}{" "}
-              {lane.sendLabel} — {toSend} order{toSend === 1 ? "" : "s"} (
-              {sendTypeShort(sendType)})
+              {/* 整句拼成一个字串放进一个 span，按字换 key：浏览器翻译会把裸文字节点换成 <font>，
+                  React 再删 / 插「s」那段文字节点就报 removeChild 整页崩（2026-12-21 现场）。 */}
+              <span key={sendText}>{sendText}</span>
             </button>
           ) : null}
           <button

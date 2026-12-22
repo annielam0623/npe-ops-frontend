@@ -60,6 +60,7 @@ export function MorningPreviewStep({
 }) {
   // 员工也按勾（Annie 2026-10-30 置顶 10c）：没勾 morning.send 看不到 Send 键；总开关关着照旧全给，Super Admin 全给。
   const canSend = useTick("morning.send");
+  const sendText = `${SEND_ICON[MORNING_SEND_TYPE]} Send to Selected (${sendTypeShort(MORNING_SEND_TYPE)}) — ${selected.size} order${selected.size === 1 ? "" : "s"}`;
   const sendable = rows.filter((r) => !r.duplicate);
   const alreadySent = rows.filter((r) => r.duplicate);
   const partialCount = alreadySent.filter((r) => r.partial).length;
@@ -292,9 +293,9 @@ export function MorningPreviewStep({
               onClick={onSend}
               className={sendButtonClass("blue")}
             >
-              {SEND_ICON[MORNING_SEND_TYPE]} Send to Selected (
-              {sendTypeShort(MORNING_SEND_TYPE)}) — {selected.size} order
-              {selected.size === 1 ? "" : "s"}
+              {/* 整句拼成一个字串放进一个 span、按字换 key：浏览器翻译会把裸文字节点换成 <font>，
+                  React 再删 / 插「s」那段文字节点就 removeChild 整页崩（2026-12-21 Tour 发送页现场）。 */}
+              <span key={sendText}>{sendText}</span>
             </button>
           ) : null}
           <button type="button" onClick={onStartOver} className={DARK_BUTTON}>

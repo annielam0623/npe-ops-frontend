@@ -6,6 +6,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -262,11 +263,16 @@ async function partnersChecks() {
     const lines = tpl.split("\r\n");
     check("模板：列名同表头、带上这家现有的 2 个上车点、文件名带合作公司名", lines[0] === "Hotel,Spot,Address,Map link" && lines.length === 3 && lines[1].startsWith("Bellagio Hotel,") && (await evaluate("return window.__download;")) === "Partner_A_locations_template.csv", JSON.stringify(lines));
     let before = (await mockLog()).length;
-    {
-      const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
-      const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "[data-bulk-import] input[type=file]" });
-      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${__dirname.replace(/\\/g, "/")}/fo-locations-import.csv`] });
-    }
+    // 拖放（Annie 2026-12-21）：拖错类型 / 一次拖两个出红字；再用拖进来的 fo-locations-import.csv 跑原来的预览检查（同点选进同一流程）。
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "fo Import pick-up locations",
+      target: "[data-bulk-import] input[type=file]",
+      good: { name: "fo-locations-import.csv", type: "text/csv" },
+      bad: { name: "zz-drop.pdf", type: "application/pdf" },
+      badText: "This box takes .csv or .xlsx files only.",
+      single: true,
+    });
+    await evaluate(dropJs("[data-bulk-import] input[type=file]", [{ name: "fo-locations-import.csv", type: "text/csv", text: fs.readFileSync(path.join(__dirname, "fo-locations-import.csv"), "utf8") }]));
     await waitFor("document.querySelector('[data-bulk-counts]')");
     let reqs = (await mockLog()).slice(before).filter((e) => e.path.includes("/locations/import/"));
     check("预览：只调这家的 preview、带文件", reqs.length === 1 && reqs[0].path === "/api/farm-out/partners/1/locations/import/preview" && reqs[0].hasFile, JSON.stringify(reqs));
@@ -323,11 +329,16 @@ async function partnersChecks() {
     const lines = tpl.split("\r\n");
     check("模板：Partner / Tour / Product / Adult / Child / Infant，每个产品一行带现在的价（短名；没设的空着；没产品的团不出）", lines[0] === "Partner,Tour,Product,Adult,Child,Infant" && lines.includes("Partner A,West Rim,Premium Pass,98,98,") && lines.includes("Partner A,West Rim,Admission Only,83,80.5,") && lines.includes("Partner B,West Rim,VOF-H/D,70,70,") && lines.length === 4 && (await evaluate("return window.__download;")) === "farm_out_rates_template.csv", JSON.stringify(lines));
     let before = (await mockLog()).length;
-    {
-      const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
-      const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "[data-bulk-import] input[type=file]" });
-      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${__dirname.replace(/\\/g, "/")}/fo-rates-import.csv`] });
-    }
+    // 拖放（Annie 2026-12-21）：拖错类型 / 一次拖两个出红字；再用拖进来的 fo-rates-import.csv 跑原来的预览检查（同点选进同一流程）。
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "fo Import rates",
+      target: "[data-bulk-import] input[type=file]",
+      good: { name: "fo-rates-import.csv", type: "text/csv" },
+      bad: { name: "zz-drop.pdf", type: "application/pdf" },
+      badText: "This box takes .csv or .xlsx files only.",
+      single: true,
+    });
+    await evaluate(dropJs("[data-bulk-import] input[type=file]", [{ name: "fo-rates-import.csv", type: "text/csv", text: fs.readFileSync(path.join(__dirname, "fo-rates-import.csv"), "utf8") }]));
     await waitFor("document.querySelector('[data-bulk-counts]')");
     let reqs = (await mockLog()).slice(before).filter((e) => e.path.startsWith("/api/farm-out/rates/import/"));
     check("预览：只调 preview、带文件", reqs.length === 1 && reqs[0].path === "/api/farm-out/rates/import/preview" && reqs[0].hasFile, JSON.stringify(reqs));
@@ -563,6 +574,26 @@ async function timetableChecks() {
   check("146 上传键改名「⬆ Upload file or photo」、不是蓝色", await evaluate("const b = $btn('⬆ Upload file or photo'); return !!b && $bg(b) !== 'rgb(59, 130, 246)' && !$txt().includes('Upload CSV / xlsx');"));
   check("146 accept 收 Excel / CSV / jpg / png / heic / PDF", await evaluate("const a = document.querySelector('input[type=file]').accept; return ['.csv','.xlsx','.pdf','.jpg','.jpeg','.png','.heic'].every(x => a.split(',').includes(x));"));
   check("146 How to use 第 3 条换成新文字", await evaluate("return $txt().includes('reads a partner') && $txt().includes('check every orange cell against the photo') && $txt().includes('which way round the table is). For a photo or PDF, tick Remember and their next one is read the same way. A photo is read automatically') && !$txt().includes('their next file is read the same way');"));
+  {
+    // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：放下走同一个 onFile（同样的类型检查、同样 parse → 黄框）。
+    const p0 = (await calls("POST", /timetable\/parse$/)).length;
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "fo Timetable",
+      target: 'input[aria-label="Timetable file"]',
+      good: { name: "fo-drop.csv", type: "text/csv", text: fs.readFileSync(csv, "utf8") },
+      bad: { name: "zz-drop.docx", type: "application/msword" },
+      badText: "“zz-drop.docx” is not a file we can read.",
+      single: true,
+      after: "document.querySelector('[data-upload-box]')?.textContent.includes('fo-drop.csv')",
+      afterName: "发 parse、出黄框（文件名 fo-drop.csv）",
+      outside: true,
+    });
+    const pc = await lastCall("POST", /timetable\/parse$/);
+    check("fo Timetable 拖放：parse 只发了一次，收到的就是拖进来的文件", (await calls("POST", /timetable\/parse$/)).length === p0 + 1 && pc?.rawText.includes("fo-drop.csv"));
+    check("fo Timetable 拖放：页头有 Or drag the file here.", await evaluate("return document.querySelector('input[aria-label=\"Timetable file\"]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+    await evaluate("$btn('Discard').click(); return 1;");
+    await waitFor("!document.querySelector('[data-upload-box]')");
+  }
   const parseBefore = (await calls("POST", /timetable\/parse$/)).length;
   const bigJpg = path.join(os.tmpdir(), "fo-settings-test-big.jpg");
   fs.writeFileSync(bigJpg, Buffer.alloc(10 * 1024 * 1024 + 1, 0));

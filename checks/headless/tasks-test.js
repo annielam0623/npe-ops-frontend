@@ -590,13 +590,19 @@ async function run() {
   reqs = await since(from, (e) => e.method === "PUT" && /\/due$/.test(e.path));
   check("改时间调 PUT …/due，带新的 due_at", reqs.length === 1 && typeof reqs[0].body?.due_at === "string", JSON.stringify(reqs));
 
-  // ── 加任务 ──
+  // ── 加任务（12-19 P1：表单平时收起，点「+ Add task for today」才展开）──
+  check("加任务表单默认收起；+ Add task for today aria-expanded=false", await evaluate("return !$q('[data-add-task-form]') && !$q('input[placeholder=\"What needs to be done\"]') && $q('[data-add-task-toggle]').getAttribute('aria-expanded') === 'false';"));
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await waitFor("$q('[data-add-task-form]')");
+  check("点 + Add task for today：表单在两个键下面、任务列表上面展开，aria-expanded=true", await evaluate("const fm = $q('[data-add-task-form]').getBoundingClientRect(); const acts = $q('[data-task-actions]').getBoundingClientRect(); const tl = $q('[data-timeline-scroll]').getBoundingClientRect(); return fm.top >= acts.bottom && fm.bottom <= tl.top && $q('[data-add-task-toggle]').getAttribute('aria-expanded') === 'true';"));
+  check("表单里的 Add 照旧蓝色", await evaluate("return getComputedStyle($btn('Add')).backgroundColor === 'rgb(59, 130, 246)';"));
   from = (await mockLog()).length;
   await evaluate("const inp = $q('input[placeholder=\"What needs to be done\"]'); $setValue(inp, 'ZZ Test one-off task');");
   await evaluate("$btn('Add').click();");
   await sleep(600);
   reqs = await since(from, (e) => e.method === "POST" && e.path === "/api/tasks/today");
   check("Add 调 POST /api/tasks/today：title + assigned_admin_user_id=null，不再带 role / assigned_to_username", reqs.length === 1 && reqs[0].body?.title === "ZZ Test one-off task" && reqs[0].body?.assigned_admin_user_id === null && !("role" in reqs[0].body) && !("assigned_to_username" in reqs[0].body), JSON.stringify(reqs));
+  check("Add 成功后表单还开着（preview 没写收起，照派工默认留着）", await evaluate("return !!$q('[data-add-task-form]');"));
   check("新任务（没设时间）在 Anytime 里，写 All shift", await evaluate("const li = $row('ZZ Test one-off task'); return !!li && $part('any').contains(li) && li.querySelector('[data-task-who]').textContent === 'All shift';"));
 
   // ── 主管加任务：可指定今天在班的某个人（后端 G160；Annie 2026-10-23「主管加任务：动手」）──
@@ -625,6 +631,26 @@ async function run() {
   await evaluate("$btn('Add').click();");
   await sleep(600);
   check("改好后再点 Add：加上了、红字消失", await evaluate("return !!$li('ZZ Test for Jing') && ![...document.querySelectorAll('section[aria-label=\"Today\\'s tasks\"] [role=alert]')].some((x) => x.textContent.includes('No active staff'));"));
+
+  // 收起表单：没填东西不问；填了没 Add 的先问，选取消就不收
+  await evaluate("window.__asked = 0; window.confirm = () => { window.__asked++; return false; };");
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await sleep(200);
+  check("没填东西时点 + Add task for today 收起，不问", await evaluate("return window.__asked === 0 && !$q('[data-add-task-form]');"));
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await waitFor("$q('[data-add-task-form]')");
+  await evaluate("$setValue($q('input[placeholder=\"What needs to be done\"]'), 'ZZ Test unsaved');");
+  await sleep(100);
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await sleep(200);
+  check("填了没 Add 时收起先问；取消 ⇒ 表单和文字都留着", await evaluate("return window.__asked === 1 && $q('input[placeholder=\"What needs to be done\"]')?.value === 'ZZ Test unsaved';"));
+  await evaluate("window.confirm = () => { window.__asked++; return true; };");
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await sleep(200);
+  check("确定丢掉 ⇒ 表单收起", await evaluate("return window.__asked === 2 && !$q('[data-add-task-form]');"));
+  await evaluate("$q('[data-add-task-toggle]').click();");
+  await waitFor("$q('[data-add-task-form]')");
+  check("再展开是空的", await evaluate("return $q('input[placeholder=\"What needs to be done\"]').value === '';"));
 
   // ── 本批新板块 / 功能的开关（Annie 2026-10-25「从 my task 开始的所有新板块都要有这个开关，只有 super admin 可以控制」）──
   // 三档：Everyone（staff）/ Admins（admin）/ Super Admin only。后端还没登记 key 时按前端默认值算（统计行、Today's team、Reply 只 Super Admin）。
@@ -736,17 +762,27 @@ async function runDailyTaskList() {
   // 员工：没有 Daily task list 键
   await ctl({ reset: true, me: "lizzie", supervisor: false, admin: false, superadmin: false, notices: false, gates: "open" });
   await openDashboard();
-  check("139 · 员工（My tasks）没有 Daily task list 键", await evaluate("return !!$tasksSection() && !document.querySelector('[data-daily-task-list-open]');"));
+  check("139 · 员工（My tasks）没有 Edit fixed tasks / Add task for today 键", await evaluate("return !!$tasksSection() && !document.querySelector('[data-daily-task-list-open]') && !document.querySelector('[data-add-task-toggle]');"));
 
   await ctl({ reset: true, me: "annie", supervisor: true, admin: false, superadmin: false, notices: false, gates: "open" });
   await openDashboard();
   await waitFor("document.querySelector('[data-daily-task-list-open]')");
-  check("139 · 主管：Today's tasks 标题行右边有 Daily task list 键，不是蓝色（ghost）", await evaluate("const b = document.querySelector('[data-daily-task-list-open]'); const h = $tasksSection().querySelector('h2').getBoundingClientRect(); const r = b.getBoundingClientRect(); return $tasksSection().contains(b) && b.textContent === 'Daily task list' && r.left > h.right && Math.abs(r.top - h.top) < 20 && getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)';"));
+  // 12-19 Look C + P1（Annie「选C」「动手」）：两个键并排在说明文字下面，Annie 12-19 改成白底黑字（#fff / #000），13.5px 粗、34px 高、圆角 10px
+  const KEY_STYLE = "(b) => { const c = getComputedStyle(b); return c.backgroundColor === 'rgb(255, 255, 255)' && c.color === 'rgb(0, 0, 0)' && c.fontSize === '13.5px' && c.fontWeight === '700' && Math.round(b.getBoundingClientRect().height) === 34 && c.borderTopLeftRadius === '10px' && !!b.querySelector('svg'); }";
+  check("12-19 · 两个键：Edit fixed tasks / Add task for today，白底黑字（13.5px 粗、34px 高、圆角 10、带图标）", await evaluate(`const st = ${KEY_STYLE}; const e = document.querySelector('[data-daily-task-list-open]'); const a = document.querySelector('[data-add-task-toggle]'); return e.textContent.trim() === 'Edit fixed tasks' && a.textContent.trim() === 'Add task for today' && st(e) && st(a);`), await evaluate("const e = document.querySelector('[data-daily-task-list-open]'); const c = getComputedStyle(e); return [e.textContent, c.backgroundColor, c.color, c.fontSize, c.fontWeight, e.getBoundingClientRect().height, c.borderTopLeftRadius].join('|');"));
+  check("12-19 · 标题行没有键，只有 Visible to 开关那一格", await evaluate("const row = $tasksSection().querySelector('h2').parentElement; return row.querySelectorAll('button:not([role=radio])').length === 0 && !row.contains(document.querySelector('[data-daily-task-list-open]'));"), await evaluate("return $tasksSection().querySelector('h2').parentElement.innerHTML.slice(0, 400);"));
+  check("12-19 · 两个键并排在灰色说明文字下面、任务列表上面", await evaluate("const e = document.querySelector('[data-daily-task-list-open]').getBoundingClientRect(); const a = document.querySelector('[data-add-task-toggle]').getBoundingClientRect(); const ps = $tasksSection().querySelectorAll(':scope > p'); const lastP = ps[ps.length - 1].getBoundingClientRect(); const tl = $tasksSection().querySelector('[data-timeline-scroll]').getBoundingClientRect(); return Math.abs(e.top - a.top) < 2 && a.left > e.right && e.top >= lastP.bottom && e.bottom <= tl.top;"));
+  // 手机宽：两个键都露在外面（不进 ⋯），跟全站一起缩到 26px、13px 字
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  check("12-19 · 手机宽 390：两个键都看得见，缩成 26px 高、13px 字；整页不左右晃", await evaluate("return [...document.querySelectorAll('[data-daily-task-list-open],[data-add-task-toggle]')].every((b) => { const r = b.getBoundingClientRect(); const c = getComputedStyle(b); return r.width > 0 && Math.round(r.height) === 26 && c.fontSize === '13px' && r.right <= innerWidth; }) && document.documentElement.scrollWidth <= innerWidth;"), await evaluate("return [...document.querySelectorAll('[data-daily-task-list-open],[data-add-task-toggle]')].map((b) => [b.getBoundingClientRect().height, getComputedStyle(b).fontSize, b.getBoundingClientRect().right].join('/')).join(' ');"));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
   let from = (await mockLog()).length;
   await evaluate("document.querySelector('[data-daily-task-list-open]').click();");
   await waitFor("document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length === 4");
   let reqs = await since(from, (e) => e.method === "GET" && e.path === "/api/tasks/templates");
-  check("139 · 点键打开窗口：标题 Daily task list，GET /api/tasks/templates，列出 4 条", reqs.length === 1 && (await evaluate("const d = document.querySelector('[data-daily-task-list]'); return d.getAttribute('role') === 'dialog' && d.querySelector('h2').textContent === 'Daily task list' && d.textContent.includes('Changes start from tomorrow’s list.');")));
+  check("139 · 点 Edit fixed tasks 打开窗口：标题 Daily task list，GET /api/tasks/templates，列出 4 条", reqs.length === 1 && (await evaluate("const d = document.querySelector('[data-daily-task-list]'); return d.getAttribute('role') === 'dialog' && d.querySelector('h2').textContent === 'Daily task list' && d.textContent.includes('Changes start from tomorrow’s list.');")), JSON.stringify(reqs.map((e) => e.path + e.query)) + " " + (await evaluate("return document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length + ' ' + !!document.querySelector('[data-daily-task-list]');")));
   const row = (id) => `document.querySelector('[data-daily-task-list] tr[data-template-id="${id}"]')`;
   check("139 · 列：Task / Priority / Time / How often / Opens；8:00 – 10:00 AM、Every day、Dispatch", await evaluate(`const h = [...document.querySelectorAll('[data-daily-task-list] th')].map(x => x.textContent.trim()); const c = [...${row(1)}.cells].map(x => x.textContent); return h.slice(0,5).join('|') === 'Task|Priority|Time|How often|Opens' && c[1] === 'High' && c[2] === '8:00 – 10:00 AM' && c[3] === 'Every day' && c[4] === 'Dispatch';`), await evaluate(`return [...${row(1)}.cells].map(x => x.textContent).join('|');`));
   check("139 · 跨上下午写全（8:00 AM – 9:30 PM）、Every hour", await evaluate(`const c = [...${row(2)}.cells].map(x => x.textContent); return c[2] === '8:00 AM – 9:30 PM' && c[3] === 'Every hour';`), await evaluate(`return [...${row(2)}.cells].map(x => x.textContent).join('|');`));
@@ -842,6 +878,91 @@ async function runDailyTaskList() {
 }
 
 // ── 139 = G269 今天任务的 Edit（preview ①；PATCH /api/tasks/today/{id} 按后端 25 草稿，mock）──
+// ── 页脚 History（Annie 2026-12-19「就在页脚放个history就可以了」「哪些工作出去」；后端 2f，mock 照接口说明）──
+async function runHistory() {
+  const H = "document.querySelector('[data-task-history]')";
+  const toggle = `${H}.querySelector('[data-task-history-toggle]')`;
+  const row = (id) => `document.querySelector('[data-history-task="${id}"]')`;
+  // 员工视角没有 History
+  await ctl({ reset: true, me: "lizzie", supervisor: false, admin: false, superadmin: false, notices: false, gates: "open" });
+  await openDashboard();
+  check("History · 员工（My tasks）没有 History", await evaluate(`return !!$tasksSection() && !${H};`));
+
+  await ctl({ reset: true, me: "annie", supervisor: true, admin: false, superadmin: false, notices: false, gates: "open" });
+  await openDashboard();
+  await waitFor(H);
+  let from = (await mockLog()).length;
+  check("History · 主管：在 Today's tasks 块最底下，默认收起、还没拉接口", await evaluate(`const sec = $tasksSection(); const h = ${H}; return sec.contains(h) && sec.lastElementChild === h && ${toggle}.getAttribute('aria-expanded') === 'false' && ${toggle}.textContent.includes('History') && !h.querySelector('[data-history-summary]');`) && (await since(0, (e) => e.path === "/api/tasks/history")).length === 0);
+  await evaluate(`${toggle}.click();`);
+  await waitFor(`${H}.querySelector('[data-history-summary]')`);
+  let reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · 展开：GET /api/tasks/history?date=今天（2026-10-16），日期框是今天，› 不能点", reqs.length === 1 && reqs[0].query.includes("date=2026-10-16") && (await evaluate(`return ${H}.querySelector('input[type=date]').value === '2026-10-16' && ${H}.querySelector('[aria-label="Next day"]').disabled;`)), JSON.stringify(reqs));
+  check("History · 汇总一行纯文字：2 of 4 done · 2 not done · 1 late · 2 passed over（不是胶囊、不蓝）", await evaluate(`const p = ${H}.querySelector('[data-history-summary]'); const c = getComputedStyle(p); return p.textContent === '2 of 4 done · 2 not done · 1 late · 2 passed over' && c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px';`), await evaluate(`return ${H}.querySelector('[data-history-summary]').textContent;`));
+  check("History · Done 绿字：Done 1:05 PM by Anita；负责人 Anita", await evaluate(`const r = ${row(501)}; const st = r.querySelector('[data-history-status] span'); return st.textContent === 'Done 1:05 PM by Anita' && getComputedStyle(st).color === 'rgb(74, 222, 128)' && r.querySelector('[data-history-who]').textContent === 'Anita' && !r.dataset.passedOver;`), await evaluate(`return ${row(501)}.textContent;`));
+  check("History · 迟了（后端带 late_minutes 40，2026-12-20）：Done 12:40 PM by Jing 后面橙色 · 40 min late；负责人 Lizzie, Jing", await evaluate(`const r = ${row(502)}; const sp = r.querySelectorAll('[data-history-status] > span'); return sp[0].textContent === 'Done 12:40 PM by Jing' && sp[1].textContent === ' · 40 min late' && getComputedStyle(sp[1]).color === 'rgb(251, 146, 60)' && r.querySelector('[data-history-who]').textContent === 'Lizzie, Jing';`), await evaluate(`return ${row(502)}.textContent;`));
+  check("History · Not done 红字；不晚（late false、late_minutes null）不写 late", await evaluate(`const r = ${row(503)}; const st = r.querySelector('[data-history-status] span'); return st.textContent === 'Not done' && getComputedStyle(st).color === 'rgb(248, 113, 113)' && !r.querySelector('[data-history-late]') && !r.querySelector('[data-history-status]').textContent.includes('late');`));
+  check("History · 交接出去的：琥珀左边框一眼看得出；写 Passed over to Nadia at 2:10 PM · accepted 2:15 PM", await evaluate(`const r = ${row(503)}; return r.dataset.passedOver === 'true' && getComputedStyle(r).borderLeftWidth === '3px' && getComputedStyle(r).borderLeftColor === 'rgb(251, 191, 36)' && r.querySelector('[data-history-pass]').textContent === '↪ Passed over to Nadia at 2:10 PM · accepted 2:15 PM';`), await evaluate(`return ${row(503)}.textContent;`));
+  check("History · 没接受的交接：Passed over to Mia at 4:20 PM 后面橙色 · not accepted yet；没有负责人写 —", await evaluate(`const r = ${row(504)}; const pass = r.querySelector('[data-history-pass]'); const tail = pass.querySelector('span'); return r.dataset.passedOver === 'true' && pass.textContent === '↪ Passed over to Mia at 4:20 PM · not accepted yet' && getComputedStyle(tail).color === 'rgb(251, 146, 60)' && r.querySelector('[data-history-who]').textContent === '—';`), await evaluate(`return ${row(504)}.textContent;`));
+
+  // ‹ 前一天 / › 后一天
+  from = (await mockLog()).length;
+  await evaluate(`${H}.querySelector('[aria-label="Previous day"]').click();`);
+  await waitFor(`${row(401)}`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · ‹：请求 date=2026-10-15，列出那天的任务，› 能点了", reqs.length === 1 && reqs[0].query.includes("date=2026-10-15") && (await evaluate(`return ${H}.querySelector('input[type=date]').value === '2026-10-15' && !${H}.querySelector('[aria-label="Next day"]').disabled && ${H}.querySelector('[data-history-summary]').textContent === '0 of 1 done · 1 not done · 1 late · 0 passed over';`)), JSON.stringify(reqs));
+  check("History · late true 但 late_minutes 是 null：照旧橙色 · late（不写分钟）", await evaluate(`const sp = ${row(401)}.querySelector('[data-history-late]'); return !!sp && sp.textContent === ' · late' && getComputedStyle(sp).color === 'rgb(251, 146, 60)';`), await evaluate(`return ${row(401)}.textContent;`));
+  from = (await mockLog()).length;
+  await evaluate(`${H}.querySelector('[aria-label="Previous day"]').click();`);
+  await waitFor(`${H}.textContent.includes('No tasks on this day.')`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · 再 ‹：date=2026-10-14，没任务写 No tasks on this day.", reqs.length === 1 && reqs[0].query.includes("date=2026-10-14"), JSON.stringify(reqs));
+  from = (await mockLog()).length;
+  await evaluate(`${H}.querySelector('[aria-label="Next day"]').click();`);
+  await waitFor(`${row(401)}`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/history");
+  check("History · ›：回到 date=2026-10-15", reqs.length === 1 && reqs[0].query.includes("date=2026-10-15"), JSON.stringify(reqs));
+
+  // Action Log：共用面板，展开才拉，Show more 用 next_cursor
+  from = (await mockLog()).length;
+  const logBtn = `[...${H}.querySelectorAll('button')].find((b) => b.textContent.includes('Action Log'))`;
+  check("History · 下面有 Action Log（默认收起，没拉）", await evaluate(`return !!${logBtn} && ${logBtn}.getAttribute('aria-expanded') === 'false';`) && (await since(0, (e) => e.path === "/api/tasks/action-log")).length === 0);
+  await evaluate(`${logBtn}.click();`);
+  await waitFor(`${H}.querySelectorAll('[data-action-log] tbody tr').length === 3`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/action-log");
+  check("History · 展开 Action Log：GET /api/tasks/action-log?limit=50，3 行（时间、人、任务 · 字段、From → To）", reqs.length === 1 && reqs[0].query.includes("limit=50") && !reqs[0].query.includes("before") && (await evaluate(`const t = ${H}.querySelector('[data-action-log] tbody tr').textContent; return t.includes('Anita') && t.includes('ZZ Hist check overnight replies') && t.includes('Status') && t.includes('Not done') && t.includes('Done');`)), JSON.stringify(reqs));
+  from = (await mockLog()).length;
+  await evaluate(`[...${H}.querySelectorAll('[data-action-log] button')].find((b) => b.textContent === 'Show more').click();`);
+  await waitFor(`${H}.querySelectorAll('[data-action-log] tbody tr').length === 4`);
+  reqs = await since(from, (e) => e.path === "/api/tasks/action-log");
+  check("History · Show more：带 before=c-page2，多一行 Passed over to Nadia；翻完写 That's everything.", reqs.length === 1 && reqs[0].query.includes("before=c-page2") && (await evaluate(`const a = ${H}.querySelector('[data-action-log]'); return a.textContent.includes('Passed over to') && a.textContent.includes('Nadia') && a.textContent.includes('That' + String.fromCharCode(39) + 's everything.') && ![...a.querySelectorAll('button')].some((b) => b.textContent === 'Show more');`)), JSON.stringify(reqs));
+
+  // 手机 390：整页不左右晃，History 不超出任务框
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  check("History · 手机宽 390：整页不左右晃，History 不超出任务框", await evaluate(`const h = ${H}.getBoundingClientRect(); const sec = $tasksSection().getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && h.right <= sec.right + 1 && h.left >= sec.left - 1;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, innerWidth]);`));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
+
+  // 400：后端原话红字，带 Retry
+  await ctl({ historyBad: true });
+  await evaluate(`${H}.querySelector('[aria-label="Next day"]').click();`);
+  await waitFor(`${H}.querySelector('[role=alert]')`);
+  check("History · 400：红字 Could not load the history: date must be YYYY-MM-DD，有 Retry", await evaluate(`const a = ${H}.querySelector('[role=alert]'); return a.textContent.includes('Could not load the history:') && a.textContent.includes('date must be YYYY-MM-DD') && !!a.querySelector('button');`), await evaluate(`return ${H}.querySelector('[role=alert]')?.textContent;`));
+  await ctl({ historyBad: false });
+  await evaluate(`${H}.querySelector('[role=alert] button').click();`);
+  await waitFor(`${row(501)}`);
+  check("History · Retry：重拉成功，红字消失", await evaluate(`return !${H}.querySelector('[role=alert]') && !!${row(501)};`));
+
+  // 403：整块藏起来
+  await ctl({ historyForbidden: true });
+  await openDashboard();
+  await waitFor(H);
+  await evaluate(`${toggle}.click();`);
+  await sleep(800);
+  check("History · 403（没 tasks.view_all）：整块藏起来", await evaluate(`return !!$tasksSection() && !${H};`));
+  await ctl({ historyForbidden: false });
+}
+
 async function runTodayEdit() {
   const f = (id, k) => `document.querySelector('[data-task-edit-form="${id}"] [data-field="${k}"]')`;
   const btnIn = (id, text) => `[...document.querySelector('[data-task-edit-form="${id}"]').querySelectorAll('button')].find(b => b.textContent === '${text}')`;
@@ -957,6 +1078,185 @@ async function runTodayEdit() {
   check("139 编辑 · 主管把 carry-over 改成整班：PATCH 只带 assigned_admin_user_id: null，存后重读 GET /api/tasks/today，这条 work_date 变成今天 2026-10-16", pi >= 0 && JSON.stringify(log[pi].body) === '{"assigned_admin_user_id":null}' && log.slice(pi + 1).some((e) => e.method === "GET" && e.path === "/api/tasks/today") && JSON.stringify(after) === '["2026-10-16",null]', JSON.stringify([log.map((e) => e.method + " " + e.path), after]));
 }
 
+// ── DOR Lunch 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP；后端 B1 / B2 还没做，mock ctl.lunchOrder 照暂定键名）──
+async function lunchShot(name, title) {
+  if (!process.env.LUNCH_SHOTS) return;
+  if (title) {
+    // 任务行在时间线小框里：做完的收在「Earlier today」里先展开；先把整块拉到屏幕上，再把框内滚到这一行。
+    await evaluate(`$tasksSection().querySelectorAll('details[data-timeline-part=earlier]').forEach(d => { d.open = true; }); return 1;`);
+    await sleep(300);
+    await evaluate(`const s = $tasksSection(); window.scrollTo(0, s.getBoundingClientRect().top + scrollY - 70); const li = [...s.querySelectorAll('li[data-task-id]')].find(x => x.textContent.includes(${JSON.stringify(title)})); const box = s.querySelector('[data-timeline-scroll]') || li.parentElement; box.scrollTop += li.getBoundingClientRect().top - box.getBoundingClientRect().top - 40; return 1;`);
+    await sleep(400);
+  }
+  const fsx = require("fs");
+  fsx.mkdirSync(process.env.LUNCH_SHOTS, { recursive: true });
+  const r = await cdp("Page.captureScreenshot", { format: "png" });
+  fsx.writeFileSync(path.join(process.env.LUNCH_SHOTS, name), Buffer.from(r.data, "base64"));
+}
+// Daily task list How to use 里订餐那 6 句（后端子窗口-c8 12-21 给的原文，字段名对齐表单 Lunch order for）。
+const LUNCH_HOWTO = [
+  "To make a lunch-order task: open the template, pick the restaurant in Lunch order for, Save. Leave it empty for normal tasks.",
+  "When you have phoned the restaurant, tick the task Done. The system saves tomorrow\u2019s lunch totals for every tour of that restaurant (whole tour: guests, Turkey, Veggie, Roast Beef). A grey line under the task shows what was saved.",
+  "Ticking it again later does not change the saved numbers. Unticking does not delete them.",
+  "\u201cNo lunch sheet \u2026 nothing saved\u201d means no tour of that restaurant has lunch guests tomorrow (no guest list yet, or no lunch orders).",
+  "\u201ccould not be saved\u201d means something went wrong. The task is still Done; tell a supervisor.",
+  "The saved numbers show in Daily operation report \u203a Lunch as Ordered.",
+];
+async function runLunchOrder() {
+  const DL = "document.querySelector('[data-daily-task-list]')";
+  const row = (id) => `document.querySelector('[data-daily-task-list] tr[data-template-id="${id}"]')`;
+  const f = (k) => `document.querySelector('[data-template-form] [data-field="${k}"]')`;
+  const saveBtn = "[...document.querySelectorAll('[data-template-form] button')].find(b => b.textContent === 'Save')";
+  const HINT = "document.querySelector('[data-lunch-order-hint]')";
+  const openList = async () => {
+    await openDashboard();
+    await waitFor("document.querySelector('[data-daily-task-list-open]')");
+    await evaluate("document.querySelector('[data-daily-task-list-open]').click();");
+    await waitFor("document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length >= 4");
+    await sleep(300);
+  };
+
+  // 旧后端（模板没有 lunch_restaurant_id）：没有新格、没有 Lunch for 列、不读店名单
+  await ctl({ reset: true, me: "annie", supervisor: true, admin: false, superadmin: false, notices: false, gates: "open" });
+  let from = (await mockLog()).length;
+  await openList();
+  await evaluate(`${row(1)}.querySelector('button').click();`);
+  await waitFor("document.querySelector('[data-template-form]')");
+  check("订餐快照 · 旧后端：Edit 表单没有 Lunch order for、表格没有 Lunch for 列、不读 /api/supplier/restaurants", (await evaluate("return !document.querySelector('[data-lunch-order-field]') && ![...document.querySelectorAll('[data-daily-task-list] th')].some(x => x.textContent.trim() === 'Lunch for') && document.querySelector('[data-daily-task-list] details').querySelectorAll('li').length === 5;")) && (await since(from, (e) => e.path === "/api/supplier/restaurants")).length === 0);
+  await evaluate(`$setValue(${f("title")}, 'ZZ Test check dispatch');`);
+  from = (await mockLog()).length;
+  await evaluate(`${saveBtn}.click();`);
+  await waitFor("document.querySelector('[data-template-form] [role=status]')");
+  let reqs = await since(from, (e) => e.method === "PATCH");
+  check("订餐快照 · 旧后端：Save 不带 lunch_restaurant_id", reqs.length === 1 && JSON.stringify(Object.keys(reqs[0].body)) === '["title"]', JSON.stringify(reqs.map((r) => r.body)));
+
+  // 后端上了 B1
+  await ctl({ reset: true, me: "annie", supervisor: true, admin: false, superadmin: false, notices: false, gates: "open", lunchOrder: true });
+  from = (await mockLog()).length;
+  await openList();
+  await waitFor(`${row(5)}?.querySelector('[data-template-lunch]')?.textContent === 'ZZ Test South Rim Cafe'`);
+  check("订餐快照 · 表格多一列 Lunch for（在 Opens 后面）：South Lunch 写店名，别的写 —；读一次 /api/supplier/restaurants", (await evaluate(`const h = [...document.querySelectorAll('[data-daily-task-list] th')].map(x => x.textContent.trim()); return h.indexOf('Lunch for') === h.indexOf('Opens') + 1 && ${row(5)}.querySelector('[data-template-lunch]').textContent === 'ZZ Test South Rim Cafe' && ${row(1)}.querySelector('[data-template-lunch]').textContent === '—';`)) && (await since(from, (e) => e.path === "/api/supplier/restaurants")).length === 1);
+  check("订餐快照 · How to use 多 6 句（后端子窗口-c8 给的原文，字段名用 Lunch order for）", await evaluate(`const li = [...document.querySelectorAll('[data-daily-task-list] details li')].map(x => x.textContent); return li.length === 11 && JSON.stringify(li.slice(5)) === ${JSON.stringify(JSON.stringify(LUNCH_HOWTO))};`), await evaluate("return [...document.querySelectorAll('[data-daily-task-list] details li')].map(x => x.textContent).join(' | ');"));
+  await evaluate(`${row(5)}.querySelector('button').click();`);
+  await waitFor("document.querySelector('[data-lunch-order-field]')");
+  check("订餐快照 · Edit South Lunch：Lunch order for 在 Opens page 后面、Note 前面，带原值 7；灰字列出这家店的团（原文）", await evaluate(`const fld = document.querySelector('[data-lunch-order-field]'); const link = ${f("link")}.closest('label'); const note = ${f("note")}.closest('label'); return !!(link.compareDocumentPosition(fld) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(fld.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING) && fld.textContent.startsWith('Lunch order for (optional)') && ${f("lunch")}.value === '7' && ${HINT}.textContent === 'Tours with this restaurant: ZZ Test Grand Canyon South Rim, ZZ Test South Rim + Skywalk. When this task is ticked Done, tomorrow’s lunch counts for these tours are saved as the order sent to the restaurant.';`), await evaluate(`return ${HINT}?.textContent + ' / ' + ${f("lunch")}?.value;`));
+  check("订餐快照 · 下拉选项 = None + 店名", await evaluate(`return JSON.stringify((await $selOptions(${f("lunch")})).map(o => o.label)) === JSON.stringify(['None', 'ZZ Test South Rim Cafe', "ZZ Test Bee's"]);`), await evaluate(`return JSON.stringify(await $selOptions(${f("lunch")}));`));
+  await evaluate(`${HINT}.scrollIntoView({ block: 'center' });`);
+  await sleep(200);
+  await lunchShot("tasks-lunch-order-form.png");
+  from = (await mockLog()).length;
+  await evaluate(`return $sel(${f("lunch")}, '');`);
+  await sleep(250);
+  check("订餐快照 · 改成 None：先暂存不发请求；灰字换成说明", (await since(from, (e) => e.method === "PATCH")).length === 0 && (await evaluate(`return ${HINT}.textContent.startsWith('Pick the restaurant this task orders lunch from.');`)));
+  await evaluate(`${saveBtn}.click();`);
+  await waitFor("document.querySelector('[data-template-form] [role=status]')");
+  reqs = await since(from, (e) => e.method === "PATCH");
+  check("订餐快照 · Save：PATCH /api/tasks/templates/5 只带 {lunch_restaurant_id: null}；表格那格变 —；绿字 Saved", reqs.length === 1 && reqs[0].path === "/api/tasks/templates/5" && JSON.stringify(reqs[0].body) === '{"lunch_restaurant_id":null}' && (await evaluate(`return ${row(5)}.querySelector('[data-template-lunch]').textContent === '—' && getComputedStyle(document.querySelector('[data-template-form] [role=status]')).color === 'rgb(74, 222, 128)';`)), JSON.stringify(reqs.map((r) => r.body)));
+  // G462：改店记 action log，Tasks 的 Action Log 显示 "Lunch restaurant"（后端照每条任务记；mock 同样）
+  {
+    const H = "document.querySelector('[data-task-history]')";
+    await evaluate("[...document.querySelectorAll('[data-daily-task-list] button')].find(b => b.textContent === 'Close').click();");
+    await sleep(200);
+    await evaluate(`${H}.querySelector('[data-task-history-toggle]').click();`);
+    await sleep(400);
+    await evaluate(`[...${H}.querySelectorAll('button')].find((b) => b.textContent.includes('Action Log')).click();`);
+    const ok = await waitFor(`[...${H}.querySelectorAll('[data-action-log] tbody tr')].some(r => r.textContent.includes('Lunch restaurant') && r.textContent.includes('South Lunch') && r.textContent.includes('ZZ Test South Rim Cafe'))`, 8000);
+    check("订餐快照 · 改店后 Tasks Action Log 有「South Lunch · Lunch restaurant」ZZ Test South Rim Cafe → —（模板 + 今天没 Done 的任务各一条）", ok && (await evaluate(`return [...${H}.querySelectorAll('[data-action-log] tbody tr')].filter(r => r.textContent.includes('Lunch restaurant')).length === 2;`)), await evaluate(`return [...${H}.querySelectorAll('[data-action-log] tbody tr')].slice(0, 3).map(r => r.textContent).join(' | ');`));
+    await evaluate("document.querySelector('[data-daily-task-list-open]').click();");
+    await waitFor("document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length >= 5");
+    await sleep(300);
+  }
+  await evaluate(`${row(1)}.querySelector('button').click();`);
+  await waitFor("document.querySelector('[data-lunch-order-field]')");
+  await evaluate(`return $sel(${f("lunch")}, '8');`);
+  await sleep(200);
+  check("订餐快照 · 选了没分团的店：灰字提醒去 Supplier › Restaurant 分团（原文）", await evaluate(`return ${HINT}.textContent === 'No tours use this restaurant yet. Give it tours in Supplier › Restaurant, or nothing will be saved.';`));
+  from = (await mockLog()).length;
+  await evaluate(`${saveBtn}.click();`);
+  await waitFor("document.querySelector('[data-template-form] [role=status]')");
+  reqs = await since(from, (e) => e.method === "PATCH");
+  check("订餐快照 · Save：PATCH /api/tasks/templates/1 只带 {lunch_restaurant_id: 8}；表格写 ZZ Test Bee's", reqs.length === 1 && JSON.stringify(reqs[0].body) === '{"lunch_restaurant_id":8}' && (await evaluate(`return ${row(1)}.querySelector('[data-template-lunch]').textContent === "ZZ Test Bee's";`)), JSON.stringify(reqs.map((r) => r.body)));
+  // + Add task：新加的一条带 lunch_restaurant_id（None = null）
+  await evaluate("$btn('Cancel', document.querySelector('[data-template-form]')).click();");
+  await sleep(150);
+  await evaluate("document.querySelector('[data-template-add]').click();");
+  await waitFor("document.querySelector('[data-lunch-order-field]')");
+  await evaluate(`$setValue(${f("title")}, 'ZZ Test West Lunch');`);
+  await evaluate(`return $sel(${f("lunch")}, '7');`);
+  await sleep(150);
+  from = (await mockLog()).length;
+  await evaluate(`${saveBtn}.click();`);
+  await waitFor("document.querySelector('[data-template-form] [role=status]')");
+  reqs = await since(from, (e) => e.method === "POST" && e.path === "/api/tasks/templates");
+  check("订餐快照 · + Add task：POST 带 lunch_restaurant_id 7", reqs.length === 1 && reqs[0].body.lunch_restaurant_id === 7, JSON.stringify(reqs.map((r) => r.body)));
+
+  // 店名单读不到：红字，表格用后端模板带的 lunch_restaurant_name
+  await ctl({ reset: true, me: "annie", supervisor: true, notices: false, gates: "open", lunchOrder: true, restaurantsFail: true });
+  await openList();
+  await evaluate(`${row(5)}.querySelector('button').click();`);
+  await waitFor("document.querySelector('[data-lunch-order-field] [role=alert]')");
+  check("订餐快照 · 店名单读不到（403）：红字 Could not load the restaurant list: 原话；现有的店照留（名字用模板的 lunch_restaurant_name）", await evaluate(`const a = document.querySelector('[data-lunch-order-field] [role=alert]'); return a.textContent === 'Could not load the restaurant list: Admin access required' && getComputedStyle(a).color === 'rgb(248, 113, 113)' && ${row(5)}.querySelector('[data-template-lunch]').textContent === 'ZZ Test South Rim Cafe' && ${f("lunch")}.value === '7';`), await evaluate("return document.querySelector('[data-lunch-order-field]')?.textContent;"));
+
+  // Today's tasks：员工勾 South Lunch ⇒ 灰字
+  const NOTE = (title) => `$li(${JSON.stringify(title)}, $tasksSection())?.querySelector('[data-lunch-order-note]')`;
+  await ctl({ reset: true, me: "lizzie", supervisor: false, admin: false, superadmin: false, notices: false, gates: "open", lunchOrder: true });
+  await openDashboard();
+  await waitFor(`$li('South Lunch', $tasksSection())`);
+  check("订餐快照 · My tasks：已勾的 Antelope Lunch 下灰字照 lunch_ordered.line 原文，不划线；没勾的 South Lunch（state none）没有", await evaluate(`const n = ${NOTE("Antelope Lunch putting on Excel")}; const cs = n && getComputedStyle(n); return !!n && n.textContent === 'Lunch ordered for Sat Oct 17 saved at 1:05 PM: ZZ Test Antelope Canyon 12 pax (T 8 / V 2 / B 2).' && n.dataset.lunchOrderNote === 'saved' && !cs.textDecorationLine.includes('line-through') && cs.color.endsWith('0.5)') && !${NOTE("South Lunch")};`), await evaluate(`const n = ${NOTE("Antelope Lunch putting on Excel")}; return n ? n.textContent + ' | ' + getComputedStyle(n).color + ' | ' + getComputedStyle(n).textDecorationLine : 'none';`));
+  from = (await mockLog()).length;
+  await evaluate(`$li('South Lunch', $tasksSection()).querySelector('input[type=checkbox]').click();`);
+  await waitFor(`${NOTE("South Lunch")}`, 5000);
+  reqs = await since(from, (e) => e.method === "PUT" && /\/done$/.test(e.path));
+  check("订餐快照 · 勾 South Lunch：照旧马上 PUT done，回来后灰字照 PUT 回的 line 原文", reqs.length === 1 && reqs[0].body.done === true && (await evaluate(`return ${NOTE("South Lunch")}.textContent === 'Lunch ordered for Sat Oct 17 saved at 3:30 PM: ZZ Test Grand Canyon South Rim 24 pax (T 14 / V 6 / B 4).' && ${NOTE("South Lunch")}.dataset.lunchOrderNote === 'saved';`)), await evaluate(`return ${NOTE("South Lunch")}?.textContent;`));
+  await lunchShot("tasks-lunch-note-staff.png", "South Lunch");
+  // 取消勾：什么都不删（后端 Q4 A），灰字照留
+  await evaluate(`$li('South Lunch', $tasksSection()).querySelector('input[type=checkbox]').click();`);
+  await waitFor(`!$li('South Lunch', $tasksSection()).querySelector('input[type=checkbox]').checked`, 5000);
+  check("订餐快照 · 取消勾：灰字照留（后端不删）", await evaluate(`return ${NOTE("South Lunch")}?.textContent === 'Lunch ordered for Sat Oct 17 saved at 3:30 PM: ZZ Test Grand Canyon South Rim 24 pax (T 14 / V 6 / B 4).';`));
+  await evaluate(`$li('South Lunch', $tasksSection()).querySelector('input[type=checkbox]').click();`);
+  check("订餐快照 · 再勾：不覆盖，照回的 line 写 kept 那句（灰字）", await waitFor(`${NOTE("South Lunch")}?.dataset.lunchOrderNote === 'kept' && ${NOTE("South Lunch")}.textContent === 'Lunch for Sat Oct 17 was already saved at 3:30 PM – kept the first counts.'`, 5000));
+  // 手机 390：不左右晃
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await openDashboard();
+    await waitFor(`${NOTE("South Lunch")}`);
+    check("订餐快照 · 手机 390：灰字折行在卡里，整页不左右晃", await evaluate(`const n = ${NOTE("South Lunch")}; return document.documentElement.scrollWidth <= innerWidth && n.getBoundingClientRect().right <= innerWidth + 1;`));
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+
+  // 那天没午餐单
+  await ctl({ reset: true, me: "lizzie", supervisor: false, notices: false, gates: "open", lunchOrder: true, lunchNothing: true });
+  await openDashboard();
+  await waitFor(`$li('South Lunch', $tasksSection())`);
+  await evaluate(`$li('South Lunch', $tasksSection()).querySelector('input[type=checkbox]').click();`);
+  check("订餐快照 · 那天没有午餐单：灰字照 line（state nothing）", await waitFor(`${NOTE("South Lunch")}?.textContent === 'No lunch sheet for ZZ Test South Rim Cafe on Sat Oct 17 – nothing saved.' && ${NOTE("South Lunch")}.dataset.lunchOrderNote === 'nothing'`, 5000));
+
+  // 存失败：红字
+  await ctl({ reset: true, me: "lizzie", supervisor: false, notices: false, gates: "open", lunchOrder: true, lunchFail: true });
+  await openDashboard();
+  await waitFor(`$li('South Lunch', $tasksSection())`);
+  await evaluate(`$li('South Lunch', $tasksSection()).querySelector('input[type=checkbox]').click();`);
+  check("订餐快照 · 存失败（state failed）：红字照 line 原文，role=alert", (await waitFor(`${NOTE("South Lunch")}?.dataset.lunchOrderNote === 'failed'`, 5000)) && (await evaluate(`const n = ${NOTE("South Lunch")}; return n.textContent === 'Lunch counts for Sat Oct 17 could not be saved. Tick it again or tell a supervisor.' && n.getAttribute('role') === 'alert' && getComputedStyle(n).color === 'rgb(248, 113, 113)';`)));
+
+  // 主管视角：同样有灰字
+  await ctl({ reset: true, me: "annie", supervisor: true, notices: false, gates: "open", lunchOrder: true });
+  await openDashboard();
+  await waitFor(`$li('Antelope Lunch putting on Excel', $tasksSection())`);
+  check("订餐快照 · Today's tasks（主管）：Antelope Lunch 下同样的灰字", await evaluate(`return ${NOTE("Antelope Lunch putting on Excel")}?.textContent === 'Lunch ordered for Sat Oct 17 saved at 1:05 PM: ZZ Test Antelope Canyon 12 pax (T 8 / V 2 / B 2).';`));
+  await evaluate(`$li('South Lunch', $tasksSection()).querySelector('input[type=checkbox]').click();`);
+  check("订餐快照 · 主管勾 South Lunch：灰字出来", await waitFor(`${NOTE("South Lunch")}?.textContent === 'Lunch ordered for Sat Oct 17 saved at 3:30 PM: ZZ Test Grand Canyon South Rim 24 pax (T 14 / V 6 / B 4).'`, 5000));
+  await lunchShot("tasks-lunch-note-supervisor.png", "Antelope Lunch putting on Excel");
+
+  // 旧后端：勾了不出灰字
+  await ctl({ reset: true, me: "lizzie", supervisor: false, notices: false, gates: "open" });
+  await openDashboard();
+  await waitFor(`$li('BZ Lunch', $tasksSection())`);
+  await evaluate(`$li('BZ Lunch', $tasksSection()).querySelector('input[type=checkbox]').click();`);
+  await waitFor(`$li('BZ Lunch', $tasksSection()).querySelector('input[type=checkbox]').checked`, 5000);
+  check("订餐快照 · 旧后端：勾了不出灰字", await evaluate("return !document.querySelector('[data-lunch-order-note]');"));
+}
+
 async function main() {
   const chrome = spawn(CHROME, [
     "--headless=new",
@@ -994,6 +1294,8 @@ async function main() {
     await runMessaging();
     await runDailyTaskList();
     await runTodayEdit();
+    await runHistory();
+    await runLunchOrder();
   } finally {
     ws.close();
     chrome.kill();

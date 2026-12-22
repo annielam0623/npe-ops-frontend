@@ -12,6 +12,7 @@ export const SCHEDULE_CONFIRM_KEY = "schedule_confirm";
 /** 卡片顺序（Annie 2026-10-24 看过 preview 定稿）；不认识的新项排在后面，按后端给的顺序。 */
 const ORDER = [
   "daily_task_reminders",
+  "daily_task_shift_summary",
   "operation_report_notify",
   SCHEDULE_CONFIRM_KEY,
   AUTO_SEND_KEY,
@@ -36,11 +37,14 @@ export function sortSwitches(
  * https://claude.ai/artifact/HMF3ZUz2M4zYMd23gJTv7t 里的文字）。后端以后若返回这三项就优先用后端的。
  * ⚠️ 这是人写的文字，不是服务器读出来的：对应的发送逻辑改了，要回来改这里。
  */
-interface FallbackText {
+type FallbackText = {
   trigger: string;
   recipients: string;
-  sample: NotificationSample;
-}
+} & (
+  | { sample: NotificationSample; samples?: never }
+  /** 好几封样例（例：下班汇总的下班前 / 下班后两封），卡片里一封一个框。 */
+  | { samples: NotificationSample[]; sample?: never }
+);
 
 const FALLBACK_TEXT: Record<string, FallbackText> = {
   daily_task_reminders: {
@@ -52,6 +56,25 @@ const FALLBACK_TEXT: Record<string, FallbackText> = {
       subject: "Task due in 30 minutes",
       body: "Send last minute confirmations is due at 2:00 PM.\nOpen Dashboard → My tasks to mark it done.",
     },
+  },
+  // 员工下班汇总邮件（Annie 2026-12-20「两件都动手」，preview 4XThxQtEAWRhmggYFhqowu；后端 ad79b484 task_shift_summary）。
+  daily_task_shift_summary: {
+    trigger:
+      "Before: the set number of minutes before the employee’s last shift of the day ends (published Staff Schedule, Los Angeles time). After: the set number of minutes after it ends.",
+    recipients:
+      "Before: the employee only. After: the employee, plus one separate copy to each person chosen in “Copy the summary to”. People without a linked account or email receive nothing.",
+    samples: [
+      {
+        note: "Before the shift ends · to Anita",
+        subject: "Your tasks before your shift ends at 2:30 PM",
+        body: "Hi Anita, your shift ends at 2:30 PM (Fri Dec 19).\nDone (3): Send last minute confirmations — 1:05 PM, 12 min late · Check tomorrow’s pickups — 10:20 AM · Reply to partner emails — 11:02 AM\nNot done (2): Update Order List notes — finish by 2:00 PM, overdue · Call farm-out partners — finish by 2:30 PM\nPlease finish or pass over what is left before you leave. Open Dashboard → My tasks.",
+      },
+      {
+        note: "After the shift ends · to Anita, and one copy each to Annie and Cindy",
+        subject: "Shift summary — Anita · Fri Dec 19 · 8:30 AM–2:30 PM",
+        body: "Sent to Anita. Copied to Annie, Cindy.\n4 of 6 done · 1 not done · 1 late · 1 passed over\nDone on time: Check tomorrow’s pickups — 10:20 AM · Reply to partner emails — 11:02 AM · Call farm-out partners — 2:24 PM\nDone late: Send last minute confirmations — 1:05 PM, 12 min late\nNot done: Update Order List notes — finish by 2:00 PM\nPassed over: Print bus manifests → Cindy at 11:40 AM, accepted 11:45 AM",
+      },
+    ],
   },
   operation_report_notify: {
     trigger: "Right after an incident is saved from “+ Log an incident”.",
@@ -102,6 +125,8 @@ export function withFallbackText(item: NotificationSwitch): NotificationSwitch {
     trigger: item.trigger || fb.trigger,
     recipients: item.recipients || fb.recipients,
     sample: item.sample || fb.sample,
+    // 后端给了 sample 就只用后端那一封。
+    samples: item.sample ? undefined : fb.samples,
   };
 }
 
@@ -131,6 +156,11 @@ const CONFIRM: Record<string, string[]> = {
     "Each new order for the next 3 days that has not been sent will send a Notice to the chosen team's staff on shift (or to Super Admin if no team is chosen or nobody is on shift).",
     "The red box on Main manifest does not depend on this switch; it is always shown.",
   ],
+  daily_task_shift_summary: [
+    "Every employee with tasks today will get an email before their last shift ends, and a summary after it ends.",
+    "Each summary is also sent to the people in “Copy the summary to”.",
+    "No catch-up: shifts that already ended before you turn this on get nothing.",
+  ],
   [SCHEDULE_CONFIRM_KEY]: [
     "Next Wednesday at the set time, every scheduled employee will be asked to confirm next week’s schedule.",
   ],
@@ -151,9 +181,9 @@ export function normalizeSample(
   if (typeof sample === "string")
     return sample.trim() ? { body: sample } : null;
   if (typeof sample !== "object") return null;
-  const { subject, body } = sample;
+  const { note, subject, body } = sample;
   if (!subject && !body) return null;
-  return { subject, body };
+  return { note, subject, body };
 }
 
 const SINCE = new Intl.DateTimeFormat("en-US", {

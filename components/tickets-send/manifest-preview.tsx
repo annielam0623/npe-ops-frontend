@@ -107,6 +107,7 @@ export function ManifestPreview({
   const notTicked = pickable.filter((i) => unpicked.has(i)).length;
   const allPicked = pickable.length > 0 && notTicked === 0;
   const toSend = rows.length - skipped - notTicked;
+  const sendText = `${SEND_ICON[sendType]} Send ${toSend} Reminder${toSend === 1 ? "" : "s"} (${sendTypeShort(sendType)})`;
   const blocked = blockReasons(rows, batch.conflicts);
   // 旧的 .xlsx 行没有 Quantities 说明，整列不显示（同旧页面 no-qty-text）（2026-12-03 起只收 CSV，后端收到 .xlsx 回 400；下面给 .xlsx 行的分支没删，留作兜底）。
   const csv = rows.length > 0 && isCsvRow(rows[0]);
@@ -373,8 +374,9 @@ export function ManifestPreview({
               onClick={onSend}
               className={sendButtonClass("orange")}
             >
-              {SEND_ICON[sendType]} Send {toSend} Reminder
-              {toSend === 1 ? "" : "s"} ({sendTypeShort(sendType)})
+              {/* 整句拼成一个字串放进一个 span、按字换 key：浏览器翻译会把裸文字节点换成 <font>，
+                  React 再删 / 插「s」那段文字节点就 removeChild 整页崩（2026-12-21 Tour 发送页现场）。 */}
+              <span key={sendText}>{sendText}</span>
             </button>
           ) : null}
           <button

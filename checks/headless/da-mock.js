@@ -10,7 +10,7 @@ const GUIDE_EXTRA_MAX = 60;
 // detail 原文照后端 b645fe97（docs/interfaces/send-other-day-confirm-2026-11-13.md）。
 const NOT_TODAY = (d) => { const t = new Date(d + "T12:00:00Z"); return `This send is for ${t.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })} (${d}), not today. Confirm that date to send.`; };
 function notToday(b) { return b.date !== (ctl.mockToday || "2026-10-05") && b.confirm_date !== b.date; }
-const ctl = { marks: false, noticeMarks: {}, completed: false, saveErr: "", fail401: false, pullStatus: "nothing", dayDelay: 0, failDay: false, altMeta: false, noMeta: false, relaySent: [], relayExtra: false, relayHotels: false, relayLater: [], relayRace: [], relayGone: [], relay409: false, relay502: false, driverFail: false, saveDelay: 0, driverAlt: false, relayBlocked: false, relayOnlyBad: false, relayBlockLate: false, foDraft: false, driverAllOk: false, emptyHoover: false,
+const ctl = { marks: false, noticeMarks: {}, completed: false, saveErr: "", fail401: false, pullStatus: "nothing", dayDelay: 0, failDay: false, altMeta: false, noMeta: false, relaySent: [], relayExtra: false, relayHotels: false, relayLater: [], relayRace: [], relayGone: [], relay409: false, relay502: false, driverFail: false, saveDelay: 0, driverAlt: false, relayBlocked: false, relayOnlyBad: false, relayBlockLate: false, foDraft: false, driverAllOk: false, emptyHoover: false, emptyCards: null,
   // G118 tour_car 轮（Hoover Dam）：tourCar = 这个团当天排了 bus_tour 车、有客人；tourCarNoCar = 排了团但当天一台 bus_tour 车都没排（整块挡住）；
   // tourCarBlocked = 排了车但没司机（这台车挡住，客人进 blocked_cars）。
   // tourCarB2 = 后端已补 car.tour_name / bus_label（B2），并且这个团排了两台车（Bus A / Bus B）。
@@ -1094,6 +1094,20 @@ http.createServer(async (req, res) => {
       { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 7, guests: 3, buses: 3, mode: "lettered", not_on_bus: 0, buses_needed: 2, guests_per_bus: 4, bus_pax: { A: 4, B: 0, C: 3 } },
       { ...card(4, "Hoover Dam"), uploaded: true, pax: 3, guests: 1, buses: 0, mode: "none", not_on_bus: 3, buses_needed: 1, guests_per_bus: 50, bus_pax: {} },
     ] });
+    // emptyCards（Annie 2026-12-20「没有客人的multi day怎么会出现在这里」）：Multi-day 名单上只剩 1 张取消单、0 人、没排车 ⇒ Step 1 不出卡。
+    // "mixed"：另有 Hoover Dam 0 人但排了 1 台车、Ghost Tour 0 人但有 1 台 Farm out 车 ⇒ 照出；"allHidden"：只有 West Rim（齐了）+ 藏起来的 Multi-day。
+    if (ctl.emptyCards) {
+      const westRim = { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 9, guests: 4, buses: 2, farm_out_buses: 0, mode: "lettered", not_on_bus: 0, buses_needed: 2, guests_per_bus: 5, bus_pax: { A: 5, B: 4 } };
+      const multiDay = { ...card(12, "Multi-day Tour"), uploaded: true, pax: 0, guests: 0, buses: 0, farm_out_buses: 0, mode: "none", not_on_bus: 0, buses_needed: 0, guests_per_bus: 54, bus_pax: {}, gone_orders: 1 };
+      // "wasSaved"：这天存过、点过 Completed，之后 Multi-day 的车拿掉存了、客人也都取消了（卡上 buses 0、pax 0、名单有人传过）。
+      if (ctl.emptyCards === "wasSaved") return sendM({ run_date: q.date, cards: [westRim, { ...multiDay, uploaded_at: "2026-10-04T20:00:00+00:00", uploaded_by: "Annie" }], guest_lists_done: { completed_by: "Annie", completed_at: "2026-10-04T22:40:00+00:00" } });
+      return sendM({ run_date: q.date, cards: ctl.emptyCards === "allHidden" ? [westRim, multiDay] : [
+        westRim,
+        multiDay,
+        { ...card(4, "Hoover Dam"), uploaded: true, pax: 0, guests: 0, buses: 1, farm_out_buses: 0, mode: "single", not_on_bus: 0, buses_needed: 0, guests_per_bus: 50, bus_pax: {}, gone_orders: 1 },
+        { ...card(9, "Ghost Tour"), uploaded: true, pax: 0, guests: 0, buses: 0, farm_out_buses: 1, mode: "single", not_on_bus: 0, buses_needed: 0, guests_per_bus: 50, bus_pax: {}, gone_orders: 2 },
+      ] });
+    }
     // emptyHoover：Hoover Dam 也有卡片、没客人（没排车）⇒ Step 2 收起来（Annie 2026-10-15）。
     // closedHoover（数字 = 名单上的人数）：Hoover Dam 有卡片、没排车、1 张取消 / 改期留在名单上；2026-10-06 的 CCL 关了这个团（prefill closures）。
     if (ctl.closedHoover != null) return sendM({ run_date: q.date, cards: [{ ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 9, guests: 4, buses: 2, mode: "lettered", not_on_bus: 0, buses_needed: 2, guests_per_bus: 5 }, { ...card(4, "Hoover Dam"), uploaded: true, pax: ctl.closedHoover, guests: ctl.closedHoover ? 1 : 0, buses: 0, mode: "none", not_on_bus: ctl.closedHoover, buses_needed: ctl.closedHoover ? 1 : 0, guests_per_bus: 50, gone_orders: 1 }] });

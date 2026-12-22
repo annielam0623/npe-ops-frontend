@@ -258,6 +258,25 @@ http.createServer(async (req, res) => {
     ctl.lunchStatus = "same";
     return send(res, 201, { report_id: 9, submitted: { by: "Lizzie", at: new Date().toISOString(), totals: { pax: 4, turkey: 3, veggie: 1, beef: 0 } }, submits: [] });
   }
+  // B8 driver-copy（后端 12-18 形状）：ctl.driverCopy = "none"（默认）/ "sent" / "changed" / 404 / 403 / 500；ctl.driverCopyFail = 400 原话。
+  // 发成功 ⇒ 这台车变 sent（changed_since_sent false）。
+  if (p === "/api/dispatch/manifest/driver-copy" && req.method === "GET") {
+    const st = ctl.driverCopy || "none";
+    if (st === 404) return send(res, 404, { detail: "Not Found" });
+    if (st === 403) return send(res, 403, { detail: "You don't have permission to do this." });
+    if (st === 500) return send(res, 500, { detail: "Could not load the sent status - try again." });
+    const at = new Date(Date.now() - 3600e3).toISOString();
+    // a6 a6f8c2da：GET 可带 &layout=（同打印页那串）；发过的车拿它和发出时带的 layout 比（都不带 = 默认顺序，算一样）。
+    const layoutDiffers = st === "sent" && ctl.driverSentLayout != null && (q.layout || "") !== ctl.driverSentLayout;
+    const rows = ["A", "B"].map((k) => (st === "none" || k === "B" ? { bus_key: k, sent_at: null, sent_by: null, changed_since_sent: false } : { bus_key: k, sent_at: ctl.driverCopyAt || at, sent_by: "ZZ Test Kevin", changed_since_sent: st === "changed" || layoutDiffers }));
+    return send(res, 200, { buses: rows });
+  }
+  if (p === "/api/dispatch/manifest/driver-copy" && req.method === "POST") {
+    entry.body = JSON.parse((await readRaw(req)) || "{}");
+    if (ctl.driverCopyFail) return send(res, 400, { detail: ctl.driverCopyFail });
+    if (entry.body.bus_key === "A") { ctl.driverCopy = "sent"; ctl.driverSentLayout = entry.body.layout || ""; }
+    return send(res, 200, { bus_key: entry.body.bus_key, sent_at: new Date().toISOString(), sent_by: "Lizzie", changed_since_sent: false });
+  }
   // manifestDelayMs：GET 慢一点回来，好看「存完到重读回来之间」页面是什么样子。
   if (p === "/api/dispatch/manifest") { if (ctl.manifestDelayMs) await new Promise((r) => setTimeout(r, ctl.manifestDelayMs)); return send(res, 200, view()); }
   // G35：排车页打开 / 换天先同步名单（form: date）。

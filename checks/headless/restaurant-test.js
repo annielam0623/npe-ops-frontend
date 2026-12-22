@@ -3,6 +3,7 @@
 // 前提：mock（restaurant-mock.js）在 MOCK_PORT，next dev 在 APP_URL（run-all.js 起好）。只用 ZZ Test 的假数据。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const APP = process.env.APP_URL || "http://localhost:3198";
@@ -245,7 +246,19 @@ async function run() {
     await cdp("DOM.setFileInputFiles", { nodeId, files: [`${__dirname.replace(/\\/g, "/")}/${file}`] });
   };
   const impCalls = async () => (await mockLog()).filter((e) => e.path.startsWith("/api/supplier/restaurants/import/"));
-  await setFile("[data-bulk-import] input[type=file]", "restaurant-import.csv");
+  // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：拖错类型 / 一次拖两个出红字；下面用拖进来的 restaurant-import.csv 跑原来的预览检查（同点选进同一流程）。
+  await dropChecks({ evaluate, waitFor, check, sleep }, {
+    tag: "restaurant Import",
+    target: "[data-bulk-import] input[type=file]",
+    good: { name: "restaurant-import.csv", type: "text/csv" },
+    bad: { name: "zz-drop.pdf", type: "application/pdf" },
+    badText: "This box takes .csv or .xlsx files only.",
+    single: true,
+    outside: true,
+  });
+  check("restaurant Import 拖放：那一行有 Or drag the file here.", await evaluate("return document.querySelector('[data-bulk-import] input[type=file]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+  await evaluate(dropJs("[data-bulk-import] input[type=file]", [{ name: "restaurant-import.csv", type: "text/csv", text: require("fs").readFileSync(path.join(__dirname, "restaurant-import.csv"), "utf8") }]));
+  check("restaurant Import 拖放：原生框里就是拖进来的 restaurant-import.csv", await waitFor("document.querySelector('[data-bulk-import] input[type=file]').files[0]?.name === 'restaurant-import.csv'", 3000));
   await waitFor("document.querySelector('[data-bulk-counts]')");
   let ireqs = await impCalls();
   check("预览：上传文件、只调 /api/supplier/restaurants/import/preview（不写）", ireqs.length === 1 && ireqs[0].path === "/api/supplier/restaurants/import/preview" && ireqs[0].method === "POST" && ireqs[0].hasFile, JSON.stringify(ireqs));

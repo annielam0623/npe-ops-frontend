@@ -180,7 +180,8 @@ function HowToUse() {
     >
       <li>
         Download the CSV from Rezdy and upload it as is. Do not open it in Excel
-        first. Only CSV files can be uploaded.
+        first. Only CSV files can be uploaded. You can also drag the file onto
+        the Manifest box.
       </li>
       {/* 后端 2026-10-08 `f83d270`（pickup-offset）：CSV 的接客时间服务端减 15 分钟，旧页面同时加了这一条。 */}
       <li>
@@ -302,7 +303,8 @@ function HowToUseLastMinute() {
       <li>
         Select the Tour Type and Tour Date, then upload the manifest. Download
         the CSV from Rezdy and upload it as is. Do not open it in Excel first.
-        Only CSV files can be uploaded.
+        Only CSV files can be uploaded. You can also drag the file onto the
+        Manifest box.
       </li>
       <li>
         Review the preview. If a row shows ? in Qty and turns red, nothing can

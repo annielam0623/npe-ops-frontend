@@ -113,8 +113,17 @@ import {
   type SpecialDaysPreviewData,
   type SpecialDaysTab,
 } from "./special-days-panel";
+import {
+  WHITE_LABEL_UNSAVED,
+  WhiteLabelPanel,
+  WhiteLabelPreview,
+  type WhiteLabelPreviewData,
+} from "./white-label-panel";
+import { WHITE_LABEL_ACTION_LOG } from "@/lib/white-label-api";
+import { SoonTag } from "@/components/nav/app-frame";
 
-type Module = "tc" | "tix" | "bc" | "fo" | "shuttle" | "team" | "dg" | "sd";
+type Module =
+  "tc" | "tix" | "bc" | "fo" | "shuttle" | "team" | "dg" | "sd" | "wl";
 
 /** 票的图标：线条图标，浅灰色（Annie 2026-10-16：不要红色的 🎟️ 表情符号）。 */
 function TicketIcon() {
@@ -145,6 +154,8 @@ const MODULES: {
   tabs: string[];
   /** 首页大卡片的强调色（同旧页面 .cs-big-btn.tc / .tix / .bc）。 */
   accent: string;
+  /** 没做完：标题后挂 SOON（只 Super Admin 看得到）。 */
+  soon?: boolean;
 }[] = [
   {
     key: "tc",
@@ -225,6 +236,19 @@ const MODULES: {
     tabs: [...SPECIAL_DAYS_TABS],
     accent: "#f43f5e",
   },
+  {
+    // White Label（Annie 2026-12-20「White Label 全部同意推荐，动手」，preview https://claude.ai/artifact/EJmpehWK7Z8ezSb5vXtJgH ）：
+    // 第 9 张卡，不加开关。2026-12-20 后端没上线时只 Super Admin + SOON；2026-12-21 接上后端正式接口，去掉 SOON，
+    // 仍只 Super Admin 看得到（刚上线要 Annie 检查一段时间，放开给员工由 Annie 定）。
+    // 接口万一 404（release 没跑）页面照样画出来、Save 不能点（white-label-panel.tsx）。
+    key: "wl",
+    icon: "🏷️",
+    title: "White Label",
+    tag: "Partners",
+    text: "Swap in a partner's operator details: name, logo, customer service phone and email, SMS brand and email sender, for guests booked through that partner's Rezdy agents.",
+    tabs: [],
+    accent: "#a78bfa",
+  },
 ];
 
 /** 所有出现在页面上的字段（找标签、给预览用）。 */
@@ -276,6 +300,13 @@ export function ContentStudioView() {
   const [sdPreview, setSdPreview] = useState<SpecialDaysPreviewData | null>(
     null,
   );
+  /** White Label 有没存的改动（含切合作方）；回模块网格、离开页面前问。 */
+  const [wlDirty, setWlDirty] = useState(false);
+  const [wlPreview, setWlPreview] = useState<WhiteLabelPreviewData | null>(
+    null,
+  );
+  /** White Label 刚上线：只 Super Admin 看得到（放开给员工由 Annie 定）。 */
+  const [superAdmin, setSuperAdmin] = useState(false);
   const redirectingRef = useRef(false);
 
   // 网址直接打开快捷回复标签：?module=dg&tab=quick-replies；旧的 ?module=team&tab=driver-quick-replies
@@ -295,7 +326,8 @@ export function ContentStudioView() {
   const leaveQuickReplies = () =>
     (!qrDirty || window.confirm(QUICK_REPLIES_UNSAVED)) &&
     (!pagesDirty || window.confirm(PHONE_PAGES_UNSAVED)) &&
-    (!sdDirty || window.confirm(SPECIAL_DAYS_UNSAVED));
+    (!sdDirty || window.confirm(SPECIAL_DAYS_UNSAVED)) &&
+    (!wlDirty || window.confirm(WHITE_LABEL_UNSAVED));
 
   const redirectToLogin = useCallback(() => {
     if (!redirectingRef.current) {
@@ -307,7 +339,9 @@ export function ContentStudioView() {
   const pageVisibility = usePageVisibility(redirectToLogin);
   const modules = MODULES.filter(
     (m) =>
-      m.key !== "shuttle" || pageVisibility.visible("content_studio_shuttle"),
+      (m.key !== "shuttle" ||
+        pageVisibility.visible("content_studio_shuttle")) &&
+      (m.key !== "wl" || superAdmin),
   );
   const shuttle = useShuttleData(module === "shuttle", redirectToLogin);
   // Phone Pages：打开 Driver & Guide 才读；暂存的勾在这里（切标签、回模块网格也不丢，没存的离开要问）。
@@ -339,6 +373,7 @@ export function ContentStudioView() {
           return;
         }
         setMe(user.username);
+        setSuperAdmin(!!user.is_superadmin);
         const rows = await fetchTemplateSettings(controller.signal);
         const map = Object.fromEntries(rows.map((r) => [r.key, r]));
         setSaved(map);
@@ -426,14 +461,14 @@ export function ContentStudioView() {
   ).length;
   // 有没存的改动时离开页面先提醒（旧页面没有）。
   useEffect(() => {
-    if (!dirtyCount && !pagesDirty && !sdDirty) return;
+    if (!dirtyCount && !pagesDirty && !sdDirty && !wlDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirtyCount, pagesDirty, sdDirty]);
+  }, [dirtyCount, pagesDirty, sdDirty, wlDirty]);
 
   useLeaveGuard(
-    dirtyCount > 0 || pagesDirty || sdDirty,
+    dirtyCount > 0 || pagesDirty || sdDirty || wlDirty,
     "You have unsaved changes in Content Studio. Leave without saving?",
   );
 
@@ -477,8 +512,13 @@ export function ContentStudioView() {
 
   return (
     <Shell
-      dirtyCount={dirtyCount + (sdDirty ? 1 : 0)}
+      dirtyCount={dirtyCount + (sdDirty ? 1 : 0) + (wlDirty ? 1 : 0)}
       phonePreview={!!mod}
+      actionLogPath={
+        module === "wl"
+          ? WHITE_LABEL_ACTION_LOG
+          : "/api/template-settings/action-log"
+      }
       wide={
         (module === "tc" && tabName === "Guest Page") ||
         // 快捷回复没有模板预览（What the driver sees 在标签里），不分栏。
@@ -488,7 +528,9 @@ export function ContentStudioView() {
       }
       preview={
         // 快捷回复没有模板预览（What the driver sees 在标签里），右边不放（上面 wide）。
-        module === "sd" ? (
+        module === "wl" ? (
+          <WhiteLabelPreview data={wlPreview} />
+        ) : module === "sd" ? (
           tabName === "Categories" ? null : (
             <SpecialDaysPreview data={sdPreview} />
           )
@@ -540,8 +582,9 @@ export function ContentStudioView() {
                 className="relative w-full cursor-pointer overflow-hidden rounded-[18px] border border-[color-mix(in_srgb,var(--ac)_38%,rgba(255,255,255,0.08))] bg-white/[.032] px-5 py-[22px] text-left transition-[border-color,box-shadow,transform,background] duration-200 before:pointer-events-none before:absolute before:inset-[-1px] before:bg-[radial-gradient(circle_at_18%_0%,color-mix(in_srgb,var(--ac)_20%,transparent),transparent_52%)] before:opacity-0 before:transition-opacity before:content-[''] hover:-translate-y-0.5 hover:border-[var(--ac)] hover:bg-[linear-gradient(135deg,color-mix(in_srgb,var(--ac)_8%,transparent),rgba(255,255,255,0.025))] hover:shadow-[0_0_36px_color-mix(in_srgb,var(--ac)_20%,transparent)] hover:before:opacity-100 active:scale-[.98]"
               >
                 <span className="mb-3.5 block text-[30px]">{m.icon}</span>
-                <span className="mb-[7px] block text-[16px] font-bold text-[#f8fafc]">
+                <span className="mb-[7px] flex items-center gap-2 text-[16px] font-bold text-[#f8fafc]">
                   {m.title}
+                  {m.soon ? <SoonTag /> : null}
                 </span>
                 <span className="block text-[12px] leading-[1.65] text-white/50">
                   {m.text}
@@ -606,6 +649,13 @@ export function ContentStudioView() {
             </div>
           ) : null}
 
+          {module === "wl" ? (
+            <WhiteLabelPanel
+              onDirtyChange={setWlDirty}
+              onPreview={setWlPreview}
+              onUnauthorized={redirectToLogin}
+            />
+          ) : null}
           {module === "sd" ? (
             <SpecialDaysPanel
               tab={tabName as SpecialDaysTab}
@@ -1050,9 +1100,12 @@ function Shell({
   preview,
   phonePreview = true,
   wide = false,
+  actionLogPath = "/api/template-settings/action-log",
 }: {
   children: ReactNode;
   dirtyCount?: number;
+  /** 底部 Action Log 读哪个接口（White Label 读自己的）。 */
+  actionLogPath?: string;
   preview?: ReactNode;
   /** 整页编辑（TC Guest Page）：不分栏，右边的 Preview 不放（整页本身就是预览）。 */
   wide?: boolean;
@@ -1109,14 +1162,11 @@ function Shell({
         </div>
         <div className="mt-4 max-sm:order-2">
           <ActionLogPanel
+            key={actionLogPath}
             refreshKey={0}
             reloadOnOpen
             load={(before, signal) =>
-              fetchActionLog(
-                "/api/template-settings/action-log",
-                before,
-                signal,
-              )
+              fetchActionLog(actionLogPath, before, signal)
             }
           />
         </div>

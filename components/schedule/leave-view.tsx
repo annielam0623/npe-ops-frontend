@@ -6,6 +6,7 @@ import {
   DARK_PRIMARY_BUTTON_CLASS,
   DARK_SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/buttons";
+import { CountBubble } from "@/components/ui/count-bubble";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { PageLink } from "@/components/ui/page-link";
 import { usePhoneInfo } from "@/components/ui/phone";
@@ -98,11 +99,11 @@ function daysText(r: Pick<LeaveRequest, "date_from" | "date_to" | "days">) {
 
 /** 409 already_decided（已被批 / 驳回 / 撤回）：后端带原话 + 最新的那条。 */
 function isAlreadyDecided(e: unknown): boolean {
-  return (
-    e instanceof ApiError &&
-    e.status === 409 &&
-    (e.body as { code?: unknown } | null)?.code === "already_decided"
-  );
+  if (!(e instanceof ApiError) || e.status !== 409) return false;
+  // 后端 routers/leave_requests.py 套两层 {detail: {detail, code, request}}；leave-mock 是一层：两种都认。
+  const body = e.body as { code?: unknown; detail?: unknown } | null;
+  const inner = typeof body?.detail === "object" ? (body.detail as { code?: unknown } | null) : null;
+  return body?.code === "already_decided" || inner?.code === "already_decided";
 }
 
 function StatusLines({ r }: { r: LeaveRequest }) {
@@ -139,8 +140,11 @@ function Section({
   testId,
   extra,
   bodyClassName,
+  count,
 }: {
   title: string;
+  /** 标题旁的红色数字气泡（未处理的条数；leave-prominent L3）。0 / 不给不出。 */
+  count?: number;
   hint?: string;
   children: ReactNode;
   testId: string;
@@ -155,6 +159,14 @@ function Section({
         <div className="min-w-0">
           <h2 className="m-0 flex items-center text-[15px] font-semibold text-white">
             {title}
+            {count ? (
+              <CountBubble
+                count={count}
+                label={`${count} waiting`}
+                className="ml-2"
+                data-leave-section-count=""
+              />
+            ) : null}
             {hint ? info.button : null}
           </h2>
           {hint ? (
@@ -1012,7 +1024,7 @@ export function LeaveView({
 }: {
   superAdmin: boolean;
   onUnauthorized: () => void;
-  /** 待我批的条数变了（标签上写「Leave · N waiting」）。 */
+  /** 待我批的条数变了（标签上的红色数字气泡）。 */
   onPendingCount?: (n: number) => void;
 }) {
   const [pending, setPending] = useState<Load<LeaveQueue>>({
@@ -1067,6 +1079,7 @@ export function LeaveView({
           <Section
             testId="waiting"
             title="Waiting for approval"
+            count={pending.kind === "ready" ? pending.data.pending_count : 0}
             hint={
               superAdmin
                 ? "Every leave request that hasn't been decided. As Super Admin you can approve any of them."

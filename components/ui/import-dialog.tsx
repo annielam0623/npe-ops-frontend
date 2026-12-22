@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { FileDropZone } from "@/components/ui/file-drop";
 import { Modal } from "@/components/ui/modal";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
@@ -195,7 +196,18 @@ export function ImportDialog<R extends ImportRowBase>({
               {pickTitle}
             </h2>
           </div>
-          <div className="flex flex-col gap-2 p-5">
+          <FileDropZone
+            inset
+            accept=".csv,.xlsx"
+            onFiles={(files) => {
+              if (!tourType) {
+                setStep({ kind: "pick", error: "Select a tour type." });
+                return;
+              }
+              void readFile(files[0]);
+            }}
+            className="flex flex-col gap-2 p-5"
+          >
             <SelectMenu
               aria-label="Tour type"
               value={tourType}
@@ -214,7 +226,10 @@ export function ImportDialog<R extends ImportRowBase>({
                 {step.error}
               </p>
             ) : null}
-          </div>
+            <p className="text-[11px] text-[#5b6472] max-sm:hidden">
+              Continue opens the file picker. Or drag the file here.
+            </p>
+          </FileDropZone>
           <div className={IMP_FOOT}>
             <button
               type="button"

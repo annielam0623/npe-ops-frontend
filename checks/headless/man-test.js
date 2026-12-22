@@ -3,6 +3,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 const DIR = __dirname.replace(/\\/g, "/");
 
@@ -818,6 +819,19 @@ async function run() {
       "return $dialog().textContent.includes('Could not find an order number column') && $dialog().textContent.includes('a confirmation number column') && !$dialog().querySelector('tbody tr');",
     ),
   );
+  // 拖放（Annie 12-21「上传拖放按钮照旧整行能拖」）：放下 = 文件放进原生框 + change，跟点选同一个 onFile。
+  await dropChecks({ evaluate, waitFor, check, sleep }, {
+    tag: "man Upload confirmation numbers",
+    target: 'input[aria-label="Confirmation spreadsheet"]',
+    good: { name: "cfm-drop.csv", type: "text/csv", text: require("fs").readFileSync(path.join(__dirname, "cfm-upload.csv"), "utf8") },
+    bad: { name: "cfm-drop.pdf", type: "application/pdf" },
+    badText: "This box takes .csv or .xlsx files only.",
+    single: true,
+    after: "$dialog().textContent.includes('7 rows read') && $dialog().textContent.includes('New: 3') && document.querySelector('input[aria-label=\"Confirmation spreadsheet\"]').files[0]?.name === 'cfm-drop.csv'",
+    afterName: "读出 7 行、New: 3，原生框显示 cfm-drop.csv",
+    outside: true,
+  });
+  check("man Upload confirmation numbers 拖放：提示里有 Or drag the file here.", await evaluate("return $dialog().textContent.includes('Or drag the file here.');"));
   await evaluate("$btn('Close', $dialog()).click();");
   await waitFor("!$dialog()");
 
@@ -3441,6 +3455,23 @@ async function waiverChecks() {
   const res2 = await evaluate("return [...$dialog().querySelectorAll('tr[data-waiver-result]')].map(r => r.dataset.waiverLine + ':' + r.dataset.waiverResult).join(',');");
   check("没有表头：3 行都读（第一行也是数据）——bad link / empty / changed", res2 === "CHD2104:bad_link,CHD2101:empty,CHD2102:changed", res2);
   check("bad link 行写后端原因", await evaluate("return $dialog().querySelector('tr[data-waiver-line=\"CHD2104\"]').textContent.includes('must be a full web address');"));
+  {
+    // 拖放：同点选一样先 apply=false 送去对比。
+    const f0 = (await mockLog()).length;
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "man Upload waiver links",
+      target: 'input[aria-label="Waiver link spreadsheet"]',
+      good: { name: "waiver-drop.csv", type: "text/csv", text: require("fs").readFileSync(path.join(__dirname, "waiver-upload.csv"), "utf8") },
+      bad: { name: "waiver-drop.docx", type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+      badText: "This box takes .csv or .xlsx files only.",
+      single: true,
+      after: "$dialog().querySelectorAll('tr[data-waiver-result]').length === 7",
+      afterName: "7 行进对比表",
+      afterTimeout: 20000,
+    });
+    const pre = (await since(f0, (e) => e.path === "/api/manifests/waiver-links/upload"))[0]?.body;
+    check("man Upload waiver links 拖放：先 apply=false 把 7 行送去对比（同点选）", pre && pre.apply === false && pre.items.length === 7, JSON.stringify(pre));
+  }
   await evaluate("$btn('Close', $dialog()).click();");
   await waitFor("!$dialog()");
 

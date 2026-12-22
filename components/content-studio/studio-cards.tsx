@@ -75,7 +75,7 @@ const STEP_GROUP =
 const HANDLE =
   "shrink-0 cursor-grab text-[14px] text-[#1a1a1a] night:text-white/35 select-none";
 
-const LA_TIME = new Intl.DateTimeFormat("en-US", {
+export const LA_TIME = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
@@ -105,7 +105,7 @@ export function editedLine(s: TemplateSetting | undefined): ReactNode {
 const CARD_SAVE_BUTTON =
   "cursor-pointer rounded-[6px] border border-[#3b82f6] bg-[#3b82f6] px-3.5 py-1 text-[11px] font-semibold text-white transition-all hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:border-[#d3d1c7] disabled:bg-[#e9e9e6] disabled:text-[#6b7280] night:disabled:border-white/10 night:disabled:bg-white/[.06] night:disabled:text-white/40";
 
-const SAVED_TIME = new Intl.DateTimeFormat("en-US", {
+export const SAVED_TIME = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
   timeZone: "America/Los_Angeles",
@@ -123,6 +123,7 @@ export function CardFooter({
   onCancel,
   meta,
   extraError,
+  saveDisabled = false,
 }: {
   dirty: boolean;
   state: SaveState;
@@ -131,6 +132,8 @@ export function CardFooter({
   onCancel: () => void;
   meta?: ReactNode;
   extraError?: string | null;
+  /** 另外不让存（例如后端还没好）。 */
+  saveDisabled?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   return (
@@ -166,7 +169,7 @@ export function CardFooter({
           <button
             type="button"
             data-save-btn
-            disabled={!dirty || state === "saving"}
+            disabled={!dirty || state === "saving" || saveDisabled}
             onClick={onSave}
             className={CARD_SAVE_BUTTON}
           >

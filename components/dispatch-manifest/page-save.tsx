@@ -5,6 +5,8 @@ import { createContext, useContext, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { LIGHT_BUTTON, YELLOW_BOX } from "@/components/tickets-send/legacy-ui";
 
+import { sortGuests } from "./guest-order";
+
 /** Save / Save and … 是提交键：统一蓝 #3b82f6（Annie 2026-11-19 Save 类一律蓝；形状同发送键）。 */
 const SAVE_KEY =
   "inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border-none bg-[#3b82f6] px-6 py-[9px] text-[13px] font-semibold text-white no-underline hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:bg-[#aaa]";
@@ -81,27 +83,6 @@ export function savedBusOf(data: ManifestData): Map<number, string> {
   for (const s of data.unplaced.sections)
     for (const g of s.guests) m.set(g.id, g.bus_label ?? "");
   return m;
-}
-
-/** 「7:15 AM」→ 分钟（读不懂排最后）。 */
-function minutesOf(t: string): number {
-  const m = /^\s*(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(t);
-  if (!m) return 24 * 60;
-  const ap = m[3]?.toUpperCase();
-  // 带 AM / PM：12 AM = 0 点、12 PM = 12 点；不带就当 24 小时。
-  const h = ap ? (Number(m[1]) % 12) + (ap === "PM" ? 12 : 0) : Number(m[1]);
-  return h * 60 + Number(m[2]);
-}
-
-/** 同后端：接客时间 → 酒店 → first name → last name。 */
-function sortGuests(guests: ManifestGuest[]): ManifestGuest[] {
-  return [...guests].sort(
-    (a, b) =>
-      minutesOf(a.pickup_time) - minutesOf(b.pickup_time) ||
-      a.pickup_location.localeCompare(b.pickup_location) ||
-      a.first_name.localeCompare(b.first_name) ||
-      a.last_name.localeCompare(b.last_name),
-  );
 }
 
 /**

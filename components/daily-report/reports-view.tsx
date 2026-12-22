@@ -75,8 +75,9 @@ interface Filters {
   to: string;
   q: string;
 }
+// 一打开就是全部类型的总表（Annie 2026-12-21「Daily Operation Report 总表 动手」，preview BFsCC3hXKgDPk7UajAvzLJ E1）：状态默认 All。
 const NO_FILTERS: Filters = {
-  status: "unresolved",
+  status: "all",
   type: "",
   followUp: "",
   from: "",
@@ -194,13 +195,18 @@ function DorHowToUse() {
             Click <b>+ Log an incident</b> to record a complaint, an accident,
             an emergency or a no show.
           </>,
+          // preview BFsCC3hXKgDPk7UajAvzLJ 第 6 节原文（Annie 2026-12-21「Daily Operation Report 总表 动手」）。
           <>
-            The counts at the top show unresolved reports only. Click a count
-            (Complaint, Accident, Emergency, No show, Lunch) to see a summary
-            table of that type by date and tour; it shows all reports — use
-            Unresolved / Resolved to narrow it. Click an order # to open Order
-            details in a new tab, or Details to open the report. Click the
-            count again to go back to the list.
+            The page opens on a summary table of all reports by date and tour.
+            Each line starts with its type. The date is the tour date for a No
+            show or Lunch, the day it happened for an Accident, and the day it
+            was logged for a Complaint or Emergency. The counts at the top show
+            unresolved reports only; the table shows all reports — use
+            Unresolved / Resolved to narrow it. Click a count (Complaint,
+            Accident, Emergency, No show, Lunch) to see only that type, and
+            click it again to see all types. Click an order # to open Order
+            details in a new tab, or Details to open the report here. Click{" "}
+            <b>List view</b> to see one card per report, newest first.
           </>,
           <>
             For a <b>No show</b>, type the order # and pick the tour date. The
@@ -244,10 +250,13 @@ function DorHowToUse() {
             Marking No show in Morning Tracking logs a No show report for you.
           </>,
           // DOR Lunch（preview v11 第 5 节，含第二步：小票读份数、Outcome；要点照后端 b3 12-17）。
+          // 12-21 订餐快照（Annie「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP）：Lunch 从勾订餐任务时建，主对比 = 导游 vs 收据。
           <>
-            A <b>Lunch</b> record compares the lunch totals Dispatch submitted
-            on the Bus Manifest with what the guide confirmed. Red means
-            different. When you add a receipt photo, the Turkey, Veggie and
+            A <b>Lunch</b> record is made when the lunch-ordering task is
+            ticked Done on Today&rsquo;s tasks: the lunch counts at that moment
+            are saved as <b>Ordered</b>. On the tour day the guide confirms the
+            final count on the bus. Ordered and Bus Manifest now are for
+            reference only. When you add a receipt photo, the Turkey, Veggie and
             Roast Beef counts are read from it. If a count is wrong, change it
             and click Save. If it can&rsquo;t be read, click <b>Read again</b>{" "}
             or type the counts in. Don&rsquo;t add the same receipt twice; if
@@ -295,10 +304,11 @@ function Reports({
   const [toastFailed, setToastFailed] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
-  // DOR 总表（preview v9，Annie 2026-12-17「动手」）：点顶上计数 = 下面换成这一类的总表；再点同一个回到列表。
-  const [summary, setSummary] = useState(false);
-  // 进总表时状态自动换到 All（Q2 A），回到列表恢复原来的选择。
-  const listStatusRef = useRef<StatusFilter>("unresolved");
+  // DOR 总表（preview v9，Annie 2026-12-17「动手」）；12-21 起一打开就是全部类型的总表（preview BFsCC3hXKgDPk7UajAvzLJ）：
+  // 点顶上计数 = 只看这一类，再点回全部类型（E8）；逐条列表从「List view」进（E9）。
+  const [summary, setSummary] = useState(true);
+  // 总表和列表各记各的状态：列表默认 Unresolved（同以前），总表默认 All（E1 / E9）。
+  const otherStatusRef = useRef<StatusFilter>("unresolved");
   const [tour, setTour] = useState("");
   const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
   const [sumState, setSumState] = useState<ListState>({ kind: "loading" });
@@ -339,7 +349,7 @@ function Reports({
   // 只有查询条件变了才换成 Loading；同样条件重拉（展开卡片里保存后的 reload）保留旧表，不闪、滚动不跳（b3 非阻断 ②）。
   const sumKeyRef = useRef("");
   useEffect(() => {
-    if (!summary || !filters.type) return;
+    if (!summary) return;
     const controller = new AbortController();
     const q = toQuery(filters, 0);
     const query: OperationReportQuery = {
@@ -447,23 +457,22 @@ function Reports({
     setFilters((f) => ({ ...f, [key]: value }));
   }
 
-  function enterSummary(type: ReportCountType) {
-    if (!summary) listStatusRef.current = filters.status;
-    setFilters((f) => ({
-      ...f,
-      type,
-      status: summary ? f.status : "all",
-    }));
-    setSummary(true);
-    // 换类型时回到 All tours（v9 2f）。
+  /** 换类型（计数、Type 下拉都走这里）：总表里 "" = 全部类型；换类型时回到 All tours（v9 2f）。 */
+  function selectType(type: "" | ReportCountType) {
+    setFilter("type", type);
     setTour("");
     setOpenIds(new Set());
   }
-  function exitSummary() {
-    // 回到列表后再进总表算新的一次：先 Loading，不拿上一次的旧表顶着。
+  /** List view ↔ Summary table（E9）：类型、跟进人、日期、搜索保留，状态各记各的。 */
+  function switchView() {
+    const prev = filters.status;
+    // 先取出来再改 ref：setFilters 的更新函数要到渲染时才跑，那时 ref 已经换成 prev 了。
+    const next = otherStatusRef.current;
+    otherStatusRef.current = prev;
+    // 再进总表算新的一次：先 Loading，不拿上一次的旧表顶着。
     sumKeyRef.current = "";
-    setSummary(false);
-    setFilters((f) => ({ ...f, type: "", status: listStatusRef.current }));
+    setFilters((f) => ({ ...f, status: next }));
+    setSummary((s) => !s);
     setTour("");
     setOpenIds(new Set());
   }
@@ -493,11 +502,11 @@ function Reports({
     if (shownCounts) setStickyCounts(shownCounts);
   }, [shownCounts]);
   const counts = shownCounts ?? stickyCounts;
-  const sumType = summary && filters.type ? filters.type : null;
-  const sumReady =
-    sumType && sumData ? summaryAvailable(sumType, sumData.items) : false;
+  // 总表的类型：null = 全部类型（混合总表）。
+  const sumType = filters.type || null;
+  const sumReady = summary && sumData ? summaryAvailable(sumData.items) : false;
   const allRows =
-    sumType && sumData && sumReady
+    sumData && sumReady
       ? buildSummaryRows(sumData.items, { from: filters.from, to: filters.to })
       : [];
   const tours = tourOptions(allRows);
@@ -534,14 +543,8 @@ function Reports({
                 ? [{ value: "lunch", label: COUNT_LABEL.lunch }]
                 : []),
             ]}
-            onChange={(next) => {
-              const t = next as "" | ReportCountType;
-              // 总表里从下拉选别的类型 = 换成那一类总表；All types = 回到列表（v9 第 3 节）。
-              if (summary) {
-                if (t) enterSummary(t);
-                else exitSummary();
-              } else setFilter("type", t);
-            }}
+            // 总表里选一类 = 那一类的总表，All types = 全部类型总表（E8）；列表里照旧按类型筛。
+            onChange={(next) => selectType(next as "" | ReportCountType)}
             className={INPUT_CLASS}
           />
           <SelectMenu
@@ -589,17 +592,11 @@ function Reports({
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {counts ? (
-          // 点计数 = 下面换成这一类的总表（v9 第 3 节）；总表里再点同一个 = 回到列表；Type 下拉同步。
+          // 点计数 = 只看这一类，再点同一个 = 回到全部类型（总表 E8；列表里同样是按类型筛，E9）；Type 下拉同步。
           <TypeCounts
             counts={counts}
             selected={filters.type}
-            onSelect={(next) =>
-              next
-                ? enterSummary(next)
-                : summary
-                  ? exitSummary()
-                  : filters.type && enterSummary(filters.type)
-            }
+            onSelect={selectType}
             isSuperAdmin={!!me.is_superadmin}
             className="text-[12px]"
           />
@@ -693,7 +690,7 @@ function Reports({
         </ul>
       ) : null}
 
-      {sumType ? (
+      {summary ? (
         sumState.kind === "loading" ? (
           <Notice>Loading…</Notice>
         ) : sumState.kind === "error" ? (
@@ -729,6 +726,7 @@ function Reports({
               tour={tour}
               unresolved={rows.reduce((n, r) => n + r.unresolved, 0)}
               differences={rows.reduce((n, r) => n + r.differences, 0)}
+              viewToggle={<ViewToggle summary onClick={switchView} />}
             />
             {rows.length ? (
               <SummaryTable
@@ -744,7 +742,32 @@ function Reports({
             )}
           </>
         )
-      ) : state.kind === "loading" ? (
+      ) : (
+        <>
+          <p className="-mt-1 flex text-[12.5px]">
+            <ViewToggle summary={false} onClick={switchView} />
+          </p>
+          {listBody()}
+        </>
+      )}
+
+      {logging ? (
+        <LogIncidentDialog
+          onClose={() => setLogging(false)}
+          onUnauthorized={onUnauthorized}
+          onCreated={(result) => {
+            setLogging(false);
+            setToast(savedMessage(result));
+            setToastFailed(savedFailure(result));
+            reload();
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  function listBody() {
+    return state.kind === "loading" ? (
         <Notice>Loading…</Notice>
       ) : state.kind === "error" ? (
         <ErrorBanner dark actionLabel="Retry" onAction={reload}>
@@ -790,20 +813,26 @@ function Reports({
             ) : null}
           </div>
         </>
-      )}
+      );
+  }
+}
 
-      {logging ? (
-        <LogIncidentDialog
-          onClose={() => setLogging(false)}
-          onUnauthorized={onUnauthorized}
-          onCreated={(result) => {
-            setLogging(false);
-            setToast(savedMessage(result));
-            setToastFailed(savedFailure(result));
-            reload();
-          }}
-        />
-      ) : null}
-    </>
+/** 「List view」/「Summary table」（preview BFsCC3hXKgDPk7UajAvzLJ E9）：灰色下划线字，不用蓝（蓝色只给提交键）。 */
+function ViewToggle({
+  summary,
+  onClick,
+}: {
+  summary: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-dor-view-toggle={summary ? "list" : "summary"}
+      onClick={onClick}
+      className="ml-auto text-white/60 underline underline-offset-2 hover:text-white"
+    >
+      {summary ? "List view" : "Summary table"}
+    </button>
   );
 }

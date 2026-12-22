@@ -35,7 +35,7 @@ import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { ackableGapsOf } from "@/lib/schedule-gap-ack";
 import { GapAckBox } from "@/components/schedule/gap-ack-dialog";
 import { allowGapRulesOn } from "@/components/schedule/rules";
-import type { ScheduleGap } from "@/types";
+import { ApiError, type ScheduleGap } from "@/types";
 
 import { compBalanceOf } from "@/lib/holiday-comp-api";
 
@@ -72,6 +72,16 @@ function ackKey(body: ApproveBody): string {
   return JSON.stringify({ ...body, note: undefined });
 }
 
+/** 409 already_decided：后端套两层 {detail: {detail, code, request}}；老 mock 是一层。 */
+function isAlreadyDecided(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.status !== 409) return false;
+  const body = e.body as { code?: unknown; detail?: { code?: unknown } } | null;
+  return (
+    body?.code === "already_decided" ||
+    (typeof body?.detail === "object" && body.detail?.code === "already_decided")
+  );
+}
+
 function spansText(spans: Span[]): string {
   return spans.map((s) => clockRange(hhmm(s.start), hhmm(s.end))).join(", ");
 }
@@ -95,6 +105,11 @@ interface LeaveRequestDialogProps {
   request: OverviewLeaveRequest;
   /** 批 / 驳回成功：总览重新读 range。 */
   onDone: (result: "approved" | "rejected") => void;
+  /**
+   * Approve / Reject 失败（2026-12-20 Veronica 那条：页面开着没刷新，员工已撤回 ⇒ 409）：红框照后端原话，同时让总览重读，
+   * 过时的那条从列表里消失 / 显示真实状态。不关框。
+   */
+  onStale?: () => void;
   onClose: () => void;
 }
 
@@ -113,6 +128,7 @@ export function LeaveRequestDialog({
   data,
   request: req,
   onDone,
+  onStale,
   onClose,
 }: LeaveRequestDialogProps) {
   const titleId = useId();
@@ -130,6 +146,20 @@ export function LeaveRequestDialog({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 后端 409 already_decided（别人批了 / 员工撤回了）⇒ 这条已经不能批，底部只留 Close。 */
+  const [decided, setDecided] = useState(false);
+  /**
+   * 能不能批：后端 can_decide（decided 列表里不是 pending 的为 false）；没这个字段 ⇒ 照旧，只要还是 pending（或没 status）就能批。
+   */
+  const canDecide =
+    !decided && (req.can_decide ?? (!req.status || req.status === "pending"));
+  // 红框在可滚动的框体最下面：班多的时候（按天、好几天）不滚就看不见，像「按了没反应」⇒ 出错时滚到它。
+  useEffect(() => {
+    if (error)
+      document
+        .getElementById(`${titleId}-error`)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [error, titleId]);
   /** 12-10 Allow gaps：批的时候后端说空档全在 Allow gaps 的日子里（acknowledgeable）⇒ 黄框 + Got it（preview ⑥）。 */
   const [ackState, setAckGaps] = useState<{ key: string; gaps: ScheduleGap[] } | null>(null);
   const label = (k: string) => shiftLabelOf(data.shiftTypes, k);
@@ -327,7 +357,7 @@ export function LeaveRequestDialog({
   const ackGaps =
     ackState && ackState.key === ackKey(bodyOf()) ? ackState.gaps : null;
   const canApprove =
-    req.can_decide !== false &&
+    canDecide &&
     !ackGaps &&
     !busy &&
     !blockText &&
@@ -382,24 +412,33 @@ export function LeaveRequestDialog({
         setAckGaps({ key: ackKey(body), gaps: a.gaps });
       } else {
         setAckGaps(null);
-        setError(
-          leaveErrorText(e, "Couldn't approve. Nothing was changed."),
-        );
+        failed(e, "Couldn't approve. Nothing was changed.");
       }
     } finally {
       setBusy(null);
     }
   }
 
+  /** 批 / 驳回失败：后端原话进红框（滚到看得见），409 已处理 ⇒ 不能再批；都让总览重读列表。 */
+  function failed(e: unknown, fallback: string) {
+    if (isStatus(e, 401)) {
+      window.location.href = buildLegacyLoginRedirectUrl(window.location.href);
+      return;
+    }
+    setError(leaveErrorText(e, fallback));
+    if (isAlreadyDecided(e)) setDecided(true);
+    onStale?.();
+  }
+
   async function reject() {
-    if (busy || req.can_decide === false) return;
+    if (busy || !canDecide) return;
     setBusy("reject");
     setError(null);
     try {
       await rejectLeaveRequest(req.id, note.trim() || null);
       onDone("rejected");
     } catch (e) {
-      setError(leaveErrorText(e, "Couldn't reject. Try again."));
+      failed(e, "Couldn't reject. Try again.");
     } finally {
       setBusy(null);
     }
@@ -426,8 +465,13 @@ export function LeaveRequestDialog({
       onClose={onClose}
       busy={!!busy}
       footer={
-        req.can_decide === false ? (
-          <button type="button" className={BTN_PLAIN} onClick={onClose}>
+        !canDecide ? (
+          <button
+            type="button"
+            data-leave-close
+            className={BTN_PLAIN}
+            onClick={onClose}
+          >
             Close
           </button>
         ) : (
@@ -488,7 +532,7 @@ export function LeaveRequestDialog({
           id={`${titleId}-type`}
           className={INP}
           value={kind}
-          disabled={req.can_decide === false}
+          disabled={!canDecide}
           onChange={(e) => {
             setKind(e.target.value);
             if (data.compKind && e.target.value === data.compKind && hours) {
@@ -510,7 +554,7 @@ export function LeaveRequestDialog({
             type="radio"
             name={`${titleId}-dur`}
             checked={!hours}
-            disabled={req.can_decide === false}
+            disabled={!canDecide}
             onChange={() => setHours(false)}
           />{" "}
           All day
@@ -524,7 +568,7 @@ export function LeaveRequestDialog({
             type="radio"
             name={`${titleId}-dur`}
             checked={hours}
-            disabled={req.can_decide === false || isComp}
+            disabled={!canDecide || isComp}
             onChange={() => {
               setHours(true);
               setTo(from);
@@ -539,7 +583,7 @@ export function LeaveRequestDialog({
           aria-label={hours ? "Date" : "From"}
           className={cn(INP, "w-[150px]")}
           value={from}
-          disabled={req.can_decide === false}
+          disabled={!canDecide}
           onChange={(e) => {
             const v = e.target.value;
             if (!v) return;
@@ -571,7 +615,7 @@ export function LeaveRequestDialog({
               className={cn(INP, "w-[150px]")}
               value={to}
               min={from}
-              disabled={req.can_decide === false}
+              disabled={!canDecide}
               onChange={(e) => e.target.value && setTo(e.target.value)}
             />
           </>
@@ -642,7 +686,7 @@ export function LeaveRequestDialog({
                         aria-label={`Give ${dayLabel(s.date)} ${label(s.shift_type)} to`}
                         className={cn(INP, "w-full")}
                         value={give[s.id] ?? ""}
-                        disabled={req.can_decide === false}
+                        disabled={!canDecide}
                         onChange={(e) =>
                           setGive((g) => ({ ...g, [s.id]: e.target.value }))
                         }
@@ -724,7 +768,7 @@ export function LeaveRequestDialog({
                   data-cover-select
                   className={INP}
                   value={cover}
-                  disabled={req.can_decide === false}
+                  disabled={!canDecide}
                   onChange={(e) => setCover(e.target.value)}
                 >
                   <option value="">
@@ -763,7 +807,7 @@ export function LeaveRequestDialog({
         </>
       ) : null}
 
-      {req.can_decide === false ? null : (
+      {!canDecide ? null : (
         <div className="grid gap-[3px]">
           <label className={LABEL} htmlFor={`${titleId}-note`}>
             Note to {name} (optional)
@@ -786,12 +830,13 @@ export function LeaveRequestDialog({
         />
       ) : null}
       <ErrorBox
+        id={`${titleId}-error`}
         text={
+          error ??
           blockText ??
           (multiDayHours ? "Leave by the hour is for one day only." : null) ??
           gapError ??
-          weekErrText ??
-          error
+          weekErrText
         }
       />
     </LeaveDialogShell>

@@ -256,10 +256,10 @@ export function ManifestLayoutDialog({
               <div className="px-[18px] py-3">
                 <BoxRows
                   boxes={BUS_MANIFEST_BOXES.filter(
-                  (b) =>
-                    !layout.boxes.length ||
-                    layout.boxes.some((x) => x.key === b.key),
-                )}
+                    (b) =>
+                      !layout.boxes.length ||
+                      layout.boxes.some((x) => x.key === b.key),
+                  )}
                   settings={draft}
                   defaults={defaults}
                   tourId={tourId}
@@ -447,7 +447,8 @@ export function ManifestLayoutDialog({
                 layout={textLayout}
                 onLayout={(l) => setTextLayout(l as ManifestVersion)}
                 elements={busManifestTextElements(textLayout).filter(
-                  (el) => !layout.autoFit || !AUTO_FIT_ELEMENTS.includes(el.key),
+                  (el) =>
+                    !layout.autoFit || !AUTO_FIT_ELEMENTS.includes(el.key),
                 )}
                 note={
                   layout.autoFit
@@ -485,7 +486,11 @@ export function ManifestLayoutDialog({
               disabled={saving}
               onClick={() => {
                 // 不是 Super Admin：自动适配的范围不能改（PUT 带了 403），原样留着。
-                edit(resetAll(superAdmin ? undefined : { auto_fit: base.auto_fit }));
+                edit(
+                  resetAll(
+                    superAdmin ? undefined : { auto_fit: base.auto_fit },
+                  ),
+                );
                 if (relayDraft?.tours[tourKey])
                   editRelayTour((t) => ({
                     ...t,

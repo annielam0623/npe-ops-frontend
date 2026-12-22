@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -76,6 +77,13 @@ window.$setValue = (el, value) => {
 async function helpers() {
   await evaluate(HELPERS);
 }
+// 2026-12-21 起 /daily-report 一打开是全部类型总表（preview BFsCC3hXKgDPk7UajAvzLJ）：要看逐条列表的旧检查先点「List view」。
+async function gotoList(url) {
+  await goto(url);
+  await waitFor(`document.querySelector('[data-dor-view-toggle="list"]') || document.body.textContent.includes('This section is not available yet.')`);
+  await evaluate(`document.querySelector('[data-dor-view-toggle="list"]')?.click(); return 1;`);
+  await waitFor(`document.querySelector('[data-dor-view-toggle="summary"]')`);
+}
 async function openPage(url) {
   await goto(url);
   await waitFor("document.querySelector('thead th')");
@@ -122,7 +130,10 @@ async function main() {
   try {
     // ONLY_SUM=1：只跑 DOR 总表 + Dashboard 块那一组（调试用）。
     if (process.env.ONLY_LUNCH2) await lunch2Checks();
+    else if (process.env.ONLY_SNAP) await snapshotChecks();
     else if (process.env.ONLY_SUM) await summaryChecks();
+    else if (process.env.ONLY_MIX) await mixedChecks();
+    else if (process.env.ONLY_RES) await resultChecks();
     else await run();
     check("整套没有意外弹出 confirm / alert", dialogs.length === 0, JSON.stringify(dialogs));
   } finally {
@@ -238,38 +249,43 @@ async function countFilterChecks() {
 
   // /daily-report：点计数 = Type 下拉选这一类，两边同步
   await ctl({ reset: true, superadmin: false, supervisor: true, visible: true, lunch: false });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelector('li[data-report-id]')`);
   await helpers();
   await evaluate(H2);
   const M = "document.querySelector('main')";
   const typeSel = `document.querySelector('[aria-label="Type filter"]')`;
   check("/daily-report：计数排同样是 button，员工看不到 Lunch，Type 下拉里没有 Lunch", (await evaluate(`return [...${M}.querySelectorAll('[data-type-counts] button')].length === 4 && !${CNT(M, "lunch")};`)) && !(await evaluate(`return (await $selOptions(${typeSel})).some(o => o.value === 'lunch');`)));
-  // DOR 总表 v9：点计数 = 下面换成这一类的总表（状态自动 All），再点同一个回到列表；Type 下拉同步。
+  // 2026-12-21（preview BFsCC3hXKgDPk7UajAvzLJ E8 / E9）：总表里点计数 = 只看这一类，再点回全部类型；列表里点计数 = 按类型筛。
   const SUM = "document.querySelector('[data-summary-table]')";
+  const HEAD = "document.querySelector('[data-summary-heading]')?.textContent";
+  const STATUS_ON = "document.querySelector('[aria-label=\"Status filter\"] [aria-pressed=true]').textContent";
   before = (await mockLog()).length;
   await evaluate(`${CNT(M, "complaint")}.click();`);
-  await waitFor(`!!${SUM}`);
-  check("/daily-report 点 Complaint：换成总表、Type 下拉跟着变 Complaint、状态换到 All、请求 type=complaint&status=all…", (await evaluate(`return $selValue(${typeSel}) === 'complaint' && document.querySelector('[aria-label="Status filter"] [aria-pressed=true]').textContent === 'All';`)) && listGets((await mockLog()).slice(before)).some((e) => e.query.includes("type=complaint") && e.query.includes("status=open%2Cin_progress%2Cwaiting_reschedule%2Cresolved")));
+  check("/daily-report 列表里点 Complaint：仍是列表（不进总表），Type 下拉跟着变 Complaint，请求 type=complaint、状态仍 Unresolved", (await waitFor(`$ids('main').join(',') === '3,2' && !${SUM}`)) && (await evaluate(`return $selValue(${typeSel}) === 'complaint' && ${STATUS_ON} === 'Unresolved';`)) && listGets((await mockLog()).slice(before)).some((e) => e.query.includes("type=complaint")));
+  await evaluate(`${CNT(M, "complaint")}.click();`);
+  await waitFor(`$ids('main').length === 3 && $selValue(${typeSel}) === ''`);
+  await evaluate(`document.querySelector('[data-dor-view-toggle="summary"]').click();`);
+  check("列表点 Summary table：回到全部类型总表，状态换回 All", await waitFor(`!!${SUM} && ${HEAD}?.startsWith('All reports by date') && ${STATUS_ON} === 'All'`));
+  before = (await mockLog()).length;
+  await evaluate(`${CNT(M, "complaint")}.click();`);
+  check("/daily-report 总表里点 Complaint：换成 Complaint 总表、Type 下拉跟着变、状态还是 All、请求 type=complaint&status=all…", (await waitFor(`${HEAD}?.includes('Complaint by date logged')`)) && (await evaluate(`return $selValue(${typeSel}) === 'complaint' && ${STATUS_ON} === 'All';`)) && listGets((await mockLog()).slice(before)).some((e) => e.query.includes("type=complaint") && e.query.includes("status=open%2Cin_progress%2Cwaiting_reschedule%2Cresolved")));
   await evaluate(`await $sel(${typeSel}, 'accident');`);
-  check("/daily-report 总表里下拉选 Accident：换成 Accident 总表，计数里 Accident 选中", await waitFor(`${CNT(M, "accident")}.getAttribute('aria-pressed') === 'true' && ${CNT(M, "complaint")}.getAttribute('aria-pressed') === 'false' && document.querySelector('[data-summary-heading]')?.textContent.includes('Accident by date it happened')`));
+  check("/daily-report 总表里下拉选 Accident：换成 Accident 总表，计数里 Accident 选中", await waitFor(`${CNT(M, "accident")}.getAttribute('aria-pressed') === 'true' && ${CNT(M, "complaint")}.getAttribute('aria-pressed') === 'false' && ${HEAD}?.includes('Accident by date it happened') && ${HEAD}?.includes('Click Accident again to see all types.')`));
   await evaluate(`${CNT(M, "accident")}.click();`);
-  check("/daily-report 再点 Accident：回到列表，下拉回到 All types，状态恢复 Unresolved", await waitFor(`$selValue(${typeSel}) === '' && $ids('main').length === 3 && !${SUM} && document.querySelector('[aria-label="Status filter"] [aria-pressed=true]').textContent === 'Unresolved'`));
+  check("/daily-report 再点 Accident：回到全部类型总表（不回列表），下拉回到 All types，状态仍 All", await waitFor(`$selValue(${typeSel}) === '' && !!${SUM} && ${HEAD}?.startsWith('All reports by date') && ${STATUS_ON} === 'All' && !document.querySelector('li[data-report-id]')`));
   await evaluate(`${CNT(M, "emergency")}.click();`);
-  check("/daily-report 点 Emergency：总表里只有已解决的 1 份（Emergency 0 照样能点）", await waitFor(`document.querySelectorAll('[data-summary-order]').length === 1 && document.querySelector('[data-summary-heading]').textContent.includes('0 unresolved')`));
-  await evaluate(`${CNT(M, "emergency")}.click();`);
-  await waitFor(`!${SUM}`);
-  await evaluate(`await $sel(${typeSel}, 'emergency');`);
-  check("/daily-report 列表里下拉选 Emergency：仍是列表（不进总表），沿用 No reports match these filters.", await waitFor(`document.body.textContent.includes('No reports match these filters.') && !${SUM}`));
+  check("/daily-report 点 Emergency：总表里只有已解决的 1 份（Emergency 0 照样能点）", await waitFor(`document.querySelectorAll('[data-summary-order]').length === 1 && ${HEAD}.includes('0 unresolved')`));
   await evaluate(`await $sel(${typeSel}, '');`);
-  check("/daily-report How to use 改成总表那句（原文）", await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); return d.textContent.replace(/\\s+/g, ' ').includes('The counts at the top show unresolved reports only. Click a count (Complaint, Accident, Emergency, No show, Lunch) to see a summary table of that type by date and tour; it shows all reports — use Unresolved / Resolved to narrow it. Click an order # to open Order details in a new tab, or Details to open the report. Click the count again to go back to the list.');`));
+  check("/daily-report 总表里下拉选 All types：回到全部类型总表", await waitFor(`${HEAD}?.startsWith('All reports by date') && ${CNT(M, "emergency")}.getAttribute('aria-pressed') === 'false'`));
+  check("/daily-report How to use 第 2 条换成新原文（preview 第 6 节）", await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); const t = d.textContent.replace(/\\s+/g, ' '); return t.includes('The page opens on a summary table of all reports by date and tour. Each line starts with its type. The date is the tour date for a No show or Lunch, the day it happened for an Accident, and the day it was logged for a Complaint or Emergency. The counts at the top show unresolved reports only; the table shows all reports — use Unresolved / Resolved to narrow it. Click a count (Complaint, Accident, Emergency, No show, Lunch) to see only that type, and click it again to see all types. Click an order # to open Order details in a new tab, or Details to open the report here. Click List view to see one card per report, newest first.') && !t.includes('Click the count again to go back to the list.');`));
   await ctl({ superadmin: true });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelector('li[data-report-id]')`);
   await helpers();
   check("/daily-report Super Admin、Lunch 未上线：灰 Lunch SOON，Type 下拉仍没有 Lunch", (await evaluate(`const l = ${CNT(M, "lunch")}; return !!l && l.tagName !== 'BUTTON' && l.textContent.includes('SOON');`)) && !(await evaluate(`return (await $selOptions(${typeSel})).some(o => o.value === 'lunch');`)));
   await ctl({ superadmin: false, lunch: true });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelector('li[data-report-id]')`);
   await helpers();
   check("/daily-report Lunch 上线后：粉色 Lunch 1 可点，Type 下拉多 Lunch", (await waitFor(`${CNT(M, "lunch")}?.tagName === 'BUTTON'`)) && (await evaluate(`return (await $selOptions(${typeSel})).some(o => o.value === 'lunch');`)));
@@ -309,7 +325,7 @@ const setFiles = (id, files) => `const inp = $item(${id}).querySelector('[data-l
 
 async function lunchChecks() {
   await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: true, lunchAll: true });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelector('li[data-report-id="11"]')`);
   await helpers();
   await evaluate(H2);
@@ -345,6 +361,23 @@ async function lunchChecks() {
   check("Receipts：Upload ⇒ 绿字 Uploaded，新照片排在后面，待传清空", (await waitFor(`${RC}.querySelector('[data-receipt-uploaded]') && ${RC}.querySelectorAll('[data-receipt-id]').length === 2`)) && (await evaluate(`return getComputedStyle(${RC}.querySelector('[data-receipt-uploaded]')).color === 'rgb(74, 222, 128)' && !${RC}.querySelector('[data-receipt-chosen]') && !${RC}.querySelector('[data-receipt-id="2"] [data-from-guide]');`)));
   const posts = (await mockLog()).slice(before).filter((e) => e.method === "POST" && e.path === "/api/operation-reports/9/receipts");
   check("Receipts：POST /api/operation-reports/9/receipts multipart，字段名 file，带文件名", posts.length === 1 && posts[0].multipart && posts[0].file_name === "IMG_2041.jpg", JSON.stringify(posts));
+  {
+    // 拖放（Annie 12-21「上传拖放按钮照旧整行能拖」）：放下走 choose()，同点选一样先列待传，按 Upload 才传。
+    const b0 = (await mockLog()).length;
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "dor Receipts",
+      target: 'input[aria-label="Choose receipt photos for report 9"]',
+      good: { name: "zz-drop.jpg", type: "image/jpeg" },
+      bad: { name: "zz-drop.HEIC", type: "image/heic" },
+      badText: "zz-drop.HEIC: Only JPG, PNG or WebP photos up to 10 MB can be uploaded.",
+      after: `${RC}.querySelector('[data-receipt-chosen]')?.textContent === 'zz-drop.jpg' && !${RC}.querySelector('[data-receipt-error]')`,
+      afterName: "列进待传、红字清掉",
+      outside: true,
+    });
+    check("dor Receipts 拖放：放下后还没传（按 Upload 才传）", !(await mockLog()).slice(b0).some((e) => e.path.includes("/receipts")));
+    await evaluate(`${RC}.querySelector('[data-receipt-upload]').click();`);
+    check("dor Receipts 拖放：按 Upload 传出去的就是拖进来的文件", (await waitFor(`!${RC}.querySelector('[data-receipt-chosen]')`)) && (await mockLog()).slice(b0).some((e) => e.method === "POST" && e.file_name === "zz-drop.jpg"));
+  }
   await ctl({ receiptFail: true });
   await evaluate(setFiles(9, `dt.items.add(new File(['png'], 'bad.png', { type: 'image/png' }));`));
   await waitFor(`${RC}.querySelector('[data-receipt-chosen]')`);
@@ -411,10 +444,63 @@ async function lunchChecks() {
 // Receipt 行（只读合计、Pax —、红格）、每张读出 / 读不出 / Read again、改数 Save、全 0 不算、Outcome 必填拒 Resolved、partner 只看、手机。
 const RC2 = (id) => `$item(9).querySelector('[data-receipt-id="${id}"]')`;
 const CNT2 = (id, k) => `${RC2(id)}.querySelector('[data-receipt-count="${k}"]')`;
-const HOWTO_LUNCH = "A Lunch record compares the lunch totals Dispatch submitted on the Bus Manifest with what the guide confirmed. Red means different. When you add a receipt photo, the Turkey, Veggie and Roast Beef counts are read from it. If a count is wrong, change it and click Save. If it can\u2019t be read, click Read again or type the counts in. Don\u2019t add the same receipt twice; if one was added twice, set it to 0 0 0 and click Save. If the guide\u2019s count and the receipt are different, the record is marked red: write what was done in Outcome first, then set Status to Resolved. Lunch records can\u2019t be logged by hand.";
+// 12-21 订餐快照：开头换成「勾订餐任务时建、Ordered / Bus Manifest now 只做参考」。
+const HOWTO_LUNCH = "A Lunch record is made when the lunch-ordering task is ticked Done on Today\u2019s tasks: the lunch counts at that moment are saved as Ordered. On the tour day the guide confirms the final count on the bus. Ordered and Bus Manifest now are for reference only. When you add a receipt photo, the Turkey, Veggie and Roast Beef counts are read from it. If a count is wrong, change it and click Save. If it can\u2019t be read, click Read again or type the counts in. Don\u2019t add the same receipt twice; if one was added twice, set it to 0 0 0 and click Save. If the guide\u2019s count and the receipt are different, the record is marked red: write what was done in Outcome first, then set Status to Resolved. Lunch records can\u2019t be logged by hand.";
+// ── DOR Lunch 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP「DOR Lunch」Proposed；
+// 后端 B3 / B4 还没做，mock ctl.snapshot 照 lib/lunch-order-snapshot.ts 的暂定键名）──
+async function snapshotChecks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: true, lunchAll: true, receipt2: true, readFail: false, readDelay: 0, totalsFail: false, snapshot: true });
+  await gotoList(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('li[data-report-id="11"]')`);
+  await helpers();
+  await evaluate(H2);
+  await evaluate(`$btnIn($item(9), 'Details').click(); $btnIn($item(10), 'Details').click(); $btnIn($item(11), 'Details').click();`);
+  await waitFor(`${LROW(9, "ordered")} && ${LROW(10, "ordered")} && ${LROW(11, "ordered")}`);
+  const rowsOf = (id) => `[...$item(${id}).querySelectorAll('[data-lunch-table] tbody tr')].map(r => r.dataset.lunchRow || (r.hasAttribute('data-lunch-sep') ? 'sep' : '?')).join('|')`;
+  check("快照：行序 Guide / Receipt 在上，「For reference」分隔，Ordered / Bus Manifest now 在下（没有 Dispatch 行）", await evaluate(`return ${rowsOf(9)} === 'guide|receipt|sep|ordered|current' && $item(9).querySelector('[data-lunch-sep]').textContent === 'For reference';`), await evaluate(`return ${rowsOf(9)};`));
+  check("快照：资料行 Dispatch 换成 Ordered「By ZZ Test Mia on Dec 15, 1:05 PM (South Lunch task)」", await evaluate(`const dl = $item(9).querySelector('[data-lunch-panel] dl'); const kv = Object.fromEntries([...dl.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])); return kv.Ordered === 'By ZZ Test Mia on Dec 15, 1:05 PM (South Lunch task)' && !('Dispatch' in kv);`), await evaluate(`return $item(9).querySelector('[data-lunch-panel] dl')?.textContent;`));
+  check("快照：Guide 行不标红（14 / 14 / 8 / 3 / 3）", await evaluate(`const c = ${LCELLS(9, "guide")}; return c.map(x => x.textContent).join('|') === '14|14|8|3|3' && !c.some(x => x.hasAttribute('data-bad'));`));
+  check("快照：Receipt 行只在跟导游不同的格标红（— / 12 / 8 / 2 / 2 vs 导游 14 / 8 / 3 / 3 ⇒ Total、Veggie、Roast Beef 红，Turkey 不红）", await evaluate(`const c = ${LCELLS(9, "receipt")}; return c.map(x => x.textContent).join('|') === '—|12|8|2|2' && JSON.stringify(c.map(x => x.hasAttribute('data-bad'))) === '[false,true,false,true,true]';`), await evaluate(`return JSON.stringify(${LCELLS(9, "receipt")}.map(x => [x.textContent, x.hasAttribute('data-bad')]));`));
+  check("快照：Ordered 行灰字不标红，名字下「South Lunch task · Dec 15, 1:05 PM」，Total 下橙字「Guide +1」", await evaluate(`const r = ${LROW(9, "ordered")}; const c = ${LCELLS(9, "ordered")}; const d = c[1].querySelector('[data-ordered-delta]'); return r.hasAttribute('data-lunch-ref') && getComputedStyle(c[0]).color.endsWith('0.55)') && !c.some(x => x.hasAttribute('data-bad')) && r.children[0].textContent.includes('South Lunch task · Dec 15, 1:05 PM') && !!d && d.textContent === 'Guide +1' && getComputedStyle(d).color === 'rgb(251, 146, 60)' && c.filter(x => x.querySelector('[data-ordered-delta]')).length === 1;`), await evaluate(`return ${LROW(9, "ordered")}?.outerHTML.slice(0, 900);`));
+  check("快照：Bus Manifest now 在参考区，灰字不标红", await evaluate(`const r = ${LROW(9, "current")}; return r.hasAttribute('data-lunch-ref') && !r.querySelector('[data-bad]');`));
+  check("快照：表下小字整团 Ordered（原文）", await evaluate(`return $item(9).querySelector('[data-ordered-tour]')?.textContent === 'Ordered for the whole tour: Pax 40 · Turkey 24 · Veggie 8 · Roast Beef 8';`));
+  check("快照：小表下说明（原文）", await evaluate(`return $item(9).querySelector('[data-lunch-panel]').textContent.includes('Red = the receipt is different from what the guide confirmed. Ordered = the counts given to the restaurant when the order was placed. Total = Turkey + Veggie + Roast Beef. Receipt = all receipts below added up. A receipt has no passenger count.');`));
+  check("快照：Guide ≠ Receipt 照旧黄框 + Outcome", await evaluate(`return !!$item(9).querySelector('[data-lunch-outcome] [data-outcome-warn]');`));
+  // 10：导游没确认、订餐时这台车还没排
+  check("快照（Bus 7）：导游没确认 ⇒ Guide 行黄字；Ordered 行写「Not on a bus when lunch was ordered. See the whole-tour count below.」；整团小字照出", await evaluate(`const g = $item(10).querySelector('[data-lunch-note="guide"]'); const o = $item(10).querySelector('[data-lunch-note="ordered"]'); return g?.textContent === 'The guide did not confirm.' && o?.textContent === 'Not on a bus when lunch was ordered. See the whole-tour count below.' && $item(10).querySelector('[data-ordered-tour]')?.textContent === 'Ordered for the whole tour: Pax 20 · Turkey 12 · Veggie 4 · Roast Beef 4';`));
+  check("快照（Bus 7）：说明改成跟 Bus Manifest now 比（原文）", await evaluate(`return $item(10).querySelector('[data-lunch-panel]').textContent.includes('Red = the receipt is different from Bus Manifest now (the guide did not confirm).');`));
+  // 11：没订过（快照上线前 Dispatch 交过）
+  check("快照（Bus 3）：没订过 ⇒ 资料行 Ordered「Not ordered yet」+ Dispatch 那行照留；参考区 Ordered「Not ordered yet.」+ Dispatch (submitted) 灰字", await evaluate(`const kv = Object.fromEntries([...$item(11).querySelectorAll('[data-lunch-panel] dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])); return kv.Ordered === 'Not ordered yet' && kv.Dispatch.startsWith('Submitted 1 time') && $item(11).querySelector('[data-lunch-note="ordered"]')?.textContent === 'Not ordered yet.' && ${rowsOf(11)} === 'guide|receipt|sep|ordered|dispatch|current' && ${LROW(11, "dispatch")}.hasAttribute('data-lunch-ref') && !$item(11).querySelector('[data-ordered-tour]');`), await evaluate(`return ${rowsOf(11)};`));
+  await evaluate(`$item(9).querySelector('[data-lunch-table]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140);`);
+  await sleep(400);
+  await lunchShot("dor-lunch-snapshot-desktop.png");
+  // 手机
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await goto(`${APP}/daily-report?id=9`);
+    await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="ordered"]')`);
+    await helpers();
+    await evaluate(H2);
+    check("快照 手机：行名 Guide / Receipt / Ordered / Now；整页不左右晃", await evaluate(`const vis = (el) => [...el.querySelectorAll('span')].find(s => getComputedStyle(s).display !== 'none')?.textContent; const names = [...$item(9).querySelectorAll('[data-lunch-table] tbody tr[data-lunch-row]')].map(r => vis(r.children[0])).join('|'); return names === 'Guide|Receipt|Ordered|Now' && document.documentElement.scrollWidth <= window.innerWidth;`), await evaluate(`return JSON.stringify([document.documentElement.scrollWidth, window.innerWidth]);`));
+    await evaluate(`$item(9).querySelector('[data-lunch-table]').scrollIntoView();`);
+    await sleep(400);
+    await lunchShot("dor-lunch-snapshot-phone.png");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  // partner：by / task_name 空串 ⇒ 只写时间，不出「By  on … ( task)」
+  await ctl({ supervisor: false, partner: true, tick: { switchOn: true, codes: ["report.view"] }, snapshot: true });
+  await goto(`${APP}/daily-report?id=9`);
+  await waitFor(`document.querySelector('li[data-report-id="9"] [data-lunch-row="ordered"]')`);
+  await helpers();
+  await evaluate(H2);
+  check("快照 partner：资料行 Ordered 只写时间「Dec 15, 1:05 PM」；Ordered 行名字下也只有时间；数字照显示", await evaluate(`const kv = Object.fromEntries([...$item(9).querySelectorAll('[data-lunch-panel] dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])); const sub = ${LROW(9, "ordered")}.children[0].querySelector('span.block')?.textContent; return kv.Ordered === 'Dec 15, 1:05 PM' && sub === 'Dec 15, 1:05 PM' && ${LCELLS(9, "ordered")}.map(x => x.childNodes[0].textContent).join('|') === '13|13|7|3|3';`), await evaluate(`return JSON.stringify([...$item(9).querySelectorAll('[data-lunch-panel] dd')].map(d => d.textContent)) + ' ' + ${LROW(9, "ordered")}.children[0].textContent;`));
+  await ctl({ reset: true, partner: false, tick: null, supervisor: true, lunch: false, lunchAll: false, receipt2: false, snapshot: false });
+}
+
 async function lunch2Checks() {
   await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: true, lunchAll: true, receipt2: true, readFail: false, readDelay: 0, totalsFail: false });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelector('li[data-report-id="11"]')`);
   await helpers();
   await evaluate(H2);
@@ -651,7 +737,7 @@ async function run() {
   check("开关开着、主管没勾 report.edit：也只能改自己的", await evaluate(`return !${editable(1)} && ${editable(2)};`));
   // partner：一律只能看（列表页）
   await ctl({ supervisor: false, partner: true, tick: { switchOn: true, codes: ["report.view", "report.edit"] } });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor("document.querySelectorAll('li[data-report-id]').length >= 2");
   await helpers();
   check("partner：自己的、别人的都不能改（勾了 report.edit 也不能）", await evaluate("return !document.querySelector('li[data-report-id] :is(select,[data-select-menu])');"));
@@ -805,7 +891,7 @@ async function run() {
 
   // ── 5. /daily-report 页 ──
   await ctl({ reset: true, visible: true, supervisor: true });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelector('li[data-report-id]')`);
   await helpers();
   await evaluate(H2);
@@ -838,7 +924,7 @@ async function run() {
   // ── 5b. Updates（G224）：展开后列出，从旧到新；能看的人都能加一条 ──
   const upd = (id) => `$item(${id}).querySelector('[data-report-updates]')`;
   const updBox = (id) => `${upd(id)}.querySelector('textarea')`;
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelectorAll('li[data-report-id]').length >= 3`);
   await helpers();
   await evaluate(H2);
@@ -865,7 +951,7 @@ async function run() {
   check("Updates：失败时输入的内容留着", await evaluate(`return ${updBox(1)}.value.length === 2001;`));
   // 别人登记、自己不能改的那条，也能加 Updates（能看就能加）
   await ctl({ supervisor: false });
-  await goto(`${APP}/daily-report`);
+  await gotoList(`${APP}/daily-report`);
   await waitFor(`document.querySelectorAll('li[data-report-id]').length >= 3`);
   await helpers();
   await evaluate(H2);
@@ -884,7 +970,10 @@ async function run() {
   await countFilterChecks();
   await lunchChecks();
   await lunch2Checks();
+  await snapshotChecks();
   await summaryChecks();
+  await mixedChecks();
+  await resultChecks();
 
   await ctl({ visible: false });
   before = (await mockLog()).length;
@@ -932,22 +1021,126 @@ async function openReports() {
   await evaluate(H2);
 }
 
+// ── 一打开就是全部类型总表（Annie 2026-12-21「Daily Operation Report 总表 动手」，preview BFsCC3hXKgDPk7UajAvzLJ E1–E14）──
+async function mixedChecks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, summary: true, mixed: true, lunch: true, lunchAll: true, b4: true, b7: true });
+  const M = "document.querySelector('main')";
+  const HEAD = "document.querySelector('[data-summary-heading]')?.textContent.replace(/\\s+/g, ' ').trim()";
+  const STATUS_ON = "document.querySelector('[aria-label=\"Status filter\"] [aria-pressed=true]')?.textContent";
+  const tourSel = `document.querySelector('[aria-label="Tour filter"]')`;
+  let before = (await mockLog()).length;
+  await openReports();
+  check("打开 /daily-report（什么都不点）：直接是全部类型的电脑版总表，没有逐条卡片（E1）", await waitFor(`${SUMQ}?.dataset.summaryTable === 'desktop' && !document.querySelector('main li[data-report-id]')`));
+  check("打开即总表：状态默认 All；请求不带 type、带全部状态 + date_by=event", (await evaluate(`return ${STATUS_ON} === 'All';`)) && sumGets((await mockLog()).slice(before)).some((e) => !e.query.includes("type=") && e.query.includes("date_by=event") && e.query.includes("status=open%2Cin_progress%2Cwaiting_reschedule%2Cresolved")));
+  check("表头 Date / Tour / Unresolved / Reports（E5 / 第 7 节）", await evaluate(`return [...${SUMQ}.querySelectorAll('th')].map(t => t.textContent).join('|') === 'Date|Tour|Unresolved|Reports';`));
+  check("上面那行「All reports by date · 11 unresolved · 1 lunch with differences · Click a count to see one type.」+ 右边 List view", await evaluate(`return ${HEAD} === 'All reports by date · 11 unresolved · 1 lunch with differences · Click a count to see one type.' && document.querySelector('[data-dor-view-toggle="list"]').textContent === 'List view';`), await evaluate(`return ${HEAD};`));
+  const keys = JSON.stringify(["2026-12-16|Lower", "2026-12-16|South", "2026-12-15|Lower", "2026-12-15|South", "2026-12-15|No tour", "2026-12-14|West", "2026-12-13|CHD", "2026-12-13|HD Bus Tour", "2026-12-13|West", "2026-10-24|No tour", "2026-10-22|No tour"]);
+  check("五种混在一张表：一行 = 一天 × 一个团简写，新日期在上、同一天 A→Z、No tour 最后（E2）", (await evaluate(`return JSON.stringify(${rowKeys});`)) === keys, await evaluate(`return JSON.stringify(${rowKeys});`));
+  check("各类用自己的日期（E5）：Lunch 团期 12-16；Complaint 131 登记日 12-15（不是团期 12-13）；Accident 1 发生日 10-24；Emergency 4 登记日 10-22", await evaluate(`const has = (k, id) => !!document.querySelector('[data-summary-row="' + k + '"] [data-summary-order="' + id + '"]'); return has('2026-12-16|South', 9) && has('2026-12-15|Lower', 131) && has('2026-10-24|No tour', 1) && has('2026-10-22|No tour', 4);`));
+  check("行内先按类型（Complaint → Accident → No show），同类再按登记时间（E4）", await evaluate(`return [...${rowOf("2026-12-15|Lower")}.querySelectorAll('[data-summary-type]')].map(t => t.dataset.summaryType).join(',') === 'complaint,accident,no_show';`));
+  check("每单前面是彩色类型字（E3）：Complaint 蓝、Accident 黄、No show 紫、Lunch 粉、Emergency 红；无框无底色、大写粗字", await evaluate(`const c = (id) => getComputedStyle(document.querySelector('[data-summary-order="' + id + '"] [data-summary-type]')); const t = document.querySelector('[data-summary-order="131"] [data-summary-type]'); return t.textContent === 'Complaint' && c(131).color === 'rgb(125, 211, 252)' && c(132).color === 'rgb(251, 191, 36)' && c(101).color === 'rgb(196, 181, 253)' && c(9).color === 'rgb(249, 168, 212)' && c(133).color === 'rgb(248, 113, 113)' && c(131).borderTopWidth === '0px' && c(131).backgroundColor === 'rgba(0, 0, 0, 0)' && c(131).textTransform === 'uppercase' && c(131).fontWeight === '800';`));
+  check("第二行合写（E6）：代理商整行去重（Klook 一次），再 No show 导游司机 / Accident 司机", await evaluate(`return document.querySelector('[data-summary-row="2026-12-15|Lower"] td:nth-child(2) small').textContent === 'Klook · Guide: Scarlett G · Driver: Freddy L / Driver: ZZ Driver K';`), await evaluate(`return document.querySelector('[data-summary-row="2026-12-15|Lower"] td:nth-child(2) small')?.textContent;`));
+  check("Complaint 的团期挪到那一单后面灰字「Tour date Dec 13」，第二行不写（E6）", await evaluate(`return document.querySelector('[data-summary-order="131"] [data-summary-tour-date]')?.textContent === 'Tour date Dec 13' && !document.querySelector('[data-summary-row="2026-12-15|Lower"] small').textContent.includes('Tour date');`));
+  check("Lunch 照旧（E7）：车号、Differences 红字；那一行 Unresolved 下写「1 with differences」", await evaluate(`const o = document.querySelector('[data-summary-order="9"]'); return o.textContent.includes('Bus 12') && o.textContent.includes('Differences') && document.querySelector('[data-summary-row="2026-12-16|South"]').textContent.includes('1 with differences');`));
+  check("未处理数：12-15 Lower 2（131 Open、101 Open；132 Resolved 不算）", await evaluate(`return document.querySelector('[data-summary-row="2026-12-15|Lower"] [data-summary-unresolved]').textContent === '2';`));
+  const pills = JSON.parse(await evaluate(`return ${NO_PILLS(M)};`));
+  check("混合总表不画胶囊", pills.bad.length === 0 && pills.framed.length === 0, JSON.stringify(pills));
+  await sumShot("dor-mixed-desktop.png");
+  // Details 原地展开（同单类总表）
+  await evaluate(`[...document.querySelectorAll('[data-summary-order="131"] button')].find(b => b.textContent === 'Details').click();`);
+  check("混合总表点 Details：在这一行下面展开那张报告卡", await waitFor(`document.querySelector('[data-summary-expand="2026-12-15|Lower"] li[data-report-id="131"]')`));
+  await evaluate(`[...document.querySelectorAll('[data-summary-order="131"] button')].find(b => b.textContent === 'Hide details').click();`);
+
+  // 点计数单类 / 再点回全部（E8）
+  await evaluate(`${CNT(M, "lunch")}.click();`);
+  check("点 Lunch：只看 Lunch（就是现在的单类总表：表头 Tour date … Lunch check，没有类型字）", await waitFor(`${HEAD}?.startsWith('Lunch by tour date') && [...${SUMQ}.querySelectorAll('th')].map(t => t.textContent).join('|') === 'Tour date|Tour|Unresolved|Lunch check' && !document.querySelector('[data-summary-type]')`));
+  await evaluate(`${CNT(M, "lunch")}.click();`);
+  check("再点 Lunch：回到全部类型（11 行），状态仍 All", await waitFor(`${HEAD}?.startsWith('All reports by date') && document.querySelectorAll('[data-summary-row]').length === 11 && ${STATUS_ON} === 'All'`));
+
+  // Tour 下拉 / 搜索 / Anyone / From（E12）
+  check("Tour 下拉：列混合表里出现过的团，No tour 最后，未处理数在后", JSON.stringify(await evaluate(`return (await $selOptions(${tourSel})).map(o => o.label);`)) === JSON.stringify(["All tours · 11", "CHD", "HD Bus Tour · 1", "Lower · 3", "South · 2", "West · 1", "No tour · 4"]), JSON.stringify(await evaluate(`return (await $selOptions(${tourSel})).map(o => o.label);`)));
+  await evaluate(`await $sel(${tourSel}, 'Lower');`);
+  check("Tour 选 Lower：只剩 12-16 Lower（Lunch）、12-15 Lower（三种）", await waitFor(`JSON.stringify(${rowKeys}) === JSON.stringify(["2026-12-16|Lower","2026-12-15|Lower"])`));
+  await evaluate(`await $sel(${tourSel}, '');`);
+  await waitFor(`document.querySelectorAll('[data-summary-row]').length === 11`);
+  before = (await mockLog()).length;
+  await evaluate(`$setValue(document.querySelector('input[aria-label="Search reports"]'), 'CHDMIX131');`);
+  check("搜索 CHDMIX131：交给后端（q=），只剩那一单所在的行", (await waitFor(`JSON.stringify(${rowKeys}) === JSON.stringify(["2026-12-15|Lower"]) && document.querySelectorAll('[data-summary-order]').length === 1`)) && sumGets((await mockLog()).slice(before)).some((e) => e.query.includes("q=CHDMIX131") && !e.query.includes("type=")));
+  await evaluate(`$setValue(document.querySelector('input[aria-label="Search reports"]'), '');`);
+  await waitFor(`document.querySelectorAll('[data-summary-row]').length === 11`);
+  before = (await mockLog()).length;
+  await evaluate(`await $sel(document.querySelector('[aria-label="Follow-up filter"]'), 'none');`);
+  check("Anyone 选 Not assigned：请求带 follow_up_user_id=none，有跟进人的 10-22 Emergency 那行不见", (await waitFor(`!${rowKeys}.includes('2026-10-22|No tour') && ${rowKeys}.includes('2026-10-24|No tour')`)) && sumGets((await mockLog()).slice(before)).some((e) => e.query.includes("follow_up_user_id=none")));
+  await evaluate(`await $sel(document.querySelector('[aria-label="Follow-up filter"]'), '');`);
+  await waitFor(`document.querySelectorAll('[data-summary-row]').length === 11`);
+  await evaluate(`$setValue(document.querySelector('input[aria-label="From date"]'), '2026-12-15');`);
+  check("From 12-15：按第一列 Date 筛，只留 12-16、12-15 的 5 行", await waitFor(`JSON.stringify(${rowKeys}) === JSON.stringify(["2026-12-16|Lower","2026-12-16|South","2026-12-15|Lower","2026-12-15|South","2026-12-15|No tour"])`));
+  await evaluate(`$setValue(document.querySelector('input[aria-label="From date"]'), '');`);
+  await waitFor(`document.querySelectorAll('[data-summary-row]').length === 11`);
+
+  // List view ↔ Summary table（E9）
+  await evaluate(`document.querySelector('[data-dor-view-toggle="list"]').click();`);
+  check("点 List view：换成逐条卡片，状态 Unresolved，那里换成「Summary table」，没有 Tour 下拉", await waitFor(`!${SUMQ} && document.querySelector('main li[data-report-id]') && ${STATUS_ON} === 'Unresolved' && document.querySelector('[data-dor-view-toggle="summary"]')?.textContent === 'Summary table' && !${tourSel}`));
+  check("List view / Summary table 是灰色下划线字，不是蓝色实心键", await evaluate(`const s = getComputedStyle(document.querySelector('[data-dor-view-toggle]')); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.textDecorationLine.includes('underline') && !s.color.includes('59, 130, 246');`));
+  await evaluate(`${CNT(M, "no_show")}.click();`);
+  check("列表里点 No show：按类型筛列表（不进总表）", await waitFor(`!${SUMQ} && $ids('main').length > 0 && [...document.querySelectorAll('main li[data-report-id]')].every(li => li.querySelector('[data-type-tag]')?.textContent === 'No show')`));
+  await evaluate(`${CNT(M, "no_show")}.click();`);
+  await evaluate(`document.querySelector('[data-dor-view-toggle="summary"]').click();`);
+  check("点 Summary table：回到全部类型总表，状态换回 All", await waitFor(`!!${SUMQ} && ${HEAD}?.startsWith('All reports by date') && ${STATUS_ON} === 'All' && document.querySelectorAll('[data-summary-row]').length === 11`));
+
+  // ?id= 老链接（E10）
+  await goto(`${APP}/daily-report?id=101`);
+  check("?id=101：那一条置顶展开，下面是全部类型总表", await waitFor(`document.querySelector('main li[data-report-id]')?.dataset.reportId === '101' && !!${SUMQ} && ${HEAD}?.startsWith('All reports by date') && document.querySelector('main li[data-report-id="101"]').compareDocumentPosition(${SUMQ}) & Node.DOCUMENT_POSITION_FOLLOWING`));
+
+  // Dashboard「View reports →」（E11）
+  await openDashboard();
+  const href = await evaluate(`return [...${sel}.querySelectorAll('a')].find(a => a.textContent.includes('View reports'))?.getAttribute('href') ?? null;`);
+  await goto(`${APP}${href || "/x"}`);
+  check("Dashboard「View reports →」= /daily-report，点进去落在全部类型总表", href === "/daily-report" && (await waitFor(`${HEAD}?.startsWith('All reports by date')`)), String(href));
+
+  // 手机 390
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await openReports();
+    check("手机：打开就是手机版总表（日期小标题 + 每团一张卡），每单前有类型字", await waitFor(`${SUMQ}?.dataset.summaryTable === 'phone' && document.querySelector('[data-summary-day="2026-12-15"]') && document.querySelectorAll('[data-summary-row="2026-12-15|Lower"] [data-summary-type]').length === 3`));
+    check("手机：List view 看得到；整页不左右晃", await evaluate(`return document.querySelector('[data-dor-view-toggle="list"]').getBoundingClientRect().width > 0 && document.documentElement.scrollWidth <= window.innerWidth;`));
+    await evaluate(`document.querySelector('[data-summary-row="2026-12-15|Lower"]').scrollIntoView();`);
+    await sleep(300);
+    await sumShot("dor-mixed-phone.png");
+    await evaluate(`document.querySelector('[data-dor-view-toggle="list"]').click();`);
+    check("手机：List view 也不左右晃", (await waitFor(`!!document.querySelector('main li[data-report-id]')`)) && (await evaluate(`return document.documentElement.scrollWidth <= window.innerWidth;`)));
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await ctl({ reset: true });
+}
+
+async function openList() {
+  await gotoList(`${APP}/daily-report`);
+  await waitFor(`document.querySelector('[data-type-counts]')`);
+  await helpers();
+  await evaluate(H2);
+}
+
 async function summaryChecks() {
   await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, lunch: false, summary: true, b7: true });
   const M = "document.querySelector('main')";
   const typeSel = `document.querySelector('[aria-label="Type filter"]')`;
   const tourSel = `document.querySelector('[aria-label="Tour filter"]')`;
-  await openReports();
+  await openList();
+  // 先打开的是总表（带 date_by），点 List view 之后最后那次列表请求不带 date_by。
+  await waitFor(`!!document.querySelector('li[data-report-id="101"]')`);
+  const lmLog = await mockLog();
   check("总表：列表模式没有 Tour 下拉", await evaluate(`return !${tourSel};`));
   // 列表模式（不带 date_by）：后端 924b0e5e 起默认模式也补客人名 ⇒ 客人名粗体在前、订单号只写一次；那一句照旧在卡片上（列表卡片不改）。
-  check("列表模式：请求不带 date_by，No show 卡片显示客人名（ZZ Test Gil），订单号只出现一次，那一句照旧", (await waitFor(`(() => { const li = document.querySelector('li[data-report-id="101"]'); return li && li.querySelector('[data-report-subject]')?.textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2 && li.querySelector('[data-report-order]').textContent === 'CHDSUM101' && li.textContent.includes('marked No show (Bus)'); })()`)) && sumGets(await mockLog()).length > 0 && sumGets(await mockLog()).every((e) => !e.query.includes("date_by")), await evaluate(`return document.querySelector('li[data-report-id="101"]')?.textContent;`));
+  check("列表模式：请求不带 date_by，No show 卡片显示客人名（ZZ Test Gil），订单号只出现一次，那一句照旧", (await waitFor(`(() => { const li = document.querySelector('li[data-report-id="101"]'); return li && li.querySelector('[data-report-subject]')?.textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2 && li.querySelector('[data-report-order]').textContent === 'CHDSUM101' && li.textContent.includes('marked No show (Bus)'); })()`)) && (() => { const lg = sumGets(lmLog); return lg.length > 0 && !lg[lg.length - 1].query.includes("date_by"); })(), await evaluate(`return document.querySelector('li[data-report-id="101"]')?.textContent;`));
   // ?id= 打开：单条 GET /api/operation-reports/{id} 也补客人名（924b0e5e）。
   {
     const b0 = (await mockLog()).length;
     await goto(`${APP}/daily-report?id=101`);
     check("?id=101：那条置顶，卡片显示客人名 ZZ Test Gil、订单号只一次；单条 GET 回的 subject_name 也是客人名", (await waitFor(`(() => { const li = document.querySelector('main li[data-report-id]'); return li && li.dataset.reportId === '101' && li.querySelector('[data-report-subject]')?.textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2; })()`)) && (await mockLog()).slice(b0).some((e) => e.path === "/api/operation-reports/101" && e.method === "GET") && (await evaluate(`return fetch('/api/operation-reports/101', { credentials: 'include' }).then(r => r.json()).then(j => j.report.subject_name === 'ZZ Test Gil' && j.report.headline === 'CHDSUM101');`)), await evaluate(`return document.querySelector('main li[data-report-id]')?.textContent;`));
     await openReports();
-    await waitFor(`!!document.querySelector('li[data-report-id="101"]')`);
+    await waitFor(`!!${SUMQ}`);
   }
   let before = (await mockLog()).length;
   await evaluate(`${CNT(M, "no_show")}.click();`);
@@ -960,7 +1153,7 @@ async function summaryChecks() {
   check("tour_note：后端没这个字段 ⇒ 谁都不打星（CHD 也不打，前端不写死团）、表下没有注释", await evaluate(`return document.querySelector('[data-summary-row="2026-12-13|CHD"] td:nth-child(2) b').textContent === 'CHD' && ![...document.querySelectorAll('[data-summary-row] td:nth-child(2) b')].some(b => b.textContent.includes('*')) && !document.querySelector('[data-summary-footnote]');`));
   check("总表：同一天第二行起日期格空着，下一天有较亮的分隔线", await evaluate(`const c = (k) => document.querySelector('[data-summary-row="' + k + '"] td:first-child'); return c('2026-12-15|South').textContent === '' && c('2026-12-15|Lower').textContent === 'Dec 15Tue' && /0\\.22\\)$/.test(getComputedStyle(c('2026-12-14|West')).borderTopColor);`));
   check("总表：未处理数只在有的行（Lower 1、12-14 West 1、HD Bus Tour 1 = Waiting 也算），黄字 + 左边黄条；其余空着", await evaluate(`const u = (k) => document.querySelector('[data-summary-row="' + k + '"] [data-summary-unresolved]'); const edge = (k) => getComputedStyle(document.querySelector('[data-summary-row="' + k + '"] td:first-child')).boxShadow; return u('2026-12-15|Lower').textContent === '1' && u('2026-12-14|West').textContent === '1' && u('2026-12-13|HD Bus Tour').textContent === '1' && !u('2026-12-15|South') && !u('2026-12-13|West') && getComputedStyle(u('2026-12-15|Lower')).color === 'rgb(251, 191, 36)' && edge('2026-12-15|Lower').includes('251, 191, 36') && edge('2026-12-15|South') === 'none';`));
-  check("总表：上面那行「No show by tour date · 3 unresolved · Click No show again to see the list.」", await evaluate(`return document.querySelector('[data-summary-heading]').textContent.replace(/\\s+/g, ' ').trim() === 'No show by tour date · 3 unresolved · Click No show again to see the list.';`));
+  check("总表：上面那行「No show by tour date · 3 unresolved · Click No show again to see all types.」", await evaluate(`return document.querySelector('[data-summary-heading]').textContent.replace(/\\s+/g, ' ').trim() === 'No show by tour date · 3 unresolved · Click No show again to see all types.';`));
   check("总表：进来状态自动 All；请求带 type=no_show、全部状态、date_by=event、limit=1000（B1 已上），没填日期不带 from / to", (await evaluate(`return document.querySelector('[aria-label="Status filter"] [aria-pressed=true]').textContent === 'All';`)) && sumGets((await mockLog()).slice(before)).some((e) => e.query.includes("type=no_show") && e.query.includes("resolved") && e.query.includes("date_by=event") && e.query.includes("limit=1000") && !e.query.includes("from=")));
   check("总表：顶上计数只数未处理（B7 counts_unresolved）：No show 3，不是 8", await evaluate(`return ${CNT(M, "no_show")}.textContent === 'No show 3' && ${CNT(M, "no_show")}.getAttribute('aria-pressed') === 'true';`));
   check("总表：订单号 = 链接，新标签页开 /orders/单号（noopener），带 ↗、浅蓝下划线", await evaluate(`const a = document.querySelector('[data-summary-order="101"] a'); const s = getComputedStyle(a); return a.getAttribute('href') === '/orders/CHDSUM101' && a.target === '_blank' && a.rel.includes('noopener') && a.textContent === 'CHDSUM101 ↗' && s.color === 'rgb(147, 197, 253)' && s.textDecorationLine.includes('underline');`));
@@ -973,7 +1166,7 @@ async function summaryChecks() {
   // Details 原地展开报告卡（D4），再点收起
   await evaluate(`[...document.querySelectorAll('[data-summary-order="101"] button')].find(b => b.textContent === 'Details').click();`);
   check("总表：点 Details 在这一行下面展开那张报告卡（ReportItem，已展开），键变 Hide details", await waitFor(`document.querySelector('[data-summary-expand="2026-12-15|Lower"] li[data-report-id="101"]') && [...document.querySelectorAll('[data-summary-order="101"] button')].some(b => b.textContent === 'Hide details' && b.getAttribute('aria-expanded') === 'true')`));
-  check("展开的报告卡（v9 2a）：头两行 = 类型 · 客人名 · 订单号 · 时间 / 状态 · Follow-up · Hide details；订单号只一次；Status 下拉在下面", await evaluate(`const li = document.querySelector('li[data-report-id="101"]'); const r1 = li.children[0].textContent, r2 = li.children[1].textContent; return li.querySelector('[data-report-subject]').textContent === 'ZZ Test Gil' && r1.split('CHDSUM101').length === 2 && r1.includes('Dec 15, 4:57 AM') && r2.startsWith('Open') && r2.includes('Follow-up:') && r2.endsWith('Hide details') && !li.children[1].querySelector('select, [data-select-menu]') && !!li.querySelector('[data-report-compact-extra] :is(select,[data-select-menu])[aria-label^="Status"]');`), await evaluate(`return [...document.querySelector('li[data-report-id="101"]').children].slice(0, 2).map(e => e.textContent).join(' ‖ ');`));
+  check("展开的报告卡（v9 2a）：头三行 = 类型 · 客人名 · 订单号 · 时间 / 发生了什么（preview v2 A）/ 状态 · Follow-up · Hide details；订单号只一次；Status 下拉在下面", await evaluate(`const li = document.querySelector('li[data-report-id="101"]'); const r1 = li.children[0].textContent, r2 = li.children[2].textContent; if (!li.children[1].matches('[data-report-what]')) return false; return li.querySelector('[data-report-subject]').textContent === 'ZZ Test Gil' && r1.split('CHDSUM101').length === 2 && r1.includes('Dec 15, 4:57 AM') && r2.startsWith('Open') && r2.includes('Follow-up:') && r2.endsWith('Hide details') && !li.children[2].querySelector('select, [data-select-menu]') && !!li.querySelector('[data-report-compact-extra] :is(select,[data-select-menu])[aria-label^="Status"]');`), await evaluate(`return [...document.querySelector('li[data-report-id="101"]').children].slice(0, 3).map(e => e.textContent).join(' ‖ ');`));
   check("展开的报告卡：类型 NO SHOW 是彩色字，无框", await evaluate(`const t = document.querySelector('li[data-report-id="101"] [data-type-tag]'); const s = getComputedStyle(t); return t.textContent === 'No show' && s.borderTopWidth === '0px' && s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.color === 'rgb(196, 181, 253)' && s.fontWeight === '800';`));
   await sumShot("dor-summary-expanded.png");
   // b3 非阻断 ②：展开卡片里改状态（PATCH 后 reload）⇒ 表不换成 Loading、还是同一张表，展开的卡还开着，滚动不跳
@@ -1012,9 +1205,9 @@ async function summaryChecks() {
   await evaluate(`$setValue(document.querySelector('input[aria-label="Search reports"]'), '');`);
   await waitFor(`document.querySelectorAll('[data-summary-row]').length === 6`);
 
-  // 再点 No show 回到列表，状态恢复
+  // 再点 No show 回到全部类型总表（2026-12-21 E8），状态仍 All，Tour 下拉还在
   await evaluate(`${CNT(M, "no_show")}.click();`);
-  check("再点 No show：回到列表，状态恢复 Unresolved，Tour 下拉不见", await waitFor(`!${SUMQ} && document.querySelector('li[data-report-id]') && document.querySelector('[aria-label="Status filter"] [aria-pressed=true]').textContent === 'Unresolved' && !${tourSel}`));
+  check("再点 No show：回到全部类型总表（不回列表），状态仍 All，Tour 下拉还在", await waitFor(`!!${SUMQ} && document.querySelector('[data-summary-heading]')?.textContent.startsWith('All reports by date') && !document.querySelector('li[data-report-id]') && document.querySelector('[aria-label="Status filter"] [aria-pressed=true]').textContent === 'All' && !!${tourSel}`));
 
   // 翻页取全（B2）：mock 每页只给 3 条
   await ctl({ page: 3 });
@@ -1115,9 +1308,9 @@ async function summaryChecks() {
     const un = (await mockLog()).filter((e) => e.path === "/api/operation-reports" && e.method === "GET" && !isTodayReq(e));
     check("v9 卡片：未处理那次请求不带 date_by（后端默认模式也补客人名，按登记时间取），没带 from / to", un.length > 0 && un.every((e) => !e.query.includes("date_by") && !e.query.includes("from=")), JSON.stringify(un.map((e) => e.query)));
   }
-  check("v9 卡片：只有两行——① 类型 · 客人名 · 订单号 · 时间 ② 状态 · Follow-up · Details", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); const kids = [...li.children].filter(e => e.getBoundingClientRect().height > 0); const r1 = kids[0].textContent, r2 = kids[1].textContent; return kids.length === 2 && r1.startsWith('No show') && r1.includes('ZZ Test Gil') && r1.includes('CHDSUM101') && r1.includes('Dec 15, 4:57 AM') && !r1.includes(' by ') && r2.startsWith('Open') && r2.includes('Follow-up: not assigned yet') && r2.endsWith('Details');`), await evaluate(`return [...${D}.querySelector('li[data-report-id="101"]').children].map(e => e.textContent).join(' ‖ ');`));
+  check("v9 + preview v2 A 卡片：没处理的三行——① 类型 · 客人名 · 订单号 · 时间 ② 发生了什么 ③ 状态 · Follow-up · Details", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); const kids = [...li.children].filter(e => e.getBoundingClientRect().height > 0); const r1 = kids[0].textContent, r2 = kids[2].textContent; return kids.length === 3 && kids[1].matches('[data-report-what]') && kids[1].textContent === 'Driver Freddy L marked No show (Bus) at 4:57 AM. Added later (G452).' && r1.startsWith('No show') && r1.includes('ZZ Test Gil') && r1.includes('CHDSUM101') && r1.includes('Dec 15, 4:57 AM') && !r1.includes(' by ') && r2.startsWith('Open') && r2.includes('Follow-up: not assigned yet') && r2.endsWith('Details');`), await evaluate(`return [...${D}.querySelector('li[data-report-id="101"]').children].map(e => e.textContent).join(' ‖ ');`));
   check("v9 卡片：客人名粗体在前，订单号只出现一次（不是「CHDSUM101 CHDSUM101」）", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); return li.querySelector('[data-report-subject]').textContent === 'ZZ Test Gil' && li.textContent.split('CHDSUM101').length === 2;`));
-  check("v9 卡片：收起时没有 headline 那一句（what_happened）、没有 Status / Follow-up 下拉", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); return !li.textContent.includes('marked No show') && !li.querySelector('select, [data-select-menu]');`));
+  check("v9 卡片：收起时那一句只在第二行出现一次（preview v2 A），没有 Status / Follow-up 下拉", await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); return li.textContent.split('marked No show').length === 2 && !!li.querySelector('[data-report-what]')?.textContent.includes('marked No show') && !li.querySelector('select, [data-select-menu]');`));
   await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); [...li.querySelectorAll('button')].find(b => b.textContent === 'Details').click();`);
   check("v9 卡片：点 Details 后那一句、Logged by、Status 下拉都在（旧功能没删）", await waitFor(`(() => { const li = ${D}.querySelector('li[data-report-id="101"]'); const x = li.querySelector('[data-report-compact-extra]'); return x && x.textContent.includes('marked No show (Bus)') && x.textContent.includes('Logged by Lizzie') && !!x.querySelector(':is(select,[data-select-menu])[aria-label^="Status"]'); })()`), await evaluate(`return ${D}.querySelector('li[data-report-id="101"]').textContent;`));
   await evaluate(`const li = ${D}.querySelector('li[data-report-id="101"]'); [...li.querySelectorAll('button')].find(b => b.textContent === 'Hide details').click();`);
@@ -1214,6 +1407,122 @@ async function summaryChecks() {
     await cdp("Emulation.clearDeviceMetricsOverride");
   }
   await ctl({ reset: true, summary: false, todayNs: false, departures: undefined, b7: false });
+}
+
+// ── Resolved 卡片 / 总表行的结果字（dor-resolved-result，preview Cv9AAc5kjDyVEynaUBSUoC，Annie 2026-12-19「全部同意推荐，总表的日期换成橙色动手」）──
+const LONG_SHEET = "ZZ Guest texted us last night and said they will not join the tour today, told them non-refundable, and asked us to email the receipt to the travel agent as well because the agent needs it for the insurance claim";
+const RES = (id) => `document.querySelector('li[data-report-id="${id}"] [data-report-result]')`;
+const resText = (id) => `(${RES(id)}?.textContent ?? null)`;
+const SR = (id) => `document.querySelector('[data-summary-order="${id}"] [data-summary-result]')`;
+const M_ = "document.querySelector('main')";
+// 收起卡片（compact）只在 Dashboard 块、总表里点 Details 展开的那张；/daily-report 列表模式的卡片不是 compact（不改）。
+async function summaryCards(type, ids) {
+  await openReports();
+  await evaluate(`${CNT(M_, type)}.click();`);
+  await waitFor(`!!${SUMQ} && ${ids.map((id) => `!!document.querySelector('[data-summary-order="${id}"]')`).join(" && ")}`);
+  await evaluate(`${JSON.stringify(ids)}.forEach(id => [...document.querySelectorAll('[data-summary-order="' + id + '"] button')].find(b => b.textContent === 'Details')?.click()); return 1;`);
+  const ok = await waitFor(ids.map((id) => `!!document.querySelector('li[data-report-id="${id}"]')`).join(" && "));
+  if (!ok) console.log("summaryCards: cards not open →", type, await evaluate(`return [...document.querySelectorAll('li[data-report-id]')].map(l => l.dataset.reportId).join(',');`));
+  return JSON.parse(await evaluate(`return JSON.stringify(Object.fromEntries(${JSON.stringify(ids)}.map(id => [id, document.querySelector('li[data-report-id="' + id + '"] [data-report-result]')?.textContent ?? null])));`));
+}
+async function resultChecks() {
+  await ctl({ reset: true, visible: true, supervisor: true, superadmin: false, partner: false, tick: null, results: true, resultsToday: true, b7: true, lunch: true, b4: true });
+
+  // Dashboard 块（今天团期的 No show 不管状态都列）：收起的卡
+  await openDashboard();
+  await waitFor(`!!$item(121) && !!$item(126)`);
+  check("Dashboard 收起卡片：Resolved 的多第四行「Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM」", await evaluate(`const li = $item(121); const r = li.querySelector('[data-report-result]'); return li.children.length === 4 && li.children[3] === r && r.textContent === 'Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM';`), await evaluate(`return $item(121)?.textContent;`));
+  check("Dashboard 收起卡片：没处理的（Waiting、Open）三行（多了发生了什么），没有结果行", await evaluate(`return [126, 2].every(id => { const li = $item(id); return li && li.children.length === 3 && li.children[1].matches('[data-report-what]') && !li.querySelector('[data-report-result]'); });`));
+  check("Dashboard：Result 行绿字 + 「Result:」粗体；谁、时间灰字", await evaluate(`const r = $item(121).querySelector('[data-report-result]'); const b = r.querySelector('b'); const by = r.querySelector('span'); return getComputedStyle(r).color === 'rgb(74, 222, 128)' && b.textContent === 'Result:' && Number(getComputedStyle(b).fontWeight) >= 700 && by.textContent === ' · ZZ Test Staff, Dec 12, 9:12 AM' && /[ ,]0\\.5\\)$/.test(getComputedStyle(by).color);`), await evaluate(`const r = $item(121).querySelector('[data-report-result]'); const b = r.querySelector('b'); const by = r.querySelector('span'); return JSON.stringify([getComputedStyle(r).color, b?.textContent, getComputedStyle(b).fontWeight, by?.textContent, getComputedStyle(by).color]);`));
+  check("Dashboard：长结果（Sheet 那份）一行截断，卡片不变宽；全文在 title", await evaluate(`const r = $item(120)?.querySelector('[data-report-result]'); if (!r) return false; const s = getComputedStyle(r); const li = r.closest('li'); return s.whiteSpace === 'nowrap' && s.textOverflow === 'ellipsis' && s.overflowX === 'hidden' && r.scrollWidth > r.clientWidth && r.getBoundingClientRect().height < 24 && li.scrollWidth <= li.clientWidth + 1 && r.title === r.textContent;`), await evaluate(`const r = $item(120)?.querySelector('[data-report-result]'); return r && JSON.stringify({ sw: r.scrollWidth, cw: r.clientWidth, h: r.getBoundingClientRect().height });`));
+  check("收起卡片「发生了什么」：第二行、13px 白字、一行截断不撑宽，全文在 title（电脑版）", await evaluate(`const w = $item(120)?.querySelector('[data-report-what]'); if (!w) return false; const s = getComputedStyle(w); const li = w.closest('li'); return li.children[1] === w && s.fontSize === '13px' && s.color === 'rgb(248, 250, 252)' && s.whiteSpace === 'nowrap' && s.textOverflow === 'ellipsis' && w.scrollWidth > w.clientWidth && w.getBoundingClientRect().height < 24 && li.scrollWidth <= li.clientWidth + 1 && w.title.includes('Added from the No show sheet (row 3).') && w.textContent.startsWith(${JSON.stringify(LONG_SHEET)} + ' Sheet:');`), await evaluate(`const w = $item(120)?.querySelector('[data-report-what]'); return w && JSON.stringify({ t: w.textContent.slice(0, 80), sw: w.scrollWidth, cw: w.clientWidth });`));
+  await evaluate(`$btnIn($item(120), 'Details').click();`);
+  check("Dashboard：Details 里全文照旧（what_happened 三行都在）", await waitFor(`$item(120).querySelector('[data-report-compact-extra]')?.textContent.includes('Added from the No show sheet (row 3).')`));
+  await shot("dor-result-dashboard.png");
+
+  // 总表里展开的卡：每种结果
+  const ns = await summaryCards("no_show", [119, 120, 121, 122, 123, 124, 125, 126]);
+  const what = (id) => `document.querySelector('li[data-report-id="${id}"] [data-report-what]')`;
+  check("「发生了什么」：没有 mark_note ⇒ 用 what_happened", await evaluate(`return ${what(124)}?.textContent === 'Marked No show in Morning Tracking (Bus column).';`), await evaluate(`return ${what(124)}?.textContent;`));
+  check("「发生了什么」：what_happened 空、也没有 mark_note ⇒ 不出这一行（状态行紧跟第一行）", await evaluate(`const li = document.querySelector('li[data-report-id="125"]'); return !${what(125)} && li.children[1].querySelector('[data-status-tag]') !== null;`));
+  check("mark_note 没有（旧后端）：Details 第一块不变，第一行就是 what_happened、再 Logged by", await evaluate(`const x = document.querySelector('li[data-report-id="124"] [data-report-compact-extra]'); return !!x && !x.querySelector('[data-report-mark-note]') && x.children[0].tagName === 'P' && x.children[0].textContent === 'Marked No show in Morning Tracking (Bus column).' && x.children[1].textContent.startsWith('Logged by ');`), await evaluate(`return document.querySelector('li[data-report-id="124"] [data-report-compact-extra]')?.innerHTML.slice(0, 300);`));
+  const co = await summaryCards("complaint", [127, 2]);
+  const em = await summaryCards("emergency", [4]);
+  const lu = await summaryCards("lunch", [128, 129]);
+  const texts = { ...ns, ...co, ...em, ...lu };
+  const T = (id, want) => check(`Result 行 #${id}：${want === null ? "不出" : want}`, texts[id] === want, JSON.stringify(texts[id]));
+  T(120, `Result: ${LONG_SHEET} · No show sheet, Dec 12, 4:40 AM`);
+  T(121, "Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(122, "Result: Declined · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(123, "Result: No reply · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(124, "Result: No show cleared in Morning Tracking · ZZ Test Staff, Dec 12, 9:12 AM");
+  T(125, "Resolved by ZZ Test Staff, Dec 12, 9:12 AM");
+  T(119, "Resolved by ZZ Driver Freddy L, Dec 12, 9:12 AM");
+  T(127, "Resolved by ZZ Test Staff, Dec 13, 2:40 PM");
+  T(128, "Result: ZZ Restaurant charged 2 extra turkey, refund asked · ZZ Test Staff, Dec 17, 11:02 AM");
+  T(129, "Result: No differences · ZZ Test Staff, Dec 17, 11:02 AM");
+  T(4, "Resolved by jing, Oct 22, 11:00 AM");
+  T(126, null);
+  T(2, null);
+  check("Sheet 来的那份：只取 what_happened 第一行（不带 Sheet: / Added from 那两行）", !!texts[120] && !texts[120].includes("Sheet:") && !texts[120].includes("Added from"));
+  await openList();
+  check("/daily-report 列表模式的卡片（不是 compact）不变：没有结果行", await evaluate(`$btnIn(document.querySelector('[aria-label="Status filter"]'), 'All').click(); return 1;`) && (await waitFor(`!!$item(121)`)) && (await evaluate(`return !document.querySelector('[data-report-result]');`)));
+
+  // 后端以后带的可选键：last_contact / closed_by_field（No show）、last_update（Complaint / Accident / Emergency）
+  await ctl({ resultFields: true });
+  const ns2 = await summaryCards("no_show", [119, 121, 122, 123, 124, 125]);
+  check("mark_note 有：备注在 Details 第一块的第一行（what_happened、Logged by 之上），下面灰字 Note by 谁 · 时间", await evaluate(`const x = document.querySelector('li[data-report-id="124"] [data-report-compact-extra]'); const n = x?.children[0]; if (!n || !n.matches('[data-report-mark-note]')) return false; const p = n.querySelector('p'); const by = n.children[1]; return p.textContent === 'ZZ Guest called at 5:10, overslept.\\nWill call back about a new date.' && getComputedStyle(p).whiteSpace === 'pre-wrap' && getComputedStyle(p).fontSize === '13px' && getComputedStyle(p).color === 'rgb(248, 250, 252)' && by.textContent === 'Note by ZZ Test Anita · Dec 12, 5:12 AM' && /[ ,]0\\.5\\)$/.test(getComputedStyle(by).color) && x.children[1].textContent === 'Marked No show in Morning Tracking (Bus column).' && x.children[2].textContent.startsWith('Logged by ');`), await evaluate(`return document.querySelector('li[data-report-id="124"] [data-report-compact-extra]')?.innerHTML.slice(0, 500);`));
+  check("「发生了什么」：有 mark_note ⇒ 用备注（不用 what_happened），换行并成一行，title 是原文", await evaluate(`const w = document.querySelector('li[data-report-id="124"] [data-report-what]'); return w?.textContent === 'ZZ Guest called at 5:10, overslept. Will call back about a new date.' && w.title === 'ZZ Guest called at 5:10, overslept.\\nWill call back about a new date.';`), await evaluate(`return document.querySelector('li[data-report-id="124"] [data-report-what]')?.textContent;`));
+  check("「发生了什么」：mark_note: null ⇒ 退回 what_happened", await evaluate(`return document.querySelector('li[data-report-id="123"] [data-report-what]')?.textContent === 'Driver Freddy L marked No show (Bus) at 4:57 AM. Added later (G452).';`));
+  check("mark_note: null：Details 第一块不变（第一行是 what_happened）", await evaluate(`const x = document.querySelector('li[data-report-id="123"] [data-report-compact-extra]'); return !!x && !x.querySelector('[data-report-mark-note]') && x.children[0].tagName === 'P' && x.children[1].textContent.startsWith('Logged by ');`));
+  check("mark_note：收起卡片不多行（结果行照旧，备注只在 Details 里）", await evaluate(`const li = document.querySelector('li[data-report-id="124"]'); return li.children[3].matches('[data-report-result]') && !li.children[3].textContent.includes('overslept') && li.querySelectorAll('[data-report-mark-note]').length === 1 && !!li.querySelector('[data-report-compact-extra] [data-report-mark-note]');`));
+  check("可选键 last_contact.guest_said：Declined 写「Declined: 原话」", ns2[122] === "Result: Declined: told them non-refundable · ZZ Test Staff, Dec 12, 9:12 AM", ns2[122]);
+  check("可选键 closed_by_field：写「No show cleared by the driver / guide」", ns2[119] === "Result: No show cleared by the driver / guide · ZZ Driver Freddy L, Dec 12, 9:12 AM", ns2[119]);
+  check("可选键 last_contact 没原话（guest_said null）：不是 Declined 的照旧兜底「Resolved by …」", ns2[125] === "Resolved by ZZ Test Staff, Dec 12, 9:12 AM", ns2[125]);
+  check("可选键：Accepted / No reply 不受影响", ns2[121] === "Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM" && ns2[123] === "Result: No reply · ZZ Test Staff, Dec 12, 9:12 AM");
+  const pills = JSON.parse(await evaluate(`return ${NO_PILLS(M_)};`));
+  check("Result 行 / 总表结果字不画胶囊", pills.bad.length === 0 && pills.framed.length === 0, JSON.stringify(pills));
+  const co2 = await summaryCards("complaint", [127]);
+  check("可选键 last_update：Complaint 用最后一条 Update 当结果（换行并成一行），谁 / 时间用那条的 by / at", co2[127] === "Result: ZZ Called guest, apologised, 20% refund approved · Jing, Dec 13, 2:30 PM", co2[127]);
+  check("总表行：Complaint 的结果字 = 最后一条 Update", await evaluate(`return ${SR(127)}?.textContent === 'ZZ Called guest, apologised, 20% refund approved';`));
+  await openList();
+  await evaluate(`$btnIn(document.querySelector('[aria-label="Status filter"]'), 'All').click(); return 1;`);
+  await waitFor(`!!$item(124)`);
+  check("mark_note：/daily-report 列表模式收起的卡不多行（备注不出）", await evaluate(`return !$item(124).querySelector('[data-report-mark-note]');`));
+  await goto(`${APP}/daily-report?id=124`);
+  await waitFor(`document.querySelector('main li[data-report-id]')?.dataset.reportId === '124'`);
+  check("mark_note：?id=124 打开（数据来自单条 GET 的 report）：备注在那一句上面", await waitFor(`(() => { const li = document.querySelector('main li[data-report-id="124"]'); const n = li?.querySelector('[data-report-mark-note]'); const p = n && n.parentElement.nextElementSibling; return !!n && n.textContent.includes('overslept') && n.textContent.includes('Note by ZZ Test Anita · Dec 12, 5:12 AM') && p?.textContent === 'Marked No show in Morning Tracking (Bus column).'; })()`), await evaluate(`return document.querySelector('main li[data-report-id="124"]')?.innerHTML.slice(0, 400);`));
+
+  // 总表行（Q4 A）+ 日期橙色
+  await openReports();
+  await evaluate(`${CNT(M_, "no_show")}.click();`);
+  await waitFor(`!!document.querySelector('[data-summary-order="121"]')`);
+  check("总表行：Resolved 后面跟结果字（Accepted reschedule → CHDZZNEW22），绿字", await evaluate(`const r = ${SR(121)}; return r?.textContent === 'Accepted reschedule → CHDZZNEW22' && r.previousElementSibling.matches('[data-status-tag]') && getComputedStyle(r).color === 'rgb(74, 222, 128)';`));
+  check("总表行：Declined 带原话、Sheet 那份写 End Result、Tracking 那份写 cleared", await evaluate(`return ${SR(122)}?.textContent === 'Declined: told them non-refundable' && ${SR(120)}?.textContent === ${JSON.stringify(LONG_SHEET)} && ${SR(124)}?.textContent === 'No show cleared in Morning Tracking';`));
+  check("总表行：没有结果字的（只知道谁关的）和没处理的不加字", await evaluate(`return !!document.querySelector('[data-summary-order="125"]') && !${SR(125)} && !${SR(126)};`));
+  check("总表行：长结果一行截断，表格不被撑宽（不横向滚动）", await evaluate(`const r = ${SR(120)}; const s = getComputedStyle(r); const wrap = ${SUMQ}.parentElement; return s.whiteSpace === 'nowrap' && s.textOverflow === 'ellipsis' && r.scrollWidth > r.clientWidth && wrap.scrollWidth <= wrap.clientWidth + 1 && r.getBoundingClientRect().height < 22;`), await evaluate(`const r = ${SR(120)}; const w = ${SUMQ}.parentElement; return JSON.stringify({ sw: r.scrollWidth, cw: r.clientWidth, h: r.getBoundingClientRect().height, tw: w.scrollWidth, tcw: w.clientWidth });`));
+  check("总表日期橙色 #fb923c（电脑版日期格）", await evaluate(`const c = document.querySelector('td[data-summary-date="2026-12-12"]'); return !!c && c.textContent.startsWith('Dec 12') && getComputedStyle(c).color === 'rgb(251, 146, 60)';`), await evaluate(`const c = document.querySelector('td[data-summary-date="2026-12-12"]'); return c && getComputedStyle(c).color;`));
+  check("总表其他颜色不变：未处理数黄字、团名白字、星期灰字", await evaluate(`const u = document.querySelector('[data-summary-unresolved]'); const wk = document.querySelector('td[data-summary-date="2026-12-12"] small'); return (!u || getComputedStyle(u).color === 'rgb(251, 191, 36)') && getComputedStyle(document.querySelector('[data-summary-row] td:nth-child(2) b')).color === 'rgb(248, 250, 252)' && /[ ,]0\\.4\\)$/.test(getComputedStyle(wk).color);`), await evaluate(`const u = document.querySelector('[data-summary-unresolved]'); const wk = document.querySelector('td[data-summary-date="2026-12-12"] small'); return JSON.stringify([u && getComputedStyle(u).color, getComputedStyle(document.querySelector('[data-summary-row] td:nth-child(2) b')).color, wk && getComputedStyle(wk).color]);`));
+  await sumShot("dor-result-summary-desktop.png");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await openReports();
+    await evaluate(`${CNT(M_, "no_show")}.click();`);
+    await waitFor(`${SUMQ}?.dataset.summaryTable === 'phone' && !!document.querySelector('[data-summary-order="120"]')`);
+    check("手机总表：日期小标题橙色 #fb923c", await evaluate(`const d = document.querySelector('[data-summary-day="2026-12-12"]'); return !!d && getComputedStyle(d).color === 'rgb(251, 146, 60)';`));
+    check("手机总表：结果字一行截断，整页不左右晃", await evaluate(`const r = ${SR(120)}; return !!r && r.scrollWidth > r.clientWidth && document.documentElement.scrollWidth <= window.innerWidth;`), await evaluate(`return JSON.stringify({ dw: document.documentElement.scrollWidth, iw: window.innerWidth });`));
+    await evaluate(`[...document.querySelectorAll('[data-summary-order="120"] button')].find(b => b.textContent === 'Details').click();`);
+    await waitFor(`!!${RES(120)}`);
+    check("手机卡片（390）：「发生了什么」一行截断，不撑宽", await evaluate(`const w = ${RES(120)}?.closest('li')?.querySelector('[data-report-what]'); return !!w && w.scrollWidth > w.clientWidth && w.getBoundingClientRect().height < 24 && document.documentElement.scrollWidth <= window.innerWidth;`));
+    check("手机卡片：Result 行一行截断，整页不左右晃", await evaluate(`const r = ${RES(120)}; return !!r && r.scrollWidth > r.clientWidth && r.getBoundingClientRect().height < 24 && document.documentElement.scrollWidth <= window.innerWidth;`));
+    await sumShot("dor-result-summary-phone.png");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  // 离开页面再收尾：展开卡片的详情请求 / 轮询不要落到下一组检查的日志里。
+  await goto("about:blank");
+  await sleep(300);
+  await ctl({ reset: true, lunch: false, b4: false, b7: false });
 }
 
 main().catch((e) => {

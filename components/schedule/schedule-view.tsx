@@ -8,6 +8,7 @@ import {
   DARK_SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/buttons";
 import { CenteredPage } from "@/components/ui/centered-page";
+import { CountBubble } from "@/components/ui/count-bubble";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageLink } from "@/components/ui/page-link";
 import { ErrorBanner, Panel } from "@/components/ui/panel";
@@ -254,7 +255,7 @@ export function ScheduleView() {
   const [tab, setTab] = useState<
     "schedule" | "overview" | "period" | "rules" | "leave"
   >("schedule");
-  // G282 Leave 标签上的「N waiting」：待我批的条数（接口没上 / 出错 ⇒ null，只写 Leave）。
+  // G282 Leave 标签上的红色数字气泡（原「N waiting」）：待我批的条数（接口没上 / 出错 ⇒ null，只写 Leave）。
   const [leavePending, setLeavePending] = useState<number | null>(null);
   // My schedule 2A（Annie 2026-11-19）：Leave 标签只给批假的人（后端 is_approver，或 Super Admin）；员工的请假在 My schedule。
   // 还没读到 ⇒ null（先不出标签）。
@@ -1171,9 +1172,17 @@ export function ScheduleView() {
                 : t === "period"
                   ? "Period"
                   : t === "leave"
-                    ? leavePending
-                      ? `Leave · ${leavePending} waiting`
-                      : "Leave"
+                    ? (
+                        // leave-prominent L3（Annie 2026-12-20「有未处理的都都挂气泡」）：「· N waiting」换成红色数字气泡。
+                        <span className="inline-flex items-center gap-1.5">
+                          Leave
+                          <CountBubble
+                            count={leavePending ?? 0}
+                            label={`${leavePending ?? 0} waiting`}
+                            data-leave-tab-count=""
+                          />
+                        </span>
+                      )
                     : "Rules"}
           </button>
         ))}

@@ -37,6 +37,7 @@ import { SharePeriodDialog } from "@/components/schedule/share-period-dialog";
 import type { ActionResult } from "@/components/ui/action-result";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
+import { CountBubble } from "@/components/ui/count-bubble";
 import { PhoneOneLine } from "@/components/ui/phone";
 import { TakeOverDialog } from "@/components/ui/take-over-dialog";
 import { describeError, errorCode, isStatus } from "@/lib/api-errors";
@@ -49,6 +50,7 @@ import {
 import { gapDayLabel, gapRange } from "@/lib/schedule-gaps";
 import { leaveNotPast, notPastGaps, notPastViolations, requestsNotPast } from "@/lib/schedule-past";
 import { fetchCurrentUser } from "@/lib/auth-api";
+import { fetchLeaveQueue } from "@/lib/leave-api";
 import { isYmd, laMinuteOfDay, laToday, weekStartYmd } from "@/lib/la-date";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
@@ -93,6 +95,7 @@ import { ApiError } from "@/types";
 import type { RangeOp, ScheduleRange } from "@/types/schedule-overview";
 
 import { AlertBars } from "./alert-bars";
+import { LeaveRequestsBlock } from "./leave-requests-block";
 import { DayTimelineCard } from "./day-timeline-card";
 import { GapSummary } from "./gap-summary";
 import { countsForCoverage, liveGaps, type LiveGaps } from "./live-gaps";
@@ -293,6 +296,23 @@ export function ScheduleOverview() {
       .catch(() => {});
     return () => ac.abort();
   }, [multi, from, count, tick]);
+  // 待批请假大块（2026-12-20 leave-prominent L1 A）：GET leave-requests?status=pending（所有组合计，同 pending_count）。
+  // 放外层：换组时不重读、不闪；处理完（内层 onChanged ⇒ tick）重读。读不到 = null，内层退回用 range 里这一组的。
+  const [leaveQueue, setLeaveQueue] = useState<{ count: number; requests: OverviewLeaveRequest[] } | null>(null);
+  useEffect(() => {
+    const ac = new AbortController();
+    fetchLeaveQueue("pending", ac.signal)
+      .then((q) => {
+        if (ac.signal.aborted) return;
+        // 形状同 range 的 leave_requests（后端同一个 queue()，_out + shifts / would_gap / comp_balance）。
+        const requests = q.requests.filter((x) => x.status === "pending") as unknown as OverviewLeaveRequest[];
+        setLeaveQueue({ count: q.pending_count, requests });
+      })
+      .catch(() => !ac.signal.aborted && setLeaveQueue(null));
+    return () => ac.abort();
+  }, [tick]);
+  /** 大块里点了别的组的请求：先换组，新组读好 range 再打开批复框。 */
+  const [openLeave, setOpenLeave] = useState<OverviewLeaveRequest | null>(null);
   const waiting = useMemo(() => {
     const out = new Map<string, number>();
     if (!all) return out;
@@ -317,6 +337,9 @@ export function ScheduleOverview() {
       section={sect.key}
       sect={sect}
       waiting={waiting}
+      leaveQueue={leaveQueue}
+      openLeave={openLeave}
+      onOpenLeave={setOpenLeave}
       from={from}
       count={count}
       onRange={(f, c) => {
@@ -332,6 +355,9 @@ function OverviewSection({
   section,
   sect,
   waiting,
+  leaveQueue,
+  openLeave,
+  onOpenLeave,
   from,
   count,
   onRange,
@@ -340,12 +366,17 @@ function OverviewSection({
   /** 当前组的 key，所有接口都带；旧后端 undefined。 */
   section: string | undefined;
   sect: ScheduleSectionState;
-  /** 组 key → 等人处理的请假 + 换班请求数（切换键上的「· N waiting」）。 */
+  /** 组 key → 等人处理的请假 + 换班请求数（切换键上的红色数字气泡）。 */
   waiting: ReadonlyMap<string, number>;
+  /** 待批请假（所有组）；读不到 = null ⇒ 大块用 range 里这一组的。 */
+  leaveQueue: { count: number; requests: OverviewLeaveRequest[] } | null;
+  /** 换组后要自动打开的那条请假（大块里点了别的组的）；打开后清掉。 */
+  openLeave: OverviewLeaveRequest | null;
+  onOpenLeave: (r: OverviewLeaveRequest | null) => void;
   from: string;
   count: number;
   onRange: (from: string, count: number) => void;
-  /** 存好 / 处理了请求 ⇒ 外层重数「· N waiting」。 */
+  /** 存好 / 处理了请求 ⇒ 外层重数切换键气泡、重读待批请假。 */
   onChanged: () => void;
 }) {
   const today = laToday();
@@ -1232,6 +1263,15 @@ function OverviewSection({
     }
   };
 
+  // 大块里点了别的组的请假：换组（本组件按组 key 重新挂载）、range 读好以后打开批复框；用 range 里那条（更新），找不到用大块那条。
+  const autoOpenRange = load.kind === "ready" ? load.range : null;
+  useEffect(() => {
+    if (!openLeave || !autoOpenRange) return;
+    const hit = autoOpenRange.leave_requests.find((x) => x.id === openLeave.id && x.status === "pending");
+    onOpenLeave(null);
+    setDialog({ kind: "leave-request", request: hit ?? openLeave });
+  }, [openLeave, autoOpenRange, onOpenLeave]);
+
   // ---- 画 ----
   if (load.kind === "loading")
     return <div className="p-4 text-[13px] text-white/70">Loading the schedule…</div>;
@@ -1280,6 +1320,21 @@ function OverviewSection({
   const emptySection = multiSection && !r.employees.some((e) => e.is_active);
   const otherLabels = (sect.sections ?? []).filter((s) => s.key !== section).map((s) => s.label);
   const pending = leaveNotPast(r.leave_requests, today).filter((x) => x.status === "pending");
+  // 待批请假大块（leave-prominent L1 A）：列所有组的（queue），读不到退回这一组 range 里的。
+  const blockLeave = leaveQueue ? leaveNotPast(leaveQueue.requests, today) : pending;
+  const blockCount = leaveQueue ? leaveQueue.count : pending.length;
+  const sectionKeys = new Set((sect.sections ?? []).map((s) => s.key));
+  const otherSectionOf = (x: OverviewLeaveRequest) =>
+    multiSection && x.section && x.section !== section && sectionKeys.has(x.section) ? x.section : null;
+  const openFromBlock = (x: OverviewLeaveRequest) => {
+    const other = otherSectionOf(x);
+    if (other) return afterSave(() => {
+      onOpenLeave(x);
+      sect.setSection(other);
+    });
+    const hit = r.leave_requests.find((y) => y.id === x.id) ?? x;
+    afterSave(() => setDialog({ kind: "leave-request", request: hit }));
+  };
   const changeRequests = requestsNotPast(r.change_requests.flatMap((c) => c.requests ?? []), today)
     .filter((x) => x.status === "pending" || x.status === "awaiting_peer");
   const shiftTypes = settings?.shift_types ?? [];
@@ -1490,9 +1545,20 @@ function OverviewSection({
         </div>
       ) : null}
 
+      <LeaveRequestsBlock
+        requests={blockLeave}
+        count={blockCount}
+        sectionLabelOf={(x) => {
+          const k = otherSectionOf(x);
+          return k ? (sect.sections?.find((s) => s.key === k)?.label ?? null) : null;
+        }}
+        onOpen={openFromBlock}
+      />
+
       <section className={HR_CARD_CLASS}>
         {multiSection ? (
-          // G411 样稿 ①：日期那一行上面一条组切换，一次看一组；别的组有等人处理的请假 / 换班请求 ⇒「· N waiting」。
+          // G411 样稿 ①：日期那一行上面一条组切换，一次看一组；别的组有等人处理的请假 / 换班请求 ⇒ 红色数字气泡
+          // （2026-12-20 leave-prominent L3 B：原来的橙字「· N waiting」换成气泡，数照旧 = 请假 + 换班请求合计）。
           // 有没存的改动先问存不存（同换日期）。手机上占满一行、两个键平分。
           <div
             data-ov-sections
@@ -1511,17 +1577,12 @@ function OverviewSection({
                     data-ov-section={s.key}
                     onClick={() => (on ? undefined : afterSave(() => sect.setSection(s.key)))}
                     className={cn(
-                      "cursor-pointer border-l border-black/10 px-3 py-1 text-[12.5px] font-semibold first:border-l-0 max-sm:flex-1 max-sm:py-2",
+                      "inline-flex cursor-pointer items-center justify-center gap-1.5 border-l border-black/10 px-3 py-1 text-[12.5px] font-semibold first:border-l-0 max-sm:flex-1 max-sm:py-2",
                       on ? "bg-[#f1f1ef] shadow-[inset_0_-2px_0_#1a1a1a]" : "bg-white",
                     )}
                   >
                     {s.label}
-                    {n ? (
-                      <span data-ov-section-waiting className="text-[#b45309]">
-                        {" "}
-                        · {n} waiting
-                      </span>
-                    ) : null}
+                    <CountBubble count={n} label={`${n} waiting`} data-ov-section-waiting="" />
                   </button>
                 );
               })}
@@ -1601,13 +1662,11 @@ function OverviewSection({
 
         <AlertBars
           canEdit={canEdit}
-          leaveRequests={pending}
           gaps={shownGaps}
           violations={shownViolations}
           changeRequests={changeRequests}
           shiftTypes={shiftTypes}
           isDraftWeek={(d) => weekStatusOf(d) !== "published"}
-          onLeave={(request) => afterSave(() => setDialog({ kind: "leave-request", request }))}
           onGap={(gap) => setDialog({ kind: "fill", gap })}
           onRule={(v) => {
             const id = v.slot_ids?.[0];
@@ -2098,6 +2157,7 @@ function OverviewSection({
             data={dialogData(false)}
             request={dialog.request}
             onClose={close}
+            onStale={reloadRange}
             onDone={(result) => {
               close();
               setBanner({ tone: "ok", text: result === "approved" ? "Leave approved." : "Leave rejected." });

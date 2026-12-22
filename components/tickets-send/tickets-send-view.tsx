@@ -555,7 +555,8 @@ function HowToUse() {
       <li>
         Download the manifest from Rezdy as a CSV and upload it as is. Do not
         open it in Excel first. Only CSV files can be uploaded. The filename
-        should contain the service date.
+        should contain the service date. You can also drag the file onto the
+        Manifest box.
       </li>
       <li>Click Upload &amp; Preview to review the list before sending.</li>
       <li>

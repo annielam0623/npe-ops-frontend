@@ -271,7 +271,8 @@ async function run() {
   await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [CANNOT, allowRule("2026-11-25")], approveGaps: [{ date: "2026-11-27", start_time: "15:00", end_time: "17:00" }] });
   await openOverview();
   await maybe("⑤ 请假框（Nadia Fri 11/27 3–5 PM，已发布周）打开，Approve 能按", async () => {
-    await evaluate("[...document.querySelectorAll('[data-ov-leave-requests] button')].find((b) => b.textContent.includes('Nadia'))?.click(); return 1;");
+    await waitFor("document.querySelector('[data-ov-leave-block] [data-ov-leave-card]')", 8000);
+    await evaluate("[...document.querySelectorAll('[data-ov-leave-block] [data-ov-leave-card]')].find((c) => c.textContent.includes('Nadia'))?.querySelector('[data-ov-leave-open]').click(); return 1;");
     const ok = await waitFor("document.querySelector('[data-leave-approve]') && !document.querySelector('[data-leave-approve]').disabled", 10000);
     check("⑤ 请假框（Nadia Fri 11/27 3–5 PM，已发布周）打开，Approve 能按", ok);
   });

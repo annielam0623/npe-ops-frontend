@@ -53,6 +53,7 @@ import {
 } from "./config";
 import { type TourBatch, TourPreview } from "./tour-preview";
 import { TourResults, type TourSendStop } from "./tour-results";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { usePhoneInfo } from "@/components/ui/phone";
 import { cn } from "@/lib/utils";
 import { SelectMenu } from "@/components/ui/select-menu";
@@ -506,24 +507,29 @@ export function TourLaneSection({
                 to try again.
               </p>
             ) : null}
-            <div className={FORM_ROW}>
-              <label className={FORM_GROUP}>
-                Manifest (.csv)
-                <input
-                  key={fileKey}
-                  type="file"
-                  accept={CSV_ONLY_ACCEPT}
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0] ?? null;
-                    setFile(picked);
-                    setUploadError(
-                      picked && !isCsvFile(picked) ? CSV_ONLY_MESSAGE : null,
-                    );
-                  }}
-                  className={INPUT}
-                />
-              </label>
-            </div>
+            <FileDropZone>
+              <div className={FORM_ROW}>
+                <label className={FORM_GROUP}>
+                  Manifest (.csv)
+                  <input
+                    key={fileKey}
+                    type="file"
+                    accept={CSV_ONLY_ACCEPT}
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      setFile(picked);
+                      setUploadError(
+                        picked && !isCsvFile(picked) ? CSV_ONLY_MESSAGE : null,
+                      );
+                    }}
+                    className={INPUT}
+                  />
+                </label>
+                <span className="self-end pb-2 text-[11px] text-[#5b6472] max-sm:hidden">
+                  Or drag the file here.
+                </span>
+              </div>
+            </FileDropZone>
             <p className={cn(FORM_HINT, info.hide)}>
               Required columns: Order Number, First Name, Last Name, Email,
               Customer Phone, Pick-up Time, Pick-up Location

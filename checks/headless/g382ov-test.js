@@ -143,7 +143,7 @@ const SEL = {
   shift: "[data-ov-shift]", // 一个班（data-ov-shift=<slot key>）
   cell: "[data-ov-cell]", // 一格（data-ov-cell="<emp>|<date>"，emp 空 = Unassigned 那行 "null|…"）
   pending: "[data-ov-pending]", // 格子里待批的请假
-  leaveReqs: "[data-ov-leave-requests]", // Leave requests 栏
+  leaveReqs: "[data-ov-leave-block]", // 待批请假大块（2026-12-20 leave-prominent：原来白卡片里的 Leave requests 黄条搬到卡片上方）
   changeReqs: "[data-ov-change-requests]", // Shift change requests 栏
   askSave: "[data-ov-ask-save]", // 「Save your changes first?」框
   howTo: "[data-how-to-use]",
@@ -265,10 +265,12 @@ async function run() {
     const m = await evaluate(`const w = [...document.querySelectorAll('${SEL.week}')]; return { n: w.length, cols: w.map((x) => x.querySelectorAll('${SEL.dayCol}').length), down: w.every((x, i) => i === 0 || x.getBoundingClientRect().top > w[i - 1].getBoundingClientRect().top), weeks: w.map((x) => x.dataset.ovWeek) };`);
     check("4 周 = 4 块往下排，每块 7 列，从本周开始（Nov 22 – Dec 19；Annie 2026-12-03「最上面一张卡显示的应该是本周的」）", m.n === 4 && m.cols.every((c) => c === 7) && m.down && m.weeks.join(",") === "2026-11-22,2026-11-29,2026-12-06,2026-12-13", JSON.stringify(m));
   });
-  await maybe("页顶 4 条提醒栏", async () => {
+  await maybe("页顶 3 条提醒栏（Gaps / Rule problems / Shift change requests；Leave requests 搬到卡片上方的大块）", async () => {
     const n = await evaluate(`return document.querySelectorAll('${SEL.alerts}').length;`);
-    check("页顶 4 条提醒栏", n === 4, `n=${n}`);
+    const leaveBar = await evaluate(`return !!document.querySelector('[data-ov-alert="leave"], [data-ov-leave-requests]');`);
+    check("页顶 3 条提醒栏（Gaps / Rule problems / Shift change requests；Leave requests 搬到卡片上方的大块）", n === 3 && !leaveBar, `n=${n} leaveBar=${leaveBar}`);
   });
+  await leaveBlockChecks();
   await maybe("半屏 950：时间字 ≥ 6px、不折行", async () => {
     await cdp("Emulation.setDeviceMetricsOverride", { width: 950, height: 1000, deviceScaleFactor: 1, mobile: false });
     await sleep(500);
@@ -593,7 +595,7 @@ async function run() {
     await evaluate("document.querySelector('[data-ov-ask-save-btn]').click(); return 1;");
     const boxed = await waitFor(`document.querySelector('${SEL.ruleBox}')`, 10000);
     await sleep(400); // 关框的 setState 要是有，也已经跑完
-    const m = await evaluate(`return { box: !!document.querySelector('${SEL.ruleBox}'), ask: !!document.querySelector('${SEL.askSave}'), items: [...(document.querySelector('${SEL.ruleBox}')?.querySelectorAll('li') ?? [])].map((li) => li.textContent), leave: [...document.querySelectorAll('h2')].some((h) => h.textContent.startsWith('Leave request')), unsaved: !!document.querySelector('${SEL.unsaved}') };`);
+    const m = await evaluate(`return { box: !!document.querySelector('${SEL.ruleBox}'), ask: !!document.querySelector('${SEL.askSave}'), items: [...(document.querySelector('${SEL.ruleBox}')?.querySelectorAll('li') ?? [])].map((li) => li.textContent), leave: [...document.querySelectorAll('[role=dialog] h2')].some((h) => h.textContent.startsWith('Leave request')), unsaved: !!document.querySelector('${SEL.unsaved}') };`);
     const post = (await writes(before)).filter((l) => l.path === "/api/schedule/range/changes");
     check("先问要不要存 → Save → 409 rule_violation：问存框关掉，「Can’t save: rule problems」框留着、列后端原话",
       asked && boxed && m.box && !m.ask && !m.leave && m.items.some((t) => /rest between/.test(t)) && m.unsaved && post.length === 1,
@@ -613,7 +615,7 @@ async function run() {
     const asked = await waitFor(`document.querySelector('${SEL.askSave}')`, 5000);
     const askText = await evaluate(`return document.querySelector('${SEL.askSave}')?.textContent ?? '';`);
     await evaluate("document.querySelector('[data-ov-ask-discard]').click(); return 1;");
-    const opened = await waitFor("[...document.querySelectorAll('h2')].some((h) => h.textContent.startsWith('Leave request'))", 8000);
+    const opened = await waitFor("[...document.querySelectorAll('[role=dialog] h2')].some((h) => h.textContent.startsWith('Leave request'))", 8000);
     const clean = await waitFor(`!document.querySelector('${SEL.unsaved}')`, 8000);
     check("有没存的改动时点请假：先问要不要存；Don't save 以后打开批假框、改动丢掉", asked && /unsaved change/.test(askText) && opened && clean, JSON.stringify({ asked, askText, opened, clean }));
     await evaluate("[...document.querySelectorAll('button[aria-label=Close]')].forEach((b) => b.click()); return 1;");
@@ -1144,7 +1146,7 @@ async function run() {
     const fut = free.find((s) => s.date > TODAY);
     if (past.length < 2 || !yest || !tod || !fut) throw new Error("mock has no free slots for the fixture: " + JSON.stringify({ past: past.length, yest: !!yest, tod: !!tod, fut: !!fut }));
     const rest = (a, b, msg) => ({ rule: "min_rest", rule_id: "zz-rest", blocking: true, employee_id: a.employee_id, employee_name: "ZZ", dates: [a.date, b.date].sort(), slot_ids: [a.id, b.id], message: msg });
-    const countOf = (sel) => evaluate(`const t = document.querySelector('${sel}')?.textContent ?? ''; const m = t.match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
+    const countOf = (sel) => evaluate(`const el = document.querySelector('${sel}'); const b = el?.querySelector('[data-count-bubble]'); if (b) return Number(b.textContent); const m = (el?.textContent ?? '').match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
     const rules0 = await countOf("[data-ov-rules]");
     const gaps0 = await countOf("[data-ov-gaps]");
     await ctl({
@@ -1181,13 +1183,59 @@ async function run() {
     await ctl({ extraViolations: [], extraGaps: [] });
   });
 
+  // ── 请假框 Approve / Reject 不能悄悄失败（2026-12-20 Annie：Veronica 12/30–1/03 那条点 Reject 没反应；后端查：员工 12-18 已撤回，
+  //    reject 回 409 already_decided「Veronica already withdrew this request.」）：can_decide false ⇒ 没有 Approve / Reject；
+  //    409 ⇒ 后端原话红框、框不关、底部只剩 Close，总览重读、过时那条从列表消失。
+  await ctl({ reset: true, viewer: "editor", canPublish: true });
+  if (!skipAll && !(await openOverview())) skipAll = true;
+  await maybe("请假框：can_decide false 没有 Approve / Reject；409 后端原话红框 + 重读列表", async () => {
+    const countOf = (sel) => evaluate(`const el = document.querySelector('${sel}'); const b = el?.querySelector('[data-count-bubble]'); if (b) return Number(b.textContent); const m = (el?.textContent ?? '').match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
+    const openReq = async (id) => {
+      await waitFor(`document.querySelector('[data-ov-pending="${id}"]')`, 8000);
+      await evaluate(`document.querySelector('[data-ov-pending="${id}"]').click(); return 1;`);
+      return waitFor(`document.querySelector('[role="dialog"] [data-leave-close], [role="dialog"] [data-leave-reject]')`, 8000);
+    };
+    const closeDialog = async () => {
+      await evaluate(`document.querySelector('[role="dialog"] button[aria-label="Close"]')?.click(); return 1;`);
+      await waitFor(`!document.querySelector('[role="dialog"]')`, 5000);
+    };
+
+    // ① can_decide false
+    await ctl({ cannotDecide: [71] });
+    await openOverview();
+    check("请假框 can_decide false：框打开了", await openReq(71));
+    const f = await evaluate(`const d = document.querySelector('[role="dialog"]'); return { approve: !!d.querySelector('[data-leave-approve]'), reject: !!d.querySelector('[data-leave-reject]'), close: !!d.querySelector('[data-leave-close]'), note: !!d.querySelector('input[maxlength="120"]') };`);
+    check("请假框 can_decide false：没有 Approve / Reject、没有 Note，只有 Close", !f.approve && !f.reject && f.close && !f.note, JSON.stringify(f));
+    await closeDialog();
+    await ctl({ cannotDecide: [] });
+
+    // ② 页面开着，员工撤回 ⇒ Reject 409
+    await openOverview();
+    const n0 = await countOf("[data-ov-leave-block]");
+    await ctl({ withdrawLeave: [71] });
+    check("请假框 409：（撤回之后）框照样打开（页面没刷新，还当 pending）", await openReq(71));
+    const w0 = (await mockLog()).length;
+    await evaluate(`document.querySelector('[role="dialog"] [data-leave-reject]').click(); return 1;`);
+    const shown = await waitFor(`document.querySelector('[role="dialog"] [data-dialog-error]')?.textContent.includes('Nadia already withdrew this request.')`, 8000);
+    const box = await evaluate(`const e = document.querySelector('[role="dialog"] [data-dialog-error]'); if (!e) return null; const c = getComputedStyle(e).color.match(/\\d+/g).map(Number); const r = e.getBoundingClientRect(), p = e.closest('.overflow-y-auto').getBoundingClientRect(); return { text: e.textContent, rgb: c, inView: r.top >= p.top - 1 && r.bottom <= p.bottom + 1 };`);
+    check("请假框 409：后端原话「Nadia already withdrew this request.」红字、在框里看得见", shown && box && box.rgb[0] > box.rgb[1] + 60 && box.rgb[0] > box.rgb[2] + 60 && box.inView, JSON.stringify(box));
+    const posted = (await mockLog()).slice(w0).filter((l) => /leave-requests\/71\/reject$/.test(l.path)).length;
+    check("请假框 409：真的发了 POST reject（一次）", posted === 1, String(posted));
+    const after = await evaluate(`const d = document.querySelector('[role="dialog"]'); return d ? { approve: !!d.querySelector('[data-leave-approve]'), reject: !!d.querySelector('[data-leave-reject]'), close: !!d.querySelector('[data-leave-close]') } : null;`);
+    check("请假框 409：框不关，Approve / Reject 收起、只剩 Close", !!after && !after.approve && !after.reject && after.close, JSON.stringify(after));
+    const gone = await waitFor(`!document.querySelector('[data-ov-pending="71"]')`, 8000);
+    const n1 = await countOf("[data-ov-leave-block]");
+    check("请假框 409：总览重读，撤回的那条不在格子里、Leave requests 少一条", gone && n1 === n0 - 1, `${n0} → ${n1}`);
+    await closeDialog();
+  });
+
   // ── 过去的请求不列、不计数（Annie 2026-11-27「P1选A，动手」）：请假 date_to 早于今天（11-25）的不列；跨过今天的、以后的照旧。
   //    改班请求看它的日子（取最晚那天）；页面上虚线的待批请假卡过去的日子也不出。
   await ctl({ reset: true, viewer: "editor", canPublish: true });
   if (!skipAll && !(await openOverview())) skipAll = true;
   await maybe("过去的请求不列、不计数：只全在过去的藏，跨过今天的和以后的留", async () => {
-    const countOf = (sel) => evaluate(`const t = document.querySelector('${sel}')?.textContent ?? ''; const m = t.match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
-    const leave0 = await countOf("[data-ov-leave-requests]");
+    const countOf = (sel) => evaluate(`const el = document.querySelector('${sel}'); const b = el?.querySelector('[data-count-bubble]'); if (b) return Number(b.textContent); const m = (el?.textContent ?? '').match(/· (\\d+)/); return m ? Number(m[1]) : 0;`);
+    const leave0 = await countOf("[data-ov-leave-block]");
     const change0 = await evaluate(`return document.querySelectorAll('[data-change-request]').length;`);
     const changeN0 = await countOf("[data-change-requests-bar]");
     await ctl({
@@ -1203,7 +1251,7 @@ async function run() {
     });
     await openOverview();
     await sleep(300);
-    check("过去的请求 · Leave requests · N waiting：只多跨过今天的和以后的两条（+2），全在过去的不算", (await countOf("[data-ov-leave-requests]")) === leave0 + 2, `${leave0} → ${await countOf("[data-ov-leave-requests]")} · ${await evaluate("return document.querySelector('[data-ov-leave-requests]')?.textContent;")}`);
+    check("过去的请求 · Leave requests · N waiting：只多跨过今天的和以后的两条（+2），全在过去的不算", (await countOf("[data-ov-leave-block]")) === leave0 + 2, `${leave0} → ${await countOf("[data-ov-leave-block]")} · ${await evaluate("return document.querySelector('[data-ov-leave-block]')?.textContent;")}`);
     const cards = await evaluate(`return [...document.querySelectorAll('[data-ov-pending]')].map((e) => e.dataset.ovPending);`);
     check("过去的请求 · 格子里虚线待批卡：过去那条（901）一张都没有；跨过今天的（902）和以后的（903）有", !cards.includes("901") && cards.includes("902") && cards.includes("903"), JSON.stringify(cards));
     const ids = await evaluate(`return [...document.querySelectorAll('[data-change-request]')].map((e) => e.dataset.changeRequest);`);
@@ -1378,7 +1426,7 @@ async function responsesCardChecks() {
     await waitFor("!document.querySelector('[data-approve=\"85\"]')", 8000);
     const posts = (await mockLog()).slice(before).filter((x) => x.method === "POST" && /confirmation-requests\/85\/approve$/.test(x.path));
     const bar = await evaluate("return document.querySelector('[data-ov-change-requests]')?.textContent ?? '';");
-    check("56 草稿周请求：Approve 点了就存（POST approve 一次），整段重读后这条不在了", posts.length === 1 && /Shift change requests · 1/.test(bar), JSON.stringify({ posts: posts.length, bar }));
+    check("56 草稿周请求：Approve 点了就存（POST approve 一次），整段重读后这条不在了", posts.length === 1 && /^Shift change requests1(?!\d)/.test(bar) /* leave-prominent L3：数是红色气泡 */, JSON.stringify({ posts: posts.length, bar }));
   });
   await maybe("56 有没存的排班改动时点 Approve：拦下、红框说先存，不调接口", async () => {
     await ctl({ reset: true, viewer: "editor", canPublish: true, rules: [],
@@ -2141,6 +2189,102 @@ async function g411Checks() {
   await ctl({ reset: true });
 }
 
+// ── leave-prominent（Annie 2026-12-20「leave的request申请现在太不显眼了，要像message一样显眼而且放大…waiting的数字就像其他未读信息一样用红色带数字的气泡显示」，
+//    「两件都动手」L1 A / L3；preview https://claude.ai/artifact/7VttSniL1zQz1gzLVy1jvj ）：白卡片上方一整块，样子照 Dashboard Messages。
+//    mock：71 Nadia 11/27 3–5 PM Leave（按小时），72 Jing 11/26–11/27 Sick（整天，那几天有班）；今天 11-25。
+async function leaveBlockChecks() {
+  const B = "[data-ov-leave-block]";
+  await maybe("leave-prominent 大块在白卡片上方（不在卡片里）、是深色外框上的琥珀框、16px 圆角", async () => {
+    await waitFor(`document.querySelector('${B} [data-ov-leave-card]')`, 10000);
+    const m = await evaluate(`const b = document.querySelector('${B}'); const card = document.querySelector('${SEL.root} section [data-ov-range]')?.closest('section');
+      if (!b || !card) return { b: !!b, card: !!card };
+      const s = getComputedStyle(b);
+      const probe = document.createElement('div'); probe.className = 'border border-[#f5b942]/55'; /* 同一个 Tailwind 类（浏览器可能写成 lab()） */ b.appendChild(probe); const want = getComputedStyle(probe).borderTopColor; probe.remove();
+      return { before: !!(b.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING), inside: card.contains(b), above: b.getBoundingClientRect().bottom <= card.getBoundingClientRect().top, radius: s.borderTopLeftRadius, border: s.borderTopColor, want };`);
+    check("leave-prominent 大块在白卡片上方（不在卡片里）、是深色外框上的琥珀框、16px 圆角",
+      m.before && !m.inside && m.above && m.radius === "16px" && m.border === m.want, JSON.stringify(m));
+  });
+  await maybe("leave-prominent 标题「Leave requests」18px 粗体白字 + 红色数字气泡 2（#dc3545 白字，22px），How to use、Collapse 都有", async () => {
+    const m = await evaluate(`const b = document.querySelector('${B}'); const h = b.querySelector('h2'); const n = b.querySelector('[data-ov-leave-count]'); const hs = getComputedStyle(h), ns = getComputedStyle(n);
+      return { title: h.childNodes[0].textContent.trim(), fs: hs.fontSize, fw: hs.fontWeight, color: hs.color, n: n.textContent, bg: ns.backgroundColor, fg: ns.color, h: Math.round(n.getBoundingClientRect().height),
+        how: !![...b.querySelectorAll('button')].find((x) => x.textContent.trim() === 'How to use'), col: b.querySelector('[data-ov-leave-collapse]')?.textContent.trim() ?? '', sub: b.textContent.includes('Click a request to approve or reject it.') };`);
+    check("leave-prominent 标题「Leave requests」18px 粗体白字 + 红色数字气泡 2（#dc3545 白字，22px），How to use、Collapse 都有",
+      m.title === "Leave requests" && m.fs === "18px" && Number(m.fw) >= 700 && m.color === "rgb(255, 255, 255)" && m.n === "2" && m.bg === "rgb(220, 53, 69)" && m.fg === "rgb(255, 255, 255)" && m.h === 22 && m.how && /Collapse/.test(m.col) && m.sub, JSON.stringify(m));
+  });
+  await maybe("leave-prominent 数 = GET /api/schedule/leave-requests?status=pending（pending_count）", async () => {
+    // 读请求看页面实际发的 fetch（performance 条目）。
+    const got = await evaluate(`return performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /\\/api\\/schedule\\/leave-requests\\?status=pending/.test(u)).length;`);
+    check("leave-prominent 数 = GET /api/schedule/leave-requests?status=pending（pending_count）", got > 0, String(got));
+  });
+  await maybe("leave-prominent 一条一张卡：红点、名字、类别、日期 / 时段、几天 · 什么时候申请的、那几天有班的红字；Open 是白框普通键（不是蓝）", async () => {
+    const m = await evaluate(`const card = (id) => document.querySelector('${B} [data-ov-leave-card="' + id + '"]');
+      const one = (id) => { const c = card(id); if (!c) return null; const o = c.querySelector('[data-ov-leave-open]'); const os = getComputedStyle(o);
+        return { text: c.innerText.replace(/\\s+/g, ' ').trim(), when: c.querySelector('[data-ov-leave-when]').textContent, meta: c.querySelector('[data-ov-leave-meta]').textContent, shifts: c.querySelector('[data-ov-leave-shifts]')?.textContent ?? null,
+          dot: getComputedStyle(c.querySelector('span[aria-hidden]')).backgroundColor, open: o.textContent, openBg: os.backgroundColor }; };
+      return { order: [...document.querySelectorAll('${B} [data-ov-leave-card]')].map((c) => c.dataset.ovLeaveCard), n: one(71), j: one(72) };`);
+    check("leave-prominent 一条一张卡：红点、名字、类别、日期 / 时段、几天 · 什么时候申请的、那几天有班的红字；Open 是白框普通键（不是蓝）",
+      !!m.n && !!m.j && m.order.length === 2 &&
+        /ZZ Test Nadia/.test(m.n.text) && /Leave/.test(m.n.text) && m.n.when === "Fri 11/27 · 3:00–5:00 PM" && m.n.meta === "Asked Tue 11/24" && m.n.shifts === null &&
+        /ZZ Test Jing/.test(m.j.text) && /Sick/.test(m.j.text) && m.j.when === "Thu 11/26 – Fri 11/27" && m.j.meta === "2 days · Asked Tue 11/24" && m.j.shifts === "Has 2 shifts on these days" &&
+        m.n.dot === "rgb(220, 53, 69)" && m.n.open === "Open" && /0\.06\)$/.test(m.n.openBg) /* 白色 6% 透明底，不是蓝色实心 */, JSON.stringify(m));
+  });
+  await maybe("leave-prominent 点 Open ⇒ 原来的批复框（Approve / Reject）；点卡片本身也打开", async () => {
+    await evaluate(`document.querySelector('${B} [data-ov-leave-open="72"]').click(); return 1;`);
+    const a = await waitFor(`document.querySelector('[role="dialog"] [data-leave-approve]') && /Jing/.test(document.querySelector('[role="dialog"]').textContent)`, 8000);
+    await evaluate(`document.querySelector('[role="dialog"] button[aria-label="Close"]')?.click(); return 1;`);
+    await waitFor(`!document.querySelector('[role="dialog"]')`, 5000);
+    await evaluate(`document.querySelector('${B} [data-ov-leave-card="71"] [data-ov-leave-when]').click(); return 1;`);
+    const b = await waitFor(`document.querySelector('[role="dialog"] [data-leave-approve]') && /Nadia/.test(document.querySelector('[role="dialog"]').textContent)`, 8000);
+    await evaluate(`document.querySelector('[role="dialog"] button[aria-label="Close"]')?.click(); return 1;`);
+    await waitFor(`!document.querySelector('[role="dialog"]')`, 5000);
+    check("leave-prominent 点 Open ⇒ 原来的批复框（Approve / Reject）；点卡片本身也打开", a && b, JSON.stringify({ a, b }));
+  });
+  await maybe("leave-prominent How to use 点开出说明；Collapse 收起卡片、气泡留着，再点 Show 回来", async () => {
+    const m = await evaluate(`const b = document.querySelector('${B}'); const how = [...b.querySelectorAll('button')].find((x) => x.textContent.trim() === 'How to use'); const list = b.querySelector('[data-ov-leave-howto]');
+      const h0 = list.hidden; how.click(); await new Promise((r) => setTimeout(r, 150)); const h1 = list.hidden; const txt = list.textContent; how.click();
+      const col = b.querySelector('[data-ov-leave-collapse]'); col.click(); await new Promise((r) => setTimeout(r, 150));
+      const c1 = { cards: [...b.querySelectorAll('[data-ov-leave-card]')].filter((c) => c.getClientRects().length).length, bubble: !!b.querySelector('[data-ov-leave-count]')?.getClientRects().length, label: col.textContent.trim() };
+      col.click(); await new Promise((r) => setTimeout(r, 150));
+      return { h0, h1, txt: txt.slice(0, 60), c1, c2: [...b.querySelectorAll('[data-ov-leave-card]')].filter((c) => c.getClientRects().length).length };`);
+    check("leave-prominent How to use 点开出说明；Collapse 收起卡片、气泡留着，再点 Show 回来",
+      m.h0 && !m.h1 && /waiting for your approval/.test(m.txt) && m.c1.cards === 0 && m.c1.bubble && /Show/.test(m.c1.label) && m.c2 === 2, JSON.stringify(m));
+  });
+  await maybe("leave-prominent 手机 390：How to use 收进「i」；先露两张、其余「Show 1 more」；卡片占满一行；整页不左右晃", async () => {
+    await ctl({ extraLeave: [[904, 2, "2026-12-01", "2026-12-01", "pto", null, null, "ZZ third"]] });
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await waitFor(`document.querySelectorAll('${B} [data-ov-leave-card]').length === 3`, 10000);
+    const m = await evaluate(`const b = document.querySelector('${B}'); const vis = () => [...b.querySelectorAll('[data-ov-leave-card]')].filter((c) => c.getClientRects().length);
+      const how = [...b.querySelectorAll('button')].find((x) => x.textContent.trim() === 'How to use'); const i = b.querySelector('[data-phone-info]'); const list = b.querySelector('[data-ov-leave-howto]');
+      const r0 = { n: b.querySelector('[data-ov-leave-count]').textContent, how: how.getClientRects().length, i: !!i?.getClientRects().length, list: list.getClientRects().length, shown: vis().length, more: b.querySelector('[data-ov-leave-more]')?.textContent.trim() ?? '',
+        full: vis().every((c) => c.getBoundingClientRect().width > b.getBoundingClientRect().width - 30) };
+      i.click(); await new Promise((r) => setTimeout(r, 150)); const r1 = list.getClientRects().length; i.click();
+      b.querySelector('[data-ov-leave-more]').click(); await new Promise((r) => setTimeout(r, 150));
+      return { ...r0, listAfterI: r1, after: vis().length, moreGone: !b.querySelector('[data-ov-leave-more]'), wide: document.documentElement.scrollWidth - window.innerWidth };`);
+    check("leave-prominent 手机 390：How to use 收进「i」；先露两张、其余「Show 1 more」；卡片占满一行；整页不左右晃",
+      m.n === "3" && m.how === 0 && m.i && m.list === 0 && m.listAfterI > 0 && m.shown === 2 && m.more === "Show 1 more" && m.full && m.after === 3 && m.moreGone && m.wide <= 0, JSON.stringify(m));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await ctl({ extraLeave: [] });
+  });
+  await maybe("leave-prominent 老后端（leave-requests 404）：大块照样出，用 range 里这一组的（2 条）", async () => {
+    await ctl({ queueMissing: true });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    const ok = await waitFor(`document.querySelectorAll('${B} [data-ov-leave-card]').length === 2`, 10000);
+    const n = await evaluate(`return document.querySelector('${B} [data-ov-leave-count]')?.textContent ?? '';`);
+    check("leave-prominent 老后端（leave-requests 404）：大块照样出，用 range 里这一组的（2 条）", ok && n === "2", n);
+    await ctl({ queueMissing: false });
+  });
+  await maybe("leave-prominent 没有待批的：整块不出", async () => {
+    await ctl({ withdrawLeave: [71, 72] });
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await sleep(800);
+    const has = await evaluate(`return !!document.querySelector('${B}');`);
+    check("leave-prominent 没有待批的：整块不出", !has, String(has));
+  });
+  await ctl({ reset: true, viewer: "editor", canPublish: true });
+  await openOverview();
+}
+
 // ── G411（d9）：总览最上面的组切换（样稿 C7geTZhFNN3WRnE7rW4xaX ①⑦、Annie 12-04 Q1 A「顶上切换，一次看一组」）。
 //    默认顺序：网址 ?section= → 这台电脑上次看的 → 本人所在组 → Reservation；换组写网址 + localStorage；每个接口带 section。
 async function g411SwitchChecks() {
@@ -2196,12 +2340,32 @@ async function g411SwitchChecks() {
     check("G411 (a) 打开 /settings/hr?tab=schedule&section=admin_office&week=2026-11-25：选中 Admin 组，第一块周是 11/22（那一周的周日）；不记进这台电脑",
       m.on === "admin_office" && m.first === "2026-11-22" && m.store === null, JSON.stringify(m));
   });
-  await maybe("G411 ① 另一组有待批的请假：Admin 键写「· 1 waiting」，当前组的键不写", async () => {
+  await maybe("G411 ① 另一组有待批的请假：Admin 键挂红色数字气泡 1（leave-prominent L3，原橙字「· 1 waiting」），当前组的键不挂", async () => {
     await clearChoice();
     if (!(await openOverview())) throw new Error("overview did not open");
     const ok = await waitFor(`document.querySelector('[data-ov-section="admin_office"] [data-ov-section-waiting]')`, 10000);
-    const m = await evaluate(`return { admin: document.querySelector('[data-ov-section="admin_office"]')?.textContent ?? '', resv: document.querySelector('[data-ov-section="reservation_team"]')?.textContent ?? '' };`);
-    check("G411 ① 另一组有待批的请假：Admin 键写「· 1 waiting」，当前组的键不写", ok && m.admin === "Admin - Office staff · 1 waiting" && m.resv === "Reservation Team", JSON.stringify(m));
+    const m = await evaluate(`const b = document.querySelector('[data-ov-section="admin_office"] [data-ov-section-waiting]'); return { admin: document.querySelector('[data-ov-section="admin_office"]')?.textContent ?? '', resv: document.querySelector('[data-ov-section="reservation_team"]')?.textContent ?? '', n: b?.textContent ?? '', bg: b ? getComputedStyle(b).backgroundColor : '', fg: b ? getComputedStyle(b).color : '', label: b?.getAttribute('aria-label') ?? '', resvBubble: !!document.querySelector('[data-ov-section="reservation_team"] [data-count-bubble]') };`);
+    check("G411 ① 另一组有待批的请假：Admin 键挂红色数字气泡 1（leave-prominent L3，原橙字「· 1 waiting」），当前组的键不挂",
+      ok && m.admin === "Admin - Office staff1" && m.n === "1" && m.bg === "rgb(220, 53, 69)" && m.fg === "rgb(255, 255, 255)" && m.label === "1 waiting" && m.resv === "Reservation Team" && !m.resvBubble, JSON.stringify(m));
+  });
+  // leave-prominent：大块列所有组的待批请假（queue），别的组的卡片写组名；点 Open ⇒ 换到那一组、打开批复框。
+  await maybe("leave-prominent 别的组：Reservation 里大块也列 Admin 组 Nadia 那条、写组名；点 Open ⇒ 换到 Admin、批复框打开", async () => {
+    await clearChoice();
+    if (!(await openOverview())) throw new Error("overview did not open");
+    await waitFor(`document.querySelector('[data-ov-leave-card="71"]')`, 10000);
+    const m = await evaluate(`const c = document.querySelector('[data-ov-leave-card="71"]'); return { meta: c?.querySelector('[data-ov-leave-meta]')?.textContent ?? '', n: document.querySelector('[data-ov-leave-count]')?.textContent ?? '', cards: document.querySelectorAll('[data-ov-leave-card]').length };`);
+    check("leave-prominent 别的组：Reservation 里大块列 Admin 组 Nadia 那条、写组名，气泡 = 两组合计 2", /Admin - Office staff$/.test(m.meta) && m.n === "2" && m.cards === 2, JSON.stringify(m));
+    await evaluate(`document.querySelector('[data-ov-leave-open="71"]').click(); return 1;`);
+    const ok = await waitFor(`document.querySelector('[data-ov-section="admin_office"]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[role="dialog"] [data-leave-approve]')`, 15000);
+    const d = await evaluate(`return document.querySelector('[role="dialog"]')?.textContent ?? '';`);
+    check("leave-prominent 别的组：点 Open ⇒ 换到 Admin 组、Nadia 的批复框打开", ok && /Nadia/.test(d), d.slice(0, 160));
+    await evaluate(`document.querySelector('[role="dialog"] button[aria-label="Close"]')?.click(); return 1;`);
+    await waitFor(`!document.querySelector('[role="dialog"]')`, 5000);
+    const own = await evaluate(`return document.querySelector('[data-ov-leave-card="71"] [data-ov-leave-meta]')?.textContent ?? '';`);
+    check("leave-prominent 别的组：到了 Admin 组，Nadia 那张卡不再写组名", own !== "" && !/Office staff/.test(own), own);
+    // 换组记进了这台电脑：清掉、重新打开（下一项从 Reservation 点 Admin）。
+    await clearChoice();
+    await openOverview();
   });
   await maybe("G411 ① 点 Admin：网址带 section=admin_office、这台电脑记住，range 带 section=admin_office，名单只有 Admin 的人", async () => {
     await ctl({ g411: { reads: [] } });

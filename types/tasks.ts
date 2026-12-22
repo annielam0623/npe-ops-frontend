@@ -142,3 +142,56 @@ export interface TaskPassOverNotice {
   done?: boolean | null;
   finish_by?: string | null;
 }
+
+// ── Today's tasks 页脚 History（Annie 2026-12-19「task还是要需要有log」「就在页脚放个history就可以了」；后端 2f） ──
+
+/** GET /api/tasks/history 里一条交接。 */
+export interface TaskHistoryPassOver {
+  from_username: string;
+  from_display_name: string;
+  to_username: string;
+  to_display_name: string;
+  note: string | null;
+  at: string;
+  accepted_at: string | null;
+  accepted_by_username: string | null;
+  accepted_by_display_name: string | null;
+  finish_by: string | null;
+  from_role: string | null;
+}
+
+/** GET /api/tasks/history 里一条任务（done_by_* = 最后勾完成的人）。 */
+export interface TaskHistoryRow {
+  id: number;
+  title: string;
+  priority: TaskPriority;
+  window_start: string | null;
+  window_end: string | null;
+  due_at: string | null;
+  finish_by: string | null;
+  assigned_to_username: string | null;
+  /** null = 整班共用。 */
+  assigned_to_display_name: string | null;
+  responsible: { username: string; display_name: string }[];
+  done: boolean;
+  done_by_username: string | null;
+  done_by_display_name: string | null;
+  done_at: string | null;
+  late: boolean;
+  /** 晚了多少分钟（后端 2026-12-20 加；不足 1 分钟算 1；不晚 = null）。旧后端没带 ⇒ 照旧只写 late。 */
+  late_minutes?: number | null;
+  pass_overs: TaskHistoryPassOver[];
+}
+
+/** GET /api/tasks/history?date=YYYY-MM-DD（tasks.view_all，否则 403）。 */
+export interface TaskHistory {
+  date: string;
+  summary: {
+    total: number;
+    done: number;
+    not_done: number;
+    late: number;
+    passed_over: number;
+  };
+  tasks: TaskHistoryRow[];
+}

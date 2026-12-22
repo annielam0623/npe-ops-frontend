@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 const { resizeChecks } = require("./resize-checks");
 const { CONTRAST_HELPERS } = require("./contrast-helper");
@@ -898,6 +899,33 @@ async function run() {
       const st = (await sends(from)).map((e) => e.body.send_type);
       check("置顶 106：Morning Send 每一批请求的 FormData 都带 send_type=combined", st.length > 0 && st.every((t) => t === "combined"), JSON.stringify(st));
     }
+    // ── 12-21 Tour 发送页现场同类：计数跨过 1（「s」要删 / 插）时，开着浏览器翻译整页 removeChild 崩。干净 / 模拟翻译各走一遍。
+    for (const translated of [false, true]) {
+      const tag = translated ? "模拟翻译" : "干净浏览器";
+      await goto(`${APP}/morning-pickup/send`);
+      await waitFor("document.querySelector('input[type=file]')");
+      await helpers();
+      const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
+      const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
+      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
+      await sleep(200);
+      await evaluate("$btn('📂 Upload & Preview').click();");
+      await waitFor("!!$btn('✉️ Send to Selected')");
+      if (translated) await evaluate(`const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT); const ns = []; while (w.nextNode()) if (w.currentNode.nodeValue.trim()) ns.push(w.currentNode); for (const n of ns) { const o = document.createElement('font'); o.style.verticalAlign = 'inherit'; const i = document.createElement('font'); i.style.verticalAlign = 'inherit'; i.textContent = n.nodeValue; o.appendChild(i); n.parentNode.replaceChild(o, n); }`);
+      const btnText = "return ([...document.querySelectorAll('main button')].find(b => b.textContent.includes('Send to Selected'))?.textContent ?? '').replace(/\\s+/g, ' ').trim();";
+      const alive = "return !document.body.textContent.includes('Something went wrong on this page.') && !!document.querySelector('tbody tr');";
+      await evaluate("[...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Deselect all').click();");
+      await sleep(300);
+      const b0 = await evaluate(btnText);
+      await evaluate("document.querySelector('tbody input[type=checkbox][aria-label^=\"Send to \"]').click();");
+      await sleep(500);
+      const ok1 = await evaluate(alive), b1 = await evaluate(btnText);
+      check(`12-21 同类（Morning 发送键，${tag}）：Deselect all 后勾一单不崩，— 0 orders → — 1 order`, ok1 && b0.endsWith("— 0 orders") && b1.endsWith("— 1 order"), `${b0} → ${b1} | ${await evaluate("return [...document.querySelectorAll('h1, h1 + p')].map(e => e.textContent).join(' :: ');")}`);
+      if (!ok1) continue;
+      await evaluate("document.querySelector('tbody input[type=checkbox][aria-label^=\"Send to \"]').click();");
+      await sleep(500);
+      check(`12-21 同类（Morning 发送键，${tag}）：再取消勾也不崩，回到 — 0 orders`, (await evaluate(alive)) && (await evaluate(btnText)).endsWith("— 0 orders"), await evaluate(btnText));
+    }
 
     // No address：只发短信、M03 没手机号 → 单独算，不算 Failed；行里的标签照旧
     await ctl({ morning400: "", morningDelay: 0, fail401: false });
@@ -1049,10 +1077,27 @@ async function run() {
       check("只收 CSV：.xlsx 点 Upload & Preview 不发请求", (await mockLog()).slice(b0).filter((e) => e.path.includes("preview")).length === 0 && await evaluate("return !$btn('✉️ Send to Selected');"));
     }
     {
+      // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：放下 = 放进原生框 + change，同点选一样先暂存。
+      const d0 = (await mockLog()).length;
+      await dropChecks({ evaluate, waitFor, check, sleep }, {
+        tag: "mt Morning Send Manifest",
+        target: "input[type=file]",
+        good: { name: "zz-drop.csv", type: "text/csv", text: "Order Number\n" },
+        bad: { name: "zz-drop.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+        badText: "Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.",
+        single: true,
+        after: "document.querySelector('input[type=file]').files[0]?.name === 'zz-drop.csv' && !document.body.textContent.includes('Only CSV files can be uploaded. Download')",
+        afterName: "原生框显示 zz-drop.csv，红字消失",
+        outside: true,
+      });
+      check("mt Morning Send Manifest 拖放：放下后不发请求（按 Upload & Preview 才送）", (await mockLog()).slice(d0).filter((e) => e.path.includes("preview")).length === 0);
+      check("mt Morning Send Manifest 拖放：那一行有 Or drag the file here.", await evaluate("return document.querySelector('input[type=file]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+    }
+    {
+      // 下面整段（已发过那块、人数算不出…）用拖进来的 morning-zz.csv 跑：拖放跟点选进同一流程。
       await helpers();
-      const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
-      const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
-      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
+      const text = require("fs").readFileSync(`${DIR}/morning-zz.csv`, "utf8");
+      await evaluate(dropJs("input[type=file]", [{ name: "morning-zz.csv", type: "text/csv", text }]));
       await sleep(200);
       await evaluate("$btn('📂 Upload & Preview').click();");
       await waitFor("!!$btn('✉️ Send to Selected')");

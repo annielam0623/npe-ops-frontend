@@ -144,12 +144,56 @@ async function run() {
   check("页头说明原文", await evaluate("return document.body.textContent.includes('Every time the phone AI looked something up or left a note in our system. Kept for 30 days.');"));
   {
     const items = await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Phone AI Calls')); return d ? [...d.querySelectorAll('li')].map(l => l.textContent.trim()) : [];");
-    check("How to use 10 条，含 25 / f4 的句子（没列出来 = AI 多半没问我们；AI 没照我们给的说；红色 Status）",
+    check("How to use 10 条，第 1 条写 ‹ ›，含 25 / f4 的句子（没列出来 = AI 多半没问我们；AI 没照我们给的说；红色 Status）",
       items.length === 10 &&
+        items[0] === "Pick the date of the call (Los Angeles time). Today is shown first. Use ‹ and › next to the date to go to the previous or next day." &&
         items[5].includes("If a call is not listed, the phone AI most likely did not ask our system anything during that call.") &&
         items[6] === "If the AI told a guest something different from what is shown here, the AI did not repeat what our system gave it." &&
         items[8] === "A red Status means nothing was looked up: 400 or 422 = the phone platform sent something we could not use (for example a phone number that is too short); 503 = our system could not answer at that moment.",
       JSON.stringify(items));
+  }
+  // ── ‹ › 前后一天（2026-12-19 AI动手，preview VLfJK95G9a6aKSQeq1eGu3） ──
+  {
+    const st = await evaluate("const p = document.querySelector('button[aria-label=\"Previous day\"]'), n = document.querySelector('button[aria-label=\"Next day\"]'); return p && n ? { p: p.disabled, n: n.disabled, t: [p.textContent.trim(), n.textContent.trim()], op: getComputedStyle(n).opacity, around: p.nextElementSibling?.type === 'date' && n.previousElementSibling?.type === 'date', bg: [getComputedStyle(p).backgroundColor, getComputedStyle(n).backgroundColor] } : null;");
+    check("日期框两边有 ‹ ›（aria-label Previous day / Next day），夹着日期框", !!st && st.t.join("") === "‹›" && st.around, JSON.stringify(st));
+    check("今天：› 灰掉（disabled、50% 透明），‹ 可点", !!st && st.n === true && st.op === "0.5" && st.p === false, JSON.stringify(st));
+    check("‹ › 不是蓝色", !!st && st.bg.every((b) => b !== "rgb(59, 130, 246)"), JSON.stringify(st));
+    const YEST = laDay(-1);
+    from = (await mockLog()).length;
+    await evaluate("document.querySelector('button[aria-label=\"Previous day\"]').click();");
+    await waitFor(`document.querySelector('input[type=date]').value === '${YEST}'`);
+    await sleep(400);
+    {
+      const gets = await since(from, isList);
+      const u = gets.at(-1) ? new URL(gets.at(-1).url, "http://x") : null;
+      check("点 ‹：日期框变昨天，GET date=昨天", (await evaluate("return document.querySelector('input[type=date]').value;")) === YEST && !!u && u.searchParams.get("date") === YEST, JSON.stringify(gets.map((g) => g.url)));
+      check("昨天：› 可点", await evaluate("return !document.querySelector('button[aria-label=\"Next day\"]').disabled;"));
+    }
+    from = (await mockLog()).length;
+    await evaluate("document.querySelector('button[aria-label=\"Next day\"]').click();");
+    await waitFor(`document.querySelector('input[type=date]').value === '${TODAY}' && $rows().length === 7`);
+    {
+      const gets = await since(from, isList);
+      const u = gets.at(-1) ? new URL(gets.at(-1).url, "http://x") : null;
+      check("点 ›：回到今天，GET date=今天，› 又灰掉", !!u && u.searchParams.get("date") === TODAY && (await evaluate("return document.querySelector('button[aria-label=\"Next day\"]').disabled;")), JSON.stringify(gets.map((g) => g.url)));
+    }
+    const MIN = laDay(-30);
+    await evaluate(`const d = document.querySelector('input[type=date]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(d, '${laDay(-29)}'); d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await sleep(300);
+    from = (await mockLog()).length;
+    await evaluate("document.querySelector('button[aria-label=\"Previous day\"]').click();");
+    await waitFor(`document.querySelector('input[type=date]').value === '${MIN}'`);
+    await sleep(400);
+    {
+      const gets = await since(from, isList);
+      const u = gets.at(-1) ? new URL(gets.at(-1).url, "http://x") : null;
+      const min = await evaluate("return document.querySelector('input[type=date]').min;");
+      check("最早一天（日期框 min = 30 天前）：‹ 灰掉（50% 透明），› 可点，GET date=那天",
+        min === MIN && (await evaluate("const p = document.querySelector('button[aria-label=\"Previous day\"]'); return p.disabled && getComputedStyle(p).opacity === '0.5' && !document.querySelector('button[aria-label=\"Next day\"]').disabled;")) && !!u && u.searchParams.get("date") === MIN,
+        JSON.stringify({ min, MIN, urls: gets.map((g) => g.url) }));
+    }
+    await evaluate("$btn('Clear').click();");
+    await waitFor(`document.querySelector('input[type=date]').value === '${TODAY}' && $rows().length === 7`);
   }
   check("页面没有蓝色键（蓝色只给提交）", await evaluate("return ![...document.querySelectorAll('main button')].some(b => getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)');"));
 
@@ -181,6 +225,7 @@ async function run() {
       posts.length >= 1 && posts.at(-1).body.phone === "0971" && posts.at(-1).body.limit === 1000 && !("date" in posts.at(-1).body), JSON.stringify(posts.map((p) => p.body)));
     check("号码不进任何请求的网址（只在 POST body 里）", all.every((e) => !e.url.includes("0971")), JSON.stringify(all.map((e) => e.url)));
   }
+  check("按号码搜：‹ › 跟日期框一起不见", await evaluate("return !document.querySelector('button[aria-label=\"Previous day\"]') && !document.querySelector('button[aria-label=\"Next day\"]');"));
   check("日期框换成灰色 Any day (last 30 days)", (await evaluate("return document.querySelector('[data-any-day]').textContent.trim();")) === "Any day (last 30 days)" && !(await evaluate("return !!document.querySelector('input[type=date]');")));
   check(`按号码搜：两天的 2 通都在，Time 写日期 + 时间（${short(TODAY)}, 3:30:51 PM / ${short(TWO_AGO)}, 8:12:40 PM）`,
     await evaluate(`const t = $rows().map(tr => tr.children[0].textContent.trim()); return t[0] === '${short(TODAY)}, 3:30:51 PM' && t[1] === '${short(TWO_AGO)}, 8:12:40 PM';`),

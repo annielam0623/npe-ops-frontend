@@ -152,7 +152,7 @@ async function approverReadOnly() {
   check("G382 · 批复人点旧的休假通知 /schedule?tab=leave ⇒ 跳总览 /settings/hr?tab=schedule",
     await waitFor("location.pathname === '/settings/hr' && location.search === '?tab=schedule'", 20000), await evaluate("return location.href;").catch(() => ""));
   for (const s of [
-    "批复人 Leave · N waiting 标签",
+    "批复人 Leave 标签 + 红色数字气泡（leave-prominent L3）",
     "待批三条、You are their manager、Handled 列表、自己的请假链 My schedule",
     "那天有班红框 + Approve 灰（Q7 B）、How to use 红框那句",
     "Approve / Reject（理由框、带 note）、批后进 Handled、绿字 emailed",
@@ -291,12 +291,14 @@ async function run() {
   else {
   await ctl({ reset: true, viewer: "approver", sch: { role: "admin", meName: "Tessa" } });
   await openSchedule();
-  await waitFor("$t('[role=tab]').some(t => t.includes('waiting'))");
-  check("批复人标签写 Leave · 3 waiting（Nadia、Lizzie、Jing）", (await evaluate("return $t('[role=tab]');")).includes("Leave · 3 waiting"));
+  await waitFor("document.querySelector('[role=tab] [data-leave-tab-count]')");
+  // leave-prominent L3（Annie 2026-12-20）：「Leave · N waiting」换成「Leave」+ 红色数字气泡。
+  check("批复人标签写 Leave + 红色数字气泡 3（Nadia、Lizzie、Jing）", (await evaluate("return [...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Leave'))?.querySelector('[data-leave-tab-count]')?.textContent ?? '';")) === "3" && (await evaluate("return $t('[role=tab]');")).includes("Leave3"));
   await openLeave();
   check("批复人：Leave 标签有 Waiting for approval 和 Handled，没有申请表单；写一句自己的请假在 My schedule（链到 /my-schedule）", await evaluate(`
     const w = document.querySelector('[data-leave-section=waiting]'), h = document.querySelector('[data-leave-section=handled]'), own = document.querySelector('[data-leave-own] a');
     return !!w && !!h && !document.querySelector('[data-leave-form]') && !document.querySelector('[data-leave-section=my-leave]') && own && own.getAttribute('href') === '/my-schedule';`));
+  check("Waiting for approval 标题旁红色数字气泡 3（#dc3545）", await evaluate("const b = document.querySelector('[data-leave-section=waiting] h2 [data-leave-section-count]'); return !!b && b.textContent === '3' && getComputedStyle(b).backgroundColor === 'rgb(220, 53, 69)';"));
   const q = await evaluate("return [...document.querySelectorAll('[data-leave-queue]')].map(tr => tr.innerText.replace(/\\s+/g,' '));");
   check("待批三条：Nadia、Lizzie、Jing，都写 You are their manager", q.filter((r) => r.includes("Approve Reject")).length === 3 && ["Nadia", "Lizzie", "Jing"].every((n) => q.some((r) => r.startsWith(n) && r.includes("You are their manager"))), JSON.stringify(q));
   check("Lizzie 那天有班：红框写班名和时间、先挪班再批", await evaluate("const w = document.querySelector(\"[data-leave-queue='11'] [data-leave-shift-warn=block]\"); return !!w && w.textContent.includes('Close 14:00–22:00') && w.textContent.includes('before approving') && w.className.includes('red');"));
@@ -310,7 +312,7 @@ async function run() {
   await click("[data-leave-approve='1']");
   await waitFor("document.querySelector(\"[data-leave-section=handled] [data-leave-queue='1']\")");
   check("批准后 Nadia 移到 Handled，绿字 Approved. Nadia has been emailed.", await evaluate("const d = document.querySelector(\"[data-leave-done='1']\"); return !!d && d.textContent === 'Approved. Nadia has been emailed.' && d.className.includes('emerald');"));
-  check("标签条数跟着变 2 waiting", (await evaluate("return $t('[role=tab]');")).includes("Leave · 2 waiting"));
+  check("标签气泡跟着变 2", (await evaluate("return [...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Leave'))?.querySelector('[data-leave-tab-count]')?.textContent ?? '';")) === "2");
 
   // Reject：理由可空，填了就带上
   await click("[data-leave-reject='12']");
@@ -322,7 +324,7 @@ async function run() {
   const rj = (await mockLog()).filter((l) => l.op === "reject").pop();
   check("驳回带 note", rj && rj.body.note === "Too many people off that weekend", JSON.stringify(rj));
   check("Handled 里 Jing 写 Rejected + 理由", (await evaluate("return document.querySelector(\"[data-leave-section=handled] [data-leave-queue='12']\").innerText;")).includes("Too many people off"));
-  check("只剩有班的 Lizzie 在等（挪班后才能批），标签 1 waiting", (await evaluate("return [...document.querySelectorAll('[data-leave-section=waiting] [data-leave-queue]')].map(e => e.dataset.leaveQueue).join();")) === "11" && (await evaluate("return $t('[role=tab]');")).includes("Leave · 1 waiting"));
+  check("只剩有班的 Lizzie 在等（挪班后才能批），标签 1 waiting", (await evaluate("return [...document.querySelectorAll('[data-leave-section=waiting] [data-leave-queue]')].map(e => e.dataset.leaveQueue).join();")) === "11" && (await evaluate("return [...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Leave'))?.querySelector('[data-leave-tab-count]')?.textContent ?? '';")) === "1");
 
   // 别人先批了 ⇒ 409 原话红字放 Handled
   await ctl({ reset: true, race: true });

@@ -16,6 +16,9 @@ import type { LunchBusStatus, LunchStamp, LunchTotals } from "@/types";
  * - same === false ⇒ 蓝「Submit update」+ 橙字只写变了的合计（Passengers / Turkey / Veggie / Roast Beef）。
  * 只按四个合计判断（Annie「总数多少，分项是多少就可以」）。有没存的改动不让交（后端读的是已存的车）。
  * 能再按，以最后一次为准（后端每次记进展 + action_log）。
+ *
+ * 2026-12-21 起不再挂在 Bus Manifest 上（Annie「Lunch 订餐快照动手」Q3：去掉 Submit lunch，Ordered 只来自 Daily task 勾 Done）。
+ * lunchWhen / lunchDeltaText 还给 DOR Lunch 详情用；LunchSubmit 留着没删，以后要恢复只要在 manifest-view.tsx 重新挂上。
  */
 
 const DELTA_LABEL: [keyof LunchTotals, string][] = [

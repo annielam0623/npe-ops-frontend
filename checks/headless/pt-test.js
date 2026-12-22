@@ -5,6 +5,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -368,7 +369,18 @@ async function run() {
   await setFile(big);
   await waitFor("$q('[data-pt-photo-err]')?.textContent.includes('too large')");
   check("太大：红字 This photo is too large (…). The limit is …（不发请求）", await evaluate("return $q('[data-pt-photo-err]').textContent === 'This photo is too large (3 KB). The limit is 1 KB.';") && (await reqs("POST", /^\/api\/pt\/photos$/)).length === 0);
-  await setFile(small);
+  // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：拖错类型出同一句红字、一次拖两个出红字；再把 small.png 拖进照片格，跟点选进同一流程。
+  await dropChecks({ evaluate, waitFor, check, sleep }, {
+    tag: "pt Photos",
+    target: "[data-pt-upload]",
+    good: { name: "small.png", type: "image/png" },
+    bad: { name: "note.txt", type: "text/plain" },
+    badText: "Only JPG, PNG or WebP photos can be uploaded.",
+    single: true,
+    outside: true,
+  });
+  check("pt Photos 拖放：说明里有 or drag a photo here", await evaluate("return $q('[data-pt-photos-field]').textContent.includes('or drag a photo here');"));
+  await evaluate(dropJs("[data-pt-upload]", [{ name: "small.png", type: "image/png", text: require("fs").readFileSync(small, "latin1") }]));
   await waitFor("$qa('[data-pt-photo-link]').length === 1");
   check("传一张：POST /api/pt/photos（multipart）、挂上当封面（还要 Save）", (await reqs("POST", /^\/api\/pt\/photos$/)).length === 1 && (await evaluate("return $bg($q('[data-pt-photo-link] [data-pt-cover]')) === '" + BLUE + "' && $q('[data-pt-form=\"4\"]').textContent.includes('Not saved yet');")));
   await evaluate("$q('[data-pt-form-save]').click(); return 1;");
