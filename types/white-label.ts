@@ -41,8 +41,14 @@ export interface WhiteLabelPartner {
   has_logo?: boolean;
   /** 自己 logo 的大小（字节，没有 = 0）。页面没用。 */
   logo_bytes?: number;
-  /** 后端有，页面不出开关（Annie：不加开关，勾了 agent 才算在用）；NPE 不能关。 */
+  /** 后端有，页面不出（下面的 live 才是开关）；NPE 不能关。 */
   active?: boolean;
+  /**
+   * 上线开关（Annie 2026-12-22「White Label 开关动手」，样稿 https://claude.ai/artifact/R31j4F4j3Z9iWBbVXudJUs）：
+   * 合作方默认 false = 真实发送和客人页一律按 NPE，只有 Settings › Test send 按它出；true 且勾了 agent 才换成它。
+   * NPE 恒 true（不出开关）。旧后端没有这个键 = 当作关。改走 PUT …/live（只有 Super Admin）。
+   */
+  live?: boolean;
   updated_by: string | null;
   updated_at: string | null;
   /** 挂在这家的 Rezdy agent（页面按 rezdy-agents 列表的 operator_id 算，这里只做参考）。 */

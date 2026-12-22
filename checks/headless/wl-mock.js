@@ -2,7 +2,10 @@
 // 形状 = 后端正式接口（后端子窗口-72 2026-12-21；app/routers/white_label.py + app/services/white_label.py）：
 // 回包 { item } / { items }，合作方六格 null = Use NPE，logo_url 只在有自己 logo 时有值，校验 400 / 409 原话照抄后端。
 // 自己只管 /api/white-label/*、/brand/*；其余转给 cs-mock（MOCK_PORT+11，本进程起）。
-// 控制：POST /__ctl {reset, unavailable, putFail, attachFail, logoFail, agentsFail, notSuper}；GET /__log（本模拟管的请求）。
+// 控制：POST /__ctl {reset, unavailable, putFail, attachFail, logoFail, agentsFail, notSuper, liveFail, liveGone}；GET /__log（本模拟管的请求）。
+// Live 开关（Annie 12-22，后端 a521fbd6 white_label.set_live）：合作方默认 false、NPE 恒 true；PUT …/live {live: bool}；
+//   非 Super Admin 403「Superadmin access required」；非 bool 400；NPE 400；不存在 404「This operator does not exist.」；
+//   ctl.liveFail = 文字 ⇒ 400 那句（模拟别的失败）；ctl.liveGone ⇒ 404。
 const http = require("http");
 const path = require("path");
 const { spawn } = require("child_process");
@@ -26,9 +29,9 @@ function fresh() {
   nextId = 10;
   // 后端存的样子：logo = 自己有没有 logo（字节数），agents 由 links 算。
   ops = [
-    { id: 1, slug: "npe", is_default: true, active: true, label: null, operator_name: "National Park Express", cs_phone: "725-777-1698", cs_email: "reservations@nationalparkexpress.com", website: "www.nationalparkexpress.com", sms_brand: "NPE", email_sender_name: "National Park Express", reply_to: "reservations@nationalparkexpress.com", reply_to_tickets: "antelope@nationalparkexpress.com", logo: 0, updated_by: null, updated_at: null },
-    { id: 2, slug: "gray-line", is_default: false, active: true, label: "Gray Line", operator_name: "Gray Line Las Vegas", cs_phone: "702-555-0142", cs_email: "help@grayline-sample.com", website: null, sms_brand: "Gray Line", email_sender_name: "Gray Line Las Vegas", reply_to: null, reply_to_tickets: null, logo: 0, updated_by: "annie", updated_at: "2026-12-21T04:40:00" },
-    { id: 3, slug: "zz-test-partner", is_default: false, active: true, label: "ZZ Test Partner", operator_name: "ZZ Test Partner", cs_phone: null, cs_email: null, website: null, sms_brand: "ZZ Test", email_sender_name: null, reply_to: null, reply_to_tickets: null, logo: 68, updated_by: "annie", updated_at: "2026-12-19T23:02:00Z" },
+    { id: 1, slug: "npe", is_default: true, active: true, live: true, label: null, operator_name: "National Park Express", cs_phone: "725-777-1698", cs_email: "reservations@nationalparkexpress.com", website: "www.nationalparkexpress.com", sms_brand: "NPE", email_sender_name: "National Park Express", reply_to: "reservations@nationalparkexpress.com", reply_to_tickets: "antelope@nationalparkexpress.com", logo: 0, updated_by: null, updated_at: null },
+    { id: 2, slug: "gray-line", is_default: false, active: true, live: false, label: "Gray Line", operator_name: "Gray Line Las Vegas", cs_phone: "702-555-0142", cs_email: "help@grayline-sample.com", website: null, sms_brand: "Gray Line", email_sender_name: "Gray Line Las Vegas", reply_to: null, reply_to_tickets: null, logo: 0, updated_by: "annie", updated_at: "2026-12-21T04:40:00" },
+    { id: 3, slug: "zz-test-partner", is_default: false, active: true, live: true, label: "ZZ Test Partner", operator_name: "ZZ Test Partner", cs_phone: null, cs_email: null, website: null, sms_brand: "ZZ Test", email_sender_name: null, reply_to: null, reply_to_tickets: null, logo: 68, updated_by: "annie", updated_at: "2026-12-19T23:02:00Z" },
   ];
   // reseller_id → operator id
   links = { 257493: 2, 288810: 3 };
@@ -174,7 +177,7 @@ http.createServer(async (req, res) => {
       if (ctl.putFail) return send(res, 400, { detail: ctl.putFail });
       const c = cleanPartner(json(), false);
       if (labelTaken(c.label, null)) throw new Bad("A partner with this label already exists. Use a different label.", 409);
-      const o = { id: nextId++, slug: c.label.toLowerCase().replace(/\W+/g, "-"), is_default: false, active: true, reply_to_tickets: null, logo: 0, ...c, updated_by: "zztest", updated_at: now() };
+      const o = { id: nextId++, slug: c.label.toLowerCase().replace(/\W+/g, "-"), is_default: false, active: true, live: false, reply_to_tickets: null, logo: 0, ...c, updated_by: "zztest", updated_at: now() };
       ops.push(o);
       return send(res, 200, { item: view(o) });
     }
@@ -196,6 +199,16 @@ http.createServer(async (req, res) => {
         }
         if (!o.is_default && c.label && labelTaken(c.label, id)) throw new Bad("A partner with this label already exists. Use a different label.", 409);
         Object.assign(o, c, { updated_by: "zztest", updated_at: now() });
+        return send(res, 200, { item: view(o) });
+      }
+      if (rest === "/live" && req.method === "PUT") {
+        if (ctl.notSuper) return send(res, 403, { detail: "Superadmin access required" });
+        if (ctl.liveGone) throw new Bad("This operator does not exist.", 404);
+        if (ctl.liveFail) throw new Bad(ctl.liveFail);
+        const live = json().live;
+        if (typeof live !== "boolean") throw new Bad("Live must be true or false.");
+        if (o.is_default) throw new Bad("National Park Express has no switch: it is always live.");
+        o.live = live;
         return send(res, 200, { item: view(o) });
       }
       if (rest === "/agents" && req.method === "POST") {

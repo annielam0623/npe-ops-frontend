@@ -124,7 +124,7 @@ async function run() {
   );
   check("Gray Line 没有自己的 logo ⇒ Logo 的 Use NPE 勾着、框里 NPE logo（灰底）、没有 Upload 键", await evaluate("return $tick('logo').checked && !!$('[data-wl-logo] img') && !$('[data-wl-upload]') && getComputedStyle($('[data-wl-logo]')).backgroundColor === 'rgb(233, 232, 227)';"));
   check("每行一个 Use NPE（7 格文字 + Logo = 8 个，含 Website）", (await evaluate("return $$('[data-wl-use-npe]').length;")) === 8);
-  check("状态是普通文字：「In use — 1 Rezdy agent ticked」绿字", await evaluate("const l = $('[data-wl-live]'); return l.textContent === 'In use — 1 Rezdy agent ticked' && getComputedStyle(l).color === 'rgb(30, 107, 67)' && l.tagName !== 'BUTTON';"));
+  check("状态是普通文字：Gray Line 开关关着 ⇒「Off — guests still see NPE. Test send uses this partner.」灰字", await evaluate("const l = $('[data-wl-live]'); return l.textContent === 'Off — guests still see NPE. Test send uses this partner.' && getComputedStyle(l).color === 'rgb(107, 94, 87)' && l.tagName !== 'BUTTON';"));
   check(
     "Rezdy agents：Canyontours.com · 288810 已挂 ZZ Test Partner ⇒ 灰掉点不了、写「Already used by ZZ Test Partner」；257493 勾着",
     await evaluate("const r = $('[data-wl-agent=\"288810\"]'); return r.querySelector('input').disabled && r.textContent.includes('Already used by ZZ Test Partner') && getComputedStyle(r).color === 'rgb(154, 149, 140)' && $('[data-wl-agent=\"257493\"] input').checked && !$('[data-wl-agent=\"301455\"] input').disabled;"),
@@ -196,7 +196,7 @@ async function run() {
   await evaluate("$('[data-wl-add]').click();");
   await sleep(200);
   check("+ New partner：页面上多一个「New partner」按钮并选中，+ New partner 键藏起来", (await evaluate("return $sel();")) === "new" && (await evaluate("return !$('[data-wl-add]') && $('[data-wl-card] h3').textContent === 'New partner';")));
-  check("新合作方：8 个 Use NPE 全勾（含 Website）、7 格灰的显示 NPE 的值；状态「Not in use — tick at least one Rezdy agent」灰字", await evaluate("return $$('[data-wl-use-npe]').every(c => c.checked) && ['operator_name','cs_phone','cs_email','website','sms_brand','email_sender_name','reply_to'].every(k => $f(k).disabled && $f(k).value) && $('[data-wl-live]').textContent === 'Not in use — tick at least one Rezdy agent' && getComputedStyle($('[data-wl-live]')).color === 'rgb(107, 94, 87)';"));
+  check("新合作方：8 个 Use NPE 全勾（含 Website）、7 格灰的显示 NPE 的值；状态「Off — guests still see NPE. Test send uses this partner.」灰字、Live 开关默认关", await evaluate("return $$('[data-wl-use-npe]').every(c => c.checked) && ['operator_name','cs_phone','cs_email','website','sms_brand','email_sender_name','reply_to'].every(k => $f(k).disabled && $f(k).value) && $('[data-wl-live-switch]')?.getAttribute('aria-checked') === 'false' && $('[data-wl-live]').textContent === 'Off — guests still see NPE. Test send uses this partner.' && getComputedStyle($('[data-wl-live]')).color === 'rgb(107, 94, 87)';"));
   check("新合作方还没存也算没存的改动（顶上 unsaved）", await evaluate("return document.body.textContent.includes('unsaved change(s)') && !$save().disabled;"));
   w = (await mockLog()).length;
   await evaluate("$save().click();");
@@ -247,7 +247,7 @@ async function run() {
     JSON.stringify(wl2),
   );
   check("POST 的字段：label、电话是字，其余 Use NPE 的发 null（Website 也带、发 null）", wl2[0]?.body?.label === "ZZ Test New" && wl2[0]?.body?.cs_phone === "702-555-0100" && wl2[0]?.body?.operator_name === null && wl2[0]?.body?.website === null && "website" in (wl2[0]?.body ?? {}) && wl2[0]?.body?.reply_to_tickets === null, JSON.stringify(wl2[0]?.body));
-  check("存好后：按钮叫「ZZ Test New」并选中，状态「In use — 1 Rezdy agent ticked」，没有 unsaved", await evaluate("return $('[data-wl-pill][aria-pressed=true]').textContent === 'ZZ Test New' && $('[data-wl-live]').textContent === 'In use — 1 Rezdy agent ticked' && !document.body.textContent.includes('unsaved change(s)') && !!$('[data-wl-add]');"));
+  check("存好后：按钮叫「ZZ Test New」并选中，状态「Off — …」（新合作方默认关、没发 /live），没有 unsaved", await evaluate("return $('[data-wl-pill][aria-pressed=true]').textContent === 'ZZ Test New' && $('[data-wl-live]').textContent === 'Off — guests still see NPE. Test send uses this partner.' && !document.body.textContent.includes('unsaved change(s)') && !!$('[data-wl-add]');"));
 
   // ── 存不上：红字 ──
   await evaluate("$('[data-wl-pill=\"2\"]').click();");
@@ -366,13 +366,176 @@ async function run() {
   const rOps = await (await fetch(`${MOCK}/api/white-label/operators`)).json();
   check("mock 形状：NPE 第一个、合作方没自己 logo 时 logo_url null、带 slug / agents", rOps.items[0].is_default && rOps.items[1].logo_url === null && typeof rOps.items[1].slug === "string" && Array.isArray(rOps.items[1].agents));
 
+  // ── Live 开关（Annie 12-22「White Label 开关动手」，样稿 R31j4F4j3Z9iWBbVXudJUs v1797964566-ae37；后端 a521fbd6）──
+  {
+    const GL_N = (await (await fetch(`${MOCK}/api/white-label/operators`)).json()).items.find((o) => o.id === 2).agents.length;
+    const glAgents = `${GL_N} Rezdy agent${GL_N === 1 ? "" : "s"}`;
+    const liveW = async (from) => (await writes(from)).filter((e) => e.path.endsWith("/live"));
+    check(
+      "Live：Gray Line（后端 live=false）卡片标题行右边有 Live 开关、关着（灰 #c7ccd1）；状态灰字「Off — guests still see NPE. Test send uses this partner.」",
+      await evaluate("const s = $('[data-wl-live-switch]'); const l = $('[data-wl-live]'); return $sel() === '2' && s?.getAttribute('role') === 'switch' && s.getAttribute('aria-checked') === 'false' && getComputedStyle(s).backgroundColor === 'rgb(199, 204, 209)' && !!s.closest('[data-wl-card] > div:first-child') && l.textContent === 'Off — guests still see NPE. Test send uses this partner.' && getComputedStyle(l).color === 'rgb(107, 94, 87)';"),
+      await evaluate("return ($('[data-wl-live-switch]')?.outerHTML ?? 'none') + ' | ' + $('[data-wl-live]').textContent;"),
+    );
+    w = (await mockLog()).length;
+    await evaluate("$('[data-wl-live-switch]').click();");
+    await sleep(400); // 开关颜色有 transition
+    check(
+      `拨开（先选后存）：不发请求；开关变绿 #22c55e；状态绿字「Live — guests of ${glAgents} see this partner.」；Save 变能点、顶上 unsaved`,
+      !(await writes(w)).length && (await evaluate(`const s = $('[data-wl-live-switch]'); const l = $('[data-wl-live]'); return s.getAttribute('aria-checked') === 'true' && getComputedStyle(s).backgroundColor === 'rgb(34, 197, 94)' && l.textContent === 'Live — guests of ${glAgents} see this partner.' && getComputedStyle(l).color === 'rgb(30, 107, 67)' && !$save().disabled && document.body.textContent.includes('unsaved change(s)');`)),
+      JSON.stringify(await writes(w)) + " " + (await evaluate("const s = $('[data-wl-live-switch]'); return [s.getAttribute('aria-checked'), getComputedStyle(s).backgroundColor, getComputedStyle($('[data-wl-live]')).color, $save().disabled, document.body.textContent.includes('unsaved change(s)')].join(',');")),
+    );
+    check(
+      `Save 旁琥珀字：「Saving turns Gray Line on: within 30 seconds, guests of ${glAgents} see this partner.」`,
+      await evaluate(`const n = $('[data-wl-live-note]'); return n?.textContent === 'Saving turns Gray Line on: within 30 seconds, guests of ${glAgents} see this partner.' && getComputedStyle(n).color === 'rgb(146, 64, 14)';`),
+      await evaluate("return $('[data-wl-live-note]')?.textContent;"),
+    );
+    // 离页拦
+    acceptDialog = false;
+    let dd = dialogs;
+    await evaluate("$('[data-wl-pill=\"3\"]').click();");
+    await sleep(200);
+    check("只拨了开关就切合作方：也弹确认；取消 ⇒ 留在 Gray Line、开关还是开", dialogs === dd + 1 && (await evaluate("return $sel() === '2' && $('[data-wl-live-switch]').getAttribute('aria-checked') === 'true';")));
+    acceptDialog = true;
+    // Cancel ⇒ Discard
+    await evaluate("$btn('Cancel', $('[data-wl-card]')).click();");
+    await waitFor("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Discard')", 3000);
+    await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Discard').click();");
+    check("Cancel → Discard ⇒ 开关拨回关、琥珀字消失、没有 unsaved", await waitFor("$('[data-wl-live-switch]').getAttribute('aria-checked') === 'false' && !$('[data-wl-live-note]') && !document.body.textContent.includes('unsaved change(s)')", 3000));
+
+    // 开 + 改字：开放在最后一步
+    await evaluate("$('[data-wl-live-switch]').click(); $set($f('sms_brand'), 'Gray Line!');");
+    await sleep(150);
+    w = (await mockLog()).length;
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-save-ok]')");
+    {
+      const ws1 = await writes(w);
+      check("开 + 改字 Save：先 PUT 详情，最后 PUT …/live {live: true}；绿字 ✓ Saved", ws1.map((e) => `${e.method} ${e.path}`).join(" | ") === "PUT /api/white-label/operators/2 | PUT /api/white-label/operators/2/live" && ws1[1].body?.live === true, JSON.stringify(ws1));
+    }
+    check("存好：开关开、状态绿、没有琥珀字、没有 unsaved", await evaluate(`return $('[data-wl-live-switch]').getAttribute('aria-checked') === 'true' && $('[data-wl-live]').textContent === 'Live — guests of ${glAgents} see this partner.' && !$('[data-wl-live-note]') && !document.body.textContent.includes('unsaved change(s)');`));
+
+    // 关 + 改字：关放在第一步
+    await evaluate("$('[data-wl-live-switch]').click(); $set($f('sms_brand'), 'Gray Line');");
+    await sleep(150);
+    check("拨关：琥珀字「Saving turns Gray Line off: within 30 seconds, its guests see NPE again.」", (await evaluate("return $('[data-wl-live-note]')?.textContent;")) === "Saving turns Gray Line off: within 30 seconds, its guests see NPE again.");
+    w = (await mockLog()).length;
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-save-ok]')");
+    {
+      const ws2 = await writes(w);
+      check("关 + 改字 Save：先 PUT …/live {live: false}，再 PUT 详情", ws2.map((e) => `${e.method} ${e.path}`).join(" | ") === "PUT /api/white-label/operators/2/live | PUT /api/white-label/operators/2" && ws2[0].body?.live === false, JSON.stringify(ws2));
+    }
+
+    // 只改字：不碰 /live
+    await evaluate("$set($f('sms_brand'), 'Gray Line2');");
+    await sleep(100);
+    w = (await mockLog()).length;
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-save-ok]')");
+    check("开关没动只改字：不发 /live", !(await liveW(w)).length && (await writes(w)).length === 1);
+
+    // 开着没勾 agent：琥珀状态字、照样能存
+    await evaluate("$set($f('sms_brand'), 'Gray Line'); $$('[data-wl-agent] input').filter(i => i.checked && !i.disabled).forEach(i => i.click()); $('[data-wl-live-switch]').click();");
+    await sleep(150);
+    check(
+      "开着但一个 agent 都没勾：状态琥珀字「Live, but no Rezdy agent ticked — guests still see NPE.」；琥珀提示「Saving turns Gray Line on. No Rezdy agent is ticked yet, so guests still see NPE.」",
+      await evaluate("const l = $('[data-wl-live]'); return l.textContent === 'Live, but no Rezdy agent ticked — guests still see NPE.' && getComputedStyle(l).color === 'rgb(146, 64, 14)' && $('[data-wl-live-note]')?.textContent === 'Saving turns Gray Line on. No Rezdy agent is ticked yet, so guests still see NPE.';"),
+      await evaluate("return $('[data-wl-live]').textContent + ' | ' + $('[data-wl-live-note]')?.textContent;"),
+    );
+    w = (await mockLog()).length;
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-save-ok]')");
+    {
+      const ws3 = await writes(w);
+      check("没勾 agent 也能存：PUT 详情 → DELETE agents → 最后 PUT …/live true", ws3.at(-1)?.path === "/api/white-label/operators/2/live" && ws3.at(-1)?.body?.live === true && ws3[0].path === "/api/white-label/operators/2" && ws3.some((e) => e.method === "DELETE"), JSON.stringify(ws3.map((e) => `${e.method} ${e.path}`)));
+    }
+
+    // 失败：开那步 400 / 403 / 404 ⇒ 红字原文，开关留着算没存
+    await evaluate("$('[data-wl-live-switch]').click();");
+    await sleep(100);
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-save-ok]')");
+    for (const [c, detail, name] of [
+      [{ notSuper: true }, "Superadmin access required", "403"],
+      [{ liveFail: "Live must be true or false." }, "Live must be true or false.", "400"],
+      [{ liveGone: true }, "This operator does not exist.", "404"],
+    ]) {
+      await evaluate("$('[data-wl-live-switch]').click();");
+      await sleep(100);
+      await ctl(c);
+      await evaluate("$save().click();");
+      await waitFor("document.querySelector('[data-wl-error]')");
+      const e = await evaluate("return [...document.querySelectorAll('[data-wl-error] p')].map(p => p.textContent).join(' | ');");
+      check(
+        `开那步 ${name}：红字「The operator details were saved, but not everything else was. Click Save again: | The Live switch was not turned on: ${detail}」；开关留着开、算没存`,
+        e === `The operator details were saved, but not everything else was. Click Save again: | The Live switch was not turned on: ${detail}` && (await evaluate("return $('[data-wl-live-switch]').getAttribute('aria-checked') === 'true' && document.body.textContent.includes('unsaved change(s)');")),
+        e,
+      );
+      await ctl({ notSuper: false, liveFail: null, liveGone: false });
+      await evaluate("$btn('Cancel', $('[data-wl-card]')).click();");
+      await waitFor("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Discard')", 3000);
+      await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Discard').click();");
+      await waitFor("!document.body.textContent.includes('unsaved change(s)')", 3000);
+    }
+    // 关那步失败：什么都不存
+    await evaluate("$('[data-wl-pill=\"3\"]').click();");
+    await sleep(200);
+    check("ZZ Test Partner（后端 live=true）：开关开着", (await evaluate("return $('[data-wl-live-switch]').getAttribute('aria-checked');")) === "true");
+    await evaluate("$('[data-wl-live-switch]').click(); $set($f('sms_brand'), 'ZZ Test 2');");
+    await sleep(100);
+    await ctl({ liveFail: "Live must be true or false." });
+    w = (await mockLog()).length;
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-wl-error]')");
+    {
+      const ws4 = await writes(w);
+      check(
+        "关那步 400：红字「Nothing was saved: the Live switch was not turned off: Live must be true or false. Click Save again.」，后面的 PUT 详情不发",
+        (await evaluate("return $err();")) === "Nothing was saved: the Live switch was not turned off: Live must be true or false. Click Save again." && ws4.length === 1 && ws4[0].path.endsWith("/live"),
+        (await evaluate("return $err();")) + " " + JSON.stringify(ws4),
+      );
+    }
+    await ctl({ liveFail: null, putFail: "Server says no." });
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-wl-error]') && $err().includes('Server says no')");
+    check(
+      "关成了、PUT 详情失败：红字「The Live switch was turned off, but nothing else was saved: Server says no. Click Save again.」；开关算已存（关），改的字还算没存",
+      (await evaluate("return $err();")) === "The Live switch was turned off, but nothing else was saved: Server says no. Click Save again." && (await evaluate("return $('[data-wl-live-switch]').getAttribute('aria-checked') === 'false' && !$('[data-wl-live-note]') && document.body.textContent.includes('unsaved change(s)');")),
+      await evaluate("return $err();"),
+    );
+    await ctl({ putFail: null });
+    await evaluate("$save().click();");
+    await waitFor("document.querySelector('[data-save-ok]')");
+
+    // NPE：不出开关
+    await evaluate("$('[data-wl-pill=\"npe\"]').click();");
+    await sleep(200);
+    check(
+      "NPE：没有 Live 开关；状态绿字「In use for every order no live partner claims」；红色提醒写「not ticked under a live partner」",
+      await evaluate("return !$('[data-wl-live-switch]') && $('[data-wl-live]').textContent === 'In use for every order no live partner claims' && getComputedStyle($('[data-wl-live]')).color === 'rgb(30, 107, 67)' && $('[data-wl-global-note]').textContent.includes('not ticked under a live partner');"),
+    );
+    const npe400 = await fetch(`${MOCK}/api/white-label/operators/1/live`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ live: false }) });
+    check("mock：NPE PUT …/live ⇒ 400「National Park Express has no switch: it is always live.」", npe400.status === 400 && (await npe400.json()).detail === "National Park Express has no switch: it is always live.");
+    await evaluate("$('[data-wl-pill=\"2\"]').click();");
+    await sleep(200);
+  }
+
   // ── Action Log ──
   w = (await mockLog()).length;
   await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Action Log')).click();");
   await waitFor("document.querySelector('[data-action-log]')");
   await sleep(500);
   check("Action Log 读 White Label 自己的接口（/api/white-label/action-log）", (await mockLog()).slice(w).some((e) => e.method === "GET" && e.path === "/api/white-label/action-log") && (await evaluate("return $('[data-action-log]').textContent.includes('SMS opening brand');")));
-  check("How to use — White Label 默认收起，8 条", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — White Label')); return !!d && !d.open && d.querySelectorAll('li').length === 8;"));
+  {
+    const HOW = [
+      [0, "Pick a partner at the top. NPE is the default for every order no live partner claims, and the source of every Use NPE value."],
+      [4, "Each partner has a Live switch, off by default. While it is off, real messages and guest pages stay NPE; only Settings › Test send shows this partner, so you can check it there first. A change takes effect within 30 seconds. Only a Super Admin can turn it on or off."],
+      [5, "Click Save. A green ✓ Saved means it is stored. Once the partner is Live (within 30 seconds), from the next send guests of those agents see this partner's details in SMS, emails and guest pages."],
+      [6, "To stop a partner, turn its Live switch off and click Save. Its guests get NPE's details again."],
+    ];
+    const li = await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — White Label')); return d && !d.open ? [...d.querySelectorAll('li')].map(l => l.textContent.replace(/\\s+/g, ' ').trim()) : [];");
+    check("How to use — White Label 默认收起，9 条；第 1、5、6、7 条原文（Live）", li.length === 9 && HOW.every(([i, t]) => li[i] === t), JSON.stringify(li));
+  }
 
   // ── 后端 404：照样画出来，Save 不能点 ──
   await ctl({ reset: true, unavailable: true });
@@ -392,6 +555,7 @@ async function run() {
   await openWl();
   await sleep(300);
   check("手机：说明收进「i」（点开才出），整页不左右晃", await evaluate("const i = $('[data-phone-info]'); return !!i && i.getBoundingClientRect().width > 0 && $noScroll();"));
+  check("手机：Live 开关在卡片标题行、看得见，整页不左右晃", await evaluate("const s = $('[data-wl-live-switch]').getBoundingClientRect(); const c = $('[data-wl-card]').getBoundingClientRect(); return s.width > 0 && s.right <= c.right && s.top - c.top < 40 && $noScroll();"));
   check("手机：+ New partner 收进 ⋯", await evaluate("return $('[data-wl-add]').getBoundingClientRect().width === 0 && !!$('[data-phone-more]') && $('[data-phone-more]').getBoundingClientRect().width > 0;"));
   check("手机：每格标签和 Use NPE 一行、格子在下一行（不挤三列）", await evaluate("const lab = $('label[for=wl-cs_phone]').getBoundingClientRect(); const inp = $f('cs_phone').getBoundingClientRect(); const t = $tick('cs_phone').getBoundingClientRect(); return inp.top > lab.bottom - 1 && Math.abs(t.top - lab.top) < 14 && inp.width > 300;"));
   check("手机：Preview 排在卡片下面，How to use — White Label 在 Preview 下面", await evaluate("const card = $('[data-wl-card]').getBoundingClientRect(); const pv = $('[data-wl-preview]').getBoundingClientRect(); const how = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — White Label')).getBoundingClientRect(); return pv.top > card.bottom && how.top > pv.bottom;"));

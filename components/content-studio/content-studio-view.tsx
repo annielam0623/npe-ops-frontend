@@ -654,6 +654,7 @@ export function ContentStudioView() {
               onDirtyChange={setWlDirty}
               onPreview={setWlPreview}
               onUnauthorized={redirectToLogin}
+              superAdmin={superAdmin}
             />
           ) : null}
           {module === "sd" ? (
