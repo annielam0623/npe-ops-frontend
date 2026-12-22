@@ -54,6 +54,10 @@ const CHANNEL_LABEL: Record<TestSendChannel, string> = {
 };
 
 const LABEL = "grid gap-1 text-[12px] font-semibold text-[#1a1a1a]";
+const HINT = "text-[11px] font-normal text-[#555]";
+
+/** Farm out guest notice 的模块 key：一律按 NPE 出（后端 test_send.render）。 */
+const FARM_OUT = "farm_out";
 
 /** 发出去以后断了线：可能已经发了（同发送页的 maybe-sent，测试只发给自己，一句话就够）。 */
 const MAYBE_SENT =
@@ -64,6 +68,8 @@ export function TestSendView() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
+  /** White Label：这次按哪个 operator 出（"" = NPE）。只是参数，不存；刷新回到 NPE。 */
+  const [operatorId, setOperatorId] = useState("");
   const [moduleKey, setModuleKey] = useState("");
   const [choice, setChoice] = useState("");
   const [date, setDate] = useState("");
@@ -144,10 +150,28 @@ export function TestSendView() {
     setError(null);
   }
 
-  const target = { module: moduleKey, choice, date };
+  // Operator 下拉（Annie 2026-12-21「Test send Operator 下拉……动手」，样稿 https://claude.ai/artifact/BtC1ZGeyhai1SrNtSWqMSj）：
+  // 只有 NPE 一项时不出；Farm out guest notice 不是 White Label 的出口（后端 test_send.render），灰掉、固定 NPE、请求不带 operator_id，
+  // 换回别的模块时还是原来选的 partner（operatorId 不动）。
+  const operators = options?.operators ?? [];
+  const showOperators = operators.length > 1;
+  const farmOut = moduleKey === FARM_OUT;
+  const opId = showOperators && !farmOut ? operatorId : "";
+  const opLabel = opId
+    ? (operators.find((o) => o.value === opId)?.label ?? "")
+    : "";
+  const target = {
+    module: moduleKey,
+    choice,
+    date,
+    ...(opId ? { operator_id: opId } : {}),
+  };
   const choiceText =
     mod?.choices.find((c) => c.value === choice)?.label ?? "";
-  const title = [mod?.label, choiceText, date].filter(Boolean).join(" · ");
+  // 选了 partner：标题前面加 partner 名；NPE 不加（同以前）。
+  const title = [opLabel, mod?.label, choiceText, date]
+    .filter(Boolean)
+    .join(" · ");
 
   async function doPreview() {
     if (busy) return;
@@ -238,6 +262,31 @@ export function TestSendView() {
         </div>
         <div className="grid gap-3 px-4 py-3.5 max-sm:px-3">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 max-sm:grid-cols-1">
+            {showOperators ? (
+              <label className={LABEL}>
+                Operator
+                <SelectMenu
+                  id="ts-operator"
+                  data-ts="operator"
+                  className={field}
+                  value={opId}
+                  disabled={farmOut}
+                  options={operators.map((o) => ({
+                    value: String(o.value),
+                    label: String(o.label),
+                  }))}
+                  onChange={(next) => {
+                    setOperatorId(next);
+                    resetOutput();
+                  }}
+                />
+                <span className={HINT} data-ts-operator-hint>
+                  {farmOut
+                    ? "Farm out guest notices always go out as NPE."
+                    : "Messages go out as this company. NPE is the default."}
+                </span>
+              </label>
+            ) : null}
             <label className={LABEL}>
               Module
               <SelectMenu
@@ -310,7 +359,7 @@ export function TestSendView() {
                   setError(null);
                 }}
               />
-              <span className="text-[11px] font-normal text-[#555]">
+              <span className={HINT}>
                 Starts with yours. Change it to send to someone else.
               </span>
             </label>
@@ -390,6 +439,12 @@ export function TestSendView() {
       ) : null}
 
       <SendHowTo tone="blue" title="How to use — Test send">
+        <li>
+          Pick an Operator to see the messages as that White Label partner
+          sends them. NPE is the default. Farm out guest notices always go out
+          as NPE. The Operator list shows only when there is at least one
+          partner.
+        </li>
         <li>
           Pick a Module. They are the same as in Content Studio: Tour
           Confirmation, Last Minute, Shuttle, Tickets Reminder, Morning Pickup,
@@ -476,6 +531,17 @@ function PreviewCard({
                 </span>
               ) : null}
             </p>
+            {/* 发件人：后端 preview 回了 from_name / reply_to 才显示，没有就不显示。 */}
+            {preview.from_name || preview.reply_to ? (
+              <p data-ts-from className="mb-1.5 text-[11.5px] text-[#334155]">
+                {[
+                  preview.from_name ? `From: ${preview.from_name}` : "",
+                  preview.reply_to ? `Reply-To: ${preview.reply_to}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            ) : null}
             {preview.email_html ? (
               <iframe
                 title="Email preview"

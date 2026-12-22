@@ -21,6 +21,11 @@ export interface TestSendOptions {
   /** 登录人；phone 来自 HR 档案，没有就 ""。 */
   recipient: { name: string; phone: string; email: string };
   modules: TestSendModule[];
+  /**
+   * White Label：按哪个 operator 出样例（后端 operator_profile.active：NPE 排第一、value ""；其余 value 是 id 字符串）。
+   * 旧后端没有这个键；只有 NPE 一项时页面不出下拉。
+   */
+  operators?: { value: string; label: string }[];
 }
 
 /** POST /api/test-send/preview 的 body；send 再加 phone / email / channels。 */
@@ -29,6 +34,8 @@ export interface TestSendTarget {
   choice: string;
   /** YYYY-MM-DD */
   date: string;
+  /** White Label partner 的 id；NPE 和 Farm out guest notice 不带。 */
+  operator_id?: string;
 }
 
 export interface TestSendPreview {
@@ -36,6 +43,9 @@ export interface TestSendPreview {
   email_subject: string | null;
   email_html: string | null;
   sample_note: string;
+  /** 邮件发件人名 / Reply-To（后端加了才有；有就显示「From: … · Reply-To: …」）。 */
+  from_name?: string | null;
+  reply_to?: string | null;
 }
 
 /** 一个渠道的结果；null = 这次没勾。 */
