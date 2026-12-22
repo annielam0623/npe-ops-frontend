@@ -28,6 +28,11 @@
   - Annie（原话）「容量，staff可以在dispatch的bus assignment上调节+增加到caps的数额。而当客人的数量达到我们设置的seats的数字但还没有超过caps的数字的时候，提醒staff调整+-来装客人」⇒ 选 B + 新提醒（客人到 Seats、未超 Caps 时提醒用 + 调）。不算动手。派后台 preview agent 出样稿（Vehicles Caps 列、Dispatch + 上限到 Caps、提醒、需要后端）。
   - 📌 preview https://claude.ai/artifact/TbAEXEeUz3mV69ayEQ82Xd （1797965448-9a4b）：Caps 列在 Seats 右，可空（空 = 照旧规则），1–99，Caps ≥ Seats；Dispatch 有 Caps 的车 + 到 Caps 为止（小车也能加），− 照旧；新琥珀提醒（有效座位 < 客人 ≤ Caps）车卡 + Schedule check，按 + 即消；超 Caps / 无 Caps 照旧 Not enough seats；只 Bus Tour 车卡；自动补开车、Bus Manifest 不变；只提醒不拦。题 Q1 刚好坐满要不要提醒（A 不出，推荐 / B 灰字 Full）。需要后端 6 项（vehicles.caps migration + 校验 + 导入 + Action Log；dispatch list_vehicles 带 caps；保存校验按 caps、seat_adjustment CHECK 放宽）。已发 Annie，等 Q1 + 动手。
   - ✅ Annie（原话）「Caps 刚好坐满不提醒，动手」⇒ Q1 = A。后端 6 项已发后端主窗口-24（SQL 先给 Annie 看，上 main 发 SHA）。前端派 af（task/vehicle-caps，新 worktree，先 mock）；后端上 main 前不合。提醒 af 跟 dispatch-send-per-tour 可能在 dispatch-view 冲突。
+- Annie「前端表填好了」⇒ 读 Annie_待答题_2026-12-22_前端表.xlsx（她填的原文）：1 A；2 空；3 C；4 A；5 A；6 A；7 A；8 A；9 A；10 C（无备注）。
+  - 第 2 题空着 ⇒ 主窗口照推荐 A 定（缩写 B→T→V、默认黄字、对不上红字、不带餐卡片不写），已告诉 Annie 可改。第 3 题 C ⇒ Details 里的 Lunch 做成 T / V / B 三格小表。
+  - 依据「全部都做」+ 主窗口 12-22 说过「填完表就派窗口出代码」⇒ 开工：
+    - DOR No show 午餐（1A/2A/3C）+ Guest decision 必选（4A）：后台 agent（worktree，task/dor-noshow-lunch-decision）；后端 B1 / B2 + decision 422 已发后端主窗口-24。
+    - 平板 5 处（5–10）：后台 agent（worktree，task/tablet-five），纯前端；③ 只做确认框跟表宽缩（拆字 56c5958f 已修）。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
