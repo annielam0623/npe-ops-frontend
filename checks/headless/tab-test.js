@@ -24,7 +24,7 @@ const TABLET_L = ["tablet", 1080, 810];
 
 // 表头文字 → 去掉 Notes 后面的数字、拖动把手。
 const HEADS = `[...document.querySelector('table[data-freeze-table]').tHead.rows[0].cells].map((c) => c.textContent.replace('⠿', '').replace(/\\d+$/, '').trim())`;
-const MT_TABLET = ["Order #", "Name", "Check-in", "Bus #", "Driver", "Pickup Time", "Pickup Location", "Relay", "Bus", "Notes", "WhatsApp", "Phone", "PAX", "Check-in Time", "Guest Viewed", "Arrived at", "Left at", "SMS Status", "Email Status", "Agent", "Driver mark"];
+const MT_TABLET = ["Order #", "Name", "Check-in", "Bus #", "Driver", "Pickup Time", "Pickup Location", "Relay", "Bus", "Notes", "WhatsApp", "Phone", "PAX", "Check-in Time", "Guest Viewed", "Arrived at", "Left at", "SMS Status", "Email Status", "Agent", "Tour", "Driver mark"]; // 表里没列的（Tour 12-22 新加、Driver mark）放最后
 const TT_TABLET = ["order_number", "guest_name", "status", "notes", "whatsapp", "tour", "party", "phone", "tour_date", "order_status", "email", "sms", "turkey", "veggie", "beef", "mtlv", "tickets", "submitted"];
 /** 冻结列：往右滑 400px 前后，第 1、2 格离表格框左边的距离不变，第 3 格跟着走。 */
 const FREEZE = `

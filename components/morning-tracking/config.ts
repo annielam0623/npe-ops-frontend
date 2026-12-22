@@ -138,7 +138,7 @@ export const TABLET_COLUMN_ORDER_KEY = "npe_morning_col_order_tablet";
 /**
  * 平板默认顺序（Q2 A 原样）：Order # · Name · Check-in · Bus # · Driver · Pickup Time · Pickup Location · Relay · Bus ·
  * Notes · WhatsApp · Phone · PAX · Check-in Time · Guest Viewed · Arrived at · Left at · SMS Status · Email Status · Agent。
- * 表里没列的（Driver mark：只给没带 Relay / Bus 两列的旧后端用）照派工放最后。
+ * 表里没列的照派工放最后：Tour（tour_short，12-22 新加，填表时还没有）、Driver mark（只给没带 Relay / Bus 两列的旧后端用）。
  */
 const TABLET_LISTED: readonly ColumnKey[] = [
   "order_number",
