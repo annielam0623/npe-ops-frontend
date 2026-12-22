@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { describeError } from "@/lib/api-errors";
 import { addReportUpdate, fetchOperationReport } from "@/lib/daily-report-api";
@@ -38,6 +38,7 @@ import { SelectMenu } from "@/components/ui/select-menu";
 import { EarlierRecords } from "./earlier-records";
 import { FARM_OUT_TAG_CLASS } from "./log-incident-dialog";
 import { LunchPanel } from "./lunch-panel";
+import { NoShowLunchDetail, NoShowLunchShort } from "./no-show-lunch";
 import { NoShowPanel, followUpDueText } from "./no-show-panel";
 import { ResolvedResultLine } from "./resolved-result";
 
@@ -46,9 +47,19 @@ const noop = () => undefined;
 const SELECT_CLASS =
   "rounded-md border border-white/25 bg-[#0f2238] px-1.5 py-0.5 text-xs text-[#f8fafc] [color-scheme:dark] disabled:opacity-60";
 
-function detailRows(report: OperationReport): [string, string][] {
+/**
+ * 没选 Guest decision 不能改成 Resolved（Annie 2026-12-18「3个选项必须选一个」，12-22 选 A）。
+ * 前端先拦、不发请求；同后端 422 原话（后端 a2 2026-12-22 定），前后端一句。
+ */
+export const NO_DECISION_RESOLVE =
+  "Pick the guest decision (Accepted reschedule, Declined or No reply) before resolving.";
+
+function detailRows(
+  report: OperationReport,
+  onUnauthorized: () => void,
+): [string, ReactNode][] {
   const d = report.details;
-  const rows: [string, string][] = [];
+  const rows: [string, ReactNode][] = [];
   if (report.report_type === "no_show") {
     if (d.tour_date)
       rows.push([
@@ -58,6 +69,21 @@ function detailRows(report: OperationReport): [string, string][] {
     if (d.pickup_location) rows.push(["Pickup", d.pickup_location]);
     const crew = [d.driver_name, d.guide_name, d.vehicle].filter(Boolean);
     if (crew.length) rows.push(["Driver / Guide", crew.join(" · ")]);
+    // dor-noshow-lunch（Q1 A + Q3 C）：Driver / Guide 下面一格 Lunch 小表；报告自带 lunch 优先，没有再读订单详情那天的 lunch_by_day。
+    if (
+      report.lunch !== undefined ||
+      (report.order_number?.trim() && d.tour_date)
+    )
+      rows.push([
+        "Lunch",
+        <NoShowLunchDetail
+          key="lunch"
+          reportLunch={report.lunch}
+          orderNumber={report.order_number?.trim() ?? ""}
+          tourDate={d.tour_date ?? ""}
+          onUnauthorized={onUnauthorized}
+        />,
+      ]);
     if (d.reported_by)
       rows.push(["Reported by", REPORTED_BY_LABEL[d.reported_by]]);
     if (d.reason) rows.push(["Reason", REASON_LABEL[d.reason]]);
@@ -196,6 +222,8 @@ export function ReportItem({
   const [updateError, setUpdateError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** 红字是前端「先选决定」拦下的（不是后端回的原话）：决定存好后就不再挂着。 */
+  const [guarded, setGuarded] = useState(false);
 
   // 记录被改过（updated_at 变）后，已经展开的历史要重新取。
   const updatedAt = report.updated_at;
@@ -221,8 +249,19 @@ export function ReportItem({
 
   async function patch(change: OperationReportPatch) {
     if (busy) return;
+    if (
+      isNoShow &&
+      change.status === "resolved" &&
+      report.status !== "resolved" &&
+      !report.details.decision
+    ) {
+      setError(NO_DECISION_RESOLVE);
+      setGuarded(true);
+      return;
+    }
     setBusy(true);
     setError("");
+    setGuarded(false);
     const message = await onPatch(report.id, change);
     if (message) setError(message);
     setBusy(false);
@@ -243,7 +282,10 @@ export function ReportItem({
     }
   }
 
-  const rows = detailRows(report);
+  const rows = detailRows(report, onUnauthorized);
+  // 选好、存了 Guest decision 后，前面那句「先选决定」不再挂着。
+  const shownError =
+    guarded && report.details.decision ? "" : error;
   // 加 Updates 在修改记录里是 add_update、没有 changes，不显示（Updates 下面已经列了）。
   const historyShown = history?.filter((h) => h.action !== "add_update");
   const followUpId = report.follow_up?.id;
@@ -451,8 +493,11 @@ export function ReportItem({
             {isNoShow ? followUpDueText(report) : ""}
           </span>
         )}
+        {/* dor-noshow-lunch Q1 A：Follow-up 后面「Lunch 1 T 1 V」（后端 B1 的 report.lunch；没有 / 不带餐不写）。 */}
+        {isNoShow ? <NoShowLunchShort lunch={report.lunch} /> : null}
         <button
           type="button"
+          data-tap
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
           className="ml-auto text-xs underline underline-offset-2 hover:text-white"
@@ -464,9 +509,9 @@ export function ReportItem({
       {/* Resolved 的收起卡片多一行绿字结果（dor-resolved-result Q1 A）；没处理的卡不变。 */}
       {compact ? <ResolvedResultLine report={report} /> : null}
 
-      {error ? (
+      {shownError ? (
         <p role="alert" className="mt-1 text-xs text-[#f87171]">
-          {error}
+          {shownError}
         </p>
       ) : null}
 

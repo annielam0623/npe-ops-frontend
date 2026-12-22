@@ -251,6 +251,9 @@ export function rosterOf(
     ...(m.field_roles !== undefined
       ? { field_roles: m.field_roles, hr_profile: m.hr_profile ?? null }
       : {}),
+    ...(m.operator_label !== undefined
+      ? { operator_label: m.operator_label }
+      : {}),
   }));
   const ids = new Set(fromMembers.map((u) => u.id));
   const field = users.filter(
@@ -686,7 +689,8 @@ export function TeamView() {
         // partner 不选首页（首页固定是 partner 首页，Annie 2026-10-27 Q7 A），格子空着；列表没带就留空。
         home:
           m.home_path === undefined ||
-          (!m.is_superadmin && m.account_type === "partner")
+          (!m.is_superadmin &&
+            (m.account_type === "partner" || m.account_type === "white_label"))
             ? null
             : homeLabel(m.home_path),
         email: m.email,

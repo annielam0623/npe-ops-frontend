@@ -3046,7 +3046,12 @@ function SectionRows({
       data.tour.confirm_box !== false ? (
         <tr>
           <td colSpan={cols} className="border-0 px-0 py-0.5">
-            <div className={fit ? "w-0 min-w-full" : undefined}>
+            {/* 平板（Annie 2026-12-22 ③ A）：黄框跟着表宽缩、不把表撑宽（同手机的 w-0 min-w-full），固定 4 格。 */}
+            <div
+              className={
+                fit ? "w-0 min-w-full" : "tablet:w-0 tablet:min-w-full"
+              }
+            >
               <AttractionBox
                 section={s}
                 color={color}
@@ -3156,7 +3161,7 @@ function AttractionBox({
       data-attr-unsaved={staged ? true : undefined}
       // .mf-attr：旧页只在节有自己的颜色时才换底色，否则是黄色 #fff27a。
       className={cn(
-        "my-0.5 grid max-w-[820px] grid-cols-[repeat(auto-fit,minmax(140px,1fr))] items-end gap-x-3 gap-y-1.5 rounded border border-[#c9b200] bg-[#fff27a] px-2.5 py-1.5",
+        "my-0.5 grid max-w-[820px] grid-cols-[repeat(auto-fit,minmax(140px,1fr))] items-end gap-x-3 gap-y-1.5 rounded border border-[#c9b200] bg-[#fff27a] px-2.5 py-1.5 tablet:grid-cols-4",
         staged && UNSAVED_RING,
       )}
       style={
@@ -3176,7 +3181,7 @@ function AttractionBox({
       {ATTR_FIELDS.map(([k, label]) => (
         <label
           key={k}
-          className="flex flex-col gap-0.5 text-[10.5px] font-bold"
+          className="flex flex-col gap-0.5 text-[10.5px] font-bold tablet:min-w-0"
         >
           {label}
           <input
@@ -3189,7 +3194,7 @@ function AttractionBox({
                 [k]: e.target.value,
               })
             }
-            className="h-7 rounded-[5px] border-[0.5px] border-black/30 bg-paper px-2 font-[inherit] text-[13px] font-normal text-[#111]"
+            className="h-7 rounded-[5px] border-[0.5px] border-black/30 bg-paper px-2 font-[inherit] text-[13px] font-normal text-[#111] tablet:w-full tablet:min-w-0"
           />
         </label>
       ))}

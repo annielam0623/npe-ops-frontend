@@ -152,4 +152,13 @@
   .rl-screen-only {
     display: none !important;
   }
+  /* 平板上屏幕缩到屏宽（sheet-fit.tsx TabletSheetScale）：打印不缩。 */
+  [data-rl-scale] {
+    width: auto !important;
+    transform: none !important;
+    margin-bottom: 0 !important;
+  }
+  [data-rl-scale-box] {
+    overflow: visible !important;
+  }
 }

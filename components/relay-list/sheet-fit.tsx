@@ -1,6 +1,16 @@
 "use client";
 
-import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { TABLET_QUERY } from "@/lib/tablet";
 
 /**
  * Relay list 一张单超过一页 / 比纸宽时自动压空白（置顶 112，Annie「111， 112 全 A + 动手」，preview 第 4 版）。
@@ -32,22 +42,32 @@ export interface SheetFit {
 
 const FIT_OK: SheetFit = { pages: 1, wide: false, paperH: 0 };
 
+/**
+ * 屏幕上这张纸被缩了多少（平板竖屏整张纸缩到屏宽，TabletSheetScale）：量到的框要除回去，才能跟纸的 CSS 尺寸比。
+ * 电脑、打印上 = 1。
+ */
+function drawScale(sheet: HTMLElement): number {
+  const k = sheet.getBoundingClientRect().width / sheet.offsetWidth;
+  return k > 0 && Number.isFinite(k) ? k : 1;
+}
+
 function contentHeight(sheet: HTMLElement): number {
+  const k = drawScale(sheet);
   const top =
     sheet.getBoundingClientRect().top +
-    parseFloat(getComputedStyle(sheet).paddingTop);
+    parseFloat(getComputedStyle(sheet).paddingTop) * k;
   let bottom = top;
   for (const el of Array.from(sheet.children))
     if (!el.hasAttribute("data-relay-fit-mark"))
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
-  return bottom - top;
+  return (bottom - top) / k;
 }
 
 function widest(sheet: HTMLElement): number {
   let w = 0;
   for (const t of Array.from(sheet.querySelectorAll("table")))
     w = Math.max(w, t.getBoundingClientRect().width);
-  return w;
+  return w / drawScale(sheet);
 }
 
 /** staff 当天调的行距（Q10 A：当上限，超页时从这里往下压）；null = 默认。 */
@@ -196,5 +216,73 @@ export function SheetFitMarks({ fit }: { fit: SheetFit }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * 平板（iPad）上纸比屏宽时，把整块（每张纸、上面的字号条和黄框）按比例缩到屏宽（Annie 2026-12-22 ④ A）：
+ * 版式、换页线照打印，只是看起来小一点，不用在纸里左右滑。电脑、手机、打印不缩（打印时 relay-list.css 去掉缩放）。
+ * 只改这一块的内联 transform / width / margin-bottom；量纸的 fitSheet 会把缩放除回去。
+ */
+export function TabletSheetScale({
+  style,
+  children,
+}: {
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+    const mq = window.matchMedia(TABLET_QUERY);
+    const apply = () => {
+      const s = inner.style;
+      const reset = () => {
+        s.removeProperty("width");
+        s.removeProperty("transform");
+        s.removeProperty("transform-origin");
+        s.removeProperty("margin-bottom");
+        outer.style.removeProperty("overflow-x");
+      };
+      if (!mq.matches) return reset();
+      let natural = 0;
+      for (const el of Array.from(
+        inner.querySelectorAll<HTMLElement>(".rl-sheet"),
+      ))
+        natural = Math.max(natural, el.offsetWidth);
+      const avail = outer.clientWidth;
+      if (!natural || natural <= avail) return reset();
+      const k = avail / natural;
+      s.width = `${natural}px`;
+      s.transformOrigin = "0 0";
+      s.transform = `scale(${k})`;
+      s.marginBottom = `${-(1 - k) * inner.offsetHeight}px`;
+      // 缩完正好一屏宽；Chrome 还按没缩的宽算可滑范围，关掉左右滑（不会有东西被切掉）。
+      outer.style.overflowX = "hidden";
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(outer);
+    ro.observe(inner);
+    mq.addEventListener("change", apply);
+    return () => {
+      ro.disconnect();
+      mq.removeEventListener("change", apply);
+    };
+  }, []);
+  return (
+    <div
+      ref={outerRef}
+      data-rl-scale-box
+      className="overflow-x-auto print:overflow-visible"
+      style={style}
+    >
+      <div ref={innerRef} data-rl-scale>
+        {children}
+      </div>
+    </div>
   );
 }

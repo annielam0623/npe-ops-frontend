@@ -49,8 +49,11 @@ export interface TeamCatalog {
 /**
  * 账号类型（Annie 2026-10-26「账号类型按建议，动手」）：partner = 外部合作方，后端 role='partner'，
  * 没接线的接口一律 403、只按勾放行。
+ * white_label（Annie 2026-12-22「把gray line这种划为另一类就好了」「叫white label」，后端 c9 / a6）：White Label 合作方，
+ * 只有 /partner/morning-tracking，没有勾选和职责（后端 400 "A White Label account has no permissions or duties."），
+ * 绑一家合作方公司（PUT /api/team/members/{id}/operator）。
  */
-export type AccountType = "staff" | "partner";
+export type AccountType = "staff" | "partner" | "white_label";
 
 export interface TeamMemberUser {
   kind: "user";
@@ -68,6 +71,10 @@ export interface TeamMemberUser {
   home_path?: string | null;
   /** 后端还没上线时没有这个字段：页面不出任何类型选项，和以前一样。 */
   account_type?: AccountType;
+  /** White Label 账号绑的合作方公司（后端 a6，partner_operator_links）；没绑 / 别的类型 null。 */
+  operator_id?: number | null;
+  /** 那家公司在 White Label 里的名字（label，空时 name）。 */
+  operator_label?: string | null;
   /** 手机（staff 联络方式，后端加 admin_users.phone 以后带；没带 = 还没上）。 */
   phone?: string | null;
   /** 关联了 HR 档案的司机 / 导游：HR 里的电话（后端 G219，名单也带）；其余 null。 */
@@ -141,6 +148,9 @@ export interface TeamMemberDetail {
   home_path: string | null;
   /** 后端 8a 起带；superadmin 那行是 "staff"，靠 is_superadmin 区分。 */
   account_type?: AccountType;
+  /** White Label 账号绑的合作方公司（后端 a6）；没绑 null。 */
+  operator_id?: number | null;
+  operator_label?: string | null;
   /** 手机（staff 联络方式）。 */
   phone?: string | null;
   /**

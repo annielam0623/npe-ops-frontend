@@ -3,6 +3,9 @@
 /* 全深色主题（lib/theme.ts）：只在 <html data-theme="night"> 时生效。不用 dark:（那个跟系统深色模式走）。 */
 @custom-variant night (&:where([data-theme="night"], [data-theme="night"] *));
 
+/* 平板（lib/tablet.ts TABLET_QUERY）：触屏 + 屏宽 ≥ 640 + 屏高 ≥ 600，只对屏幕。电脑（鼠标）、手机、打印都不算。 */
+@custom-variant tablet (@media screen and (pointer: coarse) and (min-width: 640px) and (min-height: 600px));
+
 /* 底色、字色、字体照旧后台 base.html（Annie 2026-10-07：和旧版一模一样，深色底）。
  * 页面里的白色卡片照旧是白底深字（旧页面就是深色底上放白卡片），只有直接写在底色上的字要用浅色。 */
 :root {
@@ -283,4 +286,115 @@ html[data-mf-fit="landscape"] [data-app-topbar] + [data-phone-compact] {
 }
 html[data-mf-full] [data-app-topbar] {
   display: none;
+}
+
+/*
+ * ===== iPad 平板 5 处改进（Annie 2026-12-22 填表，样稿 https://claude.ai/artifact/S9K3no6h3SwwSJoEdNjgh9）=====
+ * 只在平板上生效（同 lib/tablet.ts TABLET_QUERY）；电脑、手机、打印不变。
+ */
+@media screen and (pointer: coarse) and (min-width: 640px) and (min-height: 600px) {
+  /* ①② 冻结 Order # + 名字两列（Q3 A）：表格自己左右滑时这两列留在左边。第二列贴在第一列右边（--fz-left1，lib/tablet.ts 量）。 */
+  table[data-freeze-table] > * > tr > [data-freeze] {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+  }
+  table[data-freeze-table] > thead > tr > th[data-freeze] {
+    z-index: 3;
+  }
+  table[data-freeze-table] > * > tr > [data-freeze="1"] {
+    left: var(--fz-left1, 0px);
+  }
+  /* 冻结的格要不透明（底下滑过去的格子不能透出来）：表格底色 + 这一行本来的淡色。 */
+  table[data-freeze-table] > tbody > tr > td[data-freeze] {
+    background:
+      linear-gradient(var(--fz-tint, transparent), var(--fz-tint, transparent)),
+      var(--fz-bg);
+  }
+  /* 冻结区右边一道细线，看得出哪几列不动。 */
+  table[data-freeze-table] > * > tr > [data-freeze="1"] {
+    box-shadow: inset -1px 0 0 var(--fz-line);
+  }
+  table[data-freeze-table="morning"] {
+    --fz-bg: #1a2f4a;
+    --fz-line: rgba(255, 255, 255, 0.16);
+  }
+  table[data-freeze-table="morning"] > tbody > tr:hover {
+    --fz-tint: rgba(255, 255, 255, 0.03);
+  }
+  table[data-freeze-table="morning"] > tbody > tr[data-ns-row] {
+    --fz-tint: rgba(239, 68, 68, 0.13);
+  }
+  table[data-freeze-table="tour"] {
+    --fz-bg: #fefefd;
+    --fz-line: #d0e0d4;
+  }
+  table[data-freeze-table="tour"] > tbody > tr:nth-child(even) {
+    --fz-tint: rgba(244, 240, 230, 0.35);
+  }
+  table[data-freeze-table="tour"] > tbody > tr:not([data-unsent]):hover {
+    --fz-tint: #ddede1;
+  }
+  table[data-freeze-table="tour"] > tbody > tr[data-unsent] {
+    --fz-tint: #e1e4e8;
+  }
+  table[data-freeze-table="tour"] > tbody > tr[data-anydate-hit] {
+    --fz-tint: #fff7e0;
+  }
+
+  /* ① Driver 列下面「Driver changed after send …」那句在格里折行，不把 Driver 列撑到 300 多 px（量宽时也照这个宽）。 */
+  [data-driver-followed] {
+    max-width: 150px;
+    white-space: normal;
+  }
+
+  /* ⑤ C 看得见地变大：表格里的 Take action / ✓ (click to undo) 变成约 40px 高的边框键（颜色照旧：橙 = 没处理、绿 = 处理过，不用蓝）。 */
+  [data-tablet-action],
+  button[data-ns-take-action] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    margin-top: 4px;
+    padding: 0 12px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+  }
+  [data-tablet-chat] {
+    min-height: 40px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  /* 勾选框 22px（样稿 ⑤：「勾选框 22px」）；藏起来当开关用的（sr-only）不动。 */
+  input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(
+      [data-tablet-keep]
+    ) {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* ⑤ C 看不见地加大：外观不变，手指能点到的范围扩到至少 44 × 44（data-tap="y" 只往上下扩，不抢旁边）。 */
+  [data-tap],
+  button:is([aria-label="Previous day"], [aria-label="Next day"]) {
+    position: relative;
+  }
+  [data-tap]::after,
+  button:is([aria-label="Previous day"], [aria-label="Next day"])::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  [data-tap="y"]::after {
+    width: 100%;
+  }
+  /* My shortcuts 条左右能滑（overflow-x），会把 × 往上下扩的那圈裁掉：上下各让出 8px（外边距抵掉，条的位置、高度不变）。 */
+  [data-tap-room] {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    margin-top: -8px;
+    margin-bottom: -8px;
+  }
 }

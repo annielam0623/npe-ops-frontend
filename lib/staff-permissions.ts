@@ -55,6 +55,12 @@ export const HR_TAB_VIEW_CODES = [
  * 每个页面要哪一项（任一项有就能打开）。按前缀匹配，最长的前缀优先；`null` = 谁都能开（不拦）。
  * 不在表里的路径：员工不拦，partner 不给。对照 preview 第 7 节。
  */
+/**
+ * White Label 账号（Annie 2026-12-22「把gray line这种划为另一类就好了」「叫white label」「他们只需要看到moring tracking」）：
+ * `/api/me` 的 role = "white_label"（后端 c9）。只有这一页：登录落这页，别的页面一律送回这页，不按勾。
+ */
+export const WHITE_LABEL_HOME = "/partner/morning-tracking";
+
 const ROUTE_PERMISSIONS: readonly (readonly [
   string,
   readonly string[] | null,
@@ -108,6 +114,9 @@ const ROUTE_PERMISSIONS: readonly (readonly [
   ["/settings/transfer-charter", ["quotation.rates_edit"]],
   // Q8 A：新项 settings.workspace 要等后端迁移；没加之前谁都没有这一项 ⇒ 只有 Super Admin 能开。
   ["/settings/workspace", ["settings.workspace"]],
+  // Gray Line 合作方页（Annie 2026-12-22「Gray Line 页动手」，preview A1Fq2p3oHwqVPLjmZBNgU8 v2）：不按勾，
+  // 能不能看由后端 /api/partner/* 判（只给 White Label 账号 + Super Admin 带 operator_id 预览），页面照后端原话显示。
+  [WHITE_LABEL_HOME, null],
 ];
 
 /** 打开这个路径要哪些项（任一）；null = 谁都不拦；undefined = 不在表里（员工不拦，partner 不给）。 */
@@ -231,8 +240,10 @@ export interface Permissions {
   canOpen: (path: string) => boolean;
   /** Settings › Team 里给这个人设的首页（没有 dashboard.view 的人登录后去这里）。 */
   defaultHome: string | null;
-  /** 外部账号（partner）。 */
+  /** 外部账号（External partner 或 White Label）。 */
   isPartner: boolean;
+  /** White Label 账号（role = white_label）：只有 /partner/morning-tracking，不按勾。 */
+  isWhiteLabel: boolean;
   /** 用 partner 的版面：partner、而且不是 Super Admin（没有侧栏，顶栏只有 Home + 勾了的页，首页是整张 Forecast）。 */
   partnerView: boolean;
   /**
@@ -275,7 +286,9 @@ const STAFF_MESSAGES_BY_TICK = true;
 
 export function usePermissions(): Permissions {
   const vis = usePageVisibility();
-  const isPartner = vis.me?.role === "partner";
+  const isWhiteLabel = vis.me?.role === "white_label";
+  // White Label 也算外部账号：只读、不收通知、不能发送这些规矩照旧（!isPartner 的守卫都管到它）。
+  const isPartner = vis.me?.role === "partner" || isWhiteLabel;
   // 只看勾：除 Super Admin 外都读（不再看总开关）。
   const loadTicks = vis.loaded && !vis.isSuperAdmin;
   const [snap, setSnap] = useState(snapshot);
@@ -308,6 +321,9 @@ export function usePermissions(): Permissions {
     can,
     canAny,
     canOpen: (path) => {
+      // White Label 只有这一页（不看勾）。
+      if (isWhiteLabel && !vis.isSuperAdmin)
+        return path.split(/[?#]/)[0] === WHITE_LABEL_HOME;
       if (partnerView && isPartnerClosedPage(path)) return false;
       if (isMoneyPage(path) && !can(MONEY_VIEW)) return false;
       const need = requiredForPath(path);
@@ -317,12 +333,24 @@ export function usePermissions(): Permissions {
       if (need === undefined) return !(active && isPartner);
       return canAny(need);
     },
-    defaultHome: partnerView ? PARTNER_HOME : active ? snap.defaultHome : null,
+    defaultHome: partnerView
+      ? isWhiteLabel
+        ? WHITE_LABEL_HOME
+        : PARTNER_HOME
+      : active
+        ? snap.defaultHome
+        : null,
     isPartner,
+    isWhiteLabel,
     partnerView,
     partnerLacks,
     canMessages: (code) =>
-      isPartner ? !partnerLacks(code) : !STAFF_MESSAGES_BY_TICK || can(code),
+      // White Label：这一页的对话只读（Annie Q1「全部都给」；回复永远没有）。
+      isWhiteLabel
+        ? code === "messages.view"
+        : isPartner
+          ? !partnerLacks(code)
+          : !STAFF_MESSAGES_BY_TICK || can(code),
     canRowTakeAction: (page) =>
       !isPartner &&
       (page === "tickets"

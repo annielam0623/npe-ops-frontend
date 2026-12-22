@@ -14,7 +14,9 @@ export type UserRole =
   | "staff"
   | "driver"
   | "guide"
-  | "partner";
+  | "partner"
+  /** White Label 合作方（Annie 2026-12-22，后端 c9）：只有 Morning Pickup，类型在 Team 页改。 */
+  | "white_label";
 
 /**
  * POST /api/users/{id}/role 接受的角色（与后端 app/auth.py 的 ASSIGNABLE_ROLES 一致）。
@@ -54,6 +56,8 @@ export interface AdminUser {
    */
   field_roles?: FieldRole[];
   hr_profile?: TeamHrProfile | null;
+  /** White Label 账号绑的合作方公司名（名单从 /api/team/members 来时带，后端 a6）。 */
+  operator_label?: string | null;
 }
 
 /** POST /api/users/{id}/reset-link 的返回体：链接只返回这一次，24 小时内一次性有效。 */

@@ -447,6 +447,7 @@ function OrderLine({
       <ResolvedResultInline report={report} />
       <button
         type="button"
+        data-tap
         aria-expanded={open}
         onClick={onToggle}
         className="ml-auto text-xs text-white/60 underline underline-offset-2 hover:text-white"

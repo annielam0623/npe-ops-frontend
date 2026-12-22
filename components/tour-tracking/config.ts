@@ -217,6 +217,66 @@ export function defaultOrder(): SystemColumnKey[] {
   return withOrderStatus(DEFAULT_ORDER, null);
 }
 
+/**
+ * 平板（iPad）自己的列顺序（Annie 2026-12-22 填表 ①② Q1 A）：只存在这台 iPad 的浏览器（全部列键，含 Order Status），
+ * 不读、不写账号里的 tour_col_order，电脑上的顺序不变。
+ */
+export const TABLET_COLUMN_ORDER_KEY = "npe_ops_tour_col_order_tablet";
+
+/**
+ * 平板默认顺序（Q2 A 原样）：Order # · Guest Name · Status · Notes · WhatsApp · Tour · Party · Phone · Tour Date ·
+ * Order Status · Email · SMS · Turkey · Veggie · Beef · MTLV · Tickets · Submitted。以后新加的列补在最后。
+ */
+const TABLET_LISTED: readonly SystemColumnKey[] = [
+  "order_number",
+  "guest_name",
+  "status",
+  "notes",
+  "whatsapp",
+  "tour",
+  "party",
+  "phone",
+  "tour_date",
+  "order_status",
+  "email",
+  "sms",
+  "turkey",
+  "veggie",
+  "beef",
+  "mtlv",
+  "tickets",
+  "submitted",
+];
+export function tabletDefaultOrder(): SystemColumnKey[] {
+  return [
+    ...TABLET_LISTED,
+    ...ALL_KEYS.filter((k) => !TABLET_LISTED.includes(k)),
+  ];
+}
+
+/** 平板存的顺序 → 能用的顺序：认识的键按存的顺序，没存到的补在最后；读不懂 ⇒ null。 */
+export function parseTabletOrder(raw: string | null): SystemColumnKey[] | null {
+  if (!raw) return null;
+  let list: unknown;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(list)) return null;
+  const keys = [
+    ...new Set(
+      list.filter((k): k is SystemColumnKey =>
+        ALL_KEYS.includes(k as SystemColumnKey),
+      ),
+    ),
+  ];
+  return [...keys, ...ALL_KEYS.filter((k) => !keys.includes(k))];
+}
+
+/** 平板上冻结在左边的列（Q3 A：Order # + 名字）。 */
+export const FREEZABLE = new Set<string>(["order_number", "guest_name"]);
+
 export function parseVis(raw: string | null): TourColumnVis {
   try {
     const v = raw ? (JSON.parse(raw) as Partial<TourColumnVis>) : null;
