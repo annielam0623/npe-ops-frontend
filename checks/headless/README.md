@@ -75,6 +75,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | addprod | /settings/products 的「+ Add product」面板（Rezdy 产品提前建档；rezdy-catalog 接口在 products-mock 里） |
 | sales | /sales-report |
 | sheet、sheetcmp | /dispatch/work-sheet、/dispatch/guide-sheet（sheetcmp 对比旧页面版式） |
+| tab | iPad 平板 5 处改进（Annie 2026-12-22；tab-mock 按 `/__tab {upstream}` 转给 mt / tt / mf / rl / dor / da 几套现成模拟，在 MOCK_PORT+21…+26 上起；CDP 小工具 tab-cdp.js）：认平板（触屏 + 宽 ≥ 640 + 高 ≥ 600，810×1080 / 1080×810 是、电脑 1600 / 760、手机 390、横拿手机 844×390 不是）；① Morning / ② Tour 平板默认列顺序、只存本机平板键不写账号、冻结 Order # + 名字、Driver 那句折行、一屏看到 Pickup / WhatsApp；③ Bus Manifest 确认框 4 格不撑表（改前后量数）；④ Relay list 竖屏缩到屏宽、自动压 / 换页线 / 打印页数同电脑；⑤ Take action / undo / Chat 40px、勾选框 22px（含 Dispatch）、↑↓ 44px、看不见的 44px 点击区（Bus # / 筛选 / ‹ › / Today / Refresh / shortcut × 只上下 / Details）；电脑、手机上这些都不出 |
 | tb | /task-board |
 | teams | /settings/teams、/promotion-stats |
 | tk | /tickets-reminder/tracking（及发送页基本流程） |
