@@ -453,6 +453,7 @@ export function ReportItem({
         )}
         <button
           type="button"
+          data-tap
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
           className="ml-auto text-xs underline underline-offset-2 hover:text-white"

@@ -438,7 +438,7 @@ function FloatButton({
       aria-label={`Scroll to ${label.toLowerCase()}`}
       onClick={onClick}
       // 蓝色粗箭头（Annie 2026-10-11：「反正也是功能键」，照旧页面 cb3887d 的 .float-btn）。
-      className="flex size-[34px] items-center justify-center rounded-full border border-white/10 bg-[rgba(15,23,42,.84)] text-[#3b82f6] backdrop-blur-[10px] hover:bg-white/[.08] hover:text-[#60a5fa] max-sm:size-[30px]"
+      className="flex size-[34px] items-center justify-center rounded-full border border-white/10 bg-[rgba(15,23,42,.84)] text-[#3b82f6] backdrop-blur-[10px] hover:bg-white/[.08] hover:text-[#60a5fa] max-sm:size-[30px] tablet:size-[44px]"
     >
       {children}
     </button>

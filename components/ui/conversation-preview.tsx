@@ -100,6 +100,7 @@ export function ConversationPreview({
       <div className={cn("px-3 py-2.5", !dark && "text-center")}>
         <button
           type="button"
+          data-tablet-chat
           onClick={onOpen}
           className={cn(
             "inline-flex cursor-pointer items-center gap-[5px] rounded-md border px-2 py-[3px] text-[11px]",
@@ -186,6 +187,7 @@ export function ConversationPreview({
       {showAction ? (
         <button
           type="button"
+          data-tablet-action
           disabled={toggling}
           onClick={(event) => {
             event.stopPropagation();

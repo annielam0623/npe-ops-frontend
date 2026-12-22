@@ -316,6 +316,8 @@ export function ShortcutStrip({
             data-phone-keep
             type="button"
             aria-label={`Remove ${labels[id]} from shortcuts`}
+            // 平板：可点范围只往上下扩到 44px，不抢旁边的名字（⑤ C）。
+            data-tap="y"
             disabled={saving || !live}
             tabIndex={live ? undefined : -1}
             onClick={() => setShortcuts(list.filter((x) => x !== id))}
@@ -445,7 +447,10 @@ export function ShortcutStrip({
         {!ready ? (
           <span className="text-[.95em] text-white/60">Loading…</span>
         ) : (
-          <ul className="m-0 flex min-w-0 [scrollbar-width:none] list-none items-center gap-[.6em] overflow-x-auto p-0">
+          <ul
+            data-tap-room
+            className="m-0 flex min-w-0 [scrollbar-width:none] list-none items-center gap-[.6em] overflow-x-auto p-0"
+          >
             {visible.map((id) => chip(id, true))}
             {items.length === 0 ? (
               <li className="shrink-0 px-1 text-[.95em] whitespace-nowrap text-white/50">
