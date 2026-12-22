@@ -17,6 +17,8 @@
 - 24 预告两件前端活：
   - a. **White Label 每个合作方一个开关**（Annie 在 a2 原话「每个合作方一个开关，客人页变回NPE可以，动手」）：默认关、只 SA 拨；关时真实发送 / 客人页按 NPE，只有 Test send 按合作方。接口 a2 做完发。⇒ 新功能 UI 先 preview：派 af 出 preview（位置、样子、先选后存并进 Save、How to use、数据流）。
     - af 交 preview https://claude.ai/artifact/R31j4F4j3Z9iWBbVXudJUs ，无题：开关在合作方卡标题行右边（NPE 不出），样子照 print-layout/layout-panels.tsx:62 Toggle，字「Live」；状态字 4 种（Live 绿 / Live 但没勾 agent 琥珀 / Off 灰 / NPE）；先选后存，Save 时关 = 第一步、开 = 最后一步，失败红字「The Live switch was not turned on: …」；How to use 9 条。后端两件已转 a2：Action Log 加 live；生产已勾 agent 的合作方上线即回 NPE（查 operator_profile_agents）。已发 Annie，等「动手」。
+    - 24 / a2 定接口（task/wl-switch 在审，未上 main）：item.live bool（合作方默认 false，NPE 恒 true 不显示）；PUT …/{id}/live {live} → {item}；400 "Live must be true or false." / NPE 400 "National Park Express has no switch: it is always live." / 403 "Superadmin access required" / 404；Action Log 字段名 "Live (real sends)"；How to use 要写最多 30 秒生效。生产只有 Gray Line（operator 2）挂 257493 ⇒ 上线后 Gray Line 单回 NPE，要按 Gray Line 真发时 SA 去拨开（a2：开关上线前已按 Gray Line 真发 8 次，24 已报 Annie）。24 说 Annie 在 a2 的「动手」就是前端开工确认；主窗口仍按「先 preview」把样稿给 Annie。已叫 af 样稿补 30 秒句 + Action Log 名。
+    - 24 预告：Annie 要给 Gray Line 开合作方用的 Morning Tracking 页（看自家客人接客情况），a6 在出方案。
   - b. **Dispatch Send「Preview & send」被整页没存挡住**（Annie 认定 bug：今早 Hoover Dam 灰掉，因 West Rim 一处存不了）。现在：dispatch-view.tsx:3467-3487 unsaved 就出「Assign is not saved yet… send buttons are off」，:3521 RelayPanel dirty={unsaved}（整页）。a6 建议改按团 / 按 round 看，后端不用改。⇒ 先给 Annie 开工确认。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
