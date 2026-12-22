@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-22（周二）前端主窗口 `前端主窗口-55`[8147b3]（公司电脑 AnnieLam；会话 55ebeb91；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 开工：task/main-1218 合 origin/main 70c455a1（10153c4b）。后端 origin/main ae3aaa12（无新提交；c8 Test send from_name / reply_to 未上）。资源：空闲 48.2 / 61.8 GB，node 0、chrome 13。在线：后端主窗口-24、后端子窗口-a2 / a6；前端新窗口 npe-ops-frontend-1d [2f3138]。c1 / 05 / 49 已关。
+- Test send Operator 下拉（Annie 12-21 已动手）派给 1d 接着做：C:\Code\ops-c1 task/test-send-operator @ f6992d07，合 main → 补 testsend 检查 → 核对包 → 主窗口核 → 推 main。
+- 7 天清单（12-15 至 12-21，Annie 提过没做完）已列给 Annie，等她选今天做哪几件。
+
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
 - 7 天清单（12-14 至 12-20，Annie 提过没做完）已列给 Annie：① White Label 接正式接口 + 去 SOON（等 bf 接口、Annie 跑建表 SQL）；② 群发模板 {operator_name}/{operator_phone} 字数检查放行（White Label 配套）；③ Lunch 订餐快照（6 题已答，等动手）；④ DOR Lunch 在 Daily report 里 Submit lunch（样稿 XconKwzu8UR75GakjyKpsq，Q1/Q2 没答，可能被 ③ 取代）；⑤ 12-18 表 Q3–12（No show 卡显示餐、Guest decision 必选、平板 5 处）。等她选今天做哪几件。
