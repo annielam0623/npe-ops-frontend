@@ -37,6 +37,7 @@
   - Annie（原话）「Gray Line 页面出preview，加急」⇒ 不等后端，派后台 preview agent 马上出（读后端代码 / a6 分支对齐字段）。
   - 前端工作窗口-e1（会话 e155068b）报到 ⇒ 预派 Gray Line 合作方页实现（task/partner-morning-tracking，worktree），先熟悉代码，等 preview + 动手。
   - 后端子窗口-c9 发接口第 1 版（在写）：GET /api/partner/context；GET /api/partner/morning-tracking?date=（SA 可 &operator_id= 预览；rows 同 staff tracking，live_url 改 partner live-map；只读不放按钮；403 三句 / 400 两句）；…/notes、…/live-map；Team GET /api/team/partner-operators、PUT /api/team/members/{id}/operator，members 多 operator_id / operator_label。已转 preview agent + e1。 24：后端改派 c9（Annie 后端已动手）；Agent 全给不看 money_view。c9 补答：不加权限项，看 /api/partner/context morning_tracking；不改 /api/me；绑定新表 partner_operator_links（migrate_v214）；无金额列。
+  - 📌 preview https://claude.ai/artifact/A1Fq2p3oHwqVPLjmZBNgU8 （1797966678-3b4e）：沿用 PartnerFrame 顶栏；标题拼 operator.name；日期 ‹ › 限 date_range；列同 staff 只读；Notes / WhatsApp 只读弹窗；Bus # 链 live-map；入口 A（顶栏 Morning Pickup + 首页入口卡，不改 10-27 Q7 A 落地）；Gray Line 账号不勾 morning.view；SA ?operator_id=2 预览 + 黄字；Team Edit「Partner company」下拉（两步建号）。题 Q-1 加不加 Driver Phone / Amount（A 都加推荐 / B 不加 / C 只司机电话）。已发 Annie，等答 + 动手；e1 实现。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
