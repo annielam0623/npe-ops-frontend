@@ -234,7 +234,9 @@ function DorHowToUse() {
               ]
             : []),
           <>
-            Choose the <b>Guest decision</b> and click Save. Declined or No
+            {/* dor-noshow-lunch：三选一必选（Annie 2026-12-22 选 A）。 */}
+            Choose the <b>Guest decision</b> and click Save. A No show
+            can&rsquo;t be set to Resolved until one is saved. Declined or No
             reply needs a follow-up person and a date: that person gets a task
             in My tasks on that day. Accepted reschedule needs the new order #.
           </>,

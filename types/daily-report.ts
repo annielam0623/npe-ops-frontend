@@ -168,6 +168,26 @@ export interface OperationReport {
   last_update?: ReportLastUpdate | null;
   /** 只 No show：标 No show 时 staff 写的备注（列表、详情都带）。后端以后加，旧后端没有 ⇒ Details 那块不变。 */
   mark_note?: ReportMarkNote | null;
+  /**
+   * 只 No show：这单那天的餐（Bus Manifest 同一套算法，后端 B1，dor-noshow-lunch）。后端还没上 ⇒ 没有这个键，卡片第二行不写；
+   * null = 那天 Bus Manifest 上读不到这单。字段名以后端为准（2026-12-22 按 preview To6tTWcpgDAj4ALrz6Jn3a 第 6 节假设）。
+   */
+  lunch?: NoShowLunch | null;
+}
+
+/** No show 列表项上的餐（后端 B1）：份数 + 默认 Turkey / 导游改过 / 合计 ≠ 人数。 */
+export interface NoShowLunch {
+  has_lunch: boolean;
+  turkey: number;
+  veggie: number;
+  beef: number;
+  /** 没写三明治，按人数全算 Turkey。 */
+  defaulted?: boolean;
+  /** 导游改过。 */
+  changed?: boolean;
+  /** 合计 ≠ 人数。 */
+  check?: boolean;
+  restaurant?: string | null;
 }
 
 // ── DOR Lunch（后端 app/services/lunch_reports.py，只比合计：Annie 2026-12-16「总数多少，分项是多少就可以」）──
