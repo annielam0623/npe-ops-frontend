@@ -49,6 +49,7 @@ export function AlsoAllowed({
                 !r.is_superadmin &&
                 r.is_active !== false &&
                 r.account_type !== "partner" &&
+                r.account_type !== "white_label" &&
                 (r.role === undefined || OK_ROLES.has(r.role)),
             )
             .map((r) => ({

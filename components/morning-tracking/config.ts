@@ -16,6 +16,7 @@ export const POLL_INTERVAL_MS = 60_000;
 export type ColumnKey =
   | "order_number"
   | "name"
+  | "tour_short"
   | "checkin_status"
   | "checkin_time"
   | "driver_mark"
@@ -40,6 +41,8 @@ export type ColumnKey =
 export const COLUMNS: readonly { key: ColumnKey; label: string }[] = [
   { key: "order_number", label: "Order #" },
   { key: "name", label: "Name" },
+  // 团简写（Annie 2026-12-22「Tour 列动手」）：紧跟 Name。旧后台不认这个键，会自己丢掉；拖过列的人插在 Name 后面。
+  { key: "tour_short", label: "Tour" },
   { key: "checkin_status", label: "Check-in" },
   { key: "checkin_time", label: "Check-in Time" },
   // 司机 / 导游在手机上标的 Picked up / Boarded / No show（司机实时页 ⑥ A，Annie 2026-11-02「动手」）。
@@ -76,6 +79,7 @@ const KNOWN_KEYS = new Set<string>(DEFAULT_COLUMN_ORDER);
 
 /** 存档里没有这一列时插在哪一列后面。 */
 const NEW_COLUMN_AFTER: Partial<Record<ColumnKey, ColumnKey>> = {
+  tour_short: "name",
   driver_mark: "checkin_time",
   // Relay / Bus 紧跟 Driver mark（拖过列的人：Driver mark 在哪，两列就出在哪，N9 A「替换」）。
   relay_mark: "driver_mark",

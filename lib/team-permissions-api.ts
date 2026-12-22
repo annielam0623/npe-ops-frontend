@@ -73,8 +73,10 @@ export function saveContactDuties(id: number, duties: string[]): Promise<void> {
 }
 
 /** Super Admin 直接建号：首次登录必须改密码；勾选按请求存（不套默认组）。 */
-export function createTeamAccount(account: NewTeamAccount): Promise<void> {
-  return apiFetch<void>("/api/team/members", {
+export function createTeamAccount(
+  account: NewTeamAccount,
+): Promise<{ ok?: boolean; id?: number } | null> {
+  return apiFetch<{ ok?: boolean; id?: number } | null>("/api/team/members", {
     method: "POST",
     body: account,
   });
@@ -102,6 +104,20 @@ export function changeTeamAccountType(
   return apiFetch<{ ok: true; member: TeamMemberDetail }>(
     `/api/team/members/${id}/account-type`,
     { method: "PUT", cache: "no-store", body: { account_type: accountType } },
+  );
+}
+
+/**
+ * White Label 账号绑哪家合作方公司（Annie 2026-12-22 Q6，后端 a6；只有 Super Admin）。operator_id null = 解绑。
+ * 400 "Only a White Label account can be linked to a partner company." / "Unknown partner company."；404 "Member not found"。
+ */
+export function saveMemberOperator(
+  id: number,
+  operatorId: number | null,
+): Promise<{ ok: boolean; member?: Partial<TeamMemberDetail> }> {
+  return apiFetch<{ ok: boolean; member?: Partial<TeamMemberDetail> }>(
+    `/api/team/members/${id}/operator`,
+    { method: "PUT", cache: "no-store", body: { operator_id: operatorId } },
   );
 }
 

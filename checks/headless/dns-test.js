@@ -339,6 +339,156 @@ async function run() {
     await ctl({ field: false });
   }
 
+  // ── dor-noshow-lunch ②：Guest decision 三选一必选才能 Resolved（Annie 2026-12-18 原话，12-22 选 A）──
+  {
+    const NO_DEC = "Pick the guest decision (Accepted reschedule, Declined or No reply) before resolving.";
+    const STATUS5 = "$item(5).querySelector('[aria-label=\"Status of report 5\"]')";
+    const alertOf = (root) => "[...(" + root + ").querySelectorAll('[role=alert]')].map(x => x.textContent).join('|')";
+    // 入口 1：/daily-report 列表卡（不是 compact）的 Status 下拉
+    await ctl({ reset: true, ns: true, superadmin: true, story: false });
+    await openReports();
+    let from = (await mockLog()).length;
+    await evaluate("await $sel(" + STATUS5 + ", 'resolved');");
+    check("决定必选 · 列表卡 Status 选 Resolved、没选决定 ⇒ 红字原话、不发 PATCH、Status 还是 Open", (await waitFor(alertOf("$item(5)") + ".includes('" + NO_DEC + "')")) && (await posts(from, "/api/operation-reports/5", "PATCH")).length === 0 && (await evaluate("return $selValue(" + STATUS5 + ") === 'open';")) && (await evaluate("const a = [...$item(5).querySelectorAll('[role=alert]')].find(x => x.textContent === '" + NO_DEC + "'); return getComputedStyle(a).color === 'rgb(248, 113, 113)';")), await evaluate("return " + alertOf("$item(5)") + ";"));
+    // 入口 2：?id= 打开的那张（展开）
+    await openReports(5);
+    await waitFor("$item(5).querySelector('[data-guest-decision]')", 30000);
+    from = (await mockLog()).length;
+    await evaluate("await $sel(" + STATUS5 + ", 'resolved');");
+    check("决定必选 · ?id= 打开的卡 Status 选 Resolved ⇒ 红字、不发 PATCH", (await waitFor(alertOf("$item(5)") + ".includes('" + NO_DEC + "')")) && (await posts(from, "/api/operation-reports/5", "PATCH")).length === 0);
+    // 入口 3：Dashboard 块 compact 卡，Details 里的 Status 下拉
+    await goto(APP + "/dashboard");
+    // 没 hydrate 好时点 Show 会落空：没展开就再点，直到卡片出来。
+    await waitFor("location.pathname === '/dashboard' && (() => { const t = document.querySelector('[aria-label=\"Daily Operation Report\"] [data-dor-toggle]'); if (t && t.getAttribute('aria-expanded') === 'false') t.click(); return !!(document.querySelector('[aria-label=\"Daily Operation Report\"] li[data-report-id=\"5\"]')); })()", 60000);
+    await helpers(); await evaluate(H2);
+    const D5 = "document.querySelector('[aria-label=\"Daily Operation Report\"] li[data-report-id=\"5\"]')";
+    // 块会先出一遍再刷新一遍（今天的 No show 那次拉取）：等稳了再点，点不到就重试。
+    await sleep(1500);
+    await waitFor("(() => { const li = " + D5 + "; const b = li && $btnIn(li, 'Details'); if (b) b.click(); return !!b; })()", 30000);
+    await waitFor(D5 + " && " + D5 + ".querySelector('[aria-label=\"Status of report 5\"]')", 30000);
+    from = (await mockLog()).length;
+    await evaluate("await $sel(" + D5 + ".querySelector('[aria-label=\"Status of report 5\"]'), 'resolved');");
+    check("决定必选 · Dashboard compact 卡 Details 里的 Status 选 Resolved ⇒ 红字、不发 PATCH", (await waitFor(alertOf(D5) + ".includes('" + NO_DEC + "')")) && (await posts(from, "/api/operation-reports/5", "PATCH")).length === 0, await evaluate("return " + alertOf(D5) + ";"));
+    // 入口 4：总表里展开的卡（compact）
+    await goto(APP + "/daily-report");
+    await waitFor("document.querySelector('[data-dor-view-toggle=\"list\"]')", 60000);
+    await helpers(); await evaluate(H2);
+    const SO5 = "[...document.querySelectorAll('[data-summary-order=\"5\"]')].find(x => $vis(x))";
+    const hasSummaryDetails = await waitFor(SO5 + " && $btnIn(" + SO5 + ", 'Details')", 30000);
+    if (hasSummaryDetails) {
+      await evaluate("$btnIn(" + SO5 + ", 'Details').click();");
+      await waitFor("$item(5) && $item(5).querySelector('[aria-label=\"Status of report 5\"]')", 15000);
+      from = (await mockLog()).length;
+      await evaluate("await $sel(" + STATUS5 + ", 'resolved');");
+      check("决定必选 · 总表展开的卡 Status 选 Resolved ⇒ 红字、不发 PATCH", (await waitFor(alertOf("$item(5)") + ".includes('" + NO_DEC + "')")) && (await posts(from, "/api/operation-reports/5", "PATCH")).length === 0, await evaluate("return document.querySelector('li[data-report-id]')?.dataset.reportId;"));
+    } else check("决定必选 · 总表里有 Details 键", false);
+    // 选了决定、存了 ⇒ 红字消失，能改 Resolved
+    await openReports(5);
+    const GD = "$item(5).querySelector('[data-guest-decision]')";
+    await waitFor(GD, 30000);
+    await evaluate("await $sel(" + STATUS5 + ", 'resolved');");
+    await waitFor(alertOf("$item(5)") + ".includes('" + NO_DEC + "')");
+    const due = laYmd(new Date(Date.now() + 2 * 86400000));
+    await evaluate(GD + ".querySelector('[data-decision=\"no_reply\"]').click();");
+    await waitFor("!!" + GD + ".querySelector('[aria-label=\"Follow up by\"]')");
+    await evaluate("await $sel(" + GD + ".querySelector('[aria-label=\"Follow-up\"]'), '7'); $setValue(" + GD + ".querySelector('[aria-label=\"Follow up by\"]'), '" + due + "'); " + GD + ".querySelector('[data-decision-save]').click();");
+    await waitFor("!!" + GD + ".querySelector('[data-decision-saved]')");
+    check("决定存好（No reply）⇒ 「先选决定」红字不再挂着", await waitFor("!" + alertOf("$item(5)") + ".includes('" + NO_DEC + "')"));
+    from = (await mockLog()).length;
+    await evaluate("await $sel(" + STATUS5 + ", 'resolved');");
+    await waitFor("$item(5).querySelector('[data-status-tag]')?.textContent === 'Resolved'");
+    const rp = await posts(from, "/api/operation-reports/5", "PATCH");
+    check("有决定 ⇒ Status 选 Resolved 发 PATCH {status: resolved}，卡片变 Resolved", rp.length === 1 && rp[0].body.status === "resolved" && (await evaluate("return $item(5).querySelector('[data-status-tag]').textContent === 'Resolved';")), JSON.stringify(rp.map((e) => e.body)));
+    // 已经 Resolved 的再选一次 / 改回 Open 不拦
+    from = (await mockLog()).length;
+    await evaluate("await $sel(" + STATUS5 + ", 'open');");
+    await waitFor("$item(5).querySelector('[data-status-tag]')?.textContent === 'Open'");
+    check("改回 Open 不拦（只拦转成 Resolved）", (await posts(from, "/api/operation-reports/5", "PATCH")).length === 1);
+    // 后端 422：前端放行（有决定），后端仍拒 ⇒ 红字照后端 detail 原话
+    await ctl({ resolve422: true });
+    from = (await mockLog()).length;
+    await evaluate("await $sel(" + STATUS5 + ", 'resolved');");
+    check("后端 422 ⇒ 发了 PATCH、红字照后端 detail 原话、Status 还是 Open", (await waitFor(alertOf("$item(5)") + ".includes('" + NO_DEC + "')")) && (await posts(from, "/api/operation-reports/5", "PATCH")).length === 1 && (await evaluate("return $selValue(" + STATUS5 + ") === 'open';")));
+    await ctl({ resolve422: false });
+    // 不能改的人（canEdit=false）照旧看到「No decision yet」
+    check("How to use：Guest decision 那条多一句「A No show can’t be set to Resolved until one is saved.」", await evaluate("const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Daily Operation Report')); return d.textContent.replace(/\\s+/g, ' ').includes('Choose the Guest decision and click Save. A No show can’t be set to Resolved until one is saved. Declined or No reply needs a follow-up person and a date');"));
+  }
+
+  // ── dor-noshow-lunch ①：No show 卡片上的餐（preview To6tTWcpgDAj4ALrz6Jn3a，Q1 A / Q2 A / Q3 C）──
+  {
+    const LUNCH = "$item(5).querySelector('[data-ns-lunch]')";
+    const cardLunch = async (mode, list) => {
+      await ctl({ reset: true, ns: true, superadmin: true, story: false, nsLunch: mode, listLunch: list });
+      await openReports();
+      await sleep(300);
+      return evaluate("const s = " + LUNCH + "; return s ? { text: s.textContent, color: getComputedStyle(s.querySelector('[data-ns-lunch-counts]')).color } : null;");
+    };
+    const detail = async (mode, list) => {
+      await ctl({ reset: true, ns: true, superadmin: true, story: false, nsLunch: mode, listLunch: list });
+      await openReports(5);
+      await waitFor("$item(5).querySelector('[data-ns-lunch-detail]:not([data-ns-lunch-detail=loading])')", 30000);
+      return evaluate("const li = $item(5); const dts = [...li.querySelectorAll('dl dt')].map(d => d.textContent); const dd = [...li.querySelectorAll('dl dt')].find(d => d.textContent === 'Lunch')?.nextElementSibling; return { dts, kind: dd?.querySelector('[data-ns-lunch-detail]')?.dataset.nsLunchDetail, text: dd?.textContent, cells: [...(dd?.querySelectorAll('td') ?? [])].map(td => td.textContent), heads: [...(dd?.querySelectorAll('th') ?? [])].map(th => th.textContent), source: dd?.querySelector('[data-ns-lunch-source]')?.textContent, bad: dd?.querySelectorAll('td[data-bad]').length, turkeyColor: dd?.querySelector('td[data-col=turkey]') ? getComputedStyle(dd.querySelector('td[data-col=turkey]')).color : '', check: dd?.querySelector('[data-ns-lunch-check]')?.textContent };");
+    };
+    let c = await cardLunch("yes", true);
+    check("餐 · 卡片第二行：「Lunch 1 T 1 V」白字", c && c.text === "Lunch 1 T 1 V" && c.color === "rgb(248, 250, 252)", JSON.stringify(c));
+    check("餐 · 位置：Follow-up 后面、Details 前面", await evaluate("const r = $item(5).querySelector('[data-ns-lunch]'); const fu = r.parentElement.querySelector('[data-follow-up-text]'); const det = $btnIn($item(5), 'Details'); return r.parentElement === det.parentElement && !!(fu.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(r.compareDocumentPosition(det) & Node.DOCUMENT_POSITION_FOLLOWING);"));
+    check("餐 · 不画胶囊：无框无底色", await evaluate("const s = getComputedStyle(" + LUNCH + "); return s.borderTopWidth === '0px' && s.backgroundColor === 'rgba(0, 0, 0, 0)';"));
+    check("餐 · 别的类型（Complaint 2）没有 Lunch", await evaluate("return !$item(2).querySelector('[data-ns-lunch]');"));
+    c = await cardLunch("default", true);
+    check("餐 · 默认 Turkey：「Lunch 2 T (default)」黄字", c && c.text === "Lunch 2 T (default)" && c.color === "rgb(253, 224, 71)", JSON.stringify(c));
+    c = await cardLunch("check", true);
+    check("餐 · 合计 ≠ 人数：「Lunch 1 T」红字", c && c.text === "Lunch 1 T" && c.color === "rgb(248, 113, 113)", JSON.stringify(c));
+    c = await cardLunch("mix", true);
+    check("餐 · 顺序 B → T → V：「Lunch 1 B 2 T 2 V」", c && c.text === "Lunch 1 B 2 T 2 V", JSON.stringify(c));
+    c = await cardLunch("changed", true);
+    check("餐 · 导游改过：卡片不另标「Lunch 1 B 1 T」", c && c.text === "Lunch 1 B 1 T", JSON.stringify(c));
+    c = await cardLunch("none", true);
+    check("餐 · 不带餐的团：卡片不写", c === null, JSON.stringify(c));
+    c = await cardLunch("missing", true);
+    check("餐 · 读不到（lunch null）：卡片不写", c === null, JSON.stringify(c));
+    c = await cardLunch("yes", false);
+    check("餐 · 后端 B1 没上（没有 lunch 键）：卡片不写", c === null, JSON.stringify(c));
+
+    let d = await detail("yes", true);
+    check("餐 · Details：Lunch 在 Driver / Guide 下面", d.dts.indexOf("Lunch") === d.dts.indexOf("Driver / Guide") + 1, JSON.stringify(d.dts));
+    check("餐 · Details 三格小表 Turkey / Veggie / Roast Beef = 1 / 1 / 0，来源「From Rezdy special requirements · ZZ Test Diner」", d.heads.join("|") === "TurkeyT|VeggieV|Roast BeefB" && d.cells.join("|") === "1|1|0" && d.source === "From Rezdy special requirements · ZZ Test Diner", JSON.stringify(d));
+    d = await detail("default", true);
+    check("餐 · Details 默认 Turkey：Turkey 格黄字 2，来源「Default Turkey (no sandwich written in Rezdy) · ZZ Test Diner」", d.cells.join("|") === "2|0|0" && d.turkeyColor === "rgb(253, 224, 71)" && d.source === "Default Turkey (no sandwich written in Rezdy) · ZZ Test Diner", JSON.stringify(d));
+    d = await detail("check", true);
+    check("餐 · Details 合计 ≠ 人数：三格红底、红字「Does not match the number of guests」", d.bad === 3 && d.check === "Does not match the number of guests", JSON.stringify(d));
+    d = await detail("changed", true);
+    check("餐 · Details 导游改过：来源「Changed by the guide · ZZ Test Diner」，1 / 0 / 1", d.cells.join("|") === "1|0|1" && d.source === "Changed by the guide · ZZ Test Diner", JSON.stringify(d));
+    d = await detail("none", true);
+    check("餐 · Details 不带餐：「No lunch on this tour」", d.kind === "none" && d.text === "No lunch on this tour", JSON.stringify(d));
+    d = await detail("missing", true);
+    check("餐 · Details 读不到（lunch null）：「Not on the bus manifest for this date」", d.kind === "missing" && d.text === "Not on the bus manifest for this date", JSON.stringify(d));
+    d = await detail("yes", false);
+    check("餐 · 后端 B1 没上：Details 读订单详情 lunch_by_day 那天（别的日子 5/5/5 不算）= 1 / 1 / 0", d.cells.join("|") === "1|1|0" && d.source === "From Rezdy special requirements · ZZ Test Diner", JSON.stringify(d));
+    d = await detail("changed", false);
+    check("餐 · lunch_by_day 导游改过：「Changed by the guide · ZZ Test Diner」", d.source === "Changed by the guide · ZZ Test Diner", JSON.stringify(d));
+    d = await detail("none", false);
+    check("餐 · lunch_by_day 不带餐：「No lunch on this tour」", d.text === "No lunch on this tour", JSON.stringify(d));
+    d = await detail(undefined, false);
+    check("餐 · lunch_by_day 那天没有（只有别的日子）：「Not on the bus manifest for this date」", d.text === "Not on the bus manifest for this date", JSON.stringify(d));
+    d = await detail("old", false);
+    check("餐 · 旧 lunch_by_day 没三个数：照文字「1 Turkey, 1 Veggie」", d.text.startsWith("1 Turkey, 1 Veggie") && d.cells.length === 0, JSON.stringify(d));
+
+    // Dashboard 块 compact 卡
+    await ctl({ reset: true, ns: true, superadmin: true, story: false, nsLunch: "default", listLunch: true });
+    await goto(APP + "/dashboard");
+    // 没 hydrate 好时点 Show 会落空：没展开就再点，直到卡片出来。
+    await waitFor("location.pathname === '/dashboard' && (() => { const t = document.querySelector('[aria-label=\"Daily Operation Report\"] [data-dor-toggle]'); if (t && t.getAttribute('aria-expanded') === 'false') t.click(); return !!(document.querySelector('[aria-label=\"Daily Operation Report\"] li[data-report-id=\"5\"] [data-ns-lunch]')); })()", 60000);
+    check("餐 · Dashboard 块 compact 卡第二行「Lunch 2 T (default)」", await evaluate("return document.querySelector('[aria-label=\"Daily Operation Report\"] li[data-report-id=\"5\"] [data-ns-lunch]').textContent === 'Lunch 2 T (default)';"));
+    // 手机
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await ctl({ nsLunch: "mix" });
+    await openReports(5);
+    await waitFor("$item(5).querySelector('[data-ns-lunch-table]')", 30000);
+    check("餐 · 手机：小表列头缩成 T / V / B，卡片有 Lunch，整页不左右晃", (await evaluate("const ths = [...$item(5).querySelectorAll('[data-ns-lunch-table] th')].map(th => [...th.children].find(s => getComputedStyle(s).display !== 'none')?.textContent); return ths.join('|') === 'T|V|B' && !!$item(5).querySelector('[data-ns-lunch]') && document.documentElement.scrollWidth <= window.innerWidth + 1;")), await evaluate("return [...$item(5).querySelectorAll('[data-ns-lunch-table] th')].map(th => th.textContent).join('|') + ' ' + document.documentElement.scrollWidth;"));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await ctl({ nsLunch: undefined, listLunch: false });
+  }
+
   // ── Dashboard 块计数 ──
   await goto(`${APP}/dashboard`);
   await waitFor("document.querySelector('[aria-label=\"Daily Operation Report\"]')", 60000);

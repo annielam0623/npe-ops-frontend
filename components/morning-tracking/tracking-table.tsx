@@ -492,6 +492,21 @@ export function cellBody(
       content = row[columnKey] || "—";
       className = "font-semibold";
       break;
+    case "tour_short":
+      // 团简写：太长截断，鼠标停上去看全名；Main manifest 那天没有这单 = null ⇒「—」。
+      content = row.tour_short ? (
+        <span
+          data-mt-tour
+          title={row.tour_short}
+          className="inline-block max-w-[160px] overflow-hidden align-bottom text-ellipsis whitespace-nowrap"
+        >
+          {row.tour_short}
+        </span>
+      ) : (
+        "—"
+      );
+      className = "text-[12px]";
+      break;
     case "pickup_location":
       content = row.pickup_location || "—";
       className = "text-[12px]";
