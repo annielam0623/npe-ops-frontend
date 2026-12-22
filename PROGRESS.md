@@ -42,6 +42,7 @@
     - 📌 preview v2 同链接 1797966862-625a：三类账号；White Label 顶栏只有 Morning Pickup、登录直接落这页、其他页回这页、不勾权限；开关关着整页「This page is not available yet.」；Team Add person 三单选 + Partner company 下拉（只 SA，两步建号）；不做入口卡。Q-1 保留。已发 Annie，等 Q-1 + 动手。
     - ✅ Annie（原话）「司机电话和金额都不加--我们的页面本来就没有Gray Line 页动手」⇒ Q-1 = B；派 e1 开写（task/partner-morning-tracking，worktree C:\Code\ops-e1-gl）；告诉 c9 不加两列、要最终错误原文。后端上 main 前不合。
 - Annie（原话）「在morning的tracking页面加一个tourname，就用简写」⇒ 记录，未动手。查：tracking 行没有 tour / product 字段（types/morning-tracking.ts、config.ts:40-68）⇒ 要后端带简写（同 DOR 总表 tour_short / product_short）。派后台 preview agent 出样稿（staff 页 + Gray Line 合作方页同步 + 平板顺序）。
+  - 📌 preview https://claude.ai/artifact/W8yUWGVCPr9vrFcQkguxEQ （1797966985-d105），0 题：列键 tour_short，默认 Name 后（NEW_COLUMN_AFTER 让拖过列的账号也插 Name 后）；简写 product_short(fallback=True) 同 DOR / Relay；一单多团「BZ / HD Bus Tour」；Main manifest 没有「—」；手机详情加一行；后端没带键整列不出；不加筛选；Gray Line 页自动有；平板放 Name 后。需要后端：staff tracking 每行 tour_short（一直带键，失败 null），合作方接口同带。已发 Annie，等动手。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
