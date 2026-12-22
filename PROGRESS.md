@@ -31,7 +31,7 @@
 - Annie「前端表填好了」⇒ 读 Annie_待答题_2026-12-22_前端表.xlsx（她填的原文）：1 A；2 空；3 C；4 A；5 A；6 A；7 A；8 A；9 A；10 C（无备注）。
   - 第 2 题空着 ⇒ 主窗口照推荐 A 定（缩写 B→T→V、默认黄字、对不上红字、不带餐卡片不写），已告诉 Annie 可改。第 3 题 C ⇒ Details 里的 Lunch 做成 T / V / B 三格小表。
   - 依据「全部都做」+ 主窗口 12-22 说过「填完表就派窗口出代码」⇒ 开工：
-    - DOR No show 午餐（1A/2A/3C）+ Guest decision 必选（4A）：后台 agent（worktree，task/dor-noshow-lunch-decision）；后端 B1 / B2 + decision 422 已发后端主窗口-24。
+    - DOR No show 午餐（1A/2A/3C）+ Guest decision 必选（4A）：后台 agent（worktree，task/dor-noshow-lunch-decision）；后端 B1 / B2 + decision 422 已发后端主窗口-24。后端定形状（a2，未上 main）：no_show 报告多 lunch {has_lunch, turkey, veggie, beef, defaulted, changed, check, restaurant}|null（同日两团合计、改期用离开前的行）；PATCH 转 resolved 时 details.decision ∈ accepted / declined / no_reply，否则 422「Pick the guest decision (Accepted reschedule, Declined or No reply) before resolving.」，系统自动关单不拦。已转 agent。
     - 平板 5 处（5–10）：后台 agent（worktree，task/tablet-five），纯前端；③ 只做确认框跟表宽缩（拆字 56c5958f 已修）。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
