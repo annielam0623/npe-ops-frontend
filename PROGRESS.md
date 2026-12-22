@@ -8,7 +8,8 @@
 
 ## 2026-12-22（周二）前端主窗口 `前端主窗口-55`[8147b3]（公司电脑 AnnieLam；会话 55ebeb91；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 开工：task/main-1218 合 origin/main 70c455a1（10153c4b）。后端 origin/main ae3aaa12（无新提交；c8 Test send from_name / reply_to 未上）。资源：空闲 48.2 / 61.8 GB，node 0、chrome 13。在线：后端主窗口-24、后端子窗口-a2 / a6；前端新窗口 npe-ops-frontend-1d [2f3138]。c1 / 05 / 49 已关。
-- Test send Operator 下拉（Annie 12-21 已动手）派给 1d 接着做：C:\Code\ops-c1 task/test-send-operator @ f6992d07，合 main → 补 testsend 检查 → 核对包 → 主窗口核 → 推 main。
+- Test send Operator 下拉（Annie 12-21 已动手）派给 1d 接着做：C:\Code\ops-c1 task/test-send-operator @ f6992d07，合 main → 补 testsend 检查 → 核对包 → 主窗口核 → 推 main。1d 改名 **前端工作窗口-af**（会话 afa3c524）：ops-c1 已合 origin/main（00ed902f），在补 checks。
+  - ✅ **Test send Operator 下拉上 main 3f1f7d50**（70c455a1..3f1f7d50 快进，主窗口 origin 核过；4 文件 +200 −9，0 CR）。tsc 0、eslint 0 错、build、testsend 62/62（新 21）。偏差 1 处：样稿 Preview 卡 sample note 选 partner 时多的「(shown as …; the link carries ?operator=7)」没做（那句是后端 sample_note 原文，链接后端已带 ?operator=），主窗口定不补，告诉 Annie。后端 from_name / reply_to（c8）没上前 From / Reply-To 行不显示。📌 Annie 验收：Settings › Test send 第一格 Operator（只有 NPE 时不出），选 Gray Line 后 Preview / 结果标题前加名；Farm out 灰掉显示 NPE。
 - 7 天清单（12-15 至 12-21，Annie 提过没做完）已列给 Annie，等她选今天做哪几件。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
