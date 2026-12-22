@@ -68,8 +68,8 @@ export const WHITE_LABEL_LIMITS: Record<
 };
 const BAD_CHARS = /[<>"\r\n\t]/;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-/** 网址要以这些开头：邮件页脚只把 www. / http 开头的字变成链接（后端 tour_confirmation._URL_RE）。 */
-const URL_START = /^(www\.|https?:\/\/)/i;
+/** 网址要以小写 www. / http:// / https:// 开头：邮件页脚只把这样的字变成链接，分大小写（后端 tour_confirmation._URL_RE、white_label._WEBSITE_RE）。 */
+const URL_START = /^(www\.|https?:\/\/)\S+$/;
 
 /**
  * 一格要存的值（已 trim）有没有问题：后端 _clean_text 的三条（太长 / < > " 换行 / 邮箱格式），原话照抄；没问题 null。

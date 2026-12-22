@@ -123,7 +123,7 @@ async function run() {
     await evaluate("const r = $f('reply_to'); return $tick('reply_to').checked && r.disabled && r.value === 'reservations@nationalparkexpress.com' && getComputedStyle(r).backgroundColor === 'rgb(233, 232, 227)' && !$tick('sms_brand').checked && !$f('sms_brand').disabled && $f('sms_brand').value === 'Gray Line';"),
   );
   check("Gray Line 没有自己的 logo ⇒ Logo 的 Use NPE 勾着、框里 NPE logo（灰底）、没有 Upload 键", await evaluate("return $tick('logo').checked && !!$('[data-wl-logo] img') && !$('[data-wl-upload]') && getComputedStyle($('[data-wl-logo]')).backgroundColor === 'rgb(233, 232, 227)';"));
-  check("每行一个 Use NPE（6 格文字 + Logo = 7 个）", (await evaluate("return $$('[data-wl-use-npe]').length;")) === 7);
+  check("每行一个 Use NPE（7 格文字 + Logo = 8 个，含 Website）", (await evaluate("return $$('[data-wl-use-npe]').length;")) === 8);
   check("状态是普通文字：「In use — 1 Rezdy agent ticked」绿字", await evaluate("const l = $('[data-wl-live]'); return l.textContent === 'In use — 1 Rezdy agent ticked' && getComputedStyle(l).color === 'rgb(30, 107, 67)' && l.tagName !== 'BUTTON';"));
   check(
     "Rezdy agents：Canyontours.com · 288810 已挂 ZZ Test Partner ⇒ 灰掉点不了、写「Already used by ZZ Test Partner」；257493 勾着",
@@ -176,21 +176,27 @@ async function run() {
     await evaluate("const c = $('[data-wl-card]'); const cs = getComputedStyle(c); return cs.borderTopColor === 'rgb(220, 38, 38)' && parseFloat(cs.borderTopWidth) >= 1 && $('[data-wl-card]').className.includes('border-[1.5px]') && $('[data-wl-global]').textContent.includes('⚠ Global') && $('[data-wl-global-note]').textContent.includes('Edit carefully') && c.querySelector('h3').textContent === 'NPE — default operator details';"),
     await evaluate("const cs = getComputedStyle($('[data-wl-card]')); return cs.borderTopColor + ' ' + cs.borderTopWidth + ' ' + $('[data-wl-card] h3').textContent;"),
   );
-  check("NPE：7 格（两个 Reply-To：tours / tickets），没有 Use NPE 勾、没有 Partner label，格子淡红框", await evaluate("return $$('[data-wl-field]').length === 7 && !!$f('reply_to_tickets') && $$('[data-wl-use-npe]').length === 0 && !$f('label') && getComputedStyle($f('cs_phone')).borderTopColor === 'rgb(252, 165, 165)';"));
+  check("NPE：8 格（含 Website；两个 Reply-To：tours / tickets），没有 Use NPE 勾、没有 Partner label，格子淡红框", await evaluate("return $$('[data-wl-field]').length === 8 && $f('website').value === 'www.nationalparkexpress.com' && !!$f('reply_to_tickets') && $$('[data-wl-use-npe]').length === 0 && !$f('label') && getComputedStyle($f('cs_phone')).borderTopColor === 'rgb(252, 165, 165)';"));
   check("NPE：没有 Rezdy agents 列表，写「Not needed for NPE…」", await evaluate("return !!$('[data-wl-npe-agents]') && !$('[data-wl-agent]');"));
   await evaluate("$set($f('cs_phone'), '');");
   w = (await mockLog()).length;
   await evaluate("$save().click();");
   await sleep(300);
   check("NPE 空格子 Save：红字「Nothing was saved: fill in Customer service phone.」，不发请求", (await evaluate("return $err();")) === "Nothing was saved: fill in Customer service phone." && !(await writes(w)).length && (await evaluate("return getComputedStyle($('[data-wl-error] p')).color === 'rgb(220, 38, 38)';")));
-  await evaluate("$set($f('cs_phone'), '725-777-1698');");
+  await evaluate("$set($f('cs_phone'), '725-777-1698'); $set($f('website'), '');");
+  await sleep(100);
+  w = (await mockLog()).length;
+  await evaluate("$save().click();");
+  await sleep(300);
+  check("NPE Website 空着 Save：红字「Nothing was saved: fill in Website.」，不发请求", (await evaluate("return $err();")) === "Nothing was saved: fill in Website." && !(await writes(w)).length, await evaluate("return $err();"));
+  await evaluate("$set($f('website'), 'www.nationalparkexpress.com');");
   await sleep(100);
 
   // ── 新合作方：默认全部 Use NPE、必填 ──
   await evaluate("$('[data-wl-add]').click();");
   await sleep(200);
   check("+ New partner：页面上多一个「New partner」按钮并选中，+ New partner 键藏起来", (await evaluate("return $sel();")) === "new" && (await evaluate("return !$('[data-wl-add]') && $('[data-wl-card] h3').textContent === 'New partner';")));
-  check("新合作方：7 个 Use NPE 全勾、6 格灰的显示 NPE 的值；状态「Not in use — tick at least one Rezdy agent」灰字", await evaluate("return $$('[data-wl-use-npe]').every(c => c.checked) && ['operator_name','cs_phone','cs_email','sms_brand','email_sender_name','reply_to'].every(k => $f(k).disabled && $f(k).value) && $('[data-wl-live]').textContent === 'Not in use — tick at least one Rezdy agent' && getComputedStyle($('[data-wl-live]')).color === 'rgb(107, 94, 87)';"));
+  check("新合作方：8 个 Use NPE 全勾（含 Website）、7 格灰的显示 NPE 的值；状态「Not in use — tick at least one Rezdy agent」灰字", await evaluate("return $$('[data-wl-use-npe]').every(c => c.checked) && ['operator_name','cs_phone','cs_email','website','sms_brand','email_sender_name','reply_to'].every(k => $f(k).disabled && $f(k).value) && $('[data-wl-live]').textContent === 'Not in use — tick at least one Rezdy agent' && getComputedStyle($('[data-wl-live]')).color === 'rgb(107, 94, 87)';"));
   check("新合作方还没存也算没存的改动（顶上 unsaved）", await evaluate("return document.body.textContent.includes('unsaved change(s)') && !$save().disabled;"));
   w = (await mockLog()).length;
   await evaluate("$save().click();");
@@ -240,7 +246,7 @@ async function run() {
     wl2.map((e) => `${e.method} ${e.path}`).join(" | ") === "POST /api/white-label/operators | POST /api/white-label/operators/10/agents | POST /api/white-label/operators/10/logo" && wl2[1]?.body?.reseller_id === "301455" && wl2[2]?.multipart === "zz-logo.png",
     JSON.stringify(wl2),
   );
-  check("POST 的字段：label、电话是字，其余 Use NPE 的发 null", wl2[0]?.body?.label === "ZZ Test New" && wl2[0]?.body?.cs_phone === "702-555-0100" && wl2[0]?.body?.operator_name === null && wl2[0]?.body?.reply_to_tickets === null, JSON.stringify(wl2[0]?.body));
+  check("POST 的字段：label、电话是字，其余 Use NPE 的发 null（Website 也带、发 null）", wl2[0]?.body?.label === "ZZ Test New" && wl2[0]?.body?.cs_phone === "702-555-0100" && wl2[0]?.body?.operator_name === null && wl2[0]?.body?.website === null && "website" in (wl2[0]?.body ?? {}) && wl2[0]?.body?.reply_to_tickets === null, JSON.stringify(wl2[0]?.body));
   check("存好后：按钮叫「ZZ Test New」并选中，状态「In use — 1 Rezdy agent ticked」，没有 unsaved", await evaluate("return $('[data-wl-pill][aria-pressed=true]').textContent === 'ZZ Test New' && $('[data-wl-live]').textContent === 'In use — 1 Rezdy agent ticked' && !document.body.textContent.includes('unsaved change(s)') && !!$('[data-wl-add]');"));
 
   // ── 存不上：红字 ──
@@ -293,6 +299,51 @@ async function run() {
   await waitFor("document.querySelector('[data-save-ok]')");
   const wl3 = await writes(w);
   check("改好再存：PUT 一次，cs_email 发 null，绿字 ✓ Saved", wl3.length === 1 && wl3[0].method === "PUT" && wl3[0].body?.cs_email === null, JSON.stringify(wl3));
+
+  // ── Website（Annie 12-21；后端 ae3aaa12 white_label._WEBSITE_RE：小写 www. / http:// / https:// 开头、不收空格，原句同后端）──
+  check(
+    "Website 一行紧跟 Customer service email，带 Use NPE；Gray Line 是 null ⇒ 勾着、灰的只读、显示 NPE 的 www.nationalparkexpress.com",
+    await evaluate("const all = $$('[data-wl-field]').map(e => e.dataset.wlField); return all.indexOf('website') === all.indexOf('cs_email') + 1 && $tick('website').checked && $f('website').disabled && $f('website').value === 'www.nationalparkexpress.com';"),
+    await evaluate("return $$('[data-wl-field]').map(e => e.dataset.wlField).join(',');"),
+  );
+  check("右边 Preview 页脚：邮箱下面一行网址 = NPE 的值、不标黄", await evaluate("const s = $('[data-wl-preview-website]'); return s?.textContent === 'www.nationalparkexpress.com' && !s.querySelector('[data-own]');"));
+  await evaluate("$tick('website').click();");
+  await sleep(100);
+  check("取消 Website 的 Use NPE：格子变可改、空的、占位 e.g. www.partner.com", await evaluate("return !$f('website').disabled && $f('website').value === '' && $f('website').placeholder === 'e.g. www.partner.com';"));
+  w = (await mockLog()).length;
+  await evaluate("$save().click();");
+  await sleep(250);
+  check("Website 空着（没勾 Use NPE）Save：红字「Nothing was saved: fill in Website.」，不发请求", (await evaluate("return $err();")) === "Nothing was saved: fill in Website." && !(await writes(w)).length, await evaluate("return $err();"));
+  for (const [val, msg, name] of [
+    ["glvegas.com", "Website must start with www. or https:// (for example www.glvegas.com).", "没有 www. / https:// 开头"],
+    ["WWW.glvegas.com", "Website must start with www. or https:// (for example www.glvegas.com).", "大写 WWW.（页脚认链接分大小写，同后端）"],
+    ["www.gl vegas.com", "Website can't contain spaces, < > \" or line breaks.", "中间有空格"],
+    ["www." + "a".repeat(197), "Website is too long (at most 200 characters).", "201 个字"],
+  ]) {
+    await evaluate(`$set($f('website'), ${JSON.stringify(val)});`);
+    await sleep(100);
+    w = (await mockLog()).length;
+    await evaluate("$save().click();");
+    await sleep(250);
+    const e = await evaluate("return $err();");
+    check(`Website ${name}：红字「Nothing was saved: ${msg}」，不发请求`, e === "Nothing was saved: " + msg && !(await writes(w)).length, e);
+  }
+  await evaluate("$set($f('website'), 'www.glvegas.com');");
+  await sleep(100);
+  check("Website 填 www.glvegas.com：Preview 页脚当场变成它、黄底（自己的）", await evaluate("const o = $('[data-wl-preview-website] [data-own]'); return o?.textContent === 'www.glvegas.com' && getComputedStyle(o).backgroundColor === 'rgb(255, 251, 204)';"));
+  w = (await mockLog()).length;
+  await evaluate("$save().click();");
+  await waitFor("document.querySelector('[data-save-ok]')");
+  const wl4 = await writes(w);
+  check("Website Save：PUT 一次、body.website = www.glvegas.com，绿字 ✓ Saved", wl4.length === 1 && wl4[0].method === "PUT" && wl4[0].body?.website === "www.glvegas.com", JSON.stringify(wl4));
+  await evaluate("$tick('website').click();");
+  await sleep(100);
+  check("勾回 Website 的 Use NPE：格子灰、显示 NPE 的值，Preview 回到 NPE 的（不标黄）", await evaluate("return $f('website').disabled && $f('website').value === 'www.nationalparkexpress.com' && $('[data-wl-preview-website]').textContent === 'www.nationalparkexpress.com' && !$('[data-wl-preview-website] [data-own]');"));
+  w = (await mockLog()).length;
+  await evaluate("$save().click();");
+  await waitFor("document.querySelector('[data-save-ok]')");
+  const wl5 = await writes(w);
+  check("勾回 Use NPE 再 Save：PUT 里 website 发 null", wl5.length === 1 && wl5[0].body?.website === null && "website" in wl5[0].body, JSON.stringify(wl5));
 
   // ── 后端 409 原话 ──
   await evaluate("$('[data-wl-add]').click();");

@@ -99,7 +99,7 @@ function cleanText(key, v) {
   if ([...v].length > width) throw new Bad(`${label} is too long (at most ${width} characters).`);
   if (key === "website" && /[<>"\s]/.test(v)) throw new Bad(`${label} can't contain spaces, < > " or line breaks.`, 422);
   if (/[<>"\r\n\t]/.test(v)) throw new Bad(`${label} can't contain < > " or line breaks.`);
-  if (key === "website" && v && !/^(www\.|https?:\/\/)/i.test(v)) throw new Bad(`${label} must start with www. or https:// (for example www.glvegas.com).`, 422);
+  if (key === "website" && v && !/^(www\.|https?:\/\/)\S+$/.test(v)) throw new Bad(`${label} must start with www. or https:// (for example www.glvegas.com).`, 422);
   if (EMAIL_FIELDS.includes(key) && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new Bad(`${label}: this email address does not look right.`);
   return v;
 }
