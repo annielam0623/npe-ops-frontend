@@ -24,6 +24,7 @@ import {
   logoProblem,
   logoSrc,
   NPE_PLACEHOLDER,
+  setWhiteLabelLive,
   updateWhiteLabelPartner,
   uploadWhiteLabelLogo,
   whiteLabelTextProblem,
@@ -47,7 +48,11 @@ import {
  * 内容和 NPE 一套；每家合作方只换运营方信息，每一格都有「Use NPE」：勾着 = 客人看到 NPE 当前的值（灰字只读），
  * 取消勾 = 填自己的值（必填）。Logo 同理（勾着 = NPE logo；取消勾 = 必须上传）。按订单的 Rezdy agent 对上。
  * 「Partner label」只在本页用（切换按钮上的字），必填。
- * 不加开关：勾了 agent 存了才算在用。先选后存：文字、勾、logo 都暂存，蓝色 Save 才存；「+ New partner」灰绿只加在页面上。
+ * 上线开关（Annie 2026-12-22「White Label 开关动手」，样稿 https://claude.ai/artifact/R31j4F4j3Z9iWBbVXudJUs v1797964566-ae37）：
+ * 每家合作方卡片标题行右边一个 Live（NPE 不出），默认关；关着真实发送和客人页一律 NPE，只有 Test send 按它出；
+ * 开着 + 勾了 agent 才换成它。只有 Super Admin 能拨（不是 Super Admin 灰掉 + 一句话）。
+ * 先选后存：文字、勾、logo、Live 都暂存，蓝色 Save 才存；「+ New partner」灰绿只加在页面上。
+ * Save 顺序：Live 关 → 详情 PUT / POST → agent → logo → Live 开（关最先，先让客人回 NPE；开最后，前面都存好了才开）。
  * 接口 = 后端正式形状（lib/white-label-api.ts）。存之前前端先按后端规矩查（必填、太长、< > " 换行、邮箱格式），红字同后端原话。
  * 后端万一还没上线（读列表 404，例如 release 没跑）：照样画出来（NPE 用示例值），Save 不能点，灰字一句说明。
  * 整块只 Super Admin 看得到（见 content-studio-view，放开给员工由 Annie 定）。
@@ -80,12 +85,13 @@ export interface WhiteLabelPreviewData {
 }
 
 export const WHITE_LABEL_HOW_TO = [
-  "Pick a partner at the top. NPE is the default for every order no partner claims, and the source of every Use NPE value.",
+  "Pick a partner at the top. NPE is the default for every order no live partner claims, and the source of every Use NPE value.",
   "Each detail has a Use NPE tick. Ticked: these guests see NPE's value (shown greyed). Untick to type this partner's own value; an unticked box must be filled before Save. A new partner starts with every tick on.",
   "Logo: ticked = NPE logo. Untick and upload the partner's logo (PNG or JPG, up to 1 MB); you can also drag the file onto the Logo row. Colours stay the same.",
   "Tick the Rezdy agent(s) this partner sells through. An agent can belong to one partner only; one already used by another partner is greyed out.",
-  "Click Save. A green ✓ Saved means it is stored. From the next send, guests of those agents see this partner's details in SMS, emails and guest pages.",
-  "To stop a partner, untick all its agents and Save. Its guests get NPE's details again.",
+  "Each partner has a Live switch, off by default. While it is off, real messages and guest pages stay NPE; only Settings › Test send shows this partner, so you can check it there first. A change takes effect within 30 seconds. Only a Super Admin can turn it on or off.",
+  "Click Save. A green ✓ Saved means it is stored. Once the partner is Live (within 30 seconds), from the next send guests of those agents see this partner's details in SMS, emails and guest pages.",
+  "To stop a partner, turn its Live switch off and click Save. Its guests get NPE's details again.",
   "Texts to drivers, guides, restaurants and our own team always stay NPE.",
   "The Preview on the right shows which values guests get: yellow = this partner's own, plain = NPE's.",
 ];
@@ -116,6 +122,8 @@ interface Draft {
   useNpe: Record<NpeKey, boolean>;
   agents: string[];
   logoFile: File | null;
+  /** 上线开关（NPE 一律 true、不出开关；新合作方 false）。 */
+  live: boolean;
 }
 
 const NEW_KEY = "new";
@@ -162,6 +170,7 @@ function draftOf(p: WhiteLabelPartner | null, agents: RezdyAgent[]): Draft {
     useNpe,
     agents: p && partner ? agentsOf(p.id, agents) : [],
     logoFile: null,
+    live: !partner || p?.live === true,
   };
 }
 
@@ -181,6 +190,7 @@ function normal(d: Draft) {
     text,
     useNpe: d.useNpe,
     agents: [...d.agents].sort(),
+    live: d.live,
   });
 }
 const sameDraft = (a: Draft, b: Draft) =>
@@ -340,10 +350,13 @@ export function WhiteLabelPanel({
   onDirtyChange,
   onPreview,
   onUnauthorized,
+  superAdmin,
 }: {
   onDirtyChange: (dirty: boolean) => void;
   onPreview: (data: WhiteLabelPreviewData | null) => void;
   onUnauthorized: () => void;
+  /** 只有 Super Admin 能拨 Live（后端 PUT …/live require_superadmin）；整块现在本来就只给 Super Admin。 */
+  superAdmin: boolean;
 }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [agents, setAgents] = useState<RezdyAgent[]>([]);
@@ -521,6 +534,34 @@ export function WhiteLabelPanel({
     );
   }
   const n = draft.agents.length;
+  const agentsText = `${n} Rezdy agent${n === 1 ? "" : "s"}`;
+  // 标题下面那行（样稿 4 种）：看开关 + 勾了几个 agent（页面上的，没存的也算）。
+  const status: { tone: "green" | "amber" | "grey"; text: string } = isNpe
+    ? { tone: "green", text: "In use for every order no live partner claims" }
+    : !draft.live
+      ? {
+          tone: "grey",
+          text: "Off — guests still see NPE. Test send uses this partner.",
+        }
+      : n
+        ? {
+            tone: "green",
+            text: `Live — guests of ${agentsText} see this partner.`,
+          }
+        : {
+            tone: "amber",
+            text: "Live, but no Rezdy agent ticked — guests still see NPE.",
+          };
+  // 开关改了还没存：Save 旁边一行琥珀字说清存了会怎样（不另弹确认，按 Save 就是确认）。
+  const who = draft.label.trim() || "this partner";
+  const liveNote =
+    isNpe || !base || draft.live === base.live
+      ? ""
+      : draft.live
+        ? n
+          ? `Saving turns ${who} on: within 30 seconds, guests of ${agentsText} see this partner.`
+          : `Saving turns ${who} on. No Rezdy agent is ticked yet, so guests still see NPE.`
+        : `Saving turns ${who} off: within 30 seconds, its guests see NPE again.`;
 
   function update(next: Partial<Draft>) {
     setDraft((d) => (d ? { ...d, ...next } : d));
@@ -595,6 +636,23 @@ export function WhiteLabelPanel({
     }
     setSaveState("saving");
     setErrors([]);
+    // Live：关放第一步（先让客人回到 NPE，后面哪步失败都不会还挂着合作方）；开放最后一步（见下面）。
+    const wasLive = !isNpe && !!saved?.live;
+    const wantLive = !isNpe && draft.live;
+    let turnedOff = false;
+    if (saved && wasLive && !wantLive) {
+      try {
+        await setWhiteLabelLive(saved.id, false);
+        turnedOff = true;
+      } catch (e) {
+        if (isStatus(e, 401)) return onUnauthorized();
+        setSaveState("error");
+        setErrors([
+          `Nothing was saved: the Live switch was not turned off: ${sentence(describeError(e))}. Click Save again.`,
+        ]);
+        return;
+      }
+    }
     const val = (k: SwapKey) =>
       isLocked(draft, k) ? null : draft.text[k].trim();
     const body: WhiteLabelOperatorInput = {
@@ -617,9 +675,23 @@ export function WhiteLabelPanel({
     } catch (e) {
       if (isStatus(e, 401)) return onUnauthorized();
       setSaveState("error");
-      setErrors([
-        `Nothing was saved: ${sentence(describeError(e))}. Click Save again.`,
-      ]);
+      if (turnedOff && saved) {
+        // 开关已经关上了（存上了），别的没存：页面上的「已存」跟着改，开关不再算没存的改动。
+        setLoad({
+          kind: "ready",
+          offline: false,
+          partners: partners.map((p) =>
+            p.id === saved.id ? { ...p, live: false } : p,
+          ),
+        });
+        setErrors([
+          `The Live switch was turned off, but nothing else was saved: ${sentence(describeError(e))}. Click Save again.`,
+        ]);
+      } else {
+        setErrors([
+          `Nothing was saved: ${sentence(describeError(e))}. Click Save again.`,
+        ]);
+      }
       return;
     }
     // 文字存好了；再依次把打勾和 logo 存上，哪一条没存上逐条红字，那一条留在页面上（还算没存）。
@@ -676,6 +748,26 @@ export function WhiteLabelPanel({
         );
       }
     }
+    // Live 开：最后一步，前面详情、agent、logo 都存好了才开；前面有没存上的就先不开（页面上留着开，算没存）。
+    let liveLeft = false;
+    if (wantLive && !wasLive) {
+      if (problems.length) {
+        liveLeft = true;
+        problems.push(
+          "The Live switch was not turned on: fix the problems above first.",
+        );
+      } else {
+        try {
+          item = await setWhiteLabelLive(item.id, true);
+        } catch (e) {
+          if (isStatus(e, 401)) return onUnauthorized();
+          liveLeft = true;
+          problems.push(
+            `The Live switch was not turned on: ${describeError(e)}`,
+          );
+        }
+      }
+    }
     // 重读一次（agent 归属、logo、谁改的都以后端为准）。
     let list: WhiteLabelPartner[];
     let ag = agents;
@@ -698,6 +790,7 @@ export function WhiteLabelPanel({
     next.logoFile = logoLeft;
     if (logoLeft) next.useNpe = { ...next.useNpe, logo: false };
     if (logoDeleteFailed) next.useNpe = { ...next.useNpe, logo: true };
+    if (liveLeft) next.live = true;
     setDraft(next);
     if (problems.length) {
       setSaveState("error");
@@ -831,20 +924,39 @@ export function WhiteLabelPanel({
               </h3>
               <div
                 data-wl-live
+                data-wl-status={status.tone}
                 className={cn(
                   "mt-0.5 text-[11px] font-semibold",
-                  isNpe || n
+                  status.tone === "green"
                     ? "text-[#1e6b43] night:text-emerald-300"
-                    : "text-[#6b5e57] night:text-white/55",
+                    : status.tone === "amber"
+                      ? "text-[#92400e] night:text-amber-300"
+                      : "text-[#6b5e57] night:text-white/55",
                 )}
               >
-                {isNpe
-                  ? "In use for every order no partner claims"
-                  : n
-                    ? `In use — ${n} Rezdy agent${n > 1 ? "s" : ""} ticked`
-                    : "Not in use — tick at least one Rezdy agent"}
+                {status.text}
               </div>
             </div>
+            {!isNpe ? (
+              <span className="flex flex-col items-end gap-0.5">
+                <span className="flex items-center gap-[7px] text-[11.5px] font-semibold whitespace-nowrap">
+                  <span aria-hidden>Live</span>
+                  <LiveSwitch
+                    on={draft.live}
+                    disabled={!superAdmin || offline}
+                    onChange={(on) => update({ live: on })}
+                  />
+                </span>
+                {!superAdmin ? (
+                  <span
+                    data-wl-live-only-sa
+                    className="text-[10px] text-[#6b7280] night:text-white/45"
+                  >
+                    Only a Super Admin can turn this on or off.
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
             {isNpe ? (
               <span
                 data-wl-global
@@ -860,7 +972,7 @@ export function WhiteLabelPanel({
               className="border-t border-[#fecaca] bg-[#fef2f2] px-3.5 py-[5px] text-[11px] text-[#dc2626] night:border-red-500/30 night:bg-red-500/10 night:text-red-300"
             >
               ⚠ Default for every order whose Rezdy agent is not ticked under a
-              partner (direct bookings too). Edit carefully.
+              live partner (direct bookings too). Edit carefully.
             </div>
           ) : null}
 
@@ -1100,6 +1212,14 @@ export function WhiteLabelPanel({
               meta={editedLine(saved, offline)}
               saveDisabled={offline}
             />
+            {liveNote ? (
+              <p
+                data-wl-live-note
+                className="mt-1.5 text-[11px] text-[#92400e] night:text-amber-300"
+              >
+                {liveNote}
+              </p>
+            ) : null}
             {offline ? (
               <p
                 data-wl-offline
@@ -1127,6 +1247,41 @@ export function WhiteLabelPanel({
         <HowToUse title="How to use — White Label" items={WHITE_LABEL_HOW_TO} />
       </div>
     </div>
+  );
+}
+
+/** Live 开关：样子照白底上现有的 components/print-layout/layout-panels.tsx Toggle（30×16，开 #22c55e、关 #c7ccd1）。 */
+function LiveSwitch({
+  on,
+  disabled,
+  onChange,
+}: {
+  on: boolean;
+  disabled: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Live"
+      data-wl-live-switch={on ? "on" : "off"}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={cn(
+        "relative inline-block h-4 w-[30px] shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#185FA5] disabled:cursor-default disabled:opacity-60",
+        on ? "bg-[#22c55e]" : "bg-[#c7ccd1]",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute top-0.5 size-3 rounded-full bg-white transition-[left]",
+          on ? "left-4" : "left-0.5",
+        )}
+      />
+    </button>
   );
 }
 

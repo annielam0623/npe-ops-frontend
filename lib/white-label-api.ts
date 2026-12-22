@@ -16,6 +16,9 @@ import type {
  *   GET  /api/white-label/operators/{id}                  → { item }（页面没用）
  *   POST /api/white-label/operators                       body WhiteLabelOperatorInput → { item }
  *   PUT  /api/white-label/operators/{id}                  同 body → { item }；没带的键不改；可选 active（页面不出开关、不发）
+ *   PUT  /api/white-label/operators/{id}/live             body { live: bool } → { item }（Annie 12-22 每家一个上线开关，后端 a521fbd6）：
+ *                                                         只有 Super Admin（403 "Superadmin access required"）；400 "Live must be true or false."；
+ *                                                         NPE 400 "National Park Express has no switch: it is always live."；404 不存在。最多 30 秒生效。
  *   GET  /api/white-label/rezdy-agents                    → { items: RezdyAgent[] }（operator_name = 那家 label，没 label 用名字）
  *   POST /api/white-label/operators/{id}/agents           body { reseller_id } → { item }；挂在别家 409
  *                                                         "This agent is already ticked for <label>. Untick it there first."
@@ -137,6 +140,18 @@ export async function updateWhiteLabelPartner(
   const res = await apiFetch<{ item: WhiteLabelPartner }>(
     `${API}/operators/${id}`,
     { method: "PUT", body },
+  );
+  return res.item;
+}
+
+/** 合作方的上线开关（只有 Super Admin）。回来的 item.live 是新值。 */
+export async function setWhiteLabelLive(
+  id: number,
+  live: boolean,
+): Promise<WhiteLabelPartner> {
+  const res = await apiFetch<{ item: WhiteLabelPartner }>(
+    `${API}/operators/${id}/live`,
+    { method: "PUT", body: { live } },
   );
   return res.item;
 }
