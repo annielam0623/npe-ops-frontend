@@ -13,6 +13,10 @@
 - 7 天清单（12-15 至 12-21，Annie 提过没做完）已列给 Annie：① Test send Operator（已上线）② DOR No show 卡显示餐 ③ Guest decision 必选 ④ 平板 5 处 ⑤ 导游页 / 司兼导打印版（后端）。
 - Annie（原话）「第二个在我的download里没有」⇒ 12-18 表是家里电脑做的，公司电脑没有。重做为 C:\Users\annzh\Downloads\Annie_待答题_2026-12-22_前端表.xlsx（10 题 = 旧 Q3–12）。更新：第 3 题加 12-21 午餐订餐快照现状；第 8 题（原平板 Q4）改问——拆字已由 56c5958f 修好（≥640 break-word，iPad 也算），Last / First 那件 12-18 已叫停，只剩竖屏 Confirmation Information 框撑宽约 41px（12-21 后未在 iPad 重量，未核），A 平板上确认框跟着缩 / B 不改。
 - Annie（原话）「全部都做」⇒ 范围 = 清单 ②–⑤ 今天都做。②③④ 要等她填表选项后再派（选项未答，「全部都做」不当作选推荐）；⑤ 已发后端主窗口-24（origin/task/g460-guide-page 接着做，上 main 发 SHA）。
+- 24 回：⑤ 早已上线——g460-guide-page 12-20 已并进 main（0ea841d2 / cf98937a：导游页和司兼导共用两行名单；4a6be30f 司兼导人数明细）；Annie 说的「打印版」若是别的（导游要一张能打印的 Bus Manifest）要原话。Test send from_name / reply_to 由后端子窗口-55 接 c8 做；早班样例客人页固定 NPE，a2 在修。
+- 24 预告两件前端活：
+  - a. **White Label 每个合作方一个开关**（Annie 在 a2 原话「每个合作方一个开关，客人页变回NPE可以，动手」）：默认关、只 SA 拨；关时真实发送 / 客人页按 NPE，只有 Test send 按合作方。接口 a2 做完发。⇒ 新功能 UI 先 preview：派 af 出 preview（位置、样子、先选后存并进 Save、How to use、数据流）。
+  - b. **Dispatch Send「Preview & send」被整页没存挡住**（Annie 认定 bug：今早 Hoover Dam 灰掉，因 West Rim 一处存不了）。现在：dispatch-view.tsx:3467-3487 unsaved 就出「Assign is not saved yet… send buttons are off」，:3521 RelayPanel dirty={unsaved}（整页）。a6 建议改按团 / 按 round 看，后端不用改。⇒ 先给 Annie 开工确认。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 开工：本分支 task/main-1218 已快进到 origin（含 1f 12-19 / 12-20 家里交接）；前端 origin/main 228cb74d（White Label SOON）；main 在 worktree C:\Code\ops-74。后端 origin/main 5b774eec（aws-phase2 已合）。资源：空闲 48.5 / 61.8 GB，node 0、chrome 12。在线：后端主窗口-bf（White Label 后端今天在公司电脑从 task/white-label @ 3b9e19e4 接着做，正式接口好了发前端）。
