@@ -5,6 +5,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { dropChecks } = require("./drop-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const APP = process.env.APP_URL || "http://localhost:3198";
@@ -205,6 +206,22 @@ async function run() {
     await evaluate("return $err();"),
   );
   check("Logo 取消勾：框里写「No logo uploaded」，出 Upload logo…", await evaluate("return $('[data-wl-logo]').textContent === 'No logo uploaded' && !!$('[data-wl-upload]');"));
+  {
+    const w0 = (await mockLog()).length;
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "wl Logo",
+      target: "[data-wl-logo]",
+      good: { name: "zz-drop.png", type: "image/png" },
+      bad: { name: "zz-drop.gif", type: "image/gif" },
+      badText: "The logo must be a PNG or JPG file.",
+      single: true,
+      after: "document.querySelector('[data-wl-logo-picked]')?.textContent.includes('zz-drop.png') && !document.querySelector('[data-wl-logo-error]')",
+      afterName: "红字消失、灰字 New logo picked: zz-drop.png，按 Save 才上传",
+      outside: true,
+    });
+    check("wl Logo 拖放：放下后不发请求（先选后存）", !(await writes(w0)).length);
+    check("wl Logo 拖放：提示里有 Or drag the file here.", await evaluate("return document.querySelector('[data-wl-logo]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+  }
   await setFile(F_GIF);
   check("上传 GIF：红字「The logo must be a PNG or JPG file.」", (await evaluate("return $('[data-wl-logo-error]')?.textContent;")) === "The logo must be a PNG or JPG file.");
   await setFile(F_BIG);

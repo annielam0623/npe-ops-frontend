@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -136,7 +137,7 @@ async function setFile(selector, file) {
   await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/${file}`] });
 }
 const rowOf = (order, nth = 0) => `[...document.querySelectorAll('tbody tr')].filter(tr => [...tr.children].slice(0, 2).some(td => td.textContent === '${order}'))[${nth}]`;
-async function upload(scenario, extra = {}) {
+async function upload(scenario, extra = {}, byDrop = false) {
   await ctl({ scenario, serverSkip: ["T05"], fail502At: 0, reject400: "", noPhone: [], applyDelay: 0, ...extra });
   await goto(`${APP}/tickets-reminder/send`);
   await waitFor("[...document.querySelectorAll('select, [data-select-menu]')].some((s) => [...s.options].some((o) => o.value === 'upper_antelope_tsosie')) && document.querySelector('input[type=file]')");
@@ -151,7 +152,11 @@ async function upload(scenario, extra = {}) {
     d.dispatchEvent(new Event('change', { bubbles: true }));`);
   // 选了团型和日期会重拉消息预览、页面重渲染：等一下再塞文件，免得文件框换了节点（Could not find node）。
   await sleep(600);
-  await setFile("input[type=file]", `manifest-${DATE}.csv`);
+  if (byDrop) {
+    // 拖放（Annie 12-21）：同一个文件拖进 Manifest 那一行，代替点选。
+    const text = require("fs").readFileSync(`${DIR}/manifest-${DATE}.csv`, "utf8");
+    await evaluate(dropJs("input[type=file]", [{ name: `manifest-${DATE}.csv`, type: "text/csv", text }]));
+  } else await setFile("input[type=file]", `manifest-${DATE}.csv`);
   await sleep(200);
   await evaluate("$btn('📂 Upload & Preview').click();");
   if (!(await waitFor("document.querySelector('tbody tr') && document.body.textContent.includes('booking')"))) {
@@ -186,6 +191,29 @@ async function run() {
     check("How to use（Tickets）末尾 ⚠️ 警告照旧（do not click Send again / Start Over）", await evaluate(pre + "return t.endsWith('⚠️ If the page says it lost contact with the server, stop and do not click Send again. Click View this send to see which reminders went out. If something really went wrong, wait a few minutes, then click Start Over and upload the file again: orders already sent are skipped and never sent twice. If anything else goes wrong, take a screenshot and notify Annie.');"));
     // 「改回」（Annie 2026-10-20，审计 #20）：点 Service Date 输入框任何地方都弹日历，和旧 send_tickets.html 一样。
     check("Service Date：点输入框就弹日历（和 Tour 页一样）", await evaluate("let calls = 0; HTMLInputElement.prototype.showPicker = function () { calls++; }; const el = document.querySelector('input[type=date]'); el.click(); return calls === 1;"));
+  }
+  // ── 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：放下 = 放进原生框 + change，同点选一样先暂存，按 Upload & Preview 才送 ──
+  {
+    await goto(`${APP}/tickets-reminder/send`);
+    await waitFor("document.querySelector('input[type=file]')");
+    await sleep(500);
+    await helpers();
+    const d0 = (await mockLog()).length;
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "tsend Manifest",
+      target: "input[type=file]",
+      good: { name: "zz-drop.csv", type: "text/csv", text: "Order Number\nT01\n" },
+      bad: { name: "zz-drop.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+      badText: "Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.",
+      single: true,
+      after: "document.querySelector('input[type=file]').files[0]?.name === 'zz-drop.csv' && !document.body.textContent.includes('Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.')",
+      afterName: "原生框显示 zz-drop.csv，红字消失",
+      outside: true,
+    });
+    check("tsend Manifest 拖放：放下后不发请求（按 Upload & Preview 才送）", !(await since(d0, (e) => e.method === "POST")).length);
+    check("tsend Manifest 拖放：那一行有 Or drag the file here.", await evaluate("return document.querySelector('input[type=file]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+    await upload("normal", {}, true);
+    check("tsend Manifest 拖放：拖进来的文件按 Upload & Preview 出预览表（同点选）", await evaluate("return !!document.querySelector('tbody tr') && document.body.textContent.includes('booking');"));
   }
   await upload("normal");
   check("同一单第二行：Listed twice、没有 Send anyway", await evaluate(`return ${rowOf("T02", 1)}.textContent.includes('Listed twice in this file') && !${rowOf("T02", 1)}.querySelector('label input[type=checkbox]') && !${rowOf("T02", 0)}.textContent.includes('Listed twice');`));

@@ -11,6 +11,7 @@ import {
   sendButtonClass,
 } from "./legacy-ui";
 import { useTourTypeGroups } from "./use-tour-type-groups";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { usePhoneInfo } from "@/components/ui/phone";
 import { CSV_ONLY_ACCEPT } from "@/lib/csv-only";
 import { cn } from "@/lib/utils";
@@ -85,18 +86,23 @@ export function UploadForm({
           />
         </label>
       </div>
-      <div className={FORM_ROW}>
-        <label className={FORM_GROUP}>
-          Manifest (.csv)
-          <input
-            key={fileInputKey}
-            type="file"
-            accept={CSV_ONLY_ACCEPT}
-            onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
-            className={input}
-          />
-        </label>
-      </div>
+      <FileDropZone>
+        <div className={FORM_ROW}>
+          <label className={FORM_GROUP}>
+            Manifest (.csv)
+            <input
+              key={fileInputKey}
+              type="file"
+              accept={CSV_ONLY_ACCEPT}
+              onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
+              className={input}
+            />
+          </label>
+          <span className="self-end pb-2 text-[11px] text-[#5b6472] max-sm:hidden">
+            Or drag the file here.
+          </span>
+        </div>
+      </FileDropZone>
       {/* 不列列名（Annie 2026-10-06：列了会让人以为 Rezdy CSV 也要这些字段）。缺列时后端会说缺哪一列。 */}
       <p className={cn(FORM_HINT, info.hide)}>
         Upload the CSV exactly as you downloaded it from Rezdy. You do not need

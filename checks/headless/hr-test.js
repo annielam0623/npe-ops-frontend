@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 const { STANDARD } = require("./role-standard");
 
@@ -346,7 +347,19 @@ async function run() {
   reqs = await since(before, (e) => e.path === "/api/hr/export");
   check("Download template：调 Export、下载后端给的文件", reqs.length === 1 && (await evaluate("return window.__downloads[0];")) === "NPE_Driver_List_2026-10-03.xlsx");
   before = (await mockLog()).length;
-  await setFile("[data-bulk-import] input[type=file]", "hr.csv");
+  // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：拖错类型 / 一次拖两个出红字；下面用拖进来的 hr.csv 跑原来的预览检查（同点选进同一流程）。
+  await dropChecks({ evaluate, waitFor, check, sleep }, {
+    tag: "hr Import",
+    target: "[data-bulk-import] input[type=file]",
+    good: { name: "hr.csv", type: "text/csv" },
+    bad: { name: "zz-drop.pdf", type: "application/pdf" },
+    badText: "This box takes .csv or .xlsx files only.",
+    single: true,
+    outside: true,
+  });
+  check("hr Import 拖放：那一行有 Or drag the file here.", await evaluate("return document.querySelector('[data-bulk-import] input[type=file]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+  await evaluate(dropJs("[data-bulk-import] input[type=file]", [{ name: "hr.csv", type: "text/csv", text: require("fs").readFileSync(path.join(__dirname, "hr.csv"), "utf8") }]));
+  check("hr Import 拖放：原生框里就是拖进来的 hr.csv", await waitFor("document.querySelector('[data-bulk-import] input[type=file]').files[0]?.name === 'hr.csv'", 3000));
   await waitFor("document.querySelector('[data-bulk-counts]')?.textContent.includes('Will update: 1')");
   reqs = await since(before, (e) => e.path === "/api/hr/import-preview");
   check("预览：上传文件、一律 overwrite=true（去掉勾）", reqs.length === 1 && reqs[0]?.hasFile && reqs[0]?.overwrite === true);

@@ -33,6 +33,11 @@ node run-all.js --keep-dev   # 跑完不关 next dev
   要对着生产 build 查，dev 的缓存头不一样。跑法写在文件开头（先 `NEXT_DIST_DIR=.next-build` build，再跑脚本；
   脚本自己起 next start、模拟后端、Chrome，跑完都关掉）。改了 `next.config.ts` 的 headers / rewrites 要跑一次。
 
+- **`drop-helper.js`（上传框拖文件进来）**：不是一套，是各套共用的小工具（Annie 2026-12-21「上传拖放按钮照旧整行能拖」）。
+  在页面里造 `DataTransfer` + `DragEvent` 模拟从桌面拖文件：`dropChecks()` 一次查拖到上面整行虚线高亮、类型不对的红字、
+  单文件框拖两个的「Drop one file at a time.」、放下后进同一流程、框外放下被拦；`dropJs()` 只放下一个文件（代替 `DOM.setFileInputFiles`）。
+  用到的套：wl、dor、man、mt、tour、tsend、hr、veh、pl、restaurant、fo-settings、sheet、pt、tb、bugt。
+
 ## 各套对应的页面
 
 | 套 | 页面 |

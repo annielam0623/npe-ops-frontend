@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { lunchWhen } from "@/components/dispatch-manifest/lunch-submit";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
   detailHasOrdered,
@@ -945,7 +946,7 @@ function Receipts({
     );
   });
 
-  function choose(list: FileList | null) {
+  function choose(list: FileList | File[] | null) {
     const picked = Array.from(list ?? []);
     const ok = picked.filter(receiptFileOk);
     setRejected(
@@ -1014,65 +1015,75 @@ function Receipts({
       ) : (
         <p className="m-0">No receipts yet.</p>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept="image/jpeg,image/png,image/webp"
-          aria-label={`Choose receipt photos for report ${reportId}`}
-          className="hidden"
-          onChange={(e) => choose(e.target.files)}
-        />
-        <button
-          type="button"
-          data-receipt-choose
-          disabled={uploading}
-          onClick={() => inputRef.current?.click()}
-          className="rounded-lg border border-white/35 px-2.5 py-1 text-[12.5px] text-[#f8fafc] hover:bg-white/[.08] disabled:opacity-60"
-        >
-          Choose photos
-        </button>
-        {files.length ? (
-          <span data-receipt-chosen className="break-all">
-            {files.map((f) => f.name).join(", ")}
-          </span>
-        ) : null}
-        <button
-          type="button"
-          data-receipt-upload
-          disabled={uploading || !files.length}
-          onClick={() => void upload()}
-          className={SAVE}
-        >
-          {uploading ? (
-            step2 ? (
-              <>
-                <Spinner />
-                Reading…
-              </>
+      <FileDropZone
+        multiple
+        dark
+        disabled={uploading}
+        onFiles={choose}
+        onReject={(message) => setRejected([message])}
+        className="-mx-1 mt-2 px-1 pb-0.5"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            aria-label={`Choose receipt photos for report ${reportId}`}
+            className="hidden"
+            onChange={(e) => choose(e.target.files)}
+          />
+          <button
+            type="button"
+            data-receipt-choose
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+            className="rounded-lg border border-white/35 px-2.5 py-1 text-[12.5px] text-[#f8fafc] hover:bg-white/[.08] disabled:opacity-60"
+          >
+            Choose photos
+          </button>
+          {files.length ? (
+            <span data-receipt-chosen className="break-all">
+              {files.map((f) => f.name).join(", ")}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            data-receipt-upload
+            disabled={uploading || !files.length}
+            onClick={() => void upload()}
+            className={SAVE}
+          >
+            {uploading ? (
+              step2 ? (
+                <>
+                  <Spinner />
+                  Reading…
+                </>
+              ) : (
+                "Uploading…"
+              )
             ) : (
-              "Uploading…"
-            )
-          ) : (
-            "Upload"
-          )}
-        </button>
-        {uploading && step2 ? (
-          <span data-receipt-reading className="text-xs text-white/45">
-            This can take up to 30 seconds. Keep this page open.
-          </span>
-        ) : null}
-        {state.kind === "done" ? (
-          <span data-receipt-uploaded className="text-xs text-[#4ade80]">
-            Uploaded
-          </span>
-        ) : null}
-      </div>
-      <p className="m-0 mt-1 text-[11.5px]">
-        JPG, PNG or WebP, up to 10 MB each. Photos can be added, not deleted.
-        {step2 ? " Each photo is read when it is uploaded." : ""}
-      </p>
+              "Upload"
+            )}
+          </button>
+          {uploading && step2 ? (
+            <span data-receipt-reading className="text-xs text-white/45">
+              This can take up to 30 seconds. Keep this page open.
+            </span>
+          ) : null}
+          {state.kind === "done" ? (
+            <span data-receipt-uploaded className="text-xs text-[#4ade80]">
+              Uploaded
+            </span>
+          ) : null}
+        </div>
+        <p className="m-0 mt-1 text-[11.5px]">
+          JPG, PNG or WebP, up to 10 MB each. Photos can be added, not deleted.
+          {step2 ? " Each photo is read when it is uploaded." : ""}
+          <span className="max-sm:hidden"> Or drag the photos here.</span>
+        </p>
+      </FileDropZone>
       {[...rejected, ...(state.kind === "error" ? state.lines : [])].map(
         (line, i) => (
           <p

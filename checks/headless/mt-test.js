@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 const { resizeChecks } = require("./resize-checks");
 const { CONTRAST_HELPERS } = require("./contrast-helper");
@@ -1076,10 +1077,27 @@ async function run() {
       check("只收 CSV：.xlsx 点 Upload & Preview 不发请求", (await mockLog()).slice(b0).filter((e) => e.path.includes("preview")).length === 0 && await evaluate("return !$btn('✉️ Send to Selected');"));
     }
     {
+      // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：放下 = 放进原生框 + change，同点选一样先暂存。
+      const d0 = (await mockLog()).length;
+      await dropChecks({ evaluate, waitFor, check, sleep }, {
+        tag: "mt Morning Send Manifest",
+        target: "input[type=file]",
+        good: { name: "zz-drop.csv", type: "text/csv", text: "Order Number\n" },
+        bad: { name: "zz-drop.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+        badText: "Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.",
+        single: true,
+        after: "document.querySelector('input[type=file]').files[0]?.name === 'zz-drop.csv' && !document.body.textContent.includes('Only CSV files can be uploaded. Download')",
+        afterName: "原生框显示 zz-drop.csv，红字消失",
+        outside: true,
+      });
+      check("mt Morning Send Manifest 拖放：放下后不发请求（按 Upload & Preview 才送）", (await mockLog()).slice(d0).filter((e) => e.path.includes("preview")).length === 0);
+      check("mt Morning Send Manifest 拖放：那一行有 Or drag the file here.", await evaluate("return document.querySelector('input[type=file]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+    }
+    {
+      // 下面整段（已发过那块、人数算不出…）用拖进来的 morning-zz.csv 跑：拖放跟点选进同一流程。
       await helpers();
-      const { root } = await cdp("DOM.getDocument", { depth: -1, pierce: true });
-      const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
-      await cdp("DOM.setFileInputFiles", { nodeId, files: [`${DIR}/morning-zz.csv`] });
+      const text = require("fs").readFileSync(`${DIR}/morning-zz.csv`, "utf8");
+      await evaluate(dropJs("input[type=file]", [{ name: "morning-zz.csv", type: "text/csv", text }]));
       await sleep(200);
       await evaluate("$btn('📂 Upload & Preview').click();");
       await waitFor("!!$btn('✉️ Send to Selected')");

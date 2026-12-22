@@ -316,8 +316,8 @@ function HowTo() {
         </li>
         <li>
           To keep a sheet and change it later, click Save file. Next time click
-          Open file and pick that file. A file saved on the old admin page opens
-          here too.
+          Open file and pick that file, or drag it onto the bar at the top. A
+          file saved on the old admin page opens here too.
         </li>
         <li>
           Nothing is saved in the system, and other computers do not see it.

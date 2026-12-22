@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -360,6 +361,23 @@ async function lunchChecks() {
   check("Receipts：Upload ⇒ 绿字 Uploaded，新照片排在后面，待传清空", (await waitFor(`${RC}.querySelector('[data-receipt-uploaded]') && ${RC}.querySelectorAll('[data-receipt-id]').length === 2`)) && (await evaluate(`return getComputedStyle(${RC}.querySelector('[data-receipt-uploaded]')).color === 'rgb(74, 222, 128)' && !${RC}.querySelector('[data-receipt-chosen]') && !${RC}.querySelector('[data-receipt-id="2"] [data-from-guide]');`)));
   const posts = (await mockLog()).slice(before).filter((e) => e.method === "POST" && e.path === "/api/operation-reports/9/receipts");
   check("Receipts：POST /api/operation-reports/9/receipts multipart，字段名 file，带文件名", posts.length === 1 && posts[0].multipart && posts[0].file_name === "IMG_2041.jpg", JSON.stringify(posts));
+  {
+    // 拖放（Annie 12-21「上传拖放按钮照旧整行能拖」）：放下走 choose()，同点选一样先列待传，按 Upload 才传。
+    const b0 = (await mockLog()).length;
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "dor Receipts",
+      target: 'input[aria-label="Choose receipt photos for report 9"]',
+      good: { name: "zz-drop.jpg", type: "image/jpeg" },
+      bad: { name: "zz-drop.HEIC", type: "image/heic" },
+      badText: "zz-drop.HEIC: Only JPG, PNG or WebP photos up to 10 MB can be uploaded.",
+      after: `${RC}.querySelector('[data-receipt-chosen]')?.textContent === 'zz-drop.jpg' && !${RC}.querySelector('[data-receipt-error]')`,
+      afterName: "列进待传、红字清掉",
+      outside: true,
+    });
+    check("dor Receipts 拖放：放下后还没传（按 Upload 才传）", !(await mockLog()).slice(b0).some((e) => e.path.includes("/receipts")));
+    await evaluate(`${RC}.querySelector('[data-receipt-upload]').click();`);
+    check("dor Receipts 拖放：按 Upload 传出去的就是拖进来的文件", (await waitFor(`!${RC}.querySelector('[data-receipt-chosen]')`)) && (await mockLog()).slice(b0).some((e) => e.method === "POST" && e.file_name === "zz-drop.jpg"));
+  }
   await ctl({ receiptFail: true });
   await evaluate(setFiles(9, `dt.items.add(new File(['png'], 'bad.png', { type: 'image/png' }));`));
   await waitFor(`${RC}.querySelector('[data-receipt-chosen]')`);

@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { FileDropZone } from "@/components/ui/file-drop";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { PhoneMore, usePhoneInfo } from "@/components/ui/phone";
 import { describeError, isStatus } from "@/lib/api-errors";
@@ -80,7 +81,7 @@ export interface WhiteLabelPreviewData {
 export const WHITE_LABEL_HOW_TO = [
   "Pick a partner at the top. NPE is the default for every order no partner claims, and the source of every Use NPE value.",
   "Each detail has a Use NPE tick. Ticked: these guests see NPE's value (shown greyed). Untick to type this partner's own value; an unticked box must be filled before Save. A new partner starts with every tick on.",
-  "Logo: ticked = NPE logo. Untick and upload the partner's logo (PNG or JPG, up to 1 MB). Colours stay the same.",
+  "Logo: ticked = NPE logo. Untick and upload the partner's logo (PNG or JPG, up to 1 MB); you can also drag the file onto the Logo row. Colours stay the same.",
   "Tick the Rezdy agent(s) this partner sells through. An agent can belong to one partner only; one already used by another partner is greyed out.",
   "Click Save. A green ✓ Saved means it is stored. From the next send, guests of those agents see this partner's details in SMS, emails and guest pages.",
   "To stop a partner, untick all its agents and Save. Its guests get NPE's details again.",
@@ -559,6 +560,7 @@ export function WhiteLabelPanel({
       setLogoError(problem);
       return;
     }
+    setLogoError("");
     update({ logoFile: file });
   }
 
@@ -915,57 +917,66 @@ export function WhiteLabelPanel({
               hint="Email header and guest pages"
               tick={npeTick("logo")}
             >
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div
-                  data-wl-logo
-                  className={cn(
-                    "flex h-[50px] w-[150px] items-center justify-center overflow-hidden rounded-[6px] border border-dashed border-[#c9c5bb] text-center text-[12px] font-bold",
-                    logoNpe ? "bg-[#e9e8e3]" : "bg-white",
-                    shownLogo || isNpe || logoNpe
-                      ? "text-[#24364f]"
-                      : "text-[#9a958c]",
-                  )}
-                >
-                  {shownLogo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- 后端 / 本地暂存的图，不走 next/image
-                    <img
-                      src={shownLogo}
-                      alt={logoNpe || isNpe ? "NPE logo" : "Partner logo"}
-                      className="max-h-[50px] max-w-[150px] object-contain"
-                    />
-                  ) : isNpe || logoNpe ? (
-                    "NPE logo"
-                  ) : (
-                    "No logo uploaded"
-                  )}
+              <FileDropZone
+                onFiles={(files) => onLogo(files[0])}
+                onReject={setLogoError}
+                disabled={!(isNpe || !logoNpe)}
+                className="-m-1 p-1"
+              >
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div
+                    data-wl-logo
+                    className={cn(
+                      "flex h-[50px] w-[150px] items-center justify-center overflow-hidden rounded-[6px] border border-dashed border-[#c9c5bb] text-center text-[12px] font-bold",
+                      logoNpe ? "bg-[#e9e8e3]" : "bg-white",
+                      shownLogo || isNpe || logoNpe
+                        ? "text-[#24364f]"
+                        : "text-[#9a958c]",
+                    )}
+                  >
+                    {shownLogo ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- 后端 / 本地暂存的图，不走 next/image
+                      <img
+                        src={shownLogo}
+                        alt={logoNpe || isNpe ? "NPE logo" : "Partner logo"}
+                        className="max-h-[50px] max-w-[150px] object-contain"
+                      />
+                    ) : isNpe || logoNpe ? (
+                      "NPE logo"
+                    ) : (
+                      "No logo uploaded"
+                    )}
+                  </div>
+                  {isNpe || !logoNpe ? (
+                    <>
+                      <input
+                        ref={fileRef}
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        data-wl-logo-input
+                        className="hidden"
+                        onChange={(e) => onLogo(e.target.files?.[0])}
+                      />
+                      <button
+                        type="button"
+                        data-wl-upload
+                        onClick={() => fileRef.current?.click()}
+                        className="cursor-pointer rounded-[6px] border border-[#d3d1c7] bg-paper px-3 py-[5px] text-[11px] font-medium text-[#1a1a1a] hover:border-[#a8a49b] max-sm:px-2.5 night:border-white/15 night:bg-white/[.04] night:text-white/80"
+                      >
+                        <span className="max-sm:hidden">Upload logo…</span>
+                        <span className="sm:hidden">Upload…</span>
+                      </button>
+                      <span className="text-[10px] leading-[1.5] text-[#5b6472] max-sm:hidden night:text-white/50">
+                        PNG or JPG, up to 1 MB.
+                        <br />
+                        Shown up to 180 × 60.
+                        <br />
+                        Or drag the file here.
+                      </span>
+                    </>
+                  ) : null}
                 </div>
-                {isNpe || !logoNpe ? (
-                  <>
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept="image/png,image/jpeg"
-                      data-wl-logo-input
-                      className="hidden"
-                      onChange={(e) => onLogo(e.target.files?.[0])}
-                    />
-                    <button
-                      type="button"
-                      data-wl-upload
-                      onClick={() => fileRef.current?.click()}
-                      className="cursor-pointer rounded-[6px] border border-[#d3d1c7] bg-paper px-3 py-[5px] text-[11px] font-medium text-[#1a1a1a] hover:border-[#a8a49b] max-sm:px-2.5 night:border-white/15 night:bg-white/[.04] night:text-white/80"
-                    >
-                      <span className="max-sm:hidden">Upload logo…</span>
-                      <span className="sm:hidden">Upload…</span>
-                    </button>
-                    <span className="text-[10px] leading-[1.5] text-[#5b6472] max-sm:hidden night:text-white/50">
-                      PNG or JPG, up to 1 MB.
-                      <br />
-                      Shown up to 180 × 60.
-                    </span>
-                  </>
-                ) : null}
-              </div>
+              </FileDropZone>
             </FieldRow>
           </div>
           {logoError ? (

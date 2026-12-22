@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { FileDropZone } from "@/components/ui/file-drop";
 import { isStatus } from "@/lib/api-errors";
 import {
   describeTrelloError,
@@ -21,7 +22,7 @@ const TEXT = {
     history: "评论历史",
     addComment: "发表评论",
     holder: "留言…",
-    selectFiles: "📎 点击选择文件",
+    selectFiles: "📎 点击或拖文件到这里",
     send: "发送",
     sending: "提交中...",
     ok: "✓ 已提交到 Trello",
@@ -36,7 +37,7 @@ const TEXT = {
     history: "Comment History",
     addComment: "Add Comment",
     holder: "Add a comment…",
-    selectFiles: "📎 Click to select files",
+    selectFiles: "📎 Click or drag files here",
     send: "Send",
     sending: "Submitting...",
     ok: "✓ Submitted to Trello",
@@ -186,9 +187,7 @@ export function TrelloComments({
           ) : !latest ? (
             <span className={hint}>{text.none}</span>
           ) : (
-            older.map((c) => (
-              <CommentCard key={c.id} comment={c} />
-            ))
+            older.map((c) => <CommentCard key={c.id} comment={c} />)
           )}
         </div>
       </div>
@@ -202,7 +201,7 @@ export function TrelloComments({
           onChange={(event) => setDraft(event.target.value)}
           className="mb-2 block min-h-[70px] w-full resize-y rounded-[6px] border border-[#e2e8f0] bg-paper px-2 py-1.5 text-[12px] text-[#0f172a] night:border-white/10 night:bg-white/[.04] night:text-white/90"
         />
-        <div className="mb-2">
+        <FileDropZone multiple disabled={sending} className="mb-2">
           <button
             type="button"
             disabled={sending}
@@ -234,7 +233,7 @@ export function TrelloComments({
               ))}
             </div>
           ) : null}
-        </div>
+        </FileDropZone>
         <button
           type="button"
           disabled={sending}

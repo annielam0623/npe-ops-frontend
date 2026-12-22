@@ -4,6 +4,7 @@ import "./sheet.css";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { FileDropZone } from "@/components/ui/file-drop";
 import { ErrorBanner } from "@/components/ui/panel";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchCurrentUser } from "@/lib/auth-api";
@@ -118,36 +119,41 @@ function SheetBody({
 
   return (
     <>
-      <div className="ws-tools">
-        <button type="button" className="btn-blue" ref={printRef}>
-          Save as PDF
-        </button>
-        <button type="button" className="btn-ghost" ref={saveFileRef}>
-          Save file
-        </button>
-        <button type="button" className="btn-ghost" ref={openFileRef}>
-          Open file
-        </button>
-        <input
-          type="file"
-          ref={fileInputRef}
-          accept=".json,application/json"
-          hidden
-          aria-label="Sheet file"
-        />
-        <button type="button" className="btn-ghost" ref={clearRef}>
-          Clear all
-        </button>
-        <button type="button" className="btn-ghost" ref={resetRef}>
-          Reset widths
-        </button>
-        <span className="ws-note" ref={noteRef}>
-          Saved in this browser only.
-        </span>
-        <span className="ws-note" ref={pagesRef} hidden />
-        <span className="ws-warn" ref={errRef} role="alert" hidden />
-        <span className="ws-warn" ref={warnRef} hidden />
-      </div>
+      <FileDropZone dark accept=".json">
+        <div className="ws-tools">
+          <button type="button" className="btn-blue" ref={printRef}>
+            Save as PDF
+          </button>
+          <button type="button" className="btn-ghost" ref={saveFileRef}>
+            Save file
+          </button>
+          <button type="button" className="btn-ghost" ref={openFileRef}>
+            Open file
+          </button>
+          <input
+            type="file"
+            ref={fileInputRef}
+            accept=".json,application/json"
+            hidden
+            aria-label="Sheet file"
+          />
+          <button type="button" className="btn-ghost" ref={clearRef}>
+            Clear all
+          </button>
+          <button type="button" className="btn-ghost" ref={resetRef}>
+            Reset widths
+          </button>
+          <span className="ws-note" ref={noteRef}>
+            Saved in this browser only.
+          </span>
+          <span className="ws-note max-sm:hidden">
+            Or drag a saved file onto this bar.
+          </span>
+          <span className="ws-note" ref={pagesRef} hidden />
+          <span className="ws-warn" ref={errRef} role="alert" hidden />
+          <span className="ws-warn" ref={warnRef} hidden />
+        </div>
+      </FileDropZone>
       <div className="ws-scroll">
         <form
           className="ws-page"

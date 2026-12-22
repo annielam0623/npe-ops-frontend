@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -178,7 +179,11 @@ async function run() {
   let post = (await since(before, (e) => e.method === "POST"))[0];
   check("评论正文：🧩 + 当前用户名", post && post.body.comment_text === "🧩 ZZ Tester: ZZ hello", JSON.stringify(post));
   await ctl({ failUpload: true });
-  await setFiles("article input[type=file]", ["manifest.csv"]);
+  // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：评论附件虚线框能拖；下面用拖进来的 manifest.csv 跑原来的检查（同点选进同一流程）。
+  await dropChecks({ evaluate, waitFor, check, sleep }, { tag: "tb Comment attachments", target: "article input[type=file]", good: { name: "zz-drop.csv", type: "text/csv" }, outside: true });
+  check("tb Comment attachments 拖放：虚线框写「📎 点击或拖文件到这里」", await evaluate("return $card('ZZ Normal').textContent.includes('📎 点击或拖文件到这里');"));
+  await evaluate(dropJs("article input[type=file]", [{ name: "manifest.csv", type: "text/csv", text: require("fs").readFileSync(path.join(__dirname, "manifest.csv"), "latin1") }]));
+  check("tb Comment attachments 拖放：放下后列出 📄 manifest.csv（同点选）", await waitFor("$card('ZZ Normal').textContent.includes('📄 manifest.csv')", 3000));
   await sleep(100);
   before = (await mockLog()).length;
   await evaluate("$btn('发送', $card('ZZ Normal')).click();");
@@ -197,7 +202,11 @@ async function run() {
   await sleep(100);
   check("没标题：请填写 Title", (await evaluate(`return ${dialog}.textContent;`)).includes("请填写 Title"));
   await evaluate(`$setValue(${dialog}.querySelector('input[placeholder="标题"]'), 'ZZ Test new'); await $sel([...${dialog}.querySelectorAll('select, [data-select-menu]')][0], '2'); await $sel([...${dialog}.querySelectorAll('select, [data-select-menu]')][1], '7'); $setValue(${dialog}.querySelector('input[type=date]'), '2026-10-20');`);
-  await setFiles("[role=dialog] input[type=file]", ["manifest.csv"]);
+  // 拖放：New task 的附件框能拖（文字改英文 Click or drag files here）；用拖进来的 manifest.csv 跑原来的检查。
+  await dropChecks({ evaluate, waitFor, check, sleep }, { tag: "tb New task attachments", target: "[role=dialog] input[type=file]", good: { name: "zz-drop.csv", type: "text/csv" }, outside: true });
+  check("tb New task attachments：虚线框写 Click or drag files here（不再是中文）", await evaluate(`return ${dialog}.textContent.includes('Click or drag files here') && !${dialog}.textContent.includes('点击选择文件');`));
+  await evaluate(dropJs("[role=dialog] input[type=file]", [{ name: "manifest.csv", type: "text/csv", text: require("fs").readFileSync(path.join(__dirname, "manifest.csv"), "latin1") }]));
+  check("tb New task attachments 拖放：放下后列出 manifest.csv（同点选）", await waitFor(`${dialog}.textContent.includes('manifest.csv')`, 3000));
   await ctl({ failUpload: true });
   before = (await mockLog()).length;
   await evaluate(`$btn('Submit', ${dialog}).click();`);

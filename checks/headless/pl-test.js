@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -337,7 +338,19 @@ async function run() {
   const tplLines = tpl.split("\r\n");
   check("模板：列名同页面栏名、含停用的酒店（行数 = 页面上的 N locations）、文件名 pickup_locations_template_*.csv", tplLines[0] === "Hotel Name,Photo URL,Map image,Short (for SMS),Details (email & guest page & AI Agent),Aliases,Active,Tour bus departure" && tplLines.length - 1 === (await (await fetch(`${MOCK}/api/pickup-locations`)).json()).locations.length && tpl.includes("ZZ Test Qzx") && /^pickup_locations_template_\d{4}-\d{2}-\d{2}\.csv$/.test(await evaluate("return window.__download;")), JSON.stringify(tplLines.slice(0, 2)));
   let ib = (await mockLog()).length;
-  await setFile("[data-bulk-import] input[type=file]", "pl-import.csv");
+  // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：拖错类型 / 一次拖两个出红字；下面用拖进来的 pl-import.csv 跑原来的预览检查（同点选进同一流程）。
+  await dropChecks({ evaluate, waitFor, check, sleep }, {
+    tag: "pl Import",
+    target: "[data-bulk-import] input[type=file]",
+    good: { name: "pl-import.csv", type: "text/csv" },
+    bad: { name: "zz-drop.pdf", type: "application/pdf" },
+    badText: "This box takes .csv or .xlsx files only.",
+    single: true,
+    outside: true,
+  });
+  check("pl Import 拖放：那一行有 Or drag the file here.", await evaluate("return document.querySelector('[data-bulk-import] input[type=file]').closest('[data-file-drop]').textContent.includes('Or drag the file here.');"));
+  await evaluate(dropJs("[data-bulk-import] input[type=file]", [{ name: "pl-import.csv", type: "text/csv", text: require("fs").readFileSync(path.join(__dirname, "pl-import.csv"), "utf8") }]));
+  check("pl Import 拖放：原生框里就是拖进来的 pl-import.csv", await waitFor("document.querySelector('[data-bulk-import] input[type=file]').files[0]?.name === 'pl-import.csv'", 3000));
   await waitFor("document.querySelector('[data-bulk-counts]')");
   let ireqs = await since(ib, (e) => e.path.startsWith("/api/pickup-locations/import/"));
   check("预览：上传文件、只调 preview（不写）", ireqs.length === 1 && ireqs[0].path === "/api/pickup-locations/import/preview" && ireqs[0].hasFile, JSON.stringify(ireqs));

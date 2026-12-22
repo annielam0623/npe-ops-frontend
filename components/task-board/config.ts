@@ -127,7 +127,7 @@ export const COMMENT_TEXT = {
   history: "评论历史",
   addComment: "发表评论",
   commentHolder: "留言…",
-  selectFiles: "📎 点击选择文件",
+  selectFiles: "📎 点击或拖文件到这里",
   send: "发送",
   sending: "提交中…",
   submitOk: "✓ 已提交到 ClickUp",

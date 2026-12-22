@@ -2,6 +2,7 @@
 // 前提：mock 在 8799，next dev 在 3198（API_PROXY_TARGET 和 LEGACY 都指向 mock）。
 const { spawn } = require("child_process");
 const path = require("path");
+const { dropChecks, dropJs } = require("./drop-helper");
 const { SELECT_HELPERS } = require("./select-menu-helper");
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -152,11 +153,16 @@ async function open() {
   await waitFor(`${lane("tour_confirmation")} && ${lane("tour_confirmation")}.querySelector('select, [data-select-menu]').options.length > 1`);
   await helpers();
 }
-async function upload(scenario, extra = {}, l = "tour_confirmation", file = `west-${DATE}.csv`) {
+async function upload(scenario, extraIn = {}, l = "tour_confirmation", file = `west-${DATE}.csv`) {
+  const { byDrop, ...extra } = extraIn;
   await ctl({ scenario, serverSkip: [], fail502At: 0, reject400: "", applyFail: false, batchFail: false, applyDelay: 0, batchHtml: false, bulkHtmlAt: 0, bulkDelay: 0, ...extra });
   await open();
   await fill(l, "grand_canyon_west", DATE);
-  await setFile(`[data-lane="${l}"] input[type=file]`, file);
+  if (byDrop) {
+    // 拖放（Annie 12-21）：同一个文件拖进 Manifest 那一行，代替点选。
+    const text = require("fs").readFileSync(`${DIR}/${file}`, "utf8");
+    await evaluate(dropJs(`[data-lane="${l}"] input[type=file]`, [{ name: file, type: "text/csv", text }]));
+  } else await setFile(`[data-lane="${l}"] input[type=file]`, file);
   await sleep(200);
   // 点 Upload & Preview 本身（表单里第一个键现在是手机版标题后的「i」）。
   await evaluate(`${lane(l)}.querySelector('form [type=submit]').click();`);
@@ -231,6 +237,31 @@ async function run() {
   await evaluate(`$btn('Proceed anyway', ${dialog}).click();`);
   await waitFor("document.body.textContent.includes('Missing required columns')");
   check("解析失败（400）：写原因", await evaluate(`return ${lane("tour_confirmation")}.querySelector('[role=alert]').textContent.includes('Missing required columns: Pick-up Location');`));
+
+  // ── 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：放下 = 放进原生框 + change，先暂存，按 Upload & Preview 才送 ──
+  {
+    await open();
+    await fill("tour_confirmation", "grand_canyon_west", DATE);
+    await sleep(300);
+    const T = `[data-lane="tour_confirmation"] input[type=file]`;
+    const d0 = (await mockLog()).length;
+    await dropChecks({ evaluate, waitFor, check, sleep }, {
+      tag: "tour Manifest",
+      target: T,
+      good: { name: "zz-drop.csv", type: "text/csv", text: "Order Number\n" },
+      bad: { name: "zz-drop.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+      badText: "Only CSV files can be uploaded. Download the manifest from Rezdy as a CSV and upload it as is, without opening it in Excel.",
+      single: true,
+      after: `document.querySelector('${T}').files[0]?.name === 'zz-drop.csv' && ![...${lane("tour_confirmation")}.querySelectorAll('[role=alert]')].some((e) => e.textContent.includes('Only CSV files can be uploaded.'))`,
+      afterName: "原生框显示 zz-drop.csv，红字消失",
+      outside: true,
+    });
+    check("tour Manifest 拖放：放下后不发请求（按 Upload & Preview 才送）", !(await since(d0, (e) => e.path.endsWith("/preview"))).length);
+    check("tour Manifest 拖放：那一行有 Or drag the file here.", await evaluate(`return document.querySelector('${T}').closest('[data-file-drop]').textContent.includes('Or drag the file here.');`));
+    const d1 = (await mockLog()).length;
+    await upload("normal", { byDrop: true });
+    check("tour Manifest 拖放：拖进来的文件按 Upload & Preview 送 /preview、出预览表（同点选）", (await since(d1, (e) => e.path.endsWith("/preview"))).length === 1 && (await evaluate(`return !!${lane("tour_confirmation")}.querySelector('tbody tr');`)));
+  }
 
   // ── 预览 ──
   before = (await mockLog()).length;

@@ -9,6 +9,7 @@ import {
   postBugComment,
   uploadBugAttachment,
 } from "@/lib/bug-reports-api";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { isStatus } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import type { ClickUpComment } from "@/types";
@@ -248,73 +249,73 @@ export function TaskComments({
         </div>
       </div>
       {readOnly ? null : (
-      <div className="rounded-[10px] border border-[#e2e8f0] bg-paper p-3 night:border-white/10 night:bg-white/[.04]">
-        <div className={PANEL_LABEL_CLASS}>{text.addComment}</div>
-        <div className="mb-2">
-          <textarea
-            aria-label={text.addComment}
-            value={draft}
-            disabled={sending}
-            placeholder={text.commentHolder}
-            onChange={(event) => setDraft(event.target.value)}
-            className="block min-h-[70px] w-full resize-y rounded-[6px] border border-[#e2e8f0] bg-paper px-2 py-1.5 text-[12px] text-[#0f172a] night:border-white/10 night:bg-white/[.04] night:text-white/90"
-          />
-        </div>
-        <div className="mb-2">
+        <div className="rounded-[10px] border border-[#e2e8f0] bg-paper p-3 night:border-white/10 night:bg-white/[.04]">
+          <div className={PANEL_LABEL_CLASS}>{text.addComment}</div>
+          <div className="mb-2">
+            <textarea
+              aria-label={text.addComment}
+              value={draft}
+              disabled={sending}
+              placeholder={text.commentHolder}
+              onChange={(event) => setDraft(event.target.value)}
+              className="block min-h-[70px] w-full resize-y rounded-[6px] border border-[#e2e8f0] bg-paper px-2 py-1.5 text-[12px] text-[#0f172a] night:border-white/10 night:bg-white/[.04] night:text-white/90"
+            />
+          </div>
+          <FileDropZone multiple disabled={sending} className="mb-2">
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => fileRef.current?.click()}
+              className="w-full cursor-pointer rounded-[6px] border-2 border-dashed border-[#e2e8f0] p-2.5 text-center text-[12px] text-[#1a1a1a] night:border-white/10 night:text-white/45"
+            >
+              {text.selectFiles}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              aria-label={text.selectFiles}
+              className="hidden"
+              onChange={(event) => {
+                setFiles([...(event.target.files ?? [])]);
+                event.target.value = "";
+              }}
+            />
+            {files.length ? (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {files.map((f, i) => (
+                  <span
+                    key={i}
+                    className="rounded-[6px] border border-[#e2e8f0] bg-[#f1f5f9] px-2.5 py-[3px] text-[12px] text-[#1a1a1a] night:border-white/10 night:bg-white/[.04] night:text-white/75"
+                  >
+                    📄 {f.name}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </FileDropZone>
           <button
             type="button"
             disabled={sending}
-            onClick={() => fileRef.current?.click()}
-            className="w-full cursor-pointer rounded-[6px] border-2 border-dashed border-[#e2e8f0] p-2.5 text-center text-[12px] text-[#1a1a1a] night:border-white/10 night:text-white/45"
+            onClick={() => void submit()}
+            className="w-full cursor-pointer rounded-[6px] border-0 bg-[#0f172a] p-2 text-[13px] font-medium text-white hover:bg-[#1e293b] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {text.selectFiles}
+            {sending ? text.sending : text.send}
           </button>
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            aria-label={text.selectFiles}
-            className="hidden"
-            onChange={(event) => {
-              setFiles([...(event.target.files ?? [])]);
-              event.target.value = "";
-            }}
-          />
-          {files.length ? (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {files.map((f, i) => (
-                <span
-                  key={i}
-                  className="rounded-[6px] border border-[#e2e8f0] bg-[#f1f5f9] px-2.5 py-[3px] text-[12px] text-[#1a1a1a] night:border-white/10 night:bg-white/[.04] night:text-white/75"
-                >
-                  📄 {f.name}
-                </span>
-              ))}
-            </div>
+          {notice ? (
+            <p
+              role={notice.tone === "error" ? "alert" : "status"}
+              className={cn(
+                "mt-1.5 text-[12px]",
+                notice.tone === "ok"
+                  ? "text-[#16a34a] night:text-emerald-300"
+                  : "text-[#ef4444] night:text-red-300",
+              )}
+            >
+              {notice.text}
+            </p>
           ) : null}
         </div>
-        <button
-          type="button"
-          disabled={sending}
-          onClick={() => void submit()}
-          className="w-full cursor-pointer rounded-[6px] border-0 bg-[#0f172a] p-2 text-[13px] font-medium text-white hover:bg-[#1e293b] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {sending ? text.sending : text.send}
-        </button>
-        {notice ? (
-          <p
-            role={notice.tone === "error" ? "alert" : "status"}
-            className={cn(
-              "mt-1.5 text-[12px]",
-              notice.tone === "ok"
-                ? "text-[#16a34a] night:text-emerald-300"
-                : "text-[#ef4444] night:text-red-300",
-            )}
-          >
-            {notice.text}
-          </p>
-        ) : null}
-      </div>
       )}
     </div>
   );

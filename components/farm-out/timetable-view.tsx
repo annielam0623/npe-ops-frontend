@@ -15,6 +15,7 @@ import {
   TH_CLASS,
   TR_CLASS,
 } from "@/components/pickup-locations/legacy-ui";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { byTick } from "@/lib/by-tick";
 import { usePermissions } from "@/lib/staff-permissions";
 import { describeError, isStatus } from "@/lib/api-errors";
@@ -395,53 +396,63 @@ export function TimetableView({ partnerId: fixedId }: { partnerId: number }) {
           <HowToUse />
 
           <section className={CARD_CLASS}>
-            <div className={CARD_HEADER_CLASS}>
-              <span className="flex flex-wrap items-center gap-3">
-                <h2 data-partner-title className={CARD_TITLE_CLASS}>
-                  {partner?.name}
-                  {partner && !partner.is_active ? " (inactive)" : ""}
-                </h2>
-                <span className="text-[12px] text-[#1a1a1a] night:text-white/60">
-                  Departure times · check-in = 10 min earlier
+            <FileDropZone
+              inset
+              disabled={partnerId == null || uploading}
+              onFiles={(files) => void onFile(files[0])}
+              onReject={setUploadError}
+            >
+              <div className={CARD_HEADER_CLASS}>
+                <span className="flex flex-wrap items-center gap-3">
+                  <h2 data-partner-title className={CARD_TITLE_CLASS}>
+                    {partner?.name}
+                    {partner && !partner.is_active ? " (inactive)" : ""}
+                  </h2>
+                  <span className="text-[12px] text-[#1a1a1a] night:text-white/60">
+                    Departure times · check-in = 10 min earlier
+                  </span>
                 </span>
-              </span>
-              <span className="flex flex-wrap items-center gap-2">
-                <ResultLine result={saveResult} />
-                {partnerId != null ? (
-                  <a
-                    href={partnerTimetableCsvUrl(partnerId)}
-                    download
+                <span className="flex flex-wrap items-center gap-2">
+                  <ResultLine result={saveResult} />
+                  {partnerId != null ? (
+                    <a
+                      href={partnerTimetableCsvUrl(partnerId)}
+                      download
+                      className={BTN_PLAIN}
+                    >
+                      ⬇ Download as CSV
+                    </a>
+                  ) : null}
+                  <button
+                    type="button"
                     className={BTN_PLAIN}
+                    disabled={partnerId == null || uploading}
+                    onClick={() => fileRef.current?.click()}
                   >
-                    ⬇ Download as CSV
-                  </a>
-                ) : null}
-                <button
-                  type="button"
-                  className={BTN_PLAIN}
-                  disabled={partnerId == null || uploading}
-                  onClick={() => fileRef.current?.click()}
-                >
-                  {uploading ? "Reading…" : "⬆ Upload file or photo"}
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept={TIMETABLE_UPLOAD_ACCEPT}
-                  aria-label="Timetable file"
-                  className="hidden"
-                  onChange={(e) => void onFile(e.target.files?.[0])}
-                />
-                <button
-                  type="button"
-                  className={BTN_BLUE}
-                  disabled={!table || saving}
-                  onClick={() => void saveTable()}
-                >
-                  {saving ? "Saving…" : "Save"}
-                </button>
-              </span>
-            </div>
+                    {uploading ? "Reading…" : "⬆ Upload file or photo"}
+                  </button>
+                  <span className="text-[11px] text-[#5b6472] max-sm:hidden night:text-white/50">
+                    Or drag the file here.
+                  </span>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept={TIMETABLE_UPLOAD_ACCEPT}
+                    aria-label="Timetable file"
+                    className="hidden"
+                    onChange={(e) => void onFile(e.target.files?.[0])}
+                  />
+                  <button
+                    type="button"
+                    className={BTN_BLUE}
+                    disabled={!table || saving}
+                    onClick={() => void saveTable()}
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                </span>
+              </div>
+            </FileDropZone>
 
             {uploadError ? (
               <div
@@ -659,10 +670,10 @@ function HowToUse() {
       <li>
         Download as CSV saves the table shown, which is also a blank template
         for a new partner. <b>Upload file or photo</b> reads a partner&apos;s
-        own Excel, CSV, PDF, photo or screenshot. The first time, match their
-        tour and hotel names to ours (and say which way round the table is).
-        For a photo or PDF, tick Remember and their next one is read the same
-        way. A photo is read
+        own Excel, CSV, PDF, photo or screenshot (click it, or drag the file
+        onto the bar). The first time, match their tour and hotel names to ours
+        (and say which way round the table is). For a photo or PDF, tick
+        Remember and their next one is read the same way. A photo is read
         automatically: check every orange cell against the photo. Nothing is
         saved until you click Apply, which replaces this partner&apos;s whole
         table; Discard drops the file.

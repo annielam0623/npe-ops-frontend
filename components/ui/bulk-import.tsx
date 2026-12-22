@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { FileDropZone } from "@/components/ui/file-drop";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { commitImport, previewImport } from "@/lib/bulk-import-api";
 import { cn } from "@/lib/utils";
@@ -283,7 +284,11 @@ export function BulkImport({
             {templateError}
           </p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <FileDropZone
+          accept=".csv,.xlsx"
+          disabled={saving}
+          className="flex flex-wrap items-center gap-2.5"
+        >
           <label htmlFor={fileId} className={BTN_CLASS}>
             {file ? "Choose another file" : "Choose file"}
           </label>
@@ -304,7 +309,10 @@ export function BulkImport({
               📄 {file.name}
             </span>
           ) : null}
-        </div>
+          <span className="text-[11.5px] text-[#4b5563] max-sm:hidden night:text-white/55">
+            Or drag the file here.
+          </span>
+        </FileDropZone>
         <p className="text-[11.5px] leading-[1.5] text-[#4b5563] night:text-white/55">
           .xlsx or .csv. The first row is the header; columns are matched by
           name, in any order, and extra columns are ignored. {help}

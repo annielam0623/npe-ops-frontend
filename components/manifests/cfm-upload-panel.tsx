@@ -6,6 +6,7 @@ import {
   DARK_PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/buttons";
+import { FileDropZone } from "@/components/ui/file-drop";
 import { Modal } from "@/components/ui/modal";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchAllManifestRowsForDate } from "@/lib/manifests-api";
@@ -248,17 +249,26 @@ export function CfmUploadPanel({
       </div>
 
       <div className="flex flex-col gap-3 overflow-y-auto px-5 py-4 text-sm">
-        <input
-          type="file"
-          aria-label="Confirmation spreadsheet"
+        <FileDropZone
           accept=".csv,.xlsx"
           disabled={busy}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void onFile(file);
-          }}
-          className="text-sm"
-        />
+          className="flex flex-wrap items-center gap-2"
+        >
+          <input
+            type="file"
+            aria-label="Confirmation spreadsheet"
+            accept=".csv,.xlsx"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void onFile(file);
+            }}
+            className="text-sm"
+          />
+          <span className="text-xs text-[#5b6472] max-sm:hidden night:text-white/50">
+            Or drag the file here.
+          </span>
+        </FileDropZone>
 
         {state.kind === "loading" ? (
           <p className="text-[#1a1a1a] night:text-white/50">
