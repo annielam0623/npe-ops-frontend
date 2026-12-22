@@ -83,6 +83,7 @@ export function ShiftSummarySettings({
                 r.kind === "user" &&
                 r.is_active !== false &&
                 r.account_type !== "partner" &&
+                r.account_type !== "white_label" &&
                 (r.is_superadmin ||
                   r.role === undefined ||
                   OK_ROLES.has(r.role)),

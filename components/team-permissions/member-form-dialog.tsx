@@ -27,9 +27,12 @@ import {
   createTeamAccount,
   createTeamInvite,
   fetchTeamMember,
+  saveMemberOperator,
   saveTeamContact,
   saveTeamMember,
 } from "@/lib/team-permissions-api";
+import { fetchPartnerOperators } from "@/lib/partner-tracking-api";
+import type { PartnerOperatorOption } from "@/types/partner-tracking";
 import {
   fetchLeaveRouting,
   saveLeaveManager,
@@ -232,6 +235,24 @@ export function MemberFormDialog({
     mode.kind === "edit" ? (mode.member.account_type ?? "staff") : "staff",
   );
   const partner = accountType === "partner";
+  /**
+   * White Label（Annie 2026-12-22，preview A1Fq2p3oHwqVPLjmZBNgU8 v2 第 3 节）：只有 Morning Pickup，不按勾 ⇒
+   * 不出页面勾选、Copy access、职责、团队、Manager、首页；只出「Partner company」下拉（只 Super Admin 能选这一类）。
+   */
+  const whiteLabel = accountType === "white_label";
+  const viewerIsSuperAdmin = usePageVisibility().isSuperAdmin;
+  const [operatorId, setOperatorId] = useState<number | null>(
+    mode.kind === "edit" ? (mode.member.operator_id ?? null) : null,
+  );
+  const savedOperatorRef = useRef<number | null>(
+    mode.kind === "edit" ? (mode.member.operator_id ?? null) : null,
+  );
+  const [operators, setOperators] = useState<PartnerOperatorOption[] | null>(
+    null,
+  );
+  const [operatorsError, setOperatorsError] = useState<string | null>(null);
+  /** 建号成功、第二步绑公司失败：红字，到 Edit 里再选。 */
+  const [afterCreateError, setAfterCreateError] = useState<string | null>(null);
   const adminOnlyOk =
     !partner &&
     mode.kind === "edit" &&
@@ -302,6 +323,23 @@ export function MemberFormDialog({
     return () => controller.abort();
   }, [editId]);
 
+  // White Label 的「Partner company」下拉：GET /api/team/partner-operators（只 Super Admin，不含 NPE / 停用的）。
+  useEffect(() => {
+    if (!whiteLabel || !viewerIsSuperAdmin || operators !== null) return;
+    const controller = new AbortController();
+    fetchPartnerOperators(controller.signal).then(
+      (items) => {
+        if (!controller.signal.aborted) setOperators(items);
+      },
+      (err) => {
+        if (controller.signal.aborted) return;
+        const failure = toFailure(err);
+        if (failure.status === "error") setOperatorsError(failure.message);
+      },
+    );
+    return () => controller.abort();
+  }, [whiteLabel, viewerIsSuperAdmin, operators, toFailure]);
+
   // 编辑：先拿这个人的完整勾选（列表里只有条数）。
   useEffect(() => {
     if (editId === null) {
@@ -322,6 +360,10 @@ export function MemberFormDialog({
           setContact(c);
           setSavedContact(c);
           setHrPhone(detail.hr_phone ?? undefined);
+          if (detail.operator_id !== undefined) {
+            savedOperatorRef.current = detail.operator_id;
+            setOperatorId(detail.operator_id);
+          }
         }
       })
       .catch((err) => {
@@ -384,9 +426,9 @@ export function MemberFormDialog({
     setCopyMessage(null);
     setForm({
       items:
-        next === "partner"
-          ? new Set()
-          : limitToOwn(knownItems(catalog, defaultItems ?? []), new Set()),
+        next === "staff"
+          ? limitToOwn(knownItems(catalog, defaultItems ?? []), new Set())
+          : new Set(),
       duties: new Set(),
       teamIds: new Set(),
       home: next === "partner" ? PARTNER_HOME : "",
@@ -396,6 +438,11 @@ export function MemberFormDialog({
   function selection(state: FormState): TeamSelection {
     const items = [...state.items].sort();
     const home_path = state.home || null;
+    // White Label：没有勾、没有职责（后端 400 "A White Label account has no permissions or duties."），
+    // 不进团队；首页不用（登录一律落 /partner/morning-tracking）。
+    if (whiteLabel) {
+      return { items: [], team_ids: [], home_path: null };
+    }
     // partner 不收通知、不进团队：职责根本不发（后端对 partner 的职责 400），团队存空。
     // 发送只给内部员工（Annie 2026-10-27 Q2 A）：以前勾了的，这次保存时去掉。
     if (partner) {
@@ -432,15 +479,55 @@ export function MemberFormDialog({
       : { email, phone: contact.phone.trim() || null };
   }
 
+  /**
+   * White Label 建号第二步：PUT /api/team/members/{id}/operator。成功 null；失败（或后端没回 id）返回红字原话：
+   * 「Account created, but the partner company was not saved: …」（preview v2 第 3 节）。
+   */
+  async function linkOperator(
+    newId: number | undefined,
+  ): Promise<string | null> {
+    const prefix = "Account created, but the partner company was not saved:";
+    if (!newId)
+      return `${prefix} the new account's id is missing. Choose it in Edit.`;
+    try {
+      await saveMemberOperator(newId, operatorId);
+      return null;
+    } catch (err) {
+      const failure = toFailure(err);
+      return `${prefix} ${failure.status === "error" ? failure.message : "please sign in again"}`;
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form || saving || contactInvalid) {
+      return;
+    }
+    // White Label 建号：Partner company 必选（preview v2 第 3 节）。
+    if (whiteLabel && isAdd && operatorId === null) {
+      setError("Choose a partner company.");
       return;
     }
     setError(null);
     setContactError(null);
     setSaving(true);
     try {
+      if (mode.kind === "edit" && whiteLabel) {
+        // White Label：没有勾 / 职责 / 团队可存，只存联络方式和 Partner company。
+        if (
+          contact.email.trim() !== savedContact.email.trim() ||
+          (!phoneLocked && contact.phone.trim() !== savedContact.phone.trim())
+        ) {
+          await saveTeamContact(mode.member.id, contactBody());
+          setSavedContact(contact);
+        }
+        if (operatorId !== savedOperatorRef.current) {
+          await saveMemberOperator(mode.member.id, operatorId);
+          savedOperatorRef.current = operatorId;
+        }
+        onSaved();
+        return;
+      }
       if (mode.kind === "edit") {
         // 先存联络方式：email 重了就停在这里，勾选也不存（和勾选一起按 Save）。
         if (
@@ -467,16 +554,19 @@ export function MemberFormDialog({
         return;
       }
       if (signIn === "invite") {
-        const { invite_token: token } = await createTeamInvite({
+        const { invite_token: token, id: newId } = await createTeamInvite({
           ...newSelection(form),
           ...contactBody(),
         });
+        // White Label 第二步：建好的账号绑公司（后端 a6：先建号再 PUT …/operator）。失败只写红字，邀请照样给。
+        const linkError = whiteLabel ? await linkOperator(newId) : null;
+        setAfterCreateError(linkError);
         setInviteUrl(buildInviteUrl(token));
         setSaving(false);
         onSaved();
         return;
       }
-      await createTeamAccount({
+      const created = await createTeamAccount({
         ...newSelection(form),
         username: account.username.trim(),
         password: account.password,
@@ -484,6 +574,16 @@ export function MemberFormDialog({
         display_name: account.displayName.trim() || null,
         ...contactBody(),
       });
+      if (whiteLabel) {
+        const linkError = await linkOperator(created?.id);
+        if (linkError) {
+          // 账号已经建好：列表先刷新，弹窗留着显示红字（到 Edit 里再选）。
+          onSaved();
+          setAfterCreateError(linkError);
+          setSaving(false);
+          return;
+        }
+      }
       onSaved();
       onClose();
     } catch (err) {
@@ -501,11 +601,19 @@ export function MemberFormDialog({
     }
   }
 
+  /** White Label 底部合计里的公司名：下拉读到了用下拉的，没读到用列表带的 operator_label。 */
+  const companyLabel =
+    operatorId === null
+      ? null
+      : (operators?.find((o) => o.id === operatorId)?.label ??
+        (mode.kind === "edit" ? (mode.member.operator_label ?? null) : null));
   const title = isAdd ? "Add person" : `Edit ${memberName(mode.member)}`;
   const meta = isAdd
-    ? partner
-      ? "New external partner account"
-      : "New back-office account"
+    ? whiteLabel
+      ? "New White Label account"
+      : partner
+        ? "New external partner account"
+        : "New back-office account"
     : [
         // email 在 Contact 里了，标题下面只留 @用户名 和能不能登录。
         `@${mode.member.username}`,
@@ -540,6 +648,11 @@ export function MemberFormDialog({
             {isAdd && partner ? (
               <span className={cn(TAG_CLASS, PARTNER_TAG_CLASS)}>Partner</span>
             ) : null}
+            {isAdd && whiteLabel ? (
+              <span className={cn(TAG_CLASS, PARTNER_TAG_CLASS)}>
+                White Label
+              </span>
+            ) : null}
           </p>
           {/* 已有账号：抬头写类型，「Change…」二次确认（Annie 2026-10-26 选 A）。 */}
           {/* Super Admin 账号后端是 "staff"、不能在这里切（403），不出 Change…。 */}
@@ -549,34 +662,56 @@ export function MemberFormDialog({
             <p className="m-0 mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-[#4b5563]">
               Account type:{" "}
               <b className="font-semibold text-[#1a1a1a]">
-                {partner ? "External partner" : "Staff"}
+                {whiteLabel
+                  ? "White Label"
+                  : partner
+                    ? "External partner"
+                    : "Staff"}
               </b>
-              {partner ? (
+              {partner || whiteLabel ? (
                 <span className={cn(TAG_CLASS, "ml-0", PARTNER_TAG_CLASS)}>
-                  Partner
+                  {whiteLabel ? "White Label" : "Partner"}
                 </span>
               ) : null}
-              ·
-              <button
-                type="button"
-                onClick={() => setTypeConfirm(true)}
-                disabled={saving}
-                className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] text-[#1f4e79] underline disabled:cursor-not-allowed"
-              >
-                Change…
-              </button>
+              {/* White Label 账号只有 Super Admin 能切类型（后端 c9 wl-role-superadmin，非 SA 403）：admin 只读。 */}
+              {whiteLabel && !viewerIsSuperAdmin ? null : (
+                <>
+                  ·
+                  <button
+                    type="button"
+                    onClick={() => setTypeConfirm(true)}
+                    disabled={saving}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] text-[#1f4e79] underline disabled:cursor-not-allowed"
+                  >
+                    Change…
+                  </button>
+                </>
+              )}
             </p>
           ) : null}
         </div>
 
-        {inviteUrl ? (
+        {inviteUrl || afterCreateError ? (
           <>
             <div className="px-[26px] py-5">
-              <InviteLinkField url={inviteUrl} />
-              <p className="mt-2 text-[12px] text-[#4b5563]">
-                Their access is already saved and apply when they finish signing
-                up.
-              </p>
+              {inviteUrl ? (
+                <>
+                  <InviteLinkField url={inviteUrl} />
+                  <p className="mt-2 text-[12px] text-[#4b5563]">
+                    Their access is already saved and apply when they finish
+                    signing up.
+                  </p>
+                </>
+              ) : null}
+              {afterCreateError ? (
+                <p
+                  role="alert"
+                  data-after-create-error
+                  className={cn(LEGACY_ERROR_CLASS, "m-0 mt-2")}
+                >
+                  {afterCreateError}
+                </p>
+              ) : null}
             </div>
             <div className="flex justify-end border-t border-[#e5e7eb] px-[26px] py-3.5">
               <button
@@ -609,6 +744,26 @@ export function MemberFormDialog({
                     <AccountTypeSection
                       value={accountType}
                       onChange={changeAccountType}
+                      allowWhiteLabel={viewerIsSuperAdmin}
+                    />
+                  ) : null}
+                  {whiteLabel ? (
+                    <PartnerCompanySection
+                      value={operatorId}
+                      operators={operators}
+                      loadError={operatorsError}
+                      canEdit={viewerIsSuperAdmin}
+                      currentLabel={
+                        mode.kind === "edit"
+                          ? (mode.member.operator_label ?? null)
+                          : null
+                      }
+                      required={isAdd}
+                      disabled={saving}
+                      onChange={(next) => {
+                        setOperatorId(next);
+                        setError(null);
+                      }}
                     />
                   ) : null}
                   {/* Contact：编辑放最上面；Add person 放在「How will they sign in?」下面，两种方式都有。 */}
@@ -632,195 +787,210 @@ export function MemberFormDialog({
                     disabled={saving}
                   />
 
-                  <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2.5">
-                    <label
-                      htmlFor={`${titleId}-copy`}
-                      className="text-[13px] font-semibold"
-                    >
-                      Copy access from
-                    </label>
-                    <SelectMenu
-                      id={`${titleId}-copy`}
-                      value={String(copyFrom)}
-                      options={[
-                        { value: "", label: "Choose a person…" },
-                        ...copyCandidates.map((m) => ({
-                          value: String(m.id),
-                          label: `${memberName(m)}${
-                            m.is_superadmin
-                              ? " (Super Admin, all modules)"
-                              : summaries?.has(m.id)
-                                ? ` (${summaries.get(m.id)?.modules} modules)`
-                                : ""
-                          }`,
-                        })),
-                      ]}
-                      onChange={(next) => setCopyFrom(next)}
-                      className="max-w-full rounded-[8px] border border-[#ddd] bg-paper px-2.5 py-1.5 text-[14px] text-black"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleCopy}
-                      disabled={!copyFrom || copying}
-                      className={SMALL_BUTTON_CLASS}
-                    >
-                      {copying ? "Copying…" : "Copy"}
-                    </button>
-                    {copyMessage ? (
-                      <span className="w-full text-[12px] text-[#166534]">
-                        {copyMessage}
-                      </span>
-                    ) : null}
-                  </div>
+                  {/* White Label 不按勾：页面勾选、Copy access、职责、团队、Manager、首页都不出（preview v2 第 3 节）。 */}
+                  {whiteLabel ? null : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2.5">
+                        <label
+                          htmlFor={`${titleId}-copy`}
+                          className="text-[13px] font-semibold"
+                        >
+                          Copy access from
+                        </label>
+                        <SelectMenu
+                          id={`${titleId}-copy`}
+                          value={String(copyFrom)}
+                          options={[
+                            { value: "", label: "Choose a person…" },
+                            ...copyCandidates.map((m) => ({
+                              value: String(m.id),
+                              label: `${memberName(m)}${
+                                m.is_superadmin
+                                  ? " (Super Admin, all modules)"
+                                  : summaries?.has(m.id)
+                                    ? ` (${summaries.get(m.id)?.modules} modules)`
+                                    : ""
+                              }`,
+                            })),
+                          ]}
+                          onChange={(next) => setCopyFrom(next)}
+                          className="max-w-full rounded-[8px] border border-[#ddd] bg-paper px-2.5 py-1.5 text-[14px] text-black"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleCopy}
+                          disabled={!copyFrom || copying}
+                          className={SMALL_BUTTON_CLASS}
+                        >
+                          {copying ? "Copying…" : "Copy"}
+                        </button>
+                        {copyMessage ? (
+                          <span className="w-full text-[12px] text-[#166534]">
+                            {copyMessage}
+                          </span>
+                        ) : null}
+                      </div>
 
-                  <ItemNamesContext.Provider value={itemNames}>
-                    <AdminOnlyOkContext.Provider value={adminOnlyOk}>
-                      <AccessSection
-                        groups={groups}
-                        wiredModules={wiredModules}
-                        items={form.items}
-                        staffOnly={partnerStaffOnly}
-                        ownItems={ownItems}
-                        open={open}
-                        onOpen={setOpen}
-                        onItems={(items) => setForm({ ...form, items })}
-                        note={
-                          isAdd && defaultItems === null
-                            ? "The default staff set is not available yet. Pick someone in Copy access from, or choose by hand."
-                            : null
+                      <ItemNamesContext.Provider value={itemNames}>
+                        <AdminOnlyOkContext.Provider value={adminOnlyOk}>
+                          <AccessSection
+                            groups={groups}
+                            wiredModules={wiredModules}
+                            items={form.items}
+                            staffOnly={partnerStaffOnly}
+                            ownItems={ownItems}
+                            open={open}
+                            onOpen={setOpen}
+                            onItems={(items) => setForm({ ...form, items })}
+                            note={
+                              isAdd && defaultItems === null
+                                ? "The default staff set is not available yet. Pick someone in Copy access from, or choose by hand."
+                                : null
+                            }
+                          />
+                        </AdminOnlyOkContext.Provider>
+                      </ItemNamesContext.Provider>
+
+                      <Section
+                        title="Notification duties"
+                        aux={
+                          partner
+                            ? undefined
+                            : "Notified when this kind of thing happens"
                         }
-                      />
-                    </AdminOnlyOkContext.Provider>
-                  </ItemNamesContext.Provider>
+                      >
+                        {/* partner：职责整块灰掉、不能点（后端对 partner 的职责 400）。 */}
+                        {partner ? <NotForPartners /> : null}
+                        <fieldset
+                          disabled={partner}
+                          aria-label="Notification duties"
+                          className={cn(
+                            "m-0 min-w-0 border-0 p-0",
+                            partner && "mt-2 opacity-45",
+                          )}
+                        >
+                          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-[18px] gap-y-1.5">
+                            {catalog.duties.map((duty) => (
+                              <label
+                                key={duty.code}
+                                className={cn(
+                                  "flex items-center gap-2 text-[13px]",
+                                  partner
+                                    ? "cursor-not-allowed"
+                                    : "cursor-pointer",
+                                )}
+                                title={duty.description ?? undefined}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    !partner && form.duties.has(duty.code)
+                                  }
+                                  onChange={(e) =>
+                                    setForm({
+                                      ...form,
+                                      duties: toggled(
+                                        form.duties,
+                                        duty.code,
+                                        e.target.checked,
+                                      ),
+                                    })
+                                  }
+                                />
+                                {duty.display_name}
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      </Section>
 
-                  <Section
-                    title="Notification duties"
-                    aux={
-                      partner
-                        ? undefined
-                        : "Notified when this kind of thing happens"
-                    }
-                  >
-                    {/* partner：职责整块灰掉、不能点（后端对 partner 的职责 400）。 */}
-                    {partner ? <NotForPartners /> : null}
-                    <fieldset
-                      disabled={partner}
-                      aria-label="Notification duties"
-                      className={cn(
-                        "m-0 min-w-0 border-0 p-0",
-                        partner && "mt-2 opacity-45",
+                      <Section
+                        title="Teams"
+                        aux={
+                          partner
+                            ? undefined
+                            : "For messages only, no permissions"
+                        }
+                      >
+                        {partner ? (
+                          <NotForPartners />
+                        ) : catalog.teams.length === 0 ? (
+                          <p className="m-0 text-[13px] text-[#4b5563]">
+                            No teams yet. Create one in Settings › Teams first.
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-[18px] gap-y-1.5">
+                            {catalog.teams.map((team) => (
+                              <label
+                                key={team.id}
+                                className="flex cursor-pointer items-center gap-2 text-[13px]"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={form.teamIds.has(team.id)}
+                                  onChange={(e) =>
+                                    setForm({
+                                      ...form,
+                                      teamIds: toggled(
+                                        form.teamIds,
+                                        team.id,
+                                        e.target.checked,
+                                      ),
+                                    })
+                                  }
+                                />
+                                <TeamChip team={team} />
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </Section>
+
+                      {!partner && routing && editId !== null ? (
+                        <ManagerSection
+                          editId={editId}
+                          name={
+                            mode.kind === "edit" ? memberName(mode.member) : ""
+                          }
+                          routing={routing}
+                          value={manager}
+                          canEdit={canSetManager}
+                          onChange={setManager}
+                        />
+                      ) : null}
+
+                      {/* partner 不选首页（Q7 A）：首页固定是 partner 首页。 */}
+                      {partner ? null : (
+                        <Section
+                          title="Home page"
+                          aux="The page they see after signing in"
+                        >
+                          <SelectMenu
+                            aria-label="Home page"
+                            value={String(form.home)}
+                            options={[
+                              ...HOME_PAGES.map((p) => ({
+                                value: String(p.path),
+                                label: String(p.label),
+                              })),
+                              ...(form.home &&
+                              !HOME_PAGES.some((p) => p.path === form.home)
+                                ? [
+                                    {
+                                      value: String(form.home),
+                                      label: String(form.home),
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                            onChange={(next) =>
+                              setForm({ ...form, home: next })
+                            }
+                            className="max-w-full rounded-[8px] border border-[#ddd] bg-paper px-2.5 py-2 text-[14px] text-black"
+                          />
+                        </Section>
                       )}
-                    >
-                      <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-[18px] gap-y-1.5">
-                        {catalog.duties.map((duty) => (
-                          <label
-                            key={duty.code}
-                            className={cn(
-                              "flex items-center gap-2 text-[13px]",
-                              partner ? "cursor-not-allowed" : "cursor-pointer",
-                            )}
-                            title={duty.description ?? undefined}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={!partner && form.duties.has(duty.code)}
-                              onChange={(e) =>
-                                setForm({
-                                  ...form,
-                                  duties: toggled(
-                                    form.duties,
-                                    duty.code,
-                                    e.target.checked,
-                                  ),
-                                })
-                              }
-                            />
-                            {duty.display_name}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                  </Section>
-
-                  <Section
-                    title="Teams"
-                    aux={
-                      partner ? undefined : "For messages only, no permissions"
-                    }
-                  >
-                    {partner ? (
-                      <NotForPartners />
-                    ) : catalog.teams.length === 0 ? (
-                      <p className="m-0 text-[13px] text-[#4b5563]">
-                        No teams yet. Create one in Settings › Teams first.
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-[18px] gap-y-1.5">
-                        {catalog.teams.map((team) => (
-                          <label
-                            key={team.id}
-                            className="flex cursor-pointer items-center gap-2 text-[13px]"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={form.teamIds.has(team.id)}
-                              onChange={(e) =>
-                                setForm({
-                                  ...form,
-                                  teamIds: toggled(
-                                    form.teamIds,
-                                    team.id,
-                                    e.target.checked,
-                                  ),
-                                })
-                              }
-                            />
-                            <TeamChip team={team} />
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </Section>
-
-                  {!partner && routing && editId !== null ? (
-                    <ManagerSection
-                      editId={editId}
-                      name={mode.kind === "edit" ? memberName(mode.member) : ""}
-                      routing={routing}
-                      value={manager}
-                      canEdit={canSetManager}
-                      onChange={setManager}
-                    />
-                  ) : null}
-
-                  {/* partner 不选首页（Q7 A）：首页固定是 partner 首页。 */}
-                  {partner ? null : (
-                    <Section
-                      title="Home page"
-                      aux="The page they see after signing in"
-                    >
-                      <SelectMenu
-                        aria-label="Home page"
-                        value={String(form.home)}
-                        options={[
-                          ...HOME_PAGES.map((p) => ({
-                            value: String(p.path),
-                            label: String(p.label),
-                          })),
-                          ...(form.home &&
-                          !HOME_PAGES.some((p) => p.path === form.home)
-                            ? [
-                                {
-                                  value: String(form.home),
-                                  label: String(form.home),
-                                },
-                              ]
-                            : []),
-                        ]}
-                        onChange={(next) => setForm({ ...form, home: next })}
-                        className="max-w-full rounded-[8px] border border-[#ddd] bg-paper px-2.5 py-2 text-[14px] text-black"
-                      />
-                    </Section>
+                    </>
                   )}
                 </div>
               )}
@@ -842,9 +1012,11 @@ export function MemberFormDialog({
                 ) : null}
                 <span className="text-[12.5px] text-[#4b5563]">
                   {form
-                    ? partner
-                      ? `${summarize(groups, form.items, staffOnly).modules} modules${removedSendText(form.items, staffOnly)}`
-                      : `${summarize(groups, form.items).modules} modules · ${form.duties.size} duties · ${form.teamIds.size} teams`
+                    ? whiteLabel
+                      ? `White Label · ${companyLabel ?? "no partner company yet"}`
+                      : partner
+                        ? `${summarize(groups, form.items, staffOnly).modules} modules${removedSendText(form.items, staffOnly)}`
+                        : `${summarize(groups, form.items).modules} modules · ${form.duties.size} duties · ${form.teamIds.size} teams`
                     : ""}
                 </span>
               </div>
@@ -886,12 +1058,22 @@ export function MemberFormDialog({
           items={form?.items ?? null}
           staffOnly={staffOnly}
           itemNames={itemNames}
+          allowWhiteLabel={viewerIsSuperAdmin}
           onClose={() => setTypeConfirm(false)}
           onChanged={(next, saved) => {
             const typeChanged = next !== accountType;
             if (saved) savedItemsRef.current = [...saved];
             setAccountType(next);
             setTypeConfirm(false);
+            // 切成 White Label：后端清空勾和职责；切出 White Label：后端自动解绑公司（后端 a6）。
+            if (next === "white_label") {
+              setForm((prev) =>
+                prev ? { ...prev, items: new Set(), duties: new Set() } : prev,
+              );
+            } else {
+              savedOperatorRef.current = null;
+              setOperatorId(null);
+            }
             // 员工 → partner（Q3 A）：确认框里列的发送项后端已经去掉，弹窗按返回的 items 刷新（没带就自己去掉）；改回员工不加回。
             if (next === "partner") {
               setForm((prev) =>
@@ -938,14 +1120,20 @@ function NotForPartners() {
 function AccountTypeSection({
   value,
   onChange,
+  allowWhiteLabel,
 }: {
   value: AccountType;
   onChange: (value: AccountType) => void;
+  /** White Label 只有 Super Admin 能选（Q6）。 */
+  allowWhiteLabel: boolean;
 }) {
   const id = useId();
   const options: { value: AccountType; label: string }[] = [
     { value: "staff", label: "Staff" },
     { value: "partner", label: "External partner" },
+    ...(allowWhiteLabel
+      ? [{ value: "white_label" as const, label: "White Label" }]
+      : []),
   ];
   return (
     <Section title="Account type" aux="Who is this account for?">
@@ -957,7 +1145,7 @@ function AccountTypeSection({
               "flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-2 text-[13px]",
               value !== o.value
                 ? "border-[#e5e7eb]"
-                : o.value === "partner"
+                : o.value !== "staff"
                   ? "border-[#fdba74] bg-[#fff7ed]"
                   : "border-[#1f4e79] bg-[#f0f6fc]",
             )}
@@ -972,7 +1160,18 @@ function AccountTypeSection({
           </label>
         ))}
       </div>
-      {value === "partner" ? (
+      {value === "white_label" ? (
+        <p
+          data-white-label-note
+          className="m-0 mt-2 rounded-[8px] border border-[#bfdbfe] bg-[#eff6ff] px-3 py-2 text-[12.5px] text-[#1e3a8a]"
+        >
+          <b>White Label</b>: a partner that runs tours under its own brand.
+          They see only Morning Pickup with their own guests, and only when the
+          partner&apos;s switch is on in Content Studio → White Label. No pages
+          to tick. They&apos;ll be asked to change the password on first
+          sign-in.
+        </p>
+      ) : value === "partner" ? (
         <p className={cn(PARTNER_NOTE_CLASS, "m-0 mt-2")}>
           <b>External partner</b>: they can open only the pages ticked below.
           Everything else is blocked, even if someone sends them a link. They
@@ -987,6 +1186,92 @@ function AccountTypeSection({
     </Section>
   );
 }
+
+/**
+ * White Label 账号的「Partner company」（Annie 2026-12-22 Q6，preview v2 第 3 节）：选项 = GET /api/team/partner-operators
+ *（不含 NPE / 停用的），开关关着的名字后写「(switch off)」。只有 Super Admin 能改，别人只读一行字。
+ * 暂存在弹窗里，按 Save / Create 才存（PUT /api/team/members/{id}/operator）。
+ */
+function PartnerCompanySection({
+  value,
+  operators,
+  loadError,
+  canEdit,
+  currentLabel,
+  required,
+  disabled,
+  onChange,
+}: {
+  value: number | null;
+  operators: PartnerOperatorOption[] | null;
+  loadError: string | null;
+  canEdit: boolean;
+  /** 列表带的现在那家的名字（下拉还没读到 / 不能改时显示）。 */
+  currentLabel: string | null;
+  required: boolean;
+  disabled: boolean;
+  onChange: (next: number | null) => void;
+}) {
+  const id = useId();
+  return (
+    <Section
+      title="Partner company"
+      aux="Whose guests they see on Morning Pickup"
+    >
+      {!canEdit ? (
+        <p data-partner-company-readonly className="m-0 text-[13px]">
+          {currentLabel || "Not linked to a partner company yet."}
+        </p>
+      ) : loadError ? (
+        <p role="alert" className={cn(LEGACY_ERROR_CLASS, "m-0")}>
+          Could not load partner companies: {loadError}
+        </p>
+      ) : (
+        <SelectMenu
+          id={id}
+          aria-label="Partner company"
+          data-partner-company
+          value={value === null ? "" : String(value)}
+          disabled={disabled || operators === null}
+          onChange={(next) => onChange(next ? Number(next) : null)}
+          options={[
+            {
+              value: "",
+              label:
+                operators === null
+                  ? "Loading…"
+                  : required
+                    ? "Choose…"
+                    : "— None —",
+            },
+            // 现在绑的那家已不在名单（停用了）：也留着，免得一打开就被改掉。
+            ...(value !== null &&
+            operators !== null &&
+            !operators.some((o) => o.id === value)
+              ? [
+                  {
+                    value: String(value),
+                    label: currentLabel || `Partner #${value}`,
+                  },
+                ]
+              : []),
+            ...(operators ?? []).map((o) => ({
+              value: String(o.id),
+              label: (o.label || o.name) + (o.live ? "" : " (switch off)"),
+            })),
+          ]}
+          className="max-w-full rounded-[8px] border border-[#ddd] bg-paper px-2.5 py-1.5 text-[14px] text-black"
+        />
+      )}
+    </Section>
+  );
+}
+
+const TYPE_LABEL: Record<AccountType, string> = {
+  staff: "Staff",
+  partner: "External partner",
+  white_label: "White Label",
+};
 
 /**
  * 已有账号切换类型的二次确认（Annie 2026-10-26 选 A）。两个方向影响都大：staff → partner 马上关掉没勾的页面；
@@ -1004,9 +1289,12 @@ function AccountTypeConfirm({
   onClose,
   onChanged,
   toFailure,
+  allowWhiteLabel,
 }: {
   member: TeamMemberUser;
   current: AccountType;
+  /** White Label 只有 Super Admin 能选（Q6）。 */
+  allowWhiteLabel: boolean;
   modules: number | null;
   /** 弹窗里现在的勾选（还没拿到时 null）：列出要去掉的发送项用。 */
   items: ReadonlySet<string> | null;
@@ -1019,13 +1307,22 @@ function AccountTypeConfirm({
 }) {
   const titleId = useId();
   const name = memberName(member);
-  const toPartner = current === "staff";
-  const next: AccountType = toPartner ? "partner" : "staff";
+  // 能换成哪几类：除了现在这一类；White Label 只给 Super Admin。默认第一个（Staff → External partner，其余 → Staff）。
+  const choices: AccountType[] = (
+    ["staff", "partner", "white_label"] as AccountType[]
+  ).filter((t) => t !== current && (t !== "white_label" || allowWhiteLabel));
+  const [next, setNext] = useState<AccountType>(
+    current === "staff" ? "partner" : "staff",
+  );
+  const toPartner = next === "partner";
+  const toWhiteLabel = next === "white_label";
+  const fromWhiteLabel = current === "white_label";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const removing = toPartner
-    ? [...(items ?? [])].filter((c) => staffOnly.has(c)).sort()
-    : [];
+  const removing =
+    toPartner && current === "staff"
+      ? [...(items ?? [])].filter((c) => staffOnly.has(c)).sort()
+      : [];
 
   async function confirm() {
     setBusy(true);
@@ -1051,17 +1348,58 @@ function AccountTypeConfirm({
     >
       <div className="border-b border-[#e5e7eb] px-[26px] pt-[22px] pb-3">
         <h2 id={titleId} className="m-0 text-[18px] font-bold text-[#1a1a1a]">
-          {toPartner
-            ? `Change ${name} to External partner?`
-            : `Change ${name} to Staff?`}
+          {`Change ${name} to ${TYPE_LABEL[next]}?`}
         </h2>
         <p className="m-0 mt-1 text-[12.5px] text-[#4b5563]">
-          @{member.username} ·{" "}
-          {toPartner ? "Staff → External partner" : "External partner → Staff"}
+          @{member.username} · {TYPE_LABEL[current]} → {TYPE_LABEL[next]}
         </p>
       </div>
       <div className="px-[26px] py-4 text-[13.5px]">
-        {toPartner ? (
+        {choices.length > 1 ? (
+          <div
+            role="radiogroup"
+            aria-label="Change to"
+            className="mb-3 flex flex-wrap gap-2"
+          >
+            {choices.map((t) => (
+              <label
+                key={t}
+                className={cn(
+                  "flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px]",
+                  next === t
+                    ? "border-[#fdba74] bg-[#fff7ed]"
+                    : "border-[#e5e7eb]",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="change-account-type"
+                  data-change-to={t}
+                  checked={next === t}
+                  disabled={busy}
+                  onChange={() => {
+                    setNext(t);
+                    setError(null);
+                  }}
+                />
+                {TYPE_LABEL[t]}
+              </label>
+            ))}
+          </div>
+        ) : null}
+        {toWhiteLabel ? (
+          <>
+            <p className="m-0 mb-2.5">
+              After this, {name} can open only Morning Pickup with their partner
+              company&apos;s guests, and only when that partner&apos;s switch is
+              on in Content Studio → White Label.
+            </p>
+            <p className={cn(PARTNER_NOTE_CLASS, "m-0")}>
+              All their ticks and notification duties are removed. Choose their
+              partner company after the change.
+            </p>
+          </>
+        ) : toPartner ? (
           <>
             <p className="m-0 mb-2.5">
               After this, {name} can open only the pages ticked for them
@@ -1093,16 +1431,19 @@ function AccountTypeConfirm({
               </ul>
             ) : null}
             <p className="m-0 mt-2 text-[12px] text-[#4b5563]">
-              Their other ticks stay as they are. Notification duties and teams
-              don&apos;t apply to partners.
+              {fromWhiteLabel
+                ? "Their partner company is unlinked. Tick the pages they may open after the change."
+                : "Their other ticks stay as they are. Notification duties and teams don't apply to partners."}
             </p>
           </>
         ) : (
           <>
             <p className="m-0 mb-2.5">
               After this, {name} is a normal back-office account again and can
-              use everything staff can, not only the ticked pages. Their ticks
-              stay as they are.
+              use everything staff can, not only the ticked pages.
+              {fromWhiteLabel
+                ? " Their partner company is unlinked."
+                : " Their ticks stay as they are."}
             </p>
             <p className={cn(PARTNER_NOTE_CLASS, "m-0")}>
               They become Staff. An earlier Admin or Supervisor role does not
@@ -1136,9 +1477,11 @@ function AccountTypeConfirm({
           >
             {busy
               ? "Changing…"
-              : toPartner
-                ? "Change to partner"
-                : "Change to staff"}
+              : toWhiteLabel
+                ? "Change to White Label"
+                : toPartner
+                  ? "Change to partner"
+                  : "Change to staff"}
           </button>
         </div>
       </div>

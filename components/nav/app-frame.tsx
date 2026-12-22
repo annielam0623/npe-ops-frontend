@@ -38,6 +38,7 @@ import { NAV_DRAG_TYPE, NavProvider, useNav } from "./nav-context";
 import { pageTitleFor } from "./page-titles";
 import { PARTNER_HOME_HREF, PartnerFrame } from "./partner-frame";
 import { ShortcutBar } from "./shortcut-bar";
+import { WhiteLabelFrame } from "./white-label-frame";
 import { PhoneShortcutStar, PhoneShortcutsSlot } from "@/components/ui/phone";
 
 /**
@@ -51,6 +52,24 @@ import { PhoneShortcutStar, PhoneShortcutsSlot } from "@/components/ui/phone";
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const perms = usePermissions();
+  const vis = usePageVisibility();
+  // White Label 账号（Annie 2026-12-22）：只有 /partner/morning-tracking，自己的外框，别的页送回这页。
+  if (perms.isWhiteLabel && !vis.isSuperAdmin) {
+    return (
+      <WhiteLabelFrame pathname={pathname} floatButtons={<FloatButtons />}>
+        {children}
+      </WhiteLabelFrame>
+    );
+  }
+  // /partner/ 下的页面多半是 White Label 账号在看：等 /api/me 回来再选外框，免得先挂员工外框
+  // （闪一下侧栏，还会调 nav-config / user-prefs，后端对 White Label 403）。员工页不等，照旧。
+  if (pathname.startsWith("/partner/") && !vis.loaded) {
+    return (
+      <div className="min-h-screen bg-[#06101c]" aria-busy="true">
+        <span className="sr-only">Loading…</span>
+      </div>
+    );
+  }
   if (
     NO_NAV_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   ) {
