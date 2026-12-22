@@ -2,7 +2,7 @@
 // + White Label 账号的外框 / 登录落地 + Team 页 White Label 第三类。
 // 形状 = 后端子窗口-c9 app/routers/partner.py + app/services/partner_tracking.py（WIP f70e636e），错误原话照抄后端；
 // Team 接口（后端 a6）转给 tp-mock（MOCK_PORT+12，本进程起，带 wl=1）。
-// 控制：POST /__ctl {reset, clearLog, role: white_label|superadmin|staff|partner, linked, live, notesFail}；GET /__log（本模拟管的请求）。
+// 控制：POST /__ctl {reset, clearLog, role: white_label|superadmin|admin|staff|partner, linked, live, notesFail}；GET /__log（本模拟管的请求）。
 const http = require("http");
 const path = require("path");
 const { spawn } = require("child_process");
@@ -112,6 +112,7 @@ function forward(req, res, raw) {
 const me = () => {
   const base = { id: 50, username: "zz.grayline", display_name: "ZZ Test Gray Line", initials: "ZG", is_admin: false, is_superadmin: false, is_supervisor: false, field_roles: [] };
   if (ctl.role === "superadmin") return { ...base, id: 1, username: "annie", display_name: "Annie", role: "superadmin", is_admin: true, is_superadmin: true };
+  if (ctl.role === "admin") return { ...base, id: 2, username: "zz.admin", display_name: "ZZ Test Admin", role: "admin", is_admin: true };
   if (ctl.role === "staff") return { ...base, id: 9, username: "zz.test", display_name: "ZZ Test Staff", role: "staff" };
   if (ctl.role === "partner") return { ...base, id: 30, username: "ccl", display_name: "CCL Transportation", role: "partner" };
   return { ...base, role: "white_label" };

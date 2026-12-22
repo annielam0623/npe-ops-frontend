@@ -71,8 +71,8 @@ const shift = (ymd, n) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate
   check("no partner-home card / Forecast for White Label", !(await text(page)).includes("7 Days Forecast"));
 
   const heads = await page.$$eval("[data-partner-table] thead th", (ths) => ths.map((t) => t.innerText.trim().toLowerCase()));
-  check("columns = staff default order, no Driver mark, Email after Phone; no Driver Phone / Amount",
-    heads.join("|") === "order #|name|check-in|check-in time|relay|bus|notes|whatsapp|phone|email|pax|bus #|driver|guest viewed|pickup time|pickup location|arrived at|left at|sms status|email status|agent", heads.join("|"));
+  check("columns = staff default order (Tour after Name), no Driver mark, Email after Phone; no Driver Phone / Amount",
+    heads.join("|") === "order #|name|tour|check-in|check-in time|relay|bus|notes|whatsapp|phone|email|pax|bus #|driver|guest viewed|pickup time|pickup location|arrived at|left at|sms status|email status|agent", heads.join("|"));
   const rows = await page.$$eval("[data-partner-table] tbody tr", (trs) => trs.map((tr) => tr.getAttribute("data-partner-row")));
   check("rows in backend order (no No show floated to the top)", rows.join(",") === "RZ-ZZ1001,RZ-ZZ1002,RZ-ZZ1003,RZ-ZZ1004", rows.join(","));
   const ro = await page.evaluate(() => {
@@ -251,6 +251,23 @@ const shift = (ymd, n) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate
   check("PUT account-type white_label; Edit box now shows Partner company, no ticks",
     tpLog3.some((l) => /^PUT \/api\/team\/members\/\d+\/account-type \{"account_type":"white_label"\}/.test(l)) && !!(await page.$("[data-partner-company]")) && !(await dialogText(page)).includes("Copy access from"));
   await clickBtn(page, "Cancel", "dialog");
+
+  // admin（不是 Super Admin）：White Label 只有 Super Admin 能建 / 切（后端 c9 wl-role-superadmin，非 SA 403）。
+  await ctl({ role: "admin" });
+  await tp("viewer=admin");
+  await page.goto(BASE + "/settings/team", { waitUntil: "domcontentloaded" });
+  await waitText(page, "@zz.grayline", 60000);
+  await page.evaluate(() => [...[...document.querySelectorAll("tr")].find((tr) => tr.innerText.includes("@zz.grayline")).querySelectorAll("button")].find((b) => b.innerText.trim() === "Edit")?.click());
+  await waitText(page, "Account type:");
+  d = await dialogText(page);
+  check("admin opening a White Label account: Account type White Label, read only (no Change…)", /Account type:\s*White Label/.test(d) && !d.includes("Change…"), d.slice(0, 300));
+  await clickBtn(page, "Cancel", "dialog").catch(() => page.keyboard.press("Escape"));
+  await sleep(300);
+  await clickBtn(page, "+ Add person").catch(() => {});
+  if (await waitText(page, "How will they sign in?", 8000)) {
+    const at = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] input[type="radio"]')].map((r) => r.closest("label").innerText.trim()));
+    check("admin Add person: no White Label choice", !at.includes("White Label") && at.includes("Staff"), at.join("|"));
+  }
 
   check("no page errors", errors.length === 0, errors.join(" | "));
   await browser.close();

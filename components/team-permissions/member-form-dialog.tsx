@@ -673,15 +673,20 @@ export function MemberFormDialog({
                   {whiteLabel ? "White Label" : "Partner"}
                 </span>
               ) : null}
-              ·
-              <button
-                type="button"
-                onClick={() => setTypeConfirm(true)}
-                disabled={saving}
-                className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] text-[#1f4e79] underline disabled:cursor-not-allowed"
-              >
-                Change…
-              </button>
+              {/* White Label 账号只有 Super Admin 能切类型（后端 c9 wl-role-superadmin，非 SA 403）：admin 只读。 */}
+              {whiteLabel && !viewerIsSuperAdmin ? null : (
+                <>
+                  ·
+                  <button
+                    type="button"
+                    onClick={() => setTypeConfirm(true)}
+                    disabled={saving}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] text-[#1f4e79] underline disabled:cursor-not-allowed"
+                  >
+                    Change…
+                  </button>
+                </>
+              )}
             </p>
           ) : null}
         </div>
