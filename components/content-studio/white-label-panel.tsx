@@ -72,6 +72,7 @@ export interface WhiteLabelPreviewData {
   operatorName: PreviewValue;
   csPhone: PreviewValue;
   csEmail: PreviewValue;
+  website: PreviewValue;
   smsBrand: PreviewValue;
   senderName: PreviewValue;
   replyTo: PreviewValue;
@@ -89,7 +90,7 @@ export const WHITE_LABEL_HOW_TO = [
   "The Preview on the right shows which values guests get: yellow = this partner's own, plain = NPE's.",
 ];
 
-/** 6 项可以「Use NPE」的文字 + NPE 自己的门票 Reply-To。 */
+/** 7 项可以「Use NPE」的文字（12-21 加了 Website）+ NPE 自己的门票 Reply-To。 */
 type TextKey = Exclude<keyof WhiteLabelOperatorInput, "label">;
 type SwapKey = Exclude<TextKey, "reply_to_tickets">;
 type NpeKey = SwapKey | "logo";
@@ -98,6 +99,7 @@ const NPE_KEYS: NpeKey[] = [
   "operator_name",
   "cs_phone",
   "cs_email",
+  "website",
   "sms_brand",
   "email_sender_name",
   "reply_to",
@@ -151,6 +153,7 @@ function draftOf(p: WhiteLabelPartner | null, agents: RezdyAgent[]): Draft {
       operator_name: p?.operator_name ?? "",
       cs_phone: p?.cs_phone ?? "",
       cs_email: p?.cs_email ?? "",
+      website: p?.website ?? "",
       sms_brand: p?.sms_brand ?? "",
       email_sender_name: p?.email_sender_name ?? "",
       reply_to: p?.reply_to ?? "",
@@ -209,6 +212,13 @@ function fieldsFor(isDefault: boolean): FieldDef[] {
       label: "Customer service email",
       hint: "Shown in emails and guest pages",
       placeholder: "e.g. help@partner.com",
+    },
+    {
+      // Annie 2026-12-21「网址显示和链接都换成partner的」：邮件页脚的网址和它的链接都用这一格。
+      key: "website",
+      label: "Website",
+      hint: "Email footer link and {operator_website}",
+      placeholder: "e.g. www.partner.com",
     },
     {
       key: "sms_brand",
@@ -445,6 +455,7 @@ export function WhiteLabelPanel({
       operatorName: v("operator_name"),
       csPhone: v("cs_phone"),
       csEmail: v("cs_email"),
+      website: v("website"),
       smsBrand: v("sms_brand"),
       senderName: v("email_sender_name"),
       replyTo: v("reply_to"),
@@ -591,6 +602,7 @@ export function WhiteLabelPanel({
       operator_name: val("operator_name"),
       cs_phone: val("cs_phone"),
       cs_email: val("cs_email"),
+      website: val("website"),
       sms_brand: val("sms_brand"),
       email_sender_name: val("email_sender_name"),
       reply_to: val("reply_to"),
@@ -1261,6 +1273,10 @@ export function WhiteLabelPreview({
         >
           Questions? Call <Val v={data.csPhone} /> or email{" "}
           <Val v={data.csEmail} />.
+          <br />
+          <span data-wl-preview-website>
+            <Val v={data.website} />
+          </span>
           <br />
           <Val v={data.operatorName} />
         </div>
