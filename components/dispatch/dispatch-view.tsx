@@ -131,6 +131,7 @@ import { reletteredText, settleBusLetters } from "./bus-letters";
 import { BusIcon } from "./icons";
 import { Rail, useCheckOpen } from "./rail";
 import { RelayPanel } from "./relay-panel";
+import { nameList, unsavedUnits } from "./send-holds";
 import { useRelayListOpener } from "./relay-list-open";
 import {
   isAutoWindow,
@@ -250,7 +251,7 @@ const LOCK_BTN =
 /**
  * Annie 2026-10-07 定：Assign = 分配车、司机、酒店（Step 1 Guest lists、Step 2 Buses & drivers）；
  * Send = 发给司机（手机版 manifest 的链接）+ 原来的早班发送（Morning Relay 按轮发）。
- * 中间的检查点：Send 读的是存好的排车，有没存的改动时 Send 的发送键关着。地址带 ?tab=send。
+ * 中间的检查点：Send 读的是存好的排车，有没存的改动时只关涉及那个团 / 那一轮的发送键（2026-12-22 方案 A，send-holds.ts）。地址带 ?tab=send。
  */
 type Tab = "assign" | "send";
 // 步骤条（Annie 2026-10-11 选的方案 B：原来的小标签找不到；步骤条一看就是功能，跟下面的巴士分开）：
@@ -797,6 +798,14 @@ export function DispatchView() {
   const dirty = changes > 0;
   /** 和已存的不一样（不算补开的空车：它们不存、重读后自己再开）。Send 读的是已存的排车。 */
   const unsaved = countChanges(base, withoutAutoWindows(rows)) > 0;
+  /**
+   * 哪几个单元没存（Annie 2026-12-22 方案 A）：Send 页每个发送入口只看自己涉及的团 / 轮，不再整页一起灰。
+   * 和 unsaved 同一个比法（按单元分开比；有任何一个 ⇔ unsaved）。
+   */
+  const unsavedList = useMemo(
+    () => (unsaved ? unsavedUnits(base, withoutAutoWindows(rows), day) : []),
+    [unsaved, base, rows, day],
+  );
   /** staff 改了、还没存好：离开要问、标签上写 Saving。 */
   const pendingSave = userEdited && unsaved;
 
@@ -3464,17 +3473,21 @@ export function DispatchView() {
                   hidden={tab !== "send"}
                   className="flex flex-col gap-[18px]"
                 >
-                  {unsaved ? (
+                  {/* Annie 2026-12-22 方案 A：只挡没存的团 / 轮，这里列出是哪几个（发送键旁边另有红字）。 */}
+                  {unsavedList.length ? (
                     <div
                       role="alert"
+                      data-unsaved-banner
                       className={cn(
                         BANNER,
                         "flex flex-wrap items-center gap-3",
                       )}
                     >
                       <span className="mr-auto">
-                        <b>Assign is not saved yet.</b> Sending uses the saved
-                        schedule, so the send buttons are off until it is saved.
+                        <b>Not saved yet: {nameList(unsavedList)}.</b> Sending
+                        uses the saved schedule, so only the sends that include{" "}
+                        {unsavedList.length === 1 ? "it" : "them"} are off until
+                        you save. Everything else can be sent.
                       </span>
                       <button
                         type="button"
@@ -3518,7 +3531,7 @@ export function DispatchView() {
                     key={`relay-${day.run_date}-${manifestVersion}`}
                     date={day.run_date}
                     active={tab === "send"}
-                    dirty={unsaved}
+                    unsaved={unsavedList}
                     disabled={navDisabled}
                     onUnauthorized={redirectToLogin}
                     onCopyFirstRound={

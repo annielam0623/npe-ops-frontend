@@ -672,6 +672,8 @@ export interface DriverNotice {
      * 同一人当天既是司机又是助理 = 一行，cars 各一条。旧后端没有 role = driver。
      */
     cars: {
+      /** 排车行 id（后端 G368 起带）：Send 页按团挡没存的改动时对行用；旧后端没有。 */
+      assignment_id?: number | null;
       shift: string;
       van: string | null;
       tour: string | null;
@@ -762,7 +764,12 @@ export interface GuideNotice {
     sent_at?: string | null;
     sent_by?: string;
     failed_at?: string | null;
-    cars: { van: string | null; tour: string | null }[];
+    /** assignment_id：排车行 id（后端 G368 起带，旧后端没有），Send 页按团挡没存的改动用。 */
+    cars: {
+      assignment_id?: number | null;
+      van: string | null;
+      tour: string | null;
+    }[];
   }[];
 }
 

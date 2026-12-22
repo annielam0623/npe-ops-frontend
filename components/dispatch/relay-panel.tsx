@@ -69,6 +69,14 @@ import {
   TH,
 } from "./legacy-styles";
 import { useRelayListOpener } from "./relay-list-open";
+import {
+  heldBy,
+  holdPersonText,
+  holdText,
+  nameList,
+  personScope,
+  type UnsavedUnit,
+} from "./send-holds";
 import { StepBox } from "./step-box";
 
 /** 两轮的键和按钮字；轮名和时间段由接口的 round_labels 给（后端 dispatch.SHIFTS，同旧页面）。 */
@@ -233,9 +241,48 @@ function defaultSkipped(people: DriverPerson[]): Set<string> {
   return new Set(people.filter((p) => !runsRelay(p)).map((p) => p.key));
 }
 
-/** 能发、又没被取消勾选的人（按 key 认人，不按下标——同旧页面 `8cdacda`）。 */
-function pickedPeople(d: DriverNotice, skipped: ReadonlySet<string>) {
-  return d.people.filter((p) => p.can_send && !skipped.has(p.key));
+/**
+ * 能发、又没被取消勾选的人（按 key 认人，不按下标——同旧页面 `8cdacda`）。
+ * held：开的车在没存的团里的人（2026-12-22 方案 A），不能勾、不发。
+ */
+function pickedPeople(
+  d: DriverNotice,
+  skipped: ReadonlySet<string>,
+  held: (p: DriverPerson) => boolean = () => false,
+) {
+  return d.people.filter((p) => p.can_send && !held(p) && !skipped.has(p.key));
+}
+
+/** 名单上方的红字：哪几个团没存，那几个团的人不能勾（别人照发）。 */
+function PeopleHoldNote({
+  units,
+  who,
+}: {
+  units: UnsavedUnit[];
+  who: "drivers" | "guides";
+}) {
+  if (!units.length) return null;
+  const one = units.length === 1;
+  return (
+    <p
+      data-send-hold
+      className="m-0 border-b border-[#e5e7eb] px-[18px] py-2 text-[12.5px] font-semibold text-[#b3261e]"
+    >
+      {nameList(units)} {one ? "has" : "have"} unsaved changes — save{" "}
+      {one ? "it" : "them"} in Assign to text {one ? "its" : "their"} {who}.
+      Everyone else can be texted.
+    </p>
+  );
+}
+
+/** 一组人里挡住他们的没存单元（去重）。 */
+function holdsOfPeople<P>(
+  people: P[],
+  holdsOf: (p: P) => UnsavedUnit[],
+): UnsavedUnit[] {
+  const seen = new Map<string, UnsavedUnit>();
+  for (const p of people) for (const u of holdsOf(p)) seen.set(u.unit, u);
+  return [...seen.values()];
 }
 
 /** 把短信里的网址变成可点的链接（新标签页打开），其余原样。 */
@@ -358,7 +405,7 @@ const CHK_CELL = "w-7 text-center";
 export function RelayPanel({
   date,
   active,
-  dirty,
+  unsaved,
   disabled = false,
   onUnauthorized,
   onCopyFirstRound,
@@ -371,8 +418,11 @@ export function RelayPanel({
   active: boolean;
   /** 排车页正在换天 / 保存：这时点了会对上一天操作，先关着。 */
   disabled?: boolean;
-  /** 排车页有没存的改动：Pull 读的是已保存的排车，要提醒；两个发送键关着，先回 Assign 存。 */
-  dirty: boolean;
+  /**
+   * 排车页没存的单元（Annie 2026-12-22 方案 A，send-holds.ts）：每个发送入口只看自己涉及的团 / 轮，
+   * 涉及的没存就灰、旁边红字写是哪个；别的照发。空 = 都存好了。
+   */
+  unsaved: UnsavedUnit[];
   onUnauthorized: () => void;
   /** 第 2 轮还没排车（没有车或只有空车）时才传：复制第 1 轮的车，切回 Assign 等人 Save。 */
   onCopyFirstRound?: () => void;
@@ -414,6 +464,33 @@ export function RelayPanel({
   /** Morning Relay：发过、勾了 Send anyway 的订单号。 */
   const [guestAgain, setGuestAgain] = useState<ReadonlySet<string>>(new Set());
 
+  /** 有任何一处没存（Relay list 打印前问要不要存、Step 2 那句灰字用；发送键按团 / 轮看，见下面 holds）。 */
+  const dirty = unsaved.length > 0;
+  /** 一位司机 / 导游被哪些没存的团挡住（按他开的车）。 */
+  const personHolds = (p: { cars: Parameters<typeof personScope>[0] }) =>
+    heldBy(unsaved, personScope(p.cars));
+  const personHeld = (p: { cars: Parameters<typeof personScope>[0] }) =>
+    personHolds(p).length > 0;
+  /** 1st / 2nd Round：Morning Relay 的车 + 这一轮客人的团（一轮里任何一个团没存，整轮灰）。 */
+  const roundHolds = (code: string) => {
+    const cars = data?.rounds[code] ?? [];
+    const guests = cars.flatMap((b) => b.guests);
+    return heldBy(unsaved, {
+      relay: true,
+      manifestIds: [
+        ...cars.map((b) => b.car.manifest_id),
+        ...guests.map((g) => g.manifest_id),
+      ],
+      tourNames: guests.map((g) => g.tour),
+    });
+  };
+  /** Tour bus pick up 的一节：只看这个团。 */
+  const sectionHolds = (sec: TourSection) =>
+    heldBy(unsaved, {
+      assignmentIds: sec.blocks.map((b) => b.car.id),
+      manifestIds: [sec.tour],
+      tourNames: [sec.name],
+    });
   const toggleSet =
     (set: typeof setGuestOff) => (list: RelayGuest[], add: boolean) =>
       set((prev) => {
@@ -692,7 +769,9 @@ export function RelayPanel({
       if (fresh.page_open === false) return;
       // CCL 去掉、还没处理的车（Q1 B）：红框跟着出来，不弹确认框。
       if (fresh.ccl_removed?.length) return;
-      const canSend = fresh.people.filter((p) => p.can_send).length;
+      const canSend = fresh.people.filter(
+        (p) => p.can_send && !personHeld(p),
+      ).length;
       if (!canSend) {
         setDriverError(
           changed
@@ -708,7 +787,7 @@ export function RelayPanel({
       for (const p of fresh.people)
         if (!known.has(p.key) && dflt.has(p.key)) skipNow.add(p.key);
       setSkipped(skipNow);
-      const picked = pickedPeople(fresh, skipNow);
+      const picked = pickedPeople(fresh, skipNow, personHeld);
       if (!picked.length) {
         setDriverError("No drivers selected.");
         return;
@@ -776,8 +855,10 @@ export function RelayPanel({
   const driverCclGone = drivers?.ccl_removed ?? [];
   const driverIncomplete = drivers?.incomplete ?? [];
   const lastText = drivers ? lastSentText(drivers) : null;
-  const canText = drivers?.people.filter((p) => p.can_send) ?? [];
-  const picked = drivers ? pickedPeople(drivers, skipped) : [];
+  const canText =
+    drivers?.people.filter((p) => p.can_send && !personHeld(p)) ?? [];
+  const picked = drivers ? pickedPeople(drivers, skipped, personHeld) : [];
+  const driverHolds = drivers ? holdsOfPeople(drivers.people, personHolds) : [];
   const allPicked = canText.length > 0 && picked.length === canText.length;
   const driverMarks = !!drivers && hasMarks(drivers.people);
 
@@ -962,6 +1043,12 @@ export function RelayPanel({
               guides on them can&rsquo;t be ticked and aren&rsquo;t texted until
               you fill them in; everyone else is texted as usual.
             </li>
+            {/* 2026-12-22 方案 A（Annie「dispatch同意推荐，动手」）：没存只挡那个团的人。 */}
+            <li data-howto-send-hold>
+              A driver or guide on a tour with unsaved changes on the Assign tab
+              can&rsquo;t be ticked until you save that tour; the red note says
+              which tour. Everyone else can be texted.
+            </li>
             <li>You can only send for today or tomorrow.</li>
             <li data-howto-other-day>
               If the day you are sending for is not today (Los Angeles time), a
@@ -1025,8 +1112,7 @@ export function RelayPanel({
                     driverCclGone.length > 0 ||
                     !picked.length ||
                     checkingDrivers ||
-                    disabled ||
-                    dirty
+                    disabled
                   }
                   onClick={() => void askDrivers()}
                   className={RP_BTN_SEND}
@@ -1036,6 +1122,7 @@ export function RelayPanel({
               </span>
             }
           >
+            <PeopleHoldNote units={driverHolds} who="drivers" />
             <CclRemovedBlock cars={driverCclGone} />
             <IncompleteBlock cars={driverIncomplete} />
             {/* Relay 助理（后端 migrate_v206）：勾了没选人的车，只提示、不拦 Send。 */}
@@ -1065,47 +1152,62 @@ export function RelayPanel({
                   />
                 }
               >
-                {drivers.people.map((p) => (
-                  <tr
-                    key={p.key}
-                    data-key={p.key}
-                    // 旧 `.rp-t tr.off td`：发不了的那行灰字。G266：发过的整行淡黄。
-                    className={cn(
-                      p.can_send ? "" : "text-[#9ca3af]",
-                      driverMarks && p.sent_at && SENT_ROW,
-                    )}
-                  >
-                    <td className={cn(TD, RP_PAD, CHK_CELL)}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Text ${p.name}`}
-                        checked={p.can_send && !skipped.has(p.key)}
-                        disabled={!p.can_send}
-                        onChange={(e) => toggleDriver(p.key, e.target.checked)}
-                      />
-                    </td>
-                    <td className={cn(TD, RP_PAD)}>{p.name}</td>
-                    {driverMarks ? (
-                      <td className={cn(TD, RP_PAD)}>
-                        <SentMark p={p} />
-                      </td>
-                    ) : null}
-                    <td className={cn(TD, RP_PAD, MONO)}>{p.phone || "—"}</td>
-                    <td className={cn(TD, RP_PAD)}>
-                      {p.cars.map((c, j) => (
-                        <div key={j}>{driverRunText(c)}</div>
-                      ))}
-                    </td>
-                    <td
+                {drivers.people.map((p) => {
+                  const held = p.can_send ? personHolds(p) : [];
+                  const ok = p.can_send && !held.length;
+                  return (
+                    <tr
+                      key={p.key}
+                      data-key={p.key}
+                      data-held={held.length ? "" : undefined}
+                      // 旧 `.rp-t tr.off td`：发不了的那行灰字。G266：发过的整行淡黄。
                       className={cn(
-                        TD,
-                        p.can_send ? "" : "text-[12px] text-[#8a5a00]",
+                        ok ? "" : "text-[#9ca3af]",
+                        driverMarks && p.sent_at && SENT_ROW,
                       )}
                     >
-                      {p.can_send ? "Yes" : p.why}
-                    </td>
-                  </tr>
-                ))}
+                      <td className={cn(TD, RP_PAD, CHK_CELL)}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Text ${p.name}`}
+                          checked={ok && !skipped.has(p.key)}
+                          disabled={!ok}
+                          onChange={(e) =>
+                            toggleDriver(p.key, e.target.checked)
+                          }
+                        />
+                      </td>
+                      <td className={cn(TD, RP_PAD)}>{p.name}</td>
+                      {driverMarks ? (
+                        <td className={cn(TD, RP_PAD)}>
+                          <SentMark p={p} />
+                        </td>
+                      ) : null}
+                      <td className={cn(TD, RP_PAD, MONO)}>{p.phone || "—"}</td>
+                      <td className={cn(TD, RP_PAD)}>
+                        {p.cars.map((c, j) => (
+                          <div key={j}>{driverRunText(c)}</div>
+                        ))}
+                      </td>
+                      <td
+                        className={cn(
+                          TD,
+                          held.length
+                            ? "text-[12px] font-semibold text-[#b3261e]"
+                            : p.can_send
+                              ? ""
+                              : "text-[12px] text-[#8a5a00]",
+                        )}
+                      >
+                        {held.length
+                          ? holdPersonText(held)
+                          : p.can_send
+                            ? "Yes"
+                            : p.why}
+                      </td>
+                    </tr>
+                  );
+                })}
               </Table>
             ) : (
               <p className={RP_EMPTY}>
@@ -1119,7 +1221,7 @@ export function RelayPanel({
           date={date}
           listKey={guideListKey}
           disabled={disabled}
-          dirty={dirty}
+          holdsOf={personHolds}
           onUnauthorized={onUnauthorized}
           onLoaded={setGuideHint}
         />
@@ -1171,6 +1273,15 @@ export function RelayPanel({
               car needs a driver, a bus number and at least one pickup stop (a
               Bus Tour car also needs a guide or Driver &amp; Guide), or its
               guests are not sent the reminder.
+            </li>
+            {/* 2026-12-22 方案 A（Annie「dispatch同意推荐，动手」）：没存只挡涉及的团 / 轮。 */}
+            <li data-howto-send-hold>
+              Sending uses the saved schedule. If a tour or the Morning Relay
+              has unsaved changes on the Assign tab, only the sends that include
+              it are off, with a red note saying which one: a tour&rsquo;s own
+              Preview &amp; send, and the whole round if any tour in that round
+              (or the Morning Relay cars) is not saved. Save it on the Assign
+              tab; everything else can still be sent.
             </li>
             <li data-howto-need-look>
               Need a look: these guests will NOT get the reminder until the
@@ -1281,6 +1392,8 @@ export function RelayPanel({
               const allAgain =
                 done.length > 0 && done.every((g) => guestPick.again(g));
               const res = results[code];
+              // 2026-12-22 方案 A：这一轮涉及的单元（Morning Relay + 这轮客人的团）有没存的就灰这一轮；Tour bus pick up 按团在节头看。
+              const held = code !== "tour_car" ? roundHolds(code) : [];
               return (
                 <Box
                   key={code}
@@ -1300,12 +1413,24 @@ export function RelayPanel({
                           Copy 1st Round
                         </button>
                       ) : null}
+                      {held.length ? (
+                        <span
+                          data-send-hold
+                          className="text-[12.5px] font-semibold text-[#b3261e]"
+                        >
+                          {holdText(held)}
+                        </span>
+                      ) : null}
                       {/* 131：Tour bus pick up 没有整轮的键，每个团在自己那一节发。 */}
                       {code !== "tour_car" ? (
                         <button
                           type="button"
+                          data-round-send={code}
                           disabled={
-                            !ticked || checking !== null || disabled || dirty
+                            !ticked ||
+                            checking !== null ||
+                            disabled ||
+                            held.length > 0
                           }
                           onClick={() => void askRound(code)}
                           className={RP_BTN_GREEN}
@@ -1373,9 +1498,8 @@ export function RelayPanel({
                                 )}
                                 pick={guestPick}
                                 checking={checking === unit}
-                                canSend={
-                                  checking === null && !disabled && !dirty
-                                }
+                                held={sectionHolds(sec)}
+                                canSend={checking === null && !disabled}
                                 onSend={() => void askRound(code, sec)}
                                 result={
                                   r
@@ -1625,7 +1749,7 @@ function GuideBox({
   date,
   listKey,
   disabled,
-  dirty,
+  holdsOf,
   onUnauthorized,
   onLoaded,
 }: {
@@ -1633,8 +1757,8 @@ function GuideBox({
   /** 父组件每列一次名单（打开 Send、↻ Refresh）就 +1：0 = 还没列过。 */
   listKey: number;
   disabled: boolean;
-  /** 排车页有没存的改动：发送键关着（同司机那块）。 */
-  dirty: boolean;
+  /** 这位导游被哪些没存的团挡住（2026-12-22 方案 A，同司机那块）：挡住的不能勾，别人照发。 */
+  holdsOf: (p: GuideNotice["people"][number]) => UnsavedUnit[];
   onUnauthorized: () => void;
   /** 读到名单就报给父组件（Text to guides 那格的原文）。 */
   onLoaded: (g: GuideNotice) => void;
@@ -1700,7 +1824,9 @@ function GuideBox({
   const pageOff = guides.page_open === false;
   const cclGone = guides.ccl_removed ?? [];
   const incomplete = guides.incomplete ?? [];
-  const canText = guides.people.filter((p) => p.can_send);
+  const held = (p: GuideNotice["people"][number]) => holdsOf(p).length > 0;
+  const guideHolds = holdsOfPeople(guides.people, holdsOf);
+  const canText = guides.people.filter((p) => p.can_send && !held(p));
   const picked = canText.filter((p) => !skipped.has(p.key));
   const allPicked = canText.length > 0 && picked.length === canText.length;
   const lastText = lastSentText(guides);
@@ -1735,7 +1861,7 @@ function GuideBox({
       onLoaded(fresh);
       if (fresh.page_open === false) return;
       if (fresh.ccl_removed?.length) return;
-      const can = fresh.people.filter((p) => p.can_send);
+      const can = fresh.people.filter((p) => p.can_send && !holdsOf(p).length);
       if (!can.length) {
         setError(
           changed
@@ -1855,8 +1981,7 @@ function GuideBox({
                 extraBlocked ||
                 !picked.length ||
                 checking ||
-                disabled ||
-                dirty
+                disabled
               }
               onClick={() => void ask()}
               className={RP_BTN_SEND}
@@ -1866,6 +1991,7 @@ function GuideBox({
           </span>
         }
       >
+        <PeopleHoldNote units={guideHolds} who="guides" />
         <CclRemovedBlock cars={cclGone} />
         <IncompleteBlock cars={incomplete} />
         {extraMax != null ? (
@@ -1936,48 +2062,61 @@ function GuideBox({
               />
             }
           >
-            {guides.people.map((p) => (
-              <tr
-                key={p.key}
-                data-guide-key={p.key}
-                className={cn(
-                  p.can_send ? "" : "text-[#9ca3af]",
-                  guideMarks && p.sent_at && SENT_ROW,
-                )}
-              >
-                <td className={cn(TD, RP_PAD, CHK_CELL)}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Text ${p.name}`}
-                    checked={p.can_send && !skipped.has(p.key)}
-                    disabled={!p.can_send}
-                    onChange={(e) => toggle(p.key, e.target.checked)}
-                  />
-                </td>
-                <td className={cn(TD, RP_PAD)}>{p.name}</td>
-                {guideMarks ? (
-                  <td className={cn(TD, RP_PAD)}>
-                    <SentMark p={p} />
-                  </td>
-                ) : null}
-                <td className={cn(TD, RP_PAD, MONO)}>{p.phone || "—"}</td>
-                <td className={cn(TD, RP_PAD)}>
-                  {p.cars.map((c, j) => (
-                    <div key={j}>
-                      {[c.tour, c.van].filter(Boolean).join(" · ")}
-                    </div>
-                  ))}
-                </td>
-                <td
+            {guides.people.map((p) => {
+              const hold = p.can_send ? holdsOf(p) : [];
+              const ok = p.can_send && !hold.length;
+              return (
+                <tr
+                  key={p.key}
+                  data-guide-key={p.key}
+                  data-held={hold.length ? "" : undefined}
                   className={cn(
-                    TD,
-                    p.can_send ? "" : "text-[12px] text-[#8a5a00]",
+                    ok ? "" : "text-[#9ca3af]",
+                    guideMarks && p.sent_at && SENT_ROW,
                   )}
                 >
-                  {p.can_send ? "Yes" : p.why}
-                </td>
-              </tr>
-            ))}
+                  <td className={cn(TD, RP_PAD, CHK_CELL)}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Text ${p.name}`}
+                      checked={ok && !skipped.has(p.key)}
+                      disabled={!ok}
+                      onChange={(e) => toggle(p.key, e.target.checked)}
+                    />
+                  </td>
+                  <td className={cn(TD, RP_PAD)}>{p.name}</td>
+                  {guideMarks ? (
+                    <td className={cn(TD, RP_PAD)}>
+                      <SentMark p={p} />
+                    </td>
+                  ) : null}
+                  <td className={cn(TD, RP_PAD, MONO)}>{p.phone || "—"}</td>
+                  <td className={cn(TD, RP_PAD)}>
+                    {p.cars.map((c, j) => (
+                      <div key={j}>
+                        {[c.tour, c.van].filter(Boolean).join(" · ")}
+                      </div>
+                    ))}
+                  </td>
+                  <td
+                    className={cn(
+                      TD,
+                      hold.length
+                        ? "text-[12px] font-semibold text-[#b3261e]"
+                        : p.can_send
+                          ? ""
+                          : "text-[12px] text-[#8a5a00]",
+                    )}
+                  >
+                    {hold.length
+                      ? holdPersonText(hold)
+                      : p.can_send
+                        ? "Yes"
+                        : p.why}
+                  </td>
+                </tr>
+              );
+            })}
           </Table>
         ) : (
           <p className={RP_EMPTY}>No guides on the schedule for this day.</p>
@@ -2449,6 +2588,7 @@ function TourSectionRows({
   color,
   pick,
   checking,
+  held,
   canSend,
   onSend,
   result,
@@ -2458,6 +2598,8 @@ function TourSectionRows({
   color: string;
   pick: Pick;
   checking: boolean;
+  /** 这个团没存（2026-12-22 方案 A）：Preview & send 灰、节头下面红字。 */
+  held: UnsavedUnit[];
   canSend: boolean;
   onSend: () => void;
   result: React.ReactNode;
@@ -2506,7 +2648,7 @@ function TourSectionRows({
             <button
               type="button"
               data-tour-send
-              disabled={!ticked || !canSend}
+              disabled={!ticked || !canSend || held.length > 0}
               onClick={onSend}
               className={cn(RP_BTN_GREEN, "shadow-[0_0_0_1.5px_#fff]")}
             >
@@ -2515,6 +2657,19 @@ function TourSectionRows({
           </div>
         </td>
       </tr>
+      {held.length ? (
+        <tr data-send-hold>
+          <td
+            colSpan={9}
+            className={cn(
+              TD,
+              "bg-[#fdeceb] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#b3261e]",
+            )}
+          >
+            <div className={pin}>{holdText(held)}</div>
+          </td>
+        </tr>
+      ) : null}
       {!waiting && last ? (
         <tr data-tour-sent>
           <td
