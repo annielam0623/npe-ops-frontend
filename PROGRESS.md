@@ -16,6 +16,7 @@
 - 24 回：⑤ 早已上线——g460-guide-page 12-20 已并进 main（0ea841d2 / cf98937a：导游页和司兼导共用两行名单；4a6be30f 司兼导人数明细）；Annie 说的「打印版」若是别的（导游要一张能打印的 Bus Manifest）要原话。Test send from_name / reply_to 由后端子窗口-55 接 c8 做；早班样例客人页固定 NPE，a2 在修。
 - 24 预告两件前端活：
   - a. **White Label 每个合作方一个开关**（Annie 在 a2 原话「每个合作方一个开关，客人页变回NPE可以，动手」）：默认关、只 SA 拨；关时真实发送 / 客人页按 NPE，只有 Test send 按合作方。接口 a2 做完发。⇒ 新功能 UI 先 preview：派 af 出 preview（位置、样子、先选后存并进 Save、How to use、数据流）。
+    - af 交 preview https://claude.ai/artifact/R31j4F4j3Z9iWBbVXudJUs ，无题：开关在合作方卡标题行右边（NPE 不出），样子照 print-layout/layout-panels.tsx:62 Toggle，字「Live」；状态字 4 种（Live 绿 / Live 但没勾 agent 琥珀 / Off 灰 / NPE）；先选后存，Save 时关 = 第一步、开 = 最后一步，失败红字「The Live switch was not turned on: …」；How to use 9 条。后端两件已转 a2：Action Log 加 live；生产已勾 agent 的合作方上线即回 NPE（查 operator_profile_agents）。已发 Annie，等「动手」。
   - b. **Dispatch Send「Preview & send」被整页没存挡住**（Annie 认定 bug：今早 Hoover Dam 灰掉，因 West Rim 一处存不了）。现在：dispatch-view.tsx:3467-3487 unsaved 就出「Assign is not saved yet… send buttons are off」，:3521 RelayPanel dirty={unsaved}（整页）。a6 建议改按团 / 按 round 看，后端不用改。⇒ 先给 Annie 开工确认。
 
 ## 2026-12-21（周一）前端主窗口 `前端主窗口-27`[005818]（公司电脑 ANNIELAM；会话 274d3ec2；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
