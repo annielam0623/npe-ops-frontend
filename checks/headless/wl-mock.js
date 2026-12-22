@@ -97,9 +97,9 @@ function cleanText(key, v) {
   if (typeof v !== "string") throw new Bad(`${label} must be text.`);
   v = v.trim();
   if ([...v].length > width) throw new Bad(`${label} is too long (at most ${width} characters).`);
-  if (key === "website" && /[<>"\s]/.test(v)) throw new Bad(`${label} can't contain spaces, < > " or line breaks.`);
+  if (key === "website" && /[<>"\s]/.test(v)) throw new Bad(`${label} can't contain spaces, < > " or line breaks.`, 422);
   if (/[<>"\r\n\t]/.test(v)) throw new Bad(`${label} can't contain < > " or line breaks.`);
-  if (key === "website" && v && !/^(www\.|https?:\/\/)/i.test(v)) throw new Bad(`${label} must start with www. or https:// (for example www.glvegas.com).`);
+  if (key === "website" && v && !/^(www\.|https?:\/\/)/i.test(v)) throw new Bad(`${label} must start with www. or https:// (for example www.glvegas.com).`, 422);
   if (EMAIL_FIELDS.includes(key) && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new Bad(`${label}: this email address does not look right.`);
   return v;
 }
@@ -114,6 +114,8 @@ function cleanPartner(b, partial) {
     if (!(k in b) && partial) continue;
     if (b[k] === null || b[k] === undefined) { out[k] = null; continue; }
     const v = cleanText(k, b[k]);
+    // 12-21 后端子窗口-72：Website 空一律 422 "Nothing was saved: fill in Website."
+    if (!v && k === "website") throw new Bad("Nothing was saved: fill in Website.", 422);
     if (!v) throw new Bad(`${FIELDS[k][1]} can't be empty. Tick Use NPE to use National Park Express's.`);
     out[k] = v;
   }
@@ -127,6 +129,7 @@ function cleanNpe(b) {
   for (const k of NPE_REQUIRED) {
     if (!(k in b)) continue;
     const v = cleanText(k, b[k] ?? "");
+    if (!v && k === "website") throw new Bad("Nothing was saved: fill in Website.", 422);
     if (!v) throw new Bad(`${FIELDS[k][1]} can't be empty for National Park Express.`);
     out[k] = v;
   }
