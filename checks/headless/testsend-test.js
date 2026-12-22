@@ -83,10 +83,11 @@ async function openNav() {
 const settingsLinks = `[...${NAV}.querySelectorAll('section[aria-label="Settings"] a')].map(a => a.textContent.trim() + '=' + a.getAttribute('href'))`;
 
 async function run() {
-  await ctl({ role: "admin", smsFail: false, fail500: false, noPhone: false });
+  await ctl({ role: "admin", smsFail: false, fail500: false, noPhone: false, ops: "none", badOp: false, fromFields: false });
 
   // ── Admin 打开 ──
   await openPage();
+  check("旧后端（options 没有 operators）⇒ 不出 Operator 下拉", await evaluate(`return !$q('[data-ts=operator]');`));
   await openNav();
   {
     const links = await evaluate(`return ${settingsLinks};`);
@@ -204,7 +205,91 @@ async function run() {
   check("Module 下拉 7 项，顺序照后端", await evaluate(`return [...$q('[data-ts=module]').options].map(o => o.text).join('|') === 'Tour Confirmation|Last Minute|Shuttle|Tickets Reminder|Morning Pickup|Farm out guest notice|Broadcasting';`));
 
   // ── How to use ──
-  check("How to use：折叠的 <details>，标题 How to use — Test send，9 条，第 1 条原文", await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.querySelector('summary')?.textContent.includes('How to use — Test send')); return !!d && !d.open && d.querySelectorAll('li').length === 9 && d.querySelector('li').textContent.replace(/\\s+/g, ' ').trim() === 'Pick a Module. They are the same as in Content Studio: Tour Confirmation, Last Minute, Shuttle, Tickets Reminder, Morning Pickup, Farm out guest notice and Broadcasting.';`));
+  check("How to use：折叠的 <details>，标题 How to use — Test send，10 条；第 1 条 Operator、第 2 条 Module 原文", await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.querySelector('summary')?.textContent.includes('How to use — Test send')); const li = d ? [...d.querySelectorAll('li')].map(l => l.textContent.replace(/\\s+/g, ' ').trim()) : []; return !!d && !d.open && li.length === 10 && li[0] === 'Pick an Operator to see the messages as that White Label partner sends them. NPE is the default. Farm out guest notices always go out as NPE. The Operator list shows only when there is at least one partner.' && li[1] === 'Pick a Module. They are the same as in Content Studio: Tour Confirmation, Last Minute, Shuttle, Tickets Reminder, Morning Pickup, Farm out guest notice and Broadcasting.';`));
+
+  // ── White Label：Operator 下拉（Annie 12-21「Test send Operator 下拉……动手」，样稿 BtC1ZGeyhai1SrNtSWqMSj）──
+  await ctl({ ops: "npe" });
+  await openPage();
+  check("只有 NPE 一项 ⇒ 不出 Operator 下拉", await evaluate(`return !$q('[data-ts=operator]') && !!$q('[data-ts=module]');`));
+  await evaluate(`await $set($q('[data-ts=choice]'), 'GCW');`);
+  from = (await mockLog()).length;
+  await evaluate(`$q('[data-ts-preview]').click();`);
+  await waitFor(`$q('[data-ts-preview-card]')`, 5000);
+  {
+    const pv = await since(from, isPost("/api/test-send/preview"));
+    check("只有 NPE ⇒ Preview 请求不带 operator_id", pv.length === 1 && !("operator_id" in pv[0].body), JSON.stringify(pv.map((x) => x.body)));
+  }
+
+  await ctl({ ops: "multi" });
+  await openPage();
+  check("有 partner ⇒ Operator 下拉在表单第一格，标签 Operator，默认 NPE（value 空、National Park Express）", await evaluate(`const op = $q('[data-ts=operator]'); const grid = op?.closest('label')?.parentElement; return !!op && grid.firstElementChild === op.closest('label') && op.closest('label').firstChild.textContent === 'Operator' && $selValue(op) === '' && $selLabel(op) === 'National Park Express';`), await evaluate(`const op = $q('[data-ts=operator]'); return op ? $selValue(op) + '|' + $selLabel(op) : 'none';`));
+  check("Operator 选项照后端顺序：NPE 第一，再两家 partner", await evaluate(`return [...$q('[data-ts=operator]').options].map(o => o.text).join('|') === 'National Park Express|ZZ Test Tours|ZZ Test Travel';`));
+  check("Operator 下面小字：Messages go out as this company. NPE is the default.", await evaluate(`return $t('[data-ts-operator-hint]') === 'Messages go out as this company. NPE is the default.';`));
+  await evaluate(`await $set($q('[data-ts=choice]'), 'GCW');`);
+  from = (await mockLog()).length;
+  await evaluate(`$q('[data-ts-preview]').click();`);
+  await waitFor(`$q('[data-ts-preview-card]')`, 5000);
+  {
+    const pv = await since(from, isPost("/api/test-send/preview"));
+    check("选 NPE ⇒ Preview 请求不带 operator_id（跟以前一样）", pv.length === 1 && JSON.stringify(pv[0].body) === JSON.stringify({ module: "tour_confirmation", choice: "GCW", date: laDay(1) }), JSON.stringify(pv.map((x) => x.body)));
+  }
+  check("NPE ⇒ 标题不加名（Tour Confirmation · … 开头）", await evaluate(`return $t('[data-ts-preview-card]').includes('Tour Confirmation · Grand Canyon West Rim Day Tour · ${laDay(1)}') && !$t('[data-ts-preview-card]').includes('National Park Express ·');`));
+  check("后端 preview 没回 from_name / reply_to ⇒ 不显示 From 行", await evaluate(`return !$q('[data-ts-from]');`));
+
+  await evaluate(`await $set($q('[data-ts=operator]'), '7');`);
+  check("换 Operator ⇒ 旧 Preview 清掉", await waitFor(`!$q('[data-ts-preview-card]')`, 2000));
+  from = (await mockLog()).length;
+  await evaluate(`$q('[data-ts-preview]').click();`);
+  await waitFor(`$q('[data-ts-preview-card]')`, 5000);
+  {
+    const pv = await since(from, isPost("/api/test-send/preview"));
+    check("选 partner ⇒ Preview 请求带 operator_id: \"7\"", pv.length === 1 && JSON.stringify(pv[0].body) === JSON.stringify({ module: "tour_confirmation", choice: "GCW", date: laDay(1), operator_id: "7" }), JSON.stringify(pv.map((x) => x.body)));
+  }
+  check("选 partner ⇒ 预览卡标题前加名：ZZ Test Tours · Tour Confirmation · …；短信按 partner 出", await evaluate(`return $t('[data-ts-preview-card]').includes('ZZ Test Tours · Tour Confirmation · Grand Canyon West Rim Day Tour · ${laDay(1)}') && $t('[data-ts-sms]').startsWith('ZZ Test Tours: Hi ZZ');`), await evaluate(`return $t('[data-ts-preview-card]');`));
+  from = (await mockLog()).length;
+  await evaluate(`$q('[data-ts-send]').click();`);
+  await waitFor(`$q('[data-ts-result]')`, 5000);
+  {
+    const s = await since(from, isPost("/api/test-send/send"));
+    check("选 partner ⇒ Send 请求也带 operator_id: \"7\"", s.length === 1 && s[0].body.operator_id === "7" && s[0].body.module === "tour_confirmation", JSON.stringify(s.map((x) => x.body)));
+  }
+  check("结果卡标题前也加名：ZZ Test Tours · Tour Confirmation · …", await evaluate(`return $t('[data-ts-result]').includes('ZZ Test Tours · Tour Confirmation · Grand Canyon West Rim Day Tour · ${laDay(1)} · SMS + Email');`), await evaluate(`return $t('[data-ts-result]');`));
+
+  // From / Reply-To：后端回了才显示
+  await ctl({ fromFields: true });
+  await evaluate(`$q('[data-ts-preview]').click();`);
+  check("后端回 from_name + reply_to ⇒ 显示 From: ZZ Test Tours · Reply-To: ops+7@example.com", await waitFor(`$t('[data-ts-from]') === 'From: ZZ Test Tours · Reply-To: ops+7@example.com'`, 5000), await evaluate(`return $t('[data-ts-from]');`));
+  await ctl({ fromFields: "from" });
+  await evaluate(`$q('[data-ts-preview]').click();`);
+  await sleep(300);
+  check("只回 from_name（reply_to null）⇒ 只显示 From: ZZ Test Tours", await waitFor(`$t('[data-ts-from]') === 'From: ZZ Test Tours'`, 5000), await evaluate(`return $t('[data-ts-from]');`));
+  await ctl({ fromFields: false });
+
+  // Farm out：灰掉、固定 NPE、请求不带
+  await evaluate(`await $set($q('[data-ts=module]'), 'farm_out');`);
+  check("Farm out guest notice ⇒ Operator 灰掉（disabled）、显示 NPE、小字 Farm out guest notices always go out as NPE.", await waitFor(`$q('[data-ts=operator]').disabled && $selValue($q('[data-ts=operator]')) === '' && $selLabel($q('[data-ts=operator]')) === 'National Park Express' && $t('[data-ts-operator-hint]') === 'Farm out guest notices always go out as NPE.'`, 2000), await evaluate(`const o = $q('[data-ts=operator]'); return o.disabled + '|' + $selLabel(o) + '|' + $t('[data-ts-operator-hint]');`));
+  await evaluate(`await $set($q('[data-ts=choice]'), '12');`);
+  from = (await mockLog()).length;
+  await evaluate(`$q('[data-ts-preview]').click();`);
+  await waitFor(`$q('[data-ts-preview-card]')`, 5000);
+  {
+    const pv = await since(from, isPost("/api/test-send/preview"));
+    check("Farm out ⇒ Preview 请求不带 operator_id、标题不加 partner 名", pv.length === 1 && !("operator_id" in pv[0].body) && (await evaluate(`return !$t('[data-ts-preview-card]').includes('ZZ Test Tours');`)), JSON.stringify(pv.map((x) => x.body)));
+  }
+  await evaluate(`await $set($q('[data-ts=module]'), 'tour_confirmation');`);
+  check("从 Farm out 换回别的模块 ⇒ Operator 恢复可选，还是之前选的 ZZ Test Tours", await waitFor(`!$q('[data-ts=operator]').disabled && $selValue($q('[data-ts=operator]')) === '7' && $t('[data-ts-operator-hint]') === 'Messages go out as this company. NPE is the default.'`, 2000));
+
+  // 422：partner 不在名单
+  await ctl({ badOp: true });
+  await evaluate(`await $set($q('[data-ts=choice]'), 'GCW');`);
+  await evaluate(`$q('[data-ts-preview]').click();`);
+  check("partner 不在名单 ⇒ 红字照后端原文「This operator is not in the list. Reload the page and pick again.」", await waitFor(`$err() === 'This operator is not in the list. Reload the page and pick again.'`, 5000), await evaluate(`return $err();`));
+  await ctl({ badOp: false });
+
+  // 刷新回 NPE（只是参数，不存）
+  await openPage();
+  check("刷新页面 ⇒ Operator 回到 NPE（不存）", await evaluate(`return $selValue($q('[data-ts=operator]')) === '' && $selLabel($q('[data-ts=operator]')) === 'National Park Express';`));
+  await ctl({ ops: "none" });
 
   // ── 没有电话的登录人：Phone 空，可以手填 ──
   await ctl({ noPhone: true });
