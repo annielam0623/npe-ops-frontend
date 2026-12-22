@@ -45,6 +45,8 @@ import {
 import {
   canSeatDown,
   canSeatUp,
+  hasSeatUp,
+  overCaps,
   effectiveSeats,
   isLargeBus,
 } from "./seat-adjust";
@@ -1580,16 +1582,23 @@ const SEAT_BTN =
 /**
  * 车左栏的「Seats」小块（临时调座位数，Annie 2026-10-17）：今天这次派车专用，不改 Vehicles 里的座位数。
  * 只有 full size（≥54 座）有 +（0 / +1）；其他车只有 −；车上没填座位数的不给调。调过的数字变琥珀色。
+ * Caps（Annie 2026-12-22，样稿 TbAEXEeUz3mV69ayEQ82Xd）：填了 Caps 的车都有 +，加到 Caps 为止；下面一行灰字「Caps 50」，
+ * 加到顶变黑粗、+ 灰；今天座位比 Caps 多（Caps 后来改小）变红「Over Caps 48」。出「Add seats」提醒时 + 加琥珀边。
  */
 function SeatBox({
   seats,
+  caps,
   adj,
   pending,
+  hint,
   onChange,
 }: {
   seats: number | null;
+  caps: number | null;
   adj: number;
   pending: boolean;
+  /** 车卡出了「Add seats」提醒：+ 加一圈琥珀边。 */
+  hint: boolean;
   onChange: (adj: number) => void;
 }) {
   const viewOnly = useViewOnly();
@@ -1607,9 +1616,20 @@ function SeatBox({
         </span>
       </div>
     );
-  const up = canSeatUp(seats, adj);
+  const up = canSeatUp(seats, adj, caps);
   const down = canSeatDown(seats, adj);
   const large = isLargeBus(seats);
+  const showUp = hasSeatUp(seats, caps);
+  const over = overCaps(seats, adj, caps);
+  const atCaps = caps != null && !over && effectiveSeats(seats, adj) >= caps;
+  const upTitle =
+    caps != null
+      ? up
+        ? `Add a seat for today (up to Caps ${caps})`
+        : `Caps is ${caps} — this vehicle can’t take more.`
+      : !up
+        ? "Large buses (54+ seats) can only add 1 seat."
+        : undefined;
   return (
     <div
       data-seat-box
@@ -1637,6 +1657,21 @@ function SeatBox({
           {Math.abs(adj)}
         </span>
       ) : null}
+      {caps != null ? (
+        <span
+          data-seat-caps={over ? "over" : atCaps ? "at" : "below"}
+          className={cn(
+            "text-[9.5px] tabular-nums",
+            over
+              ? "font-semibold text-[#b91c1c]"
+              : atCaps
+                ? "font-[650] text-[#1a1a1a]"
+                : "text-[#6b7280]",
+          )}
+        >
+          {over ? `Over Caps ${caps}` : `Caps ${caps}`}
+        </span>
+      ) : null}
       <div hidden={viewOnly} className="mt-px flex items-center gap-1">
         <button
           type="button"
@@ -1644,7 +1679,7 @@ function SeatBox({
           data-seat-down
           disabled={!down}
           title={
-            !down && large && adj === 0
+            !down && large && adj === 0 && caps == null
               ? "Large buses (54+ seats) can only add 1 seat."
               : undefined
           }
@@ -1653,17 +1688,19 @@ function SeatBox({
         >
           −
         </button>
-        {large ? (
+        {showUp ? (
           <button
             type="button"
             aria-label="Increase seats"
             data-seat-up
+            data-seat-hint={hint && up ? "" : undefined}
             disabled={!up}
-            title={
-              !up ? "Large buses (54+ seats) can only add 1 seat." : undefined
-            }
+            title={upTitle}
             onClick={() => onChange(adj + 1)}
-            className={SEAT_BTN}
+            className={cn(
+              SEAT_BTN,
+              hint && up && "border-[#e7b75a] shadow-[0_0_0_2px_#fdf0d2]",
+            )}
           >
             +
           </button>
@@ -1811,8 +1848,10 @@ export function VanBlock({
         {row.shift === META.bus_tour_shift ? (
           <SeatBox
             seats={veh?.seats ?? null}
+            caps={veh?.caps ?? null}
             adj={row.seat_adjustment ?? 0}
             pending={seatPending}
+            hint={seatShort?.kind === "add"}
             onChange={(a) => onChange({ ...row, seat_adjustment: a })}
           />
         ) : null}
@@ -1894,7 +1933,7 @@ export function VanBlock({
         </div>
         {seatShort ? (
           <div
-            data-seat-short
+            data-seat-short={seatShort.kind}
             className="mt-2 rounded-[8px] border border-[#e7b75a] bg-[#fdf6e7] px-2.5 py-1.5 text-[12.5px] leading-[1.45] text-[#8a5a00]"
           >
             <b className="font-[650]">{seatShortTitle(seatShort)}</b>

@@ -9,6 +9,7 @@ const FIXED: Record<string, string> = {
   van_no: "Vehicle",
   samsara_url: "Live GPS",
   seats: "Seats",
+  caps: "Caps",
   notes: "Note",
   is_active: "Status",
 };
@@ -19,7 +20,7 @@ function today(): string {
   }).format(new Date());
 }
 
-/** 模板：全部车（含停用的），列同页面（没隐藏的自加列夹在 Seats 和 Note 中间）。 */
+/** 模板：全部车（含停用的），列同页面（Caps 跟在 Seats 后面；没隐藏的自加列夹在 Caps 和 Note 中间）。 */
 export function buildVehicleImportTemplate(
   vehicles: readonly Vehicle[],
   columns: readonly VehicleColumn[],
@@ -30,6 +31,7 @@ export function buildVehicleImportTemplate(
       FIXED.van_no,
       FIXED.samsara_url,
       FIXED.seats,
+      FIXED.caps,
       ...shown.map((c) => c.label),
       FIXED.notes,
       FIXED.is_active,
@@ -38,6 +40,7 @@ export function buildVehicleImportTemplate(
       v.van_no,
       v.samsara_url,
       v.seats === null ? "" : String(v.seats),
+      v.caps == null ? "" : String(v.caps),
       ...shown.map((c) => v.custom[String(c.id)] ?? ""),
       v.notes,
       v.is_active ? "Active" : "Inactive",

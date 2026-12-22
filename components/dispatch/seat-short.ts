@@ -12,8 +12,16 @@ import { META, isRelay, secOf, type Lookup, type RailIssue } from "./config";
  *   seats used, not head count — tour guests + max(outbound shuttle, inbound shuttle), same as Bus manifest BUS SEATS USED.
  *   Lettered: the bus `seats_used`; single bus: the tour `seats_used` (the bus one is 0 there). Old backend ⇒ `pax`.
  * - Bus cars only (no Morning Relay), not Farm out cars (no seat limit).
+ * Add seats (Annie 2026-12-22「当客人的数量达到我们设置的seats的数字但还没有超过caps的数字的时候，提醒staff调整+-来装客人」,
+ * Q1 A「Caps 刚好坐满不提醒，动手」, preview TbAEXEeUz3mV69ayEQ82Xd v1797965448-9a4b): the vehicle has Caps and
+ * seats today < guests ≤ Caps ⇒ kind "add" (amber "Add seats: …", + gets an amber ring). More than Caps, or no Caps ⇒
+ * kind "short", the "Not enough seats" text above, word for word. One of the two per car. Warn only.
  */
 export interface SeatShort {
+  /** "add" = fits if staff press + up to Caps; "short" = doesn't fit (no Caps, or more than Caps). */
+  kind: "add" | "short";
+  /** Caps of the vehicle (null = not set). */
+  caps: number | null;
   seats: number;
   /** Seats the guests take (G432 seat count, see above): shown as "N seats needed" (Annie 2026-12-09 text A). */
   needed: number;
@@ -54,14 +62,21 @@ export function seatShortByIdx(
           : undefined
         : t.buses.find((b) => b.label != null && b.label === saved.bus_label);
     if (!bus || bus.farm_out) return null;
-    const v = L.vehicle(r.vehicle_id)?.seats;
+    const veh = L.vehicle(r.vehicle_id);
+    const v = veh?.seats;
     if (v == null) return null;
     const seats = Math.max(1, v + (r.seat_adjustment ?? 0));
     const used =
       t.mode === "single"
         ? (t.seats_used ?? t.pax_ours ?? t.pax)
         : (bus.seats_used ?? bus.pax);
-    return { sec: secOf(r), label: bus.label, seats, needed: used };
+    return {
+      sec: secOf(r),
+      label: bus.label,
+      seats,
+      needed: used,
+      caps: veh?.caps ?? null,
+    };
   });
   info.forEach((a, i) => {
     if (!a || a.needed <= a.seats) return;
@@ -73,18 +88,30 @@ export function seatShortByIdx(
       if (free >= short && (!to || free > to.free))
         to = { label: b.label, free };
     });
-    out.set(i, { seats: a.seats, needed: a.needed, short, to });
+    const kind = a.caps != null && a.needed <= a.caps ? "add" : "short";
+    out.set(i, {
+      kind,
+      caps: a.caps,
+      seats: a.seats,
+      needed: a.needed,
+      short,
+      to,
+    });
   });
   return out;
 }
 
 /** Card line, first sentence (bold). */
 export function seatShortTitle(x: SeatShort): string {
+  if (x.kind === "add")
+    return `Add seats: ${s(x.seats, "seat")}, ${s(x.needed, "seat")} needed — ${x.short} short. This vehicle can take up to ${x.caps} (Caps).`;
   return `Not enough seats: ${s(x.seats, "seat")}, ${s(x.needed, "seat")} needed — ${x.short} short.`;
 }
 
 /** Card line, the suggestion. */
 export function seatShortHint(x: SeatShort): string {
+  if (x.kind === "add")
+    return `Click + under Seats to add ${s(x.short, "seat")} for today, then Save.`;
   return x.to
     ? `Move ${s(x.short, "guest")} to Bus ${x.to.label} (${s(x.to.free, "seat")} free) in Arrange seats, or change to a vehicle with at least ${x.needed} seats.`
     : `Change to a vehicle with at least ${x.needed} seats, or add a bus.`;
@@ -101,6 +128,12 @@ export function seatShortIssues(
     const sec = L.day.sections.find((z) => secOf(z) === secOf(r));
     const van = L.vehicle(r.vehicle_id)?.van_no;
     const bus = r.bus_label ? `Bus ${r.bus_label}` : `Bus #${van ?? "?"}`;
+    if (x.kind === "add")
+      return {
+        title: `${sec?.title ?? "Bus tour"}: ${bus} needs ${s(x.short, "more seat")}`,
+        detail: `${s(x.needed, "seat")} needed, ${s(x.seats, "seat")}. Click + under Seats to add ${x.short} (Caps ${x.caps}).`,
+        idx: i,
+      };
     return {
       title: `${sec?.title ?? "Bus tour"}: ${bus} is ${s(x.short, "seat")} short`,
       detail: `${s(x.needed, "seat")} needed, ${s(x.seats, "seat")}. ${

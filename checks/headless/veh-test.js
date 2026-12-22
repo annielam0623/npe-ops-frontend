@@ -158,10 +158,17 @@ async function run() {
   check("新增：链接不对，显示后端原因、表单保留", (await evaluate("return document.querySelector('[role=alert]').textContent;")).includes("not a Samsara live-location link") && (await evaluate(`return ${addInput("Vehicle number")}.value;`)) === "ZZ 1");
   await evaluate(`$setValue(${addInput("Samsara")}, '');`);
   await evaluate(`$setValue(${addInput("Seats")}, '12');`);
+  check("新增表单：Seats 后面一格 Caps，说明「Most seats it can take. Dispatch can add seats up to this.」", await evaluate(`const labs = [...document.querySelectorAll('form label')].map(l => l.textContent); const i = labs.findIndex(t => t.startsWith('Seats')); return labs[i + 1]?.startsWith('Caps') && labs[i + 1].includes('Most seats it can take. Dispatch can add seats up to this.');`));
+  await evaluate(`$setValue(${addInput("Caps")}, '10');`);
+  before = (await mockLog()).length;
+  await evaluate("$btn('Add').click();");
+  await waitFor("document.querySelector('[role=alert]')?.textContent.includes('Caps')");
+  check("新增：Caps 比 Seats 少 ⇒ 红字照后端原文「Caps must be at least Seats (12).」，表单保留", (await evaluate("return document.querySelector('[role=alert]').textContent;")).includes("Caps must be at least Seats (12).") && (await evaluate(`return ${addInput("Caps")}.value;`)) === "10");
+  await evaluate(`$setValue(${addInput("Caps")}, '14');`);
   before = (await mockLog()).length;
   await evaluate("$btn('Add').click();");
   const reqs = await waitReq(before, (e) => e.method === "POST");
-  check("新增：送车号 / 链接 / 座位 / 备注", JSON.stringify(reqs[0]?.body) === '{"van_no":"ZZ 1","samsara_url":"","seats":"12","notes":""}', JSON.stringify(reqs[0]?.body));
+  check("新增：送车号 / 链接 / 座位 / Caps / 备注", JSON.stringify(reqs[0]?.body) === '{"van_no":"ZZ 1","samsara_url":"","seats":"12","caps":"14","notes":""}', JSON.stringify(reqs[0]?.body));
   await waitFor("document.body.textContent.includes('✓ Added vehicle ZZ 1') && document.body.textContent.includes('4 vehicles · 3 active')");
   check("新增成功：提示、清空表单、列表刷新", await evaluate(`return ${addInput("Vehicle number")}.value === '' && document.body.textContent.includes('4 vehicles · 3 active');`));
 
@@ -172,7 +179,7 @@ async function run() {
   before = (await mockLog()).length;
   await evaluate(`$btn('Save', ${row(2)}).click();`);
   let put = await waitReq(before, (e) => e.method === "PUT");
-  check("编辑：整行送（座位不漏）、不带 confirm_rename", JSON.stringify(put[0]?.body) === '{"van_no":"2657","samsara_url":"","seats":"","notes":"ZZ note","custom":{"1":""}}', JSON.stringify(put[0]?.body));
+  check("编辑：整行送（座位、Caps 不漏）、不带 confirm_rename", JSON.stringify(put[0]?.body) === '{"van_no":"2657","samsara_url":"","seats":"","caps":"","notes":"ZZ note","custom":{"1":""}}', JSON.stringify(put[0]?.body));
   await waitFor(`!${row(2)}.querySelector('input') && ${row(2)}.textContent.includes('ZZ note')`);
   check("保存后回到显示状态", true);
 
@@ -201,9 +208,49 @@ async function run() {
   check("改车号先弹确认（说明旧追踪链接失效），还没发请求", (await evaluate(`return ${dialog}.textContent;`)).includes("Change vehicle 768 to 769?") && (await since(before, (e) => e.method === "PUT")).length === 0);
   await evaluate(`$btn('Change number', ${dialog}).click();`);
   put = await waitReq(before, (e) => e.method === "PUT");
-  check("确认后带 confirm_rename: true", put[0]?.body.confirm_rename === true && put[0]?.body.seats === "54", JSON.stringify(put[0]?.body));
+  check("确认后带 confirm_rename: true（Caps 56 照送）", put[0]?.body.confirm_rename === true && put[0]?.body.seats === "54" && put[0]?.body.caps === "56", JSON.stringify(put[0]?.body));
   await waitFor(`!${dialog} && ${row(1)}.textContent.includes('769')`);
   check("改号成功：弹窗关、列表刷新", true);
+
+  // ── Caps（Annie 2026-12-22「在vehicle那里加一列，显示caps」，样稿 TbAEXEeUz3mV69ayEQ82Xd v1797965448-9a4b ②）──
+  check(
+    "Caps 列紧跟 Seats，表头停留说明照样稿；Seats 表头说明改成 Default seats…",
+    await evaluate("const th = [...document.querySelectorAll('thead th')].filter(t => !t.closest('[data-bulk-import]') && !t.closest('[data-action-log]')); const i = th.findIndex(t => t.textContent.trim() === 'Seats'); return th[i + 1]?.textContent.trim() === 'Caps' && th[i + 1].title === 'Most seats this vehicle can take. Dispatch can add seats for a day up to this number' && th[i].title === 'Default seats. Printed at the bottom of the bus manifest';"),
+  );
+  check("Caps 显示：769 = 56；2657 没设 = -；ZZ 1 = 14", await evaluate(`return ${row(1)}.querySelector('[data-veh-caps]').textContent.trim() === '56' && ${row(2)}.querySelector('[data-veh-caps]').textContent.trim() === '-' && [...document.querySelectorAll('tbody tr[data-id]')].find(tr => tr.textContent.includes('ZZ 1')).querySelector('[data-veh-caps]').textContent.trim() === '14';`));
+  check("旧后端（这台车没有 caps 键）：Caps 显示 -", await evaluate(`return ${row(3)}.querySelector('[data-veh-caps]').textContent.trim() === '-';`));
+  await evaluate(`$btn('Edit', ${row(1)}).click();`);
+  await sleep(150);
+  check("Edit：Seats 后面一格 Caps（值 56）", await evaluate(`const ins = [...${row(1)}.querySelectorAll('input')].map(i => i.getAttribute('aria-label')); return ins.indexOf('Caps') === ins.indexOf('Seats') + 1 && ${row(1)}.querySelector('[aria-label=Caps]').value === '56';`));
+  await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Caps]'), '50');`);
+  before = (await mockLog()).length;
+  await evaluate(`$btn('Save', ${row(1)}).click();`);
+  await waitFor(`${row(1)}.querySelector('[role=alert]')`);
+  check("Edit：Caps 50 < Seats 54 ⇒ 那一行红字「Caps must be at least Seats (54).」，输入保留", (await evaluate(`return ${row(1)}.querySelector('[role=alert]').textContent;`)).includes("Caps must be at least Seats (54).") && (await evaluate(`return ${row(1)}.querySelector('[aria-label=Caps]').value;`)) === "50");
+  await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Caps]'), '');`);
+  before = (await mockLog()).length;
+  await evaluate(`$btn('Save', ${row(1)}).click();`);
+  put = await waitReq(before, (e) => e.method === "PUT");
+  await waitFor(`!${row(1)}.querySelector('input')`);
+  check("Edit：Caps 清空 ⇒ 送 caps \"\"，存好显示 -", put[0]?.body.caps === "" && (await waitFor(`${row(1)}.querySelector('[data-veh-caps]')?.textContent.trim() === '-'`, 5000)), JSON.stringify(put[0]?.body));
+  // Edit all：一行 Caps 有错 ⇒ 整批不存、那行红
+  await evaluate("$btn('Edit all').click();");
+  await sleep(200);
+  await evaluate(`$setValue(${row(1)}.querySelector('[aria-label=Caps]'), '56'); $setValue(${row(2)}.querySelector('[aria-label=Caps]'), '20');`);
+  before = (await mockLog()).length;
+  await evaluate("$btn('Save all').click();");
+  await waitFor(`${row(2)}.querySelector('[role=alert]')`);
+  check("Edit all：2657 没 Seats 填了 Caps ⇒ 整批不存、那行红字「Fill in Seats before Caps.」", (await evaluate(`return ${row(2)}.querySelector('[role=alert]').textContent;`)).includes("Fill in Seats before Caps.") && (await evaluate(`return ${row(1)}.querySelector('[data-veh-caps]') === null;`)));
+  await evaluate(`$setValue(${row(2)}.querySelector('[aria-label=Caps]'), '');`);
+  before = (await mockLog()).length;
+  await evaluate("$btn('Save all').click();");
+  put = await waitReq(before, (e) => e.method === "PUT" && e.path === "/api/settings/vehicles");
+  await waitFor(`!${row(1)}.querySelector('input')`);
+  check("Edit all：改好再存 ⇒ 769 送 caps 56，显示 56", put[0]?.body.vehicles?.find((v) => v.id === 1)?.caps === "56" && (await waitFor(`${row(1)}.querySelector('[data-veh-caps]')?.textContent.trim() === '56'`, 5000)), JSON.stringify(put[0]?.body));
+  check(
+    "How to use：Seats 条改成 default、加一条 Caps（原文）",
+    await evaluate("const t = document.body.textContent.replace(/\\s+/g, ' '); return t.includes('Seats: the default number of seats. It is printed as TOTAL # OF PAX at the bottom of the bus manifest, and the manifest works out the seats left from it. Leave it empty and those boxes show a dash.') && t.includes('Caps: the most seats this vehicle can take. In Dispatch, staff can add seats to this vehicle for one day, up to Caps. Caps can’t be less than Seats. Leave it empty if the vehicle can’t take more than its seats.');"),
+  );
 
   // 停用 / 恢复
   before = (await mockLog()).length;
@@ -319,7 +366,7 @@ async function run() {
   {
     const tpl = await evaluate("return (await window.__blob.text()).replace(/^\\uFEFF/, '');");
     const lines = tpl.split("\r\n");
-    check("模板：列名同页面栏名、带上现有的全部记录、文件名", lines[0] === "Vehicle,Live GPS,Seats,Plate,Note,Status" && lines.length - 1 === ((await (await fetch(`${MOCK}/api/settings/vehicles`)).json()).vehicles.length) && /^vehicles_template_\d{4}-\d{2}-\d{2}\.csv$/.test(await evaluate("return window.__download;")), JSON.stringify(lines.slice(0, 2)));
+    check("模板：列名同页面栏名、带上现有的全部记录、文件名", lines[0] === "Vehicle,Live GPS,Seats,Caps,Plate,Note,Status" && lines.some((l) => l.includes(",54,56,")) && lines.length - 1 === ((await (await fetch(`${MOCK}/api/settings/vehicles`)).json()).vehicles.length) && /^vehicles_template_\d{4}-\d{2}-\d{2}\.csv$/.test(await evaluate("return window.__download;")), JSON.stringify(lines.slice(0, 2)));
   }
   let ib = (await mockLog()).length;
   // 拖放（Annie 2026-12-21「上传拖放按钮照旧整行能拖，动手」）：拖错类型 / 一次拖两个出红字；下面用拖进来的 veh-import.csv 跑原来的预览检查（同点选进同一流程）。
@@ -338,9 +385,9 @@ async function run() {
   await waitFor("document.querySelector('[data-bulk-counts]')");
   let ireqs = await since(ib, (e) => e.path.startsWith("/api/settings/vehicles/import/"));
   check("预览：上传文件、只调 preview（不写）", ireqs.length === 1 && ireqs[0].path === "/api/settings/vehicles/import/preview" && ireqs[0].hasFile, JSON.stringify(ireqs));
-  check("预览：New 1 / Will update 1 / No change 1 / Errors 2，栏名用页面上的", await evaluate("const t = document.querySelector('[data-bulk-counts]').textContent; const h = [...document.querySelectorAll('[data-bulk-import] thead th')].map(th => th.textContent); return t.includes('New: 1') && t.includes('Will update: 1') && t.includes('No change: 1') && t.includes('Errors: 2') && JSON.stringify(h) === \"[\\\"Import\\\",\\\"Vehicle\\\",\\\"Seats\\\",\\\"Plate\\\",\\\"Note\\\",\\\"Status\\\"]\";"));
+  check("预览：New 1 / Will update 1 / No change 1 / Errors 2，栏名用页面上的", await evaluate("const t = document.querySelector('[data-bulk-counts]').textContent; const h = [...document.querySelectorAll('[data-bulk-import] thead th')].map(th => th.textContent); return t.includes('New: 1') && t.includes('Will update: 1') && t.includes('No change: 1') && t.includes('Errors: 2') && JSON.stringify(h) === \"[\\\"Import\\\",\\\"Vehicle\\\",\\\"Seats\\\",\\\"Caps\\\",\\\"Plate\\\",\\\"Note\\\",\\\"Status\\\"]\";"));
   check("预览：改了的格子写 旧 → 新", await evaluate("const ch = [...document.querySelectorAll('[data-bulk-changed]')].map(e => e.textContent); return ch.includes(\"ABC123 → ABC124\");"));
-  check("预览：有错的红字写原因", await evaluate("const es = [...document.querySelectorAll('[data-bulk-error]')].map(e => e.textContent); return es.includes(\"Seats must be a whole number.\") && es.includes(\"Repeated above — skipped.\");"));
+  check("预览：有错的红字写原因", await evaluate("const es = [...document.querySelectorAll('[data-bulk-error]')].map(e => e.textContent); return es.includes(\"Seats must be a whole number.\") && es.includes(\"Fill in Seats before Caps.\") && es.includes(\"Repeated above — skipped.\");"));
   check("Save 键：蓝色 Save 2 rows", await evaluate("const b = $btn('Save 2 rows'); return !!b && getComputedStyle(b).backgroundColor === 'rgb(59, 130, 246)';"));
   await ctl({ importFail: true });
   await evaluate("$btn('Save 2 rows').click();");
@@ -424,7 +471,7 @@ async function run() {
     $btn('⬇ Download template').click();`);
   await waitFor("window.__blob");
   const g363tpl = (await evaluate("return (await window.__blob.text()).replace(/^\\uFEFF/, '');")).split("\r\n");
-  check("G363：导入模板里 Model 跟别的自加列一样一列，没有 Model from 列", g363tpl[0] === "Vehicle,Live GPS,Seats,Plate,Model,Note,Status" && g363tpl.some((l) => l.includes(",Sprinter,")), JSON.stringify(g363tpl.slice(0, 2)));
+  check("G363：导入模板里 Model 跟别的自加列一样一列，没有 Model from 列", g363tpl[0] === "Vehicle,Live GPS,Seats,Caps,Plate,Model,Note,Status" && g363tpl.some((l) => l.includes(",Sprinter,")), JSON.stringify(g363tpl.slice(0, 2)));
   await evaluate("$btn('Close', document.querySelector('[data-bulk-import]')).click();");
   await ctl({ g363: false });
 
