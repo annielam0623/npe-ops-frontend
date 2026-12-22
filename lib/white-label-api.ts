@@ -54,12 +54,13 @@ export function logoProblem(file: File): string | null {
  */
 export const WHITE_LABEL_LIMITS: Record<
   keyof WhiteLabelOperatorInput,
-  { max: number; name: string; email?: boolean }
+  { max: number; name: string; email?: boolean; url?: boolean }
 > = {
   label: { max: 120, name: "Partner label" },
   operator_name: { max: 120, name: "Operator name" },
   cs_phone: { max: 40, name: "Customer service phone" },
   cs_email: { max: 200, name: "Customer service email", email: true },
+  website: { max: 200, name: "Website", url: true },
   sms_brand: { max: 60, name: "SMS opening brand" },
   email_sender_name: { max: 120, name: "Email sender name" },
   reply_to: { max: 200, name: "Reply-To", email: true },
@@ -67,6 +68,8 @@ export const WHITE_LABEL_LIMITS: Record<
 };
 const BAD_CHARS = /[<>"\r\n\t]/;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/** 网址要以这些开头：邮件页脚只把 www. / http 开头的字变成链接（后端 tour_confirmation._URL_RE）。 */
+const URL_START = /^(www\.|https?:\/\/)/i;
 
 /**
  * 一格要存的值（已 trim）有没有问题：后端 _clean_text 的三条（太长 / < > " 换行 / 邮箱格式），原话照抄；没问题 null。
@@ -76,10 +79,15 @@ export function whiteLabelTextProblem(
   key: keyof WhiteLabelOperatorInput,
   value: string,
 ): string | null {
-  const { max, name, email } = WHITE_LABEL_LIMITS[key];
+  const { max, name, email, url } = WHITE_LABEL_LIMITS[key];
   if (Array.from(value).length > max)
     return `${name} is too long (at most ${max} characters).`;
-  if (BAD_CHARS.test(value)) return `${name} can't contain < > " or line breaks.`;
+  if (url && (BAD_CHARS.test(value) || /\s/.test(value)))
+    return `${name} can't contain spaces, < > " or line breaks.`;
+  if (BAD_CHARS.test(value))
+    return `${name} can't contain < > " or line breaks.`;
+  if (url && value && !URL_START.test(value))
+    return `${name} must start with www. or https:// (for example www.glvegas.com).`;
   if (email && value && !EMAIL_RE.test(value))
     return `${name}: this email address does not look right.`;
   return null;
@@ -190,6 +198,7 @@ export const NPE_PLACEHOLDER: WhiteLabelPartner = {
   operator_name: "National Park Express",
   cs_phone: "702-948-4190",
   cs_email: "reservations@nationalparkexpress.com",
+  website: "www.nationalparkexpress.com",
   sms_brand: "NPE",
   email_sender_name: "National Park Express",
   reply_to: "reservations@nationalparkexpress.com",

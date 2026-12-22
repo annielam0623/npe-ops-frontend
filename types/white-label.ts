@@ -14,12 +14,17 @@ export interface WhiteLabelPartner {
   /** 合作方在本页的名字（切换按钮上的字），只在这一页用；NPE 可以没有。 */
   label: string | null;
   /**
-   * 下面 6 项：合作方的值 null = 「Use NPE」（发送时按格退回 NPE 当前的值，后端 2f 确认）；字符串 = 自己的值。
+   * 下面 7 项（含 website）：合作方的值 null = 「Use NPE」（发送时按格退回 NPE 当前的值，后端 2f 确认）；字符串 = 自己的值。
    * NPE 自己一律是字符串。
    */
   operator_name: string | null;
   cs_phone: string | null;
   cs_email: string | null;
+  /**
+   * 网址（{operator_website}、邮件页脚的网址和它的链接；Annie 2026-12-21「网址显示和链接都换成partner的」）。
+   * 以 www. / http:// / https:// 开头；合作方 null = Use NPE。后端 operator_profiles.website。
+   */
+  website?: string | null;
   /** 每条给客人的短信开头的品牌词（例「Gray Line」）。 */
   sms_brand: string | null;
   /** 邮件 From 显示名；发件地址不变。 */
@@ -67,6 +72,7 @@ export type WhiteLabelOperatorInput = Pick<
   | "operator_name"
   | "cs_phone"
   | "cs_email"
+  | "website"
   | "sms_brand"
   | "email_sender_name"
   | "reply_to"

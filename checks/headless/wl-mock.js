@@ -26,9 +26,9 @@ function fresh() {
   nextId = 10;
   // 后端存的样子：logo = 自己有没有 logo（字节数），agents 由 links 算。
   ops = [
-    { id: 1, slug: "npe", is_default: true, active: true, label: null, operator_name: "National Park Express", cs_phone: "725-777-1698", cs_email: "reservations@nationalparkexpress.com", sms_brand: "NPE", email_sender_name: "National Park Express", reply_to: "reservations@nationalparkexpress.com", reply_to_tickets: "antelope@nationalparkexpress.com", logo: 0, updated_by: null, updated_at: null },
-    { id: 2, slug: "gray-line", is_default: false, active: true, label: "Gray Line", operator_name: "Gray Line Las Vegas", cs_phone: "702-555-0142", cs_email: "help@grayline-sample.com", sms_brand: "Gray Line", email_sender_name: "Gray Line Las Vegas", reply_to: null, reply_to_tickets: null, logo: 0, updated_by: "annie", updated_at: "2026-12-21T04:40:00" },
-    { id: 3, slug: "zz-test-partner", is_default: false, active: true, label: "ZZ Test Partner", operator_name: "ZZ Test Partner", cs_phone: null, cs_email: null, sms_brand: "ZZ Test", email_sender_name: null, reply_to: null, reply_to_tickets: null, logo: 68, updated_by: "annie", updated_at: "2026-12-19T23:02:00Z" },
+    { id: 1, slug: "npe", is_default: true, active: true, label: null, operator_name: "National Park Express", cs_phone: "725-777-1698", cs_email: "reservations@nationalparkexpress.com", website: "www.nationalparkexpress.com", sms_brand: "NPE", email_sender_name: "National Park Express", reply_to: "reservations@nationalparkexpress.com", reply_to_tickets: "antelope@nationalparkexpress.com", logo: 0, updated_by: null, updated_at: null },
+    { id: 2, slug: "gray-line", is_default: false, active: true, label: "Gray Line", operator_name: "Gray Line Las Vegas", cs_phone: "702-555-0142", cs_email: "help@grayline-sample.com", website: null, sms_brand: "Gray Line", email_sender_name: "Gray Line Las Vegas", reply_to: null, reply_to_tickets: null, logo: 0, updated_by: "annie", updated_at: "2026-12-21T04:40:00" },
+    { id: 3, slug: "zz-test-partner", is_default: false, active: true, label: "ZZ Test Partner", operator_name: "ZZ Test Partner", cs_phone: null, cs_email: null, website: null, sms_brand: "ZZ Test", email_sender_name: null, reply_to: null, reply_to_tickets: null, logo: 68, updated_by: "annie", updated_at: "2026-12-19T23:02:00Z" },
   ];
   // reseller_id → operator id
   links = { 257493: 2, 288810: 3 };
@@ -81,21 +81,25 @@ const FIELDS = {
   operator_name: [120, "Operator name"],
   cs_phone: [40, "Customer service phone"],
   cs_email: [200, "Customer service email"],
+  website: [200, "Website"],
   sms_brand: [60, "SMS opening brand"],
   email_sender_name: [120, "Email sender name"],
   reply_to: [200, "Reply-To"],
   reply_to_tickets: [200, "Tickets Reply-To"],
 };
 const EMAIL_FIELDS = ["cs_email", "reply_to", "reply_to_tickets"];
-const SWAPPABLE = ["operator_name", "cs_phone", "cs_email", "sms_brand", "email_sender_name", "reply_to"];
-const NPE_REQUIRED = ["operator_name", "cs_phone", "cs_email", "sms_brand"];
+// 12-21 Website（Annie「网址显示和链接都换成partner的」）：照转给后端的做法——可以 Use NPE、NPE 必填、以 www. / http(s):// 开头、不收空格。
+const SWAPPABLE = ["operator_name", "cs_phone", "cs_email", "website", "sms_brand", "email_sender_name", "reply_to"];
+const NPE_REQUIRED = ["operator_name", "cs_phone", "cs_email", "website", "sms_brand"];
 class Bad extends Error { constructor(m, status = 400) { super(m); this.status = status; } }
 function cleanText(key, v) {
   const [width, label] = FIELDS[key];
   if (typeof v !== "string") throw new Bad(`${label} must be text.`);
   v = v.trim();
   if ([...v].length > width) throw new Bad(`${label} is too long (at most ${width} characters).`);
+  if (key === "website" && /[<>"\s]/.test(v)) throw new Bad(`${label} can't contain spaces, < > " or line breaks.`);
   if (/[<>"\r\n\t]/.test(v)) throw new Bad(`${label} can't contain < > " or line breaks.`);
+  if (key === "website" && v && !/^(www\.|https?:\/\/)/i.test(v)) throw new Bad(`${label} must start with www. or https:// (for example www.glvegas.com).`);
   if (EMAIL_FIELDS.includes(key) && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new Bad(`${label}: this email address does not look right.`);
   return v;
 }
