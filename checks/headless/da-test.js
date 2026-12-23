@@ -4419,7 +4419,8 @@ async function jumpVehicle() {
   const LABEL = /^(Bus [A-C]|No vehicle) · [A-Z][A-Za-z ]* ›$/;
 
   // ── ① Send 红字进红框、团名是链接（2026-10-05，同 sendHold 的数据） ──
-  await ctl({ tourCar: true, tourCarTI: true, driverAllOk: true, noticeIds: true, relaySent: [], incomplete: null, incompletePeople: null, sendBlocked: null, mockToday: "2026-10-05", saveErr: "" });
+  // noticeIds false：司机按团名对（整套连跑时前面几段已把 10-05 的车重存过、id 变了，按 id 对不上）。
+  await ctl({ tourCar: true, tourCarTI: true, driverAllOk: true, noticeIds: false, relaySent: [], incomplete: null, incompletePeople: null, sendBlocked: null, mockToday: "2026-10-05", saveErr: "" });
   await goto(`${APP}/dispatch?date=2026-10-05&tab=send`);
   await waitFor("document.querySelector('.vrow')", 30000);
   await helpers();
@@ -4435,24 +4436,24 @@ async function jumpVehicle() {
   await evaluate("document.querySelector('[data-refresh-lists]').click();");
   await waitFor(`${sendDrv}?.querySelector('tr[data-key="hr:2"][data-held]')`, 15000);
   const box = `${r1box}.querySelector('[data-send-hold]')`;
-  check("v3 红框：1st Round 红字从卡头挪到卡头下单独一行（不在卡头那一行里），放进 RED_BOX（1px 边 #e9b3b3、底 #fdecec、字 #A32D2D、圆角 10px）", await evaluate(`const h = ${box}; const c = getComputedStyle(h); const head = ${r1box}.firstElementChild; return !!h && !head.contains(h) && c.borderTopWidth === '1px' && c.borderTopColor === 'rgb(233, 179, 179)' && c.backgroundColor === 'rgb(253, 236, 236)' && c.color === 'rgb(163, 45, 45)' && c.borderTopLeftRadius === '10px';`), await evaluate(`const h = ${box}; return h ? JSON.stringify([getComputedStyle(h).borderTopWidth, getComputedStyle(h).borderTopColor, getComputedStyle(h).backgroundColor]) : 'none';`));
+  check("v3 红框：1st Round 红字从卡头挪到卡头下单独一行（不在卡头那一行里），放进 RED_BOX（1px 边 #e9b3b3、底 #fdecec、字 #A32D2D、圆角 10px）", await evaluate(`const h = ${box}; if (!h) return false; const c = getComputedStyle(h); const head = ${r1box}.firstElementChild; return !!h && !head.contains(h) && c.borderTopWidth === '1px' && c.borderTopColor === 'rgb(233, 179, 179)' && c.backgroundColor === 'rgb(253, 236, 236)' && c.color === 'rgb(163, 45, 45)' && c.borderTopLeftRadius === '10px';`), await evaluate(`const h = ${box}; return h ? JSON.stringify([getComputedStyle(h).borderTopWidth, getComputedStyle(h).borderTopColor, getComputedStyle(h).backgroundColor]) : 'none';`));
   await shot("send-round-redbox", '[aria-label="1st Round · 4:30 - 5:15 AM"]');
-  check("v3 红框：Send to drivers 名单上面那句也在同样的红框里；名单格子里 Not until … 照旧小字、不加框、不是链接", await evaluate(`const h = ${sendDrv}.querySelector('[data-send-hold]'); const cell = ${sendDrv}.querySelector('tr[data-key="hr:2"]').lastElementChild; return getComputedStyle(h).borderTopColor === 'rgb(233, 179, 179)' && getComputedStyle(h).color === 'rgb(163, 45, 45)' && !cell.querySelector('button') && getComputedStyle(cell).borderTopWidth === '0px' && cell.textContent === 'Not until West Rim Bus Tour is saved in Assign';`));
-  check("团名是链接（红色下划线，跟红字同色）：1st Round 红框里 West Rim Bus Tour 是按钮", await evaluate(`const b = ${box}.querySelector('[data-hold-unit="tour:3"]'); return !!b && b.tagName === 'BUTTON' && b.textContent === 'West Rim Bus Tour' && getComputedStyle(b).textDecorationLine.includes('underline') && getComputedStyle(b).color === 'rgb(163, 45, 45)';`));
-  await evaluate(`${box}.querySelector('[data-hold-unit="tour:3"]').click();`);
+  check("v3 红框：Send to drivers 名单上面那句也在同样的红框里；名单格子里 Not until … 照旧小字、不加框、不是链接", await evaluate(`const h = ${sendDrv}.querySelector('[data-send-hold]'); if (!h) return false; const cell = ${sendDrv}.querySelector('tr[data-key="hr:2"]').lastElementChild; return getComputedStyle(h).borderTopColor === 'rgb(233, 179, 179)' && getComputedStyle(h).color === 'rgb(163, 45, 45)' && !cell.querySelector('button') && getComputedStyle(cell).borderTopWidth === '0px' && cell.textContent === 'Not until West Rim Bus Tour is saved in Assign';`));
+  check("团名是链接（红色下划线，跟红字同色）：1st Round 红框里 West Rim Bus Tour 是按钮", await evaluate(`const b = ${box}?.querySelector('[data-hold-unit="tour:3"]'); return !!b && b.tagName === 'BUTTON' && b.textContent === 'West Rim Bus Tour' && getComputedStyle(b).textDecorationLine.includes('underline') && getComputedStyle(b).color === 'rgb(163, 45, 45)';`));
+  await evaluate(`${box}?.querySelector('[data-hold-unit="tour:3"]')?.click();`);
   await sleep(500);
   check("点红字里的团名：切到 Assign、West Rim 改过的那台车闪黄框、光标在改过的 vehicle 格", await evaluate(`return ${landed(wr(0), "vehicle")};`), await evaluate(`return ${panel("assign")}.hidden + ' ' + ${wr(0)}.style.boxShadow + ' ' + document.activeElement?.closest('[data-f]')?.getAttribute('data-f');`));
   await evaluate(clearFlash);
   await toSend();
   const tcBox = `${rp}.querySelector('[aria-label="Own bus"]')`;
   const wrSec = `${tcBox}.querySelector('tr[data-tour-section="West Rim Bus Tour"]')`;
-  check("Tour bus pick up：West Rim 节头下一行红框（同样式）、团名链接", await evaluate(`const n = ${wrSec}.nextElementSibling; const h = n.querySelector('[data-send-hold]'); return n.hasAttribute('data-send-hold-row') && getComputedStyle(h).borderTopColor === 'rgb(233, 179, 179)' && !!h.querySelector('[data-hold-unit="tour:3"]');`));
-  await evaluate(`${wrSec}.nextElementSibling.querySelector('[data-hold-unit="tour:3"]').click();`);
+  check("Tour bus pick up：West Rim 节头下一行红框（同样式）、团名链接", await evaluate(`const n = ${wrSec}?.nextElementSibling; const h = n?.querySelector('[data-send-hold]'); if (!h) return false; return n.hasAttribute('data-send-hold-row') && getComputedStyle(h).borderTopColor === 'rgb(233, 179, 179)' && !!h.querySelector('[data-hold-unit="tour:3"]');`));
+  await evaluate(`${wrSec}?.nextElementSibling?.querySelector('[data-hold-unit="tour:3"]')?.click();`);
   await sleep(500);
   check("点 Tour bus pick up 红框里的团名：也跳到那台车", await evaluate(`return ${landed(wr(0), "vehicle")};`));
   await evaluate(clearFlash);
   await toSend();
-  await evaluate(`${sendDrv}.querySelector('[data-send-hold] [data-hold-unit="tour:3"]').click();`);
+  await evaluate(`${sendDrv}.querySelector('[data-send-hold] [data-hold-unit="tour:3"]')?.click();`);
   await sleep(500);
   check("点 Send to drivers 红框里的团名：也跳到那台车", await evaluate(`return ${landed(wr(0), "vehicle")};`));
   await evaluate(clearFlash);
