@@ -102,16 +102,19 @@ export async function fetchSpecialDays(
   return { items: res.items ?? [], lunch_kinds: res.lunch_kinds ?? [] };
 }
 
+// category = lunch_options_change ⇒ 后端只回客人页有午餐选择的巴士团（b9 2026-12-23）；
+// 别的类别 / 不传 ⇒ 整组（Tour = 全部 bus_tour，Ticket = ticket）。
 export async function fetchSpecialDayProducts(
   group: ProductGroup,
   signal?: AbortSignal,
+  category?: string,
 ): Promise<SpecialDayProduct[]> {
   const res = await apiFetch<{ items?: SpecialDayProduct[] }>(
     `${API}/products`,
     {
       cache: "no-store",
       signal,
-      query: { group },
+      query: category ? { group, category } : { group },
     },
   );
   return res.items ?? [];

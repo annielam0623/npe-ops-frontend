@@ -111,6 +111,9 @@ interface FormState {
   active: boolean;
 }
 
+const productsKey = (group: ProductGroup, lunch: boolean) =>
+  lunch ? `${group}:lunch` : group;
+
 function newForm(category: string, kinds: LunchKind[]): FormState {
   return {
     mode: "add",
@@ -247,8 +250,9 @@ function DaysTab({
   const [listKey, setListKey] = useState(0);
   const [form, setForm] = useState<FormState | null>(null);
   const [base, setBase] = useState<string>("");
+  // 按「组 + 是不是 Lunch options change」缓存（productsKey）：午餐类别只列有午餐选择的巴士团。
   const [products, setProducts] = useState<
-    Partial<Record<ProductGroup, SpecialDayProduct[] | string>>
+    Record<string, SpecialDayProduct[] | string>
   >({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -293,20 +297,46 @@ function DaysTab({
     [list],
   );
 
-  // 这一组的产品（每组读一次）。
+  // 这一组的产品（每组 / 午餐类别各读一次）。Lunch options change 带 category，后端只回有午餐选择的团。
   const group = form?.group;
+  const isLunch = form?.category === LUNCH_CATEGORY;
+  const pKey = group ? productsKey(group, isLunch) : undefined;
   useEffect(() => {
-    if (!group || products[group] !== undefined) return;
+    if (!group || !pKey || products[pKey] !== undefined) return;
     const controller = new AbortController();
-    fetchSpecialDayProducts(group, controller.signal)
-      .then((p) => setProducts((m) => ({ ...m, [group]: p })))
+    fetchSpecialDayProducts(
+      group,
+      controller.signal,
+      isLunch ? LUNCH_CATEGORY : undefined,
+    )
+      .then((p) => setProducts((m) => ({ ...m, [pKey]: p })))
       .catch((e) => {
         if (controller.signal.aborted) return;
         if (isStatus(e, 401)) onUnauthorized();
-        else setProducts((m) => ({ ...m, [group]: describeError(e) }));
+        else setProducts((m) => ({ ...m, [pKey]: describeError(e) }));
       });
     return () => controller.abort();
-  }, [group, products, onUnauthorized]);
+  }, [group, isLunch, pKey, products, onUnauthorized]);
+  const groupProducts = pKey ? products[pKey] : undefined;
+
+  // 切到 Lunch options change：午餐列表读好以后，已勾、但不在列表里的产品从表单里拿掉（只是页面暂存，按 Save 才存）。
+  // 列表没读好（undefined / 报错）不动。切回别的类别不恢复。
+  // 正在 Edit 的旧记录（同组）已存的产品留着：后端 Edit 时放行旧记录已有的产品（special_days.py 333-338）。
+  const lunchList =
+    isLunch && Array.isArray(groupProducts) ? groupProducts : null;
+  useEffect(() => {
+    if (!lunchList) return;
+    const ok = new Set(lunchList.map((p) => p.product_code));
+    setForm((f) => {
+      if (!f || f.category !== LUNCH_CATEGORY) return f;
+      const old =
+        f.mode === "edit" ? items.find((i) => i.id === f.id) : undefined;
+      const saved =
+        old && old.product_group === f.group ? old.product_codes : [];
+      const kept = f.products.filter((c) => ok.has(c) || saved.includes(c));
+      return kept.length === f.products.length ? f : { ...f, products: kept };
+    });
+  }, [lunchList, items]);
 
   const dirty = !!form && JSON.stringify(form) !== base;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
@@ -314,9 +344,7 @@ function DaysTab({
   const activeCats = (cats ?? []).filter(
     (c) => c.is_active || c.key === form?.category,
   );
-  const isLunch = form?.category === LUNCH_CATEGORY;
-  const groupProducts = form ? products[form.group] : undefined;
-  // 改旧记录时已停用的老产品也列出来（后端允许留着）。
+  // 改旧记录时已停用的老产品也列出来（后端允许留着；Lunch options change 也一样，后端 Edit 放行旧记录已有的产品）。
   const editItem =
     form?.mode === "edit" ? items.find((i) => i.id === form.id) : undefined;
   const formGroup = form?.group;

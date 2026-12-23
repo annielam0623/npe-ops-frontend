@@ -95,7 +95,7 @@ async function run() {
   // ── Days 列表 ──
   await ctl({ reset: true });
   await openStudio();
-  check("Days 默认：只列今天以后、生效的，近的在前（5、6 今天，1 两周后，2 一个月后）", JSON.stringify(await evaluate("return $rowIds();")) === "[5,6,1,2]", JSON.stringify(await evaluate("return $rowIds();")));
+  check("Days 默认：只列今天以后、生效的，近的在前（5、6 今天，1 两周后，7 25 天后，2 一个月后）", JSON.stringify(await evaluate("return $rowIds();")) === "[5,6,1,7,2]", JSON.stringify(await evaluate("return $rowIds();")));
   check("两个标签 Days / Categories", JSON.stringify(await evaluate("return $$('[role=tab]').map(b => b.textContent.trim());")) === '["Days","Categories"]');
   check("列表：Lunch offered 绿字 Turkey, Veggie；分类标签 + Tour / Ticket", await evaluate("const r = $('[data-sd-row=\"5\"]'); return r.textContent.includes('Turkey, Veggie') && r.textContent.includes('Lunch options change') && r.textContent.includes('Tour');"));
   check("右边预览：最近一条的 📢 文字 + 只画 Turkey / Veggie", await evaluate("return $('[data-sd-preview-body]')?.textContent.includes('Turkey or Veggie only today') && JSON.stringify($$('[data-sd-preview-meal]').map(e => e.dataset.sdPreviewMeal)) === '[\"Turkey\",\"Veggie\"]';"));
@@ -229,6 +229,70 @@ async function run() {
   await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.includes('All modules')).click();");
   await sleep(300);
   check("有没存的改动回模块网格：弹确认框", dialogs === dlg + 1);
+
+  // ── 午餐类别只列有午餐选择的团（后端 b9 2026-12-23：products?category=lunch_options_change）──
+  const prodGets = async (since) => (await mockLog()).slice(since).filter((e) => e.method === "GET" && e.path === "/api/settings/special-days/products").map((e) => e.query);
+  const codes = () => evaluate("return $$('[data-sd-product]').map(c => c.dataset.sdProduct);");
+  const ticked = () => evaluate("return $$('[data-sd-product]').filter(c => c.checked).map(c => c.dataset.sdProduct);");
+  await ctl({ reset: true, productsDelay: 1200 });
+  await openStudio();
+  let lg = (await mockLog()).length;
+  await evaluate("$('[data-sd-open-add]').click();");
+  await waitFor("document.querySelector('[data-sd-form=add]')");
+  // 午餐列表还没回来就换成别的类别（午餐那次请求被取消）
+  await evaluate("$set($('[data-sd-category]'), 'road_closure');");
+  await waitFor("document.querySelector('[data-sd-product=PWRIM4]')");
+  let pq = await prodGets(lg);
+  check("别的类别（Road closure）：GET products 只带 group=tour、不带 category；Tour 列表完整 4 个（含 West Rim）", JSON.stringify(await codes()) === '["PANTX1","PANTE2","PGCSR3","PWRIM4"]' && pq.some((x) => x === "?group=tour"), JSON.stringify(pq));
+  await evaluate("$('[data-sd-product=PANTX1]').click(); $('[data-sd-product=PWRIM4]').click();");
+  await sleep(100);
+  lg = (await mockLog()).length;
+  await evaluate("$set($('[data-sd-category]'), 'lunch_options_change');");
+  await sleep(400);
+  check("切到 Lunch options change、午餐列表还没回来：已勾的 West Rim 不先清（预览里还在）", await evaluate("return !$('[data-sd-product]') && $('[data-sd-preview]').textContent.includes('PWRIM4');"), await evaluate("return $('[data-sd-preview]').textContent;"));
+  await waitFor("document.querySelector('[data-sd-product=PANTX1]')");
+  await sleep(150);
+  pq = await prodGets(lg);
+  check("Lunch options change：GET products 带 group=tour&category=lunch_options_change；列表变短（没有 West Rim）", pq.some((x) => x.includes("group=tour") && x.includes("category=lunch_options_change")) && JSON.stringify(await codes()) === '["PANTX1","PANTE2","PGCSR3"]', JSON.stringify(pq) + " " + JSON.stringify(await codes()));
+  check("午餐列表读好后：已勾的 West Rim 从表单清掉（预览也没了），Antelope X 照旧勾着", JSON.stringify(await ticked()) === '["PANTX1"]' && !(await evaluate("return $('[data-sd-preview]').textContent.includes('PWRIM4') || $('[data-sd-preview]').textContent.includes('West Rim');")), JSON.stringify(await ticked()));
+  check("清掉只是页面暂存：没有写请求", !(await writes(lg)).length);
+  lg = (await mockLog()).length;
+  await evaluate("$set($('[data-sd-category]'), 'road_closure');");
+  await waitFor("document.querySelector('[data-sd-product=PWRIM4]')");
+  check("切回 Road closure：列表完整（用缓存不再请求），West Rim 不恢复勾", JSON.stringify(await codes()) === '["PANTX1","PANTE2","PGCSR3","PWRIM4"]' && JSON.stringify(await ticked()) === '["PANTX1"]' && !(await prodGets(lg)).length);
+  await evaluate("$('[data-sd-group=ticket]').click();");
+  await waitFor("document.querySelector('[data-sd-product=TUPPER]')");
+  pq = await prodGets(lg);
+  check("别的类别 Ticket：GET products group=ticket 不带 category，Ticket 两个照旧", JSON.stringify(await codes()) === '["TUPPER","TLOWER"]' && pq.includes("?group=ticket"), JSON.stringify(pq));
+  await ctl({ productsDelay: 0 });
+  // 后端 400 原话（mock 校验同后端）：直接打 mock 看校验，再看页面原样红字
+  const r400 = await fetch(`${MOCK}/api/settings/special-days`, { method: "POST", body: JSON.stringify({ days: [await evaluate("return $ymd(60);")], category_key: "lunch_options_change", product_group: "tour", title: "ZZ Test", body: "", product_codes: ["PANTX1", "PWRIM4"], allowed_lunch: ["turkey"] }) });
+  check("mock 校验同后端：Lunch options change 勾不带午餐的团 ⇒ 400 Not a tour with a lunch choice: PWRIM4.", r400.status === 400 && (await r400.json()).detail === "Not a tour with a lunch choice: PWRIM4.");
+  await evaluate("$set($('[data-sd-category]'), 'lunch_options_change');");
+  await waitFor("document.querySelector('[data-sd-product=PANTX1]')");
+  await evaluate("$('[data-sd-product=PANTX1]').click(); $set($('[data-sd-day-in]'), $ymd(61)); $('[data-sd-add-day]').click();");
+  await ctl({ postFail: "Not a tour with a lunch choice: PWRIM4." });
+  await sleep(100);
+  await evaluate("$('[data-sd-save]').click();");
+  await waitFor("$note().startsWith('error:')");
+  check("保存 400「Not a tour with a lunch choice: …」：原话红字", (await evaluate("return $note();")) === "error:Not a tour with a lunch choice: PWRIM4." && (await evaluate("return getComputedStyle($('[data-sd-note]')).color;")) === "rgb(220, 38, 38)", await evaluate("return $note();"));
+  await ctl({ postFail: "" });
+
+  // Edit 旧 lunch 记录（7：Antelope X + West Rim）：后端放行旧记录已有的产品 ⇒ 照旧补进列表、勾着、不清
+  await ctl({ reset: true });
+  await openStudio();
+  lg = (await mockLog()).length;
+  await evaluate("$('[data-sd-row=\"7\"]').click();");
+  await waitFor("document.querySelector('[data-sd-form=edit]') && document.querySelector('[data-sd-product=PANTX1]')");
+  await sleep(200);
+  pq = await prodGets(lg);
+  check("Edit 旧 lunch 记录：请求带 category；旧记录里的 West Rim 照旧补进列表、勾着（不清）", pq.some((x) => x.includes("category=lunch_options_change")) && JSON.stringify(await codes()) === '["PANTX1","PANTE2","PGCSR3","PWRIM4"]' && JSON.stringify(await ticked()) === '["PANTX1","PWRIM4"]', JSON.stringify(pq) + " " + JSON.stringify(await codes()) + " " + JSON.stringify(await ticked()));
+  check("打开旧记录不算改动（没有 unsaved）", !(await evaluate("return document.body.textContent.includes('unsaved change(s)');")));
+  await evaluate("$set($('[data-sd-title]'), 'ZZ Test old lunch');");
+  await evaluate("$('[data-sd-save]').click();");
+  await waitFor("$note().startsWith('ok:') || $note().startsWith('error:')");
+  const put7 = (await writes(lg, (e) => e.path === "/api/settings/special-days/7")).pop();
+  check("Edit 旧 lunch 记录 Save：PUT 带回 [PANTX1, PWRIM4]，后端放行（绿字）", (await evaluate("return $note();")).startsWith("ok:") && JSON.stringify(put7?.body.product_codes) === '["PANTX1","PWRIM4"]', (await evaluate("return $note();")) + " " + JSON.stringify(put7?.body));
 
   // ── Edit：改状态 ──
   await openStudio();
