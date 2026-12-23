@@ -16,6 +16,7 @@
   - 📌 preview v2 同链接（1798005165-082c，标题「Dispatch 没存的车跳转 preview」），不要后端（可选：后端 400 另带 row 字段更稳）。现状（主窗口核过 focusRow :1422 / scrollToRow :1501）：Back to Assign 只切标签；send-holds 按单元比、不知哪台车；车带 id 可逐车比；存失败原文只在团标题下，后端报错带「Row N:」= 该团第 N 台。已定：黄条按团分行逐台列车链接（存不上的红色排前），Back to Assign 跳第一台（focusRow 闪框 + 光标到改过的格）；车卡加说明行（黄「Not saved yet: you changed the <items> on this vehicle. Press Save on this vehicle to save <tour>. Its sends stay off until then.」/ 红「Could not save this vehicle: <后端原话去 Row N> Then press Save on this vehicle.」）；删掉的车在团标题下写；只写改了哪项不写旧→新；Row N 存时对成车 id；「Next unsaved vehicle ›」；Send 红字团名可点。Q1 Send 红字要不要改字：A 不改只把团名做链接（推荐）/ B 句尾改「— click the tour name to go to it in Assign.」。已发 Annie，等 Q1 + 动手。
   - Annie（原话）「红字不改，但是整个边框也需要用红色标出来，现在太不起眼了」⇒ Q1 = A；另加 Send 标签发送键旁红字整块加红色边框（照现有红框样式）。不算动手。已叫 preview agent 出 v3（若「整个边框」可能指整块发送区卡片，另画 B 对比）。
   - 📌 v3 同链接 1798005726-b119：A 红字挪到卡头下单独一行、放进 ERRBAR 红框（legacy-styles.ts:43-44，同 Send 标签「车不齐」红框 relay-panel.tsx:2207）；B 整块发送区卡片 / 团段加红边。推荐 A。备选：ERRBAR 边 0.5px 偏浅，嫌不显眼可换发送页 RED_BOX（legacy-ui.tsx:175-176，1px）。已发 Annie，等选 A/B + 动手。
+  - ✅ Annie（原话）「红框用粗一点的，动手」⇒ 选 A，红框用 RED_BOX（1px）。派后台工作 agent（worktree，task/dispatch-jump-to-vehicle，从 origin/main 拉）照样稿 v3 写；不要后端。核对包 → 主窗口核 → 主窗口推 main。
 
 ## 2026-12-22（周二）前端主窗口 `前端主窗口-55`[8147b3]（公司电脑 AnnieLam；会话 55ebeb91；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 开工：task/main-1218 合 origin/main 70c455a1（10153c4b）。后端 origin/main ae3aaa12（无新提交；c8 Test send from_name / reply_to 未上）。资源：空闲 48.2 / 61.8 GB，node 0、chrome 13。在线：后端主窗口-24、后端子窗口-a2 / a6；前端新窗口 npe-ops-frontend-1d [2f3138]。c1 / 05 / 49 已关。
