@@ -46,6 +46,7 @@
         - e1 preview 好了 https://claude.ai/artifact/79GY1sdGPL5wNXLZzu3FoL ：Edit 对话框 Contact 下一块「Stay signed in · Super Admin only」，先选后存（黄字 "Not saved yet. Press Save."），列表 Status 下灰字 "Stays signed in"（只 SA）。e1 已定：只给 Staff 类账号（Partner / White Label 不出）、只在 Edit 出（Add 不出）、admin 整块不出。现状核：后端 app/auth.py:47 TOKEN_EXPIRE_HOURS = 9。等 Annie 看 + c9 接口。
         - c9 接口（已直接发 e1）：GET /api/team/members[/{id}] 每行加 stay_signed_in + stay_signed_in_allowed；PUT /api/team/members/{id}/stay-signed-in {"on": bool}，只 Super Admin（其他 403），非 office 角色 400，回 {"id","stay_signed_in"}。后端分支 task/stay-signed-in 81e3ba35 审查中，没上 main。
         - e1 按 c9 接口更新 preview（同链接；只 stay_signed_in_allowed 的办公室账号出开关；再登录一次才生效；关掉后超过 9 小时的下次开页面就登出）。Annie（原话）「同意，动手」⇒ 已派 e1 从 main 拉 task/stay-signed-in 写，等后端 main SHA 才推 main。
+        - 后端 Stay signed in 上 main **e20100ce**（合并 5a566c5e；主窗口核过在 origin/main），接口不变。前端等 e1 核对包。
       - 后端主窗口-24 问 AWS Secrets Manager 的 npe-ops/production（10-25 建）是不是前端的 ⇒ 主窗口查 origin/main 全历史（git log -S）没有引用、没有 @aws-sdk，PROGRESS 也没记，已回「没有」。
     - 平板 5 处（5–10）：后台 agent（worktree，task/tablet-five），纯前端；③ 只做确认框跟表宽缩（拆字 56c5958f 已修）。
 - Annie「gray line的表也填好了」⇒ Downloads\GrayLine_Morning_Tracking_待答题_2026-12-22.xlsx（后端 a6 出的题），她填：Q1「全部都给」（含电话、邮箱、Notes、WhatsApp、司机电话 / 名字、Agent、金额、内部备注、Samsara）；Q2「B」默认今天、前 7 天、明天；Q3「A」发过提醒才出现；Q4「A」受 WL 开关管，关着看不到；Q5「照推荐」/partner/morning-tracking，标题「Morning Pickup — Gray Line Las Vegas」；Q6「照推荐, 先开一个测试账号，然后我会手动改信息」。未说动手。已转后端主窗口-24 / a6 要方案和接口，前端出 preview。
