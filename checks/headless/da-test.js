@@ -53,9 +53,20 @@ async function waitFor(expr, timeout = 15000) {
   }
   return false;
 }
+// 等 ↻ Refresh 出来、能点再点（面板是异步载入的，只等 .vrow 时偶尔还没画出来：12-23 整套 $btn undefined）。
+async function clickRefresh(box) {
+  await waitFor(`$btn('↻ Refresh', ${box}) && !$btn('↻ Refresh', ${box}).disabled`, 15000);
+  await evaluate(`$btn('↻ Refresh', ${box}).click();`);
+}
+
+// 换页后等新页面真的载入：旧页面先打记号，记号没了才算换走。原来只睡 300ms，同一个网址重开时
+// 后面的 waitFor 常在旧页面上就成立、helpers 注进旧页面（12-23 整套 $btn undefined、Caps / G432 拿到上一页）。
+// 等不到（例如离页确认被故意取消）不报错，最多 10 秒，交给后面的检查判断。
 async function goto(url) {
+  await evaluate("window.__staleDa = true;").catch(() => {});
   await cdp("Page.navigate", { url });
   await sleep(300);
+  await waitFor("!window.__staleDa && document.readyState !== 'loading'", 10000);
 }
 
 // 页面里用的小工具（每次导航后重新注入）。
@@ -118,7 +129,7 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -562,7 +573,7 @@ async function run() {
   await waitFor(`${rp}.querySelector('[aria-label="Need a look"]')`);
   check("send-auto-open：直接打开 ?tab=send 也自动取好 Morning Relay", await evaluate(`return !!${rp}.querySelector('[aria-label="Need a look"]');`));
   let b0 = (await mockLog()).length;
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   // 重取时旧名单（含 Need a look）还在屏幕上：要等这次请求真的到了 mock、Refresh 键从 Loading… 变回来，才算取完。
   {
     const end = Date.now() + 30000;
@@ -579,23 +590,23 @@ async function run() {
   check("2nd Round：没车写 No vehicle · No driver、发送键灰掉", await evaluate(`const box = ${rp}.querySelector('[aria-label="2nd Round · 5:40 - 6:30 AM"]'); return box.textContent.includes('No vehicle · No driver') && $btn('Preview & send', box).disabled;`));
   check("No tracking：旧后端（车上没有 has_tracking）车头不标", await evaluate(`return !${rp}.querySelector('[data-no-tracking]');`));
   await ctl({ relayNoTracking: true });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${rp}.querySelector('[data-no-tracking]')`);
   check("No tracking（题 3 A）：1st Round 车 768 没定位 ⇒ 车号后面红点标 No tracking；只标不拦（Preview & send 照常能点）", await evaluate(`const box = ${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]'); const m = box.querySelector('[data-no-tracking]'); return !!m && m.textContent.trim() === 'No tracking' && m.closest('td').textContent.startsWith('768') && !$btn('Preview & send', box).disabled && !box.querySelector('[data-car-blocked]');`));
   check("No tracking：没配车的占位车（No vehicle，后端也给 false）不标", await evaluate(`const box = ${rp}.querySelector('[aria-label="2nd Round · 5:40 - 6:30 AM"]'); return box.textContent.includes('No vehicle · No driver') && !box.querySelector('[data-no-tracking]');`));
   check("No tracking：Morning Relay 的 How to use 有那一句", await evaluate(`return ${rp}.textContent.includes('A car marked No tracking has no live GPS. Its guests still get the reminder and the link to check in');`));
   await ctl({ relayNoTracking: false });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`!${rp}.querySelector('[data-no-tracking]')`);
   check("G234：旧后端（没有 driver_followed）不出那一句", await evaluate(`return !${rp}.querySelector('[data-driver-followed]');`));
   await ctl({ relayFollowed: true });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${rp}.querySelector('[data-driver-followed]')`);
   check("G234 题 1 A / 4 B：R2 的 Status 格：Sent by 标签 → Driver changed after send (was BRUCE) — link now follows FREDDY → 橙字 Changed after sent", await evaluate(`const td = ${rp}.querySelector('tr[data-order="R2"] [data-sent-label]').parentElement; const kids = [...td.children]; const f = td.querySelector('[data-driver-followed]'); return f?.textContent === 'Driver changed after send (was BRUCE) — link now follows FREDDY' && kids.indexOf(td.querySelector('[data-sent-label]')) < kids.indexOf(f) && kids.indexOf(f) < kids.indexOf(td.querySelector('[data-changed]'));`), await evaluate(`return ${rp}.querySelector('tr[data-order="R2"]')?.textContent;`));
   check("G234 题 3 A：灰色小字（不是橙、红、绿）；别的行不出；照旧默认不勾", await evaluate(`const f = ${rp}.querySelector('[data-driver-followed]'); return getComputedStyle(f).color === 'rgb(107, 114, 128)' && ${rp}.querySelectorAll('[data-driver-followed]').length === 1 && !${rp}.querySelector('tr[data-order="R2"] input[data-pick]').checked;`));
   check("G234：Morning Relay 的 How to use 写了换司机只要在 Assign 改好 Save、不用重发、司机要填对", await evaluate(`return ${rp}.textContent.replace(/\\s+/g, ' ').includes("Driver changed after guests got the reminder? Change the driver on the Assign tab and Save. Their tracking links then follow the new driver, so you don’t need to send it again. Their row says “Driver changed after send — link now follows …”. Guest links use the driver saved in Dispatch, so make sure each car has the right driver.");`));
   await ctl({ relayFollowed: false });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`!${rp}.querySelector('[data-driver-followed]')`);
   check("Need a look 写原因；出发点上车的单数", await evaluate(`const t = ${rp}.textContent; return t.includes('Pickup time could not be worked out from the time in Rezdy') && t.includes('4 orders board at the tour bus departure point');`));
   // 第 7 件（Annie 2026-12-04「第七件可以，但是Need a look的位置太底了…应该像F1那会儿一样放在最高处。改完动手」；preview WwaPaPKHHbGFvitAR9pSyf）。
@@ -699,7 +710,7 @@ async function run() {
   check("Send 页第 2 轮：没排车 ⇒ 有 Copy 1st Round（不是蓝色）", await evaluate(`const b = $btn('Copy 1st Round', ${rp}); return !!b && !b.className.includes('#3b82f6');`));
   // 502：可能发了一部分 → 关弹窗、重拉、面板写原因；再发要重新点（先问服务端）
   await ctl({ relaySent: [], relay502: true });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`!$btn('Preview & send', ${rp}).disabled`);
   await evaluate(`$btn('Preview & send', ${rp}).click();`);
   await waitFor(dialog);
@@ -717,7 +728,7 @@ async function run() {
   check("旧文字改了：说明里没有「they log in first」，How to use 里没有「no login」", await evaluate(`const t = ${dp}.textContent.replace(/\\s+/g, ' '); return !t.includes('log in first') && !t.includes('no login') && t.includes('link opens their own page on their phone: the bus they are on') && t.includes('A driver or guide with no mobile number, or not in HR, is listed with the reason.');`), await evaluate(`return ${dp}.textContent;`));
   check("按钮叫 ↻ Refresh（不再叫 Check the list / Send to driver）；How to use 写了勾选", await evaluate(`return !!$btn('↻ Refresh', ${dp}) && !$btn('Check the list', ${dp}) && !$btn('Send to driver', ${dp}) && ${dp}.textContent.includes('Drivers with a Morning Relay car are ticked; tick or untick anyone.');`));
   b0 = (await mockLog()).length;
-  await evaluate(`$btn('↻ Refresh', ${dp}).click();`);
+  await clickRefresh(dp);
   await waitFor(`${dp}.textContent.includes('selected.')`);
   check("↻ Refresh：重读名单（谁能发、发不了的原因、短信内容、没发过）", await evaluate(`const t = ${dp}.textContent; return t.includes('1 driver selected. Not sent yet for this day.') && t.includes('No mobile number in Human Resource') && t.includes('their own page on their phone') && t.includes('+17025550101');`) && (await since(b0, (e) => e.path === "/api/dispatch/driver-notice/send")).length === 0);
   check("勾选框：能发的默认勾上、发不了的灰掉不勾、表头全选是勾上的", await evaluate(`const c = (k) => ${dp}.querySelector('tr[data-key="' + k + '"] input[type=checkbox]'); const all = ${dp}.querySelector('th input[type=checkbox]'); return c('hr:1').checked && !c('hr:1').disabled && !c('hr:2').checked && c('hr:2').disabled && all.checked;`));
@@ -763,7 +774,7 @@ async function run() {
   // ── Morning Relay 勾选 / Send anyway / 不重复发（后端 G61，2026-10-15）──
   // 1st Round：R1、R4 没发过；R2 发过（veronica，改过接客时间）；R3 发过但 No show；R5 发过、没有 sent_at。
   await ctl({ relayExtra: true, relaySent: [], relayLater: [], relayRace: [], relayGone: [] });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${rp}.querySelector('tr[data-order="R5"]')`);
   const r1box = `${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]')`;
   const pk = (o) => `${r1box}.querySelector('[data-pick="${o}"]')`;
@@ -815,7 +826,7 @@ async function run() {
   // 拉名单之后别人发了：确认框写出来、跳过；全被别人发了 ⇒ 不出确认框、报错
   await evaluate(`$btn('✕ Close', ${rp}).click();`);
   await ctl({ relaySent: [], relayLater: ["R1"] });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${pk("R1")} && !${pk("R1")}.disabled && ${pk("R4")}.checked`);
   b0 = (await mockLog()).length;
   await evaluate(`$btn('Preview & send', ${rp}).click();`);
@@ -840,7 +851,7 @@ async function run() {
   // ── Morning Relay 按酒店整组勾选（后端 2026-10-19，Annie「relay 酒店可以动手」）──
   // 车 768 下面：Aria（R1 没发、R2 / R11 发过）、Bellagio（R4 没发、R3 No show 发过、R5 发过）、Excalibur Hotel（R7、R8 都没发，location_id 为 null，只差大小写 / 空格）、Unknown（R10，原始文字为空）。
   await ctl({ relayExtra: true, relayHotels: true, relaySent: ["R11"], relayLater: [], relayRace: [], relayGone: [] });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${rp}.querySelector('tr[data-order="R11"]')`);
   const hbar = (t) => `${r1box}.querySelector('tr[data-hotel-group="${t}"]')`;
   const htg = (t) => `${hbar(t)}.querySelector('[data-hotel-toggle]')`;
@@ -894,7 +905,7 @@ async function run() {
   // 整轮的发送键拿掉，每个团一节（节头团色 + 自己的 Preview & send，只发这个团勾的）。
   await ctl({ tourCar: true });
   b0 = (await mockLog()).length;
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   // 面板打开以来早就拉过一次「Own bus」空框（round_labels 一直带这个 key），单看框存在不够，要等这次拉到的数据真的到了。
   const tcBox = `${rp}.querySelector('[aria-label="Own bus"]')`;
   // 车头那一行（不是 131 的节头 / 已发 / 问题行）。
@@ -922,23 +933,23 @@ async function run() {
   await evaluate(`$btn('✕ Close', ${tcBox}).click();`);
   // 这个团当天一台 bus_tour 车都没排：整块挡住，红字原因是后端原话，发送键关着（没有客人可勾）。
   await ctl({ tourCarNoCar: true });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${tcBox}.textContent.includes('No bus assigned to this tour')`);
   check("没排 bus_tour 车：车头写 No vehicle · No driver，红字 No bus assigned to this tour；这一节的 Preview & send 灰掉（没有客人可勾）", await evaluate(`return ${tcBox}.textContent.includes('No vehicle · No driver') && ${tcBox}.textContent.includes('No bus assigned to this tour') && ${tcBox}.querySelector('[data-tour-send]').disabled;`), await evaluate(`return ${tcBox}.textContent;`));
   check("没排车的占位车没有客人、后端也没给团名：车头照旧从 No vehicle 开始，不写团名", await evaluate(`return ${carHead}.textContent.trim().startsWith('No vehicle · No driver');`), await evaluate(`return ${carHead}?.textContent.trim();`));
   // 后端补了 car.tour_name / bus_label（B2）：占位车也写团名；一个团两台车加 Bus A / Bus B（同 Assign）。
   await ctl({ tourCarB2: true });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${carHead}?.textContent.trim().startsWith('Hoover Dam · No vehicle')`);
   check("B2 占位车：车头 Hoover Dam · No vehicle · No driver（团名读后端 tour_name）", await evaluate(`return ${carHead}.textContent.trim().startsWith('Hoover Dam · No vehicle · No driver');`), await evaluate(`return ${carHead}?.textContent.trim();`));
   await ctl({ tourCarNoCar: false });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${tcBox}.textContent.includes('2205')`);
   check("B2 一个团两台车：车头 Hoover Dam · Bus A · 1841 · ROBERT L 和 Hoover Dam · Bus B · 2205 · ZZ DRIVER（空车的团名也靠 tour_name）；两台车同一节", await evaluate(`const h = [...${tcBox}.querySelectorAll('tbody tr')].map(r => r.textContent.trim()); return h.some(t => t.startsWith('Hoover Dam · Bus A · 1841 · ROBERT L')) && h.some(t => t.startsWith('Hoover Dam · Bus B · 2205 · ZZ DRIVER')) && ${tcBox}.querySelectorAll('tr[data-tour-section]').length === 1;`), await evaluate(`return [...${tcBox}.querySelectorAll('tbody tr')].map(r => r.textContent.trim().slice(0, 60)).join(' || ');`));
   // 2026-11-12 TI（后端 relay-ti-2026-11-12）：TI 客人进自己团的车；两个没排车的团是占位块（car.id null、带 manifest_id）。
   // 131：每个团一节，节头团色（当天 Bus Manifest 的颜色：West Rim 设了 #2563eb；Hoover 没设 ⇒ 按团名的默认灰）。
   await ctl({ tourCarTI: true, tourCarB2: false, tourCarNoCar: false });
-  await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+  await clickRefresh(rp);
   await waitFor(`${tcBox}?.textContent.includes('ZZ West TI')`);
   check("TI：三块都出来（两个占位块 + 西峡），三位 TI 客人各在自己团下面", await evaluate(`const b = ${tcBox}; return b.querySelectorAll('[data-car-blocked]').length === 2 && ['TS1', 'TI1', 'HD3'].every(o => !!b.querySelector('tr[data-order="' + o + '"]'));`), await evaluate(`return ${tcBox}.textContent;`));
   check("131 TI：三节，顺序照后端（Grand Canyon South → West Rim Bus Tour → Hoover Dam 最后）", await evaluate(`return [...${tcBox}.querySelectorAll('tr[data-tour-section]')].map(r => r.getAttribute('data-tour-section')).join('|') === 'Grand Canyon South|West Rim Bus Tour|Hoover Dam';`), await evaluate(`return [...${tcBox}.querySelectorAll('tr[data-tour-section]')].map(r => r.getAttribute('data-tour-section')).join('|');`));
@@ -1034,7 +1045,7 @@ async function run() {
     await helpers();
 
     // Send texts now：先重读名单，名单变了就换表并在确认框里说
-    await evaluate(`$btn('↻ Refresh', ${dp}).click();`);
+    await clickRefresh(dp);
     await waitFor(`${dp}.textContent.includes('selected.')`);
     await ctl({ driverAlt: true });
     let b1 = (await mockLog()).length;
@@ -1070,7 +1081,7 @@ async function run() {
     await goto(`${APP}/dispatch?date=2026-10-05`);
     await waitFor("document.querySelector('.vrow')");
     await helpers();
-    await evaluate(`$btn('↻ Refresh', ${dp}).click();`);
+    await clickRefresh(dp);
     await waitFor(`${dp}.textContent.includes('selected.')`);
     check("默认只勾开 relay 车的人：FREDDY（relay）勾上；GIA（只开 Tour 车）列出来但不勾、没灰掉；1 driver selected", await evaluate(`const c = (k) => ${dp}.querySelector('tr[data-key="' + k + '"] input[type=checkbox]'); return c('hr:1').checked && !c('hr:2').checked && !c('hr:2').disabled && ${dp}.textContent.includes('1 driver selected.');`), await evaluate(`return ${dp}.textContent;`));
     await evaluate(`${dp}.querySelector('tr[data-key="hr:2"] input[type=checkbox]').click();`);
@@ -1083,7 +1094,7 @@ async function run() {
       await goto(`${APP}/dispatch?date=2026-10-05`);
       await waitFor("document.querySelector('.vrow')");
       await helpers();
-      await evaluate(`$btn('↻ Refresh', ${dp}).click();`);
+      await clickRefresh(dp);
       await waitFor(`${dp}.textContent.includes('selected.')`);
     };
     await ctl({ driverPage: false });
@@ -1179,10 +1190,10 @@ async function run() {
 
     // 缺司机 / 缺接客站点的 relay 车整车不发（后端 G108）：车头标红写原因、确认框分会发 / 不会发、发完写没发的车
     await ctl({ relayBlocked: true, relaySent: [] });
-    await goto(`${APP}/dispatch?date=2026-10-05&tab=send`);
+    await gotoFresh(`${APP}/dispatch?date=2026-10-05&tab=send`); // 同网址重开：等旧页面换走（12-23 整套在这里拿到旧页面、$btn undefined）
     await waitFor("document.querySelector('.vrow')");
     await helpers();
-    await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+    await clickRefresh(rp);
     await waitFor(`${rp}.querySelector('[aria-label="Need a look"]')`);
     check("被挡的车：车头红底写原因，只有那一台红、下面一行红字写几台被挡", await evaluate(`const box = ${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]'); const bad = box.querySelectorAll('[data-car-blocked]'); return bad.length === 1 && bad[0].textContent.includes('2103 · SAM') && bad[0].textContent.includes('Relay car 2103 has no pickup stop') && box.querySelector('[data-relay-blocked-note]').textContent.includes('1 car blocked (2103)');`), await evaluate(`return ${rp}.textContent;`));
     check("2nd Round 没司机的空车也标红写原因", await evaluate(`const box = ${rp}.querySelector('[aria-label="2nd Round · 5:40 - 6:30 AM"]'); return box.querySelectorAll('[data-car-blocked]').length === 1 && box.textContent.includes('Relay car #802 has no driver');`));
@@ -1201,7 +1212,7 @@ async function run() {
     await goto(`${APP}/dispatch?date=2026-10-05&tab=send`);
     await waitFor("document.querySelector('.vrow')");
     await helpers();
-    await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+    await clickRefresh(rp);
     await waitFor(`${rp}.querySelector('[aria-label="Need a look"]')`);
     await evaluate(`$btn('Preview & send', ${rp}).click();`);
     await waitFor(dialog);
@@ -1219,7 +1230,7 @@ async function run() {
     await goto(`${APP}/dispatch?date=2026-10-05&tab=send`);
     await waitFor("document.querySelector('.vrow')");
     await helpers();
-    await evaluate(`$btn('↻ Refresh', ${rp}).click();`);
+    await clickRefresh(rp);
     await waitFor(`${rp}.querySelector('[aria-label="Need a look"]')`);
     await evaluate(`$btn('Preview & send', ${rp}).click();`);
     await waitFor(`${rp}.textContent.includes('None of the ticked guests in 1st Round')`);
@@ -3796,11 +3807,51 @@ async function relayAssistant() {
 // ── ⑦ Not enough seats（Annie 2026-11-27「QS1选A，动手」，preview J1z29Ssgx412iBfzsToeyC v3）──
 // Bus 车坐的客人比座位多 ⇒ 卡上琥珀色一条 + Schedule check 琥珀色一条（Fix › 到这张卡），只提示，不挡发送。
 // 座位 = 页面上现在选的车 + 当天调整（不用先存）；客人 = 存着的座位表。Relay、没填座位数的车不出。
+// DA_ONLY=seatShort / capsSeats 单跑时 run() 没装弹框处理（离页的 confirm），同 relayAssistant 补上。
+function singleRunDialogs() {
+  const orig = ws.onmessage;
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.method === "Page.javascriptDialogOpening") {
+      void cdp("Page.handleJavaScriptDialog", promptAnswer === null ? { accept: false } : { accept: true, promptText: promptAnswer });
+      return;
+    }
+    orig(ev);
+  };
+}
+
+// 按一下 ± 并等座位数真的变了再往下（连点太快第二下会被吞：12-22 连跑 33–36/38）。
+// 键不在 / 灰了 ⇒ 不点，返回 false。
+async function seatStep(rowExpr, dir) {
+  const num = `${rowExpr}.querySelector('[data-seat-num]')?.textContent`;
+  await waitFor(`${rowExpr}.querySelector('[data-seat-${dir}]')`, 5000);
+  const before = await evaluate(`return ${num} ?? null;`);
+  const clicked = await evaluate(`const b = ${rowExpr}.querySelector('[data-seat-${dir}]'); if (!b || b.disabled) return false; b.click(); return true;`);
+  if (!clicked) return false;
+  return waitFor(`(${num} ?? null) !== ${JSON.stringify(before)}`, 5000);
+}
+
+// 等不到 Dispatch 内容时把页面和 mock 最后几次请求打出来（单跑偶尔整页空着，原因未查明，留着下次抓）。
+async function dumpDispatch(label) {
+  console.log(`  DEBUG ${label}: ${await evaluate("return location.href + ' | ready=' + document.readyState + ' | vrows=' + document.querySelectorAll('.vrow').length + ' | portal=' + !!document.querySelector('nextjs-portal') + ' | main=' + (document.querySelector('main')?.innerHTML.slice(0, 2500) ?? 'NO MAIN');").catch((e) => e.message)}`);
+  console.log(`  DEBUG mock: ${(await mockLog()).slice(-12).map((e) => e.method + ' ' + e.path).join(', ')}`);
+}
+
+// goto 已经等新页面；还在旧页面就再换一次（座位几段用）。
+async function gotoFresh(url) {
+  await goto(url);
+  if (await waitFor("!window.__staleDa && document.readyState !== 'loading'", 2000)) return;
+  console.log(`  (gotoFresh: still on old page — ${await evaluate("return location.href + ' stale=' + !!window.__staleDa;").catch((e) => e.message)}; navigating again)`);
+  await goto(url);
+  await waitFor("!window.__staleDa && document.readyState !== 'loading'", 30000);
+}
+
 async function seatShort() {
+  if (process.env.DA_ONLY === "seatShort") singleRunDialogs();
   promptAnswer = "";
-  await goto(`${APP}/dispatch?date=2026-11-06`);
+  await gotoFresh(`${APP}/dispatch?date=2026-11-06`);
   promptAnswer = null;
-  await waitFor("document.querySelectorAll('.vrow').length === 5", 30000);
+  if (!(await waitFor("document.querySelectorAll('.vrow').length === 5", 30000))) await dumpDispatch("first load");
   await helpers();
   await waitFor("document.querySelector('[data-seat-short]')", 15000);
   const card = (van) => `[...document.querySelectorAll('.vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text.startsWith('${van}'))`;
@@ -3840,26 +3891,23 @@ async function seatShort() {
   const a2 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
   check("⑦ 换车马上算：换成 2010（5 座）⇒「5 seats, 17 seats needed — 12 short」，B 只有 19 空位够挪 12 位 ⇒ 建议挪到 Bus B", !!a2 && a2.startsWith("Not enough seats: 5 seats, 17 seats needed — 12 short.") && a2.includes("Move 12 guests to Bus B (19 seats free)"), String(a2));
   // 座位调整也马上算（小车只能减座）：2010 减 1 座（4 座）⇒ 少 13 座；B 19 空位还够 ⇒ 仍建议 Bus B
-  await evaluate(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-down]').click();`);
-  await sleep(300);
+  await seatStep(`document.querySelector('.vrow[data-idx="${aIdx}"]')`, "down");
+  await waitFor(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent.includes('4 seats,')`, 3000);
   const a3 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
   check("⑦ 座位调整马上算：2010 减 1 座 ⇒「4 seats, 17 seats needed — 13 short」（不用先存）", !!a3 && a3.startsWith("Not enough seats: 4 seats, 17 seats needed — 13 short."), String(a3));
   // 别的车空位不够挪 ⇒ 不建议挪：Hoover 也是一样的建议（没别的车）；这里看 West Rim：B 减到 33 座（12 空位 < 13）⇒ 换成 Change… 那句
   const bIdx = await evaluate(`return ${card("2088")}.dataset.idx;`);
-  for (let k = 0; k < 7; k++) {
-    await evaluate(`document.querySelector('.vrow[data-idx="${bIdx}"] [data-seat-down]').click();`);
-    await sleep(120);
-  }
-  await sleep(300);
+  for (let k = 0; k < 7; k++) await seatStep(`document.querySelector('.vrow[data-idx="${bIdx}"]')`, "down");
+  await waitFor(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent.endsWith('or add a bus.')`, 3000);
   const a4 = await evaluate(`return document.querySelector('.vrow[data-idx="${aIdx}"] [data-seat-short]')?.textContent ?? null;`);
   check("⑦ 别的车空位不够挪（B 减到 33 座、12 空位 < 13）⇒ 建议换成「Change to a vehicle with at least 17 seats, or add a bus.」", !!a4 && a4.endsWith("Change to a vehicle with at least 17 seats, or add a bus."), String(a4) + " | B seats " + (await evaluate(`return document.querySelector('.vrow[data-idx="${bIdx}"] [data-seat-num]')?.textContent;`)));
   // 只提示：Send 标签上的 driver / guide 发送不因座位挡（没有 CCL / 座位的挡框）
   // 红卡（CCL removed）只出红的：Bus A 少 3 座但是红卡 ⇒ 卡上、Schedule check 都没有座位那条；Hoover 照旧有
   await ctl({ seatRed: true });
   promptAnswer = "";
-  await goto(`${APP}/dispatch?date=2026-11-06`);
+  await gotoFresh(`${APP}/dispatch?date=2026-11-06`);
   promptAnswer = null;
-  await waitFor("document.querySelector('[data-ccl-removed]')", 30000);
+  if (!(await waitFor("document.querySelector('[data-ccl-removed]')", 30000))) await dumpDispatch("red card");
   await helpers();
   await waitFor("document.querySelector('[data-seat-short]')", 15000);
   await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
@@ -3876,14 +3924,15 @@ async function seatShort() {
 // Q1 A「Caps 刚好坐满不提醒，动手」；样稿 TbAEXEeUz3mV69ayEQ82Xd v1797965448-9a4b ③④）──
 // 有 Caps 的车一律有 +，加到 Caps；有效座位 < 客人 ≤ Caps ⇒ 新琥珀「Add seats」（+ 加琥珀边）；超 Caps / 没 Caps ⇒ 照旧 Not enough seats。
 async function capsSeats() {
+  if (process.env.DA_ONLY === "capsSeats") singleRunDialogs();
   await ctl({ caps: true });
   promptAnswer = "";
-  await goto(`${APP}/dispatch?date=2026-11-06`);
+  await gotoFresh(`${APP}/dispatch?date=2026-11-06`);
   promptAnswer = null;
   await waitFor("document.querySelectorAll('.vrow').length === 5", 30000);
   await helpers();
   await evaluate(AUTOSAVE_OFF);
-  await waitFor("document.querySelector('[data-seat-short]')", 15000);
+  await waitFor("document.querySelector('[data-seat-short]') && document.querySelector('[data-seat-caps]')", 15000);
   const card = (van) => `[...document.querySelectorAll('.vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text.startsWith('${van}'))`;
   const box = (van) => `${card(van)}.querySelector('[data-seat-box]')`;
   const line = (van) => `(${card(van)}?.querySelector('[data-seat-short]')?.textContent ?? null)`;
@@ -3914,31 +3963,25 @@ async function capsSeats() {
     String(ia),
   );
   // 按 + 两下：15、16 座，提醒跟着变（2 short / 1 short），还没存
-  await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
-  await sleep(150);
-  await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
-  await sleep(250);
+  await seatStep(box("2077"), "up");
+  await seatStep(box("2077"), "up");
+  await waitFor(`${line("2077")}?.startsWith('Add seats: 16 seats')`, 3000);
   const a2 = await evaluate(`return ${line("2077")};`);
   check("Caps：按 + 两下 ⇒ 16、「14 +2」、Unsaved；琥珀框变「16 seats, 17 seats needed — 1 short」「add 1 seat」", !!a2 && a2.startsWith("Add seats: 16 seats, 17 seats needed — 1 short.") && a2.endsWith("Click + under Seats to add 1 seat for today, then Save.") && (await evaluate(`const b = ${box("2077")}; return b.querySelector('[data-seat-num]').textContent === '16' && b.textContent.includes('14 +2') && b.querySelector('[data-seat-pending]')?.textContent === 'Unsaved';`)), String(a2));
   // 再 + 一下：17 = 17 位，刚好坐满 ⇒ 不提醒（Q1 A），Schedule check 那条也没了
-  await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
-  await sleep(250);
+  await seatStep(box("2077"), "up");
+  await waitFor(`${line("2077")} === null`, 3000);
   check("Caps：加到 17 = 17 位（刚好坐满）⇒ 卡上不出任何座位提醒、Schedule check 那条也没了、+ 没有琥珀边", await evaluate(`return ${line("2077")} === null && !${li("Bus A needs")} && !${li("Bus A is")} && !${box("2077")}.querySelector('[data-seat-up]').hasAttribute('data-seat-hint');`));
   // 一直加到 Caps：20，+ 灰、小字黑粗「Caps 20」
-  for (let k = 0; k < 4; k++) {
-    await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
-    await sleep(120);
-  }
+  // 17 → 20 三下；第四下 + 已灰，不点（seatStep 返回 false）
+  for (let k = 0; k < 4; k++) await seatStep(box("2077"), "up");
   check(
     "Caps：加到 20 停住（再按也不涨）；+ 灰、停留说明「Caps is 20 — this vehicle can’t take more.」；小字黑粗「Caps 20」",
     await evaluate(`const b = ${box("2077")}; const up = b.querySelector('[data-seat-up]'); const c = b.querySelector('[data-seat-caps]'); return b.querySelector('[data-seat-num]').textContent === '20' && up.disabled && up.title === 'Caps is 20 — this vehicle can’t take more.' && c.textContent === 'Caps 20' && c.dataset.seatCaps === 'at' && getComputedStyle(c).color === 'rgb(26, 26, 26)' && Number(getComputedStyle(c).fontWeight) >= 600;`),
     await evaluate(`return ${box("2077")}.textContent;`),
   );
   // − 照旧：减回 17
-  for (let k = 0; k < 3; k++) {
-    await evaluate(`${box("2077")}.querySelector('[data-seat-down]').click();`);
-    await sleep(120);
-  }
+  for (let k = 0; k < 3; k++) await seatStep(box("2077"), "down");
   check("Caps：− 照旧能减（20 → 17）", await evaluate(`return ${box("2077")}.querySelector('[data-seat-num]').textContent === '17';`));
   // 先选后存：按了 ± 只改页面；存的时候后端按 Caps 校验——Bus B 40 座 > Caps 39 ⇒ 400 原文红字，没存
   let sv = await saveNow();
@@ -3950,8 +3993,7 @@ async function capsSeats() {
     await evaluate(`return (${saveError}) + ' | ' + ${unitErr("tour:3")};`),
   );
   // 按 − 把 Bus B 降到 39 再存 ⇒ 存上：2077 送 +3、2088 送 −1
-  await evaluate(`${box("2088")}.querySelector('[data-seat-down]').click();`);
-  await sleep(250);
+  await seatStep(box("2088"), "down");
   check("Caps：Bus B 按 − 到 39 ⇒ 小字变回「Caps 39」（顶格，黑粗）", await evaluate(`const c = ${box("2088")}.querySelector('[data-seat-caps]'); return c.textContent === 'Caps 39' && c.dataset.seatCaps === 'at';`));
   sv = await saveNow();
   const r2077 = sv[0]?.body.rows?.find((r) => r.vehicle_id === 17);
@@ -3959,8 +4001,8 @@ async function capsSeats() {
   check("Caps：再存 ⇒ 送 2077 seat_adjustment: 3、2088 seat_adjustment: -1（照现在的存法）", !!r2077 && r2077.seat_adjustment === 3 && r2088?.seat_adjustment === -1, JSON.stringify(sv[0]?.body.rows?.map((r) => [r.vehicle_id, r.seat_adjustment])));
   check("Caps：存上以后 Unsaved 没了、没有红字", await waitFor(`!${box("2077")}.querySelector('[data-seat-pending]') && !document.body.textContent.includes(${JSON.stringify(capsMsg)})`, 5000));
   // Hoover：+ 到 Caps 11 停；12 位还是超 ⇒ 照旧 Not enough seats（11 seats）
-  await evaluate(`${box("2099")}.querySelector('[data-seat-up]').click();`);
-  await sleep(250);
+  await seatStep(box("2099"), "up");
+  await waitFor(`${line("2099")}?.startsWith('Not enough seats: 11 seats')`, 3000);
   const h2 = await evaluate(`return ${line("2099")};`);
   check("Caps：Hoover + 到 11（Caps）就停；仍超 ⇒ 照旧「Not enough seats: 11 seats, 12 seats needed — 1 short.」", !!h2 && h2.startsWith("Not enough seats: 11 seats, 12 seats needed — 1 short.") && (await evaluate(`return ${box("2099")}.querySelector('[data-seat-up]').disabled;`)), String(h2));
   // 没 Caps 的车照旧：换成 2010（5 座，没 Caps）⇒ 没有 +、没有 Caps 小字、Not enough seats
@@ -3985,7 +4027,7 @@ async function g432Seats() {
   const LETTERS = (mid) => `return [...document.querySelectorAll('[data-sec="bus_tour:${mid}"] .vrow')].map(r => r.querySelector(':scope > div:not([data-not-needed]) > span:nth-child(2)')?.textContent.trim()).join(',');`;
   const openSeatDay = async () => {
     promptAnswer = "";
-    await goto(`${APP}/dispatch?date=2026-11-06`);
+    await gotoFresh(`${APP}/dispatch?date=2026-11-06`);
     promptAnswer = null;
     await waitFor("document.querySelectorAll('.vrow').length === 5", 30000);
     await helpers();
@@ -4001,17 +4043,19 @@ async function g432Seats() {
   check("G432 Not enough seats：Bus A 19 座占 19 座、Hoover 一台（single，buses[0] 是 0）团级 10 座 = 10 座 ⇒ 都不出", await evaluate("return document.querySelectorAll('[data-seat-short]').length === 0;"), await evaluate("return [...document.querySelectorAll('[data-seat-short]')].map((e) => e.textContent).join(' | ');"));
   await ctl({ g432: "short" });
   await openSeatDay();
-  await waitFor("document.querySelector('[data-seat-short]')", 15000);
+  if (!(await waitFor("document.querySelector('[data-seat-short]')", 15000))) await dumpDispatch("g432 short");
   const hs = await evaluate("return [...document.querySelectorAll('[data-seat-short]')].map((e) => e.textContent).join(' | ');");
   check("G432 Not enough seats（single / CR-4）：Hoover 一台车 buses[0].seats_used 0、团级 seats_used 11 > 10 座 ⇒「Not enough seats: 10 seats, 11 seats needed — 1 short.」，只这一条", hs === "Not enough seats: 10 seats, 11 seats needed — 1 short.Change to a vehicle with at least 11 seats, or add a bus.", hs);
   await ctl({ g432: false });
   // 开几台车（computeNeeded）：卡片 seats_used 59、人头 60，Bus A 1960 59 座 ⇒ 一台够，不冒出 Bus B
   await ctl({ g432Need: true });
   promptAnswer = "";
-  await goto(`${APP}/dispatch?date=2026-10-17`);
+  await gotoFresh(`${APP}/dispatch?date=2026-10-17`);
   promptAnswer = null;
   await waitFor(`document.querySelectorAll('[data-sec="bus_tour:3"] .vrow').length >= 1`, 30000);
   await helpers();
+  // 字母画出来再看（单跑偶尔拿到空串）；再留 800ms，要冒 Bus B 的话会冒出来
+  await waitFor(`(() => { ${LETTERS(3)} })() !== ''`, 15000);
   await sleep(800);
   check("G432 开几台车：60 人头、卡片 seats_used 59，Bus A 1960 59 座 ⇒ 不冒出 Bus B（按人头会冒出）", (await evaluate(LETTERS(3))) === "A", await evaluate(LETTERS(3)));
   await ctl({ g432Need: false });
@@ -4234,7 +4278,7 @@ async function g368() {
 
   // ③ 导游发送那一刻后端才挡 KEVIN（别人刚改过车）：200 + blocked[] ⇒ 红字 Not texted: KEVIN (…).；MARIA 照发
   await ctl({ incompletePeople: { "hr:2": [BUS_B] }, sendBlocked: [{ key: "hr:21", name: "KEVIN", why: "Vehicle not complete: Bus Tour #902 — No bus number", vehicles: [BUS_A] }] });
-  await evaluate(`$btn('↻ Refresh', ${dp}).click();`);
+  await clickRefresh(dp);
   await waitFor(`!${row(gbox, "KEVIN")}.querySelector('input[type=checkbox]').disabled`, 10000);
   b0 = (await mockLog()).length;
   await evaluate(`${gbox}.querySelector('[data-guide-send]').click();`);
@@ -4272,7 +4316,7 @@ async function g368() {
 // ── 2026-12-22 方案 A（Annie「dispatch同意推荐，动手」）：Send 页「没存」只挡自己那个团 / 那一轮，不再整页一起挡。
 // 只改 West Rim（manifest 3）不存 ⇒ Hoover Dam、Grand Canyon South 照发；West Rim 自己那节、含 West Rim 客人的 1st Round 灰 + 红字；
 // 司机按车（assignment_id，同后端 G368；旧后端按团名）。只改 relay ⇒ 只挡 1st Round 和开 relay 的司机。两个都改 ⇒ 两个名字。
-// 改回去 / 存好 ⇒ 全部放开。DA_ONLY=sendHold 单跑（整套前面有和这次无关的旧失败，跑不到这里）。
+// 改回去 / 存好 ⇒ 全部放开。DA_ONLY=sendHold 单跑也行；开头 resetDay 把 10-05 排车恢复原样（整套前面重存过会换 id / 顺序，12-22 连跑 4 条挂）。
 async function sendHold() {
   const rp = "document.querySelector('section[aria-label=\"Morning Relay — send to guests\"]')";
   const r1box = `${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]')`;
@@ -4293,7 +4337,7 @@ async function sendHold() {
   const refreshLists = async () => { await evaluate("document.querySelector('[data-refresh-lists]').click();"); await sleep(400); await waitFor(`${sendDrv}?.querySelector('tr[data-key="hr:2"]')`); };
   const loaded = `${secOf("Hoover Dam")} && ${secOf("West Rim Bus Tour")} && ${r1box}?.querySelector('tbody tr') && ${sendDrv}?.querySelector('tr[data-key="hr:2"]') && ${guideBox}?.querySelector('[data-guide-send]')`;
 
-  await ctl({ tourCar: true, tourCarTI: true, driverAllOk: true, noticeIds: true, relaySent: [], incomplete: null, incompletePeople: null, sendBlocked: null, mockToday: "2026-10-05" });
+  await ctl({ tourCar: true, tourCarTI: true, driverAllOk: true, noticeIds: true, relaySent: [], incomplete: null, incompletePeople: null, sendBlocked: null, mockToday: "2026-10-05", resetDay: "2026-10-05" });
   await goto(`${APP}/dispatch?date=2026-10-05&tab=send`);
   await waitFor("document.querySelector('.vrow')", 30000);
   await helpers();

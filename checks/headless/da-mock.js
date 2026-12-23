@@ -104,6 +104,8 @@ const saved = {
     row({ id: 1203, shift: "bus_tour", manifest_id: 3, driver_hr_id: 5, vehicle_id: 10, bus_label: "C", location_ids: [101] }),
   ],
 };
+// resetDay（日期）：那天的排车回到上面这份（sendHold 要 10-05 的 801 / 802 原样；整套前面的检查重存过会换 id、换顺序）。
+const SAVED_PRISTINE = JSON.stringify(saved);
 saved[PRIVATE_DAY] = [
   row({ id: 3001, shift: "private_tour", driver_hr_id: 5, vehicle_id: 14, custom_tour_name: "ZZ Test Charter", order_number: null, order_number_set_by_staff: false }),
   row({ id: 3002, shift: "private_tour", driver_hr_id: 4, vehicle_id: 16, order_number: null, order_number_set_by_staff: false }),
@@ -475,6 +477,7 @@ http.createServer(async (req, res) => {
     if (ctl.revAuto) { prefills["2026-10-07"].status = "pending"; saved["2026-10-07"] = [row({ id: 901, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100] })]; }
     // resetSeats：Seat guests 的单回到自动分车的位置（前面的检查挪过车）。
     if (ctl.resetFo) { const fresh = JSON.parse(FO_PRISTINE); foOrders.splice(0, foOrders.length, ...fresh); for (const k of Object.keys(foRateItem)) delete foRateItem[k]; ctl.resetFo = false; }
+    if (ctl.resetDay) { saved[ctl.resetDay] = JSON.parse(SAVED_PRISTINE)[ctl.resetDay] ?? []; ctl.resetDay = null; }
     if (ctl.resetSeats) { for (const o of seatOrders) { o.bus_label = o.auto; o.staff = false; } ctl.resetSeats = false; }
     // otherSave = {date, vehicle_id}：别人存了这一天（第一台车换车、版本加 1）。
     if (ctl.otherSave) { const o = ctl.otherSave; saved[o.date][0] = { ...saved[o.date][0], vehicle_id: o.vehicle_id }; bump(o.date); ctl.otherSave = null; }
