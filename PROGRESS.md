@@ -51,6 +51,7 @@
       - Annie（原话）「Dispatch Send 合最新代码，推上线」⇒ 已叫原 agent（ae621d143c0787891）把 task/dispatch-send-per-tour 7b984e3d 合 origin/main b79f6249、重跑 da（1500s）/ pm / imp / tab / tsc / eslint / build，推回 task 分支后主窗口推 main。
       - Annie（原话）「我要回家了，你自己完成所有这些工作就收工吧」⇒ 主窗口自己收尾：Dispatch Send 检查过了就推 main（她已说「Dispatch Send 合最新代码，推上线」），推完发 SHA 给后端主窗口-24（它要）。
       - 后端主窗口-24 问 Dispatch 三件：① 按团挡 = 在做（上面）；② Send 页红条加 Save 键 = 后端-24 早上问过 Annie、她没答，**不是 Annie 提的，不做**；③ Caps = 已上 30e6e972。
+      - Annie（原话）「Save 键明天再说」⇒ Dispatch Send 页「没存」提示条加 Save 键：12-23 再问她（后端-24 早上提的选项）。
   - **📋 12-22 交接**
     - 今天上 main（前端）：3f1f7d50 Test send Operator · 38c79ccc White Label Live 开关 · 624e4a48 Morning Tour 列 · b574ecd5 Gray Line Morning Pickup + White Label 账号类型 · 4ac1cd10 DOR No show 午餐 + Guest decision 必选 · 103a4c8d 平板 5 处 · 30e6e972 Vehicles Caps · b79f6249 Stay signed in。
     - 没做完：Dispatch Send 按团挡（task/dispatch-send-per-tour，agent ae621d143c0787891 在合 b79f6249 重跑，见下条结果）。
