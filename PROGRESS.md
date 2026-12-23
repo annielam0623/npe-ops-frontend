@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-23（周三）前端主窗口 `前端主窗口-1e`[8d8b14]（公司电脑 AnnieLam；会话 1e4cdaf6；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 开工：task/main-1218 快进到 origin a4a79ffc；origin/main bcacf0a9（main 在 worktree C:\Code\ops-74）。资源：空闲 36.6 / 61.8 GB，node 0、chrome 35。在线：后端主窗口-f2 [22ffcf]。
+- 7 天清单（12-16 至 12-22，Annie 提过没做完）：前端都已上线。只剩 ① 导游页 / 司兼导打印版（后端 12-20 已上）等 Annie 确认是不是她要的那版；② 12-22 上线的件等她线上验收（Dispatch 跳到没存的车 bcacf0a9、Filter rules 9d166338 + 她加 Headout 规则、Caps、Stay signed in 等）。Dispatch Send Save 键 12-22 晚已作废（改成跳车，已上线）。已回后端主窗口-f2。
+- 窗口自登记：Caps 段 seatShort 检查点击时机不稳 ⇒ 待派。
+
 ## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
 - 7 天清单（12-16 至 12-22，Annie 提过没做完）：大部分已上线（下午 55 交接）。剩：① Dispatch Send「没存」提示条加 Save 键——Annie 12-22「Save 键明天再说」（最初是后端-24 提的选项）；② 导游页 / 司兼导「打印版」——后端-24 说 12-20 已上线（0ea841d2 / cf98937a / 4a6be30f），要 Annie 确认是不是她说的那个。窗口自己登记的：Caps 段 seatShort 检查点击时机不稳（不列给 Annie）。
