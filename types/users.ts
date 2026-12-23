@@ -58,6 +58,8 @@ export interface AdminUser {
   hr_profile?: TeamHrProfile | null;
   /** White Label 账号绑的合作方公司名（名单从 /api/team/members 来时带，后端 a6）。 */
   operator_label?: string | null;
+  /** Team 列表：这人开着 Stay signed in（只给 Super Admin 看时才带）。 */
+  stay_signed_in?: boolean;
 }
 
 /** POST /api/users/{id}/reset-link 的返回体：链接只返回这一次，24 小时内一次性有效。 */

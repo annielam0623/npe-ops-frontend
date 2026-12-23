@@ -97,6 +97,10 @@ export interface TeamMemberUser {
   // ── G397（后端 7e）：另外也是司机 / 导游。没带 = 后端还旧，页面不出小标和「Also works as…」。
   field_roles?: FieldRole[];
   hr_profile?: TeamHrProfile | null;
+  /** Stay signed in（后端 c9 2026-12-22）：开着且角色符合。dept contact 行没有。 */
+  stay_signed_in?: boolean;
+  /** 能不能开：Staff / Supervisor / Admin / Super Admin 才 true。 */
+  stay_signed_in_allowed?: boolean;
 }
 
 /** G397：这个账号连着的 HR 档案（position = driver / guide / both / ""）。 */
@@ -158,6 +162,10 @@ export interface TeamMemberDetail {
    * Annie 2026-10-29 Q3 A）。没关联 = null / 不带。
    */
   hr_phone?: string | null;
+  /** Stay signed in（后端 c9 2026-12-22）：开着且角色符合。dept contact 行没有。 */
+  stay_signed_in?: boolean;
+  /** 能不能开：Staff / Supervisor / Admin / Super Admin 才 true。 */
+  stay_signed_in_allowed?: boolean;
 }
 
 /** PUT /api/team/members/{id}/contact：空的存 null。 */

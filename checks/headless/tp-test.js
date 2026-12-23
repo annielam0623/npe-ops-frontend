@@ -1453,6 +1453,84 @@ async function fill(page, label, value) {
     await ctl("reset=1");
   }
 
+  // ── Stay signed in（Annie 2026-12-22「同意，动手」，preview 79GY1sdGPL5wNXLZzu3FoL；后端 c9 形状，mock stay=1）──
+  {
+    const STAY_400 = "Stay signed in is only for office accounts (Staff, Supervisor, Admin, Super Admin).";
+    const stayPuts = async (id) => (await ctl("log=1")).filter((l) => l.startsWith("PUT /api/team/members/" + id + "/stay-signed-in")).length;
+    const rowHasStay = (name) => page.evaluate((name) => !![...document.querySelectorAll("tr")].find((tr) => tr.innerText.includes(name))?.querySelector("[data-stay-signed-in]"), name);
+    const dialogGone = () => page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 10000 }).catch(() => {});
+    const switchState = () => page.$eval("[data-stay-switch]", (b) => b.getAttribute("aria-checked")).catch(() => null);
+    await ctl("reset=1&g212=1&acctype=1&stay=1&stayon=grace");
+    await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+    await waitText(page, "Kevin Ho", 60000);
+    check("stay: Super Admin list — Grace Liu shows Stays signed in under Status, Kevin Ho does not",
+      (await rowHasStay("Grace Liu")) && !(await rowHasStay("Kevin Ho")) && (await rowText(page, "Grace Liu")).includes("Stays signed in"));
+    check("stay: How to use has the Stay signed in line (Super Admin)", await page.evaluate(() => (document.querySelector("[data-howto-stay]")?.textContent ?? "").replace(/\s+/g, " ").includes("After they sign in once more, they stay signed in on that browser for up to 400 days")));
+    await click(page, "Edit", "Ben Staff");
+    await page.waitForSelector("[data-stay-switch]", { timeout: 10000 }).catch(() => {});
+    let d = await dialogText(page);
+    check("stay: Edit (staff, Super Admin) has the Stay signed in section, off, with the preview text",
+      (await switchState()) === "false" && d.includes("Super Admin only") &&
+      d.includes("On: after they sign in once more, they stay signed in on that browser for up to 400 days, until they sign out.") &&
+      d.includes("Off (default): signed out 9 hours after signing in, like everyone else.") && !d.includes("Not saved yet"), d.slice(0, 500));
+    check("stay: section sits right after Contact", d.indexOf("Stay signed in") > d.indexOf("Contact") && d.indexOf("Stay signed in") < d.indexOf("Copy access from"));
+    await page.click("[data-stay-switch]");
+    d = await dialogText(page);
+    check("stay: flipping only marks it — Not saved yet. Press Save., footer says stays signed in, nothing sent",
+      d.includes("Not saved yet. Press Save.") && d.includes("· stays signed in") && (await stayPuts(7)) === 0);
+    await click(page, "Save", "dialog");
+    await dialogGone();
+    check("stay: Save sends PUT …/7/stay-signed-in {on: true} once", (await stayPuts(7)) === 1 && (await lastBody("PUT /api/team/members/7/stay-signed-in"))?.on === true);
+    const okLine = "Saved. Ben Staff stays signed in after signing in once more.";
+    check("stay: green line above the list", (await waitText(page, okLine, 8000).then(() => true, () => false)) &&
+      (await page.evaluate((t) => { const e = [...document.querySelectorAll("[role=status]")].find((x) => x.innerText.trim() === t); return !!e && getComputedStyle(e).color === "rgb(74, 222, 128)"; }, okLine)));
+    await page.waitForFunction(() => !![...document.querySelectorAll("tr")].find((tr) => tr.innerText.includes("Ben Staff"))?.querySelector("[data-stay-signed-in]"), { timeout: 8000 }).catch(() => {});
+    check("stay: Ben Staff row now shows Stays signed in", await rowHasStay("Ben Staff"));
+    await click(page, "Edit", "Ben Staff");
+    await page.waitForSelector("[data-stay-switch]", { timeout: 10000 }).catch(() => {});
+    check("stay: reopened — switch on, title line says Stays signed in",
+      (await switchState()) === "true" && (await dialogText(page)).includes("Can sign in · Stays signed in"));
+    await click(page, "Save", "dialog");
+    await dialogGone();
+    check("stay: Save without touching the switch sends no stay PUT", (await stayPuts(7)) === 1);
+    // 关掉：绿字另一句
+    await click(page, "Edit", "Ben Staff");
+    await page.waitForSelector("[data-stay-switch]", { timeout: 10000 }).catch(() => {});
+    await page.click("[data-stay-switch]");
+    await click(page, "Save", "dialog");
+    await dialogGone();
+    check("stay: turning off sends {on: false}; green says signed out 9 hours after signing in again",
+      (await lastBody("PUT /api/team/members/7/stay-signed-in"))?.on === false &&
+      (await waitText(page, "Saved. Ben Staff is signed out 9 hours after signing in again.", 8000).then(() => true, () => false)));
+    // 失败：红字原话，框不关
+    await click(page, "Edit", "Grace Liu");
+    await page.waitForSelector("[data-stay-switch]", { timeout: 10000 }).catch(() => {});
+    await page.click("[data-stay-switch]");
+    await ctl("stayfail=1");
+    await click(page, "Save", "dialog");
+    await waitText(page, STAY_400, 8000).catch(() => {});
+    check("stay: 400 — backend sentence in red, dialog stays, switch keeps the new position",
+      (await dialogText(page)).includes(STAY_400) && (await switchState()) === "false");
+    await click(page, "Cancel", "dialog").catch(() => {});
+    await dialogGone();
+    // 外部账号不出
+    await click(page, "Edit", "CCL Transportation");
+    await waitText(page, "Account type:", 10000).catch(() => {});
+    check("stay: External partner account — no Stay signed in switch", !(await page.$("[data-stay-switch]")) && !(await dialogText(page)).includes("Stay signed in"));
+    await click(page, "Cancel", "dialog").catch(() => {});
+    await dialogGone();
+    // admin：整块不出、列表灰字不出、How to use 那条不出
+    await ctl("viewer=admin");
+    await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+    await waitText(page, "Ben Staff", 60000);
+    check("stay: admin — no Stays signed in in the list, no How to use line", (await page.$$("[data-stay-signed-in]")).length === 0 && !(await page.$("[data-howto-stay]")));
+    await click(page, "Edit", "Ben Staff").catch(() => {});
+    await waitText(page, "Contact", 10000).catch(() => {});
+    check("stay: admin Edit — no Stay signed in switch", !!(await page.$('[role="dialog"]')) && !(await page.$("[data-stay-switch]")));
+    await click(page, "Cancel", "dialog").catch(() => {});
+    await ctl("reset=1");
+  }
+
   check("no page errors", consoleErrors.length === 0, consoleErrors.join(" | "));
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASS");

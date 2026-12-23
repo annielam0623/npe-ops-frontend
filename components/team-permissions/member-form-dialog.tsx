@@ -28,6 +28,7 @@ import {
   createTeamInvite,
   fetchTeamMember,
   saveMemberOperator,
+  saveStaySignedIn,
   saveTeamContact,
   saveTeamMember,
 } from "@/lib/team-permissions-api";
@@ -95,7 +96,11 @@ interface MemberFormDialogProps {
    * 保存 / 建号成功（建邀请成功时在显示链接之后、按 Done 关闭前就调用，列表先刷新出待注册行）。
    * inviteRenewed：改的是还没接受的邀请、勾的集合真的变了 ⇒ 后端已换新链接（G212 SA-8），页面在那一行下面提醒重新发。
    */
-  onSaved: (result?: { inviteRenewed: boolean }) => void;
+  /** staySignedIn：这次 Save 改了 Stay signed in（存好后的值），列表上方出绿字；没改不带。 */
+  onSaved: (result?: {
+    inviteRenewed: boolean;
+    staySignedIn?: boolean;
+  }) => void;
   onClose: () => void;
   /** 把错误转成弹窗里显示的原因；401 时由页面跳登录。 */
   toFailure: (error: unknown) => ActionFailure;
@@ -247,6 +252,16 @@ export function MemberFormDialog({
   const savedOperatorRef = useRef<number | null>(
     mode.kind === "edit" ? (mode.member.operator_id ?? null) : null,
   );
+  // Stay signed in（Annie 2026-12-22「同意，动手」，preview https://claude.ai/artifact/79GY1sdGPL5wNXLZzu3FoL；后端 c9）：
+  // 只有 Super Admin、只有后端说能开（stay_signed_in_allowed）的账号出；先选后存，开关变了才 PUT。
+  const [stayAllowed, setStayAllowed] = useState(
+    mode.kind === "edit" && mode.member.stay_signed_in_allowed === true,
+  );
+  const [staySaved, setStaySaved] = useState(
+    mode.kind === "edit" && mode.member.stay_signed_in === true,
+  );
+  const [stayOn, setStayOn] = useState(staySaved);
+  const stayTouchedRef = useRef(false);
   const [operators, setOperators] = useState<PartnerOperatorOption[] | null>(
     null,
   );
@@ -364,6 +379,13 @@ export function MemberFormDialog({
             savedOperatorRef.current = detail.operator_id;
             setOperatorId(detail.operator_id);
           }
+          if (detail.stay_signed_in_allowed !== undefined)
+            setStayAllowed(detail.stay_signed_in_allowed);
+          if (detail.stay_signed_in !== undefined) {
+            setStaySaved(detail.stay_signed_in);
+            // 详情回来前已经拨过开关（开关先按列表那一行画出来）：不盖掉刚拨的。
+            if (!stayTouchedRef.current) setStayOn(detail.stay_signed_in);
+          }
         }
       })
       .catch((err) => {
@@ -469,6 +491,13 @@ export function MemberFormDialog({
   }
 
   const phoneLocked = hrPhone !== undefined;
+  /** Stay signed in 这块出不出：编辑、Super Admin 在看、后端说这个账号能开、是员工类账号。 */
+  const showStay =
+    mode.kind === "edit" &&
+    viewerIsSuperAdmin &&
+    stayAllowed &&
+    !partner &&
+    !whiteLabel;
   const contactInvalid =
     Object.keys(contactErrors(contact, phoneLocked)).length > 0;
   /** 空的存 null；有 HR 档案的不带电话（照 HR）。 */
@@ -544,12 +573,20 @@ export function MemberFormDialog({
           await saveLeaveManager(mode.member.id, manager);
           savedManagerRef.current = manager;
         }
+        // Stay signed in：开关变了才 PUT（和其他改动一起按这个 Save）。
+        let staySignedIn: boolean | undefined;
+        if (showStay && stayOn !== staySaved) {
+          const r = await saveStaySignedIn(mode.member.id, stayOn);
+          staySignedIn = r?.stay_signed_in ?? stayOn;
+          setStaySaved(staySignedIn);
+        }
         const after = res?.member?.items ?? sent.items;
         const before = savedItemsRef.current;
         savedItemsRef.current = [...after];
         onSaved({
           inviteRenewed:
             pendingInvite && before !== null && !sameItems(before, after),
+          ...(staySignedIn !== undefined ? { staySignedIn } : {}),
         });
         return;
       }
@@ -622,6 +659,9 @@ export function MemberFormDialog({
           : mode.member.can_login
             ? "Can sign in"
             : "Cannot sign in",
+        viewerIsSuperAdmin && staySaved && !partner && !whiteLabel
+          ? "Stays signed in"
+          : "",
       ]
         .filter(Boolean)
         .join(" · ");
@@ -786,6 +826,17 @@ export function MemberFormDialog({
                     optional={isAdd}
                     disabled={saving}
                   />
+                  {showStay ? (
+                    <StaySignedInSection
+                      value={stayOn}
+                      saved={staySaved}
+                      onChange={(next) => {
+                        stayTouchedRef.current = true;
+                        setStayOn(next);
+                      }}
+                      disabled={saving}
+                    />
+                  ) : null}
 
                   {/* White Label 不按勾：页面勾选、Copy access、职责、团队、Manager、首页都不出（preview v2 第 3 节）。 */}
                   {whiteLabel ? null : (
@@ -1016,7 +1067,7 @@ export function MemberFormDialog({
                       ? `White Label · ${companyLabel ?? "no partner company yet"}`
                       : partner
                         ? `${summarize(groups, form.items, staffOnly).modules} modules${removedSendText(form.items, staffOnly)}`
-                        : `${summarize(groups, form.items).modules} modules · ${form.duties.size} duties · ${form.teamIds.size} teams`
+                        : `${summarize(groups, form.items).modules} modules · ${form.duties.size} duties · ${form.teamIds.size} teams${showStay && stayOn ? " · stays signed in" : ""}`
                     : ""}
                 </span>
               </div>
@@ -1585,6 +1636,75 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/** Stay signed in 开关（只 Super Admin；先选后存：拨了只记在框里，按 Save 才存）。 */
+function StaySignedInSection({
+  value,
+  saved,
+  onChange,
+  disabled,
+}: {
+  value: boolean;
+  saved: boolean;
+  onChange: (next: boolean) => void;
+  disabled: boolean;
+}) {
+  const labelId = useId();
+  const dirty = value !== saved;
+  return (
+    <Section title="Stay signed in" aux="Super Admin only">
+      <div
+        data-stay-box
+        className={cn(
+          "flex items-start gap-3 rounded-[10px] border px-3.5 py-3",
+          dirty
+            ? "border-[#3b82f6] bg-[#eff6ff]"
+            : "border-[#e5e7eb] bg-[#f8fafc]",
+        )}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-checked={value}
+          aria-labelledby={labelId}
+          data-stay-switch
+          disabled={disabled}
+          onClick={() => onChange(!value)}
+          className={cn(
+            "relative mt-px h-[22px] w-10 shrink-0 cursor-pointer rounded-full border p-0 disabled:cursor-not-allowed disabled:opacity-60",
+            "after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-[0_1px_2px_rgba(0,0,0,.25)] after:transition-transform motion-reduce:after:transition-none",
+            value
+              ? "border-[#16a34a] bg-[#16a34a] after:translate-x-[18px]"
+              : "border-[#cbd5e1] bg-[#e5e7eb]",
+          )}
+        />
+        <div>
+          <div
+            id={labelId}
+            className="text-[14px] font-semibold text-[#1a1a1a]"
+          >
+            Stay signed in
+          </div>
+          <p className="m-0 mt-0.5 text-[12.5px] text-[#4b5563]">
+            On: after they sign in once more, they stay signed in on that
+            browser for up to 400 days, until they sign out.
+            <br />
+            Off (default): signed out 9 hours after signing in, like everyone
+            else.
+          </p>
+          {dirty ? (
+            <p
+              data-stay-unsaved
+              className="m-0 mt-1.5 text-[12px] text-[#b45309]"
+            >
+              Not saved yet. Press Save.
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </Section>
   );
 }
 

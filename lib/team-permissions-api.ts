@@ -108,6 +108,21 @@ export function changeTeamAccountType(
 }
 
 /**
+ * Stay signed in 开关（后端 c9 2026-12-22；只有 Super Admin，别人 403）。
+ * 400 "Stay signed in is only for office accounts (Staff, Supervisor, Admin, Super Admin)."，404 "Member not found"。
+ */
+export function saveStaySignedIn(
+  id: number,
+  on: boolean,
+): Promise<{ id: number; stay_signed_in: boolean }> {
+  return apiFetch(`/api/team/members/${id}/stay-signed-in`, {
+    method: "PUT",
+    cache: "no-store",
+    body: { on },
+  });
+}
+
+/**
  * White Label 账号绑哪家合作方公司（Annie 2026-12-22 Q6，后端 a6；只有 Super Admin）。operator_id null = 解绑。
  * 400 "Only a White Label account can be linked to a partner company." / "Unknown partner company."；404 "Member not found"。
  */

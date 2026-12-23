@@ -444,6 +444,14 @@ function UserRow({
             ? `Invited by ${user.created_by || "—"}`
             : `Joined ${formatJoinedDate(user)}${user.created_by ? ` · by ${user.created_by}` : ""}`}
         </div>
+        {user.stay_signed_in ? (
+          <div
+            data-stay-signed-in
+            className="mt-0.5 text-[11.5px] whitespace-nowrap text-[#4b5563] night:text-white/55"
+          >
+            Stays signed in
+          </div>
+        ) : null}
       </td>
     ),
     teams: (

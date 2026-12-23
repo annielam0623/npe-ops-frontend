@@ -225,6 +225,8 @@ async function fetchTeamData(signal?: AbortSignal): Promise<TeamData> {
 export function rosterOf(
   users: AdminUser[],
   members: readonly TeamMember[] | null,
+  /** Super Admin 才带 Stay signed in（列表灰字只给 Super Admin，preview 第 2 节）。 */
+  showStay = false,
 ): AdminUser[] {
   const memberUsers = (members ?? []).filter(
     (m): m is TeamMemberUser => m.kind === "user",
@@ -254,6 +256,7 @@ export function rosterOf(
     ...(m.operator_label !== undefined
       ? { operator_label: m.operator_label }
       : {}),
+    ...(showStay && m.stay_signed_in ? { stay_signed_in: true } : {}),
   }));
   const ids = new Set(fromMembers.map((u) => u.id));
   const field = users.filter(
@@ -299,7 +302,7 @@ async function fetchPage(isSuperAdmin: boolean, signal?: AbortSignal) {
         ),
   ]);
   return {
-    users: rosterOf(users, team.data?.members ?? null),
+    users: rosterOf(users, team.data?.members ?? null, isSuperAdmin),
     teams,
     team: team.data,
     teamError: team.error,
@@ -1047,6 +1050,16 @@ export function TeamView() {
           onSaved={(result) => {
             if (dialog.mode.kind === "edit") {
               setDialog(null);
+              // Stay signed in 这次改了：列表上方绿字（preview 第 2 节原文）。
+              if (result?.staySignedIn !== undefined) {
+                const who =
+                  dialog.mode.member.display_name || dialog.mode.member.username;
+                setNotice(
+                  result.staySignedIn
+                    ? `Saved. ${who} stays signed in after signing in once more.`
+                    : `Saved. ${who} is signed out 9 hours after signing in again.`,
+                );
+              }
               refreshAfterSave(dialog.mode.member.id, !!result?.inviteRenewed);
             } else void refreshList();
           }}
@@ -1482,6 +1495,16 @@ function TeamHowTo({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               Untick both and save to take it away: the HR record is unlinked
               and they no longer show up in Dispatch. The + Driver / + Guide
               tags in the Role column show who has it.
+            </li>
+            <li data-howto-stay>
+              Stay signed in: open a person with Edit, turn on Stay signed in,
+              then click Save. After they sign in once more, they stay signed in
+              on that browser for up to 400 days, until they sign out. To stop
+              it, turn it off and click Save; if they signed in more than 9
+              hours ago, they are signed out the next time they open a page.
+              Only office accounts (Staff, Supervisor, Admin, Super Admin) can
+              have it. Only Super Admin can change it, and every change is
+              recorded in the Action Log.
             </li>
             <li>
               Permissions: click Edit on a person&apos;s row and choose None,
