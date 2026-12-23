@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
+- 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
+- 7 天清单（12-16 至 12-22，Annie 提过没做完）：大部分已上线（下午 55 交接）。剩：① Dispatch Send「没存」提示条加 Save 键——Annie 12-22「Save 键明天再说」（最初是后端-24 提的选项）；② 导游页 / 司兼导「打印版」——后端-24 说 12-20 已上线（0ea841d2 / cf98937a / 4a6be30f），要 Annie 确认是不是她说的那个。窗口自己登记的：Caps 段 seatShort 检查点击时机不稳（不列给 Annie）。
+- 后端主窗口-4e 问 4 件状态，已回：Stay signed in b79f6249 已上线；Dispatch Send 按团挡 aae4cecf 已上线；daily_task_shift_summary 设置卡 e22f39fe 已上线（开关默认关，Annie 自己开）；Multi-day 空卡 d6c9b6ab 12-20 已上线。
+
 ## 2026-12-22（周二）前端主窗口 `前端主窗口-55`[8147b3]（公司电脑 AnnieLam；会话 55ebeb91；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 开工：task/main-1218 合 origin/main 70c455a1（10153c4b）。后端 origin/main ae3aaa12（无新提交；c8 Test send from_name / reply_to 未上）。资源：空闲 48.2 / 61.8 GB，node 0、chrome 13。在线：后端主窗口-24、后端子窗口-a2 / a6；前端新窗口 npe-ops-frontend-1d [2f3138]。c1 / 05 / 49 已关。
 - Test send Operator 下拉（Annie 12-21 已动手）派给 1d 接着做：C:\Code\ops-c1 task/test-send-operator @ f6992d07，合 main → 补 testsend 检查 → 核对包 → 主窗口核 → 推 main。1d 改名 **前端工作窗口-af**（会话 afa3c524）：ops-c1 已合 origin/main（00ed902f），在补 checks。
