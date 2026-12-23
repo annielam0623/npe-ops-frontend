@@ -14,6 +14,7 @@
   - 现状（主窗口查 main special-days-panel.tsx:296-310）：产品按 group 缓存、每组只读一次，不带类别；Edit 时把旧记录里不在列表的产品补进来（:323-333）。
   - 样子不变、属修行为 ⇒ 派后台 agent（worktree，task/special-days-lunch-products）：带 category 重拉；切到 Lunch 清掉不在列表的已勾产品（页面暂存）；Lunch 下 Edit 不补非午餐团；mock + sd 检查。后端上 main 前不合。
   - 后端上 main **cb6b6e24**（主窗口核过在 origin/main；special_days.py:97 category 参数）。更正：后端 Edit 时允许留旧记录已存的产品（services/special_days.py:334-335）⇒ 已叫 agent：Edit 仍补旧产品、自动清不清旧记录已存的。等核对包 + Annie 同意推。
+  - agent 交 origin/task/special-days-lunch-products **8c478a1a**（基于 bcacf0a9 = 当前 origin/main，可快进；4 文件 +130 −21，0 CR；主窗口看过 panel / api diff）。products 按 group / group:lunch 缓存；Lunch 带 category；列表读好才清、Edit 同组旧记录已存的留；400 走 describeError 原样红字。tsc 0、eslint 0 error、build、sd 74/74（新 13）。未单测：Edit 把同组非午餐旧记录改成 Lunch 时旧产品保留（照后端放行）。worktree .claude/worktrees/agent-a6c197791b7fbed2a 可清。等 Annie 同意推 main。
 
 ## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
