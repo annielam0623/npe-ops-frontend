@@ -60,6 +60,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | mf | /dispatch/manifest、Tour manifests 面板 |
 | mt | /morning-pickup/send、/morning-pickup/tracking、dashboard 链接 |
 | g422 | G422 公共邮箱 + G425 电话 AI 留言（mock = mt-mock + g422-data.js，ctl.g422）：Multi Orders 公共邮箱卡（对上 / 对不上、一封一张卡、Subject、名字电话）、搜索挑单、Phone AI message + Morning、Not a guest — dismiss、?multi_orders= 高亮、How to use 两句、普通卡 / 旧后端不变、手机；Settings › Public Mailboxes 三块一个 Save |
+| flt | G474 Filter rules（Settings › Public Mailboxes 第 4 块；mock = mt-mock + g422-data.js 的 ctl.filter）：表 / Any sender·Any text、Add / Edit Done / × Undo（灰绿、只改页面）、校验红字（样稿 + 后端原文）、Save → Checking… → 预检弹框（N>0 红键 + 每条规则封数 + 5 封例子；N=0 蓝 Save）、Cancel 不存、删信出错弹框不关、400 关弹框红字、预检失败红字、结果绿字 + skipped、delete_note_ids、How to use 原文、Action Log、404 退回 Ignored senders、手机 390、staff 403 |
 | ns | /settings/notifications（统一自动通知开关页：总状态条、打开前确认、周三确认时间、Auto Send 仅 Super Admin、未接线 / 未知项） |
 | nav | 侧栏 |
 | olog | /order-log |
