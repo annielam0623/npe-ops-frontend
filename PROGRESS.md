@@ -23,6 +23,7 @@
 - 前端工作窗口-77（会话 770bb609）报到 ⇒ 派 worktree 只读盘点（~190 个，列已合 / 未提交 / junction，出 Downloads worktree盘点_2026-12-23.xlsx，不删），之后待命。
 - ✅ Annie（原话）「Ticket 照旧按产品，Special days 动手」⇒ Q1 = A。改派 77（盘点暂停）：task/special-days-bus-groups，worktree C:\Code\ops-77-sdbus，照 preview v2 + b9 定稿，先 mock，bus-groups 404 退回旧样子。da 只做 seatShort。已告诉 b9（v216 它拿给 Annie，上 main 发 SHA）。
   - Annie（原话）「v216 已经执行完了」⇒ 已转 b9 只读核对 + 上 main 发 SHA。
+  - 后端上 main **4bd79b92**（主窗口核过在 origin/main；special_days.py:281 / :437）。补：车组从 Bus Manifest 没了 ⇒ label "Bus group <key> (no longer on Bus Manifest)"、不再限制。已转 77。
 
 ## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
