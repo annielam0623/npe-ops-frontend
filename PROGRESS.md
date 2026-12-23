@@ -10,6 +10,9 @@
 - 开工：task/main-1218 快进到 origin a4a79ffc；origin/main bcacf0a9（main 在 worktree C:\Code\ops-74）。资源：空闲 36.6 / 61.8 GB，node 0、chrome 35。在线：后端主窗口-f2 [22ffcf]。
 - 7 天清单（12-16 至 12-22，Annie 提过没做完）：前端都已上线。只剩 ① 导游页 / 司兼导打印版（后端 12-20 已上）等 Annie 确认是不是她要的那版；② 12-22 上线的件等她线上验收（Dispatch 跳到没存的车 bcacf0a9、Filter rules 9d166338 + 她加 Headout 规则、Caps、Stay signed in 等）。Dispatch Send Save 键 12-22 晚已作废（改成跳车，已上线）。已回后端主窗口-f2。
 - 窗口自登记：Caps 段 seatShort 检查点击时机不稳 ⇒ 待派。
+- 后端子窗口-b9（f2 派，抄送）急件：Annie 在配 12-24 假日午餐。GET /api/settings/special-days/products 加可选 category；category=lunch_options_change 只回客人页有午餐选择的巴士团（无 Shuttle / West Rim / Hoover / 半日 VoF / 没配团型的 Private）；其他照旧；形状不变，name 改 Rezdy 全名；勾了非午餐团保存 400「Not a tour with a lunch choice: <产品码>.」。后端在审未上 main。
+  - 现状（主窗口查 main special-days-panel.tsx:296-310）：产品按 group 缓存、每组只读一次，不带类别；Edit 时把旧记录里不在列表的产品补进来（:323-333）。
+  - 样子不变、属修行为 ⇒ 派后台 agent（worktree，task/special-days-lunch-products）：带 category 重拉；切到 Lunch 清掉不在列表的已勾产品（页面暂存）；Lunch 下 Edit 不补非午餐团；mock + sd 检查。后端上 main 前不合。
 
 ## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
