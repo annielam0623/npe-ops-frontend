@@ -13,6 +13,7 @@
 - 后端子窗口-b9（f2 派，抄送）急件：Annie 在配 12-24 假日午餐。GET /api/settings/special-days/products 加可选 category；category=lunch_options_change 只回客人页有午餐选择的巴士团（无 Shuttle / West Rim / Hoover / 半日 VoF / 没配团型的 Private）；其他照旧；形状不变，name 改 Rezdy 全名；勾了非午餐团保存 400「Not a tour with a lunch choice: <产品码>.」。后端在审未上 main。
   - 现状（主窗口查 main special-days-panel.tsx:296-310）：产品按 group 缓存、每组只读一次，不带类别；Edit 时把旧记录里不在列表的产品补进来（:323-333）。
   - 样子不变、属修行为 ⇒ 派后台 agent（worktree，task/special-days-lunch-products）：带 category 重拉；切到 Lunch 清掉不在列表的已勾产品（页面暂存）；Lunch 下 Edit 不补非午餐团；mock + sd 检查。后端上 main 前不合。
+  - 后端上 main **cb6b6e24**（主窗口核过在 origin/main；special_days.py:97 category 参数）。更正：后端 Edit 时允许留旧记录已存的产品（services/special_days.py:334-335）⇒ 已叫 agent：Edit 仍补旧产品、自动清不清旧记录已存的。等核对包 + Annie 同意推。
 
 ## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
