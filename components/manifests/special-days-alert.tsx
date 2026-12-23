@@ -48,9 +48,10 @@ export function SpecialDaysAlert({
 function SpecialDayLine({ item }: { item: SpecialDay }) {
   const [open, setOpen] = useState(false);
   const body = item.body.trim();
-  const products = item.products
-    .map((p) => p.name || p.product_code)
-    .join(", ");
+  // 按车组存的写车组名（Page › LOWER）；旧的按产品存的照旧写产品名（Special days 按车组，Annie 2026-12-23）。
+  const products = item.bus_groups?.length
+    ? item.bus_groups.map((g) => g.label).join(", ")
+    : item.products.map((p) => p.name || p.product_code).join(", ");
   return (
     <div
       role="status"

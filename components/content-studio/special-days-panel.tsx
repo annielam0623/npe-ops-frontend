@@ -15,9 +15,11 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import { laToday, shiftYmd } from "@/lib/la-date";
 import {
   BODY_MAX,
+  busGroupTour,
   createSpecialDayCategory,
   createSpecialDays,
   dayLabel,
+  fetchSpecialDayBusGroups,
   fetchSpecialDayCategories,
   fetchSpecialDayProducts,
   fetchSpecialDays,
@@ -30,6 +32,7 @@ import {
   rangeDayCount,
   shortDayLabel,
   type SpecialDay,
+  type SpecialDayBusGroup,
   type SpecialDayCategory,
   type SpecialDayConflict,
   type SpecialDayProduct,
@@ -64,12 +67,12 @@ export interface SpecialDaysPreviewData {
 
 export const SPECIAL_DAYS_HOW_TO = [
   "Click + Add special days. Pick the dates: Pick days (choose a date, click + Add a day, repeat) or From – to for a run of days (up to 62). Each day is saved as its own line, so you can change or switch off one day later.",
-  "Choose the category, Tour or Ticket, and tick the products it applies to.",
-  "Lunch options change (tours only): tick the lunch options guests can choose on those days. Guests on those days see only these; other days stay as normal.",
+  "Choose the category and Tour or Ticket. For Tour, tick the bus groups it applies to (as on the Bus Manifest, for example Page › LOWER); tick a tour name to tick all its groups. New products added to a group later are covered too. For Ticket, tick the products.",
+  "Lunch options change (tours only): only bus groups whose guests choose a lunch are listed. Tick the lunch options guests can choose on those days. Guests on those days see only these; other days stay as normal.",
   "Write the Guest message. It is added to the tour confirmation email and SMS and shown on the guest confirmation page; leave it empty to show nothing. Title is for staff only.",
   "Click Save. A green ✓ Saved means guests see it from now on. Confirmations already sent are not resent.",
   "If guests on those days already chose a lunch that is no longer offered, a yellow list shows them. Their orders are not changed and staff on shift get a Notice; Main manifest marks those orders in red until the lunch is fixed.",
-  "Click a line to edit it. To stop a day, set Status to Off and click Save; days can't be deleted. Show the last 12 months and switched-off days lists the older ones.",
+  "Click a line to edit it. To stop a day, set Status to Off and click Save; days can't be deleted. Show the last 12 months and switched-off days lists the older ones. Lines marked By product (old) were saved by product: open one, check the bus groups and click Save to switch it to bus groups.",
   "Categories: rename a category, add one with + Add category, or switch one off, then click Save. A switched-off category's days are no longer shown to guests or on Main manifest. Lunch options change is built in and can only be renamed.",
 ];
 
@@ -104,7 +107,12 @@ interface FormState {
   day: string;
   category: string;
   group: ProductGroup;
+  /** Ticket（和后端没有车组接口时的 Tour）勾的产品；Tour 按车组时 = 对不上任何车组的旧产品码（照样生效）。 */
   products: string[];
+  /** Tour 勾的车组 key。 */
+  busGroups: string[];
+  /** 旧的按产品存的行：打开 Edit 后，车组清单到了，把产品对到车组预勾（只做一次）。 */
+  mapped: boolean;
   lunch: string[];
   title: string;
   body: string;
@@ -124,6 +132,8 @@ function newForm(category: string, kinds: LunchKind[]): FormState {
     category,
     group: "tour",
     products: [],
+    busGroups: [],
+    mapped: true,
     lunch: category === LUNCH_CATEGORY ? kinds.map((k) => k.key) : [],
     title: "",
     body: "",
@@ -144,6 +154,8 @@ function editForm(item: SpecialDay): FormState {
     category: item.category_key,
     group: item.product_group,
     products: [...item.product_codes],
+    busGroups: (item.bus_groups ?? []).map((g) => g.key),
+    mapped: item.product_group !== "tour" || !item.product_codes.length,
     lunch: [...(item.allowed_lunch ?? [])],
     title: item.title,
     body: item.body,
@@ -293,8 +305,69 @@ function DaysTab({
     [list],
   );
 
-  // 这一组的产品（每组读一次）。
-  const group = form?.group;
+  // Tour 的车组清单（每个类别读一次；Lunch 只回有午餐选择的）。后端还没有这个接口（404）⇒ 退回按产品勾。
+  const [busGroupsBy, setBusGroupsBy] = useState<
+    Record<string, SpecialDayBusGroup[] | string>
+  >({});
+  const [busUnsupported, setBusUnsupported] = useState(false);
+  const busCategory =
+    form && form.group === "tour" && !busUnsupported ? form.category : null;
+  useEffect(() => {
+    if (!busCategory || busGroupsBy[busCategory] !== undefined) return;
+    const controller = new AbortController();
+    fetchSpecialDayBusGroups(busCategory, controller.signal)
+      .then((g) => {
+        if (g === null) setBusUnsupported(true);
+        else setBusGroupsBy((m) => ({ ...m, [busCategory]: g }));
+      })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        if (isStatus(e, 401)) onUnauthorized();
+        else
+          setBusGroupsBy((m) => ({ ...m, [busCategory]: describeError(e) }));
+      });
+    return () => controller.abort();
+  }, [busCategory, busGroupsBy, onUnauthorized]);
+  const busMode = !!form && form.group === "tour" && !busUnsupported;
+  const busRaw = busCategory ? busGroupsBy[busCategory] : undefined;
+
+  // 旧的按产品存的行：车组清单到了，把产品对到它现在所在的车组预勾；对不上的留在 products（黄框列出、照样生效）。
+  // 只是打开时的初始样子，不算没存的改动（base 跟着换）。
+  useEffect(() => {
+    if (!form || form.mapped) return;
+    // 退回按产品 / 车组清单读不到：不对，原样留着（Save 照样能存别的字段）。
+    if (busUnsupported || typeof busRaw === "string") {
+      const next = { ...form, mapped: true };
+      setForm(next);
+      setBase((b) => (b === JSON.stringify(form) ? JSON.stringify(next) : b));
+      return;
+    }
+    if (!Array.isArray(busRaw)) return;
+    const keys = new Set(form.busGroups);
+    const left: string[] = [];
+    for (const code of form.products) {
+      const hits = busRaw.filter((g) =>
+        g.products.some((p) => p.product_code === code),
+      );
+      if (hits.length) hits.forEach((g) => keys.add(g.key));
+      else left.push(code);
+    }
+    const next: FormState = {
+      ...form,
+      busGroups: [
+        ...busRaw.filter((g) => keys.has(g.key)).map((g) => g.key),
+        ...[...keys].filter((k) => !busRaw.some((g) => g.key === k)),
+      ],
+      products: left,
+      mapped: true,
+    };
+    setForm(next);
+    setBase((b) => (b === JSON.stringify(form) ? JSON.stringify(next) : b));
+  }, [form, busRaw, busUnsupported]);
+
+  // 这一组的产品（每组读一次）。Tour 按车组时不读。
+  const group =
+    form && (form.group === "ticket" || busUnsupported) ? form.group : null;
   useEffect(() => {
     if (!group || products[group] !== undefined) return;
     const controller = new AbortController();
@@ -332,8 +405,44 @@ function DaysTab({
   }, [groupProducts, editItem, formGroup]);
   const productName = useCallback(
     (code: string) =>
-      allProducts.find((p) => p.product_code === code)?.name ?? code,
-    [allProducts],
+      allProducts.find((p) => p.product_code === code)?.name ??
+      editItem?.products.find((p) => p.product_code === code)?.name ??
+      code,
+    [allProducts, editItem],
+  );
+
+  // 车组：后端清单 + 改旧行时已存、后来没了的（后端放行，照样列出来）。
+  const busList = useMemo(
+    () => (Array.isArray(busRaw) ? busRaw : []),
+    [busRaw],
+  );
+  const storedGone = useMemo(
+    () =>
+      formGroup === "tour"
+        ? (editItem?.bus_groups ?? []).filter(
+            (g) => !busList.some((x) => x.key === g.key),
+          )
+        : [],
+    [editItem, busList, formGroup],
+  );
+  const busLabel = useCallback(
+    (key: string) =>
+      busList.find((g) => g.key === key)?.label ??
+      storedGone.find((g) => g.key === key)?.label ??
+      key,
+    [busList, storedGone],
+  );
+  // 只发看得见的车组（换了类别、清单里没了的不发）。
+  const pickedBus = useMemo(
+    () =>
+      !form || !busMode
+        ? []
+        : form.busGroups.filter(
+            (k) =>
+              busList.some((g) => g.key === k) ||
+              storedGone.some((g) => g.key === k),
+          ),
+    [form, busMode, busList, storedGone],
   );
 
   const rangeCount =
@@ -351,17 +460,41 @@ function DaysTab({
           ? Array.from({ length: rangeCount }, (_, i) => shiftYmd(form.from, i))
           : [];
 
-  // 同一天同产品已有一条「Lunch options change」⇒ 黄字（后端取交集）。
+  // 同一天同车组（旧行：同产品）已有一条「Lunch options change」⇒ 黄字（后端取交集）。
   const dupes =
     form && isLunch
-      ? items.filter(
-          (i) =>
-            i.is_active &&
-            i.id !== form.id &&
-            i.category_key === LUNCH_CATEGORY &&
-            formDays.includes(i.day) &&
-            i.product_codes.some((c) => form.products.includes(c)),
-        )
+      ? items.flatMap((i) => {
+          if (
+            !i.is_active ||
+            i.id === form.id ||
+            i.category_key !== LUNCH_CATEGORY ||
+            !formDays.includes(i.day)
+          )
+            return [];
+          const theirCodes = [
+            ...(i.covers_product_codes ?? []),
+            ...i.product_codes,
+          ];
+          if (!busMode) {
+            return theirCodes.some((c) => form.products.includes(c))
+              ? [{ item: i, where: "" }]
+              : [];
+          }
+          const theirKeys = (i.bus_groups ?? []).map((g) => g.key);
+          const hit = pickedBus.filter(
+            (k) =>
+              theirKeys.includes(k) ||
+              (busList
+                .find((g) => g.key === k)
+                ?.products.some((p) => theirCodes.includes(p.product_code)) ??
+                false),
+          );
+          if (hit.length)
+            return [{ item: i, where: hit.map(busLabel).join(", ") }];
+          return form.products.some((c) => theirCodes.includes(c))
+            ? [{ item: i, where: "" }]
+            : [];
+        })
       : [];
 
   // 右边预览：表单开着 ⇒ 表单的内容；没开 ⇒ 最近的一条；都没有 ⇒ 空。
@@ -370,7 +503,9 @@ function DaysTab({
     if (form) {
       return {
         day: firstDay,
-        productNames: form.products.map(productName),
+        productNames: busMode
+          ? [...pickedBus.map(busLabel), ...form.products.map(productName)]
+          : form.products.map(productName),
         body: form.body,
         meals: isLunch
           ? kinds.filter((k) => form.lunch.includes(k.key)).map((k) => k.label)
@@ -381,13 +516,26 @@ function DaysTab({
     if (!first) return null;
     return {
       day: first.day,
-      productNames: first.products.map((p) => p.name),
+      productNames: [
+        ...(first.bus_groups ?? []).map((g) => g.label),
+        ...first.products.map((p) => p.name),
+      ],
       body: first.body,
       meals: first.allowed_lunch
         ? first.allowed_lunch.map((k) => lunchLabel(k, kinds))
         : null,
     };
-  }, [form, firstDay, isLunch, kinds, items, productName]);
+  }, [
+    form,
+    firstDay,
+    isLunch,
+    kinds,
+    items,
+    productName,
+    busMode,
+    pickedBus,
+    busLabel,
+  ]);
   useEffect(() => {
     if (visible) onPreview(previewData);
   }, [visible, previewData, onPreview]);
@@ -441,6 +589,7 @@ function DaysTab({
       // 内置的只能用 tour（后端校验）⇒ 锁在 Tour。
       group: lunch ? "tour" : form.group,
       products: lunch && form.group !== "tour" ? [] : form.products,
+      busGroups: lunch && form.group !== "tour" ? [] : form.busGroups,
       lunch: lunch
         ? form.lunch.length
           ? form.lunch
@@ -451,7 +600,7 @@ function DaysTab({
 
   function pickGroup(g: ProductGroup) {
     if (!form || g === form.group || (isLunch && g !== "tour")) return;
-    edit({ group: g, products: [] });
+    edit({ group: g, products: [], busGroups: [] });
   }
 
   function addDay() {
@@ -475,7 +624,10 @@ function DaysTab({
       }
     } else if (!f.day) return "Pick a date.";
     if (!f.category) return "Choose a category.";
-    if (!f.products.length) return "Tick at least one product.";
+    if (busMode) {
+      if (!pickedBus.length && !f.products.length)
+        return "Pick at least one bus group.";
+    } else if (!f.products.length) return "Tick at least one product.";
     if (f.category === LUNCH_CATEGORY && !f.lunch.length)
       return "Tick at least one lunch option.";
     return null;
@@ -488,7 +640,15 @@ function DaysTab({
       setNote({ tone: "error", text: bad });
       return;
     }
+    // Tour 按车组：bus_groups = 勾的车组，product_codes 只留对不上任何车组的旧产品（全对上发 []）。
+    // 改一条按车组存过的行成 Ticket：清掉车组（后端「Bus groups are for tours only」）。
+    const busField: { bus_groups?: string[] } = busMode
+      ? { bus_groups: pickedBus }
+      : !busUnsupported && editItem?.bus_groups?.length
+        ? { bus_groups: [] }
+        : {};
     const fields = {
+      ...busField,
       category_key: form.category,
       product_group: form.group,
       product_codes: form.products,
@@ -739,7 +899,7 @@ function DaysTab({
             </select>
           </Row>
 
-          <Row label="Tour / Ticket">
+          <Row label="Tour / Ticket" phoneHidden={isLunch}>
             <div className="inline-flex overflow-hidden rounded-[7px] border border-black/15 night:border-white/20">
               {(["tour", "ticket"] as const).map((g) => {
                 const locked = isLunch && g !== "tour";
@@ -774,6 +934,38 @@ function DaysTab({
             ) : null}
           </Row>
 
+          {busMode ? (
+            <Row label="Bus groups">
+              {typeof busRaw === "string" ? (
+                <p className={ERR}>
+                  Couldn&apos;t load the bus groups: {busRaw}
+                </p>
+              ) : busRaw === undefined || !form.mapped ? (
+                <p className={HINT}>Loading…</p>
+              ) : (
+                <BusGroupPicker
+                  groups={busList}
+                  gone={storedGone}
+                  picked={form.busGroups}
+                  onChange={(busGroups) => edit({ busGroups })}
+                  isLunch={isLunch}
+                  wasByProduct={
+                    !!editItem &&
+                    editItem.product_group === "tour" &&
+                    !(editItem.bus_groups ?? []).length &&
+                    editItem.product_codes.length > 0
+                  }
+                  leftovers={form.products.map((code) => ({
+                    code,
+                    name: productName(code),
+                  }))}
+                  onDropLeftover={(code) =>
+                    edit({ products: form.products.filter((c) => c !== code) })
+                  }
+                />
+              )}
+            </Row>
+          ) : (
           <Row label="Products">
             {typeof groupProducts === "string" ? (
               <p className={ERR}>
@@ -809,6 +1001,7 @@ function DaysTab({
               <p className={HINT}>No active products in this group.</p>
             )}
           </Row>
+          )}
 
           {isLunch ? (
             <Row label="Lunch offered">
@@ -895,15 +1088,17 @@ function DaysTab({
             >
               {dupes
                 .map(
-                  (d) =>
-                    `${shortDayLabel(d.day)} already has a Lunch options change (${(
-                      d.allowed_lunch ?? []
-                    )
+                  ({ item: d, where }) =>
+                    `${shortDayLabel(d.day)} already has a Lunch options change${
+                      where ? ` for ${where}` : ""
+                    } (${(d.allowed_lunch ?? [])
                       .map((k) => lunchLabel(k, kinds))
                       .join(", ")}).`,
                 )
                 .join(" ")}{" "}
-              Guests will only see options ticked in both.
+              {busMode
+                ? "Guests get only the lunch both allow."
+                : "Guests will only see options ticked in both."}
             </p>
           ) : null}
 
@@ -911,7 +1106,7 @@ function DaysTab({
             <button
               type="button"
               data-sd-save
-              disabled={busy}
+              disabled={busy || !form.mapped}
               onClick={() => void save()}
               className={BTN_BLUE}
             >
@@ -941,11 +1136,183 @@ function DaysTab({
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({
+  label,
+  children,
+  phoneHidden,
+}: {
+  label: string;
+  children: ReactNode;
+  /** 手机上不显示（Lunch options change 时 Tour / Ticket 锁死在 Tour，只多占一行）。 */
+  phoneHidden?: boolean;
+}) {
   return (
-    <div className="mb-2.5 grid grid-cols-[118px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 max-sm:grid-cols-1">
+    <div
+      data-sd-row-label={label}
+      className={cn(
+        "mb-2.5 grid grid-cols-[118px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 max-sm:grid-cols-1",
+        phoneHidden && "max-sm:hidden",
+      )}
+    >
       <span className={LBL}>{label}</span>
       <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Tour 的车组勾选（preview 97DJcyL9 v2 第 1、3 节）：照后端顺序（label 字母序）；同一个团有几节时按 manifest_id 归组，
+ * 加一行团名「<团> (all)」= 一次勾上 / 去掉这团列出的全部节（只是快捷，存的仍是一节一节）。勾选只放在页面上，按 Save 才存。
+ */
+function BusGroupPicker({
+  groups,
+  gone,
+  picked,
+  onChange,
+  isLunch,
+  wasByProduct,
+  leftovers,
+  onDropLeftover,
+}: {
+  groups: SpecialDayBusGroup[];
+  /** 改旧行时已存、清单里已经没了的车组（后端放行）。 */
+  gone: { key: string; label: string }[];
+  picked: string[];
+  onChange: (keys: string[]) => void;
+  isLunch: boolean;
+  wasByProduct: boolean;
+  leftovers: { code: string; name: string }[];
+  onDropLeftover: (code: string) => void;
+}) {
+  const tours: { id: number; name: string; items: SpecialDayBusGroup[] }[] =
+    [];
+  for (const g of groups) {
+    const t = tours.find((x) => x.id === g.manifest_id);
+    if (t) t.items.push(g);
+    else
+      tours.push({ id: g.manifest_id, name: busGroupTour(g.label), items: [g] });
+  }
+  const order = [...groups.map((g) => g.key), ...gone.map((g) => g.key)];
+  const set = (keys: string[], on: boolean) => {
+    const next = new Set(picked);
+    keys.forEach((k) => (on ? next.add(k) : next.delete(k)));
+    onChange([
+      ...order.filter((k) => next.has(k)),
+      ...[...next].filter((k) => !order.includes(k)),
+    ]);
+  };
+  const box = (key: string, label: string, indent: boolean) => (
+    <label
+      key={key}
+      className={cn(
+        "inline-flex cursor-pointer items-start gap-1.5",
+        indent && "pl-[22px]",
+      )}
+    >
+      <input
+        type="checkbox"
+        className="mt-[3px]"
+        data-sd-bus-group={key}
+        checked={picked.includes(key)}
+        onChange={(e) => set([key], e.target.checked)}
+      />
+      {label}
+    </label>
+  );
+  return (
+    <div data-sd-bus-groups>
+      {wasByProduct ? (
+        <p data-sd-was-by-product className={cn(HINT, "mb-1.5")}>
+          This day was saved by product. The bus groups these products are in
+          are ticked. Check them and click Save to switch it to bus groups.
+        </p>
+      ) : null}
+      {groups.length || gone.length ? (
+        <div className="flex flex-col gap-0.5">
+          {tours.map((t) => {
+            if (t.items.length === 1) {
+              const g = t.items[0];
+              return box(g.key, g.label, false);
+            }
+            const keys = t.items.map((g) => g.key);
+            const n = keys.filter((k) => picked.includes(k)).length;
+            return (
+              <div key={`tour-${t.id}`} className="flex flex-col gap-0.5">
+                <label className="inline-flex cursor-pointer items-start gap-1.5 font-bold">
+                  <input
+                    type="checkbox"
+                    className="mt-[3px]"
+                    data-sd-bus-tour={t.id}
+                    checked={n === keys.length}
+                    ref={(el) => {
+                      if (el) el.indeterminate = n > 0 && n < keys.length;
+                    }}
+                    onChange={(e) => set(keys, e.target.checked)}
+                  />
+                  {t.name}{" "}
+                  <span className="font-normal text-[#6b7280] night:text-white/50">
+                    (all)
+                  </span>
+                </label>
+                {t.items.map((g) => box(g.key, g.label, true))}
+              </div>
+            );
+          })}
+          {/* 已存、清单里没了的（后端 label「Bus group <key> (no longer on Bus Manifest)」，不再限制客人）：照原样显示，✕ 只在页面上拿掉。 */}
+          {gone
+            .filter((g) => picked.includes(g.key))
+            .map((g) => (
+              <span
+                key={g.key}
+                data-sd-bus-gone={g.key}
+                className="inline-flex items-start gap-1.5 text-[#6b7280] night:text-white/55"
+              >
+                {g.label}
+                <button
+                  type="button"
+                  aria-label={`Remove ${g.label}`}
+                  onClick={() => set([g.key], false)}
+                  className="cursor-pointer px-0.5 font-bold"
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+        </div>
+      ) : (
+        <p className={HINT}>
+          {isLunch
+            ? "No bus groups with a lunch choice."
+            : "No active bus groups."}
+        </p>
+      )}
+      <p data-sd-bus-hint className={cn(HINT, "mt-1")}>
+        {isLunch
+          ? "Only bus groups whose guests choose a lunch are listed."
+          : "All bus groups on the Bus Manifest. Shuttles are not listed."}
+      </p>
+      {leftovers.length ? (
+        <div
+          data-sd-leftovers
+          className="mt-1.5 rounded-[6px] border border-[#f1d58a] bg-[#fff8e1] px-2 py-1 text-[12px] text-[#92400e]"
+        >
+          Still by product (not in any bus group now):{" "}
+          {leftovers.map((p, i) => (
+            <span key={p.code} data-sd-leftover={p.code}>
+              {i ? ", " : ""}
+              {p.name}{" "}
+              <button
+                type="button"
+                aria-label={`Remove ${p.name}`}
+                onClick={() => onDropLeftover(p.code)}
+                className="cursor-pointer px-0.5 font-bold"
+              >
+                ✕
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -961,6 +1328,8 @@ function DayList({
   pickedId: number | null;
   onPick: (item: SpecialDay) => void;
 }) {
+  // 后端带 bus_groups 字段 ⇒ 已经按车组了：列名改「Bus groups」，按产品存的 Tour 旧行挂「By product (old)」。
+  const byBus = items.some((i) => i.bus_groups !== undefined);
   if (!items.length)
     return (
       <p data-sd-empty className="py-4 text-[12px] text-[#94a3b8]">
@@ -976,7 +1345,9 @@ function DayList({
               Date
             </th>
             <th className="px-2.5 py-2 font-semibold">Category</th>
-            <th className="px-2.5 py-2 font-semibold">Products</th>
+            <th className="px-2.5 py-2 font-semibold">
+              {byBus ? "Bus groups" : "Products"}
+            </th>
             <th className="px-2.5 py-2 font-semibold whitespace-nowrap">
               Lunch offered
             </th>
@@ -1022,8 +1393,32 @@ function DayList({
                   {i.product_group === "tour" ? "Tour" : "Ticket"}
                 </span>
               </td>
-              <td className="px-2.5 py-2 max-sm:p-0 max-sm:text-[11.5px] max-sm:text-[#57534e]">
-                {i.products.map((p) => p.name || p.product_code).join(", ")}
+              <td
+                data-sd-where
+                className="px-2.5 py-2 max-sm:p-0 max-sm:text-[11.5px] max-sm:text-[#57534e]"
+              >
+                {[
+                  ...(i.bus_groups ?? []).map((g) => g.label),
+                  ...(byBus &&
+                  i.product_group === "tour" &&
+                  !(i.bus_groups ?? []).length
+                    ? []
+                    : i.products.map((p) => p.name || p.product_code)),
+                ].join(", ")}
+                {byBus &&
+                i.product_group === "tour" &&
+                !(i.bus_groups ?? []).length &&
+                i.products.length ? (
+                  <>
+                    <span
+                      data-sd-by-product
+                      className="mr-1 inline-block rounded-[4px] border border-dashed border-[#cbd5e1] bg-[#f3f4f6] px-1.5 text-[11px] whitespace-nowrap text-[#6b7280] night:bg-white/10 night:text-white/60"
+                    >
+                      By product (old)
+                    </span>
+                    {i.products.map((p) => p.name || p.product_code).join(", ")}
+                  </>
+                ) : null}
               </td>
               <td className="px-2.5 py-2 max-sm:p-0">
                 {i.allowed_lunch ? (

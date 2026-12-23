@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { isStatus } from "@/lib/api-errors";
 
 /**
  * G430 Special days（Annie 2026-12-10「430动手」，preview v2 https://claude.ai/artifact/XpB7F4oy24PP4mDJCSwFWz ）。
@@ -29,6 +30,28 @@ export interface SpecialDayProduct {
   name: string;
 }
 
+/**
+ * Bus Manifest 车组（团 › tour 节）。Special days 的 Tour 按车组选（Annie 2026-12-23「不要按照产品来，把这些都归到bus里，
+ * 然后按照bus manifest来选」→「可以，动手」；preview https://claude.ai/artifact/97DJcyL9WyMy6gmpQP215v v2）。
+ * 后端合同（b9 定稿）：GET /api/settings/special-days/bus-groups?category=<key>，按 label 字母序；
+ * lunch_options_change 只回 has_lunch_choice 的。key 例 "3:lower"，整组 "4:"。
+ */
+export interface SpecialDayBusGroup {
+  key: string;
+  manifest_id: number;
+  section: string;
+  label: string;
+  tour_type?: string | null;
+  has_lunch_choice: boolean;
+  /** 这个车组现在的产品：旧的按产品存的行，Edit 时用它预勾所在车组。 */
+  products: SpecialDayProduct[];
+}
+
+export interface SpecialDayBusGroupRef {
+  key: string;
+  label: string;
+}
+
 export interface SpecialDay {
   id: number;
   day: string;
@@ -39,6 +62,10 @@ export interface SpecialDay {
   body: string;
   product_codes: string[];
   products: SpecialDayProduct[];
+  /** 按车组存的（Tour）。旧的按产品存的行是 [] 或没有这个字段，product_codes 照样生效。 */
+  bus_groups?: SpecialDayBusGroupRef[];
+  /** 只读：车组现在的产品 + 按产品存的产品码（后端算好）。 */
+  covers_product_codes?: string[];
   /** 只有 lunch_options_change 有，其它 null。 */
   allowed_lunch: string[] | null;
   is_active: boolean;
@@ -76,6 +103,8 @@ export interface SpecialDayFields {
   category_key: string;
   product_group: ProductGroup;
   product_codes: string[];
+  /** Tour 按车组存；不带 = PUT 时沿用原值。 */
+  bus_groups?: string[];
   title: string;
   body: string;
   allowed_lunch: string[] | null;
@@ -115,6 +144,29 @@ export async function fetchSpecialDayProducts(
     },
   );
   return res.items ?? [];
+}
+
+/** 车组清单。后端还没有这个接口（404）⇒ null，页面退回按产品勾。 */
+export async function fetchSpecialDayBusGroups(
+  category: string,
+  signal?: AbortSignal,
+): Promise<SpecialDayBusGroup[] | null> {
+  try {
+    const res = await apiFetch<{ items?: SpecialDayBusGroup[] }>(
+      `${API}/bus-groups`,
+      { cache: "no-store", signal, query: { category } },
+    );
+    return res.items ?? [];
+  } catch (e) {
+    if (isStatus(e, 404)) return null;
+    throw e;
+  }
+}
+
+/** 车组的团名：label 里「 › 」前面那段（后端不单给团名）。 */
+export function busGroupTour(label: string): string {
+  const i = label.indexOf(" › ");
+  return i < 0 ? label : label.slice(0, i);
 }
 
 export async function createSpecialDays(

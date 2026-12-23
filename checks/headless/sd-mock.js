@@ -24,9 +24,16 @@ process.on("SIGTERM", () => process.exit(0));
 const LUNCH_KINDS = [{ key: "turkey", label: "Turkey" }, { key: "veggie", label: "Veggie" }, { key: "beef", label: "Beef" }];
 // a4 6f5fbc34：group=tour 只回 bus_tour（不含 shuttle）。
 const PRODUCTS = {
-  tour: [{ product_code: "PANTX1", name: "ZZ Test Antelope X & Horseshoe Bend" }, { product_code: "PANTE2", name: "ZZ Test Antelope Express" }, { product_code: "PGCSR3", name: "ZZ Test Grand Canyon South Rim" }],
+  tour: [{ product_code: "PANTX1", name: "ZZ Test Antelope X & Horseshoe Bend" }, { product_code: "PANTE2", name: "ZZ Test Antelope Express" }, { product_code: "PGCSR3", name: "ZZ Test Grand Canyon South Rim" }, { product_code: "PWEST5", name: "ZZ Test West Rim" }, { product_code: "PSUNS9", name: "ZZ Test Antelope Sunset" }],
   ticket: [{ product_code: "TUPPER", name: "ZZ Test Upper Antelope ticket" }, { product_code: "TLOWER", name: "ZZ Test Lower Antelope ticket" }],
 };
+// 车组（b9 定稿 ①）：label 字母序；West Rim 没有午餐选择；PSUNS9 不在任何车组（旧行对不上的那种）。
+const BUS_GROUPS = [
+  { key: "4:", manifest_id: 4, section: "", label: "GCSouth", tour_type: "south_rim", has_lunch_choice: true, products: [{ product_code: "PGCSR3", name: "ZZ Test Grand Canyon South Rim" }] },
+  { key: "3:lower", manifest_id: 3, section: "LOWER", label: "Page › LOWER", tour_type: "lower", has_lunch_choice: true, products: [{ product_code: "PANTE2", name: "ZZ Test Antelope Express" }] },
+  { key: "3:upper", manifest_id: 3, section: "UPPER", label: "Page › UPPER", tour_type: "upper", has_lunch_choice: true, products: [{ product_code: "PANTX1", name: "ZZ Test Antelope X & Horseshoe Bend" }] },
+  { key: "5:", manifest_id: 5, section: "", label: "West Rim", tour_type: null, has_lunch_choice: false, products: [{ product_code: "PWEST5", name: "ZZ Test West Rim" }] },
+];
 const nameOf = (code) => [...PRODUCTS.tour, ...PRODUCTS.ticket].find((p) => p.product_code === code)?.name ?? code;
 const laToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const shift = (ymd, n) => { const [y, m, d] = ymd.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -42,19 +49,27 @@ function fresh() {
   ];
   nextId = 10;
   days = [
-    item({ id: 1, day: shift(t, 14), category_key: "lunch_options_change", product_group: "tour", title: "Holiday lunch — no Beef", body: "Turkey or Veggie only on this date.", product_codes: ["PANTX1", "PANTE2"], allowed_lunch: ["turkey", "veggie"] }),
+    // 1 是旧的按产品存的行（bus_groups []）：PANTX1 / PANTE2 对得上 Page 两节，PSUNS9 对不上。
+    item({ id: 1, day: shift(t, 14), category_key: "lunch_options_change", product_group: "tour", title: "Holiday lunch — no Beef", body: "Turkey or Veggie only on this date.", product_codes: ["PANTX1", "PANTE2", "PSUNS9"], allowed_lunch: ["turkey", "veggie"] }),
     item({ id: 2, day: shift(t, 30), category_key: "road_closure", product_group: "ticket", title: "Hwy 89 closed", body: "Allow extra time.", product_codes: ["TUPPER"], allowed_lunch: null }),
     item({ id: 3, day: shift(t, -40), category_key: "lunch_options_change", product_group: "tour", title: "Old lunch day", body: "", product_codes: ["PANTX1"], allowed_lunch: ["turkey"] }),
     item({ id: 4, day: shift(t, 20), category_key: "road_closure", product_group: "tour", title: "Switched off", body: "", product_codes: ["PGCSR3"], allowed_lunch: null, is_active: false }),
     // 今天的（Main manifest 用）：tour 一条（带 Beef 冲突）+ ticket 一条。
-    item({ id: 5, day: t, category_key: "lunch_options_change", product_group: "tour", title: "Today lunch change", body: "Please note: Turkey or Veggie only today.", product_codes: ["PANTX1"], allowed_lunch: ["turkey", "veggie"] }),
+    item({ id: 5, day: t, category_key: "lunch_options_change", product_group: "tour", title: "Today lunch change", body: "Please note: Turkey or Veggie only today.", product_codes: [], bus_groups: ["3:upper"], allowed_lunch: ["turkey", "veggie"] }),
     item({ id: 6, day: t, category_key: "road_closure", product_group: "ticket", title: "Ticket road note", body: "Road works near the canyon.", product_codes: ["TUPPER"], allowed_lunch: null }),
+    // 7：存过的车组 9: 后来从 Bus Manifest 上没了（后端 4bd79b92：label「Bus group <key> (no longer on Bus Manifest)」，不再限制客人）。
+    item({ id: 7, day: shift(t, 22), category_key: "road_closure", product_group: "tour", title: "Gone group", body: "", product_codes: [], bus_groups: ["3:lower", "9:"], allowed_lunch: null }),
   ];
 }
 function item(x) {
   const cat = cats.find((c) => c.key === x.category_key);
-  return { is_active: true, updated_by: "zztest", updated_at: "2026-12-10T18:00:00Z", ...x, category_label: cat?.label ?? x.category_key, products: x.product_codes.map((c) => ({ product_code: c, name: nameOf(c) })) };
+  const keys = (x.bus_groups ?? []).map((k) => (typeof k === "string" ? k : k.key));
+  const groups = keys.map((k) => ({ key: k, label: BUS_GROUPS.find((g) => g.key === k)?.label ?? `Bus group ${k} (no longer on Bus Manifest)` }));
+  const covers = [...new Set([...groups.flatMap((g) => BUS_GROUPS.find((b) => b.key === g.key)?.products.map((p) => p.product_code) ?? []), ...x.product_codes])];
+  return { is_active: true, updated_by: "zztest", updated_at: "2026-12-10T18:00:00Z", ...x, category_label: cat?.label ?? x.category_key, products: x.product_codes.map((c) => ({ product_code: c, name: nameOf(c) })), bus_groups: groups, covers_product_codes: covers };
 }
+// ctl.noBus：模拟后端还没上车组（bus-groups 404、列表不带 bus_groups / covers_product_codes）。
+const out = (d) => { if (!ctl.noBus) return d; const { bus_groups, covers_product_codes, ...rest } = d; return rest; };
 fresh();
 
 function send(res, status, body) {
@@ -84,11 +99,21 @@ function validate(b, partial) {
   const cat = b.category_key !== undefined ? cats.find((c) => c.key === b.category_key) : null;
   if (b.category_key !== undefined && (!cat || !cat.is_active)) return "That category does not exist or is switched off.";
   if (b.product_group !== undefined && !["tour", "ticket"].includes(b.product_group)) return "Choose Tour or Ticket.";
-  if (!partial || b.product_codes !== undefined) {
-    if (!b.product_codes?.length) return "Pick at least one product.";
-    const ok = PRODUCTS[b.product_group]?.map((p) => p.product_code) ?? [];
-    if (b.product_codes.some((c) => !ok.includes(c))) return "A product is not active in this group.";
+  if (b.bus_groups !== undefined && !Array.isArray(b.bus_groups)) return "bus_groups must be a list of bus group keys.";
+  const keys = (b.bus_groups ?? []).map((k) => (typeof k === "string" ? k : k.key));
+  if (b.product_group === "ticket" && keys.length) return "Bus groups are for tours only. Pick ticket products instead.";
+  if (keys.length > 200) return "At most 200 bus groups.";
+  for (const k of keys) {
+    if ((b._oldKeys ?? []).includes(k)) continue;
+    const g = BUS_GROUPS.find((x) => x.key === k);
+    if (!g) return `Not an active bus group: ${k}. Reload the page and try again.`;
+    if (b.category_key === "lunch_options_change" && !g.has_lunch_choice) return `Not a bus group with a lunch choice: ${k}. Reload the page and try again.`;
   }
+  if (b.product_group === "tour" && !ctl.noBus) {
+    if (!keys.length && !b.product_codes?.length) return "Pick at least one bus group.";
+  } else if (!b.product_codes?.length) return "Pick at least one product.";
+  const ok = PRODUCTS[b.product_group]?.map((p) => p.product_code) ?? [];
+  if ((b.product_codes ?? []).some((c) => !ok.includes(c))) return "A product is not active in this group.";
   if ((b.title ?? "").length > 200) return "Title is too long (200 characters at most).";
   if ((b.body ?? "").length > 2000) return "Guest message is too long (2000 characters at most).";
   if (b.category_key === "lunch_options_change") {
@@ -102,7 +127,7 @@ const conflictsFor = (ds) =>
     ? ds
         .filter((d) => d.category_key === "lunch_options_change" && !(d.allowed_lunch ?? []).includes("beef"))
         .slice(0, 2)
-        .flatMap((d, i) => [{ day: d.day, order_number: `R-90${i}1`, guest_name: "ZZ Test Jane", product_code: d.product_codes[0], product_codes: [d.product_codes[0]], picked: { turkey: 0, veggie: 0, beef: 2 }, offered: d.allowed_lunch, not_offered: ["beef"], special_day_ids: [d.id] }])
+        .flatMap((d, i) => [{ day: d.day, order_number: `R-90${i}1`, guest_name: "ZZ Test Jane", product_code: d.covers_product_codes[0], product_codes: [d.covers_product_codes[0]], picked: { turkey: 0, veggie: 0, beef: 2 }, offered: d.allowed_lunch, not_offered: ["beef"], special_day_ids: [d.id] }])
     : [];
 
 http.createServer(async (req, res) => {
@@ -113,7 +138,7 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const b = json();
-    if (b.reset) { fresh(); log.length = 0; delete b.reset; for (const k of ["postFail", "catFail", "conflicts", "partner"]) delete ctl[k]; }
+    if (b.reset) { fresh(); log.length = 0; delete b.reset; for (const k of ["postFail", "catFail", "conflicts", "partner", "noBus", "busFail"]) delete ctl[k]; }
     if (b.man) { await fetch(`http://127.0.0.1:${MAN_PORT}/__ctl`, { method: "POST", body: JSON.stringify(b.man) }); delete b.man; }
     Object.assign(ctl, b);
     return send(res, 200, ctl);
@@ -124,7 +149,14 @@ http.createServer(async (req, res) => {
     const inactive = url.searchParams.get("include_inactive") === "true";
     log.push({ method: "GET", path: p, query: url.search });
     const items = days.filter((d) => d.day >= from && (inactive || (d.is_active && cats.find((c) => c.key === d.category_key)?.is_active))).sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id);
-    return send(res, 200, { items, lunch_kinds: LUNCH_KINDS });
+    return send(res, 200, { items: items.map(out), lunch_kinds: LUNCH_KINDS });
+  }
+  if (p === "/api/settings/special-days/bus-groups" && req.method === "GET") {
+    log.push({ method: "GET", path: p, query: url.search });
+    if (ctl.noBus) return send(res, 404, { detail: "Not Found" });
+    if (ctl.busFail) return send(res, 500, { detail: ctl.busFail });
+    const lunch = url.searchParams.get("category") === "lunch_options_change";
+    return send(res, 200, { items: BUS_GROUPS.filter((g) => !lunch || g.has_lunch_choice) });
   }
   if (p === "/api/settings/special-days/products") return send(res, 200, { items: PRODUCTS[url.searchParams.get("group")] ?? [] });
   if (p === "/api/settings/special-days" && req.method === "POST") {
@@ -140,9 +172,9 @@ http.createServer(async (req, res) => {
     } else return send(res, 400, { detail: "Pick at least one day." });
     const bad = validate(b, false);
     if (bad) return send(res, 400, { detail: bad });
-    const made = list.map((day) => item({ id: nextId++, day, category_key: b.category_key, product_group: b.product_group, title: b.title, body: b.body, product_codes: b.product_codes, allowed_lunch: b.allowed_lunch?.length ? b.allowed_lunch : null }));
+    const made = list.map((day) => item({ id: nextId++, day, category_key: b.category_key, product_group: b.product_group, title: b.title, body: b.body, product_codes: b.product_codes ?? [], bus_groups: b.bus_groups ?? [], allowed_lunch: b.allowed_lunch?.length ? b.allowed_lunch : null }));
     days.push(...made);
-    return send(res, 201, { items: made, conflicts: conflictsFor(made) });
+    return send(res, 201, { items: made.map(out), conflicts: conflictsFor(made) });
   }
   const dm = p.match(/^\/api\/settings\/special-days\/(\d+)$/);
   if (dm && req.method === "PUT") {
@@ -150,11 +182,14 @@ http.createServer(async (req, res) => {
     log.push({ method: "PUT", path: p, body: b });
     const i = days.findIndex((d) => d.id === Number(dm[1]));
     if (i < 0) return send(res, 404, { detail: "Not found." });
-    const merged = { ...days[i], ...b };
+    // PUT 不带 bus_groups ⇒ 沿用原值；已存、后来没了的 key 放行。
+    const oldKeys = days[i].bus_groups.map((g) => g.key);
+    const merged = { ...days[i], ...b, bus_groups: b.bus_groups ?? oldKeys, _oldKeys: oldKeys };
     const bad = validate(merged, true);
     if (bad) return send(res, 400, { detail: bad });
+    delete merged._oldKeys;
     days[i] = item({ ...merged, allowed_lunch: merged.allowed_lunch?.length ? merged.allowed_lunch : null });
-    return send(res, 200, { item: days[i], conflicts: days[i].is_active ? conflictsFor([days[i]]) : [] });
+    return send(res, 200, { item: out(days[i]), conflicts: days[i].is_active ? conflictsFor([days[i]]) : [] });
   }
   if (p === "/api/settings/special-day-categories" && req.method === "GET") return send(res, 200, { items: cats });
   if (p === "/api/settings/special-day-categories" && req.method === "POST") {
@@ -187,7 +222,7 @@ http.createServer(async (req, res) => {
       // a4 6f5fbc34：Main manifest 的 special_days 不带 updated_by / updated_at。
       body.special_days = days
         .filter((d) => d.day === date && d.is_active && cats.find((c) => c.key === d.category_key)?.is_active)
-        .map(({ updated_by, updated_at, ...rest }) => rest);
+        .map(({ updated_by, updated_at, ...rest }) => out(rest));
       const tourDay = body.special_days.find((d) => d.product_group === "tour" && d.allowed_lunch && !d.allowed_lunch.includes("beef"));
       body.rows = body.rows.map((row, i) =>
         body.tab === "bus"
