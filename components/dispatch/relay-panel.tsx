@@ -1274,15 +1274,6 @@ export function RelayPanel({
               Bus Tour car also needs a guide or Driver &amp; Guide), or its
               guests are not sent the reminder.
             </li>
-            {/* 2026-12-22 方案 A（Annie「dispatch同意推荐，动手」）：没存只挡涉及的团 / 轮。 */}
-            <li data-howto-send-hold>
-              Sending uses the saved schedule. If a tour or the Morning Relay
-              has unsaved changes on the Assign tab, only the sends that include
-              it are off, with a red note saying which one: a tour&rsquo;s own
-              Preview &amp; send, and the whole round if any tour in that round
-              (or the Morning Relay cars) is not saved. Save it on the Assign
-              tab; everything else can still be sent.
-            </li>
             <li data-howto-need-look>
               Need a look: these guests will NOT get the reminder until the
               problem is fixed. The What to do column says what to fix for each
@@ -1301,6 +1292,15 @@ export function RelayPanel({
               section in its Bus Manifest colour and its own Preview &amp; send,
               which sends only the ticked guests of that tour. Send each tour
               when it is due.
+            </li>
+            {/* 2026-12-22 方案 A（Annie「dispatch同意推荐，动手」）：没存只挡涉及的团 / 轮。放在第 1、2 条之后（第 7 件 ④ 的检查认前两条的位置）。 */}
+            <li data-howto-send-hold>
+              Sending uses the saved schedule. If a tour or the Morning Relay
+              has unsaved changes on the Assign tab, only the sends that include
+              it are off, with a red note saying which one: a tour&rsquo;s own
+              Preview &amp; send, and the whole round if any tour in that round
+              (or the Morning Relay cars) is not saved. Save it on the Assign
+              tab; everything else can still be sent.
             </li>
             <li data-howto-other-day>
               If the day you are sending for is not today (Los Angeles time),
