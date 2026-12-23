@@ -25,6 +25,7 @@
   - Annie（原话）「v216 已经执行完了」⇒ 已转 b9 只读核对 + 上 main 发 SHA。
   - 后端上 main **4bd79b92**（主窗口核过在 origin/main；special_days.py:281 / :437）。补：车组从 Bus Manifest 没了 ⇒ label "Bus group <key> (no longer on Bus Manifest)"、不再限制。已转 77。
   - ✅ **Special days 按车组上 main 1fc8c12d**（bcacf0a9..1fc8c12d 快进，主窗口 origin 核过；77 做；5 文件 +654 −63，0 CR；主窗口看过电脑 / 手机截图同 preview）。tsc 0、eslint 0 error、build、sd 91/91（新 30）、man 743。对过后端 4bd79b92 字段。偏差（认可）：没了的车组灰字 + ✕ 不用勾选框；车组清单 / 旧行预勾没好前 Save 灰（读失败不灰）；同天重复黄框用 preview 新句。未核：真实后端车组 label / 旧行条数。📌 Annie 验收：Settings › Content Studio › Special days › Add special days，选 Lunch options change ⇒ Bus groups 只列有午餐的车组（团名 (all) 一次勾全节）→ Save 绿字；旧按产品的行挂「By product (old)」，Edit 自动预勾车组；Main manifest 黄框写车组名。作废分支 task/special-days-lunch-products 不合。
+- 77 交 worktree 盘点（只读）：C:\Users\annzh\Downloads\worktree盘点_2026-12-23.xlsx。219 个：可删 195（已在 origin/main、无未提交，约 158 GB）、要看 14（6 个分支没合但已推 origin；8 个只有测试 / build 产物未提交，约 8.3 GB）、保留 10（约 9.8 GB）。7 个 node_modules 是 junction，删前先 rmdir 拆。ops-c1 / ops-wllive / ops-49 / ops-wl05 / agent-a6c1977（作废的 special-days-lunch-products）实际也可删。等 Annie 同意才删。
 
 ## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
