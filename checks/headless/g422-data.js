@@ -99,8 +99,114 @@ let lists = {
 // ctl.ignored400 ⇒ PUT 回 400（detail 原样显示）。
 let ignored = ["noreply@rezdy.com", "no-reply@reply.getyourguide.com", "no-reply@ticketure.com"];
 
+// G474 Filter rules（后端子窗口-20 正式形状，docs/interfaces/inbound-filter-rules-2026-12-22.md）：
+// ctl.filter 打开才有新接口（默认 404 ⇒ 页面退回 Ignored senders）；ctl.filterReset 重置规则和信；
+// ctl.filterPreview500 ⇒ 预检 500；ctl.filter400 ⇒ PUT 回 400；ctl.filterPut500 ⇒ PUT 500（删信出错，弹框不关）；
+// ctl.filterPreviewDelay = ms ⇒ 预检慢一点（看 Checking…）；ctl.filterGone = n ⇒ PUT 时预检那批里有 n 封已经不在（skipped）。
+const FILTER_SEED = [
+  "no-reply@reply.getyourguide.com", "no-reply@ticketure.com", "noreply.bookings.btb@hotelbeds.com",
+  "noreply@mail.cooperation.flixbus.com", "noreply@rezdy.com", "bookings@postmark.ventrata.com",
+  "reservations@grandcanyonresort.com", "tours@upperantelopetours.com",
+].map((sender) => ({ sender, text: "" }));
+const HEADOUT = "bookings@headout.com";
+const CONFIRM_TEXT = "The following reservation has been confirmed";
+function seedLetters() {
+  const out = [];
+  for (let i = 0; i < 7; i++)
+    out.push({ note_id: 5000 + i, from: HEADOUT, subject: `Booking confirmed – ZZ Test tour ${i + 1}`, body: `Hello,\n${CONFIRM_TEXT.toUpperCase()}:  ZZ Test`, received_at: new Date(Date.parse("2026-12-22T03:14:00Z") - i * 6 * H).toISOString(), order_number: i === 3 ? null : `ZZFR00${i}` });
+  out.push({ note_id: 5100, from: HEADOUT, subject: "Question about Maria's pickup", body: "Hi, can you move the pickup?", received_at: iso(H), order_number: "ZZFR100" });
+  out.push({ note_id: 5101, from: "guest@zztest.example", subject: "Hi", body: "Is my tour tomorrow?", received_at: iso(H), order_number: null });
+  return out;
+}
+let filterRules = FILTER_SEED.slice();
+let letters = seedLetters();
+const norm = (s) => String(s || "").split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+const EMAIL_OK = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$/;
+function cleanRules(items) {
+  if (!Array.isArray(items)) throw new Error("Filter rules: send a list.");
+  const seen = new Map();
+  items.forEach((it, i) => {
+    const sender = String(it.sender || "").trim().toLowerCase();
+    const text = norm(it.text);
+    if (!sender && !text) throw new Error(`Filter rules: rule ${i + 1} needs a sender, a text, or both.`);
+    if (sender && !EMAIL_OK.test(sender)) throw new Error(`Filter rules: "${sender}" is not valid (a full email address).`);
+    if (text && text.length < 5) throw new Error(`Filter rules: the text "${text}" is too short (at least 5 characters).`);
+    seen.set(`${sender}\u0000${text}`, { sender, text });
+  });
+  return [...seen.values()].sort((a, b) => (a.sender + "\u0000" + a.text).localeCompare(b.sender + "\u0000" + b.text));
+}
+const hit = (r, l) => (!r.sender || r.sender === l.from) && (!r.text || norm(`${l.subject} ${l.body}`).includes(r.text));
+function matching(rules) {
+  const rows = letters.filter((l) => rules.some((r) => hit(r, l))).sort((a, b) => b.received_at.localeCompare(a.received_at));
+  return {
+    total: rows.length,
+    note_ids: rows.map((l) => l.note_id),
+    by_rule: rules.map((r) => ({ ...r, count: rows.filter((l) => hit(r, l)).length })),
+    samples: rows.slice(0, 20).map((l) => ({ note_id: l.note_id, received_at: l.received_at, from: l.from, subject: l.subject, order_number: l.order_number })),
+  };
+}
+
+async function handleFilter({ p, req, res, url, ctl, entry, send, readBody }) {
+  if (!p.startsWith("/booking-notes/multi/filter-rules")) return false;
+  if (ctl.filterReset) {
+    filterRules = FILTER_SEED.slice();
+    letters = seedLetters();
+    delete ctl.filterReset;
+  }
+  if (!ctl.filter) return send(res, 404, { detail: "Not Found" }), true;
+  if (ctl.role === "staff" || ctl.role === "supervisor") return send(res, 403, { detail: "Admin access required" }), true;
+  if (p === "/booking-notes/multi/filter-rules/action-log") {
+    return send(res, 200, { next_cursor: null, entries: [
+      { id: "3-1", at: "2026-12-23T18:40:00+00:00", by: "Annie", action: "create", label: "Filter rule", what: "Filter rule", from: null, to: `${HEADOUT} + “${CONFIRM_TEXT.toLowerCase()}”` },
+      { id: "2-1", at: "2026-12-23T18:40:00+00:00", by: "Annie", action: "delete", label: "Emails", what: "Emails", from: "7 emails (ZZFR000, ZZFR001 …)", to: null },
+      { id: "1-1", at: "2026-12-23T05:57:00+00:00", by: "Annie", action: "update", label: "Ignored senders", what: "Ignored senders", from: null, to: "added 5, count 8" },
+    ] }), true;
+  }
+  if (p === "/booking-notes/multi/filter-rules/preview" && req.method === "POST") {
+    entry.body = await readBody(req);
+    if (ctl.filterPreviewDelay) await new Promise((r) => setTimeout(r, ctl.filterPreviewDelay));
+    if (ctl.filterPreview500) return send(res, 500, { detail: "Database is busy. Try again." }), true;
+    try {
+      return send(res, 200, matching(cleanRules(entry.body && entry.body.rules))), true;
+    } catch (e) {
+      return send(res, 400, { detail: e.message }), true;
+    }
+  }
+  if (p === "/booking-notes/multi/filter-rules" && req.method === "PUT") {
+    entry.body = await readBody(req);
+    if (ctl.filter400) return send(res, 400, { detail: "Filter rules: rule 1 is not valid." }), true;
+    if (ctl.filterPut500) return send(res, 500, { detail: "Could not delete the emails. Try again." }), true;
+    let rules;
+    try {
+      rules = cleanRules(entry.body && entry.body.rules);
+    } catch (e) {
+      return send(res, 400, { detail: e.message }), true;
+    }
+    const ids = (entry.body && entry.body.delete_note_ids) || [];
+    let gone = Number(ctl.filterGone) || 0;
+    const deleted = [];
+    for (const id of ids) {
+      const l = letters.find((x) => x.note_id === id);
+      if (!l || !rules.some((r) => hit(r, l))) continue;
+      if (gone > 0) { gone--; letters = letters.filter((x) => x !== l); continue; }
+      deleted.push(id);
+      letters = letters.filter((x) => x !== l);
+    }
+    const changed = JSON.stringify(rules) !== JSON.stringify(filterRules);
+    filterRules = rules;
+    return send(res, 200, { ok: true, rules, changed, deleted: deleted.length, deleted_note_ids: deleted, skipped: ids.length - deleted.length }), true;
+  }
+  if (p === "/booking-notes/multi/filter-rules") return send(res, 200, { rules: filterRules }), true;
+  return false;
+}
+
 /** 处理了返回 true。entry = 这次请求的日志条目（带上 body）。 */
-async function handle({ p, req, res, url, ctl, entry, send, readBody }) {
+async function handle(args) {
+  if (await handleFilter(args)) return true;
+  return handleOld(args);
+}
+
+async function handleOld({ p, req, res, url, ctl, entry, send, readBody }) {
   if (p === "/booking-notes/multi/search-orders") {
     const q = (url.searchParams.get("q") || "").trim();
     const digits = q.replace(/\D/g, "");

@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ActionLogPanel } from "@/components/action-log/action-log-panel";
 import { CenteredPage } from "@/components/ui/centered-page";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorBanner } from "@/components/ui/panel";
 import { usePhoneCollapse, usePhoneInfo } from "@/components/ui/phone";
 import { plex } from "@/components/ui/plex-font";
+import type { ActionResult } from "@/components/ui/action-result";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchCurrentUser } from "@/lib/auth-api";
 import {
@@ -14,10 +17,29 @@ import {
   saveIgnoredSenders,
   savePublicMailboxes,
 } from "@/lib/dashboard-api";
+import {
+  fetchFilterRules,
+  fetchFilterRulesActionLog,
+  previewFilterRules,
+  saveFilterRules,
+  type FilterPreview,
+  type FilterRule,
+} from "@/lib/filter-rules-api";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 import type { PublicMailboxLists } from "@/types";
+
+import {
+  DeletePreview,
+  emails,
+  FilterRulesBlock,
+  FilterRulesHowTo,
+  rowsDirty,
+  rowsFromRules,
+  rowsToRules,
+  type RuleRow,
+} from "./filter-rules-block";
 
 /** 三张公共邮箱名单（一个接口）+ Ignored senders（另一个接口）。 */
 type ListKey = keyof PublicMailboxLists | "ignored";
@@ -35,17 +57,30 @@ interface Draft {
   removed: string[];
 }
 
-/** 一次 Save 里每个接口的结果：lists = 三张公共邮箱名单，ignored = Ignored senders。 */
+/**
+ * 一次 Save 里每个接口的结果：lists = 三张公共邮箱名单，ignored = Ignored senders（旧块），rules = Filter rules。
+ * rules 的 preview = 预检就失败了（什么都没存）；deleted / skipped = 后端 PUT 回的封数。
+ */
 interface PartResult {
-  part: "lists" | "ignored";
+  part: "lists" | "ignored" | "rules";
   ok: boolean;
   message?: string;
+  preview?: boolean;
+  deleted?: number;
+  skipped?: number;
 }
 
 const PART_LABEL: Record<PartResult["part"], string> = {
   lists: "Public mailbox lists",
   ignored: "Ignored senders",
+  rules: "Filter rules",
 };
+
+/**
+ * 第 4 块用哪一种：rules = G474 Filter rules（新接口在）；legacy = 新接口 404 ⇒ 退回 12-11 的 Ignored senders；
+ * none = 两个都 404（更老的后端）⇒ 不出第 4 块。
+ */
+type FourthBlock = "rules" | "legacy" | "none";
 
 const PM_KEYS = ["prefixes", "emails", "exceptions"] as const;
 
@@ -123,13 +158,28 @@ const merged = (saved: string[], d: Draft) =>
  * - 同一个底部 Save：哪部分改了就只 PUT 哪部分；有一部分失败时，红字写明是哪部分（另一部分存上了的写绿字）。
  * - 地址只当纯文字显示（可能带 < > "），不用 innerHTML。
  * 数据从哪来：后端设置（种子 3 个平台 no-reply 地址）；到哪去：后端收信时跳过这些发件人，下一封信起不建订单对话、不出 Multi Orders 卡。
+ *
+ * G474 第四块升级成 Filter rules（样稿 https://claude.ai/artifact/PeyTL3NysMPuFwD9xHorPM，Annie「Filter rules 动手」）：
+ * - 接口 lib/filter-rules-api.ts；GET 404（后端没上线）⇒ 退回上面的 Ignored senders 块（线上不坏）；
+ * - Save：规则改了 ⇒ 键上 Checking… 先预检 ⇒ 弹框（N>0 红键删信 + 存；N=0 蓝 Save）⇒ 确认才 PUT（带预检的 note_ids）；
+ *   Cancel 什么都不存（三张名单也不存），改动留在页面；确认后再存三张名单（改了的话）；
+ * - 删信 / 存规则出错（不是 400）⇒ 弹框不关、红字后端原话，可再按；400 ⇒ 关弹框，页底红字「Filter rules not saved. …」；
+ * - 结果绿字「Saved. N emails deleted.」/「Saved」（N = 后端回的 deleted）；页底 How to use + Action Log。
  */
 export function PublicMailboxesView() {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [saved, setSaved] = useState<Lists>(EMPTY);
   const [draft, setDraft] = useState<Record<ListKey, Draft>>(NO_DRAFT);
-  /** 后端有 ignored-senders 接口（GET 不是 404）才出第四块。 */
-  const [hasIgnored, setHasIgnored] = useState(false);
+  const [fourth, setFourth] = useState<FourthBlock>("none");
+  const hasIgnored = fourth === "legacy";
+  const hasRules = fourth === "rules";
+  const [rows, setRows] = useState<RuleRow[]>([]);
+  const [checking, setChecking] = useState(false);
+  const [confirm, setConfirm] = useState<{
+    preview: FilterPreview;
+    rules: FilterRule[];
+  } | null>(null);
+  const [logKey, setLogKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<PartResult[] | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -155,16 +205,31 @@ export function PublicMailboxesView() {
           setView({ kind: "forbidden" });
           return;
         }
-        const [lists, ignored] = await Promise.all([
+        const none404 = (error: unknown) => {
+          if (isStatus(error, 404)) return null;
+          throw error;
+        };
+        const [lists, fourthData] = await Promise.all([
           fetchPublicMailboxes(signal),
-          fetchIgnoredSenders(signal).catch((error: unknown) => {
-            if (isStatus(error, 404)) return null;
-            throw error;
-          }),
+          fetchFilterRules(signal)
+            .then((rules) => ({ rules }))
+            .catch(none404)
+            .then(
+              async (r) =>
+                r ??
+                (await fetchIgnoredSenders(signal)
+                  .then((ignored) => ({ ignored }))
+                  .catch(none404)),
+            ),
         ]);
         if (signal.aborted) return;
+        const ignored =
+          fourthData && "ignored" in fourthData ? fourthData.ignored : null;
+        const rules =
+          fourthData && "rules" in fourthData ? fourthData.rules : null;
         setSaved({ ...normalize(lists), ignored: clean(ignored?.emails) });
-        setHasIgnored(ignored !== null);
+        setFourth(rules ? "rules" : ignored ? "legacy" : "none");
+        setRows(rowsFromRules(rules ?? []));
         setDraft(NO_DRAFT);
         setView({ kind: "ready" });
       } catch (error) {
@@ -180,7 +245,9 @@ export function PublicMailboxesView() {
   const blocks = BLOCKS.filter((b) => b.key !== "ignored" || hasIgnored);
   const listsDirty = PM_KEYS.some((k) => isDirty(draft[k]));
   const ignoredDirty = hasIgnored && isDirty(draft.ignored);
-  const dirty = listsDirty || ignoredDirty;
+  const rulesDirty = hasRules && rowsDirty(rows);
+  const dirty = listsDirty || ignoredDirty || rulesDirty;
+  const busy = saving || checking || confirm !== null;
   useLeaveGuard(dirty, LEAVE_MESSAGE);
 
   function change(key: ListKey, next: Draft) {
@@ -188,10 +255,75 @@ export function PublicMailboxesView() {
     setResult(null);
   }
 
-  async function save() {
-    if (!dirty || saving) return;
-    setSaving(true);
+  function changeRows(next: RuleRow[]) {
+    setRows(next);
     setResult(null);
+  }
+
+  async function save() {
+    if (!dirty || busy) return;
+    setResult(null);
+    if (!rulesDirty) {
+      await saveRest([]);
+      return;
+    }
+    // 规则改了：先预检「已经进来的信里有几封符合」，再弹框问；什么都还没存。
+    const rules = rowsToRules(rows);
+    setChecking(true);
+    try {
+      const preview = await previewFilterRules(rules);
+      setConfirm({ preview, rules });
+    } catch (error) {
+      if (isStatus(error, 401)) redirectToLogin();
+      else
+        setResult([
+          {
+            part: "rules",
+            ok: false,
+            preview: true,
+            message: describeError(error),
+          },
+        ]);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  /** 弹框里按确认：存规则（+ 删预检那批信），成功 / 400 都关弹框，再存三张名单。其他错误弹框不关。 */
+  async function confirmRules(): Promise<ActionResult> {
+    if (!confirm) return { status: "ok" };
+    const { preview, rules } = confirm;
+    try {
+      const res = await saveFilterRules(
+        rules,
+        preview.total > 0 ? preview.noteIds : [],
+      );
+      setRows(rowsFromRules(res.rules));
+      setLogKey((k) => k + 1);
+      setConfirm(null);
+      void saveRest([
+        { part: "rules", ok: true, deleted: res.deleted, skipped: res.skipped },
+      ]);
+      return { status: "ok" };
+    } catch (error) {
+      if (isStatus(error, 401)) {
+        redirectToLogin();
+        return { status: "redirecting" };
+      }
+      if (isStatus(error, 400)) {
+        setConfirm(null);
+        void saveRest([
+          { part: "rules", ok: false, message: describeError(error) },
+        ]);
+        return { status: "ok" };
+      }
+      return { status: "error", message: `Not saved. ${describeError(error)}` };
+    }
+  }
+
+  /** 三张名单 / 旧 Ignored senders（改了哪个存哪个）；before = 已经有的规则结果，一起显示。 */
+  async function saveRest(before: PartResult[]) {
+    setSaving(true);
     const tasks: Promise<PartResult>[] = [];
     let unauthorized = false;
     const fail = (part: PartResult["part"]) => (error: unknown) => {
@@ -218,14 +350,11 @@ export function PublicMailboxesView() {
     }
     if (ignoredDirty) {
       tasks.push(
-        saveIgnoredSenders(merged(saved.ignored, draft.ignored)).then(
-          (res) => {
-            setSaved((prev) => ({ ...prev, ignored: clean(res.emails) }));
-            setDraft((prev) => ({ ...prev, ignored: NO_DRAFT.ignored }));
-            return { part: "ignored" as const, ok: true };
-          },
-          fail("ignored"),
-        ),
+        saveIgnoredSenders(merged(saved.ignored, draft.ignored)).then((res) => {
+          setSaved((prev) => ({ ...prev, ignored: clean(res.emails) }));
+          setDraft((prev) => ({ ...prev, ignored: NO_DRAFT.ignored }));
+          return { part: "ignored" as const, ok: true };
+        }, fail("ignored")),
       );
     }
     const parts = await Promise.all(tasks);
@@ -234,7 +363,7 @@ export function PublicMailboxesView() {
       redirectToLogin();
       return;
     }
-    setResult(parts);
+    setResult([...parts, ...before]);
   }
 
   return (
@@ -248,6 +377,13 @@ export function PublicMailboxesView() {
           guests. An address is public if it is in Public addresses, or it
           starts with a Start of address word and is not in Not public. Changes
           apply to the next email after you save.
+          {view.kind === "ready" && hasRules ? (
+            <span data-pm-rules-intro>
+              {" "}
+              Add a filter rule to stop emails coming in, for example a booking
+              platform’s automatic confirmations.
+            </span>
+          ) : null}
           {view.kind === "ready" && hasIgnored ? (
             <span data-pm-ignored-intro>
               {" "}
@@ -284,10 +420,17 @@ export function PublicMailboxesView() {
               block={b}
               saved={saved[b.key]}
               draft={draft[b.key]}
-              disabled={saving}
+              disabled={busy}
               onChange={(next) => change(b.key, next)}
             />
           ))}
+          {hasRules ? (
+            <FilterRulesBlock
+              rows={rows}
+              disabled={busy}
+              onChange={changeRows}
+            />
+          ) : null}
           <div
             data-pm-footer
             className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5"
@@ -296,12 +439,12 @@ export function PublicMailboxesView() {
               type="button"
               data-pm-save
               onClick={() => void save()}
-              disabled={!dirty || saving}
+              disabled={!dirty || busy}
               className="cursor-pointer rounded-[9px] border border-[#3b82f6] bg-[#3b82f6] px-4 py-1.5 text-[13px] font-bold text-white hover:bg-[#2f76e8] disabled:cursor-default disabled:opacity-40"
             >
-              {saving ? "Saving…" : "Save"}
+              {checking ? "Checking…" : saving ? "Saving…" : "Save"}
             </button>
-            {dirty && !saving ? (
+            {dirty && !busy ? (
               <span className="text-xs text-white/60">Unsaved changes</span>
             ) : null}
             <span
@@ -312,6 +455,46 @@ export function PublicMailboxesView() {
               <SaveResult parts={result} />
             </span>
           </div>
+          {hasRules ? (
+            <>
+              <FilterRulesHowTo />
+              <ActionLogPanel
+                refreshKey={logKey}
+                reloadOnOpen
+                onUnauthorized={redirectToLogin}
+                load={fetchFilterRulesActionLog}
+              />
+            </>
+          ) : null}
+          {confirm ? (
+            confirm.preview.total > 0 ? (
+              <ConfirmDialog
+                title={`Delete ${emails(confirm.preview.total)} and save the rules?`}
+                confirmLabel={`Delete ${emails(confirm.preview.total)} and save`}
+                busyLabel="Deleting…"
+                danger
+                wide
+                onConfirm={confirmRules}
+                onClose={() => setConfirm(null)}
+              >
+                <DeletePreview preview={confirm.preview} />
+              </ConfirmDialog>
+            ) : (
+              <ConfirmDialog
+                title="Save the rules?"
+                confirmLabel="Save"
+                busyLabel="Saving…"
+                submit
+                onConfirm={confirmRules}
+                onClose={() => setConfirm(null)}
+              >
+                <p className="m-0">
+                  No emails already in the system match your new rules. Nothing
+                  will be deleted. New emails are checked from now on.
+                </p>
+              </ConfirmDialog>
+            )
+          ) : null}
         </>
       )}
     </CenteredPage>
@@ -324,8 +507,20 @@ export function PublicMailboxesView() {
  */
 function SaveResult({ parts }: { parts: PartResult[] | null }) {
   if (!parts || parts.length === 0) return null;
+  const rules = parts.find((p) => p.part === "rules");
   if (parts.every((p) => p.ok))
-    return <span className="text-[#4ade80]">Saved</span>;
+    return (
+      <span className="text-[#4ade80]">
+        {rules?.deleted ? `Saved. ${emails(rules.deleted)} deleted.` : "Saved"}
+        {rules?.skipped ? ` ${skippedText(rules.skipped)}` : null}
+      </span>
+    );
+  if (rules?.preview)
+    return (
+      <span role="alert" data-pm-part="rules" className="text-[#f87171]">
+        Could not check existing emails. Nothing was saved. {rules.message}
+      </span>
+    );
   const mixed = parts.length > 1;
   return (
     <>
@@ -333,10 +528,14 @@ function SaveResult({ parts }: { parts: PartResult[] | null }) {
         <span key={p.part} data-pm-part={p.part}>
           {i > 0 ? " " : null}
           {p.ok ? (
-            <span className="text-[#4ade80]">{PART_LABEL[p.part]} saved.</span>
+            <span className="text-[#4ade80]">
+              {PART_LABEL[p.part]} saved.
+              {p.deleted ? ` ${emails(p.deleted)} deleted.` : null}
+              {p.skipped ? ` ${skippedText(p.skipped)}` : null}
+            </span>
           ) : (
             <span role="alert" className="text-[#f87171]">
-              {mixed || p.part === "ignored"
+              {mixed || p.part !== "lists"
                 ? `${PART_LABEL[p.part]} not saved.`
                 : "Not saved."}{" "}
               {p.message}
@@ -347,6 +546,10 @@ function SaveResult({ parts }: { parts: PartResult[] | null }) {
     </>
   );
 }
+
+/** 预检那批里确认时已经不在 / 不再符合、没删的（后端 skipped）。 */
+const skippedText = (n: number) =>
+  `${n} ${n === 1 ? "was" : "were"} already gone or no longer match.`;
 
 /** 去掉空值；不是数组当空的（老后端 / 半截数据不让页面崩）。 */
 function clean(a: unknown): string[] {
