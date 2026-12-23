@@ -4472,12 +4472,14 @@ async function jumpVehicle() {
   await sleep(300);
   // 新加的空车算补开的空车（不存、不算改动），选了司机才算一台新车。
   await pick(`${wr(2)}.querySelector('[data-f=driver]')`, "5");
+  // 单跑时 Hoover Dam 那台没字母，打开时页面自己编上 ⇒ 已算没存（bus letter）；整套连跑时前面已存过字母 ⇒ 干净。两种都照实际检查。
+  const hdLetter = (await evaluate(`return ${noteText(hd(0))};`)).includes("the bus letter");
   await setNote(hd(0), "ZZ Test HD note");
   check("改了的车卡上出黄框说明（同座位黄框：边 #e7b75a、底 #fdf6e7、字 #8a5a00），原文 you changed the vehicle and the note", (await evaluate(`return ${noteText(wr(0))};`)) === "Not saved yet: you changed the vehicle and the note on this vehicle. Press Save on this vehicle to save West Rim Bus Tour. Its sends stay off until then." && (await evaluate(`const c = getComputedStyle(${note(wr(0))}); return c.borderTopColor === 'rgb(231, 183, 90)' && c.backgroundColor === 'rgb(253, 246, 231)' && c.color === 'rgb(138, 90, 0)' && ${note(wr(0))}.getAttribute('data-vehicle-note') === 'warn';`)), await evaluate(`return ${noteText(wr(0))};`));
   check("没改的 Bus B 没有说明行（Save 照旧是蓝的，存的是整个团）", await evaluate(`return !${note(wr(1))} && !${wr(1)}.querySelector('[data-row-save]').disabled;`));
   check("新加的车：Not saved yet: this vehicle is new. …（原文）", (await evaluate(`return ${noteText(wr(2))};`)) === "Not saved yet: this vehicle is new. Press Save on this vehicle to save West Rim Bus Tour. Its sends stay off until then.", await evaluate(`return [...document.querySelectorAll('[data-sec="bus_tour:3"] .vrow')].map(r => r.dataset.idx + ':' + (r.querySelector('[data-vehicle-note]')?.textContent ?? '-')).join(' / ');`));
   const hdName = await evaluate(`return document.querySelector('[data-sec="bus_tour:4"]').getAttribute('aria-label');`);
-  check("Hoover Dam 改了备注：the note；补开的空车不列", (await evaluate(`return ${noteText(hd(0))};`)) === `Not saved yet: you changed the bus letter and the note on this vehicle. Press Save on this vehicle to save ${hdName}. Its sends stay off until then.` && (await evaluate(`return !${note(hd(1))};`)), await evaluate(`return ${noteText(hd(0))} + ' | ' + ${hd(1)}?.textContent.slice(0, 80);`));
+  check("Hoover Dam 改了备注：the note；补开的空车不列", (await evaluate(`return ${noteText(hd(0))};`)) === `Not saved yet: you changed ${hdLetter ? "the bus letter and " : ""}the note on this vehicle. Press Save on this vehicle to save ${hdName}. Its sends stay off until then.` && (await evaluate(`return !${note(hd(1))};`)), await evaluate(`return ${noteText(hd(0))} + ' | ' + ${hd(1)}?.textContent.slice(0, 80);`));
   check("Next unsaved vehicle ›：先本团（A → 新车）、再下一个团（新车 → Hoover Dam），最后一台没有（不绕回去）", await evaluate(`return !!${note(wr(0))}.querySelector('[data-next-unsaved]') && !!${note(wr(2))}.querySelector('[data-next-unsaved]') && !${note(hd(0))}.querySelector('[data-next-unsaved]') && ${note(wr(0))}.querySelector('[data-next-unsaved]').textContent === 'Next unsaved vehicle ›';`));
   await evaluate(`${note(wr(0))}.querySelector('[data-next-unsaved]').click();`);
   await sleep(400);
@@ -4485,7 +4487,7 @@ async function jumpVehicle() {
   await evaluate(clearFlash);
   await evaluate(`${note(wr(2))}.querySelector('[data-next-unsaved]').click();`);
   await sleep(400);
-  check("再点 Next：跳到下一个团 Hoover Dam 那台、光标在改过的第一格（bus letter → Bus 下拉）", await evaluate(`return ${landed(hd(0), "bus")};`), await evaluate(`return document.activeElement?.closest('[data-f]')?.getAttribute('data-f');`));
+  check("再点 Next：跳到下一个团 Hoover Dam 那台、光标在改过的第一格（bus letter → Bus 下拉，否则 note）", await evaluate(`return ${landed(hd(0), hdLetter ? "bus" : "note")};`), await evaluate(`return document.activeElement?.closest('[data-f]')?.getAttribute('data-f');`));
   await evaluate(clearFlash);
 
   await toSend();
@@ -4578,8 +4580,8 @@ async function jumpVehicle() {
   check("存好后黄条只剩 Hoover Dam 一台", await evaluate(`return !${banner}.querySelector('[data-unsaved-unit="tour:3"]') && ${links("tour:4")}.length === 1;`));
   await toAssign();
   await setNote(hd(0), "");
-  check("备注改回原样：说明行马上跟着变（只剩页面自己编的 bus letter）", (await evaluate(`return ${noteText(hd(0))};`)) === `Not saved yet: you changed the bus letter on this vehicle. Press Save on this vehicle to save ${hdName}. Its sends stay off until then.`, await evaluate(`return ${noteText(hd(0))};`));
-  await evaluate(`${hd(0)}.querySelector('[data-row-save]').click();`);
+  check("备注改回原样：说明行马上跟着变（只剩页面自己编的 bus letter；没有就整行没了）", (await evaluate(`return ${noteText(hd(0))};`)) === (hdLetter ? `Not saved yet: you changed the bus letter on this vehicle. Press Save on this vehicle to save ${hdName}. Its sends stay off until then.` : ""), await evaluate(`return ${noteText(hd(0))};`));
+  if (hdLetter) await evaluate(`${hd(0)}.querySelector('[data-row-save]').click();`);
   await waitFor(`!document.querySelector('[data-vehicle-note]')`, 10000);
   check("Hoover Dam 也存好：一条说明行都没有、黄条没了", await evaluate(`return !document.querySelector('[data-vehicle-note], [data-removed-note]') && !${panel("send")}.querySelector('[data-unsaved-banner]');`));
 
