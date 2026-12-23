@@ -75,7 +75,12 @@ import {
   useRelaySpacing,
   useRelayTextSize,
 } from "./relay-text-size";
-import { SheetFitMarks, SheetFitWarn, useSheetFit } from "./sheet-fit";
+import {
+  SheetFitMarks,
+  SheetFitWarn,
+  TabletSheetScale,
+  useSheetFit,
+} from "./sheet-fit";
 
 /** 版式设置（置顶 92）里画在单子上的：Hotel 格涂不涂车色。纸张 / 边距 / 表头色走 CSS 变量。 */
 const RelayLookContext = createContext<{
@@ -356,11 +361,8 @@ export function RelayListView() {
           Could not load the relay list: {view.message}
         </ErrorBanner>
       ) : params ? (
-        // A4 宽 210mm：手机上这一块自己左右滑，整页不晃（手机版规则）。
-        <div
-          className="overflow-x-auto print:overflow-visible"
-          style={sheetVars}
-        >
+        // A4 宽 210mm：手机上这一块自己左右滑，整页不晃（手机版规则）；平板上纸比屏宽时整块缩到屏宽（④ A）。
+        <TabletSheetScale style={sheetVars}>
           <RelayLookContext.Provider
             value={{ hotelCell, hotelColor, summaryPx, carPx }}
           >
@@ -372,7 +374,7 @@ export function RelayListView() {
               />
             </RelayTextContext.Provider>
           </RelayLookContext.Provider>
-        </div>
+        </TabletSheetScale>
       ) : null}
       {view.kind === "ready" && settings ? (
         <div className="rl-screen-only">

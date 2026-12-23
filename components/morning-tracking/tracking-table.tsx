@@ -6,6 +6,7 @@ import { ChannelIcon, WHATSAPP_GREEN } from "@/components/ui/channel-icon";
 import { ColResizer, useColumnSizing } from "@/components/ui/column-sizing";
 import { ConversationPreview } from "@/components/ui/conversation-preview";
 import { driverFollowedText } from "@/lib/driver-follow";
+import { frozenIndex, useFrozenColumns } from "@/lib/tablet";
 import { usePermissions } from "@/lib/staff-permissions";
 import { cn } from "@/lib/utils";
 import { sameSiteLiveUrl, vehicleLiveUrl } from "@/lib/vehicles-api";
@@ -19,6 +20,7 @@ import {
   formatCheckinTime,
   formatGuestViewed,
   formatMarkTime,
+  FREEZABLE,
   notesHeaderCount,
   smsStatusOf,
 } from "./config";
@@ -74,6 +76,8 @@ export function TrackingTable({
     columnOrder,
     placeholder,
   ]);
+  // 平板：Order # / Name 冻结在左边（Annie 2026-12-22 ①② Q3 A）；电脑上不量、不冻结。
+  useFrozenColumns(tableRef);
 
   function handleDrop(target: ColumnKey) {
     if (dragging && dragging !== target) {
@@ -91,14 +95,16 @@ export function TrackingTable({
     <>
       <table
         ref={tableRef}
+        data-freeze-table="morning"
         className="w-max min-w-full border-collapse text-[13px] tabular-nums"
       >
         <thead>
           <tr>
-            {columnOrder.map((key) => (
+            {columnOrder.map((key, index) => (
               <th
                 key={key}
                 scope="col"
+                data-freeze={frozenIndex(columnOrder, FREEZABLE, index)}
                 // Notes / WhatsApp 装的是客人整段的话，不参与自动列宽（宽度由预览块的 260px 定），同旧页面。
                 data-autofit={
                   key === "notes" || key === "whatsapp" ? "skip" : undefined
@@ -177,6 +183,7 @@ export function TrackingTable({
                     key={key}
                     columnKey={key}
                     row={row}
+                    freeze={frozenIndex(columnOrder, FREEZABLE, index)}
                     // 被顶上来的行，第一格画一道竖条说明原因：No show 红、WhatsApp 没人处理绿。
                     floated={
                       index === 0
@@ -256,6 +263,7 @@ function HeaderLabel({
 function Cell({
   columnKey,
   row,
+  freeze,
   floated,
   isNew,
   canTake,
@@ -267,6 +275,8 @@ function Cell({
 }: {
   columnKey: ColumnKey;
   row: MorningTrackingRow;
+  /** 平板上冻结的第几列（0 / 1）；不冻结 = undefined。 */
+  freeze?: number;
   floated: "ns" | "wa" | null;
   isNew: boolean;
   canTake: boolean;
@@ -291,6 +301,7 @@ function Cell({
     return (
       <td
         style={style}
+        data-freeze={freeze}
         onClick={emptyNotes ? () => onOpenConversation(row) : undefined}
         className={cn("p-0 align-middle", !emptyWa && "cursor-pointer")}
       >
@@ -315,7 +326,7 @@ function Cell({
     marks,
   });
   return (
-    <td style={style} className={cn(base, className)}>
+    <td style={style} data-freeze={freeze} className={cn(base, className)}>
       {content}
     </td>
   );
@@ -409,6 +420,7 @@ export function cellBody(
       content =
         row.vehicle_no && mapUrl ? (
           <a
+            data-tap
             href={mapUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -429,6 +441,7 @@ export function cellBody(
       const name =
         row.driver && liveVan ? (
           <a
+            data-tap
             href={vehicleLiveUrl(liveVan)}
             target="_blank"
             rel="noopener noreferrer"
@@ -478,6 +491,21 @@ export function cellBody(
     case "pickup_time":
       content = row[columnKey] || "—";
       className = "font-semibold";
+      break;
+    case "tour_short":
+      // 团简写：太长截断，鼠标停上去看全名；Main manifest 那天没有这单 = null ⇒「—」。
+      content = row.tour_short ? (
+        <span
+          data-mt-tour
+          title={row.tour_short}
+          className="inline-block max-w-[160px] overflow-hidden align-bottom text-ellipsis whitespace-nowrap"
+        >
+          {row.tour_short}
+        </span>
+      ) : (
+        "—"
+      );
+      className = "text-[12px]";
       break;
     case "pickup_location":
       content = row.pickup_location || "—";

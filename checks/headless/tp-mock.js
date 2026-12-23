@@ -4,6 +4,10 @@
 //       | acctype=1（后端上线账号类型：列表行带 account_type，多一个 partner 账号 CCL；新建 / 邀请按 account_type 存）
 //       | typefail=1（下一次切换账号类型回 404 Member not found）
 //       | staffonly=1（后端 d7：catalog 每项带 staff_only；关着时不带，前端按 isSendCode 判断）
+//       | wl=1（White Label 第三类，后端 a6 2026-12-22：account_type 三值、多一个 White Label 账号 zz.grayline 绑 operator 2、
+//         GET /api/team/partner-operators、PUT /api/team/members/{id}/operator；要和 acctype=1 一起）| opfail=1（下一次 PUT …/operator 回 400 "Unknown partner company."）
+//       | stay=1（Stay signed in，后端 c9 2026-12-22：每行 / 详情带 stay_signed_in + stay_signed_in_allowed，
+//         PUT /api/team/members/{id}/stay-signed-in {on}；只 Super Admin）| stayfail=1（下一次那个 PUT 回 400 原话）
 // 后端 d7（53a1a39d）：外部账号存勾选时去掉发送项（B1），切成 partner 时删掉发送勾、返回删完的 items（B2）。
 const http = require("http");
 const MOCK_PORT = Number(process.env.MOCK_PORT) || 8799;
@@ -11,6 +15,17 @@ const MOCK_PORT = Number(process.env.MOCK_PORT) || 8799;
 // 后端 d7：只给内部员工的 7 项（staff_only: true）。reports.send_daily 不在里面，staffonly=1 时测「按标记走、不按名字猜」。
 const STAFF_ONLY = new Set(["dispatch.send", "manifests.send", "tour.send", "morning.send", "tickets.send", "broadcast.send", "messages.reply"]);
 let staffOnlyFlag = false;
+// White Label（后端 a6）：wl=1 打开。operator 2 = Gray Line（开关关着）。
+let wl = false, opFail = false;
+let stay = false, stayFail = false;
+const OFFICE = ["staff", "supervisor", "admin", "superadmin"];
+const stayAllowedOf = (p) => OFFICE.includes(p.role || "staff");
+const stayFields = (p) => (stay ? { stay_signed_in: !!p.stay && stayAllowedOf(p), stay_signed_in_allowed: stayAllowedOf(p) } : {});
+const STAY_400 = "Stay signed in is only for office accounts (Staff, Supervisor, Admin, Super Admin).";
+const OPERATORS = [{ id: 2, label: "Gray Line Las Vegas", name: "Gray Line Las Vegas", live: false }];
+const WL_NO_PERMS = "A White Label account has no permissions or duties.";
+const typeOf = (p) => (p.role === "partner" ? "partner" : p.role === "white_label" ? "white_label" : "staff");
+const wlFields = (p) => (wl ? { operator_id: p.operator_id ?? null, operator_label: OPERATORS.find((o) => o.id === p.operator_id)?.label ?? null } : {});
 // d7 之前的后端（staffonly=0）不去发送项，原样存。
 const stripSend = (items) => (staffOnlyFlag ? (items || []).filter((c) => !STAFF_ONLY.has(c)) : items || []);
 const MODULES = [
@@ -108,6 +123,8 @@ function reset() {
   g212 = false;
   g397 = false; frFail = false; resetHr();
   g435 = false; g435owner = true; g435stale = false;
+  wl = false; opFail = false;
+  stay = false; stayFail = false;
   viewer = "superadmin"; detailFail = 0; delFail = ""; contact404 = false; importBad = false; importFail = false; importConflict = false; nohome = false; nodefault = false; acctype = false; typeFail = false; team500 = false; team403 = false;
   people = [
     person(1, "annie", "Annie", ALL, { role: "superadmin", team_ids: [1, 2] }),
@@ -132,7 +149,8 @@ const row = (p) => {
     can_login: p.is_active && p.invite_used, pending_invite: !p.invite_used, is_superadmin: p.role === "superadmin",
     team_ids: p.team_ids, item_count: p.items.length, duties: p.duties, phone: p.phone };
   if (!nohome) r.home_path = p.home_path;
-  if (acctype) r.account_type = p.role === "partner" ? "partner" : "staff";
+  if (acctype) r.account_type = typeOf(p);
+  Object.assign(r, wlFields(p), stayFields(p));
   if (g212) {
     const reason = blockReason(p);
     Object.assign(r, { role: p.role, is_active: p.is_active, initials: null, is_self: p.id === viewerId(),
@@ -148,9 +166,11 @@ const detail = (p) => ({ id: p.id, username: p.username, display_name: p.display
   can_login: p.is_active && p.invite_used, pending_invite: !p.invite_used, is_superadmin: p.role === "superadmin",
   items: p.items, duties: p.duties, team_ids: p.team_ids, home_path: p.home_path,
   phone: p.phone, hr_phone: p.hr_phone,
-  ...(acctype ? { account_type: p.role === "partner" ? "partner" : "staff" } : {}) });
-const BAD_TYPE = "Account type must be staff or partner.";
-const badType = (b) => acctype && b.account_type !== undefined && !["staff", "partner"].includes(b.account_type);
+  ...(acctype ? { account_type: typeOf(p) } : {}), ...wlFields(p), ...stayFields(p) });
+const badTypeText = () => (wl ? "Account type must be staff, partner or white_label." : "Account type must be staff or partner.");
+const TYPES = () => (wl ? ["staff", "partner", "white_label"] : ["staff", "partner"]);
+const badType = (b) => acctype && b.account_type !== undefined && !TYPES().includes(b.account_type);
+const wlHasPerms = (b) => b.account_type === "white_label" && ((b.items || []).length > 0 || (b.duties || []).length > 0);
 function validate(b) {
   const bad = (b.items || []).filter((c) => !ALL.includes(c));
   if (bad.length) return "Unknown permission item(s): " + bad.join(", ");
@@ -187,6 +207,16 @@ http.createServer((req, res) => {
         people.push(person(nextId++, "ccl", "CCL Transportation", ["forecast.view"], { role: "partner", email: "ops@ccl.example", home_path: "/forecast" }));
       }
       if (q.typefail) typeFail = q.typefail === "1";
+      if (q.wl === "1" && !wl) {
+        wl = true;
+        const g = person(nextId++, "zz.grayline", "ZZ Test Gray Line", [], { role: "white_label", email: null });
+        g.operator_id = 2;
+        people.push(g);
+      }
+      if (q.opfail) opFail = q.opfail === "1";
+      if (q.stay) stay = q.stay === "1";
+      if (q.stayfail) stayFail = q.stayfail === "1";
+      if (q.stayon) { const who = people.find((x) => x.username === q.stayon); if (who) who.stay = true; }
       if (q.staffonly) staffOnlyFlag = q.staffonly === "1";
       if (q.team500) team500 = q.team500 === "1";
       if (q.team403) team403 = q.team403 === "1";
@@ -357,20 +387,22 @@ http.createServer((req, res) => {
         if (!body.username || body.username.length < 3) return send(res, 400, { detail: "Username must be at least 3 characters." });
         if (people.some((x) => x.username.toLowerCase() === body.username.toLowerCase())) return send(res, 400, { detail: "That username is already taken. Please choose another." });
         if (!body.password || body.password.length < 6) return send(res, 400, { detail: "Password must be at least 6 characters." });
-        if (badType(body)) return send(res, 400, { detail: BAD_TYPE });
+        if (badType(body)) return send(res, 400, { detail: badTypeText() });
+        if (wlHasPerms(body)) return send(res, 400, { detail: WL_NO_PERMS });
         const err = validate(body);
         if (err) return send(res, 400, { detail: err });
-        const np = person(nextId++, body.username, body.display_name || body.username, [], { role: body.account_type === "partner" ? "partner" : "staff", email: body.email ?? null, phone: body.phone ?? null });
+        const np = person(nextId++, body.username, body.display_name || body.username, [], { role: body.account_type === "partner" || body.account_type === "white_label" ? body.account_type : "staff", email: body.email ?? null, phone: body.phone ?? null });
         apply(np, np.role === "partner" ? { ...body, items: stripSend(body.items) } : body);
         people.push(np);
         return send(res, 201, { ok: true, id: np.id, member: detail(np) });
       }
       if (p === "/api/team/invites" && m === "POST") {
-        if (badType(body)) return send(res, 400, { detail: BAD_TYPE });
+        if (badType(body)) return send(res, 400, { detail: badTypeText() });
+        if (wlHasPerms(body)) return send(res, 400, { detail: WL_NO_PERMS });
         const err = validate(body);
         if (err) return send(res, 400, { detail: err });
         const token = "tptok" + nextId;
-        const np = person(nextId++, "__pending_" + token, null, [], { invite_used: false, is_active: false, email: body.email ?? null, phone: body.phone ?? null, role: body.account_type === "partner" ? "partner" : "staff" });
+        const np = person(nextId++, "__pending_" + token, null, [], { invite_used: false, is_active: false, email: body.email ?? null, phone: body.phone ?? null, role: body.account_type === "partner" || body.account_type === "white_label" ? body.account_type : "staff" });
         apply(np, np.role === "partner" ? { ...body, items: stripSend(body.items) } : body);
         people.push(np);
         return send(res, 201, { ok: true, id: np.id, invite_url: "http://127.0.0.1:" + MOCK_PORT + "/register/" + token, invite_token: token, member: detail(np) });
@@ -386,6 +418,7 @@ http.createServer((req, res) => {
           if ((body.items || []).includes("FAIL")) return send(res, 400, { detail: "Unknown permission item(s): FAIL" });
           // 后端 8a 安全修补：partner 不能有职责，带了 duties 就 400。
           if (who.role === "partner" && body.duties !== undefined) return send(res, 400, { detail: "External partner accounts cannot have notification duties." });
+          if (who.role === "white_label" && ((body.items || []).length || (body.duties || []).length)) return send(res, 400, { detail: WL_NO_PERMS });
           const err = validate(body);
           if (err) return send(res, 400, { detail: err });
           const beforeItems = [...who.items];
@@ -416,14 +449,44 @@ http.createServer((req, res) => {
         if (typeFail) { typeFail = false; return send(res, 404, { detail: "Member not found" }); }
         if (!who) return send(res, 404, { detail: "Member not found" });
         if (who.role === "superadmin") return send(res, 403, { detail: "A Super Admin account cannot be edited here" });
-        if (!["staff", "partner"].includes(body.account_type)) return send(res, 400, { detail: BAD_TYPE });
+        if (!TYPES().includes(body.account_type)) return send(res, 400, { detail: badTypeText() });
         const wasPartner = who.role === "partner";
-        if (!who.invite_used && wasPartner !== (body.account_type === "partner")) who.tokv = (who.tokv || 0) + 1;
+        if (!who.invite_used && typeOf(who) !== body.account_type) who.tokv = (who.tokv || 0) + 1;
+        // White Label（后端 a6）：切成 white_label 清空勾和职责；切出自动解绑公司。
+        if (body.account_type === "white_label") {
+          who.role = "white_label"; who.items = []; who.duties = [];
+          return send(res, 200, { ok: true, member: detail(who) });
+        }
+        if (who.role === "white_label") { who.operator_id = null; who.role = "staff"; }
         if (body.account_type === "partner") {
           who.role = "partner";
           who.items = stripSend(who.items).sort();
         } else if (who.role === "partner") who.role = "staff";
         return send(res, 200, { ok: true, member: detail(who) });
+      }
+      // White Label（后端 a6）：公司名单 / 绑公司，只 Super Admin（上面已挡 403）。
+      if (wl && p === "/api/team/partner-operators" && m === "GET") return send(res, 200, { items: OPERATORS });
+      const om = wl && p.match(/^\/api\/team\/members\/(\d+)\/operator$/);
+      if (om && m === "PUT") {
+        const who = people.find((x) => x.id === Number(om[1]));
+        if (!who) return send(res, 404, { detail: "Member not found" });
+        if (who.role === "superadmin") return send(res, 403, { detail: "A Super Admin account cannot be edited here" });
+        if (opFail) { opFail = false; return send(res, 400, { detail: "Unknown partner company." }); }
+        if (who.role !== "white_label") return send(res, 400, { detail: "Only a White Label account can be linked to a partner company." });
+        if (body.operator_id !== null && !OPERATORS.some((o) => o.id === body.operator_id)) return send(res, 400, { detail: "Unknown partner company." });
+        who.operator_id = body.operator_id;
+        return send(res, 200, { ok: true, member: detail(who) });
+      }
+      const sm = stay && p.match(/^\/api\/team\/members\/(\d+)\/stay-signed-in$/);
+      if (sm && m === "PUT") {
+        if (viewer !== "superadmin") return send(res, 403, { detail: "Superadmin access required" });
+        const who = people.find((x) => x.id === Number(sm[1]));
+        if (!who) return send(res, 404, { detail: "Member not found" });
+        if (typeof body.on !== "boolean") return send(res, 422, { detail: "on must be true or false" });
+        if (stayFail) { stayFail = false; return send(res, 400, { detail: STAY_400 }); }
+        if (body.on && !stayAllowedOf(who)) return send(res, 400, { detail: STAY_400 });
+        who.stay = body.on;
+        return send(res, 200, { id: who.id, stay_signed_in: body.on && stayAllowedOf(who) });
       }
       const cm = p.match(/^\/api\/team\/contacts\/(\d+)\/duties$/);
       if (cm && m === "PUT") {

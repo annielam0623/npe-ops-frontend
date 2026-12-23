@@ -3866,8 +3866,116 @@ async function seatShort() {
   check("⑦ 红卡只出红的：Bus A（CCL removed）没有座位那条、Schedule check 没有「Bus A is 3 seats short」；Hoover 那条还在", await evaluate(`const red = document.querySelector('[data-ccl-removed]'); return red.textContent.includes('#2077') && !red.querySelector('[data-seat-short]') && !${li("Bus A is 3 seats short")} && !!${li("Hoover Dam: Bus #2099")} && document.querySelectorAll('[data-seat-short]').length === 1;`), await evaluate("return document.querySelectorAll('[data-seat-short]').length;"));
   await ctl({ seatRed: false });
   check("⑦ 只提示：页面上没有因为座位挡发送的字样", await evaluate("return !document.body.textContent.includes('Can’t send yet') && !document.body.textContent.includes('seats short. Send');"));
+  await capsSeats();
   promptAnswer = "";
   await g432Seats();
+}
+
+// ── Caps（Annie 2026-12-22「staff可以在dispatch的bus assignment上调节+增加到caps的数额…提醒staff调整+-来装客人」；
+// Q1 A「Caps 刚好坐满不提醒，动手」；样稿 TbAEXEeUz3mV69ayEQ82Xd v1797965448-9a4b ③④）──
+// 有 Caps 的车一律有 +，加到 Caps；有效座位 < 客人 ≤ Caps ⇒ 新琥珀「Add seats」（+ 加琥珀边）；超 Caps / 没 Caps ⇒ 照旧 Not enough seats。
+async function capsSeats() {
+  await ctl({ caps: true });
+  promptAnswer = "";
+  await goto(`${APP}/dispatch?date=2026-11-06`);
+  promptAnswer = null;
+  await waitFor("document.querySelectorAll('.vrow').length === 5", 30000);
+  await helpers();
+  await evaluate(AUTOSAVE_OFF);
+  await waitFor("document.querySelector('[data-seat-short]')", 15000);
+  const card = (van) => `[...document.querySelectorAll('.vrow')].find((e) => e.querySelector('[data-f=vehicle]')?.selectedOptions[0]?.text.startsWith('${van}'))`;
+  const box = (van) => `${card(van)}.querySelector('[data-seat-box]')`;
+  const line = (van) => `(${card(van)}?.querySelector('[data-seat-short]')?.textContent ?? null)`;
+  const a = await evaluate(`return ${line("2077")};`);
+  check(
+    "Caps：Bus A 2077（14 座、Caps 20、17 位）⇒ 琥珀框「Add seats: 14 seats, 17 seats needed — 3 short. This vehicle can take up to 20 (Caps).」+「Click + under Seats to add 3 seats for today, then Save.」",
+    a === "Add seats: 14 seats, 17 seats needed — 3 short. This vehicle can take up to 20 (Caps).Click + under Seats to add 3 seats for today, then Save." && (await evaluate(`const s = ${card("2077")}.querySelector('[data-seat-short]'); return s.dataset.seatShort === 'add' && getComputedStyle(s).color === 'rgb(138, 90, 0)' && getComputedStyle(s).backgroundColor === 'rgb(253, 246, 231)';`)),
+    String(a),
+  );
+  check(
+    "Caps：14 座小车也有 +（能点）、+ 有琥珀边；小字灰「Caps 20」",
+    await evaluate(`const b = ${box("2077")}; const up = b.querySelector('[data-seat-up]'); const c = b.querySelector('[data-seat-caps]'); return !!up && !up.disabled && up.hasAttribute('data-seat-hint') && getComputedStyle(up).borderTopColor === 'rgb(231, 183, 90)' && c.textContent === 'Caps 20' && c.dataset.seatCaps === 'below' && getComputedStyle(c).color === 'rgb(107, 114, 128)' && up.title === 'Add a seat for today (up to Caps 20)';`),
+    await evaluate(`return ${box("2077")}.outerHTML.slice(0, 600);`),
+  );
+  const h = await evaluate(`return ${line("2099")};`);
+  check("Caps：Hoover 2099（10 座、Caps 11、12 位 > Caps）⇒ 照旧「Not enough seats…」一字不改；+ 没有琥珀边", h === "Not enough seats: 10 seats, 12 seats needed — 2 short.Change to a vehicle with at least 12 seats, or add a bus." && (await evaluate(`const up = ${box("2099")}.querySelector('[data-seat-up]'); return !!up && !up.disabled && !up.hasAttribute('data-seat-hint');`)), String(h));
+  check(
+    "Caps：Bus B 2088（40 座、Caps 39：Caps 后来改小）⇒ 小字红「Over Caps 39」、+ 灰、停留说明 Caps is 39 — this vehicle can’t take more.；没有座位提醒（坐得下）",
+    await evaluate(`const b = ${box("2088")}; const c = b.querySelector('[data-seat-caps]'); const up = b.querySelector('[data-seat-up]'); return c.textContent === 'Over Caps 39' && getComputedStyle(c).color === 'rgb(185, 28, 28)' && up.disabled && up.title === 'Caps is 39 — this vehicle can’t take more.' && ${line("2088")} === null;`),
+  );
+  await evaluate("document.querySelector('[data-schedule-pill]')?.click();");
+  await waitFor("document.getElementById('schedule-check')");
+  const li = (t) => `[...document.querySelectorAll('#schedule-check [aria-label=Issues] > li')].find((l) => l.textContent.includes(${JSON.stringify(t)}))`;
+  const ia = await evaluate(`return ${li("Bus A needs")}?.textContent ?? null;`);
+  check(
+    "Caps：Schedule check 琥珀一条「West Rim Bus Tour: Bus A needs 3 more seats」「17 seats needed, 14 seats. Click + under Seats to add 3 (Caps 20).」；同车不再出「is 3 seats short」；Hoover 照旧",
+    !!ia && ia.includes("West Rim Bus Tour: Bus A needs 3 more seats") && ia.includes("17 seats needed, 14 seats. Click + under Seats to add 3 (Caps 20).") && (await evaluate(`return !${li("Bus A is 3 seats short")} && !!${li("Hoover Dam: Bus #2099 is 2 seats short")} && ${li("Bus A needs")}.firstElementChild.textContent === '!' && getComputedStyle(${li("Bus A needs")}.firstElementChild).color === 'rgb(251, 191, 36)';`)),
+    String(ia),
+  );
+  // 按 + 两下：15、16 座，提醒跟着变（2 short / 1 short），还没存
+  await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
+  await sleep(150);
+  await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
+  await sleep(250);
+  const a2 = await evaluate(`return ${line("2077")};`);
+  check("Caps：按 + 两下 ⇒ 16、「14 +2」、Unsaved；琥珀框变「16 seats, 17 seats needed — 1 short」「add 1 seat」", !!a2 && a2.startsWith("Add seats: 16 seats, 17 seats needed — 1 short.") && a2.endsWith("Click + under Seats to add 1 seat for today, then Save.") && (await evaluate(`const b = ${box("2077")}; return b.querySelector('[data-seat-num]').textContent === '16' && b.textContent.includes('14 +2') && b.querySelector('[data-seat-pending]')?.textContent === 'Unsaved';`)), String(a2));
+  // 再 + 一下：17 = 17 位，刚好坐满 ⇒ 不提醒（Q1 A），Schedule check 那条也没了
+  await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
+  await sleep(250);
+  check("Caps：加到 17 = 17 位（刚好坐满）⇒ 卡上不出任何座位提醒、Schedule check 那条也没了、+ 没有琥珀边", await evaluate(`return ${line("2077")} === null && !${li("Bus A needs")} && !${li("Bus A is")} && !${box("2077")}.querySelector('[data-seat-up]').hasAttribute('data-seat-hint');`));
+  // 一直加到 Caps：20，+ 灰、小字黑粗「Caps 20」
+  for (let k = 0; k < 4; k++) {
+    await evaluate(`${box("2077")}.querySelector('[data-seat-up]').click();`);
+    await sleep(120);
+  }
+  check(
+    "Caps：加到 20 停住（再按也不涨）；+ 灰、停留说明「Caps is 20 — this vehicle can’t take more.」；小字黑粗「Caps 20」",
+    await evaluate(`const b = ${box("2077")}; const up = b.querySelector('[data-seat-up]'); const c = b.querySelector('[data-seat-caps]'); return b.querySelector('[data-seat-num]').textContent === '20' && up.disabled && up.title === 'Caps is 20 — this vehicle can’t take more.' && c.textContent === 'Caps 20' && c.dataset.seatCaps === 'at' && getComputedStyle(c).color === 'rgb(26, 26, 26)' && Number(getComputedStyle(c).fontWeight) >= 600;`),
+    await evaluate(`return ${box("2077")}.textContent;`),
+  );
+  // − 照旧：减回 17
+  for (let k = 0; k < 3; k++) {
+    await evaluate(`${box("2077")}.querySelector('[data-seat-down]').click();`);
+    await sleep(120);
+  }
+  check("Caps：− 照旧能减（20 → 17）", await evaluate(`return ${box("2077")}.querySelector('[data-seat-num]').textContent === '17';`));
+  // 先选后存：按了 ± 只改页面；存的时候后端按 Caps 校验——Bus B 40 座 > Caps 39 ⇒ 400 原文红字，没存
+  let sv = await saveNow();
+  await sleep(500);
+  const capsMsg = "Bus B can take at most 39 seats (Caps). Lower it with −.";
+  check(
+    "Caps：存的时候 Bus B（40 座 > Caps 39）⇒ 后端 400，红字照原文「Row N: Bus B can take at most 39 seats (Caps). Lower it with −.」",
+    (await waitFor(`document.body.textContent.includes(${JSON.stringify(capsMsg)})`, 5000)) && (await evaluate(`return ${box("2077")}.querySelector('[data-seat-pending]')?.textContent === 'Unsaved';`)),
+    await evaluate(`return (${saveError}) + ' | ' + ${unitErr("tour:3")};`),
+  );
+  // 按 − 把 Bus B 降到 39 再存 ⇒ 存上：2077 送 +3、2088 送 −1
+  await evaluate(`${box("2088")}.querySelector('[data-seat-down]').click();`);
+  await sleep(250);
+  check("Caps：Bus B 按 − 到 39 ⇒ 小字变回「Caps 39」（顶格，黑粗）", await evaluate(`const c = ${box("2088")}.querySelector('[data-seat-caps]'); return c.textContent === 'Caps 39' && c.dataset.seatCaps === 'at';`));
+  sv = await saveNow();
+  const r2077 = sv[0]?.body.rows?.find((r) => r.vehicle_id === 17);
+  const r2088 = sv[0]?.body.rows?.find((r) => r.vehicle_id === 18);
+  check("Caps：再存 ⇒ 送 2077 seat_adjustment: 3、2088 seat_adjustment: -1（照现在的存法）", !!r2077 && r2077.seat_adjustment === 3 && r2088?.seat_adjustment === -1, JSON.stringify(sv[0]?.body.rows?.map((r) => [r.vehicle_id, r.seat_adjustment])));
+  check("Caps：存上以后 Unsaved 没了、没有红字", await waitFor(`!${box("2077")}.querySelector('[data-seat-pending]') && !document.body.textContent.includes(${JSON.stringify(capsMsg)})`, 5000));
+  // Hoover：+ 到 Caps 11 停；12 位还是超 ⇒ 照旧 Not enough seats（11 seats）
+  await evaluate(`${box("2099")}.querySelector('[data-seat-up]').click();`);
+  await sleep(250);
+  const h2 = await evaluate(`return ${line("2099")};`);
+  check("Caps：Hoover + 到 11（Caps）就停；仍超 ⇒ 照旧「Not enough seats: 11 seats, 12 seats needed — 1 short.」", !!h2 && h2.startsWith("Not enough seats: 11 seats, 12 seats needed — 1 short.") && (await evaluate(`return ${box("2099")}.querySelector('[data-seat-up]').disabled;`)), String(h2));
+  // 没 Caps 的车照旧：换成 2010（5 座，没 Caps）⇒ 没有 +、没有 Caps 小字、Not enough seats
+  const aIdx = await evaluate(`return ${card("2077")}.dataset.idx;`);
+  await pick(`document.querySelector('.vrow[data-idx="${aIdx}"] [data-f=vehicle]')`, "20");
+  await sleep(300);
+  check(
+    "Caps：换成没填 Caps 的 2010（5 座）⇒ 照旧：没有 +、没有 Caps 小字、「Not enough seats: 5 seats, 17 seats needed — 12 short.」",
+    await evaluate(`const r = document.querySelector('.vrow[data-idx="${aIdx}"]'); const b = r.querySelector('[data-seat-box]'); const s = r.querySelector('[data-seat-short]'); return !b.querySelector('[data-seat-up]') && !b.querySelector('[data-seat-caps]') && s?.dataset.seatShort === 'short' && s.textContent.startsWith('Not enough seats: 5 seats, 17 seats needed — 12 short.');`),
+  );
+  // 手机：小块照横排、Caps 小字看得见、不左右晃
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  check("Caps 手机：Hoover 的「Caps 11」看得见，整页不左右晃", await evaluate(`const c = ${box("2099")}.querySelector('[data-seat-caps]').getBoundingClientRect(); return c.width > 0 && document.documentElement.scrollWidth <= innerWidth + 1;`));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ caps: false });
 }
 
 // ── G432（Annie 2026-12-09「bus manifest的客人占位算的是对的，但是在assignbus那边却按照总人数来算」「dispatch这个同意。动手」）──

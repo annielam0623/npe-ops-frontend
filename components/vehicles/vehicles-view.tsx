@@ -64,6 +64,7 @@ interface Draft {
   van_no: string;
   samsara_url: string;
   seats: string;
+  caps: string;
   notes: string;
   /** 只放显示着的自加列（隐藏列不送：服务端「没送的列原样留着」）。 */
   custom: Record<string, string>;
@@ -81,6 +82,7 @@ const EMPTY_DRAFT: Draft = {
   van_no: "",
   samsara_url: "",
   seats: "",
+  caps: "",
   notes: "",
   custom: {},
 };
@@ -92,6 +94,7 @@ function draftOf(v: Vehicle, cols: VehicleColumn[]): Draft {
     van_no: v.van_no,
     samsara_url: v.samsara_url,
     seats: v.seats == null ? "" : String(v.seats),
+    caps: v.caps == null ? "" : String(v.caps),
     notes: v.notes,
     custom,
   };
@@ -105,6 +108,7 @@ function changed(v: Vehicle, d: Draft): boolean {
     normalizeVanNo(d.van_no) !== v.van_no ||
     norm(d.samsara_url) !== v.samsara_url ||
     norm(d.seats) !== (v.seats == null ? "" : String(v.seats)) ||
+    norm(d.caps) !== (v.caps == null ? "" : String(v.caps)) ||
     norm(d.notes) !== v.notes
   )
     return true;
@@ -118,6 +122,7 @@ function inputOf(d: Draft): VehicleInput {
     van_no: d.van_no,
     samsara_url: d.samsara_url,
     seats: d.seats,
+    caps: d.caps,
     notes: d.notes,
     custom: d.custom,
   };
@@ -245,6 +250,7 @@ export function VehiclesView() {
         van_no: addDraft.van_no,
         samsara_url: addDraft.samsara_url,
         seats: addDraft.seats,
+        caps: addDraft.caps,
         notes: addDraft.notes,
       });
       setAddDraft(EMPTY_DRAFT);
@@ -446,7 +452,7 @@ export function VehiclesView() {
     return hay.toLowerCase().includes(q);
   });
   const activeCount = vehicles.filter((v) => v.is_active).length;
-  const colCount = 7 + shownCols.length;
+  const colCount = 8 + shownCols.length;
 
   return (
     <main className="text-stone-800 night:text-white/90">
@@ -501,7 +507,7 @@ export function VehiclesView() {
                 e.preventDefault();
                 void addVehicle();
               }}
-              className="grid grid-cols-1 items-end gap-3 px-5 py-[18px] min-[901px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_minmax(0,1.4fr)_auto]"
+              className="grid grid-cols-1 items-end gap-3 px-5 py-[18px] min-[901px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto_minmax(0,1.4fr)_auto]"
             >
               <Field label="Vehicle number *">
                 <input
@@ -545,6 +551,25 @@ export function VehiclesView() {
                   disabled={adding}
                   onChange={(e) =>
                     setAddDraft({ ...addDraft, seats: e.target.value })
+                  }
+                  className={cn(FORM_INPUT_CLASS, "w-[90px] self-start")}
+                />
+              </Field>
+              <Field
+                label="Caps"
+                hint="Most seats it can take. Dispatch can add seats up to this."
+              >
+                <input
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={addDraft.caps}
+                  placeholder="e.g. 56"
+                  autoComplete="off"
+                  disabled={adding}
+                  data-veh-add-caps
+                  onChange={(e) =>
+                    setAddDraft({ ...addDraft, caps: e.target.value })
                   }
                   className={cn(FORM_INPUT_CLASS, "w-[90px] self-start")}
                 />
@@ -687,9 +712,15 @@ export function VehiclesView() {
                     <th className={cn(TH, "w-[24%]")}>Live GPS</th>
                     <th
                       className={cn(TH, "w-[7%]")}
-                      title="Printed at the bottom of the bus manifest"
+                      title="Default seats. Printed at the bottom of the bus manifest"
                     >
                       Seats
+                    </th>
+                    <th
+                      className={cn(TH, "w-[6%]")}
+                      title="Most seats this vehicle can take. Dispatch can add seats for a day up to this number"
+                    >
+                      Caps
                     </th>
                     {shownCols.map((c) => (
                       <th key={c.id} className={cn(TH, "min-w-[110px]")}>
@@ -956,6 +987,18 @@ function VehicleRow({
             className={INLINE_INPUT_CLASS}
           />
         </td>
+        <td className={TD_CLASS}>
+          <input
+            aria-label="Caps"
+            type="number"
+            min={1}
+            max={99}
+            value={d.caps}
+            disabled={dis}
+            onChange={(e) => onDraft({ ...d, caps: e.target.value })}
+            className={INLINE_INPUT_CLASS}
+          />
+        </td>
         {cols.map((c) => (
           <td key={c.id} className={cn(TD_CLASS, "min-w-[110px]")}>
             <input
@@ -1071,6 +1114,9 @@ function VehicleRow({
         )}
       </td>
       <td className={TD_CLASS}>{v.seats ?? MUTED}</td>
+      <td className={TD_CLASS} data-veh-caps>
+        {v.caps ?? MUTED}
+      </td>
       {cols.map((c) => (
         <td
           key={c.id}
@@ -1120,9 +1166,15 @@ function HowToUse() {
         details without a live map.
       </li>
       <li>
-        Seats: the number of seats. It is printed as TOTAL # OF PAX at the
-        bottom of the bus manifest, and the manifest works out the seats left
-        from it. Leave it empty and those boxes show a dash.
+        Seats: the default number of seats. It is printed as TOTAL # OF PAX at
+        the bottom of the bus manifest, and the manifest works out the seats
+        left from it. Leave it empty and those boxes show a dash.
+      </li>
+      <li>
+        Caps: the most seats this vehicle can take. In Dispatch, staff can add
+        seats to this vehicle for one day, up to Caps. Caps can&rsquo;t be less
+        than Seats. Leave it empty if the vehicle can&rsquo;t take more than its
+        seats.
       </li>
       <li>
         Change a vehicle: click Edit, change the boxes, then Save. Cancel closes

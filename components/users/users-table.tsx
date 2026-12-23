@@ -397,6 +397,15 @@ function UserRow({
               {ROLE_STYLES[role].label}
             </span>
           )}
+          {/* White Label：标签后面灰字写绑的公司（preview v2 第 3 节「White Label · Gray Line Las Vegas」）。 */}
+          {role === "white_label" ? (
+            <span
+              data-operator-label
+              className="text-[12px] text-[#6b7280] night:text-white/50"
+            >
+              · {user.operator_label || "no partner company"}
+            </span>
+          ) : null}
           {/* G397：另外也是司机 / 导游，用 Driver / Guide 本来的颜色加「+」，只是标签不是按钮。
               本身就是外勤角色、partner、待注册的人不出。 */}
           {hasFieldExtras(user)
@@ -435,6 +444,14 @@ function UserRow({
             ? `Invited by ${user.created_by || "—"}`
             : `Joined ${formatJoinedDate(user)}${user.created_by ? ` · by ${user.created_by}` : ""}`}
         </div>
+        {user.stay_signed_in ? (
+          <div
+            data-stay-signed-in
+            className="mt-0.5 text-[11.5px] whitespace-nowrap text-[#4b5563] night:text-white/55"
+          >
+            Stays signed in
+          </div>
+        ) : null}
       </td>
     ),
     teams: (

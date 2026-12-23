@@ -260,7 +260,32 @@ function seedResults() {
 const B_KEYS = ["event_date", "order_lane", "run_date", "tour_name", "tour_date", "tour_short", "manifest_id", "agent_name", "bus_number", "tour_note"];
 // 后端 924b0e5e（dor-summary-2026-12-17.md）：带不带 date_by=event、单条 GET 都按单号补空的 subject_name；
 // 只给 orders.view（ctl.noOrdersView = 没有）、partner 不补、Lunch 不补（Lunch 行没有 _guest），headline 不变。
+// dor-noshow-lunch（后端 a2 2026-12-22 定的形状）：ctl.nsLunch 选一种（yes / default / check / changed / mix / none / missing / old），
+// 订单 CHDNS0001 的 lunch_by_day 跟着变；ctl.listLunch = 后端 B1 已上 ⇒ No show 列表项 / 单条 GET 带 lunch（missing ⇒ null）。
+const NS_LUNCH = {
+  yes: { has_lunch: true, turkey: 1, veggie: 1, beef: 0, defaulted: false, changed: false, check: false, restaurant: "ZZ Test Diner" },
+  default: { has_lunch: true, turkey: 2, veggie: 0, beef: 0, defaulted: true, changed: false, check: false, restaurant: "ZZ Test Diner" },
+  check: { has_lunch: true, turkey: 1, veggie: 0, beef: 0, defaulted: false, changed: false, check: true, restaurant: "ZZ Test Diner" },
+  changed: { has_lunch: true, turkey: 1, veggie: 0, beef: 1, defaulted: false, changed: true, check: false, restaurant: "ZZ Test Diner" },
+  mix: { has_lunch: true, turkey: 2, veggie: 2, beef: 1, defaulted: false, changed: false, check: false, restaurant: null },
+  none: { has_lunch: false, turkey: 0, veggie: 0, beef: 0, defaulted: false, changed: false, check: false, restaurant: null },
+  old: { has_lunch: true, turkey: 1, veggie: 1, beef: 0, defaulted: false, changed: false, check: false, restaurant: "ZZ Test Diner" },
+};
+function nsLunchOf(r) {
+  if (!ctl.nsLunch || r.order_number !== "CHDNS0001") return null;
+  return NS_LUNCH[ctl.nsLunch] || null;
+}
+function lunchByDay() {
+  const other = { tour_date: "2026-11-27", product: "HD01", bus_label: "B", has_lunch: true, turkey: 5, veggie: 5, beef: 5, defaulted: false, check: false, changed: false, text: "5 Turkey, 5 Veggie, 5 Roast Beef", restaurant: "ZZ Other Day Diner" };
+  const l = NS_LUNCH[ctl.nsLunch];
+  if (!l) return [other];
+  const text = [[l.turkey, "Turkey"], [l.veggie, "Veggie"], [l.beef, "Roast Beef"]].filter(([n]) => n).map(([n, k]) => n + " " + k).join(", ");
+  const day = { tour_date: "2026-11-26", product: "GCW01", bus_label: "A", text, ...l };
+  if (ctl.nsLunch === "old") { delete day.turkey; delete day.veggie; delete day.beef; delete day.defaulted; delete day.check; delete day.changed; }
+  return [day, other];
+}
 function fillName(r) {
+  if (ctl.listLunch && r.report_type === "no_show") r = { ...r, lunch: nsLunchOf(r) };
   if (!("_guest" in r)) return r;
   const { _guest, ...o } = r;
   return !ctl.partner && !ctl.noOrdersView && !o.subject_name && _guest ? { ...o, subject_name: _guest } : o;
@@ -307,7 +332,7 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const body = JSON.parse((await raw(req)) || "{}");
-    if (body.reset) Object.assign(ctl, { results: false, resultFields: false, resultsToday: false, summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false, mixed: false, snapshot: false });
+    if (body.reset) Object.assign(ctl, { nsLunch: undefined, listLunch: false, resolve422: false, results: false, resultFields: false, resultsToday: false, summary: false, b4: false, b6: undefined, b7: false, departures: undefined, todayNs: false, notes: false, shift: false, lunchNoDate: false, mixed: false, snapshot: false });
     if (body.reset) { receipts = seedReceipts(); rcLog = []; nextReceiptId = 2; reports = seed(); nextId = 5; updates = seedUpdates(); nextUpdateId = 3; tokens.clear(); log.length = 0; contacts = []; nextContactId = 1; }
     if (body.ns) { reports = reports.filter((r) => r.id !== 5).concat(seedNoShow()); nextId = Math.max(nextId, 6); }
     // G452：ctl {field: true} ⇒ No show 5 是司机现场标的（source driver、Reported by Driver），History 多 field_cleared / field_reopened /
@@ -511,6 +536,9 @@ http.createServer(async (req, res) => {
         }
         if (body.status === "resolved" && lunchDetail(r.id)?.guide_receipt_differ && !r.outcome) return send(res, 400, { detail: NO_OUTCOME });
       }
+      // dor-noshow-lunch：No show 转成 resolved 那一刻要有 decision（后端 a2 原话 422）；ctl.resolve422 = 前端放行了但后端还是拒（看原话红字）。
+      if (r.report_type === "no_show" && body.status === "resolved" && r.status !== "resolved" && (!["accepted", "declined", "no_reply"].includes(r.details.decision) || ctl.resolve422))
+        return send(res, 422, { detail: "Pick the guest decision (Accepted reschedule, Declined or No reply) before resolving.", missing: ["decision"] });
       if (body.status) { r.status = body.status; r.resolved_at = body.status === "resolved" ? "2026-10-24T12:00:00-07:00" : null; }
       if ("follow_up_user_id" in body) r.follow_up = person(body.follow_up_user_id);
       // 每次改都换（同后端）：前端靠 updated_at 变了才重拉详情。No show 才用跳动的，旧套照旧固定值。
@@ -613,6 +641,7 @@ http.createServer(async (req, res) => {
       day_of_tour: [{ tour_date: "2026-11-26", leg: "", product_code: "GCW01", relay_mark: null, relay_original: null,
         bus_mark: { value: "no_show", label: "No show", by: "ZZ Test Driver", role: "guide", vehicle: "Bus 1328", at: "2026-11-26T07:40:00-08:00" }, bus_original: null }],
       staff_notes: [{ id: 31 }, { id: 32 }],
+      ...(ctl.nsLunch ? { lunch_by_day: lunchByDay() } : {}),
       // Order story 用到的键（订单详情接口本来就有）：Booked / Received、对话（含早班，后端给 line）。
       order_detail: { dateCreated: "2026-11-20T09:15:00-08:00" },
       activity_log: [{ id: 901, event_type: "booking_created", detail: "Booking created", actor: "Rezdy", actor_type: "system", created_at: "11/20/2026 9:16 AM" }],

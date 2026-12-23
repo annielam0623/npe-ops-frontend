@@ -63,10 +63,13 @@ import {
   POLL_INTERVAL_MS,
   smsBadgeOf,
   summarizeDrivers,
+  TABLET_COLUMN_ORDER,
+  TABLET_COLUMN_ORDER_KEY,
 } from "./config";
 import { PageShortcutBar } from "@/components/nav/page-shortcut-bar";
 import { PhoneMore, PhoneShortcutStar } from "@/components/ui/phone";
 import { useIsPhone } from "@/lib/phone";
+import { isTabletNow, useIsTablet } from "@/lib/tablet";
 import { LiveDriversBoard } from "./live-drivers";
 import { PhoneTrackingList } from "./phone-tracking-list";
 import { TrackingTable } from "./tracking-table";
@@ -110,6 +113,27 @@ function writeLocalOrder(order: ColumnKey[]) {
     window.localStorage.setItem(LOCAL_COLUMN_ORDER_KEY, JSON.stringify(order));
   } catch {
     // 隐私模式等存不了时只是下次回到默认顺序。
+  }
+}
+
+/** 平板自己的列顺序（只在这台 iPad 的浏览器，Q1 A）；没存过 ⇒ 平板默认顺序。 */
+function readTabletOrder(): ColumnKey[] {
+  try {
+    return (
+      parseColumnOrder(
+        window.localStorage.getItem(TABLET_COLUMN_ORDER_KEY),
+      ) ?? [...TABLET_COLUMN_ORDER]
+    );
+  } catch {
+    return [...TABLET_COLUMN_ORDER];
+  }
+}
+
+function writeTabletOrder(order: ColumnKey[]) {
+  try {
+    window.localStorage.setItem(TABLET_COLUMN_ORDER_KEY, JSON.stringify(order));
+  } catch {
+    // 存不了时下次回到平板默认顺序。
   }
 }
 
@@ -159,6 +183,7 @@ export function MorningTrackingView() {
 
   // 手机上只看今天（Annie 2026-11-01「然后morning只用显示今天的」，选 A：电脑版照旧能换日期）。
   const isPhone = useIsPhone();
+  const isTablet = useIsTablet();
   useEffect(() => {
     if (isPhone && date && date !== laToday()) setDate(laToday());
   }, [isPhone, date]);
@@ -298,7 +323,12 @@ export function MorningTrackingView() {
   }, []);
 
   // 列顺序：先用本机存的，再以账号偏好为准（和旧页面共用同一个偏好，两边互通）。
+  // 平板（iPad）另有一套，只存在这台 iPad 上，不读不写账号的 morning_col_order（Annie 2026-12-22 ①② Q1 A）。
   useEffect(() => {
+    if (isTablet) {
+      setColumnOrder(readTabletOrder());
+      return;
+    }
     const local = readLocalOrder();
     if (local) {
       setColumnOrder(local);
@@ -307,7 +337,7 @@ export function MorningTrackingView() {
     fetchUserPref("morning_col_order", controller.signal)
       .then((raw) => {
         const remote = parseColumnOrder(raw);
-        if (remote && !orderTouchedRef.current) {
+        if (remote && !orderTouchedRef.current && !isTabletNow()) {
           setColumnOrder(remote);
           writeLocalOrder(remote);
         }
@@ -316,11 +346,15 @@ export function MorningTrackingView() {
         // 拉不到就沿用本机的，不打扰。
       });
     return () => controller.abort();
-  }, []);
+  }, [isTablet]);
 
   function reorderColumns(order: ColumnKey[]) {
     orderTouchedRef.current = true;
     setColumnOrder(order);
+    if (isTablet) {
+      writeTabletOrder(order);
+      return;
+    }
     writeLocalOrder(order);
     // partner 不存账号偏好（后端 G204 对 partner 的列 / 版面 key 回 403），只记在本机。
     if (partnerView) return;
@@ -559,6 +593,8 @@ export function MorningTrackingView() {
   };
   // 置顶 58：后端带了到 / 离时间才出 Arrived at / Left at 两列（旧后端没有这两个键）。
   const showArrivals = allRows.some((r) => "arrived_at" in r);
+  // Tour 列（Annie 2026-12-22）：后端带了 tour_short 键才出（旧后端没有这个键）。
+  const showTour = allRows.some((r) => "tour_short" in r);
   const visibleColumns = columnOrder.filter(
     (k) =>
       // 没勾 See prices, agent & commission（orders.money_view，题 8）：Agent 列整列不出（后端给的是空字符串）。
@@ -566,7 +602,8 @@ export function MorningTrackingView() {
       // 后端还没带司机标记（旧版）：Driver mark 列不出；带了 Relay / Bus 分开的新键（G321）：只出这两列。
       ((showMarks && !showSplit) || k !== "driver_mark") &&
       (showSplit || (k !== "relay_mark" && k !== "bus_mark")) &&
-      (showArrivals || (k !== "arrived_at" && k !== "left_at")),
+      (showArrivals || (k !== "arrived_at" && k !== "left_at")) &&
+      (showTour || k !== "tour_short"),
   );
   const livePeople = useMemo(() => {
     const people = live.kind === "ready" ? live.data.people : [];
@@ -668,6 +705,7 @@ export function MorningTrackingView() {
           {refreshLight ? <RefreshLight {...refreshLight} /> : null}
           <PhoneMore label="More actions">
             <a
+              data-tap
               href={date ? buildMorningExportUrl(date) : undefined}
               title="Excel of the morning messages sent for this date"
               className={BTN}
@@ -677,6 +715,7 @@ export function MorningTrackingView() {
           </PhoneMore>
           <button
             type="button"
+            data-tap
             onClick={() => date && void load(date, false)}
             disabled={!date || state.kind === "loading"}
             className={cn(
@@ -728,6 +767,7 @@ export function MorningTrackingView() {
                 </button>
                 <button
                   type="button"
+                  data-tap
                   onClick={() => changeDate(laToday())}
                   disabled={!date || date === today}
                   className={cn(
@@ -1094,8 +1134,10 @@ function DriverPill({
       type="button"
       aria-pressed={active}
       onClick={onClick}
+      // 平板：可点范围看不见地扩到 44px（⑤ C），要让扩出去的那圈不被裁掉。
+      data-tap
       className={cn(
-        "relative cursor-pointer overflow-hidden rounded-[5px] border px-2.5 pt-[3px] pb-1 font-mono text-[11.5px] font-semibold whitespace-nowrap tabular-nums",
+        "relative cursor-pointer overflow-hidden rounded-[5px] border px-2.5 pt-[3px] pb-1 font-mono text-[11.5px] font-semibold whitespace-nowrap tabular-nums tablet:overflow-visible",
         active
           ? "border-[#38bdf8] bg-[#38bdf8]/10 text-white"
           : "border-white/[.12] bg-[#13263d] text-[#b8cde4] hover:border-white/30 hover:text-white",
@@ -1107,7 +1149,7 @@ function DriverPill({
         <span
           aria-hidden
           data-driver-bar
-          className="absolute bottom-0 left-0 h-[2px] bg-[#2ecc71]"
+          className="absolute bottom-0 left-0 h-[2px] bg-[#2ecc71] tablet:rounded-bl-[4px]"
           style={{ width: `${Math.round(share * 100)}%` }}
         />
       ) : null}

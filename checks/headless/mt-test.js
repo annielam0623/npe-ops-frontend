@@ -1687,6 +1687,64 @@ async function run() {
     check("58 旧后端（行里没有 arrived_at）：不出这两列", !old.includes("Arrived at") && !old.includes("Left at"), old.join(" | "));
   }
 
+  // ── Tour 列（Annie 2026-12-22「在morning的tracking页面加一个tourname，就用简写」「Tour 列动手」）──
+  {
+    const fresh = async () => {
+      await goto(`${APP}/morning-pickup/tracking`);
+      await evaluate("localStorage.removeItem('npe_morning_col_order'); return 1;");
+      await goto(`${APP}/morning-pickup/tracking`);
+      await waitFor("document.querySelectorAll('main tbody tr').length >= 4", 30000);
+      await helpers();
+      await sleep(300);
+    };
+    await ctl({ tour: true, pref: null });
+    await fresh();
+    let hs = await evaluate("return $heads();");
+    check("Tour 新后端、没存过列顺序：Tour 紧跟 Name（Order # · Name · Tour · Check-in）", hs.slice(0, 4).join("|") === "Order #|Name|Tour|Check-in", hs.join(" | "));
+    const cells = await evaluate("const h = $heads(); const i = h.indexOf('Tour'); return Object.fromEntries($rows().map(r => [r[h.indexOf('Order #')], r[i]]));");
+    check("Tour 有简写：A1001 West、A1005 Lower", cells.A1001 === "West" && cells.A1005 === "Lower", JSON.stringify(cells));
+    check("Tour 一单多团：A1002 照后端拼好的「BZ / Hoover」原样显示", cells.A1002 === "BZ / Hoover", JSON.stringify(cells));
+    check("Tour null（Main manifest 那天没有）：A1003「—」", cells.A1003 === "—", JSON.stringify(cells));
+    const long = await evaluate("const s = [...document.querySelectorAll('[data-mt-tour]')].find(x => x.textContent.startsWith('Grand Canyon')); return s ? { title: s.title, over: s.scrollWidth > s.clientWidth, ell: getComputedStyle(s).textOverflow, w: s.getBoundingClientRect().width } : null;");
+    check("Tour 长名：A1004 截断（…、宽 ≤ 160px），title 是全名", !!long && long.over && long.ell === "ellipsis" && long.w <= 160.5 && long.title === "Grand Canyon West Rim Skywalk Tour with Hoover Dam Photo Stop", JSON.stringify(long));
+    check("Tour 短名不截断、也带 title", await evaluate("const s = [...document.querySelectorAll('[data-mt-tour]')].find(x => x.textContent === 'West'); return !!s && s.title === 'West' && s.scrollWidth <= s.clientWidth;"));
+    // 拖过列的账号：存档里没有 tour_short ⇒ 插在 Name 后面
+    await ctl({ pref: JSON.stringify(["phone", "order_number", "name", "checkin_status", "pickup_time"]) });
+    await fresh();
+    hs = await evaluate("return $heads();");
+    check("Tour 拖过列的账号（存档没有 tour_short）：插在 Name 后面", hs.slice(0, 5).join("|") === "Phone|Order #|Name|Tour|Check-in", hs.join(" | "));
+    // 旧后端：行里没有 tour_short 键 ⇒ 整列不出
+    await ctl({ tour: false, pref: null });
+    await fresh();
+    hs = await evaluate("return $heads();");
+    check("Tour 旧后端（行里没有 tour_short）：整列不出", !hs.includes("Tour") && hs.slice(0, 3).join("|") === "Order #|Name|Check-in", hs.join(" | "));
+    // 手机：详情 Order # 后面一行 Tour；收起那一行不变
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const phoneRow = async () => {
+      await goto(`${APP}/morning-pickup/tracking`);
+      await waitFor("document.querySelectorAll('[data-mt-phone-row]').length > 0", 30000);
+      await sleep(300);
+      return evaluate("return [...document.querySelectorAll('[data-mt-phone-row] > button')].map((b) => b.innerText.replace(/\\s+/g, ' ')).join(' | ');");
+    };
+    const rowOld = await phoneRow();
+    await evaluate("document.querySelector('[data-mt-phone-row=\"A1002\"] > button').click();");
+    await waitFor("!!document.querySelector('[data-mt-phone-row=\"A1002\"] [data-mt-phone-detail]')");
+    check("Tour 手机 旧后端：详情里没有 Tour 行", await evaluate("return ![...document.querySelectorAll('[data-mt-phone-detail] dt')].some(d => d.textContent === 'Tour');"));
+    await ctl({ tour: true });
+    const rowNew = await phoneRow();
+    check("Tour 手机：收起那一行跟没 Tour 时一样（不带简写）", rowNew === rowOld && !rowNew.includes("Hoover"), rowNew);
+    if (!(await evaluate("return !!document.querySelector('[data-mt-phone-row=\"A1002\"] [data-mt-phone-detail]');"))) await evaluate("document.querySelector('[data-mt-phone-row=\"A1002\"] > button').click();");
+    await waitFor("!!document.querySelector('[data-mt-phone-row=\"A1002\"] [data-mt-phone-detail]')");
+    const det = await evaluate("return [...document.querySelectorAll('[data-mt-phone-row=\"A1002\"] [data-mt-phone-detail] dt')].map(d => [d.textContent, d.nextElementSibling?.textContent]);");
+    const oi = det.findIndex(([l]) => l === "Order #");
+    check("Tour 手机：点开详情 Order # 下面一行 Tour「BZ / Hoover」", oi >= 0 && det[oi + 1]?.[0] === "Tour" && det[oi + 1]?.[1] === "BZ / Hoover", JSON.stringify(det));
+    await evaluate("document.querySelector('[data-mt-phone-row=\"A1003\"] > button').click();");
+    await waitFor("!!document.querySelector('[data-mt-phone-row=\"A1003\"] [data-mt-phone-detail]')");
+    check("Tour 手机：null 写「—」", await evaluate("const d = [...document.querySelectorAll('[data-mt-phone-row=\"A1003\"] [data-mt-phone-detail] dt')].find(x => x.textContent === 'Tour'); return d?.nextElementSibling?.textContent === '—';"));
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await ctl({ tour: false });
+  }
+
   // ── Open chat →（订单生命周期 Chat history，Annie「全部同意推荐。动手」）：?chat=单号 打开对话框 ──
   {
     await goto(`${APP}/morning-pickup/tracking?date=${today}&q=A1001&chat=A1001`);

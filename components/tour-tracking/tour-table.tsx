@@ -14,6 +14,7 @@ import { ChannelIcon, WHATSAPP_GREEN } from "@/components/ui/channel-icon";
 import { ColResizer, useColumnSizing } from "@/components/ui/column-sizing";
 import { ConversationPreview } from "@/components/ui/conversation-preview";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { frozenIndex, useFrozenColumns } from "@/lib/tablet";
 import { cn } from "@/lib/utils";
 import type { TourTrackingRow } from "@/types";
 
@@ -23,6 +24,7 @@ import {
   type DeliveryTone,
   displayName,
   emailLabel,
+  FREEZABLE,
   isFileColumn,
   isModifyStatus,
   isShuttleTourType,
@@ -139,6 +141,8 @@ export function TourTable({
   // 拖表头右边缘调宽 + 按内容自动定列宽（照旧页面，宽度不存）。每次画完行都量，拖过以后不再量。
   const tableRef = useRef<HTMLTableElement>(null);
   const startResize = useColumnSizing(tableRef, [rows, columns, placeholder]);
+  // 平板：Order # / Guest Name 冻结在左边（Annie 2026-12-22 ①② Q3 A）；电脑上不量、不冻结。
+  useFrozenColumns(tableRef);
   const bubbles: Partial<
     Record<SystemColumnKey, { count: number; tone: BubbleTone }>
   > = {
@@ -156,11 +160,12 @@ export function TourTable({
     <>
       <table
         ref={tableRef}
+        data-freeze-table="tour"
         className="w-max min-w-full border-collapse text-[12px] tabular-nums"
       >
         <thead>
           <tr>
-            {columns.map((key) => {
+            {columns.map((key, index) => {
               if (isFileColumn(key)) {
                 return (
                   <th
@@ -179,6 +184,7 @@ export function TourTable({
                   key={key}
                   scope="col"
                   data-col={key}
+                  data-freeze={frozenIndex(columns, FREEZABLE, index)}
                   // Notes 200 / WhatsApp 180 是旧页面写死的宽度，不参与自动列宽（装的是客人整段的话）。
                   data-autofit={
                     key === "notes" || key === "whatsapp" ? "skip" : undefined
@@ -297,6 +303,7 @@ export function TourTable({
                       columnKey={key}
                       row={row}
                       meta={meta}
+                      freeze={frozenIndex(columns, FREEZABLE, index)}
                       // WhatsApp 没人处理而被顶上来的行，第一格画一道绿条说明原因。
                       floated={index === 0 && row.wa_unhandled}
                       draft={drafts.get(row.id)}
@@ -444,6 +451,7 @@ function Cell({
   columnKey,
   row,
   meta,
+  freeze,
   floated,
   draft,
   busy,
@@ -461,6 +469,8 @@ function Cell({
   columnKey: ColumnKey;
   row: TourTrackingRow;
   meta: TourMeta;
+  /** 平板上冻结的第几列（0 / 1）；不冻结 = undefined。 */
+  freeze?: number;
   floated: boolean;
   draft: string | undefined;
   busy: boolean;
@@ -737,7 +747,12 @@ function Cell({
       break;
   }
   return (
-    <td style={style} data-c={columnKey} className={cn(base, className)}>
+    <td
+      style={style}
+      data-c={columnKey}
+      data-freeze={freeze}
+      className={cn(base, className)}
+    >
       {content}
     </td>
   );

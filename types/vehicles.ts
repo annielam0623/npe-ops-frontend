@@ -7,6 +7,11 @@ export interface Vehicle {
   is_active: boolean;
   notes: string;
   seats: number | null;
+  /**
+   * Caps：这台车最多能坐几位（Annie 2026-12-22「在vehicle那里加一列，显示caps，就是这台车最大的容量，然后现在的seats就是我们默认的」）。
+   * Dispatch 的 Bus 车卡可以当天加座位到这个数。空 = 没设（Dispatch 照旧规则）。旧后端没有这个键 = 没设。
+   */
+  caps?: number | null;
   /** 排车里用过这台车的天数。 */
   scheduled_days: number;
   /** staff 自加列的值：{列 id（字符串）: 文字}。隐藏列的值也在。 */
@@ -30,6 +35,8 @@ export interface VehicleInput {
   van_no: string;
   samsara_url: string;
   seats: string;
+  /** 同 seats 整行存：一直送（空串 = 没设）。 */
+  caps: string;
   notes: string;
   /** 改车号时必须带 true。 */
   confirm_rename?: boolean;

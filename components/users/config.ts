@@ -71,6 +71,14 @@ export const ROLE_STYLES: Record<UserRole, RoleStyle> = {
     textClass: "text-[#9a3412] night:text-orange-200",
     avatarClass: "bg-[#9a3412]",
   },
+  // White Label 合作方（Annie 2026-12-22）：同 Partner 的橙色标签，字写 White Label。
+  white_label: {
+    label: "White Label",
+    badgeClass:
+      "border border-[#fdba74] bg-[#ffedd5] night:bg-orange-400/15 text-[#9a3412] night:text-orange-200",
+    textClass: "text-[#9a3412] night:text-orange-200",
+    avatarClass: "bg-[#9a3412]",
+  },
 };
 
 /**
@@ -104,9 +112,9 @@ export const FIELD_ROLES: readonly UserRole[] = ["driver", "guide"];
 
 export const DISPLAY_NAME_MAX_LENGTH = 100;
 
-/** 外部合作方：角色、团队都不能在 Users 页改，只能去 Settings › Team 切换类型。 */
+/** 外部合作方（External partner 或 White Label）：角色、团队都不能在 Users 页改，只能去 Settings › Team 切换类型。 */
 export function isPartner(user: AdminUser): boolean {
-  return user.role === "partner";
+  return user.role === "partner" || user.role === "white_label";
 }
 
 /** 库里的 role 是自由字符串；不认识的按 staff 显示（后端也只把 admin / superadmin 当管理员，supervisor 不算）。 */

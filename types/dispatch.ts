@@ -175,6 +175,8 @@ export interface DispatchDay {
     van_no: string;
     has_tracking: boolean;
     seats: number | null;
+    /** Caps（Settings › Vehicles，Annie 2026-12-22）：Bus 车卡当天最多能加到几位。null / 没这个键（旧后端）= 没设，照旧规则。 */
+    caps?: number | null;
   }[];
   locations: {
     id: number;

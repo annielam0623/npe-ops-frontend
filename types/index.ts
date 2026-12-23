@@ -58,6 +58,7 @@ export type {
   NoShowContact,
   NoShowContactInput,
   NoShowDecision,
+  NoShowLunch,
   NoShowPrefill,
   NoShowPrefillDay,
   NoShowReason,

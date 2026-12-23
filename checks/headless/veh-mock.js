@@ -5,8 +5,8 @@ const log = [];
 const P = "https://cloud.samsara.com/";
 let nextId = 10;
 const vehicles = [
-  { id: 1, van_no: "768", samsara_url: P + "o/abc", is_active: true, notes: "Big bus", seats: 54, scheduled_days: 12, custom: { "1": "ABC123", "2": "old secret" } },
-  { id: 2, van_no: "2657", samsara_url: "", is_active: true, notes: "", seats: null, scheduled_days: 1, custom: {} },
+  { id: 1, van_no: "768", samsara_url: P + "o/abc", is_active: true, notes: "Big bus", seats: 54, caps: 56, scheduled_days: 12, custom: { "1": "ABC123", "2": "old secret" } },
+  { id: 2, van_no: "2657", samsara_url: "", is_active: true, notes: "", seats: null, caps: null, scheduled_days: 1, custom: {} },
   { id: 3, van_no: "Sienna Van", samsara_url: "", is_active: false, notes: "old", seats: 7, scheduled_days: 0, custom: {} },
 ];
 const columns = [{ id: 1, label: "Plate", is_hidden: false }, { id: 2, label: "Old Code", is_hidden: true }];
@@ -25,7 +25,17 @@ function clean(b) {
   if (!van_no) throw "Enter the vehicle number.";
   if (b.samsara_url && !b.samsara_url.startsWith(P)) throw `That is not a Samsara live-location link. It must start with ${P} - copy the share link from Samsara. Leave it empty if this vehicle has no GPS.`;
   const seats = b.seats === "" || b.seats == null ? null : Number(b.seats);
-  return { van_no, samsara_url: b.samsara_url || "", notes: (b.notes || "").trim(), seats };
+  // Caps（Annie 2026-12-22，样稿 TbAEXEeUz3mV69ayEQ82Xd「需要后端」的报错原文）：空 = 没设；整数 1–99；要先有 Seats；不能少于 Seats。
+  const capsRaw = b.caps == null ? "" : String(b.caps).trim();
+  let caps = null;
+  if (capsRaw !== "") {
+    if (!/^\d+$/.test(capsRaw)) throw "Caps must be a whole number.";
+    caps = Number(capsRaw);
+    if (caps < 1 || caps > 99) throw "Caps must be between 1 and 99.";
+    if (seats == null) throw "Fill in Seats before Caps.";
+    if (caps < seats) throw `Caps must be at least Seats (${seats}).`;
+  }
+  return { van_no, samsara_url: b.samsara_url || "", notes: (b.notes || "").trim(), seats, caps };
 }
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
@@ -76,10 +86,10 @@ http.createServer(async (req, res) => {
     entry.hasFile = /filename="veh-import\.csv"/.test(raw);
     if (ctl.importFileError) return send(res, 400, { detail: ctl.importFileError });
     if (p.endsWith("/preview")) {
-      const rows = [{"status": "update", "id": 1, "row": 2, "values": {"van_no": "768", "seats": "54", "custom:1": "ABC124", "notes": "", "is_active": "Active"}, "before": {"custom:1": "ABC123"}, "changed": ["custom:1"], "blanked": ["notes"], "errors": []}, {"status": "unchanged", "id": 2, "row": 3, "values": {"van_no": "2657", "seats": "", "custom:1": "", "notes": "", "is_active": "Active"}, "before": {}, "changed": [], "blanked": [], "errors": []}, {"status": "new", "id": null, "row": 4, "values": {"van_no": "ZZ Test Van", "seats": "15", "custom:1": "", "notes": "", "is_active": "Active"}, "before": {}, "changed": ["seats", "is_active"], "blanked": [], "errors": []}, {"status": "error", "id": null, "row": 5, "values": {"van_no": "999", "seats": "lots", "custom:1": "", "notes": "", "is_active": "Active"}, "before": {}, "changed": [], "blanked": [], "errors": [{"field": "seats", "message": "Seats must be a whole number."}]}, {"status": "error", "id": null, "row": 6, "values": {"van_no": "ZZ Test Van", "seats": "", "custom:1": "", "notes": "", "is_active": ""}, "before": {}, "changed": [], "blanked": [], "errors": [{"field": null, "message": "Repeated above — skipped."}]}];
+      const rows = [{"status": "update", "id": 1, "row": 2, "values": {"van_no": "768", "seats": "54", "caps": "56", "custom:1": "ABC124", "notes": "", "is_active": "Active"}, "before": {"custom:1": "ABC123"}, "changed": ["custom:1"], "blanked": ["notes"], "errors": []}, {"status": "unchanged", "id": 2, "row": 3, "values": {"van_no": "2657", "seats": "", "caps": "", "custom:1": "", "notes": "", "is_active": "Active"}, "before": {}, "changed": [], "blanked": [], "errors": []}, {"status": "new", "id": null, "row": 4, "values": {"van_no": "ZZ Test Van", "seats": "15", "caps": "", "custom:1": "", "notes": "", "is_active": "Active"}, "before": {}, "changed": ["seats", "is_active"], "blanked": [], "errors": []}, {"status": "error", "id": null, "row": 5, "values": {"van_no": "999", "seats": "lots", "caps": "12", "custom:1": "", "notes": "", "is_active": "Active"}, "before": {}, "changed": [], "blanked": [], "errors": [{"field": "seats", "message": "Seats must be a whole number."}, {"field": "caps", "message": "Fill in Seats before Caps."}]}, {"status": "error", "id": null, "row": 6, "values": {"van_no": "ZZ Test Van", "seats": "", "caps": "", "custom:1": "", "notes": "", "is_active": ""}, "before": {}, "changed": [], "blanked": [], "errors": [{"field": null, "message": "Repeated above — skipped."}]}];
       const counts = { new: 0, update: 0, unchanged: 0, error: 0 };
       for (const r of rows) counts[r.status]++;
-      return send(res, 200, { columns: ["van_no", "seats", "custom:1", "notes", "is_active"], rows, counts });
+      return send(res, 200, { columns: ["van_no", "seats", "caps", "custom:1", "notes", "is_active"], rows, counts });
     }
     if (ctl.importConflict) return send(res, 409, { detail: "Someone changed the vehicle list while this file was being saved. Nothing was saved — check the preview again." });
     if (ctl.importFail) return send(res, 500, { detail: "Database is busy" });

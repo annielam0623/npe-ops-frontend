@@ -16,6 +16,7 @@ export const POLL_INTERVAL_MS = 60_000;
 export type ColumnKey =
   | "order_number"
   | "name"
+  | "tour_short"
   | "checkin_status"
   | "checkin_time"
   | "driver_mark"
@@ -40,6 +41,8 @@ export type ColumnKey =
 export const COLUMNS: readonly { key: ColumnKey; label: string }[] = [
   { key: "order_number", label: "Order #" },
   { key: "name", label: "Name" },
+  // 团简写（Annie 2026-12-22「Tour 列动手」）：紧跟 Name。旧后台不认这个键，会自己丢掉；拖过列的人插在 Name 后面。
+  { key: "tour_short", label: "Tour" },
   { key: "checkin_status", label: "Check-in" },
   { key: "checkin_time", label: "Check-in Time" },
   // 司机 / 导游在手机上标的 Picked up / Boarded / No show（司机实时页 ⑥ A，Annie 2026-11-02「动手」）。
@@ -76,6 +79,7 @@ const KNOWN_KEYS = new Set<string>(DEFAULT_COLUMN_ORDER);
 
 /** 存档里没有这一列时插在哪一列后面。 */
 const NEW_COLUMN_AFTER: Partial<Record<ColumnKey, ColumnKey>> = {
+  tour_short: "name",
   driver_mark: "checkin_time",
   // Relay / Bus 紧跟 Driver mark（拖过列的人：Driver mark 在哪，两列就出在哪，N9 A「替换」）。
   relay_mark: "driver_mark",
@@ -124,6 +128,47 @@ export function parseColumnOrder(raw: string | null): ColumnKey[] | null {
 
 /** 本机也存一份：账号偏好拉不到时先用它（和旧页面同一个键）。 */
 export const LOCAL_COLUMN_ORDER_KEY = "npe_morning_col_order";
+
+/**
+ * 平板（iPad）自己的列顺序（Annie 2026-12-22 填表 ①② Q1 A、Q2 A）：只存在这台 iPad 的浏览器，
+ * 不读、不写账号里的 morning_col_order，电脑上的顺序不变。
+ */
+export const TABLET_COLUMN_ORDER_KEY = "npe_morning_col_order_tablet";
+
+/**
+ * 平板默认顺序（Q2 A 原样）：Order # · Name · Check-in · Bus # · Driver · Pickup Time · Pickup Location · Relay · Bus ·
+ * Notes · WhatsApp · Phone · PAX · Check-in Time · Guest Viewed · Arrived at · Left at · SMS Status · Email Status · Agent。
+ * 表里没列的照派工放最后：Tour（tour_short，12-22 新加，填表时还没有）、Driver mark（只给没带 Relay / Bus 两列的旧后端用）。
+ */
+const TABLET_LISTED: readonly ColumnKey[] = [
+  "order_number",
+  "name",
+  "checkin_status",
+  "vehicle_no",
+  "driver",
+  "pickup_time",
+  "pickup_location",
+  "relay_mark",
+  "bus_mark",
+  "notes",
+  "whatsapp",
+  "phone",
+  "quantities",
+  "checkin_time",
+  "guest_viewed",
+  "arrived_at",
+  "left_at",
+  "sms_status",
+  "email_status",
+  "agent_name",
+];
+export const TABLET_COLUMN_ORDER: readonly ColumnKey[] = [
+  ...TABLET_LISTED,
+  ...DEFAULT_COLUMN_ORDER.filter((k) => !TABLET_LISTED.includes(k)),
+];
+
+/** 平板上冻结在左边的列（Q3 A）。 */
+export const FREEZABLE = new Set<string>(["order_number", "name"]);
 
 // ── 状态 ────────────────────────────────────────────────────────────────────
 

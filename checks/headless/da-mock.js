@@ -335,7 +335,9 @@ function day(date) {
     orphans: [], drivers,
     // seats：Settings → Vehicles 填的座位数（2026-10-16 紧急加的字段），没填是 null。1960（id 13）填了 59，专给开车窗那组检查用。
     vehicles: [{ id: 10, van_no: "768", has_tracking: true, seats: null }, { id: 11, van_no: "2056", has_tracking: false, seats: null }, { id: 12, van_no: "1328", has_tracking: true, seats: null }, { id: 13, van_no: "1960", has_tracking: true, seats: 59 },
-      ...(date === SEAT_DAY ? [{ id: 17, van_no: "2077", has_tracking: true, seats: ctl.g432 ? 19 : 14 }, { id: 18, van_no: "2088", has_tracking: true, seats: 40 }, { id: 19, van_no: "2099", has_tracking: true, seats: 10 }, { id: 20, van_no: "2010", has_tracking: true, seats: 5 }] : []),
+      // Caps（Annie 2026-12-22，样稿 TbAEXEeUz3mV69ayEQ82Xd）：ctl.caps ⇒ 2077 Caps 20（17 位在 14..20 之间 ⇒ Add seats）、
+      // 2088 Caps 39（< 40 座：模拟 Settings 后来把 Caps 改小 ⇒ Over Caps）、2099 Caps 11（12 位 > 11 ⇒ 照旧 Not enough seats）。没开 = 旧后端，没有 caps 键。
+      ...(date === SEAT_DAY ? [{ id: 17, van_no: "2077", has_tracking: true, seats: ctl.g432 ? 19 : 14, ...(ctl.caps ? { caps: 20 } : {}) }, { id: 18, van_no: "2088", has_tracking: true, seats: 40, ...(ctl.caps ? { caps: 39 } : {}) }, { id: 19, van_no: "2099", has_tracking: true, seats: 10, ...(ctl.caps ? { caps: 11 } : {}) }, { id: 20, van_no: "2010", has_tracking: true, seats: 5, ...(ctl.caps ? { caps: null } : {}) }] : []),
       ...(date === RELAY_SEAT_DAY ? [{ id: 21, van_no: "2207", has_tracking: true, seats: 23 }, { id: 22, van_no: "2211", has_tracking: true, seats: 14 }, { id: 23, van_no: "2215", has_tracking: true, seats: null }, { id: 24, van_no: "2219", has_tracking: true, seats: 10 }] : []),
       ...(date === RELAY_FILL_DAY ? [{ id: 31, van_no: "1725", has_tracking: true, seats: 15 }, { id: 32, van_no: "1328F", has_tracking: true, seats: 14 }, { id: 33, van_no: "2719", has_tracking: true, seats: 14 }, { id: 34, van_no: "2215F", has_tracking: true, seats: null },
         { id: 35, van_no: "3501", has_tracking: true, seats: 10 }, { id: 36, van_no: "3601", has_tracking: true, seats: 10 }, { id: 37, van_no: "3701", has_tracking: true, seats: 10 }] : []),
@@ -590,12 +592,24 @@ http.createServer(async (req, res) => {
     const raw = await readRaw(req); try { entry.body = JSON.parse(raw); } catch { entry.body = raw; }
     return send(res, 200, { released: true });
   }
+  // Caps（后端子窗口-55 dispatch 保存校验，主窗口 12-22 转）：ctl.caps 时有 Caps 的车 seats + seat_adjustment ≤ caps，超了 400
+  //「Row N: Bus A can take at most 56 seats (Caps). Lower it with −.」（没字母写 This vehicle）；没 Caps 照旧。
+  const CAPS_VEH = { 17: [14, 20], 18: [40, 39], 19: [10, 11] };
+  const capsErr = (rows) => {
+    if (!ctl.caps) return null;
+    for (const [i, r] of rows.entries()) {
+      const c = CAPS_VEH[r.vehicle_id];
+      if (c && c[0] + (r.seat_adjustment ?? 0) > c[1]) return `Row ${i + 1}: ${r.bus_label ? `Bus ${r.bus_label}` : "This vehicle"} can take at most ${c[1]} seats (Caps). Lower it with −.`;
+    }
+    return null;
+  };
   // 后端 K：只存一个单元（relay / tour:<manifest_id> / private_tour），这一块整块替换，别的块不动。
   if (p === "/api/dispatch/section" && req.method === "POST") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
     if (ctl.save409) return send(res, 409, { detail: "veronica is editing this day now. Your changes were not saved." });
     if (ctl.saveDelay) await new Promise((r) => setTimeout(r, ctl.saveDelay));
     if (ctl.saveErr) return send(res, 400, { detail: ctl.saveErr });
+    if (capsErr(b.rows)) return send(res, 400, { detail: capsErr(b.rows) });
     const unitOf = (r) => (r.shift === "relay" || r.shift === "relay_2" ? "relay" : r.shift === "bus_tour" ? `tour:${r.manifest_id}` : r.shift);
     const rest = (saved[b.date] ?? []).filter((r) => unitOf(r) !== b.unit);
     const mine = b.rows.map((r) => row({ ...r, id: 2000 + ++sectionSeq, ccl: slimCcl(r.ccl_line_id), ccl_line_id: undefined, ...(r.farm_out ? { partner_name: r.partner_id === 1 ? "Partner A" : r.partner_id === 2 ? "Partner B" : null } : {}) }));
@@ -610,6 +624,7 @@ http.createServer(async (req, res) => {
     // saveDelay：模拟存得慢（测存的时候行里的框关着）。
     if (ctl.saveDelay) await new Promise((r) => setTimeout(r, ctl.saveDelay));
     if (ctl.saveErr) return send(res, 400, { detail: ctl.saveErr });
+    if (capsErr(b.rows)) return send(res, 400, { detail: capsErr(b.rows) });
     saved[b.date] = b.rows.map((r, i) => row({ ...r, id: 1000 + i, ccl: slimCcl(r.ccl_line_id), ccl_line_id: undefined, ...(r.farm_out ? { partner_name: r.partner_id === 1 ? "Partner A" : r.partner_id === 2 ? "Partner B" : null } : {}) }));
     bump(b.date);
     if (b.ccl_import_id && prefills[b.date]) prefills[b.date].status = "applied";

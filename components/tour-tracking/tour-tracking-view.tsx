@@ -71,12 +71,15 @@ import {
   orderRows,
   orderStatusAfter,
   parseLegacyOrder,
+  parseTabletOrder,
   parseVis,
   POLL_INTERVAL_MS,
   smsBadgeOf,
   statusOf,
   SYSTEM_COLUMNS,
   type SystemColumnKey,
+  TABLET_COLUMN_ORDER_KEY,
+  tabletDefaultOrder,
   toLegacyOrder,
   type TourColumnVis,
   tourMeta,
@@ -100,6 +103,7 @@ import { PageLink } from "@/components/ui/page-link";
 import { TourUploadDialog } from "./tour-upload-dialog";
 import { useTrackingSyncSwitch } from "./sync-switch";
 import { setVisibleInterval } from "@/lib/visible-poll";
+import { isTabletNow, useIsTablet } from "@/lib/tablet";
 
 type LoadState =
   | { kind: "loading" }
@@ -161,6 +165,15 @@ export function TourTrackingView() {
   const [tourFilter, setTourFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [order, setOrder] = useState<SystemColumnKey[]>(defaultOrder);
+  // 平板（iPad）另有一套列顺序，只存在这台 iPad 上，不读不写账号的 tour_col_order（Annie 2026-12-22 ①② Q1 A）。
+  const isTablet = useIsTablet();
+  useEffect(() => {
+    if (isTablet)
+      setOrder(
+        parseTabletOrder(readLocal(TABLET_COLUMN_ORDER_KEY)) ??
+          tabletDefaultOrder(),
+      );
+  }, [isTablet]);
   const [vis, setVis] = useState<TourColumnVis>({ hide: [], file: [] });
   const [uploadOpen, setUploadOpen] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
@@ -220,7 +233,7 @@ export function TourTrackingView() {
     fetchUserPref("tour_col_order", controller.signal)
       .then((raw) => {
         const remote = parseLegacyOrder(raw);
-        if (remote && !orderTouchedRef.current) {
+        if (remote && !orderTouchedRef.current && !isTabletNow()) {
           setOrder(withOrderStatus(remote, readLocal(ORDER_STATUS_AFTER_KEY)));
           writeLocal(COLUMN_ORDER_CACHE_KEY, toLegacyOrder(remote));
         }
@@ -310,6 +323,10 @@ export function TourTrackingView() {
   function saveOrder(next: SystemColumnKey[]) {
     orderTouchedRef.current = true;
     setOrder(next);
+    if (isTablet) {
+      writeLocal(TABLET_COLUMN_ORDER_KEY, JSON.stringify(next));
+      return;
+    }
     const payload = toLegacyOrder(next);
     writeLocal(COLUMN_ORDER_CACHE_KEY, payload);
     writeLocal(ORDER_STATUS_AFTER_KEY, orderStatusAfter(next));
@@ -558,6 +575,7 @@ export function TourTrackingView() {
               </button>
               <button
                 type="button"
+                data-tap
                 aria-pressed={!!date && date === today}
                 onClick={() => changeDate(laToday())}
                 className={GREEN_BTN}
@@ -566,6 +584,7 @@ export function TourTrackingView() {
               </button>
               <button
                 type="button"
+                data-tap
                 aria-pressed={!!date && date === tomorrow}
                 onClick={() => changeDate(shiftYmd(laToday(), 1))}
                 className={BTN}
@@ -599,6 +618,7 @@ export function TourTrackingView() {
                       type="button"
                       data-phone-keep
                       data-phone-stat={label}
+                      data-tap="y"
                       aria-pressed={!!filter && statusFilter === filter}
                       title={filter ? `Filter ${label}` : "Show all"}
                       onClick={() => setStatusFilter(filter)}
@@ -1075,6 +1095,7 @@ function TourPillButton({
   return (
     <button
       type="button"
+      data-tap
       aria-pressed={active}
       onClick={onClick}
       title="Orders that replied / all orders"
