@@ -118,7 +118,7 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -661,7 +661,7 @@ async function run() {
   await waitFor("![...document.querySelectorAll('[role=dialog]')].some(d => d.textContent.includes('Save before opening the Relay preview?'))");
   // 2026-12-22 方案 A：黄条列出没存的是哪个（这里改的是 1st Round 的 relay 车 ⇒ Morning Relay），只挡涉及它的发送。
   check("检查点：Assign 还没存好 ⇒ Send 顶上黄条写 Not saved yet: Morning Relay（原文）、1st Round 的 Preview & send 关着；没出错时 Assign 标签不写 not saved", await evaluate(`return ${panel("send")}.querySelector('[data-unsaved-banner]').textContent.replace(/\\s+/g, ' ').includes('Not saved yet: Morning Relay. Sending uses the saved schedule, so only the sends that include it are off until you save. Everything else can be sent.') && $btn('Preview & send', ${rp}).disabled && !${tabBtn("assign")}.textContent.includes('not saved');`), await evaluate(`return ${panel("send")}.querySelector('[role=alert]')?.textContent;`));
-  check("方案 A：Morning Relay 没存 ⇒ 1st Round 键旁红字 Morning Relay has unsaved changes — save it in Assign before sending this.（红 #b3261e）", await evaluate(`const h = ${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"] [data-send-hold]'); return !!h && h.textContent === 'Morning Relay has unsaved changes — save it in Assign before sending this.' && getComputedStyle(h).color === 'rgb(179, 38, 30)';`), await evaluate(`return ${rp}.querySelector('[data-send-hold]')?.textContent;`));
+  check("方案 A：Morning Relay 没存 ⇒ 1st Round 卡头下红框里红字 Morning Relay has unsaved changes — save it in Assign before sending this.（v3 RED_BOX：字 #A32D2D、1px 边 #e9b3b3）", await evaluate(`const h = ${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"] [data-send-hold]'); const c = getComputedStyle(h); return !!h && h.textContent.replace(/\\s+/g, ' ').trim() === 'Morning Relay has unsaved changes — save it in Assign before sending this.' && c.color === 'rgb(163, 45, 45)' && c.borderTopWidth === '1px' && c.borderTopColor === 'rgb(233, 179, 179)';`), await evaluate(`return ${rp}.querySelector('[data-send-hold]')?.textContent;`));
   check("方案 A：Morning Relay 没存 ⇒ Send to driver 里开 relay 车的 FREDDY 不能勾、Can text? 红字 Not until Morning Relay is saved in Assign；名单上方红字", await evaluate(`const s = document.querySelector('[aria-label="Send to driver"]'); const r = s.querySelector('tr[data-key="hr:1"]'); return r.hasAttribute('data-held') && r.querySelector('input').disabled && !r.querySelector('input').checked && r.lastElementChild.textContent === 'Not until Morning Relay is saved in Assign' && s.querySelector('[data-send-hold]').textContent.replace(/\\s+/g, ' ').trim() === 'Morning Relay has unsaved changes — save it in Assign to text its drivers. Everyone else can be texted.';`), await evaluate(`return document.querySelector('[aria-label="Send to driver"]')?.textContent;`));
   await evaluate(`$btn('Back to Assign', ${panel("send")}).click();`);
   await waitFor(`!${panel("assign")}.hidden`);
@@ -3289,6 +3289,7 @@ async function run() {
   await otherDay();
   await g368();
   await sendHold();
+  await jumpVehicle();
 
   // 401
   await ctl({ fail401: true });
@@ -4283,7 +4284,7 @@ async function sendHold() {
   const guideBox = `document.querySelector('[aria-label="Send to guide"]')`;
   const wrVeh = `document.querySelector('[data-sec="bus_tour:3"] .vrow [data-f=vehicle]')`;
   const relayVeh = `document.querySelector('[data-sec="relay"] .vrow [data-f=vehicle]')`;
-  const banner = `(${panel("send")}.querySelector('[data-unsaved-banner] span')?.textContent.replace(/\\s+/g, ' ').trim() ?? '')`;
+  const banner = `(${panel("send")}.querySelector('[data-unsaved-banner] [data-banner-text]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '')`;
   const HOLD_WR = "West Rim Bus Tour has unsaved changes — save it in Assign before sending this.";
   const HOLD_RELAY = "Morning Relay has unsaved changes — save it in Assign before sending this.";
   const nothingHeld = `!${panel("send")}.querySelector('[data-unsaved-banner], [data-send-hold], [data-held]')`;
@@ -4309,10 +4310,10 @@ async function sendHold() {
   await toSend();
   await refreshLists();
   check("方案 A 只改 West Rim：黄条原文 Not saved yet: West Rim Bus Tour. …（只列这一个）", (await evaluate(`return ${banner};`)) === "Not saved yet: West Rim Bus Tour. Sending uses the saved schedule, so only the sends that include it are off until you save. Everything else can be sent.", await evaluate(`return ${banner};`));
-  check("方案 A 只改 West Rim：Hoover Dam 那节 Preview & send 能点、没有红字", await evaluate(`const h = ${secOf("Hoover Dam")}; return !h.querySelector('[data-tour-send]').disabled && !h.nextElementSibling.hasAttribute('data-send-hold');`));
-  check("方案 A 只改 West Rim：Grand Canyon South 那节也没有红字", await evaluate(`return !${secOf("Grand Canyon South")}.nextElementSibling.hasAttribute('data-send-hold');`));
-  check("方案 A 只改 West Rim：West Rim 那节键灰（本来能点）、节头下面红字原文（红 #b3261e）", await evaluate(`const w = ${secOf("West Rim Bus Tour")}; const n = w.nextElementSibling; return w.querySelector('[data-tour-send]').disabled && n.hasAttribute('data-send-hold') && n.textContent.trim() === ${JSON.stringify(HOLD_WR)} && getComputedStyle(n.querySelector('td')).color === 'rgb(179, 38, 30)';`), await evaluate(`return ${secOf("West Rim Bus Tour")}.nextElementSibling?.textContent;`));
-  check("方案 A 同一轮含没存的团：1st Round（客人是 West Rim 的）整轮灰 + 同一句红字（红 #b3261e）", await evaluate(`const b = ${r1box}; const h = b.querySelector('[data-send-hold]'); return $btn('Preview & send', b).disabled && h?.textContent === ${JSON.stringify(HOLD_WR)} && getComputedStyle(h).color === 'rgb(179, 38, 30)';`), await evaluate(`return ${r1box}.querySelector('[data-send-hold]')?.textContent;`));
+  check("方案 A 只改 West Rim：Hoover Dam 那节 Preview & send 能点、没有红字", await evaluate(`const h = ${secOf("Hoover Dam")}; return !h.querySelector('[data-tour-send]').disabled && !h.nextElementSibling.hasAttribute('data-send-hold-row');`));
+  check("方案 A 只改 West Rim：Grand Canyon South 那节也没有红字", await evaluate(`return !${secOf("Grand Canyon South")}.nextElementSibling.hasAttribute('data-send-hold-row');`));
+  check("方案 A 只改 West Rim：West Rim 那节键灰（本来能点）、节头下面红框红字原文（v3 RED_BOX 字 #A32D2D、1px 边）", await evaluate(`const w = ${secOf("West Rim Bus Tour")}; const n = w.nextElementSibling; const b = n.querySelector('[data-send-hold]'); return w.querySelector('[data-tour-send]').disabled && n.hasAttribute('data-send-hold-row') && n.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(HOLD_WR)} && getComputedStyle(b).color === 'rgb(163, 45, 45)' && getComputedStyle(b).borderTopWidth === '1px';`), await evaluate(`return ${secOf("West Rim Bus Tour")}.nextElementSibling?.textContent;`));
+  check("方案 A 同一轮含没存的团：1st Round（客人是 West Rim 的）整轮灰 + 卡头下红框同一句红字（#A32D2D）", await evaluate(`const b = ${r1box}; const h = b.querySelector('[data-send-hold]'); return $btn('Preview & send', b).disabled && h?.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(HOLD_WR)} && getComputedStyle(h).color === 'rgb(163, 45, 45)';`), await evaluate(`return ${r1box}.querySelector('[data-send-hold]')?.textContent;`));
   check("方案 A 司机按车（assignment_id 802）：GIA 不能勾、红字 Not until West Rim Bus Tour is saved in Assign；FREDDY（relay 801）照勾；Send texts now 能点；名单上方红字原文", await evaluate(`const s = ${sendDrv}; const g = s.querySelector('tr[data-key="hr:2"]'), f = s.querySelector('tr[data-key="hr:1"]'); const btn = [...s.querySelectorAll('button')].find(b => b.textContent.trim() === 'Send texts now'); return g.hasAttribute('data-held') && g.querySelector('input').disabled && !g.querySelector('input').checked && g.lastElementChild.textContent === 'Not until West Rim Bus Tour is saved in Assign' && getComputedStyle(g.lastElementChild).color === 'rgb(179, 38, 30)' && !f.hasAttribute('data-held') && f.querySelector('input').checked && !btn.disabled && s.querySelector('[data-send-hold]').textContent.replace(/\\s+/g, ' ').trim() === 'West Rim Bus Tour has unsaved changes — save it in Assign to text its drivers. Everyone else can be texted.';`), await evaluate(`return ${sendDrv}.textContent;`));
   check("方案 A 导游：能发的 KEVIN / MARIA 都不在 West Rim ⇒ 没红字、Send texts now 能点", await evaluate(`const s = ${guideBox}; return !s.querySelector('[data-send-hold], [data-held]') && !s.querySelector('[data-guide-send]').disabled;`), await evaluate(`return ${guideBox}?.textContent;`));
   await evaluate(`[...${sendDrv}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Send texts now').click();`);
@@ -4370,8 +4371,220 @@ async function sendHold() {
   await waitFor(`!(${waiting})`, 15000);
 
   // How to use 原文（两份）。
-  check("方案 A How to use — Morning Relay 加了一条（原文）", (await evaluate(`return document.querySelector('section[aria-label="Morning Relay — send to guests"] [data-howto-send-hold]')?.textContent.replace(/\\s+/g, ' ').trim();`)) === "Sending uses the saved schedule. If a tour or the Morning Relay has unsaved changes on the Assign tab, only the sends that include it are off, with a red note saying which one: a tour’s own Preview & send, and the whole round if any tour in that round (or the Morning Relay cars) is not saved. Save it on the Assign tab; everything else can still be sent.");
-  check("方案 A How to use — Send to drivers & guides 加了一条（原文）", (await evaluate(`return document.querySelector('section[aria-label="Send to drivers & guides"] [data-howto-send-hold]')?.textContent.replace(/\\s+/g, ' ').trim();`)) === "A driver or guide on a tour with unsaved changes on the Assign tab can’t be ticked until you save that tour; the red note says which tour. Everyone else can be texted.");
+  check("方案 A How to use — Morning Relay 加了一条（原文）", (await evaluate(`return document.querySelector('section[aria-label="Morning Relay — send to guests"] [data-howto-send-hold]')?.textContent.replace(/\\s+/g, ' ').trim();`)) === "Sending uses the saved schedule. If a tour or the Morning Relay has unsaved changes on the Assign tab, only the sends that include it are off, with a red note saying which one: a tour’s own Preview & send, and the whole round if any tour in that round (or the Morning Relay cars) is not saved. Save it on the Assign tab; everything else can still be sent. The yellow bar at the top lists each vehicle that isn’t saved: click one (or Back to Assign) to go straight to it on the Assign tab, where a note on the vehicle says what changed or why it couldn’t be saved. The tour names in the red notes go there too.");
+  check("方案 A How to use — Send to drivers & guides 加了一条（原文）", (await evaluate(`return document.querySelector('section[aria-label="Send to drivers & guides"] [data-howto-send-hold]')?.textContent.replace(/\\s+/g, ' ').trim();`)) === "A driver or guide on a tour with unsaved changes on the Assign tab can’t be ticked until you save that tour; the red note says which tour — click its name to go to it. Everyone else can be texted.");
   await ctl({ tourCar: false, tourCarTI: false, driverAllOk: false, noticeIds: false });
+}
+
+// 没存的车逐台列出、跳过去（Annie 2026-12-22「红框用粗一点的，动手」，preview LWA9isS8xyDWjVsj6FEwog v3）：
+// Send 黄条逐台列车（存不上的红字排最前）、点车 / Back to Assign 跳到那台车（切标签、闪黄框、光标到改过的格子）；
+// 车卡黄 / 红说明行、Next unsaved vehicle ›、删掉的车在团标题下；后端「Row N:」对成那台车；Send 红字进红框、团名能点；手机；How to use。
+// DA_ONLY=jumpVehicle 单跑。
+async function jumpVehicle() {
+  const orig = ws.onmessage;
+  // 换页时有没存的改动会问：这一段一律答应离开（单跑时 run() 没装弹框处理）。
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.method === "Page.javascriptDialogOpening") {
+      void cdp("Page.handleJavaScriptDialog", { accept: true, promptText: "" });
+      return;
+    }
+    orig(ev);
+  };
+  const panel = (name) => `document.getElementById('panel-${name}')`;
+  const tabBtn = (name) => `document.getElementById('tab-${name}')`;
+  const toSend = async () => { await evaluate(`${tabBtn("send")}.click();`); await waitFor(`!${panel("send")}.hidden`); };
+  const toAssign = async () => { await evaluate(`${tabBtn("assign")}.click();`); await waitFor(`!${panel("assign")}.hidden`); };
+  const banner = `${panel("send")}.querySelector('[data-unsaved-banner]')`;
+  const links = (unit) => `[...${banner}.querySelectorAll('[data-unsaved-unit="${unit}"] [data-unsaved-vehicle]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`;
+  const wr = (i) => `document.querySelectorAll('[data-sec="bus_tour:3"] .vrow')[${i}]`;
+  const hd = (i) => `document.querySelectorAll('[data-sec="bus_tour:4"] .vrow')[${i}]`;
+  const note = (rowExpr) => `(${rowExpr}?.querySelector('[data-vehicle-note]') ?? null)`;
+  const noteText = (rowExpr) => `(${note(rowExpr)}?.querySelector('[data-vehicle-note-text]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '')`;
+  // 跳过去了：Assign 显示着、这台车闪黄框（3px #f5c518）、光标在这台车的某一格（field 给了就是那一格）。
+  const landed = (rowExpr, field) => `!${panel("assign")}.hidden && (${rowExpr}).style.boxShadow.includes('245, 197, 24') && (${rowExpr}).contains(document.activeElement)${field ? ` && document.activeElement.closest('[data-f]')?.getAttribute('data-f') === '${field}'` : ""}`;
+  const clearFlash = `document.querySelectorAll('.vrow').forEach(r => r.style.boxShadow = ''); document.activeElement?.blur();`;
+  const setNote = async (rowExpr, v) => { await evaluate(`const el = (${rowExpr}).querySelector('[data-f=note]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true }));`); await sleep(200); };
+  const wrSave = `${wr(0)}.querySelector('[data-row-save]')`;
+  // 车名：有字母写 Bus A，没字母没车写 No vehicle；后面跟司机。
+  // SHOT_DIR=… 时存截图（给核对包看样子）。
+  const shot = async (name, sel) => {
+    if (!process.env.SHOT_DIR) return;
+    if (sel) await evaluate(`document.querySelector(${JSON.stringify(sel)})?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -60);`);
+    await sleep(400);
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").mkdirSync(process.env.SHOT_DIR, { recursive: true });
+    require("fs").writeFileSync(require("path").join(process.env.SHOT_DIR, `dispatch-jump-${name}.png`), Buffer.from(r.data, "base64"));
+  };
+  const LABEL = /^(Bus [A-C]|No vehicle) · [A-Z][A-Za-z ]* ›$/;
+
+  // ── ① Send 红字进红框、团名是链接（2026-10-05，同 sendHold 的数据） ──
+  await ctl({ tourCar: true, tourCarTI: true, driverAllOk: true, noticeIds: true, relaySent: [], incomplete: null, incompletePeople: null, sendBlocked: null, mockToday: "2026-10-05", saveErr: "" });
+  await goto(`${APP}/dispatch?date=2026-10-05&tab=send`);
+  await waitFor("document.querySelector('.vrow')", 30000);
+  await helpers();
+  const rp = "document.querySelector('section[aria-label=\"Morning Relay — send to guests\"]')";
+  const r1box = `${rp}.querySelector('[aria-label="1st Round · 4:30 - 5:15 AM"]')`;
+  const sendDrv = `document.querySelector('[aria-label="Send to driver"]')`;
+  await waitFor(`${r1box}?.querySelector('tbody tr') && ${sendDrv}?.querySelector('tr[data-key="hr:2"]')`, 30000);
+  await toAssign();
+  const wrVeh = `document.querySelector('[data-sec="bus_tour:3"] .vrow [data-f=vehicle]')`;
+  const wrFrom = await evaluate(`return $selValue(${wrVeh});`);
+  await pick(wrVeh, "13");
+  await toSend();
+  await evaluate("document.querySelector('[data-refresh-lists]').click();");
+  await waitFor(`${sendDrv}?.querySelector('tr[data-key="hr:2"][data-held]')`, 15000);
+  const box = `${r1box}.querySelector('[data-send-hold]')`;
+  check("v3 红框：1st Round 红字从卡头挪到卡头下单独一行（不在卡头那一行里），放进 RED_BOX（1px 边 #e9b3b3、底 #fdecec、字 #A32D2D、圆角 10px）", await evaluate(`const h = ${box}; const c = getComputedStyle(h); const head = ${r1box}.firstElementChild; return !!h && !head.contains(h) && c.borderTopWidth === '1px' && c.borderTopColor === 'rgb(233, 179, 179)' && c.backgroundColor === 'rgb(253, 236, 236)' && c.color === 'rgb(163, 45, 45)' && c.borderTopLeftRadius === '10px';`), await evaluate(`const h = ${box}; return h ? JSON.stringify([getComputedStyle(h).borderTopWidth, getComputedStyle(h).borderTopColor, getComputedStyle(h).backgroundColor]) : 'none';`));
+  await shot("send-round-redbox", '[aria-label="1st Round · 4:30 - 5:15 AM"]');
+  check("v3 红框：Send to drivers 名单上面那句也在同样的红框里；名单格子里 Not until … 照旧小字、不加框、不是链接", await evaluate(`const h = ${sendDrv}.querySelector('[data-send-hold]'); const cell = ${sendDrv}.querySelector('tr[data-key="hr:2"]').lastElementChild; return getComputedStyle(h).borderTopColor === 'rgb(233, 179, 179)' && getComputedStyle(h).color === 'rgb(163, 45, 45)' && !cell.querySelector('button') && getComputedStyle(cell).borderTopWidth === '0px' && cell.textContent === 'Not until West Rim Bus Tour is saved in Assign';`));
+  check("团名是链接（红色下划线，跟红字同色）：1st Round 红框里 West Rim Bus Tour 是按钮", await evaluate(`const b = ${box}.querySelector('[data-hold-unit="tour:3"]'); return !!b && b.tagName === 'BUTTON' && b.textContent === 'West Rim Bus Tour' && getComputedStyle(b).textDecorationLine.includes('underline') && getComputedStyle(b).color === 'rgb(163, 45, 45)';`));
+  await evaluate(`${box}.querySelector('[data-hold-unit="tour:3"]').click();`);
+  await sleep(500);
+  check("点红字里的团名：切到 Assign、West Rim 改过的那台车闪黄框、光标在改过的 vehicle 格", await evaluate(`return ${landed(wr(0), "vehicle")};`), await evaluate(`return ${panel("assign")}.hidden + ' ' + ${wr(0)}.style.boxShadow + ' ' + document.activeElement?.closest('[data-f]')?.getAttribute('data-f');`));
+  await evaluate(clearFlash);
+  await toSend();
+  const tcBox = `${rp}.querySelector('[aria-label="Own bus"]')`;
+  const wrSec = `${tcBox}.querySelector('tr[data-tour-section="West Rim Bus Tour"]')`;
+  check("Tour bus pick up：West Rim 节头下一行红框（同样式）、团名链接", await evaluate(`const n = ${wrSec}.nextElementSibling; const h = n.querySelector('[data-send-hold]'); return n.hasAttribute('data-send-hold-row') && getComputedStyle(h).borderTopColor === 'rgb(233, 179, 179)' && !!h.querySelector('[data-hold-unit="tour:3"]');`));
+  await evaluate(`${wrSec}.nextElementSibling.querySelector('[data-hold-unit="tour:3"]').click();`);
+  await sleep(500);
+  check("点 Tour bus pick up 红框里的团名：也跳到那台车", await evaluate(`return ${landed(wr(0), "vehicle")};`));
+  await evaluate(clearFlash);
+  await toSend();
+  await evaluate(`${sendDrv}.querySelector('[data-send-hold] [data-hold-unit="tour:3"]').click();`);
+  await sleep(500);
+  check("点 Send to drivers 红框里的团名：也跳到那台车", await evaluate(`return ${landed(wr(0), "vehicle")};`));
+  await evaluate(clearFlash);
+  await pick(wrVeh, wrFrom);
+  await waitFor(`!${panel("send")}.querySelector('[data-unsaved-banner]')`);
+
+  // ── ② 逐台列车、跳车、说明行、Next（2026-10-09：West Rim A 1101 / B 1102，Hoover Dam 1103 + 一台补开的空车） ──
+  await goto(`${APP}/dispatch?date=2026-10-09`);
+  await waitFor(`${wr(1)} && document.querySelectorAll('[data-sec="bus_tour:4"] .vrow').length === 2`, 30000);
+  await helpers();
+  // Hoover Dam 只存了一台没字母的车，打开时按人数补开一台、两台都编上字母（页面自己改的，同 Send 黄条照旧算没存）。
+  check("West Rim 没改动：没有车卡说明行、没有删掉的车那一句", await evaluate("return !document.querySelector('[data-sec=\"bus_tour:3\"] [data-vehicle-note], [data-sec=\"bus_tour:3\"] [data-removed-note]');"));
+  await pick(`${wr(0)}.querySelector('[data-f=vehicle]')`, "13");
+  await setNote(wr(0), "ZZ Test jump note");
+  await evaluate(`$btn('+ Add vehicle', document.querySelector('[data-sec="bus_tour:3"]')).click();`);
+  await sleep(300);
+  // 新加的空车算补开的空车（不存、不算改动），选了司机才算一台新车。
+  await pick(`${wr(2)}.querySelector('[data-f=driver]')`, "5");
+  await setNote(hd(0), "ZZ Test HD note");
+  check("改了的车卡上出黄框说明（同座位黄框：边 #e7b75a、底 #fdf6e7、字 #8a5a00），原文 you changed the vehicle and the note", (await evaluate(`return ${noteText(wr(0))};`)) === "Not saved yet: you changed the vehicle and the note on this vehicle. Press Save on this vehicle to save West Rim Bus Tour. Its sends stay off until then." && (await evaluate(`const c = getComputedStyle(${note(wr(0))}); return c.borderTopColor === 'rgb(231, 183, 90)' && c.backgroundColor === 'rgb(253, 246, 231)' && c.color === 'rgb(138, 90, 0)' && ${note(wr(0))}.getAttribute('data-vehicle-note') === 'warn';`)), await evaluate(`return ${noteText(wr(0))};`));
+  check("没改的 Bus B 没有说明行（Save 照旧是蓝的，存的是整个团）", await evaluate(`return !${note(wr(1))} && !${wr(1)}.querySelector('[data-row-save]').disabled;`));
+  check("新加的车：Not saved yet: this vehicle is new. …（原文）", (await evaluate(`return ${noteText(wr(2))};`)) === "Not saved yet: this vehicle is new. Press Save on this vehicle to save West Rim Bus Tour. Its sends stay off until then.", await evaluate(`return [...document.querySelectorAll('[data-sec="bus_tour:3"] .vrow')].map(r => r.dataset.idx + ':' + (r.querySelector('[data-vehicle-note]')?.textContent ?? '-')).join(' / ');`));
+  const hdName = await evaluate(`return document.querySelector('[data-sec="bus_tour:4"]').getAttribute('aria-label');`);
+  check("Hoover Dam 改了备注：the note；补开的空车不列", (await evaluate(`return ${noteText(hd(0))};`)) === `Not saved yet: you changed the bus letter and the note on this vehicle. Press Save on this vehicle to save ${hdName}. Its sends stay off until then.` && (await evaluate(`return !${note(hd(1))};`)), await evaluate(`return ${noteText(hd(0))} + ' | ' + ${hd(1)}?.textContent.slice(0, 80);`));
+  check("Next unsaved vehicle ›：先本团（A → 新车）、再下一个团（新车 → Hoover Dam），最后一台没有（不绕回去）", await evaluate(`return !!${note(wr(0))}.querySelector('[data-next-unsaved]') && !!${note(wr(2))}.querySelector('[data-next-unsaved]') && !${note(hd(0))}.querySelector('[data-next-unsaved]') && ${note(wr(0))}.querySelector('[data-next-unsaved]').textContent === 'Next unsaved vehicle ›';`));
+  await evaluate(`${note(wr(0))}.querySelector('[data-next-unsaved]').click();`);
+  await sleep(400);
+  check("点 Next unsaved vehicle ›：跳到本团下一台（新车）、闪黄框", await evaluate(`return ${wr(2)}.style.boxShadow.includes('245, 197, 24');`));
+  await evaluate(clearFlash);
+  await evaluate(`${note(wr(2))}.querySelector('[data-next-unsaved]').click();`);
+  await sleep(400);
+  check("再点 Next：跳到下一个团 Hoover Dam 那台、光标在改过的第一格（bus letter → Bus 下拉）", await evaluate(`return ${landed(hd(0), "bus")};`), await evaluate(`return document.activeElement?.closest('[data-f]')?.getAttribute('data-f');`));
+  await evaluate(clearFlash);
+
+  await toSend();
+  check("黄条原句不改（Not saved yet: West Rim Bus Tour and Hoover Dam. …）、按团分行逐台列车（蓝色下划线链接 ›）", (await evaluate(`return ${banner}.querySelector('[data-banner-text]').textContent.replace(/\\s+/g, ' ').trim();`)).endsWith("Sending uses the saved schedule, so only the sends that include them are off until you save. Everything else can be sent.") && (await evaluate(`const l = ${links("tour:3")}; return l.length === 2 && l.every(t => ${LABEL}.test(t)) && ${links("tour:4")}.length === 1;`)) && (await evaluate(`const b = ${banner}.querySelector('[data-unsaved-vehicle]'); return getComputedStyle(b).color === 'rgb(29, 78, 216)' && getComputedStyle(b).textDecorationLine.includes('underline');`)), await evaluate(`return ${banner}.textContent;`));
+  check("黄条里团名一行一个（West Rim Bus Tour、Hoover Dam），团顺序同黄条那句", (await evaluate(`return [...${banner}.querySelectorAll('[data-unsaved-unit] > b')].map(b => b.textContent).join('|');`)) === `West Rim Bus Tour|${hdName}` && (await evaluate(`return ${banner}.querySelector('[data-banner-text] b').textContent;`)) === `Not saved yet: West Rim Bus Tour and ${hdName}.`, await evaluate(`return [...${banner}.querySelectorAll('[data-unsaved-unit] > b')].map(b => b.textContent).join('|') + ' / ' + ${banner}.querySelector('[data-banner-text] b').textContent;`));
+  await evaluate(`${banner}.querySelectorAll('[data-unsaved-unit="tour:3"] [data-unsaved-vehicle]')[1].click();`);
+  await sleep(500);
+  check("点黄条里的车（West Rim 第二个 = 新车）：切到 Assign、那台车闪黄框、光标在车里", await evaluate(`return ${landed(wr(2))};`), await evaluate(`return ${panel("assign")}.hidden + ' ' + ${wr(2)}.style.boxShadow;`));
+  await evaluate(clearFlash);
+  await toSend();
+  await evaluate(`${banner}.querySelector('[data-back-to-assign]').click();`);
+  await sleep(500);
+  check("Back to Assign：没有存不上的 ⇒ 跳到黄条里第一台（West Rim A），光标在改过的第一格 vehicle", await evaluate(`return ${landed(wr(0), "vehicle")};`), await evaluate(`return ${wr(0)}.style.boxShadow + ' ' + document.activeElement?.closest('[data-f]')?.getAttribute('data-f');`));
+  await evaluate(clearFlash);
+
+  // ── ③ 后端退回：Row N 对成那台车 ──
+  const ROW2 = "Row 2: Bus B can take at most 56 seats (Caps). Lower it with −.";
+  await ctl({ saveErr: ROW2 });
+  await evaluate(`${wrSave}.click();`);
+  await waitFor(`document.querySelector('[data-unit-error="tour:3"]')`, 10000);
+  check("Row 2 退回：团标题下红条照旧（原文 Not saved: Row 2: …）", (await evaluate(`return document.querySelector('[data-unit-error="tour:3"]').textContent;`)) === `Not saved: ${ROW2}`);
+  check("Row 2 = 送去的第 2 台（Bus B，自己没改）：车卡里红框 Could not save this vehicle: <原话去掉 Row 2:> Then press Save on this vehicle.（字 #A32D2D）", (await evaluate(`return ${noteText(wr(1))};`)) === "Could not save this vehicle: Bus B can take at most 56 seats (Caps). Lower it with −. Then press Save on this vehicle." && (await evaluate(`const n = ${note(wr(1))}; return n.getAttribute('data-vehicle-note') === 'error' && getComputedStyle(n).color === 'rgb(163, 45, 45)' && getComputedStyle(n).borderTopColor === 'rgb(233, 179, 179)';`)), await evaluate(`return ${noteText(wr(1))};`));
+  await toSend();
+  check("黄条：存不上的车红字「— could not be saved」排在本团最前", await evaluate(`const b = ${banner}.querySelector('[data-unsaved-unit="tour:3"] [data-unsaved-vehicle]'); return b.hasAttribute('data-failed') && / — could not be saved ›$/.test(b.textContent.replace(/\\s+/g, ' ').trim()) && b.textContent.startsWith('Bus B') && getComputedStyle(b).color === 'rgb(179, 38, 30)';`), await evaluate(`return ${links("tour:3")}.join(' / ');`));
+  await shot("send-banner-failed", "[data-unsaved-banner]");
+  await evaluate(`${banner}.querySelector('[data-back-to-assign]').click();`);
+  await sleep(500);
+  await shot("assign-red-note");
+  check("Back to Assign：有存不上的先跳它（Bus B），光标放在后端点名的座位格（Caps → seats）", await evaluate(`return ${landed(wr(1), "seats")};`), await evaluate(`return ${wr(1)}.style.boxShadow + ' ' + document.activeElement?.outerHTML.slice(0, 80);`));
+  await evaluate(clearFlash);
+  check("红框车上也有 Next unsaved vehicle ›（存不上的排最前，下一台是 A）", await evaluate(`return !!${note(wr(1))}.querySelector('[data-next-unsaved]');`));
+  await evaluate(`${note(wr(1))}.querySelector('[data-next-unsaved]').click();`);
+  await sleep(400);
+  check("从存不上的 Bus B 点 Next：跳到 A", await evaluate(`return ${wr(0)}.style.boxShadow.includes('245, 197, 24');`));
+  await evaluate(clearFlash);
+  // 新车（没有 id）：按「第几台新车」对。
+  await ctl({ saveErr: "Row 3: pick a driver before saving." });
+  await evaluate(`${wrSave}.click();`);
+  await waitFor(`${note(wr(2))}?.getAttribute('data-vehicle-note') === 'error'`, 10000);
+  check("Row 3 = 新车：新车上红框 Could not save this vehicle: pick a driver before saving. Then press Save on this vehicle.；Bus B 的红框没了（每次存只留这次的）", (await evaluate(`return ${noteText(wr(2))};`)) === "Could not save this vehicle: pick a driver before saving. Then press Save on this vehicle." && (await evaluate(`return !${note(wr(1))};`)), await evaluate(`return ${noteText(wr(2))} + ' | ' + ${noteText(wr(1))};`));
+  await toSend();
+  await evaluate(`${banner}.querySelector('[data-back-to-assign]').click();`);
+  await sleep(500);
+  check("Back to Assign 跳到存不上的新车、光标在 driver 格（后端说 pick a driver）", await evaluate(`return ${landed(wr(2), "driver")};`), await evaluate(`return document.activeElement?.closest('[data-f]')?.getAttribute('data-f') + ' ' + ${wr(2)}.style.boxShadow;`));
+  await evaluate(clearFlash);
+  // 对不上（没有 Row N）：只在团标题下，车上没有红框。
+  await ctl({ saveErr: "The schedule could not be read. Please reload the page." });
+  await evaluate(`${wrSave}.click();`);
+  await waitFor(`(document.querySelector('[data-unit-error="tour:3"]')?.textContent ?? '').includes('could not be read')`, 10000);
+  check("没有 Row N 的退回：只在团标题下红条，车上没有红框、黄条里没有 could not be saved", await evaluate(`return !document.querySelector('[data-vehicle-note="error"]') && !${banner}.querySelector('[data-failed]') && ${note(wr(0))}?.getAttribute('data-vehicle-note') === 'warn';`));
+  // 10 分钟自动保存失败同样对车。
+  await ctl({ saveErr: ROW2 });
+  await setNote(wr(0), "ZZ Test jump note 2");
+  await saveNow();
+  await waitFor(`${note(wr(1))}?.getAttribute('data-vehicle-note') === 'error'`, 10000);
+  check("自动保存（10 分钟没活动）失败：同样把 Row 2 对到 Bus B 出红框", (await evaluate(`return ${noteText(wr(1))};`)) === "Could not save this vehicle: Bus B can take at most 56 seats (Caps). Lower it with −. Then press Save on this vehicle.");
+
+  // ── ④ 手机（< 640px） ──
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(600);
+  await toSend();
+  await sleep(300);
+  check("手机：黄条那句收成一行 + More；车的链接全文显示（不收）", await evaluate(`const o = ${banner}.querySelector('[data-phone-oneline]'); const l = [...${banner}.querySelectorAll('[data-unsaved-vehicle]')]; return o?.getAttribute('data-phone-oneline') === 'closed' && o.getBoundingClientRect().height < 30 && l.length === 4 && l.every(b => b.getBoundingClientRect().height > 0 && b.scrollWidth <= b.clientWidth + 1);`), await evaluate(`return ${banner}.innerText;`));
+  await shot("phone-banner", "[data-unsaved-banner]");
+  check("手机：不左右晃", await evaluate("return document.documentElement.scrollWidth <= window.innerWidth + 1;"), await evaluate("return document.documentElement.scrollWidth + ' > ' + window.innerWidth;"));
+  await toAssign();
+  await sleep(300);
+  await shot("phone-red-note", '[data-vehicle-note="error"]');
+  check("手机：车卡红框说明全文显示（报错不收），Next unsaved vehicle › 单独占最后一行", await evaluate(`const n = ${note(wr(1))}; const t = n.querySelector('[data-vehicle-note-text]'); const nx = n.querySelector('[data-next-unsaved]'); return t.scrollWidth <= t.clientWidth + 1 && getComputedStyle(t).whiteSpace !== 'nowrap' && nx.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1;`));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(400);
+
+  // ── ⑤ 删掉的车、存好后说明消失 ──
+  await ctl({ saveErr: "" });
+  await evaluate(`[...${wr(1)}.querySelectorAll('[role=menuitem], button')].find(b => b.textContent.startsWith('Edit')).click();`);
+  await sleep(100);
+  await evaluate(`[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent === 'Remove vehicle').click();`);
+  await sleep(300);
+  await shot("assign-removed", '[data-sec="bus_tour:3"]');
+  check("删掉的车：团标题下黄框 Not saved yet: 1 vehicle was removed (Bus B · …). Press Save on any vehicle of West Rim Bus Tour to save it.", await evaluate(`const n = document.querySelector('[data-sec="bus_tour:3"] [data-removed-note]'); return !!n && /^Not saved yet: 1 vehicle was removed \\(Bus B · [A-Z][A-Za-z ]*\\)\\. Press Save on any vehicle of West Rim Bus Tour to save it\\.$/.test(n.querySelector('span').textContent.replace(/\\s+/g, ' ').trim());`), await evaluate(`return document.querySelector('[data-removed-note]')?.textContent;`));
+  await toSend();
+  check("黄条：删掉的那一组写「1 vehicle removed ›」", await evaluate(`return ${links("tour:3")}.includes('1 vehicle removed ›');`), await evaluate(`return ${links("tour:3")}.join(' / ');`));
+  await evaluate(`[...${banner}.querySelectorAll('[data-unsaved-vehicle="removed"]')][0].click();`);
+  await sleep(400);
+  check("点「1 vehicle removed ›」：切到 Assign、跳到这个团（团块闪黄圈）", await evaluate(`return !${panel("assign")}.hidden && document.querySelector('[data-sec="bus_tour:3"]').className.includes('ring-[3px]');`));
+  await evaluate(`${wrSave}.click();`);
+  await waitFor(`!document.querySelector('[data-sec="bus_tour:3"] [data-vehicle-note], [data-sec="bus_tour:3"] [data-removed-note]')`, 10000);
+  check("存好：West Rim 的说明行、删掉的车那句都马上没了；Hoover Dam 的还在", await evaluate(`return !document.querySelector('[data-sec="bus_tour:3"] [data-vehicle-note], [data-sec="bus_tour:3"] [data-removed-note]') && !!${note(hd(0))};`));
+  await toSend();
+  check("存好后黄条只剩 Hoover Dam 一台", await evaluate(`return !${banner}.querySelector('[data-unsaved-unit="tour:3"]') && ${links("tour:4")}.length === 1;`));
+  await toAssign();
+  await setNote(hd(0), "");
+  check("备注改回原样：说明行马上跟着变（只剩页面自己编的 bus letter）", (await evaluate(`return ${noteText(hd(0))};`)) === `Not saved yet: you changed the bus letter on this vehicle. Press Save on this vehicle to save ${hdName}. Its sends stay off until then.`, await evaluate(`return ${noteText(hd(0))};`));
+  await evaluate(`${hd(0)}.querySelector('[data-row-save]').click();`);
+  await waitFor(`!document.querySelector('[data-vehicle-note]')`, 10000);
+  check("Hoover Dam 也存好：一条说明行都没有、黄条没了", await evaluate(`return !document.querySelector('[data-vehicle-note], [data-removed-note]') && !${panel("send")}.querySelector('[data-unsaved-banner]');`));
+
+  // ── ⑥ How to use（原文，preview 第七节） ──
+  check("How to use — Assign 新加一条（原文），放在讲 Save 的那条后面", await evaluate(`const li = document.querySelector('[data-howto-unsaved-vehicle]'); const prev = li?.previousElementSibling; return li?.textContent.replace(/\\s+/g, ' ').trim() === 'A vehicle with changes that aren’t saved has a yellow note saying what you changed; press Save on that vehicle. If it couldn’t be saved, the note is red and says what to fix first. Next unsaved vehicle takes you to the next one.' && prev.textContent.includes('Press Save next to Edit to save that tour');`));
+  ws.onmessage = orig;
+  await ctl({ tourCar: false, tourCarTI: false, driverAllOk: false, noticeIds: false, saveErr: "" });
 }
 main().catch((e) => { console.error(e); process.exit(2); });

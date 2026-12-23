@@ -430,7 +430,9 @@ function AssistantPicker({
           type="checkbox"
           data-needs-assistant
           checked={on}
-          onChange={(e) => onChange({ ...row, needs_assistant: e.target.checked })}
+          onChange={(e) =>
+            onChange({ ...row, needs_assistant: e.target.checked })
+          }
           className="m-0 size-[15px] accent-[#3b82f6]"
         />
         Needs assistant
@@ -1217,6 +1219,11 @@ export interface RowProps {
   relayFill?: RelayFill;
   /** G388：这个团我们自己的车 2 台起，这台缺字母 / 字母重复：卡上红字一行、字母下拉框标出来。只标不拦。 */
   letterIssue?: string;
+  /**
+   * 这台车没存（Annie 2026-12-22「动手」，preview LWA9isS8xyDWjVsj6FEwog）：黄 = 改了什么、按这台车的 Save；
+   * 红 = 后端退回的原话。只在没存的车上给（unsaved-vehicles-ui VehicleNote）。
+   */
+  unsavedNote?: React.ReactNode;
 }
 
 /** fieldset 去掉浏览器默认的边框、内边距和 min-width（不然窄屏会撑破格子）。 */
@@ -1321,6 +1328,7 @@ export function RelayRow({
   save,
   relaySeatShort,
   relayFill,
+  unsavedNote,
 }: RowProps) {
   const viewOnly = useViewOnly();
   const row = rows[idx];
@@ -1429,6 +1437,14 @@ export function RelayRow({
           {relaySeatShortHint(relaySeatShort)}
         </div>
       ) : null}
+      {unsavedNote ? (
+        <div
+          data-unsaved-note-row
+          className="col-span-full -mt-2 max-[860px]:mt-0"
+        >
+          {unsavedNote}
+        </div>
+      ) : null}
       {/* 133（Annie「notes那个选择A，动手」）：Note 不再挤在司机那一栏，整行宽放在这一排最下面（同 Bus Tour 车卡）。 */}
       {viewOnly && !row.note ? null : (
         <div data-relay-note className="col-span-full -mt-2 max-[860px]:mt-0">
@@ -1471,10 +1487,7 @@ function RelayFillLine({ f }: { f: RelayFill }) {
   return (
     <div
       data-relay-fill={st}
-      className={cn(
-        cls,
-        st === "short" ? "text-[#8a5a00]" : "text-[#1a1a1a]",
-      )}
+      className={cn(cls, st === "short" ? "text-[#8a5a00]" : "text-[#1a1a1a]")}
     >
       {g} · {seatTxt} ·{" "}
       {st === "room" ? (
@@ -1606,6 +1619,8 @@ function SeatBox({
     return (
       <div
         data-seat-box
+        data-f="seats"
+        tabIndex={-1}
         className="mt-[3px] flex w-full flex-col items-center gap-0.5 border-t border-dashed border-black/10 pt-[5px] max-[860px]:w-auto max-[860px]:items-start max-[860px]:border-t-0 max-[860px]:pt-0"
       >
         <span className="text-[8.5px] font-bold tracking-[.04em] text-[#6b7280] uppercase">
@@ -1633,6 +1648,9 @@ function SeatBox({
   return (
     <div
       data-seat-box
+      // 没存的车跳过来、后端说 Caps / 座位不对时光标放在这里（unsaved-vehicles fieldOfError）。
+      data-f="seats"
+      tabIndex={-1}
       title="Today’s dispatch only — doesn’t change this vehicle’s seat count in Settings"
       className="mt-[3px] flex w-full flex-col items-center gap-0.5 border-t border-dashed border-black/10 pt-[5px] max-[860px]:w-auto max-[860px]:items-start max-[860px]:border-t-0 max-[860px]:pt-0"
     >
@@ -1749,6 +1767,7 @@ export function VanBlock({
   shuttleAsk,
   seatShort,
   letterIssue,
+  unsavedNote,
 }: RowProps) {
   const viewOnly = useViewOnly();
   const row = rows[idx];
@@ -1949,6 +1968,7 @@ export function VanBlock({
             {letterIssue}
           </p>
         ) : null}
+        {unsavedNote}
         {row.shift !== META.bus_tour_shift ? (
           <div className="flex flex-wrap items-center gap-2 pt-[9px]">
             {orders ? (

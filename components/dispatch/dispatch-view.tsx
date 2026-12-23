@@ -132,6 +132,21 @@ import { BusIcon } from "./icons";
 import { Rail, useCheckOpen } from "./rail";
 import { RelayPanel } from "./relay-panel";
 import { nameList, unsavedUnits } from "./send-holds";
+import {
+  type RowError,
+  type UnsavedVehicle,
+  firstOfUnit,
+  firstToFix,
+  nextAfter,
+  rowErrorOf,
+  unsavedVehicles,
+} from "./unsaved-vehicles";
+import {
+  GoUnitContext,
+  RemovedNote,
+  UnsavedVehicleLinks,
+  VehicleNote,
+} from "./unsaved-vehicles-ui";
 import { useRelayListOpener } from "./relay-list-open";
 import {
   isAutoWindow,
@@ -161,7 +176,7 @@ import {
   type SeatShort,
 } from "./seat-short";
 import { StepBox, useStepInfoHide } from "./step-box";
-import { PhoneMore, usePhoneInfo } from "@/components/ui/phone";
+import { PhoneMore, PhoneOneLine, usePhoneInfo } from "@/components/ui/phone";
 import { lockedByText, useEditLock } from "./use-edit-lock";
 import { TakeOverDialog } from "@/components/ui/take-over-dialog";
 import {
@@ -297,6 +312,11 @@ export function DispatchView() {
   /** 按单元保存：正在存的单元（只锁它）/ 每个单元挡下来的原因（原文）/ 自动保存存不上的那份行（不重试）。 */
   const [unitBusy, setUnitBusy] = useState<Record<string, boolean>>({});
   const [unitError, setUnitError] = useState<Record<string, string>>({});
+  /**
+   * 存不上的那台车（Annie 2026-12-22「动手」）：后端 400 的「Row N:」按当次送去的车单对成那台车（id / 第几台新车），
+   * 车卡上出红框、黄条上那台车写 could not be saved。对不上（没有 Row N）就没有这一项，只在团标题下（unitError）。
+   */
+  const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({});
   /** 这次打开这一天以来存好过的单元（✓ Saved / Auto-saved 3:42 PM 一直留到再改，preview Q3）。换天清掉。 */
   const [unitSaved, setUnitSaved] = useState<
     Record<string, { auto: boolean; at: string }>
@@ -808,6 +828,17 @@ export function DispatchView() {
   );
   /** staff 改了、还没存好：离开要问、标签上写 Saving。 */
   const pendingSave = userEdited && unsaved;
+  /**
+   * 逐台列出没存的车（Annie 2026-12-22「动手」，preview LWA9isS8xyDWjVsj6FEwog）：按行 id 一台对一台比 rows / base，
+   * 只在 unsavedList 的单元里比（同一份数据）。Send 黄条的车链接、Assign 车卡的说明行、Next unsaved vehicle 都用这一份。
+   */
+  const unsavedCars = useMemo(
+    () =>
+      L && unsavedList.length
+        ? unsavedVehicles(base, rows, unsavedList, L, rowErrors)
+        : [],
+    [L, unsavedList, base, rows, rowErrors],
+  );
 
   // 同一天同时只能一个人编辑（后端 G71，Annie 2026-10-15 看过预览）。
   /** 占的时候 409（别人在改）的原话；null = 看 day.edit_lock。 */
@@ -978,6 +1009,7 @@ export function DispatchView() {
         lastFailRef.current = null;
         unitFailRef.current = {};
         setUnitError({});
+        setRowErrors({});
         setActionError(null);
         setLoadError(null);
         setPrefill(null);
@@ -1542,6 +1574,25 @@ export function DispatchView() {
     flashTimerRef.current = setTimeout(() => setFlashSec(null), 2000);
   }
 
+  const goSectionRef = useRef(goSection);
+  goSectionRef.current = goSection;
+
+  /**
+   * 跳到一台没存的车（Send 黄条的车链接 / Back to Assign / 红字里的团名 / Next unsaved vehicle ›）：
+   * 不在 Assign 就先切过去；滚到车、闪黄框 2 秒、光标放到改过的第一格（或后端点名那格）。删掉的车跳到它的团。
+   */
+  function goVehicle(v: UnsavedVehicle | null) {
+    if (!v) return;
+    const go = () =>
+      v.idx != null ? scrollToRow(v.idx, v.field) : goSectionRef.current(v.sec);
+    if (tab !== "assign") {
+      switchTab("assign");
+      setTimeout(go, 0);
+      return;
+    }
+    go();
+  }
+
   /**
    * 点了 Completed（Annie 2026-10-15）：重读 Step 1 的卡片（拿到谁、几点），滚到最上面的步骤条、② Send 闪 2 秒。
    * 不切过去、不发东西：要不要现在发由 staff 自己决定。
@@ -1694,6 +1745,7 @@ export function DispatchView() {
     unitBusyRef.current.add(unit);
     setUnitBusy((b) => ({ ...b, [unit]: true }));
     setUnitError((e) => omitKey(e, unit));
+    setRowErrors((e) => omitKey(e, unit));
     try {
       await postKeeps(date, toSave);
       const j = await saveDispatchSection(date, unit, toSave, lock.token());
@@ -1807,6 +1859,11 @@ export function DispatchView() {
             ? "Not saved: could not reach the server. Check your connection, then press Save again."
             : `Not saved: ${describeError(e)}`,
       }));
+      // 「Row N:」是这次送去的这个单元的第 N 台车（后端 services/dispatch.py 一律 f"Row {i + 1}: …"）：
+      // 用 toSave 对成那台车存下来，页面后来再改、行序变了也不会对错。10 分钟自动保存失败也走这里。
+      const re =
+        e instanceof TypeError ? null : rowErrorOf(describeError(e), toSave);
+      if (re) setRowErrors((er) => ({ ...er, [unit]: re }));
       return false;
     } finally {
       unitBusyRef.current.delete(unit);
@@ -2062,7 +2119,6 @@ export function DispatchView() {
     void saveRef.current();
   }, [cclAckPending, cclImportId]);
 
-
   function addVehicle(shift: string, tour: number | null, order?: string) {
     if (!L) return;
     edit([
@@ -2150,6 +2206,34 @@ export function DispatchView() {
       lock.acquiring,
     onSave: () => void saveUnit(unit),
   });
+  /** 没存的车（按 rows 下标）→ 车卡里的说明行（黄：改了什么；红：后端退回的原话）。 */
+  const carByIdx = new Map(
+    unsavedCars.flatMap((v) => (v.idx != null ? [[v.idx, v] as const] : [])),
+  );
+  const carNote = (i: number) => {
+    const v = carByIdx.get(i);
+    if (!v) return undefined;
+    return (
+      <VehicleNote
+        v={v}
+        next={nextAfter(unsavedCars, v)}
+        onGo={goVehicle}
+        flush={isRelay(rows[i].shift)}
+      />
+    );
+  };
+  /** 团标题下：这一块删掉的车。 */
+  const removedNotes = (sec: string) =>
+    unsavedCars
+      .filter((v) => v.kind === "removed" && v.sec === sec)
+      .map((v) => (
+        <RemovedNote
+          key={v.key}
+          v={v}
+          next={nextAfter(unsavedCars, v)}
+          onGo={goVehicle}
+        />
+      ));
   /** 改排车的控件：再加上别人在改 / 编辑已结束 / 正在占（G71）。 */
   const disabled =
     viewOnly || navDisabled || !!readOnlyText || !!endedText || lock.acquiring;
@@ -2512,8 +2596,7 @@ export function DispatchView() {
                               c.uploaded &&
                               !isEmptyTourCard(
                                 c,
-                                !!closedTours &&
-                                  c.manifest_id in closedTours,
+                                !!closedTours && c.manifest_id in closedTours,
                               ),
                             pax: c.pax ?? 0,
                           },
@@ -2859,6 +2942,7 @@ export function DispatchView() {
                           relaySeatShort: relaySeatShort.get(i),
                           relayFill: relayFill.get(i),
                           letterIssue: analysis.letters.rows.get(i)?.card,
+                          unsavedNote: carNote(i),
                         });
                         const renderSec = (s: Sec, cardIdx: number) => {
                           // G82：后端带了 Rezdy 订单 => Private Tour 按订单分卡（上面订单 / 团名，下面这张订单的车）。
@@ -2896,6 +2980,7 @@ export function DispatchView() {
                                         tone="dark"
                                       />
                                     ) : null}
+                                    {removedNotes(secOf(s))}
                                   </>
                                 }
                                 renderVan={(i) => (
@@ -3122,6 +3207,7 @@ export function DispatchView() {
                                   text={unitError[unit] ?? null}
                                 />
                               ) : null}
+                              {removedNotes(key)}
                               <div className="px-5 pt-0.5 pb-4 text-[#111827]">
                                 {idxs.length === 0 ? (
                                   closed ? (
@@ -3254,6 +3340,8 @@ export function DispatchView() {
                                               }
                                               onRemove={props.onRemove}
                                               save={props.save}
+                                              idx={i}
+                                              unsavedNote={props.unsavedNote}
                                               letterNote={analysis.letters.farmNotes.get(
                                                 i,
                                               )}
@@ -3483,19 +3571,34 @@ export function DispatchView() {
                         "flex flex-wrap items-center gap-3",
                       )}
                     >
-                      <span className="mr-auto">
-                        <b>Not saved yet: {nameList(unsavedList)}.</b> Sending
-                        uses the saved schedule, so only the sends that include{" "}
-                        {unsavedList.length === 1 ? "it" : "them"} are off until
-                        you save. Everything else can be sent.
-                      </span>
+                      {/* 原句不改；手机上收成一行 + More（黄框提示文字）。 */}
+                      <PhoneOneLine className="mr-auto max-sm:w-full">
+                        <span data-banner-text>
+                          <b>Not saved yet: {nameList(unsavedList)}.</b> Sending
+                          uses the saved schedule, so only the sends that
+                          include {unsavedList.length === 1 ? "it" : "them"} are
+                          off until you save. Everything else can be sent.
+                        </span>
+                      </PhoneOneLine>
+                      {/* Annie 2026-12-22「动手」：Back to Assign 跳到第一台没存的车（存不上的先跳）。 */}
                       <button
                         type="button"
-                        onClick={() => switchTab("assign")}
-                        className={TM_BTN}
+                        data-back-to-assign
+                        onClick={() =>
+                          unsavedCars.length
+                            ? goVehicle(firstToFix(unsavedCars))
+                            : switchTab("assign")
+                        }
+                        className={cn(TM_BTN, "max-sm:order-last")}
                       >
                         Back to Assign
                       </button>
+                      {/* 逐台列出没存的车，点哪台跳哪台（按团分行，存不上的红字排最前）。 */}
+                      <UnsavedVehicleLinks
+                        units={unsavedList}
+                        list={unsavedCars}
+                        onGo={goVehicle}
+                      />
                     </div>
                   ) : null}
                   {/* G307（Annie 2026-11-13「need a look放得太朝下了，没人会注意」，11-19 选 B「0单时就不出现」+「动手」）：
@@ -3525,26 +3628,31 @@ export function DispatchView() {
                       </button>
                     </div>
                   ) : null}
-                  <RelayPanel
-                    // manifestVersion 每次读好这一天（换天 / 存好 / 复制）都加一：面板跟着重建，
-                    // 不留存之前读的司机名单（服务端按存好的排车发）。
-                    key={`relay-${day.run_date}-${manifestVersion}`}
-                    date={day.run_date}
-                    active={tab === "send"}
-                    unsaved={unsavedList}
-                    disabled={navDisabled}
-                    onUnauthorized={redirectToLogin}
-                    onCopyFirstRound={
-                      canCopyFirstRound(META.relay_shifts[1])
-                        ? copyFirstRoundFromSend
-                        : undefined
-                    }
-                    // Relay list 前有没存的改动：先存（只读的人不存，直接看已保存的）。
-                    onSave={viewOnly ? undefined : () => saveRef.current()}
-                    // 131：Tour bus pick up 每个团的节头用团色（同 Assign 团卡片 / Bus Manifest）。
-                    tourColors={colorByManifestId}
-                    onPulled={(pull) => applyRelayPull(day.run_date, pull)}
-                  />
+                  {/* 红字里的团名可以点：跳到这个团第一台没存的车（Annie 2026-12-22 Q1 = A）。 */}
+                  <GoUnitContext.Provider
+                    value={(u) => goVehicle(firstOfUnit(unsavedCars, u))}
+                  >
+                    <RelayPanel
+                      // manifestVersion 每次读好这一天（换天 / 存好 / 复制）都加一：面板跟着重建，
+                      // 不留存之前读的司机名单（服务端按存好的排车发）。
+                      key={`relay-${day.run_date}-${manifestVersion}`}
+                      date={day.run_date}
+                      active={tab === "send"}
+                      unsaved={unsavedList}
+                      disabled={navDisabled}
+                      onUnauthorized={redirectToLogin}
+                      onCopyFirstRound={
+                        canCopyFirstRound(META.relay_shifts[1])
+                          ? copyFirstRoundFromSend
+                          : undefined
+                      }
+                      // Relay list 前有没存的改动：先存（只读的人不存，直接看已保存的）。
+                      onSave={viewOnly ? undefined : () => saveRef.current()}
+                      // 131：Tour bus pick up 每个团的节头用团色（同 Assign 团卡片 / Bus Manifest）。
+                      tourColors={colorByManifestId}
+                      onPulled={(pull) => applyRelayPull(day.run_date, pull)}
+                    />
+                  </GoUnitContext.Provider>
                 </div>
               ) : null}
             </>
@@ -3915,20 +4023,20 @@ function HowToUse({
         {/* Relay 助理（Annie 2026-12-15「动手」；原句后端 ee 给）。 */}
         <li data-howto-relay-assistant>
           Tick Needs assistant on a Morning Relay car, then pick a guide (or
-          type a name). The assistant gets the same text and link as the
-          driver when you press Send to drivers. A typed-in name can&rsquo;t
-          receive the text.
+          type a name). The assistant gets the same text and link as the driver
+          when you press Send to drivers. A typed-in name can&rsquo;t receive
+          the text.
         </li>
         {/* Morning Relay 填位（Annie 12-13「动手」，preview NUv3d4u5xznXjesDSYQrkt ① 原文；取代 12-11 座位提醒那句）。 */}
         <li data-howto-relay-seats>
           Morning Relay: under each car&rsquo;s vehicle you see its guests in
-          that round, its seats, and how many seats are free, &ldquo;Full&rdquo;,
-          or how many short. Each hotel shows its guests for that car. If a car
-          is short, the line turns amber and the card and Schedule check show
-          &ldquo;Not enough seats&rdquo;. It is only a reminder: you can still
-          save and send (a car may make two trips). The numbers are the guests
-          the relay list gives that car, from the last Save; after you change a
-          car&rsquo;s hotels, Save to update them.
+          that round, its seats, and how many seats are free,
+          &ldquo;Full&rdquo;, or how many short. Each hotel shows its guests for
+          that car. If a car is short, the line turns amber and the card and
+          Schedule check show &ldquo;Not enough seats&rdquo;. It is only a
+          reminder: you can still save and send (a car may make two trips). The
+          numbers are the guests the relay list gives that car, from the last
+          Save; after you change a car&rsquo;s hotels, Save to update them.
         </li>
         {/* G420（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA ④ 原文）。 */}
         <li data-howto-add-hotel-groups>
@@ -4009,6 +4117,13 @@ function HowToUse({
           without activity on the page. If you leave or change the day before
           saving, the page asks first. A red message says what to fix. Only one
           person can edit a day at a time.
+        </li>
+        {/* Annie 2026-12-22「动手」（preview LWA9isS8xyDWjVsj6FEwog 第七节原文）。 */}
+        <li data-howto-unsaved-vehicle>
+          A vehicle with changes that aren&rsquo;t saved has a yellow note
+          saying what you changed; press Save on that vehicle. If it
+          couldn&rsquo;t be saved, the note is red and says what to fix first.
+          Next unsaved vehicle takes you to the next one.
         </li>
         {takeOver ? (
           <li data-howto-take-over>

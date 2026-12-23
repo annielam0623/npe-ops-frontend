@@ -162,7 +162,7 @@ export function rowKey(r: DispatchRow): string {
 }
 
 /** Relay 助理在签名里：按要送的值算（没勾时选过的人不算改动）。 */
-function assistantSig(r: DispatchRow): string {
+export function assistantSig(r: DispatchRow): string {
   const a = assistantPayload(r);
   return a.needs_assistant
     ? `as${a.assistant_hr_id ?? ""}:${a.assistant_typed_name ?? ""}`

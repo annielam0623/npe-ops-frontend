@@ -27,6 +27,8 @@ export function FarmOutBlock({
   onRemove,
   save,
   letterNote,
+  idx,
+  unsavedNote,
 }: {
   row: DispatchRow;
   partners: Loaded<FarmOutPartner[]>;
@@ -39,6 +41,10 @@ export function FarmOutBlock({
   save?: UnitSaveState;
   /** G388：它的字母跟我们的车撞了（不算台数，存的时候后端换一个空字母）。 */
   letterNote?: string;
+  /** 页面上 rows 的下标：没存的车跳过来（focusRow → .vrow[data-idx]）用。 */
+  idx?: number;
+  /** 这台车没存：改了什么 / 后端退回的原话（unsaved-vehicles-ui VehicleNote）。 */
+  unsavedNote?: React.ReactNode;
 }) {
   const list = partners.state === "ready" ? partners.data : [];
   const active = list.filter((p) => p.is_active || p.id === row.partner_id);
@@ -53,6 +59,7 @@ export function FarmOutBlock({
   return (
     <fieldset
       data-farm-out-bus={row.bus_label ?? ""}
+      data-idx={idx}
       disabled={disabled}
       className="vrow m-0 mt-3 grid min-w-0 grid-cols-[92px_minmax(0,1fr)] items-stretch rounded-[10px] border border-[#94a3b8] bg-[#f1f5f9] p-0 max-[860px]:grid-cols-1"
     >
@@ -115,6 +122,7 @@ export function FarmOutBlock({
             {letterNote}
           </p>
         ) : null}
+        {unsavedNote}
         <div className="flex flex-wrap items-center gap-2.5 pt-[9px] text-[13px]">
           <label
             htmlFor={`fo-partner-${row.bus_label ?? "x"}`}

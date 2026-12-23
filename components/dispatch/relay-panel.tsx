@@ -72,11 +72,10 @@ import { useRelayListOpener } from "./relay-list-open";
 import {
   heldBy,
   holdPersonText,
-  holdText,
-  nameList,
   personScope,
   type UnsavedUnit,
 } from "./send-holds";
+import { UnitNameLinks } from "./unsaved-vehicles-ui";
 import { StepBox } from "./step-box";
 
 /** 两轮的键和按钮字；轮名和时间段由接口的 round_labels 给（后端 dispatch.SHIFTS，同旧页面）。 */
@@ -253,6 +252,24 @@ function pickedPeople(
   return d.people.filter((p) => p.can_send && !held(p) && !skipped.has(p.key));
 }
 
+/**
+ * 被挡的发送键旁边的红字放进红框（Annie 2026-12-22 v3「红字不改，但是整个边框也需要用红色标出来，现在太不起眼了」→
+ * 「红框用粗一点的，动手」）：用 Send 标签里已有的 RED_BOX（1px 红边），单独一行；字一个不改，团名是链接（跳到这个团
+ * 第一台没存的车）。手机上全文显示（报错类不收）。
+ */
+const HOLD_BOX = cn(RED_BOX, "max-w-none font-semibold");
+
+/** Morning Relay 每轮、Tour bus pick up 每个团：同 holdText 的原句，团名是链接。 */
+function HoldText({ units }: { units: UnsavedUnit[] }) {
+  const one = units.length === 1;
+  return (
+    <>
+      <UnitNameLinks units={units} /> {one ? "has" : "have"} unsaved changes —
+      save {one ? "it" : "them"} in Assign before sending this.
+    </>
+  );
+}
+
 /** 名单上方的红字：哪几个团没存，那几个团的人不能勾（别人照发）。 */
 function PeopleHoldNote({
   units,
@@ -264,14 +281,13 @@ function PeopleHoldNote({
   if (!units.length) return null;
   const one = units.length === 1;
   return (
-    <p
-      data-send-hold
-      className="m-0 border-b border-[#e5e7eb] px-[18px] py-2 text-[12.5px] font-semibold text-[#b3261e]"
-    >
-      {nameList(units)} {one ? "has" : "have"} unsaved changes — save{" "}
-      {one ? "it" : "them"} in Assign to text {one ? "its" : "their"} {who}.
-      Everyone else can be texted.
-    </p>
+    <div className="border-b border-[#e5e7eb] px-[18px] pt-2.5 pb-0.5">
+      <p role="alert" data-send-hold className={HOLD_BOX}>
+        <UnitNameLinks units={units} /> {one ? "has" : "have"} unsaved changes —
+        save {one ? "it" : "them"} in Assign to text {one ? "its" : "their"}{" "}
+        {who}. Everyone else can be texted.
+      </p>
+    </div>
   );
 }
 
@@ -1047,7 +1063,8 @@ export function RelayPanel({
             <li data-howto-send-hold>
               A driver or guide on a tour with unsaved changes on the Assign tab
               can&rsquo;t be ticked until you save that tour; the red note says
-              which tour. Everyone else can be texted.
+              which tour &mdash; click its name to go to it. Everyone else can
+              be texted.
             </li>
             <li>You can only send for today or tomorrow.</li>
             <li data-howto-other-day>
@@ -1300,7 +1317,11 @@ export function RelayPanel({
               it are off, with a red note saying which one: a tour&rsquo;s own
               Preview &amp; send, and the whole round if any tour in that round
               (or the Morning Relay cars) is not saved. Save it on the Assign
-              tab; everything else can still be sent.
+              tab; everything else can still be sent. The yellow bar at the top
+              lists each vehicle that isn&rsquo;t saved: click one (or Back to
+              Assign) to go straight to it on the Assign tab, where a note on
+              the vehicle says what changed or why it couldn&rsquo;t be saved.
+              The tour names in the red notes go there too.
             </li>
             <li data-howto-other-day>
               If the day you are sending for is not today (Los Angeles time),
@@ -1413,14 +1434,6 @@ export function RelayPanel({
                           Copy 1st Round
                         </button>
                       ) : null}
-                      {held.length ? (
-                        <span
-                          data-send-hold
-                          className="text-[12.5px] font-semibold text-[#b3261e]"
-                        >
-                          {holdText(held)}
-                        </span>
-                      ) : null}
                       {/* 131：Tour bus pick up 没有整轮的键，每个团在自己那一节发。 */}
                       {code !== "tour_car" ? (
                         <button
@@ -1441,6 +1454,14 @@ export function RelayPanel({
                     </span>
                   }
                 >
+                  {/* v3：红字从卡头挪到卡头下面单独一行，放进红框。 */}
+                  {held.length ? (
+                    <div className="border-b border-[#e5e7eb] px-[18px] pt-2.5 pb-0.5">
+                      <p role="alert" data-send-hold className={HOLD_BOX}>
+                        <HoldText units={held} />
+                      </p>
+                    </div>
+                  ) : null}
                   {res && code !== "tour_car"
                     ? resultView(code, `${roundTitle(code)} · ${date}`, res)
                     : null}
@@ -2658,15 +2679,13 @@ function TourSectionRows({
         </td>
       </tr>
       {held.length ? (
-        <tr data-send-hold>
-          <td
-            colSpan={9}
-            className={cn(
-              TD,
-              "bg-[#fdeceb] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#b3261e]",
-            )}
-          >
-            <div className={pin}>{holdText(held)}</div>
+        <tr data-send-hold-row>
+          <td colSpan={9} className={cn(TD, "bg-paper px-3.5 pt-2 pb-0")}>
+            <div className={pin}>
+              <p role="alert" data-send-hold className={HOLD_BOX}>
+                <HoldText units={held} />
+              </p>
+            </div>
           </td>
         </tr>
       ) : null}

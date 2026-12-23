@@ -1,0 +1,314 @@
+import type { DispatchRow } from "@/types";
+
+import { isAutoWindow } from "./bus-windows";
+import {
+  type Lookup,
+  assistantSig,
+  isRelay,
+  rowKey,
+  secOf,
+  unitOf,
+} from "./config";
+import type { UnsavedUnit } from "./send-holds";
+
+/**
+ * 没存的车逐台列出、跳过去（Annie 2026-12-22「你还不如点击back to assign的页面上那台车有问题就直接跳转到哪台车，
+ * 然后指导staff如果修改」→「理解完全正确」→ v3「红框用粗一点的，动手」，preview LWA9isS8xyDWjVsj6FEwog）。
+ *
+ * 数据从哪来：页面上的 rows 对 base（上次读 / 存好的排车），按行 id 一台对一台比——跟 send-holds 的团名单是同一份数据，
+ * 只在已经算出没存的单元（unsavedUnits）里比，所以「团没存 ⇔ 至少列出一台」。存不上的原因：saveUnit 存失败时
+ * 后端 400 detail 开头的「Row N:」按当次送去的车单对成那台车（RowError）。
+ * 到哪去：只用来显示和跳转（Send 黄条的车链接、红字里的团名链接、Assign 车卡的说明行），不存、不发任何东西。
+ */
+
+/** 改了哪一项（给 staff 看的英文，按 rowKey 的字段归类；只说改了哪项，不写旧值 → 新值）。 */
+export type ChangeItem =
+  | "driver"
+  | "vehicle"
+  | "guide"
+  | "bus letter"
+  | "seats"
+  | "assistant"
+  | "farm out"
+  | "order number"
+  | "tour"
+  | "hotels"
+  | "note";
+
+/** 每一项改动对应车卡里的哪一格（vehicle-row 的 data-f），跳过去时光标放在改过的第一格。 */
+const FIELD_OF: Record<ChangeItem, string | undefined> = {
+  driver: "driver",
+  vehicle: "vehicle",
+  guide: "guide",
+  "bus letter": "bus",
+  seats: "seats",
+  assistant: "assistant",
+  "farm out": undefined,
+  "order number": "order",
+  tour: "tour",
+  hotels: "addstop",
+  note: "note",
+};
+
+/** 存不上的那台车（saveUnit 存失败时按 Row N 对出来，存在单元上）。 */
+export interface RowError {
+  /** 那台车存过的 id；新车 null。 */
+  id: number | null;
+  /** 新车（id null）：它是这个单元第几台新车（从 0 数，按当时送去的车单）。存过的车 null。 */
+  newOrd: number | null;
+  /** 后端原话去掉「Row N:」。 */
+  text: string;
+}
+
+/** 后端 400 detail「Row 2: Bus B can take at most 56 seats (Caps). Lower it with −.」→ 第几台（从 1 数）+ 后半句。 */
+export function parseRowError(
+  detail: string,
+): { row: number; text: string } | null {
+  const m = /^\s*Row (\d+):\s*(.+)$/s.exec(detail);
+  if (!m) return null;
+  const row = Number(m[1]);
+  return row >= 1 ? { row, text: m[2].trim() } : null;
+}
+
+/** 存失败时：用当次送去的车单（toSave）把 Row N 对成那台车；对不上 = null（只在团标题下、只跳到团）。 */
+export function rowErrorOf(
+  detail: string,
+  toSave: DispatchRow[],
+): RowError | null {
+  const p = parseRowError(detail);
+  if (!p) return null;
+  const r = toSave[p.row - 1];
+  if (!r) return null;
+  if (r.id != null) return { id: r.id, newOrd: null, text: p.text };
+  const newOrd = toSave.slice(0, p.row - 1).filter((x) => x.id == null).length;
+  return { id: null, newOrd, text: p.text };
+}
+
+/** 后端原话点名的那一格（能对上才放光标，对不上就只闪车）。 */
+function fieldOfError(text: string): string | undefined {
+  const t = text.toLowerCase();
+  if (/\bseat|\bcaps\b/.test(t)) return "seats";
+  if (/\bassistant\b/.test(t)) return "assistant";
+  if (/\bdriver\b/.test(t)) return "driver";
+  if (/\bguide\b/.test(t)) return "guide";
+  if (/\bbus letter\b/.test(t)) return "bus";
+  if (/\border number\b/.test(t)) return "order";
+  if (/\bstops?\b|\bhotel\b/.test(t)) return "addstop";
+  if (/\bvehicle is not in the pool\b/.test(t)) return "vehicle";
+  if (/\btour\b/.test(t)) return "tour";
+  return undefined;
+}
+
+export interface UnsavedVehicle {
+  /** 唯一键（列表 / 下一台用）。 */
+  key: string;
+  unit: string;
+  /** 单元给 staff 看的名字（同黄条团名）。 */
+  unitName: string;
+  /** 这台车所在的块（secOf：团 / Relay 轮次），删掉的车跳到这一块。 */
+  sec: string;
+  kind: "changed" | "new" | "removed";
+  /** 页面上 rows 的下标（data-idx）；删掉的车 null。 */
+  idx: number | null;
+  /** 「Bus B · Mike T.」；删掉的一组：每台一个。 */
+  labels: string[];
+  items: ChangeItem[];
+  /** 跳过去时光标放的格子（data-f）。 */
+  field?: string;
+  /** 后端退回的原话（去掉 Row N:）。 */
+  error?: string;
+}
+
+/** 车名 + 司机：巴士团有字母写「Bus B」，否则车号；后面跟司机（Farm out 写合作公司）。 */
+export function vehicleLabel(r: DispatchRow, L: Lookup): string {
+  const veh = L.vehicle(r.vehicle_id);
+  const name =
+    !isRelay(r.shift) && r.bus_label
+      ? `Bus ${r.bus_label}`
+      : r.farm_out
+        ? "Farm out"
+        : (veh?.van_no ?? (r.vehicle_id ? "Retired vehicle" : "No vehicle"));
+  const who = r.farm_out
+    ? r.partner_name
+    : r.driver_typed_name || L.driverName(r.driver_hr_id) || r.driver_name;
+  return who ? `${name} · ${who}` : name;
+}
+
+/** 两台同 id 的车改了哪几项（顺序 = 说明行里的顺序）。 */
+export function changedItems(was: DispatchRow, now: DispatchRow): ChangeItem[] {
+  const out: ChangeItem[] = [];
+  const diff = (a: unknown[], b: unknown[]) =>
+    a.some((x, i) => (x ?? null) !== (b[i] ?? null));
+  const f = (r: DispatchRow) => ({
+    driver: [r.driver_hr_id, r.driver_typed_name],
+    vehicle: [r.vehicle_id],
+    guide: [r.guide_hr_id, r.guide_typed_name],
+    bus: [r.bus_label],
+    seats: [r.seat_adjustment ?? 0],
+    assistant: [assistantSig(r)],
+    farm: [r.farm_out ? `fo${r.partner_id ?? ""}` : ""],
+    order: [r.order_number ?? "", r.order_number_set_by_staff ? 1 : 0],
+    tour: [r.shift, r.manifest_id, r.custom_tour_name],
+    hotels: [[...r.location_ids].sort((a, b) => a - b).join(",")],
+    note: [r.note],
+  });
+  const a = f(was);
+  const b = f(now);
+  if (diff(a.driver, b.driver)) out.push("driver");
+  if (diff(a.vehicle, b.vehicle)) out.push("vehicle");
+  if (diff(a.guide, b.guide)) out.push("guide");
+  if (diff(a.bus, b.bus)) out.push("bus letter");
+  if (diff(a.seats, b.seats)) out.push("seats");
+  if (diff(a.assistant, b.assistant)) out.push("assistant");
+  if (diff(a.farm, b.farm)) out.push("farm out");
+  if (diff(a.order, b.order)) out.push("order number");
+  if (diff(a.tour, b.tour)) out.push("tour");
+  if (diff(a.hotels, b.hotels)) out.push("hotels");
+  if (diff(a.note, b.note)) out.push("note");
+  return out;
+}
+
+/** 「the driver」「the driver and the hotels」「the driver, the guide and the hotels」。 */
+export function itemsText(items: ChangeItem[]): string {
+  const n = items.map((i) => `the ${i}`);
+  return n.length < 2
+    ? (n[0] ?? "")
+    : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
+}
+
+/**
+ * 逐台列出没存的车。顺序：单元按 units（同黄条团顺序）；单元里存不上的车最前，再按页面上的顺序，删掉的最后（按块一组）。
+ * rows 是页面上的全部行（含补开的空车，下标 = data-idx；补开的空车不存、不列）。
+ */
+export function unsavedVehicles(
+  base: DispatchRow[],
+  rows: DispatchRow[],
+  units: UnsavedUnit[],
+  L: Lookup,
+  rowErrors: Record<string, RowError> = {},
+): UnsavedVehicle[] {
+  const out: UnsavedVehicle[] = [];
+  for (const u of units) {
+    const was = base.filter((r) => unitOf(r) === u.unit);
+    const byId = new Map(
+      was.flatMap((r) => (r.id != null ? [[r.id, r] as const] : [])),
+    );
+    const err = rowErrors[u.unit];
+    const failed: UnsavedVehicle[] = [];
+    const rest: UnsavedVehicle[] = [];
+    const seen = new Set<number>();
+    let newOrd = 0;
+    rows.forEach((r, idx) => {
+      if (unitOf(r) !== u.unit || isAutoWindow(r)) return;
+      const old = r.id != null ? byId.get(r.id) : undefined;
+      if (r.id != null && old) seen.add(r.id);
+      const isErr =
+        !!err &&
+        (r.id != null
+          ? err.id === r.id
+          : err.id == null && err.newOrd === newOrd);
+      if (r.id == null) newOrd++;
+      const items = old ? changedItems(old, r) : [];
+      const changed = !old || rowKey(old) !== rowKey(r);
+      if (!changed && !isErr) return;
+      const v: UnsavedVehicle = {
+        key: `${u.unit}#${idx}`,
+        unit: u.unit,
+        unitName: u.name,
+        sec: secOf(r),
+        kind: old ? "changed" : "new",
+        idx,
+        labels: [vehicleLabel(r, L)],
+        items,
+        // 新车：光标放在司机（第一格）；改过的：改过的第一格；退回的：后端点名的那格。
+        field: isErr
+          ? fieldOfError(err!.text)
+          : old
+            ? items.map((i) => FIELD_OF[i]).find(Boolean)
+            : r.farm_out
+              ? undefined
+              : "driver",
+        ...(isErr ? { error: err!.text } : {}),
+      };
+      (isErr ? failed : rest).push(v);
+    });
+    // 删掉的车：页面上已经没有，跳到它的块；车名、司机取已存的那份。
+    const gone = new Map<string, DispatchRow[]>();
+    for (const r of was) {
+      if (r.id == null || seen.has(r.id)) continue;
+      const s = secOf(r);
+      gone.set(s, [...(gone.get(s) ?? []), r]);
+    }
+    const removed: UnsavedVehicle[] = [...gone].map(([sec, list]) => ({
+      key: `${u.unit}#removed:${sec}`,
+      unit: u.unit,
+      unitName: u.name,
+      sec,
+      kind: "removed",
+      idx: null,
+      labels: list.map((r) => vehicleLabel(r, L)),
+      items: [],
+    }));
+    out.push(...failed, ...rest, ...removed);
+  }
+  return out;
+}
+
+/** 黄条 / Back to Assign 先跳的那一台：有存不上的先跳它，否则第一台。 */
+export function firstToFix(list: UnsavedVehicle[]): UnsavedVehicle | null {
+  return list.find((v) => v.error) ?? list[0] ?? null;
+}
+
+/** 一个单元先跳的那一台（Send 红字里的团名链接）。 */
+export function firstOfUnit(
+  list: UnsavedVehicle[],
+  unit: string,
+): UnsavedVehicle | null {
+  return firstToFix(list.filter((v) => v.unit === unit));
+}
+
+/** 「Next unsaved vehicle ›」：同黄条顺序的下一台（先本团、再下一个团），没有了 = null（不绕回去）。 */
+export function nextAfter(
+  list: UnsavedVehicle[],
+  v: UnsavedVehicle,
+): UnsavedVehicle | null {
+  const i = list.findIndex((x) => x.key === v.key);
+  return i >= 0 ? (list[i + 1] ?? null) : null;
+}
+
+/** 车卡里的说明行（黄：改了没存；红：后端退回）。 */
+export function vehicleNoteText(v: UnsavedVehicle): {
+  tone: "warn" | "error";
+  lead: string;
+  text: string;
+} {
+  if (v.error)
+    return {
+      tone: "error",
+      lead: "Could not save this vehicle:",
+      text: `${v.error} Then press Save on this vehicle.`,
+    };
+  const what =
+    v.kind === "new"
+      ? "this vehicle is new."
+      : v.items.length
+        ? `you changed ${itemsText(v.items)} on this vehicle.`
+        : "you changed this vehicle.";
+  return {
+    tone: "warn",
+    lead: "Not saved yet:",
+    text: `${what} Press Save on this vehicle to save ${v.unitName}. Its sends stay off until then.`,
+  };
+}
+
+/** 团标题下删掉的车那一句。 */
+export function removedNoteText(v: UnsavedVehicle): string {
+  const n = v.labels.length;
+  return `${n} ${n === 1 ? "vehicle was" : "vehicles were"} removed (${v.labels.join(", ")}). Press Save on any vehicle of ${v.unitName} to save it.`;
+}
+
+/** 黄条里删掉的那一组的链接字。 */
+export function removedLinkText(v: UnsavedVehicle): string {
+  const n = v.labels.length;
+  return `${n} ${n === 1 ? "vehicle" : "vehicles"} removed`;
+}
