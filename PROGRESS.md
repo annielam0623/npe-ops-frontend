@@ -21,6 +21,7 @@
     - 📌 preview v2 同链接 **1798051252-0fc6**：模拟数据照生产现状；团名行按 manifest_id 归组（团名取 label「 › 」前）；旧行 Edit 用 bus-groups.products 预勾车组，Save 发 bus_groups + product_codes 只留对不上车组的（全对上发 []），对不上的黄框「Still by product (not in any bus group now): … ✕」照样生效；第 6 节改后端已定。Q1 不变。未核：Hoover 节名、South Rim 简称为模拟。等 Annie 看 + Q1 + 动手。
 - 前端工作窗口-da（会话 da3a75c3）报到 ⇒ 派 ① da 套 Caps 段 seatShort（+ sendHold 连跑）检查修稳（task/da-seatshort-stable，自开 worktree，只改检查）；② 预备 Special days 按车组实现（等动手）。
 - 前端工作窗口-77（会话 770bb609）报到 ⇒ 派 worktree 只读盘点（~190 个，列已合 / 未提交 / junction，出 Downloads worktree盘点_2026-12-23.xlsx，不删），之后待命。
+- ✅ Annie（原话）「Ticket 照旧按产品，Special days 动手」⇒ Q1 = A。改派 77（盘点暂停）：task/special-days-bus-groups，worktree C:\Code\ops-77-sdbus，照 preview v2 + b9 定稿，先 mock，bus-groups 404 退回旧样子。da 只做 seatShort。已告诉 b9（v216 它拿给 Annie，上 main 发 SHA）。
 
 ## 2026-12-22 晚 前端主窗口 `前端主窗口-19`[769667]（家里 AnniesPC；会话 19c9f8a1；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 开工：本机 main 快进到 origin/main aae4cecf；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 2c5d6aa3。⚠ main 上的 PROGRESS.md 停在 12-15，12-16 起的记录都在本分支。资源：空闲 11.0 / 31.7 GB，node 1、chrome 71（偏紧，派工前再看）。在线：后端主窗口-4e [b46116]。
