@@ -49,6 +49,14 @@
         - 后端 Stay signed in 上 main **e20100ce**（合并 5a566c5e；主窗口核过在 origin/main），接口不变。前端等 e1 核对包。
         - ✅ **Stay signed in 上 main b79f6249**（30e6e972..b79f6249 快进，主窗口 origin 核过；e1 做；8 文件 +281 −5，0 CR）。检查：tsc / eslint 0 / build 过，tp 276（新 15）、users 80、teams 54、perm 54、gl 56。偏差：新检查加在 tp 套；修了详情读回盖掉刚拨的开关的竞态。📌 Annie 验收：Super Admin 打开员工 Edit ⇒ Contact 下「Stay signed in」开关，拨了黄字，Save 后列表绿字 + Status 下灰字「Stays signed in」；对方要再登录一次才生效。
       - Annie（原话）「Dispatch Send 合最新代码，推上线」⇒ 已叫原 agent（ae621d143c0787891）把 task/dispatch-send-per-tour 7b984e3d 合 origin/main b79f6249、重跑 da（1500s）/ pm / imp / tab / tsc / eslint / build，推回 task 分支后主窗口推 main。
+      - Annie（原话）「我要回家了，你自己完成所有这些工作就收工吧」⇒ 主窗口自己收尾：Dispatch Send 检查过了就推 main（她已说「Dispatch Send 合最新代码，推上线」），推完发 SHA 给后端主窗口-24（它要）。
+      - 后端主窗口-24 问 Dispatch 三件：① 按团挡 = 在做（上面）；② Send 页红条加 Save 键 = 后端-24 早上问过 Annie、她没答，**不是 Annie 提的，不做**；③ Caps = 已上 30e6e972。
+  - **📋 12-22 交接**
+    - 今天上 main（前端）：3f1f7d50 Test send Operator · 38c79ccc White Label Live 开关 · 624e4a48 Morning Tour 列 · b574ecd5 Gray Line Morning Pickup + White Label 账号类型 · 4ac1cd10 DOR No show 午餐 + Guest decision 必选 · 103a4c8d 平板 5 处 · 30e6e972 Vehicles Caps · b79f6249 Stay signed in。
+    - 没做完：Dispatch Send 按团挡（task/dispatch-send-per-tour，agent ae621d143c0787891 在合 b79f6249 重跑，见下条结果）。
+    - 待清理 worktree：ops-c1、ops-wllive、ops-caps、ops-e1-gl，以及 .claude/worktrees 下 agent 的（tablet a2e86289…、dispatch-send ae621d14…，后者等推完）。
+    - Annie 线上验收：上面 8 件 📌 各条。未核：平板在真 iPad Safari 上。
+    - **Trello / 概览网页**：Trello「今日完成」加 / 移 8 张【12/22 新上线】（Test send、平板、DOR 三张从进行中移过来并改名；White Label Live、Tour 列、Gray Line、Caps、Stay signed in 新建）；「进行中」新建 Dispatch Send 卡。概览网页（先 read_artifact 重读，版本 1797906501-c036 起改）今日完成加同样 8 张（85→93），进行中删掉 Test send / DOR / 平板三张旧卡、加 Dispatch Send（43→41）；后端的卡没动。
       - 后端主窗口-24 问 AWS Secrets Manager 的 npe-ops/production（10-25 建）是不是前端的 ⇒ 主窗口查 origin/main 全历史（git log -S）没有引用、没有 @aws-sdk，PROGRESS 也没记，已回「没有」。
     - 平板 5 处（5–10）：后台 agent（worktree，task/tablet-five），纯前端；③ 只做确认框跟表宽缩（拆字 56c5958f 已修）。
 - Annie「gray line的表也填好了」⇒ Downloads\GrayLine_Morning_Tracking_待答题_2026-12-22.xlsx（后端 a6 出的题），她填：Q1「全部都给」（含电话、邮箱、Notes、WhatsApp、司机电话 / 名字、Agent、金额、内部备注、Samsara）；Q2「B」默认今天、前 7 天、明天；Q3「A」发过提醒才出现；Q4「A」受 WL 开关管，关着看不到；Q5「照推荐」/partner/morning-tracking，标题「Morning Pickup — Gray Line Las Vegas」；Q6「照推荐, 先开一个测试账号，然后我会手动改信息」。未说动手。已转后端主窗口-24 / a6 要方案和接口，前端出 preview。
