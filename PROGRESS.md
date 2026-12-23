@@ -54,7 +54,8 @@
       - Annie（原话）「Save 键明天再说」⇒ Dispatch Send 页「没存」提示条加 Save 键：12-23 再问她（后端-24 早上提的选项）。
   - **📋 12-22 交接**
     - 今天上 main（前端）：3f1f7d50 Test send Operator · 38c79ccc White Label Live 开关 · 624e4a48 Morning Tour 列 · b574ecd5 Gray Line Morning Pickup + White Label 账号类型 · 4ac1cd10 DOR No show 午餐 + Guest decision 必选 · 103a4c8d 平板 5 处 · 30e6e972 Vehicles Caps · b79f6249 Stay signed in。
-    - 没做完：Dispatch Send 按团挡（task/dispatch-send-per-tour，agent ae621d143c0787891 在合 b79f6249 重跑，见下条结果）。
+    - ✅ **Dispatch Send 按团挡上 main aae4cecf**（b79f6249..aae4cecf 快进，主窗口 origin 核过；6 文件 +573 −112，0 CR；座位文件 seat-*.ts / vehicle-row.tsx 没动）。合并 fd18fde3 无冲突；aae4cecf 把 Relay How to use 新句挪到第 2 条后（da 第 7 件 ④ 按位置读）。合后分段：sendHold 17、g368 11、relayAssistant 27、relaySeats 12、relayFill 21、emptyCards 9、relayHowto 6、checkBus 2、tab 73、pm 33、imp 28；tsc / eslint 0 error / build。不稳（main 上同样，旧问题）：da 全套连跑在 222 行中断；Caps 段 seatShort「按 + 加座」点击时机 33–36/38，main b79f6249 上 33/38、0/4。已报后端主窗口-24 SHA。📌 Annie 验收：Dispatch Send 页某团有没存改动 ⇒ 只那团的 Send 灰 + 红字写团名，别的团照发；Morning Relay 一轮里有团没存 ⇒ 整轮灰。
+    - 明天：Caps 段 seatShort 检查点击时机不稳（af 写的）⇒ 派人加等待修稳。
     - 待清理 worktree：ops-c1、ops-wllive、ops-caps、ops-e1-gl，以及 .claude/worktrees 下 agent 的（tablet a2e86289…、dispatch-send ae621d14…，后者等推完）。
     - Annie 线上验收：上面 8 件 📌 各条。未核：平板在真 iPad Safari 上。
     - **Trello / 概览网页**：Trello「今日完成」加 / 移 8 张【12/22 新上线】（Test send、平板、DOR 三张从进行中移过来并改名；White Label Live、Tour 列、Gray Line、Caps、Stay signed in 新建）；「进行中」新建 Dispatch Send 卡。概览网页（先 read_artifact 重读，版本 1797906501-c036 起改）今日完成加同样 8 张（85→93），进行中删掉 Test send / DOR / 平板三张旧卡、加 Dispatch Send（43→41）；后端的卡没动。
