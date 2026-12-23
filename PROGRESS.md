@@ -48,6 +48,7 @@
         - e1 按 c9 接口更新 preview（同链接；只 stay_signed_in_allowed 的办公室账号出开关；再登录一次才生效；关掉后超过 9 小时的下次开页面就登出）。Annie（原话）「同意，动手」⇒ 已派 e1 从 main 拉 task/stay-signed-in 写，等后端 main SHA 才推 main。
         - 后端 Stay signed in 上 main **e20100ce**（合并 5a566c5e；主窗口核过在 origin/main），接口不变。前端等 e1 核对包。
         - ✅ **Stay signed in 上 main b79f6249**（30e6e972..b79f6249 快进，主窗口 origin 核过；e1 做；8 文件 +281 −5，0 CR）。检查：tsc / eslint 0 / build 过，tp 276（新 15）、users 80、teams 54、perm 54、gl 56。偏差：新检查加在 tp 套；修了详情读回盖掉刚拨的开关的竞态。📌 Annie 验收：Super Admin 打开员工 Edit ⇒ Contact 下「Stay signed in」开关，拨了黄字，Save 后列表绿字 + Status 下灰字「Stays signed in」；对方要再登录一次才生效。
+      - Annie（原话）「Dispatch Send 合最新代码，推上线」⇒ 已叫原 agent（ae621d143c0787891）把 task/dispatch-send-per-tour 7b984e3d 合 origin/main b79f6249、重跑 da（1500s）/ pm / imp / tab / tsc / eslint / build，推回 task 分支后主窗口推 main。
       - 后端主窗口-24 问 AWS Secrets Manager 的 npe-ops/production（10-25 建）是不是前端的 ⇒ 主窗口查 origin/main 全历史（git log -S）没有引用、没有 @aws-sdk，PROGRESS 也没记，已回「没有」。
     - 平板 5 处（5–10）：后台 agent（worktree，task/tablet-five），纯前端；③ 只做确认框跟表宽缩（拆字 56c5958f 已修）。
 - Annie「gray line的表也填好了」⇒ Downloads\GrayLine_Morning_Tracking_待答题_2026-12-22.xlsx（后端 a6 出的题），她填：Q1「全部都给」（含电话、邮箱、Notes、WhatsApp、司机电话 / 名字、Agent、金额、内部备注、Samsara）；Q2「B」默认今天、前 7 天、明天；Q3「A」发过提醒才出现；Q4「A」受 WL 开关管，关着看不到；Q5「照推荐」/partner/morning-tracking，标题「Morning Pickup — Gray Line Las Vegas」；Q6「照推荐, 先开一个测试账号，然后我会手动改信息」。未说动手。已转后端主窗口-24 / a6 要方案和接口，前端出 preview。
