@@ -12,6 +12,8 @@
 - 后端主窗口-7b 要前端清单 ⇒ 已回（同上）；更正它列的「Dispatch Send 没存提示条加 Save 键」：12-22 晚 Annie「那就算了…直接跳转到哪台车」已作废，改成跳车已上线 bcacf0a9。G476 / G477 前端还没接到任务。
 - ✅ Annie（原话）「confirm_link 选A，动手」⇒ Q1 = A（两对话框加同款 Insert 行，含 {confirm_link}）。77 在公司电脑，家里没开工作窗口 ⇒ 派后台工作 agent（隔离 worktree，task/broadcast-confirm-link，从 origin/main d5baf07e 拉），照 preview v3 1798054716-e749 + 后端 fd3877f9；先 mock、不真发；核对包 → 主窗口核 → 后端审（涉及发送）→ 推 main。已告诉后端主窗口-7b。
 - Annie（原话）「第二项先挂起吧」⇒ 导游页 / 司兼导打印版确认挂起，不再列进每日清单问她，等她自己提。已告诉后端主窗口-7b。
+- 后端主窗口-7b：今晚 c3 做 G476 一键上车（接口做完转前端，界面改动先 preview）；49 做 G479 TG 票型带选项名。
+- ✅ Annie（原话）「现在先把tour的餐单回复他们以前的设置吧」⇒ 退回 12-15 后端 9e2fd45c（lunch-sheet-last-name）：名字回 First Last、每节照 Bus Manifest 节内顺序（G463 后 = 接客时间 → 酒店），屏幕 / 打印 / Excel 一起；G455 / G475 / G333 保留；导游 / 司机页站内 last name 排（bbbba17f）和 Bus Manifest 主表 Last / First 列不动。查：后端 origin/main 2a338862 tour_manifest.py lunch_sheet():2482-2496；前端 LunchSheet（manifest-view.tsx）照回包显示不排序，检查套没断言餐单 Last / First ⇒ 前端不改。属恢复旧样子不出 preview。已转后端主窗口-7b 派窗口，等 SHA 核屏幕。
 
 ## 2026-12-23（周三）前端主窗口 `前端主窗口-1e`[8d8b14]（公司电脑 AnnieLam；会话 1e4cdaf6；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（17:5x，Annie：「收工，写交接我回家继续做」）**
