@@ -10,6 +10,8 @@
 - 开工：主目录 D:\npe-ops-frontend main 快进到 origin/main d5baf07e（干净）；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 69804a57。改名：jsonl 搜 ListAgents ref e61c08 ⇒ 会话 055a22e0 ⇒「前端主窗口-05」。资源：空闲 9.8 / 31.7 GB，node 1、chrome 75（偏紧，派工前再看）。在线：后端主窗口-7b（会话 7b5614cc）。
 - 7 天清单（12-17 至 12-23，Annie 提过没做完）：① 群发 {confirm_link}（Main manifest Send message + Tracking Broadcast）——后端 fd3877f9 已上，preview 3EogD6auWQUz6y9VS3GWp8 v3 等 Q1 +「动手」；② 导游页 / 司兼导打印版——后端 12-20 已上，等 Annie 确认是不是她要的那版；③ 线上验收：Special days 按车组 1fc8c12d、Type a time 提示 d5baf07e、12-22 那几件（跳到没存的车、Filter rules + Headout 规则、Caps、Stay signed in、White Label、iPad 五项等）。
 - 后端主窗口-7b 要前端清单 ⇒ 已回（同上）；更正它列的「Dispatch Send 没存提示条加 Save 键」：12-22 晚 Annie「那就算了…直接跳转到哪台车」已作废，改成跳车已上线 bcacf0a9。G476 / G477 前端还没接到任务。
+- ✅ Annie（原话）「confirm_link 选A，动手」⇒ Q1 = A（两对话框加同款 Insert 行，含 {confirm_link}）。77 在公司电脑，家里没开工作窗口 ⇒ 派后台工作 agent（隔离 worktree，task/broadcast-confirm-link，从 origin/main d5baf07e 拉），照 preview v3 1798054716-e749 + 后端 fd3877f9；先 mock、不真发；核对包 → 主窗口核 → 后端审（涉及发送）→ 推 main。已告诉后端主窗口-7b。
+- Annie（原话）「第二项先挂起吧」⇒ 导游页 / 司兼导打印版确认挂起，不再列进每日清单问她，等她自己提。已告诉后端主窗口-7b。
 
 ## 2026-12-23（周三）前端主窗口 `前端主窗口-1e`[8d8b14]（公司电脑 AnnieLam；会话 1e4cdaf6；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（17:5x，Annie：「收工，写交接我回家继续做」）**
