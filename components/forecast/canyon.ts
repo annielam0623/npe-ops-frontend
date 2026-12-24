@@ -7,7 +7,9 @@ import type {
 
 /**
  * Antelope 剩余座位（后端快照，Annie 2026-10-16）：
- * 估算 = min(A0 −（现在销售数 − S0）, 总容量)，不夹 0：负数 = 超卖，原样显示（Annie 2026-12-24「超卖就显示负数」）。
+ * 估算 = min(A0 −（现在销售数 − S0）, 总容量)，不夹 0：负数 = 超卖，原样显示（Annie 2026-12-24「超卖就显示负数」）；
+ * 例外：Rezdy 这一场容量调成 0（人为调整、整场 overbooked）⇒ 后端给 seats_available_at_pull = null ⇒ No data，
+ * 前端不另判（Annie 2026-12-24「如果整单都显示overbooked的…我们就保持no data这种格式吧」）。
  * 现在销售数取 60-day 里同一行同一天的值，不缓存。公式同后端 app/services/canyon_estimate.py estimate()。
  */
 export type CanyonCell =

@@ -22,12 +22,13 @@ function cell({ a0, s0, soldNow, seats }) {
 }
 
 const cases = [
-  ["BZ 12/26：A0 -17、S0 37、现在 37、容量 20 ⇒ -17 红", { a0: -17, s0: 37, soldNow: 37, seats: 20 }, { kind: "seats", value: -17, level: "full" }],
+  ["A0 -17、S0 37、现在 37、容量 20 ⇒ -17 红", { a0: -17, s0: 37, soldNow: 37, seats: 20 }, { kind: "seats", value: -17, level: "full" }],
+  ["A0 -3、S0 23、现在 23、容量 20 ⇒ -3 红", { a0: -3, s0: 23, soldNow: 23, seats: 20 }, { kind: "seats", value: -3, level: "full" }],
   ["A0 3、S0 40、现在 45 ⇒ -2 红（不夹 0）", { a0: 3, s0: 40, soldNow: 45, seats: null }, { kind: "seats", value: -2, level: "full" }],
   ["估算正好 0 ⇒ 0 红", { a0: 2, s0: 10, soldNow: 12, seats: 30 }, { kind: "seats", value: 0, level: "full" }],
   ["1–low_max ⇒ 黄", { a0: 6, s0: 10, soldNow: 12, seats: 30 }, { kind: "seats", value: 4, level: "low" }],
   ["取消让估算大过容量 ⇒ 封顶在容量", { a0: 10, s0: 20, soldNow: 14, seats: 14 }, { kind: "seats", value: 14, level: "normal" }],
-  ["A0 null（拉过、没有场次）⇒ No data", { a0: null, s0: null, soldNow: 12, seats: null }, { kind: "nodata" }],
+  ["A0 null（拉过、没有场次 / 容量调成 0 时后端给 null）⇒ No data", { a0: null, s0: 23, soldNow: 23, seats: 20 }, { kind: "nodata" }],
 ];
 let bad = 0;
 for (const [name, input, want] of cases) {

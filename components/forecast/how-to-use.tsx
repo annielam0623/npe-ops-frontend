@@ -38,8 +38,9 @@ export function HowToUse() {
           A route with only one product now shows that product row under the
           bold total. <b>—</b> means we don&rsquo;t get a seat count for that
           product; <b>Not synced</b> means that day hasn&rsquo;t been pulled
-          yet, and <b>No data</b> means Rezdy has no session that day. Avail is
-          an estimate between syncs: click <b>Refresh</b> for the latest.
+          yet, and <b>No data</b> means Rezdy has no session that day, or that
+          session&rsquo;s capacity is set to 0 (see the note in Notes). Avail
+          is an estimate between syncs: click <b>Refresh</b> for the latest.
         </li>
         <li>
           <b>Max allotments</b>: the left column shows each row&rsquo;s cap and

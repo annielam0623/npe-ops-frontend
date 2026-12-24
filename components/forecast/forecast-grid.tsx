@@ -742,7 +742,7 @@ function SoldAvail({ sold, cell }: { sold: number; cell: AvailCell }) {
           className="text-[10px] font-normal text-white/70"
           title={
             cell.kind === "nodata"
-              ? "Rezdy has no session that day"
+              ? "Rezdy has no session that day, or that session's capacity is set to 0 (see the note in Notes)"
               : "Not synced yet"
           }
         >
