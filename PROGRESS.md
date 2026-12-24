@@ -7,6 +7,12 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-23（周三）前端主窗口 `前端主窗口-1e`[8d8b14]（公司电脑 AnnieLam；会话 1e4cdaf6；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接（17:5x，Annie：「收工，写交接我回家继续做」）**
+  - 今天上 main 的：Special days 按车组 1fc8c12d（77 做）；da 检查修稳 767fe49d；Type a time 醒目提示 d5baf07e（da 做）。worktree 删了 195 个，现在剩 26 个；「要看」的 14 个没动。
+  - **回家接着做**：① 群发加 {confirm_link}（Send message + Broadcast）：等 Annie 回 Q1（A Insert 栏 + 3 个键，推荐 / B 手打 / C 只加 confirm_link 一个键）并说「动手」，之后派 77（preview 3EogD6auWQUz6y9VS3GWp8 v3 1798054716-e749，后端 fd3877f9 已上）。② Annie 线上验收：Special days 按车组、Type a time 提示，以及 12-22 那几件。③ 导游页打印版等她确认。
+  - 小尾巴（Annie 没提，不主动做）：Pickup time 卡片顶上那句说明还写「The guest is told 15 minutes earlier.」，跟新的「Guest receives」用词不一样；已告诉 Annie，她要统一再改。
+  - 窗口：77、da 都待命，没有未提交的东西。家里电脑上的窗口都要新开：先 git pull，再读本节。
+  - **Trello / 概览网页**：「今日完成」加了 2 张卡：【12/23 新上线】Special days 按车组、Type a time 提示。概览网页 3GzA8Kv4o8pojxoGsQMj4F「今日完成」加了同样 2 张（版本 1798077299-5c3a）。{confirm_link} 还没建卡（等 Annie 动手后再建）。
 - 开工：task/main-1218 快进到 origin a4a79ffc；origin/main bcacf0a9（main 在 worktree C:\Code\ops-74）。资源：空闲 36.6 / 61.8 GB，node 0、chrome 35。在线：后端主窗口-f2 [22ffcf]。
 - 7 天清单（12-16 至 12-22，Annie 提过没做完）：前端都已上线。只剩 ① 导游页 / 司兼导打印版（后端 12-20 已上）等 Annie 确认是不是她要的那版；② 12-22 上线的件等她线上验收（Dispatch 跳到没存的车 bcacf0a9、Filter rules 9d166338 + 她加 Headout 规则、Caps、Stay signed in 等）。Dispatch Send Save 键 12-22 晚已作废（改成跳车，已上线）。已回后端主窗口-f2。
 - 窗口自登记：Caps 段 seatShort 检查点击时机不稳 ⇒ 待派。
