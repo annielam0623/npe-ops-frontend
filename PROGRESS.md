@@ -6,6 +6,11 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
+- 开工：主目录 D:\npe-ops-frontend main 快进到 origin/main d5baf07e（干净）；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 69804a57。改名：jsonl 搜 ListAgents ref e61c08 ⇒ 会话 055a22e0 ⇒「前端主窗口-05」。资源：空闲 9.8 / 31.7 GB，node 1、chrome 75（偏紧，派工前再看）。在线：后端主窗口-7b（会话 7b5614cc）。
+- 7 天清单（12-17 至 12-23，Annie 提过没做完）：① 群发 {confirm_link}（Main manifest Send message + Tracking Broadcast）——后端 fd3877f9 已上，preview 3EogD6auWQUz6y9VS3GWp8 v3 等 Q1 +「动手」；② 导游页 / 司兼导打印版——后端 12-20 已上，等 Annie 确认是不是她要的那版；③ 线上验收：Special days 按车组 1fc8c12d、Type a time 提示 d5baf07e、12-22 那几件（跳到没存的车、Filter rules + Headout 规则、Caps、Stay signed in、White Label、iPad 五项等）。
+- 后端主窗口-7b 要前端清单 ⇒ 已回（同上）；更正它列的「Dispatch Send 没存提示条加 Save 键」：12-22 晚 Annie「那就算了…直接跳转到哪台车」已作废，改成跳车已上线 bcacf0a9。G476 / G477 前端还没接到任务。
+
 ## 2026-12-23（周三）前端主窗口 `前端主窗口-1e`[8d8b14]（公司电脑 AnnieLam；会话 1e4cdaf6；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（17:5x，Annie：「收工，写交接我回家继续做」）**
   - 今天上 main 的：Special days 按车组 1fc8c12d（77 做）；da 检查修稳 767fe49d；Type a time 醒目提示 d5baf07e（da 做）。worktree 删了 195 个，现在剩 26 个；「要看」的 14 个没动。
