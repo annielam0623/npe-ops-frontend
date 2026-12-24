@@ -7,6 +7,14 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接（Annie：「收工，写交接」）**
+  - 今晚上线：① {confirm_link} 前端 main 2be993f3（Main manifest Send message + Tour / Tickets Tracking Broadcast 加 Insert 行和 + confirm_link；没确认页的渠道 Review 黄框逐单列、不发；后端 fd3877f9；c3 复审 PASS）。② 午餐单退回旧设置：后端 8dbe86f3（名字 First Last、照 Bus Manifest 节内顺序；屏幕 / 打印 / Excel）；前端不改。
+  - 📌 等 Annie 线上验收：{confirm_link}（两个入口）；午餐单；Special days 按车组 1fc8c12d；Type a time 提示 d5baf07e；12-22 那几件。
+  - 挂起：导游页 / 司兼导打印版（Annie「第二项先挂起吧」），等她自己提，不列进每日清单。
+  - 窗口自登记（Annie 没提，不主动做）：Main manifest 超字数红字结尾「or choose Email only.」旧文字；Tickets Broadcast Step 2 单选不显示选中；Pickup time 卡片「The guest is told 15 minutes earlier.」用词（白天已告诉 Annie）。
+  - 清理：已合 main 且干净的 worktree .claude/worktrees/agent-a2abea65ab7b7d22a、.claude/worktrees/e6-clink 已删（先拆 node_modules junction；主目录 node_modules 核过还在；分支没删）。
+  - 窗口：前端工作窗口-e6（ref eb201d）待命、没有未提交的东西；主目录 D:\npe-ops-frontend main = origin/main 2be993f3，干净。后端：后端主窗口-7b；c3 在做 G476（前端不用接），49 做 G479。
+  - **Trello / 概览网页**：Trello 的 {confirm_link} 卡后端主窗口-7b 已移到「今日完成」（前端 + 后端，2be993f3），前端没重复建卡；概览网页 3GzA8Kv4o8pojxoGsQMj4F 的 {confirm_link} 卡改成「（前端 + 后端）」并补了前端内容（版本 1798086599-0bb8，改前重读，没动后端的改动）。午餐单恢复属后端，卡由后端处理。
 - 开工：主目录 D:\npe-ops-frontend main 快进到 origin/main d5baf07e（干净）；worktree D:\npe-ops-wt-main1218 快进到 origin/task/main-1218 69804a57。改名：jsonl 搜 ListAgents ref e61c08 ⇒ 会话 055a22e0 ⇒「前端主窗口-05」。资源：空闲 9.8 / 31.7 GB，node 1、chrome 75（偏紧，派工前再看）。在线：后端主窗口-7b（会话 7b5614cc）。
 - 7 天清单（12-17 至 12-23，Annie 提过没做完）：① 群发 {confirm_link}（Main manifest Send message + Tracking Broadcast）——后端 fd3877f9 已上，preview 3EogD6auWQUz6y9VS3GWp8 v3 等 Q1 +「动手」；② 导游页 / 司兼导打印版——后端 12-20 已上，等 Annie 确认是不是她要的那版；③ 线上验收：Special days 按车组 1fc8c12d、Type a time 提示 d5baf07e、12-22 那几件（跳到没存的车、Filter rules + Headout 规则、Caps、Stay signed in、White Label、iPad 五项等）。
 - 后端主窗口-7b 要前端清单 ⇒ 已回（同上）；更正它列的「Dispatch Send 没存提示条加 Save 键」：12-22 晚 Annie「那就算了…直接跳转到哪台车」已作废，改成跳车已上线 bcacf0a9。G476 / G477 前端还没接到任务。
