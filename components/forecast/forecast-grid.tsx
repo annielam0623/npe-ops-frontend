@@ -702,7 +702,7 @@ function CclRow({
   );
 }
 
-/** 「销售 / 剩余」：销售数照常（0 变小），剩余带颜色，0 红、1–low_max 黄、其余浅蓝，数字一样大。 */
+/** 「销售 / 剩余」：销售数照常（0 变小），剩余带颜色，0 和负数（超卖，原样显示如「-17」）红、1–low_max 黄、其余浅蓝，数字一样大。 */
 type AvailCell = CanyonCell | { kind: "none" };
 
 function SoldAvail({ sold, cell }: { sold: number; cell: AvailCell }) {

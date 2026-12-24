@@ -33,9 +33,10 @@ export function HowToUse() {
         <li>
           <b>Sold / Avail</b>: each product row shows two numbers. Sold is the
           confirmed pax from Main manifest; Avail is the seats left in Rezdy:
-          red for 0, yellow when only a few are left, blue otherwise. A route
-          with only one product now shows that product row under the bold
-          total. <b>—</b> means we don&rsquo;t get a seat count for that
+          red for 0 or a minus number (oversold: Rezdy sold more seats than the
+          tour has, e.g. -17), yellow when only a few are left, blue otherwise.
+          A route with only one product now shows that product row under the
+          bold total. <b>—</b> means we don&rsquo;t get a seat count for that
           product; <b>Not synced</b> means that day hasn&rsquo;t been pulled
           yet, and <b>No data</b> means Rezdy has no session that day. Avail is
           an estimate between syncs: click <b>Refresh</b> for the latest.

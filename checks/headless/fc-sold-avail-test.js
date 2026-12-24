@@ -163,11 +163,12 @@ async function run() {
   check("Hoover 今天 15 / 9 浅蓝", (await cellText(4, "Hoover Dam", D[1])) === "15 / 9" && (await availColor(4, "Hoover Dam", D[1])) === BLUE);
   check("Hoover 卖出 0 那天：估算封顶到总座位 24", (await cellText(4, "Hoover Dam", D[2])) === "0 / 24");
   check(
-    "超卖（估算算出来是负数）：显示 0、红色，不出负数",
-    (await cellText(4, "Hoover Dam", D[3])) === "15 / 0" &&
+    // Annie 2026-12-24「超卖就显示负数，我们需要如实反映…」：取代原来的「显示 0、不出负数」。A0 5、S0 0、现在 15 ⇒ -10。
+    "超卖（估算算出来是负数）：如实显示负数 -10、红色",
+    (await cellText(4, "Hoover Dam", D[3])) === "15 / -10" &&
       (await cellState(4, "Hoover Dam", D[3])) === "full" &&
-      (await availColor(4, "Hoover Dam", D[3])) === RED &&
-      !(await evaluate(`return [...document.querySelectorAll('[data-avail]')].some((e) => e.textContent.trim().startsWith('-') && e.textContent.trim() !== '-');`)),
+      (await availColor(4, "Hoover Dam", D[3])) === RED,
+    String(await cellText(4, "Hoover Dam", D[3])),
   );
   check("West Rim 今天 20 / 36 浅蓝", (await cellText(3, "West Rim Bus Tour", D[1])) === "20 / 36" && (await availColor(3, "West Rim Bus Tour", D[1])) === BLUE);
   check("West Rim 剩 3：黄色", (await cellText(3, "West Rim Bus Tour", D[2])) === "20 / 3" && (await availColor(3, "West Rim Bus Tour", D[2])) === YELLOW);

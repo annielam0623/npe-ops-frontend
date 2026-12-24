@@ -975,6 +975,12 @@ async function run() {
     (await cellText(DAYS[3], "Upper")) === "12 / 0" && (await stateOf(DAYS[3], "Upper")) === "full" && (await cellText(DAYS[4], "Upper")) === "12 / 0" && (await stateOf(DAYS[4], "Upper")) === "full",
   );
   check(
+    "超卖如实显示负数：A0 -17 ⇒ 12 / -17 红（Annie 2026-12-24「超卖就显示负数」），不是 No data / 0",
+    (await cellText(DAYS[7], "Upper")) === "12 / -17" && (await stateOf(DAYS[7], "Upper")) === "full" &&
+      (await evaluate(`const e = document.querySelector('${SUB("Upper")} td[data-day="${DAYS[7]}"] [data-avail]'); return getComputedStyle(e).color === 'rgb(248, 113, 113)';`)),
+    `${await cellText(DAYS[7], "Upper")} ${await stateOf(DAYS[7], "Upper")}`,
+  );
+  check(
     "销售数 0 变小（data-zero），剩余里的 0 不变小；红 / 黄 / 浅蓝",
     await evaluate(`const q = (d, l) => document.querySelector('tr[data-block="11"][data-kind="sub"][data-label="' + l + '"] td[data-day="' + d + '"] [data-avail]'); const zero = q('${DAYS[3]}', 'Upper'), ok = q('${TODAY}', 'Upper'), low = q('${TODAY}', 'Lower'); const xs = document.querySelector('tr[data-block="11"][data-kind="sub"][data-label="X"] td[data-day="${TODAY}"] [data-zero]'); return getComputedStyle(zero).fontSize === getComputedStyle(ok).fontSize && getComputedStyle(zero).color === 'rgb(248, 113, 113)' && getComputedStyle(low).color === 'rgb(252, 211, 77)' && getComputedStyle(ok).color === 'rgb(125, 211, 252)' && !!xs && parseFloat(getComputedStyle(xs).fontSize) < parseFloat(getComputedStyle(ok).fontSize) && !zero.hasAttribute('data-zero');`),
   );

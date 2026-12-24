@@ -7,7 +7,8 @@ import type {
 
 /**
  * Antelope 剩余座位（后端快照，Annie 2026-10-16）：
- * 估算 = min(max(0, A0 −（现在销售数 − S0）), 总容量)，现在销售数取 60-day 里同一行同一天的值，不缓存。
+ * 估算 = min(A0 −（现在销售数 − S0）, 总容量)，不夹 0：负数 = 超卖，原样显示（Annie 2026-12-24「超卖就显示负数」）。
+ * 现在销售数取 60-day 里同一行同一天的值，不缓存。公式同后端 app/services/canyon_estimate.py estimate()。
  */
 export type CanyonCell =
   | { kind: "seats"; value: number; level: "normal" | "low" | "full" }
@@ -64,9 +65,8 @@ export function canyonCell(
   );
   const soldNow = row?.values[dayIndex] ?? day.sold_at_pull;
   const raw = day.seats_available_at_pull - (soldNow - day.sold_at_pull);
-  const capped = day.seats === null ? raw : Math.min(raw, day.seats);
-  const value = Math.max(0, capped);
+  const value = day.seats === null ? raw : Math.min(raw, day.seats);
   const level =
-    value === 0 ? "full" : value <= snapshot.low_max ? "low" : "normal";
+    value <= 0 ? "full" : value <= snapshot.low_max ? "low" : "normal";
   return { kind: "seats", value, level };
 }
