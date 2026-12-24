@@ -17,6 +17,7 @@
   - ⏸ ed 转 Annie 改范围：导游页 West Rim 每个订单加 Heli、Air tour 两个键，导游填人数 + 航空公司确认号、保存后自动进 HR 和销售报表，员工不再手输订单号。ed 在问细节，定了发新派工。⇒ c4 停 Commission preview（v1 待改），G477 照常。
   - ▶ ed 转新范围定了。Annie 原话：「在导游页面加功能键来汇报。只需要在west rim加Heli 和air tour两个键，这两个键放在每个订单里，导游天了以后按保存，系统里就自动计入到sales report里，HR里，所以就不需要手工再输入订单号。导游只需要输入人数和航空公司确认号就可以了」；键名「Helicopter」；「1 对，南峡的导游也增加两个键， 3A 4A」。导游页键后端 e6 做。前端：① HR Commission 页签（数据主要来自导游报，办公室能改 / 补行，写日志；金额等只 Admin+）；② Sales report 加「Add-ons」块（每项几单 / 几人 / commission，不显示销售额，现有块不动）；③ 不加开关、How to use。⇒ c4 出 preview v2（同链接），G477 优先。
   - 📌 preview v2 同链接 NDTPGHWAgZUjQSCC9LA9vv：数据流示意（导游页 → Commission 行 → HR → 销售报表）；HR 员工视图 From 列 Guide / Office、Edit、History、灰绿「+ Add a missed sale」输单号带出、蓝 Save changes；Admin 视图 Supplier Pay / Due / Commission / Paid / Totals / CSV；费率 4 项目（去 v1 Add product，加项目先在导游页加键）；销售报表「Add-ons sold by guides」块（同 Period，每项 Orders / Pax / Commission，无售价；能开销售报表的都可见）；南峡两键按 ed 推荐画（Helicopter = North Canyon $30、Walking Tour = Gray Line $10）标待定。需要后端已发 e6。Q1 仍问（3A / 4A 没覆盖，e6 确认）：A 员工锁 Paid 行、Admin+ 能改 / 改回 Pending，导游当天改删同（推荐）/ B 谁都不能改 / C 不锁。已发 Annie，等 Q1 + 动手。
+  - v2.2 同链接：ed 转 Annie「好，就放在HR里」⇒ 费率表改成 HR 里的「Add-ons」设置表（团 / 键上的字 / 产品 / 每人费率 / 生效日期；灰绿 + Add an add-on = 导游页多一个键，蓝 Save add-ons，New rate 改价，只 Admin+）。Annie「南峡就是Helicopter和Walking Tour」⇒ 去掉待定。只剩 Q1。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
