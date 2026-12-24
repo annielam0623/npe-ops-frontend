@@ -102,6 +102,8 @@ async function run() {
     const m = await evaluate(`const d = ${dialog}; return { line: d.querySelector('[data-broadcast-no-link-result]')?.textContent.replace(/\\s+/g, ' ').trim(), skipped: !!d.querySelector('[data-broadcast-skipped]'), stats: d.querySelector('[data-broadcast-outcomes]').textContent.replace(/\\s+/g, ' ').trim(), head: d.textContent.includes('Broadcast sent.') };`);
     check("T6 发送：结果另起一句「No confirmation link 1 (not sent by SMS or email): T05 ZZ Five.」，不混进 Skipped 那句",
       m.line === "No confirmation link 1 (not sent by SMS or email): T05 ZZ Five." && !m.skipped && m.head && m.stats.startsWith("Sent 1"), JSON.stringify(m));
+    check("T6 (c3 F2) 结果行：两个渠道都因没链接没发的 T05 算 Skipped 1、不算 Not sent（同 Main manifest）",
+      m.stats.replace(/\s+/g, "") === "Sent1Failed0Nocontact0Skipped1", JSON.stringify(m));
     await shot("08-desktop-tracking-broadcast-result.png");
     await closeDialog();
     await ctl({ w3: null });
@@ -132,6 +134,29 @@ async function run() {
     await closeDialog();
     await ctl({ bcNoLink: null });
   }, closeDialog);
+
+  await maybeRun("T11 (c3 N1) T05 没手机号：两份都用 {confirm_link} ⇒ 黄框那行只写 Not sent: Email；只有 SMS 用 ⇒ T05 不列、没有黄框", async () => {
+    await ctl({ bcNoLink: { T05: EXPIRED }, bcNoPhone: ["T05"] });
+    await open();
+    await openAcu();
+    await set(SMS_BOX, smsBody);
+    await set(EMAIL_BOX, emailBody);
+    await evaluate(`${SEND}.click(); return 1;`);
+    await waitFor(`${dialog}.querySelector('[data-broadcast-no-link]')`);
+    const a = await evaluate(`const d = ${dialog}; return { ch: d.querySelector('[data-no-link="T05"] [data-no-link-channels]')?.textContent.trim(), rows: d.querySelectorAll('[data-no-link]').length };`);
+    await evaluate(`$btn('Back', ${dialog}).click(); return 1;`);
+    await waitFor(`${SMS_BOX} && !${SMS_BOX}.disabled`);
+    await set(EMAIL_BOX, "ZZ Test plain email");
+    await evaluate(`${SEND}.click(); return 1;`);
+    await waitFor(`$btn('Yes, send now', ${dialog})`);
+    await sleep(200);
+    const b = await evaluate(`const d = ${dialog}; return { box: !!d.querySelector('[data-broadcast-no-link]'), rows: d.querySelectorAll('[data-no-link]').length };`);
+    check("T11 (c3 N1) T05 没手机号：两份都用 {confirm_link} ⇒ 黄框那行只写 Not sent: Email；只有 SMS 用 ⇒ T05 不列、没有黄框",
+      a.ch === "Not sent: Email" && a.rows === 1 && !b.box && b.rows === 0, JSON.stringify({ a, b }));
+    await closeDialog();
+    await ctl({ bcNoLink: null, bcNoPhone: null });
+    await open();
+  }, async () => { await closeDialog(); await ctl({ bcNoLink: null, bcNoPhone: null }); });
 
   await maybeRun("T9 How to use（Tour Tracking）：preview 第 7 节原文接在 Broadcast 那几句最后", async () => {
     const ok = await evaluate(`return document.body.textContent.includes('Guests who already got the same text by SMS or email are not sent it again unless you tick Send anyway. Put {confirm_link} in either text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed before you send, and the text that uses the link is not sent to them. Ticket orders have no link.');`);

@@ -40,7 +40,7 @@ function noLinkRow(row, chans) {
   r.outcome = used.includes("sent") ? "sent" : used.includes("failed") ? "failed" : used.length && used.every((c) => c === "no_address") ? "no_contact" : "not_sent";
   return r;
 }
-const ctl = { partner: false, fail401: false, confFail: false, pref: null, newMsg: false, importBad: false, notesActionBy: "", slowTake: 0, extraRow: false, staleAction: false, modifyMsg: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, w3: null, w3Note: "", autoAction: false, bcCh: null, bcNoLink: null };
+const ctl = { partner: false, fail401: false, confFail: false, pref: null, newMsg: false, importBad: false, notesActionBy: "", slowTake: 0, extraRow: false, staleAction: false, modifyMsg: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, w3: null, w3Note: "", autoAction: false, bcCh: null, bcNoLink: null, bcNoPhone: null };
 const log = [];
 function send(res, status, body) { res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(body)); }
 function readRaw(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c).toString("utf8"))); }); }
@@ -127,6 +127,8 @@ http.createServer(async (req, res) => {
     if (ctl.modifyMsg) out = out.map((r) => (r.id === 2 ? { ...r, notes_count: 1, latest_note_body: "Thanks, see you", latest_note_direction: "sms_out", latest_note_channel: "sms", latest_note_author: "Annie" } : r));
     // G446 后续 pickupChoice：T03 接客时间待选（pickup_time 空串），带 ⇄ Farmed out；T05 明确 false；其余没有这个字段（旧后端）。
     if (ctl.pickupChoice) out = out.map((r) => (r.id === 3 ? { ...r, pickup_time: "", pickup_needs_choice: true, farm_out_view: { partner_pickup: { hotel: "ZZ Test Partner Lobby", checkin_time: "06:00", depart_time: "06:10" }, lead_with: "ours", notice_sent_at: null, notice_sent_by: null } } : r.id === 5 ? { ...r, pickup_needs_choice: false } : r));
+    // bcNoPhone：这些单没有手机号（群发 {confirm_link} 的 check 只带单号、后端渠道全算，前端按名单过滤，c3 N1）。
+    if (ctl.bcNoPhone) out = out.map((r) => (ctl.bcNoPhone.includes(r.order_number) ? { ...r, phone: "" } : r));
     if (ctl.extraRow) out = [...out, row({ id: 7, order_number: "T07", guest_name: "ZZ Seven", first_name: "ZZSeven", phone: "+15550000007" })];
     // G189：shuttle 单（从 Manifests 发）：tour_type = shuttle:<产品代码>，带 shuttle_product_name；没有午餐 / MTLV。
     if (ctl.shuttle) out = [...out,

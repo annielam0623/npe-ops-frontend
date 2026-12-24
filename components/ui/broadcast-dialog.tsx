@@ -8,6 +8,7 @@ import {
   type BroadcastCheckResult,
   type BroadcastSendResult,
   type BroadcastTemplate,
+  type NoConfirmLink,
   BROADCAST_VARS,
   EMPTY_EMAIL_TEXT,
   EMPTY_SMS_TEXT,
@@ -351,7 +352,24 @@ export function BroadcastDialog({
   const checkedNow =
     phase.kind === "confirm" || phase.kind === "sending" ? phase.check : null;
   // {confirm_link}（后端 fd3877f9）：check 之后没有链接的单（只留勾了的渠道）；Review 时字数也不算他们（他们的短信不发）。
-  const noLink = tickedNoLink(checkedNow?.no_confirm_link, wantSms, wantEmail);
+  // Tracking 的 check 只带单号、后端按勾的渠道全算（booking_notes broadcast_check, check_address=False）⇒
+  // 这里再按名单里有没有手机号 / 邮箱过滤：只列他本来能收到的渠道，一个都不剩的单不列（发送回包本来就按地址算）。
+  const reachable = (list: readonly NoConfirmLink[]) =>
+    list
+      .map((x) => ({
+        ...x,
+        channels: x.channels.filter((ch) =>
+          picked.some(
+            (c) =>
+              c.orderNumber === x.order_number &&
+              !!(ch === "sms" ? c.phone : c.email).trim(),
+          ),
+        ),
+      }))
+      .filter((x) => x.channels.length);
+  const noLink = reachable(
+    tickedNoLink(checkedNow?.no_confirm_link, wantSms, wantEmail),
+  );
   const noLinkOf = new Map(noLink.map((x) => [x.order_number, x.channels]));
   const maxLink = checkedNow?.confirm_link_max_chars ?? 0;
   /**
@@ -540,6 +558,13 @@ export function BroadcastDialog({
       return next;
     });
   const skin = theme === "tickets" ? TICKETS_SKIN : TOUR_SKIN;
+  /** 发完：没有确认链接、那个渠道没发的单（只留勾了的、他本来能收到的渠道）。 */
+  const doneNoLink =
+    phase.kind === "done"
+      ? reachable(
+          tickedNoLink(phase.result.no_confirm_link, wantSms, wantEmail),
+        )
+      : [];
   // 置顶 109 W3（后端 ceba9aaa）：后端带逐单 results 就按客人写 Sent / Failed / No contact；旧后端 = null，照旧写渠道计数。
   const doneOutcomes =
     phase.kind === "done" && Array.isArray(phase.result.results)
@@ -605,16 +630,17 @@ export function BroadcastDialog({
                 message): {phase.result.skipped.map(skippedLabel).join(", ")}.
               </p>
             ) : null}
-            {phase.result.no_confirm_link?.length ? (
+            {doneNoLink.length ? (
               <p data-broadcast-no-link-result>
-                {noLinkResultLine(
-                  tickedNoLink(phase.result.no_confirm_link, wantSms, wantEmail),
-                  (o) => nameOf.get(o) ?? "",
-                )}
+                {noLinkResultLine(doneNoLink, (o) => nameOf.get(o) ?? "")}
               </p>
             ) : null}
             {doneOutcomes ? (
-              <BroadcastOutcomeLines outcomes={doneOutcomes} />
+              <BroadcastOutcomeLines
+                outcomes={doneOutcomes}
+                noLink={doneNoLink}
+                skipped={phase.result.skipped ?? []}
+              />
             ) : null}
             {wantSms && !doneOutcomes ? (
               <p>
@@ -1575,8 +1601,33 @@ interface BroadcastOutcome {
  * 群发结果（置顶 109 W3，全站同一口径）：一行 Sent 绿 / Failed 红 / No contact 灰（Not sent 有才出）；
  * 下面只列要处理的：发失败的单红字带原因；两个渠道都没地址的、只缺一个渠道的灰字 No contact / No number / No email。
  */
-function BroadcastOutcomeLines({ outcomes }: { outcomes: BroadcastOutcome[] }) {
+function BroadcastOutcomeLines({
+  outcomes,
+  noLink,
+  skipped,
+}: {
+  outcomes: BroadcastOutcome[];
+  /** {confirm_link}：没有确认链接、那个渠道没发的单。 */
+  noLink: readonly NoConfirmLink[];
+  /** 收过一模一样消息、这次跳过的（G62；也有只跳过一个渠道的）。 */
+  skipped: readonly BroadcastAlreadySent[];
+}) {
   const c = countOutcomes(outcomes.map((o) => o.outcome));
+  // 同 Main manifest 的结果（send-dialogs BroadcastResults，全站发送汇报一样）：两个渠道都因为没链接没发的
+  // （后端 outcome = not_sent）算 Skipped、不算 Not sent；收过一样的整单跳过（不在 results 里）也算 Skipped。
+  const noLinkOrders = new Set(noLink.map((x) => x.order_number));
+  const noLinkSkipped = outcomes.filter(
+    (o) => o.outcome === "not_sent" && noLinkOrders.has(o.order),
+  ).length;
+  c.not_sent -= noLinkSkipped;
+  const inResults = new Set(outcomes.map((o) => o.order));
+  const skippedCount =
+    noLinkSkipped +
+    new Set(
+      skipped
+        .map((s) => s.order_number)
+        .filter((o) => !inResults.has(o)),
+    ).size;
   const who = (list: BroadcastOutcome[]) =>
     list.map((o) => (o.name ? `${o.order} (${o.name})` : o.order)).join(", ");
   const failed = outcomes.filter((o) => o.outcome === "failed");
@@ -1606,6 +1657,14 @@ function BroadcastOutcomeLines({ outcomes }: { outcomes: BroadcastOutcome[] }) {
             {s.label} {s.value}
           </span>
         ))}
+        {skippedCount ? (
+          <span
+            data-broadcast-skipped-count
+            className="font-semibold text-[#BA7517]"
+          >
+            Skipped {skippedCount}
+          </span>
+        ) : null}
       </p>
       {failed.map((o) => (
         <p

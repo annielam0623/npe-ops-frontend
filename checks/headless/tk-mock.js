@@ -11,7 +11,26 @@ const today = new Intl.DateTimeFormat("en-CA", {
 }).format(new Date());
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
 const H = 3600_000;
-const ctl = { statusFail: "", fail401: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0 };
+const ctl = { statusFail: "", fail401: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, bcNoLink: null, bcNoPhone: null };
+// 群发 {confirm_link}（后端 fd3877f9；tklink 套）：ctl.bcNoLink = { 订单号: 原因原文 } ⇒ 这些单没有确认链接（门票单真实后端都没有）；
+// check 同后端 booking_notes.broadcast_check（只有单号 ⇒ 勾了、用到它的渠道全算，不带 customer_name，带 confirm_link_max_chars）；
+// send 带逐单 results（同后端 send_outcome：没地址 no_address、没链接 "skipped - confirmation link missing"）+ no_confirm_link。
+// ctl.bcNoPhone = [订单号] ⇒ 名单里这些单没有手机号（前端按名单过滤 Not sent 的渠道，c3 N1）。
+const linkChans = (body) => [["sms", body.send_sms !== false, body.message_body], ["email", body.send_email !== false, body.email_body ?? body.message_body]]
+  .filter(([, on, t]) => on && String(t ?? "").includes("{confirm_link}")).map(([c]) => c);
+function linkResult(r, body, chans) {
+  const ch = (c) => {
+    if (c === "sms" ? !body.send_sms : !body.send_email) return ["not_used", null];
+    if (!(c === "sms" ? r.phone : r.email)) return ["no_address", c === "sms" ? "skipped - no phone" : "skipped - no email"];
+    if (ctl.bcNoLink?.[r.order_number] && chans.includes(c)) return ["skipped", "skipped - confirmation link missing"];
+    return ["sent", c === "sms" ? "sent:SM1" : "sent"];
+  };
+  const [sms, smsRaw] = ch("sms");
+  const [email, emailRaw] = ch("email");
+  const used = [sms, email].filter((c) => c !== "not_used");
+  const outcome = used.includes("sent") ? "sent" : used.includes("failed") ? "failed" : used.length && used.every((c) => c === "no_address") ? "no_contact" : "not_sent";
+  return { order_number: r.order_number, sms_status: smsRaw, email_status: emailRaw, outcome, sms_outcome: sms, email_outcome: email };
+}
 // G62 群发查重：check 回的 checked_at；已收过的每单「谁、几点」发的（洛杉矶 Oct 9, 3:00 PM）。
 const BC_CHECKED_AT = `${today}T16:00:00+00:00`;
 const bcSent = (o) => ({ order_number: o, sent_at: "2026-10-09T22:00:00+00:00", sent_by: "veronica" });
@@ -109,6 +128,7 @@ http.createServer(async (req, res) => {
       const sent = out.map((r) => ({ ...r, send_state: "sent", order_state: r.id === 11 ? "on_hold" : "confirmed", contact_changed: r.id === 12 }));
       out = [...sent.slice(0, 2), ...unsent, ...sent.slice(2)];
     }
+    if (ctl.bcNoPhone) out = out.map((r) => (ctl.bcNoPhone.includes(r.order_number) ? { ...r, phone: "" } : r));
     return send(res, 200, { date: url.searchParams.get("date"), rows: url.searchParams.get("date") === today ? out : [] });
   }
   if (p === "/api/broadcasting-log")
@@ -153,6 +173,11 @@ http.createServer(async (req, res) => {
     const body = JSON.parse(await readRaw(req));
     entry.body = body;
     if (ctl.bcCheckFail) return send(res, ctl.bcCheckFail, { detail: "Check failed (mock)." });
+    if (ctl.bcNoLink) {
+      const chans = linkChans(body);
+      const nl = chans.length ? (body.order_numbers ?? []).filter((o) => ctl.bcNoLink[o]).sort().map((o) => ({ order_number: o, channels: chans, reason: ctl.bcNoLink[o] })) : [];
+      return send(res, 200, { checked_at: BC_CHECKED_AT, already_sent: (body.order_numbers ?? []).filter((o) => ctl.bcAlready.includes(o)).map(bcSent), sms_max_segments: 2, no_confirm_link: nl, confirm_link_max_chars: chans.length ? 50 : 0 });
+    }
     return send(res, 200, { checked_at: BC_CHECKED_AT, already_sent: (body.order_numbers ?? []).filter((o) => ctl.bcAlready.includes(o)).map(bcSent) });
   }
   // G62：收过的默认跳过（send_anyway + preview_at 才再发）；bcRace = 查重之后才被别人发了的；bcBusy = 409。全跳过 ⇒ broadcast_id null。
@@ -164,6 +189,13 @@ http.createServer(async (req, res) => {
     const skip = (o) => ctl.bcRace.includes(o) || (ctl.bcAlready.includes(o) && !anyway.has(o));
     const to = body.recipients.filter((r) => !skip(r.order_number));
     const skipped = [...new Set(body.recipients.map((r) => r.order_number).filter(skip))].map(bcSent);
+    if (ctl.bcNoLink) {
+      const chans = linkChans(body);
+      const results = to.map((r) => linkResult(r, body, chans));
+      const count = (k) => results.filter((r) => r.outcome === k).length;
+      const noLink = results.map((r) => ({ order_number: r.order_number, customer_name: to.find((x) => x.order_number === r.order_number)?.customer_name ?? "", channels: ["sms", "email"].filter((c) => r[`${c}_outcome`] === "skipped"), reason: ctl.bcNoLink[r.order_number] })).filter((x) => x.channels.length);
+      return send(res, 200, { broadcast_id: to.length ? 8 : null, recipient_count: to.length, sms_sent: results.filter((r) => r.sms_outcome === "sent").length, sms_failed: 0, email_sent: results.filter((r) => r.email_outcome === "sent").length, email_failed: 0, skipped, checked_at: `${today}T16:01:00+00:00`, no_confirm_link: noLink, sent: count("sent"), failed: count("failed"), no_contact: count("no_contact"), not_sent: count("not_sent"), results });
+    }
     return send(res, 200, { broadcast_id: to.length ? 8 : null, recipient_count: to.length, sms_sent: body.send_sms ? to.filter((r) => r.phone).length : 0, sms_failed: 0, email_sent: body.send_email ? to.filter((r) => r.email).length : 0, email_failed: to.length ? 1 : 0, skipped, checked_at: `${today}T16:01:00+00:00` });
   }
   if (p === "/api/tickets-reminder/tracking-import-preview") {

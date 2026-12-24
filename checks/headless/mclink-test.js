@@ -214,6 +214,41 @@ async function run() {
     await ctl({ bcNoLink: null });
   }, closeDialog);
 
+  await maybeRun("M15 (c3 F1) Review 页：后端 sms_longest 超了 ⇒「Yes, send now」灰、SMS text 下面出超字数那段（同编辑页 SmsProblem）", async () => {
+    await ctl({ bcLongest: 320, bcNoLink: null });
+    await openMessage();
+    await set(SMS, smsMsg);
+    await set(EMAIL, emailMsg);
+    await evaluate(`$btn('Review', $dialog()).click(); return 1;`);
+    await waitFor(`$btn('Yes, send now', $dialog())`);
+    await sleep(150);
+    const m = await evaluate(`const d = $dialog(); const p = d.querySelector('[data-confirm-sms] [data-sms-problem]'); return { yes: $btn('Yes, send now', d).disabled, prob: p && p.textContent.replace(/\\s+/g, ' ').trim(), title: $btn('Yes, send now', d).title };`);
+    check("M15 (c3 F1) Review 页：后端 sms_longest 超了 ⇒「Yes, send now」灰、SMS text 下面出超字数那段（同编辑页 SmsProblem）",
+      m.yes && !!m.prob && /too long/i.test(m.prob) && m.title.startsWith("Go Back and shorten"), JSON.stringify(m));
+    await shot("16-desktop-manifest-review-sms-over.png");
+    await ctl({ bcLongest: null });
+    await closeDialog();
+  }, closeDialog);
+
+  await maybeRun("M16 (c3 N3) check 回 sms_longest 0（没人会收短信）：Review 不出超字数、Yes 能按；Back 回来字数不红、Review 能按", async () => {
+    await ctl({ bcLongest: 0, bcNoLink: { CHD1001: NO_TC, CHD1002: NO_TC } });
+    await openMessage();
+    await set(SMS, smsMsg);
+    await set(EMAIL, "ZZ Test plain email");
+    await evaluate(`$btn('Review', $dialog()).click(); return 1;`);
+    await waitFor(`$btn('Yes, send now', $dialog())`);
+    await sleep(150);
+    const r = await evaluate(`const d = $dialog(); return { prob: !!d.querySelector('[data-sms-problem]'), yes: $btn('Yes, send now', d).disabled };`);
+    await evaluate(`$btn('Back', $dialog()).click(); return 1;`);
+    await waitFor(`${SMS}`);
+    await sleep(150);
+    const b = await evaluate(`const c = $dialog().querySelector('[data-sms-count]'); return { red: /font-semibold/.test(c.className), prob: !!$dialog().querySelector('[data-sms-problem]'), review: $btn('Review', $dialog()).disabled };`);
+    check("M16 (c3 N3) check 回 sms_longest 0（没人会收短信）：Review 不出超字数、Yes 能按（邮件照发）；Back 回来字数不红、Review 能按",
+      !r.prob && !r.yes && !b.red && !b.prob && !b.review, JSON.stringify({ r, b }));
+    await ctl({ bcLongest: null, bcNoLink: null });
+    await closeDialog();
+  }, closeDialog);
+
   await maybeRun("M13 How to use（Main manifest › Send message）：preview 第 7 节原文接在 One message per order. 后面", async () => {
     const ok = await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Manifests')); return !!d && d.textContent.replace(/\\s+/g, ' ').includes('One message per order. Put {confirm_link} in the text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed at Review, and the text that uses the link is not sent to them. It shows up in Broadcasting Log.');`);
     check("M13 How to use（Main manifest › Send message）：preview 第 7 节原文接在 One message per order. 后面", ok);

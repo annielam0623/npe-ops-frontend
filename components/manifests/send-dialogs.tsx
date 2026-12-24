@@ -372,19 +372,23 @@ export function MessageDialog({
       confirmLinkFor(rows[0]?.order_number ?? ""),
     ),
   });
-  // Review 问过后端、字没改：字数用后端按真实链接量的（没人收短信 = 0 ⇒ 不用）。
-  const length =
-    measured && measured.text === text.trim() && measured.longest > 0
+  // Review 问过后端、字没改：字数用后端按真实链接量的。
+  // sms_longest = 0 ⇒ 这批里没人会收短信（没手机号、或用到 {confirm_link} 却都没链接）⇒ 不做超字数判断（不显示、不灰键），
+  // 坏字照查（后端 sms_overflow 不看收件人，照样拦）。
+  const measuredNow = measured && measured.text === text.trim() ? measured : null;
+  const length = !measuredNow
+    ? estimate
+    : measuredNow.longest > 0
       ? (() => {
-          const long = measured.longest > estimate.limit;
+          const long = measuredNow.longest > estimate.limit;
           return {
             ...estimate,
-            length: measured.longest,
+            length: measuredNow.longest,
             long,
             over: long || estimate.bad.length > 0,
           };
         })()
-      : estimate;
+      : { ...estimate, long: false, over: estimate.bad.length > 0 };
   // 12-10（preview 已定第 5 条）：超了 / 有坏字不再自动取消 SMS——SMS 格红字红框、Review 不能按，staff 自己改短或取消 SMS。
   const smsBlocked = sms && text.trim() !== "" && length.over;
   /** 名单里有邮箱列、但邮箱是空的订单数（没有邮箱列就不说）。 */
@@ -653,7 +657,12 @@ export function MessageDialog({
             </button>
             <button
               type="button"
-              disabled={busy || !toSend}
+              disabled={busy || !toSend || smsBlocked}
+              title={
+                smsBlocked
+                  ? "Go Back and shorten the SMS text, or untick SMS to send by Email only."
+                  : undefined
+              }
               onClick={() => void send(check)}
               className={sendClass(busy)}
             >
@@ -668,6 +677,20 @@ export function MessageDialog({
           <div data-confirm-sms>
             <b className="text-[12px]">SMS text</b>
             <div className={cn(OK_BOX, "whitespace-pre-wrap")}>{text.trim()}</div>
+            {smsBlocked ? (
+              <SmsProblem
+                typed={text.trim()}
+                verdict={length}
+                placeholders
+                choose
+                counted={'counting the "Hi (name)," greeting, the longest guest name and the date'}
+                tail={
+                  noEmail
+                    ? `${noEmail} selected ${noEmail === 1 ? "order has" : "orders have"} no email and will not get it.`
+                    : null
+                }
+              />
+            ) : null}
             {example ? (
               <p data-confirm-example className="mt-[3px] text-[11.5px] text-[#6b7280]">
                 Example ({example.order_number}):{" "}

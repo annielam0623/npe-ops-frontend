@@ -58,6 +58,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | imp | /dispatch/imports |
 | man | /manifests（新方案：两个标签、胶囊、字段弹窗、Cfm #） |
 | mclink、bclink | 群发 {confirm_link}（Annie 2026-12-23「confirm_link 选A，动手」；mclink = Main manifest › Send message，mock = man-mock；bclink = Tour Tracking › Broadcast，mock = tt-mock；ctl.bcNoLink / ctl.bcLongest，共用 bclink-cdp.js）：Insert 行插在光标处、{confirm_link} 不算坏字 / 拼错照红、字数按真实链接（编辑估 / check 的 sms_longest、confirm_link_max_chars）、Review 黄框三种第二句 + 逐单表 / 行（Not sent、Why 原文）、标题单数、全没链接 0 / Yes 灰、结果 Skipped 格 + 「No confirmation link N」一句 + Skipped: no confirmation link 灰字、How to use 原文、手机 390；SHOT_DIR=目录 时截图；单元检查 confirm-link-unit.mjs |
+| tklink | 群发 {confirm_link} 的 Tickets Tracking 深色 Broadcast（mock = tk-mock；ctl.bcNoLink / ctl.bcNoPhone，共用 bclink-cdp.js）：深色 Insert 行（字对比度 ≥ 4.5）、插在光标处、{confirm_link} 不算坏字、字数估算 / confirm_link_max_chars、Review 黄框 + 逐单行（深色下字看得清）、没手机号 / 邮箱的渠道不列（c3 N1）、结果「No confirmation link」一句 + 结果行 Skipped（c3 F2）、How to use、手机 390；mclink 另有 c3 F1（Review 超字数 Yes 灰 + 超字数那段）/ N3（sms_longest 0 不判超字数），bclink 另有 F2 / N1 |
 | mf | /dispatch/manifest、Tour manifests 面板 |
 | mt | /morning-pickup/send、/morning-pickup/tracking、dashboard 链接 |
 | g422 | G422 公共邮箱 + G425 电话 AI 留言（mock = mt-mock + g422-data.js，ctl.g422）：Multi Orders 公共邮箱卡（对上 / 对不上、一封一张卡、Subject、名字电话）、搜索挑单、Phone AI message + Morning、Not a guest — dismiss、?multi_orders= 高亮、How to use 两句、普通卡 / 旧后端不变、手机；Settings › Public Mailboxes 三块一个 Save |
