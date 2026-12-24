@@ -14,6 +14,7 @@
   - v1.1 同链接：84 回 Annie 12-24 在后端定「权限用 DOR 现有的编辑权限，不另起」⇒ Confirm 用 report.edit（没权限不出键）；传小票仍是能看 DOR 的员工。需要后端 6 条都已对上。仍 0 题，等「动手」。
 - 后端主窗口-ed 转 **HR「Guide & Driver Commission」页签**前端部分（Annie 12-24 在后端确认方案；后端 npe-confirmation-service-52 [66691b] 做）。Annie 原话：「在huaman resource里再加一个Guide & Driver Commission tag，我们要做一个commission统计」；来源「导游在车上卖的门票或升级项目（Skywalk、直升机……），打电话给办公室报数字」；「跟工资没关系，单独发」；旧数据「要导，等建好以后再做」。样本 Downloads\NPE Commission Report Sample.xlsx。已定：页签在 Payroll 后；列照样本 A–N（CHD# 带出 Lead Guest / Service Date / Guide / Driver 可改；员工填 Supplier Conf. / Pax / Product；Week # / Commission / Due Guide / Due Driver / Status 后端算）；Supplier Pay NPE? 空白 / Yes / Debited / N/A；费率表可加改带生效日期；按周 / 日期段筛、每人合计、CSV；员工录入，金额 / Paid / Supplier Pay / 费率只 Admin+（以回包为准）；不加开关；How to use。⇒ 派 c4 先出 preview（G477 动手了就 G477 优先）；已回 ed。
   - 📌 preview v1 https://claude.ai/artifact/NDTPGHWAgZUjQSCC9LA9vv ：员工录入（灰绿 + Add row → 淡黄未存行，CHD# 带出，蓝 Save changes；多团期 / 找不到 / 同单同产品黄框只提醒）；Admin 多 Supplier Pay、金额、Status、Totals by person、Export CSV；费率表新生效日期、按服务日期取；导游 / 司机名单从 HR Profile；默认本周；页签不加颜色；手机；How to use 英文。需要后端 10 条已发后端子窗口-e6（= 66691b）。**Q1** Paid 的行能不能改删：A 员工锁（Locked）、Admin+ 能改 / 改回 Pending（推荐）/ B 谁都不能改，Admin 先改回 Pending / C 不锁；都留记录。已发 Annie，等 Q1 + 动手。
+  - ⏸ ed 转 Annie 改范围：导游页 West Rim 每个订单加 Heli、Air tour 两个键，导游填人数 + 航空公司确认号、保存后自动进 HR 和销售报表，员工不再手输订单号。ed 在问细节，定了发新派工。⇒ c4 停 Commission preview（v1 待改），G477 照常。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
