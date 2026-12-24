@@ -3545,7 +3545,9 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           Pickup Locations, or Rezdy has no time. That order is held: no tour
           confirmation or pickup message is sent until someone chooses. Click
           Choose to open the order, pick Rezdy time, Our time or Type a time,
-          then click Save choice. The tag turns green (Chosen) and every later
+          then click Save choice. For Type a time, type the pickup time, not
+          the check-in time. The guest receives a time 15 minutes earlier. The
+          tag turns green (Chosen) and every later
           send uses that time. If the time is fixed in Rezdy and matches ours
           again, nothing needs choosing. Every choice is listed in the Action
           Log with who chose it and when.

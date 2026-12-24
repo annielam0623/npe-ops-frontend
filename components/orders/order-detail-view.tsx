@@ -1847,7 +1847,8 @@ function HowToUse({
           Pickup time (shows only when Rezdy&apos;s pickup time is different
           from the time in Settings → Pickup Locations, or Rezdy has no time):
           the order is held until you choose. Pick Rezdy time, Our time, or Type
-          a time (the time the bus gets to the hotel), then click Save choice.
+          a time, then click Save choice. For Type a time, type the pickup time,
+          not the check-in time. The guest receives a time 15 minutes earlier.
           Under each time you see what the guest is told (15 minutes earlier).
           Then send the tour confirmation. Morning Relay and every later send
           use the same choice; in Dispatch, the guest moves out of Need a look.

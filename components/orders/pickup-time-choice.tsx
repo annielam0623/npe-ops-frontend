@@ -303,7 +303,7 @@ function ChoiceItem({
       label: "Rezdy time",
       time: item.rezdy || "No time",
       guest: item.guest_rezdy
-        ? `Guest is told ${item.guest_rezdy}`
+        ? `Guest receives: ${item.guest_rezdy}`
         : "Rezdy has no pickup time",
       disabled: !rezdyHhmm,
     },
@@ -311,7 +311,7 @@ function ChoiceItem({
       value: "ours",
       label: "Our time",
       time: item.ours || "—",
-      guest: item.guest_ours ? `Guest is told ${item.guest_ours}` : "",
+      guest: item.guest_ours ? `Guest receives: ${item.guest_ours}` : "",
     },
     {
       value: "manual",
@@ -331,8 +331,8 @@ function ChoiceItem({
       ),
       guest:
         draft?.manual && guestClock(draft.manual)
-          ? `Guest is told ${guestClock(draft.manual)}`
-          : "Guest is told —",
+          ? `Guest receives: ${guestClock(draft.manual)}`
+          : "Guest receives: —",
     },
   ];
 
@@ -421,9 +421,24 @@ function ChoiceItem({
               >
                 {o.time}
               </span>
+              {/* Type a time 提示（Annie 2026-12-23「琥珀色，动手」，preview JPMbVWKgpg1CgbdP5rQin1 v3）：
+                  琥珀框一直显示、手机上也整句显示（不收 PhoneOneLine）；客人收到的时间粗体琥珀色。 */}
+              {o.value === "manual" ? (
+                <span
+                  data-pickup-manual-hint
+                  className="mt-1.5 block rounded-[7px] border border-[#e7b75a] bg-[#fdf6e7] px-2 py-1 text-[12.5px] font-semibold text-[#8a5a00] night:border-amber-400/40 night:bg-amber-400/10 night:text-amber-300"
+                >
+                  Pickup time — not the check-in time.
+                </span>
+              ) : null}
               <span
                 data-pickup-option-guest
-                className="block text-[12px] text-[#555] night:text-white/55"
+                className={cn(
+                  "block",
+                  o.value === "manual"
+                    ? "mt-1 text-[13.5px] font-bold text-[#8a5a00] night:text-amber-300"
+                    : "text-[12px] text-[#555] night:text-white/55",
+                )}
               >
                 {o.guest}
               </span>
