@@ -19,6 +19,7 @@
   - 📌 preview v2 同链接 NDTPGHWAgZUjQSCC9LA9vv：数据流示意（导游页 → Commission 行 → HR → 销售报表）；HR 员工视图 From 列 Guide / Office、Edit、History、灰绿「+ Add a missed sale」输单号带出、蓝 Save changes；Admin 视图 Supplier Pay / Due / Commission / Paid / Totals / CSV；费率 4 项目（去 v1 Add product，加项目先在导游页加键）；销售报表「Add-ons sold by guides」块（同 Period，每项 Orders / Pax / Commission，无售价；能开销售报表的都可见）；南峡两键按 ed 推荐画（Helicopter = North Canyon $30、Walking Tour = Gray Line $10）标待定。需要后端已发 e6。Q1 仍问（3A / 4A 没覆盖，e6 确认）：A 员工锁 Paid 行、Admin+ 能改 / 改回 Pending，导游当天改删同（推荐）/ B 谁都不能改 / C 不锁。已发 Annie，等 Q1 + 动手。
   - v2.2 同链接：ed 转 Annie「好，就放在HR里」⇒ 费率表改成 HR 里的「Add-ons」设置表（团 / 键上的字 / 产品 / 每人费率 / 生效日期；灰绿 + Add an add-on = 导游页多一个键，蓝 Save add-ons，New rate 改价，只 Admin+）。Annie「南峡就是Helicopter和Walking Tour」⇒ 去掉待定。只剩 Q1。
   - v2.3 同链接：后端 e6 5b23d6e8 把销售报表 Add-ons 的 Commission 改成只给 HR › Commission: Manage（Admin+），其他人只见 Orders / Pax（CSV 同）；每行 History 开给员工（藏 Rate / Supplier Pay）；后端 Paid 行先照 Q1 A 做，Annie 选别的再改。
+- 后端主窗口-ed 转 **全系统数据如实展示彻查（先只读）**。Annie 12-24 原话：「我订过的规则是：我们需要如实反应销售的库存的数字，不是自己去改动或者判断这些数字」；「超卖就显示负数，我们需要如实反映才能让staff在一个地方能看到各种状况」；「彻查一下，所有的数据都必须如实展示」。起因：Forecast 把 Rezdy 超卖（负数）存 NULL 显示 No data，前端估算夹到 0（后端 ForecastRaw-4d 在改，前端点会发主窗口）。⇒ 派只读后台 agent 扫 C:\Code\ops-74（夹数字 / 换成 — 或 No data / 前端重算覆盖 / 静默丢行 / 截断），每处 文件:行 + 如实应显示 + 口径出处 + 分类 A/B/C，报告 scratchpad\frontend-data-asis-audit.md，汇总给 ed，前后端合起来给 Annie 定。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
