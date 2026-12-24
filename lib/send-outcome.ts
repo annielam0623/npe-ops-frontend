@@ -112,6 +112,19 @@ export function failedReason(raw: string | null | undefined): string {
   return /^failed/i.test(s) ? s.replace(/^failed:?\s*/i, "") : "";
 }
 
+/**
+ * 渠道状态原文里 skipped 的原因（显示用）：群发 {confirm_link} 这一单没有确认链接、这个渠道没发
+ * （后端 send_log "skipped - confirmation link missing"、Broadcasting Log 收件人行 "skipped - link n/a"，fd3877f9）
+ * ⇒ "no confirmation link"（表格写「Skipped: no confirmation link」）。别的 skipped 没原因 ⇒ 空。
+ */
+export function skipReason(raw: string | null | undefined): string {
+  const s = (raw ?? "").trim().toLowerCase();
+  return s.startsWith("skipped - confirmation link") ||
+    s.startsWith("skipped - link n/a")
+    ? "no confirmation link"
+    : "";
+}
+
 export interface OutcomeCounts {
   sent: number;
   failed: number;

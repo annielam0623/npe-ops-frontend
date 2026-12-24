@@ -57,6 +57,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | hr | /settings/hr |
 | imp | /dispatch/imports |
 | man | /manifests（新方案：两个标签、胶囊、字段弹窗、Cfm #） |
+| mclink、bclink | 群发 {confirm_link}（Annie 2026-12-23「confirm_link 选A，动手」；mclink = Main manifest › Send message，mock = man-mock；bclink = Tour Tracking › Broadcast，mock = tt-mock；ctl.bcNoLink / ctl.bcLongest，共用 bclink-cdp.js）：Insert 行插在光标处、{confirm_link} 不算坏字 / 拼错照红、字数按真实链接（编辑估 / check 的 sms_longest、confirm_link_max_chars）、Review 黄框三种第二句 + 逐单表 / 行（Not sent、Why 原文）、标题单数、全没链接 0 / Yes 灰、结果 Skipped 格 + 「No confirmation link N」一句 + Skipped: no confirmation link 灰字、How to use 原文、手机 390；SHOT_DIR=目录 时截图；单元检查 confirm-link-unit.mjs |
 | mf | /dispatch/manifest、Tour manifests 面板 |
 | mt | /morning-pickup/send、/morning-pickup/tracking、dashboard 链接 |
 | g422 | G422 公共邮箱 + G425 电话 AI 留言（mock = mt-mock + g422-data.js，ctl.g422）：Multi Orders 公共邮箱卡（对上 / 对不上、一封一张卡、Subject、名字电话）、搜索挑单、Phone AI message + Morning、Not a guest — dismiss、?multi_orders= 高亮、How to use 两句、普通卡 / 旧后端不变、手机；Settings › Public Mailboxes 三块一个 Save |

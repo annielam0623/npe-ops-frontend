@@ -1,8 +1,8 @@
 import { apiFetch } from "@/lib/api-client";
 import type { OutcomeFields } from "@/lib/send-outcome";
-import type { BroadcastChannel } from "@/types";
+import type { BroadcastChannel, NoConfirmLink } from "@/types";
 
-export type { BroadcastChannel } from "@/types";
+export type { BroadcastChannel, NoConfirmLink } from "@/types";
 
 export interface BroadcastTemplate {
   /** 槽位号（t1..t8），staff 看不到。 */
@@ -54,6 +54,85 @@ export function skippedLabel(a: {
   const name = (c: BroadcastChannel) => (c === "sms" ? "SMS" : "Email");
   return `${a.order_number} (${a.channels.map(name).join(" + ")})`;
 
+}
+
+/**
+ * 两个群发对话框（Main manifest Send message、Tracking Broadcast）SMS / Email 框下面「Insert:」的占位符
+ * （Annie 2026-12-23「confirm_link 选A，动手」：照 Content Studio 群发模板的 InsertBar，多一个 + confirm_link）。
+ */
+export const BROADCAST_VARS = ["{first_name}", "{tour_date}", "{confirm_link}"];
+
+const CH_NAME = (c: BroadcastChannel) => (c === "sms" ? "SMS" : "Email");
+
+/** 「SMS, Email」：Review 表 Not sent 一列（照后端 channels）。 */
+export function channelList(channels: readonly BroadcastChannel[]): string {
+  return (["sms", "email"] as const)
+    .filter((c) => channels.includes(c))
+    .map(CH_NAME)
+    .join(", ");
+}
+
+/** 只留这次勾了的渠道（旧回包 / 防御）；一个都不剩的单不列。 */
+export function tickedNoLink(
+  list: readonly NoConfirmLink[] | undefined,
+  sendSms: boolean,
+  sendEmail: boolean,
+): NoConfirmLink[] {
+  return (list ?? [])
+    .map((x) => ({
+      ...x,
+      channels: (x.channels ?? []).filter((c) =>
+        c === "sms" ? sendSms : sendEmail,
+      ),
+    }))
+    .filter((x) => x.channels.length);
+}
+
+/**
+ * Review 黄框（preview 3EogD6auWQUz6y9VS3GWp8 v3 第 2 节原文）：第一句粗体、第二句按哪份正文用到 {confirm_link} 三选一。
+ * smsUses / emailUses = 勾了这个渠道而且正文用到 {confirm_link}。
+ */
+export function noLinkNote(
+  count: number,
+  {
+    smsUses,
+    emailUses,
+    sendSms,
+    sendEmail,
+  }: { smsUses: boolean; emailUses: boolean; sendSms: boolean; sendEmail: boolean },
+): { head: string; body: string } {
+  const head = `${count} ${count === 1 ? "order has" : "orders have"} no confirmation link for this tour date.`;
+  const which =
+    smsUses && emailUses
+      ? "They will not get the SMS or the email, because both texts use {confirm_link}."
+      : smsUses
+        ? `They will not get the SMS, because the SMS text uses {confirm_link}.${sendEmail ? " They still get the email." : ""}`
+        : `They will not get the email, because the email text uses {confirm_link}.${sendSms ? " They still get the SMS." : ""}`;
+  return {
+    head,
+    body: `${which} Send them a tour confirmation first, or write to them without {confirm_link}.`,
+  };
+}
+
+/**
+ * 发完结果另起的一句（preview 第 3 节原文）：「No confirmation link 3 (not sent by SMS or email): R0123460 Lee / Amy, …」。
+ * 不跟「Skipped N (already got this message)」混。每单渠道一样时写在括号里；不一样时写在每单后面。
+ */
+export function noLinkResultLine(
+  list: readonly NoConfirmLink[],
+  nameOf: (order: string) => string,
+): string {
+  const key = (x: NoConfirmLink) => channelList(x.channels);
+  const same = list.every((x) => key(x) === key(list[0]));
+  const words = (x: NoConfirmLink) =>
+    x.channels.length > 1 ? "SMS or email" : x.channels[0] === "sms" ? "SMS" : "email";
+  const who = list
+    .map((x) => {
+      const name = nameOf(x.order_number) || x.customer_name || "";
+      return `${x.order_number}${name ? ` ${name}` : ""}${same ? "" : ` (${words(x)})`}`;
+    })
+    .join(", ");
+  return `No confirmation link ${list.length}${same && list.length ? ` (not sent by ${words(list[0])})` : ""}: ${who}.`;
 }
 
 /** 前端和后端 400 同一句（preview 已定第 6 条）。 */
@@ -127,6 +206,10 @@ export interface BroadcastAlreadySent {
 export interface BroadcastCheckResult {
   checked_at: string;
   already_sent: BroadcastAlreadySent[];
+  /** {confirm_link}（后端 fd3877f9）：没有确认链接的单；这里只有单号，channels = 勾了、用到它的渠道全算。 */
+  no_confirm_link?: NoConfirmLink[];
+  /** 找到的确认链接里最长几个字：估短信长度时代替 {confirm_link}。 */
+  confirm_link_max_chars?: number;
 }
 
 /** 发之前看谁这个团期已经收过一模一样的消息（只读，G62；和 Manifests 的群发互认）。 */
@@ -158,6 +241,8 @@ export interface BroadcastSendResult {
   /** 收过一模一样消息、这次跳过的（G62）。 */
   skipped?: BroadcastAlreadySent[];
   checked_at?: string;
+  /** {confirm_link}：没有确认链接、那个渠道没发的单（不混进 skipped）。 */
+  no_confirm_link?: NoConfirmLink[];
   /** 置顶 109 W3（后端 ceba9aaa）：按客人的四个数 + 逐单结果。旧后端没有；没人可发时都是 0 / []。 */
   sent?: number;
   failed?: number;

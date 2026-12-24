@@ -22,7 +22,23 @@ function w3Row(order, useSms, useEmail, kind) {
   const raw = (c, ch) => (c === "sent" ? (ch === "sms" ? "sent:SM1" : "sent") : c === "failed" ? "failed: Invalid phone" : c === "no_address" ? (ch === "sms" ? "skipped - no phone" : "skipped - no email") : null);
   return { order_number: order, sms_status: raw(sms, "sms"), email_status: raw(email, "email"), outcome, sms_outcome: sms, email_outcome: email };
 }
-const ctl = { hiddenMode: "today", fail401: false, role: "admin", moneyAdminOnly: false, fail: false, prefsFail: false, cfm404: false, sections: false, sendFail: "", minus15: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, rezdyListsErr: "", busTour: {}, msgNames: null, msgEmails: null, sendDelay: 0, cfmPreviewFail: false, reminderSent: [], noBatch: false, cfmRule: null, w3: null };
+
+// 群发 {confirm_link}（后端 fd3877f9）：ctl.bcNoLink = { 订单号: 原因原文 } ⇒ 这些单没有确认链接；
+// 勾了的、正文用到 {confirm_link} 的渠道列进 no_confirm_link（check / send），send 的逐单结果那个渠道写 "skipped - confirmation link missing"。
+const linkChans = (body, smsText, emailText) => [["sms", body.send_sms !== false, smsText], ["email", body.send_email !== false, emailText]]
+  .filter(([, on, t]) => on && String(t ?? "").includes("{confirm_link}")).map(([c]) => c);
+function noLinkRow(row, chans) {
+  const r = { ...row };
+  for (const c of chans) {
+    if (r[`${c}_outcome`] === "not_used" || r[`${c}_outcome`] === "no_address") continue;
+    r[`${c}_status`] = "skipped - confirmation link missing";
+    r[`${c}_outcome`] = "skipped";
+  }
+  const used = [r.sms_outcome, r.email_outcome].filter((c) => c !== "not_used");
+  r.outcome = used.includes("sent") ? "sent" : used.includes("failed") ? "failed" : used.length && used.every((c) => c === "no_address") ? "no_contact" : "not_sent";
+  return r;
+}
+const ctl = { hiddenMode: "today", fail401: false, role: "admin", moneyAdminOnly: false, fail: false, prefsFail: false, cfm404: false, sections: false, sendFail: "", minus15: false, bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, rezdyListsErr: "", busTour: {}, msgNames: null, msgEmails: null, sendDelay: 0, cfmPreviewFail: false, reminderSent: [], noBatch: false, cfmRule: null, w3: null, bcNoLink: null, bcLongest: null };
 // cfmRule（后端 51ffe2ca 门票 Cfm # 规则）：null = 旧后端（行不带 cfm_not_needed / cfm_short，对比不带 current_too_short）；
 // { notNeeded: [订单号] } = 这些单的门票团不需要 Cfm #（Hogan）。号短不短照后端算：整串里数字不到 6 个。
 const cfmDigits = (v) => [...String(v ?? "")].filter((c) => c >= "0" && c <= "9").length;
@@ -738,6 +754,12 @@ http
       entry.body = body;
       if (ctl.bcCheckFail) return send(res, ctl.bcCheckFail, { detail: "Check failed (mock)." });
       const orders = [...new Set((body.row_keys ?? []).map((k) => byKey(k)?.order_number).filter(Boolean))];
+      if (ctl.bcNoLink || ctl.bcLongest != null) {
+        // 同后端 manifest_list.broadcast_check：带 customer_name；sms_longest 按真实链接（ctl.bcLongest 直接给）。
+        const chans = linkChans(body, body.message, body.email_body ?? body.message);
+        const nl = chans.length ? orders.filter((o) => ctl.bcNoLink?.[o]).sort().map((o) => ({ order_number: o, customer_name: `Name of ${o}`, channels: chans, reason: ctl.bcNoLink[o] })) : [];
+        return send(res, 200, { checked_at: BC_CHECKED_AT, already_sent: orders.filter((o) => ctl.bcAlready.includes(o)).map(bcSent), sms_max_segments: 2, sms_longest: ctl.bcLongest ?? 0, no_confirm_link: nl });
+      }
       return send(res, 200, { checked_at: BC_CHECKED_AT, already_sent: orders.filter((o) => ctl.bcAlready.includes(o)).map(bcSent) });
     }
     // G62：收过的默认跳过（send_anyway + preview_at 才再发）；ctl.bcRace = 查重之后才被别人发了的（照样跳过）；
@@ -754,11 +776,14 @@ http
       const n = orders.length - skipped.length;
       // 置顶 109 W3（后端 ceba9aaa）：ctl.w3 = { 订单号: kind } ⇒ 每条线带四个数 + 逐单 results。
       if (ctl.w3) {
-        const rows = orders.filter((o) => !skipped.includes(o)).map((o) => w3Row(o, body.send_sms !== false, body.send_email !== false, ctl.w3[o]));
+        const chans = ctl.bcNoLink ? linkChans(body, body.message, body.email_body ?? body.message) : [];
+        const rows = orders.filter((o) => !skipped.includes(o)).map((o) => w3Row(o, body.send_sms !== false, body.send_email !== false, ctl.w3[o]))
+          .map((r) => (ctl.bcNoLink?.[r.order_number] && chans.length ? noLinkRow(r, chans) : r));
         const count = (k) => rows.filter((r) => r.outcome === k).length;
+        const noLink = rows.filter((r) => ctl.bcNoLink?.[r.order_number] && chans.length).map((r) => ({ order_number: r.order_number, customer_name: `Name of ${r.order_number}`, channels: chans.filter((c) => r[`${c}_outcome`] === "skipped"), reason: ctl.bcNoLink[r.order_number] })).filter((x) => x.channels.length);
         // 12-10 群发分开写：ctl.bcHalf = { 订单号: [跳过的渠道] } ⇒ 这单只跳过一个渠道（另一个照发、在 results 里）。
         const half = Object.entries(ctl.bcHalf ?? {}).filter(([o]) => orders.includes(o) && !skipped.includes(o)).map(([o, channels]) => ({ ...bcSent(o), channels }));
-        return send(res, 200, { checked_at: "2026-10-07T18:41:00+00:00", skipped: [...skipped.map(bcSent), ...half], recipient_count: n,
+        return send(res, 200, { checked_at: "2026-10-07T18:41:00+00:00", skipped: [...skipped.map(bcSent), ...half], recipient_count: n, no_confirm_link: noLink,
           results: n ? [{ module: "tour", broadcast_id: 301,
  recipient_count: n, sms_sent: rows.filter((r) => r.sms_outcome === "sent").length, sms_failed: rows.filter((r) => r.sms_outcome === "failed").length,
             email_sent: rows.filter((r) => r.email_outcome === "sent").length, email_failed: 0, sent: count("sent"), failed: count("failed"), no_contact: count("no_contact"), not_sent: count("not_sent"), results: rows }] : [] });

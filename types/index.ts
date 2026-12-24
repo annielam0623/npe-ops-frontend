@@ -380,6 +380,7 @@ export type {
 export type {
   BroadcastAlreadySent,
   BroadcastChannel,
+  NoConfirmLink,
   ManifestBroadcastCheck,
   ManifestBroadcastResult,
   ManifestCfmResult,

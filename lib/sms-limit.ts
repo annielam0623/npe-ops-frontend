@@ -180,10 +180,30 @@ export const OPERATOR_SAMPLE: Readonly<Record<string, string>> = {
   "{operator_website}": "www.nationalparkexpress.com",
 };
 
-/** 后端 SMS_PLACEHOLDERS（{first_name} {tour_date} + White Label 的 7 个）。 */
+/**
+ * 群发的 {confirm_link}（Annie 2026-12-23「confirm_link 选A，动手」，preview 3EogD6auWQUz6y9VS3GWp8 v3；后端 fd3877f9）：
+ * 后端换成这位客人这一天团确认里已收到的短链 `{BASE_URL}/c/<单号>-TC`（short_links.short_url，不新建）；
+ * 没有的那个渠道这一位不发（check / send 回 no_confirm_link）。
+ */
+export const CONFIRM_LINK = "{confirm_link}";
+/** 后端 short_links.BASE_URL 的默认值 + "/c/"（估字数用；真实长度以后端 check 回包为准）。 */
+export const CONFIRM_LINK_PREFIX = "https://confirm.nationalparkexpress.com/c/";
+
+/** 这一单的确认页短链（同后端 short_url(f"{单号}-TC")）：编辑时估字数、Review 的例子用。 */
+export function confirmLinkFor(orderNumber: string): string {
+  return `${CONFIRM_LINK_PREFIX}${orderNumber.trim()}-TC`;
+}
+
+/** 正文里有没有 {confirm_link}（一模一样才算，同后端 uses_link）。 */
+export function usesConfirmLink(text: string): boolean {
+  return text.includes(CONFIRM_LINK);
+}
+
+/** 后端 SMS_PLACEHOLDERS（{first_name} {tour_date} {confirm_link} + White Label 的 7 个）。 */
 const SMS_PLACEHOLDERS = [
   "{first_name}",
   "{tour_date}",
+  CONFIRM_LINK,
   ...Object.keys(OPERATOR_SAMPLE),
 ] as const;
 
@@ -326,13 +346,17 @@ export function smsFirstName(firstName: string, customerName: string): string {
 /**
  * 后端 broadcast_send.sms_message：一位客人实际收到的短信（"Hi 名字, " + 展开后的正文）。
  * {operator_*} 按 NPE 的值估（fillOperatorSample），合作方客人的实际长度由后端再查。
+ * link = 这位客人的 {confirm_link}（后端 personalise 的顺序：先 operator，再链接，最后名字和团期）。
  */
 export function broadcastSmsText(
   body: string,
   firstName: string,
   tourDate: string,
+  link = "",
 ): string {
   const msg = fillOperatorSample(body)
+    .split(CONFIRM_LINK)
+    .join(link)
     .split("{first_name}")
     .join(firstName)
     .split("{tour_date}")

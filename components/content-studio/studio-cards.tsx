@@ -3,6 +3,7 @@
 import { type ReactNode, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { InsertBar } from "@/components/ui/insert-bar";
 import { SMS_CHAR_LIMIT, smsCheck, smsLength } from "@/lib/sms-limit";
 import type { TemplateSetting } from "@/lib/template-settings-api";
 import { cn } from "@/lib/utils";
@@ -236,33 +237,8 @@ function useCardSave(studio: Studio) {
   return { state, savedAt, error, run };
 }
 
-/** 文本框旁边的「Insert:」按钮：在光标处插入变量。 */
-export function InsertBar({
-  vars,
-  onInsert,
-}: {
-  vars: string[];
-  onInsert: (v: string) => void;
-}) {
-  return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-[5px]">
-      <span className="text-[10px] text-[#1a1a1a] night:text-white/50">
-        Insert:
-      </span>
-      {vars.map((v) => (
-        <button
-          key={v}
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onInsert(v)}
-          className="cursor-pointer rounded-[5px] border border-[#cfe1f6] bg-paper px-[7px] py-0.5 font-mono text-[10px] text-[#1a3a5c] hover:border-[#1a3a5c] hover:bg-[#eef6ff] night:border-white/15 night:bg-white/[.04] night:text-sky-300 night:hover:border-sky-300/60 night:hover:bg-white/[.08]"
-        >
-          + {v.slice(1, -1)}
-        </button>
-      ))}
-    </div>
-  );
-}
+// 「Insert:」按钮搬到 components/ui/insert-bar.tsx（2026-12-23 起两个群发对话框也用）；这里照旧导出，team-messages 不用改。
+export { InsertBar };
 
 /** 原来有、现在没了的变量：提醒（发出去会少一块真实数据）。 */
 function missingVars(

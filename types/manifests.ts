@@ -311,10 +311,28 @@ export interface BroadcastAlreadySent {
   channels?: BroadcastChannel[];
 }
 
+/**
+ * 群发 {confirm_link}（后端 fd3877f9）：勾了的渠道正文用到它、这一单这一天却没有确认链接 ⇒ 那个渠道这一位不发。
+ * 按渠道，不是整单。Tracking 的 check 不带 customer_name（只有单号），页面用自己名单里的名字。
+ */
+export interface NoConfirmLink {
+  order_number: string;
+  customer_name?: string;
+  channels: BroadcastChannel[];
+  /** 后端英文原文（四种），照原文显示。 */
+  reason: string;
+}
+
 /** `POST /api/manifests/broadcast/check` 的返回（只读）。 */
 export interface ManifestBroadcastCheck {
   checked_at: string;
   already_sent: BroadcastAlreadySent[];
+  /** 短信段数上限（后端 SMS_MAX_SEGMENTS）。 */
+  sms_max_segments?: number;
+  /** 这批会收到短信的客人实际收到的最长字数（含开头问候、填好名字和真实链接）。旧后端没有。 */
+  sms_longest?: number;
+  /** {confirm_link}：没有确认链接、那个渠道不发的单。正文没用到它 ⇒ []；旧后端没有。 */
+  no_confirm_link?: NoConfirmLink[];
 }
 
 /**
@@ -325,6 +343,8 @@ export interface ManifestBroadcastResult {
   /** 收过一模一样消息、这次跳过的（G62）。 */
   skipped?: BroadcastAlreadySent[];
   checked_at?: string;
+  /** {confirm_link}：没有确认链接、那个渠道没发的单（不混进 skipped）。 */
+  no_confirm_link?: NoConfirmLink[];
   recipient_count: number;
   results: {
     module: "tour" | "tickets";

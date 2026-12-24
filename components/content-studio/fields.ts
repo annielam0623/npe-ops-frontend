@@ -42,6 +42,8 @@ export const SAMPLE: Record<string, string> = {
   "{label}": "Grand Canyon South Rim Bus Tour",
   "{qty}": "3",
   "{url}": "https://confirm.nationalparkexpress.com/c/example",
+  // 群发模板的 {confirm_link}：同格式的样例短链（<单号>-TC），只看长短。
+  "{confirm_link}": "https://confirm.nationalparkexpress.com/c/CHDEXAMPLE-TC",
   "{sms_label}": "Grand Canyon South Rim Tour",
   "{checkin}": "9:00 AM",
   "{tour_time}": "10:00 AM",
@@ -642,7 +644,8 @@ export type BroadcastSet = "tour" | "tix";
 export const BC_SLOTS = 8;
 /** 前 4 个是内置模板：能改名、改正文，不能删（Annie 2026-08-19 定）。 */
 export const BC_BUILTIN = 4;
-export const BC_VARS = ["{first_name}", "{tour_date}"];
+/** 2026-12-23 多 {confirm_link}（客人自己那单的确认页链接，后端 fd3877f9 已进 SMS_PLACEHOLDERS）。 */
+export const BC_VARS = ["{first_name}", "{tour_date}", "{confirm_link}"];
 export const bcTitleKey = (set: BroadcastSet, i: number) =>
   `tmpl__bcast__${set}__t${i}__title`;
 /** SMS text（12-10 起这个键只是短信那段）。 */

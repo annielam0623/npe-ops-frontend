@@ -22,9 +22,10 @@ export const BROADCAST_COUNT_HOW_TO =
 /**
  * 12-10 群发 SMS / Email 分开写（preview M97pQokQ5m3Ckt7Eti3FBN 第 ⑥ 节原文，Annie「群发分开写动手」）：
  * Tour / Tickets Tracking 的 How to use 都接在 Broadcast 那几句后面。
+ * 2026-12-23 最后加 {confirm_link} 那几句（preview 3EogD6auWQUz6y9VS3GWp8 第 7 节原文，Annie「confirm_link 选A，动手」）。
  */
 export const BROADCAST_TEXTS_HOW_TO =
-  "Pick a template to fill in both texts, then change them if you need to. Both sends the SMS text by text message and the Email text by email. If the SMS text is too long, shorten it, or choose Email only. Guests who already got the same text by SMS or email are not sent it again unless you tick Send anyway.";
+  "Pick a template to fill in both texts, then change them if you need to. Both sends the SMS text by text message and the Email text by email. If the SMS text is too long, shorten it, or choose Email only. Guests who already got the same text by SMS or email are not sent it again unless you tick Send anyway. Put {confirm_link} in either text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed before you send, and the text that uses the link is not sent to them. Ticket orders have no link.";
 
 export function broadcastCountLabel(n: number) {
   return `${n} ${n === 1 ? "broadcast" : "broadcasts"} sent for this date — click to see ${n === 1 ? "it" : "them"}`;

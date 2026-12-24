@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
@@ -8,23 +8,33 @@ import {
   type BroadcastCheckResult,
   type BroadcastSendResult,
   type BroadcastTemplate,
+  BROADCAST_VARS,
   EMPTY_EMAIL_TEXT,
   EMPTY_SMS_TEXT,
   alreadyGot,
   alreadyGotLine,
+  channelList,
   checkBroadcast,
   fetchBroadcastTemplates,
+  noLinkNote,
+  noLinkResultLine,
   sendBroadcast,
   skippedLabel,
   templateEmailBody,
+  tickedNoLink,
 } from "@/lib/broadcast-api";
+import { InsertBar, insertAtCursor } from "@/components/ui/insert-bar";
+import { PhoneOneLine } from "@/components/ui/phone";
 import { LA_TIME_ZONE } from "@/lib/la-date";
 import { SmsProblem } from "@/components/ui/sms-problem";
 import {
   broadcastSmsText,
+  CONFIRM_LINK_PREFIX,
+  confirmLinkFor,
   smsFirstName,
   smsVerdict,
   toPlainSms,
+  usesConfirmLink,
 } from "@/lib/sms-limit";
 import {
   type ChannelOutcome,
@@ -258,6 +268,8 @@ export function BroadcastDialog({
   const [phase, setPhase] = useState<Phase>({ kind: "edit", error: null });
   /** 收过这条消息、勾了 Send anyway 的订单号。 */
   const [anyway, setAnyway] = useState<ReadonlySet<string>>(() => new Set());
+  const smsRef = useRef<HTMLTextAreaElement>(null);
+  const emailRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -336,21 +348,41 @@ export function BroadcastDialog({
     t && signature ? `${t}\n${signature}` : t;
   const finalBody = withSignature(trimmed);
   const finalEmail = withSignature(emailTrimmed);
+  const checkedNow =
+    phase.kind === "confirm" || phase.kind === "sending" ? phase.check : null;
+  // {confirm_link}（后端 fd3877f9）：check 之后没有链接的单（只留勾了的渠道）；Review 时字数也不算他们（他们的短信不发）。
+  const noLink = tickedNoLink(checkedNow?.no_confirm_link, wantSms, wantEmail);
+  const noLinkOf = new Map(noLink.map((x) => [x.order_number, x.channels]));
+  const maxLink = checkedNow?.confirm_link_max_chars ?? 0;
+  /**
+   * 这位客人的 {confirm_link} 估多长：编辑时按「前缀 + 单号 + -TC」；Review 后用后端回的 confirm_link_max_chars
+   * （找到的链接里最长几个字，preview 第 6 节）。
+   */
+  const linkFor = (order: string) =>
+    maxLink > 0
+      ? CONFIRM_LINK_PREFIX.padEnd(maxLink, "x").slice(0, maxLink)
+      : confirmLinkFor(order);
   // 照后端 broadcast_send.sms_overflow 算：每位有手机号的客人实际收到的短信（"Hi 名字, " + 展开 + 签名）取最紧的那条，
-  // 坏字只查 staff 写的（含签名，挖掉 {first_name} {tour_date}）。
+  // 坏字只查 staff 写的（含签名，挖掉 {first_name} {tour_date} {confirm_link}）。
   const sms = smsVerdict({
     typed: finalBody,
     finals: picked
-      .filter((c) => c.phone)
+      .filter((c) => c.phone && !noLinkOf.get(c.orderNumber)?.includes("sms"))
       .map((c) =>
         broadcastSmsText(
           finalBody,
           smsFirstName(c.firstName, c.name),
           tourDate,
+          linkFor(c.orderNumber),
         ),
       ),
     placeholders: true,
-    display: broadcastSmsText(finalBody, "Guest", tourDate),
+    display: broadcastSmsText(
+      finalBody,
+      "Guest",
+      tourDate,
+      linkFor(picked[0]?.orderNumber ?? ""),
+    ),
   });
   // 12-10（preview 已定第 5 条）：超了 / 有坏字不再自动改 Email only——SMS 格红字红框、Send 不能按，staff 自己改短或选 Email only。
   const smsBlocked = wantSms && trimmed !== "" && sms.over;
@@ -471,8 +503,7 @@ export function BroadcastDialog({
 
   const titleId = "broadcast-title";
   const busy = phase.kind === "sending" || phase.kind === "checking";
-  const checked =
-    phase.kind === "confirm" || phase.kind === "sending" ? phase.check : null;
+  const checked = checkedNow;
   // 12-10 按渠道查重：只算这次勾了的渠道；收过的那样跳过、没收过的照发，两样都收过 = 整单跳过。
   const already = (checked?.already_sent ?? []).filter((s) =>
     alreadyGot(s).some((ch) => (ch === "sms" ? wantSms : wantEmail)),
@@ -480,11 +511,18 @@ export function BroadcastDialog({
   const alreadyOf = new Map<string, BroadcastAlreadySent>(
     already.map((s) => [s.order_number, s]),
   );
-  /** 这一单这一样会不会发（没收过，或勾了 Send anyway）。 */
+  /** 这一单这一样会不会发（没收过，或勾了 Send anyway；用到 {confirm_link} 的渠道还要有链接）。 */
   const goes = (order: string, ch: "sms" | "email") => {
+    if (noLinkOf.get(order)?.includes(ch)) return false;
     const a = alreadyOf.get(order);
     return !a || anyway.has(order) || !alreadyGot(a).includes(ch);
   };
+  const noLinkText = noLinkNote(noLink.length, {
+    smsUses: wantSms && usesConfirmLink(finalBody),
+    emailUses: wantEmail && usesConfirmLink(finalEmail),
+    sendSms: wantSms,
+    sendEmail: wantEmail,
+  });
   const willGet = picked.filter(
     (c) =>
       (wantSms && goes(c.orderNumber, "sms")) ||
@@ -565,6 +603,14 @@ export function BroadcastDialog({
               <p data-broadcast-skipped>
                 Skipped {phase.result.skipped.length} (already got this
                 message): {phase.result.skipped.map(skippedLabel).join(", ")}.
+              </p>
+            ) : null}
+            {phase.result.no_confirm_link?.length ? (
+              <p data-broadcast-no-link-result>
+                {noLinkResultLine(
+                  tickedNoLink(phase.result.no_confirm_link, wantSms, wantEmail),
+                  (o) => nameOf.get(o) ?? "",
+                )}
               </p>
             ) : null}
             {doneOutcomes ? (
@@ -794,13 +840,14 @@ export function BroadcastDialog({
                     SMS text
                   </label>
                   <textarea
+                    ref={smsRef}
                     id="broadcast-sms-text"
                     aria-label="SMS text"
                     value={body}
                     disabled={phase.kind !== "edit"}
                     onChange={(event) => setBody(event.target.value)}
                     rows={3}
-                    placeholder="SMS text... (supports {first_name} and {tour_date})"
+                    placeholder="SMS text... (supports {first_name}, {tour_date} and {confirm_link})"
                     className={cn(
                       "block w-full resize-y rounded-md border px-2.5 py-2 font-[inherit] text-[13px]",
                       skin.textarea,
@@ -810,6 +857,13 @@ export function BroadcastDialog({
                         "border-[#dc2626] outline outline-1 outline-[#dc2626]",
                     )}
                   />
+                  {phase.kind === "edit" ? (
+                    <InsertBar
+                      vars={BROADCAST_VARS}
+                      tone={theme === "tickets" ? "dark" : "light"}
+                      onInsert={(v) => insertAtCursor(smsRef, body, setBody, v)}
+                    />
+                  ) : null}
                   {trimmed ? (
                     <p
                       data-sms-count
@@ -855,13 +909,14 @@ export function BroadcastDialog({
                     Email text
                   </label>
                   <textarea
+                    ref={emailRef}
                     id="broadcast-email-text"
                     aria-label="Email text"
                     value={emailText}
                     disabled={phase.kind !== "edit"}
                     onChange={(event) => setEmailText(event.target.value)}
                     rows={5}
-                    placeholder="Email text... (supports {first_name} and {tour_date})"
+                    placeholder="Email text... (supports {first_name}, {tour_date} and {confirm_link})"
                     className={cn(
                       "block w-full resize-y rounded-md border px-2.5 py-2 font-[inherit] text-[13px]",
                       skin.textarea,
@@ -870,10 +925,19 @@ export function BroadcastDialog({
                         "border-[#dc2626] outline outline-1 outline-[#dc2626]",
                     )}
                   />
+                  {phase.kind === "edit" ? (
+                    <InsertBar
+                      vars={BROADCAST_VARS}
+                      tone={theme === "tickets" ? "dark" : "light"}
+                      onInsert={(v) =>
+                        insertAtCursor(emailRef, emailText, setEmailText, v)
+                      }
+                    />
+                  ) : null}
                 </div>
               ) : null}
               <p className={cn("mt-1 text-[11px]", skin.muted)}>
-                Supports {"{first_name}"} and {"{tour_date}"}
+                Supports {"{first_name}"}, {"{tour_date}"} and {"{confirm_link}"}
                 {signature ? " · the signature is added automatically" : ""}
               </p>
             </Step>
@@ -1037,7 +1101,7 @@ export function BroadcastDialog({
                 )}
               >
                 <p className="font-semibold">
-                  {willGet.length
+                  {willGet.length || !already.length
                     ? `Send this message to ${willGet.length} guest(s) now?`
                     : "Everyone already got this message. Tick Send anyway to send it again."}
                 </p>
@@ -1116,6 +1180,35 @@ export function BroadcastDialog({
                     </div>
                   </div>
                 ) : null}
+                {noLink.length ? (
+                  <div data-broadcast-no-link className="my-1.5">
+                    <p>
+                      <PhoneOneLine>
+                        <b>{noLinkText.head}</b> {noLinkText.body}
+                      </PhoneOneLine>
+                    </p>
+                    <div className="mt-1 flex flex-col gap-[3px]">
+                      {noLink.map((x) => (
+                        <div
+                          key={x.order_number}
+                          data-no-link={x.order_number}
+                          className="flex flex-wrap items-center gap-2 rounded border border-[#f0d080] bg-[#fff8e1] px-1.5 py-[3px] text-[12px] text-[#7C4A00]"
+                        >
+                          <span className="font-medium text-[#1a1a1a]">
+                            {nameOf.get(x.order_number) || x.order_number}
+                          </span>
+                          <span className="text-[11px]">{x.order_number}</span>
+                          <span data-no-link-channels className="text-[11px]">
+                            Not sent: {channelList(x.channels)}
+                          </span>
+                          <span data-no-link-why className="ml-auto text-[11px]">
+                            {x.reason}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
                 {willGet.length ? (
                   <p>
                     {[
@@ -1180,7 +1273,7 @@ export function BroadcastDialog({
                   <button
                     type="button"
                     onClick={() => checked && void send(checked)}
-                    disabled={busy || !checked || !willGet.length}
+                    disabled={busy || !checked || !willGet.length || smsBlocked}
                     className={skin.sendBtn}
                   >
                     {phase.kind === "checking"

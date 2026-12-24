@@ -38,20 +38,29 @@ import {
   sendManifestTour,
 } from "@/lib/manifests-api";
 import {
+  BROADCAST_VARS,
   EMPTY_EMAIL_TEXT,
   EMPTY_SMS_TEXT,
   alreadyGot,
   alreadyGotLine,
+  channelList,
+  noLinkNote,
+  noLinkResultLine,
   skippedLabel,
+  tickedNoLink,
 } from "@/lib/broadcast-api";
+import { InsertBar, insertAtCursor } from "@/components/ui/insert-bar";
+import { PhoneOneLine, usePhoneInfo } from "@/components/ui/phone";
 import { chunk, SEND_BATCH_SIZE } from "@/lib/send-batches";
 import { sendBatchHref } from "@/lib/send-log-api";
 import { SmsProblem } from "@/components/ui/sms-problem";
 import {
   broadcastSmsText,
+  confirmLinkFor,
   smsFirstName,
   smsVerdict,
   toPlainSms,
+  usesConfirmLink,
 } from "@/lib/sms-limit";
 import { fetchTourTypes } from "@/lib/tour-send-api";
 import {
@@ -65,11 +74,13 @@ import {
   legacyChannel,
   outcomeStats,
   resolveOutcome,
+  skipReason,
 } from "@/lib/send-outcome";
 import { cn } from "@/lib/utils";
 import type {
   ManifestBroadcastCheck,
   ManifestBroadcastResult,
+  NoConfirmLink,
   ManifestRow,
   ManifestListSection,
   ManifestSendSkipped,
@@ -310,6 +321,18 @@ export function MessageDialog({
   });
   /** 收过这条消息、勾了 Send anyway 的订单号。 */
   const [anyway, setAnyway] = useState<ReadonlySet<string>>(() => new Set());
+  const smsRef = useRef<HTMLTextAreaElement>(null);
+  const emailRef = useRef<HTMLTextAreaElement>(null);
+  // 手机：开头那段说明收进标题后的「i」（preview 3EogD6auWQUz6y9VS3GWp8 第 5 节）。
+  const info = usePhoneInfo("About Send message", { onPaper: true });
+  /**
+   * 后端 check 回的 sms_longest（按每单真实的 {confirm_link} 算，以后端为准，preview 第 6 节）：
+   * 记下当时的 SMS text，Back 回来字没改就用它显示字数。
+   */
+  const [measured, setMeasured] = useState<{
+    text: string;
+    longest: number;
+  } | null>(null);
   const guests = distinctOrders(rows).length;
   const busy = phase.kind === "sending" || phase.kind === "checking";
   useLeaveGuard(phase.kind === "sending");
@@ -327,17 +350,41 @@ export function MessageDialog({
       (r): r is ManifestRow =>
         !!r && (!("phone" in r.values) || !!String(r.values.phone ?? "").trim()),
     );
-  const length = smsVerdict({
+  // {confirm_link}：每单换成这单的短链 {BASE_URL}/c/<单号>-TC 再算（后端 short_links.short_url；没链接的单这时还不知道，照算）。
+  const estimate = smsVerdict({
     typed: text.trim(),
     finals: smsRows.map((r) => {
       const guest = String(r.values.guest_name ?? "").trim();
       const first =
         String(r.values.first_name ?? "").trim() || firstNameOf(guest);
-      return broadcastSmsText(text.trim(), smsFirstName(first, guest), date);
+      return broadcastSmsText(
+        text.trim(),
+        smsFirstName(first, guest),
+        date,
+        confirmLinkFor(r.order_number),
+      );
     }),
     placeholders: true,
-    display: broadcastSmsText(text.trim(), "Guest", date),
+    display: broadcastSmsText(
+      text.trim(),
+      "Guest",
+      date,
+      confirmLinkFor(rows[0]?.order_number ?? ""),
+    ),
   });
+  // Review 问过后端、字没改：字数用后端按真实链接量的（没人收短信 = 0 ⇒ 不用）。
+  const length =
+    measured && measured.text === text.trim() && measured.longest > 0
+      ? (() => {
+          const long = measured.longest > estimate.limit;
+          return {
+            ...estimate,
+            length: measured.longest,
+            long,
+            over: long || estimate.bad.length > 0,
+          };
+        })()
+      : estimate;
   // 12-10（preview 已定第 5 条）：超了 / 有坏字不再自动取消 SMS——SMS 格红字红框、Review 不能按，staff 自己改短或取消 SMS。
   const smsBlocked = sms && text.trim() !== "" && length.over;
   /** 名单里有邮箱列、但邮箱是空的订单数（没有邮箱列就不说）。 */
@@ -375,6 +422,11 @@ export function MessageDialog({
         send_email: email,
       });
       setAnyway(new Set());
+      setMeasured(
+        sms && typeof check.sms_longest === "number"
+          ? { text: body, longest: check.sms_longest }
+          : null,
+      );
       setPhase({ kind: "review", check });
     } catch (e) {
       if (isStatus(e, 401)) {
@@ -446,7 +498,16 @@ export function MessageDialog({
         }
       >
         {phase.kind === "done" && doneOutcomes ? (
-          <BroadcastResults result={phase.result} outcomes={doneOutcomes} />
+          <BroadcastResults
+            result={phase.result}
+            outcomes={doneOutcomes}
+            noLink={tickedNoLink(phase.result.no_confirm_link, sms, email)}
+            nameOf={(o) =>
+              String(
+                rows.find((r) => r.order_number === o)?.values.guest_name ?? "",
+              )
+            }
+          />
         ) : phase.kind === "done" ? (
           <>
             {phase.result.results.length ? (
@@ -463,6 +524,18 @@ export function MessageDialog({
               <p data-broadcast-skipped>
                 Skipped {phase.result.skipped.length} (already got this
                 message): {phase.result.skipped.map(skippedLabel).join(", ")}.
+              </p>
+            ) : null}
+            {phase.result.no_confirm_link?.length ? (
+              <p data-broadcast-no-link-result>
+                {noLinkResultLine(
+                  tickedNoLink(phase.result.no_confirm_link, sms, email),
+                  (o) =>
+                    String(
+                      rows.find((r) => r.order_number === o)?.values
+                        .guest_name ?? "",
+                    ),
+                )}
               </p>
             ) : null}
             {phase.result.results.map((r) => (
@@ -511,11 +584,49 @@ export function MessageDialog({
       (!email || alreadyGot(s).includes("email"));
     const blocked = already.filter(fullySkipped);
     const againCount = blocked.filter((s) => anyway.has(s.order_number)).length;
-    const toSend = Math.max(0, guests - blocked.length) + againCount;
+    // {confirm_link}（后端 fd3877f9，按渠道不是整单）：没有确认链接的单，用到它的那个渠道不发、不能 Send anyway。
+    const noLink = tickedNoLink(check.no_confirm_link, sms, email);
+    const noLinkOf = new Map(noLink.map((x) => [x.order_number, x.channels]));
+    const alreadyOf = new Map(already.map((s) => [s.order_number, s]));
+    // 标题的单数：勾了的渠道每一样都发不出（收过一样的没勾 Send anyway，或没链接）的单不算，只少一个渠道的照算。
+    const toSend = distinctOrders(rows).filter((o) =>
+      (["sms", "email"] as const).some((ch) => {
+        if (ch === "sms" ? !sms : !email) return false;
+        if (noLinkOf.get(o)?.includes(ch)) return false;
+        const a = alreadyOf.get(o);
+        return !a || anyway.has(o) || !alreadyGot(a).includes(ch);
+      }),
+    ).length;
     const allAgain = already.length > 0 && againCount === already.length;
     const nameOf = new Map(
       rows.map((r) => [r.order_number, String(r.values.guest_name ?? "")]),
     );
+    const smsUses = sms && usesConfirmLink(text);
+    const emailUses = email && usesConfirmLink(emailText);
+    // SMS 下面的例子：名单里第一张有链接的单（"Hi 名字, " + 名字、团期、链接）。
+    const example = smsUses
+      ? smsRows.find((r) => !noLinkOf.get(r.order_number)?.includes("sms"))
+      : undefined;
+    const exampleText = example
+      ? (() => {
+          const guest = String(example.values.guest_name ?? "").trim();
+          const first =
+            String(example.values.first_name ?? "").trim() ||
+            firstNameOf(guest);
+          return broadcastSmsText(
+            text.trim(),
+            smsFirstName(first, guest),
+            date,
+            confirmLinkFor(example.order_number),
+          );
+        })()
+      : "";
+    const noLinkText = noLinkNote(noLink.length, {
+      smsUses,
+      emailUses,
+      sendSms: sms,
+      sendEmail: email,
+    });
     const toggle = (orders: string[], on: boolean) =>
       setAnyway((prev) => {
         const next = new Set(prev);
@@ -557,6 +668,12 @@ export function MessageDialog({
           <div data-confirm-sms>
             <b className="text-[12px]">SMS text</b>
             <div className={cn(OK_BOX, "whitespace-pre-wrap")}>{text.trim()}</div>
+            {example ? (
+              <p data-confirm-example className="mt-[3px] text-[11.5px] text-[#6b7280]">
+                Example ({example.order_number}):{" "}
+                <LinkedText text={exampleText} link={confirmLinkFor(example.order_number)} />
+              </p>
+            ) : null}
           </div>
         ) : null}
         {email ? (
@@ -565,6 +682,11 @@ export function MessageDialog({
             <div className={cn(OK_BOX, "whitespace-pre-wrap")}>
               {emailText.trim()}
             </div>
+            {emailUses ? (
+              <p data-confirm-email-link className="mt-[3px] text-[11.5px] text-[#6b7280]">
+                In the email, {"{confirm_link}"} is a link guests can click.
+              </p>
+            ) : null}
           </div>
         ) : null}
         {already.length ? (
@@ -634,6 +756,16 @@ export function MessageDialog({
             </ListTable>
           </>
         ) : null}
+        {noLink.length ? (
+          <>
+            <div data-broadcast-no-link className={NOTE_BOX}>
+              <PhoneOneLine>
+                <b>{noLinkText.head}</b> {noLinkText.body}
+              </PhoneOneLine>
+            </div>
+            <NoLinkTable list={noLink} nameOf={(o) => nameOf.get(o) ?? ""} />
+          </>
+        ) : null}
         <p className="text-[#1a1a1a]">
           Messages go out to real guests and cannot be recalled.
         </p>
@@ -644,7 +776,12 @@ export function MessageDialog({
   return (
     <DialogFrame
       titleId={titleId}
-      title="Send message"
+      title={
+        <>
+          Send message
+          {info.button}
+        </>
+      }
       busy={false}
       onClose={onClose}
       footer={
@@ -673,11 +810,13 @@ export function MessageDialog({
         </>
       }
     >
-      <p>
+      <p data-message-intro className={info.hide}>
         {plural(guests, "order")} (one message per order). Use {"{first_name}"}{" "}
-        and {"{tour_date}"} to fill in each guest&rsquo;s details. This is
-        logged in Broadcasting Log. Orders that already got the exact same
-        message for this tour date are skipped unless you tick Send anyway.
+        and {"{tour_date}"} to fill in each guest&rsquo;s details, and{" "}
+        {"{confirm_link}"} for the link to each guest&rsquo;s own confirmation
+        page. This is logged in Broadcasting Log. Orders that already got the
+        exact same message for this tour date are skipped unless you tick Send
+        anyway.
       </p>
       <div className="flex flex-wrap gap-3.5">
         <label className="inline-flex items-center gap-1.5">
@@ -705,6 +844,7 @@ export function MessageDialog({
             SMS text
           </label>
           <textarea
+            ref={smsRef}
             id="manifest-sms-text"
             aria-label="SMS text"
             value={text}
@@ -715,6 +855,11 @@ export function MessageDialog({
                 (phase.kind === "edit" && phase.error === EMPTY_SMS_TEXT)) &&
                 "border-red-600 outline outline-1 outline-red-600",
             )}
+          />
+          <InsertBar
+            vars={BROADCAST_VARS}
+            tone="light"
+            onInsert={(v) => insertAtCursor(smsRef, text, setText, v)}
           />
           {text.trim() ? (
             <p
@@ -751,6 +896,7 @@ export function MessageDialog({
             Email text
           </label>
           <textarea
+            ref={emailRef}
             id="manifest-email-text"
             aria-label="Email text"
             value={emailText}
@@ -761,6 +907,11 @@ export function MessageDialog({
                 phase.error === EMPTY_EMAIL_TEXT &&
                 "border-red-600 outline outline-1 outline-red-600",
             )}
+          />
+          <InsertBar
+            vars={BROADCAST_VARS}
+            tone="light"
+            onInsert={(v) => insertAtCursor(emailRef, emailText, setEmailText, v)}
           />
         </div>
       ) : null}
@@ -1236,8 +1387,16 @@ function broadcastOutcomes(
       return {
         order: r.order_number,
         name: nameOf.get(r.order_number) ?? "",
-        first: channelCell("email", o.email, failedReason(r.email_status)),
-        second: channelCell("sms", o.sms, failedReason(r.sms_status)),
+        first: channelCell(
+          "email",
+          o.email,
+          failedReason(r.email_status) || skipReason(r.email_status),
+        ),
+        second: channelCell(
+          "sms",
+          o.sms,
+          failedReason(r.sms_status) || skipReason(r.sms_status),
+        ),
         outcome: o.outcome,
       };
     }),
@@ -1247,11 +1406,22 @@ function broadcastOutcomes(
 function BroadcastResults({
   result,
   outcomes,
+  noLink,
+  nameOf,
 }: {
   result: ManifestBroadcastResult;
   outcomes: Outcome[];
+  /** {confirm_link}：没有确认链接、那个渠道没发的单（后端 no_confirm_link，只留勾了的渠道）。 */
+  noLink: NoConfirmLink[];
+  nameOf: (order: string) => string;
 }) {
+  // {confirm_link}（preview 第 3 节）：两个渠道都因为没链接没发的单（后端 outcome = not_sent）算进 Skipped 格，不算 Not sent。
+  const noLinkOrders = new Set(noLink.map((x) => x.order_number));
+  const noLinkSkipped = outcomes.filter(
+    (o) => o.outcome === "not_sent" && noLinkOrders.has(o.order),
+  ).length;
   const c = countOutcomes(outcomes.map((o) => o.outcome));
+  c.not_sent -= noLinkSkipped;
   const skipped = result.skipped?.length ?? 0;
   // 12-10 群发分开写：skipped[] 也有只跳过一个渠道的单（另一个渠道照发、在 outcomes 里）。
   // Skipped 格只算整单都没发的，Total 按单数算，不重复。
@@ -1272,7 +1442,7 @@ function BroadcastResults({
         ))}
         <ResultStat
           label="Skipped"
-          value={fullySkipped}
+          value={fullySkipped + noLinkSkipped}
           className="text-[#BA7517]"
         />
         <ResultStat label="Total" value={outcomes.length + fullySkipped} />
@@ -1298,10 +1468,59 @@ function BroadcastResults({
 
         </p>
       ) : null}
+      {noLink.length ? (
+        <p data-broadcast-no-link-result>{noLinkResultLine(noLink, nameOf)}</p>
+      ) : null}
       <OutcomeTable heads={["Email", "SMS"]} outcomes={outcomes} />
       <p className="text-[#1a1a1a]">
         Replies show up in Tracking like any other guest reply.
       </p>
+    </>
+  );
+}
+
+/** Review：没有确认链接的单（Order # / Guest / Not sent / Why），淡黄行，照「Already got this message」的表。 */
+function NoLinkTable({
+  list,
+  nameOf,
+}: {
+  list: NoConfirmLink[];
+  nameOf: (order: string) => string;
+}) {
+  return (
+    <ListTable
+      label="No confirmation link"
+      heads={["Order #", "Guest", "Not sent", "Why"]}
+    >
+      {list.map((x) => (
+        <tr
+          key={x.order_number}
+          data-no-link={x.order_number}
+          className={cn(TR, "bg-[#fff8e1]")}
+        >
+          <td className={TD}>{x.order_number}</td>
+          <td className={TD}>{nameOf(x.order_number) || x.customer_name || ""}</td>
+          <td className={TD}>{channelList(x.channels)}</td>
+          <td className={TD}>{x.reason}</td>
+        </tr>
+      ))}
+    </ListTable>
+  );
+}
+
+/** 例子里的链接标成链接样子（蓝字下划线，只是显示，不能点）。 */
+function LinkedText({ text, link }: { text: string; link: string }) {
+  const parts = text.split(link);
+  return (
+    <>
+      {parts.map((p, i) => (
+        <span key={i}>
+          {p}
+          {i < parts.length - 1 ? (
+            <span className="break-all text-[#2563eb] underline">{link}</span>
+          ) : null}
+        </span>
+      ))}
     </>
   );
 }
