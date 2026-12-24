@@ -15,6 +15,8 @@
   - 后端子窗口-c3 只读审 45105b4d：后端兜底不会误发；要改 F1（Main manifest Review 超字数 Yes, send now 不灰，send-dialogs.tsx:656）、F2（Tracking 两渠道都没链接的人显示 Not sent，应同 Main manifest 归 Skipped，后端 send_outcome.py:84-107）；小 N1（Tracking 黄框列了客人本来没地址的渠道）、N2（链接域名写死，只影响 Example 行）、N3（没人收短信时 sms_longest=0 退回全体估算误报超字数）。逐条核过：只发模板、链接格式 / 替换顺序同后端、字段名、skipped 原文、按渠道跳过、不给 Send anyway。⇒ 主窗口定修 F1 / F2 / N1 / N3，N2 不改；交 e6 同分支修（连同 Tickets 深色检查），修完转 c3 复审。
   - e6 修完推 2be993f3（45105b4d 快进，9 文件 +372 −17，0 CR；worktree .claude/worktrees/e6-clink）：F1 Review 灰键 + SmsProblem；N3 sms_longest=0 不判超字数（Review 前估算超仍会拦，罕见未改）；N1 按 phone / email 过滤；F2 Tracking 结果加琥珀「Skipped N」。Tickets 深色无 bug。tsc 0、eslint 0 error、build；mclink 17、bclink 13、tklink 14（新）、tk 167、tt 264、man 743、bcsplit 12、confirm-link-unit。主窗口看过截图 12 / 16。已转 c3 复审。
   - 窗口自登记（Annie 没提，不列给她）：① Main manifest 超字数红字结尾「or choose Email only.」，该对话框实际是取消勾 SMS（旧文字）；② Tickets Broadcast Step 2 三个单选都不显示选中、标题照算人数（旧问题）。
+  - c3 复审 2be993f3 **PASS**（F1 / N3 / N1 同后端判据；F2 计数对过 guest_outcome / channel_result，同 Main manifest 一个口径；后端不用改）。
+  - ✅ **{confirm_link} 上 main 2be993f3**（d5baf07e..2be993f3 快进，主窗口推、origin 核过）。📌 Annie 线上：Manifests 勾单 → Send message，SMS / Email 下 Insert 行点 + confirm_link；没发过团确认的单 Review 黄框逐单列、不发那个渠道；结果「No confirmation link N …」。Tour / Tickets Tracking › Broadcast 同。worktree 可清：.claude/worktrees/agent-a2abea65ab7b7d22a、.claude/worktrees/e6-clink（node_modules 是 junction，删前拆）。
 - G476 一键上车后端上 main a312e261（按钮在后端导游 / 司兼导页）；ops 前端没调用 boarding 接口（grep 0 处）⇒ 回 7b「不用」，e6 停准备。
 - 前端工作窗口-e6（ref eb201d）报到 ⇒ 先只读准备 G476（后作罢），后派补测 Tickets 深色 confirm_link 弹窗。
 - Annie（原话）「第二项先挂起吧」⇒ 导游页 / 司兼导打印版确认挂起，不再列进每日清单问她，等她自己提。已告诉后端主窗口-7b。
