@@ -28,6 +28,7 @@
   - agent 交 origin/task/forecast-raw-avail **397e22ab**（018582ee + 397e22ab，基于 2be993f3 可快进；7 文件 +70 −18，0 CR；主窗口看过 components diff + 截图 Upper「12 / -17」红）。canyon.ts 去 Math.max(0)、≤0 full、注释；grid hover / How to use No data 新句；fc-canyon-unit 7/7（新）、fc-sold-avail 35/35（旧「超卖显示 0」检查改成 -10）、fc 214/214（合后 5 次里 2 次 213：Ticket 标签 GET 偶多一次，时序，跟改动无关）；tsc 0、eslint 0 error、build。前端不另判 seats==0。推 main 被 auto mode 权限挡，等 Annie 允许。worktree .claude/worktrees/agent-ae04c16cd36e1bbb9 可清。
   - ed 转 Annie（原话）「把no data改成Cap」⇒ 容量调成 0 的 bus 场次显示「Cap」，Rezdy 真没这一场仍「No data」。How to use：「Cap = the session's capacity was set to 0 in Rezdy (see Notes)」「No data = Rezdy has no session that day」。后端 4d 加分得开的字段，接口发主窗口。⇒ 397e22ab 先不推，等字段后同一 agent 在同分支加 Cap，后端上 main 再合。
     - 4d 接口：days[].cap 布尔（true = bus 容量调成 0，三个数字都 null；门票行一律 false）；顺序 pulled_at null ⇒ Not synced → cap ⇒ Cap → 数字 null ⇒ No data → 估算。旧前端不认 cap 照显示 No data。后端在审未上 main。已派原 agent 同分支加 { kind: "cap" }、灰字「Cap」+ title、How to use 两句、检查。
+    - 后端 Cap 上 main **36804d75**（主窗口核过）。agent 交 **8f5dd74a**（接 397e22ab，基于 2be993f3 可快进；整支 8 文件，0 CR；主窗口看过 diff + 截图 Upper 同一行 No data / -17 红 / Cap 灰）。types cap?: boolean、canyonCell cap 在 unsynced 后 nodata 前、SoldAvail Cap + title、No data title 回原文、How to use 两句原文。tsc 0、eslint 0 error、build、fc-canyon-unit 11/11、fc-sold-avail 36/36、fc 215/215 ×2。待推 main（上次被权限挡）。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
