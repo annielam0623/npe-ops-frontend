@@ -981,6 +981,12 @@ async function run() {
     `${await cellText(DAYS[7], "Upper")} ${await stateOf(DAYS[7], "Upper")}`,
   );
   check(
+    "Rezdy 容量被人调成 0（cap）⇒ 12 / Cap，灰色小字 + 提示；No data 的提示是「Rezdy has no session that day」（Annie 2026-12-24「把no data改成Cap」）",
+    (await cellText(DAYS[9], "Upper")) === "12 / Cap" && (await stateOf(DAYS[9], "Upper")) === "cap" &&
+      (await evaluate(`const q = (d) => document.querySelector('${SUB("Upper")} td[data-day="' + d + '"] [data-avail]'); const c = q('${DAYS[9]}'), n = q('${DAYS[5]}'); return c.title === ${JSON.stringify("The session's capacity was set to 0 in Rezdy (see Notes)")} && n.title === 'Rezdy has no session that day' && c.className === n.className;`)),
+    `${await cellText(DAYS[9], "Upper")} ${await stateOf(DAYS[9], "Upper")}`,
+  );
+  check(
     "销售数 0 变小（data-zero），剩余里的 0 不变小；红 / 黄 / 浅蓝",
     await evaluate(`const q = (d, l) => document.querySelector('tr[data-block="11"][data-kind="sub"][data-label="' + l + '"] td[data-day="' + d + '"] [data-avail]'); const zero = q('${DAYS[3]}', 'Upper'), ok = q('${TODAY}', 'Upper'), low = q('${TODAY}', 'Lower'); const xs = document.querySelector('tr[data-block="11"][data-kind="sub"][data-label="X"] td[data-day="${TODAY}"] [data-zero]'); return getComputedStyle(zero).fontSize === getComputedStyle(ok).fontSize && getComputedStyle(zero).color === 'rgb(248, 113, 113)' && getComputedStyle(low).color === 'rgb(252, 211, 77)' && getComputedStyle(ok).color === 'rgb(125, 211, 252)' && !!xs && parseFloat(getComputedStyle(xs).fontSize) < parseFloat(getComputedStyle(ok).fontSize) && !zero.hasAttribute('data-zero');`),
   );

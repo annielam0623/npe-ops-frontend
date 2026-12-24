@@ -353,6 +353,11 @@ export interface CanyonDay {
   sold_at_pull: number | null;
   /** null = 还没拉过（「还没同步」）；有值但数字是 null = 拉过但没有 05:15 场次（「无数据」，不是 0）。 */
   pulled_at: string | null;
+  /**
+   * true = 这一场 Rezdy 容量被人调成 0（整场 overbooked，staff 在 Notes 写明）⇒ 显示「Cap」，三个数字都是 null
+   *（后端 4d，Annie 2026-12-24「把no data改成Cap」）。旧后端没有这个字段 ⇒ 当 false。只有 bus 产品可能 true。
+   */
+  cap?: boolean;
 }
 
 export interface CanyonProduct {

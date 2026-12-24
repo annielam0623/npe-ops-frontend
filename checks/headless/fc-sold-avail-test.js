@@ -176,7 +176,14 @@ async function run() {
   check(
     "Grand Canyon West：Rezdy 那天没场次 ⇒ No data + 提示",
     (await cellText(7, "Grand Canyon West", D[4])) === "18 / No data" &&
-      (await evaluate(`return document.querySelector('${SUB(7, "Grand Canyon West")} td[data-day="${D[4]}"] [data-avail]').title === ${JSON.stringify("Rezdy has no session that day, or that session's capacity is set to 0 (see the note in Notes)")};`)),
+      (await evaluate(`return document.querySelector('${SUB(7, "Grand Canyon West")} td[data-day="${D[4]}"] [data-avail]').title === 'Rezdy has no session that day';`)),
+  );
+  check(
+    "Upper Antelope：Rezdy 容量被人调成 0（cap）⇒ 12 / Cap + 提示（Annie 2026-12-24「把no data改成Cap」）",
+    (await cellText(11, "Upper", D[9])) === "12 / Cap" &&
+      (await cellState(11, "Upper", D[9])) === "cap" &&
+      (await evaluate(`return document.querySelector('${SUB(11, "Upper")} td[data-day="${D[9]}"] [data-avail]').title === ${JSON.stringify("The session's capacity was set to 0 in Rezdy (see Notes)")};`)),
+    String(await cellText(11, "Upper", D[9])),
   );
   check("Grand Canyon West 主块：18 / 12（30 − 已卖 18）", (await cellText(7, "Grand Canyon West", D[1])) === "18 / 12");
   check("Sunset 块（section=Sunset）用自己的座位数：10 / 2（12 − 已卖 10）", (await cellText(7, "Grand Canyon West · Sunset", D[1], "Sunset")) === "10 / 2");

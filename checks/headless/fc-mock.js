@@ -451,6 +451,8 @@ function canyonPayload() {
       const at = "2026-10-09T12:00:03+00:00";
       const entry = plan(i);
       if (entry === "nodata") return { ...base, pulled_at: at };
+      // Rezdy 这一场容量被人调成 0（后端 4d days[].cap）：三个数字都是 null。
+      if (entry === "cap") return { ...base, pulled_at: at, cap: true };
       if (entry === "unsynced") return canyonState.refreshed ? { ...base, pulled_at: at } : base;
       return { date, seats_available_at_pull: entry[0], seats, sold_at_pull: entry[1], pulled_at: at };
     }),
@@ -461,9 +463,9 @@ function canyonPayload() {
     never_synced: never,
     low_max: 5,
     products: [
-      // A0, S0；今天（i=1）正常 18；i=2 估算 4 黄；i=3 估算 0 红；i=4 A0 0 红；i=5 无数据；i=6 还没同步；i=7 A0 -17 超卖（BZ 12/26 Rezdy「17 overbooked」）⇒ -17 红；其它正常。
+      // A0, S0；今天（i=1）正常 18；i=2 估算 4 黄；i=3 估算 0 红；i=4 A0 0 红；i=5 无数据；i=6 还没同步；i=7 A0 -17 超卖（BZ 12/26 Rezdy「17 overbooked」）⇒ -17 红；i=9 容量被人调成 0（cap）⇒ Cap；其它正常。
       mk("PDY1HS", "Upper Antelope Canyon & Horseshoe Bend Tour", "Upper", 12, 30, (i) =>
-        i === 1 ? [18, 12] : i === 2 ? [6, 10] : i === 3 ? [2, 10] : i === 4 ? [0, 12] : i === 5 ? "nodata" : i === 6 ? "unsynced" : i === 7 ? [-17, 12] : [25, 12]),
+        i === 1 ? [18, 12] : i === 2 ? [6, 10] : i === 3 ? [2, 10] : i === 4 ? [0, 12] : i === 5 ? "nodata" : i === 6 ? "unsynced" : i === 7 ? [-17, 12] : i === 9 ? "cap" : [25, 12]),
       // Lower：今天 4 黄；i=2 估算 16 但总容量 14，夹到 14。
       mk("PV1RDJ", "Lower Antelope Canyon & Horseshoe Bend Tour", "Lower", 14, 14, (i) =>
         i === 1 ? [4, 14] : i === 2 ? [10, 20] : [20, 14]),
