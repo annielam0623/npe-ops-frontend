@@ -20,6 +20,7 @@
   - v2.2 同链接：ed 转 Annie「好，就放在HR里」⇒ 费率表改成 HR 里的「Add-ons」设置表（团 / 键上的字 / 产品 / 每人费率 / 生效日期；灰绿 + Add an add-on = 导游页多一个键，蓝 Save add-ons，New rate 改价，只 Admin+）。Annie「南峡就是Helicopter和Walking Tour」⇒ 去掉待定。只剩 Q1。
   - v2.3 同链接：后端 e6 5b23d6e8 把销售报表 Add-ons 的 Commission 改成只给 HR › Commission: Manage（Admin+），其他人只见 Orders / Pax（CSV 同）；每行 History 开给员工（藏 Rate / Supplier Pay）；后端 Paid 行先照 Q1 A 做，Annie 选别的再改。
 - 后端主窗口-ed 转 **全系统数据如实展示彻查（先只读）**。Annie 12-24 原话：「我订过的规则是：我们需要如实反应销售的库存的数字，不是自己去改动或者判断这些数字」；「超卖就显示负数，我们需要如实反映才能让staff在一个地方能看到各种状况」；「彻查一下，所有的数据都必须如实展示」。起因：Forecast 把 Rezdy 超卖（负数）存 NULL 显示 No data，前端估算夹到 0（后端 ForecastRaw-4d 在改，前端点会发主窗口）。⇒ 派只读后台 agent 扫 C:\Code\ops-74（夹数字 / 换成 — 或 No data / 前端重算覆盖 / 静默丢行 / 截断），每处 文件:行 + 如实应显示 + 口径出处 + 分类 A/B/C，报告 scratchpad\frontend-data-asis-audit.md，汇总给 ed，前后端合起来给 Annie 定。
+- 后端ForecastRaw-4d 发 **Forecast 超卖显示负数**前端点（后端 task/forecast-raw-avail 未上 main；接口形状不变，days[].seats_available_at_pull 可为负）：canyon.ts:68 去 Math.max(0)、:69-70 value <= 0 ⇒ full（红）、:10 注释；forecast-grid SoldAvail 注释；how-to-use Sold / Avail 句加「or a minus number (oversold …)」；ticket-view 不动。属修 bug（Annie「超卖就显示负数」），不出 preview。⇒ 派后台工作 agent（隔离 worktree，前端 task/forecast-raw-avail）+ canyon 单元检查（A0=-17 ⇒ -17 full；A0=3、S0=40、现 45 ⇒ -2）。等 4d 后端上 main 提交号再合。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
