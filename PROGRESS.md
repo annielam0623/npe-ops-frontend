@@ -9,6 +9,7 @@
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 开工：task/main-1218 快进到 origin aff7d27d；main worktree C:\Code\ops-74 快进到 origin/main 2be993f3（干净）。后端 origin/main 5ed23d56（7b 12-23 晚交接，G476 / G479 已上）。资源：空闲 33.3 / 61.8 GB，node 0、chrome 56。在线：后端主窗口-ed、后端子窗口-84；前端工作窗口-c4（会话 c4809d0e，ref ba3698）报到 ⇒ 待命。
 - 7 天清单（12-17 至 12-23，Annie 提过没做完）：前端的活都已上线，只剩线上验收（{confirm_link} 两入口、午餐单、Special days 按车组、Type a time 提示、12-22 那几件）。导游页打印版已挂起，不列。已问 Annie 今天做什么。
+- 后端主窗口-ed 转 **G477 DOR Lunch 前端部分**（Annie 12-24 在后端确认方案；后端子窗口-84 做，worktree dor-lunch-auto）。Annie 原话：「GCSouth 和 BZ 也进 DOR Lunch. DOR里的餐的数量初始数据来自bus manifest，最后确认由导游在自己页面确认或者员工在DOR当天的页面点击确认，导游上传的材料也需要在这里体现出来，然后之前的每天都要有一个上传键供我们补单」。已定 5 条：① 每天每台带餐车（GCSouth / Page / BZ）自动一行，基础数 = Bus Manifest 该车午餐合计（No show 不算）；② 最后确认两条路（导游页 84 做 / staff 在 DOR Lunch 详情按 Confirm，旧日子也能按），最后一次算、显示谁几点；③ 导游小票在 DOR 详情可见；④ 12-17 起每天有行 + 上传键，可补传补确认；⑤ 对比表 Bus Manifest / Final confirmed / Receipt（有 Ordered 也显示），去掉 Dispatch submitted；标红只看确认数 ≠ 小票，不发 Notice。现状：12-17 上线至今 0 行。⇒ 派 c4 先出 preview（界面改动），经主窗口给 Annie，等「动手」；已回 ed 由 c4 接接口。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
