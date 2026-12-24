@@ -23,6 +23,7 @@
 - 后端ForecastRaw-4d 发 **Forecast 超卖显示负数**前端点（后端 task/forecast-raw-avail 未上 main；接口形状不变，days[].seats_available_at_pull 可为负）：canyon.ts:68 去 Math.max(0)、:69-70 value <= 0 ⇒ full（红）、:10 注释；forecast-grid SoldAvail 注释；how-to-use Sold / Avail 句加「or a minus number (oversold …)」；ticket-view 不动。属修 bug（Annie「超卖就显示负数」），不出 preview。⇒ 派后台工作 agent（隔离 worktree，前端 task/forecast-raw-avail）+ canyon 单元检查（A0=-17 ⇒ -17 full；A0=3、S0=40、现 45 ⇒ -2）。等 4d 后端上 main 提交号再合。
 - ✅ 彻查清单（只读 agent）：C:\Users\annzh\Downloads\前端_数据如实展示_彻查_2026-12-24.md，41 条 = A 10 / B 19 / C 12。A：Forecast 夹 0、null 写 No data 原因错、Math.min 封顶、How to use；Relay 人数 null 当 0（relay-panel / relay-list / dispatch-view）、seat-short 同 null 猜 1；Farm out report Total 前端自加 null 当 0 含取消单；Tour 发送预览 guests 合计；Morning / partner tracking 人数 0 显示「—」；Quick Stats row_count null 显示 0。C1 要定：Forecast Avail 是前端估算（10-16 定）vs 12-24 原话。已发 ed 合后端清单给 Annie，定了再派。
 - ed 转 Annie 确认 Forecast 负数 + 例外，原话：「数字照常显示，但是这次这种情况实际是人为调整，如果整单都显示overbooked的就属于这种情况，我们就保持no data这种格式吧，我让staff在notes里加个说明就好了，其他还是按照正常的逻辑走就好了」⇒ Rezdy 场次容量 seats == 0 ⇒ 维持 No data；其他负数、不夹 0、≤0 红。How to use No data 改「Rezdy 没这一场，或容量设成 0（看 Notes）」。已转前端 agent（前端也兜 day.seats === 0）；等 4d 更新点。
+  - 4d 定稿：容量 0 后端给 seats_available_at_pull = null（有 pulled_at）⇒ 前端现有 nodata 分支即可，取消前端兜底；检查用 A0=-3、S0=23、现 23、容量 20 ⇒ -3 full；A0=3、S0=40、现 45 ⇒ -2；null ⇒ nodata。How to use「… or that session's capacity is set to 0 (see the note in Notes).」已转 agent。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
