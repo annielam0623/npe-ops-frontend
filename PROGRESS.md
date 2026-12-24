@@ -26,6 +26,7 @@
   - 4d 定稿：容量 0 后端给 seats_available_at_pull = null（有 pulled_at）⇒ 前端现有 nodata 分支即可，取消前端兜底；检查用 A0=-3、S0=23、现 23、容量 20 ⇒ -3 full；A0=3、S0=40、现 45 ⇒ -2；null ⇒ nodata。How to use「… or that session's capacity is set to 0 (see the note in Notes).」已转 agent。
   - 后端上 main **cdc1d764**（任务 f6924f36，主窗口 origin 核过）。等前端 agent 核对包 → 主窗口核 → 推 main。
   - agent 交 origin/task/forecast-raw-avail **397e22ab**（018582ee + 397e22ab，基于 2be993f3 可快进；7 文件 +70 −18，0 CR；主窗口看过 components diff + 截图 Upper「12 / -17」红）。canyon.ts 去 Math.max(0)、≤0 full、注释；grid hover / How to use No data 新句；fc-canyon-unit 7/7（新）、fc-sold-avail 35/35（旧「超卖显示 0」检查改成 -10）、fc 214/214（合后 5 次里 2 次 213：Ticket 标签 GET 偶多一次，时序，跟改动无关）；tsc 0、eslint 0 error、build。前端不另判 seats==0。推 main 被 auto mode 权限挡，等 Annie 允许。worktree .claude/worktrees/agent-ae04c16cd36e1bbb9 可清。
+  - ed 转 Annie（原话）「把no data改成Cap」⇒ 容量调成 0 的 bus 场次显示「Cap」，Rezdy 真没这一场仍「No data」。How to use：「Cap = the session's capacity was set to 0 in Rezdy (see Notes)」「No data = Rezdy has no session that day」。后端 4d 加分得开的字段，接口发主窗口。⇒ 397e22ab 先不推，等字段后同一 agent 在同分支加 Cap，后端上 main 再合。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
