@@ -6,6 +6,10 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 开工：task/main-1218 快进到 origin aff7d27d；main worktree C:\Code\ops-74 快进到 origin/main 2be993f3（干净）。后端 origin/main 5ed23d56（7b 12-23 晚交接，G476 / G479 已上）。资源：空闲 33.3 / 61.8 GB，node 0、chrome 56。在线：后端主窗口-ed、后端子窗口-84；前端工作窗口-c4（会话 c4809d0e，ref ba3698）报到 ⇒ 待命。
+- 7 天清单（12-17 至 12-23，Annie 提过没做完）：前端的活都已上线，只剩线上验收（{confirm_link} 两入口、午餐单、Special days 按车组、Type a time 提示、12-22 那几件）。导游页打印版已挂起，不列。已问 Annie 今天做什么。
+
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（Annie：「收工，写交接」）**
   - 今晚上线：① {confirm_link} 前端 main 2be993f3（Main manifest Send message + Tour / Tickets Tracking Broadcast 加 Insert 行和 + confirm_link；没确认页的渠道 Review 黄框逐单列、不发；后端 fd3877f9；c3 复审 PASS）。② 午餐单退回旧设置：后端 8dbe86f3（名字 First Last、照 Bus Manifest 节内顺序；屏幕 / 打印 / Excel）；前端不改。
