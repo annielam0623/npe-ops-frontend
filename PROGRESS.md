@@ -7,6 +7,13 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接（Annie：「收工，写交接」）**
+  - 今天上 main（前端）：**8f5dd74a Forecast 超卖显示负数 + Cap**（后端 cdc1d764 / 36804d75）。origin/main = 8f5dd74a。
+  - 📌 等 Annie：① G477 DOR Lunch preview v1.1 LBDQUQ7QB9o3qMs8S3qMBM（0 题）等「动手」；② HR Commission + Sales report Add-ons preview v2.3 NDTPGHWAgZUjQSCC9LA9vv，等 Q1（Paid 行锁不锁，推荐 A）+「动手」；③ 数据如实展示彻查：前端清单 Downloads\前端_数据如实展示_彻查_2026-12-24.md（A 10 / B 19 / C 12）已交 ed，等它合后端清单给 Annie 定；④ 线上验收：Forecast 负数 / Cap，以及昨天的 {confirm_link}、午餐单、Special days、Type a time、12-22 那几件。
+  - 下一步：Annie 说 G477「动手」⇒ 派工作窗口从 origin/main 拉 task/dor-lunch-auto（先 mock，等 84 后端上 main）；Commission 同理 task/hr-commission（后端 e6 task/guide-commission 未上 main）。G477 先做。
+  - 窗口：前端工作窗口-c4（会话 c4809d0e）已收工，没有未提交的东西。后端：后端主窗口-ed、84（G477）、e6（Commission）、ForecastRaw-4d。
+  - 可清 worktree：.claude/worktrees/agent-ae04c16cd36e1bbb9（task/forecast-raw-avail 已合 main；删前查 node_modules 是不是 junction）。C:\Code\ops-74 = main 8f5dd74a 干净。
+  - **Trello / 概览网页**：Trello Forecast 卡（后端已建在「今日完成」）改名为【12/24 新上线】…（前端 + 后端）；DOR Lunch、Commission 两张后端建的「进行中」卡各加一条评论写前端 preview 进度和等 Annie 的事。概览网页没改：重读（版本 1798155988-8775）看到 Forecast 卡后端已写「前后端都已上线」；DOR Lunch / Commission 卡在网页上有没有没逐张核，归后端维护。
 - 开工：task/main-1218 快进到 origin aff7d27d；main worktree C:\Code\ops-74 快进到 origin/main 2be993f3（干净）。后端 origin/main 5ed23d56（7b 12-23 晚交接，G476 / G479 已上）。资源：空闲 33.3 / 61.8 GB，node 0、chrome 56。在线：后端主窗口-ed、后端子窗口-84；前端工作窗口-c4（会话 c4809d0e，ref ba3698）报到 ⇒ 待命。
 - 7 天清单（12-17 至 12-23，Annie 提过没做完）：前端的活都已上线，只剩线上验收（{confirm_link} 两入口、午餐单、Special days 按车组、Type a time 提示、12-22 那几件）。导游页打印版已挂起，不列。已问 Annie 今天做什么。
 - 后端主窗口-ed 转 **G477 DOR Lunch 前端部分**（Annie 12-24 在后端确认方案；后端子窗口-84 做，worktree dor-lunch-auto）。Annie 原话：「GCSouth 和 BZ 也进 DOR Lunch. DOR里的餐的数量初始数据来自bus manifest，最后确认由导游在自己页面确认或者员工在DOR当天的页面点击确认，导游上传的材料也需要在这里体现出来，然后之前的每天都要有一个上传键供我们补单」。已定 5 条：① 每天每台带餐车（GCSouth / Page / BZ）自动一行，基础数 = Bus Manifest 该车午餐合计（No show 不算）；② 最后确认两条路（导游页 84 做 / staff 在 DOR Lunch 详情按 Confirm，旧日子也能按），最后一次算、显示谁几点；③ 导游小票在 DOR 详情可见；④ 12-17 起每天有行 + 上传键，可补传补确认；⑤ 对比表 Bus Manifest / Final confirmed / Receipt（有 Ordered 也显示），去掉 Dispatch submitted；标红只看确认数 ≠ 小票，不发 Notice。现状：12-17 上线至今 0 行。⇒ 派 c4 先出 preview（界面改动），经主窗口给 Annie，等「动手」；已回 ed 由 c4 接接口。
@@ -29,6 +36,7 @@
   - ed 转 Annie（原话）「把no data改成Cap」⇒ 容量调成 0 的 bus 场次显示「Cap」，Rezdy 真没这一场仍「No data」。How to use：「Cap = the session's capacity was set to 0 in Rezdy (see Notes)」「No data = Rezdy has no session that day」。后端 4d 加分得开的字段，接口发主窗口。⇒ 397e22ab 先不推，等字段后同一 agent 在同分支加 Cap，后端上 main 再合。
     - 4d 接口：days[].cap 布尔（true = bus 容量调成 0，三个数字都 null；门票行一律 false）；顺序 pulled_at null ⇒ Not synced → cap ⇒ Cap → 数字 null ⇒ No data → 估算。旧前端不认 cap 照显示 No data。后端在审未上 main。已派原 agent 同分支加 { kind: "cap" }、灰字「Cap」+ title、How to use 两句、检查。
     - 后端 Cap 上 main **36804d75**（主窗口核过）。agent 交 **8f5dd74a**（接 397e22ab，基于 2be993f3 可快进；整支 8 文件，0 CR；主窗口看过 diff + 截图 Upper 同一行 No data / -17 红 / Cap 灰）。types cap?: boolean、canyonCell cap 在 unsynced 后 nodata 前、SoldAvail Cap + title、No data title 回原文、How to use 两句原文。tsc 0、eslint 0 error、build、fc-canyon-unit 11/11、fc-sold-avail 36/36、fc 215/215 ×2。待推 main（上次被权限挡）。
+    - ✅ **Forecast 超卖负数 + Cap 上 main 8f5dd74a**（2be993f3..8f5dd74a 快进，Annie 允许推送后主窗口推，origin 核过）。已告诉 4d / ed。📌 Annie 线上：Forecast › Antelope / Bus 行 Avail 超卖显示红色负数；容量调成 0 的场次灰字「Cap」（hover 说明）；Rezdy 没场次仍「No data」；How to use 两句。worktree .claude/worktrees/agent-ae04c16cd36e1bbb9 可清。
 - 前端工作窗口-c4 收工交接：两件都只出了 preview，没写代码、没开分支。① G477 DOR Lunch preview v1.1（LBDQUQ7QB9o3qMs8S3qMBM），0 题，Confirm = report.edit，84 接口 key / 报错原文已对齐；等 Annie「动手」+ 84 后端上 main SHA ⇒ task/dor-lunch-auto（自开 worktree）先 mock。G477 先于 Commission。② HR Commission + Sales report Add-ons preview v2.3（NDTPGHWAgZUjQSCC9LA9vv），后端 e6 task/guide-commission 未上 main（含 5b23d6e8）；等 Q1（Paid 行改删，推荐 A）+「动手」⇒ task/hr-commission。c4 只读 worktree c4-dor-lunch-preview 已删。
 
 ## 2026-12-23 晚 前端主窗口 `前端主窗口-05`[e61c08]（家里 AnniesPC；会话 055a22e0；Annie「开工，你是今晚的前端主窗口」；只分工和汇报，不写代码）
