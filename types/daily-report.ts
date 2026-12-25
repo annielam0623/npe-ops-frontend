@@ -355,6 +355,8 @@ export interface LunchDetail {
   staff_final?: LunchStaffMeal[] | null;
   staff_totals?: LunchStaffTotals;
   crew_changed?: boolean;
+  /** 后端 b0307fb7：确认后 Bus Manifest 上的 No show 变了（同 lunch-range buses[].no_show_changed；没确认 / 车不在 Bus Manifest 上 = false）。 */
+  no_show_changed?: boolean;
   /**
    * 第二步（dor-lunch-receipt）：没有这个键 = 后端还没上第二步，Receipt 行 / 读份数 / Outcome 都不出；
    * null = 还没有（算进合计的）小票。

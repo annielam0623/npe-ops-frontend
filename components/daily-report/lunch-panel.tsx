@@ -373,7 +373,7 @@ export function LunchPanel({
   onUnauthorized: () => void;
   /** G477 v1.3：能按 Confirm、改 Staff meals（DOR 编辑权限 report.edit，后端也判）。 */
   canConfirm?: boolean;
-  /** G477：确认后 No show 变了（lunch-range 才有这个键，详情没有）。 */
+  /** G477：确认后 No show 变了（lunch-range 带来的；详情有 lunch.no_show_changed 时以详情为准）。 */
   noShowChanged?: boolean;
   /** staff Confirm 存好了：重读详情 / 列表。 */
   onConfirmed?: () => void;
@@ -439,7 +439,7 @@ export function LunchPanel({
         canUpload={canUpload}
         canEdit={canEdit}
         canConfirm={canConfirm}
-        noShowChanged={noShowChanged}
+        noShowChanged={lunch.no_show_changed ?? noShowChanged}
         unread={unread}
         unreadText={unreadText}
         onPatch={onPatch}

@@ -109,7 +109,8 @@ function range(q) {
   const limit = Math.min(Number(q.get("limit") || 20), 100);
   const offset = Number(q.get("offset") || 0);
   const ok = buses.filter((x) => x.date >= from && x.date <= to && (tour === null || x.mid === tour)
-    && (!st || st.includes(x.b.status || "open"))
+    // 后端 b0307fb7：带任何 status 筛选时，没有报告行的车（今天没确认的）不出；All（不带 status）照出、status / final 为 null。
+    && (!st || (!!x.b.report_id && st.includes(x.b.status)))
     && (!fu || (fu === "none" ? !x.b.follow_up : x.b.follow_up?.id === Number(fu)))
     && (!text || [x.b.tour, x.b.bus_number, x.b.guide_name, x.b.driver_name].join(" ").toLowerCase().includes(text)));
   const gmap = new Map();
@@ -142,7 +143,9 @@ function detailOf(x) {
     staff_totals: b.staff_totals, crew_changed: b.crew_changed,
     compare: { against: null, same: true, totals_delta: null, receipt_against: g ? (b.final ? "guide" : "current") : null, receipt_delta: g ? g.delta : null, expected: g ? g.expected : null },
     receipt: b.receipt, guide_vs_receipt: g, ordered: b.ordered, ordered_vs_guide: null, guide_receipt_differ: !!g && !g.same,
-    outcome: "", outcome_by: "", outcome_at: null };
+    outcome: "", outcome_by: "", outcome_at: null,
+    // 后端 b0307fb7：详情 lunch{} 带 no_show_changed。ctl {detailNs: true | false}；不设 = 不带这个键（旧后端）。
+    ...(ctl.detailNs == null ? {} : { no_show_changed: ctl.detailNs }) };
 }
 
 http.createServer(async (req, res) => {

@@ -103,8 +103,8 @@ async function run() {
   await sleep(800);
   const log1 = await mockLog();
   check("Unresolved filter asks status=open,in_progress", log1.some((e) => e.path.endsWith("lunch-range") && /status=open%2Cin_progress/.test(e.query)), JSON.stringify(log1.filter((e) => e.path.endsWith("lunch-range")).map((e) => e.query)));
-  // 后端 _bus_matches：没有行的车（今天）按 open 筛 ⇒ 还在；Resolved 的那组不见了。
-  check("Unresolved hides the resolved bus (today's no-record buses stay, as the backend filters them as open)", await waitFor("$qa('[data-lunch-group]').length===3 && $bus('43|B') && $bus('44|')"));
+  // 后端 b0307fb7：带 status 筛选时没有报告行的车（今天 Page A / B）不出；Resolved 的那组也不见了。
+  check("Unresolved: resolved bus and today's no-record buses left out (backend b0307fb7)", await waitFor("$qa('[data-lunch-group]').length===2 && !$bus('43|B') && !$bus('43|A') && $bus('42|A') && $bus('44|')"));
   await evaluate("[...document.querySelectorAll('[aria-label=\"Status filter\"] button')].find(b=>b.textContent==='All').click();");
   await waitFor("$bus('43|B')");
   await evaluate(HELPERS);
@@ -123,6 +123,24 @@ async function run() {
   check("Outcome box: Veggie should be 3, receipt 4; total should be 12, receipt 13", /Veggie: should be 3, receipt 4; total: should be 12, receipt 13/.test(await text("$q('[data-outcome-warn]')")), await text("$q('[data-outcome-warn]')"));
   check("Confirm again on a confirmed bus; staff row Driver/guide · Veggie", await text("$q('[data-lunch-panel=v13] [data-lunch-confirm]')") === "Confirm again" && /ZZ Test Tom Reed\s*Driver\/guide/.test(await text("$q('[data-lunch-panel=v13] [data-staff-table]')")));
   await toggle("42|B");
+
+  // 后端 b0307fb7：详情 lunch.no_show_changed ⇒ 从报告卡打开也出「No show changed…Confirm again」提示（lunch-range 那边是 false）
+  const NS_HINT = "No show changed after this was confirmed. Check the counts and click Confirm again.";
+  const nsHint = (k) => evaluate(`const d = $det(${JSON.stringify(k)}); return d ? $qa('[data-lunch-hint]', d).some(h => h.textContent.trim() === ${JSON.stringify(NS_HINT)}) : null;`);
+  for (const [flag, want, label] of [[true, true, "detail no_show_changed true: confirm-again hint shows on the report card"], [false, false, "detail no_show_changed false: no hint"], [undefined, false, "detail without no_show_changed: no hint"]]) {
+    await ctl(flag === undefined ? { detailNs: null } : { detailNs: flag });
+    await openLunch();
+    await evaluate(HELPERS);
+    await toggle("42|A");
+    const ready = await waitFor("$det('42|A') && $det('42|A').querySelector('[data-staff-meals]')");
+    const got = await nsHint("42|A");
+    check(label, ready && got === want, String(got));
+  }
+  await ctl({ detailNs: null });
+  await openLunch();
+  await evaluate(HELPERS);
+  await evaluate("[...document.querySelectorAll('[aria-label=\"Status filter\"] button')].find(b=>b.textContent==='All').click();");
+  await waitFor("$bus('43|B')");
 
   // Resolved 的车：展开的报告卡带 Result 行（原 dor 套 #128，Lunch 总表改从 lunch-range 取后搬来）
   await evaluate("$q('[data-lunch-bus=\"43|A\"]', $qa('[data-lunch-group]').find(g => g.dataset.lunchGroup.endsWith('|43') && !g.textContent.includes('Not confirmed'))).querySelector('[data-bus-details]').click();");

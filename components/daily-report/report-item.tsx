@@ -186,7 +186,7 @@ export function ReportItem({
 }: {
   /** G477 v1.3 Lunch：能按 Confirm / 改 Staff meals（report.edit）；不给 = 同 canEdit。 */
   canConfirmLunch?: boolean;
-  /** G477：lunch-range 的 no_show_changed（详情里没有）。 */
+  /** G477：lunch-range 的 no_show_changed（详情有 lunch.no_show_changed 时以详情为准）。 */
   lunchNoShowChanged?: boolean;
   /** G477：Lunch 在这张卡里确认过（列表要重读）。 */
   onLunchChanged?: () => void;
