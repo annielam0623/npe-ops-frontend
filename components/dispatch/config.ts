@@ -416,6 +416,12 @@ export interface Analysis {
   issues: RailIssue[];
   /** issue box 副标题用：跟右栏同一份。 */
   missingTitles: string[];
+  /**
+   * Relay 没车停的酒店（Annie 2026-12-24「把relay里没有被选到但是有客人的酒店列出来提醒，用红色字体」）：
+   * 轮次 → 「MGM (5)」名单，跟 Schedule check 那条同一份（relay-pull need_a_look、扣掉页面上没存的已加酒店）。
+   * 只在有后端清单（relayNoCar）时有；没清单 = 空，卡上不显示。
+   */
+  relayNoCarNames: Record<string, string[]>;
   coverage: { shift: string; covered: number; total: number }[];
   driversUsed: number;
   dup: Map<number, { key: string; n: number }>;
@@ -528,6 +534,7 @@ export function analyze(
   }
 
   const missingTitles: string[] = [];
+  const relayNoCarNames: Record<string, string[]> = {};
   META.coverage_shifts.forEach((c, i) => {
     // 后面几轮没车：按所有酒店算会把整张酒店表列出来（这一轮可能本来就不用），跳过；
     // 有后端那份清单（只含这一轮有客人的酒店）时照样列（G308：11-13 2nd Round 0 台车、13 位 West Rim 客人没提醒）。
@@ -539,6 +546,7 @@ export function analyze(
           .map((h) => `${h.name} (${h.pax})`)
       : activeLocs.filter((l) => !relayHotels[c].has(l.id)).map((l) => l.name);
     if (!names.length) return;
+    if (relayNoCar) relayNoCarNames[c] = names;
     const title = `${names.length} hotel${names.length === 1 ? "" : "s"} with no ${covName(c)} vehicle`;
     missingTitles.push(title);
     issues.push({
@@ -548,6 +556,8 @@ export function analyze(
         : `Only ${covName(c)} counts here - each round is counted on its own, and the tours start from Treasure Island.`,
       names,
       namesKey: `missing:${c}`,
+      // 红字（Annie 12-24）：有后端清单（有客人的酒店）时整条红；没清单时照旧琥珀。
+      bad: relayNoCar ? true : undefined,
       sec: c,
     });
   });
@@ -821,6 +831,7 @@ export function analyze(
     sections,
     issues,
     missingTitles,
+    relayNoCarNames,
     coverage: META.coverage_shifts.map((c) => ({
       shift: c,
       covered: activeLocs.filter((l) => relayHotels[c].has(l.id)).length,

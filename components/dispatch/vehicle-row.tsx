@@ -657,11 +657,14 @@ function StopSelect({
   rows,
   idx,
   L,
+  pax,
   onAdd,
 }: {
   rows: DispatchRow[];
   idx: number;
   L: Lookup;
+  /** Relay（Annie 12-24）：这一轮每家酒店的客人数，名字后面写「(4)」，没客人写「(0)」。 */
+  pax?: Map<number, number>;
   onAdd: (id: number) => void;
 }) {
   const viewOnly = useViewOnly();
@@ -680,10 +683,19 @@ function StopSelect({
       else if (row.shift === META.bus_tour_shift) shared.set(l, who);
     }
   });
+  // Relay 人数（Annie 12-24）：只给 Las Vegas 酒店（没客人如实写 (0)）；Tour bus departure（TI，客人直接上团车、不进 relay）
+  // 和 Shuttle / Event 站不写（Morning Relay 不接这些点）。
+  const vegasKnown = L.day.locations.some((l) => l.is_tour_bus !== undefined);
+  const paxOf = (l: DispatchDay["locations"][number]) =>
+    !pax ||
+    l.is_tour_departure === true ||
+    (vegasKnown && l.is_tour_bus !== true)
+      ? ""
+      : ` (${pax.get(l.id) ?? 0})`;
   // 正常的酒店名黑字（Annie 2026-10-31「酒店名字的颜色不要用灰色，换成黑色」「占了的还是发灰」）；被占的灰（disabled）。
   const option = (l: DispatchDay["locations"][number]): SelectMenuOption => ({
     value: String(l.id),
-    label: `${l.name}${taken.has(l.id) ? ` - ${taken.get(l.id)}` : ""}${shared.has(l.id) ? ` (also ${shared.get(l.id)})` : ""}`,
+    label: `${l.name}${paxOf(l)}${taken.has(l.id) ? ` - ${taken.get(l.id)}` : ""}${shared.has(l.id) ? ` (also ${shared.get(l.id)})` : ""}`,
     disabled: taken.has(l.id),
     // 菜单挂在 body 上，不在 Dispatch 的 main 里：照旧黑字、500（Annie「你把页面上400的都改成500」）。
     className: "text-black font-medium",
@@ -1217,6 +1229,8 @@ export interface RowProps {
   relaySeatShort?: RelaySeatShort;
   /** Morning Relay 填位（Annie 12-13「动手」）：这台 relay 车这一轮的客人 / 座位，车下面一行 + 酒店 chip 人数。 */
   relayFill?: RelayFill;
+  /** Relay Add hotel 下拉（Annie 12-24）：这一轮每家酒店的客人数；没给 = 读不到，下拉不写人数。 */
+  stopPax?: Map<number, number>;
   /** G388：这个团我们自己的车 2 台起，这台缺字母 / 字母重复：卡上红字一行、字母下拉框标出来。只标不拦。 */
   letterIssue?: string;
   /**
@@ -1328,6 +1342,7 @@ export function RelayRow({
   save,
   relaySeatShort,
   relayFill,
+  stopPax,
   unsavedNote,
 }: RowProps) {
   const viewOnly = useViewOnly();
@@ -1401,6 +1416,7 @@ export function RelayRow({
           rows={rows}
           idx={idx}
           L={L}
+          pax={stopPax}
           onAdd={(id) =>
             onChange({ ...row, location_ids: [...row.location_ids, id] })
           }

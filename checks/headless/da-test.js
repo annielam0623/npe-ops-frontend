@@ -317,7 +317,9 @@ async function run() {
   await pick(`${vrow(3)}.querySelector('[data-f=driver]')`, "5");
   await evaluate(`$btn('+ Add vehicle', ${sec("Morning Relay · 1st Round")}).click();`);
   await sleep(150);
-  check("Relay 加车：同一轮别人勾走的酒店点不了（写是谁）、停用的不列", await evaluate(`return ${opts(`${vrow(4)}.querySelector('[data-f=addstop]')`)} === 'Add hotel|Excalibur - ZZ Test Typed[x]|MGM - ZZ Test Typed[x]|Treasure Island';`), await evaluate(`return ${opts(`${vrow(4)}.querySelector('[data-f=addstop]')`)};`));
+  // 下拉人数（Annie 12-24「是，红字和下拉人数先动手」）：这一天 relay-pull 1st Round 的客人没带 location_id ⇒ 都是 (0)；
+  // 后端还没带 is_tour_bus / is_tour_departure（老后端）时分不出 TI，照样写 (0)。
+  check("Relay 加车：同一轮别人勾走的酒店点不了（写是谁）、停用的不列", await evaluate(`return ${opts(`${vrow(4)}.querySelector('[data-f=addstop]')`)} === 'Add hotel|Excalibur (0) - ZZ Test Typed[x]|MGM (0) - ZZ Test Typed[x]|Treasure Island (0)';`), await evaluate(`return ${opts(`${vrow(4)}.querySelector('[data-f=addstop]')`)};`));
   check("右栏：没司机的车 1 台（唯一拦保存的）", await evaluate("return document.querySelector('[aria-label=\"Schedule check\"]').textContent.includes('1 vehicle has no driver yet');"));
   check("右栏：Bruce W 在 2 台车上、没 GPS、1st Round 没排的酒店", await evaluate("const t = document.querySelector('[aria-label=\"Schedule check\"]').textContent; return t.includes('Bruce W is on vehicle 2056 twice') && t.includes('2056 has no tracking') && t.includes('Guests on it still get the link and can check in. The text doesn’t mention live tracking.') && document.body.textContent.includes('No tracking (red) under a vehicle means it has no live GPS.') && t.includes('1 hotel with no Morning Relay · 1st Round vehicle');"));
 
@@ -2674,6 +2676,8 @@ async function run() {
       check("Schedule check 没有 Relay 车的酒店：只列 Las Vegas（aria 在），St George / Page / Kanab 这些 shuttle 站和没归类的都不列", !!relayIssue && relayIssue.includes("aria") && !SH.some((n) => relayIssue.includes(n)), String(relayIssue));
       // 勾了「Tour bus departure」的点（TI）也不列：团车在 TI 直接上客（Annie 2026-10-31 选 A，11-01「动手」）
       check("Schedule check 没有 Relay 车的酒店：勾了 Tour bus departure 的 Treasure Island 不列", !!relayIssue && relayIssue.includes("aria") && !relayIssue.split("Fix ›").pop().includes("Treasure Island"), String(relayIssue));
+      // Relay 红字（Annie 12-24「是，红字和下拉人数先动手」）：后端没带 round（老算法）⇒ 卡片不出红字、Schedule check 照旧琥珀；下拉不写人数（读不到 round 的人数照样有，但这里 need_a_look 没 round）
+      check("Relay 红字：need_a_look 没带 round（老算法）⇒ 卡片上没有红字行，Schedule check 那条不是红的", await evaluate("const li = [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('with no Morning Relay')); return !document.querySelector('[data-relay-nocar]') && !!li && !li.hasAttribute('data-issue-bad');"));
     }
     // 置顶 94（Annie「94 全按推荐，动手」，后端 307d6895 need_a_look 每条带 round）：只列这一轮 need_a_look「No relay car stops…」的酒店，
     // 按酒店合并人数「MGM (5)」；页面上这一轮加了那家酒店（没存）先拿掉；说明小字换新句；后端没带 round 时照旧（上面两条）。
@@ -2689,6 +2693,11 @@ async function run() {
       check("94 Schedule check：1st Round 只列 need_a_look 没车停的酒店，按酒店合并人数（MGM 2 + 3 = 5）、A–Z，标题 2 hotels", !!t && t.includes("2 hotels with no Morning Relay · 1st Round vehicle") && t.includes("aria (4)") && t.includes("MGM (5)") && t.indexOf("aria (4)") < t.indexOf("MGM (5)"), String(t));
       const names = (x) => String(x).split("Fix ›").pop();
       check("94：没时间的 Excalibur（别的原因）、2nd Round 的、Hoover tour_car 的、Treasure Island 都不进 1st Round 名单", !!t && names(t) === "aria (4) · MGM (5)", String(t));
+      // Relay 红字（Annie 12-24「是，红字和下拉人数先动手」，preview CJotSUD5CQMEMNw2poqVEr v2）：卡片标题下面一行红字，跟 Schedule check 同一份。
+      check("Relay 红字：1st Round 卡片标题下面「Hotels with guests but no relay car: aria (4), MGM (5)」，红色 #b91c1c、半粗", await evaluate(`const p = ${sec("Morning Relay · 1st Round")}.querySelector('[data-relay-nocar="relay"]'); if (!p) return false; const cs = getComputedStyle(p); return p.textContent === 'Hotels with guests but no relay car: aria (4), MGM (5)' && cs.color === 'rgb(185, 28, 28)' && Number(cs.fontWeight) >= 600;`), String(await evaluate(`return ${sec("Morning Relay · 1st Round")}.querySelector('[data-relay-nocar]')?.textContent ?? null;`)));
+      check("Relay 红字：2nd Round 一台车都没有也照样显示「Excalibur (1)」（在 No vehicles assigned yet 上面）", await evaluate(`const s = ${sec("Morning Relay · 2nd Round")}; const p = s.querySelector('[data-relay-nocar="relay_2"]'); return !!p && p.textContent === 'Hotels with guests but no relay car: Excalibur (1)' && s.textContent.indexOf('Hotels with guests') < s.textContent.indexOf('No vehicles assigned yet');`));
+      check("Relay 红字：巴士团卡片上没有红字行", await evaluate(`return !${sec("West Rim Bus Tour")}.querySelector('[data-relay-nocar]');`));
+      check("Relay 红字：Schedule check 那条变红（data-issue-bad、标题和酒店名都是 #fca5a5）", await evaluate("const li = [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('with no Morning Relay · 1st Round')); if (!li || !li.hasAttribute('data-issue-bad')) return false; const spans = [...li.querySelectorAll('span')]; const t = spans.find(x => x.textContent === '2 hotels with no Morning Relay · 1st Round vehicle'); const n = spans.find(x => x.textContent === 'aria (4) · MGM (5)'); return !!t && !!n && getComputedStyle(t).color === 'rgb(252, 165, 165)' && getComputedStyle(n).color === 'rgb(252, 165, 165)';"));
       check("94：说明小字换成新句", !!t && t.includes("Only hotels with guests on this round's tours. Treasure Island is left out because the tours start there.") && !t.includes("each round is counted on its own"), String(t));
       // G308：后面几轮没车、但后端清单里这一轮有客人的酒店 ⇒ 照样列（11-13 2nd Round 0 台车、13 位 West Rim 客人没提醒）。
       const r2 = await evaluate("return [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('2nd Round vehicle'))?.textContent ?? null;");
@@ -2698,9 +2707,24 @@ async function run() {
       await evaluate(`$btn('+ Add vehicle', ${sec("Morning Relay · 1st Round")}).click();`);
       await sleep(200);
       const newRow = await evaluate(`const r = [...${sec("Morning Relay · 1st Round")}.querySelectorAll('.vrow')].pop(); return r ? r.dataset.idx : null;`);
+      // 下拉人数（Annie 12-24「是，红字和下拉人数先动手」）：这一轮每家 Las Vegas 酒店的客人数 = 车上的 + 没车停的（need_a_look 带 round）；
+      // 没客人如实 (0)；TI（Tour bus departure）、Shuttle 站、没归类的点不写数字。
+      {
+        const o = await evaluate(`return ${opts(`${vrow(newRow)}.querySelector('[data-f=addstop]')`)};`);
+        const has = (x) => String(o).split("|").includes(x);
+        check("下拉人数：aria (4)、MGM (5)（MGM 两单 2 + 3）、没客人的 Excalibur (0)", has("aria (4)") && has("MGM (5)") && has("Excalibur (0)"), String(o));
+        check("下拉人数：Treasure Island 不写数字；St George / Page（Shuttle）、Kanab（没归类）也不写", has("Treasure Island") && has("St George – Main St") && has("Page – Lake Powell Blvd") && has("Kanab – Visitor Center") && !/(Treasure Island|St George|Page|Kanab)[^|]*\(\d+\)/.test(String(o)), String(o));
+        check("下拉人数：别的原因进 Need a look 的（Excalibur 没时间）不算，2nd Round 的 Excalibur (1) 不算进 1st Round", has("Excalibur (0)"), String(o));
+        const o2 = await evaluate(`const b = ${sec("West Rim Bus Tour")}.querySelector('.vrow [data-f=addstop]'); return b ? ${opts("b")} : null;`);
+        check("下拉人数：巴士团车的 Add hotel 不写人数", o2 != null && !/\(\d+\)/.test(String(o2)), String(o2));
+      }
       await pick(`${vrow(newRow)}.querySelector('[data-f=addstop]')`, "101");
       await sleep(300);
       t = await read();
+      check("Relay 红字：页面上加了 MGM（没存）⇒ 卡片红字同样先拿掉 MGM，只剩 aria (4)（跟 Schedule check 同一份）", (await evaluate(`return ${sec("Morning Relay · 1st Round")}.querySelector('[data-relay-nocar="relay"]')?.textContent ?? null;`)) === "Hotels with guests but no relay car: aria (4)");
+      await evaluate(`$btn('+ Add vehicle', ${sec("Morning Relay · 1st Round")}).click();`);
+      await sleep(200);
+      check("下拉人数：没存的改动不改数（MGM 加到新车上、还没存；再加一台车，下拉里 MGM 照旧 (5)、灰着写 - another vehicle）", await evaluate(`const r = [...${sec("Morning Relay · 1st Round")}.querySelectorAll('.vrow')].pop(); const b = r.querySelector('[data-f=addstop]'); return ${opts("b")};`).then((o) => String(o).split("|").includes("MGM (5) - another vehicle[x]")), "");
       check("94：页面上 1st Round 加了 MGM（没存）⇒ 名单先拿掉 MGM，标题变 1 hotel", !!t && t.includes("1 hotel with no Morning Relay · 1st Round vehicle") && t.includes("aria (4)") && !t.includes("MGM"), String(t));
       await ctl({ needRound: false, needRoundEmpty: true });
       promptAnswer = "";
@@ -2711,6 +2735,7 @@ async function run() {
       await waitFor(sel, 60000);
       await sleep(1500);
       check("94：need_a_look 是空的 ⇒ 没有「hotels with no Morning Relay」这条", !(await evaluate(`return !!${relayLi};`)), String(await read()));
+      check("Relay 红字：一家都没有 ⇒ 卡片上没有红字行", !(await evaluate("return !!document.querySelector('[data-relay-nocar]');")));
       await ctl({ needRoundEmpty: false });
     }
     // ── G420（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA ③）：第三组 Event ──

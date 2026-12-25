@@ -191,11 +191,25 @@ export function Rail({
                           )}
                         </button>
                         {!collapsed ? (
-                          <span className={NAMES}>{list.join(" · ")}</span>
+                          <span
+                            className={
+                              it.bad
+                                ? NAMES.replace("#fde68a", "#fca5a5")
+                                : NAMES
+                            }
+                          >
+                            {list.join(" · ")}
+                          </span>
                         ) : null}
                       </>
                     ) : (
-                      <span className={NAMES}>{list.join(" · ")}</span>
+                      <span
+                        className={
+                          it.bad ? NAMES.replace("#fde68a", "#fca5a5") : NAMES
+                        }
+                      >
+                        {list.join(" · ")}
+                      </span>
                     )
                   ) : null}
                 </span>

@@ -169,6 +169,7 @@ import {
   relayFillByIdx,
   relayGuestCounts,
   relayHotelCounts,
+  relayRoundHotelPax,
   relaySeatShortByIdx,
   relaySeatShortIssues,
   seatShortByIdx,
@@ -514,6 +515,8 @@ export function DispatchView() {
     byId: Map<number, number>;
     /** Morning Relay 填位（Annie 12-13「动手」）：同一次读里每台车每家酒店的人数。 */
     byHotel: Map<number, Map<number, number>>;
+    /** Relay Add hotel 下拉人数（Annie 12-24）：轮次 → 酒店 → 这一轮的客人数。 */
+    byRound: Map<string, Map<number, number>>;
   } | null>(null);
   const noCarDate = day?.run_date;
   /** 一份 relay-pull ⇒ Need a look 数（Schedule check、G307 Send 顶上提醒）+ 每轮没车停的酒店。 */
@@ -524,6 +527,7 @@ export function DispatchView() {
       date,
       byId: relayGuestCounts(pull),
       byHotel: relayHotelCounts(pull),
+      byRound: relayRoundHotelPax(pull),
     });
     if (list.length && !list.some((g) => g.round)) {
       setRelayNoCar(null);
@@ -2941,6 +2945,10 @@ export function DispatchView() {
                           seatShort: seatShort.get(i),
                           relaySeatShort: relaySeatShort.get(i),
                           relayFill: relayFill.get(i),
+                          stopPax:
+                            relayCounts?.date === day.run_date
+                              ? relayCounts.byRound.get(rows[i].shift)
+                              : undefined,
                           letterIssue: analysis.letters.rows.get(i)?.card,
                           unsavedNote: carNote(i),
                         });
@@ -3208,6 +3216,18 @@ export function DispatchView() {
                                 />
                               ) : null}
                               {removedNotes(key)}
+                              {relay &&
+                              analysis.relayNoCarNames[s.shift]?.length ? (
+                                // Annie 12-24「把relay里没有被选到但是有客人的酒店列出来提醒，用红色字体」：
+                                // 跟 Schedule check 同一份（relay-pull need_a_look，扣掉没存的已加酒店）；不拦保存 / 发送。
+                                <p
+                                  data-relay-nocar={s.shift}
+                                  className="m-0 border-b border-[#e5e7eb] px-5 py-[9px] text-[12.5px] leading-[1.45] font-semibold text-[#b91c1c]"
+                                >
+                                  Hotels with guests but no relay car:{" "}
+                                  {analysis.relayNoCarNames[s.shift].join(", ")}
+                                </p>
+                              ) : null}
                               <div className="px-5 pt-0.5 pb-4 text-[#111827]">
                                 {idxs.length === 0 ? (
                                   closed ? (
@@ -4019,6 +4039,17 @@ function HowToUse({
         <li>
           Morning Relay: pick each car&rsquo;s hotels in Add hotel. 2nd Round:
           Copy 1st Round copies the cars, drivers and hotels.
+        </li>
+        {/* Relay 没车停的酒店 + 下拉人数（Annie 2026-12-24「是，红字和下拉人数先动手」，preview CJotSUD5CQMEMNw2poqVEr v2）。 */}
+        <li data-howto-relay-nocar>
+          Morning Relay: red text at the top of a round lists hotels that have
+          guests in that round but no relay car stopping there, with the number
+          of guests (for example &ldquo;MGM Grand (4)&rdquo;). Add the hotel to
+          a car, then Save. It is only a reminder: you can still save and send.
+          It goes away when every hotel with guests has a car. In Add hotel, the
+          number after each Las Vegas hotel is its guests in that round, for
+          example &ldquo;MGM Grand (4)&rdquo;; (0) means no guests in that
+          round.
         </li>
         {/* Relay 助理（Annie 2026-12-15「动手」；原句后端 ee 给）。 */}
         <li data-howto-relay-assistant>

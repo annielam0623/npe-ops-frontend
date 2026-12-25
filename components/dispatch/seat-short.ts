@@ -1,6 +1,6 @@
 import type { DispatchRow, DispatchSeating } from "@/types";
 import { isCclRemoved } from "@/lib/ccl-removed";
-import type { RelayPull } from "@/lib/dispatch-api";
+import { RELAY_REASON_NO_CAR, type RelayPull } from "@/lib/dispatch-api";
 import { META, isRelay, secOf, type Lookup, type RailIssue } from "./config";
 
 /**
@@ -195,6 +195,34 @@ export function relayHotelCounts(
       }
     }
   }
+  return out;
+}
+
+/**
+ * Relay「Add hotel」下拉的人数（Annie 2026-12-24「你可以在下拉菜单里的酒店后面也带上人数么」，preview v2）：
+ * 轮次 → 酒店（location_id）→ 这一轮在这家酒店的客人数 = 车上的（rounds[轮次] 每台车 guests）+ 没车停的
+ * （need_a_look「No relay car stops…」带 round）。跟车 chip、红字行同一次 relay-pull。人数空着的单算 1；
+ * 认不出酒店的、别的原因进 Need a look 的（没接客时间等）不算。
+ */
+export function relayRoundHotelPax(
+  pull: RelayPull,
+): Map<string, Map<number, number>> {
+  const out = new Map<string, Map<number, number>>();
+  const add = (round: string, loc: number | null | undefined, n: number) => {
+    if (loc == null) return;
+    const m = out.get(round) ?? new Map<number, number>();
+    out.set(round, m);
+    m.set(loc, (m.get(loc) ?? 0) + n);
+  };
+  for (const [round, blocks] of Object.entries(pull.rounds ?? {})) {
+    if (!isRelay(round)) continue;
+    out.set(round, out.get(round) ?? new Map<number, number>());
+    for (const b of blocks)
+      for (const g of b.guests) add(round, g.location_id, g.pax ?? 1);
+  }
+  for (const g of pull.need_a_look ?? [])
+    if (g.reason === RELAY_REASON_NO_CAR && g.round && isRelay(g.round))
+      add(g.round, g.location_id, g.pax ?? 1);
   return out;
 }
 
