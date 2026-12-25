@@ -10,6 +10,7 @@
 - 开工：task/main-1218，origin/main = 1d6cc651；空闲 37.6 / 61.8 GB。在线：后端主窗口-ed、84、e6、ForecastRaw-4d、AWS-c1、前端工作窗口-c4（idle）。
 - 7 天清单（12-18 至 12-24，Annie 提过没做完）：① G477 DOR Lunch 前端（v1.3 已批「明天再动手」⇒ 今天做）；② HR Commission + Sales report Add-ons（等 Q1 Paid 行锁 +「动手」）；③ 数据如实展示彻查（等 ed 合后端清单给 Annie 定）；④ 导游页 / 司兼导打印版（后端 12-20 已上，等她确认是不是要的那版）。另：线上验收 Relay 红字 / 下拉人数 / Send 红框、Forecast 负数 / Cap 等。
 - G477 派后台 agent（worktree，task/dor-lunch-auto）照 v1.3 + 后端 4791f84f 写，How to use 写明后端两点实际行为（口味没选一直红；导游后按 Confirm 清口味）。交核对包后发 ed 等 PASS 再合。
+- Annie 选今天做（原话）「今天先把 DOR Lunch 做完」⇒ 今天必须做完（检查、核对、PASS、上 main）再交接；其余 3 件今天不做。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
