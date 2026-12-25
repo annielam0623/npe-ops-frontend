@@ -180,7 +180,16 @@ export function ReportItem({
   isSuperAdmin = false,
   onUnauthorized = noop,
   compact = false,
+  canConfirmLunch,
+  lunchNoShowChanged = false,
+  onLunchChanged,
 }: {
+  /** G477 v1.3 Lunch：能按 Confirm / 改 Staff meals（report.edit）；不给 = 同 canEdit。 */
+  canConfirmLunch?: boolean;
+  /** G477：lunch-range 的 no_show_changed（详情里没有）。 */
+  lunchNoShowChanged?: boolean;
+  /** G477：Lunch 在这张卡里确认过（列表要重读）。 */
+  onLunchChanged?: () => void;
   /**
    * preview v9（2g Dashboard 块、2a 总表里展开的卡）：卡片两行——① 类型 · 客人名 · 订单号 · 时间；② 状态 · Follow-up · Details。
    * 一句话（what_happened）、登记人、Status / Follow-up 下拉都收进 Details 里（旧功能不删）。列表模式照旧（compact=false）。
@@ -593,6 +602,12 @@ export function ReportItem({
                 setDetailKey((k) => k + 1);
               }}
               onUnauthorized={onUnauthorized}
+              canConfirm={canConfirmLunch ?? canEdit}
+              noShowChanged={lunchNoShowChanged}
+              onConfirmed={() => {
+                setDetailKey((k) => k + 1);
+                onLunchChanged?.();
+              }}
             />
           ) : null}
           <div>

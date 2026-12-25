@@ -263,6 +263,49 @@ export interface LunchSubmitResult {
   submits: LunchStamp[];
 }
 
+// ── G477 v1.3 DOR Lunch 员工餐（Staff meals, no charge）──
+export type LunchStaffRole = "guide" | "driver" | "driver_guide" | "other";
+export type LunchMeal = keyof LunchCounts3;
+
+/** 默认的员工（Bus Manifest 车块的导游 / 司机排出来的，hr_id 现在一律 null）。 */
+export interface LunchStaffPerson {
+  name: string;
+  role: LunchStaffRole;
+  hr_id?: number | null;
+}
+
+/** 确认时定下的员工：meal = null 是还没选。 */
+export interface LunchStaffMeal {
+  name: string;
+  role: LunchStaffRole;
+  meal: LunchMeal | null;
+}
+
+/** 小票核对算进去的员工：几个、各点了哪种、没点的几个。 */
+export interface LunchStaffTotals {
+  count: number;
+  turkey: number;
+  veggie: number;
+  beef: number;
+  unpicked: number;
+}
+
+export interface LunchExpected {
+  total: number;
+  turkey: number;
+  veggie: number;
+  beef: number;
+}
+
+/** 最后一次确认：谁、几点、合计、谁按的（guide / driver / staff）、定下的员工。 */
+export interface LunchFinal {
+  by: string | null;
+  at: string | null;
+  totals: LunchTotals | null;
+  role: string | null;
+  staff: LunchStaffMeal[] | null;
+}
+
 /** 详情里的 lunch（GET /api/operation-reports/{id}）。 */
 export interface LunchDetail {
   run_date: string;
@@ -287,9 +330,31 @@ export interface LunchDetail {
     receipt_against?: "guide" | "current" | null;
     /** 第二步：小票合计 − receipt_against 那份（前端不显示）。 */
     receipt_delta?: LunchCounts3 | null;
+    /** G477 v1.3 Q2 A：小票该有的数（客人 + 员工；没点餐的员工只进 total）；没有小票 ⇒ null。 */
+    expected?: LunchExpected | null;
   };
-  /** 第二步：导游确认的 vs 小票合计（前端不显示，用 guide_receipt_differ）。 */
-  guide_vs_receipt?: { same: boolean; delta: LunchCounts3 } | null;
+  /**
+   * 第二步：导游确认的 vs 小票合计。G477 v1.3（Q2 A）多 expected / mismatch（每种严格相等）/ staff（人数），
+   * total_delta = 小票合计 − (客人合计 + 员工人数)。
+   */
+  guide_vs_receipt?: {
+    same: boolean;
+    delta: LunchCounts3;
+    total_delta?: number;
+    expected?: LunchExpected;
+    mismatch?: Record<keyof LunchCounts3, boolean>;
+    staff?: number;
+  } | null;
+  // ── G477 v1.3（后端 docs/interfaces/G477_v13_lunch_staff_api.md）：没有这些键 = 旧后端，详情照老样子 ──
+  /** 最后一次确认（导游 / 司兼导 / staff，role 说是谁）。 */
+  final?: LunchFinal | null;
+  /** Bus Manifest 现在的数（No show 不算）；车已不在 Bus Manifest ⇒ null。 */
+  bus_manifest?: LunchTotals | null;
+  staff_default?: LunchStaffPerson[];
+  driver_is_guide?: boolean;
+  staff_final?: LunchStaffMeal[] | null;
+  staff_totals?: LunchStaffTotals;
+  crew_changed?: boolean;
   /**
    * 第二步（dor-lunch-receipt）：没有这个键 = 后端还没上第二步，Receipt 行 / 读份数 / Outcome 都不出；
    * null = 还没有（算进合计的）小票。

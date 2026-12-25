@@ -50,6 +50,13 @@ export type {
   LunchReceipt,
   LunchCounts3,
   LunchReceiptTotal,
+  LunchStaffRole,
+  LunchMeal,
+  LunchStaffPerson,
+  LunchStaffMeal,
+  LunchStaffTotals,
+  LunchExpected,
+  LunchFinal,
 } from "./daily-report";
 export type {
   AllowedUser,

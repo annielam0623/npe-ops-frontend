@@ -48,6 +48,8 @@ import {
   summaryAvailable,
   tourOptions,
 } from "./summary-table";
+import { LunchSummary, type LunchRenderOptions } from "./lunch-summary";
+import type { LunchRangeCounts, LunchRangeGroup } from "@/lib/dor-lunch-api";
 
 const PAGE_SIZE = 50;
 
@@ -251,21 +253,39 @@ function DorHowToUse() {
           <>
             Marking No show in Morning Tracking logs a No show report for you.
           </>,
-          // DOR Lunch（preview v11 第 5 节，含第二步：小票读份数、Outcome；要点照后端 b3 12-17）。
-          // 12-21 订餐快照（Annie「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP）：Lunch 从勾订餐任务时建，主对比 = 导游 vs 收据。
+          // G477 DOR Lunch v1.3（preview LBDQUQ7QB9o3qMs8S3qMBM 第 9 节「改成」原文，Annie 12-24 Q1 A / Q2 A / Q3 C / Q4 A）；
+          // 两句后端行为照后端 v1.3 接口说明第 3 节（docs/interfaces/G477_v13_lunch_staff_api.md）。
           <>
-            A <b>Lunch</b> record is made when the lunch-ordering task is
-            ticked Done on Today&rsquo;s tasks: the lunch counts at that moment
-            are saved as <b>Ordered</b>. On the tour day the guide confirms the
-            final count on the bus. Ordered and Bus Manifest now are for
-            reference only. When you add a receipt photo, the Turkey, Veggie and
-            Roast Beef counts are read from it. If a count is wrong, change it
-            and click Save. If it can&rsquo;t be read, click <b>Read again</b>{" "}
-            or type the counts in. Don&rsquo;t add the same receipt twice; if
-            one was added twice, set it to 0 0 0 and click Save. If the
-            guide&rsquo;s count and the receipt are different, the record is
-            marked red: write what was done in <b>Outcome</b> first, then set
-            Status to Resolved. Lunch records can&rsquo;t be logged by hand.
+            Click <b>Lunch</b> at the top to see lunch by tour date, like No
+            show. Every bus with lunch has a line, from Dec 17, 2026 to today,
+            made from the Bus Manifest. Use the status, tour, date and search
+            filters as for other reports. <b>Guests</b> is the guests&rsquo;
+            lunch count on the Bus Manifest now (No show not counted).{" "}
+            <b>Staff meals</b> are free meals for the bus driver and guide, one
+            line per person: two lines for a driver and a guide, one for a
+            driver/guide, from Dispatch. Pick each person&rsquo;s meal; remove a
+            person who doesn&rsquo;t eat, or click <b>+ Add staff meal</b>. The
+            guide confirms the final count on the guide page, or click{" "}
+            <b>Confirm</b> in the bus&rsquo;s details to save the Bus Manifest
+            count and the staff meals as final. The last confirm counts, and the
+            page shows who confirmed and when. To change a guest count, change
+            it on the Bus Manifest, then click Confirm again. If the guide
+            clicks Confirm lunch on the guide page after a staff Confirm, the
+            staff meals go back to not picked.
+          </>,
+          <>
+            Add receipt photos in the bus&rsquo;s details, for today or an
+            earlier day. Receipts the guide added show here too. The Turkey,
+            Veggie and Roast Beef counts are read from each photo. If a count is
+            wrong, change it and click Save. If it can&rsquo;t be read, click{" "}
+            <b>Read again</b> or type the counts in. Don&rsquo;t add the same
+            receipt twice; if one was added twice, set it to 0 0 0 and click
+            Save. For each meal, the receipt should show the guests&rsquo; final
+            count plus the staff meals. If it doesn&rsquo;t, the bus is marked
+            red: write what was done in <b>Outcome</b> first, then set Status to
+            Resolved. While any staff meal is not picked, a bus with a receipt
+            stays red, because the meals can&rsquo;t add up to the total. Ordered
+            (guests only), when shown, is for reference only.
           </>,
           <>
             Use <b>Updates</b> for anything else you do. Updates cannot be
@@ -314,6 +334,16 @@ function Reports({
   const [tour, setTour] = useState("");
   const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
   const [sumState, setSumState] = useState<ListState>({ kind: "loading" });
+  // G477 Lunch 总表（lunch-range）：Tour 下拉用后端 counts（Q3 C）+ 已取到的团。
+  const [lunchTours, setLunchTours] = useState<{
+    counts: LunchRangeCounts;
+    groups: LunchRangeGroup[];
+  } | null>(null);
+  const onLunchCounts = useCallback(
+    (counts: LunchRangeCounts, groups: LunchRangeGroup[]) =>
+      setLunchTours({ counts, groups }),
+    [],
+  );
   // 顶上计数只数未处理（D14）：后端没回 counts_unresolved（B7）时，状态不是 Unresolved 就多取一次不带 status 的 counts。
   const [unresolvedCounts, setUnresolvedCounts] =
     useState<OperationReportCounts | null>(null);
@@ -370,7 +400,11 @@ function Reports({
       sumKeyRef.current = key;
       setSumState({ kind: "loading" });
     }
-    fetchAllOperationReports(query, controller.signal)
+    // G477：Lunch 总表的行从 lunch-range 来（LunchSummary）；这里只取一条拿顶上的计数。
+    (filters.type === "lunch"
+      ? fetchOperationReports({ ...query, limit: 1 }, controller.signal)
+      : fetchAllOperationReports(query, controller.signal)
+    )
       .then((data) => {
         if (!controller.signal.aborted) setSumState({ kind: "ready", data });
       })
@@ -514,6 +548,45 @@ function Reports({
   const tours = tourOptions(allRows);
   const rows = tour ? allRows.filter((r) => r.tour === tour) : allRows;
   const allUnresolved = allRows.reduce((n, r) => n + r.unresolved, 0);
+  const lunchMode = summary && filters.type === "lunch";
+  // Lunch 的 Tour 下拉：后端 counts.tours（manifest_id、未处理数），加上已取到、counts 里还没有的团（今天还没有行的）。
+  const lunchTourOptions = (() => {
+    if (!lunchTours) return [];
+    const map = new Map<string, { tour: string; unresolved: number }>();
+    for (const t of lunchTours.counts.tours)
+      map.set(String(t.manifest_id), { tour: t.tour, unresolved: t.unresolved });
+    for (const g of lunchTours.groups)
+      if (!map.has(String(g.manifest_id)))
+        map.set(String(g.manifest_id), { tour: g.tour, unresolved: 0 });
+    return [...map.entries()]
+      .map(([value, t]) => ({ value, ...t }))
+      .sort((a, b) =>
+        a.tour.localeCompare(b.tour, "en", { sensitivity: "base" }),
+      );
+  })();
+  const lunchTourName = tour
+    ? (lunchTourOptions.find((t) => t.value === tour)?.tour ?? "")
+    : "";
+  const renderLunchReport = (
+    report: OperationReport,
+    opts: LunchRenderOptions,
+  ) => (
+    <ReportItem
+      key={report.id}
+      report={report}
+      canEdit={canEditReport(report, editor)}
+      canAddUpdate={!editor.partner}
+      assignees={assignees}
+      defaultExpanded
+      compact
+      onPatch={handlePatch}
+      isSuperAdmin={!!me.is_superadmin}
+      onUnauthorized={onUnauthorized}
+      canConfirmLunch={opts.canConfirm}
+      lunchNoShowChanged={opts.noShowChanged}
+      onLunchChanged={reload}
+    />
+  );
   const renderReport = (report: OperationReport) => (
     <ReportItem
       key={report.id}
@@ -526,6 +599,7 @@ function Reports({
       onPatch={handlePatch}
       isSuperAdmin={!!me.is_superadmin}
       onUnauthorized={onUnauthorized}
+      canConfirmLunch={!editor.partner && editor.all}
     />
   );
 
@@ -582,7 +656,9 @@ function Reports({
           <input
             type="search"
             aria-label="Search reports"
-            placeholder="Search text or CHD#"
+            placeholder={
+              lunchMode ? "Search bus, guide or driver" : "Search text or CHD#"
+            }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className={cn(INPUT_CLASS, "min-w-[180px] flex-1 sm:order-2")}
@@ -636,7 +712,30 @@ function Reports({
             </button>
           ))}
         </div>
-        {summary ? (
+        {lunchMode ? (
+          // G477 Lunch：Tour 下拉照 No show（A→Z，后面是未处理数，0 不写）；值 = manifest_id，数照后端 counts（Q3 C）。
+          <SelectMenu
+            aria-label="Tour filter"
+            value={tour}
+            options={[
+              {
+                value: "",
+                label: lunchTours?.counts.unresolved
+                  ? `All tours · ${lunchTours.counts.unresolved}`
+                  : "All tours",
+              },
+              ...lunchTourOptions.map((t) => ({
+                value: t.value,
+                label: t.unresolved ? `${t.tour} · ${t.unresolved}` : t.tour,
+              })),
+              ...(tour && !lunchTourOptions.some((t) => t.value === tour)
+                ? [{ value: tour, label: lunchTourName || tour }]
+                : []),
+            ]}
+            onChange={(next) => setTour(next)}
+            className={cn(INPUT_CLASS, "border-white/45 sm:order-1")}
+          />
+        ) : summary ? (
           // Tour 下拉（v9 2f / D9–D12）：只在总表里；团简写 A→Z，后面是未处理数（0 不写）；不记住、不蓝。
           <SelectMenu
             aria-label="Tour filter"
@@ -692,7 +791,20 @@ function Reports({
         </ul>
       ) : null}
 
-      {summary ? (
+      {lunchMode ? (
+        <LunchSummary
+          filters={filters}
+          tour={tour}
+          tourName={lunchTourName}
+          reloadKey={reloadKey}
+          phone={phone}
+          viewToggle={<ViewToggle summary onClick={switchView} />}
+          onCounts={onLunchCounts}
+          onChanged={reload}
+          onUnauthorized={onUnauthorized}
+          renderReport={renderLunchReport}
+        />
+      ) : summary ? (
         sumState.kind === "loading" ? (
           <Notice>Loading…</Notice>
         ) : sumState.kind === "error" ? (

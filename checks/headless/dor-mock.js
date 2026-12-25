@@ -656,6 +656,8 @@ http.createServer(async (req, res) => {
       ],
     });
   }
+  // G477 v1.3：Lunch 总表改从 lunch-range 取（详细检查在 dorlunch 套）；这里只回空表。
+  if (p === "/api/operation-reports/lunch-range") return send(res, 200, { from: "2026-12-17", to: "2026-12-25", start_date: "2026-12-17", limit: 20, offset: 0, total: 0, can_confirm: true, can_upload: true, groups: [], counts: { unresolved: 0, tours: [] } });
   if (p === "/api/voice/call-log/search" && req.method === "POST") {
     entry.body = JSON.parse((await raw(req)) || "{}");
     if (!ctl.superadmin) return send(res, 403, { detail: "Super Admin only." });

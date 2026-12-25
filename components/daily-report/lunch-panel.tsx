@@ -31,6 +31,14 @@ import type {
 } from "@/types";
 
 import { formatWhen, formatWhenFull, formatYmd } from "./config";
+import {
+  GuestMealsTable,
+  ReferenceNote,
+  ReferenceRow,
+  StaffMeals,
+} from "./lunch-staff";
+import { LUNCH_START_DATE } from "@/lib/dor-lunch-api";
+import { laToday } from "@/lib/la-date";
 
 /**
  * DOR Lunch 详情（Annie 2026-12-16「Lunch 动手」，preview v11 F6w5dCa6nZ7LwWe8B51Mhg）：
@@ -345,6 +353,9 @@ export function LunchPanel({
   onReceiptAdded,
   onReceiptChanged,
   onUnauthorized,
+  canConfirm = false,
+  noShowChanged = false,
+  onConfirmed,
 }: {
   report: OperationReport;
   /** undefined = 详情还在读；null = 后端没找到这台车的 Lunch 行。 */
@@ -360,6 +371,12 @@ export function LunchPanel({
   /** 一张小票改了份数 / 重读过：换掉这一张，并重读详情（Receipt 行合计后端算）。 */
   onReceiptChanged: (r: LunchReceipt) => void;
   onUnauthorized: () => void;
+  /** G477 v1.3：能按 Confirm、改 Staff meals（DOR 编辑权限 report.edit，后端也判）。 */
+  canConfirm?: boolean;
+  /** G477：确认后 No show 变了（lunch-range 才有这个键，详情没有）。 */
+  noShowChanged?: boolean;
+  /** staff Confirm 存好了：重读详情 / 列表。 */
+  onConfirmed?: () => void;
 }) {
   // 整块只挂一个离开提醒（use-leave-guard 同一时刻只认一个哨兵：两个各自挂，一个撤掉时会把另一个触发成「要离开」）。
   const [outcomeDirty, setOutcomeDirty] = useState(false);
@@ -413,6 +430,28 @@ export function LunchPanel({
         ? (lunch.guide?.totals ?? null)
         : (lunch.current?.totals ?? null)
       : null;
+  if (lunch && "staff_default" in lunch) {
+    return (
+      <LunchPanelV13
+        report={report}
+        lunch={lunch}
+        receipts={receipts}
+        canUpload={canUpload}
+        canEdit={canEdit}
+        canConfirm={canConfirm}
+        noShowChanged={noShowChanged}
+        unread={unread}
+        unreadText={unreadText}
+        onPatch={onPatch}
+        onOutcomeDirty={setOutcomeDirty}
+        onReceiptsPending={setReceiptsPending}
+        onReceiptAdded={onReceiptAdded}
+        onReceiptChanged={onReceiptChanged}
+        onConfirmed={onConfirmed}
+        onUnauthorized={onUnauthorized}
+      />
+    );
+  }
   return (
     <div data-lunch-panel className="mb-2 flex flex-col gap-1">
       {lunch ? (
@@ -587,6 +626,186 @@ export function LunchPanel({
           onAdded={onReceiptAdded}
           onChanged={onReceiptChanged}
           onPending={setReceiptsPending}
+          onUnauthorized={onUnauthorized}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** 这台车这一天能不能按 Confirm（后端 clean_bus：DOR Lunch 上线那天到今天）。 */
+function inConfirmWindow(runDate: string): boolean {
+  return runDate >= LUNCH_START_DATE && runDate <= laToday();
+}
+
+/**
+ * G477 v1.3 详情（preview LBDQUQ7QB9o3qMs8S3qMBM 第 3 节）：资料几行 · Guest meals (charged) 小表 · Staff meals (no charge)
+ * + Confirm · Outcome 黄框 · Receipts。详情带 staff_default 这个键（后端 v1.3）才走这里，没有照下面的老样子。
+ */
+function LunchPanelV13({
+  report,
+  lunch,
+  receipts,
+  canUpload,
+  canEdit,
+  canConfirm,
+  noShowChanged,
+  unread,
+  unreadText,
+  onPatch,
+  onOutcomeDirty,
+  onReceiptsPending,
+  onReceiptAdded,
+  onReceiptChanged,
+  onConfirmed,
+  onUnauthorized,
+}: {
+  report: OperationReport;
+  lunch: LunchDetail;
+  receipts: LunchReceipt[] | null;
+  canUpload: boolean;
+  canEdit: boolean;
+  canConfirm: boolean;
+  noShowChanged: boolean;
+  unread: number;
+  unreadText: string;
+  onPatch: (id: number, patch: OperationReportPatch) => Promise<string | null>;
+  onOutcomeDirty: (dirty: boolean) => void;
+  onReceiptsPending: (what: "" | "files" | "counts") => void;
+  onReceiptAdded: (r: LunchReceipt) => void;
+  onReceiptChanged: (r: LunchReceipt) => void;
+  onConfirmed?: () => void;
+  onUnauthorized: () => void;
+}) {
+  const snapshot = detailHasOrdered(lunch);
+  const ordered = snapshot ? lunchOrdered(lunch) : null;
+  const rows: [string, string][] = [
+    ["Tour date", formatYmd(lunch.run_date)],
+    ["Bus", busTitle(lunch)],
+  ];
+  if (lunch.driver_is_guide && (lunch.guide_name || lunch.driver_name))
+    rows.push([
+      "Guide",
+      `${lunch.guide_name || lunch.driver_name} (driver/guide)`,
+    ]);
+  else {
+    if (lunch.guide_name) rows.push(["Guide", lunch.guide_name]);
+    if (lunch.driver_name) rows.push(["Driver", lunch.driver_name]);
+  }
+  if (lunch.restaurant) rows.push(["Lunch at", lunch.restaurant]);
+  if (snapshot) rows.push(["Ordered", orderedLine(ordered)]);
+  const gvr = lunch.guide_vs_receipt ?? null;
+  const busManifest = lunch.bus_manifest ?? lunch.current?.totals ?? null;
+  const confirmAllowed = canConfirm && inConfirmWindow(lunch.run_date);
+  const reference = snapshot ? (
+    <>
+      {ordered?.totals ? (
+        <ReferenceRow
+          id="ordered"
+          label="Ordered"
+          sub={[
+            ordered.task_name ? `${ordered.task_name} task` : "",
+            formatWhen(ordered.at),
+            "guests only",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          nums={ordered.totals}
+        />
+      ) : (
+        <ReferenceNote
+          id="ordered"
+          label="Ordered"
+          text={
+            ordered
+              ? "Not on a bus when lunch was ordered. See the whole-tour count below."
+              : "Not ordered yet."
+          }
+        />
+      )}
+      {!ordered && lunch.dispatch ? (
+        <ReferenceRow
+          id="dispatch"
+          label="Dispatch (submitted)"
+          sub={stampLine(lunch.dispatch.by, lunch.dispatch.at)}
+          nums={lunch.dispatch.totals}
+        />
+      ) : null}
+    </>
+  ) : undefined;
+  return (
+    <div data-lunch-panel="v13" className="mb-2 flex flex-col gap-1">
+      <dl className="mb-1.5 grid grid-cols-[max-content_1fr] gap-x-2.5 gap-y-0.5">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-white/40">{k}</dt>
+            <dd className="m-0 [overflow-wrap:anywhere] text-[#f8fafc]">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className={LAB}>Guest meals (charged)</div>
+      <GuestMealsTable
+        busManifest={busManifest}
+        final={lunch.final ?? null}
+        staffTotals={lunch.staff_totals ?? null}
+        expected={lunch.compare.expected ?? gvr?.expected ?? null}
+        receipt={lunch.receipt ?? null}
+        receiptSub={lunch.receipt ? receiptSub(lunch.receipt, receipts) : ""}
+        mismatch={gvr?.mismatch ?? null}
+        totalDelta={gvr?.total_delta ?? null}
+        unread={unread}
+        canConfirm={confirmAllowed}
+        reference={reference}
+      />
+      {snapshot && ordered?.tour_totals ? (
+        <p data-ordered-tour className="m-0 mt-1 text-[11.5px] text-white/60">
+          {tourTotalsLine(ordered.tour_totals)} (guests only)
+        </p>
+      ) : null}
+      <p className="m-0 mt-1 text-[11.5px]">
+        Red = the receipt is different from what should be on it: the
+        guests&rsquo; final count plus the staff meals. Total = Turkey + Veggie
+        + Roast Beef. Receipt = all receipts below added up.
+      </p>
+      {unreadText ? (
+        <p
+          data-receipt-unread
+          className="m-0 text-[11.5px] font-semibold text-[#fbbf24]"
+        >
+          {unreadText}
+        </p>
+      ) : null}
+      <StaffMeals
+        bus={{
+          date: lunch.run_date,
+          manifest_id: lunch.manifest_id,
+          bus_key: lunch.bus_key,
+        }}
+        staffDefault={lunch.staff_default ?? []}
+        staffFinal={lunch.staff_final ?? null}
+        confirmed={!!lunch.final}
+        canConfirm={confirmAllowed}
+        crewChanged={!!lunch.crew_changed}
+        noShowChanged={noShowChanged}
+        onConfirmed={() => onConfirmed?.()}
+        onUnauthorized={onUnauthorized}
+      />
+      <LunchOutcome
+        report={report}
+        lunch={lunch}
+        canEdit={canEdit}
+        canSee={canUpload}
+        onPatch={onPatch}
+        onDirty={onOutcomeDirty}
+      />
+      {canUpload ? (
+        <Receipts
+          reportId={report.id}
+          receipts={receipts}
+          step2
+          onAdded={onReceiptAdded}
+          onChanged={onReceiptChanged}
+          onPending={onReceiptsPending}
           onUnauthorized={onUnauthorized}
         />
       ) : null}
@@ -792,6 +1011,20 @@ function LunchOutcome({
   const stamp = [lunch.outcome_by, formatWhen(lunch.outcome_at)].filter(
     Boolean,
   );
+  // G477 v1.3（Q2 A）：后端给了 expected / mismatch ⇒ 跟「该有的数」（客人 + 员工）比，逐种 + 合计写出来。
+  const gvr = lunch.guide_vs_receipt;
+  const exp = gvr?.expected;
+  const v13Diffs =
+    rc && exp && gvr?.mismatch
+      ? [
+          ...KINDS.filter((k) => gvr.mismatch?.[k.key]).map(
+            (k) => `${k.long}: should be ${exp[k.key]}, receipt ${rc[k.key]}`,
+          ),
+          ...(gvr.total_delta
+            ? [`total: should be ${exp.total}, receipt ${lunchTotal(rc)}`]
+            : []),
+        ]
+      : null;
 
   async function save() {
     if (state === "saving") return;
@@ -823,11 +1056,21 @@ function LunchOutcome({
           data-outcome-warn
           className="text-[12.5px] font-bold text-[#fbbf24]"
         >
-          {a?.who === "current"
-            ? "The Bus Manifest count and the receipt are different"
-            : "The guide’s count and the receipt are different"}
-          {diffs.length ? ` (${diffs.join("; ")})` : ""}. Write what was done
-          before closing.
+          {v13Diffs ? (
+            <>
+              The receipt is different from what should be on it
+              {v13Diffs.length ? ` (${v13Diffs.join("; ")})` : ""}. Write what
+              was done before closing.
+            </>
+          ) : (
+            <>
+              {a?.who === "current"
+                ? "The Bus Manifest count and the receipt are different"
+                : "The guide’s count and the receipt are different"}
+              {diffs.length ? ` (${diffs.join("; ")})` : ""}. Write what was
+              done before closing.
+            </>
+          )}
         </div>
       ) : null}
       <div className={cn(LAB, "mt-2 mb-1")}>Outcome</div>
@@ -899,22 +1142,28 @@ function LunchOutcome({
 
 const BAD_FILE = "Only JPG, PNG or WebP photos up to 10 MB can be uploaded.";
 
-function Receipts({
+export function Receipts({
   reportId,
+  getReportId,
   receipts,
   step2,
   onAdded,
   onChanged,
   onPending,
+  onUploaded,
   onUnauthorized,
 }: {
-  reportId: number;
+  /** null = 这台车还没有报告行（G477 今天的车）：上传前先调 getReportId 建行。 */
+  reportId: number | null;
+  getReportId?: () => Promise<number>;
   receipts: LunchReceipt[] | null;
   step2: boolean;
   onAdded: (r: LunchReceipt) => void;
   onChanged: (r: LunchReceipt) => void;
   /** 有没存的份数 / 选了没传的照片（离开提醒挂在 LunchPanel 上）。 */
   onPending: (what: "" | "files" | "counts") => void;
+  /** 这一批传完（不管成败）。 */
+  onUploaded?: () => void;
   onUnauthorized: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -966,9 +1215,23 @@ function Receipts({
     const failed: File[] = [];
     const lines: string[] = [];
     let n = 0;
+    let id = reportId;
+    if (id === null) {
+      try {
+        if (!getReportId) throw new Error("This bus has no lunch record yet.");
+        id = await getReportId();
+      } catch (e) {
+        if (isStatus(e, 401)) {
+          onUnauthorized();
+          return;
+        }
+        setState({ kind: "error", lines: [describeError(e)] });
+        return;
+      }
+    }
     for (const f of files) {
       try {
-        onAdded(await uploadLunchReceipt(reportId, f));
+        onAdded(await uploadLunchReceipt(id, f));
         n += 1;
       } catch (e) {
         if (isStatus(e, 401)) {
@@ -981,6 +1244,7 @@ function Receipts({
     }
     setFiles(failed);
     setState(lines.length ? { kind: "error", lines } : { kind: "done", n });
+    onUploaded?.();
   }
 
   return (
@@ -988,7 +1252,7 @@ function Receipts({
       <div className={cn(LAB, "mb-1")}>Receipts</div>
       {receipts === null ? (
         <p className="m-0">Loading receipts…</p>
-      ) : receipts.length ? (
+      ) : receipts.length && reportId !== null ? (
         <ul className="m-0 flex list-none flex-wrap items-start gap-2.5 p-0">
           {receipts.map((r) =>
             step2 ? (
@@ -1029,7 +1293,11 @@ function Receipts({
             type="file"
             multiple
             accept="image/jpeg,image/png,image/webp"
-            aria-label={`Choose receipt photos for report ${reportId}`}
+            aria-label={
+              reportId === null
+                ? "Choose receipt photos"
+                : `Choose receipt photos for report ${reportId}`
+            }
             className="hidden"
             onChange={(e) => choose(e.target.files)}
           />

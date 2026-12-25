@@ -445,7 +445,7 @@ async function lunchChecks() {
 const RC2 = (id) => `$item(9).querySelector('[data-receipt-id="${id}"]')`;
 const CNT2 = (id, k) => `${RC2(id)}.querySelector('[data-receipt-count="${k}"]')`;
 // 12-21 订餐快照：开头换成「勾订餐任务时建、Ordered / Bus Manifest now 只做参考」。
-const HOWTO_LUNCH = "A Lunch record is made when the lunch-ordering task is ticked Done on Today\u2019s tasks: the lunch counts at that moment are saved as Ordered. On the tour day the guide confirms the final count on the bus. Ordered and Bus Manifest now are for reference only. When you add a receipt photo, the Turkey, Veggie and Roast Beef counts are read from it. If a count is wrong, change it and click Save. If it can\u2019t be read, click Read again or type the counts in. Don\u2019t add the same receipt twice; if one was added twice, set it to 0 0 0 and click Save. If the guide\u2019s count and the receipt are different, the record is marked red: write what was done in Outcome first, then set Status to Resolved. Lunch records can\u2019t be logged by hand.";
+const HOWTO_LUNCH = "Click Lunch at the top to see lunch by tour date, like No show. Every bus with lunch has a line, from Dec 17, 2026 to today, made from the Bus Manifest.";
 // ── DOR Lunch 订餐快照（Annie 2026-12-21「Lunch 订餐快照动手」，preview 1BqVd5viUzZbr7z4jtEeTP「DOR Lunch」Proposed；
 // 后端 B3 / B4 还没做，mock ctl.snapshot 照 lib/lunch-order-snapshot.ts 的暂定键名）──
 async function snapshotChecks() {
@@ -1053,7 +1053,8 @@ async function mixedChecks() {
 
   // 点计数单类 / 再点回全部（E8）
   await evaluate(`${CNT(M, "lunch")}.click();`);
-  check("点 Lunch：只看 Lunch（就是现在的单类总表：表头 Tour date … Lunch check，没有类型字）", await waitFor(`${HEAD}?.startsWith('Lunch by tour date') && [...${SUMQ}.querySelectorAll('th')].map(t => t.textContent).join('|') === 'Tour date|Tour|Unresolved|Lunch check' && !document.querySelector('[data-summary-type]')`));
+  // G477 v1.3：只看 Lunch 时出 lunch-range 的 Lunch 总表（dorlunch 套查行和表头），不再是旧的单类总表。
+  check("点 Lunch：只看 Lunch（G477 v1.3 的 Lunch 总表，没有类型字、不画旧总表）", await waitFor(`${HEAD}?.startsWith('Lunch by tour date') && document.body.textContent.includes('No lunch matches these filters.') && !${SUMQ} && !document.querySelector('[data-summary-type]')`));
   await evaluate(`${CNT(M, "lunch")}.click();`);
   check("再点 Lunch：回到全部类型（11 行），状态仍 All", await waitFor(`${HEAD}?.startsWith('All reports by date') && document.querySelectorAll('[data-summary-row]').length === 11 && ${STATUS_ON} === 'All'`));
 
@@ -1248,25 +1249,14 @@ async function summaryChecks() {
   check("没 B7：状态 All 时多取一次不带 status 的 counts（limit=1），计数仍是未处理 No show 3", (await waitFor(`${CNT(M, "no_show")}.textContent === 'No show 3'`)) && (await mockLog()).slice(before).some((e) => e.path === "/api/operation-reports" && /[?&]limit=1(&|$)/.test(e.query) && !e.query.includes("status=")));
   await ctl({ b6: true, b7: true });
 
-  // Lunch：B4 之前照旧出列表；B4 之后出总表（车号、Differences 红、Matched 绿）
-  await ctl({ lunch: true, lunchAll: true, b4: false });
+  // G477 v1.3（Annie 12-24 Q1 A / Q2 A / Q3 C / Q4 A）：Lunch 总表不再从列表项（B4）拼，改从 lunch-range 取；
+  // 行、车、Staff meals、Confirm 的检查在 dorlunch 套。这里只查：点 Lunch 出新总表、不画旧总表、请求打到 lunch-range。
+  await ctl({ lunch: true, lunchAll: true, b4: true });
   await openReports();
+  before = (await mockLog()).length;
   await evaluate(`${CNT(M, "lunch")}.click();`);
-  check("Lunch 没 B4（列表项没团期）：照旧出列表，不画总表", await waitFor(`$ids('main').length >= 3 && !${SUMQ}`));
-  await ctl({ b4: true });
-  await openReports();
-  await evaluate(`${CNT(M, "lunch")}.click();`);
-  await waitFor(`!!${SUMQ}`);
-  check("Lunch 有 B4：一行 = 团期 × 团，South 两台车、Lower 一台；表头 Lunch check", (await evaluate(`return JSON.stringify(${rowKeys});`)) === JSON.stringify(["2026-12-16|Lower", "2026-12-16|South"]) && (await evaluate(`return [...${SUMQ}.querySelectorAll('th')].pop().textContent === 'Lunch check';`)));
-  check("Lunch：Bus 12 红字 Differences、Bus 3 绿字 Matched、Bus 7 黄字 Guide did not confirm；未处理数 + 「1 with differences」", await evaluate(`const o = (id) => document.querySelector('[data-summary-order="' + id + '"]'); const red = [...o(9).querySelectorAll('span')].find(s => s.textContent === 'Differences'); return o(9).textContent.startsWith('Bus 12') && getComputedStyle(red).color === 'rgb(248, 113, 113)' && o(11).textContent.includes('Matched') && o(10).textContent.includes('Guide did not confirm') && document.querySelector('[data-summary-row="2026-12-16|South"]').textContent.includes('1 with differences') && document.querySelector('[data-summary-heading]').textContent.includes('Lunch by tour date · 3 unresolved · 1 with differences');`));
-  // b3 非阻断 ⑤：tour_date 为 null 的 Lunch 不丢，归到表末尾「No date」
-  await ctl({ lunchNoDate: true });
-  await openReports();
-  await evaluate(`${CNT(M, "lunch")}.click();`);
-  await waitFor(`!!${SUMQ}`);
-  check("Lunch tour_date 为 null：不丢，排在表末尾一行，第一列写 No date", (await waitFor(`JSON.stringify(${rowKeys}) === JSON.stringify(["2026-12-16|Lower", "2026-12-16|South", "|No tour"])`)) && (await evaluate(`return document.querySelector('[data-summary-row="|No tour"] td:first-child').textContent === 'No date' && document.querySelector('[data-summary-row="|No tour"]').textContent.includes('Bus 5');`)), await evaluate(`return JSON.stringify(${rowKeys});`));
-  const ndp = JSON.parse(await evaluate(`return ${NO_PILLS(M)};`));
-  check("No date 的表：没有 999px 胶囊", ndp.bad.length === 0 && ndp.framed.length === 0, JSON.stringify(ndp));
+  check("Lunch（G477 v1.3）：点 Lunch 出 lunch-range 的总表（标题 Lunch by tour date），不画旧的 B4 总表", (await waitFor(`!!document.querySelector('[data-summary-heading]')?.textContent.includes('Lunch by tour date') && document.body.textContent.includes('No lunch matches these filters.')`)) && (await evaluate(`return !${SUMQ};`)));
+  check("Lunch（G477 v1.3）：总表请求打到 /api/operation-reports/lunch-range", (await mockLog()).slice(before).some((e) => e.path === "/api/operation-reports/lunch-range"));
   await ctl({ lunch: false, lunchAll: false, b4: false, lunchNoDate: false });
 
   // 手机 390（v9 2b）
@@ -1448,8 +1438,8 @@ async function resultChecks() {
   check("mark_note 没有（旧后端）：Details 第一块不变，第一行就是 what_happened、再 Logged by", await evaluate(`const x = document.querySelector('li[data-report-id="124"] [data-report-compact-extra]'); return !!x && !x.querySelector('[data-report-mark-note]') && x.children[0].tagName === 'P' && x.children[0].textContent === 'Marked No show in Morning Tracking (Bus column).' && x.children[1].textContent.startsWith('Logged by ');`), await evaluate(`return document.querySelector('li[data-report-id="124"] [data-report-compact-extra]')?.innerHTML.slice(0, 300);`));
   const co = await summaryCards("complaint", [127, 2]);
   const em = await summaryCards("emergency", [4]);
-  const lu = await summaryCards("lunch", [128, 129]);
-  const texts = { ...ns, ...co, ...em, ...lu };
+  // Lunch 的 Result 行（原 #128 / #129）：G477 v1.3 起 Lunch 总表从 lunch-range 取，检查搬到 dorlunch 套。
+  const texts = { ...ns, ...co, ...em };
   const T = (id, want) => check(`Result 行 #${id}：${want === null ? "不出" : want}`, texts[id] === want, JSON.stringify(texts[id]));
   T(120, `Result: ${LONG_SHEET} · No show sheet, Dec 12, 4:40 AM`);
   T(121, "Result: Accepted reschedule → CHDZZNEW22 · ZZ Test Staff, Dec 12, 9:12 AM");
@@ -1459,8 +1449,6 @@ async function resultChecks() {
   T(125, "Resolved by ZZ Test Staff, Dec 12, 9:12 AM");
   T(119, "Resolved by ZZ Driver Freddy L, Dec 12, 9:12 AM");
   T(127, "Resolved by ZZ Test Staff, Dec 13, 2:40 PM");
-  T(128, "Result: ZZ Restaurant charged 2 extra turkey, refund asked · ZZ Test Staff, Dec 17, 11:02 AM");
-  T(129, "Result: No differences · ZZ Test Staff, Dec 17, 11:02 AM");
   T(4, "Resolved by jing, Oct 22, 11:00 AM");
   T(126, null);
   T(2, null);
