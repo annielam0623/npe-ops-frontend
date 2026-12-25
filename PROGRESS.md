@@ -11,6 +11,8 @@
 - 7 天清单（12-18 至 12-24，Annie 提过没做完）：① G477 DOR Lunch 前端（v1.3 已批「明天再动手」⇒ 今天做）；② HR Commission + Sales report Add-ons（等 Q1 Paid 行锁 +「动手」）；③ 数据如实展示彻查（等 ed 合后端清单给 Annie 定）；④ 导游页 / 司兼导打印版（后端 12-20 已上，等她确认是不是要的那版）。另：线上验收 Relay 红字 / 下拉人数 / Send 红框、Forecast 负数 / Cap 等。
 - G477 派后台 agent（worktree，task/dor-lunch-auto）照 v1.3 + 后端 4791f84f 写，How to use 写明后端两点实际行为（口味没选一直红；导游后按 Confirm 清口味）。交核对包后发 ed 等 PASS 再合。
 - Annie 选今天做（原话）「今天先把 DOR Lunch 做完」⇒ 今天必须做完（检查、核对、PASS、上 main）再交接；其余 3 件今天不做。
+- 84：G483 后端 ce83925c，staff_default[].hr_id 有值了（HR 的人）；已叫 agent Confirm 只发 name / role / meal 三键。
+- agent 交回 **G477 前端 f4baad40**（origin/task/dor-lunch-auto，基于 main 1d6cc651 可快进；13 文件 +2739/-53）：新 lib/dor-lunch-api.ts、lunch-summary.tsx、lunch-staff.tsx、dorlunch 套；tsc 0、eslint 0 错、build 过、dorlunch 52/52、dor 364/364、dr 92/92、nav 42/42、CR 0。dor 旧 B4 Lunch 总表检查改成查新总表；#129「Result: No differences」不再覆盖。偏差：今天没记录的车在 Unresolved 筛选里出现但不计数（后端 _bus_matches 当 open）；expected 为空时本地同公式算；可选后端 detail 加 no_show_changed。主窗口看过桌面总表 / 详情截图。核对包已发 ed 等 PASS。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
