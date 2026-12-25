@@ -47,7 +47,7 @@ Validation rules (400 `{"detail": ...}`, nothing saved):
 Response: `{report_id, final: {by, at, totals, role, staff}}`
 
 Other effects:
-- The guide-page Confirm lunch has no front-end change. It stores `staff_default` with every meal null.
+- The guide-page Confirm lunch has no front-end change. If the bus was confirmed before with staff saved, the saved staff (name / role / meal) are kept and only the guest meals are updated from the Bus Manifest; if it was never confirmed, it stores `staff_default` with every meal null. A crew change on the schedule also keeps the saved staff, and `crew_changed` lights up (backend 87a28fdc, Annie 12-25 「导游Confirm保留员工餐，不要清空」).
 - The update line reads "Driver & guide 3 (1 Turkey, 1 Beef, 1 not picked)".
 - action_log records the staff list before and after.
 
@@ -62,7 +62,7 @@ Applies to the detail `guide_vs_receipt`, `lunch_flags.differences` and lunch-da
 
 Consequences:
 - While any staff meal is null, `same` is never true, so the bus stays red until staff pick the meals in the DOR detail.
-- A guide Confirm made after a staff Confirm resets the meals to null.
+- A guide Confirm made after a staff Confirm keeps the saved staff meals (backend 87a28fdc).
 
 ## 4. Unchanged
 
