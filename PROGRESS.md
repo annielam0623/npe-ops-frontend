@@ -7,6 +7,12 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
+  - 晚上上 main（前端）：**7039b19d** Relay 每轮红字「Hotels with guests but no relay car: …」+ Schedule check 变红 + Add hotel 下拉 (N) 人数（ed PASS）；**b442d742** Imports How to use「every 30 minutes from 12 PM to midnight」（配后端 47cd252a）。origin/main = b442d742。
+  - 🔄 **进行中，没交回**：Relay Send 页每轮红框 + Fix it（v3.1，Annie「Relay 红框动手」）——后台 agent ab0784ff07f8ef873 在 worktree .claude/worktrees/agent-ab0784ff07f8ef873（分支 task/relay-no-car-hotels）正式写 + da / rl 检查，收工时还在跑。它交回后：主窗口核 diff / 检查数 / CR / 截图 → 核对包发后端主窗口等 PASS → ops-74 快进 main → SHA 报 ed。若 agent 已停而没交回，到 worktree 看 `git status` / `git log` 接着做。
+  - 📌 **G477 DOR Lunch**：preview v1.3 LBDQUQ7QB9o3qMs8S3qMBM，Annie 答「Q1 A，Q2 A，Q3 C，Q4 A」，**「preview可以，明天再动手吧」⇒ 明天（12-25）动手**。原话已转 ed / 84：后端要做 v1.3 的 9–11（staff 每人 name / role / meal；Confirm 带 staff 数组；小票逐口味严格相等 + 合计 = 客人 + staff）。后端 v1.2 已上 1148f02c（接口 docs/interfaces/G477_v12_lunch_api.md；过去带餐车已补 Open 行出现在 DOR 列表）。明天：派工作窗口从 main 拉 task/dor-lunch-auto 照 v1.3 写（先 mock v1.3 形状），等 84 发 v1.3 接口。
+  - 📌 等 Annie：HR Commission preview v2.3 NDTPGHWAgZUjQSCC9LA9vv 的 Q1（Paid 行锁，推荐 A）+「动手」；数据如实展示彻查等 ed 合清单；线上验收 Relay 红字 / 下拉人数、Forecast 负数 / Cap 等（见交接 1）。
+  - **Trello / 概览网页**：没动——家里这台连不上（Trello MCP 不在；claude-artifacts ENOTFOUND）。明天连上后补：Relay 红字【12/24 新上线】、Imports 文字、G477 v1.3 答完等动手、Relay 红框进行中。
 - 🏁 **收工交接（Annie：「收工，写交接」）**
   - 今天上 main（前端）：**8f5dd74a Forecast 超卖显示负数 + Cap**（后端 cdc1d764 / 36804d75）。origin/main = 8f5dd74a。
   - 📌 等 Annie：① G477 DOR Lunch preview v1.1 LBDQUQ7QB9o3qMs8S3qMBM（0 题）等「动手」；② HR Commission + Sales report Add-ons preview v2.3 NDTPGHWAgZUjQSCC9LA9vv，等 Q1（Paid 行锁不锁，推荐 A）+「动手」；③ 数据如实展示彻查：前端清单 Downloads\前端_数据如实展示_彻查_2026-12-24.md（A 10 / B 19 / C 12）已交 ed，等它合后端清单给 Annie 定；④ 线上验收：Forecast 负数 / Cap，以及昨天的 {confirm_link}、午餐单、Special days、Type a time、12-22 那几件。
