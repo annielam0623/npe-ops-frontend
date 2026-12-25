@@ -546,9 +546,10 @@ function HowToUse() {
         </li>
         <li>
           Click Pull from Discord to read new messages now. The system also
-          checks Discord on its own every 30 minutes. The line under the button
-          tells you what happened: new schedules, revisions, nothing new, or why
-          the pull failed. New schedules appear in the list right away.
+          checks Discord on its own every 30 minutes from 12 PM to midnight. The
+          line under the button tells you what happened: new schedules,
+          revisions, nothing new, or why the pull failed. New schedules appear
+          in the list right away.
         </li>
         <li>
           Each day shows CCL&rsquo;s message with one row per vehicle. Revision
