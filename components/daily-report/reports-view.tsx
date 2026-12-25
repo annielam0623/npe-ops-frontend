@@ -271,7 +271,7 @@ function DorHowToUse() {
             page shows who confirmed and when. To change a guest count, change
             it on the Bus Manifest, then click Confirm again. If the guide
             clicks Confirm lunch on the guide page after a staff Confirm, the
-            staff meals go back to not picked.
+            staff meals stay as saved.
           </>,
           <>
             Add receipt photos in the bus&rsquo;s details, for today or an
