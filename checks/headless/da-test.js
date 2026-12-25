@@ -2703,6 +2703,12 @@ async function run() {
       const r2 = await evaluate("return [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('2nd Round vehicle'))?.textContent ?? null;");
       check("G308：2nd Round 没排车、但这一轮有客人 ⇒ 列出「1 hotel with no Morning Relay · 2nd Round vehicle」、Excalibur (1)", !!r2 && r2.includes("1 hotel with no Morning Relay · 2nd Round vehicle") && r2.includes("Excalibur (1)"), String(r2));
       check("G308：Need a look 6 单 ⇒「6 orders in Need a look」", await evaluate("return [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].some(l => l.textContent.includes('6 orders in Need a look'));"));
+      // Send 红框不拦发送：刚打开、没有没存的改动时，有红框的 1st Round 照样能按 Preview & send。
+      await evaluate("document.getElementById('tab-send').click();");
+      await waitFor("document.querySelector('#panel-send [data-send-nocar=\"relay\"]')", 20000);
+      check("Send 红框：不拦发送（有红框的 1st Round，Preview & send 照样能按）", await evaluate("const k = document.querySelector('#panel-send [data-round-send=relay]'); return !!document.querySelector('#panel-send [data-send-nocar=\"relay\"]') && !!k && !k.disabled;"));
+      await evaluate("document.getElementById('tab-assign').click();");
+      await sleep(300);
       // 边改边减：在 1st Round 加一台车、加 MGM（没存）
       await evaluate(`$btn('+ Add vehicle', ${sec("Morning Relay · 1st Round")}).click();`);
       await sleep(200);
@@ -2726,6 +2732,29 @@ async function run() {
       await sleep(200);
       check("下拉人数：没存的改动不改数（MGM 加到新车上、还没存；再加一台车，下拉里 MGM 照旧 (5)、灰着写 - another vehicle）", await evaluate(`const r = [...${sec("Morning Relay · 1st Round")}.querySelectorAll('.vrow')].pop(); const b = r.querySelector('[data-f=addstop]'); return ${opts("b")};`).then((o) => String(o).split("|").includes("MGM (5) - another vehicle[x]")), "");
       check("94：页面上 1st Round 加了 MGM（没存）⇒ 名单先拿掉 MGM，标题变 1 hotel", !!t && t.includes("1 hotel with no Morning Relay · 1st Round vehicle") && t.includes("aria (4)") && !t.includes("MGM"), String(t));
+      // Send 每轮上面的红框（Annie 12-24「可以把这个红框放到那个round的上面么」→「Relay 红框动手」，preview CJotSUD5CQMEMNw2poqVEr v3.1）
+      {
+        await evaluate("document.getElementById('tab-send').click();");
+        await waitFor("document.querySelector('#panel-send [data-send-nocar]')", 20000);
+        const box = (r) => `document.querySelector('#panel-send [data-send-nocar="${r}"]')`;
+        check("Send 红框：1st Round 上面一个，原文「Hotels with guests but no relay car: aria (4), MGM (5). These guests will not get the morning reminder.」+ Fix it", await evaluate(`const b = ${box("relay")}; if (!b) return false; const t = b.querySelector('span').textContent.replace(/\\s+/g, ' ').trim(); return t === 'Hotels with guests but no relay car: aria (4), MGM (5). These guests will not get the morning reminder.' && b.querySelector('[data-send-nocar-fix=relay]')?.textContent === 'Fix it';`), String(await evaluate(`return ${box("relay")}?.textContent ?? null;`)));
+        check("Send 红框：紧贴在那一轮的框上面（下一个兄弟就是 1st Round / 2nd Round 的框）", await evaluate(`const a = ${box("relay")}, b = ${box("relay_2")}; return !!a && !!b && a.nextElementSibling?.getAttribute('aria-label')?.startsWith('1st Round') && b.nextElementSibling?.getAttribute('aria-label')?.startsWith('2nd Round');`));
+        check("Send 红框：2nd Round 只列这一轮的 Excalibur (1)；Own bus 没有红框", await evaluate(`const b = ${box("relay_2")}; return !!b && b.textContent.includes('Excalibur (1)') && !b.textContent.includes('MGM') && !${box("tour_car")};`));
+        check("Send 红框：只按已存的排车（Assign 上 MGM 加了没存，红框照旧列 MGM (5)）", await evaluate(`return ${box("relay")}.textContent.includes('MGM (5)');`));
+        check("Send 红框：亮红框（2px #dc2626、RED_BOX 底 #fdecec、红字）；Fix it 不是蓝色（TM_BTN 白底）", await evaluate(`const b = ${box("relay")}; const cs = getComputedStyle(b); const f = getComputedStyle(b.querySelector('[data-send-nocar-fix]')); return cs.borderTopWidth === '2px' && cs.borderTopColor === 'rgb(220, 38, 38)' && cs.backgroundColor === 'rgb(253, 236, 236)' && cs.color === 'rgb(185, 28, 28)' && !/59, 130, 246/.test(f.backgroundColor);`));
+        await evaluate(`${box("relay_2")}.querySelector('[data-send-nocar-fix]').click();`);
+        const flashed = await waitFor("document.getElementById('panel-send').hidden && document.querySelector('[data-relay-nocar=\"relay_2\"]')?.style.boxShadow.includes('245, 197, 24')", 5000);
+        check("Send 红框 Fix it：切到 Assign、2nd Round 红字行闪黄", flashed);
+        await sleep(2300);
+        check("Send 红框 Fix it：2 秒后黄框没了", await evaluate("return document.querySelector('[data-relay-nocar=\"relay_2\"]')?.style.boxShadow === '';"));
+        // 红字行已经没了（1st Round 页面上把 aria 也加了、没存）⇒ Fix it 滚到 1st Round 卡片（卡片闪黄环）
+        await pick(`${vrow(newRow)}.querySelector('[data-f=addstop]')`, "105");
+        await sleep(300);
+        await evaluate("document.getElementById('tab-send').click();");
+        await waitFor(`${box("relay")}?.offsetParent`, 10000);
+        await evaluate(`${box("relay")}.querySelector('[data-send-nocar-fix]').click();`);
+        check("Send 红框 Fix it：Assign 上红字行已经没了 ⇒ 滚到这一轮的卡片、卡片闪黄", await waitFor(`document.getElementById('panel-send').hidden && !document.querySelector('[data-relay-nocar="relay"]') && ${sec("Morning Relay · 1st Round")}.className.includes('ring-[#fbbf24]')`, 6000));
+      }
       await ctl({ needRound: false, needRoundEmpty: true });
       promptAnswer = "";
       await goto("about:blank");
@@ -2736,6 +2765,10 @@ async function run() {
       await sleep(1500);
       check("94：need_a_look 是空的 ⇒ 没有「hotels with no Morning Relay」这条", !(await evaluate(`return !!${relayLi};`)), String(await read()));
       check("Relay 红字：一家都没有 ⇒ 卡片上没有红字行", !(await evaluate("return !!document.querySelector('[data-relay-nocar]');")));
+      await evaluate("document.getElementById('tab-send').click();");
+      await waitFor("document.querySelector('#panel-send [aria-label^=\"1st Round\"]')", 20000);
+      check("Send 红框：一家都没有 ⇒ 不出红框", !(await evaluate("return !!document.querySelector('[data-send-nocar]');")));
+      await evaluate("document.getElementById('tab-assign').click();");
       await ctl({ needRoundEmpty: false });
     }
     // ── G420（Annie 2026-12-10「G420 Q1选A动手」，preview 6fMsRqciSu8AmuEMYJqgMA ③）：第三组 Event ──

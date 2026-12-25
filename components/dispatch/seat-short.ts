@@ -199,6 +199,37 @@ export function relayHotelCounts(
 }
 
 /**
+ * 每轮有客人、没车停的酒店（Annie 12-24 红字）：need_a_look 里 reason =「No relay car stops at this hotel in this round」、带 round 的，
+ * 按酒店（location_id）合人数，A–Z。名字用后端的 hotel（官方酒店名），没有就用订单上车点。Send 每轮上面的红框用。
+ */
+export function relayNoCarByRound(
+  pull: RelayPull,
+): Record<string, { location_id: number; name: string; pax: number }[]> {
+  const out: Record<
+    string,
+    { location_id: number; name: string; pax: number }[]
+  > = {};
+  for (const g of pull.need_a_look ?? []) {
+    if (g.reason !== RELAY_REASON_NO_CAR || !g.round) continue;
+    if (g.location_id == null) continue;
+    const hs = (out[g.round] ??= []);
+    const h = hs.find((x) => x.location_id === g.location_id);
+    if (h) h.pax += g.pax ?? 0;
+    else
+      hs.push({
+        location_id: g.location_id,
+        name: g.hotel || g.pickup_location,
+        pax: g.pax ?? 0,
+      });
+  }
+  for (const hs of Object.values(out))
+    hs.sort((a, b) =>
+      a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
+    );
+  return out;
+}
+
+/**
  * Relay「Add hotel」下拉的人数（Annie 2026-12-24「你可以在下拉菜单里的酒店后面也带上人数么」，preview v2）：
  * 轮次 → 酒店（location_id）→ 这一轮在这家酒店的客人数 = 车上的（rounds[轮次] 每台车 guests）+ 没车停的
  * （need_a_look「No relay car stops…」带 round）。跟车 chip、红字行同一次 relay-pull。人数空着的单算 1；

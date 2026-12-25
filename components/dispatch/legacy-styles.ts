@@ -42,6 +42,12 @@ export const BANNER =
 /** 旧 `.errbar`（浅红底）。 */
 export const ERRBAR =
   "rounded-xl border-[0.5px] border-[rgba(179,38,30,.25)] bg-[#fdeceb] px-4 py-[13px] text-[13px] text-[#b3261e]";
+/**
+ * Send 顶上「有客人、没车停的酒店」亮红框（Annie 2026-12-24「send页面也用红框在最上面提醒，亮红框，红字提醒」）：
+ * 照 tickets-send/legacy-ui RED_BOX 的底色 / 字色，边框换成 2px 亮红 #dc2626（cn 不合并类名，单独写一份）。
+ */
+export const NOCAR_BOX =
+  "rounded-[10px] border-2 border-[#dc2626] bg-[#fdecec] px-4 py-3 text-[13px] leading-[1.7] font-semibold text-[#b91c1c]";
 /** 深底上的红字（旧 `.rp-err`）。 */
 export const DARK_ERR = "text-[12.5px] text-[#fca5a5]";
 /** 深底上的灰字（旧 var(--muted)）。 */

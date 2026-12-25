@@ -63,10 +63,12 @@ import {
   HOWTO_OL,
   HOWTO_SUMMARY,
   MONO,
+  NOCAR_BOX,
   RP_HOWTO,
   RP_PAD,
   TD,
   TH,
+  TM_BTN,
 } from "./legacy-styles";
 import { useRelayListOpener } from "./relay-list-open";
 import {
@@ -77,6 +79,7 @@ import {
 } from "./send-holds";
 import { UnitNameLinks } from "./unsaved-vehicles-ui";
 import { StepBox } from "./step-box";
+import { relayNoCarByRound } from "./seat-short";
 
 /** 两轮的键和按钮字；轮名和时间段由接口的 round_labels 给（后端 dispatch.SHIFTS，同旧页面）。 */
 const ROUNDS: readonly [string, string][] = [
@@ -428,6 +431,7 @@ export function RelayPanel({
   onSave,
   tourColors,
   onPulled,
+  onFixNoCar,
 }: {
   date: string;
   /** Send 标签正显示着：第一次显示（以及显示着时重建）就自动列名单、取客人。 */
@@ -448,6 +452,8 @@ export function RelayPanel({
   tourColors?: Record<number, string | null>;
   /** G307：每次拉到名单（自动 / ↻ Refresh）都告诉排车页，顶上的 Need a look 提醒和 Schedule check 跟着这一份数。 */
   onPulled?: (pull: RelayPull) => void;
+  /** 每轮上面的红框（没车停的酒店）里 Fix it：切到 Assign、滚到那一轮的红字行。不给 = 红框照出，没有 Fix it。 */
+  onFixNoCar?: (round: string) => void;
 }) {
   const [data, setData] = useState<RelayPull | null>(null);
   const [pulling, setPulling] = useState(false);
@@ -578,6 +584,9 @@ export function RelayPanel({
       setPulling(false);
     }
   }
+
+  /** 每轮没车停的酒店（同 Assign 红字 / Schedule check 的口径：need_a_look「No relay car stops…」带 round，按酒店合人数，A–Z）。 */
+  const noCarByRound = data ? relayNoCarByRound(data) : {};
 
   function roundTitle(code: string): string {
     const l = data?.round_labels[code];
@@ -1415,176 +1424,208 @@ export function RelayPanel({
               const res = results[code];
               // 2026-12-22 方案 A：这一轮涉及的单元（Morning Relay + 这轮客人的团）有没存的就灰这一轮；Tour bus pick up 按团在节头看。
               const held = code !== "tour_car" ? roundHolds(code) : [];
+              // Annie 12-24「send页面也用红框…亮红框，红字提醒，然后点击fix it直接跳到assign页面红字提醒那里」→「可以把这个红框放到那个round的上面么」：
+              // 这一轮有客人、没车停的酒店（同一次 relay-pull 的 need_a_look，按已存的排车；Assign 上没存的改动不算），放在这一轮的框上面。
+              // 不拦发送；一家都没有不出。手机上全文显示（报错类不收）。
+              const noCar =
+                code !== "tour_car" ? (noCarByRound[code] ?? []) : [];
               return (
-                <Box
-                  key={code}
-                  label={roundTitle(code)}
-                  title={roundTitle(code)}
-                  sub={`${plural(all.length, "order")}, ${paxOf(all)} pax · ${waiting} not sent the morning reminder yet`}
-                  action={
-                    <span className="flex flex-wrap items-center gap-2.5">
-                      {code === "relay_2" && onCopyFirstRound ? (
-                        // 第 2 轮还没排车：同 Assign 那里的 Copy 1st Round（白键，不是提交）。
+                <Fragment key={code}>
+                  {noCar.length ? (
+                    <div
+                      role="alert"
+                      data-send-nocar={code}
+                      className={cn(
+                        NOCAR_BOX,
+                        "flex flex-wrap items-center gap-x-3 gap-y-2",
+                      )}
+                    >
+                      <span className="mr-auto min-w-0">
+                        Hotels with guests but no relay car:{" "}
+                        {noCar.map((h) => `${h.name} (${h.pax})`).join(", ")}.
+                        These guests will not get the morning reminder.
+                      </span>
+                      {onFixNoCar ? (
                         <button
                           type="button"
-                          disabled={disabled}
-                          onClick={onCopyFirstRound}
-                          className={ADDVAN}
+                          data-send-nocar-fix={code}
+                          onClick={() => onFixNoCar(code)}
+                          className={TM_BTN}
                         >
-                          Copy 1st Round
+                          Fix it
                         </button>
                       ) : null}
-                      {/* 131：Tour bus pick up 没有整轮的键，每个团在自己那一节发。 */}
-                      {code !== "tour_car" ? (
-                        <button
-                          type="button"
-                          data-round-send={code}
-                          disabled={
-                            !ticked ||
-                            checking !== null ||
-                            disabled ||
-                            held.length > 0
-                          }
-                          onClick={() => void askRound(code)}
-                          className={RP_BTN_GREEN}
-                        >
-                          {checking === code ? "Checking…" : label}
-                        </button>
-                      ) : null}
-                    </span>
-                  }
-                >
-                  {/* v3：红字从卡头挪到卡头下面单独一行，放进红框。 */}
-                  {held.length ? (
-                    <div className="border-b border-[#e5e7eb] px-[18px] pt-2.5 pb-0.5">
-                      <p role="alert" data-send-hold className={HOLD_BOX}>
-                        <HoldText units={held} />
-                      </p>
                     </div>
                   ) : null}
-                  {res && code !== "tour_car"
-                    ? resultView(code, `${roundTitle(code)} · ${date}`, res)
-                    : null}
-                  {cars.length ? (
-                    <Table
-                      head={GUEST_HEAD}
-                      lead={
-                        // 131：Tour bus pick up 各团分开发，整轮的全选没意义：每一节的节头各有一个。
-                        code === "tour_car" ? (
-                          <span aria-hidden />
-                        ) : (
-                          <input
-                            type="checkbox"
-                            aria-label={`Select all not sent in ${roundTitle(code)}`}
-                            checked={allFresh}
-                            disabled={!fresh.length}
-                            onChange={(e) =>
-                              guestPick.setChosen(fresh, e.target.checked)
+                  <Box
+                    label={roundTitle(code)}
+                    title={roundTitle(code)}
+                    sub={`${plural(all.length, "order")}, ${paxOf(all)} pax · ${waiting} not sent the morning reminder yet`}
+                    action={
+                      <span className="flex flex-wrap items-center gap-2.5">
+                        {code === "relay_2" && onCopyFirstRound ? (
+                          // 第 2 轮还没排车：同 Assign 那里的 Copy 1st Round（白键，不是提交）。
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={onCopyFirstRound}
+                            className={ADDVAN}
+                          >
+                            Copy 1st Round
+                          </button>
+                        ) : null}
+                        {/* 131：Tour bus pick up 没有整轮的键，每个团在自己那一节发。 */}
+                        {code !== "tour_car" ? (
+                          <button
+                            type="button"
+                            data-round-send={code}
+                            disabled={
+                              !ticked ||
+                              checking !== null ||
+                              disabled ||
+                              held.length > 0
                             }
-                          />
-                        )
-                      }
-                      tail={
-                        done.length ? (
-                          <label className={SEND_ANYWAY_ALL}>
+                            onClick={() => void askRound(code)}
+                            className={RP_BTN_GREEN}
+                          >
+                            {checking === code ? "Checking…" : label}
+                          </button>
+                        ) : null}
+                      </span>
+                    }
+                  >
+                    {/* v3：红字从卡头挪到卡头下面单独一行，放进红框。 */}
+                    {held.length ? (
+                      <div className="border-b border-[#e5e7eb] px-[18px] pt-2.5 pb-0.5">
+                        <p role="alert" data-send-hold className={HOLD_BOX}>
+                          <HoldText units={held} />
+                        </p>
+                      </div>
+                    ) : null}
+                    {res && code !== "tour_car"
+                      ? resultView(code, `${roundTitle(code)} · ${date}`, res)
+                      : null}
+                    {cars.length ? (
+                      <Table
+                        head={GUEST_HEAD}
+                        lead={
+                          // 131：Tour bus pick up 各团分开发，整轮的全选没意义：每一节的节头各有一个。
+                          code === "tour_car" ? (
+                            <span aria-hidden />
+                          ) : (
                             <input
                               type="checkbox"
-                              aria-label={`Send anyway to everyone already sent in ${roundTitle(code)}`}
-                              checked={allAgain}
+                              aria-label={`Select all not sent in ${roundTitle(code)}`}
+                              checked={allFresh}
+                              disabled={!fresh.length}
                               onChange={(e) =>
-                                guestPick.setAgain(done, e.target.checked)
+                                guestPick.setChosen(fresh, e.target.checked)
                               }
                             />
-                            Send anyway (all)
-                          </label>
-                        ) : (
-                          ""
-                        )
-                      }
-                    >
-                      {code === "tour_car"
-                        ? tourSections(cars).map((sec) => {
-                            const unit = sectionUnit(sec);
-                            const r = results[unit];
-                            return (
-                              <TourSectionRows
-                                key={unit}
-                                sec={sec}
-                                cars={cars}
-                                color={resolveTourColor(
-                                  sec.tour !== null
-                                    ? tourColors?.[sec.tour]
-                                    : null,
-                                  sec.name,
-                                )}
-                                pick={guestPick}
-                                checking={checking === unit}
-                                held={sectionHolds(sec)}
-                                canSend={checking === null && !disabled}
-                                onSend={() => void askRound(code, sec)}
-                                result={
-                                  r
-                                    ? resultView(
-                                        unit,
-                                        `${sec.name} · ${date}`,
-                                        r,
-                                      )
-                                    : null
+                          )
+                        }
+                        tail={
+                          done.length ? (
+                            <label className={SEND_ANYWAY_ALL}>
+                              <input
+                                type="checkbox"
+                                aria-label={`Send anyway to everyone already sent in ${roundTitle(code)}`}
+                                checked={allAgain}
+                                onChange={(e) =>
+                                  guestPick.setAgain(done, e.target.checked)
                                 }
                               />
-                            );
-                          })
-                        : cars.map((b) => (
-                            <CarRows
-                              // 2026-11-12 TI：没排车的团是占位块（car.id null），用团的 manifest_id 区分。
-                              key={
-                                b.car.id ??
-                                `nocar-${b.car.manifest_id ?? b.car.tour_name ?? ""}`
-                              }
-                              car={b.car}
-                              guests={b.guests}
-                              pick={guestPick}
-                              prefix={
-                                code === "tour_car"
-                                  ? tourCarPrefix(b, cars)
-                                  : ""
-                              }
-                              // Relay list 只排两轮（Hoover 的 Tour bus pick up 不印，Annie「用他的bus manifest就好了」）。
-                              onPrint={
-                                code !== "tour_car" &&
-                                b.car.id &&
-                                b.guests.length
-                                  ? () => openRelayList(b.car.id)
-                                  : undefined
-                              }
-                            />
-                          ))}
-                    </Table>
-                  ) : (
-                    <p className={RP_EMPTY}>No cars in this round.</p>
-                  )}
-                  {badCars.length ? (
-                    <p
-                      data-relay-blocked-note
-                      className="m-0 px-[18px] py-2 text-[12.5px] text-[#b3261e]"
-                    >
-                      {plural(badCars.length, "car")} blocked (
-                      {badCars
-                        .map(
-                          (b) =>
-                            b.car.van ||
-                            (b.car.id != null
-                              ? `#${b.car.id}`
-                              : b.car.tour_name ||
-                                b.guests[0]?.tour ||
-                                "This tour"),
-                        )
-                        .join(", ")}
-                      ): their guests will not get the reminder. Fix them on the
-                      Assign tab and save.
-                    </p>
-                  ) : null}
-                </Box>
+                              Send anyway (all)
+                            </label>
+                          ) : (
+                            ""
+                          )
+                        }
+                      >
+                        {code === "tour_car"
+                          ? tourSections(cars).map((sec) => {
+                              const unit = sectionUnit(sec);
+                              const r = results[unit];
+                              return (
+                                <TourSectionRows
+                                  key={unit}
+                                  sec={sec}
+                                  cars={cars}
+                                  color={resolveTourColor(
+                                    sec.tour !== null
+                                      ? tourColors?.[sec.tour]
+                                      : null,
+                                    sec.name,
+                                  )}
+                                  pick={guestPick}
+                                  checking={checking === unit}
+                                  held={sectionHolds(sec)}
+                                  canSend={checking === null && !disabled}
+                                  onSend={() => void askRound(code, sec)}
+                                  result={
+                                    r
+                                      ? resultView(
+                                          unit,
+                                          `${sec.name} · ${date}`,
+                                          r,
+                                        )
+                                      : null
+                                  }
+                                />
+                              );
+                            })
+                          : cars.map((b) => (
+                              <CarRows
+                                // 2026-11-12 TI：没排车的团是占位块（car.id null），用团的 manifest_id 区分。
+                                key={
+                                  b.car.id ??
+                                  `nocar-${b.car.manifest_id ?? b.car.tour_name ?? ""}`
+                                }
+                                car={b.car}
+                                guests={b.guests}
+                                pick={guestPick}
+                                prefix={
+                                  code === "tour_car"
+                                    ? tourCarPrefix(b, cars)
+                                    : ""
+                                }
+                                // Relay list 只排两轮（Hoover 的 Tour bus pick up 不印，Annie「用他的bus manifest就好了」）。
+                                onPrint={
+                                  code !== "tour_car" &&
+                                  b.car.id &&
+                                  b.guests.length
+                                    ? () => openRelayList(b.car.id)
+                                    : undefined
+                                }
+                              />
+                            ))}
+                      </Table>
+                    ) : (
+                      <p className={RP_EMPTY}>No cars in this round.</p>
+                    )}
+                    {badCars.length ? (
+                      <p
+                        data-relay-blocked-note
+                        className="m-0 px-[18px] py-2 text-[12.5px] text-[#b3261e]"
+                      >
+                        {plural(badCars.length, "car")} blocked (
+                        {badCars
+                          .map(
+                            (b) =>
+                              b.car.van ||
+                              (b.car.id != null
+                                ? `#${b.car.id}`
+                                : b.car.tour_name ||
+                                  b.guests[0]?.tour ||
+                                  "This tour"),
+                          )
+                          .join(", ")}
+                        ): their guests will not get the reminder. Fix them on
+                        the Assign tab and save.
+                      </p>
+                    ) : null}
+                  </Box>
+                </Fragment>
               );
             })}
             {data.departure ? (

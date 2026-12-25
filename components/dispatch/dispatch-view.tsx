@@ -31,7 +31,6 @@ import {
   matchPrivateOrders,
   moveSeating,
   pullFromDiscord,
-  RELAY_REASON_NO_CAR,
   type RelayPull,
   saveDispatchDay,
   saveDispatchSection,
@@ -169,6 +168,7 @@ import {
   relayFillByIdx,
   relayGuestCounts,
   relayHotelCounts,
+  relayNoCarByRound,
   relayRoundHotelPax,
   relaySeatShortByIdx,
   relaySeatShortIssues,
@@ -533,25 +533,8 @@ export function DispatchView() {
       setRelayNoCar(null);
       return;
     }
-    const byRound: RelayNoCar = {};
-    for (const g of list) {
-      if (g.reason !== RELAY_REASON_NO_CAR || !g.round) continue;
-      if (g.location_id == null) continue;
-      const hs = (byRound[g.round] ??= []);
-      const h = hs.find((x) => x.location_id === g.location_id);
-      if (h) h.pax += g.pax ?? 0;
-      else
-        hs.push({
-          location_id: g.location_id,
-          name: g.hotel || g.pickup_location,
-          pax: g.pax ?? 0,
-        });
-    }
-    for (const hs of Object.values(byRound))
-      hs.sort((a, b) =>
-        a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
-      );
-    setRelayNoCar({ date, byRound });
+    // 同 Send 每轮上面的红框（relay-panel）一个口径。
+    setRelayNoCar({ date, byRound: relayNoCarByRound(pull) });
   }, []);
   // G307（后端 PASS 时提）：跟 Send 标签的面板同一个触发（manifestVersion：换天 / 存好 / 复制以后重读）；
   // 面板自己再拉（自动 / ↻ Refresh）时由 onPulled 同步，两个数跟 Need a look 那一块一样。
@@ -1511,6 +1494,31 @@ export function DispatchView() {
         ),
       ].find((x) => x.value === "");
       empty?.focus({ preventScroll: true });
+    };
+    setTimeout(go, 0);
+  }
+
+  /**
+   * Send 红框的 Fix it（Annie 12-24「点击fix it直接跳到assign页面红字提醒那里」）：切到 Assign，滚到这一轮卡片上的红字行、闪黄 2 秒；
+   * 红字行已经没了（页面上加了那家酒店、还没存）⇒ 滚到这一轮的卡片（goSection）。
+   */
+  function goNoCar(round: string) {
+    if (tab !== "assign") switchTab("assign");
+    let tries = 0;
+    const go = () => {
+      const el = document.querySelector<HTMLElement>(
+        `[data-relay-nocar="${CSS.escape(round)}"]`,
+      );
+      if (!el || !el.offsetParent) {
+        if (++tries < 20) setTimeout(go, 150);
+        else goSectionRef.current(secOf({ shift: round, manifest_id: null }));
+        return;
+      }
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.style.boxShadow = "0 0 0 3px #f5c518";
+      setTimeout(() => {
+        el.style.boxShadow = "";
+      }, 2000);
     };
     setTimeout(go, 0);
   }
@@ -3671,6 +3679,8 @@ export function DispatchView() {
                       // 131：Tour bus pick up 每个团的节头用团色（同 Assign 团卡片 / Bus Manifest）。
                       tourColors={colorByManifestId}
                       onPulled={(pull) => applyRelayPull(day.run_date, pull)}
+                      // Annie 12-24「可以把这个红框放到那个round的上面么」：每轮上面一个红框，Fix it 跳到 Assign 那一轮的红字行。
+                      onFixNoCar={goNoCar}
                     />
                   </GoUnitContext.Provider>
                 </div>
@@ -4049,7 +4059,9 @@ function HowToUse({
           It goes away when every hotel with guests has a car. In Add hotel, the
           number after each Las Vegas hotel is its guests in that round, for
           example &ldquo;MGM Grand (4)&rdquo;; (0) means no guests in that
-          round.
+          round. On the Send tab, a red box above each round lists the same
+          hotels, from the saved schedule; Fix it takes you to that round on the
+          Assign tab.
         </li>
         {/* Relay 助理（Annie 2026-12-15「动手」；原句后端 ee 给）。 */}
         <li data-howto-relay-assistant>
