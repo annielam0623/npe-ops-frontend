@@ -13,6 +13,8 @@
   - 下一步：Annie 说 G477「动手」⇒ 派工作窗口从 origin/main 拉 task/dor-lunch-auto（先 mock，等 84 后端上 main）；Commission 同理 task/hr-commission（后端 e6 task/guide-commission 未上 main）。G477 先做。
   - 窗口：前端工作窗口-c4（会话 c4809d0e）已收工，没有未提交的东西。后端：后端主窗口-ed、84（G477）、e6（Commission）、ForecastRaw-4d。
   - 可清 worktree：.claude/worktrees/agent-ae04c16cd36e1bbb9（task/forecast-raw-avail 已合 main；删前查 node_modules 是不是 junction）。C:\Code\ops-74 = main 8f5dd74a 干净。
+  - 晚上（家里，同一台电脑，Annie「继续，我把电脑拿回家了，这几天都在家里做」）：资源空闲 49.6 / 61.8 GB；在线只有后端主窗口-ed；Trello / 概览网页连接这台断了。已回 ed 前端 7 天清单（同上 4 件）。
+  - ed 转 Annie 加急（原话）「把relay里没有被选到但是有客人的酒店列出来提醒，用红色字体」。后端：数据现成（relay-pull need_a_look reason「No relay car stops at this hotel in this round」），前端已有 relayNoCar（dispatch-view.tsx applyRelayPull、config.ts Schedule check）。推荐：每轮 Morning Relay 区块顶上红字「Hotels with guests but no relay car: MGM Grand (4), …」，同一份 relayNoCar（扣没存已加的），没有就不显示；Schedule check 那条改红；不拦存 / 发；How to use。⇒ 派后台 agent（worktree task/relay-no-car-hotels）先出 preview，Annie 确认后写。
   - **Trello / 概览网页**：Trello Forecast 卡（后端已建在「今日完成」）改名为【12/24 新上线】…（前端 + 后端）；DOR Lunch、Commission 两张后端建的「进行中」卡各加一条评论写前端 preview 进度和等 Annie 的事。概览网页没改：重读（版本 1798155988-8775）看到 Forecast 卡后端已写「前后端都已上线」；DOR Lunch / Commission 卡在网页上有没有没逐张核，归后端维护。
 - 开工：task/main-1218 快进到 origin aff7d27d；main worktree C:\Code\ops-74 快进到 origin/main 2be993f3（干净）。后端 origin/main 5ed23d56（7b 12-23 晚交接，G476 / G479 已上）。资源：空闲 33.3 / 61.8 GB，node 0、chrome 56。在线：后端主窗口-ed、后端子窗口-84；前端工作窗口-c4（会话 c4809d0e，ref ba3698）报到 ⇒ 待命。
 - 7 天清单（12-17 至 12-23，Annie 提过没做完）：前端的活都已上线，只剩线上验收（{confirm_link} 两入口、午餐单、Special days 按车组、Type a time 提示、12-22 那几件）。导游页打印版已挂起，不列。已问 Annie 今天做什么。
