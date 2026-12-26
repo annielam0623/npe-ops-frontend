@@ -23,6 +23,7 @@
   - Annie 12-26（原话）「我让你把变动加在vehicle」「后面，hotel变成个统计」⇒ 酒店统计不另起一行，并进每轮标题右边「N vehicles · N hotels」：改成「2 vehicles · Total hotels: 4 · Assigned: 2 · Left: 2」。已转同一 agent 改 preview。
   - preview v2（同链接，agent 本地 f6d2a718，未推，tsc 过）：统计接在「vehicles ·」后：「2 vehicles · Total hotels: 4 · Assigned: 2 · Left: 2」，Left>0 红；2nd Round 也显示；读不到 relay-pull 时照旧「N vehicles · N hotels」；手机 390 不晃。① ② 不变。已发 Annie，等「动手」。
 - Annie 12-26 发 Railway 设置页截图（原话）「我要你参考这个页面的设计，尤其是胶囊的设计很美观，还有字体和排版，显得很有序并高级感」⇒ 记录；已问范围（A 只用在这次 Dispatch 改动 / B 当全深色主题样板，推荐 / C 全站改），等她答，再派 preview。
+  - Annie 12-26 补截图（原话）「我说的是这个胶囊」⇒ 指 Railway「Serve as a Website」那种键：深底上淡紫色透明底、细紫边、圆角、浅紫字，不是实心色块。范围（A / B / C）仍等她答。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
