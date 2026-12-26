@@ -16,6 +16,7 @@
 - 84 后端 b0307fb7：lunch-range 有状态筛选时不再列没记录的车（今天的只在 All 出，筛选与计数一致）；GET /{id} lunch 加 no_show_changed。⇒ 已派同一 agent 接 no_show_changed（task/dor-lunch-noshow，报告卡也出「再确认」提示，样子不变）。agent 交 753adbb6（5 文件 +30/-7；dorlunch 55/55、dor 364、dr 92、tsc / eslint / build、CR 0；主窗口读过 diff）⇒ ed PASS ⇒ **已合 main 753adbb6**，SHA 已报 ed。**G477 前端今天做完。** worktree .claude/worktrees/agent-abd400fda5d26f990 可清。
 - ed 转 Annie 12-25「导游Confirm保留员工餐，不要清空」（后端 87a28fdc）⇒ 只改文案：派 agent 改 reports-view.tsx:274 How to use 为「…the staff meals stay as saved.」⇒ task/dor-lunch-keep-staff dc7ce2a3（+1/-1；tsc / eslint / build、dorlunch 55/55、dor 364、CR 0；主窗口读过 diff）；接口说明 :50 / :65 主窗口改，task/main-1218 4f9bf9d0。检查包已发 ed。
 - ⏸️ **ed 叫 HOLD，dc7ce2a3 不合 main**：Annie 12-25 又改了模型（原话「导游confirm的数字就放进导游统计的数字，不要去改动其他的，数据就是两块，一块是staff统计的，团出发前的，一块是导游上车之后统计的，两块就单独的」）⇒ DOR staff Confirm 和导游页 Confirm 变两块、互不覆盖，「stay as saved」也不对了。ed 已给 Annie 方案 + 3 题；她答完后端先改，再一次发新接口形状 + How to use 文字给前端。分支留着不删；4f9bf9d0 到时重写。
+- Annie 12-25（原话）「dispatch的hotel选择里，shuttle如果有客人也要放数字在上面，然后提醒shuttle需要选择的那个提示需要直接标出站点的名字」⇒ 记录；派后台 agent（worktree task/dispatch-shuttle-counts）先出 preview（Shuttle 站在 Add hotel 下拉里带人数 + 提醒里直接写站点名），Annie 看过、说「动手」才写。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
