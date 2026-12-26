@@ -214,12 +214,12 @@ export function relayNoCarByRound(
     if (g.location_id == null) continue;
     const hs = (out[g.round] ??= []);
     const h = hs.find((x) => x.location_id === g.location_id);
-    if (h) h.pax += g.pax ?? 0;
+    if (h) h.pax += g.pax ?? 1;
     else
       hs.push({
         location_id: g.location_id,
         name: g.hotel || g.pickup_location,
-        pax: g.pax ?? 0,
+        pax: g.pax ?? 1,
       });
   }
   for (const hs of Object.values(out))

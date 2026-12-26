@@ -171,6 +171,8 @@ saved["2026-10-19"] = [
   row({ id: 2501, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, vehicle_id: 11, bus_label: "A", location_ids: [102] }),
   row({ id: 2502, shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, vehicle_id: 12, bus_label: "B", location_ids: [101] }),
 ];
+// 12-25 preview（Shuttle 站人数 + Relay 酒店统计）：ctl.pv1225 ⇒ 10-19 另有 1st Round 一台（Excalibur、MGM）、2nd Round 一台（Excalibur）。
+if (ctl.pv1225) saved["2026-10-19"].push(row({ id: 2503, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100, 101] }), row({ id: 2504, shift: "relay_2", driver_hr_id: 5, vehicle_id: 12, location_ids: [100] }));
 const FO_SENT = "2026-10-16T01:12:00+00:00";
 const foFarm = (o) => ({ partner_id: 1, partner_location_id: null, checkin_time: null, checkin_time_set_by_staff: false, depart_time: null, depart_time_set_by_staff: false,
   payable_amount: null, payable_set_by_staff: false, payable_changed_by: null, payable_changed_at: null, notice_sent_at: null, notice_sent_by: null, ...o });
@@ -707,6 +709,14 @@ http.createServer(async (req, res) => {
   // relayExtra：1st Round 多 R4（没发过）、R5（发过、没有 sent_at ⇒ 只写 Sent）。
   // relayLater：拉名单之后别人发了（preview 的 already_sent_orders 有、发送时跳过；名单上还是没发）。
   // relayRace：preview 之后才被别人发的（只在发送时跳过）。relayGone：发送时已不在这一轮（not_on_round）。
+  if (p === "/api/dispatch/relay-pull" && ctl.pv1225 && q.date === "2026-10-19") {
+    // 1st Round：车上 Excalibur 3、MGM 2；没车停：aria 4、Bellagio（人数空着，算 1）。2nd Round：车上 Excalibur 2，全有车。
+    const g = (id, loc, hotel, pax, o = {}) => ({ id, order_number: "PV" + id, name: "ZZ Guest", pax, pickup_time: "4:45 AM", pickup_location: hotel, hotel, location_id: loc, tour: "West Rim Bus Tour", sent: false, sent_at: null, sent_by: "", relay_status: "", changed: [], ...o });
+    const NC = "No relay car stops at this hotel in this round";
+    return send(res, 200, { run_date: q.date, checked_at: RELAY_PULL_AT, round_labels: { relay: { name: "Morning Relay · 1st Round", when: "4:30 - 5:15 AM" }, relay_2: { name: "Morning Relay · 2nd Round", when: "5:40 - 6:30 AM" } },
+      rounds: { relay: [{ car: { id: 2503, van: "768", driver: "FREDDY", location_ids: [100, 101] }, guests: [g(1, 100, "Excalibur", 3), g(2, 101, "MGM", 2)] }], relay_2: [{ car: { id: 2504, van: "1328", driver: "BRUCE", location_ids: [100] }, guests: [g(3, 100, "Excalibur", 2)] }], tour_car: [] },
+      need_a_look: [g(4, 105, "aria", 4, { reason: NC, round: "relay" }), g(5, 3, "Bellagio", null, { reason: NC, round: "relay" })], departure: 0 });
+  }
   if (p === "/api/dispatch/relay-pull") {
     const g = (o) => ({ id: 0, order_number: "", name: "ZZ Guest", pax: 2, pickup_time: "4:45 AM", pickup_location: "Excalibur", tour: "West Rim Bus Tour", sent: false, sent_at: null, sent_by: "", relay_status: "", changed: [], ...o, ...(ctl.relayHotels ? HOTEL_META[o.order_number] ?? {} : {}) });
     const sentMeta = (o) => (relayIsSent(o) ? { sent: true, ...(RELAY_SENT_META[o] ?? { sent_at: "2026-10-05T12:00:00+00:00", sent_by: "annie" }) } : { sent: false });
@@ -1058,7 +1068,7 @@ http.createServer(async (req, res) => {
       ...gs("One-way Shuttle: Las Vegas to Kanab", ctl.shuttleLegacy || 0, "Treasure Island", undefined, undefined),
     ];
     const inb = [
-      ...gs("One-way Shuttle: Page, Arizona to Las Vegas", ctl.shuttleIn || 0, "Page – Walmart", 105, false),
+      ...gs("One-way Shuttle: Page, Arizona to Las Vegas", ctl.shuttleIn || 0, "Page – Lake Powell Blvd", 107, false),
       ...gs("Las Vegas to Grand Canyon South Round-trip Shuttle", ctl.shuttleVegasIn || 0, "Treasure Island", 14, true),
     ];
     const sum = (a) => a.reduce((s, g) => s + g.pax, 0);

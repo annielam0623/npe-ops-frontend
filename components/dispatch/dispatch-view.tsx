@@ -477,11 +477,29 @@ export function DispatchView() {
             // G388 / 92：按车数（哪台车有 Shuttle 客人就提醒哪台）；没上车的不算，靠「not on a bus」那条。
             const buses = m.blocks.map((b) => {
               let n = 0;
+              // Annie 12-25：按上车点合（对上 Pickup Locations 的按 id，对不上的按订单原文）。
+              const stops = new Map<
+                string,
+                { id: number | null; name: string; pax: number }
+              >();
               for (const sec of b.sections)
                 if (sec.kind !== "tour")
                   for (const g of sec.guests ?? [])
-                    if (needsShuttlePickup(g)) n += g.pax;
-              return { id: b.bus.id, label: b.bus.bus_label, pax: n };
+                    if (needsShuttlePickup(g)) {
+                      n += g.pax;
+                      const id = g.pickup_location_id ?? null;
+                      const name = (g.pickup_location ?? "").trim();
+                      const k = id != null ? `#${id}` : `t:${name}`;
+                      const x = stops.get(k) ?? { id, name, pax: 0 };
+                      x.pax += g.pax;
+                      stops.set(k, x);
+                    }
+              return {
+                id: b.bus.id,
+                label: b.bus.bus_label,
+                pax: n,
+                stops: [...stops.values()],
+              };
             });
             return [id, buses] as const;
           },
@@ -2929,6 +2947,36 @@ export function DispatchView() {
                             !rows.some((r) => secOf(r) === secOf(s))
                           );
                         };
+                        // Morning Relay 每轮标题旁（Annie 2026-12-25「total hotels / assign / left」）：普通文字、不做胶囊、不用蓝。
+                        // Total = 这一轮有客人的酒店（同 Add hotel 下拉人数那份 relay-pull，人数空着算 1）；
+                        // Left = 卡片红字那份的家数（扣掉页面上没存的已加酒店）；Assigned = Total − Left。读不到 relay-pull 不出。
+                        const relayHotelCount = (shift: string) => {
+                          const m =
+                            relayCounts?.date === day.run_date
+                              ? relayCounts.byRound.get(shift)
+                              : undefined;
+                          const left = analysis.relayLeft[shift];
+                          if (!m || left === undefined) return null;
+                          const total = [...m.values()].filter(
+                            (n) => n > 0,
+                          ).length;
+                          return (
+                            <span
+                              data-relay-hotel-count={shift}
+                              className="text-[13px] text-[#1a1a1a] tabular-nums"
+                            >
+                              Total hotels: <b>{total}</b> · Assigned:{" "}
+                              <b>{Math.max(0, total - left)}</b> · Left:{" "}
+                              <b
+                                className={
+                                  left > 0 ? "text-[#b91c1c]" : undefined
+                                }
+                              >
+                                {left}
+                              </b>
+                            </span>
+                          );
+                        };
                         // 一台车（VanBlock / RelayRow）要的属性：普通卡片和 Private 订单卡共用。
                         const vanProps = (i: number, cardIdx: number) => ({
                           rows,
@@ -2950,6 +2998,7 @@ export function DispatchView() {
                           orders: day.private_orders,
                           save: unitSaveState(unitOf(rows[i])),
                           shuttleAsk: analysis.shuttleAsk.get(i),
+                          shuttleStopPax: analysis.shuttleStopPax.get(i),
                           seatShort: seatShort.get(i),
                           relaySeatShort: relaySeatShort.get(i),
                           relayFill: relayFill.get(i),
@@ -3183,6 +3232,7 @@ export function DispatchView() {
                                     {s.sub}
                                   </span>
                                 ) : null}
+                                {relay ? relayHotelCount(s.shift) : null}
                                 <span className="ml-auto text-[13px] text-[#1a1a1a] tabular-nums">
                                   {/* 有客人的巴士团先写人数（Annie 2026-10-15）。 */}
                                   {tc?.uploaded ? (

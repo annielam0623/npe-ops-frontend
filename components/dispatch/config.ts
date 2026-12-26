@@ -429,7 +429,17 @@ export interface Analysis {
    * 巴士团还没选 Shuttle 上车点：车的行号 → 这台车上的 Shuttle 客人数（车上「Add hotel」右边出提示）。
    * 按车（Annie 11-28「哪台车有shuttle就哪台车显示，没有的就不显示」，G388 preview 第 4 节）。
    */
-  shuttleAsk: Map<number, number>;
+  shuttleAsk: Map<number, ShuttleAsk>;
+  /**
+   * 巴士车「Add hotel」下拉里 Shuttle 站后面的人数（Annie 2026-12-25「shuttle如果有客人也要放数字在上面」）：
+   * 车的行号 → 站（location_id）→ 这台车上在这个站上车的 Shuttle 客人数；没客人的站不写。
+   */
+  shuttleStopPax: Map<number, Map<number, number>>;
+  /**
+   * Morning Relay 每轮标题旁的 Left（Annie 2026-12-25「total hotels / assign / left」）：轮次 → 有客人、没车停的酒店家数，
+   * 跟卡片红字「Hotels with guests but no relay car」同一份（扣掉页面上没存的已加酒店）。没有后端清单 = 没这一轮。
+   */
+  relayLeft: Record<string, number>;
   /** G388：团车字母的检查（2 台起缺字母 / 重复标红；Farm out 撞字母的说明）。 */
   letters: LetterCheck;
 }
@@ -440,8 +450,36 @@ export interface Analysis {
  */
 export type ShuttleByBus = Record<
   number,
-  { id: number; label: string | null; pax: number }[]
+  {
+    id: number;
+    label: string | null;
+    pax: number;
+    /**
+     * Annie 2026-12-25「提醒shuttle需要选择的那个提示需要直接标出站点的名字」：这块 Shuttle 客人按上车点合的人数。
+     * id = 订单上车点对上的 Pickup Locations id（G253 pickup_location_id）；对不上 = null，name 是订单原文。
+     */
+    stops?: { id: number | null; name: string; pax: number }[];
+  }[]
 >;
+
+/** 一台车还没选的 Shuttle 站（提示 / Schedule check 用）：pax = 这些站的客人合计。 */
+export interface ShuttleAsk {
+  pax: number;
+  stops: { id: number | null; name: string; pax: number }[];
+}
+
+/** 「St George – Main St (2), Page – Lake Powell Blvd (1)」；对不上 Pickup Locations 的写「OFFICE (1, not in Pickup Locations)」。 */
+export function shuttleStopList(a: ShuttleAsk): string {
+  return a.stops
+    .map((x) =>
+      x.id != null
+        ? `${x.name} (${x.pax})`
+        : x.name
+          ? `${x.name} (${x.pax}, not in Pickup Locations)`
+          : `No pickup on the order (${x.pax})`,
+    )
+    .join(", ");
+}
 
 /**
  * Shuttle 客人要不要提醒选上车点：看订单上车点（Annie 2026-11-05「是要看他们的上车点，也就是出发的location，
@@ -535,7 +573,13 @@ export function analyze(
 
   const missingTitles: string[] = [];
   const relayNoCarNames: Record<string, string[]> = {};
+  const relayLeft: Record<string, number> = {};
   META.coverage_shifts.forEach((c, i) => {
+    // 标题旁的 Left（Annie 12-25 算酒店家数）：每轮都算（0 台车的轮也算），跟下面红字同一份。
+    if (relayNoCar)
+      relayLeft[c] = (relayNoCar[c] ?? []).filter(
+        (h) => !relayHotels[c].has(h.location_id),
+      ).length;
     // 后面几轮没车：按所有酒店算会把整张酒店表列出来（这一轮可能本来就不用），跳过；
     // 有后端那份清单（只含这一轮有客人的酒店）时照样列（G308：11-13 2nd Round 0 台车、13 位 West Rim 客人没提醒）。
     if (i > 0 && !byKey.get(c)?.vans && !relayNoCar) return;
@@ -566,11 +610,13 @@ export function analyze(
   // 这个团哪台车都还没有 Shuttle 站（Pickup Locations 勾了 Shuttle 的点；G420 起只认 is_shuttle === true，Event 点不算，
   // 不然车上加个 Event 点会把提醒悄悄压掉）时提醒；默认第一台车，在别的车选了也算（不拦）。
   // 后端没带 is_tour_bus 时分不出 Shuttle 站，不提醒。
-  const shuttleAsk = new Map<number, number>();
+  const shuttleAsk = new Map<number, ShuttleAsk>();
+  const shuttleStopPax = new Map<number, Map<number, number>>();
   if (vegasKnown && shuttlePax) {
     const shuttleStop = new Set(
       day.locations.filter((l) => l.is_shuttle === true).map((l) => l.id),
     );
+    const locName = new Map(day.locations.map((l) => [l.id, l.name]));
     for (const s of day.sections) {
       if (s.shift !== META.bus_tour_shift || s.manifest_id == null) continue;
       const blocks = shuttlePax[s.manifest_id] ?? [];
@@ -590,12 +636,43 @@ export function analyze(
               ? blocks[0]
               : undefined);
         const pax = block?.pax ?? 0;
-        if (pax <= 0 || r.location_ids.some((l) => shuttleStop.has(l)))
-          continue;
-        shuttleAsk.set(i, pax);
+        if (pax <= 0) continue;
+        // Annie 12-25「提示需要直接标出站点的名字」：按站列。对得上 Pickup Locations 的站：这台车没加这个站就列；
+        // 对不上的（订单上车点空 / OFFICE / 不在 Pickup Locations）：照旧规则，这台车加了任何 Shuttle 站就不列。
+        const stops = (block?.stops ?? [{ id: null, name: "", pax }]).map(
+          (x) =>
+            x.id != null && locName.has(x.id)
+              ? { ...x, name: locName.get(x.id)! }
+              : { ...x, id: null },
+        );
+        const counts = new Map<number, number>();
+        for (const x of stops)
+          if (x.id != null) counts.set(x.id, (counts.get(x.id) ?? 0) + x.pax);
+        if (counts.size) shuttleStopPax.set(i, counts);
+        const anyShuttle = r.location_ids.some((l) => shuttleStop.has(l));
+        const missing = stops
+          .filter((x) =>
+            x.id != null ? !r.location_ids.includes(x.id) : !anyShuttle,
+          )
+          .sort(
+            (a, b) =>
+              Number(a.id == null) - Number(b.id == null) ||
+              a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
+          );
+        if (!missing.length) continue;
+        // 旧前端数据没带 stops：只有一条无名的，提示照旧只写人数。
+        const ask: ShuttleAsk = {
+          pax: missing.reduce((n, x) => n + x.pax, 0),
+          stops: block?.stops ? missing : [],
+        };
+        shuttleAsk.set(i, ask);
+        const n = ask.pax;
+        const list = shuttleStopList(ask);
         issues.push({
           title: `${s.title}${r.bus_label ? ` · Bus ${r.bus_label}` : ""}: shuttle pick-up not chosen`,
-          detail: `${pax} shuttle guest${pax === 1 ? "" : "s"} on this bus · pick a Shuttle stop on this bus.`,
+          detail: list
+            ? `${n} shuttle guest${n === 1 ? "" : "s"} on this bus: ${list} · pick ${ask.stops.length === 1 ? "this stop" : "these stops"} on this bus.`
+            : `${n} shuttle guest${n === 1 ? "" : "s"} on this bus · pick a Shuttle stop on this bus.`,
           idx: i,
           field: "addstop",
         });
@@ -839,6 +916,8 @@ export function analyze(
     })),
     driversUsed: usedDrivers.size,
     shuttleAsk,
+    shuttleStopPax,
+    relayLeft,
     letters,
     dup,
   };

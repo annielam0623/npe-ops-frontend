@@ -40,6 +40,8 @@ import {
   type Lookup,
   NAME_MAX,
   secOf,
+  type ShuttleAsk,
+  shuttleStopList,
   TOUR_NAME_MAX,
 } from "./config";
 import {
@@ -658,6 +660,7 @@ function StopSelect({
   idx,
   L,
   pax,
+  shuttlePax,
   onAdd,
 }: {
   rows: DispatchRow[];
@@ -665,6 +668,8 @@ function StopSelect({
   L: Lookup;
   /** Relay（Annie 12-24）：这一轮每家酒店的客人数，名字后面写「(4)」，没客人写「(0)」。 */
   pax?: Map<number, number>;
+  /** 巴士车（Annie 12-25）：这台车上每个 Shuttle 站的 Shuttle 客人数，有客人的站后面写「(2)」，没客人不写。 */
+  shuttlePax?: Map<number, number>;
   onAdd: (id: number) => void;
 }) {
   const viewOnly = useViewOnly();
@@ -687,7 +692,9 @@ function StopSelect({
   // 和 Shuttle / Event 站不写（Morning Relay 不接这些点）。
   const vegasKnown = L.day.locations.some((l) => l.is_tour_bus !== undefined);
   const paxOf = (l: DispatchDay["locations"][number]) =>
-    !pax ||
+    shuttlePax?.get(l.id)
+      ? ` (${shuttlePax.get(l.id)})`
+      : !pax ||
     l.is_tour_departure === true ||
     (vegasKnown && l.is_tour_bus !== true)
       ? ""
@@ -751,7 +758,9 @@ function StopSelect({
  * 「Add hotel」右边的 Shuttle 上车点提示（Annie 2026-10-31 选样子 1：琥珀字 + 指向下拉的小箭头，无框；
  * preview https://claude.ai/artifact/BewNcepgfaJMDPDMvo2Pdz v3）。
  */
-function ShuttleHint({ pax }: { pax: number }) {
+function ShuttleHint({ ask }: { ask: ShuttleAsk }) {
+  const pax = ask.pax;
+  const list = shuttleStopList(ask);
   return (
     <span
       data-shuttle-hint
@@ -770,7 +779,9 @@ function ShuttleHint({ pax }: { pax: number }) {
       >
         <path d="M15 18l-6-6 6-6" />
       </svg>
-      Select today’s shuttle pick-up here
+      {list
+        ? `Select today’s shuttle pick-up here: ${list}`
+        : "Select today’s shuttle pick-up here"}
       <span className="font-medium text-[#6b7280]">
         · {pax} shuttle guest{pax === 1 ? "" : "s"}
       </span>
@@ -1221,8 +1232,10 @@ export interface RowProps {
   orders?: DispatchPrivateOrder[];
   /** 这台车所在单元的保存状态：给了就在 Edit 旁边出 Save（Annie 2026-10-29，存整个单元）。 */
   save?: UnitSaveState;
-  /** 这个团还没选 Shuttle 上车点、这是第一台车：值是 Shuttle 客人数，「Add hotel」右边出提示。 */
-  shuttleAsk?: number;
+  /** 这台车还有 Shuttle 站没选（Annie 12-25 按站列）：「Add hotel」右边出提示。 */
+  shuttleAsk?: ShuttleAsk;
+  /** 这台车每个 Shuttle 站的 Shuttle 客人数（Annie 12-25）：Add hotel 下拉里站名后面写「(N)」。 */
+  shuttleStopPax?: Map<number, number>;
   /** ⑦ 座位不够（Annie 2026-11-27 QS1 A）：卡上琥珀色一条，只提示。只有 Bus 车块用。 */
   seatShort?: SeatShort;
   /** Morning Relay 座位提醒（Annie 12-11「A 动手」）：这台 relay 车这一轮的客人比座位多。 */
@@ -1781,6 +1794,7 @@ export function VanBlock({
   orders,
   save,
   shuttleAsk,
+  shuttleStopPax,
   seatShort,
   letterIssue,
   unsavedNote,
@@ -2059,6 +2073,7 @@ export function VanBlock({
                   rows={rows}
                   idx={idx}
                   L={L}
+                  shuttlePax={shuttleStopPax}
                   onAdd={(id) =>
                     onChange({
                       ...row,
@@ -2066,13 +2081,14 @@ export function VanBlock({
                     })
                   }
                 />
-                <ShuttleHint pax={shuttleAsk} />
+                <ShuttleHint ask={shuttleAsk} />
               </div>
             ) : (
               <StopSelect
                 rows={rows}
                 idx={idx}
                 L={L}
+                shuttlePax={shuttleStopPax}
                 onAdd={(id) =>
                   onChange({ ...row, location_ids: [...row.location_ids, id] })
                 }
