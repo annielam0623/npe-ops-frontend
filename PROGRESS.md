@@ -7,6 +7,16 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接（12-26 凌晨，家里；Annie：「dispatch做好你推上线，我去睡觉了。做完写交接收工」）**
+  - **今天上 main（每次都是 ed PASS 后快进）**：f4baad40 G477 DOR Lunch v1.3 ⇒ 753adbb6 报告卡「再确认」提示（no_show_changed）⇒ **77e606f6 Dispatch**（Shuttle 站在巴士车 Add hotel 下拉带 (N)；Shuttle 提示直接写站名，名单上的站全加了才消失；每轮 Relay 标题「N vehicles · Total hotels / Assigned / Left」，Left>0 红；relayNoCarByRound 空人数按 1）。da 998、fod 67、dr 92、rl 174。SHA 已报 ed。
+  - ed 非阻塞（只记）：pickup_location_id 对上的是非 Shuttle 站（如 Event 点）时，提示仍把它当要加的站列出；少见，下次动 config.ts shuttleAsk 时顺手排除。
+  - **等 Annie**：
+    - ① 线上验收：Dispatch 三处（77e606f6）、G477 DOR Lunch、Relay 红字 / 下拉人数 / Send 红框 + Fix it、Forecast 负数 / Cap。
+    - ② 全深色 Railway 样式 preview https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 （task/night-pill-preview e278df3f，已推分支未合）：三节可分开同意（全深色紫胶囊 + shortcut 条 + 留白；排班小卡片去底色，两主题都变；框一样宽，两主题都变）；1 题 Q1「my schedule 窄」指哪处（推荐 A：Dashboard Schedule 表格写死 122px 列 + 全站 How to use 760px）。等她看 + 「动手」。
+    - ③ G477 导游 / staff 两块分开：ed 已给 Annie 方案 + 3 题，她答后后端先改，再发新接口 + How to use 文字；task/dor-lunch-keep-staff dc7ce2a3 **不合**（HOLD），docs 4f9bf9d0 到时重写。
+    - ④ HR Commission preview v2.3 等 Q1 +「动手」；数据原样审计等 ed 汇总；导游页打印版等 Annie 确认。
+  - 可清 worktree（先查 node_modules 链接）：.claude/worktrees/agent-abd400fda5d26f990、agent-ab0784ff07f8ef873、agent-a97aa82b9c3b7f61c、agent-ae04c16cd36e1bbb9、agent-a4394a35d089f8487（分支保留）、agent-a822dcb5b1fb3465e（已合）。agent-ad32c86e0d11d0fc8 留着（night preview 动手时接着用）。
+  - **Trello / 概览网页**：没动——家里 Trello / claude-artifacts MCP 连不上（ENOTFOUND），下一个主窗口在公司补：G477 DOR Lunch、Dispatch Shuttle / Relay 统计 ⇒ 今日完成【12/25、12/26 新上线】；全深色样式、G477 两块分开 ⇒ 进行中【等 Annie】。
 - 开工：task/main-1218，origin/main = 1d6cc651；空闲 37.6 / 61.8 GB。在线：后端主窗口-ed、84、e6、ForecastRaw-4d、AWS-c1、前端工作窗口-c4（idle）。
 - 7 天清单（12-18 至 12-24，Annie 提过没做完）：① G477 DOR Lunch 前端（v1.3 已批「明天再动手」⇒ 今天做）；② HR Commission + Sales report Add-ons（等 Q1 Paid 行锁 +「动手」）；③ 数据如实展示彻查（等 ed 合后端清单给 Annie 定）；④ 导游页 / 司兼导打印版（后端 12-20 已上，等她确认是不是要的那版）。另：线上验收 Relay 红字 / 下拉人数 / Send 红框、Forecast 负数 / Cap 等。
 - G477 派后台 agent（worktree，task/dor-lunch-auto）照 v1.3 + 后端 4791f84f 写，How to use 写明后端两点实际行为（口味没选一直红；导游后按 Confirm 清口味）。交核对包后发 ed 等 PASS 再合。
@@ -24,6 +34,7 @@
   - preview v2（同链接，agent 本地 f6d2a718，未推，tsc 过）：统计接在「vehicles ·」后：「2 vehicles · Total hotels: 4 · Assigned: 2 · Left: 2」，Left>0 红；2nd Round 也显示；读不到 relay-pull 时照旧「N vehicles · N hotels」；手机 390 不晃。① ② 不变。已发 Annie，等「动手」。
   - **Annie 12-26「dispatch动手」** ⇒ preview v2 三处（Shuttle 站 (N)、提示写站名、relay 标题 Total hotels / Assigned / Left）+ relayNoCarByRound 空人数按 1 ⇒ 转同一 agent 做正式版（合最新 main、改 da-test 旧原文 + 新检查、tsc / eslint / build / da / fod / dr / rl、CR 0、推 task/dispatch-shuttle-counts）。之后发 ed 核对，PASS 才合 main。
   - Annie 12-26（原话）「dispatch做好你推上线，我去睡觉了。做完写交接收工」⇒ Dispatch 正式版做完 ⇒ ed PASS ⇒ 合 main，然后写交接收工。
+  - ed PASS 77e606f6 ⇒ **已合 main 77e606f6**（快进自 753adbb6），SHA 已报 ed。
 - Annie 12-26 发 Railway 设置页截图（原话）「我要你参考这个页面的设计，尤其是胶囊的设计很美观，还有字体和排版，显得很有序并高级感」⇒ 记录；已问范围（A 只用在这次 Dispatch 改动 / B 当全深色主题样板，推荐 / C 全站改），等她答，再派 preview。
   - Annie 12-26 补截图（原话）「我说的是这个胶囊」⇒ 指 Railway「Serve as a Website」那种键：深底上淡紫色透明底、细紫边、圆角、浅紫字，不是实心色块。范围（A / B / C）仍等她答。
   - Annie 12-26 答范围（原话）「胶囊用在全深色主题上」⇒ B。派后台 agent（worktree task/night-pill-preview）出 preview：night 主题里次要键改成 Railway 那种淡紫描边胶囊，挑 1–2 页示范；默认样子不变；蓝色提交键 / 灰绿 Add / 成功绿失败红照旧；计数状态不做胶囊；字体排版建议单独一节可取可舍。等 preview + 「动手」。
