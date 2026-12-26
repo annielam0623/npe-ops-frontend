@@ -25,6 +25,7 @@
   - **Annie 12-26「dispatch动手」** ⇒ preview v2 三处（Shuttle 站 (N)、提示写站名、relay 标题 Total hotels / Assigned / Left）+ relayNoCarByRound 空人数按 1 ⇒ 转同一 agent 做正式版（合最新 main、改 da-test 旧原文 + 新检查、tsc / eslint / build / da / fod / dr / rl、CR 0、推 task/dispatch-shuttle-counts）。之后发 ed 核对，PASS 才合 main。
 - Annie 12-26 发 Railway 设置页截图（原话）「我要你参考这个页面的设计，尤其是胶囊的设计很美观，还有字体和排版，显得很有序并高级感」⇒ 记录；已问范围（A 只用在这次 Dispatch 改动 / B 当全深色主题样板，推荐 / C 全站改），等她答，再派 preview。
   - Annie 12-26 补截图（原话）「我说的是这个胶囊」⇒ 指 Railway「Serve as a Website」那种键：深底上淡紫色透明底、细紫边、圆角、浅紫字，不是实心色块。范围（A / B / C）仍等她答。
+  - Annie 12-26 答范围（原话）「胶囊用在全深色主题上」⇒ B。派后台 agent（worktree task/night-pill-preview）出 preview：night 主题里次要键改成 Railway 那种淡紫描边胶囊，挑 1–2 页示范；默认样子不变；蓝色提交键 / 灰绿 Add / 成功绿失败红照旧；计数状态不做胶囊；字体排版建议单独一节可取可舍。等 preview + 「动手」。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
