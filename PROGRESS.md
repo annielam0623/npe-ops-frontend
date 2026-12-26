@@ -31,6 +31,7 @@
   - Annie 12-26（原话）「其实不管是不是胶囊，我要的是这个样式。我们现在的这些对比太局促了」⇒ 重点不是胶囊形状，是 Railway 的整体样式：对比柔和（半透明底 + 细边、灰色次要字）、留白宽、间距统一、层次清楚。字体排版由「可选一节」升为 preview 主体；仍只改全深色。已转同一 agent。
   - Annie 12-26（原话）「侧边栏是ok的，但是你要让所有的框都一样宽，比如my schedule就窄很多很难看」⇒ 侧栏不动；所有框统一宽度（My schedule 窄很多）。已转同一 agent：查 Dashboard My schedule 块和 /my-schedule 页为什么窄、各页内容宽度，提一个统一宽度 + 必须全宽的例外；这是版式，可能影响默认样子，preview 里写清。
   - Annie 12-26（原话）「然后我想把schedule的颜色变一下，小卡片变成无色的，但是保留文字和边框的颜色和发光」⇒ 排班小卡片去掉底色（透明），保留文字色、边框色和发光。已转同一 agent 并进 preview（查哪些地方用这种卡片；默认 / 全深色都出图并推荐范围）。
+  - 📌 全深色 Railway 样式 preview https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 （task/night-pill-preview e278df3f 已推分支，未合；tsc / eslint、dr 92、man 743、dbsec 25、msf 18 过）。三节可分开同意：① 只全深色：次要键紫胶囊（NIGHT_PILL / NIGHT_PILL_NEUTRAL，换掉 SECONDARY_BUTTON_CLASS 等）、shortcut 条各色淡底细边、Dashboard / Manifests 留白和标题；示范页 Dashboard + Manifests（Dispatch 还没有 night: 写法）；默认样子逐像素不变。② 两个主题都变：排班小卡片去底色（现在其实没有发光，只是亮边 + 半透明底，所以只去底、不加光）；Settings › HR 白卡周表不改。③ 两个主题都变：框一样宽——Dashboard Schedule 表格列宽写死 122px ⇒ 撑满；全站 How to use max-w-[760px] 去掉；其余写死窄宽的列为下一步。1 题 Q1：「my schedule 窄」是不是这两处（推荐 A 是）。等 Annie 看 + 「动手」。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
