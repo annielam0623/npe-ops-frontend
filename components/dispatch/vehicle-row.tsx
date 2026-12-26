@@ -779,11 +779,14 @@ function ShuttleHint({ ask }: { ask: ShuttleAsk }) {
       >
         <path d="M15 18l-6-6 6-6" />
       </svg>
-      {list
-        ? `Select today’s shuttle pick-up here: ${list}`
-        : "Select today’s shuttle pick-up here"}
-      <span className="font-medium text-[#6b7280]">
-        · {pax} shuttle guest{pax === 1 ? "" : "s"}
+      {/* 一段文字连着排（站多了换行时人数跟在后面，不单独成一栏）。 */}
+      <span>
+        {list
+          ? `Select today’s shuttle pick-up here: ${list}`
+          : "Select today’s shuttle pick-up here"}{" "}
+        <span className="font-medium whitespace-nowrap text-[#6b7280]">
+          · {pax} shuttle guest{pax === 1 ? "" : "s"}
+        </span>
       </span>
     </span>
   );
