@@ -171,8 +171,13 @@ saved["2026-10-19"] = [
   row({ id: 2501, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, vehicle_id: 11, bus_label: "A", location_ids: [102] }),
   row({ id: 2502, shift: "bus_tour", manifest_id: 3, driver_hr_id: 4, vehicle_id: 12, bus_label: "B", location_ids: [101] }),
 ];
-// 12-25 preview（Shuttle 站人数 + Relay 酒店统计）：ctl.pv1225 ⇒ 10-19 另有 1st Round 一台（Excalibur、MGM）、2nd Round 一台（Excalibur）。
-if (ctl.pv1225) saved["2026-10-19"].push(row({ id: 2503, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100, 101] }), row({ id: 2504, shift: "relay_2", driver_hr_id: 5, vehicle_id: 12, location_ids: [100] }));
+// Shuttle 站人数 + Relay 酒店统计（Annie 12-26「dispatch动手」）：ctl.pv1225 ⇒ 10-19 另有 1st Round 一台（Excalibur、MGM）、2nd Round 一台（Excalibur）。
+// 启动时（MOCK_CTL）和 POST /__ctl 时都按 pv1225 加 / 去掉这两台。
+function applyPv1225() {
+  saved["2026-10-19"] = saved["2026-10-19"].filter((r) => r.id !== 2503 && r.id !== 2504);
+  if (ctl.pv1225) saved["2026-10-19"].push(row({ id: 2503, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100, 101] }), row({ id: 2504, shift: "relay_2", driver_hr_id: 5, vehicle_id: 12, location_ids: [100] }));
+}
+applyPv1225();
 const FO_SENT = "2026-10-16T01:12:00+00:00";
 const foFarm = (o) => ({ partner_id: 1, partner_location_id: null, checkin_time: null, checkin_time_set_by_staff: false, depart_time: null, depart_time_set_by_staff: false,
   payable_amount: null, payable_set_by_staff: false, payable_changed_by: null, payable_changed_at: null, notice_sent_at: null, notice_sent_by: null, ...o });
@@ -474,7 +479,9 @@ http.createServer(async (req, res) => {
   const q = Object.fromEntries(url.searchParams);
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
-    Object.assign(ctl, JSON.parse(await readRaw(req)));
+    const ctlBody = JSON.parse(await readRaw(req));
+    Object.assign(ctl, ctlBody);
+    if ("pv1225" in ctlBody) applyPv1225();
     // revAuto：10-07 的改版回到没应用（前面的检查可能 Apply + 存过），存的排车回到只有 901 那台。
     if (ctl.revAuto) { prefills["2026-10-07"].status = "pending"; saved["2026-10-07"] = [row({ id: 901, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100] })]; }
     // resetSeats：Seat guests 的单回到自动分车的位置（前面的检查挪过车）。
@@ -1058,7 +1065,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { order_number: n, result: "updated", rezdy_status: "CONFIRMED", message: changed.length ? "Updated from Rezdy." : "Already up to date.", changed, kept: [] });
   }
   if (p === "/api/dispatch/manifest") {
-    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy", "shuttleOnB", "shuttleUnplaced"];
+    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy", "shuttleOnB", "shuttleUnplaced", "shuttleEmpty"];
     if (!keys.some((k) => ctl[k]) || q.tour !== "3") return send(res, 404, { detail: "mock: not found" });
     const gs = (product, pax, loc, id, vegas) => (pax ? [{ id: 1, product, pax, pickup_location: loc, ...(vegas === undefined ? {} : { pickup_location_id: id, pickup_is_vegas: vegas }) }] : []);
     const out = [
@@ -1066,6 +1073,8 @@ http.createServer(async (req, res) => {
       ...gs("One-way Shuttle: St. George to Page, Arizona", ctl.shuttleFalse || 0, "St George – Main St", 104, false),
       ...gs("One-way Shuttle: Las Vegas to Page, Arizona", ctl.shuttleNull || 0, "OFFICE", null, null),
       ...gs("One-way Shuttle: Las Vegas to Kanab", ctl.shuttleLegacy || 0, "Treasure Island", undefined, undefined),
+      // ctl.shuttleEmpty：outbound、订单上车点空着（id null）⇒ 提示写「No pickup on the order (N)」。
+      ...gs("One-way Shuttle: Las Vegas to Page, Arizona", ctl.shuttleEmpty || 0, "", null, null),
     ];
     const inb = [
       ...gs("One-way Shuttle: Page, Arizona to Las Vegas", ctl.shuttleIn || 0, "Page – Lake Powell Blvd", 107, false),

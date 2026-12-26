@@ -2867,7 +2867,7 @@ async function run() {
     const hint = "document.querySelectorAll('[data-shuttle-hint]')";
     const issue = "[...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('shuttle pick-up not chosen'))";
     const load = async () => { await goto(`${APP}/dispatch?date=2026-10-19`); await waitFor("document.querySelector('.vrow')", 60000); await sleep(2000); await helpers(); };
-    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0, shuttleOnB: 0, shuttleUnplaced: 0 };
+    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0, shuttleOnB: 0, shuttleUnplaced: 0, shuttleEmpty: 0 };
     const none = async () => (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`));
     const one = () => evaluate(`const hs = ${hint}; return hs.length === 1 ? hs[0].closest('.vrow').dataset.idx + '|' + hs[0].textContent : String(hs.length);`);
     await ctl({ hotelGroups: true, ...S0 });
@@ -2883,28 +2883,42 @@ async function run() {
     // 外地 shuttle 站（false）：提醒、计人数。
     await ctl({ hotelGroups: true, ...S0, shuttleFalse: 4 });
     await load();
-    { const t = await one(); check("Shuttle：outbound 4 位上车点是外地 shuttle 站（pickup_is_vegas false），在 Bus A 那块 ⇒ Bus A 出提示「· 4 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 4 shuttle guests$/.test(t), t); }
+    { const t = await one(); check("Shuttle：outbound 4 位上车点是外地 shuttle 站（pickup_is_vegas false），在 Bus A 那块 ⇒ Bus A 出提示，写站名「St George – Main St (4)」+「· 4 shuttle guests」（Annie 12-26 动手）", /^0\|Select today’s shuttle pick-up here: St George – Main St \(4\)\s*· 4 shuttle guests$/.test(t), t); }
     await ctl({ hotelGroups: true, ...S0, shuttleIn: 2 });
     await load();
-    { const t = await one(); check("Shuttle：inbound 2 位上车点是外地站（false）⇒ 提示「· 2 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 2 shuttle guests$/.test(t), t); }
+    { const t = await one(); check("Shuttle：inbound 2 位上车点是外地站（false）⇒ 提示「Page – Lake Powell Blvd (2) · 2 shuttle guests」", /^0\|Select today’s shuttle pick-up here: Page – Lake Powell Blvd \(2\)\s*· 2 shuttle guests$/.test(t), t); }
     // 上车点空 / OFFICE 对不上（null）：照旧提醒。
     await ctl({ hotelGroups: true, ...S0, shuttleNull: 3 });
     await load();
-    { const t = await one(); check("Shuttle：outbound 3 位上车点对不上（OFFICE，pickup_is_vegas null）⇒ 照旧提醒「· 3 shuttle guests」", /^0\|Select today’s shuttle pick-up here\s*· 3 shuttle guests$/.test(t), t); }
+    { const t = await one(); check("Shuttle：outbound 3 位上车点对不上（OFFICE，pickup_is_vegas null）⇒ 照旧提醒，写原文「OFFICE (3, not in Pickup Locations) · 3 shuttle guests」", /^0\|Select today’s shuttle pick-up here: OFFICE \(3, not in Pickup Locations\)\s*· 3 shuttle guests$/.test(t), t); }
     // 旧后端没有 pickup_is_vegas 这个键：当 null，照旧提醒（产品名写 Las Vegas to 也不看）。
     await ctl({ hotelGroups: true, ...S0, shuttleLegacy: 5 });
     await load();
-    { const t = await one(); check("Shuttle：旧后端没带 pickup_is_vegas（5 位，产品名「Las Vegas to Kanab」）⇒ 当 null 照旧提醒「· 5 shuttle guests」（不再看产品名）", /^0\|Select today’s shuttle pick-up here\s*· 5 shuttle guests$/.test(t), t); }
+    { const t = await one(); check("Shuttle：旧后端没带 pickup_is_vegas（5 位，产品名「Las Vegas to Kanab」）⇒ 当 null 照旧提醒「· 5 shuttle guests」（不再看产品名；没 id 写原文）", /^0\|Select today’s shuttle pick-up here: Treasure Island \(5, not in Pickup Locations\)\s*· 5 shuttle guests$/.test(t), t); }
+    // 订单上车点空着（id null、原文空）⇒「No pickup on the order (2)」。
+    await ctl({ hotelGroups: true, ...S0, shuttleEmpty: 2 });
+    await load();
+    { const t = await one(); check("Shuttle：订单上车点空着 ⇒ 提示写「No pickup on the order (2) · 2 shuttle guests」", /^0\|Select today’s shuttle pick-up here: No pickup on the order \(2\)\s*· 2 shuttle guests$/.test(t), t); }
     // 混合：只数 false / null = 外地 outbound 2 + 外地 inbound 3 + 对不上 1 = 6；Vegas 酒店的 outbound 6、inbound 4 不算。
     await ctl({ hotelGroups: true, ...S0, shuttleVegas: 6, shuttleVegasIn: 4, shuttleFalse: 2, shuttleIn: 3, shuttleNull: 1 });
     await load();
-    const h = await evaluate(`const hs = ${hint}; if (hs.length !== 1) return { n: hs.length }; const el = hs[0]; const row = el.closest('.vrow'); const s = getComputedStyle(el); const sel = row.querySelector('[data-f=addstop]'); return { n: 1, idx: row.dataset.idx, text: el.textContent, c: s.color, w: s.fontWeight, box: s.borderTopWidth + '/' + s.backgroundColor, right: el.getBoundingClientRect().left >= sel.getBoundingClientRect().right - 1, sameLine: Math.abs(el.getBoundingClientRect().top + el.offsetHeight / 2 - (sel.getBoundingClientRect().top + sel.offsetHeight / 2)) < 8, svg: !!el.querySelector('svg') };`);
-    check("Shuttle 提示只在有 Shuttle 客人的那台车（Bus A）、Add hotel 右边同一行，文字「Select today’s shuttle pick-up here · 6 shuttle guests」（Vegas 酒店 6 + 4 不算：外地 2 + 3、对不上 1）",
-      h.n === 1 && h.idx === "0" && /^Select today’s shuttle pick-up here\s*· 6 shuttle guests$/.test(h.text) && h.right && h.sameLine, JSON.stringify(h));
+    const h = await evaluate(`const hs = ${hint}; if (hs.length !== 1) return { n: hs.length }; const el = hs[0]; const row = el.closest('.vrow'); const s = getComputedStyle(el); const sel = row.querySelector('[data-f=addstop]'); return { n: 1, idx: row.dataset.idx, text: el.textContent, c: s.color, w: s.fontWeight, box: s.borderTopWidth + '/' + s.backgroundColor, right: el.getBoundingClientRect().left >= sel.getBoundingClientRect().right - 1, below: el.getBoundingClientRect().top >= sel.getBoundingClientRect().bottom - 1, sameLine: Math.abs(el.getBoundingClientRect().top + el.offsetHeight / 2 - (sel.getBoundingClientRect().top + sel.offsetHeight / 2)) < 8, svg: !!el.querySelector('svg') };`);
+    // 站名多了会换行（Annie 12-26 动手，preview v2 截图就是这样）：放不下时整条挪到下拉下面一行；只要在下拉右边或下面。
+    check("Shuttle 提示只在有 Shuttle 客人的那台车（Bus A）、Add hotel 右边或下面，按站列（A–Z，对不上的放最后）「Page – Lake Powell Blvd (3), St George – Main St (2), OFFICE (1, not in Pickup Locations) · 6 shuttle guests」（Vegas 酒店 6 + 4 不算）",
+      h.n === 1 && h.idx === "0" && /^Select today’s shuttle pick-up here: Page – Lake Powell Blvd \(3\), St George – Main St \(2\), OFFICE \(1, not in Pickup Locations\)\s*· 6 shuttle guests$/.test(h.text) && (h.right || h.below), JSON.stringify(h));
     check("Shuttle 提示样子 1：琥珀字（#b45309）半粗、带小箭头、没有框也没有底色", h.c === "rgb(180, 83, 9)" && h.w === "600" && h.svg && h.box === "0px/rgba(0, 0, 0, 0)", JSON.stringify(h));
     const it = await evaluate(`const li = ${issue}; return li ? li.textContent : null;`);
-    check("Schedule check 一条「West Rim Bus Tour · Bus A: shuttle pick-up not chosen」+「6 shuttle guests on this bus · pick a Shuttle stop on this bus.」（按车，G388 / 92）",
-      !!it && it.includes("West Rim Bus Tour · Bus A: shuttle pick-up not chosen") && it.includes("6 shuttle guests on this bus · pick a Shuttle stop on this bus."), String(it));
+    check("Schedule check 一条「West Rim Bus Tour · Bus A: shuttle pick-up not chosen」+「6 shuttle guests on this bus: Page – Lake Powell Blvd (3), St George – Main St (2), OFFICE (1, not in Pickup Locations) · pick these stops on this bus.」",
+      !!it && it.includes("West Rim Bus Tour · Bus A: shuttle pick-up not chosen") && it.includes("6 shuttle guests on this bus: Page – Lake Powell Blvd (3), St George – Main St (2), OFFICE (1, not in Pickup Locations) · pick these stops on this bus."), String(it));
+    // Shuttle 站人数（Annie 12-26 动手）：巴士车 Add hotel 下拉里，这台车有客人的站写 (N)，没客人的不写；Las Vegas 酒店照旧不写。
+    {
+      const o = String(await evaluate(`return ${opts(`${vrow(0)}.querySelector('[data-f=addstop]')`)};`));
+      const has = (x) => o.split("|").includes(x);
+      check("Shuttle 站人数：Bus A 下拉「Page – Lake Powell Blvd (3)」「St George – Main St (2)」；没客人的 Kanab 不写数", has("Page – Lake Powell Blvd (3)") && has("St George – Main St (2)") && has("Kanab – Visitor Center"), o);
+      check("Shuttle 站人数：Las Vegas 酒店不写数；OFFICE（对不上）不在下拉里", !/(Excalibur|aria|MGM|Treasure Island)[^|]*\(\d+\)/.test(o) && !o.includes("OFFICE"), o);
+      const o1 = String(await evaluate(`return ${opts(`${vrow(1)}.querySelector('[data-f=addstop]')`)};`));
+      check("Shuttle 站人数：Bus B（没 Shuttle 客人）下拉里 Shuttle 站都不写数", o1.split("|").includes("St George – Main St") && o1.split("|").includes("Page – Lake Powell Blvd") && !/\(\d+\)/.test(o1), o1);
+    }
     await evaluate(`window.scrollTo(0, document.body.scrollHeight); ${issue}.querySelector('[data-issue-fix]').click();`);
     await sleep(900);
     check("点 Fix ⇒ 跳到第一台车、光标在 Add hotel", await evaluate(`return document.activeElement === ${vrow(0)}.querySelector('[data-f=addstop]');`), await evaluate("return document.activeElement?.outerHTML.slice(0, 80);"));
@@ -2915,10 +2929,17 @@ async function run() {
       (await evaluate(`return ${hint}.length === 1 && ${hint}[0].closest('.vrow').dataset.idx === '0';`)) && (await evaluate(`return !!${issue};`)) && (await evaluate(`return ${vrow(1)}.textContent.includes('St George');`)));
     await pick(`${vrow(0)}.querySelector('[data-f=addstop]')`, 104);
     await sleep(400);
-    check("在 Bus A 选了 Shuttle 站 ⇒ 提示和右栏那条都消失、不报错",
+    // Annie 12-26 动手：名单上的站都加了才消失；加了一个站 ⇒ 只剩没加的站，对不上的（OFFICE）照旧规则不再列；单站写 this stop。
+    { const t = await one(); check("在 Bus A 选了 St George ⇒ 提示只剩「Page – Lake Powell Blvd (3) · 3 shuttle guests」（OFFICE 加了 Shuttle 站后不列）", /^0\|Select today’s shuttle pick-up here: Page – Lake Powell Blvd \(3\)\s*· 3 shuttle guests$/.test(t), t); }
+    { const it1 = await evaluate(`const li = ${issue}; return li ? li.textContent : null;`); check("右栏单站：「3 shuttle guests on this bus: Page – Lake Powell Blvd (3) · pick this stop on this bus.」", !!it1 && it1.includes("3 shuttle guests on this bus: Page – Lake Powell Blvd (3) · pick this stop on this bus."), String(it1)); }
+    { const o = String(await evaluate(`return ${opts(`${vrow(0)}.querySelector('[data-f=addstop]')`)};`)); check("Bus A 下拉：加过的 St George 不再列，Page – Lake Powell Blvd (3) 还在", !o.includes("St George") && o.split("|").includes("Page – Lake Powell Blvd (3)"), o); }
+    await pick(`${vrow(0)}.querySelector('[data-f=addstop]')`, 107);
+    await sleep(400);
+    check("Bus A 再加 Page ⇒ 名单上的站都加了，提示和右栏那条都消失、不报错",
       (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`)));
     // G420（后端 DG-5 静默失效点）：车上只加 Event 点不算选了 Shuttle 站，提醒照旧在。
-    await ctl({ hotelGroups: true, ...S0, shuttleFalse: 4, eventStops: true });
+    // 用对不上的上车点（OFFICE）测：对得上的站要加到那个站才算，对不上的才看「这台车有没有 Shuttle 站」。
+    await ctl({ hotelGroups: true, ...S0, shuttleNull: 4, eventStops: true });
     await load();
     await pick(`${vrow(0)}.querySelector('[data-f=addstop]')`, 108);
     await sleep(400);
@@ -2933,13 +2954,57 @@ async function run() {
     await ctl({ hotelGroups: true, ...S0, shuttleFalse: 2, shuttleOnB: 3, shuttleUnplaced: 5 });
     await load();
     const per = await evaluate(`return [...${hint}].map(h => h.closest('.vrow').dataset.idx + ':' + h.textContent.replace(/\\s+/g, ' ').trim()).join('|');`);
-    check("Bus A 2 位、Bus B 3 位 ⇒ 两台车各出一条（· 2 / · 3）；没上车的 5 位不算", per.replace(/ /g, "") === "0:Selecttoday’sshuttlepick-uphere·2shuttleguests|1:Selecttoday’sshuttlepick-uphere·3shuttleguests", per);
+    check("Bus A 2 位、Bus B 3 位 ⇒ 两台车各出一条（St George – Main St (2) / (3)）；没上车的 5 位不算", per.replace(/ /g, "") === "0:Selecttoday’sshuttlepick-uphere:StGeorge–MainSt(2)·2shuttleguests|1:Selecttoday’sshuttlepick-uphere:StGeorge–MainSt(3)·3shuttleguests", per);
     const items = await evaluate("return [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].map(l => l.textContent).filter(t => t.includes('shuttle pick-up not chosen')).length;");
     check("右栏按车两条", items === 2, String(items));
     await ctl({ hotelGroups: true, ...S0, shuttleUnplaced: 5 });
     await load();
     check("只有没上车的 Shuttle 客人 ⇒ 不出提示（靠 not on a bus 那条）", await none());
     await ctl({ hotelGroups: false, ...S0 });
+    await goto("about:blank");
+    await sleep(300);
+  }
+
+  // ── Morning Relay 标题右边的酒店统计（Annie 12-25「total hotels / assign / left」，12-26「我让你把变动加在vehicle后面，hotel变成个统计」→「dispatch动手」）：
+  //    「N vehicles · Total hotels: N · Assigned: N · Left: N」，Left > 0 红字；读不到 relay-pull ⇒ 照旧「N hotels」。人数空着的单按 1 位算（Bellagio (1)）。 ──
+  {
+    const hdr = (r) => evaluate(`const b = document.querySelector('[data-relay-hotel-count="${r}"]'); return b ? b.parentElement.textContent.replace(/\\s+/g, ' ').trim() : null;`);
+    const leftColor = (r) => evaluate(`const b = document.querySelector('[data-relay-hotel-count="${r}"]'); return b ? getComputedStyle([...b.querySelectorAll('b')].pop()).color : null;`);
+    await ctl({ pv1225: true, hotelGroups: true });
+    await goto(`${APP}/dispatch?date=2026-10-19`);
+    await waitFor("document.querySelector('[data-relay-hotel-count=relay]')", 60000);
+    await sleep(1000);
+    await helpers();
+    let t1 = await hdr("relay");
+    check("Relay 统计：1st Round「1 vehicles · Total hotels: 4 · Assigned: 2 · Left: 2」（车停 Excalibur、MGM；aria、Bellagio 没车停）", t1 === "1 vehicles · Total hotels: 4 · Assigned: 2 · Left: 2", String(t1));
+    check("Relay 统计：Left > 0 红字 #b91c1c", (await leftColor("relay")) === "rgb(185, 28, 28)", String(await leftColor("relay")));
+    check("Relay 统计：没有单独一行（在标题右边那段字里，原来的「N hotels」换掉了）", await evaluate("const b = document.querySelector('[data-relay-hotel-count=relay]'); return !!b && b.parentElement.classList.contains('ml-auto') && !/\\d+ hotels/.test(b.parentElement.textContent);"));
+    const t2 = await hdr("relay_2");
+    check("Relay 统计：2nd Round「1 vehicles · Total hotels: 1 · Assigned: 1 · Left: 0」，Left 0 不是红字", t2 === "1 vehicles · Total hotels: 1 · Assigned: 1 · Left: 0" && (await leftColor("relay_2")) !== "rgb(185, 28, 28)", String(t2));
+    const red = await evaluate(`return ${sec("Morning Relay · 1st Round")}.querySelector('[data-relay-nocar="relay"]')?.textContent ?? null;`);
+    check("红字：人数空着的 Bellagio 按 1 位算「Hotels with guests but no relay car: aria (4), Bellagio (1)」，家数跟 Left 对得上", red === "Hotels with guests but no relay car: aria (4), Bellagio (1)", String(red));
+    const li = await evaluate("return [...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('with no Morning Relay · 1st Round'))?.textContent ?? null;");
+    check("Schedule check 同一份：aria (4) · Bellagio (1)", !!li && li.includes("aria (4) · Bellagio (1)"), String(li));
+    // 页面上把 aria 加到 1st Round 的车上（没存）⇒ Left 1、Assigned 3，红字只剩 Bellagio (1)。
+    const rIdx = await evaluate(`return ${sec("Morning Relay · 1st Round")}.querySelector('.vrow')?.dataset.idx ?? null;`);
+    await pick(`${vrow(rIdx)}.querySelector('[data-f=addstop]')`, 105);
+    await sleep(400);
+    t1 = await hdr("relay");
+    check("Relay 统计：页面上加了 aria（没存）⇒「1 vehicles · Total hotels: 4 · Assigned: 3 · Left: 1」，红字只剩 Bellagio (1)", t1 === "1 vehicles · Total hotels: 4 · Assigned: 3 · Left: 1" && (await evaluate(`return ${sec("Morning Relay · 1st Round")}.querySelector('[data-relay-nocar="relay"]')?.textContent ?? null;`)) === "Hotels with guests but no relay car: Bellagio (1)", String(t1));
+    // Relay 车的下拉 Shuttle 站照旧不写数（Morning Relay 不接 Shuttle 站）。
+    { const o = String(await evaluate(`return ${opts(`${vrow(rIdx)}.querySelector('[data-f=addstop]')`)};`)); check("Relay 车下拉：Shuttle 站不写数", o.split("|").includes("St George – Main St") && o.split("|").includes("Page – Lake Powell Blvd"), o); }
+    // 读不到按轮的清单（need_a_look 没带 round）⇒ 照旧「N vehicles · N hotels」。
+    promptAnswer = "";
+    await ctl({ pv1225: false });
+    await goto("about:blank");
+    await sleep(300);
+    promptAnswer = null;
+    await goto(`${APP}/dispatch?date=2026-10-19`);
+    await waitFor(`${sec("Morning Relay · 1st Round")}`, 60000);
+    await sleep(2000);
+    const fb = await evaluate(`const s = ${sec("Morning Relay · 1st Round")}; const h = s.querySelector('.ml-auto'); return h ? h.textContent.replace(/\\s+/g, ' ').trim() : null;`);
+    check("Relay 统计：读不到按轮清单 ⇒ 照旧「0 vehicles · 0 hotels」，没有统计", !!fb && fb.startsWith("0 vehicles · 0 hotels") && !(await evaluate("return !!document.querySelector('[data-relay-hotel-count]');")), String(fb));
+    await ctl({ hotelGroups: false });
     await goto("about:blank");
     await sleep(300);
   }
