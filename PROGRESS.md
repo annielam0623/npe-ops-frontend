@@ -18,6 +18,7 @@
 - ⏸️ **ed 叫 HOLD，dc7ce2a3 不合 main**：Annie 12-25 又改了模型（原话「导游confirm的数字就放进导游统计的数字，不要去改动其他的，数据就是两块，一块是staff统计的，团出发前的，一块是导游上车之后统计的，两块就单独的」）⇒ DOR staff Confirm 和导游页 Confirm 变两块、互不覆盖，「stay as saved」也不对了。ed 已给 Annie 方案 + 3 题；她答完后端先改，再一次发新接口形状 + How to use 文字给前端。分支留着不删；4f9bf9d0 到时重写。
 - Annie 12-25（原话）「dispatch的hotel选择里，shuttle如果有客人也要放数字在上面，然后提醒shuttle需要选择的那个提示需要直接标出站点的名字」⇒ 记录；派后台 agent（worktree task/dispatch-shuttle-counts）先出 preview（Shuttle 站在 Add hotel 下拉里带人数 + 提醒里直接写站点名），Annie 看过、说「动手」才写。
 - Annie 12-25（原话）「然后morning frist round旁边加个数字统计，total guest：             assigned：                     left：」⇒ 记录；并入同一个 Dispatch preview（同一 agent，同在 relay 卡片，避免冲突）：Morning Relay 1st Round 标题旁加「Total guests / Assigned / Left」，普通文字、不做胶囊；Left 跟红框名单同口径。等 preview + 「动手」。
+  - Annie 12-25 改口（原话）「算了，不是算客人总数，算hotel吧，total hotels          assign：         left：」⇒ 改成数酒店：「Total hotels / Assigned / Left」（Total = 这一轮有客人的酒店，Assigned = 有 relay 车停的，Left = 红框名单里的酒店数）。已转同一 agent。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
