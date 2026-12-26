@@ -2947,9 +2947,11 @@ export function DispatchView() {
                             !rows.some((r) => secOf(r) === secOf(s))
                           );
                         };
-                        // Morning Relay 每轮标题旁（Annie 2026-12-25「total hotels / assign / left」）：普通文字、不做胶囊、不用蓝。
+                        // Morning Relay 标题右边「N vehicles · 」后面（Annie 2026-12-25「total hotels / assign / left」，
+                        // 12-26「我让你把变动加在vehicle后面，hotel变成个统计」）：换掉「N hotels」，同一行同样子，Left > 0 红字。
                         // Total = 这一轮有客人的酒店（同 Add hotel 下拉人数那份 relay-pull，人数空着算 1）；
-                        // Left = 卡片红字那份的家数（扣掉页面上没存的已加酒店）；Assigned = Total − Left。读不到 relay-pull 不出。
+                        // Left = 卡片红字那份的家数（扣掉页面上没存的已加酒店）；Assigned = Total − Left。
+                        // 读不到 relay-pull ⇒ null，调用处照旧写「N hotels」。
                         const relayHotelCount = (shift: string) => {
                           const m =
                             relayCounts?.date === day.run_date
@@ -2961,10 +2963,7 @@ export function DispatchView() {
                             (n) => n > 0,
                           ).length;
                           return (
-                            <span
-                              data-relay-hotel-count={shift}
-                              className="text-[13px] text-[#1a1a1a] tabular-nums"
-                            >
+                            <span data-relay-hotel-count={shift}>
                               Total hotels: <b>{total}</b> · Assigned:{" "}
                               <b>{Math.max(0, total - left)}</b> · Left:{" "}
                               <b
@@ -3232,7 +3231,6 @@ export function DispatchView() {
                                     {s.sub}
                                   </span>
                                 ) : null}
-                                {relay ? relayHotelCount(s.shift) : null}
                                 <span className="ml-auto text-[13px] text-[#1a1a1a] tabular-nums">
                                   {/* 有客人的巴士团先写人数（Annie 2026-10-15）。 */}
                                   {tc?.uploaded ? (
@@ -3251,7 +3249,11 @@ export function DispatchView() {
                                     </>
                                   ) : null}
                                   <b>{idxs.length}</b> vehicles ·{" "}
-                                  <b>{hotels}</b> hotels
+                                  {(relay && relayHotelCount(s.shift)) || (
+                                    <>
+                                      <b>{hotels}</b> hotels
+                                    </>
+                                  )}
                                   {seatNotes(seat, dirty).map((t) => (
                                     <span
                                       key={t}
