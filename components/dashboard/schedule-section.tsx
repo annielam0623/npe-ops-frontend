@@ -30,7 +30,8 @@ import {
 import type { BlockGate } from "./widget-gates";
 
 /** 名字一列 104px、每天一列 122px、格子高约 56px（Annie 2026-10-18 看预览定）。 */
-const COLS = "grid-cols-[104px_repeat(7,122px)]";
+// PREVIEW 12-26（Annie「所有的框都一样宽」）：七天列从固定 122px 改成「至少 122px、平分剩下的宽」，表格撑满大框，右边不再空一截。
+const COLS = "grid-cols-[104px_repeat(7,minmax(122px,1fr))]";
 
 type Shared = ScheduleGroups & { meName: string | null };
 
@@ -367,7 +368,7 @@ function ScheduleTable({
 
   return (
     <div className="overflow-x-auto">
-      <div className={cn("grid w-max gap-[2px]", COLS)}>
+      <div className={cn("grid w-max min-w-full gap-[2px]", COLS)}>
         <div className="pb-1.5 pl-[22px] text-[11px] font-bold tracking-[.06em] text-white/90 uppercase">
           Staff
         </div>

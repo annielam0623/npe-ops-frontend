@@ -201,6 +201,56 @@ table.afm .col-resizer {
   transform: translateY(-1px);
 }
 
+/* ===== 全深色的 Railway 版式（PREVIEW 12-26，task/night-pill-preview；Annie「我们现在的这些对比太局促了」）=====
+ * 只在 <html data-theme="night"> 生效，平时一像素不变。不进 @layer：盖过组件里写死的 Tailwind 尺寸 / 颜色。
+ * 大框：边线更淡（.07）、圆角 16 → 14、内边距 18 → 24、块与块之间 18 → 24；标题大一号、字重 700 → 600、去掉发光、
+ * 字色不用纯白（#ececf1）。等批的虚线框（border-dashed，只 Super Admin 看到的块）照旧黄色。shortcut 条那张卡另外排。 */
+[data-theme="night"] .db-section:not([data-shortcut-strip]) {
+  border-radius: 14px;
+  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset;
+}
+/* 手机（< 640px）照旧 18px：手机版规则要省地方（Annie 2026-11-01「太多说明和介绍的东西占了半个手机屏」）。 */
+@media (min-width: 640px) {
+  [data-theme="night"] .db-section:not([data-shortcut-strip]) {
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+}
+[data-theme="night"] .db-section:not(.border-dashed) {
+  border-color: rgba(255, 255, 255, 0.07);
+}
+[data-theme="night"] .db-section:not(.border-dashed):hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+[data-theme="night"] .db-section::before {
+  opacity: 0.35;
+}
+[data-theme="night"] .db-section[data-shortcut-strip] {
+  padding: 12px 18px;
+  border-radius: 14px;
+  margin-bottom: 24px;
+}
+[data-theme="night"] .db-section:not([data-shortcut-strip]) .db-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #ececf1;
+  text-shadow: none;
+}
+[data-theme="night"] [data-shortcut-strip] .db-title {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: none;
+}
+/* 说明文字：行高放松（颜色交给组件，红字 / 黄字照旧）。 */
+[data-theme="night"] .db-section p {
+  line-height: 1.65;
+}
+[data-theme="night"] [data-tasks-row] {
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
 /* ===== 手机版（Annie 2026-11-01「动手」，preview https://claude.ai/artifact/QN1ZShgWKXFoeUSmjQgutY v2）=====
  * 屏宽 < 640px 才生效，电脑版不变。内容区（[data-phone-compact]）里的按钮、页签、输入框统一变小
  * （Annie「把pill的框再缩小，改了以后的还是很大，太占地方了」）。这里不进 @layer，盖过组件里的 Tailwind 尺寸；

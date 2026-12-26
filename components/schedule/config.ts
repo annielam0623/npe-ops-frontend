@@ -52,15 +52,16 @@ export function personDotColor(employeeId: number): string {
  * 排班表格子里整张卡片的颜色（边框 + 底 + 班名字色），8 种同 preview 9LFRCau1uBg5sQ5aPbdSZt。
  * 按班次类型存的 color 取；旧后端没有 color 时 open / mid / close 照原来，其余灰白（grey = 原来的兜底）。
  */
+// PREVIEW 12-26（Annie「小卡片变成无色的，但是保留文字和边框的颜色和发光」）：底色去掉（bg-transparent），边框、字色照旧；现在没有发光（box-shadow），不另加。
 const SHIFT_CARDS: Record<ShiftColor, string> = {
-  open: "border-emerald-400/40 bg-emerald-400/[.12] text-emerald-300",
-  mid: "border-sky-400/40 bg-sky-400/[.12] text-sky-300",
-  close: "border-purple-400/50 bg-purple-400/[.16] text-purple-200",
-  amber: "border-amber-400/45 bg-amber-400/[.13] text-amber-300",
-  rose: "border-rose-400/45 bg-rose-400/[.13] text-rose-300",
-  teal: "border-teal-400/45 bg-teal-400/[.12] text-teal-300",
-  orange: "border-orange-400/45 bg-orange-400/[.13] text-orange-300",
-  grey: "border-white/25 bg-white/[.08] text-white",
+  open: "border-emerald-400/40 bg-transparent text-emerald-300",
+  mid: "border-sky-400/40 bg-transparent text-sky-300",
+  close: "border-purple-400/50 bg-transparent text-purple-200",
+  amber: "border-amber-400/45 bg-transparent text-amber-300",
+  rose: "border-rose-400/45 bg-transparent text-rose-300",
+  teal: "border-teal-400/45 bg-transparent text-teal-300",
+  orange: "border-orange-400/45 bg-transparent text-orange-300",
+  grey: "border-white/25 bg-transparent text-white",
 };
 
 export function shiftCardClass(key: string | null): string {

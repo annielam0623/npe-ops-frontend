@@ -22,7 +22,8 @@ export function HowToUse({
   return (
     <details
       className={cn(
-        "mt-4 mb-8 max-w-[760px] rounded-[10px] border px-5 py-4 text-xs leading-[1.9]",
+        // PREVIEW 12-26（Annie「所有的框都一样宽」）：去掉 max-w-[760px]，跟页面上别的框一样宽。
+        "mt-4 mb-8 rounded-[10px] border px-5 py-4 text-xs leading-[1.9]",
         dark
           ? "border-white/[.12] bg-[#1a2f4a] text-[#c8ddf0]"
           : // 全深色（lib/theme.ts）：照旁支 Manifests 的天蓝说明框。

@@ -388,7 +388,7 @@ function TeamRows({
             {mySlots.length === 0 ? (
               <span
                 data-team-off
-                className="min-w-[62px] rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.14)] px-2.5 py-px text-center text-[11.5px] font-bold text-[#fde68a]"
+                className="min-w-[62px] rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2.5 py-px text-center text-[11.5px] font-bold text-[#fde68a]"
               >
                 {off ? (TIME_OFF_LABEL[off.kind] ?? "Off") : "Off"}
               </span>

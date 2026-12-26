@@ -850,7 +850,7 @@ export function OffCard() {
   return (
     <div
       data-off
-      className="flex flex-1 items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.14)] px-2 py-1 text-[12.5px] leading-tight font-bold text-[#fde68a]"
+      className="flex flex-1 items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-1 text-[12.5px] leading-tight font-bold text-[#fde68a]"
     >
       Off
     </div>
@@ -865,7 +865,7 @@ export function HolidayCard({ holiday }: { holiday: HolidayDay }) {
   return (
     <div
       data-holiday-cell={holiday.date}
-      className="flex flex-1 items-center rounded-[6px] border border-[rgba(251,113,133,.45)] bg-[rgba(244,63,94,.14)] px-2 py-1 text-[12px] leading-tight font-bold text-rose-300"
+      className="flex flex-1 items-center rounded-[6px] border border-[rgba(251,113,133,.45)] bg-transparent px-2 py-1 text-[12px] leading-tight font-bold text-rose-300"
     >
       {holidayLabel(holiday)}
     </div>

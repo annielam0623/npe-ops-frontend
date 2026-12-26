@@ -91,11 +91,11 @@ export function TrackingWidget({
     >
       {hideLabel ? null : (
         <>
-          <span className="font-semibold text-white">{label}</span>
+          <span className="font-semibold text-white night:font-medium night:text-white/80">{label}</span>
           <span aria-hidden className="h-[55%] w-px bg-white/15" />
         </>
       )}
-      <span className="flex gap-[.5em]">
+      <span className="flex gap-[.5em] night:gap-[.55em]">
         {TRACKING_CIRCLES.map((c) => {
           const here = pathname === c.href || pathname.startsWith(`${c.href}/`);
           // 员工权限：没勾这个模块的 view 就不显示这个圆圈。
@@ -116,7 +116,7 @@ export function TrackingWidget({
                 "flex items-center justify-center rounded-[27%] border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] transition hover:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:outline-none",
                 here
                   ? "bg-[var(--ac)] text-white"
-                  : "bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] text-[var(--ac)]",
+                  : "bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] text-[var(--ac)] night:border-[color-mix(in_srgb,var(--ac)_30%,transparent)] night:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] night:text-[color-mix(in_srgb,var(--ac)_70%,#fff)]",
                 "size-[1.9em]",
               )}
             >

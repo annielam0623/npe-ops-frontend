@@ -288,6 +288,9 @@ export function ShortcutStrip({
           bar
             ? "h-[2.56em] rounded-[.72em] border-white/10 bg-white/[.04] hover:border-white/20 hover:bg-white/[.07]"
             : "rounded-[.8em] border-[color-mix(in_srgb,var(--ac)_35%,rgba(255,255,255,.15))] bg-[color-mix(in_srgb,var(--ac)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--ac)_55%,rgba(255,255,255,.2))]",
+          // 全深色（PREVIEW 12-26，Railway 胶囊）：两种条一样——本色的淡底（7%）+ 本色细边（28%）+ 本色调的浅字，字重 500，圆角统一 .6em。
+          // 颜色认同照旧（每个 shortcut 自己的 dot 色），只把实心感、亮白粗字降下来。拖拽、×、保存不动。
+          "night:rounded-[.6em] night:border-[color-mix(in_srgb,var(--ac)_28%,transparent)] night:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] night:font-medium night:hover:border-[color-mix(in_srgb,var(--ac)_45%,transparent)] night:hover:bg-[color-mix(in_srgb,var(--ac)_12%,transparent)]",
           !fixedOne && "cursor-grab active:cursor-grabbing",
         )}
       >
@@ -299,6 +302,9 @@ export function ShortcutStrip({
             "flex h-full items-center gap-[.5em] text-white no-underline",
             bar ? "pl-[.95em]" : "py-[.3em] pl-[.85em]",
             fixedOne ? "pr-[.95em]" : "pr-[.2em]",
+            "night:gap-[.55em] night:pl-[1.05em] night:text-[color-mix(in_srgb,var(--ac)_45%,#f4f4f5)]",
+            !bar && "night:py-[.42em]",
+            fixedOne && "night:pr-[1.05em]",
           )}
         >
           {bar ? (
@@ -321,7 +327,7 @@ export function ShortcutStrip({
             disabled={saving || !live}
             tabIndex={live ? undefined : -1}
             onClick={() => setShortcuts(list.filter((x) => x !== id))}
-            className="flex h-full w-[1.7em] items-center justify-center text-[.95em] text-white/45 hover:text-white disabled:cursor-wait"
+            className="flex h-full w-[1.7em] items-center justify-center text-[.95em] text-white/45 hover:text-white disabled:cursor-wait night:w-[1.9em] night:text-white/30 night:hover:text-white/80"
           >
             ×
           </button>
@@ -346,6 +352,9 @@ export function ShortcutStrip({
         bar
           ? "h-[2.56em] rounded-[.72em] px-[.8em]"
           : "rounded-[.8em] px-[.75em] py-[.3em]",
+        // 全深色（PREVIEW 12-26）：同 NIGHT_PILL_NEUTRAL 的中性胶囊。
+        "night:rounded-[.6em] night:border-white/[.08] night:bg-white/[.03] night:px-[.95em] night:font-medium night:text-white/60 night:hover:bg-white/[.06]",
+        !bar && "night:py-[.42em]",
       )}
     >
       …
@@ -363,6 +372,9 @@ export function ShortcutStrip({
         "flex shrink-0 items-center rounded-[.8em] border whitespace-nowrap",
         "border-[color-mix(in_srgb,#38bdf8_30%,rgba(255,255,255,.15))] bg-white/[.03]",
         bar ? "h-[2.56em]" : "py-[.2em]",
+        // 全深色（PREVIEW 12-26）：外框退成中性细线，让三个方块自己的颜色当主角。
+        "night:rounded-[.6em] night:border-white/[.08] night:bg-white/[.02] night:pr-[.4em]",
+        !bar && "night:py-[.3em]",
       )}
     >
       <TrackingWidget
