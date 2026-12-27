@@ -49,6 +49,9 @@ export const HR_TAB_VIEW_CODES = [
   "settings.hr.schedule.view",
   "settings.hr.record.view",
   "settings.payroll.view",
+  // Guide & Driver Commission（后端 G480，v217）：员工都有 enter；manage 只给 Admin 以上。
+  "settings.hr.commission.enter",
+  "settings.hr.commission.manage",
 ] as const;
 
 /**

@@ -26,6 +26,7 @@ import {
 } from "@/lib/sales-report-tree";
 import { cn } from "@/lib/utils";
 
+import { AddOnsBlock } from "./add-ons-block";
 import { type Layout, METRIC_LABEL, ReportTable } from "./report-table";
 
 type MetricChoice = SalesMetric | "all";
@@ -584,6 +585,12 @@ export function ReportView() {
           </>
         )}
       </section>
+      {/* Guide & Driver Commission 的 Add-ons（Annie 2026-12-24 3A，12-26 西峡 / 南峡分开）：主表不动，加在最下面。 */}
+      <AddOnsBlock
+        spec={spec}
+        reloadKey={reloadKey}
+        onUnauthorized={redirectToLogin}
+      />
       <HowToUse
         title="How to use — Sales Report"
         items={[
@@ -598,6 +605,7 @@ export function ReportView() {
           "A row is hidden only when its Orders, Pax and $ are all 0. Agents are sorted by $, highest first. A Rezdy booking with no agent shows as Direct; a TripGuru booking with no agent shows as Not recorded (TripGuru).",
           "An agent that sells through both Rezdy and TripGuru (for example Wannar) shows as one row under its Rezdy name.",
           "Click ⬇ Export CSV to download every row of the current view as one file (opens in Excel). Collapsed rows are included.",
+          "Add-ons sold by guides (Helicopter, Air tour and so on, logged on the guide page) shows orders, pax and commission for each item, in the same columns as the period above. Each tour has its own total. It is counted by service date. There is no sale price. ⬇ Add-ons CSV downloads this part.",
         ]}
       />
     </>

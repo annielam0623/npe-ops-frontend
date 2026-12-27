@@ -38,6 +38,7 @@ import {
   SPELLINGS_COLUMN,
   parseLayout,
 } from "./fields";
+import { Commission } from "./commission";
 import { Payroll } from "./payroll";
 import { HRLog } from "./hr-log";
 import { ScheduleOverview } from "./schedule-overview";
@@ -64,9 +65,15 @@ type ViewState =
   | { kind: "error"; message: string }
   | { kind: "ready"; profiles: HRProfile[] };
 
-type HRTab = "people" | "schedule" | "record" | "payroll";
-/** 默认停在第一个能看的页签（Profile → Schedule → Working Record → Payroll）。 */
-const TAB_ORDER: readonly HRTab[] = ["people", "schedule", "record", "payroll"];
+type HRTab = "people" | "schedule" | "record" | "payroll" | "commission";
+/** 默认停在第一个能看的页签（Profile → Schedule → Working Record → Payroll → Commission）。 */
+const TAB_ORDER: readonly HRTab[] = [
+  "people",
+  "schedule",
+  "record",
+  "payroll",
+  "commission",
+];
 
 /** G382：请假通知给批复人的链接 /settings/hr?tab=schedule（后端 APPROVER_LINK）。 */
 function askedForSchedule(): boolean {
@@ -135,17 +142,22 @@ export function HRView() {
   }, [tab]);
   /** 138：Payroll 页签有没存的改动（换页签先问，同离开页面）。 */
   const payrollDirty = useRef(false);
+  /** Commission 页签有没存的改动（同 Payroll）。 */
+  const commissionDirty = useRef(false);
   const setTab = (next: HRTab) => {
+    const dirtyHere =
+      (tab === "payroll" && payrollDirty.current) ||
+      (tab === "commission" && commissionDirty.current);
     if (
-      tab === "payroll" &&
-      next !== "payroll" &&
-      payrollDirty.current &&
+      next !== tab &&
+      dirtyHere &&
       !window.confirm(
         "You have changes that are not saved. Leave without saving?",
       )
     )
       return;
     if (next !== "payroll") payrollDirty.current = false;
+    if (next !== "commission") commissionDirty.current = false;
     setTabRaw(next);
   };
   const [reloadKey, setReloadKey] = useState(0);
@@ -223,8 +235,17 @@ export function HRView() {
     (pageVisibility.isSuperAdmin || pageVisibility.me?.is_admin === true);
   // G382 Q6 A：四个页签都看不到的人（可能是能批假的 Manager / Team lead）只出 Schedule 页签，能不能看由 range 接口判。
   // 请假通知的链接（?tab=schedule）也一样照旧出 Schedule：批假人哪怕有别的 HR 勾、没有 Schedule 勾，也要能打开。
+  // Guide & Driver Commission（Annie 2026-12-24，后端 G480）：Enter 或 Manage 任一项就出；没有页面开关（Annie 没要）。
+  const showCommission =
+    tick("settings.hr.commission.enter") ||
+    tick("settings.hr.commission.manage");
   const scheduleOnly =
-    ready && !canProfile && !canScheduleTick && !showRecord && !showPayroll;
+    ready &&
+    !canProfile &&
+    !canScheduleTick &&
+    !showRecord &&
+    !showPayroll &&
+    !showCommission;
   // 能排班的人（schedule.edit）后端 range 也放行（G382 Q6 A），没有 Schedule 勾也出这个页签（后端 59 审 N2）。
   const showSchedule =
     canScheduleTick || tick("schedule.edit") || askedSchedule || scheduleOnly;
@@ -235,7 +256,9 @@ export function HRView() {
         ? showSchedule
         : t === "record"
           ? showRecord
-          : showPayroll,
+          : t === "payroll"
+            ? showPayroll
+            : showCommission,
   );
   const visibleKey = visibleTabs.join(",");
   const firstTab = visibleTabs[0];
@@ -715,6 +738,18 @@ export function HRView() {
                 Payroll
               </button>
             ) : null}
+            {showCommission ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "commission"}
+                data-hr-tab="commission"
+                onClick={() => setTab("commission")}
+                className={hrTabClass("commission", tab)}
+              >
+                Guide &amp; Driver Commission
+              </button>
+            ) : null}
           </div>
           {showSchedule && (scheduleMounted || tab === "schedule") ? (
             <div hidden={tab !== "schedule"}>
@@ -726,6 +761,14 @@ export function HRView() {
               onUnauthorized={redirectToLogin}
               onDirtyChange={(d) => {
                 payrollDirty.current = d;
+              }}
+            />
+          ) : null}
+          {tab === "commission" && showCommission ? (
+            <Commission
+              onUnauthorized={redirectToLogin}
+              onDirtyChange={(d) => {
+                commissionDirty.current = d;
               }}
             />
           ) : null}
