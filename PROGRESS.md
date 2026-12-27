@@ -46,6 +46,7 @@
   - Annie 12-26（原话）「然后我想把schedule的颜色变一下，小卡片变成无色的，但是保留文字和边框的颜色和发光」⇒ 排班小卡片去掉底色（透明），保留文字色、边框色和发光。已转同一 agent 并进 preview（查哪些地方用这种卡片；默认 / 全深色都出图并推荐范围）。
   - 📌 全深色 Railway 样式 preview https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 （task/night-pill-preview e278df3f 已推分支，未合；tsc / eslint、dr 92、man 743、dbsec 25、msf 18 过）。三节可分开同意：① 只全深色：次要键紫胶囊（NIGHT_PILL / NIGHT_PILL_NEUTRAL，换掉 SECONDARY_BUTTON_CLASS 等）、shortcut 条各色淡底细边、Dashboard / Manifests 留白和标题；示范页 Dashboard + Manifests（Dispatch 还没有 night: 写法）；默认样子逐像素不变。② 两个主题都变：排班小卡片去底色（现在其实没有发光，只是亮边 + 半透明底，所以只去底、不加光）；Settings › HR 白卡周表不改。③ 两个主题都变：框一样宽——Dashboard Schedule 表格列宽写死 122px ⇒ 撑满；全站 How to use max-w-[760px] 去掉；其余写死窄宽的列为下一步。1 题 Q1：「my schedule 窄」是不是这两处（推荐 A 是）。等 Annie 看 + 「动手」。
   - Annie 12-26 早发 Dashboard Messages 截图，红框圈住三个窗口的标题行（TODAY'S PICKUP / TOUR / TICKETS 标签 + 红色数字圈 + 右边重复的数字），原话「这里也要改」⇒ 并进全深色样式 preview 第 1 节，已转同一 agent。
+  - preview v3（同链接，task/night-pill-preview 30b8456d）：Messages 栏头（只全深色）——标签改普通大小写、12.5px、淡底细边；红数字改淡红胶囊（Messages 标题旁同组件一起变）；间距 9→12 / 10→14；右边灰数字在全深色里隐藏（代码查过：红数 owed 和灰数 items.length 永远相等，:188 / :205 / :411 / :435）。默认样子保留灰数，要去掉需 Annie 另说。dr 92；dbsec 24/25 挂「Next week Admin 组没发布」，切回 753adbb6 同样挂，跟日期有关，非本次引起（待查）。0 新题，Q1 仍等。
 
 ## 2026-12-24（周四）前端主窗口 `前端主窗口-81`[f48816]（公司电脑 AnnieLam；会话 819eba77；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接 2（12-24 晚 → 12-25 凌晨，家里；Annie：「preview可以，明天再动手吧。收工写交接」）**
