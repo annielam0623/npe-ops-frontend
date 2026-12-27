@@ -1,6 +1,6 @@
 # G477 v1.3 DOR Lunch: staff meals API (backend main 4791f84f)
 
-Sent by 后端子窗口-84 on 2026-12-25. Replaces the v1.2 crew_* fields (1148f02c; see G477_v12_lunch_api.md for the other fields). Old confirmed snapshots still read correctly.
+Sent by 后端子窗口-84 on 2026-12-25. Replaces the v1.2 crew_* fields (1148f02c; see G477_v12_lunch_api.md for the other fields). Old confirmed snapshots still read correctly. **Superseded for guide Confirm and staff blocks by G477_v14_lunch_two_blocks_api.md (backend 9d594e93).**
 
 ## 1. Per bus fields
 
