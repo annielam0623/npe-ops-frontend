@@ -292,9 +292,12 @@ export interface LunchStaffTotals {
 
 export interface LunchExpected {
   total: number;
+  /** G477 员工餐口味可选（Annie 12-26「不需要登记picked」「可以选口味」）：三种是最少要有的数（客人 + 点了这种的员工）。 */
   turkey: number;
   veggie: number;
   beef: number;
+  /** 没点口味的员工几人：只算进 total，哪种都行（后端新键；旧后端没有）。 */
+  unpicked?: number;
 }
 
 /** 最后一次确认：谁、几点、合计、谁按的（guide / driver / staff）、定下的员工。 */
@@ -344,6 +347,8 @@ export interface LunchDetail {
     expected?: LunchExpected;
     mismatch?: Record<keyof LunchCounts3, boolean>;
     staff?: number;
+    /** 没点口味的员工几人（同 expected.unpicked）。 */
+    unpicked?: number;
   } | null;
   // ── G477 v1.3（后端 docs/interfaces/G477_v13_lunch_staff_api.md）：没有这些键 = 旧后端，详情照老样子 ──
   /** 最后一次确认（导游 / 司兼导 / staff，role 说是谁）。 */

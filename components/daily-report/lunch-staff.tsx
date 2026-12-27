@@ -38,7 +38,7 @@ import { formatWhenFull } from "./config";
  * 「Q1 A，Q2 A，Q3 C，Q4 A」）：照 staff 现在用的模板分两块——
  * - Guest meals (charged)：Bus Manifest / Final confirmed / + Staff meals / Should be on receipt / Receipt（红格照后端 mismatch，
  *   Q2 A 每种严格相等）/ For reference（Ordered guests only，Q4 A）；
- * - Staff meals (no charge)：一人一行 Name · Role · Meal（默认「Pick a meal」）· Remove；灰绿 + Add staff meal 先加在页面上，
+ * - Staff meals (no charge)：一人一行 Name · Role · Meal（口味可选，空 = 「—」，Annie 12-26「不需要登记picked」）· Remove；灰绿 + Add staff meal 先加在页面上，
  *   按蓝色 Confirm 才存（先选后存）；有没存的改动离开页面要问。Q1 A：只在这里改，导游页不变。
  * 名字照文字显示（React 转义，不用 dangerouslySetInnerHTML；后端 SA-3）。
  */
@@ -267,6 +267,7 @@ export function ReceiptCheckTable({
   };
   const guideTotals = guide?.totals ?? null;
   const base = guideTotals ?? busManifest;
+  // 后端没给（还没小票）就照后端同一算法自己算：三种 = 客人 + 点了这种的员工（最少要有的数），total 还算上没点口味的员工。
   const exp: LunchExpected | null =
     expected ??
     (base
@@ -275,8 +276,10 @@ export function ReceiptCheckTable({
           turkey: base.turkey + st.turkey,
           veggie: base.veggie + st.veggie,
           beef: base.beef + st.beef,
+          unpicked: st.unpicked,
         }
       : null);
+  const anyFlavor = exp?.unpicked ?? st.unpicked ?? 0;
   const receiptBad: Partial<Record<Col, boolean>> = {
     ...(mismatch ?? {}),
     total: !!totalDelta,
@@ -326,10 +329,22 @@ export function ReceiptCheckTable({
                 id="expected"
                 label="Should be on receipt"
                 shortLabel="Should be"
-                sub="Guest lunches + staff meals"
+                sub={
+                  anyFlavor
+                    ? "Guest lunches + staff meals · at least this many of each"
+                    : "Guest lunches + staff meals"
+                }
                 nums={{ ...exp, pax: base.pax + st.count }}
                 className="font-bold [&>td]:border-t-2 [&>td]:border-t-white/35"
               />
+              {anyFlavor ? (
+                <NoteRow
+                  id="any-flavor"
+                  label=""
+                  shortLabel=""
+                  text={`+${anyFlavor} staff meal${anyFlavor === 1 ? "" : "s"}, any flavor`}
+                />
+              ) : null}
             </>
           ) : null}
           {receipt ? (
@@ -432,7 +447,7 @@ export function CountBlocks({
           ) : (
             <p data-block-empty className="m-0 mt-0.5 text-[12px] text-[#fbbf24]">
               {canConfirm
-                ? "Not confirmed yet. Pick the staff meals and click Confirm."
+                ? "Not confirmed yet. Click Confirm."
                 : "Not confirmed yet."}
             </p>
           )}
@@ -531,11 +546,11 @@ function same(a: LunchStaffMeal[], b: LunchStaffMeal[]): boolean {
 }
 
 const MEAL_OPTIONS = [
-  { value: "", label: "Pick a meal" },
+  { value: "", label: "—" },
   ...MEALS.map((m) => ({ value: m.key, label: m.long })),
 ];
 const MEAL_OPTIONS_PHONE = [
-  { value: "", label: "Pick" },
+  { value: "", label: "—" },
   ...MEALS.map((m) => ({ value: m.key, label: m.long })),
 ];
 
@@ -651,7 +666,7 @@ export function StaffMeals({
       onChange={(v) => change(r.key, { meal: (v || null) as LunchMeal | null })}
       className={cn(
         "min-w-[96px] rounded-md border border-white/30 bg-[#0f2238] px-2 py-0 text-[13px] max-sm:min-w-0",
-        r.meal ? "text-[#f8fafc]" : "text-[#fbbf24]",
+        "text-[#f8fafc]",
       )}
     />
   );
@@ -675,7 +690,7 @@ export function StaffMeals({
     r.meal ? (
       MEALS.find((m) => m.key === r.meal)?.long
     ) : (
-      <span className="text-[#fbbf24]">Not picked</span>
+      <span className="text-white/45">—</span>
     );
   const removeBtn = (r: DraftRow) => (
     <button

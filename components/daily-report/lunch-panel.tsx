@@ -1040,11 +1040,13 @@ function LunchOutcome({
   // G477 v1.3（Q2 A）：后端给了 expected / mismatch ⇒ 跟「该有的数」（客人 + 员工）比，逐种 + 合计写出来。
   const gvr = lunch.guide_vs_receipt;
   const exp = gvr?.expected;
+  // 有没点口味的员工 ⇒ 三种是最少要有的数（后端 mismatch = 小票少于它）。
+  const atLeast = (exp?.unpicked ?? gvr?.unpicked ?? 0) > 0 ? "at least " : "";
   const v13Diffs =
     rc && exp && gvr?.mismatch
       ? [
           ...KINDS.filter((k) => gvr.mismatch?.[k.key]).map(
-            (k) => `${k.long}: should be ${exp[k.key]}, receipt ${rc[k.key]}`,
+            (k) => `${k.long}: should be ${atLeast}${exp[k.key]}, receipt ${rc[k.key]}`,
           ),
           ...(gvr.total_delta
             ? [`total: should be ${exp.total}, receipt ${lunchTotal(rc)}`]
