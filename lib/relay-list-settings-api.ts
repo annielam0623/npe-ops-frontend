@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { byBusLetter } from "@/lib/bus-letter";
 
 /**
  * Relay list 的颜色和每张单的纸张方向（置顶 73，Annie 2026-11-03「我要把这两项放给staff」「设置页面的方向是否可以每页独立设置」
@@ -143,9 +144,14 @@ export function toDraft(s: RelayListSettings): RelaySettingsDraft {
     const to = s.orientations?.tours?.[id] ?? {};
     const buses: DraftTour["buses"] = {};
     for (const b of t.buses ?? []) {
-      const o = b.orientation_set ? b.orientation : to.buses?.[b.label];
+      // G485：后端把设置里的字母键存成大写，手填的「Blue Coach」⇒ 键「BLUE COACH」：不分大小写对。
+      const o = b.orientation_set
+        ? b.orientation
+        : byBusLetter(to.buses, b.label);
       buses[b.label] = {
-        color: lower(b.color_set ? b.color : tc.buses?.[b.label]),
+        color: lower(
+          b.color_set ? b.color : byBusLetter(tc.buses, b.label),
+        ),
         orientation: o ? orientationOf(o) : null,
       };
     }

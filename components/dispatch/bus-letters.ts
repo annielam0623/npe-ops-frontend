@@ -33,6 +33,12 @@ export interface LetterCheck {
   tours: { manifestId: number; idx: number; sentence: string }[];
 }
 
+/**
+ * G485：字母不分大小写比（后端 bus_labels.py：手填的「Blue」和「blue」算同一个）。下拉字母都是大写、
+ * 单个 a–g 存成大写，所以只有手填的才会碰到。不 import lib/bus-letter（这个文件要能被 Node 直接跑）。
+ */
+const letterKey = (l: string) => l.toLowerCase();
+
 /** 每个团的团车：manifest_id → 行下标（按页面顺序）。 */
 function busTourRows(rows: readonly LetterRow[], busShift: string) {
   const out = new Map<number, number[]>();
@@ -75,29 +81,33 @@ export function checkBusLetters(
         const seen = new Map<string, number>();
         for (const i of own) {
           const l = rows[i].bus_label as string;
-          if (!seen.has(l)) {
-            seen.set(l, i);
+          const k = letterKey(l);
+          if (!seen.has(k)) {
+            seen.set(k, i);
             continue;
           }
-          const sentence = `${name}: two buses both have letter ${l}. Give each bus a different letter.`;
-          const card = `Another bus also has letter ${l}.`;
-          for (const j of [seen.get(l) as number, i])
+          const first = seen.get(k) as number;
+          const sentence = `${name}: two buses both have letter ${rows[first].bus_label}. Give each bus a different letter.`;
+          const card = `Another bus also has letter ${rows[first].bus_label}.`;
+          for (const j of [first, i])
             if (!result.rows.has(j)) result.rows.set(j, { sentence, card });
           if (!result.tours.some((t) => t.manifestId === mid))
             result.tours.push({
               manifestId: mid,
-              idx: seen.get(l) as number,
+              idx: first,
               sentence,
             });
         }
       }
     }
     const ownLetters = new Set(
-      own.flatMap((i) => (rows[i].bus_label ? [rows[i].bus_label] : [])),
+      own.flatMap((i) =>
+        rows[i].bus_label ? [letterKey(rows[i].bus_label as string)] : [],
+      ),
     );
     for (const i of farm) {
       const l = rows[i].bus_label;
-      if (l && ownLetters.has(l))
+      if (l && ownLetters.has(letterKey(l)))
         result.farmNotes.set(
           i,
           "Not counted. If its letter clashes, the system gives it a free letter when you save.",
@@ -125,28 +135,31 @@ export function settleBusLetters<T extends LetterRow>(
   for (const idxs of busTourRows(rows, busShift).values()) {
     const own = idxs.filter((i) => !rows[i].farm_out);
     const farm = idxs.filter((i) => rows[i].farm_out);
+    // 换字母只用下拉字母（后端：手填的字母不会被自动选上）。
     const used = new Set(
-      own.flatMap((i) => (rows[i].bus_label ? [rows[i].bus_label] : [])),
+      own.flatMap((i) =>
+        rows[i].bus_label ? [letterKey(rows[i].bus_label as string)] : [],
+      ),
     );
     const clashing: number[] = [];
     for (const i of farm) {
       const l = rows[i].bus_label;
       if (!l) continue;
-      if (used.has(l)) clashing.push(i);
-      else used.add(l);
+      if (used.has(letterKey(l))) clashing.push(i);
+      else used.add(letterKey(l));
     }
     for (const i of clashing) {
-      const free = labels.find((l) => !used.has(l));
+      const free = labels.find((l) => !used.has(letterKey(l)));
       if (!free) continue;
       set(i, free);
-      used.add(free);
+      used.add(letterKey(free));
     }
     if (
       own.length === 1 &&
       !rows[own[0]].bus_label &&
       farm.some((i) => rows[i].bus_label)
     ) {
-      const free = labels.find((l) => !used.has(l));
+      const free = labels.find((l) => !used.has(letterKey(l)));
       if (free) set(own[0], free);
     }
   }

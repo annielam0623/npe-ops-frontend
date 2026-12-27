@@ -189,7 +189,9 @@ async function run() {
     const msg = JSON.parse(ev.data);
     if (msg.method === "Page.javascriptDialogOpening") {
       dialogCount++;
-      void cdp("Page.handleJavaScriptDialog", promptAnswer === null ? { accept: false } : { accept: true, promptText: promptAnswer });
+      // promptAnswer 可以是数组：一个弹框用一个（G485 超长再问一次）；用完 = 取消。
+      const ans = Array.isArray(promptAnswer) ? (promptAnswer.length ? promptAnswer.shift() : null) : promptAnswer;
+      void cdp("Page.handleJavaScriptDialog", ans === null ? { accept: false } : { accept: true, promptText: ans });
       return;
     }
     orig(ev);
@@ -2855,6 +2857,108 @@ async function run() {
     check("G388 再对调回来存好（A / B），不影响后面的检查", (r3?.body?.rows ?? []).filter((r) => r.shift === "bus_tour").map((r) => r.bus_label).join(",") === "A,B", JSON.stringify((r3?.body?.rows ?? []).map((r) => [r.id, r.bus_label])));
     check("G388 How to use 写字母规则（英文原文）", await evaluate("const d = document.querySelector('[data-howto-bus-letters]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; return t === 'A tour with one of our buses does not need a bus letter. With 2 or more of our buses, give each bus its own letter (A, B …) before you save; farm out cars do not count. Changing or swapping a bus’s letter keeps its guests on that bus.';"));
     promptAnswer = null;
+    await goto("about:blank");
+    await sleep(300);
+  }
+
+  // ── G485 Bus letter A–G + 手填（Annie 2026-12-26「你帮我把bus 编号的ABC增加到FG，然后再多一个手填的选项，就跟司机和导游的名字一样那种」
+  //    「对车号不应该有限制」；后端 docs/interfaces/g485-bus-labels-2026-12-26.md）──
+  {
+    const LI = "#schedule-check [aria-label=Issues] > li";
+    const bus = (i) => `${vrow(i)}.querySelector('[data-f=bus]')`;
+    const shown = (i) => evaluate(`return ${bus(i)}.selectedOptions[0]?.text ?? null;`);
+    const big = (i) => evaluate(`const e = ${vrow(i)}.querySelector('[data-bus-letter]'); return e ? { t: e.textContent, title: e.title, cut: e.scrollWidth > e.clientWidth, fs: getComputedStyle(e).fontSize, ell: getComputedStyle(e).textOverflow } : null;`);
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-10-19`);
+    await waitFor("document.querySelector('.vrow')", 60000);
+    await helpers();
+    await evaluate(AUTOSAVE_OFF);
+    promptAnswer = null;
+    const o = await evaluate(`return ${opts(bus(0))};`);
+    check("G485 Bus 下拉：No bus letter|Bus A … Bus G|Type a bus letter...", o === "No bus letter|Bus A|Bus B|Bus C|Bus D|Bus E|Bus F|Bus G|Type a bus letter...", String(o));
+    await pick(bus(0), "G");
+    check("G485 选 Bus G：照下拉字母显示，卡左边大字 G", (await shown(0)) === "Bus G" && (await big(0))?.t === "G" && (await big(0))?.fs === "30px", JSON.stringify(await big(0)));
+    // 手填：空格规整、不改大小写。
+    promptAnswer = "  Blue   Coach ";
+    await pick(bus(0), "__type");
+    promptAnswer = null;
+    let b0 = await big(0);
+    check("G485 手填「  Blue   Coach 」⇒ 规整成「Blue Coach」、下拉显示「Bus Blue Coach (typed)」并选中", (await shown(0)) === "Bus Blue Coach (typed)" && b0?.t === "Blue Coach" && b0?.title === "Blue Coach", JSON.stringify([await shown(0), b0]));
+    check("G485 手填之后下拉还有 Type a bus letter...（可以再改）", String(await evaluate(`return ${opts(bus(0))};`)).endsWith("|Bus Blue Coach (typed)|Type a bus letter..."), String(await evaluate(`return ${opts(bus(0))};`)));
+    // 取消（弹框点取消）⇒ 不改。
+    await pick(bus(0), "__type");
+    check("G485 弹框取消 ⇒ 还是 Blue Coach（同手填司机）", (await shown(0)) === "Bus Blue Coach (typed)", String(await shown(0)));
+    // 单个 a–g ⇒ 下拉的大写字母（同后端）。
+    promptAnswer = "f";
+    await pick(bus(0), "__type");
+    promptAnswer = null;
+    check("G485 手填「f」⇒ 变成下拉的 Bus F（不是 typed）", (await shown(0)) === "Bus F" && (await big(0))?.t === "F", String(await shown(0)));
+    // 长的（40 个字）：卡左边小一号、省略号，完整的在 title。
+    const LONG = "Grand Canyon West Rim Express Coach VIP1";
+    promptAnswer = LONG;
+    await pick(bus(0), "__type");
+    promptAnswer = null;
+    b0 = await big(0);
+    check("G485 长的手填字母（40 字）：卡左边 15px、一行放不下省略号，title 是完整的", LONG.length === 40 && b0?.t === LONG && b0?.title === LONG && b0?.cut && b0?.ell === "ellipsis" && b0?.fs === "15px", JSON.stringify(b0));
+    // 超过 40：弹框说出来让人改短，不悄悄截断（同手填司机）；这里再取消 ⇒ 不改。
+    promptAnswer = [LONG + "XY", null];
+    const before = dialogCount;
+    await pick(bus(0), "__type");
+    await sleep(300);
+    promptAnswer = null;
+    check("G485 超过 40 字：又问一次（第二个弹框），取消 ⇒ 不改", dialogCount - before >= 2 && (await big(0))?.t === LONG, String(dialogCount - before));
+    // 重复不分大小写（后端同一句）。
+    promptAnswer = "VIP";
+    await pick(bus(0), "__type");
+    promptAnswer = "vip";
+    await pick(bus(1), "__type");
+    promptAnswer = null;
+    await sleep(300);
+    const dup = await evaluate(`return { a: ${vrow(0)}.querySelector('[data-letter-issue]')?.textContent ?? null, b: ${vrow(1)}.querySelector('[data-letter-issue]')?.textContent ?? null, li: [...document.querySelectorAll('${LI}')].find(l => l.textContent.includes('both have letter'))?.textContent ?? null };`);
+    check("G485 Bus A「VIP」、Bus B「vip」算重复（不分大小写）：两张卡「Another bus also has letter VIP.」+ Schedule check 后端原句",
+      dup.a === "Another bus also has letter VIP." && dup.b === "Another bus also has letter VIP." && !!dup.li && dup.li.includes("West Rim Bus Tour: two buses both have letter VIP. Give each bus a different letter."), JSON.stringify(dup));
+    // 后端 400 原句照写。
+    const g485Typed = ["vip", "Vip", "vIp"];
+    for (const t of ["Row 2: Bus letter is too long (40 characters max).", "Row 2: The bus letter has a character that cannot be shown. Type it again.", "West Rim Bus Tour: two buses both have letter VIP. Give each bus a different letter."]) {
+      await ctl({ saveErr: t });
+      // 存不上的同一份不再重试（unitFailRef 按整份行比）：每轮 Bus B 手填不一样的大小写，行才算新的一份。
+      await pick(bus(1), "C");
+      promptAnswer = g485Typed.shift();
+      await pick(bus(1), "__type");
+      promptAnswer = null;
+      await saveNow();
+      await sleep(500);
+      check(`G485 后端 400 原句照写：「Not saved: ${t}」`, await evaluate(`return [...document.querySelectorAll('[data-unit-error]')].some(e => e.textContent.includes(${JSON.stringify("Not saved: " + t)}));`));
+    }
+    await ctl({ saveErr: null });
+    promptAnswer = "Blue Coach";
+    await pick(bus(1), "__type");
+    promptAnswer = null;
+    const sv = (await saveNow()).at(-1);
+    const sent = (sv?.body?.rows ?? []).filter((r) => r.shift === "bus_tour").map((r) => r.bus_label);
+    check("G485 保存：手填的照原样发（VIP / Blue Coach）", sent.join("|") === "VIP|Blue Coach", JSON.stringify(sent));
+    await sleep(800);
+    promptAnswer = "";
+    await goto(`${APP}/dispatch?date=2026-10-19`);
+    await waitFor("document.querySelector('.vrow')", 60000);
+    await helpers();
+    promptAnswer = null;
+    check("G485 存过重开：存着的手填字母还是选中「Bus VIP (typed)」「Bus Blue Coach (typed)」", (await shown(0)) === "Bus VIP (typed)" && (await shown(1)) === "Bus Blue Coach (typed)", [await shown(0), await shown(1)].join(" | "));
+    check("G485 How to use 一行（英文原文）", await evaluate("const d = document.querySelector('[data-howto-bus-letter-typed]'); return !!d && d.textContent.replace(/\\s+/g, ' ').trim() === 'Bus letter: pick A–G, or choose \"Type a bus letter...\" to type your own (for example Blue Coach). Two buses on one tour cannot have the same letter.';"), await evaluate("return document.querySelector('[data-howto-bus-letter-typed]')?.textContent.replace(/\\s+/g, ' ').trim() ?? null;"));
+    // 还原 A / B，不影响后面的检查。
+    await pick(bus(0), "A");
+    await pick(bus(1), "B");
+    const back = (await saveNow()).at(-1);
+    check("G485 还原 A / B 存好", (back?.body?.rows ?? []).filter((r) => r.shift === "bus_tour").map((r) => r.bus_label).join(",") === "A,B", "");
+    // Bus Manifests 按钮排序：A–G → 手填 A–Z 不分大小写 → 长的省略号、title 完整。
+    await ctl({ g485Keys: true });
+    await goto(`${APP}/bus-manifests?date=2026-10-19`);
+    await waitFor("[...document.querySelectorAll('button')].some(b => b.textContent.startsWith('Bus Blue'))", 30000);
+    const keys = await evaluate("return [...document.querySelectorAll('button[title^=\"Bus \"]')].map(b => b.title);");
+    check("G485 Bus Manifests 按钮顺序：Bus A、Bus B、Bus Blue Coach、Bus Grand Canyon…、Bus vip（不是 localeCompare 把 Blue 排在 B、C 中间）", JSON.stringify(keys) === JSON.stringify(["Bus A", "Bus B", "Bus Blue Coach", "Bus Grand Canyon West Rim Express Coach VIP1", "Bus vip"]), JSON.stringify(keys));
+    const longBtn = await evaluate("const b = [...document.querySelectorAll('button[title^=\"Bus Grand\"]')][0]; const s = b?.querySelector('span'); return s ? { cut: s.scrollWidth > s.clientWidth, ell: getComputedStyle(s).textOverflow } : null;");
+    check("G485 Bus Manifests 长字母：按钮上省略号", !!longBtn && longBtn.cut && longBtn.ell === "ellipsis", JSON.stringify(longBtn));
+    await ctl({ g485Keys: false });
     await goto("about:blank");
     await sleep(300);
   }

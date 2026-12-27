@@ -12,6 +12,12 @@ import {
 
 import { useCclKeep } from "./ccl-keep";
 import { cn } from "@/lib/utils";
+import {
+  BUS_LETTER_MAX,
+  busLetterProblem,
+  isTypedBusLetter,
+  normBusLetter,
+} from "@/lib/bus-letter";
 import type { DispatchDay, DispatchPrivateOrder, DispatchRow } from "@/types";
 
 import { RowSave, type UnitSaveState } from "./unit-save";
@@ -86,6 +92,18 @@ function askText(
       `That is longer than ${limit} characters - please shorten it.\n${question}`,
       v,
     );
+  }
+  return null;
+}
+
+/** G485：手填 bus letter。规整同后端（单个 a–g 变大写）；控制字符说出来让人重打。取消 / 空 ⇒ null。 */
+function askBusLetter(current: string | null): string | null {
+  const question = "Type the bus letter, e.g. H or VIP.";
+  let v = askText(question, current, BUS_LETTER_MAX);
+  while (v !== null) {
+    const problem = busLetterProblem(v);
+    if (!problem) return normBusLetter(v);
+    v = askText(`${problem}\n${question}`, v, BUS_LETTER_MAX);
   }
   return null;
 }
@@ -172,7 +190,12 @@ export function applyField(
     n.guide_typed_name = gtyped;
     n.guide_name = null;
   } else if (field === "bus") {
-    n.bus_label = value || null;
+    // G485（Annie 12-26「再多一个手填的选项，就跟司机和导游的名字一样那种」）：Type a bus letter... ⇒ 弹框；取消 = 不改。
+    if (value === TYPE_NEW) {
+      const typed = askBusLetter(r.bus_label);
+      if (!typed) return null;
+      n.bus_label = typed;
+    } else n.bus_label = value || null;
   }
   return n;
 }
@@ -636,17 +659,25 @@ function BusSelect({
   bad?: boolean;
   onPick: (v: string) => void;
 }) {
+  // G485：存着的手填字母（不在 A–G）选中显示「Bus <字母> (typed)」；再选 Type a bus letter... 弹框改。
+  const typed = isTypedBusLetter(row.bus_label, META.bus_labels)
+    ? row.bus_label
+    : null;
   return (
     <SelectMenu
       data-f="bus"
       aria-label="Bus letter"
-      value={String(row.bus_label ?? "")}
+      value={typed ? TYPED_KEEP : String(row.bus_label ?? "")}
       options={[
         { value: "", label: "No bus letter" },
         ...META.bus_labels.map((b) => ({
           value: String(b),
           label: `Bus ${b}`,
         })),
+        ...(typed
+          ? [{ value: TYPED_KEEP, label: `Bus ${typed} (typed)` }]
+          : []),
+        { value: TYPE_NEW, label: "Type a bus letter..." },
       ]}
       onChange={(next) => onPick(next)}
       className={selCls(bad ? NEED : null)}
@@ -1873,11 +1904,16 @@ export function VanBlock({
           Bus
         </span>
         <span
+          data-bus-letter
+          // G485：手填的字母可能很长（最多 40）：一两个字照旧大字，长的小一号、一行放不下就省略号，完整的在 title。
+          title={row.bus_label || undefined}
           className={cn(
-            "leading-none tracking-[-.02em]",
-            row.bus_label
+            "max-w-full truncate leading-none tracking-[-.02em]",
+            row.bus_label && row.bus_label.length <= 2
               ? "text-[30px] font-[750] text-[#1a1a1a]"
-              : "text-[15px] font-semibold text-[#1a1a1a]",
+              : row.bus_label
+                ? "text-[15px] leading-[1.2] font-[750] text-[#1a1a1a]"
+                : "text-[15px] font-semibold text-[#1a1a1a]",
           )}
         >
           {row.bus_label || "-"}

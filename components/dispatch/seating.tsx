@@ -474,7 +474,15 @@ export function ArrangeBoard({
               )}
             >
               <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                <b className="truncate">
+                <b
+                  className="truncate"
+                  // G485：手填的 bus letter 可能很长 ⇒ 省略号，完整的在 title。
+                  title={
+                    farm
+                      ? undefined
+                      : `Bus ${b.label}${b.van ? ` · #${b.van}` : ""}${b.driver ? ` · ${b.driver}` : ""}`
+                  }
+                >
                   {farm
                     ? `Farm out${b.partner_name ? ` · ${b.partner_name}` : ""}`
                     : `Bus ${b.label}${b.van ? ` · #${b.van}` : ""}${b.driver ? ` · ${b.driver}` : ""}`}

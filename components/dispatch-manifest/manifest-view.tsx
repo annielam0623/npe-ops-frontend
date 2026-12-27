@@ -3104,7 +3104,8 @@ function BusSelect({
         onChange={(next) => onChange(guest, next)}
         className={cn(
           // .mf-card select.bus（.unset 橙框）
-          "h-[26px] rounded-md px-1 font-[inherit] text-[12px] text-[#111]",
+          // G485：手填的 bus letter 可能很长 ⇒ 框最宽 150px，省略号（完整的在 title）。
+          "h-[26px] max-w-[150px] rounded-md px-1 font-[inherit] text-[12px] text-[#111]",
           moved
             ? cn("border border-[#f59e0b] bg-[#fffbeb]", UNSAVED_RING)
             : unset

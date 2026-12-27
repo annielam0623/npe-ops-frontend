@@ -370,7 +370,7 @@ function day(date) {
       assignment_labels: { morning_relay: "Relay (meta)", bus_tour: "Bus Tour", private_tour: "Private Tour" }, bus_labels: ["A", "B", "C", "D", "E", "F"] } : {
       coverage_shifts: ["relay", "relay_2"], round_names: { relay: "1st Round", relay_2: "2nd Round" }, relay_shifts: ["relay", "relay_2"],
       bus_tour_shift: "bus_tour", shift_assignment: { relay: "morning_relay", relay_2: "morning_relay", bus_tour: "bus_tour", private_tour: "private_tour" },
-      assignment_labels: { morning_relay: "Morning Relay", bus_tour: "Bus Tour", private_tour: "Private Tour" }, bus_labels: ["A", "B", "C", "D", "E"] } }),
+      assignment_labels: { morning_relay: "Morning Relay", bus_tour: "Bus Tour", private_tour: "Private Tour" }, bus_labels: ["A", "B", "C", "D", "E", "F", "G"] } }),
     copy_from: date === "2026-10-08" ? "2026-10-07" : date === "2026-10-05" ? "2026-10-04" : date === "2026-10-21" ? "2026-10-20" : null,
     version: ver(date),
     edit_lock: ctl.lockOther ? { by_me: false, ...ctl.lockOther } : null,
@@ -1121,6 +1121,10 @@ http.createServer(async (req, res) => {
         : { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 59, guests: 20, buses: 1, mode: "lettered", not_on_bus: 0, buses_needed: 2, guests_per_bus: 54, bus_pax: { A: 59 } },
       // Schedule check：当天没客人的团（Hoover Dam，没排车）沉到浮窗最下面一块。
       { ...card(4, "Hoover Dam"), uploaded: true, pax: 0, guests: 0, buses: 0, mode: "none", not_on_bus: 0, buses_needed: 0, guests_per_bus: 50, bus_pax: {} },
+    ] });
+    // G485：ctl.g485Keys ⇒ 10-19 West Rim 的车有手填的字母（Bus Manifests 按钮排序：A–G → 手填 A–Z 不分大小写）。
+    if (ctl.g485Keys && q.date === "2026-10-19") return sendM({ run_date: q.date, cards: [
+      { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 12, guests: 6, buses: 5, mode: "lettered", not_on_bus: 0, buses_needed: 5, guests_per_bus: 14, bus_pax: { vip: 1, B: 2, "Grand Canyon West Rim Express Coach VIP1": 1, A: 3, "Blue Coach": 5 } },
     ] });
     if (q.date === "2026-10-18" || q.date === "2026-10-19") return sendM({ run_date: q.date, cards: [
       { ...card(3, "West Rim Bus Tour"), uploaded: true, pax: 10, guests: 4, buses: 2, mode: "lettered", not_on_bus: 0, buses_needed: 2, guests_per_bus: 14, bus_pax: { A: 3, B: 7 } },
