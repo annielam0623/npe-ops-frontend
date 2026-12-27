@@ -33,10 +33,11 @@ function gvr(b) {
   const exp = {}; KEYS.forEach((k) => (exp[k] = base[k] + st[k]));
   const expTotal = KEYS.reduce((n, k) => n + base[k], 0) + st.count;
   const rec = b.receipt.totals;
-  const mismatch = {}; KEYS.forEach((k) => (mismatch[k] = rec[k] !== exp[k]));
+  // 员工餐口味可选（Annie 12-26；ed 定的形状）：mismatch[k] = 小票少于最少数；合计照旧严格相等；没点口味的员工 unpicked 只算进 total。
+  const mismatch = {}; KEYS.forEach((k) => (mismatch[k] = rec[k] < exp[k]));
   const totalDelta = KEYS.reduce((n, k) => n + rec[k], 0) - expTotal;
   const delta = {}; KEYS.forEach((k) => (delta[k] = rec[k] - base[k]));
-  return { same: totalDelta === 0 && !Object.values(mismatch).some(Boolean), delta, total_delta: totalDelta, expected: { total: expTotal, ...exp }, mismatch, staff: st.count };
+  return { same: totalDelta === 0 && !Object.values(mismatch).some(Boolean), delta, total_delta: totalDelta, expected: { total: expTotal, ...exp, unpicked: st.unpicked }, mismatch, staff: st.count, unpicked: st.unpicked };
 }
 function refresh(b) {
   b.final = b.guide_block;                       // 旧名 = guide_block
@@ -75,10 +76,10 @@ function seed() {
     { date: TODAY, mid: 43, b: bus({ manifest_id: 43, bus_key: "A", tour: "ZZ Test Page", bus_number: "A", guide_name: "ZZ Test Sara Kim", driver_name: "ZZ Test Joe Park",
       bus_manifest: T(22, 9, 6, 7), staff_default: [{ name: "ZZ Test Sara Kim", role: "guide", hr_id: 601 }, { name: "ZZ Test Joe Park", role: "driver", hr_id: null }] }) },
     { date: TODAY, mid: 43, b: bus({ manifest_id: 43, bus_key: "B", tour: "ZZ Test Page", bus_number: "B", bus_manifest: T(8, 3, 3, 2), staff_default: [] }) },
-    // 昨天 · BZ：只有导游那一块（司兼导司机按的，role driver）；staff 没确认 ⇒ 员工 1 人没点餐
+    // 昨天 · BZ：只有导游那一块（司兼导司机按的，role driver）；staff 没确认 ⇒ 员工 1 人没点口味；小票 4/5/4 = 客人 4/4/4 + 1 份随便哪种 ⇒ 不红
     { date: dayAgo(1), mid: 44, b: bus({ manifest_id: 44, bus_key: "", tour: "ZZ Test BZ", bus_number: "", driver_name: "ZZ Test Ray Ortiz", driver_is_guide: true,
       report_id: 203, status: "open", bus_manifest: T(12, 4, 4, 4), staff_default: [{ name: "ZZ Test Ray Ortiz", role: "driver_guide", hr_id: 701 }],
-      guide_block: gblock("ZZ Test Ray Ortiz", T(12, 4, 4, 4), "driver", `${dayAgo(1)}T11:50:00-08:00`) }) },
+      guide_block: gblock("ZZ Test Ray Ortiz", T(12, 4, 4, 4), "driver", `${dayAgo(1)}T11:50:00-08:00`), receipt: rc(4, 5, 4), receipts: 1 }) },
     // 两天前 · Page Bus A：两块都有、Resolved、对上（导游 8/6/6 + T,V = 9/7/6）
     { date: dayAgo(2), mid: 43, b: bus({ manifest_id: 43, bus_key: "A", tour: "ZZ Test Page", bus_number: "A", guide_name: "ZZ Test Sara Kim", driver_name: "ZZ Test Joe Park",
       report_id: 204, status: "resolved", bus_manifest: T(20, 8, 6, 6), staff_default: [{ name: "ZZ Test Sara Kim", role: "guide", hr_id: 601 }, { name: "ZZ Test Joe Park", role: "driver", hr_id: null }],

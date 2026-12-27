@@ -290,9 +290,8 @@ function DorHowToUse() {
             against the guide&rsquo;s guest lunches (or the Bus Manifest if the
             guide has not confirmed) plus the staff meals from the staff count.
             Red means the receipt does not match. Write an Outcome before
-            setting Resolved. While any staff meal is not picked, a bus with a
-            receipt stays red, because the meals can&rsquo;t add up to the
-            total. Guide did not confirm means the guide never confirmed. A
+            setting Resolved. Picking a staff meal is optional. A staff meal
+            with no pick counts toward the receipt total only. Guide did not confirm means the guide never confirmed. A
             staff Confirm does not count. Receipts can be added for today and
             past days only. Ordered (guests only), when shown, is for reference
             only.

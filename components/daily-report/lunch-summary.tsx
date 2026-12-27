@@ -170,7 +170,10 @@ const WEEKDAY_FMT = new Intl.DateTimeFormat("en-US", {
 });
 const ymdDate = (ymd: string) => new Date(`${ymd}T12:00:00Z`);
 
-/** 「Staff 2 (V, B)」；有人没选口味 ⇒ 黄字 meal not picked；没人 ⇒ Staff —。 */
+/**
+ * 「Staff 2 (V, B)」：括号里只写点了的口味；没点口味的只算人数（Annie 12-26「不需要登记picked」）⇒ 2 人 1 份 Veggie = 「Staff 2 (V)」，
+ * 都没点 = 「Staff 2」；没人 ⇒ Staff —。
+ */
 function StaffSummary({ bus, short = false }: { bus: LunchRangeBus; short?: boolean }) {
   const t = bus.staff_totals;
   if (!t || !t.count)
@@ -179,31 +182,11 @@ function StaffSummary({ bus, short = false }: { bus: LunchRangeBus; short?: bool
         Staff —
       </span>
     );
-  if (short)
-    return (
-      <span data-bus-staff className="whitespace-nowrap text-[#5eead4]">
-        Staff {t.count}
-      </span>
-    );
-  const letters = staffLetters(t);
-  const amber = (
-    <span data-meal-not-picked className="font-normal text-[#fbbf24]">
-      meal not picked
-    </span>
-  );
+  const letters = short ? [] : staffLetters(t);
   return (
     <span data-bus-staff className="whitespace-nowrap text-[#5eead4]">
-      Staff {t.count}{" "}
-      {letters.length ? (
-        <>
-          ({letters.join(", ")}
-          {t.unpicked ? <>, {amber}</> : null})
-        </>
-      ) : (
-        <span className="font-normal text-[#fbbf24]">
-          (<span data-meal-not-picked>meal not picked</span>)
-        </span>
-      )}
+      Staff {t.count}
+      {letters.length ? ` (${letters.join(", ")})` : ""}
     </span>
   );
 }
@@ -365,7 +348,6 @@ function BusLinePhone({
   open: boolean;
   onToggle: () => void;
 }) {
-  const unpicked = !!bus.staff_totals?.unpicked;
   return (
     <div data-lunch-bus={`${bus.manifest_id}|${bus.bus_key}`} className="mt-1 text-[12.5px]">
       <div className="flex items-baseline justify-between gap-2">
@@ -380,12 +362,6 @@ function BusLinePhone({
       <div className="flex items-baseline justify-between gap-2 text-[11.5px] text-white/40">
         <span className="min-w-0">
           <ReceiptText bus={bus} /> · <StatusText bus={bus} />
-          {unpicked ? (
-            <>
-              {" "}
-              · <span data-meal-not-picked className="text-[#fbbf24]">meal not picked</span>
-            </>
-          ) : null}
         </span>
         <DetailsToggle open={open} onToggle={onToggle} />
       </div>
