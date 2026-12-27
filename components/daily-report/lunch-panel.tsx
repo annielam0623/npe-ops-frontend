@@ -32,12 +32,18 @@ import type {
 
 import { formatWhen, formatWhenFull, formatYmd } from "./config";
 import {
-  GuestMealsTable,
+  CountBlocks,
+  ReceiptCheckTable,
   ReferenceNote,
   ReferenceRow,
   StaffMeals,
 } from "./lunch-staff";
-import { LUNCH_START_DATE } from "@/lib/dor-lunch-api";
+import {
+  addDaysYmd,
+  guideBlockOf,
+  LUNCH_START_DATE,
+  staffBlockOf,
+} from "@/lib/dor-lunch-api";
 import { laToday } from "@/lib/la-date";
 
 /**
@@ -633,9 +639,9 @@ export function LunchPanel({
   );
 }
 
-/** 这台车这一天能不能按 Confirm（后端 clean_bus：DOR Lunch 上线那天到今天）。 */
+/** 这台车这一天能不能按 Confirm（后端 clean_bus(ahead_days=1)：DOR Lunch 上线那天到明天，G477 v1.4 Q1）。 */
 function inConfirmWindow(runDate: string): boolean {
-  return runDate >= LUNCH_START_DATE && runDate <= laToday();
+  return runDate >= LUNCH_START_DATE && runDate <= addDaysYmd(laToday(), 1);
 }
 
 /**
@@ -697,6 +703,10 @@ function LunchPanelV13({
   const gvr = lunch.guide_vs_receipt ?? null;
   const busManifest = lunch.bus_manifest ?? lunch.current?.totals ?? null;
   const confirmAllowed = canConfirm && inConfirmWindow(lunch.run_date);
+  /** 小票只到今天（明天的车能先做 staff count，小票团那天才收；后端照旧 400）。 */
+  const future = lunch.run_date > laToday();
+  const staffBlock = staffBlockOf(lunch);
+  const guideBlock = guideBlockOf(lunch);
   const reference = snapshot ? (
     <>
       {ordered?.totals ? (
@@ -723,7 +733,8 @@ function LunchPanelV13({
           }
         />
       )}
-      {!ordered && lunch.dispatch ? (
+      {/* v1.4：dispatch 就是 staff 那一块（上面 Staff count 已经有），不再当参考行重复出。 */}
+      {!ordered && lunch.dispatch && !("staff_block" in lunch) ? (
         <ReferenceRow
           id="dispatch"
           label="Dispatch (submitted)"
@@ -743,10 +754,34 @@ function LunchPanelV13({
           </div>
         ))}
       </dl>
-      <div className={LAB}>Guest meals (charged)</div>
-      <GuestMealsTable
+      <CountBlocks
         busManifest={busManifest}
-        final={lunch.final ?? null}
+        staffBlock={staffBlock}
+        guideBlock={guideBlock}
+        guideDidNotConfirm={!!lunch.guide_not_confirmed}
+        noShowChanged={noShowChanged}
+        canConfirm={confirmAllowed}
+        staffMeals={
+          <StaffMeals
+            bus={{
+              date: lunch.run_date,
+              manifest_id: lunch.manifest_id,
+              bus_key: lunch.bus_key,
+            }}
+            staffDefault={lunch.staff_default ?? []}
+            staffFinal={lunch.staff_final ?? null}
+            confirmed={!!staffBlock}
+            canConfirm={confirmAllowed}
+            crewChanged={!!lunch.crew_changed}
+            onConfirmed={() => onConfirmed?.()}
+            onUnauthorized={onUnauthorized}
+          />
+        }
+      />
+      <div className={cn(LAB, "mt-2")}>Receipt check (charged)</div>
+      <ReceiptCheckTable
+        busManifest={busManifest}
+        guide={guideBlock}
         staffTotals={lunch.staff_totals ?? null}
         expected={lunch.compare.expected ?? gvr?.expected ?? null}
         receipt={lunch.receipt ?? null}
@@ -754,7 +789,6 @@ function LunchPanelV13({
         mismatch={gvr?.mismatch ?? null}
         totalDelta={gvr?.total_delta ?? null}
         unread={unread}
-        canConfirm={confirmAllowed}
         reference={reference}
       />
       {snapshot && ordered?.tour_totals ? (
@@ -764,8 +798,10 @@ function LunchPanelV13({
       ) : null}
       <p className="m-0 mt-1 text-[11.5px]">
         Red = the receipt is different from what should be on it: the
-        guests&rsquo; final count plus the staff meals. Total = Turkey + Veggie
-        + Roast Beef. Receipt = all receipts below added up.
+        guide&rsquo;s guest lunches (or Bus Manifest now if the guide has not
+        confirmed) plus the staff meals from the staff count. The staff count
+        and the guide count can differ; that is not red. Total = Turkey +
+        Veggie + Roast Beef. Receipt = all receipts below added up.
       </p>
       {unreadText ? (
         <p
@@ -775,21 +811,6 @@ function LunchPanelV13({
           {unreadText}
         </p>
       ) : null}
-      <StaffMeals
-        bus={{
-          date: lunch.run_date,
-          manifest_id: lunch.manifest_id,
-          bus_key: lunch.bus_key,
-        }}
-        staffDefault={lunch.staff_default ?? []}
-        staffFinal={lunch.staff_final ?? null}
-        confirmed={!!lunch.final}
-        canConfirm={confirmAllowed}
-        crewChanged={!!lunch.crew_changed}
-        noShowChanged={noShowChanged}
-        onConfirmed={() => onConfirmed?.()}
-        onUnauthorized={onUnauthorized}
-      />
       <LunchOutcome
         report={report}
         lunch={lunch}
@@ -798,7 +819,12 @@ function LunchPanelV13({
         onPatch={onPatch}
         onDirty={onOutcomeDirty}
       />
-      {canUpload ? (
+      {canUpload && future ? (
+        <p data-receipts-later className="m-0 mt-1 text-[12px] text-white/60">
+          Receipts can be added on the tour day.
+        </p>
+      ) : null}
+      {canUpload && !future ? (
         <Receipts
           reportId={report.id}
           receipts={receipts}

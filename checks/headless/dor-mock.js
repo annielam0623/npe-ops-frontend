@@ -657,6 +657,8 @@ http.createServer(async (req, res) => {
     });
   }
   // G477 v1.3：Lunch 总表改从 lunch-range 取（详细检查在 dorlunch 套）；这里只回空表。
+  // G477 v1.4：明天的车从 lunch-day 来；这里回空。
+  if (p === "/api/operation-reports/lunch-day") return send(res, 200, { date: url.searchParams.get("date"), start_date: "2026-12-17", before_start: false, can_confirm: true, can_upload: false, buses: [] });
   if (p === "/api/operation-reports/lunch-range") return send(res, 200, { from: "2026-12-17", to: "2026-12-25", start_date: "2026-12-17", limit: 20, offset: 0, total: 0, can_confirm: true, can_upload: true, groups: [], counts: { unresolved: 0, tours: [] } });
   if (p === "/api/voice/call-log/search" && req.method === "POST") {
     entry.body = JSON.parse((await raw(req)) || "{}");

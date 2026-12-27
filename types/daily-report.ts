@@ -355,6 +355,13 @@ export interface LunchDetail {
   staff_final?: LunchStaffMeal[] | null;
   staff_totals?: LunchStaffTotals;
   crew_changed?: boolean;
+  /**
+   * G477 v1.4（后端 9d594e93，Annie 12-25「数据就是两块……两块就单独的」）：两块各存各的。
+   * staff_block = staff 统计（团出发前：客人份数 + 员工餐 staff；= dispatch，旧名）；guide_block = 导游统计（上车后：只有客人份数；= guide = final）。
+   * 旧的 Bus Manifest Submit 存的 staff_block：role = null、staff = null。
+   */
+  staff_block?: LunchFinal | null;
+  guide_block?: LunchFinal | null;
   /** 后端 b0307fb7：确认后 Bus Manifest 上的 No show 变了（同 lunch-range buses[].no_show_changed；没确认 / 车不在 Bus Manifest 上 = false）。 */
   no_show_changed?: boolean;
   /**
@@ -534,6 +541,8 @@ export interface OperationReportHistoryEntry {
     // DOR Lunch（lunch_reports.py）：Dispatch Submit lunch、导游 Confirm lunch、加 receipt。changes 为空。
     | "lunch_submit"
     | "lunch_confirm"
+    // G477 v1.4：staff 在 DOR 按 Confirm（staff 统计那一块）。
+    | "lunch_staff_confirm"
     | "add_receipt"
     // 第二步（后端 6f675005 lunch_reports.py）：改了一张小票的份数 receipt_totals / 读份数 receipt_read（上传后、Read again 都记）。
     | "receipt_totals"

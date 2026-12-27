@@ -147,6 +147,8 @@ const HISTORY_ACTION_LABEL: Partial<
   lunch_submit: "Lunch submitted",
   // 司兼导的司机也能 Confirm（后端 field.py:514-518），不写「by the guide」。
   lunch_confirm: "Lunch confirmed on the bus",
+  // G477 v1.4：staff 统计那一块（DOR 详情的 Confirm）。
+  lunch_staff_confirm: "Staff lunch count confirmed",
   add_receipt: "Receipt added",
   // 第二步（后端 6f675005 lunch_reports.py 的 action_log 名）。上传后自动读一次也记 receipt_read，所以不写「again」。
   receipt_totals: "Receipt counts changed",

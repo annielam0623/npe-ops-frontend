@@ -13,24 +13,30 @@ import { ErrorBanner } from "@/components/ui/panel";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchOperationReport } from "@/lib/daily-report-api";
 import {
+  addDaysYmd,
+  fetchLunchDay,
   fetchLunchRange,
+  guideBlockOf,
   LUNCH_RANGE_MAX,
   mealTotal,
   openLunchBus,
+  staffBlockOf,
   staffLetters,
+  type LunchDay,
   type LunchRange,
   type LunchRangeBus,
   type LunchRangeCounts,
   type LunchRangeGroup,
   type LunchRangeQuery,
 } from "@/lib/dor-lunch-api";
+import { laToday } from "@/lib/la-date";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 import type { OperationReport } from "@/types";
 
 import { formatYmd, STATUS_COLOR_CLASS, STATUS_LABEL, STATUS_TAG_CLASS } from "./config";
 import { Receipts } from "./lunch-panel";
-import { GuestMealsTable, LUNCH_LAB, StaffMeals } from "./lunch-staff";
+import { CountBlocks, LUNCH_LAB, ReceiptCheckTable, StaffMeals } from "./lunch-staff";
 import { SummaryHeading } from "./summary-table";
 
 /**
@@ -39,6 +45,8 @@ import { SummaryHeading } from "./summary-table";
  * 一行 = Tour date × 团（新日期在上，后端排好），团里每台带餐车一行：车号 · Guests · Final · Staff n（口味）· Receipt ·
  * Matched / Differences / Not confirmed · 状态 · Details（原地展开）。没有报告行的车（只有今天的）状态写灰字 Not confirmed。
  * 数据只从 GET lunch-range 来（后端从 Bus Manifest 实时算）；Unresolved 数照后端 counts（Q3 C：今天没记录的车不算）。
+ * G477 v1.4（后端 9d594e93）：每台车两块——Staff count（staff_block）/ Guide count（guide_block）各写各的；
+ * 明天的车（staff 可以提前确认，Q1「照建议」）lunch-range 不给，另取 GET lunch-day?date=明天，排在最上面，同样的筛选规则（见 tomorrowGroups）。
  */
 
 const PAGE = 20;
@@ -104,6 +112,27 @@ async function fetchGroups(
 
 export function busId(g: LunchRangeGroup, b: LunchRangeBus): string {
   return `${g.date}|${b.manifest_id}|${b.bus_key}`;
+}
+
+/**
+ * 明天的车（GET lunch-day?date=明天）照 lunch-range 同样的规则筛（后端 _bus_matches / b0307fb7）：
+ * 带状态筛选时只出有报告行、状态对得上的；团 / Follow-up / 搜索（团名、车号、导游、司机）同样筛。一个团一组，按团名排。
+ */
+function tomorrowGroups(day: LunchDay | null, f: LunchFilters, tour: string): LunchRangeGroup[] {
+  if (!day) return [];
+  const st = STATUS_QUERY[f.status]?.split(",") ?? null;
+  const q = f.q.trim().toLowerCase();
+  const map = new Map<number, LunchRangeGroup>();
+  for (const b of day.buses) {
+    if (tour && String(b.manifest_id) !== tour) continue;
+    if (st && !(b.report_id && b.status && st.includes(b.status))) continue;
+    if (f.followUp === "none" ? !!b.follow_up : f.followUp && String(b.follow_up?.id) !== f.followUp) continue;
+    if (q && ![b.tour, b.bus_number, b.guide_name, b.driver_name].join(" ").toLowerCase().includes(q)) continue;
+    const g = map.get(b.manifest_id) ?? { date: day.date, manifest_id: b.manifest_id, tour: b.tour, buses: [] };
+    g.buses.push(b);
+    map.set(b.manifest_id, g);
+  }
+  return [...map.values()].sort((a, b) => a.tour.localeCompare(b.tour));
 }
 
 function isUnresolvedBus(b: LunchRangeBus): boolean {
@@ -179,19 +208,20 @@ function StaffSummary({ bus, short = false }: { bus: LunchRangeBus; short?: bool
   );
 }
 
-function CheckLabel({ bus }: { bus: LunchRangeBus }) {
+function CheckLabel({ bus, date }: { bus: LunchRangeBus; date: string }) {
   if (bus.differences)
     return (
       <span data-bus-check="differences" className="font-bold text-[#f87171]">
         Differences
       </span>
     );
-  if (!bus.final)
-    return (
+  // G477 v1.4：只看导游那一块（staff Confirm 不算，How to use 原文）；团那天过了才写。
+  if (!guideBlockOf(bus))
+    return date < laToday() ? (
       <span data-bus-check="not-confirmed" className="font-bold text-[#fbbf24]">
-        Not confirmed
+        Guide did not confirm
       </span>
-    );
+    ) : null;
   if (bus.receipt)
     return (
       <span data-bus-check="matched" className="font-bold text-[#4ade80]">
@@ -240,11 +270,24 @@ function StatusText({ bus }: { bus: LunchRangeBus }) {
 
 function GuestsText({ bus }: { bus: LunchRangeBus }) {
   const g = bus.bus_manifest ? mealTotal(bus.bus_manifest) : null;
-  const f = bus.final?.totals ? mealTotal(bus.final.totals) : null;
   return (
     <span data-bus-guests className="whitespace-nowrap tabular-nums">
       Guests {g ?? "—"}
-      {f !== null ? ` · Final ${f}` : ""}
+    </span>
+  );
+}
+
+/** G477 v1.4：两块各一个数「Staff count 14 · Guide count 13」；没确认的写灰字 —。不同不标红（Q3）。 */
+function CountsText({ bus, short = false }: { bus: LunchRangeBus; short?: boolean }) {
+  const sb = staffBlockOf(bus)?.totals;
+  const gb = guideBlockOf(bus)?.totals;
+  const num = (t: typeof sb) =>
+    t ? <span className="tabular-nums">{mealTotal(t)}</span> : <span className="text-white/40">—</span>;
+  return (
+    <span data-bus-counts className="whitespace-nowrap">
+      <span data-bus-count="staff">{short ? "S" : "Staff count"} {num(sb)}</span>
+      {" · "}
+      <span data-bus-count="guide">{short ? "G" : "Guide count"} {num(gb)}</span>
     </span>
   );
 }
@@ -272,10 +315,12 @@ function DetailsToggle({
 
 function BusLine({
   bus,
+  date,
   open,
   onToggle,
 }: {
   bus: LunchRangeBus;
+  date: string;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -286,17 +331,18 @@ function BusLine({
     >
       <b className="min-w-[44px]">{busLabel(bus)}</b>
       <GuestsText bus={bus} />
+      <CountsText bus={bus} />
       <StaffSummary bus={bus} />
-      {/* preview 第 2 节：没确认的车先写 Not confirmed 再写 No receipt；其余 Receipt 在前、Matched / Differences 在后。 */}
-      {!bus.final && !bus.differences ? (
+      {/* preview 第 2 节：导游没确认的先写 Guide did not confirm 再写 No receipt；其余 Receipt 在前、Matched / Differences 在后。 */}
+      {!guideBlockOf(bus) && !bus.differences ? (
         <>
-          <CheckLabel bus={bus} />
+          <CheckLabel bus={bus} date={date} />
           <ReceiptText bus={bus} />
         </>
       ) : (
         <>
           <ReceiptText bus={bus} />
-          <CheckLabel bus={bus} />
+          <CheckLabel bus={bus} date={date} />
         </>
       )}
       <StatusText bus={bus} />
@@ -310,10 +356,12 @@ function BusLine({
 /** 手机：每车两行（preview 第 5 节）。 */
 function BusLinePhone({
   bus,
+  date,
   open,
   onToggle,
 }: {
   bus: LunchRangeBus;
+  date: string;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -324,9 +372,10 @@ function BusLinePhone({
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
           <b>{busLabel(bus)}</b>
           <GuestsText bus={bus} />
+          <CountsText bus={bus} short />
           <StaffSummary bus={bus} short />
         </span>
-        <CheckLabel bus={bus} />
+        <CheckLabel bus={bus} date={date} />
       </div>
       <div className="flex items-baseline justify-between gap-2 text-[11.5px] text-white/40">
         <span className="min-w-0">
@@ -391,6 +440,46 @@ export function LunchSummary({
   useEffect(() => {
     onCountsRef.current = onCounts;
   });
+  // G477 v1.4：明天的车另取（lunch-range 只到今天）；日期范围包含明天才取。
+  const today = laToday();
+  const tomorrow = addDaysYmd(today, 1);
+  const wantTomorrow =
+    (!filters.from || filters.from <= tomorrow) && (!filters.to || filters.to >= tomorrow);
+  const [tomorrowDay, setTomorrowDay] = useState<LunchDay | null>(null);
+  const [tomorrowError, setTomorrowError] = useState("");
+  useEffect(() => {
+    if (!wantTomorrow) {
+      setTomorrowDay(null);
+      setTomorrowError("");
+      return;
+    }
+    const controller = new AbortController();
+    fetchLunchDay(tomorrow, controller.signal)
+      .then((d) => {
+        if (controller.signal.aborted) return;
+        setTomorrowDay(d);
+        setTomorrowError("");
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        if (isStatus(error, 401)) onUnauthorized();
+        else {
+          setTomorrowDay(null);
+          setTomorrowError(describeError(error));
+        }
+      });
+    return () => controller.abort();
+  }, [wantTomorrow, tomorrow, reloadKey, onUnauthorized]);
+  const ahead = tomorrowGroups(wantTomorrow ? tomorrowDay : null, filters, tour);
+  const aheadKey = JSON.stringify(ahead);
+  // Tour 下拉：后端 counts + 已取到的团（含明天的）。
+  useEffect(() => {
+    if (state.kind !== "ready") return;
+    onCountsRef.current(state.data.counts, [
+      ...(JSON.parse(aheadKey) as LunchRangeGroup[]),
+      ...state.data.groups,
+    ]);
+  }, [state, aheadKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -406,7 +495,6 @@ export function LunchSummary({
       .then((data) => {
         if (controller.signal.aborted) return;
         setState({ kind: "ready", data });
-        onCountsRef.current(data.counts, data.groups);
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -428,8 +516,10 @@ export function LunchSummary({
       });
       const groups = [...state.data.groups, ...next.groups];
       loadedRef.current = groups.length;
-      setState({ kind: "ready", data: { ...state.data, groups, total: next.total } });
-      onCountsRef.current(next.counts, groups);
+      setState({
+        kind: "ready",
+        data: { ...state.data, groups, total: next.total, counts: next.counts },
+      });
     } catch (error) {
       if (isStatus(error, 401)) onUnauthorized();
       else setMoreError(describeError(error));
@@ -461,7 +551,7 @@ export function LunchSummary({
     );
 
   const data = state.data;
-  const groups = data.groups;
+  const groups = [...ahead, ...data.groups];
   const unresolved = tour
     ? (data.counts.tours.find((t) => String(t.manifest_id) === tour)?.unresolved ?? 0)
     : data.counts.unresolved;
@@ -475,8 +565,8 @@ export function LunchSummary({
       key={busId(g, b)}
       group={g}
       bus={b}
-      canConfirm={data.can_confirm}
-      canUpload={data.can_upload}
+      canConfirm={g.date === tomorrow ? !!tomorrowDay?.can_confirm : data.can_confirm}
+      canUpload={g.date > today ? false : data.can_upload}
       reloadKey={reloadKey}
       onChanged={onChanged}
       onUnauthorized={onUnauthorized}
@@ -493,6 +583,11 @@ export function LunchSummary({
         differences={differences}
         viewToggle={viewToggle}
       />
+      {tomorrowError ? (
+        <p role="alert" className="m-0 text-[12px] text-[#f87171]">
+          Failed to load tomorrow&rsquo;s buses: {tomorrowError}
+        </p>
+      ) : null}
       {!groups.length ? (
         <div className="rounded-[18px] border border-white/10 bg-white/[.032] p-[22px] text-sm text-white/60">
           No lunch matches these filters.
@@ -512,6 +607,7 @@ export function LunchSummary({
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <b className={DATE_COLOR}>
+                    {g.date === tomorrow ? "Tomorrow, " : ""}
                     {DAY_FMT.format(ymdDate(g.date))} · {g.tour}
                   </b>
                   <span data-group-unresolved className="text-[12px] whitespace-nowrap text-white/40">
@@ -522,6 +618,7 @@ export function LunchSummary({
                   <Fragment key={busId(g, b)}>
                     <BusLinePhone
                       bus={b}
+                      date={g.date}
                       open={openKeys.has(busId(g, b))}
                       onToggle={() => toggle(busId(g, b))}
                     />
@@ -582,7 +679,7 @@ export function LunchSummary({
                           <>
                             {DAY_FMT.format(ymdDate(g.date))}
                             <small className="block text-[11.5px] font-normal text-white/40">
-                              {WEEKDAY_FMT.format(ymdDate(g.date))}
+                              {g.date === tomorrow ? "Tomorrow" : WEEKDAY_FMT.format(ymdDate(g.date))}
                             </small>
                           </>
                         ) : null}
@@ -611,6 +708,7 @@ export function LunchSummary({
                           <BusLine
                             key={busId(g, b)}
                             bus={b}
+                            date={g.date}
                             open={openKeys.has(busId(g, b))}
                             onToggle={() => toggle(busId(g, b))}
                           />
@@ -634,7 +732,7 @@ export function LunchSummary({
           </table>
         </div>
       )}
-      {groups.length < data.total ? (
+      {data.groups.length < data.total ? (
         <button
           type="button"
           data-lunch-more
@@ -656,10 +754,13 @@ export function LunchSummary({
         </p>
       ) : null}
       <p className="m-0 text-[11.5px] text-white/45">
-        Guests = the guests&rsquo; lunch count on the Bus Manifest (No show not
-        counted). Final = the last confirm. Staff = staff meals, no charge (T
-        Turkey · V Veggie · B Roast Beef). Red = the receipt is different from
-        the guests&rsquo; final count plus the staff meals.
+        Guests = the guests&rsquo; lunch count on the Bus Manifest now (No show
+        not counted). Staff count = what staff confirmed before the tour; Guide
+        count = what the guide confirmed on the bus (— = not confirmed). The two
+        can differ. Staff = staff meals, no charge (T Turkey · V Veggie · B
+        Roast Beef). Red = the receipt is different from the guide&rsquo;s guest
+        lunches plus the staff meals. Tomorrow&rsquo;s buses are at the top so
+        the staff count can be confirmed ahead.
       </p>
     </>
   );
@@ -782,10 +883,30 @@ function NoRecordPanel({
           </div>
         ))}
       </dl>
-      <div className={LUNCH_LAB}>Guest meals (charged)</div>
-      <GuestMealsTable
+      <CountBlocks
         busManifest={bus.bus_manifest}
-        final={bus.final}
+        staffBlock={staffBlockOf(bus)}
+        guideBlock={guideBlockOf(bus)}
+        guideDidNotConfirm={group.date < laToday()}
+        noShowChanged={bus.no_show_changed}
+        canConfirm={canConfirm}
+        staffMeals={
+          <StaffMeals
+            bus={ref}
+            staffDefault={bus.staff_default}
+            staffFinal={bus.staff_final}
+            confirmed={!!staffBlockOf(bus)}
+            canConfirm={canConfirm}
+            crewChanged={bus.crew_changed}
+            onConfirmed={onChanged}
+            onUnauthorized={onUnauthorized}
+          />
+        }
+      />
+      <div className={cn(LUNCH_LAB, "mt-2")}>Receipt check (charged)</div>
+      <ReceiptCheckTable
+        busManifest={bus.bus_manifest}
+        guide={guideBlockOf(bus)}
         staffTotals={bus.staff_totals}
         expected={null}
         receipt={bus.receipt}
@@ -793,19 +914,12 @@ function NoRecordPanel({
         mismatch={null}
         totalDelta={null}
         unread={0}
-        canConfirm={canConfirm}
       />
-      <StaffMeals
-        bus={ref}
-        staffDefault={bus.staff_default}
-        staffFinal={bus.staff_final}
-        confirmed={!!bus.final}
-        canConfirm={canConfirm}
-        crewChanged={bus.crew_changed}
-        noShowChanged={bus.no_show_changed}
-        onConfirmed={onChanged}
-        onUnauthorized={onUnauthorized}
-      />
+      {group.date > laToday() ? (
+        <p data-receipts-later className="m-0 mt-1 text-[12px] text-white/60">
+          Receipts can be added on the tour day.
+        </p>
+      ) : null}
       {canUpload ? (
         <Receipts
           reportId={null}

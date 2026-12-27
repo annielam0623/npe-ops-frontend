@@ -1,4 +1,5 @@
-// G477 DOR → Lunch（preview v1.3，Annie 12-24 Q1 A / Q2 A / Q3 C / Q4 A）：总表、每车一行、详情 Guest meals + Staff meals、
+// G477 DOR → Lunch（preview v1.3，Annie 12-24 Q1 A / Q2 A / Q3 C / Q4 A；v1.4 两块单独，后端 9d594e93）：总表（明天的车在最上）、每车一行（Staff count · Guide count）、
+// 详情 Staff count / Guide count 两块并排 + Receipt check、
 // Confirm（body 只有 name / role / meal、400 原话红字）、加 / 减人 / 选口味、离开要问、红格照后端 mismatch、Unresolved 数、Show more、只读、手机。
 // 前提：mock（dorlunch-mock.js）在 8799，next dev 在 3198。SHOT_DIR=目录 ⇒ 存截图。
 const { spawn } = require("child_process");
@@ -71,160 +72,249 @@ async function openLunch() {
 async function toggle(k) { await evaluate(`$bus(${JSON.stringify(k)}).querySelector('[data-bus-details]').click();`); }
 const text = (sel) => evaluate(`const e = ${sel}; return e ? e.textContent.replace(/\\s+/g,' ').trim() : null;`);
 
+const LAD = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const TODAY = LAD(new Date());
+const dayOff = (n) => { const d = new Date(`${TODAY}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const TOMORROW = dayOff(1);
+const RED = "rgb(248, 113, 113)";
+const allFilter = async () => { await evaluate("[...document.querySelectorAll('[aria-label=\"Status filter\"] button')].find(b=>b.textContent==='All').click();"); };
+/** 某一天那组里的车（同一个 manifest|bus_key 在几天都有时用）。 */
+const busOn = (date, k) => `$q('[data-lunch-bus="${k}"]', $qa('[data-lunch-group]').find(g => g.dataset.lunchGroup.startsWith('${date}|') && g.querySelector('[data-lunch-bus="${k}"]')))`;
+async function toggleOn(date, k) { await evaluate(`${busOn(date, k)}.querySelector('[data-bus-details]').click();`); }
+const detOn = (date, k) => `document.querySelector('[data-lunch-detail="${date}|${k}"]')`;
+const cellsIn = (scope, sel) => evaluate(`const s = ${scope}; return s ? $qa('${sel} td[data-col]', s).map(t=>t.textContent.trim()+(t.hasAttribute('data-bad')?'!':'')) : null;`);
+const redIn = (scope) => evaluate(`const s = ${scope}; return s ? $qa('*', s).filter(e => e.children.length === 0 && e.textContent.trim() && getComputedStyle(e).color === '${RED}').map(e => e.textContent.trim()) : null;`);
+
 async function run() {
   // ── 总表 ──
   await ctl({ reset: true });
   check("Lunch count opens the Lunch summary table", await openLunch());
   const heads = await evaluate("return $qa('[data-lunch-summary=desktop] thead th').map(t=>t.textContent.trim());");
   check("columns: Tour date / Tour / Unresolved / Lunch check", JSON.stringify(heads) === JSON.stringify(["Tour date", "Tour", "Unresolved", "Lunch check"]), JSON.stringify(heads));
+  await waitFor("$qa('[data-lunch-group]').length===6");
   const groups = await evaluate("return $qa('[data-lunch-group]').map(e=>e.dataset.lunchGroup);");
   const dates = groups.map((g) => g.split("|")[0]);
-  check("one row per tour date × tour, newest date first", groups.length === 4 && dates.every((d, i) => i === 0 || dates[i - 1] >= d), JSON.stringify(groups));
+  check("one row per tour date × tour, tomorrow on top, then newest date first", groups.length === 6 && groups[0] === `${TOMORROW}|46` && dates.every((d, i) => i === 0 || dates[i - 1] >= d), JSON.stringify(groups));
+  check("tomorrow's row says Tomorrow under the date", /Tomorrow/.test(await text("$q('[data-lunch-date]')")), await text("$q('[data-lunch-date]')"));
   const log0 = await mockLog();
-  check("data comes from GET lunch-range", log0.some((e) => e.path === "/api/operation-reports/lunch-range"));
+  check("rows from GET lunch-range; tomorrow from GET lunch-day?date=tomorrow", log0.some((e) => e.path === "/api/operation-reports/lunch-range") && log0.some((e) => e.path === "/api/operation-reports/lunch-day" && e.query.includes(`date=${TOMORROW}`)));
   const b1 = await text("$bus('42|A')");
-  check("Bus 1 line: Guests · Final · Staff 2 (V, B) · Receipt · Matched · Open", /Bus 1/.test(b1) && /Guests 14 · Final 14/.test(b1) && /Staff 2 \(V, B\)/.test(b1) && /Receipt 16/.test(b1) && /Matched/.test(b1) && /Open/.test(b1), b1);
+  check("Bus 1 line: Guests 14 · Staff count 14 · Guide count 13 · Staff 2 (V, B) · Receipt 15 · Matched · Open", /Bus 1/.test(b1) && /Guests 14/.test(b1) && /Staff count 14 · Guide count 13/.test(b1) && /Staff 2 \(V, B\)/.test(b1) && /Receipt 15/.test(b1) && /Matched/.test(b1) && /Open/.test(b1), b1);
+  check("Bus 1: the two counts differ (14 vs 13) and nothing on the line is red (Q3)", JSON.stringify(await redIn("$bus('42|A')")) === "[]", JSON.stringify(await redIn("$bus('42|A')")));
   const b2 = await text("$bus('42|B')");
-  check("Bus 2 line: Differences, receipt number red", /Differences/.test(b2) && await evaluate("const b=$bus('42|B').querySelector('[data-bus-receipt] b'); return !!b && getComputedStyle(b).color==='rgb(248, 113, 113)';"), b2);
+  check("Bus 2 (staff count only): Guide count —, Differences, receipt number red", /Staff count 11 · Guide count —/.test(b2) && /Differences/.test(b2) && await evaluate(`const b=$bus('42|B').querySelector('[data-bus-receipt] b'); return !!b && getComputedStyle(b).color==='${RED}';`), b2);
   const pa = await text("$bus('43|A')");
-  check("no-record bus: Staff 2 (meal not picked) in amber, Not confirmed, grey status Not confirmed", /Staff 2 \(meal not picked\)/.test(pa) && /Not confirmed.*No receipt.*Not confirmed/.test(pa)
+  check("no-record bus today: Staff count — · Guide count —, Staff 2 (meal not picked) amber, grey Not confirmed, no 'Guide did not confirm'", /Staff count — · Guide count —/.test(pa) && /Staff 2 \(meal not picked\)/.test(pa) && /No receipt.*Not confirmed/.test(pa) && !/Guide did not confirm/.test(pa)
     && await evaluate("return getComputedStyle($bus('43|A').querySelector('[data-meal-not-picked]')).color==='rgb(251, 191, 36)' && getComputedStyle($bus('43|A').querySelector('[data-status-tag]')).color===getComputedStyle($bus('43|A').querySelector('[data-bus-receipt]')).color;"), pa);
   check("bus with nobody on Dispatch: Staff —", /Staff —/.test(await text("$bus('43|B')")));
-  check("past bus not confirmed: Staff 1 (meal not picked)", /Staff 1 \(meal not picked\)/.test(await text("$bus('44|')")));
-  check("names shown as text (markup escaped)", await evaluate("const g=$q('[data-lunch-group]'); return g.textContent.includes('ZZ Test Maria <b>Lopez</b>') && !$qa('b', g).some(b=>b.textContent==='Lopez');"));
-  // ── Unresolved 数（Q3 C：今天没记录的车不算）──
+  const bz = await text("$bus('44|')");
+  check("guide count only (yesterday): Staff count — · Guide count 12, Staff 1 (meal not picked), no 'Guide did not confirm'", /Staff count — · Guide count 12/.test(bz) && /Staff 1 \(meal not picked\)/.test(bz) && !/Guide did not confirm/.test(bz), bz);
+  const west = await text("$bus('45|A')");
+  check("past bus with a staff count but no guide count: amber 'Guide did not confirm' (a staff Confirm does not count)", /Staff count 9 · Guide count —/.test(west) && /Guide did not confirm/.test(west)
+    && await evaluate("return getComputedStyle($bus('45|A').querySelector('[data-bus-check]')).color==='rgb(251, 191, 36)';"), west);
+  check("tomorrow's bus: Staff count — · Guide count —, no 'Guide did not confirm'", /Staff count — · Guide count —/.test(await text("$bus('46|A')")) && !/Guide did not confirm/.test(await text("$bus('46|A')")), await text("$bus('46|A')"));
+  check("names shown as text (markup escaped)", await evaluate("const g=$qa('[data-lunch-group]')[1]; return g.textContent.includes('ZZ Test Maria <b>Lopez</b>') && !$qa('b', g).some(b=>b.textContent==='Lopez');"));
+  // ── Unresolved 数（Q3 C）──
   const un = await evaluate("return $qa('[data-group-unresolved]').map(e=>e.textContent.trim());");
-  check("row unresolved: GCSouth 2, Page today 0 (no record), BZ 1, resolved Page 0", JSON.stringify(un) === JSON.stringify(["2", "0", "1", "0"]), JSON.stringify(un));
-  check("heading uses backend counts: 3 unresolved · 1 with differences", /Lunch by tour date · 3 unresolved · 1 with differences/.test(await text("$q('[data-summary-heading]')")), await text("$q('[data-summary-heading]')"));
+  check("row unresolved: Hoover tomorrow 0, GCSouth 2, Page today 0, BZ 1, Page past 0, West 1", JSON.stringify(un) === JSON.stringify(["0", "2", "0", "1", "0", "1"]), JSON.stringify(un));
+  check("heading uses backend counts: 4 unresolved · 1 with differences", /Lunch by tour date · 4 unresolved · 1 with differences/.test(await text("$q('[data-summary-heading]')")), await text("$q('[data-summary-heading]')"));
   const tourOpts = await evaluate("return (await $selOptions($q('[aria-label=\"Tour filter\"]'))).map(o=>o.label);");
-  check("Tour dropdown: All tours · 3, GCSouth · 2, BZ · 1", tourOpts[0] === "All tours · 3" && tourOpts.includes("ZZ Test GCSouth · 2") && tourOpts.includes("ZZ Test BZ · 1"), JSON.stringify(tourOpts));
+  check("Tour dropdown: All tours · 4 and tomorrow's tour (Hoover) is in the list", tourOpts[0] === "All tours · 4" && tourOpts.some((l) => l.startsWith("ZZ Test Hoover")) && tourOpts.includes("ZZ Test GCSouth · 2"), JSON.stringify(tourOpts));
   check("search placeholder: Search bus, guide or driver", await evaluate("return !!$q('input[placeholder=\"Search bus, guide or driver\"]');"));
+  await shot("v14-summary.png", true);
   await evaluate("[...document.querySelectorAll('[aria-label=\"Status filter\"] button')].find(b=>b.textContent==='Unresolved').click();");
   await sleep(800);
   const log1 = await mockLog();
-  check("Unresolved filter asks status=open,in_progress", log1.some((e) => e.path.endsWith("lunch-range") && /status=open%2Cin_progress/.test(e.query)), JSON.stringify(log1.filter((e) => e.path.endsWith("lunch-range")).map((e) => e.query)));
-  // 后端 b0307fb7：带 status 筛选时没有报告行的车（今天 Page A / B）不出；Resolved 的那组也不见了。
-  check("Unresolved: resolved bus and today's no-record buses left out (backend b0307fb7)", await waitFor("$qa('[data-lunch-group]').length===2 && !$bus('43|B') && !$bus('43|A') && $bus('42|A') && $bus('44|')"));
-  await evaluate("[...document.querySelectorAll('[aria-label=\"Status filter\"] button')].find(b=>b.textContent==='All').click();");
-  await waitFor("$bus('43|B')");
+  check("Unresolved filter asks status=open,in_progress", log1.some((e) => e.path.endsWith("lunch-range") && /status=open%2Cin_progress/.test(e.query)));
+  check("Unresolved: resolved bus, no-record buses today and tomorrow left out (backend b0307fb7 rule, same for tomorrow)", await waitFor("$qa('[data-lunch-group]').length===3 && !$bus('43|B') && !$bus('46|A') && $bus('42|A') && $bus('44|') && $bus('45|A')"), JSON.stringify(await evaluate("return $qa('[data-lunch-group]').map(e=>e.dataset.lunchGroup);")));
+  await allFilter();
+  await waitFor("$bus('46|A')");
   await evaluate(HELPERS);
 
-  // ── 详情：红格照后端 mismatch ──
+  // ── 详情：两块都有（42|A）──
+  const D1 = detOn(TODAY, "42|A");
+  await toggle("42|A");
+  check("Bus 1 details: report card with Staff count and Guide count blocks side by side", await waitFor(`${D1} && ${D1}.querySelector('[data-count-block=guide] [data-block-table]')`)
+    && await evaluate(`const d=${D1}; const s=d.querySelector('[data-count-block=staff]').getBoundingClientRect(); const g=d.querySelector('[data-count-block=guide]').getBoundingClientRect(); return Math.abs(s.top-g.top)<4 && g.left>s.right-1;`));
+  check("staff block: Staff · ZZ Test Annie · time, guests 14 / 14 / 5 4 5, staff meals table and Confirm again inside", /^Staff · ZZ Test Annie · /.test(await text(`${D1}.querySelector('[data-count-block=staff] [data-block-stamp]')`))
+    && JSON.stringify(await cellsIn(`${D1}.querySelector('[data-count-block=staff]')`, "[data-block-table]")) === JSON.stringify(["14", "14", "5", "4", "5"])
+    && await evaluate(`const s=${D1}.querySelector('[data-count-block=staff]'); return !!s.querySelector('[data-staff-table]') && s.querySelector('[data-lunch-confirm]').textContent.trim()==='Confirm again';`), JSON.stringify(await cellsIn(`${D1}.querySelector('[data-count-block=staff]')`, "[data-block-table]")));
+  check("guide block: Guide · ZZ Test Maria <b>Lopez</b> · time, guests 13 / 13 / 5 3 5, no staff meals", /^Guide · ZZ Test Maria <b>Lopez<\/b> · /.test(await text(`${D1}.querySelector('[data-count-block=guide] [data-block-stamp]')`))
+    && JSON.stringify(await cellsIn(`${D1}.querySelector('[data-count-block=guide]')`, "[data-block-table]")) === JSON.stringify(["13", "13", "5", "3", "5"])
+    && await evaluate(`return !${D1}.querySelector('[data-count-block=guide] [data-staff-table]');`));
+  check("blocks differ (14 vs 13) but nothing in either block is red or marked bad", JSON.stringify(await redIn(`${D1}.querySelector('[data-count-blocks]')`)) === "[]" && await evaluate(`return !${D1}.querySelector('[data-count-blocks] [data-bad]');`));
+  const rows1 = await evaluate(`return $qa('[data-lunch-table=v14] tr[data-lunch-row]', ${D1}).map(r=>r.dataset.lunchRow);`);
+  check("receipt check rows: Guest lunches / + Staff meals / Should be on receipt / Receipt", JSON.stringify(rows1.slice(0, 4)) === JSON.stringify(["guests", "staff", "expected", "receipt"]), JSON.stringify(rows1));
+  check("Guest lunches = guide count 13 / 13 / 5 3 5 (sub: Guide count)", JSON.stringify(await cellsIn(D1, "[data-lunch-table=v14] tr[data-lunch-row=guests]")) === JSON.stringify(["13", "13", "5", "3", "5"]) && /Guide count/.test(await text(`${D1}.querySelector('tr[data-lunch-row=guests]')`)));
+  check("Should be on receipt = guide + staff (V, B) = 15 / 15 / 5 4 6; receipt matches, no red", JSON.stringify(await cellsIn(D1, "tr[data-lunch-row=expected]")) === JSON.stringify(["15", "15", "5", "4", "6"]) && JSON.stringify(await cellsIn(D1, "tr[data-lunch-row=receipt]")) === JSON.stringify(["—", "15", "5", "4", "6"]), JSON.stringify([await cellsIn(D1, "tr[data-lunch-row=expected]"), await cellsIn(D1, "tr[data-lunch-row=receipt]")]));
+  await shot("v14-detail-both.png", true);
+  await toggle("42|A");
+
+  // ── 只有 staff 那一块 + 小票红（42|B）──
+  const D2 = detOn(TODAY, "42|B");
   await toggle("42|B");
-  check("Bus 2 details expand in place (report card with v1.3 lunch panel)", await waitFor("$q('[data-lunch-panel=v13] [data-lunch-row=receipt]')"));
-  const rowIds = await evaluate("return $qa('[data-lunch-panel=v13] [data-lunch-table] tr[data-lunch-row]').map(r=>r.dataset.lunchRow);");
-  check("guest table rows: Bus Manifest / Final / + Staff meals / Should be on receipt / Receipt / Ordered", JSON.stringify(rowIds) === JSON.stringify(["bus-manifest", "final", "staff", "expected", "receipt", "ordered"]), JSON.stringify(rowIds));
-  const cells = (row) => evaluate(`return $qa('[data-lunch-panel=v13] tr[data-lunch-row=${row}] td[data-col]').map(t=>t.textContent.trim()+(t.hasAttribute('data-bad')?'!':''));`);
-  check("+ Staff meals = 1 / 1 / 0 1 0", JSON.stringify(await cells("staff")) === JSON.stringify(["1", "1", "0", "1", "0"]), JSON.stringify(await cells("staff")));
-  check("Should be on receipt = backend expected 12 / 12 / 5 3 4", JSON.stringify(await cells("expected")) === JSON.stringify(["12", "12", "5", "3", "4"]), JSON.stringify(await cells("expected")));
-  check("Receipt red only where backend mismatch / total_delta (Veggie, Total)", JSON.stringify(await cells("receipt")) === JSON.stringify(["—", "13!", "5", "4!", "4"]), JSON.stringify(await cells("receipt")));
-  check("Final confirmed stamp: Staff · by · time", /Staff · ZZ Test Annie/.test(await text("$q('[data-lunch-panel=v13] tr[data-lunch-row=final]')")));
-  check("Ordered (For reference) says guests only (Q4 A)", /guests only/.test(await text("$q('[data-lunch-panel=v13] tr[data-lunch-row=ordered]')")));
-  check("Outcome box: Veggie should be 3, receipt 4; total should be 12, receipt 13", /Veggie: should be 3, receipt 4; total: should be 12, receipt 13/.test(await text("$q('[data-outcome-warn]')")), await text("$q('[data-outcome-warn]')"));
-  check("Confirm again on a confirmed bus; staff row Driver/guide · Veggie", await text("$q('[data-lunch-panel=v13] [data-lunch-confirm]')") === "Confirm again" && /ZZ Test Tom Reed\s*Driver\/guide/.test(await text("$q('[data-lunch-panel=v13] [data-staff-table]')")));
+  check("Bus 2 details load", await waitFor(`${D2} && ${D2}.querySelector('[data-lunch-table=v14] tr[data-lunch-row=receipt]')`));
+  check("staff-only: guide block amber 'Not confirmed yet. The guide confirms on the guide page once guests are on the bus.'", (await text(`${D2}.querySelector('[data-count-block=guide] [data-block-empty]')`)) === "Not confirmed yet. The guide confirms on the guide page once guests are on the bus."
+    && await evaluate(`return getComputedStyle(${D2}.querySelector('[data-count-block=guide] [data-block-empty]')).color==='rgb(251, 191, 36)';`));
+  check("guide not confirmed ⇒ Guest lunches = Bus Manifest now (sub says so)", /Bus Manifest now · the guide has not confirmed/.test(await text(`${D2}.querySelector('tr[data-lunch-row=guests]')`)) && JSON.stringify(await cellsIn(D2, "tr[data-lunch-row=guests]")) === JSON.stringify(["11", "11", "5", "2", "4"]));
+  check("+ Staff meals = 1 / 1 / 0 1 0 (from the staff count)", JSON.stringify(await cellsIn(D2, "tr[data-lunch-row=staff]")) === JSON.stringify(["1", "1", "0", "1", "0"]));
+  check("Should be on receipt = backend expected 12 / 12 / 5 3 4", JSON.stringify(await cellsIn(D2, "tr[data-lunch-row=expected]")) === JSON.stringify(["12", "12", "5", "3", "4"]));
+  check("Receipt red only where backend mismatch / total_delta (Veggie, Total)", JSON.stringify(await cellsIn(D2, "tr[data-lunch-row=receipt]")) === JSON.stringify(["—", "13!", "5", "4!", "4"]), JSON.stringify(await cellsIn(D2, "tr[data-lunch-row=receipt]")));
+  check("Ordered (For reference) says guests only (Q4 A)", /guests only/.test(await text(`${D2}.querySelector('tr[data-lunch-row=ordered]')`)));
+  check("Outcome box: Veggie should be 3, receipt 4; total should be 12, receipt 13", /Veggie: should be 3, receipt 4; total: should be 12, receipt 13/.test(await text(`${D2}.querySelector('[data-outcome-warn]')`)));
+  check("staff row Driver/guide in the staff block", /ZZ Test Tom Reed\s*Driver\/guide/.test(await text(`${D2}.querySelector('[data-count-block=staff] [data-staff-table]')`)));
+  await shot("v14-detail-staff-only-red.png", true);
   await toggle("42|B");
 
-  // 后端 b0307fb7：详情 lunch.no_show_changed ⇒ 从报告卡打开也出「No show changed…Confirm again」提示（lunch-range 那边是 false）
-  const NS_HINT = "No show changed after this was confirmed. Check the counts and click Confirm again.";
-  const nsHint = (k) => evaluate(`const d = $det(${JSON.stringify(k)}); return d ? $qa('[data-lunch-hint]', d).some(h => h.textContent.trim() === ${JSON.stringify(NS_HINT)}) : null;`);
-  for (const [flag, want, label] of [[true, true, "detail no_show_changed true: confirm-again hint shows on the report card"], [false, false, "detail no_show_changed false: no hint"], [undefined, false, "detail without no_show_changed: no hint"]]) {
+  // ── 只有导游那一块（44，司兼导司机按的）──
+  const D3 = detOn(dayOff(-1), "44|");
+  await toggle("44|");
+  check("guide-only: staff block amber 'Not confirmed yet. Pick the staff meals and click Confirm.'; guide stamp Driver · ZZ Test Ray Ortiz", await waitFor(`${D3} && ${D3}.querySelector('[data-count-block=guide] [data-block-stamp]')`)
+    && (await text(`${D3}.querySelector('[data-count-block=staff] [data-block-empty]')`)) === "Not confirmed yet. Pick the staff meals and click Confirm."
+    && /^Driver · ZZ Test Ray Ortiz · /.test(await text(`${D3}.querySelector('[data-count-block=guide] [data-block-stamp]')`)));
+  check("guide-only: staff block still has the staff meals editor with Confirm (not Confirm again)", await evaluate(`const s=${D3}.querySelector('[data-count-block=staff]'); return !!s.querySelector('[data-staff-meal]') && s.querySelector('[data-lunch-confirm]').textContent.trim()==='Confirm';`));
+  await shot("v14-detail-guide-only.png", true);
+  await toggle("44|");
+
+  // ── 以前的日子导游没按（45）──
+  const D4 = detOn(dayOff(-2), "45|A");
+  await toggle("45|A");
+  check("past day, staff confirmed, guide never did: guide block says 'Guide did not confirm.'", await waitFor(`${D4} && ${D4}.querySelector('[data-count-block=guide] [data-block-empty]')`) && (await text(`${D4}.querySelector('[data-count-block=guide] [data-block-empty]')`)) === "Guide did not confirm.");
+  await toggle("45|A");
+
+  // ── 修改记录：lunch_staff_confirm 的字 ──
+  await ctl({ history: true });
+  await toggle("42|A");
+  check("change history: 'Staff lunch count confirmed by …' and 'Lunch confirmed on the bus by …'", await waitFor(`${D1} && /Staff lunch count confirmed by ZZ Test Annie/.test(${D1}.textContent) && /Lunch confirmed on the bus by ZZ Test Maria/.test(${D1}.textContent)`), await text(D1));
+  await toggle("42|A");
+  await ctl({ history: false });
+
+  // 后端 b0307fb7：详情 lunch.no_show_changed（跟导游那一块比）⇒ 导游那一块出提示
+  const NS_HINT = "No show changed after the guide confirmed.";
+  for (const [flag, want, label] of [[true, true, "detail no_show_changed true: hint shows in the guide block"], [false, false, "detail no_show_changed false: no hint"], [undefined, false, "detail without no_show_changed: no hint"]]) {
     await ctl(flag === undefined ? { detailNs: null } : { detailNs: flag });
     await openLunch();
     await evaluate(HELPERS);
     await toggle("42|A");
-    const ready = await waitFor("$det('42|A') && $det('42|A').querySelector('[data-staff-meals]')");
-    const got = await nsHint("42|A");
+    const ready = await waitFor(`${D1} && ${D1}.querySelector('[data-count-block=guide]')`);
+    const got = await evaluate(`return $qa('[data-count-block=guide] [data-lunch-hint]', ${D1}).some(h => h.textContent.trim() === ${JSON.stringify(NS_HINT)});`);
     check(label, ready && got === want, String(got));
   }
   await ctl({ detailNs: null });
   await openLunch();
   await evaluate(HELPERS);
-  await evaluate("[...document.querySelectorAll('[aria-label=\"Status filter\"] button')].find(b=>b.textContent==='All').click();");
-  await waitFor("$bus('43|B')");
+  await allFilter();
+  await waitFor("$bus('46|A')");
 
-  // Resolved 的车：展开的报告卡带 Result 行（原 dor 套 #128，Lunch 总表改从 lunch-range 取后搬来）
-  await evaluate("$q('[data-lunch-bus=\"43|A\"]', $qa('[data-lunch-group]').find(g => g.dataset.lunchGroup.endsWith('|43') && !g.textContent.includes('Not confirmed'))).querySelector('[data-bus-details]').click();");
+  // Resolved 的车：展开的报告卡带 Result 行
+  await toggleOn(dayOff(-2), "43|A");
   check("resolved bus card: Result: <Outcome> · ZZ Test Staff, <date>", await waitFor("$qa('[data-report-result]').some(r => r.textContent.startsWith('Result: ZZ Restaurant charged 2 extra turkey, refund asked · ZZ Test Staff, '))"), await text("$q('[data-report-result]')"));
   await evaluate("$qa('[data-bus-details]').filter(b => b.textContent === 'Hide details').forEach(b => b.click());");
 
-  // ── 没记录的车：默认人、选口味、加 / 减人、离开要问、Confirm body ──
-  await toggle("43|A");
-  check("no-record bus details: 2 default staff, meal 'Pick a meal'", await waitFor("$det('43|A') && $qa('[data-staff-row]', $det('43|A')).length===2")
-    && await evaluate("return $qa('[data-staff-meal]', $det('43|A')).every(b=>b.textContent.includes('Pick a meal'));"));
-  check("roles from Dispatch: Tour guide, Driver", /Tour guide.*Driver/.test(await text("$det('43|A').querySelector('[data-staff-table]')")));
-  check("Final row says not confirmed yet, or click Confirm below", /Not confirmed yet\. The guide can confirm on the guide page, or click Confirm below\./.test(await text("$det('43|A').querySelector('[data-lunch-row=final]')")));
-  const colors = await evaluate("const d=$det('43|A'); return [getComputedStyle(d.querySelector('[data-lunch-confirm]')).backgroundColor, getComputedStyle(d.querySelector('[data-staff-add]')).backgroundColor, d.querySelector('[data-lunch-confirm]').textContent.trim()];");
+  // ── 两块都没有（43|A 今天，没记录）：默认人、选口味、加 / 减人、离开要问、Confirm body ──
+  const D5 = detOn(TODAY, "43|A");
+  await toggleOn(TODAY, "43|A");
+  check("neither: 2 default staff, meal 'Pick a meal'; both blocks say not confirmed yet", await waitFor(`${D5} && $qa('[data-staff-row]', ${D5}).length===2`)
+    && await evaluate(`return $qa('[data-staff-meal]', ${D5}).every(b=>b.textContent.includes('Pick a meal'));`)
+    && (await text(`${D5}.querySelector('[data-count-block=staff] [data-block-empty]')`)) === "Not confirmed yet. Pick the staff meals and click Confirm."
+    && /^Not confirmed yet\. The guide confirms/.test(await text(`${D5}.querySelector('[data-count-block=guide] [data-block-empty]')`)));
+  check("roles from Dispatch: Tour guide, Driver", /Tour guide.*Driver/.test(await text(`${D5}.querySelector('[data-staff-table]')`)));
+  check("Bus Manifest now line above the blocks", /Bus Manifest now: 22 guests · Turkey 9 · Veggie 6 · Roast Beef 7/.test(await text(`${D5}.querySelector('[data-bus-manifest-now]')`)), await text(`${D5}.querySelector('[data-bus-manifest-now]')`));
+  const colors = await evaluate(`const d=${D5}; return [getComputedStyle(d.querySelector('[data-lunch-confirm]')).backgroundColor, getComputedStyle(d.querySelector('[data-staff-add]')).backgroundColor, d.querySelector('[data-lunch-confirm]').textContent.trim()];`);
   check("Confirm is blue #3b82f6, + Add staff meal grey-green #6b8e74", colors[0] === "rgb(59, 130, 246)" && colors[1] === "rgb(107, 142, 116)" && colors[2] === "Confirm", JSON.stringify(colors));
-  await shot("desktop-detail-no-record.png", true);
-  await evaluate("const s=$qa('[data-staff-meal]', $det('43|A'))[0]; await $sel(s, 'turkey');");
-  check("picking a meal is staged: Not saved yet, nothing POSTed", await waitFor("$det('43|A').querySelector('[data-staff-unsaved]')") && !(await mockLog()).some((e) => e.path.endsWith("/confirm")));
+  await shot("v14-detail-neither.png", true);
+  await evaluate(`const s=$qa('[data-staff-meal]', ${D5})[0]; await $sel(s, 'turkey');`);
+  check("picking a meal is staged: Not saved yet, nothing POSTed", await waitFor(`${D5}.querySelector('[data-staff-unsaved]')`) && !(await mockLog()).some((e) => e.path.endsWith("/confirm")));
   await evaluate("const a=document.createElement('a'); a.href='/dashboard'; a.textContent='x'; document.body.appendChild(a); a.click();");
-  check("unsaved staff meals: leaving the page asks first", await waitFor("window.$confirms.some(m=>/staff meals you changed are not saved/.test(m))") && await evaluate("return location.pathname==='/daily-report';"), await evaluate("return JSON.stringify(window.$confirms)"));
-  await evaluate("$qa('[data-staff-remove]', $det('43|A'))[1].click();");
-  check("Remove takes the person off the page", await waitFor("$qa('[data-staff-row]', $det('43|A')).length===1"));
-  await evaluate("$det('43|A').querySelector('[data-staff-add]').click();");
-  await waitFor("$det('43|A').querySelector('[data-staff-name]')");
-  await evaluate("$setValue($det('43|A').querySelector('[data-staff-name]'), '  ZZ Test Helper '); const s=$qa('[data-staff-meal]', $det('43|A'))[1]; await $sel(s, 'beef');");
-  check("+ Add staff meal adds a typed-name row with role Other", /Other/.test(await text("$det('43|A').querySelector('[data-staff-table]')")));
-  await evaluate("$det('43|A').querySelector('[data-lunch-confirm]').click();");
+  check("unsaved staff meals: leaving the page asks first", await waitFor("window.$confirms.some(m=>/staff meals you changed are not saved/.test(m))") && await evaluate("return location.pathname==='/daily-report';"));
+  await evaluate(`$qa('[data-staff-remove]', ${D5})[1].click();`);
+  check("Remove takes the person off the page", await waitFor(`$qa('[data-staff-row]', ${D5}).length===1`));
+  await evaluate(`${D5}.querySelector('[data-staff-add]').click();`);
+  await waitFor(`${D5}.querySelector('[data-staff-name]')`);
+  await evaluate(`$setValue(${D5}.querySelector('[data-staff-name]'), '  ZZ Test Helper '); const s=$qa('[data-staff-meal]', ${D5})[1]; await $sel(s, 'beef');`);
+  check("+ Add staff meal adds a typed-name row with role Other", /Other/.test(await text(`${D5}.querySelector('[data-staff-table]')`)));
+  await evaluate(`${D5}.querySelector('[data-lunch-confirm]').click();`);
   await sleep(1200);
   const posts = (await mockLog()).filter((e) => e.path.endsWith("/lunch-day/confirm"));
   const body = posts[0]?.body;
-  check("Confirm POSTs {date, manifest_id, bus_key, staff}", posts.length === 1 && body && Object.keys(body).sort().join() === "bus_key,date,manifest_id,staff" && body.manifest_id === 43 && body.bus_key === "A", JSON.stringify(body));
+  check("Confirm POSTs {date, manifest_id, bus_key, staff}", posts.length === 1 && body && Object.keys(body).sort().join() === "bus_key,date,manifest_id,staff" && body.manifest_id === 43 && body.bus_key === "A" && body.date === TODAY, JSON.stringify(body));
   check("staff = [{name, role, meal}] with the picked meals, trimmed names", body && JSON.stringify(body.staff) === JSON.stringify([{ name: "ZZ Test Sara Kim", role: "guide", meal: "turkey" }, { name: "ZZ Test Helper", role: "other", meal: "beef" }]), JSON.stringify(body?.staff));
   check("each staff entry has exactly name, role, meal (no hr_id)", body && body.staff.every((q) => Object.keys(q).sort().join() === "meal,name,role"));
-  check("after Confirm: green Confirmed stays, list line shows Final and Staff 2 (T, B)", await waitFor("$det('43|A') && $det('43|A').querySelector('[data-lunch-confirmed]')")
-    && await evaluate("return getComputedStyle($det('43|A').querySelector('[data-lunch-confirmed]')).color==='rgb(74, 222, 128)';")
-    && await waitFor("/Final 22/.test($bus('43|A').textContent) && /Staff 2 \\(T, B\\)/.test($bus('43|A').textContent)"), await text("$bus('43|A')"));
-  check("after Confirm the bus opens its report card (record made by the backend)", await waitFor("$det('43|A') && $det('43|A').querySelector('[data-lunch-panel=v13]')"));
-  await toggle("43|A");
+  check("after Confirm: green Confirmed (from staff_block), line shows Staff count 22, Guide count still —, Staff 2 (T, B)", await waitFor(`${D5} && ${D5}.querySelector('[data-lunch-confirmed]')`)
+    && await evaluate(`return getComputedStyle(${D5}.querySelector('[data-lunch-confirmed]')).color==='rgb(74, 222, 128)';`)
+    && await waitFor(`/Staff count 22 · Guide count —/.test(${busOn(TODAY, "43|A")}.textContent) && /Staff 2 \\(T, B\\)/.test(${busOn(TODAY, "43|A")}.textContent)`), await text(busOn(TODAY, "43|A")));
+  check("after Confirm the bus opens its report card; guide block still not confirmed", await waitFor(`${D5} && ${D5}.querySelector('[data-lunch-panel=v13] [data-count-block=guide] [data-block-empty]')`));
+  await toggleOn(TODAY, "43|A");
 
   // ── 400 原话红字 + 没人提示 ──
   await ctl({ confirmFail: "Nobody on this bus has lunch." });
+  const D6 = detOn(TODAY, "43|B");
   await toggle("43|B");
-  check("nobody on Dispatch: yellow hint", await waitFor("$det('43|B') && /No driver or guide on Dispatch for this bus\\. Add a staff meal if someone eats\\./.test($det('43|B').textContent)"));
-  await evaluate("$det('43|B').querySelector('[data-lunch-confirm]').click();");
-  check("400 detail shown exactly, in red", await waitFor("$det('43|B').querySelector('[data-lunch-confirm-error]')")
-    && (await text("$det('43|B').querySelector('[data-lunch-confirm-error]')")) === "Not confirmed: Nobody on this bus has lunch."
-    && await evaluate("return getComputedStyle($det('43|B').querySelector('[data-lunch-confirm-error]')).color==='rgb(248, 113, 113)';"));
+  check("nobody on Dispatch: yellow hint", await waitFor(`${D6} && /No driver or guide on Dispatch for this bus\\. Add a staff meal if someone eats\\./.test(${D6}.textContent)`));
+  await evaluate(`${D6}.querySelector('[data-lunch-confirm]').click();`);
+  check("400 detail shown exactly, in red", await waitFor(`${D6}.querySelector('[data-lunch-confirm-error]')`)
+    && (await text(`${D6}.querySelector('[data-lunch-confirm-error]')`)) === "Not confirmed: Nobody on this bus has lunch."
+    && await evaluate(`return getComputedStyle(${D6}.querySelector('[data-lunch-confirm-error]')).color==='${RED}';`));
   await ctl({ confirmFail: false });
   await toggle("43|B");
-  await toggle("42|A");
-  check("Bus 1 details load (matched: no red cells)", await waitFor("$det('42|A') && $det('42|A').querySelector('[data-lunch-row=receipt]')") && await evaluate("return !$det('42|A').querySelector('[data-bad]');"), await evaluate("return (document.querySelector('[data-lunch-expand]')||{}).textContent"));
-  await sleep(500);
-  await shot("desktop-summary.png", true);
-  await toggle("42|A");
+
+  // ── 明天的车：能 Confirm，不能传小票 ──
+  const D7 = detOn(TOMORROW, "46|A");
+  await toggle("46|A");
+  check("tomorrow's bus: Confirm shown, no receipt upload, 'Receipts can be added on the tour day.'", await waitFor(`${D7} && ${D7}.querySelector('[data-lunch-confirm]')`)
+    && await evaluate(`const d=${D7}; return !$qa('button', d).some(b=>b.textContent.trim()==='Choose photos') && /Receipts can be added on the tour day\\./.test(d.querySelector('[data-receipts-later]')?.textContent || '');`));
+  await shot("v14-detail-tomorrow.png", true);
+  await evaluate(`const s=$qa('[data-staff-meal]', ${D7}); await $sel(s[0], 'veggie'); await $sel(s[1], 'turkey');`);
+  await evaluate(`${D7}.querySelector('[data-lunch-confirm]').click();`);
+  await sleep(1200);
+  const tPost = (await mockLog()).filter((e) => e.path.endsWith("/lunch-day/confirm")).pop()?.body;
+  check("tomorrow Confirm POSTs date = tomorrow", tPost && tPost.date === TOMORROW && tPost.manifest_id === 46, JSON.stringify(tPost));
+  check("after tomorrow Confirm: line shows Staff count 10, report card has no receipt upload", await waitFor(`/Staff count 10/.test($bus('46|A').textContent)`)
+    && await waitFor(`${D7} && ${D7}.querySelector('[data-lunch-panel=v13] [data-receipts-later]') && !$qa('button', ${D7}).some(b=>b.textContent.trim()==='Choose photos')`), await text("$bus('46|A')"));
+  await toggle("46|A");
 
   // ── Show more ──
   await ctl({ reset: true, many: true });
   await openLunch();
-  check("20 groups first, Show more below", await waitFor("$qa('[data-lunch-group]').length===20 && $q('[data-lunch-more]')"));
+  check("20 range groups + tomorrow first, Show more below", await waitFor("$qa('[data-lunch-group]').length===21 && $q('[data-lunch-more]')"), String(await evaluate("return $qa('[data-lunch-group]').length")));
   await evaluate("$q('[data-lunch-more]').click();");
-  check("Show more loads the rest (29)", await waitFor("$qa('[data-lunch-group]').length===29 && !$q('[data-lunch-more]')"));
+  check("Show more loads the rest (31 with tomorrow)", await waitFor("$qa('[data-lunch-group]').length===31 && !$q('[data-lunch-more]')"), String(await evaluate("return $qa('[data-lunch-group]').length")));
+
+  // ── 明天那一天读不出来：红字，不影响下面的表 ──
+  await ctl({ reset: true, dayFail: true });
+  await openLunch();
+  check("tomorrow fails to load: red line, today's rows still shown", await waitFor("/Failed to load tomorrow/.test(document.body.textContent) && $bus('42|A')"));
+  await ctl({ dayFail: false });
 
   // ── 只读（没有 report.edit）──
   await ctl({ reset: true, staff: true });
   await openLunch();
-  await toggle("43|A");
-  check("without report.edit: no Confirm, no meal dropdown, no Remove / Add", await waitFor("$det('43|A') && $det('43|A').querySelector('[data-staff-meals]')")
-    && await evaluate("const d=$det('43|A'); return !d.querySelector('[data-lunch-confirm]') && !d.querySelector('[data-staff-meal]') && !d.querySelector('[data-staff-remove]') && !d.querySelector('[data-staff-add]') && /Not picked/.test(d.textContent);"));
+  await toggleOn(TODAY, "43|A");
+  check("without report.edit: no Confirm, no meal dropdown, no Remove / Add", await waitFor(`${detOn(TODAY, "43|A")} && ${detOn(TODAY, "43|A")}.querySelector('[data-staff-meals]')`)
+    && await evaluate(`const d=${detOn(TODAY, "43|A")}; return !d.querySelector('[data-lunch-confirm]') && !d.querySelector('[data-staff-meal]') && !d.querySelector('[data-staff-remove]') && !d.querySelector('[data-staff-add]') && /Not picked/.test(d.textContent) && d.querySelector('[data-count-block=staff] [data-block-empty]').textContent.trim()==='Not confirmed yet.';`));
 
   // ── 手机 ──
   await ctl({ reset: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await openLunch();
-  check("phone: one card per tour date × tour", await waitFor("$q('[data-lunch-summary=phone]') && $qa('[data-lunch-group]').length===4"));
-  check("phone card head: date · tour + N unresolved", /· ZZ Test GCSouth\s*2 unresolved/.test(await text("$q('[data-lunch-group]')")), await text("$q('[data-lunch-group]')"));
+  check("phone: one card per tour date × tour (tomorrow first)", await waitFor("$q('[data-lunch-summary=phone]') && $qa('[data-lunch-group]').length===6") && /^Tomorrow, /.test(await text("$q('[data-lunch-group] b')")), await text("$q('[data-lunch-group] b')"));
+  check("phone bus line: S 14 · G 13", /S 14 · G 13/.test(await text("$bus('42|A')")), await text("$bus('42|A')"));
   check("phone: no horizontal page scroll", await evaluate("return document.documentElement.scrollWidth <= 390;"), String(await evaluate("return document.documentElement.scrollWidth")));
-  await shot("phone-summary.png");
-  await toggle("43|A");
-  check("phone detail: staff one per line with 'Pick', Total column hidden", await waitFor("$det('43|A') && $qa('li[data-staff-row]', $det('43|A')).length===2")
-    && await evaluate("const d=$det('43|A'); return $qa('[data-staff-meal]', d).every(b=>b.textContent.includes('Pick')) && !$vis(d.querySelector('th:nth-child(3)'));"));
-  check("phone detail: Remove sits behind ⋯, Confirm and + Add on one line", await evaluate("const d=$det('43|A'); const r=$qa('[data-staff-remove]', d).filter($vis); const c=d.querySelector('[data-lunch-confirm]').getBoundingClientRect(); const a=d.querySelector('[data-staff-add]').getBoundingClientRect(); return r.length===0 && $qa('[data-phone-more]', d).length===2 && Math.abs(c.top-a.top)<6 && a.textContent!=='' ;"));
-  check("phone detail: still no horizontal page scroll", await evaluate("return document.documentElement.scrollWidth <= 390;"));
-  check("phone detail: guest table fits (Pax T V B all visible, note wraps)", await evaluate("const t=$det('43|A').querySelector('[data-lunch-table]'); return t.scrollWidth <= t.parentElement.clientWidth + 1;"),
-    String(await evaluate("const t=$det('43|A').querySelector('[data-lunch-table]'); return t.scrollWidth + '/' + t.parentElement.clientWidth;")));
-  await shot("phone-detail.png");
+  await shot("v14-phone-summary.png");
+  const P1 = detOn(TODAY, "42|A");
+  await toggle("42|A");
+  check("phone detail: the two blocks stack (guide below staff)", await waitFor(`${P1} && ${P1}.querySelector('[data-count-block=guide] [data-block-table]')`)
+    && await evaluate(`const d=${P1}; const s=d.querySelector('[data-count-block=staff]').getBoundingClientRect(); const g=d.querySelector('[data-count-block=guide]').getBoundingClientRect(); return g.top >= s.bottom - 1;`));
+  check("phone detail: no horizontal page scroll, tables fit", await evaluate("return document.documentElement.scrollWidth <= 390;")
+    && await evaluate(`return $qa('table', ${P1}).every(t => t.scrollWidth <= t.parentElement.clientWidth + 1);`), String(await evaluate(`return $qa('table', ${P1}).map(t => t.scrollWidth + '/' + t.parentElement.clientWidth).join(',')`)));
+  await shot("v14-phone-detail.png");
+  await toggle("42|A");
+  const P2 = detOn(TODAY, "43|A");
+  await toggleOn(TODAY, "43|A");
+  check("phone detail (no record): staff one per line with 'Pick', Remove behind ⋯, Confirm and + Add on one line", await waitFor(`${P2} && $qa('li[data-staff-row]', ${P2}).length===2`)
+    && await evaluate(`const d=${P2}; const r=$qa('[data-staff-remove]', d).filter($vis); const c=d.querySelector('[data-lunch-confirm]').getBoundingClientRect(); const a=d.querySelector('[data-staff-add]').getBoundingClientRect(); return $qa('[data-staff-meal]', d).every(b=>b.textContent.includes('Pick')) && r.length===0 && $qa('[data-phone-more]', d).length===2 && Math.abs(c.top-a.top)<6;`));
+  check("phone detail (no record): still no horizontal page scroll", await evaluate("return document.documentElement.scrollWidth <= 390;"));
+  await shot("v14-phone-detail-no-record.png");
 }
 
 async function main() {

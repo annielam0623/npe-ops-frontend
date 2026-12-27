@@ -23,8 +23,11 @@ import type {
  * - POST /api/operation-reports/lunch-day/open {date, manifest_id, bus_key}：还没有报告行的车（只有今天的）先建行，再传小票。
  *
  * 数据从哪来、到哪去：Order List → Main manifest → Dispatch 排车 → Bus Manifest（后端实时读那台车的午餐单 = Guests，
- * 车块的导游 / 司机 = 默认员工）；staff 在 DOR 详情选口味、加 / 减人、按 Confirm ⇒ 存进确认快照（Final + Staff meals），
- * 小票核对（Receipt = 客人 Final + 员工）、列表、详情都读这一份。不去 Rezdy。
+ * 车块的导游 / 司机 = 默认员工）。G477 v1.4（后端 9d594e93）两块单独：
+ * - Staff count（staff_block）：staff 在 DOR 详情选口味、加 / 减人、按 Confirm ⇒ 存 Bus Manifest 那一刻的客人份数 + 员工餐；今天、明天、以前的车都能确认。
+ * - Guide count（guide_block）：导游（或司兼导）在导游页按 Confirm lunch ⇒ 只存上车后的客人份数，不碰 staff 那一块。
+ * 小票核对 = 导游的客人份数（导游没确认 ⇒ Bus Manifest 现在的）+ staff 那一块的员工餐；两块不同不标红。不去 Rezdy。
+ * - GET /api/operation-reports/lunch-day?date=明天：明天的车（lunch-range 只到今天）；can_confirm 到明天，can_upload 只到今天。
  */
 
 /** 后端 lunch_reports.START_DATE：DOR Lunch 从这天起（之前的日子不能确认 / 补单）。 */
@@ -45,7 +48,12 @@ export interface LunchRangeBus {
   on_bus_manifest: boolean;
   /** Bus Manifest 现在的午餐合计（No show 不算）；车已不在 Bus Manifest ⇒ null。 */
   bus_manifest: LunchTotals | null;
+  /** = guide_block（旧名）。 */
   final: LunchFinal | null;
+  /** G477 v1.4：staff 统计（团出发前，带员工餐 staff；旧的 Submit 存的 role / staff 为 null）。 */
+  staff_block?: LunchFinal | null;
+  /** G477 v1.4：导游统计（上车后，只有客人份数）。 */
+  guide_block?: LunchFinal | null;
   no_show_changed: boolean;
   receipt: LunchReceiptTotal | null;
   receipts: number;
@@ -118,11 +126,46 @@ export interface LunchBusRef {
 
 export interface LunchConfirmResult {
   report_id: number;
-  final: LunchFinal;
+  /** G477 v1.4：存好的 staff 统计那一块（final 是它的旧名，跟 lunch-day 的 final 不是一回事，不用）。 */
+  staff_block: LunchFinal;
+}
+
+/** GET lunch-day 某一天（明天的车从这里来；lunch-range 只到今天）。 */
+export interface LunchDay {
+  date: string;
+  start_date: string;
+  before_start: boolean;
+  can_confirm: boolean;
+  can_upload: boolean;
+  buses: LunchRangeBus[];
+}
+
+export function fetchLunchDay(date: string, signal?: AbortSignal): Promise<LunchDay> {
+  return apiFetch<LunchDay>("/api/operation-reports/lunch-day", {
+    cache: "no-store",
+    signal,
+    query: { date },
+  });
+}
+
+/** YYYY-MM-DD 加几天（按日历算，不碰时区）。 */
+export function addDaysYmd(ymd: string, days: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 两块的取法：后端 v1.4 之前没有 staff_block / guide_block ⇒ guide 用 final，staff 当没有。 */
+export function guideBlockOf(b: { guide_block?: LunchFinal | null; final?: LunchFinal | null }): LunchFinal | null {
+  return b.guide_block !== undefined ? b.guide_block : (b.final ?? null);
+}
+export function staffBlockOf(b: { staff_block?: LunchFinal | null }): LunchFinal | null {
+  return b.staff_block ?? null;
 }
 
 /**
- * staff Confirm：存这台车现在的 Bus Manifest 数 + staff（谁、角色、口味）作为最后确认。
+ * staff Confirm：存 staff 统计那一块——这台车现在的 Bus Manifest 客人份数 + staff（谁、角色、口味）。导游那一块不动。
+ * 明天的车也行；后天及以后 400「You can confirm only up to tomorrow.」。
  * 400 {detail} 原话照写（例「Driver & guide: at most 9 people.」）；403 没权限。
  */
 export function confirmLunchBus(

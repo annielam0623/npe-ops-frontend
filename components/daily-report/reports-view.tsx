@@ -254,38 +254,48 @@ function DorHowToUse() {
             Marking No show in Morning Tracking logs a No show report for you.
           </>,
           // G477 DOR Lunch v1.3（preview LBDQUQ7QB9o3qMs8S3qMBM 第 9 节「改成」原文，Annie 12-24 Q1 A / Q2 A / Q3 C / Q4 A）；
-          // 两句后端行为照后端 v1.3 接口说明第 3 节（docs/interfaces/G477_v13_lunch_staff_api.md）。
+          // G477 v1.4 两块单独（Annie 12-25；后端 9d594e93）：五句照前端主窗口转来的原文（Each bus has two lunch counts… /
+          // Guide count… / Each count keeps… / The receipt is checked… / Guide did not confirm…）。
           <>
             Click <b>Lunch</b> at the top to see lunch by tour date, like No
             show. Every bus with lunch has a line, from Dec 17, 2026 to today,
-            made from the Bus Manifest. Use the status, tour, date and search
-            filters as for other reports. <b>Guests</b> is the guests&rsquo;
-            lunch count on the Bus Manifest now (No show not counted).{" "}
-            <b>Staff meals</b> are free meals for the bus driver and guide, one
-            line per person: two lines for a driver and a guide, one for a
-            driver/guide, from Dispatch. Pick each person&rsquo;s meal; remove a
-            person who doesn&rsquo;t eat, or click <b>+ Add staff meal</b>. The
-            guide confirms the final count on the guide page, or click{" "}
-            <b>Confirm</b> in the bus&rsquo;s details to save the Bus Manifest
-            count and the staff meals as final. The last confirm counts, and the
-            page shows who confirmed and when. To change a guest count, change
-            it on the Bus Manifest, then click Confirm again. If the guide
-            clicks Confirm lunch on the guide page after a staff Confirm, the
-            staff meals go back to not picked.
+            made from the Bus Manifest. Tomorrow&rsquo;s buses are listed at the
+            top. Use the status, tour, date and search filters as for other
+            reports. <b>Guests</b> is the guests&rsquo; lunch count on the Bus
+            Manifest now (No show not counted). <b>Staff meals</b> are free
+            meals for the bus driver and guide, one line per person: two lines
+            for a driver and a guide, one for a driver/guide, from Dispatch.
+            Pick each person&rsquo;s meal; remove a person who doesn&rsquo;t
+            eat, or click <b>+ Add staff meal</b>.
           </>,
           <>
-            Add receipt photos in the bus&rsquo;s details, for today or an
-            earlier day. Receipts the guide added show here too. The Turkey,
-            Veggie and Roast Beef counts are read from each photo. If a count is
-            wrong, change it and click Save. If it can&rsquo;t be read, click{" "}
-            <b>Read again</b> or type the counts in. Don&rsquo;t add the same
-            receipt twice; if one was added twice, set it to 0 0 0 and click
-            Save. For each meal, the receipt should show the guests&rsquo; final
-            count plus the staff meals. If it doesn&rsquo;t, the bus is marked
-            red: write what was done in <b>Outcome</b> first, then set Status to
-            Resolved. While any staff meal is not picked, a bus with a receipt
-            stays red, because the meals can&rsquo;t add up to the total. Ordered
-            (guests only), when shown, is for reference only.
+            Each bus has two lunch counts, kept apart. Staff count: before the
+            tour leaves, check the guest lunches and pick each driver&rsquo;s and
+            guide&rsquo;s meal in the bus&rsquo;s details, then click Confirm.
+            You can confirm today&rsquo;s and tomorrow&rsquo;s buses, and fix a
+            past day. Guide count: the guide (or the driver who is also the
+            guide) clicks Confirm lunch on the guide page once guests are on the
+            bus. It saves the guest lunches only and never changes the staff
+            count or the staff meals. Each count keeps its last confirm and
+            shows who confirmed it and when. The two counts can differ. That is
+            not marked red.
+          </>,
+          <>
+            Add receipt photos in the bus&rsquo;s details. Receipts the guide
+            added show here too. The Turkey, Veggie and Roast Beef counts are
+            read from each photo. If a count is wrong, change it and click Save.
+            If it can&rsquo;t be read, click <b>Read again</b> or type the
+            counts in. Don&rsquo;t add the same receipt twice; if one was added
+            twice, set it to 0 0 0 and click Save. The receipt is checked
+            against the guide&rsquo;s guest lunches (or the Bus Manifest if the
+            guide has not confirmed) plus the staff meals from the staff count.
+            Red means the receipt does not match. Write an Outcome before
+            setting Resolved. While any staff meal is not picked, a bus with a
+            receipt stays red, because the meals can&rsquo;t add up to the
+            total. Guide did not confirm means the guide never confirmed. A
+            staff Confirm does not count. Receipts can be added for today and
+            past days only. Ordered (guests only), when shown, is for reference
+            only.
           </>,
           <>
             Use <b>Updates</b> for anything else you do. Updates cannot be

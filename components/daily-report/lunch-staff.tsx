@@ -32,6 +32,8 @@ import type {
 import { formatWhenFull } from "./config";
 
 /**
+ * G477 v1.4（后端 9d594e93）：详情改成两块并排（CountBlocks：Staff count / Guide count）+ Receipt check 小表（ReceiptCheckTable）。
+ * 下面是 v1.3 的原说明（员工餐编辑照旧）——
  * G477 v1.3 DOR Lunch 详情（preview https://claude.ai/artifact/LBDQUQ7QB9o3qMs8S3qMBM 第 3 节，Annie 12-24
  * 「Q1 A，Q2 A，Q3 C，Q4 A」）：照 staff 现在用的模板分两块——
  * - Guest meals (charged)：Bus Manifest / Final confirmed / + Staff meals / Should be on receipt / Receipt（红格照后端 mismatch，
@@ -73,7 +75,7 @@ function cellOf(t: RowNums, key: Col): number | null {
   return t[key];
 }
 
-/** Final confirmed 那行的小字：Staff · Annie Zhou · Dec 24, 1:05 PM。 */
+/** 每块的小字：Staff · Annie Zhou · Dec 24, 1:05 PM（旧的 Bus Manifest Submit role = null ⇒ 只写谁 · 几点）。 */
 const ROLE_WORD: Record<string, string> = {
   staff: "Staff",
   guide: "Guide",
@@ -200,15 +202,41 @@ export function ReferenceSep() {
   );
 }
 
+function TableHead() {
+  return (
+    <thead>
+      <tr>
+        <th className={cn(TD, "text-[11.5px] text-white/60")} />
+        {COLS.map((c) => (
+          <th
+            key={c.key}
+            className={cn(
+              TD,
+              "text-[11.5px] text-white/60",
+              c.key === "total" && "max-sm:hidden",
+            )}
+          >
+            <span className="max-sm:hidden">{c.long}</span>
+            <span className="sm:hidden">{c.short}</span>
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
+const TABLE =
+  "w-max min-w-[min(100%,480px)] border-collapse text-[13px] text-[#f8fafc] max-sm:w-full max-sm:min-w-0 max-sm:text-[12px]";
+
 /**
- * Guest meals (charged) 小表（Q2 A）。
- * - + Staff meals / Should be on receipt 两行：有确认或有小票时才出（preview 第 3 节两张图）。
- *   Should be on receipt 用后端 compare.expected；后端没给（还没小票）就照后端同一算法自己算：Final（没确认 ⇒ Bus Manifest）+ 员工。
- * - Receipt 红格只看后端 mismatch（每种）和 total_delta（合计）。
+ * G477 v1.4 Receipt check（charged）小表（后端 9d594e93，Q2「照建议」）：
+ * Guest lunches（导游那一块；导游没确认 ⇒ Bus Manifest 现在的）+ Staff meals（staff 那一块）= Should be on receipt，再 Receipt。
+ * Should be on receipt 用后端 compare.expected；后端没给（还没小票）就照后端同一算法自己算。
+ * Receipt 红格只看后端 guide_vs_receipt.mismatch（每种）和 total_delta（合计）；两块（Staff / Guide count）不同不标红（Q3）。
  */
-export function GuestMealsTable({
+export function ReceiptCheckTable({
   busManifest,
-  final,
+  guide,
   staffTotals,
   expected,
   receipt,
@@ -216,11 +244,10 @@ export function GuestMealsTable({
   mismatch,
   totalDelta,
   unread,
-  canConfirm,
   reference,
 }: {
   busManifest: LunchTotals | null;
-  final: LunchFinal | null;
+  guide: LunchFinal | null;
   staffTotals: LunchStaffTotals | null;
   expected: LunchExpected | null;
   receipt: LunchReceiptTotal | null;
@@ -228,7 +255,6 @@ export function GuestMealsTable({
   mismatch: Partial<Record<LunchMeal, boolean>> | null;
   totalDelta: number | null;
   unread: number;
-  canConfirm: boolean;
   /** For reference 区的行（Ordered…）；没有就不出这一区。 */
   reference?: ReactNode;
 }) {
@@ -239,9 +265,8 @@ export function GuestMealsTable({
     beef: 0,
     unpicked: 0,
   };
-  const finalTotals = final?.totals ?? null;
-  const base = finalTotals ?? busManifest;
-  const showStaff = !!(final || receipt);
+  const guideTotals = guide?.totals ?? null;
+  const base = guideTotals ?? busManifest;
   const exp: LunchExpected | null =
     expected ??
     (base
@@ -258,73 +283,36 @@ export function GuestMealsTable({
   };
   return (
     <div className="max-w-full overflow-x-auto">
-      <table
-        data-lunch-table="v13"
-        className="w-max min-w-[min(100%,480px)] border-collapse text-[13px] text-[#f8fafc] max-sm:w-full max-sm:min-w-0 max-sm:text-[12px]"
-      >
-        <thead>
-          <tr>
-            <th className={cn(TD, "text-[11.5px] text-white/60")} />
-            {COLS.map((c) => (
-              <th
-                key={c.key}
-                className={cn(
-                  TD,
-                  "text-[11.5px] text-white/60",
-                  c.key === "total" && "max-sm:hidden",
-                )}
-              >
-                <span className="max-sm:hidden">{c.long}</span>
-                <span className="sm:hidden">{c.short}</span>
-              </th>
-            ))}
-          </tr>
-        </thead>
+      <table data-lunch-table="v14" className={TABLE}>
+        <TableHead />
         <tbody>
-          {busManifest ? (
+          {base ? (
             <NumRow
-              id="bus-manifest"
-              label="Bus Manifest"
-              shortLabel="BM"
-              sub="Now · No show not counted"
-              nums={busManifest}
+              id="guests"
+              label="Guest lunches"
+              shortLabel="Guests"
+              sub={
+                guideTotals
+                  ? "Guide count"
+                  : "Bus Manifest now · the guide has not confirmed"
+              }
+              nums={base}
             />
           ) : (
             <NoteRow
-              id="bus-manifest"
-              label="Bus Manifest"
-              shortLabel="BM"
+              id="guests"
+              label="Guest lunches"
+              shortLabel="Guests"
               text="This bus is no longer on the Bus Manifest."
             />
           )}
-          {finalTotals && final ? (
-            <NumRow
-              id="final"
-              label="Final confirmed"
-              shortLabel="Final"
-              sub={finalStamp(final)}
-              nums={finalTotals}
-            />
-          ) : (
-            <NoteRow
-              id="final"
-              label="Final confirmed"
-              shortLabel="Final"
-              text={
-                canConfirm
-                  ? "Not confirmed yet. The guide can confirm on the guide page, or click Confirm below."
-                  : "Not confirmed yet. The guide can confirm on the guide page."
-              }
-              amber
-            />
-          )}
-          {showStaff && exp && base ? (
+          {base && exp ? (
             <>
               <NumRow
                 id="staff"
                 label="+ Staff meals"
                 shortLabel="+ Staff"
-                sub="From the list below · no charge"
+                sub="Staff count · no charge"
                 nums={{
                   pax: st.count,
                   total: st.count,
@@ -338,11 +326,7 @@ export function GuestMealsTable({
                 id="expected"
                 label="Should be on receipt"
                 shortLabel="Should be"
-                sub={
-                  finalTotals
-                    ? "Final + staff meals"
-                    : "Bus Manifest + staff meals"
-                }
+                sub="Guest lunches + staff meals"
                 nums={{ ...exp, pax: base.pax + st.count }}
                 className="font-bold [&>td]:border-t-2 [&>td]:border-t-white/35"
               />
@@ -374,6 +358,113 @@ export function GuestMealsTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** 一块里那一行数（Pax / Total / T / V / RB）。 */
+function BlockTotals({ id, totals }: { id: string; totals: LunchTotals }) {
+  return (
+    <div className="max-w-full overflow-x-auto">
+      <table data-block-table={id} className={cn(TABLE, "min-w-0")}>
+        <TableHead />
+        <tbody>
+          <NumRow id={`${id}-totals`} label="Guests" shortLabel="Guests" nums={totals} />
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const CARD =
+  "min-w-0 rounded-[10px] border border-white/[.14] bg-white/[.025] px-3 pt-2 pb-2.5";
+
+/**
+ * G477 v1.4 两块并排（Annie 12-25「一块是staff统计的，团出发前的，一块是导游上车之后统计的，两块就单独的」）：
+ * 左 Staff count（谁 · 几点、客人份数、员工餐 + Confirm），右 Guide count（谁 · 几点、客人份数）。手机上上下叠。
+ * 两块不同不标红、不写差多少（Q3「照建议」）。
+ */
+export function CountBlocks({
+  busManifest,
+  staffBlock,
+  guideBlock,
+  guideDidNotConfirm,
+  noShowChanged,
+  canConfirm,
+  staffMeals,
+}: {
+  busManifest: LunchTotals | null;
+  staffBlock: LunchFinal | null;
+  guideBlock: LunchFinal | null;
+  /** 团那天过了导游一直没按（后端 guide_not_confirmed，只看导游那一块）。 */
+  guideDidNotConfirm: boolean;
+  /** 导游确认之后 Bus Manifest 上的 No show 变了（后端 no_show_changed，跟导游那一块比）。 */
+  noShowChanged: boolean;
+  canConfirm: boolean;
+  /** 员工餐表 + Confirm（StaffMeals）。 */
+  staffMeals: ReactNode;
+}) {
+  return (
+    <>
+      <p data-bus-manifest-now className="m-0 text-[12px] text-white/60">
+        {busManifest ? (
+          <>
+            <b className="text-white/80">Bus Manifest now:</b> {busManifest.pax}{" "}
+            guests · {MEALS.map((m) => `${m.long} ${busManifest[m.key]}`).join(" · ")}{" "}
+            (No show not counted)
+          </>
+        ) : (
+          "This bus is no longer on the Bus Manifest."
+        )}
+      </p>
+      <div
+        data-count-blocks
+        className="grid grid-cols-1 gap-2.5 min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
+      >
+        <section data-count-block="staff" className={CARD}>
+          <div className={LUNCH_LAB}>Staff count · before the tour</div>
+          {staffBlock?.totals ? (
+            <>
+              <p data-block-stamp className="m-0 mb-1 text-[11.5px] text-white/60">
+                {finalStamp(staffBlock)}
+              </p>
+              <BlockTotals id="staff" totals={staffBlock.totals} />
+            </>
+          ) : (
+            <p data-block-empty className="m-0 mt-0.5 text-[12px] text-[#fbbf24]">
+              {canConfirm
+                ? "Not confirmed yet. Pick the staff meals and click Confirm."
+                : "Not confirmed yet."}
+            </p>
+          )}
+          {staffMeals}
+        </section>
+        <section data-count-block="guide" className={CARD}>
+          <div className={LUNCH_LAB}>Guide count · on the bus</div>
+          {noShowChanged ? (
+            <div data-lunch-hint className={cn(HINT, "my-1.5")}>
+              No show changed after the guide confirmed.
+            </div>
+          ) : null}
+          {guideBlock?.totals ? (
+            <>
+              <p data-block-stamp className="m-0 mb-1 text-[11.5px] text-white/60">
+                {finalStamp(guideBlock)}
+              </p>
+              <BlockTotals id="guide" totals={guideBlock.totals} />
+              <p className="m-0 mt-1 text-[11.5px] text-white/45">
+                Guest lunches only. Staff meals are in the staff count.
+              </p>
+            </>
+          ) : (
+            <p data-block-empty className="m-0 mt-0.5 text-[12px] text-[#fbbf24]">
+              {guideDidNotConfirm
+                ? "Guide did not confirm."
+                : "Not confirmed yet. The guide confirms on the guide page once guests are on the bus."}
+            </p>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
 
@@ -461,18 +552,16 @@ export function StaffMeals({
   confirmed,
   canConfirm,
   crewChanged,
-  noShowChanged,
   onConfirmed,
   onUnauthorized,
 }: {
   bus: LunchBusRef;
   staffDefault: LunchStaffPerson[];
   staffFinal: LunchStaffMeal[] | null;
-  /** 这台车确认过（Confirm 键写「Confirm again」）。 */
+  /** staff 那一块确认过（Confirm 键写「Confirm again」）。 */
   confirmed: boolean;
   canConfirm: boolean;
   crewChanged: boolean;
-  noShowChanged: boolean;
   onConfirmed: () => void;
   onUnauthorized?: () => void;
 }) {
@@ -526,8 +615,8 @@ export function StaffMeals({
         bus,
         draft.map((r) => ({ name: r.name.trim(), role: r.role, meal: r.meal })),
       );
-      recentConfirms.set(busKeyOf(bus), { final: out.final, at: Date.now() });
-      setDone(out.final);
+      recentConfirms.set(busKeyOf(bus), { final: out.staff_block, at: Date.now() });
+      setDone(out.staff_block);
       setState("idle");
       onConfirmed();
     } catch (e) {
@@ -542,13 +631,9 @@ export function StaffMeals({
 
   const busy = state === "saving";
   const hints: string[] = [];
-  if (noShowChanged)
-    hints.push(
-      "No show changed after this was confirmed. Check the counts and click Confirm again.",
-    );
   if (crewChanged)
     hints.push(
-      "The driver or guide changed on Dispatch after this was confirmed. Check the staff meals and click Confirm again.",
+      "The driver or guide changed on Dispatch after the staff count was confirmed. Check the staff meals and click Confirm again.",
     );
   if (!staffDefault.length && !staffFinal)
     hints.push(
@@ -725,7 +810,7 @@ export function StaffMeals({
             </span>
           ) : (
             <span className="text-[12px] text-white/60 max-sm:hidden">
-              Saves the Bus Manifest counts and the staff meals as final.
+              Saves the Bus Manifest guest counts and the staff meals as the staff count.
             </span>
           )}
           {dirty ? (
