@@ -78,6 +78,7 @@
   - Annie 看过截图：「可以，上线」。等 c5 对 9159a8e2 的 PASS 和 da 结果，齐了就合 main。
   - **已上线**：c5 PASS 后 15:17 推 main 9159a8e2，15:19 查过线上是新版。da（Dispatch 整页套）合并时没跑完，已跑 710 条全过，这次没改 Dispatch 页；0c 跑完补报条数。
 - **Annie 动手：Working Record 和 Today 的 team 提示**（原话「Working Record 和 Today’s team 提示，动手」）：Working Record 正式版派 0c（照 preview 第 6 版）；Today 的 team 提示派 f9（task/team-message-hint，先于深色那批做）。都从 main 9159a8e2 拉，c5 PASS 后主窗口合 main。
+- **加急：Relay list 车单去掉当天其他大巴**：Annie 原话（附截图圈住底部第二组色条）「再做一件加急：把relay list里不在这个relay子页的Bus情况拿掉」。这组是 G443（12-11，efdd46cf）加的，她现在要拿掉。网页和打印派 0c（task/relay-list-own-buses），Excel 请 c5 改（relay_excel.py other_buses）。司机电子页也有同一组，她没提，先不动，已问她。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
