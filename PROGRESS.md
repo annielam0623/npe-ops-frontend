@@ -29,6 +29,7 @@
   - **task/notice-and-checks ed6b7c86** 已送 c5 核对（tsc / eslint / build、tasks 270/270 ×3、dr 92、dbsec 25；4 文件 +144/−24，产品代码只有 notice-block.tsx）。PASS ⇒ 从 ops-74 快进 main。⚠️ 0c 查到 run-all.js 的漏洞：Chrome 中途断了，少跑的条数看不出来、照样报 ok ⇒ 修好前核对要看条数；已派 0c 修（task/run-all-truncated，含 dr-test.js:87 不认 CHROME_PROFILE_DIR）。
   - ✅ **上 main ed6b7c86**（dab1a43f 快进；c5 PASS，0 阻塞）：Notice 已读不再被旧回包写回 + 检查改稳。登记不改：Mark all as read 第一条 POST 失败就立刻重拉，同批随后也失败的要等下一次轮询（≤60 秒）才回来，不会丢。Trello 今日完成已建卡，概览网页收工时一起补。搬库：今天只读演练，不影响合 main；正式停写时间未定（最早今晚，要 Annie 先同意）。
   - task/run-all-truncated 9406a014（只改 checks/headless，53 文件 +89/−58）：没打总结行就报 FAIL；50 个文件认 CHROME_PROFILE_DIR。主窗口读过逻辑部分，已送 c5 核对，PASS 就快进。直接跑单套仍以 0 退出，要看总结行（README 写明）。
+  - ✅ **上 main 9406a014**（c5 PASS；只改检查工具）。登记：teams-test.js 超时定时器在 exit 就清，若 Chrome 占着输出管道会一直等，由 run-all 总超时兜底。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
