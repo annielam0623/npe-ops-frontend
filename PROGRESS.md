@@ -27,6 +27,7 @@
   - 📌 全深色 preview v5 已发布（同链接，版本 1798483547-d9f5；task/night-pill-preview a91804ce 已推，未合）：Dashboard / Manifests 带颜色字、有边框的小框同色发光，线条粗细不变；红气泡恢复 #dc3545 实心白字；排班警告格拿掉 v4 多加的 1px 线。默认样子 10 张逐像素 0 差异；tsc / eslint 过，build 和检查套留到正式版。主窗口看过 3 张图。不加光的：白字的 Bus Tour 页签 / This week、Last Minute Order、搜索框、Legacy / NEW / ★ note 等。等 Annie「动手」（三节可分开）。
   - 0c 交：task/notice-stale-read e89a5b70（Notice 旧回包跳过已读那条，新检查 5 条）、task/flaky-checks 4828dacc（只改测试）；主窗口读过两个 diff。da 1033/1033 三次；tasks 单独跑只剩老问题第 139 条（dev StrictMode 请求两次，main 上也挂）⇒ 同意改成「没被取消的请求正好 1 次」。等 0c 把两支合一起跑 build + tasks 3 次全过，再送 c5 核对。登记不修：today-team-section.tsx:206-222 载入时 scheduled 是空数组，排班的人短暂出现在 Online now。
   - **task/notice-and-checks ed6b7c86** 已送 c5 核对（tsc / eslint / build、tasks 270/270 ×3、dr 92、dbsec 25；4 文件 +144/−24，产品代码只有 notice-block.tsx）。PASS ⇒ 从 ops-74 快进 main。⚠️ 0c 查到 run-all.js 的漏洞：Chrome 中途断了，少跑的条数看不出来、照样报 ok ⇒ 修好前核对要看条数；已派 0c 修（task/run-all-truncated，含 dr-test.js:87 不认 CHROME_PROFILE_DIR）。
+  - ✅ **上 main ed6b7c86**（dab1a43f 快进；c5 PASS，0 阻塞）：Notice 已读不再被旧回包写回 + 检查改稳。登记不改：Mark all as read 第一条 POST 失败就立刻重拉，同批随后也失败的要等下一次轮询（≤60 秒）才回来，不会丢。Trello 今日完成已建卡，概览网页收工时一起补。搬库：今天只读演练，不影响合 main；正式停写时间未定（最早今晚，要 Annie 先同意）。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
