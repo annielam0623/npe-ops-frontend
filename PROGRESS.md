@@ -18,6 +18,7 @@
     - ③ Commission：给 Papillon / Scenic / Gray Line 各一份真表或图片（只挡读表那段）；后端 4d 的 v219 SQL 要她在 4d 窗口过目。
     - ④ G486 写死规则：前端 118 行已交 ed（C:\Users\annzh\Downloads\G486_frontend_hardcoded_2026-12-26.csv），ed 合成 Excel 给她。
   - **进行中**：Commission 前端 task/hr-commission 50495e1f（c4 做，ed 已 PASS）⇒ 等后端 task/hr-commission-be（e3a32a22，migrate_v219）上 main，c4 对真后端跑一轮再合 main。
+  - **12-27 收工后**：c4 报 Commission 可合——后端 4d 69fca1a6 已上 main（v219 生产已建表；ed 下线），前端 task/hr-commission a00755e3（已并 main 5750706d，Commission 文件没改；tsc / eslint / build、commission 66、hr 165、payroll 153、sales 83、perm 54、nav 42、CR 0，主窗口核过）。真后端：18 个接口路径和回包对上、不登录请求回 401（接口在）；**带登录跑一轮做不了**，上线后在线上 ops 用 ZZ Test 点：① 打开 HR › Guide & Driver Commission ② 补加一行 ZZ Test 再删 ③ 传一个 ZZ Test 文件，灰字 waiting 再删 ④ Sales Report 底部 Add-ons。主窗口推 main 被 auto mode 拦（已收工），**没合**，已问 Annie；c4 别自己合。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
