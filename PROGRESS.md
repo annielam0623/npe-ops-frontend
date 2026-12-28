@@ -30,6 +30,7 @@
   - ✅ **上 main ed6b7c86**（dab1a43f 快进；c5 PASS，0 阻塞）：Notice 已读不再被旧回包写回 + 检查改稳。登记不改：Mark all as read 第一条 POST 失败就立刻重拉，同批随后也失败的要等下一次轮询（≤60 秒）才回来，不会丢。Trello 今日完成已建卡，概览网页收工时一起补。搬库：今天只读演练，不影响合 main；正式停写时间未定（最早今晚，要 Annie 先同意）。
   - task/run-all-truncated 9406a014（只改 checks/headless，53 文件 +89/−58）：没打总结行就报 FAIL；50 个文件认 CHROME_PROFILE_DIR。主窗口读过逻辑部分，已送 c5 核对，PASS 就快进。直接跑单套仍以 0 退出，要看总结行（README 写明）。
   - ✅ **上 main 9406a014**（c5 PASS；只改检查工具）。登记：teams-test.js 超时定时器在 exit 就清，若 Chrome 占着输出管道会一直等，由 run-all 总超时兜底。
+- **Annie 12-28「全深色动手」** ⇒ 三节都做（照 preview v5；Q1 按推荐 A：Dashboard Schedule 撑满 + 公用 How to use 去 760）。派 f9：从 main 9406a014 拉 task/night-style，补检查、跑三节列的套。全深色仍藏着（只有 ?theme=night）；② 去底色、③ 框宽默认样子也变。做完主窗口看截图 ⇒ c5 核对 PASS ⇒ 合 main。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
