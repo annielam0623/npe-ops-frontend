@@ -204,7 +204,7 @@ table.afm .col-resizer {
 /* ===== 全深色的 Railway 版式（https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 v5，Annie 2026-12-28「全深色动手」；「我们现在的这些对比太局促了」）=====
  * 只在 <html data-theme="night"> 生效，平时一像素不变。不进 @layer：盖过组件里写死的 Tailwind 尺寸 / 颜色。
  * 大框：边线更淡（.07）、圆角 16 → 14、内边距 18 → 24、块与块之间 18 → 24；标题大一号、字重 700 → 600、去掉发光、
- * 字色不用纯白（#ececf1）。等批的虚线框（border-dashed，只 Super Admin 看到的块）照旧黄色。shortcut 条那张卡另外排。 */
+ * 字色不用纯白（#ececf1）。等批的虚线框（border-dashed，只 Super Admin 看到的块）和有没读通知的 Notice（data-own-border）照旧黄色。shortcut 条那张卡另外排。 */
 [data-theme="night"] .db-section:not([data-shortcut-strip]) {
   border-radius: 14px;
   box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset;
@@ -216,10 +216,10 @@ table.afm .col-resizer {
     margin-bottom: 24px;
   }
 }
-[data-theme="night"] .db-section:not(.border-dashed) {
+[data-theme="night"] .db-section:not(.border-dashed, [data-own-border]) {
   border-color: rgba(255, 255, 255, 0.07);
 }
-[data-theme="night"] .db-section:not(.border-dashed):hover {
+[data-theme="night"] .db-section:not(.border-dashed, [data-own-border]):hover {
   border-color: rgba(255, 255, 255, 0.14);
 }
 [data-theme="night"] .db-section::before {

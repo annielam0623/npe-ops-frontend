@@ -154,7 +154,7 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
   const dlg = await both("manifests-message", "/manifests", MAN, () => {
     const box = [...document.querySelectorAll("[role=dialog]")].pop();
     const paper = [...box.querySelectorAll("*"), box].find((e) => { const c = $rgba(getComputedStyle(e).backgroundColor); return e.getBoundingClientRect().width > 300 && c[3] === 255; });
-    return { paper: $look(paper)?.bg, btns: [...box.querySelectorAll("button")].filter((b) => b.getClientRects().length && b.textContent.trim()).map($look) };
+    return { paper: $look(paper)?.bg, fields: [...box.querySelectorAll('textarea')].map((e) => ({ ...$look(e), scheme: getComputedStyle(e).colorScheme })), btns: [...box.querySelectorAll("button")].filter((b) => b.getClientRects().length && b.textContent.trim()).map($look) };
   }, async (page) => {
     await page.evaluate(() => { document.querySelector("tbody input[type=checkbox]").click(); });
     await sleep(200);
@@ -163,6 +163,7 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     await sleep(300);
   });
   check("白底弹窗（Send message）：两种主题都是白底", [dlg.day, dlg.night].every((x) => x.paper && Math.min(...x.paper.slice(0, 3)) > 230), J([dlg.day.paper, dlg.night.paper]));
+  check("白底弹窗的 SMS / Email 两个输入框：深字、两种主题一模一样", dlg.day.fields.length === 2 && J(dlg.day.fields) === J(dlg.night.fields) && dlg.night.fields.every((f) => Math.max(...f.color.slice(0, 3)) < 60), J([dlg.day.fields, dlg.night.fields]));
   check("白底弹窗里的按钮：两种主题一模一样，没有紫的、没有发光", dlg.day.btns.length > 1 && J(dlg.day.btns) === J(dlg.night.btns) && !dlg.night.btns.some((b) => violet(b.color) || b.glow), J([dlg.day.btns, dlg.night.btns]).slice(0, 900));
 
   // ── ② Staff Schedule：8 种颜色 / Off / Leave / 按小时请假没有底色；停用、时间不对的底色还在 ──
@@ -250,9 +251,13 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     const cards = {}; for (const e of grid.querySelectorAll(".sched-glow")) cards[e.querySelector("b")?.textContent ?? e.textContent.trim()] ??= $look(e);
     const team = {}; for (const e of document.querySelectorAll("[data-today-team] .sched-glow")) team[e.textContent.trim().slice(0, 5)] ??= $look(e);
     const pills = {}; for (const e of document.querySelectorAll("[data-tasks-row] .tag-glow, .db-section .tag-glow")) { const t = e.textContent.trim(); if (/^(Overdue|Due in)/.test(t)) pills[t.slice(0, 7)] ??= $look(e); }
-    return { cards, team, pills, inner: Math.round(sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), grid: Math.round(grid.getBoundingClientRect().width) };
+    const nb = document.querySelector('aside[aria-label="Notice"]'), row = nb.querySelector('[data-notice-row]'), rr = row.getBoundingClientRect();
+    const notice = { frame: $look(nb), n: row.children.length, fits: [...row.children].slice(0, 3).map((c) => Math.round((rr.right - c.getBoundingClientRect().right) * 10) / 10) };
+    return { notice, cards, team, pills, inner: Math.round(sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), grid: Math.round(grid.getBoundingClientRect().width) };
   };
   const db = await both("dashboard-schedule", "/dashboard", DB, readDb);
+  check("Notice 有没读的：大框黄边两种主题一样（颜色、粗细）", [db.day, db.night].every((x) => near(x.notice.frame.line, [251, 191, 36, 128], 3)) && db.day.notice.frame.w === db.night.notice.frame.w, J([db.day.notice.frame, db.night.notice.frame]));
+  for (const t of ["day", "night"]) check(`Notice 前三张卡在 1440 宽正好放下、不被切 · ${t}`, db[t].notice.n >= 3 && db[t].notice.fits.length === 3 && db[t].notice.fits.every((r) => r >= 0), J(db[t].notice));
   noFill("Dashboard Schedule 格子", { day: db.day.cards, night: db.night.cards });
   glowPair("Dashboard Schedule 格子", db.day.cards, db.night.cards);
   noFill("Today's team 标签", { day: db.day.team, night: db.night.team });
