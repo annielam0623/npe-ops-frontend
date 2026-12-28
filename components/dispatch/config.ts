@@ -148,11 +148,11 @@ export function applyPickupSuggest(
 ): DispatchRow {
   if (row.shift !== "private_tour" || !row.order_number) return row;
   if (row.location_ids.length || row.pickup_typed?.trim()) return row;
-  const s = orders?.find((o) => o.order_number === row.order_number)
-    ?.pickup_suggest;
+  const s = orders?.find(
+    (o) => o.order_number === row.order_number,
+  )?.pickup_suggest;
   if (!s) return row;
-  if (s.location_id != null)
-    return { ...row, location_ids: [s.location_id] };
+  if (s.location_id != null) return { ...row, location_ids: [s.location_id] };
   if (s.typed) return { ...row, pickup_typed: s.typed };
   return row;
 }
@@ -554,7 +554,8 @@ export function analyze(
     // Private Tour 手填的酒店：按名字（不分大小写）另算，两台车手填同一家算一家。
     const typed = new Set<string>();
     for (const r of mine) {
-      if (r.pickup_typed?.trim()) typed.add(r.pickup_typed.trim().toLowerCase());
+      if (r.pickup_typed?.trim())
+        typed.add(r.pickup_typed.trim().toLowerCase());
       if (r.driver_hr_id) usedDrivers.add(r.driver_hr_id);
       for (const l of r.location_ids) {
         hotels.add(l);

@@ -1,7 +1,7 @@
 // Private Tour 手填接客酒店 preview 截图（2026-12-27，只连本机 da-mock）。
 // 用法：MOCK_PORT=8931 MOCK_CTL='{"typedHotel":true}' node da-mock.js；next dev 的 API_PROXY_TARGET 指向它；
 //   APP_URL=http://localhost:3331 MOCK_PORT=8931 VARIANT=a node typed-hotel-shots.js <输出目录>
-//   VARIANT=a = 下拉里一项「Type a hotel...」+ 弹框；VARIANT=b = Add hotel 右边常驻输入框（?typedHotelUi=box）。每次换 VARIANT 先重启 mock。
+//   VARIANT=a = 下拉里一项「Type a hotel...」+ 弹框；VARIANT=b = Add hotel 右边常驻输入框 + 灰字说明（Annie 选的，默认）；a 用 ?typedHotelUi=menu。每次换 VARIANT 先重启 mock。
 const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
@@ -19,7 +19,7 @@ const card = (n) => `section[data-order="${n}"]`;
   const p = await browser.newPage();
   p.on("pageerror", (e) => errors.push(e.message));
   await p.setViewport({ width: 1440, height: 1000 });
-  const url = `${APP}/dispatch?date=2026-10-23${VARIANT === "b" ? "&typedHotelUi=box" : ""}`;
+  const url = `${APP}/dispatch?date=2026-10-23${VARIANT === "a" ? "&typedHotelUi=menu" : ""}`;
   async function open() {
     await p.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
     await p.waitForSelector(`${card("CHDWNB38F")} .vrow`, { timeout: 120000 });
@@ -102,7 +102,7 @@ const card = (n) => `section[data-order="${n}"]`;
   console.log("schedule after:", await schedule());
   await shot('[aria-label="Schedule check"]', "4-schedule.png");
 
-  if (VARIANT === "a") {
+  if (VARIANT === "b") {
     // 存 + 重开
     const before = (await (await fetch(`${MOCK}/__log`)).json()).length;
     const clicked = await p.evaluate(() => { let n = document.querySelector("[data-private-orders]"); while (n && ![...n.querySelectorAll("button")].some((b) => b.textContent.trim() === "Save")) n = n.parentElement; const b = n && [...n.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save"); if (b) b.click(); return !!b; });
@@ -111,7 +111,8 @@ const card = (n) => `section[data-order="${n}"]`;
     const last = posts[posts.length - 1];
     console.log("save clicked:", clicked, "posted:", last?.path, JSON.stringify(last?.body.rows.map((r) => ({ vehicle_id: r.vehicle_id, order: r.order_number, location_ids: r.location_ids, pickup_typed: r.pickup_typed }))));
     await open();
-    console.log("after reload, typed chips:", await p.evaluate(() => [...document.querySelectorAll("[data-drop-typed]")].map((e) => e.textContent.trim()).join(", ")));
+    console.log("after reload, typed boxes:", await p.evaluate(() => [...document.querySelectorAll("[data-f=pickup-typed]")].map((e) => e.value).join(" / ")));
+    console.log("note:", await p.evaluate(() => [...document.querySelectorAll("[data-pickup-typed-note]")].map((e) => e.textContent.trim() + "@" + getComputedStyle(e).color + "/" + getComputedStyle(e).fontSize).join(" ; ")));
 
     // Bus Tour 对比
     const busAdd = await p.evaluateHandle(() => { const v = [...document.querySelectorAll(".vrow")].find((r) => !r.closest("[data-private-orders]") && r.querySelector('[data-f="bus"]') && r.querySelector('[data-f="addstop"]')); v.scrollIntoView({ block: "center" }); v.setAttribute("data-shot-bus", "1"); return v.querySelector('[data-f="addstop"]'); });
@@ -129,6 +130,31 @@ const card = (n) => `section[data-order="${n}"]`;
     await sleep(300);
     await shot("details:has([data-howto-private-typed-hotel])", "6-howto.png");
     console.log("howto:", await p.$eval("[data-howto-private-typed-hotel]", (e) => e.textContent.replace(/\s+/g, " ").trim()));
+  }
+  if (VARIANT === "b") {
+    // 手机 390：框 + 说明不能撑破、整页不能左右晃
+    const m = await browser.newPage();
+    m.on("pageerror", (e) => errors.push("phone: " + e.message));
+    await m.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await m.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
+    await m.waitForSelector('[data-f="pickup-typed"]', { timeout: 120000 });
+    await sleep(3000);
+    await m.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+    // 存过、重开后 mock 的简单配单可能把车换到别的订单卡：找框里有字的那台车。
+    const info = await m.evaluate(() => {
+      const inp = [...document.querySelectorAll("[data-f=pickup-typed]")].find((e) => e.value) || document.querySelector("[data-f=pickup-typed]");
+      const v = inp.closest(".vrow");
+      v.setAttribute("data-shot-phone", "1");
+      const box = inp.getBoundingClientRect();
+      const note = v.querySelector("[data-pickup-typed-note]");
+      return { value: inp.value, scrollW: document.documentElement.scrollWidth, innerW: innerWidth, boxLeft: Math.round(box.left), boxRight: Math.round(box.right), noteShown: !!note && getComputedStyle(note).display !== "none" };
+    });
+    console.log("phone:", JSON.stringify(info));
+    await m.$eval("[data-shot-phone]", (e) => e.scrollIntoView({ block: "start" }));
+    await m.evaluate(() => window.scrollBy(0, -70));
+    await sleep(400);
+    await m.screenshot({ path: path.join(OUT, pre("7-phone.png")) });
+    console.log("shot", pre("7-phone.png"));
   }
   await browser.close();
   console.log("errors:", JSON.stringify(errors));

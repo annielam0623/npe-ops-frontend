@@ -747,10 +747,10 @@ function StopSelect({
     shuttlePax?.get(l.id)
       ? ` (${shuttlePax.get(l.id)})`
       : !pax ||
-    l.is_tour_departure === true ||
-    (vegasKnown && l.is_tour_bus !== true)
-      ? ""
-      : ` (${pax.get(l.id) ?? 0})`;
+          l.is_tour_departure === true ||
+          (vegasKnown && l.is_tour_bus !== true)
+        ? ""
+        : ` (${pax.get(l.id) ?? 0})`;
   // 正常的酒店名黑字（Annie 2026-10-31「酒店名字的颜色不要用灰色，换成黑色」「占了的还是发灰」）；被占的灰（disabled）。
   const option = (l: DispatchDay["locations"][number]): SelectMenuOption => ({
     value: String(l.id),
@@ -1903,10 +1903,12 @@ export function VanBlock({
   const guide = dg ? null : L.guide(row.guide_hr_id);
   // Private Tour 手填的酒店也算一家（「· N hotels」和「Needs hotel」）。
   const nHotels = row.location_ids.length + (row.pickup_typed?.trim() ? 1 : 0);
-  // PREVIEW ONLY：?typedHotelUi=box ⇒ 题 1 的 B 样子（Add hotel 右边一个常驻输入框）；默认 A（下拉里一项 + 弹框）。
-  const boxUi =
+  // Annie 2026-12-27 选 B（Add hotel 右边常驻输入框）+「在框后面做个说明可以手动编辑」。
+  // PREVIEW ONLY：?typedHotelUi=menu ⇒ 没选的 A 样子（下拉里一项 + 弹框），上线前删掉 A。
+  const boxUi = !(
     typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("typedHotelUi") === "box";
+    new URLSearchParams(window.location.search).get("typedHotelUi") === "menu"
+  );
   const typedBox =
     row.shift === "private_tour" && boxUi && !viewOnly ? (
       <input
@@ -1922,6 +1924,15 @@ export function VanBlock({
         className="h-8 w-[260px] max-w-full rounded-[7px] border border-[#cbd2dc] bg-paper px-[11px] text-[13px] text-[#1a1a1a] max-[860px]:w-full"
       />
     ) : null;
+  // 框后面的说明：灰色小字、不是按钮；手机上收掉（CLAUDE.md 手机版：纯操作提示 max-sm:hidden）。
+  const typedNote = typedBox ? (
+    <span
+      data-pickup-typed-note
+      className="text-[12px] text-[#6b7280] max-sm:hidden"
+    >
+      You can edit this by hand.
+    </span>
+  ) : null;
   const typeHotel =
     row.shift === "private_tour" && !boxUi
       ? () => {
@@ -2234,6 +2245,7 @@ export function VanBlock({
                   }
                 />
                 {typedBox}
+                {typedNote}
               </div>
             )}
             <Chips

@@ -4150,11 +4150,11 @@ function HowToUse({
         </li>
         {/* Private Tour 手填接客酒店（后端方案 2026-12-27；preview，Annie 未定）。 */}
         <li data-howto-private-typed-hotel>
-          Private Tour: if the guest&rsquo;s hotel is not in Add hotel, choose
-          &quot;Type a hotel...&quot; at the bottom of the list and type it.
-          When you pick the order, the hotel from the booking fills in if the
-          vehicle has none yet; change it if needed. A typed hotel is only for
-          that vehicle and is not added to Pickup Locations.
+          Private Tour: if the guest&rsquo;s hotel is not in Add hotel, type it
+          in the Type a hotel box next to it. When you pick the order, the hotel
+          from the booking fills in if the vehicle has none yet; you can edit it
+          by hand. A typed hotel is only for that vehicle and is not added to
+          Pickup Locations.
         </li>
         {/* G368（后端 2c 契约 2026-12-02）：导游空着不再算 Driver & Guide。 */}
         <li data-howto-required>
