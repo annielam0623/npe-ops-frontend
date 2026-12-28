@@ -38,6 +38,7 @@
   - **后端 G487 手填酒店已上 main d06f61a1**（13 核过；Annie 跑了 release.py，v220 两库已跑）。DG-3：前端上线前，现 Dispatch 整天 / 按团保存会清掉手填（现在没数据，不丢）⇒ 前端尽快跟上。合前给 13 核对；d06f61a1 在 Railway 是否部署我们核不了，照 DOR Lunch 的先例按 Annie「做完直接推上线」处理。站数规则 G488 Annie 说明天改，前端不动。Annie 已睡。
   - **DOR Lunch 只读后端 expected 上线：origin/main = 19b9d0ef**（并 main 后 tsc / build、dorlunch 83、dor 364、dr 92、nav 42 全过，CR 0）。SHA 已报 13。线上验收：没小票的车 Should be on receipt / + Staff meals 照旧显示。
   - **手填酒店前端做完**：task/private-typed-hotel dab1a43f（含 main 19b9d0ef，0 CR，无 by hand / ?typedHotelUi 残留）；da 1033、fod 67、dr 92、rl 174、mf 455。preview v3 同链接（框后「Type the hotel name if it’s not in the list.」，1024 宽时说明换行、框不挤）。已给 13 核对，PASS 就直接合（Annie 不用再问）。worktree agent-ab8c7bf8d368736af 两个 node_modules 链接、agent-a595a58eb833e05ab 一个，清前 cmd /c rmdir。
+  - **Private Tour 手填酒店上线：origin/main = dab1a43f**（13 PASS 0 finding；Annie「做完直接推上线不要再问我了」）。SHA 已报 13。线上验收：Dispatch 某天 Private Tour 车 Add hotel 旁「Type a hotel」框 + 灰字说明；填 ZZ Test 酒店按 Save、重开还在，再清掉；Bus Tour 车没有框。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
