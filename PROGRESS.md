@@ -20,6 +20,7 @@
   - **进行中**：Commission 前端 task/hr-commission 50495e1f（c4 做，ed 已 PASS）⇒ 等后端 task/hr-commission-be（e3a32a22，migrate_v219）上 main，c4 对真后端跑一轮再合 main。
   - **12-27 收工后**：c4 报 Commission 可合——后端 4d 69fca1a6 已上 main（v219 生产已建表；ed 下线），前端 task/hr-commission a00755e3（已并 main 5750706d，Commission 文件没改；tsc / eslint / build、commission 66、hr 165、payroll 153、sales 83、perm 54、nav 42、CR 0，主窗口核过）。真后端：18 个接口路径和回包对上、不登录请求回 401（接口在）；**带登录跑一轮做不了**，上线后在线上 ops 用 ZZ Test 点：① 打开 HR › Guide & Driver Commission ② 补加一行 ZZ Test 再删 ③ 传一个 ZZ Test 文件，灰字 waiting 再删 ④ Sales Report 底部 Add-ons。主窗口推 main 被 auto mode 拦（已收工），**没合**，已问 Annie；c4 别自己合。
   - **12-27 Annie「合，Commission 上线」** ⇒ 主窗口从 ops-74 快进推 main：**origin/main = a00755e3**（Commission 前端 + Sales Report Add-ons；后端 4d 69fca1a6 早已上）。待 Annie 在线上 ops 用 ZZ Test 点上面 ①–④ 验收。Trello 下一个主窗口在公司把 Commission 挪到今日完成【12/27 新上线】。
+  - **12-27 Annie「继续」** ⇒ 主窗口：① 清掉 6 个已合 / 作废 worktree（abd400 / a822dc / a4394a / ab0784 / a97aa8 / ae04c1；ab0784 先拆 node_modules 链接，主目录 node_modules 完好，分支都保留）；② 派后台工作代理修两个非阻塞 bug（分支 task/shuttle-hint-event-fix）：Dispatch Shuttle 提示排除非 Shuttle 站（Event 点），dbsec 24/25 跟日期有关的检查；只修 bug、样子不变，不用 preview，合 main 前照常给后端核对；③ 转后端主窗口-13「需要后端」：没小票时也回 expected，前端再去掉 lunch-staff.tsx 自算。另回 13：G486 前端清单路径、Commission 已上 a00755e3、G485 12-26 已上（Annie「可以」）。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
