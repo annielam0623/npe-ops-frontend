@@ -31,6 +31,7 @@
   - **Annie 12-27（原话）「司机的站数，是这个司机有relay才有站数，否则的是直接就是TI出发，然后最下面有shuttle在外地接站或者下车的就好了」** ⇒ 司机页是后端模板（driver_day.py stop_count / driver_home.html:543），已原话转 13 查代码出方案给 Annie；记录，不是动手。前端 Dispatch 若要跟着变由 13 告知。
   - **手填酒店 preview v2**（同链接 66F9ku9ErnhSq61bhMSRiW，分支 84fd9ca9）：全部 B；框后灰字「You can edit this by hand.」（12px #6b7280，Private 车一直显示；手机 <640 隐藏，照「纯操作提示 max-sm:hidden」）；How to use B 版。手机 390 宽不横晃。0 新题。页上站数仍写「未核」已过时（4c 已核，且站数规则等 4c 新方案）。A 仍可用 ?typedHotelUi=menu 看，真做时删。等 Annie「动手」+ 后端先上。
   - **Annie 12-27「你的英文页太搞笑了，什么叫you can edit it by hand？」⇒ 她给「type the hotel name if not in the list. 润色一下」⇒ 选 A**：框后说明定为「Type the hotel name if it's not in the list.」；How to use 半句改「change it if needed」。不是「动手」。已让 preview 代理出 v3（同链接）。
+  - **Annie 12-27「动手」（Private Tour 手填酒店：B + 框后「Type the hotel name if it's not in the list.」+ How to use B 版）** ⇒ 派同一代理：v3 preview 后从 main ab38a58e 拉 task/private-typed-hotel 正式做（删 A 和 ?typedHotelUi），跑 da / fod / dr / rl / mf。**合 main 要等后端 task/pt-typed-hotel（v220 两库 + Annie 跑 release.py）先上**，再给 13 核对。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
