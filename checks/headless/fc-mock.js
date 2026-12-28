@@ -3,7 +3,11 @@
 // G81（后端 f0，2026-10-16）另有 noG81（有 G63 但没有按天改：不带 running_meta / day_meta、Action Log 404）、dayFail（按天改一律 400）；
 // GET /__log；GET /__meta（把 mock 自己算出来的 days/today 给测试脚本用，不用在两边各写一份日期算法）。
 const http = require("http");
+const guides = require("./guides-data.js");
 const ctl = {
+  guides: process.env.GUIDES_MOCK === "1",
+  guidesError: false,
+  guidesRace: false,
   fail401: false,
   forbid: false,
   pwdChange: false,
@@ -621,6 +625,15 @@ http
         if (b) b.rows = [...b.rows, { label: "Lower TKT", kind: "ticket", values: DAYS.map(() => 7) }];
       }
       return send(res, 200, body);
+    }
+    // G484 Guides 标签（guides-data.js）。ctl.guides 默认关 = 后端没到（404）；guides-mock.js 打开。
+    if (p.startsWith("/api/guide-")) {
+      if (!ctl.guides) return send(res, 404, { detail: "Not Found" });
+      if (ctl.guidesError) return send(res, 500, { detail: "ZZ Test guides error" });
+      const body = req.method === "GET" ? null : JSON.parse(await readRaw(req));
+      entry.body = body;
+      if (ctl.partner) return send(res, 403, { detail: "You do not have permission to do this." });
+      if (guides.handle({ method: req.method, url, body, ctl, send: (s, b) => send(res, s, b) })) return;
     }
     if (p === "/api/forecast/guide-plan" && req.method === "POST") {
       const b = JSON.parse(await readRaw(req));

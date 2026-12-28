@@ -1098,8 +1098,9 @@ async function run() {
   check("NPE 点了回 /forecast（default_home）", await evaluate("return [...document.querySelectorAll('nav[aria-label=Main] a')].filter((a) => a.textContent.trim() === 'NPE').every((a) => a.getAttribute('href') === '/forecast');"));
   const pageReqs = (await mockLog()).slice(logStart).map((r) => `${r.method} ${r.path}`);
   const GLOBAL = ["/api/me", "/api/me/permissions", "/api/settings/dashboard-widgets", "/api/nav-config", "/api/user-prefs"];
-  const others = pageReqs.filter((r) => { const path = r.split(" ")[1]; return !path.startsWith("/api/forecast/") && !GLOBAL.some((g) => path === g || path.startsWith(`${g}/`)); });
-  check("Forecast 页只请求 /api/forecast/* 和全局接口", others.length === 0, JSON.stringify(others));
+  const others = pageReqs.filter((r) => { const path = r.split(" ")[1]; return !path.startsWith("/api/forecast/") && path !== "/api/guide-roster" && !GLOBAL.some((g) => path === g || path.startsWith(`${g}/`)); });
+  // /api/guide-roster：问一次后端有没有 Guides（G484）。
+  check("Forecast 页只请求 /api/forecast/*、/api/guide-roster 和全局接口", others.length === 0, JSON.stringify(others));
   check("只读时没有发任何写请求", pageReqs.every((r) => r.startsWith("GET ")), JSON.stringify(pageReqs.filter((r) => !r.startsWith("GET "))));
   await goto(`${APP}/dashboard`);
   check("没有 dashboard.view：打开 Dashboard 换到 default_home /forecast", await waitFor("location.pathname === '/forecast' && document.querySelector('table')", 60000));

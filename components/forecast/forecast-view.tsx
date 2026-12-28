@@ -18,6 +18,8 @@ import {
   refreshCanyonSnapshot,
   saveForecastCell,
 } from "@/lib/forecast-api";
+import { fetchGuideRoster } from "@/lib/guide-roster-api";
+import { laToday } from "@/lib/la-date";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 import { usePermissions } from "@/lib/staff-permissions";
@@ -35,6 +37,8 @@ import { CellEditor } from "./cell-editor";
 import { formatLongDate, formatMetaTime } from "./config";
 import { ForecastGrid, type CellTarget } from "./forecast-grid";
 import { GuideEditor } from "./guide-editor";
+import { GUIDES_LEAVE_MESSAGE } from "./guides-config";
+import { GuidesView } from "./guides-view";
 import { HistoryArrows } from "./history-bar";
 import { daysBefore, MAX_DAYS_BACK, mergePastDays } from "./history-merge";
 import { HowToUse } from "./how-to-use";
@@ -51,10 +55,12 @@ import { UnassignedBanner } from "./unassigned-banner";
  * 页面两个标签（Annie 2026-12-02「把现有的页面tag做成Bus Tour，Ticket单独做」「7 days 默认打开时Bus页面」）：
  * Bus Tour = 原来这一页；Ticket = 门票按 session（ticket-view.tsx）。每次打开都是 Bus Tour，不记上次的。
  */
-type PageTab = "bus" | "ticket";
+type PageTab = "bus" | "ticket" | "guides";
 const PAGE_TABS: { key: PageTab; label: string }[] = [
   { key: "bus", label: "Bus Tour" },
   { key: "ticket", label: "Ticket" },
+  // G484：排导游表 + 月汇总。合作方看不到（里面有我们导游的名字和休息日，方案 v2 §8 第 5 条）。
+  { key: "guides", label: "Guides" },
 ];
 
 /** 门票行（kind "ticket"）只在 Ticket 标签显示（Annie「2拿掉」）：后端万一在 60-day 里带了，也不画进 Bus Tour。 */
@@ -152,9 +158,47 @@ export function ForecastView() {
     );
     return () => controller.abort();
   }, []);
+  // Guides 标签（G484）：后端没到（404）或没权限（403）就不出；别的读失败照样出，标签里会写原因和 Retry。
+  const [guidesLive, setGuidesLive] = useState(false);
+  const { partnerView, ready: permsReady } = perms;
+  useEffect(() => {
+    if (!permsReady || partnerView) return;
+    const controller = new AbortController();
+    const today = laToday();
+    fetchGuideRoster(today, today, controller.signal).then(
+      () => {
+        if (!controller.signal.aborted) setGuidesLive(true);
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        setGuidesLive(
+          ![401, 403, 404].some((status) => isStatus(error, status)),
+        );
+      },
+    );
+    return () => controller.abort();
+  }, [permsReady, partnerView]);
   const pageTabs = PAGE_TABS.filter(
-    (t) => t.key !== "ticket" || ticketLive || isSuperAdmin,
+    (t) =>
+      (t.key !== "ticket" || ticketLive || isSuperAdmin) &&
+      (t.key !== "guides" || (guidesLive && !perms.partnerView)),
   );
+  const [guidesDirty, setGuidesDirty] = useState(false);
+  /** Guides 里存过：回 Bus Tour 时重拉（两边读同一份导游和 Notes）。 */
+  const guidesSaved = useRef(false);
+  const handleGuidesSaved = useCallback(() => {
+    guidesSaved.current = true;
+  }, []);
+  function openTab(next: PageTab) {
+    if (next === pageTab) return;
+    if (guidesDirty && !window.confirm(GUIDES_LEAVE_MESSAGE)) return;
+    setGuidesDirty(false);
+    setPageTab(next);
+    if (next === "bus" && guidesSaved.current) {
+      guidesSaved.current = false;
+      void refreshQuietly();
+    }
+  }
   const [view, setView] = useState<ViewState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [colorByVehicle, setColorByVehicle] = useState(true);
@@ -525,7 +569,7 @@ export function ForecastView() {
                     role="tab"
                     data-forecast-tab={t.key}
                     aria-selected={on}
-                    onClick={() => setPageTab(t.key)}
+                    onClick={() => openTab(t.key)}
                     className={cn(
                       "-ml-px border px-[11px] py-1 text-[12.5px] font-semibold transition-colors first:ml-0",
                       n === 0 && "rounded-l-[5px]",
@@ -570,6 +614,12 @@ export function ForecastView() {
                 One block per ticket product, next 60 days starting today (Los
                 Angeles time), one row per session.
               </>
+            ) : pageTab === "guides" ? (
+              <>
+                Which guide is on which tour, one week at a time, and who is
+                available each month. Same guide plan and notes as the Bus Tour
+                tab.
+              </>
             ) : (
               <>
                 One block per bus tour route, next 60 days starting today (Los
@@ -582,6 +632,15 @@ export function ForecastView() {
 
         {pageTab === "ticket" ? (
           <TicketView readOnly={readOnly} onUnauthorized={redirectToLogin} />
+        ) : null}
+
+        {pageTab === "guides" ? (
+          <GuidesView
+            readOnly={readOnly}
+            onDirtyChange={setGuidesDirty}
+            onSaved={handleGuidesSaved}
+            onUnauthorized={redirectToLogin}
+          />
         ) : null}
 
         {pageTab !== "bus" ? null : view.kind === "loading" ? (
