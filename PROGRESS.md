@@ -7,6 +7,23 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接 3（12-27 晚 → 12-28 凌晨，家里；Annie：「收工，写交接」）**——下一个主窗口先读这段
+  - **今晚上 main（每次后端主窗口-13 核对 PASS 后从 ops-74 快进；origin/main = dab1a43f）**：
+    - a00755e3 HR Guide & Driver Commission + Sales Report Add-ons（Annie「合，Commission 上线」；后端 4d 69fca1a6）。
+    - ab38a58e Dispatch Shuttle 提示只列真 Shuttle 站（Event 点不再列）；dbsec mock 按 LA 周日算（修周六 16:00 后「Next week」检查误挂）。
+    - 19b9d0ef DOR Lunch「Should be on receipt」只读后端 expected / unpicked（后端 ae352201，前端自算删掉；Annie「DOR Lunch 直接合」）。
+    - dab1a43f G487 Private Tour 手填酒店：Add hotel 旁常驻「Type a hotel」框（≤120）+ 灰字「Type the hotel name if it’s not in the list.」（手机隐藏）；订单变了且车上没酒店时从 pickup_suggest 自动带出，按 Save 才存；/day、/section 原样送回 pickup_typed（后端 d06f61a1，Annie 跑过 release.py）。Annie「做完直接推上线不要再问我了」。
+  - **等 Annie 线上验收（ZZ Test）**：
+    - ① Commission：打开 HR › Guide & Driver Commission；补加一行 ZZ Test 再删；传一个 ZZ Test 文件，灰字 waiting 再删；Sales Report 底部 Add-ons。
+    - ② Private Tour 手填酒店：Private 车有框和灰字、Bus Tour 没有；填 ZZ Test 按 Save 重开还在，再清掉。
+    - ③ DOR Lunch 没小票的车 Should be on receipt / + Staff meals 照旧；Dispatch 只有 Event 点客人的车不出 Shuttle 提示。
+    - ④ 之前的：Bus letter、DOR Lunch 两块 + 口味可选、Dispatch Shuttle / Relay 统计。
+  - **等 Annie 答 / 给东西（问过的不再重复问）**：全深色 Railway 样式 preview v3（N3npP7WGpEp3Xv7UuyKur1，task/night-pill-preview 30b8456d）+ Q1 +「动手」；Commission 供应商样表（Papillon / Scenic / Gray Line）；G486 写死规则 Excel（前端 118 行已交 13，后端合表给她）。
+  - **后端在做，前端不用动**：G488 司机页站数规则（Annie 原话「司机的站数，是这个司机有relay才有站数，否则的是直接就是TI出发，然后最下面有shuttle在外地接站或者下车的就好了」「private tour是单独算的，有一个酒店就一个，两个酒店就2个，跟其他的分开」；Annie 说明天改；4c 出方案，手填是否算一站写明给她定）。前端 Dispatch 要跟着变的话 13 会告诉。
+  - **教训（Annie 问「你们哪里来的逻辑手填酒店多算一站啊」）**：方案里没有、Annie 没提过的业务规则，看到了先问「谁定的」、标出来给她定，不顺着推、不当既定事实往下传。
+  - **非阻塞（只记）**：Add hotel 下拉 (N) 仍对所有对上的站计数（Event 点也带数，正常显示不改）；tasks-mock.js:630 旧排班路径同类时间依赖（dbsec 不用）；da 套件要 SUITE_TIMEOUT_S=1800（默认 8 分钟不够），G71 Reload 一次偶发。
+  - **worktree**：今晚清了 9 个（abd400 / a822dc / a4394a / ab0784 / a97aa8 / ae04c1 / aa16c6 / a595a5 / ab8c7b，链接先拆，主目录 node_modules 完好，分支都在）。agent-ad32c86e0d11d0fc8 留着（全深色动手时用）；c4-hr-commission 已合，可清（先查 node_modules 链接）。
+  - **Trello / 概览网页**：没动——家里 Trello 不可用、claude-artifacts MCP 连不上（ENOTFOUND）。下一个主窗口在公司补：Commission、Shuttle 提示修复、DOR Lunch 后端 expected、Private Tour 手填酒店 ⇒ 今日完成【12/27 新上线】；12-26 那批见交接 2；全深色 ⇒ 进行中【等 Annie】；G486、G488 ⇒ 进行中（后端）。
 - 🏁 **收工交接 2（12-26 白天 → 12-27，家里；Annie：「收工，写交接」）**——下一个主窗口先读这段，再读下面的当天记录
   - **今天上 main（每次 ed / 84 核对后快进；origin/main = 5750706d）**：
     - 3b98fd56 G477 v1.4 DOR Lunch 两块分开（Staff count / Guide count 并排；明天的车可确认、不能传小票）。
