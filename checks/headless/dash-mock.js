@@ -419,7 +419,10 @@ http
     if (p === "/api/schedule/employees") return send(res, 200, { employees: [["Veronica", 1], ["Lizzie", 2], ["Nadia", 3], ["Jing", 4], ["Anita", 5]].map(([name, id]) => ({ id, name, email: name.toLowerCase() + "@nationalparkexpress.com", is_active: true })) });
     const wk = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})$/.exec(p);
     if (wk) {
-      if (Date.parse(wk[1]) - Date.now() > 8 * 86400000) return send(res, 200, { week_start: wk[1], status: "draft", published_at: null, published_by: null, copied_from: null, slots: [], gaps: [] });
+      // 按洛杉矶今天所在那周比，不拿 UTC 零点减 Date.now()（同 tasks-mock.js）：以前周五 16:00 以后下下周也回成已发布。
+      const nextSunday = new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}T00:00:00Z`);
+      nextSunday.setUTCDate(nextSunday.getUTCDate() - nextSunday.getUTCDay() + 7);
+      if (wk[1] > nextSunday.toISOString().slice(0, 10)) return send(res, 200, { week_start: wk[1], status: "draft", published_at: null, published_by: null, copied_from: null, slots: [], gaps: [] });
       let id = 900;
       const days = [0, 1, 2, 3, 4, 5, 6].map((i) => new Date(Date.parse(wk[1]) + i * 86400000).toISOString().slice(0, 10));
       const slots = days.flatMap((date, i) => [
