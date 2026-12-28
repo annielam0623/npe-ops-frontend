@@ -7,6 +7,25 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接 2（12-26 白天 → 12-27，家里；Annie：「收工，写交接」）**——下一个主窗口先读这段，再读下面的当天记录
+  - **今天上 main（每次 ed / 84 核对后快进；origin/main = 5750706d）**：
+    - 3b98fd56 G477 v1.4 DOR Lunch 两块分开（Staff count / Guide count 并排；明天的车可确认、不能传小票）。
+    - ccaa5946 员工餐口味可选（去掉黄字 not picked，「—」空选项，Should be on receipt 各口味写下限 + 「+N staff meals, any flavor」）；后端 84 5c1788b1 已上，形状对过，前端不用改。
+    - 5750706d G485 Bus letter A–G + 「Type a bus letter...」手填（≤40 字，长名省略 + title，排序 A–G → 手填 → 无）；后端 6c0b543a。Annie「可以」= 检查过 + PASS 就上，不等她看 preview。
+  - **等 Annie**：
+    - ① 线上验收：Bus letter（preview PLAtWpAkMBiakn6GvKwvNM）、DOR Lunch 两块 + 口味可选（WYUA8DQnTG2T2jfWLYanXd、DBf5PA7qZeNbhFfR4bixcN）、Dispatch Shuttle / Relay 统计（77e606f6）。
+    - ② 全深色 Railway 样式 preview v3 https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 （task/night-pill-preview 30b8456d，已推分支未合）：三节可分开同意 + Messages 栏头；Q1「my schedule 窄」指哪处（推荐 A）。等她看 +「动手」。
+    - ③ Commission：给 Papillon / Scenic / Gray Line 各一份真表或图片（只挡读表那段）；后端 4d 的 v219 SQL 要她在 4d 窗口过目。
+    - ④ G486 写死规则：前端 118 行已交 ed（C:\Users\annzh\Downloads\G486_frontend_hardcoded_2026-12-26.csv），ed 合成 Excel 给她。
+  - **进行中**：Commission 前端 task/hr-commission 50495e1f（c4 做，ed 已 PASS）⇒ 等后端 task/hr-commission-be（e3a32a22，migrate_v219）上 main，c4 对真后端跑一轮再合 main。
+  - **非阻塞（只记）**：
+    - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
+    - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
+    - dbsec 24/25「Next week Admin 组没发布」跟日期有关，main 上同样挂，待查。
+  - **作废**：task/dor-lunch-keep-staff dc7ce2a3（被 v1.4 取代，不合）。
+  - **可清 worktree**（先查 node_modules 链接）：.claude/worktrees/ 下 agent-abd400fda5d26f990、agent-a822dcb5b1fb3465e、agent-a4394a35d089f8487、agent-ab0784ff07f8ef873、agent-a97aa82b9c3b7f61c、agent-ae04c16cd36e1bbb9 等已合 / 作废的；agent-ad32c86e0d11d0fc8 留着（全深色 preview 动手时接着用）。
+  - **Trello / 概览网页**：没动——家里 claude-artifacts MCP 连不上（ENOTFOUND），Trello 工具也不可用。下一个主窗口在公司补：Dispatch Shuttle / Relay 统计、G477 v1.4 两块、员工餐口味可选、G485 Bus letter ⇒ 今日完成【12/26 新上线】；Commission ⇒ 进行中（等后端 v219）；全深色样式 ⇒ 进行中【等 Annie】；G486 ⇒ 进行中（ed 汇总）。
+  - 本窗口 claude.ai 登录失效（artifact 监听断了），preview 链接照样能开。
 - 🏁 **收工交接（12-26 凌晨，家里；Annie：「dispatch做好你推上线，我去睡觉了。做完写交接收工」）**
   - **今天上 main（每次都是 ed PASS 后快进）**：f4baad40 G477 DOR Lunch v1.3 ⇒ 753adbb6 报告卡「再确认」提示（no_show_changed）⇒ **77e606f6 Dispatch**（Shuttle 站在巴士车 Add hotel 下拉带 (N)；Shuttle 提示直接写站名，名单上的站全加了才消失；每轮 Relay 标题「N vehicles · Total hotels / Assigned / Left」，Left>0 红；relayNoCarByRound 空人数按 1）。da 998、fod 67、dr 92、rl 174。SHA 已报 ed。
   - ed 非阻塞（只记）：pickup_location_id 对上的是非 Shuttle 站（如 Event 点）时，提示仍把它当要加的站列出；少见，下次动 config.ts shuttleAsk 时顺手排除。
