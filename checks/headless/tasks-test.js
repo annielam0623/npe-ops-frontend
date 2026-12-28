@@ -112,7 +112,8 @@ async function runMessaging() {
   // 开给员工
   await ctl({ gates: "open", gateVis: { team_messages_direct: "staff", dashboard_today_team: "staff" } });
   await openDashboard();
-  await waitFor("document.querySelector('[data-online-now]')", 20000);
+  // 排班名单（5 人）画完再判：名单还在载入时，排班的人会先算进 Online now。
+  await waitFor("document.querySelector('[data-online-now]') && document.querySelectorAll('[data-today-team] [data-team-row]').length === 5", 20000);
   check("Online now：登录了、不在排班名单里的员工（ZZ Test Admin、Mia），A–Z；排班的人（Jing）不重复", await evaluate("const r = [...document.querySelectorAll('[data-online-row]')].map(x => x.dataset.onlineRow); return JSON.stringify(r) === JSON.stringify(['Mia', 'ZZ Test Admin']);"), await evaluate("return JSON.stringify([...document.querySelectorAll('[data-online-row]')].map(x => x.dataset.onlineRow));"));
   check("排班名单里在线的人（Jing）名字能点、带绿点；没在线的（Nadia）不能点；自己那一行不能点", await evaluate(`return !!${row("Jing")}?.querySelector('[data-team-message]') && !!${row("Jing")}?.querySelector('[data-team-online]') && !${row("Nadia")}?.querySelector('[data-team-message]') && !${row("Lizzie")}?.querySelector('[data-team-message]');`));
   // 点 Mia（没登记 Email）：黄字，Send 蓝色，先灰
@@ -182,6 +183,22 @@ async function runMessaging() {
   await sleep(1500);
   check("后端在线名单没上（404）：Today's team 照旧，不出 Online now、名字不能点", await evaluate("return !document.querySelector('[data-online-now]') && !document.querySelector('[data-team-message]');"));
   await ctl({ reset: true, teamOnline: false, directMsg: false, gates: "open", gateVis: {} });
+}
+
+/**
+ * 点 Mark all as read，等能 Got it 的每一条的已读 POST 都到了 mock、面板上也拿掉了（最多 10 秒），再多等 300ms
+ * （不该有的 POST 要出也出来了）。原来固定睡 700ms，机器忙时一条 POST 都还没到。等不到不报错，交给后面的检查判断。
+ */
+async function markAllAndSettle(NOTICE, from) {
+  const canGot = `[...${NOTICE}.querySelectorAll('li')].filter(l => l.dataset.noticeKind !== 'handover' && $btn('Got it', l)).length`;
+  const expected = await evaluate(`return ${canGot};`);
+  await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
+  for (let i = 0; i < 65; i++) {
+    const posts = await since(from, (e) => e.method === "POST" && /^\/api\/notices\/\d+\/read$/.test(e.path));
+    if (posts.length >= expected && (await evaluate(`return ${canGot};`)) === 0) break;
+    await sleep(150);
+  }
+  await sleep(300);
 }
 
 async function run() {
@@ -379,8 +396,7 @@ async function run() {
   check("G297：title / body 当纯文本显示（body 里的 <b>x</b> 原样显示成文字，不变粗体）", await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('CHDZZ8J8VYD')); return li.textContent.includes('Pickup location missing: CHDZZ8J8VYD') && li.textContent.includes('click Send tour confirmation.<b>x</b>') && !li.querySelector('b');`));
   {
     const from2 = (await mockLog()).length;
-    await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
-    await sleep(700);
+    await markAllAndSettle(NOTICE, from2);
     const posts = await since(from2, (e) => e.method === "POST" && e.path.startsWith("/api/notices/"));
     const m = await evaluate(`const lis = [...${NOTICE}.querySelectorAll('li')]; return { n: lis.filter(l => l.dataset.noticeKind !== 'handover').length, pm: lis.some(l => l.textContent.includes('CHDZZ8J8VYD')), mark: ${NOTICE}.textContent.includes('Mark all as read'), count: ${NOTICE}.querySelector('[data-notice-count]')?.textContent };`);
     check("发送类 pickup_missing：Mark all as read 之后还在（没有 POST /api/notices/97/read、没调 read-all），别的清掉；只剩发送类时不出 Mark all as read",
@@ -403,8 +419,7 @@ async function run() {
     check(`G446 pickup_time_choice（${flags ? "后端带 can_got_it false" : "旧回包没字段，退回名单"}）：标签 Pickup time needs a choice 红字、左边 3px 红边、Open order → 去 /orders/CHDZZTIME01?tour_date=2026-12-18、没有 Got it`,
       !!pt && pt.urgent === "true" && /pickup time needs a choice/i.test(pt.kind) && pt.kindColor === "rgb(248, 113, 113)" && pt.left === "3px rgb(248, 113, 113)" && pt.href === "/orders/CHDZZTIME01?tour_date=2026-12-18" && !pt.gotIt, JSON.stringify(pt));
     const from3 = (await mockLog()).length;
-    await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
-    await sleep(700);
+    await markAllAndSettle(NOTICE, from3);
     const posts = await since(from3, (e) => e.method === "POST" && e.path.startsWith("/api/notices/"));
     const m = await evaluate(`const lis = [...${NOTICE}.querySelectorAll('li')]; return { n: lis.filter(l => l.dataset.noticeKind !== 'handover').length, pt: lis.some(l => l.textContent.includes('CHDZZTIME01')), mark: ${NOTICE}.textContent.includes('Mark all as read') };`);
     check(`G446 pickup_time_choice（${flags ? "带字段" : "没字段"}）：Mark all as read 之后还在（没有 POST /api/notices/96/read、没调 read-all），别的清掉（不改不消）`,
@@ -437,8 +452,7 @@ async function run() {
     if (flags) {
       check("G414 有 can_got_it：voice_resend 没有 Got it、后端标发送类的新类型也没有、phone_invalid（can_got_it true）照旧有 Got it", g.voice === false && g.future === false && g.phone === true, JSON.stringify(g));
       const from3 = (await mockLog()).length;
-      await evaluate(`$btn('Mark all as read', ${NOTICE}).click();`);
-      await sleep(700);
+      await markAllAndSettle(NOTICE, from3);
       const posts = await since(from3, (e) => e.method === "POST" && e.path.startsWith("/api/notices/"));
       check("G414：Mark all as read 不碰 can_got_it false 的（没有 /71/read、/72/read），phone_invalid 照常标", !posts.some((e) => e.path === "/api/notices/71/read" || e.path === "/api/notices/72/read") && posts.some((e) => e.path === "/api/notices/73/read"), JSON.stringify(posts.map((e) => e.path)));
     } else {

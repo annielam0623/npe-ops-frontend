@@ -16,10 +16,11 @@ function noticeNow() {
 }
 
 // 洛杉矶今天所在那周的周日（YYYY-MM-DD），每次请求现算，同页面 lib/la-date.ts weekStartYmd(laToday())。
-function laWeekStart(now = Date.now()) {
+// weeks = 1 是下周的周日。
+function laWeekStart(weeks = 0, now = Date.now()) {
   const ymd = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
   const d = new Date(`${ymd}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay() + weeks * 7);
   return d.toISOString().slice(0, 10);
 }
 
@@ -627,7 +628,9 @@ http
     if (p === "/api/schedule/employees") return send(res, 200, { employees: [["Veronica", 1], ["Lizzie", 2], ["Nadia", 3], ["Jing", 4], ["Anita", 5]].map(([name, id]) => ({ id, name, email: name.toLowerCase() + "@nationalparkexpress.com", is_active: true })).concat(ctl.testPerson ? [{ id: 7, name: "ZZ Test Person", email: "zztest@example.test", is_active: true, is_test: true }] : []) });
     const wk = /^\/api\/schedule\/weeks\/(\d{4}-\d{2}-\d{2})$/.exec(p);
     if (wk) {
-      if (Date.parse(wk[1]) - Date.now() > 8 * 86400000) return send(res, 200, { week_start: wk[1], status: "draft", published_at: null, published_by: null, copied_from: null, slots: [], gaps: [] });
+      // 按洛杉矶今天所在那周比（同上面 ctl.sections 那段），不拿 UTC 零点减 Date.now()：以前洛杉矶周五 16:00（夏令时 17:00）以后，
+      // 离下下周的周日不到 8 天，下下周也回成已发布。
+      if (wk[1] > laWeekStart(1)) return send(res, 200, { week_start: wk[1], status: "draft", published_at: null, published_by: null, copied_from: null, slots: [], gaps: [] });
       let id = 900;
       const days = [0, 1, 2, 3, 4, 5, 6].map((i) => new Date(Date.parse(wk[1]) + i * 86400000).toISOString().slice(0, 10));
       const slots = days.flatMap((date, i) => [
