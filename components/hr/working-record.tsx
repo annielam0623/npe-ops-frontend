@@ -101,7 +101,7 @@ export function WorkingRecord({
   const [snapshot, setSnapshot] = useState<SnapshotTarget | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  /** ⚠ PREVIEW（Annie 2026-12-28「然后做个filter」）：只筛这张总表的显示；换周 / 换月、进出个人月历都保留。不存。 */
+  /** ⚠ PREVIEW（Annie 2026-12-28「然后做个filter」「这里的work改成Role」）：只筛这张总表的显示；换周 / 换月、进出个人月历都保留。不存。 */
   const [filter, setFilter] = useState<WorkingRecordFilter>(NO_FILTER);
   const info = usePhoneInfo("About Working Record");
 
@@ -341,12 +341,12 @@ export function WorkingRecord({
             className="flex gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:ml-2"
           >
             <SelectMenu<WorkFilter>
-              aria-label="Filter by work"
+              aria-label="Filter by role"
               data-wr-filter-work
               value={filter.work}
               options={WORK_FILTER_OPTIONS}
               onChange={(work) => setFilter((f) => ({ ...f, work }))}
-              renderValue={(o) => <>Work: {o?.label}</>}
+              renderValue={(o) => <>Role: {o?.label}</>}
               className={HR_BTN_CLASS}
             />
             <SelectMenu
@@ -390,8 +390,8 @@ export function WorkingRecord({
             <>This is the full month and totals. The filter is not used here.</>
           ) : (
             <>
-              Filtered: <b className="text-white">{filterText}</b>. Other work
-              is hidden.{" "}
+              Filtered: <b className="text-white">{filterText}</b>. Everything
+              else is hidden.{" "}
               <button
                 type="button"
                 data-wr-filter-clear
