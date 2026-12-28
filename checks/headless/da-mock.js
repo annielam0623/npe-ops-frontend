@@ -1065,7 +1065,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { order_number: n, result: "updated", rezdy_status: "CONFIRMED", message: changed.length ? "Updated from Rezdy." : "Already up to date.", changed, kept: [] });
   }
   if (p === "/api/dispatch/manifest") {
-    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy", "shuttleOnB", "shuttleUnplaced", "shuttleEmpty"];
+    const keys = ["shuttleVegas", "shuttleVegasIn", "shuttleFalse", "shuttleIn", "shuttleNull", "shuttleLegacy", "shuttleOnB", "shuttleUnplaced", "shuttleEmpty", "shuttleEvent"];
     if (!keys.some((k) => ctl[k]) || q.tour !== "3") return send(res, 404, { detail: "mock: not found" });
     const gs = (product, pax, loc, id, vegas) => (pax ? [{ id: 1, product, pax, pickup_location: loc, ...(vegas === undefined ? {} : { pickup_location_id: id, pickup_is_vegas: vegas }) }] : []);
     const out = [
@@ -1075,6 +1075,8 @@ http.createServer(async (req, res) => {
       ...gs("One-way Shuttle: Las Vegas to Kanab", ctl.shuttleLegacy || 0, "Treasure Island", undefined, undefined),
       // ctl.shuttleEmpty：outbound、订单上车点空着（id null）⇒ 提示写「No pickup on the order (N)」。
       ...gs("One-way Shuttle: Las Vegas to Page, Arizona", ctl.shuttleEmpty || 0, "", null, null),
+      // ctl.shuttleEvent：outbound、上车点是只勾 Event 的点（ZZ Test Stadium 108，要 ctl.eventStops）⇒ 不是 Shuttle 站，提示不列。
+      ...gs("One-way Shuttle: Las Vegas to Page, Arizona", ctl.shuttleEvent || 0, "ZZ Test Stadium", 108, false),
     ];
     const inb = [
       ...gs("One-way Shuttle: Page, Arizona to Las Vegas", ctl.shuttleIn || 0, "Page – Lake Powell Blvd", 107, false),

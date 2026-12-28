@@ -15,6 +15,14 @@ function noticeNow() {
   return mins >= 90 ? now : now + (90 - mins) * 60000;
 }
 
+// 洛杉矶今天所在那周的周日（YYYY-MM-DD），每次请求现算，同页面 lib/la-date.ts weekStartYmd(laToday())。
+function laWeekStart(now = Date.now()) {
+  const ymd = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}
+
 function __unused_send(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -593,7 +601,9 @@ http
           { id: id++, date, shift_type: "s2_half", start_time: "09:00", end_time: "13:00", employee_id: 22, section: "admin_office" },
           { id: id++, date, shift_type: "s2_office", start_time: "09:00", end_time: "17:30", employee_id: 23, section: "admin_office" },
         ]);
-        const thisWeek = Date.parse(wa[1]) <= Date.now();
+        // 「这周」按洛杉矶今天所在那周（周日起，同页面 weekStartYmd(laToday())）比，不拿 UTC 零点跟 Date.now() 比：
+        // 以前洛杉矶周六 16:00 以后（UTC 已是周日）下周的周日零点 ≤ now，下周被当成这周，nextHidden 不藏，Next week 那条挂。
+        const thisWeek = wa[1] <= laWeekStart();
         const admHidden = ctl.adminWeek === "hidden" || (ctl.adminWeek === "nextHidden" && !thisWeek);
         const base = { week_start: wa[1], status: "published", published_at: "2026-10-16T18:00:00+00:00", published_by: 1, copied_from: null, gaps: [], time_off: [] };
         const resSlots = res1.map(({ section, ...s }) => s);

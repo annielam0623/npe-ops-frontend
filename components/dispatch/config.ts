@@ -652,9 +652,12 @@ export function analyze(
           if (x.id != null) counts.set(x.id, (counts.get(x.id) ?? 0) + x.pax);
         if (counts.size) shuttleStopPax.set(i, counts);
         const anyShuttle = r.location_ids.some((l) => shuttleStop.has(l));
+        // 对得上、但不是 Shuttle 站的（如 Event 点）不列：提示只叫人加 Shuttle 站（is_shuttle === true，同上面 shuttleStop）。
         const missing = stops
           .filter((x) =>
-            x.id != null ? !r.location_ids.includes(x.id) : !anyShuttle,
+            x.id != null
+              ? shuttleStop.has(x.id) && !r.location_ids.includes(x.id)
+              : !anyShuttle,
           )
           .sort(
             (a, b) =>
