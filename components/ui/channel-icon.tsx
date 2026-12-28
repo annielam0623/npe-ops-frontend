@@ -106,7 +106,7 @@ const PILL_MORNING: Record<WhatsAppWindow["state"], string> = {
 };
 const PILL_DARK: Record<WhatsAppWindow["state"], string> = {
   open: "border-white/20 bg-white/[.07] text-white/80",
-  soon: "border-[#f87171]/40 bg-[#f87171]/[.13] text-[#f87171]",
+  soon: "tag-glow [--g:#f87171] border-[#f87171]/40 bg-[#f87171]/[.13] text-[#f87171]",
   shut: "border-white/10 bg-white/[.04] text-white/45",
 };
 

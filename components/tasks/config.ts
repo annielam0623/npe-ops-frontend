@@ -83,8 +83,10 @@ export const STATUS_TEXT_CLASS: Record<DueStatus, string> = {
 
 export const STATUS_PILL_CLASS: Record<DueStatus, string> = {
   done: "border-white/10 bg-white/[.04] text-white/40",
-  overdue: "border-[#f87171]/40 bg-[#f87171]/[.12] text-[#f87171]",
-  due_soon: "border-[#fbbf24]/40 bg-[#fbbf24]/[.12] text-[#fbbf24]",
+  overdue:
+    "tag-glow [--g:#f87171] border-[#f87171]/40 bg-[#f87171]/[.12] text-[#f87171]",
+  due_soon:
+    "tag-glow [--g:#fbbf24] border-[#fbbf24]/40 bg-[#fbbf24]/[.12] text-[#fbbf24]",
   normal: "border-white/15 bg-white/[.04] text-white/55",
   none: "border-white/15 bg-white/[.04] text-white/55",
 };
