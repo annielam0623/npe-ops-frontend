@@ -757,6 +757,65 @@ async function run() {
   check("401 跳登录页，带 next", await evaluate("return location.href.includes('/auth/login') && location.href.includes('next=');"), await evaluate("return location.href;"));
 }
 
+// ── 点已读之前发出的 GET 晚到（12-28）：旧回包不能把已读的写回面板；新提醒照样进来；没存上的照旧回来 ──
+// TASKS_ONLY=staleNotices：只跑这一段。
+async function runStaleNotices() {
+  const NOTICE = "document.querySelector('aside[aria-label=\"Notice\"]')";
+  // 藏到后台再回来 = 马上轮询一次（lib/visible-poll.ts）。
+  const poll = () => evaluate("for (const v of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }");
+  const listGet = (e) => e.method === "GET" && e.path === "/api/notices";
+  const readPost = (e) => e.method === "POST" && /^\/api\/notices\/\d+\/read$/.test(e.path);
+  const until = async (fn, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(100); } return false; };
+  const kinds = () => evaluate(`return [...${NOTICE}.querySelectorAll('li')].filter(l => l.dataset.noticeKind !== 'handover').map(l => l.textContent.slice(0, 60));`);
+  const got = (t) => `$btn('Got it', [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('${t}')))`;
+  const openFresh = async () => {
+    await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, confirmNotices: false, pickupNotice: false, g414Notices: false, pickupTimeNotice: false, lunchNotice: false, holdNotices: 0, failRead: false });
+    await evaluate("window.__stale = true;");
+    await goto(`${APP}/dashboard`);
+    await waitFor(`!window.__stale && ${NOTICE} && ${NOTICE}.textContent.includes('Oct 23')`);
+    await helpers();
+    await sleep(1000); // 首次载入的 GET 都回来（dev 会请求两次）
+    // 数面板 GET 收到几个回包，等「压住的那条到了」用。
+    await evaluate("window.__lists = 0; const f = window.fetch; window.fetch = async (...a) => { const r = await f(...a); if (/\\/api\\/notices\\?.*limit=50/.test(String(a[0]?.url ?? a[0]))) setTimeout(() => { window.__lists++; }, 200); return r; };");
+  };
+  const HOLD = 4000;
+  /** 发一条被压住的 GET → 点 → 已读都存好 → 旧回包到了；返回点完和旧回包到了以后的面板。 */
+  const staleRun = async (clickJs, posts) => {
+    await openFresh();
+    const before = await kinds();
+    const from4 = (await mockLog()).length;
+    await ctl({ holdNotices: HOLD });
+    await poll();
+    const sent = await until(async () => (await since(from4, listGet)).length >= 1);
+    await ctl({ holdNotices: 0 });
+    await evaluate(clickJs);
+    const saved = await until(async () => (await since(from4, readPost)).length >= posts(before));
+    const after = await kinds();
+    const inFlight = (await evaluate("return window.__lists;")) === 0; // 这时旧回包还没到，才算测到
+    const late = await until(() => evaluate("return window.__lists >= 1;"));
+    return { before, after, later: await kinds(), ok: sent && saved && inFlight && late };
+  };
+  const one = await staleRun(`${got("Oct 23")}.click();`, () => 1);
+  check("点 Got it 之前发出的 GET 晚到（压住 4 秒）：已读的那条不会回到面板，别的提醒都在",
+    one.ok && one.before.length > 1 && one.after.length === one.before.length - 1 && JSON.stringify(one.later) === JSON.stringify(one.after), JSON.stringify(one));
+  const all = await staleRun(`$btn('Mark all as read', ${NOTICE}).click();`, (b) => b.length);
+  check("点 Mark all as read 之前发出的 GET 晚到（压住 4 秒）：已读的都不会回到面板", all.ok && all.before.length > 1 && all.after.length === 0 && all.later.length === 0, JSON.stringify(all));
+  await ctl({ lunchNotice: true });
+  await poll();
+  check("已读以后下一次轮询：新来的提醒照样进来，已读的不回来", (await waitFor(`${NOTICE}.textContent.includes('Bus 12')`)) && (await kinds()).length === 1, JSON.stringify(await kinds()));
+  // 没存上（500）：照旧重拉，提醒回到面板。
+  for (const [name, clickJs] of [["Got it", `${got("Oct 23")}.click();`], ["Mark all as read", `$btn('Mark all as read', ${NOTICE}).click();`]]) {
+    await openFresh();
+    const before = await kinds();
+    const from5 = (await mockLog()).length;
+    await ctl({ failRead: true });
+    const gone = await evaluate(`${clickJs} await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return true;`);
+    const back = await until(async () => (await since(from5, readPost)).length >= 1 && JSON.stringify(await kinds()) === JSON.stringify(before) && (await evaluate("return window.__lists >= 1;")));
+    check(`${name} 没存上（500）：重拉后提醒回到面板，不会被藏掉`, gone && back, JSON.stringify({ before, now: await kinds() }));
+  }
+  await ctl({ failRead: false, holdNotices: 0, lunchNotice: false });
+}
+
 // ── 139 = G269 Daily task list（Annie 2026-11-14「B, A, A, A 动手」，preview ②）──
 async function runDailyTaskList() {
   // 员工：没有 Daily task list 键
@@ -1290,12 +1349,16 @@ async function main() {
   await cdp("Runtime.enable");
 
   try {
-    await run();
-    await runMessaging();
-    await runDailyTaskList();
-    await runTodayEdit();
-    await runHistory();
-    await runLunchOrder();
+    if (process.env.TASKS_ONLY === "staleNotices") await runStaleNotices();
+    else {
+      await run();
+      await runMessaging();
+      await runStaleNotices();
+      await runDailyTaskList();
+      await runTodayEdit();
+      await runHistory();
+      await runLunchOrder();
+    }
   } finally {
     ws.close();
     chrome.kill();

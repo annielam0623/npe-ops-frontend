@@ -750,10 +750,14 @@ http
           ...items,
         ];
       }
-      return send(res, 200, noticesWire(items, url));
+      const wire = noticesWire(items, url);
+      // holdNotices（毫秒）：面板那条 GET（limit=50）按现在的已读状态算好、压住再回，模拟点已读之前发出、点完才到的旧回包。
+      if (ctl.holdNotices && url.searchParams.get("limit") === "50") await new Promise((r) => setTimeout(r, ctl.holdNotices));
+      return send(res, 200, wire);
     }
     const readMatch = p.match(/^\/api\/notices\/(\d+)\/read$/);
     if (readMatch && req.method === "POST") {
+      if (ctl.failRead) return send(res, 500, { detail: "mock: read failed" });
       const n = [...schedNotices, ...directMsgNotices].find((x) => x.id === Number(readMatch[1]));
       if (n) { n.is_read = true; n.read_at = new Date().toISOString(); }
       return send(res, 200, { ok: true, unread_count: schedNotices.filter((x) => !x.is_read).length });

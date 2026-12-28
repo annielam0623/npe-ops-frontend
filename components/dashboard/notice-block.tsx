@@ -131,8 +131,13 @@ function useApiNotices(onUnauthorized: () => void) {
   const [schedule, setSchedule] = useState<ApiNotice[]>([]);
   const [available, setAvailable] = useState(false);
   const loadRef = useRef<() => void>(() => {});
+  // 点过已读的（id → 已读存好时最后发出的是第几次 GET；Infinity = 还在存）。在那之前发出的 GET，回包里这条还是没读，
+  // 晚到会把它写回面板（要等下一次轮询才消），所以这些旧回包里跳过这条；别的提醒照收。
+  const loadSeq = useRef(0);
+  const readUpTo = useRef(new Map<number, number>());
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const list = await fetchNotices();
       // 有按钮要点的（B 期交接 handover_*）这次不接：交接仍走 /api/tasks/today，不在这里重复显示。
@@ -140,6 +145,7 @@ function useApiNotices(onUnauthorized: () => void) {
         list.filter(
           (n) =>
             !n.is_read &&
+            seq > (readUpTo.current.get(n.id) ?? 0) &&
             // 同事发来的站内消息（type message）没读就一直在，不只今天的（Annie「Q2 A 在notice里」）。
             // 发送类（unsent_order / pickup_missing / pickup_time_choice）也一样：没发出去就一直在，只靠后端发送成功后清（Annie 2026-12-04）。
             (n.type === "message" ||
@@ -164,33 +170,56 @@ function useApiNotices(onUnauthorized: () => void) {
     return setVisibleInterval(() => loadRef.current(), POLL_INTERVAL_MS);
   }, [load]);
 
+  /** 标一条已读：存着的时候和存好之前发出的 GET 都不能让它回来；没存上就放开，由调用方重拉让它回来。 */
+  const saveRead = useCallback(async (id: number) => {
+    readUpTo.current.set(id, Infinity);
+    try {
+      await markNoticeRead(id);
+      readUpTo.current.set(id, loadSeq.current);
+    } catch (error) {
+      readUpTo.current.delete(id);
+      throw error;
+    }
+  }, []);
+
   const markRead = useCallback(
     (notice: ApiNotice) => {
       setSchedule((prev) => prev.filter((n) => n.id !== notice.id));
-      markNoticeRead(notice.id).catch((error) => {
+      saveRead(notice.id).catch((error) => {
         if (isStatus(error, 401)) onUnauthorized();
         else void load(); // 没存上：重拉，让它回来。
       });
     },
-    [load, onUnauthorized],
+    [load, onUnauthorized, saveRead],
   );
 
   // Mark all as read 不碰发送类（Annie 2026-12-04「只有订单被发了以后才能从notice消掉」）：后端 /read-all 不分类型，
   // 所以不调它，改为把没读的、能 Got it 的逐条标已读（同面板外以前的没读的，也在这 200 条里）。
   const markAllRead = useCallback(() => {
+    const shown = schedule.filter(noticeCanGotIt).map((n) => n.id);
     setSchedule((prev) => prev.filter((n) => !noticeCanGotIt(n)));
+    // 名单还没拉回来前，面板上拿掉的这几条也不能被旧回包写回来。
+    shown.forEach((id) => readUpTo.current.set(id, Infinity));
     (async () => {
-      const unread = await fetchNotices(undefined, { limit: 200 });
+      let unread: ApiNotice[];
+      try {
+        unread = await fetchNotices(undefined, { limit: 200 });
+      } catch (error) {
+        shown.forEach((id) => readUpTo.current.delete(id)); // 没拉到：放开，下面重拉让它们回来。
+        throw error;
+      }
+      // 不在没读名单里的已经读过了（例如在别处读的）；还没读的下面 saveRead 接着挡。
+      shown.forEach((id) => readUpTo.current.set(id, loadSeq.current));
       await Promise.all(
         unread
           .filter((n) => !n.is_read && noticeCanGotIt(n))
-          .map((n) => markNoticeRead(n.id)),
+          .map((n) => saveRead(n.id)),
       );
     })().catch((error) => {
       if (isStatus(error, 401)) onUnauthorized();
       else void load();
     });
-  }, [load, onUnauthorized]);
+  }, [load, onUnauthorized, saveRead, schedule]);
 
   return { schedule, available, markRead, markAllRead };
 }
