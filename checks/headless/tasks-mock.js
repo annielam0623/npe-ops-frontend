@@ -683,6 +683,8 @@ http
       if (!ctl.teamOnline) return send(res, 404, { detail: "mock: not found" });
       // 后端 21：只列 30 分钟内来过的（online 恒 true），开关没对我开 ⇒ 403。
       if (ctl.teamOnline === "403") return send(res, 403, { detail: "This section is not available yet." });
+      // 后端不列自己：只有自己在线时是空名单。
+      if (ctl.teamOnline === "alone") return send(res, 200, { online_minutes: 30, people: [] });
       const seen = new Date().toISOString();
       return send(res, 200, { online_minutes: 30, people: [
         { id: 31, display_name: "Jing", username: "jing", role: "staff", online: true, last_seen_at: seen, has_email: true },
