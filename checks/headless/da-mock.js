@@ -42,7 +42,7 @@ function send(res, status, body) {
 function readRaw(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c).toString("utf8"))); }); }
 const TODAY = "2026-10-04";
 const row = (o) => ({ id: null, shift: "relay", driver_hr_id: null, vehicle_id: null, note: "", manifest_id: null, guide_hr_id: null, bus_label: null,
-  driver_name: null, guide_name: null, driver_typed_name: null, guide_typed_name: null, custom_tour_name: null, location_ids: [], ...o });
+  driver_name: null, guide_name: null, driver_typed_name: null, guide_typed_name: null, custom_tour_name: null, location_ids: [], ...(ctl.typedHotel ? { pickup_typed: null } : {}), ...o });
 // G82（后端 draft，2026-10-16）：2026-10-23 有 3 张 Rezdy Private 订单、3 台 Private 车。ctl.noG82 = 后端没上线（不带订单字段）。
 const PRIVATE_DAY = "2026-10-23";
 const SEAT_DAY = "2026-11-06";
@@ -53,7 +53,7 @@ const RELAY_FILL_DAY = "2026-11-25";
 const FILL_LOCS = [["Plaza", 200], ["Circus Circus", 201], ["Westgate", 202], ["Mandalay Bay", 203], ["Horseshoe", 204], ["Virgin", 205], ["Bellagio", 206], ["ZZ Motel", 207], ["ZZ Inn", 208], ["ZZ Farm Hotel", 209], ["ZZ Red Hotel", 210]];
 const PRIVATE_SEATS = { 11: null, 14: 14, 15: 24, 16: 56 };
 const privateOrders = () => [
-  { order_number: "CHDWNB38F", guest_name: "ZZ Test Guest", pax: 4, product: "Private Upper Antelope Canyon", pickup_time: "5:30 AM", pickup_location: "Sunset Station", notes: "Pickup Point: Sunset Station at 6:00AM / Main Valet. ZZ Test wheelchair guest." },
+  { order_number: "CHDWNB38F", guest_name: "ZZ Test Guest", pax: 4, product: "Private Upper Antelope Canyon", pickup_time: "5:30 AM", pickup_location: ctl.typedHotel ? "Cosmopolitan 5:15 AM" : "Sunset Station", notes: ctl.typedHotel ? "Pickup at Cosmopolitan @6am. ZZ Test guest." : "Pickup Point: Sunset Station at 6:00AM / Main Valet. ZZ Test wheelchair guest." },
   { order_number: "CHDK70GRP", guest_name: "ZZ Test Group", pax: 70, product: "Private Hoover Dam Tour", pickup_time: "8:00 AM", pickup_location: "Excalibur", notes: "Corporate group, meet in the lobby at 7:45 AM." },
   { order_number: "CHDNOCAR1", guest_name: "ZZ Test Nocar", pax: 6, product: "Private Valley of Fire Tour", pickup_time: "8:15 AM", pickup_location: "Venetian", notes: null, skip_match: true },
 ];
@@ -111,6 +111,22 @@ saved[PRIVATE_DAY] = [
   row({ id: 3002, shift: "private_tour", driver_hr_id: 4, vehicle_id: 16, order_number: null, order_number_set_by_staff: false }),
   row({ id: 3003, shift: "private_tour", driver_hr_id: 1, vehicle_id: 15, order_number: null, order_number_set_by_staff: false }),
 ];
+// Private Tour 手填酒店 preview（2026-12-27，只截图用）：ctl.typedHotel ⇒ 10-23 多一台 West Rim 大巴（对比用）、
+// 3003 已排 Wynn Hotel；3001 / 3002 没酒店；那天 Add hotel 列真实一点的 Las Vegas 酒店。
+// da-test typedHotel 段：POST /__ctl {typedHotel:true, typedHotelReset:true} 运行中换成这份；{typedHotel:false, typedHotelReset:true} 换回原来的三台。
+const PRIVATE_PRISTINE = JSON.stringify(saved[PRIVATE_DAY]);
+const typedHotelRows = () => [
+  row({ id: 3101, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, guide_hr_id: 6, vehicle_id: 13, bus_label: null, location_ids: [101, 102] }),
+  row({ id: 3001, shift: "private_tour", driver_hr_id: 5, guide_hr_id: 6, vehicle_id: 14, custom_tour_name: "ZZ Test Charter", order_number: null, order_number_set_by_staff: false }),
+  row({ id: 3002, shift: "private_tour", driver_hr_id: 4, guide_hr_id: 2, vehicle_id: 16, order_number: "CHDK70GRP", order_number_set_by_staff: false }),
+  row({ id: 3003, shift: "private_tour", driver_hr_id: 1, guide_typed_name: "ZZ Test Guide", vehicle_id: 15, order_number: "CHDK70GRP", order_number_set_by_staff: false, location_ids: [111] }),
+].map((r) => ({ ...r, pickup_typed: null }));
+if (ctl.typedHotel) saved[PRIVATE_DAY] = typedHotelRows();
+// 后端 pt-typed-hotel §3：CHDWNB38F 对不上名单 ⇒ typed 原文；另两张对上名单（Excalibur / Venetian）。
+const TYPED_SUGGEST = { CHDWNB38F: { location_id: null, typed: "Cosmopolitan 5:15 AM" }, CHDK70GRP: { location_id: 100, typed: null }, CHDNOCAR1: { location_id: 113, typed: null } };
+const TYPED_LOCS = [[100, "Excalibur"], [101, "MGM Grand"], [102, "Treasure Island"], [105, "Aria"], [111, "Wynn Hotel"], [112, "Bellagio Hotel"], [113, "Venetian"], [114, "Caesars Palace"], [115, "Paris Las Vegas"], [116, "Planet Hollywood"], [117, "Mandalay Bay"], [118, "Luxor"], [119, "New York-New York"], [120, "Flamingo"], [121, "Harrah's"], [122, "The LINQ Hotel"], [123, "Circus Circus"], [124, "Sahara"]]
+  .map(([id, name]) => ({ id, name, active: true, is_tour_bus: true, is_shuttle: false, ...(id === 102 ? { is_tour_departure: true } : {}) }))
+  .concat([{ id: 104, name: "St George – Main St", active: true, is_tour_bus: false, is_shuttle: true }]);
 // ⑦ Not enough seats：relay 一台（2010，5 座，不出这一条）；West Rim A 少 3 座、B 有 19 空位、C 没填座位数；Hoover 一台少 2 座。
 saved[SEAT_DAY] = [
   row({ id: 4101, shift: "relay", driver_hr_id: 1, vehicle_id: 20, location_ids: [100] }),
@@ -331,7 +347,7 @@ function day(date) {
   });
   return {
     run_date: date, today: TODAY, rows: dayRows,
-    ...(g82 ? { private_orders: privateOrders().map(({ skip_match, ...o }) => ({ ...o, assigned_assignment_ids: dayRows.filter((r) => r.order_number === o.order_number).map((r) => r.id) })) } : {}),
+    ...(g82 ? { private_orders: privateOrders().map(({ skip_match, ...o }) => ({ ...o, ...(ctl.typedHotel ? { pickup_suggest: TYPED_SUGGEST[o.order_number] } : {}), assigned_assignment_ids: dayRows.filter((r) => r.order_number === o.order_number).map((r) => r.id) })) } : {}),
     sections: [
       { shift: "relay", manifest_id: null, title: "Morning Relay · 1st Round", sub: "4:30 - 5:15 AM", default_location_ids: [], color: null },
       { shift: "relay_2", manifest_id: null, title: "Morning Relay · 2nd Round", sub: "5:40 - 6:30 AM", default_location_ids: [], color: null },
@@ -352,7 +368,7 @@ function day(date) {
         { id: 35, van_no: "3501", has_tracking: true, seats: 10 }, { id: 36, van_no: "3601", has_tracking: true, seats: 10 }, { id: 37, van_no: "3701", has_tracking: true, seats: 10 }] : []),
       ...(date === PRIVATE_DAY ? [{ id: 14, van_no: "612", has_tracking: true, seats: 14 }, { id: 15, van_no: "22", has_tracking: true, seats: 24 }, { id: 16, van_no: "41", has_tracking: true, seats: 56 }] : [])],
     // ctl.hotelGroups：后端 21 给每个点带 is_tour_bus / is_shuttle（Add hotel 分 Las Vegas / Shuttle pick up 两组）；默认不带 = 后端还没上。
-    locations: ctl.hotelGroups ? [
+    locations: ctl.typedHotel && date === PRIVATE_DAY ? TYPED_LOCS : ctl.hotelGroups ? [
       { id: 100, name: "Excalibur", active: true, is_tour_bus: true, is_shuttle: false }, { id: 101, name: "MGM", active: true, is_tour_bus: true, is_shuttle: false },
       { id: 102, name: "Treasure Island", active: true, is_tour_bus: true, is_shuttle: false, is_tour_departure: true }, { id: 103, name: "Old Motel", active: false, is_tour_bus: true, is_shuttle: false },
       { id: 104, name: "St George – Main St", active: true, is_tour_bus: false, is_shuttle: true }, { id: 105, name: "aria", active: true, is_tour_bus: true, is_shuttle: false },
@@ -486,6 +502,7 @@ http.createServer(async (req, res) => {
     if (ctl.revAuto) { prefills["2026-10-07"].status = "pending"; saved["2026-10-07"] = [row({ id: 901, shift: "relay", driver_hr_id: 1, vehicle_id: 10, location_ids: [100] })]; }
     // resetSeats：Seat guests 的单回到自动分车的位置（前面的检查挪过车）。
     if (ctl.resetFo) { const fresh = JSON.parse(FO_PRISTINE); foOrders.splice(0, foOrders.length, ...fresh); for (const k of Object.keys(foRateItem)) delete foRateItem[k]; ctl.resetFo = false; }
+    if (ctl.typedHotelReset) { saved[PRIVATE_DAY] = ctl.typedHotel ? typedHotelRows() : JSON.parse(PRIVATE_PRISTINE); bump(PRIVATE_DAY); ctl.typedHotelReset = false; }
     if (ctl.resetDay) { saved[ctl.resetDay] = JSON.parse(SAVED_PRISTINE)[ctl.resetDay] ?? []; ctl.resetDay = null; }
     if (ctl.resetSeats) { for (const o of seatOrders) { o.bus_label = o.auto; o.staff = false; } ctl.resetSeats = false; }
     // otherSave = {date, vehicle_id}：别人存了这一天（第一台车换车、版本加 1）。

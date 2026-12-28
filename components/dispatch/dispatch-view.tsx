@@ -109,6 +109,7 @@ import {
   rowKey,
   secOf,
   unitOf,
+  applyPickupSuggest,
 } from "./config";
 import {
   ADDVAN,
@@ -1245,11 +1246,15 @@ export function DispatchView() {
         )
           return r;
         changed = true;
-        return {
-          ...r,
-          order_number: m.order_number,
-          order_number_set_by_staff: false,
-        };
+        // 后端 pt-typed-hotel §3：自动配上订单也算「订单变了」⇒ 没酒店的车带出订单的接客酒店。
+        return applyPickupSuggest(
+          {
+            ...r,
+            order_number: m.order_number,
+            order_number_set_by_staff: false,
+          },
+          now.day?.private_orders,
+        );
       });
       if (changed) edit(next, { auto: true });
     } catch (e) {
@@ -2153,18 +2158,22 @@ export function DispatchView() {
     if (!L) return;
     edit([
       ...rows,
-      cloneRow({
-        shift,
-        manifest_id: shift === META.bus_tour_shift ? tour : null,
-        location_ids: L.defaultStops(shift, tour),
-        // G82：后端认订单号时，Private 新车明确写上（加在订单卡下面 = staff 指定）。
-        ...(shift === "private_tour" && day?.private_orders
-          ? {
-              order_number: order ?? null,
-              order_number_set_by_staff: !!order,
-            }
-          : {}),
-      }),
+      // 后端 pt-typed-hotel §3：加在订单卡下面的新车带出这张单的接客酒店。
+      applyPickupSuggest(
+        cloneRow({
+          shift,
+          manifest_id: shift === META.bus_tour_shift ? tour : null,
+          location_ids: L.defaultStops(shift, tour),
+          // G82：后端认订单号时，Private 新车明确写上（加在订单卡下面 = staff 指定）。
+          ...(shift === "private_tour" && day?.private_orders
+            ? {
+                order_number: order ?? null,
+                order_number_set_by_staff: !!order,
+              }
+            : {}),
+        }),
+        day?.private_orders,
+      ),
     ]);
   }
 
@@ -4138,6 +4147,14 @@ function HowToUse({
           Add hotel lists Las Vegas hotels first, then Shuttle Pick up stops,
           then Event Pick up places, each A to Z. The type comes from Settings
           &rsaquo; Pickup Locations.
+        </li>
+        {/* Private Tour 手填接客酒店（Annie 2026-12-27「动手」，preview 66F9ku9ErnhSq61bhMSRiW v3 原文；接口 pt-typed-hotel-2026-12-27）。 */}
+        <li data-howto-private-typed-hotel>
+          Private Tour: if the guest&rsquo;s hotel is not in Add hotel, type it
+          in the Type a hotel box next to it. When you pick the order, the hotel
+          from the booking fills in if the vehicle has none yet; change it if
+          needed. A typed hotel is only for that vehicle and is not added to
+          Pickup Locations.
         </li>
         {/* G368（后端 2c 契约 2026-12-02）：导游空着不再算 Driver & Guide。 */}
         <li data-howto-required>

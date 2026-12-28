@@ -129,7 +129,7 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -3536,6 +3536,7 @@ async function run() {
   await g368();
   await sendHold();
   await jumpVehicle();
+  await typedHotel();
 
   // 401
   await ctl({ fail401: true });
@@ -4869,4 +4870,89 @@ async function jumpVehicle() {
   ws.onmessage = orig;
   await ctl({ tourCar: false, tourCarTI: false, driverAllOk: false, noticeIds: false, saveErr: "" });
 }
+// ── Private Tour 手填接客酒店（Annie 2026-12-27「动手」，preview 66F9ku9ErnhSq61bhMSRiW v3；接口 pt-typed-hotel-2026-12-27） ──
+async function typedHotel() {
+  const orig = ws.onmessage;
+  // 换页时有没存的改动会问：一律答应离开。
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.method === "Page.javascriptDialogOpening") {
+      void cdp("Page.handleJavaScriptDialog", { accept: true, promptText: "" });
+      return;
+    }
+    orig(ev);
+  };
+  const NOTE = "Type the hotel name if it’s not in the list.";
+  // 按车号找车（换订单会换卡，按 idx 不稳）：14 = #612、16 = #41、15 = #22、13 = 大巴 1960。
+  const vr = (veh) => `[...document.querySelectorAll('.vrow')].find(r => r.querySelector('[data-f=vehicle]') && $selValue(r.querySelector('[data-f=vehicle]')) === '${veh}')`;
+  const box = (veh) => `${vr(veh)}?.querySelector('[data-f=pickup-typed]')`;
+  const chips = (veh) => `[...${vr(veh)}.querySelectorAll('[data-drop]')].map(b => b.textContent.replace('✕', '').trim()).join(',')`;
+  const setBox = async (veh, v) => { await evaluate(`$setValue(${box(veh)}, ${JSON.stringify(v)});`); await sleep(200); };
+  const rowSave = (veh) => `${vr(veh)}.querySelector('[data-row-save]')`;
+  const schedule = "(document.querySelector('[aria-label=\"Schedule check\"]')?.innerText ?? '')";
+  await ctl({ typedHotel: true, typedHotelReset: true, saveErr: "" });
+  await goto(`${APP}/dispatch?date=2026-10-23`);
+  await waitFor(`document.querySelector('[data-private-orders] [data-f=pickup-typed]')`, 30000);
+  await helpers();
+  await evaluate(AUTOSAVE_OFF);
+  // 自动配单（mock：#612 配 CHDWNB38F）⇒ 带出 Rezdy 原文
+  await waitFor(`${box(14)}?.value === 'Cosmopolitan 5:15 AM'`, 15000);
+  check("手填酒店：只有 Private Tour 车有框（3 台），大巴 1960 没有框也没有说明", await evaluate(`return document.querySelectorAll('[data-f=pickup-typed]').length === 3 && [...document.querySelectorAll('[data-f=pickup-typed]')].every(b => b.closest('[data-private-orders]')) && !${vr(13)}.querySelector('[data-f=pickup-typed], [data-pickup-typed-note]');`), await evaluate(`return document.querySelectorAll('[data-f=pickup-typed]').length;`));
+  check("手填酒店：框 placeholder Type a hotel、最多 120 字，在 Add hotel 右边同一行", await evaluate(`const b = ${box(16)}; const a = ${vr(16)}.querySelector('[data-f=addstop]').getBoundingClientRect(); const r = b.getBoundingClientRect(); return b.placeholder === 'Type a hotel' && b.maxLength === 120 && Math.abs(a.top - r.top) < 4 && r.left > a.right;`));
+  check("手填酒店：框后面灰色 12px 说明原文（Annie 定的字），不是按钮", await evaluate(`const ns = [...document.querySelectorAll('[data-pickup-typed-note]')]; return ns.length === 3 && ns.every(n => n.textContent.trim() === ${JSON.stringify(NOTE)} && getComputedStyle(n).color === 'rgb(107, 114, 128)' && getComputedStyle(n).fontSize === '12px' && n.tagName === 'SPAN' && n.previousElementSibling?.getAttribute('data-f') === 'pickup-typed');`), await evaluate(`return [...document.querySelectorAll('[data-pickup-typed-note]')].map(n => n.textContent + '|' + getComputedStyle(n).color).join(' ; ');`));
+  check("自动带出：自动配上订单、车上没酒店 ⇒ Rezdy 原文（pickup_suggest.typed）进框，不另加名单酒店，车头不再 Needs hotel", await evaluate(`return ${box(14)}.value === 'Cosmopolitan 5:15 AM' && ${chips(14)} === '' && !${vr(14)}.textContent.includes('Needs hotel') && ${vr(14)}.textContent.includes('1 hotel');`), await evaluate(`return ${vr(14)}.innerText;`));
+  check("自动带出：打开页面时订单是存过的车不带（#41 没酒店照旧 Needs hotel；#22 只有 Wynn Hotel）", await evaluate(`return ${box(16)}.value === '' && ${chips(16)} === '' && ${vr(16)}.textContent.includes('Needs hotel') && ${box(15)}.value === '' && ${chips(15)} === 'Wynn Hotel';`), await evaluate(`return ${chips(16)} + ' / ' + ${chips(15)};`));
+  check("Schedule check：手填了的 #612 不提醒酒店，#41 照旧「vehicle 41 has no hotel」", await evaluate(`const s = ${schedule}; return !s.includes('vehicle 612 has no hotel') && s.includes('vehicle 41 has no hotel');`), await evaluate(`return ${schedule};`));
+  // staff 换订单：#41 选 CHDNOCAR1 ⇒ 名单里的 Venetian；已有酒店的车换订单不动
+  await pick(`${vr(16)}.querySelector('[data-f=order]')`, "CHDNOCAR1");
+  await waitFor(`${chips(16)} === 'Venetian'`, 5000);
+  check("自动带出：staff 换订单、车上没酒店 ⇒ pickup_suggest.location_id 加进名单酒店（Venetian），框空着", await evaluate(`return ${chips(16)} === 'Venetian' && ${box(16)}.value === '' && !${vr(16)}.textContent.includes('Needs hotel');`), await evaluate(`return ${chips(16)} + ' | ' + ${box(16)}.value;`));
+  await pick(`${vr(15)}.querySelector('[data-f=order]')`, "CHDNOCAR1");
+  await pick(`${vr(14)}.querySelector('[data-f=order]')`, "CHDNOCAR1");
+  await sleep(300);
+  check("自动带出不盖掉：已有名单酒店（#22 Wynn）、已有手填（#612）的车换订单，酒店都不动", await evaluate(`return ${chips(15)} === 'Wynn Hotel' && ${box(15)}.value === '' && ${chips(14)} === '' && ${box(14)}.value === 'Cosmopolitan 5:15 AM';`), await evaluate(`return ${chips(15)} + ' | ' + ${box(15)}.value + ' | ' + ${chips(14)} + ' | ' + ${box(14)}.value;`));
+  // 按这台车的 Save（按团保存 /api/dispatch/section）
+  await setBox(14, "Cosmopolitan");
+  check("改框 = 只改页面：车上出黄条 Not saved yet、写着 hotels", await evaluate(`return (${vr(14)}.querySelector('[data-vehicle-note]')?.textContent ?? '').includes('hotels');`), await evaluate(`return ${vr(14)}.querySelector('[data-vehicle-note]')?.textContent;`));
+  let b = (await mockLog()).length;
+  await evaluate(`${rowSave(14)}.click();`);
+  const sec = (await waitReq(b, (e) => e.path === "/api/dispatch/section" && e.method === "POST"))[0]?.body;
+  const pRows = (sec?.rows ?? []).filter((r) => r.shift === "private_tour");
+  check("按团保存（/section）：每台 Private 车都带 pickup_typed（#612 = Cosmopolitan，其余 null），名单酒店照旧", !!sec && pRows.length === 3 && pRows.every((r) => "pickup_typed" in r) && pRows.find((r) => r.vehicle_id === 14)?.pickup_typed === "Cosmopolitan" && pRows.filter((r) => r.vehicle_id !== 14).every((r) => r.pickup_typed === null) && JSON.stringify(pRows.find((r) => r.vehicle_id === 16)?.location_ids) === "[113]", JSON.stringify(pRows));
+  await waitFor(`!${vr(14)}.querySelector('[data-vehicle-note]')`, 10000);
+  // 10 分钟没活动自动存（按单元 /section；整天 /day 只在 CCL 预填那天走，和 /section 共用 postRows）：首尾空格去掉
+  await setBox(14, '  Cosmopolitan Hotel  ');
+  const autoReq = (await saveNow()).find((e) => isSave(e))?.body;
+  const aRows = (autoReq?.rows ?? []).filter((r) => r.shift === 'private_tour');
+  check('自动保存：Private 车送 pickup_typed（去掉首尾空格），其余 Private 车送 null', aRows.length === 3 && aRows.find((r) => r.vehicle_id === 14)?.pickup_typed === 'Cosmopolitan Hotel' && aRows.filter((r) => r.vehicle_id !== 14).every((r) => r.pickup_typed === null), JSON.stringify(aRows.map((r) => [r.vehicle_id, r.pickup_typed])));
+  await waitFor(savedOk, 10000);
+  await goto(`${APP}/dispatch?date=2026-10-23`);
+  await waitFor(`document.querySelector('[data-private-orders] [data-f=pickup-typed]')`, 30000);
+  await helpers();
+  await evaluate(AUTOSAVE_OFF);
+  await sleep(1500);
+  check("重开页面：存好的手填酒店还在框里", await evaluate(`return [...document.querySelectorAll('[data-f=pickup-typed]')].some(b => b.value === 'Cosmopolitan Hotel');`));
+  // 后端 400 原话
+  const ERR = "Row 1: the typed hotel is longer than 120 characters - shorten it.";
+  await ctl({ saveErr: ERR });
+  const v14 = await evaluate(`return !!${vr(14)};`);
+  if (v14) {
+    await setBox(14, "Cosmopolitan Hotel Tower 1");
+    await evaluate(`${rowSave(14)}.click();`);
+    await waitFor(`[...document.querySelectorAll('[data-vehicle-note="error"], [data-unit-error]')].some(e => e.textContent.includes('the typed hotel is longer than 120 characters - shorten it.'))`, 10000);
+  }
+  check("后端 400：原话红字显示（the typed hotel is longer than 120 characters - shorten it.）", v14 && await evaluate(`const e = [...document.querySelectorAll('[data-vehicle-note="error"], [data-unit-error]')].find(e => e.textContent.includes('the typed hotel is longer than 120 characters - shorten it.')); return !!e;`), await evaluate(`return [...document.querySelectorAll('[data-vehicle-note="error"], [data-unit-error]')].map(e => e.textContent).join(' || ');`));
+  await ctl({ saveErr: "" });
+  // How to use 原文
+  check("How to use：Private Tour 手填酒店那句（原文）", await evaluate(`return document.querySelector('[data-howto-private-typed-hotel]')?.textContent.replace(/\\s+/g, ' ').trim() === 'Private Tour: if the guest’s hotel is not in Add hotel, type it in the Type a hotel box next to it. When you pick the order, the hotel from the booking fills in if the vehicle has none yet; change it if needed. A typed hotel is only for that vehicle and is not added to Pickup Locations.';`), await evaluate(`return document.querySelector('[data-howto-private-typed-hotel]')?.textContent.replace(/\\s+/g, ' ').trim();`));
+  // 手机
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(800);
+  check("手机：框占满一行、说明收掉、整页不左右晃", await evaluate(`const b = document.querySelector('[data-f=pickup-typed]'); const n = document.querySelector('[data-pickup-typed-note]'); return !!b && b.getBoundingClientRect().right <= innerWidth && getComputedStyle(n).display === 'none' && document.documentElement.scrollWidth <= innerWidth + 1;`), await evaluate(`return document.documentElement.scrollWidth + ' / ' + innerWidth;`));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
+  ws.onmessage = orig;
+  await ctl({ typedHotel: false, typedHotelReset: true, saveErr: "" });
+}
+
 main().catch((e) => { console.error(e); process.exit(2); });

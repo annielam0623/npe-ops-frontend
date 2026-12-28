@@ -149,7 +149,10 @@ export function changedItems(was: DispatchRow, now: DispatchRow): ChangeItem[] {
     farm: [r.farm_out ? `fo${r.partner_id ?? ""}` : ""],
     order: [r.order_number ?? "", r.order_number_set_by_staff ? 1 : 0],
     tour: [r.shift, r.manifest_id, r.custom_tour_name],
-    hotels: [[...r.location_ids].sort((a, b) => a - b).join(",")],
+    hotels: [
+      [...r.location_ids].sort((a, b) => a - b).join(","),
+      r.pickup_typed ?? "",
+    ],
     note: [r.note],
   });
   const a = f(was);

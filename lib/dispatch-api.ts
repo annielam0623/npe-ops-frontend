@@ -59,6 +59,13 @@ function postRows(rows: DispatchRow[]) {
     bus_label: r.bus_label,
     note: r.note,
     location_ids: r.location_ids,
+    // Private Tour 手填酒店：undefined 不送（后端没上线）；不是 Private 车一律 null（后端 CHECK 只许 private_tour）。
+    ...(r.pickup_typed !== undefined
+      ? {
+          pickup_typed:
+            r.shift === "private_tour" ? r.pickup_typed?.trim() || null : null,
+        }
+      : {}),
     ccl_line_id: r.ccl?.line_id ?? null,
     // Farm out（G40）：只有 Farm out 车才带这两个字段（普通车不带，后端没上线时请求和以前一模一样）。
     // 点了 Back to our bus 的车明确送 false，免得后端留着旧的 Farm out。

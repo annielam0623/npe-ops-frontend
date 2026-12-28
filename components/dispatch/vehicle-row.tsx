@@ -49,6 +49,7 @@ import {
   type ShuttleAsk,
   shuttleStopList,
   TOUR_NAME_MAX,
+  applyPickupSuggest,
 } from "./config";
 import {
   canSeatDown,
@@ -76,6 +77,9 @@ const TYPE_NEW_OPTION: SelectMenuOption = {
   label: "Not in the list? Type a name...",
   pinned: true,
 };
+
+/** Private Tour 手填接客酒店：后端 dispatch_assignment.pickup_typed 最长 120 字（接口 pt-typed-hotel-2026-12-27）。 */
+const PICKUP_TYPED_MAX = 120;
 
 /** 弹框要一个名字；取消或空 ⇒ null。空格规整、超长说出来让人改短（不悄悄截断）。 */
 function askText(
@@ -1838,7 +1842,36 @@ export function VanBlock({
   const veh = L.vehicle(row.vehicle_id);
   const dg = isDriverGuide(row);
   const guide = dg ? null : L.guide(row.guide_hr_id);
-  const nHotels = row.location_ids.length;
+  // Private Tour 手填的酒店也算一家（「· N hotels」和「Needs hotel」）。
+  const nHotels = row.location_ids.length + (row.pickup_typed?.trim() ? 1 : 0);
+  // Private Tour 手填接客酒店（Annie 2026-12-27 选 B：Add hotel 右边一个输入框，框后面一句灰字说明；「动手」）。
+  // 只有 Private Tour 车有；先选后存，随这一块的 Save 送 pickup_typed。只读时有字照样显示（同 Note），没字不出现。
+  const typedBox =
+    row.shift === "private_tour" && !(viewOnly && !row.pickup_typed) ? (
+      <input
+        type="text"
+        data-f="pickup-typed"
+        aria-label="Type a hotel"
+        maxLength={PICKUP_TYPED_MAX}
+        readOnly={viewOnly}
+        value={row.pickup_typed ?? ""}
+        placeholder="Type a hotel"
+        onChange={(e) =>
+          onChange({ ...row, pickup_typed: e.target.value || null })
+        }
+        className="h-8 w-[260px] max-w-full rounded-[7px] border border-[#cbd2dc] bg-paper px-[11px] text-[13px] text-[#1a1a1a] max-[860px]:w-full"
+      />
+    ) : null;
+  // 框后面的说明（Annie 12-27 定的字）：灰色小字、不是按钮；手机上收掉（CLAUDE.md 手机版：纯操作提示 max-sm:hidden）。
+  const typedNote =
+    typedBox && !viewOnly ? (
+      <span
+        data-pickup-typed-note
+        className="text-[12px] text-[#6b7280] max-sm:hidden"
+      >
+        Type the hotel name if it&rsquo;s not in the list.
+      </span>
+    ) : null;
   const hasDefaults = L.defaultStops(row.shift, row.manifest_id).length > 0;
   const hasDrv = hasDriver(row);
   const hasGuide = !!(row.guide_hr_id || row.guide_typed_name);
@@ -2050,11 +2083,16 @@ export function VanBlock({
                     row={row}
                     orders={orders}
                     onPick={(v) =>
-                      onChange({
-                        ...row,
-                        order_number: v || null,
-                        order_number_set_by_staff: !!v,
-                      })
+                      onChange(
+                        applyPickupSuggest(
+                          {
+                            ...row,
+                            order_number: v || null,
+                            order_number_set_by_staff: !!v,
+                          },
+                          orders,
+                        ),
+                      )
                     }
                   />
                 </div>
@@ -2120,18 +2158,27 @@ export function VanBlock({
                     })
                   }
                 />
+                {typedBox}
+                {typedNote}
                 <ShuttleHint ask={shuttleAsk} />
               </div>
             ) : (
-              <StopSelect
-                rows={rows}
-                idx={idx}
-                L={L}
-                shuttlePax={shuttleStopPax}
-                onAdd={(id) =>
-                  onChange({ ...row, location_ids: [...row.location_ids, id] })
-                }
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <StopSelect
+                  rows={rows}
+                  idx={idx}
+                  L={L}
+                  shuttlePax={shuttleStopPax}
+                  onAdd={(id) =>
+                    onChange({
+                      ...row,
+                      location_ids: [...row.location_ids, id],
+                    })
+                  }
+                />
+                {typedBox}
+                {typedNote}
+              </div>
             )}
             <Chips
               row={row}
