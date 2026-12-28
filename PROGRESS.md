@@ -16,6 +16,7 @@
   - 5e G484 前端范围（只读）：主体 = 7 Days 第三个标签 Guides（forecast-view.tsx；新 guides-view / guide-roster / guide-month / guide-picker / guides-config + lib/guide-roster-api.ts + types/guide-roster.ts）；Products forecast-setup.tsx 固定 5 条；Team member-form-dialog.tsx 建 Guide 账号（§10 第 2 题选 A / B 才做）；Working Record 改版另开一件。方案要补 5 处（先选后存、Sunset 单独成块、CCL 名单没有 hr_id、Private 车数、停开日）+ 几条没有 Annie 原话的自加规则 ⇒ 已转 c5 改方案。主窗口定：导游日历页放后端；过去的日子只读；颜色前端算。等 Annie 确认方案 ⇒ 5e 出 preview（Guide roster、Monthly availability）。
   - c5 回：5 处都写进方案 v2（Downloads\G484_导游模块_方案_v2_2026-12-28.md，写好审过再通知）；另「没填的只标灰不弹、Products 勾固定 5 条不做、日历要账号登录才能改、改回 Not answered 不做、不加开关」——⚠️ c5 确认前 4 条是 c5 定的，**不是 Annie 的决定**；v2 里标「我们定的，不合适请说」，等她看。
   - Annie 12-28（原话）「全深色那里，schadule的小格子太不清晰了，我要他们的边框发光」⇒ 记录，不是动手；已转 f9 并进全深色 preview（v4 / v5，同链接）：只在全深色加同色边框发光、边框更亮，底色仍透明，警告格仍更显眼。
+  - G484 方案 v2（Downloads\G484_导游模块_方案_v2_2026-12-28.md）和接口草稿（ec 的 scratchpad，定稿会放后端 docs/interfaces）收到，主窗口读过：5 处都补了，「我们定的」列在第 8 节；行颜色改用后端 state（取代前端算）。等 Annie 确认 v2 + 第 10 节 4 题 ⇒ 5e 出 preview。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
