@@ -26,7 +26,7 @@ const PEOPLE = [
   ["ZZ Test Aaron", "driver", "1+Sd Wd . Bd Sd 1+2 ."], ["ZZ Test Ben", "driver", "Sd . 1+2+Wd Sd . Hd Bd"],
   ["ZZ Test Carlos", "both", "Sb . Sd Lg . Wb 1+Bd"], ["ZZ Test Dan", "driver", ". 1+Wd Sd Sd Xd . 1"],
   ["ZZ Test Eddie", "both", "Wd+Hg Sb . Ug Bd . Sd"], ["ZZ Test Frank", "driver", "Bd Bd . 1 1+Sd Wd ."],
-  ["ZZ Test George Longlastname", "driver", "2 . Sd Wd . 2+Sd Pd"], ["ZZ Test Henry", "both", ". Wb Wb . Sd Sg Bb"],
+  ["ZZ Test George Longlastname", "driver", "2 . Sd Wd . 2+Sd Pd"], ["ZZ Test Henry", "both", ". Wb Wb . Sd 1+Sg Bb"],
   ["ZZ Test Ivan", "driver", "1+2 Sd . . Wd Hd Sd"], ["ZZ Test Jack", "driver", "Wd . Ld 1+Ud . Sd Nd"],
   ["ZZ Test Amy", "guide", "Sg Wg . Lg Sg . Bg"], ["ZZ Test Bella", "guide", ". Sg Ug . Wg+Hg Bg Sg"],
   ["ZZ Test Cindy", "guide", "a+Sg . Wg Sg . a Lg"], ["ZZ Test Daisy", "guide", "Bg . . Xg Sg Wg ."],
@@ -54,7 +54,7 @@ function person(p, from, to) {
     if (!runs.length) continue;
     const as = new Set(runs.map((r) => r.as));
     const role = as.has("driver") && as.has("guide") ? "both" : as.has("driver") ? "driver" : as.has("guide") ? "guide" : "relay_assistant";
-    const nc = date === TODAY || date.endsWith("-19");
+    const nc = date === TODAY || /-1[89]$/.test(date);
     days.push({ date, role, source: nc ? "live" : "completed", status: nc ? "not_completed" : "completed", snapshot: date !== TODAY, runs });
   }
   return { hr_id: p.hr_id, name: p.name, position: p.position, days };

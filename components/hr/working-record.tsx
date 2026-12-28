@@ -39,11 +39,10 @@ import {
   monthGrid,
   monthRange,
   monthTitle,
-  ROLE_BG,
   ROLE_LABEL,
-  ROLE_TEXT,
   runTitle,
   isNotCompleted,
+  jobColor,
   totalsOf,
   weekDays,
   weekTitle,
@@ -758,6 +757,7 @@ function DayJobs({
       {(jobs.length ? jobs : [null]).map((job, i) => {
         const role: FieldRole = job?.role ?? day.role;
         const title = job ? runTitle(job.run) : "";
+        const color = jobColor(role, job?.run);
         return (
           <span
             key={i}
@@ -766,13 +766,15 @@ function DayJobs({
             data-wr-role={role}
             className={cn(
               "mb-[3px] block rounded-[5px] border-[0.5px] px-[5px] py-0.5 leading-[1.3] text-[#1a1a1a] night:text-white/90",
-              ROLE_BG[role],
+              color.bg,
               notDone
                 ? "border border-dashed border-[#b45309]"
-                : "border-black/15 night:border-white/15",
+                : role === "relay_assistant"
+                  ? "border border-[#db2777] night:border-[#f472b6]"
+                  : "border-black/15 night:border-white/15",
             )}
           >
-            <b className={cn("block text-[10.5px]", ROLE_TEXT[role])}>
+            <b className={cn("block text-[10.5px]", color.text)}>
               {ROLE_LABEL[role]}
               {showCam && i === 0 ? (
                 <button

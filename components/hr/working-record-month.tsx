@@ -21,6 +21,7 @@ import {
   groupRuns,
   hasText,
   isNotCompleted,
+  jobColor,
   monthDays,
   monthTitle,
   ROLE_BG,
@@ -163,7 +164,9 @@ export function MonthTable({
               <TotalHead first>Driver</TotalHead>
               <TotalHead>Guide</TotalHead>
               <TotalHead>Driver & Guide</TotalHead>
-              {withAssistant ? <TotalHead>Relay asst. not paid</TotalHead> : null}
+              {withAssistant ? (
+                <TotalHead>Relay asst. not paid</TotalHead>
+              ) : null}
               <TotalHead>Total days</TotalHead>
             </tr>
           </thead>
@@ -238,10 +241,7 @@ export function MonthTable({
                       <Total value={t.days.guide} role="guide" />
                       <Total value={t.days.both} role="both" />
                       {withAssistant ? (
-                        <Total
-                          value={t.assistantDays}
-                          role="relay_assistant"
-                        />
+                        <Total value={t.assistantDays} role="relay_assistant" />
                       ) : null}
                       <Total
                         value={t.days.driver + t.days.guide + t.days.both}
@@ -295,7 +295,7 @@ function TotalHead({
     <th
       className={cn(
         HEAD,
-        "px-0.5 text-center text-[10px] max-[1399px]:text-[9px] leading-[1.15]",
+        "px-0.5 text-center text-[10px] leading-[1.15] max-[1399px]:text-[9px]",
         first && "border-l-2 border-l-black/25 night:border-l-white/25",
       )}
     >
@@ -359,13 +359,18 @@ function DayButton({
         `${ROLE_LABEL[j.role]}: ${runTitle(j.run) || "no tour name"} · ${hasText(j.run.van) ? j.run.van : "no van"}`,
     )
     .join("\n");
-  const chip = (role: FieldRole) =>
-    cn(
+  const chip = ({ run, role }: (typeof jobs)[number]) => {
+    const color = jobColor(role, run);
+    return cn(
       "block min-w-0 flex-1 overflow-hidden rounded-[3px] py-px text-[10px] leading-[13px] font-bold tracking-[-.03em] whitespace-nowrap sm:max-[1399px]:text-[9.5px] sm:max-[1399px]:tracking-[-.05em]",
-      ROLE_BG[role],
-      ROLE_TEXT[role],
-      dashed && "outline-1 -outline-offset-1 outline-[#b45309] outline-dashed",
+      color.bg,
+      color.text,
+      dashed
+        ? "outline-1 -outline-offset-1 outline-[#b45309] outline-dashed"
+        : role === "relay_assistant" &&
+            "outline-1 -outline-offset-1 outline-[#db2777] night:outline-[#f472b6]",
     );
+  };
   return (
     <button
       type="button"
@@ -379,14 +384,14 @@ function DayButton({
       {relays.length ? (
         <span className="flex gap-px">
           {relays.map((j, i) => (
-            <span key={i} data-wrm-chip={j.role} className={chip(j.role)}>
+            <span key={i} data-wrm-chip={j.role} className={chip(j)}>
               {roundShort(j.run)}
             </span>
           ))}
         </span>
       ) : null}
       {tours.map((j, i) => (
-        <span key={i} data-wrm-chip={j.role} className={chip(j.role)}>
+        <span key={i} data-wrm-chip={j.role} className={chip(j)}>
           <TourName name={shortOf(j.run)} />
           {withVans ? (
             <span className="block text-[9px] leading-[11px] font-normal text-[#1a1a1a] night:text-white/80">
@@ -403,7 +408,7 @@ function DayButton({
 function TourName({ name }: { name: string }) {
   if (name.length <= 5) return name;
   return (
-    <span className="block text-[8.5px] leading-[9.5px] tracking-[-.05em] sm:max-[1399px]:text-[8px] sm:max-[1399px]:tracking-[-.08em] [overflow-wrap:anywhere] whitespace-normal">
+    <span className="block text-[8.5px] leading-[9.5px] tracking-[-.05em] [overflow-wrap:anywhere] whitespace-normal sm:max-[1399px]:text-[8px] sm:max-[1399px]:tracking-[-.08em]">
       {name.split(/(?<=[a-z])(?=[A-Z])/).map((part, i) => (
         <Fragment key={i}>
           {i ? <wbr /> : null}
@@ -415,19 +420,29 @@ function TourName({ name }: { name: string }) {
 }
 
 function Legend({ withAssistant }: { withAssistant: boolean }) {
-  const roles: FieldRole[] = withAssistant
-    ? ["driver", "guide", "both", "relay_assistant"]
-    : ["driver", "guide", "both"];
+  const roles: FieldRole[] = ["driver", "guide", "both"];
+  const relay = jobColor("driver", { shift: "relay" });
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#555] night:text-white/60">
       {roles.map((r) => (
         <span key={r} className="flex items-center gap-1">
-          <span className={cn("inline-block size-3 rounded-[3px]", ROLE_BG[r])} />
+          <span
+            className={cn("inline-block size-3 rounded-[3px]", ROLE_BG[r])}
+          />
           <b className={ROLE_TEXT[r]}>{ROLE_LABEL[r]}</b>
-          {r === "relay_assistant" ? "(not paid)" : null}
         </span>
       ))}
-      <span>R1 / R2 = Morning Relay round 1 / 2</span>
+      <span className="flex items-center gap-1">
+        <span className={cn("inline-block size-3 rounded-[3px]", relay.bg)} />
+        <b className={relay.text}>Relay</b> R1 / R2 = round 1 / 2
+      </span>
+      {withAssistant ? (
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-3 rounded-[3px] border border-[#db2777] night:border-[#f472b6]" />
+          <b className={ROLE_TEXT.relay_assistant}>Relay assistant</b>
+          (not paid)
+        </span>
+      ) : null}
       <span className="flex items-center gap-1">
         <span className="inline-block size-3 rounded-[3px] border border-dashed border-[#b45309]" />
         NC = Not completed
