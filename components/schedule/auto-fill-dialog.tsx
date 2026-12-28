@@ -1341,7 +1341,7 @@ function PlanTable({
   const dates = DAY_LABELS.map((_, i) => shiftYmd(plan.weekStart, i));
   return (
     <div className="overflow-x-auto">
-      <div className="grid w-max grid-cols-[104px_repeat(7,122px)] gap-[2px] night:gap-1.5 night:p-2">
+      <div className="grid w-max grid-cols-[104px_repeat(7,122px)] gap-[2px] deep:gap-1.5 deep:p-2">
         <div className="pb-1 pl-[22px] text-[11px] font-bold tracking-[.06em] text-white/90 uppercase">
           Staff
         </div>
@@ -1528,7 +1528,7 @@ function LeaveStep({
       ) : (
         <div className="overflow-x-auto" data-autofill-leave-grid>
           <div
-            className="grid w-max gap-[2px] night:gap-1.5 night:p-2"
+            className="grid w-max gap-[2px] deep:gap-1.5 deep:p-2"
             style={{
               gridTemplateColumns: `104px repeat(${dates.length}, 58px)`,
             }}
@@ -1610,7 +1610,7 @@ function LeaveRow({
   return (
     <>
       {/* 名字一列横向滚动时固定在左边（4 周 28 天要左右滑）。 */}
-      <div className="sticky left-0 z-10 flex min-h-[40px] items-center gap-[7px] rounded-[6px] night:shadow-[0_0_0_6px_#0d1b2e] bg-[#0b1727] px-2 text-[14px] leading-tight font-bold text-white">
+      <div className="sticky left-0 z-10 flex min-h-[40px] items-center gap-[7px] rounded-[6px] deep:shadow-[0_0_0_6px_#0d1b2e] bg-[#0b1727] px-2 text-[14px] leading-tight font-bold text-white">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
           style={{ backgroundColor: personDotColor(employee.id) }}

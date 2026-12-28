@@ -46,7 +46,7 @@ import {
   type StaffNote,
 } from "@/lib/staff-notes-api";
 import { cn } from "@/lib/utils";
-import { NIGHT_PILL, NIGHT_PILL_NEUTRAL } from "@/components/ui/buttons";
+import { DEEP_PILL, DEEP_PILL_NEUTRAL } from "@/components/ui/buttons";
 import { useViewOnly, ViewOnly } from "@/components/ui/view-only";
 import { ApiError } from "@/types";
 import type {
@@ -160,17 +160,17 @@ type SavedFields = Record<ManifestTabKey, SavedCols | undefined>;
 // 样子照旧后台 manifests.html / base.html（Annie 2026-10-07：和旧版一模一样）。
 /** base.html 的 .btn：深色底上的半透明按钮。 */
 const LEGACY_BTN_BASE =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3.5 text-[13px] font-[650] whitespace-nowrap text-white transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-50 night:h-10 night:px-[18px] night:text-[13.5px] ";
-/** 全深色：次要键 = 紫胶囊；Clear 这种只清页面的小键 = 中性胶囊（NIGHT_PILL_NEUTRAL）。平时两者一模一样。 */
-const LEGACY_BTN_CLASS = LEGACY_BTN_BASE + NIGHT_PILL;
-const LEGACY_BTN_NEUTRAL_CLASS = LEGACY_BTN_BASE + NIGHT_PILL_NEUTRAL;
+  "inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3.5 text-[13px] font-[650] whitespace-nowrap text-white transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-50 deep:h-10 deep:px-[18px] deep:text-[13.5px] ";
+/** 次要键 = 紫胶囊；Clear 这种只清页面的小键 = 中性胶囊。 */
+const LEGACY_BTN_CLASS = LEGACY_BTN_BASE + DEEP_PILL;
+const LEGACY_BTN_NEUTRAL_CLASS = LEGACY_BTN_BASE + DEEP_PILL_NEUTRAL;
 /** 淡红确认条上的次要键（「Go fill them in」）：同 LEGACY_BTN_CLASS 的大小，字用条上的深红（白字在淡红底上看不见）。 */
 const RED_BAR_BTN_CLASS =
   "inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[#e4a5a0] bg-white/60 px-3.5 text-[13px] font-[650] whitespace-nowrap text-[#7a2424] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 night:border-rose-400/90 night:bg-white/[.04] night:text-rose-200 night:shadow-[0_0_6px_rgba(251,113,133,.5),inset_0_0_6px_rgba(251,113,133,.14)] night:hover:bg-white/[.08]";
 /** manifests.html 的 .btn-nav（‹ ›）。 */
 const NAV_BTN_CLASS =
-  "flex h-7 w-7 items-center justify-center rounded-[7px] border-[0.5px] border-black/15 bg-paper text-[15px] text-[#1a1a1a] hover:bg-[#f5f5f3] disabled:opacity-50 night:size-10 " +
-  NIGHT_PILL_NEUTRAL;
+  "flex h-7 w-7 items-center justify-center rounded-[7px] border-[0.5px] border-black/15 bg-paper text-[15px] text-[#1a1a1a] hover:bg-[#f5f5f3] disabled:opacity-50 sm:deep:size-10 " +
+  DEEP_PILL_NEUTRAL;
 // 本页的 night: 全深色样式照公司旁支 49c5d40 的配色（白卡片 → 半透明深色、浅字），平时不生效（lib/theme.ts）。
 // 例外：胶囊选中旁支用蓝底，这里改成白框——蓝色只给提交键（CLAUDE.md）。
 /** 操作条上的主按钮（发确认 / 提醒）：深底上的亮蓝，同排车页 Send 标签的按钮。 */
@@ -181,7 +181,7 @@ const LAST_MINUTE_CLASS =
   "inline-flex h-9 items-center justify-center rounded-[10px] border border-[#3b82f6] bg-white px-3.5 text-[13px] font-[650] whitespace-nowrap text-[#2563eb] hover:bg-[#eaf2ff] disabled:cursor-not-allowed disabled:opacity-50";
 /** 搜索框（ops 才有）：同 .btn 的深色半透明底；放在选择条里宽 280（preview 3e），手机上整行宽。 */
 const SEARCH_INPUT_CLASS =
-  "h-9 w-[280px] max-w-full max-sm:w-full rounded-[10px] border border-white/10 bg-white/[.04] px-3 text-[13px] text-white placeholder:text-[#94a3b8] night:placeholder:text-white/45 focus:border-white/30 focus:outline-none night:h-10 night:rounded-lg night:border-white/[.08] night:bg-white/[.03] night:px-3.5 night:text-white/85 night:focus:border-violet-400/40";
+  "h-9 w-[280px] max-w-full max-sm:w-full rounded-[10px] border border-white/10 bg-white/[.04] px-3 text-[13px] text-white placeholder:text-[#94a3b8] deep:placeholder:text-white/45 focus:border-white/30 focus:outline-none sm:deep:h-10 deep:rounded-lg deep:border-white/[.08] deep:bg-white/[.03] deep:px-3.5 deep:text-white/85 deep:focus:border-violet-400/40";
 /** 正在搜的词（表格里把对上的字标黄）；没在搜 = null。 */
 const SearchMark = createContext<SearchNeedle | null>(null);
 const SEARCH_KEY_SET: ReadonlySet<string> = new Set(SEARCH_KEYS);
@@ -190,8 +190,8 @@ const KEPT_ROW_CLASS =
   "bg-[#f3f4f6] hover:bg-[#eceef1] night:bg-white/[.05] night:hover:bg-white/[.07]";
 /** 搜索「Also on」里的胶囊（点了跳过去）：同深色底上的 .btn，不用蓝（蓝色只给提交键）。 */
 const ELSEWHERE_CHIP_CLASS =
-  "rounded-full border border-white/20 bg-white/[.06] px-2.5 py-0.5 text-[12px] whitespace-nowrap text-[#e2e8f0] hover:bg-white/[.12] night:px-3 night:py-1 " +
-  NIGHT_PILL;
+  "rounded-full border border-white/20 bg-white/[.06] px-2.5 py-0.5 text-[12px] whitespace-nowrap text-[#e2e8f0] hover:bg-white/[.12] deep:px-3 deep:py-1 " +
+  DEEP_PILL;
 /** 旧页「No bookings for this date / filter.」：直接写在深色底上。 */
 const EMPTY_CLASS =
   "p-8 text-center text-[13px] text-[#aaa] night:text-white/35";
@@ -1226,8 +1226,9 @@ export function ManifestsView() {
           </div>
         ) : (
           <>
+            {/* 手机上尺寸、间距照旧（只换颜色）：放大了一行放不下，⋯ 掉到第二行，菜单会跑出屏幕。 */}
             {/* 照旧页 .date-nav：‹ 日期 › Today；Columns / Export CSV / Upload 是 ops 才有的，同样用旧版 .btn。 */}
-            <div className="mb-4 flex flex-wrap items-center gap-2 night:mb-6 night:gap-3">
+            <div className="mb-4 flex flex-wrap items-center gap-2 sm:deep:mb-6 sm:deep:gap-3">
               <button
                 type="button"
                 aria-label="Previous day"
@@ -1242,7 +1243,7 @@ export function ManifestsView() {
                 aria-label="Manifest date"
                 value={date}
                 onChange={(e) => changeDate(e.target.value)}
-                className="h-7 min-w-[120px] rounded-[7px] border-[0.5px] border-black/15 bg-paper px-3.5 text-center text-[13px] font-medium text-[#1a1a1a] focus:outline-none night:h-10 night:rounded-lg night:border night:border-white/[.08] night:bg-white/[.03] night:text-white/85 night:[color-scheme:dark]"
+                className="h-7 min-w-[120px] rounded-[7px] border-[0.5px] border-black/15 bg-paper px-3.5 text-center text-[13px] font-medium text-[#1a1a1a] focus:outline-none deep:rounded-lg deep:border deep:border-white/[.08] sm:deep:h-10 deep:bg-white/[.03] deep:text-white/85 deep:[color-scheme:dark]"
               />
               <button
                 type="button"
@@ -1356,9 +1357,9 @@ export function ManifestsView() {
                       n === 0 && "rounded-l-[10px]",
                       n === tabs.length - 1 && "rounded-r-[10px]",
                       on
-                        ? "relative z-[1] border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-2px_0_#fbbf24] night:border-amber-300/35 night:bg-amber-300/[.06] night:text-amber-50 night:shadow-[inset_0_-2px_0_rgba(252,211,77,.7)]"
-                        : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07] night:border-white/[.08] night:bg-white/[.02] night:text-white/60",
-                      "night:px-5 night:py-2.5",
+                        ? "relative z-[1] border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-2px_0_#fbbf24] deep:border-amber-300/35 deep:bg-amber-300/[.06] deep:text-amber-50 deep:shadow-[inset_0_-2px_0_rgba(252,211,77,.7)]"
+                        : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07] deep:border-white/[.08] deep:bg-white/[.02] deep:text-white/60",
+                      "deep:px-5 deep:py-2.5",
                     )}
                   >
                     <span className="text-[14px] font-semibold">{t.label}</span>{" "}
@@ -1456,7 +1457,7 @@ export function ManifestsView() {
                         !redPills.has(p.key) &&
                         "border-dashed",
                       redPills.has(p.key) &&
-                        "tag-glow [--g:#fb7185] border-[#dc3545]! border-[1.5px] text-[#7a2424] night:border-rose-400/70! night:bg-rose-400/20 night:text-rose-100",
+                        "night-tag-glow [--g:#fb7185] border-[#dc3545]! border-[1.5px] text-[#7a2424] night:border-rose-400/70! night:bg-rose-400/20 night:text-rose-100",
                     )}
                   >
                     {p.label}{" "}
@@ -1599,7 +1600,7 @@ export function ManifestsView() {
             <div
               data-search-bar
               className={cn(
-                "mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3 py-2 text-[13px] max-sm:mb-2 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 sm:night:mb-5 sm:night:gap-3 sm:night:rounded-xl sm:night:border-white/[.07] sm:night:bg-white/[.025] sm:night:px-4 sm:night:py-3",
+                "mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3 py-2 text-[13px] max-sm:mb-2 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 sm:deep:mb-5 sm:deep:gap-3 sm:deep:rounded-xl sm:deep:border-white/[.07] sm:deep:bg-white/[.025] sm:deep:px-4 sm:deep:py-3",
                 selectionBar && "sm:hidden",
               )}
             >
@@ -1614,13 +1615,13 @@ export function ManifestsView() {
                 data-selected-bar
                 // 置顶 115 题 8 A：手机上没勾选时不占位；勾了浮在屏幕底部（右边让开 ↑↓）。
                 className={cn(
-                  "mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3 py-2 text-[13px] sm:night:mb-5 sm:night:gap-3 sm:night:rounded-xl sm:night:border-white/[.07] sm:night:bg-white/[.025] sm:night:px-4 sm:night:py-3 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-1.5 max-sm:[&>button]:shrink-0 max-sm:[&>button]:whitespace-nowrap",
+                  "mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3 py-2 text-[13px] sm:deep:mb-5 sm:deep:gap-3 sm:deep:rounded-xl sm:deep:border-white/[.07] sm:deep:bg-white/[.025] sm:deep:px-4 sm:deep:py-3 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-1.5 max-sm:[&>button]:shrink-0 max-sm:[&>button]:whitespace-nowrap",
                   selected.size
                     ? "max-sm:fixed max-sm:right-[60px] max-sm:bottom-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:left-3 max-sm:z-[90] max-sm:mb-0 max-sm:border-white/20 max-sm:bg-[#0b1726] max-sm:shadow-[0_8px_24px_rgba(0,0,0,.5)]"
                     : "max-sm:hidden",
                 )}
               >
-                <span className="text-[#cbd5e1] tabular-nums night:text-white/55 max-sm:mr-auto max-sm:min-w-0 max-sm:text-[12px] max-sm:leading-tight">
+                <span className="text-[#cbd5e1] tabular-nums deep:text-white/55 max-sm:mr-auto max-sm:min-w-0 max-sm:text-[12px] max-sm:leading-tight">
                   {plural(pickedOrders, "order")}
                   <span className="max-sm:hidden"> selected</span> · {pickedPax}{" "}
                   pax

@@ -1,6 +1,6 @@
-// 全深色的 Railway 版式 + 排班小卡片去底色 + 框一样宽（Annie 2026-12-28「全深色动手」，
-// preview https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 v5）。每页都开 day / night 两遍，读算出来的样式：
-// ① 全深色：次要键紫边、彩色小框发光、线条粗细同平时、红气泡 #dc3545 白字、Messages 右边灰数只在全深色隐藏、白底弹窗按钮不变；
+// 深色面板的 Railway 版式，默认就是、没有开关（Annie 2026-12-28「全深色动手」「不用打开或者关闭，这是一个UI的色设计」，
+// preview https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 v5）。每页都开 day（平时）/ night（?theme=night 旧预览）两遍，读算出来的样式：
+// ① 两遍都是新样子：次要键紫边、彩色小框发光、红气泡 #dc3545 白字、Messages 右边灰数隐藏；白底弹窗、白底小键不紫不发光；没标 data-deep 的页面平时不变；主题不记在浏览器里；
 // ② 两种主题：8 种班次色 / Off / Holiday / Leave 没有底色、字色一样；停用（红）、时间不对（琥珀）、换班黄卡的底色还在；
 // ③ Dashboard 排班表撑满大框、How to use 跟上面的框同宽、手机 390 不横晃。
 // 空档 / 没存的改动这两种警告卡现在线上走不到（Staff Schedule 只读，改排班在 HR 总览），这里不查。
@@ -83,12 +83,12 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
       await page.close();
     }
   };
-  /** 每个小框：粗细两种主题一样；全深色有光、平时没有。 */
+  /** 每个小框：平时就发光，和旧预览里一模一样。 */
   const glowPair = (name, day, night) => {
     const n = Object.keys(night).filter((k) => night[k]);
     check(`${name}：两种主题都找到（${n.length} 个）`, n.length > 0 && n.every((k) => day[k]) && Object.keys(day).every((k) => night[k]), J({ day: Object.keys(day).filter((k) => !day[k]), night: Object.keys(night).filter((k) => !night[k]) }));
-    check(`${name}：全深色发光、平时不发光`, n.every((k) => night[k].glow && !day[k]?.glow), J(n.filter((k) => !night[k].glow || day[k]?.glow)));
-    check(`${name}：线条粗细不变`, n.every((k) => night[k].w === day[k]?.w), J(n.filter((k) => night[k].w !== day[k]?.w).map((k) => [k, day[k]?.w, night[k].w])));
+    check(`${name}：平时就发光`, n.every((k) => day[k]?.glow), J(n.filter((k) => !day[k]?.glow)));
+    check(`${name}：两遍的样子一模一样`, n.every((k) => J(night[k]) === J(day[k])), J(n.filter((k) => J(night[k]) !== J(day[k])).map((k) => [k, day[k], night[k]])).slice(0, 600));
   };
 
   // ── ① Dashboard：Messages 栏头、红气泡、shortcut 条 ──
@@ -119,7 +119,7 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
   glowPair("Visible to 选中的 Everyone", d.day.vis, d.night.vis);
   for (const t of ["day", "night"])
     check(`红气泡（栏头 + Messages 标题旁）· ${t}：#dc3545 实心、白字、不发光`, d[t].bubbles.length >= 4 && d[t].bubbles.every((b) => near(b.bg, [220, 53, 69, 255], 1) && near(b.color, [255, 255, 255, 255], 1) && !b.glow), J(d[t].bubbles));
-  check("Messages 右边的灰数：平时照旧显示、全深色隐藏", d.day.greys.length >= 3 && d.day.greys.every((g) => g?.shown) && d.night.greys.every((g) => g && !g.shown), J([d.day.greys, d.night.greys].map((x) => x.map((g) => g?.shown))));
+  check("Messages 右边的灰数：两遍都隐藏", d.day.greys.length >= 3 && [...d.day.greys, ...d.night.greys].every((g) => g && !g.shown), J([d.day.greys, d.night.greys].map((x) => x.map((g) => g?.shown))));
   await phoneOk("dashboard", "/dashboard", LANES);
 
   // Multi Orders 卡上的小标签
@@ -141,16 +141,27 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     out.clear = $look($btnT("Clear"));
     const how = [...document.querySelectorAll("details")].find((e) => e.textContent.includes("How to use"));
     let card = document.querySelector("table"); while (card.parentElement && card.parentElement.tagName !== "MAIN" && Math.round(parseFloat(getComputedStyle(card).borderTopWidth)) === 0) card = card.parentElement;
+    out.paper = $look([...document.querySelectorAll('table')].map((t) => { let e = t; while (e && $rgba(getComputedStyle(e).backgroundColor)[3] < 255) e = e.parentElement; return e; })[0]);
+    out.pills = [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && / pax$/.test(b.textContent.trim()) && !/^(Bus Tour|Tickets)/.test(b.textContent.trim())).map($look);
     out.how = Math.round(how.getBoundingClientRect().width); out.card = Math.round(card.getBoundingClientRect().width);
     return out;
   };
   const man = await both("manifests", "/manifests", MAN, readMan);
   glowPair("Manifests 次要键", man.day.sec, man.night.sec);
-  check("Manifests 次要键 · 全深色：紫边、浅紫字；平时不是紫的", Object.values(man.night.sec).every((b) => violet(b?.line) && violet(b?.color)) && !Object.values(man.day.sec).some((b) => violet(b?.line)), J(man.night.sec));
+  check("Manifests 次要键：平时就是紫边、浅紫字", Object.values(man.day.sec).every((b) => violet(b?.line) && violet(b?.color)), J(man.day.sec));
   check("提交键和 Last Minute Order：两种主题底色、字色、粗细一样，不发光", Object.keys(man.day.same).every((k) => { const a = man.day.same[k], b = man.night.same[k]; return a && b && near(a.bg, b.bg) && near(a.color, b.color) && a.w === b.w && !b.glow; }), J([man.day.same, man.night.same]));
-  check("Clear · 全深色：中性灰，不紫、不发光", man.night.clear && !violet(man.night.clear.line) && !violet(man.night.clear.color) && !man.night.clear.glow, J(man.night.clear));
+  check("Clear：中性灰，不紫、不发光", man.day.clear && !violet(man.day.clear.line) && !violet(man.day.clear.color) && !man.day.clear.glow, J(man.day.clear));
+  check("白卡片和团名键：平时照旧是浅底、深字", man.day.paper && Math.min(...man.day.paper.bg.slice(0, 3)) > 200 && man.day.pills.length > 0 && man.day.pills.every((b) => Math.min(...b.bg.slice(0, 3)) > 100 && Math.max(...b.color.slice(0, 3)) < 130), J([man.day.paper, man.day.pills]));
   for (const t of ["day", "night"]) check(`Manifests How to use 跟上面的框同宽 · ${t}`, man[t].card > 1000 && Math.abs(man[t].how - man[t].card) <= 1, J([man[t].how, man[t].card]));
   await phoneOk("manifests", "/manifests", MAN);
+  {
+    const page = await open("/manifests", "day", MAN, PHONE);
+    await page.evaluate(() => [...document.querySelectorAll("main button")].find((b) => b.getAttribute("aria-label") === "More actions").click());
+    await sleep(200);
+    const r = await page.evaluate(() => { const b = $btnT("☰ Columns"), menu = b.parentElement.getBoundingClientRect(); const row = (t) => $btnT(t).getBoundingClientRect(); const more = [...document.querySelectorAll("main button")].find((x) => x.getAttribute("aria-label") === "More actions").getBoundingClientRect(); return { left: menu.left, right: menu.right, w: innerWidth, sameRow: Math.abs((row("Today").top + row("Today").bottom) / 2 - (more.top + more.bottom) / 2) < 6 }; });
+    check("手机 390 · Manifests：日期行不换行，⋯ 菜单整个在屏幕里", r.sameRow && r.left >= 0 && r.right <= r.w, J(r));
+    await page.close();
+  }
   const dlg = await both("manifests-message", "/manifests", MAN, () => {
     const box = [...document.querySelectorAll("[role=dialog]")].pop();
     const paper = [...box.querySelectorAll("*"), box].find((e) => { const c = $rgba(getComputedStyle(e).backgroundColor); return e.getBoundingClientRect().width > 300 && c[3] === 255; });
@@ -206,7 +217,7 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     check(`时间不对（2:00 PM – 10:00 AM）的卡 · ${t}：琥珀底还在`, !!bad && bad.bg[3] > 15 && bad.bg[0] > 200 && bad.bg[2] < 90, J(bad));
     check(`停用的人的班 · ${t}：红底、红边还在`, !!dead && dead.bg[3] > 20 && dead.bg[0] > 200 && dead.bg[1] < 110 && dead.line[0] > 200 && dead.line[1] < 110, J(dead));
   }
-  check("警告卡：线条粗细两种主题一样；全深色发光", sch.day.dead?.w === sch.night.dead?.w && sch.day.bad?.w === sch.night.bad?.w && sch.night.dead?.glow && sch.night.bad?.glow && !sch.day.dead?.glow && !sch.day.bad?.glow, J([sch.day.dead, sch.night.dead, sch.day.bad, sch.night.bad]));
+  check("警告卡：平时就发光，粗细两遍一样", sch.day.dead?.w === sch.night.dead?.w && sch.day.bad?.w === sch.night.bad?.w && sch.night.dead?.glow && sch.night.bad?.glow && sch.day.dead?.glow && sch.day.bad?.glow, J([sch.day.dead, sch.night.dead, sch.day.bad, sch.night.bad]));
   await phoneOk("schedule", `/schedule?week=${W}`, SCH);
 
   // 按小时请假那条小字
@@ -273,11 +284,11 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
 
   // 同一格几种状态叠在一起（现在线上走不到，直接拿 class 组合量）：红的优先，其次删掉的（不发光），再次琥珀。
   {
-    const page = await open("/dashboard", "night", "!!document.querySelector('.db-section')");
+    const page = await open("/dashboard", "day", "!!document.querySelector('[data-deep] .db-section')");
     const mix = await page.evaluate(() => Object.fromEntries(["off", "off red", "off amber", "red", "amber", "amber red"].map((k) => {
       const e = document.createElement("div");
       e.className = "sched-glow border " + k.split(" ").map((x) => "sched-glow-" + x).join(" ");
-      document.body.append(e);
+      document.querySelector("[data-deep] .db-section").append(e);
       const l = $look(e);
       e.remove();
       return [k, { line: l.line, glow: l.glow }];
@@ -286,10 +297,21 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     const red = (x) => near(x.line, [255, 59, 59, 255]) && x.glow;
     check("叠在一起的警告格：红压过删掉的和琥珀；删掉的压过琥珀、不发光", red(mix["off red"]) && red(mix.red) && red(mix["amber red"]) && !mix.off.glow && !mix["off amber"].glow && J(mix.off) === J(mix["off amber"]) && mix.amber.glow && near(mix.amber.line, [245, 158, 11, 255]), J(mix));
   }
-  // 主题存在 localStorage 里：不清掉的话，同一个 Chrome 资料目录里排在后面的套全都会在全深色里跑（12-28 出过：man 等 6 套假红）。
+  // 没标 data-deep 的地方平时不变：同样的 class 放在面板外面，不发光、不变紫。
   {
-    const page = await open("/dashboard", "day", "!document.documentElement.hasAttribute('data-theme')");
-    check("收尾：主题清回平时的，不带给后面的套", await page.evaluate(() => localStorage.getItem("npe_ops_theme") === null));
+    const page = await open("/dashboard", "day", "!!document.querySelector('[data-deep] .db-section')");
+    const out = await page.evaluate(() => ["tag-glow", "sched-glow", "night-tag-glow"].map((c) => { const e = document.createElement("div"); e.className = c + " border"; document.body.append(e); const l = $look(e); e.remove(); return [c, l.glow]; }));
+    check("面板外面的小框平时不发光", out.every(([, g]) => !g), J(out));
+    // 以前开过预览的浏览器：记着 night 也照平时打开，并且清掉
+    await page.evaluate(() => localStorage.setItem("npe_ops_theme", "night"));
+    await page.goto(`${APP}/dashboard`, { waitUntil: "domcontentloaded" });
+    const old = await page.evaluate(() => [document.documentElement.getAttribute("data-theme"), localStorage.getItem("npe_ops_theme")]);
+    check("浏览器里以前记的全深色不再生效，并且清掉", old[0] === null && old[1] === null, J(old));
+    await page.goto(`${APP}/dashboard?theme=night`, { waitUntil: "domcontentloaded" });
+    const now2 = await page.evaluate(() => [document.documentElement.getAttribute("data-theme"), localStorage.getItem("npe_ops_theme")]);
+    await page.goto(`${APP}/dashboard`, { waitUntil: "domcontentloaded" });
+    const next = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    check("?theme=night 只管这一次打开，不记住", now2[0] === "night" && now2[1] === null && next === null, J([now2, next]));
     await page.close();
   }
   await browser.close();

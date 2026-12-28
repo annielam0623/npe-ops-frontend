@@ -419,22 +419,22 @@ function LaneWindow({
       {/* 折叠只收起卡片列表，栏头留着：折起来仍看得见每栏还欠几条。 */}
       <div
         className={cn(
-          "flex flex-wrap items-center gap-[9px] night:gap-3",
-          !collapsed && "mb-[10px] night:mb-3.5",
+          "flex flex-wrap items-center gap-[9px] deep:gap-3",
+          !collapsed && "mb-[10px] deep:mb-3.5",
         )}
       >
-        <span className="tag-glow rounded-md border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[9px] py-[3px] text-[10.5px] font-bold tracking-[.07em] whitespace-nowrap text-[var(--ac)] uppercase [--g:var(--ac)] night:rounded-[7px] night:border-[color-mix(in_srgb,var(--ac)_28%,transparent)] night:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] night:px-3 night:py-1 night:text-[12.5px] night:font-medium night:tracking-normal night:text-[color-mix(in_srgb,var(--ac)_65%,#f4f4f5)] night:normal-case">
+        <span className="tag-glow rounded-md border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[9px] py-[3px] text-[10.5px] font-bold tracking-[.07em] whitespace-nowrap text-[var(--ac)] uppercase [--g:var(--ac)] deep:rounded-[7px] deep:border-[color-mix(in_srgb,var(--ac)_28%,transparent)] deep:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] deep:px-3 deep:py-1 deep:text-[12.5px] deep:font-medium deep:tracking-normal deep:text-[color-mix(in_srgb,var(--ac)_65%,#f4f4f5)] deep:normal-case">
           {LANE_LABEL[lane]}
         </span>
         {owed > 0 ? <CountPill count={owed} /> : null}
         {lane === "morning" && windowEnd ? (
-          <span className="text-[11.5px] font-semibold text-white/40 tabular-nums night:text-[12px] night:font-normal night:text-white/45">
+          <span className="text-[11.5px] font-semibold text-white/40 tabular-nums deep:text-[12px] deep:font-normal deep:text-white/45">
             before {windowEnd}
           </span>
         ) : null}
-        {/* 全深色（Annie 2026-12-26「这里也要改」）：右边这个数 = items.length，传进来的 items 已经去掉了 waiting 的卡（:188、:205），
-            所以和左边红胶囊 owed 永远相等，全深色里不再重复显示；默认样子照旧（旧功能保留）。 */}
-        <span className="ml-auto text-[12.5px] font-bold text-white/40 tabular-nums night:hidden">
+        {/* 深色面板的新样子（Annie 2026-12-26「这里也要改」）：右边这个数 = items.length，传进来的 items 已经去掉了 waiting 的卡（:188、:205），
+            所以和左边红胶囊 owed 永远相等，新样子里不再重复显示（2026-12-28 起默认就是新样子）。 */}
+        <span className="ml-auto text-[12.5px] font-bold text-white/40 tabular-nums deep:hidden">
           {items.length}
         </span>
       </div>
