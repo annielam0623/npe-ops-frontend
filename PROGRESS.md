@@ -26,6 +26,7 @@
   - Annie 12-28 看 v4（截图圈 Messages 栏头 Today's Pickup + 红数字；原话）「全深色，其他带颜色字体的小框，边框都要法官，只是不改变原来的线条的粗细。然后红色气泡的颜色不变，新的太暗了，按照旧得红色执行」（法官 = 发光）⇒ 记录，不是动手；已转 f9 出 v5：全深色里带颜色字的小框同色发光、线条粗细不变；红色气泡恢复旧的实心红，撤掉 v3 淡红胶囊。
   - 📌 全深色 preview v5 已发布（同链接，版本 1798483547-d9f5；task/night-pill-preview a91804ce 已推，未合）：Dashboard / Manifests 带颜色字、有边框的小框同色发光，线条粗细不变；红气泡恢复 #dc3545 实心白字；排班警告格拿掉 v4 多加的 1px 线。默认样子 10 张逐像素 0 差异；tsc / eslint 过，build 和检查套留到正式版。主窗口看过 3 张图。不加光的：白字的 Bus Tour 页签 / This week、Last Minute Order、搜索框、Legacy / NEW / ★ note 等。等 Annie「动手」（三节可分开）。
   - 0c 交：task/notice-stale-read e89a5b70（Notice 旧回包跳过已读那条，新检查 5 条）、task/flaky-checks 4828dacc（只改测试）；主窗口读过两个 diff。da 1033/1033 三次；tasks 单独跑只剩老问题第 139 条（dev StrictMode 请求两次，main 上也挂）⇒ 同意改成「没被取消的请求正好 1 次」。等 0c 把两支合一起跑 build + tasks 3 次全过，再送 c5 核对。登记不修：today-team-section.tsx:206-222 载入时 scheduled 是空数组，排班的人短暂出现在 Online now。
+  - **task/notice-and-checks ed6b7c86** 已送 c5 核对（tsc / eslint / build、tasks 270/270 ×3、dr 92、dbsec 25；4 文件 +144/−24，产品代码只有 notice-block.tsx）。PASS ⇒ 从 ops-74 快进 main。⚠️ 0c 查到 run-all.js 的漏洞：Chrome 中途断了，少跑的条数看不出来、照样报 ok ⇒ 修好前核对要看条数；已派 0c 修（task/run-all-truncated，含 dr-test.js:87 不认 CHROME_PROFILE_DIR）。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
