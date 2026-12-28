@@ -267,6 +267,11 @@ http
         body.day_buses = [strip({ ...BUS.west, manifest_id: 2 }), bz, strip({ ...BUS.antB, manifest_id: 3 }), strip({ ...BUS.antA, manifest_id: 3 }), strip({ ...BUS.south, manifest_id: 1 }), { ...bz }];
       }
 
+      // ctl.noBusCar ⇒ 这台车的客人都没有大巴（自己没有色条）。
+      if (ctl.noBusCar)
+        for (const b of Object.values(body.rounds ?? {}).flat())
+          if (b.car?.id === ctl.noBusCar) b.guests = b.guests.map((g) => ({ ...g, bus: null }));
+
       // 后端 07：summary_text_size[轮] = {sheet, text_size, history}；车上 text_size_sheet（没车号 = null）/ text_size / text_size_history。
       if (ctl.textSize) {
         const EMPTY = { page: {}, columns: {}, rows: {}, ...(ctl.spacing ? { spacing: {} } : {}) };
