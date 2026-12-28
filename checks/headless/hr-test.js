@@ -858,15 +858,15 @@ async function runWorkingRecord() {
   await evaluate("$btn('Retry').click();");
   check("Working Record：Retry 重读成功", await waitFor(`document.querySelector('[data-wr-section="drivers"]')`));
 
-  // Relay 助理（Annie 2026-12-15「动手」，后端 migrate_v206）：灰卡「Relay assistant」、不跟 Driver / Guide 合并；合计单独一行（不算工资）。
+  // Relay 助理（Annie 2026-12-15「动手」，后端 migrate_v206）：粉边框、不填底的「Relay assistant · not paid」卡（Annie 2026-12-28 起，原来是灰卡）、不跟 Driver / Guide 合并；合计单独一行（不算工资）。
   {
     const d1a = d1;
     await ctl({ wrAssist: true });
     await evaluate(`document.querySelector('[data-wr-span="week"]').click();`);
     await evaluate("document.querySelector('[data-wr-today]')?.click();");
     await waitFor(`${cell(103, d1a)}?.querySelector('[data-wr-role="relay_assistant"]')`, 10000);
-    check("Relay 助理 Working Record：同一天两张卡——Guide（紫）+ Relay assistant（灰 #e7e5e4），不合并成一张",
-      await evaluate(`const js = [...${cell(103, d1a)}.querySelectorAll('[data-wr-job]')]; const a = js.find((j) => j.dataset.wrRole === 'relay_assistant'); return js.length === 2 && !!js.find((j) => j.dataset.wrRole === 'guide') && !!a && a.querySelector('b').textContent.startsWith('Relay assistant') && getComputedStyle(a).backgroundColor === 'rgb(231, 229, 228)' && a.textContent.includes('Hotel pickups to Treasure Island · 1st round') && a.textContent.includes('Van 12');`),
+    check("Relay 助理 Working Record：同一天两张卡——Guide（紫）+ Relay assistant · not paid（粉边框 #db2777、不填底），不合并成一张",
+      await evaluate(`const js = [...${cell(103, d1a)}.querySelectorAll('[data-wr-job]')]; const a = js.find((j) => j.dataset.wrRole === 'relay_assistant'); return js.length === 2 && !!js.find((j) => j.dataset.wrRole === 'guide') && !!a && a.querySelector('b').textContent.startsWith('Relay assistant · not paid') && getComputedStyle(a).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(a).borderTopColor === 'rgb(219, 39, 119)' && a.textContent.includes('Hotel pickups to Treasure Island · 1st round') && a.textContent.includes('Van 12');`),
       await evaluate(`return ${cell(103, d1a)}?.innerHTML;`));
     await evaluate(`document.querySelector('[data-wr-name="103"]').click();`);
     await waitFor("document.querySelector('[data-wr-totals]')");
@@ -879,7 +879,7 @@ async function runWorkingRecord() {
     await evaluate(`document.querySelector('[data-wr-cam="104|${d1a}"]').click();`);
     await waitFor("document.querySelector('[data-wr-snapshot]')?.textContent.includes('Van 12')", 10000);
     const sn = await evaluate("return document.querySelector('[data-wr-snapshot]').textContent;");
-    check("Relay 助理快照：只当助理 ⇒ 卡头「Relay assistant ·」不是 Driver；Work 写「Relay assistant (with ZZ Test Dan)」", sn.includes("Relay assistant ·") && !/Driver ·/.test(sn) && sn.includes("Relay assistant (with ZZ Test Dan)"), sn);
+    check("Relay 助理快照：只当助理 ⇒ 卡头「Relay assistant ·」不是 Driver；Work 写「Relay assistant · not paid (with ZZ Test Dan)」", sn.includes("Relay assistant ·") && !/Driver ·/.test(sn) && sn.includes("Relay assistant · not paid (with ZZ Test Dan)"), sn);
     await evaluate("document.querySelector('[data-wr-snapshot]').closest('[role=dialog]')?.querySelector('button[aria-label=Close]')?.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));");
     await waitFor("!document.querySelector('[data-wr-snapshot]')", 5000);
     await ctl({ wrAssist: false });
