@@ -37,6 +37,7 @@
   - 和现在不同的三处：打开先是 Month（现在是 Week）；Month 改成一人一行、一天一列的整月表；车号和 📷 要点格子才看到。
   - 问她一题（格子写什么）：A（推荐）只写团简称，点开看角色 / 团名全称 / 车号 / 📷；B 简称下面多写一行车号，行更高、字更密，R1 / R2 的车号和 📷 仍要点开。
   - 她同意后要告诉后端 c5：`GET /api/field-calendar` 的 runs 加 `short`（团简称）。
+- **G484 正式接口文档已出**（后端G484-ec 12-28 转来，也发给 5e 了）：后端 origin 分支 `task/guide-roster`（dd35edfc）`docs/interfaces/guide-roster-2026-12-28.md`，比草稿多第 6 节 Team 页建 Guide 账号（account_type "guide"，Super Admin 和 Admin 都能建，不走邀请链接）。据它说后端写完、本机测过，还没审查；上线要等搬库后跑 migration，前端不能先于后端上线。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
