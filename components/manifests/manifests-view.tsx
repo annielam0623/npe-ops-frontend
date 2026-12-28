@@ -166,7 +166,7 @@ const LEGACY_BTN_CLASS = LEGACY_BTN_BASE + NIGHT_PILL;
 const LEGACY_BTN_NEUTRAL_CLASS = LEGACY_BTN_BASE + NIGHT_PILL_NEUTRAL;
 /** 淡红确认条上的次要键（「Go fill them in」）：同 LEGACY_BTN_CLASS 的大小，字用条上的深红（白字在淡红底上看不见）。 */
 const RED_BAR_BTN_CLASS =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[#e4a5a0] bg-white/60 px-3.5 text-[13px] font-[650] whitespace-nowrap text-[#7a2424] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 night:border-rose-400/30 night:bg-white/[.04] night:text-rose-200 night:hover:bg-white/[.08]";
+  "inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[#e4a5a0] bg-white/60 px-3.5 text-[13px] font-[650] whitespace-nowrap text-[#7a2424] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 night:border-rose-400/90 night:bg-white/[.04] night:text-rose-200 night:shadow-[0_0_6px_rgba(251,113,133,.5),inset_0_0_6px_rgba(251,113,133,.14)] night:hover:bg-white/[.08]";
 /** manifests.html 的 .btn-nav（‹ ›）。 */
 const NAV_BTN_CLASS =
   "flex h-7 w-7 items-center justify-center rounded-[7px] border-[0.5px] border-black/15 bg-paper text-[15px] text-[#1a1a1a] hover:bg-[#f5f5f3] disabled:opacity-50 night:size-10 " +
@@ -1456,7 +1456,7 @@ export function ManifestsView() {
                         !redPills.has(p.key) &&
                         "border-dashed",
                       redPills.has(p.key) &&
-                        "border-[#dc3545]! border-[1.5px] text-[#7a2424] night:border-rose-400/70! night:bg-rose-400/20 night:text-rose-100",
+                        "tag-glow [--g:#fb7185] border-[#dc3545]! border-[1.5px] text-[#7a2424] night:border-rose-400/70! night:bg-rose-400/20 night:text-rose-100",
                     )}
                   >
                     {p.label}{" "}

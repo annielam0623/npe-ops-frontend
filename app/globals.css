@@ -253,7 +253,7 @@ table.afm .col-resizer {
 
 /* 排班小卡片发光（PREVIEW 12-28，Annie「schadule的小格子太不清晰了，我要他们的边框发光」）：只在全深色。
  * 本色实线边 + 外发光 7px + 内发光 10px，底色照旧透明；--g = 本色。--tw-* 是 Tailwind 的 ring / shadow，选中圈、拖拽框照旧。
- * 警告格（空档 / 停用 / 出错 = 红，没存的改动 / 时间不对 = 琥珀）粗一档、亮一档，压过普通格子；删掉的不发光。 */
+ * 警告格（空档 / 停用 / 出错 = 红，没存的改动 / 时间不对 = 琥珀）光更大更亮，压过普通格子（线条不加粗，Annie 12-28「不改变原来的线条的粗细」）；删掉的不发光。 */
 [data-theme="night"] .sched-glow {
   border-color: var(--g);
   box-shadow:
@@ -272,13 +272,25 @@ table.afm .col-resizer {
   border-color: var(--w);
   box-shadow:
     var(--tw-ring-shadow, 0 0 #0000),
-    0 0 0 1px var(--w),
     0 0 14px 1px color-mix(in srgb, var(--w) 75%, transparent),
     inset 0 0 14px color-mix(in srgb, var(--w) 32%, transparent);
 }
 [data-theme="night"] .sched-glow-off {
   border-color: rgba(251, 191, 36, 0.7);
   box-shadow: none;
+}
+
+/* 带颜色字的小框也发光（PREVIEW 12-28，Annie「其他带颜色字体的小框，边框都要发光，只是不改变原来的线条的粗细」）：只在全深色。
+ * --g = 这个框自己的颜色。只把边框调亮、加光，粗细不动；蓝色提交键、灰绿 Add、灰框、大卡片、红色数字气泡都不挂。
+ * 紫色次要键走 NIGHT_PILL（ui/buttons.ts）里的 night: 写法：白底弹窗会把 night: 类整串去掉，不能用这个 class。
+ * !important：有的框（multi-trip 徽章）边框色写在 style 里。 */
+[data-theme="night"] .tag-glow {
+  border-color: color-mix(in srgb, var(--g) 90%, transparent) !important;
+  box-shadow:
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow, 0 0 #0000),
+    0 0 6px color-mix(in srgb, var(--g) 50%, transparent),
+    inset 0 0 6px color-mix(in srgb, var(--g) 14%, transparent);
 }
 
 /* ===== 手机版（Annie 2026-11-01「动手」，preview https://claude.ai/artifact/QN1ZShgWKXFoeUSmjQgutY v2）=====

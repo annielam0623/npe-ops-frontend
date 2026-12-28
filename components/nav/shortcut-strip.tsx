@@ -284,7 +284,7 @@ export function ShortcutStrip({
           : { "data-m-chip": id })}
         style={{ "--ac": ac } as CSSProperties}
         className={cn(
-          "flex shrink-0 items-center border font-semibold whitespace-nowrap text-white transition",
+          "tag-glow flex shrink-0 items-center border font-semibold whitespace-nowrap text-white transition [--g:var(--ac)]",
           bar
             ? "h-[2.56em] rounded-[.72em] border-white/10 bg-white/[.04] hover:border-white/20 hover:bg-white/[.07]"
             : "rounded-[.8em] border-[color-mix(in_srgb,var(--ac)_35%,rgba(255,255,255,.15))] bg-[color-mix(in_srgb,var(--ac)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--ac)_55%,rgba(255,255,255,.2))]",
@@ -461,7 +461,7 @@ export function ShortcutStrip({
         ) : (
           <ul
             data-tap-room
-            className="m-0 flex min-w-0 [scrollbar-width:none] list-none items-center gap-[.6em] overflow-x-auto p-0"
+            className="m-0 flex min-w-0 [scrollbar-width:none] list-none items-center gap-[.6em] overflow-x-auto p-0 night:-mx-2 night:-my-2 night:p-2"
           >
             {visible.map((id) => chip(id, true))}
             {items.length === 0 ? (

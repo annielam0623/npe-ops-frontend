@@ -243,7 +243,7 @@ export function MessagesSection({
             title="How to use Messages"
             onClick={() => setHowtoOpen((o) => !o)}
             className={cn(
-              "inline-flex items-center gap-[5px] rounded-full border border-[#38bdf8]/45 py-0.5 pr-[9px] pl-[7px] text-xs font-semibold text-[#38bdf8] hover:border-[#7dd3fc] hover:text-[#7dd3fc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8]",
+              "tag-glow [--g:#38bdf8] inline-flex items-center gap-[5px] rounded-full border border-[#38bdf8]/45 py-0.5 pr-[9px] pl-[7px] text-xs font-semibold text-[#38bdf8] hover:border-[#7dd3fc] hover:text-[#7dd3fc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8]",
               howtoOpen && "bg-[#38bdf8]/[.14]",
             )}
           >
@@ -373,7 +373,7 @@ export function MessagesSection({
 
 function CountPill({ count }: { count: number }) {
   return (
-    <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#dc3545] px-1.5 text-[10px] leading-none font-bold whitespace-nowrap text-white tabular-nums night:h-5 night:min-w-5 night:border night:border-red-400/40 night:bg-red-500/[.14] night:px-[7px] night:text-[11px] night:font-semibold night:text-red-300">
+    <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#dc3545] px-1.5 text-[10px] leading-none font-bold whitespace-nowrap text-white tabular-nums">
       {count}
     </span>
   );
@@ -423,7 +423,7 @@ function LaneWindow({
           !collapsed && "mb-[10px] night:mb-3.5",
         )}
       >
-        <span className="rounded-md border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[9px] py-[3px] text-[10.5px] font-bold tracking-[.07em] whitespace-nowrap text-[var(--ac)] uppercase night:rounded-[7px] night:border-[color-mix(in_srgb,var(--ac)_28%,transparent)] night:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] night:px-3 night:py-1 night:text-[12.5px] night:font-medium night:tracking-normal night:text-[color-mix(in_srgb,var(--ac)_65%,#f4f4f5)] night:normal-case">
+        <span className="tag-glow [--g:var(--ac)] rounded-md border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[9px] py-[3px] text-[10.5px] font-bold tracking-[.07em] whitespace-nowrap text-[var(--ac)] uppercase night:rounded-[7px] night:border-[color-mix(in_srgb,var(--ac)_28%,transparent)] night:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] night:px-3 night:py-1 night:text-[12.5px] night:font-medium night:tracking-normal night:text-[color-mix(in_srgb,var(--ac)_65%,#f4f4f5)] night:normal-case">
           {LANE_LABEL[lane]}
         </span>
         {owed > 0 ? <CountPill count={owed} /> : null}

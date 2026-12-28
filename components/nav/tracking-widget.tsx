@@ -113,7 +113,7 @@ export function TrackingWidget({
               className={cn(
                 // 照旧后台 .qcard-icon：圆角方块（52px 配 14px 圆角 ⇒ 约 27%），同色细边、淡色底、图标用本色；
                 // 鼠标移上去同旧卡片一样外面一圈同色光。
-                "flex items-center justify-center rounded-[27%] border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] transition hover:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:outline-none",
+                "tag-glow [--g:var(--ac)] flex items-center justify-center rounded-[27%] border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] transition hover:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:outline-none",
                 here
                   ? "bg-[var(--ac)] text-white"
                   : "bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] text-[var(--ac)] night:border-[color-mix(in_srgb,var(--ac)_30%,transparent)] night:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] night:text-[color-mix(in_srgb,var(--ac)_70%,#fff)]",

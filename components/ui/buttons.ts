@@ -7,7 +7,7 @@
  * ⚠️ PREVIEW（task/night-pill-preview），Annie 还没同意。
  */
 export const NIGHT_PILL =
-  "night:rounded-lg night:border night:border-violet-400/25 night:bg-violet-400/[.06] night:font-medium night:text-violet-300 night:hover:border-violet-400/40 night:hover:bg-violet-400/[.12]";
+  "night:rounded-lg night:border night:border-violet-400/90 night:shadow-[0_0_6px_rgba(167,139,250,.5),inset_0_0_6px_rgba(167,139,250,.14)] night:bg-violet-400/[.06] night:font-medium night:text-violet-300 night:hover:border-violet-400 night:hover:bg-violet-400/[.12]";
 
 /** 同一套形状的中性版：翻页 ‹ ›、Clear、… 这类小键，不抢紫色。 */
 export const NIGHT_PILL_NEUTRAL =

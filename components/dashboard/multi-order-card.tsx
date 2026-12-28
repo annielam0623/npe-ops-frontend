@@ -310,7 +310,7 @@ export function MultiOrderCard({
       <div className="mt-1.5 mb-[9px] flex flex-wrap items-center gap-[7px]">
         <span
           data-card-pill
-          className="rounded-full border border-[#ec4899]/[.34] bg-[#ec4899]/[.13] px-[7px] py-0.5 text-[10.5px] font-bold"
+          className="tag-glow [--g:#ec4899] rounded-full border border-[#ec4899]/[.34] bg-[#ec4899]/[.13] px-[7px] py-0.5 text-[10.5px] font-bold"
         >
           {isVoice
             ? "Phone AI message"
@@ -322,7 +322,7 @@ export function MultiOrderCard({
           // 同 Today's Pickup 窗口标题的蓝（LANE_ACCENT.morning），方角小标签，不是按钮。
           <span
             data-morning-tag
-            className="rounded-[5px] border border-[#3b82f6]/[.38] bg-[#3b82f6]/[.12] px-1.5 py-px text-[10px] font-bold tracking-[.06em] text-[#3b82f6] uppercase"
+            className="tag-glow [--g:#3b82f6] rounded-[5px] border border-[#3b82f6]/[.38] bg-[#3b82f6]/[.12] px-1.5 py-px text-[10px] font-bold tracking-[.06em] text-[#3b82f6] uppercase"
           >
             Morning
           </span>
