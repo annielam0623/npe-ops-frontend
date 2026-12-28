@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import type { ActionFailure } from "@/components/ui/action-result";
+import { fetchGuideCandidates } from "@/lib/guide-roster-api";
 import { Modal } from "@/components/ui/modal";
 import {
   LEGACY_CANCEL_BUTTON_CLASS,
@@ -44,6 +45,7 @@ import { buildInviteUrl } from "@/lib/users-api";
 import { cn } from "@/lib/utils";
 import type {
   AccountType,
+  GuideCandidate,
   TeamCatalog,
   TeamMemberUser,
   TeamSelection,
@@ -245,6 +247,29 @@ export function MemberFormDialog({
    * 不出页面勾选、Copy access、职责、团队、Manager、首页；只出「Partner company」下拉（只 Super Admin 能选这一类）。
    */
   const whiteLabel = accountType === "white_label";
+  /**
+   * Guide（G484）：HR 里的导游开登录账号。选档案 + 用户名 + 临时密码，别的都不出（名字、电话照 HR）。
+   * 读得到候选名单（后端上线了）才出这个选项；Super Admin 和 Admin 都能建（第 2 题 A）。
+   */
+  const guideAccount = accountType === "guide";
+  const [guidePeople, setGuidePeople] = useState<GuideCandidate[] | null>(null);
+  const [guideHrId, setGuideHrId] = useState<number | null>(null);
+  /** 建好了：导游账号不在 Team 名单里（后端 TEAM_ROLES 不含 driver / guide），所以在这里说一声，不直接关掉。 */
+  const [guideCreated, setGuideCreated] = useState<string | null>(null);
+  const adding = mode.kind === "add";
+  useEffect(() => {
+    if (!adding) return;
+    const controller = new AbortController();
+    fetchGuideCandidates(controller.signal).then(
+      (items) => {
+        if (!controller.signal.aborted) setGuidePeople(items);
+      },
+      () => {
+        // 后端没上线 / 读不到：不出 Guide 这个选项。
+      },
+    );
+    return () => controller.abort();
+  }, [adding]);
   const viewerIsSuperAdmin = usePageVisibility().isSuperAdmin;
   const [operatorId, setOperatorId] = useState<number | null>(
     mode.kind === "edit" ? (mode.member.operator_id ?? null) : null,
@@ -445,6 +470,7 @@ export function MemberFormDialog({
       return;
     }
     setAccountType(next);
+    setError(null);
     setCopyMessage(null);
     setForm({
       items:
@@ -462,7 +488,7 @@ export function MemberFormDialog({
     const home_path = state.home || null;
     // White Label：没有勾、没有职责（后端 400 "A White Label account has no permissions or duties."），
     // 不进团队；首页不用（登录一律落 /partner/morning-tracking）。
-    if (whiteLabel) {
+    if (whiteLabel || guideAccount) {
       return { items: [], team_ids: [], home_path: null };
     }
     // partner 不收通知、不进团队：职责根本不发（后端对 partner 的职责 400），团队存空。
@@ -537,6 +563,10 @@ export function MemberFormDialog({
       setError("Choose a partner company.");
       return;
     }
+    if (guideAccount && guideHrId === null) {
+      setError("Choose the guide's HR record.");
+      return;
+    }
     setError(null);
     setContactError(null);
     setSaving(true);
@@ -588,6 +618,25 @@ export function MemberFormDialog({
             pendingInvite && before !== null && !sameItems(before, after),
           ...(staySignedIn !== undefined ? { staySignedIn } : {}),
         });
+        return;
+      }
+      if (guideAccount) {
+        await createTeamAccount({
+          account_type: "guide",
+          hr_profile_id: guideHrId!,
+          username: account.username.trim(),
+          password: account.password,
+          display_name: "",
+          initials: "",
+          email: "",
+          phone: "",
+        });
+        setGuideCreated(
+          guidePeople?.find((p) => p.hr_profile_id === guideHrId)?.name ??
+            "the guide",
+        );
+        setSaving(false);
+        onSaved();
         return;
       }
       if (signIn === "invite") {
@@ -646,11 +695,13 @@ export function MemberFormDialog({
         (mode.kind === "edit" ? (mode.member.operator_label ?? null) : null));
   const title = isAdd ? "Add person" : `Edit ${memberName(mode.member)}`;
   const meta = isAdd
-    ? whiteLabel
-      ? "New White Label account"
-      : partner
-        ? "New external partner account"
-        : "New back-office account"
+    ? guideAccount
+      ? "New guide account"
+      : whiteLabel
+        ? "New White Label account"
+        : partner
+          ? "New external partner account"
+          : "New back-office account"
     : [
         // email 在 Contact 里了，标题下面只留 @用户名 和能不能登录。
         `@${mode.member.username}`,
@@ -667,7 +718,7 @@ export function MemberFormDialog({
         .join(" · ");
   const submitLabel = !isAdd
     ? "Save"
-    : signIn === "invite"
+    : signIn === "invite" && !guideAccount
       ? "Create invite link"
       : "Create account";
 
@@ -731,7 +782,7 @@ export function MemberFormDialog({
           ) : null}
         </div>
 
-        {inviteUrl || afterCreateError ? (
+        {inviteUrl || afterCreateError || guideCreated ? (
           <>
             <div className="px-[26px] py-5">
               {inviteUrl ? (
@@ -742,6 +793,26 @@ export function MemberFormDialog({
                     signing up.
                   </p>
                 </>
+              ) : null}
+              {guideCreated ? (
+                <div data-guide-created className="text-[13px]">
+                  <p role="status" className="m-0 font-semibold text-[#166534]">
+                    Account created for {guideCreated}.
+                  </p>
+                  <p className="m-0 mt-1.5">
+                    Username: <b>{account.username.trim()}</b>
+                    <br />
+                    Temporary password: <b>{account.password}</b>
+                  </p>
+                  <p className="m-0 mt-1.5">
+                    Tell the guide both in person or by phone. The password is
+                    not shown again after you close this.
+                  </p>
+                  <p className="m-0 mt-1.5 text-[#4b5563]">
+                    Guide accounts are not listed on the Team page. The login
+                    shows on the guide&apos;s record in Human Resource.
+                  </p>
+                </div>
               ) : null}
               {afterCreateError ? (
                 <p
@@ -785,6 +856,7 @@ export function MemberFormDialog({
                       value={accountType}
                       onChange={changeAccountType}
                       allowWhiteLabel={viewerIsSuperAdmin}
+                      allowGuide={guidePeople !== null}
                     />
                   ) : null}
                   {whiteLabel ? (
@@ -807,7 +879,20 @@ export function MemberFormDialog({
                     />
                   ) : null}
                   {/* Contact：编辑放最上面；Add person 放在「How will they sign in?」下面，两种方式都有。 */}
-                  {isAdd ? (
+                  {guideAccount ? (
+                    <GuideAccountSection
+                      people={guidePeople ?? []}
+                      hrId={guideHrId}
+                      onHrId={(next) => {
+                        setGuideHrId(next);
+                        setError(null);
+                      }}
+                      account={account}
+                      onAccount={setAccount}
+                      disabled={saving}
+                    />
+                  ) : null}
+                  {isAdd && !guideAccount ? (
                     <SignInSection
                       signIn={signIn}
                       onSignIn={setSignIn}
@@ -815,17 +900,19 @@ export function MemberFormDialog({
                       onAccount={setAccount}
                     />
                   ) : null}
-                  <ContactSection
-                    value={contact}
-                    onChange={(next) => {
-                      setContact(next);
-                      setContactError(null);
-                    }}
-                    hrPhone={hrPhone}
-                    serverError={contactError}
-                    optional={isAdd}
-                    disabled={saving}
-                  />
+                  {guideAccount ? null : (
+                    <ContactSection
+                      value={contact}
+                      onChange={(next) => {
+                        setContact(next);
+                        setContactError(null);
+                      }}
+                      hrPhone={hrPhone}
+                      serverError={contactError}
+                      optional={isAdd}
+                      disabled={saving}
+                    />
+                  )}
                   {showStay ? (
                     <StaySignedInSection
                       value={stayOn}
@@ -839,7 +926,7 @@ export function MemberFormDialog({
                   ) : null}
 
                   {/* White Label 不按勾：页面勾选、Copy access、职责、团队、Manager、首页都不出（preview v2 第 3 节）。 */}
-                  {whiteLabel ? null : (
+                  {whiteLabel || guideAccount ? null : (
                     <>
                       <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2.5">
                         <label
@@ -1062,7 +1149,7 @@ export function MemberFormDialog({
                   </button>
                 ) : null}
                 <span className="text-[12.5px] text-[#4b5563]">
-                  {form
+                  {form && !guideAccount
                     ? whiteLabel
                       ? `White Label · ${companyLabel ?? "no partner company yet"}`
                       : partner
@@ -1172,11 +1259,14 @@ function AccountTypeSection({
   value,
   onChange,
   allowWhiteLabel,
+  allowGuide,
 }: {
   value: AccountType;
   onChange: (value: AccountType) => void;
   /** White Label 只有 Super Admin 能选（Q6）。 */
   allowWhiteLabel: boolean;
+  /** Guide：后端有候选名单接口才出。 */
+  allowGuide: boolean;
 }) {
   const id = useId();
   const options: { value: AccountType; label: string }[] = [
@@ -1185,6 +1275,7 @@ function AccountTypeSection({
     ...(allowWhiteLabel
       ? [{ value: "white_label" as const, label: "White Label" }]
       : []),
+    ...(allowGuide ? [{ value: "guide" as const, label: "Guide" }] : []),
   ];
   return (
     <Section title="Account type" aux="Who is this account for?">
@@ -1196,7 +1287,7 @@ function AccountTypeSection({
               "flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-2 text-[13px]",
               value !== o.value
                 ? "border-[#e5e7eb]"
-                : o.value !== "staff"
+                : o.value !== "staff" && o.value !== "guide"
                   ? "border-[#fdba74] bg-[#fff7ed]"
                   : "border-[#1f4e79] bg-[#f0f6fc]",
             )}
@@ -1211,7 +1302,16 @@ function AccountTypeSection({
           </label>
         ))}
       </div>
-      {value === "white_label" ? (
+      {value === "guide" ? (
+        <p
+          data-guide-note
+          className="m-0 mt-2 rounded-[8px] border border-[#bfdbfe] bg-[#eff6ff] px-3 py-2 text-[12.5px] text-[#1e3a8a]"
+        >
+          <b>Guide</b>: a login for a guide who is already in HR. They see only
+          their own buses and guest list for the day, and their own My
+          availability calendar. No pages to tick.
+        </p>
+      ) : value === "white_label" ? (
         <p
           data-white-label-note
           className="m-0 mt-2 rounded-[8px] border border-[#bfdbfe] bg-[#eff6ff] px-3 py-2 text-[12.5px] text-[#1e3a8a]"
@@ -1318,7 +1418,108 @@ function PartnerCompanySection({
   );
 }
 
+/**
+ * Guide 账号（G484，方案 v2 §4）：选 HR 里还没有账号的导游 / 司兼导，填用户名和临时密码，一步做完。
+ * 临时密码当面或电话告诉导游，第一次登录必须改。
+ */
+function GuideAccountSection({
+  people,
+  hrId,
+  onHrId,
+  account,
+  onAccount,
+  disabled,
+}: {
+  people: GuideCandidate[];
+  hrId: number | null;
+  onHrId: (next: number | null) => void;
+  account: {
+    username: string;
+    password: string;
+    displayName: string;
+    initials: string;
+  };
+  onAccount: (value: typeof account) => void;
+  disabled: boolean;
+}) {
+  const id = useId();
+  const label = "mb-1 block text-[13px] font-semibold";
+  return (
+    <Section title="Guide">
+      <label htmlFor={`${id}-hr`} className={label}>
+        HR record
+      </label>
+      {people.length ? (
+        <SelectMenu
+          id={`${id}-hr`}
+          aria-label="HR record"
+          data-guide-hr
+          value={hrId === null ? "" : String(hrId)}
+          disabled={disabled}
+          onChange={(next) => onHrId(next ? Number(next) : null)}
+          options={[
+            { value: "", label: "Choose…" },
+            ...people.map((p) => ({
+              value: String(p.hr_profile_id),
+              label: `${p.name} (${p.position === "both" ? "Driver + Guide" : "Guide"})`,
+            })),
+          ]}
+          className="max-w-full rounded-[8px] border border-[#ddd] bg-paper px-2.5 py-1.5 text-[14px] text-black"
+        />
+      ) : (
+        <p data-guide-none className="m-0 text-[13px]">
+          Every guide in HR already has a login.
+        </p>
+      )}
+      <p className="m-0 mt-1.5 text-[12px] text-[#4b5563]">
+        Only people whose Position in HR is Guide or Driver + Guide and who have
+        no login yet. Name and phone come from HR.
+      </p>
+      <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-4 gap-y-2.5">
+        <div>
+          <label htmlFor={`${id}-username`} className={label}>
+            Username
+          </label>
+          <input
+            id={`${id}-username`}
+            type="text"
+            autoComplete="off"
+            disabled={disabled}
+            value={account.username}
+            onChange={(e) =>
+              onAccount({ ...account, username: e.target.value })
+            }
+            className={INPUT_CLASS}
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-password`} className={label}>
+            Temporary password
+          </label>
+          <input
+            id={`${id}-password`}
+            type="text"
+            autoComplete="off"
+            disabled={disabled}
+            value={account.password}
+            onChange={(e) =>
+              onAccount({ ...account, password: e.target.value })
+            }
+            className={INPUT_CLASS}
+          />
+        </div>
+      </div>
+      <p className="m-0 mt-1.5 text-[12px] text-[#4b5563]">
+        Username: at least 3 characters (letters, numbers, . _ -), no @.
+        Password: at least 6 characters. Tell the guide both in person or by
+        phone. They must change the password the first time they sign in.
+      </p>
+    </Section>
+  );
+}
+
 const TYPE_LABEL: Record<AccountType, string> = {
+  guide: "Guide",
   staff: "Staff",
   partner: "External partner",
   white_label: "White Label",

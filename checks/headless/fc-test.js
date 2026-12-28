@@ -161,8 +161,8 @@ async function run() {
     const tstate = (kind, day, session) => evaluate(`return ${tcell(kind, day, session)}.querySelector('[data-sold-avail]').dataset.state;`);
     await sleep(800);
     check(
-      "Ticket：后端没上线、不是 Super Admin ⇒ 没有 Ticket 标签（也不出只有一个的标签条），Bus Tour 照旧",
-      await evaluate(`return !document.querySelector('[role=tablist][aria-label="Forecast type"]') && !document.querySelector('[data-forecast-tab]') && !!document.querySelector('[data-forecast-grid]');`),
+      "Ticket：后端没上线、不是 Super Admin ⇒ 没有 Ticket 标签（只有 Bus Tour 和 Guides，G484），Bus Tour 照旧",
+      await evaluate(`return [...document.querySelectorAll('[data-forecast-tab]')].map((t) => t.textContent).join() === 'Bus Tour,Guides' && !!document.querySelector('[data-forecast-grid]');`),
     );
     await ctl({ superAdmin: true });
     await openPage(`${APP}/forecast`);
