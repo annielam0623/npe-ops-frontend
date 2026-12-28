@@ -11,6 +11,8 @@
 - 7 天清单（12-21 至 12-27，Annie 提过没做完），已发 c5 并列给 Annie：① 全深色 Railway 样式 preview v3，等 Q1 +「动手」；② 数据如实展示（G481）35 题表，查过还是空的；③ 写死规则（G486）表，查过还是空的；④ Commission 供应商表自动对比，等样表；⑤ Commission 旧数据导入（12-24「要导，等建好以后再做」），前端没有开工记录，已请 c5 核后端；⑥ 导游模块（G484），等她确认方案 + 四题。G488 司机页站数是后端的，方案写明前端不动。
 - c5 回：清单由它合并列给 Annie，前端不再重复列；⑤ 旧数据导入归后端（G480，Risk C，等她给历史文件和定时间），前端不动。⚠️ 今天生产库搬 AWS（白天演练，顺利则晚上正式搬，搬时停写）：c5 给出时间后，那段不合 main。
 - Annie「工作窗口都开好了」⇒ 三个前端工作窗口（待改名）：npe-ops-frontend-32 = 全深色样式准备（只读，等 Annie「动手」）；npe-ops-frontend-d6 = G484 导游模块前端范围（只读，等她确认方案）；npe-ops-frontend-0d = 修不稳的检查（seatShort 时机、tasks-mock 周日期；task/flaky-checks，只改测试，核对后再合）。空闲内存 46 GB。
+  - 改名：32 ⇒ 前端工作窗口-f9（会话 f9178cfd）、d6 ⇒ 前端工作窗口-5e（会话 5e76a127）、0d ⇒ 前端工作窗口-0c（会话 0c484b09，worktree C:\Code\ops-0c-flaky）。0c 查到 seatShort 在 767fe49d 已修过，先反复跑确认；tasks-mock 照修。c5：Annie 还没确认 G484，G488 前端不动。
+  - f9 全深色准备（只读）：30b8456d 跟 main dab1a43f 无冲突，三节可分开做。要点：① buttons.ts 次要键全站共用，开全深色时 Schedule / Forecast / Morning Tracking / Manifests 弹窗都变紫；② preview 漏了 Leave 休假卡和 overview-view.tsx:553 图例 Off；③ 其他写死窄宽（legacy-styles.ts:31、33，manifest-view.tsx:3617，task-board-view.tsx:496，legacy-ui.tsx:362、424 等）列为下一步。没有 night: 写法的：Dispatch、Bus Manifest、Imports、发送页、Tour / Tickets Tracking。⇒ 已叫 f9 出 preview v4（同链接）：Leave 卡也去底色（主窗口按 Annie 原话「小卡片变成无色的」推的，页面上标明）、写清影响面。仍等 Q1 +「动手」。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
