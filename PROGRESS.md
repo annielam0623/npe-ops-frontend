@@ -46,6 +46,7 @@
 - **派 f9 修小 bug**（`task/tour-type-apos`）：Manifests 的 Send tour confirmation 弹窗，Tour type 下拉的选项按代码会显示成 Don&apos;t send（send-dialogs.tsx:2250），改成正常的撇号。
 - **c5 审查 night-style 47cf49a8：PASS，上 main 前还差**：f9 在最终 commit 上把 53 套 + night 全部重跑；顺带改 .sched-glow-off 的先后（只动 globals.css），改后的 diff 再给 c5 看一眼。默认样子会变，已核：样稿 v5 第 2、3 节标明「两个主题都变」并有默认样子的图。
 - **搬库停写时间未定**（c5 12-28）：17:00 决定今晚搬不搬，搬的话最早 21:00 以后停写，否则改 12-29 晚上；停写那段不合 main。
+- **Annie 12-28 看 Working Record preview（原话）**「Working Record   relay用一个颜色标记吧，和tour分开」⇒ 记录，不是动手；已转 0c 出第 3 版（同链接）：R1 / R2 用单独一个颜色，tour 颜色不变。我们定的、会在 preview 标明：不付钱的 Relay assistant 同色但只有边框。A / B 那题她还没答。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
