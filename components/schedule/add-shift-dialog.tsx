@@ -271,7 +271,7 @@ export function AddShiftDialog({
                     className={cn(
                       "cursor-pointer rounded-[6px] border px-3 py-1 text-[12.5px] font-bold",
                       kind === k
-                        ? "border-[rgba(250,204,21,.5)] bg-transparent text-[#fde68a] ring-2 ring-sky-400/70"
+                        ? "sched-glow [--g:#facc15] border-[rgba(250,204,21,.5)] bg-transparent text-[#fde68a] ring-2 ring-sky-400/70"
                         : "border-white/20 text-white/80 hover:border-white/40",
                     )}
                   >

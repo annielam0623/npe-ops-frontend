@@ -307,7 +307,7 @@ export function WeekGrid({
                 <div
                   data-hourly-leave={hourly.id}
                   title={hourly.note ?? undefined}
-                  className="truncate rounded-[4px] border border-[rgba(250,204,21,.5)] bg-transparent px-1.5 py-px text-[10.5px] font-bold text-[#fde68a]"
+                  className="truncate rounded-[4px] sched-glow [--g:#facc15] border border-[rgba(250,204,21,.5)] bg-transparent px-1.5 py-px text-[10.5px] font-bold text-[#fde68a]"
                 >
                   {leaveLine(hourly)}
                 </div>
@@ -359,7 +359,7 @@ export function WeekGrid({
       ) : null}
       <div
         className={cn(
-          "grid min-w-[650px] gap-[2px] max-sm:min-w-[960px]",
+          "grid min-w-[650px] gap-[2px] night:gap-1.5 max-sm:min-w-[960px]",
           COLS,
         )}
       >
@@ -467,7 +467,7 @@ export function WeekGrid({
                 行头底色同员工行（#0b1727，sticky 要不透明才盖得住横向滚过来的格子）。 */}
             <div
               data-unassigned-head
-              className="sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] bg-[#0b1727] px-2 py-1.5"
+              className="sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] max-sm:night:shadow-[0_0_0_6px_#0b1727] bg-[#0b1727] px-2 py-1.5"
             >
               <span className="text-[17px] leading-tight font-bold text-white">
                 Unassigned
@@ -670,7 +670,7 @@ function PersonRow({
             : undefined
         }
         className={cn(
-          "sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] px-2 py-1.5",
+          "sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] max-sm:night:shadow-[0_0_0_6px_#0b1727] px-2 py-1.5",
           mine ? "bg-[#0c2a3f]" : "bg-[#0b1727]",
           reorder?.dragging && "opacity-40",
           reorder?.moved && "ring-1 ring-amber-400",
@@ -832,7 +832,7 @@ function Cell({
       // Unassigned 那一行的格子不上底色（置顶 85 Q6，原来是淡红 bg-red-500/[.04]）。
       data-needs-cell={needs || undefined}
       className={cn(
-        "group relative flex min-h-[52px] flex-col gap-[2px] rounded-[6px] p-0",
+        "group relative flex min-h-[52px] flex-col gap-[2px] rounded-[6px] p-0 night:gap-1.5",
         changed && "outline-2 outline-offset-[-2px] outline-amber-500",
         today && "bg-sky-400/[.05]",
         mine && "bg-sky-400/[.08]",
@@ -850,7 +850,7 @@ export function OffCard() {
   return (
     <div
       data-off
-      className="flex flex-1 items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-1 text-[12.5px] leading-tight font-bold text-[#fde68a]"
+      className="flex flex-1 items-center rounded-[6px] sched-glow [--g:#facc15] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-1 text-[12.5px] leading-tight font-bold text-[#fde68a]"
     >
       Off
     </div>
@@ -865,7 +865,7 @@ export function HolidayCard({ holiday }: { holiday: HolidayDay }) {
   return (
     <div
       data-holiday-cell={holiday.date}
-      className="flex flex-1 items-center rounded-[6px] border border-[rgba(251,113,133,.45)] bg-transparent px-2 py-1 text-[12px] leading-tight font-bold text-rose-300"
+      className="flex flex-1 items-center rounded-[6px] sched-glow [--g:#fb7185] border border-[rgba(251,113,133,.45)] bg-transparent px-2 py-1 text-[12px] leading-tight font-bold text-rose-300"
     >
       {holidayLabel(holiday)}
     </div>
@@ -889,7 +889,7 @@ function OffOrTimeOffCard({
   return (
     <div
       data-time-off={timeOff.kind}
-      className="relative flex flex-1 flex-col justify-center gap-0.5 rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-1 text-[#fde68a]"
+      className="relative flex flex-1 flex-col justify-center gap-0.5 rounded-[6px] sched-glow [--g:#facc15] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-1 text-[#fde68a]"
     >
       <b className="text-[12.5px] leading-tight">
         {/* G382：类别可以自己建，后端带 kind_label（PTO / Sick / Leave…）；旧后端没有时照旧。 */}
@@ -1031,19 +1031,19 @@ function SlotCard({
         needs
           ? "border-dashed border-white/75 bg-transparent text-white"
           : shiftCardClass(slot.shift_type),
-        badRange && "border-amber-400/60 bg-amber-400/[.12]",
+        badRange && "sched-glow-amber border-amber-400/60 bg-amber-400/[.12]",
         notCounted && "border-dashed opacity-55",
         // 没存的改动：琥珀框（同 Bus Manifest 那份）；删掉的灰掉、琥珀虚线，名字和时间划线。
-        changed && "border-amber-400 ring-1 ring-amber-400/60",
+        changed && "sched-glow-amber border-amber-400 ring-1 ring-amber-400/60",
         deleted &&
-          "border-dashed border-amber-400/70 bg-white/[.04] text-white/40 opacity-70",
-        error && "border-red-500 ring-2 ring-red-500/70",
+          "sched-glow-off border-dashed border-amber-400/70 bg-white/[.04] text-white/40 opacity-70",
+        error && "sched-glow-red border-red-500 ring-2 ring-red-500/70",
         // 造成空档：红的优先于琥珀色（没存的改动）和删掉的灰。
         gaps?.length &&
-          "border-2 border-solid border-red-500 bg-red-500/[.16] opacity-100 ring-0",
+          "sched-glow-red border-2 border-solid border-red-500 bg-red-500/[.16] opacity-100 ring-0",
         inactive &&
           !deleted &&
-          "border-2 border-solid !border-red-500 !bg-red-500/[.14] opacity-100",
+          "sched-glow-red border-2 border-solid !border-red-500 !bg-red-500/[.14] opacity-100",
         live && "cursor-grab",
         overCap && "outline-2 outline-offset-1 outline-[#f59e0b]",
         selected && "ring-2 ring-sky-400/70",
