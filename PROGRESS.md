@@ -40,6 +40,7 @@
 - **G484 正式接口文档已出**（后端G484-ec 12-28 转来，也发给 5e 了）：后端 origin 分支 `task/guide-roster`（dd35edfc）`docs/interfaces/guide-roster-2026-12-28.md`，比草稿多第 6 节 Team 页建 Guide 账号（account_type "guide"，Super Admin 和 Admin 都能建，不走邀请链接）。据它说后端写完、本机测过，还没审查；上线要等搬库后跑 migration，前端不能先于后端上线。
 - **G484 preview 第一版已出，退回改一处文字**（5e 做，分支 `task/guide-roster-preview` 0a7cc693，https://claude.ai/artifact/37DMqeV6xMNhrz316zk9iP ，没有要 Annie 答的题）：里面写「导游账号不会出现在 Team 名单里」是错的。主窗口和后端 ec 读代码都确认会出现（users-view.tsx `rosterOf()` 从 /api/users 补），行上有用户名和 Reset password，忘了密码在那里办。改好再给 Annie。
 - **全深色正式版写好，补 3 处再送后端核对**（f9，`task/night-style` a34a581e，未上 main）：f9 报 tsc / eslint / build 过，新套 night 84/84，回归 53 套里 52 套一次过，msf 有一次中途停、重跑 3 次 18/18，原因没坐实。主窗口看过 diff 主要部分和 5 张截图，退回补：① 全深色下 Send message 弹窗输入框白字看不见（原有问题）；② Notice 大框黄边在全深色丢了；③ Notice 第三张卡右边被切。
+- **G484 preview 第 2 版已给 Annie，等「动手」**（版本 1798492544-1ae3，commit 9bd05758，链接同上，0 题）：上面那处文字已改对，加了名单里导游行的图；5e 报 preview 42/42、tp 276、users 80、fc 215 过，这版没重跑 build。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
