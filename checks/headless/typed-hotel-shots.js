@@ -79,7 +79,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // 3b. Save the Private Tour block, then read what was posted
   const saved = await p.evaluate(() => { let n = document.querySelector("[data-private-orders]"); while (n && ![...n.querySelectorAll("button")].some((b) => b.textContent.trim() === "Save")) n = n.parentElement; const b = n && [...n.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save"); if (b) b.click(); return !!b; });
   await sleep(3000);
-  const log = await (await fetch("http://127.0.0.1:${Number(process.env.MOCK_PORT) || 8799}/__log")).json();
+  const log = await (await fetch(`http://127.0.0.1:${Number(process.env.MOCK_PORT) || 8799}/__log`)).json();
   const posts = log.filter((e) => (e.path === "/api/dispatch/section" || e.path === "/api/dispatch/day") && e.body && e.body.rows);
   const last = posts[posts.length - 1];
   console.log("save clicked:", saved, "posted:", last?.path, JSON.stringify(last?.body.rows.map((r) => ({ shift: r.shift, vehicle_id: r.vehicle_id, location_ids: r.location_ids, pickup_typed: r.pickup_typed }))));
