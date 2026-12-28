@@ -1930,7 +1930,7 @@ export function VanBlock({
       data-pickup-typed-note
       className="text-[12px] text-[#6b7280] max-sm:hidden"
     >
-      You can edit this by hand.
+      Type the hotel name if it&rsquo;s not in the list.
     </span>
   ) : null;
   const typeHotel =
