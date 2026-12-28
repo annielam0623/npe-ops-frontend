@@ -141,7 +141,7 @@ export function ShortcutIcon({ id }: { id: NavModuleId }) {
     <span
       aria-hidden
       data-shortcut-icon
-      className="flex size-7 shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--ac)_42%,transparent)] bg-[color-mix(in_srgb,var(--ac)_20%,transparent)] text-[var(--ac)]"
+      className="tag-glow flex size-7 shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--ac)_42%,transparent)] bg-[color-mix(in_srgb,var(--ac)_20%,transparent)] text-[var(--ac)] [--g:var(--ac)]"
     >
       {Lucide ? (
         <Lucide className="size-[15px]" strokeWidth={2} />

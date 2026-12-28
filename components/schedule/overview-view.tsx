@@ -294,9 +294,7 @@ export function OverviewView({
         week.forEach((s, d) => {
           if (s?.type === p.shift_type) counted.add(d);
         });
-        if (
-          rule.type === "min_days_on_shift" ? counted.size < p.n : n > p.n
-        )
+        if (rule.type === "min_days_on_shift" ? counted.size < p.n : n > p.n)
           notes.push(`${e.name} ${n} ${labelOf(p.shift_type)}`);
       }
       return { ok: notes.length === 0, notes };
@@ -550,10 +548,10 @@ function Legend({ types }: { types: ScheduleShiftType[] }) {
           {t.label}
         </span>
       ))}
-      <span className="rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.14)] px-2 py-0.5 font-bold text-[#fde68a]">
+      <span className="sched-glow rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-0.5 font-bold text-[#fde68a] [--g:#facc15]">
         Off
       </span>
-      <span className="rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] px-2 py-0.5 font-bold text-[#fde68a]">
+      <span className="sched-glow rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-0.5 font-bold text-[#fde68a] [--g:#facc15]">
         Leave
       </span>
     </div>
@@ -705,7 +703,7 @@ function WeekBlock({
                         ) : leave.includes(i as DayIndex) ? (
                           <div
                             data-overview-leave
-                            className="flex min-h-[44px] items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] px-2 text-[12.5px] font-bold text-[#fde68a]"
+                            className="sched-glow flex min-h-[44px] items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 text-[12.5px] font-bold text-[#fde68a] [--g:#facc15]"
                           >
                             Leave
                           </div>

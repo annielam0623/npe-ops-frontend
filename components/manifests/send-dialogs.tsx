@@ -873,7 +873,7 @@ export function MessageDialog({
             value={text}
             onChange={(e) => setText(e.target.value)}
             className={cn(
-              "min-h-[90px] w-full resize-y rounded-md border border-stone-300 px-2 py-1.5 font-[inherit] text-[13px] text-stone-900 night:border-white/15 night:bg-white/[.06] night:text-white night:[color-scheme:dark]",
+              "min-h-[90px] w-full resize-y rounded-md border border-stone-300 px-2 py-1.5 font-[inherit] text-[13px] text-stone-900",
               (smsBlocked ||
                 (phase.kind === "edit" && phase.error === EMPTY_SMS_TEXT)) &&
                 "border-red-600 outline outline-1 outline-red-600",
@@ -925,7 +925,7 @@ export function MessageDialog({
             value={emailText}
             onChange={(e) => setEmailText(e.target.value)}
             className={cn(
-              "min-h-[110px] w-full resize-y rounded-md border border-stone-300 px-2 py-1.5 font-[inherit] text-[13px] text-stone-900 night:border-white/15 night:bg-white/[.06] night:text-white night:[color-scheme:dark]",
+              "min-h-[110px] w-full resize-y rounded-md border border-stone-300 px-2 py-1.5 font-[inherit] text-[13px] text-stone-900",
               phase.kind === "edit" &&
                 phase.error === EMPTY_EMAIL_TEXT &&
                 "border-red-600 outline outline-1 outline-red-600",

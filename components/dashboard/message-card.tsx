@@ -64,7 +64,7 @@ export function MessageCard({
     meta.push(
       <span
         key="multi"
-        className="rounded-full border px-[7px] py-0.5 text-[10.5px] font-bold"
+        className="tag-glow rounded-full border px-[7px] py-0.5 text-[10.5px] font-bold [--g:#ec4899]"
         style={{
           color: MULTI_PINK,
           borderColor: `${MULTI_PINK}57`,
@@ -79,7 +79,7 @@ export function MessageCard({
     meta.push(
       <span
         key="modify"
-        className="rounded-full border border-[#fb923c]/[.34] bg-[#fb923c]/[.13] px-[7px] py-0.5 text-[10.5px] font-bold tracking-[.05em] text-[#fb923c] uppercase"
+        className="tag-glow rounded-full border border-[#fb923c]/[.34] bg-[#fb923c]/[.13] px-[7px] py-0.5 text-[10.5px] font-bold tracking-[.05em] text-[#fb923c] uppercase [--g:#fb923c]"
       >
         Date change
       </span>,

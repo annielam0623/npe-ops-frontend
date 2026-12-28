@@ -243,7 +243,7 @@ export function MessagesSection({
             title="How to use Messages"
             onClick={() => setHowtoOpen((o) => !o)}
             className={cn(
-              "inline-flex items-center gap-[5px] rounded-full border border-[#38bdf8]/45 py-0.5 pr-[9px] pl-[7px] text-xs font-semibold text-[#38bdf8] hover:border-[#7dd3fc] hover:text-[#7dd3fc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8]",
+              "tag-glow inline-flex items-center gap-[5px] rounded-full border border-[#38bdf8]/45 py-0.5 pr-[9px] pl-[7px] text-xs font-semibold text-[#38bdf8] [--g:#38bdf8] hover:border-[#7dd3fc] hover:text-[#7dd3fc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8]",
               howtoOpen && "bg-[#38bdf8]/[.14]",
             )}
           >
@@ -419,20 +419,22 @@ function LaneWindow({
       {/* 折叠只收起卡片列表，栏头留着：折起来仍看得见每栏还欠几条。 */}
       <div
         className={cn(
-          "flex flex-wrap items-center gap-[9px]",
-          !collapsed && "mb-[10px]",
+          "flex flex-wrap items-center gap-[9px] night:gap-3",
+          !collapsed && "mb-[10px] night:mb-3.5",
         )}
       >
-        <span className="rounded-md border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[9px] py-[3px] text-[10.5px] font-bold tracking-[.07em] whitespace-nowrap text-[var(--ac)] uppercase">
+        <span className="tag-glow rounded-md border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[9px] py-[3px] text-[10.5px] font-bold tracking-[.07em] whitespace-nowrap text-[var(--ac)] uppercase [--g:var(--ac)] night:rounded-[7px] night:border-[color-mix(in_srgb,var(--ac)_28%,transparent)] night:bg-[color-mix(in_srgb,var(--ac)_7%,transparent)] night:px-3 night:py-1 night:text-[12.5px] night:font-medium night:tracking-normal night:text-[color-mix(in_srgb,var(--ac)_65%,#f4f4f5)] night:normal-case">
           {LANE_LABEL[lane]}
         </span>
         {owed > 0 ? <CountPill count={owed} /> : null}
         {lane === "morning" && windowEnd ? (
-          <span className="text-[11.5px] font-semibold text-white/40 tabular-nums">
+          <span className="text-[11.5px] font-semibold text-white/40 tabular-nums night:text-[12px] night:font-normal night:text-white/45">
             before {windowEnd}
           </span>
         ) : null}
-        <span className="ml-auto text-[12.5px] font-bold text-white/40 tabular-nums">
+        {/* 全深色（Annie 2026-12-26「这里也要改」）：右边这个数 = items.length，传进来的 items 已经去掉了 waiting 的卡（:188、:205），
+            所以和左边红胶囊 owed 永远相等，全深色里不再重复显示；默认样子照旧（旧功能保留）。 */}
+        <span className="ml-auto text-[12.5px] font-bold text-white/40 tabular-nums night:hidden">
           {items.length}
         </span>
       </div>

@@ -52,15 +52,18 @@ export function personDotColor(employeeId: number): string {
  * 排班表格子里整张卡片的颜色（边框 + 底 + 班名字色），8 种同 preview 9LFRCau1uBg5sQ5aPbdSZt。
  * 按班次类型存的 color 取；旧后端没有 color 时 open / mid / close 照原来，其余灰白（grey = 原来的兜底）。
  */
+// 没有底色（Annie 2026-12-26「小卡片变成无色的，但是保留文字和边框的颜色和发光」），边框、字色照旧。
+// 发光只在全深色（Annie 2026-12-28「schadule的小格子太不清晰了，我要他们的边框发光」）：边框用本色实线 + 同色发光（globals.css 的 .sched-glow，--g = 本色）。
+// 不写 bg-transparent：cn 只是拼接，bg-transparent 会盖过空档 / 停用这些警告格自己的红底、琥珀底。
 const SHIFT_CARDS: Record<ShiftColor, string> = {
-  open: "border-emerald-400/40 bg-emerald-400/[.12] text-emerald-300",
-  mid: "border-sky-400/40 bg-sky-400/[.12] text-sky-300",
-  close: "border-purple-400/50 bg-purple-400/[.16] text-purple-200",
-  amber: "border-amber-400/45 bg-amber-400/[.13] text-amber-300",
-  rose: "border-rose-400/45 bg-rose-400/[.13] text-rose-300",
-  teal: "border-teal-400/45 bg-teal-400/[.12] text-teal-300",
-  orange: "border-orange-400/45 bg-orange-400/[.13] text-orange-300",
-  grey: "border-white/25 bg-white/[.08] text-white",
+  open: "sched-glow [--g:#34d399] border-emerald-400/40 text-emerald-300",
+  mid: "sched-glow [--g:#38bdf8] border-sky-400/40 text-sky-300",
+  close: "sched-glow [--g:#c084fc] border-purple-400/50 text-purple-200",
+  amber: "sched-glow [--g:#fbbf24] border-amber-400/45 text-amber-300",
+  rose: "sched-glow [--g:#fb7185] border-rose-400/45 text-rose-300",
+  teal: "sched-glow [--g:#2dd4bf] border-teal-400/45 text-teal-300",
+  orange: "sched-glow [--g:#fb923c] border-orange-400/45 text-orange-300",
+  grey: "sched-glow [--g:#e5e7eb] border-white/25 text-white",
 };
 
 export function shiftCardClass(key: string | null): string {

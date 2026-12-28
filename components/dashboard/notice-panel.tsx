@@ -347,6 +347,7 @@ export function NoticePanel({
   return (
     <aside
       aria-label="Notice"
+      data-own-border
       data-staff-hidden={gate?.hiddenFromStaff || undefined}
       className={cn(
         "db-section rounded-[16px] border border-[#fbbf24]/50 px-[18px] pt-4 pb-2 hover:border-[#fbbf24]/75",
@@ -392,7 +393,7 @@ export function NoticePanel({
       ) : null}
 
       {/* 横排（Annie 2026-10-24「notice还是横排吧，每条消息都独立一张卡，底部横条可以右移查看」）：
-          每条通知一张独立的卡，卡宽固定（不被挤变形），并排成一行；多了，底部出现横向细滚动条，向右移动查看。 */}
+          每条通知一张独立的卡，卡宽固定（不被挤变形；全深色大框内边距多 6px，卡窄 1px，1440 宽照旧正好放下三张），并排成一行；多了，底部出现横向细滚动条，向右移动查看。 */}
       <ul
         data-notice-row
         className="flex [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,.3)_transparent] list-none gap-3 overflow-x-auto pb-2.5"
@@ -406,7 +407,7 @@ export function NoticePanel({
               undefined
             }
             className={cn(
-              "grid w-[330px] shrink-0 grid-cols-[minmax(0,1fr)_auto] content-start gap-x-3 gap-y-[3px] rounded-xl border border-white/[.14] bg-white/[.03] px-3.5 py-3",
+              "grid w-[330px] shrink-0 grid-cols-[minmax(0,1fr)_auto] content-start gap-x-3 gap-y-[3px] rounded-xl border border-white/[.14] bg-white/[.03] px-3.5 py-3 night:w-[329px]",
               item.type !== "handover" &&
                 noticeUrgent(item.notice) &&
                 "border-l-[3px] border-l-[#f87171]",

@@ -30,7 +30,10 @@ import {
 import type { BlockGate } from "./widget-gates";
 
 /** 名字一列 104px、每天一列 122px、格子高约 56px（Annie 2026-10-18 看预览定）。 */
-const COLS = "grid-cols-[104px_repeat(7,122px)]";
+// Annie 2026-12-26「所有的框都一样宽」：七天列从固定 122px 改成「至少 122px、平分剩下的宽」，表格撑满大框，右边不再空一截。
+// 全深色格子间距大、四周留了光的位置，每天最少 116px，合起来和平时一样宽才开始横滑。
+const COLS =
+  "grid-cols-[104px_repeat(7,minmax(122px,1fr))] night:grid-cols-[104px_repeat(7,minmax(116px,1fr))]";
 
 type Shared = ScheduleGroups & { meName: string | null };
 
@@ -367,7 +370,12 @@ function ScheduleTable({
 
   return (
     <div className="overflow-x-auto">
-      <div className={cn("grid w-max gap-[2px]", COLS)}>
+      <div
+        className={cn(
+          "grid w-max min-w-full gap-[2px] night:gap-1.5 night:p-2",
+          COLS,
+        )}
+      >
         <div className="pb-1.5 pl-[22px] text-[11px] font-bold tracking-[.06em] text-white/90 uppercase">
           Staff
         </div>
@@ -493,7 +501,7 @@ function Cell({
   return (
     <div
       className={cn(
-        "flex min-h-[56px] flex-col gap-[2px] rounded-[6px]",
+        "flex min-h-[56px] flex-col gap-[2px] rounded-[6px] night:gap-1.5",
         today && "bg-sky-400/[.05]",
         mine && "bg-sky-400/[.08]",
       )}
@@ -509,7 +517,7 @@ function ShiftCard({ slot, label }: { slot: ScheduleSlot; label: string }) {
       className={cn(
         "flex flex-1 flex-col justify-center gap-0.5 rounded-[6px] border px-2 py-1 text-[11px] leading-tight",
         slot.employee_id == null
-          ? "border-dashed border-red-400/70 bg-red-500/[.1] text-red-200"
+          ? "sched-glow-red border-dashed border-red-400/70 bg-red-500/[.1] text-red-200"
           : // 柔和玻璃块（preview v15 效果：半透明 + 描边）+ 按班次换色（Annie 2026-10-21：
             // 「我当时探讨的是色块的效果不是颜色」，玻璃质感保留，颜色改回按班次区分。
             shiftCardClass(slot.shift_type),

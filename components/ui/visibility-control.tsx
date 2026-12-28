@@ -19,8 +19,10 @@ const OPTIONS: { value: Visibility; label: string }[] = [
 
 /** 选中那一档的颜色：所有人 = 绿，只 admin = 琥珀，只 Super Admin = 灰。不用蓝色（蓝色只给提交键）。 */
 const SELECTED: Record<Visibility, string> = {
-  staff: "border-[#4ade80] bg-[#4ade80]/[.18] text-[#4ade80]",
-  admin: "border-[#fbbf24] bg-[#fbbf24]/[.16] text-[#fbbf24]",
+  staff:
+    "tag-glow [--g:#4ade80] border-[#4ade80] bg-[#4ade80]/[.18] text-[#4ade80]",
+  admin:
+    "tag-glow [--g:#fbbf24] border-[#fbbf24] bg-[#fbbf24]/[.16] text-[#fbbf24]",
   super_admin_only: "border-[#cbd5e1] bg-white/[.14] text-white",
 };
 const SELECTED_LIGHT: Record<Visibility, string> = {
