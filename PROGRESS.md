@@ -20,6 +20,7 @@
   - 5e 对接口草稿提 6 处给 ec（CCL 日 Notes 仍能改；报错指明哪条；重复删除算成功；Notes 带谁写的；过去日子是否实时算；没客人但已排导游的线路也显示灰色一行——新规则，请 c5 / ec 写进第 8 节给 Annie 看）。preview 模拟数据清单已备好；没存的格子加框 + Save 旁写未存数。等 Annie 确认。
   - G484 定稿细节：第 6 处 c5 同意，写成 v2 第 8 节第 11 条（c5 告诉 Annie）；过去的日子改读当晚快照，跟 Bus Tour 标签同一个数；CCL 日导游只读、Notes 可改；Save 整批成败、报错指明第几条。
   - 0c 查出产品 bug：notice-block.tsx useApiNotices，点 Mark all as read（Got it 写法一样）时点击前发出的 GET 晚到会把旧名单写回，已读提醒又出现，最多约 60 秒（已读在后端存上了）。⇒ 只修 bug、样子不变，主窗口派 0c 修：task/notice-stale-read。seatShort 已修好不用改（单段 15/15）；tasks-mock 周日期已改；tasks 套两处抢跑检查一起改在 task/flaky-checks。登记不修：排班载入完之前，排班的人短暂出现在 Online now。两个分支都要后端核对 PASS 才合，搬库停写时不合。
+- ⛔ **c5 紧急：Rezdy 订单从 12-28 02:30 PT 起没有新的写进库**（后端AWS-0a 在查原因，TripGuru 正常；搬库演练先停）。今天 Manifest / Dispatch / 发送可能缺 02:30 以后的新单、改单、取消。**c5 通知恢复之前前端不合 main**；有人问单子少了就是这个原因。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
