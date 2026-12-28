@@ -16,9 +16,9 @@ import type {
   FieldCalendarDay,
   FieldCalendarPerson,
   FieldRole,
-  FieldRun,
 } from "@/types/hr-working-record";
 
+import { DayDialog } from "./working-record-day";
 import { profileSection } from "./fields";
 import {
   HR_BTN_CLASS,
@@ -29,15 +29,19 @@ import {
   HR_EMPTY_CLASS,
 } from "./legacy-ui";
 import { SnapshotDialog, type SnapshotTarget } from "./snapshot-dialog";
+import { MonthTable } from "./working-record-month";
 import {
   dayHeader,
   EXPORT_HEADERS,
   exportRows,
+  groupRuns,
   hasText,
   monthGrid,
   monthRange,
   monthTitle,
+  ROLE_BG,
   ROLE_LABEL,
+  ROLE_TEXT,
   runTitle,
   isNotCompleted,
   totalsOf,
@@ -82,9 +86,17 @@ export function WorkingRecord({
   const today = laToday();
   const [mode, setMode] = useState<Mode>({
     view: "all",
-    span: "week",
+    span: "month",
     anchor: today,
   });
+  const [openDay, setOpenDay] = useState<{
+    person: FieldCalendarPerson;
+    day: FieldCalendarDay;
+  } | null>(null);
+  // PREVIEW：?vans=1 看第 1 题 B（格子里带车号）。
+  const [withVans] = useState(() =>
+    new URLSearchParams(window.location.search).has("vans"),
+  );
   const [reloadKey, setReloadKey] = useState(0);
   const [load, setLoad] = useState<Load<FieldCalendarPerson[]>>({
     kind: "loading",
@@ -110,8 +122,10 @@ export function WorkingRecord({
         : monthRange(mode.anchor),
     [mode, weeks],
   );
-  const fetchFrom = weeks[0][0];
-  const fetchTo = weeks[weeks.length - 1][6];
+  // 月表只要 1 号到月底；周表、个人月历照旧读补满的周。
+  const monthTable = mode.view === "all" && mode.span === "month";
+  const fetchFrom = monthTable ? range.from : weeks[0][0];
+  const fetchTo = monthTable ? range.to : weeks[weeks.length - 1][6];
   const personId = mode.view === "person" ? mode.hrId : null;
 
   const applyError = useCallback(
@@ -227,6 +241,7 @@ export function WorkingRecord({
         )}
       >
         Click a name for that person&apos;s month and totals.
+        {monthTable ? " Click a day for the tour name and van." : ""}
         {canSnapshot ? " 📷 opens that day's snapshot." : ""} A dashed box means
         nobody has clicked Completed on Dispatch for that day yet.
       </div>
@@ -262,7 +277,7 @@ export function WorkingRecord({
           </>
         ) : (
           <div role="group" aria-label="Period" className="flex gap-1.5">
-            {(["week", "month"] as const).map((s) => (
+            {(["month", "week"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -364,6 +379,16 @@ export function WorkingRecord({
           canSnapshot={canSnapshot}
           onSnapshot={setSnapshot}
         />
+      ) : monthTable ? (
+        <MonthTable
+          people={people}
+          loading={load.kind === "loading"}
+          range={range}
+          today={today}
+          withVans={withVans}
+          onOpen={openPerson}
+          onOpenDay={(person, day) => setOpenDay({ person, day })}
+        />
       ) : (
         <AllPeople
           people={people}
@@ -376,6 +401,22 @@ export function WorkingRecord({
           onSnapshot={setSnapshot}
         />
       )}
+
+      {openDay && !snapshot ? (
+        <DayDialog
+          name={openDay.person.name}
+          date={openDay.day.date}
+          notCompleted={isNotCompleted(openDay.day)}
+          onClose={() => setOpenDay(null)}
+        >
+          <DayJobs
+            day={openDay.day}
+            person={openDay.person}
+            canSnapshot={canSnapshot}
+            onSnapshot={setSnapshot}
+          />
+        </DayDialog>
+      ) : null}
 
       {snapshot ? (
         <SnapshotDialog
@@ -695,42 +736,6 @@ function TotalsRow({
       </td>
     </tr>
   );
-}
-
-const ROLE_TEXT: Record<FieldRole, string> = {
-  driver: "text-[#1d4ed8] night:text-[#93c5fd]",
-  guide: "text-[#7c3aed] night:text-[#c4b5fd]",
-  both: "text-[#0f766e] night:text-[#5eead4]",
-  // Relay 助理：灰卡，看起来不像算钱的 Driver（蓝）/ Guide（紫）（preview 6825GgxW1Q8WXGdjYg8sib 第 5 节）。
-  relay_assistant: "text-[#57534e] night:text-[#d6d3d1]",
-};
-/** 卡片底色跟角色走（126，Annie 2026-11-12「全部选A，动手」）：中间一档，live 卡也上；night 用同色系深底、角色字换浅色。 */
-const ROLE_BG: Record<FieldRole, string> = {
-  driver: "bg-[#dbeafe] night:bg-[#1e3a8a]/50",
-  guide: "bg-[#ede9fe] night:bg-[#4c1d95]/50",
-  both: "bg-[#ccfbf1] night:bg-[#134e4a]/60",
-  relay_assistant: "bg-[#e7e5e4] night:bg-[#44403c]/60",
-};
-
-/** 同一段（同 shift + 段名 + 车）既开车又带团 ⇒ 合成一张「Driver & Guide」。Relay 助理那趟单独一张灰卡、不合并。 */
-function groupRuns(runs: FieldRun[]) {
-  const out: Array<{ run: FieldRun; role: FieldRole }> = [];
-  for (const r of runs) {
-    if (r.as === "relay_assistant") {
-      out.push({ run: r, role: "relay_assistant" });
-      continue;
-    }
-    const same = out.find(
-      (x) =>
-        x.run.as !== "relay_assistant" &&
-        x.run.shift === r.shift &&
-        runTitle(x.run) === runTitle(r) &&
-        (x.run.van ?? "") === (r.van ?? ""),
-    );
-    if (same && same.role !== r.as) same.role = "both";
-    else if (!same) out.push({ run: r, role: r.as });
-  }
-  return out;
 }
 
 function DayJobs({

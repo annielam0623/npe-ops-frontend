@@ -25,6 +25,8 @@ export interface FieldRun {
   manifest_id: number | null;
   tour_name: string | null;
   van: string | null;
+  /** PREVIEW · 需要后端：这个团的内部简称（Products › Manifest setup 的 Short name；没设退回团名）。relay 没有。 */
+  short?: string;
   /** relay_assistant = 这台 relay 车上当助理（后端 migrate_v206，只记录、不算工资）。 */
   as: "driver" | "guide" | "relay_assistant";
   /** 后端 person_days 不发（只有快照 shifts[] 有），前端不要依赖。 */

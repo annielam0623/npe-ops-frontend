@@ -34,6 +34,57 @@ export function runTitle(run: FieldRun): string {
   return round ? `${base} · ${round}` : base;
 }
 
+/** 月表格子里 relay 的写法：R1 / R2；团车为 null。 */
+export function roundShort(run: Pick<FieldRun, "shift">): string | null {
+  if (run.shift === "relay") return "R1";
+  if (run.shift === "relay_2") return "R2";
+  return null;
+}
+
+/** 这个月 1 号到最后一天。 */
+export function monthDays(anyDay: string): string[] {
+  const { from, to } = monthRange(anyDay);
+  return Array.from({ length: Number(to.slice(8)) }, (_, i) =>
+    shiftYmd(from, i),
+  );
+}
+
+export const ROLE_TEXT: Record<FieldRole, string> = {
+  driver: "text-[#1d4ed8] night:text-[#93c5fd]",
+  guide: "text-[#7c3aed] night:text-[#c4b5fd]",
+  both: "text-[#0f766e] night:text-[#5eead4]",
+  // Relay 助理：灰卡，看起来不像算钱的 Driver（蓝）/ Guide（紫）（preview 6825GgxW1Q8WXGdjYg8sib 第 5 节）。
+  relay_assistant: "text-[#57534e] night:text-[#d6d3d1]",
+};
+/** 卡片底色跟角色走（126，Annie 2026-11-12「全部选A，动手」）：中间一档，live 卡也上；night 用同色系深底、角色字换浅色。 */
+export const ROLE_BG: Record<FieldRole, string> = {
+  driver: "bg-[#dbeafe] night:bg-[#1e3a8a]/50",
+  guide: "bg-[#ede9fe] night:bg-[#4c1d95]/50",
+  both: "bg-[#ccfbf1] night:bg-[#134e4a]/60",
+  relay_assistant: "bg-[#e7e5e4] night:bg-[#44403c]/60",
+};
+
+/** 同一段（同 shift + 段名 + 车）既开车又带团 ⇒ 合成一张「Driver & Guide」。Relay 助理那趟单独一张灰卡、不合并。 */
+export function groupRuns(runs: FieldRun[]) {
+  const out: Array<{ run: FieldRun; role: FieldRole }> = [];
+  for (const r of runs) {
+    if (r.as === "relay_assistant") {
+      out.push({ run: r, role: "relay_assistant" });
+      continue;
+    }
+    const same = out.find(
+      (x) =>
+        x.run.as !== "relay_assistant" &&
+        x.run.shift === r.shift &&
+        runTitle(x.run) === runTitle(r) &&
+        (x.run.van ?? "") === (r.van ?? ""),
+    );
+    if (same && same.role !== r.as) same.role = "both";
+    else if (!same) out.push({ run: r, role: r.as });
+  }
+  return out;
+}
+
 export function hasText(value: string | null | undefined): value is string {
   return !!value && value.trim() !== "";
 }
