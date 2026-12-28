@@ -29,6 +29,7 @@
   - 4c 核对（16927191，不改代码）：站数已算手填（driver_day.py stop_count = COUNT(s.id) + (a.pickup_typed IS NOT NULL)，司机页「其他车辆」N stops 会多一站，司机自己车的清单手填接在名单后），「未核」已核清；/api/dispatch/section 同样收 pickup_typed，本单元漏送会被清掉，前端原样送回即可（preview 分支 postRows 已照做）。
   - **Annie 12-27（原话）「我同意选B，但是在框后面做个说明可以手动编辑」** ⇒ 记下：B 常驻输入框 + 框后一句「可手动编辑」说明。不是「动手」。已让 preview 代理更新同一链接（v2：B 为主、框后灰字说明、手机宽度检查），等她看 +「动手」，且后端先上。
   - **Annie 12-27（原话）「司机的站数，是这个司机有relay才有站数，否则的是直接就是TI出发，然后最下面有shuttle在外地接站或者下车的就好了」** ⇒ 司机页是后端模板（driver_day.py stop_count / driver_home.html:543），已原话转 13 查代码出方案给 Annie；记录，不是动手。前端 Dispatch 若要跟着变由 13 告知。
+  - **手填酒店 preview v2**（同链接 66F9ku9ErnhSq61bhMSRiW，分支 84fd9ca9）：全部 B；框后灰字「You can edit this by hand.」（12px #6b7280，Private 车一直显示；手机 <640 隐藏，照「纯操作提示 max-sm:hidden」）；How to use B 版。手机 390 宽不横晃。0 新题。页上站数仍写「未核」已过时（4c 已核，且站数规则等 4c 新方案）。A 仍可用 ?typedHotelUi=menu 看，真做时删。等 Annie「动手」+ 后端先上。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
