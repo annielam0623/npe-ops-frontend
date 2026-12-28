@@ -79,13 +79,14 @@ function merge(patch) {
   }
 }
 
+// 形状同后端：客人身上的 bus 带 id（排车行）、没有 manifest_id；car.tour_buses / day_buses 相反，没有 id（routers/relay_pull._BUS_KEYS）。
 const BUS = {
-  antA: { label: "A", tour: "Antelope Canyon", tour_short: "Antelope", sections: [{ name: "LOWER", short: "Lower", color: "#bcd7f0" }, { name: "UPPER", short: "Upper", color: "#f6c7a0" }], driver: "ZZ Luis", guide: "ZZ Scarlett", van: "2056", color: "#c6c8f0" },
-  antB: { label: "B", tour: "Antelope Canyon", tour_short: "Antelope", sections: [{ name: "Canyon X", short: "CanyonX", color: "#c5e0a5" }], driver: "ZZ Lankun", guide: "ZZ Lankun", van: "2622", color: "#e7a3dc" },
-  south: { label: "C", tour: "South Rim", tour_short: "South", sections: [], driver: "ZZ Carlos", guide: "ZZ Glenn", van: "1855", color: "#b5de86" },
-  west: { label: null, tour: "West Rim", tour_short: "West", sections: [], driver: "ZZ Leo", guide: "ZZ Teresa", van: "1456", color: "#6861a6" },
+  antA: { id: 801, label: "A", tour: "Antelope Canyon", tour_short: "Antelope", sections: [{ name: "LOWER", short: "Lower", color: "#bcd7f0" }, { name: "UPPER", short: "Upper", color: "#f6c7a0" }], driver: "ZZ Luis", guide: "ZZ Scarlett", van: "2056", color: "#c6c8f0" },
+  antB: { id: 802, label: "B", tour: "Antelope Canyon", tour_short: "Antelope", sections: [{ name: "Canyon X", short: "CanyonX", color: "#c5e0a5" }], driver: "ZZ Lankun", guide: "ZZ Lankun", van: "2622", color: "#e7a3dc" },
+  south: { id: 803, label: "C", tour: "South Rim", tour_short: "South", sections: [], driver: "ZZ Carlos", guide: "ZZ Glenn", van: "1855", color: "#b5de86" },
+  west: { id: 804, label: null, tour: "West Rim", tour_short: "West", sections: [], driver: "ZZ Leo", guide: "ZZ Teresa", van: "1456", color: "#6861a6" },
 };
-const { sections: _s, ...SOUTH_BASE } = BUS.south;
+const { id: _i, sections: _s, ...SOUTH_BASE } = BUS.south;
 const southCar = () => ({ ...SOUTH_BASE, manifest_id: 1 });
 
 const g = (o) => ({ id: 0, order_number: "", name: "ZZ Guest", pax: 2, pickup_time: "4:35 AM", pickup_location: "", location_id: null, hotel: "", tour: "", sent: false, sent_at: null, sent_by: "", relay_status: "", changed: [], ...o });
@@ -135,6 +136,15 @@ function relayPull(date) {
         }]
       : []),
   ];
+  // ctl.legend（Annie 2026-12-28「为什么会有重复显示」）：BZ F 自己也去接客（relay 卡换了 ZZ Nora 开），车上的客人就坐 BZ F；
+  // 另有两台 Hoover 都没字母、没车号，要各列一次。
+  if (ctl.legend) {
+    const bzF = { label: "F", tour: "Bryce&Zion", tour_short: "BZ", driver: "ZZ Tom", guide: "ZZ Ann", van: "2410", color: "#c9e7b1" };
+    const hv = (id, driver) => ({ id, label: null, tour: "Hoover Dam", tour_short: "Hoover", sections: [], driver, guide: null, van: "", color: "#ffe08a" });
+    const gu = (id, name, manifest_id, bus) => rich({ id, order_number: `CHDZZD${id}`, name, pickup_time: "4:58 AM", pickup_location: "Venetian", location_id: 17, hotel: "Venetian", tour: bus.tour }, { phone: "+15550100061", manifest_id, product_short: bus.tour_short, short_tag: bus.tour_short, hotel_short: "Venetian", bus });
+    r1.push({ car: { id: 961, van: "2410", driver: "ZZ Nora", location_ids: [17], tour_buses: [{ ...bzF, manifest_id: 4 }] },
+      guests: [gu(61, "Bea Bell", 4, { ...bzF, id: 811, sections: [] }), gu(62, "Hugo Hale", 9, hv(812, "ZZ Yan")), gu(63, "Iris Hale", 9, hv(813, "ZZ Mia"))] });
+  }
   // ctl.many：true = 40 家酒店各 1 单；数字 = 这么多家（置顶 112 自动压的检查用）。
   const nMany = ctl.many === true ? 40 : Number(ctl.many) || 0;
   const extra = nMany
@@ -262,7 +272,7 @@ http
       const body = relayPull(url.searchParams.get("date"));
       // G443：ctl.dayBuses ⇒ 顶层 day_buses = 当天全部大巴（同 car.tour_buses 的字段，没有 sections）；BZ A 故意给两遍（只列一次）。
       if (ctl.dayBuses) {
-        const strip = ({ sections: _x, ...b }) => b;
+        const strip = ({ id: _y, sections: _x, ...b }) => b;
         const bz = { label: "A", tour: "Bryce&Zion", tour_short: "BZ", driver: "ZZ Tom", guide: "ZZ Ann", van: "2410", color: "#c9e7b1", manifest_id: 5 };
         body.day_buses = [strip({ ...BUS.west, manifest_id: 2 }), bz, strip({ ...BUS.antB, manifest_id: 3 }), strip({ ...BUS.antA, manifest_id: 3 }), strip({ ...BUS.south, manifest_id: 1 }), { ...bz }];
       }

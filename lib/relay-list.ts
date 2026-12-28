@@ -1,8 +1,4 @@
-import type {
-  RelayBus,
-  RelayGuest,
-  RelayPull,
-} from "@/lib/dispatch-api";
+import type { RelayBus, RelayGuest, RelayPull } from "@/lib/dispatch-api";
 import { orientationOf, type Orientation } from "@/lib/relay-list-settings-api";
 import { compareBusLetters } from "@/lib/bus-letter";
 
@@ -135,7 +131,8 @@ export function relayCrew(
   assistant?: string | null,
 ): { driver: string | null; guide: string | null; assistant?: string } {
   const d = (relayDriver || "").trim();
-  const same = !!d && d.toLowerCase() === (bus.driver || "").trim().toLowerCase();
+  const same =
+    !!d && d.toLowerCase() === (bus.driver || "").trim().toLowerCase();
   const a = (assistant || "").trim();
   return {
     driver: d || null,
@@ -179,14 +176,26 @@ export const busKey = (b: {
 }) =>
   b.id != null ? `id:${b.id}` : `${b.tour}|${b.label ?? ""}|${b.van ?? ""}`;
 
+/**
+ * 一台车 car.tour_buses 里的大巴，跟客人身上的 bus 是不是同一辆：前者后端不给 id（routers/relay_pull._BUS_KEYS），
+ * 按 busKey 永远对不上，所以按 团 + 字母 + 车号 对。没车号的对不出是哪辆（同团几台都没字母、没车号）⇒ null，不并。
+ */
+const sameBusKey = (b: {
+  tour: string;
+  label: string | null;
+  van: string | null;
+}): string | null => {
+  const van = (b.van ?? "").trim();
+  return van ? JSON.stringify([b.tour, b.label ?? "", van]) : null;
+};
+
 /** 去重、按团名再按字母排（同一个团的车排在一起，总表图例按团分栏）。 */
 function uniqueBuses(list: (RelayBus | null | undefined)[]): RelayBus[] {
   const seen = new Map<string, RelayBus>();
   for (const b of list) if (b && !seen.has(busKey(b))) seen.set(busKey(b), b);
   return [...seen.values()].sort(
     (a, b) =>
-      a.tour.localeCompare(b.tour) ||
-      compareBusLetters(a.label, b.label),
+      a.tour.localeCompare(b.tour) || compareBusLetters(a.label, b.label),
   );
 }
 
@@ -274,12 +283,13 @@ export function buildRound(
     .map(({ guest, car }) => ({ guest, car }));
   const relayCrewByBus = new Map<string, ReturnType<typeof relayCrew>>();
   for (const b of blocks)
-    for (const x of b.car.tour_buses ?? [])
-      if (!relayCrewByBus.has(busKey(x)))
-        relayCrewByBus.set(
-          busKey(x),
-          relayCrew(b.car.driver, x, b.car.assistant),
-        );
+    for (const x of b.car.tour_buses ?? []) {
+      const key = sameBusKey(x) ?? busKey(x);
+      if (!relayCrewByBus.has(key))
+        relayCrewByBus.set(key, relayCrew(b.car.driver, x, b.car.assistant));
+    }
+  const guestBuses = rows.map((r) => r.guest.bus);
+  const listed = new Set(guestBuses.map((x) => x && sameBusKey(x)));
   const label = data.round_labels?.[round];
   return {
     round,
@@ -291,10 +301,16 @@ export function buildRound(
     // 纸本图例：客人要去的大巴 + 这一轮里顺路接一站的大巴（South 1855=C 也列在大巴那几排）。
     // 这一轮当 relay 车开的大巴，人名换成 relay 卡司机（同抬头）；分段、团色照旧。
     buses: uniqueBuses([
-      ...rows.map((r) => r.guest.bus),
-      ...blocks.flatMap((b) => b.car.tour_buses ?? []),
+      ...guestBuses,
+      // 客人已经坐的那辆不再列一次（Annie 2026-12-28「为什么会有重复显示」）。
+      ...blocks
+        .flatMap((b) => b.car.tour_buses ?? [])
+        .filter((x) => {
+          const key = sameBusKey(x);
+          return !key || !listed.has(key);
+        }),
     ]).map((x) => {
-      const crew = relayCrewByBus.get(busKey(x));
+      const crew = relayCrewByBus.get(sameBusKey(x) ?? busKey(x));
       return crew ? { ...x, ...crew } : x;
     }),
   };

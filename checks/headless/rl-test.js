@@ -916,6 +916,28 @@ async function toolbar114Checks() {
   await open(URL0);
   check("自己没有大巴的车：底部什么都不出，单子到 Total Pax 为止", await evaluate("const s = document.querySelector('[data-relay-car=\"901\"]'); return !!s.querySelector('[data-relay-total-pax]') && !s.querySelector('.rl-bar') && s.lastElementChild.tagName === 'TABLE';"));
   await ctl({ dayBuses: false, noBusCar: 0 });
+
+  // ── 总表图例：自己也去接客的大巴只列一次（Annie 2026-12-28「然后查这个为什么会有重复显示」）──
+  const legend = () => evaluate("const rows = [...document.querySelectorAll('[data-relay-total=relay] .rl-legend tr')].flatMap(r => [...r.children].map(td => td.textContent.trim())); return rows;");
+  const times = (cells, name) => cells.filter((x) => x === name).length;
+  await open(URL0);
+  {
+    const l = await legend();
+    check("总表图例：SOUTH C（客人坐 + 自己接客）只列一次，ANTELOPE A / B、BZ 各一次", ["SOUTH C", "ANTELOPE A", "ANTELOPE B", "BZ"].every((n) => times(l, n) === 1), JSON.stringify(l));
+  }
+  await ctl({ legend: true });
+  await open(URL0);
+  {
+    const l = await legend();
+    check("总表图例：BZ F 只列一次，写 relay 卡司机 ZZ Nora，不写大巴司机 ZZ Tom", times(l, "BZ F") === 1 && l.includes("ZZ Nora - 2410=F") && !l.some((x) => x.includes("ZZ Tom")), JSON.stringify(l));
+    check("总表图例：两台 Hoover 都没字母、没车号，仍各列一次", times(l, "HOOVER") === 2 && l.includes("ZZ Yan") && l.includes("ZZ Mia"), JSON.stringify(l));
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1200, height: 1000, deviceScaleFactor: 1.5, mobile: false });
+    await evaluate("document.querySelector('[data-relay-total=relay] .rl-legend').scrollIntoView({ block: 'center' });");
+    await sleep(400);
+    await shot("legend");
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await ctl({ legend: false });
 }
 
 
