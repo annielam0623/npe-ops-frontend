@@ -37,7 +37,8 @@ import {
   monthGrid,
   monthRange,
   monthTitle,
-  ROLE_LABEL,
+  jobLabel,
+  roundLabel,
   runTitle,
   isNotCompleted,
   totalsOf,
@@ -633,7 +634,17 @@ function PersonMonth({
         <table className="w-full border-collapse text-[12px]">
           <tbody>
             <TotalsHead label="Worked" />
-            <TotalsRow label="Days as Driver" value={totals.days.driver} />
+            <TotalsRow
+              label="Days as Driver"
+              note={
+                // PREVIEW：?relaytotals=1 看第 1 题 B。
+                totals.relayOnlyDays &&
+                new URLSearchParams(window.location.search).has("relaytotals")
+                  ? `${totals.relayOnlyDays} of these: relay only`
+                  : undefined
+              }
+              value={totals.days.driver}
+            />
             <TotalsRow label="Days as Guide" value={totals.days.guide} />
             <TotalsRow
               label="Days as Driver & Guide"
@@ -680,15 +691,22 @@ function TotalsHead({ label }: { label: string }) {
 
 function TotalsRow({
   label,
+  note,
   value,
 }: {
   label: string;
+  note?: string;
   value: number | string;
 }) {
   return (
     <tr>
       <td className="border-b-[0.5px] border-black/[.08] px-2.5 py-1 night:border-white/10">
         {label}
+        {note ? (
+          <span className="block text-[10.5px] text-[#555] night:text-white/55">
+            {note}
+          </span>
+        ) : null}
       </td>
       <td className="border-b-[0.5px] border-black/[.08] px-2.5 py-1 text-right tabular-nums night:border-white/10">
         {value}
@@ -702,14 +720,20 @@ const ROLE_TEXT: Record<FieldRole, string> = {
   guide: "text-[#7c3aed] night:text-[#c4b5fd]",
   both: "text-[#0f766e] night:text-[#5eead4]",
   // Relay 助理：灰卡，看起来不像算钱的 Driver（蓝）/ Guide（紫）（preview 6825GgxW1Q8WXGdjYg8sib 第 5 节）。
-  relay_assistant: "text-[#57534e] night:text-[#d6d3d1]",
+  relay_assistant: "text-[#9d174d] night:text-[#f9a8d4]",
 };
 /** 卡片底色跟角色走（126，Annie 2026-11-12「全部选A，动手」）：中间一档，live 卡也上；night 用同色系深底、角色字换浅色。 */
 const ROLE_BG: Record<FieldRole, string> = {
   driver: "bg-[#dbeafe] night:bg-[#1e3a8a]/50",
   guide: "bg-[#ede9fe] night:bg-[#4c1d95]/50",
   both: "bg-[#ccfbf1] night:bg-[#134e4a]/60",
-  relay_assistant: "bg-[#e7e5e4] night:bg-[#44403c]/60",
+  // 同 relay 的粉色，但只有边框、不填底（不算工资）。
+  relay_assistant: "",
+};
+/** ⚠ PREVIEW：开 relay 车的那一趟用粉色，和开团的蓝色分开。 */
+const RELAY_COLOR = {
+  bg: "bg-[#fbcfe8] night:bg-[#9d174d]/70",
+  text: "text-[#9d174d] night:text-[#fbcfe8]",
 };
 
 /** 同一段（同 shift + 段名 + 车）既开车又带团 ⇒ 合成一张「Driver & Guide」。Relay 助理那趟单独一张灰卡、不合并。 */
@@ -753,6 +777,10 @@ function DayJobs({
       {(jobs.length ? jobs : [null]).map((job, i) => {
         const role: FieldRole = job?.role ?? day.role;
         const title = job ? runTitle(job.run) : "";
+        const color =
+          job && role !== "relay_assistant" && roundLabel(job.run)
+            ? RELAY_COLOR
+            : { bg: ROLE_BG[role], text: ROLE_TEXT[role] };
         return (
           <span
             key={i}
@@ -761,14 +789,16 @@ function DayJobs({
             data-wr-role={role}
             className={cn(
               "mb-[3px] block rounded-[5px] border-[0.5px] px-[5px] py-0.5 leading-[1.3] text-[#1a1a1a] night:text-white/90",
-              ROLE_BG[role],
+              color.bg,
               notDone
                 ? "border border-dashed border-[#b45309]"
-                : "border-black/15 night:border-white/15",
+                : role === "relay_assistant"
+                  ? "border-[#db2777] night:border-[#f472b6]"
+                  : "border-black/15 night:border-white/15",
             )}
           >
-            <b className={cn("block text-[10.5px]", ROLE_TEXT[role])}>
-              {ROLE_LABEL[role]}
+            <b className={cn("block text-[10.5px]", color.text)}>
+              {jobLabel(role, job?.run)}
               {showCam && i === 0 ? (
                 <button
                   type="button"

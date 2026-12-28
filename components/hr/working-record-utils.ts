@@ -26,6 +26,15 @@ export function roundLabel(run: Pick<FieldRun, "shift">): string | null {
   return null;
 }
 
+/**
+ * 这一趟写什么角色（⚠ PREVIEW，Annie 2026-12-28「只是需要把relay和tour driver区分开」）：开 relay 车写 Relay driver，开团照旧 Driver；
+ * 助理写明 not paid。一整天的角色（Export 的 Role、合计）照旧用 ROLE_LABEL。
+ */
+export function jobLabel(role: FieldRole, run?: Pick<FieldRun, "shift">) {
+  if (role === "relay_assistant") return "Relay assistant · not paid";
+  return run && roundLabel(run) ? "Relay driver" : ROLE_LABEL[role];
+}
+
 /** 段名：title（没有就用团名），relay 加轮次。合计「By tour」也用它。 */
 export function runTitle(run: FieldRun): string {
   const base = (run.title || run.tour_name || "").trim();
@@ -126,6 +135,8 @@ export interface PersonTotals {
    * 合计里单独一行「Days as Relay assistant (not paid)」。
    */
   assistantDays: number;
+  /** 算在 Driver 里、但那天只开了 relay（没开团）的天数。 */
+  relayOnlyDays: number;
   /** 各段几次（一天两段各记 1 次），按次数多到少、再按名字。 */
   byTour: Array<{ title: string; count: number }>;
   /** 136：Dispatch 还没点 Completed 的天。 */
@@ -146,6 +157,7 @@ export function totalsOf(
   const out: PersonTotals = {
     days: { driver: 0, guide: 0, both: 0 },
     assistantDays: 0,
+    relayOnlyDays: 0,
     byTour: [],
     notCompletedDays: 0,
   };
@@ -153,6 +165,12 @@ export function totalsOf(
   for (const d of days) {
     if (d.date < from || d.date > to) continue;
     if (d.role !== "relay_assistant") out.days[d.role] += 1;
+    if (
+      d.role === "driver" &&
+      d.runs.length &&
+      d.runs.every((r) => roundLabel(r))
+    )
+      out.relayOnlyDays += 1;
     if (d.runs.some((r) => r.as === "relay_assistant")) out.assistantDays += 1;
     if (isNotCompleted(d)) out.notCompletedDays += 1;
     for (const r of d.runs) {
