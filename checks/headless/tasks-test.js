@@ -793,10 +793,14 @@ async function runDailyTaskList() {
   await cdp("Emulation.clearDeviceMetricsOverride");
   await sleep(300);
   let from = (await mockLog()).length;
+  // dev 的 StrictMode 会把窗口挂载两次，第一次的请求随即取消；取消前常常已到 mock，mock 就记成 2 次。
+  // 所以在页面里记，数没被取消的：真的多发一次照样挂。
+  await evaluate("window.__tplGets = []; const f = window.__tplFetch = window.fetch; window.fetch = (...a) => { const m = (a[1]?.method ?? a[0]?.method ?? 'GET').toUpperCase(); if (m === 'GET' && new URL(String(a[0]?.url ?? a[0]), location.href).pathname === '/api/tasks/templates') window.__tplGets.push(a[1]?.signal ?? a[0]?.signal ?? null); return f(...a); };");
   await evaluate("document.querySelector('[data-daily-task-list-open]').click();");
   await waitFor("document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length === 4");
   let reqs = await since(from, (e) => e.method === "GET" && e.path === "/api/tasks/templates");
-  check("139 · 点 Edit fixed tasks 打开窗口：标题 Daily task list，GET /api/tasks/templates，列出 4 条", reqs.length === 1 && (await evaluate("const d = document.querySelector('[data-daily-task-list]'); return d.getAttribute('role') === 'dialog' && d.querySelector('h2').textContent === 'Daily task list' && d.textContent.includes('Changes start from tomorrow’s list.');")), JSON.stringify(reqs.map((e) => e.path + e.query)) + " " + (await evaluate("return document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length + ' ' + !!document.querySelector('[data-daily-task-list]');")));
+  const liveGets = await evaluate("window.fetch = window.__tplFetch; return window.__tplGets.filter((s) => !s?.aborted).length;");
+  check("139 · 点 Edit fixed tasks 打开窗口：标题 Daily task list，GET /api/tasks/templates，列出 4 条", reqs.length >= 1 && liveGets === 1 && (await evaluate("const d = document.querySelector('[data-daily-task-list]'); return d.getAttribute('role') === 'dialog' && d.querySelector('h2').textContent === 'Daily task list' && d.textContent.includes('Changes start from tomorrow’s list.');")), "没取消的 " + liveGets + " 次；mock " + JSON.stringify(reqs.map((e) => e.path + e.query)) + " " + (await evaluate("return document.querySelectorAll('[data-daily-task-list] tr[data-template-id]').length + ' ' + !!document.querySelector('[data-daily-task-list]');")));
   const row = (id) => `document.querySelector('[data-daily-task-list] tr[data-template-id="${id}"]')`;
   check("139 · 列：Task / Priority / Time / How often / Opens；8:00 – 10:00 AM、Every day、Dispatch", await evaluate(`const h = [...document.querySelectorAll('[data-daily-task-list] th')].map(x => x.textContent.trim()); const c = [...${row(1)}.cells].map(x => x.textContent); return h.slice(0,5).join('|') === 'Task|Priority|Time|How often|Opens' && c[1] === 'High' && c[2] === '8:00 – 10:00 AM' && c[3] === 'Every day' && c[4] === 'Dispatch';`), await evaluate(`return [...${row(1)}.cells].map(x => x.textContent).join('|');`));
   check("139 · 跨上下午写全（8:00 AM – 9:30 PM）、Every hour", await evaluate(`const c = [...${row(2)}.cells].map(x => x.textContent); return c[2] === '8:00 AM – 9:30 PM' && c[3] === 'Every hour';`), await evaluate(`return [...${row(2)}.cells].map(x => x.textContent).join('|');`));
