@@ -2247,7 +2247,7 @@ export function TourConfirmDialog({
                     aria-label={`Tour type for ${g.title}`}
                     value={String(pickFor(g))}
                     options={[
-                      { value: "", label: "— Don&apos;t send —" },
+                      { value: "", label: "— Don't send —" },
                       ...(types ?? []).map((t) => ({
                         value: String(t.key),
                         label: String(t.label),
