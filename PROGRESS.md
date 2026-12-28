@@ -58,6 +58,7 @@
 - **Annie 12-28「导游模块动手」** ⇒ 5e 写 G484 前端正式版（照 preview 第 2 版；`task/guide-roster`，从 main 7136834c 开）。上线顺序：SQL ⇒ 后端 ⇒ 前端，前端等 c5 说后端已上线才合 main；旧后端 404 时 Guides 标签和 Guide 类型不出。已告诉 c5：这句只当前端动手，后端 SQL / 上线照他们的流程跟 Annie 确认。
 - **Annie 12-28（原话）**「然后我要在Today team这里加上个提示：点击在线的名字可以发message给他」⇒ 点名字发消息本来就有，只是页面没写；派 f9 出 preview（task/team-message-hint）：标题下加一行「Click an online name to send a message.」。没说动手。
 - **Annie 12-28 问（原话）**「全深色为什么要加night才能看见」⇒ 已答：照她 10-11 定的先藏着；浏览器会记住，?theme=day 换回。已提可以加只有 Super Admin 看得到的切换键，等她说要不要。
+- **Working Record preview 第 5 版已给 Annie，等「动手」**（版本 1798497012-58b4，`task/working-record-relay-preview` cf592181，0 题）：relay only 小字 + Work / Tour 两个筛选。我们定的：Relay assistant 并进 Relay；Private Tour 合成一项；同一个团写法不同时分开列；个人月历、合计、Export 不跟着筛。生产里团名有几种写法未核。正式版时先合 main 7136834c，改 hr-test 助理灰底断言，跑 build / hr-test。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
