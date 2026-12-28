@@ -1,6 +1,7 @@
 import type { DispatchDay, DispatchMeta, DispatchRow } from "@/types";
 import { isCclRemoved } from "@/lib/ccl-removed";
 import { assistantPayload } from "@/lib/dispatch-api";
+import { DEFAULT_BUS_LETTERS } from "@/lib/bus-letter";
 
 import { checkBusLetters, type LetterCheck } from "./bus-letters";
 
@@ -24,7 +25,8 @@ export const META: DispatchMeta = {
     bus_tour: "Bus Tour",
     private_tour: "Private Tour",
   },
-  bus_labels: ["A", "B", "C", "D", "E"],
+  // G485（Annie 2026-12-26「把bus 编号的ABC增加到FG」）：后端 meta.bus_labels 也是 A–G；没带时用这份。
+  bus_labels: [...DEFAULT_BUS_LETTERS],
 };
 
 /** 换上接口给的常量；缺的键、类型不对的键保留原值。 */

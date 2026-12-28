@@ -6,6 +6,7 @@ import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { ErrorBanner } from "@/components/ui/panel";
 import { describeError, isStatus } from "@/lib/api-errors";
+import { compareBusLetters } from "@/lib/bus-letter";
 import { fetchManifestCards } from "@/lib/dispatch-manifest-api";
 import { isYmd, laToday, shiftYmd } from "@/lib/la-date";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
@@ -43,7 +44,8 @@ const BUS_BTN =
 /** 这一团的车（字母），按字母排；名单还没分车时按车数补 A、B…。 */
 function busKeys(c: ManifestCard): string[] {
   const keys = Object.keys(c.bus_pax ?? {}).filter(Boolean);
-  if (keys.length) return keys.sort();
+  // G485：A–G → 手填的（不分大小写 A–Z）→ 没字母，同后端（localeCompare 会把「Blue」排在 B、C 中间）。
+  if (keys.length) return keys.sort((a, b) => compareBusLetters(a, b));
   return Array.from({ length: c.buses }, (_, i) => String.fromCharCode(65 + i));
 }
 
@@ -204,8 +206,10 @@ export function BusManifestsView() {
                         data-bm-open={`${c.manifest_id}|${k}`}
                         className={BUS_BTN}
                         onClick={() => open(c, k)}
+                        title={`Bus ${k}`}
                       >
-                        Bus {k}
+                        {/* G485：手填的 bus letter 可能很长 ⇒ 省略号，完整的在 title。 */}
+                        <span className="max-w-[160px] truncate">Bus {k}</span>
                         {c.bus_pax?.[k] !== undefined ? (
                           <span className="font-normal text-[#4b5563]">
                             · {c.bus_pax[k]} pax

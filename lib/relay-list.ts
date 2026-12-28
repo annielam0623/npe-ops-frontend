@@ -5,6 +5,7 @@ import type {
   RelayPull,
 } from "@/lib/dispatch-api";
 import { orientationOf, type Orientation } from "@/lib/relay-list-settings-api";
+import { compareBusLetters } from "@/lib/bus-letter";
 
 /**
  * Relay list（Dispatch › Morning Relay「📋 Relay list」，task/relay-print）：把 relay-pull 的两轮排成纸本那几张单。
@@ -207,7 +208,8 @@ export function otherDayBuses(
   return rest.sort(
     (a, b) =>
       fold(a.tour).localeCompare(fold(b.tour)) ||
-      fold(a.label).localeCompare(fold(b.label)),
+      // G485：A–G → 手填的（不分大小写）→ 没字母，同后端。
+      compareBusLetters(a.label, b.label),
   );
 }
 
@@ -220,7 +222,7 @@ function uniqueBuses(list: (RelayBus | null | undefined)[]): RelayBus[] {
   return [...seen.values()].sort(
     (a, b) =>
       a.tour.localeCompare(b.tour) ||
-      (a.label ?? "").localeCompare(b.label ?? ""),
+      compareBusLetters(a.label, b.label),
   );
 }
 

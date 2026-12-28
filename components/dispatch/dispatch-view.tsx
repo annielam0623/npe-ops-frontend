@@ -4152,6 +4152,12 @@ function HowToUse({
           &quot;Not on a bus&quot; (orange) lists orders with no room. Drag an
           order onto another bus of the tour, or pick the bus in its list.
         </li>
+        {/* G485（Annie 2026-12-26「把bus 编号的ABC增加到FG，然后再多一个手填的选项」；后端接口原句）。 */}
+        <li data-howto-bus-letter-typed>
+          Bus letter: pick A&ndash;G, or choose &quot;Type a bus letter...&quot;
+          to type your own (for example Blue Coach). Two buses on one tour
+          cannot have the same letter.
+        </li>
         {/* G388（Annie 2026-11-30「1.2动手」，preview 39ChnzfapqLDP3mygMTw6c 英文原文）。 */}
         <li data-howto-bus-letters>
           A tour with one of our buses does not need a bus letter. With 2 or

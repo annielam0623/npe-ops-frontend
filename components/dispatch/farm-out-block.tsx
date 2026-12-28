@@ -71,7 +71,12 @@ export function FarmOutBlock({
           ⇄
         </span>
         {row.bus_label ? (
-          <span className="text-[11px] opacity-80">Bus {row.bus_label}</span>
+          <span
+            className="max-w-full truncate text-[11px] opacity-80"
+            title={`Bus ${row.bus_label}`}
+          >
+            Bus {row.bus_label}
+          </span>
         ) : null}
       </div>
       <div className="flex min-w-0 flex-col px-3.5 pt-2.5 pb-3">
