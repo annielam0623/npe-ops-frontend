@@ -20,7 +20,11 @@ export interface RelaySummary {
   roundTotals: number[];
   total: number;
   /** Need a look：不在 hotels 里，所以没算进表。 */
-  notCounted: { orders: number; pax: number };
+  notCounted: {
+    orders: number;
+    /** 有一单没写人数就是 null（加起来会少算），页面改写单数。 */
+    pax: number | null;
+  };
 }
 
 /** "Morning Relay · 1st Round" → "1st Round"。 */
@@ -86,7 +90,9 @@ export function relaySummary(rounds: RelayPreviewRound[]): RelaySummary {
     total: roundTotals.reduce((a, b) => a + b, 0),
     notCounted: {
       orders: look.length,
-      pax: look.reduce((sum, g) => sum + (g.pax ?? 0), 0),
+      pax: look.every((g) => g.pax)
+        ? look.reduce((sum, g) => sum + (g.pax ?? 0), 0)
+        : null,
     },
   };
 }

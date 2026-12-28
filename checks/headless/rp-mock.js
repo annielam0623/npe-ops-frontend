@@ -1,9 +1,9 @@
 // 模拟后端：Relay preview（/dispatch/relay-preview，Annie 2026-12-04「动手」）。
 // GET /api/dispatch/relay-preview 的形状照后端 a2 e13d7736（app/services/relay_preview.py）。
-// 控制：POST /__ctl {fail401, fail403, fail500, empty, both, round2Empty}（both = 有酒店两轮都有客人；round2Empty = 第二轮没人、没有 Need a look）；GET /__log。
+// 控制：POST /__ctl {fail401, fail403, fail500, empty, both, round2Empty}（both = 有酒店两轮都有客人；round2Empty = 第二轮没人、没有 Need a look；lookNoPax = Need a look 多一单没写人数）；GET /__log。
 const http = require("http");
 
-const ctl = { fail401: false, fail403: false, fail500: false, empty: false, both: false, round2Empty: false };
+const ctl = { fail401: false, fail403: false, fail500: false, empty: false, both: false, round2Empty: false, lookNoPax: false };
 const log = [];
 
 function send(res, status, body) {
@@ -29,6 +29,7 @@ function preview(date) {
   const lux = [guest("ZZRP06", "ZZ Daniel", 3, "5:45 AM", "Luxor", "LUX", 7, SOUTH, "GC South")];
   const hotel = (gs) => ({ location_id: gs[0].location_id, hotel: gs[0].hotel, hotel_short: gs[0].hotel_short, first_pickup: gs[0].pickup_time, pax: gs.reduce((s, g) => s + g.pax, 0), guests: gs });
   const look1 = [{ ...guest("ZZRP07", "ZZ Olivia", 2, "", "MGM", "MGM", 8, BZ_B, "BZ"), reason: "No pickup time", round: "relay" }];
+  if (ctl.lookNoPax) look1.push({ ...guest("ZZRP08", "ZZ Omar", null, "", "MGM", "MGM", 8, BZ_B, "BZ"), reason: "No pickup time", round: "relay" });
   const round = (code, name, when, hotels, bars, look) => ({
     round: code, name, when, color: "#c8cdd3",
     guest_count: hotels.reduce((s, h) => s + h.guests.length, 0), pax: hotels.reduce((s, h) => s + h.pax, 0),

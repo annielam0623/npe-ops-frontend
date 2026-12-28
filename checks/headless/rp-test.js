@@ -61,7 +61,7 @@ const R1 = "document.querySelector('[data-relay-preview-round=relay]')";
 const R2 = "document.querySelector('[data-relay-preview-round=relay_2]')";
 
 async function run() {
-  await ctl({ fail401: false, fail403: false, fail500: false, empty: false });
+  await ctl({ fail401: false, fail403: false, fail500: false, empty: false, both: false, round2Empty: false, lookNoPax: false });
   const before = (await mockLog()).length;
   await goto(URL0);
   check("打开：两轮各一张单，顺序 relay、relay_2", await waitFor("document.querySelectorAll('[data-relay-preview-round]').length === 2", 60000) && (await evaluate("return [...document.querySelectorAll('[data-relay-preview-round]')].map(s => s.dataset.relayPreviewRound).join(',');")) === "relay,relay_2");
@@ -79,7 +79,7 @@ async function run() {
   check("不写司机、不写车号（客人行带的大巴有 ZZ Driverjim / 2415 / 1855，单子上一个都没有），没有 Relay 1", await evaluate(`const t = ${R1}.textContent + ${R2}.textContent; return !['ZZ Driverjim', 'ZZ Driverlee', 'ZZ Guideann', '2415', '1855', 'Relay 1'].some(x => t.includes(x));`));
   check("2nd Round：自己一张，LUX 一家，Total Pax 3", await evaluate(`const t = ${R2}.querySelector('.rl-head').textContent; return t.includes('PREVIEW · Morning Relay · 2nd Round') && t.includes('5:30–6:30 AM') && [...${R2}.querySelectorAll('tr[data-relay-row]')].map(r => r.dataset.relayHotel).join(',') === 'LUX' && ${R2}.querySelector('[data-relay-total-pax]').textContent.trim() === '3';`));
   check("Need a look 单独一块（不在单子里）：1 order, 2 pax；Round 1st Round、Why No pickup time；只在屏幕上", await evaluate(`const n = document.querySelector('[data-relay-preview-look]'); const r = n?.querySelector('tr[data-relay-look-row=ZZRP07]'); const c = r && [...r.children].map(td => td.textContent.trim()); return !!n && !n.closest('.rl-sheet') && n.classList.contains('rl-screen-only') && n.textContent.includes('Need a look — 1 order, 2 pax') && c[0] === '1st Round' && c[7] === 'No pickup time' && !${R1}.textContent.includes('ZZRP07');`));
-  check("How to use — Relay preview：默认收起、5 句", await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.querySelector('summary')?.textContent.includes('How to use — Relay preview')); return !!d && !d.open && d.querySelectorAll('li').length === 5;`));
+  check("How to use — Relay preview：默认收起、6 句（12-28 加 Summary 一句）", await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.querySelector('summary')?.textContent.includes('How to use — Relay preview')); return !!d && !d.open && d.querySelectorAll('li').length === 6;`));
   check("页头：‹ Dispatch 回这天的 Dispatch、标题 Relay preview、说明一句 Read-only…；没有 Save / Print / Excel / Settings 键", await evaluate(`const h = document.querySelector('[data-relay-preview-header]'); const a = h.querySelector('a'); return a.getAttribute('href') === '/dispatch?date=${D}' && h.querySelector('h1').textContent.trim() === 'Relay preview' && h.textContent.includes('Read-only.') && !h.querySelector('button');`), await evaluate("return document.querySelector('[data-relay-preview-header]').outerHTML;"));
   {
     const reqs = (await mockLog()).slice(before).filter((e) => e.path.startsWith("/api/"));
@@ -87,6 +87,36 @@ async function run() {
     check("只读：只 GET relay-preview（date=这天）一次；没有 POST / PUT / DELETE，不读 relay-pull", pv.length === 1 && pv[0].query.date === D && pv[0].method === "GET" && reqs.every((e) => e.method === "GET") && !reqs.some((e) => e.path === "/api/dispatch/relay-pull"), JSON.stringify(reqs));
   }
   check("打印：两张单两页，Need a look / 页头 / How to use 不印", (await pdfPages()) === 2);
+
+  // Summary（Annie 2026-12-28「在relay preview里加一个summary表格，统计1st round和2nd round各酒店的pick up 人数是多少」）。
+  const SUM = "document.querySelector('[data-relay-preview-summary]')";
+  const sumRows = () => evaluate(`return [...${SUM}.querySelectorAll('tr')].map(r => [...r.children].map(td => td.textContent.trim()).join('|')).join(' / ');`);
+  const sumOk = () => evaluate(`const t = [...${SUM}.querySelector('[data-relay-summary-total]').children].map(td => td.textContent.trim()); const p = (s) => s.querySelector('[data-relay-total-pax]')?.textContent.trim() ?? '0'; const a = p(${R1}), b = p(${R2}); return t[1] === a && t[2] === b && Number(t[3]) === Number(a) + Number(b);`);
+  const EXPECT = "Hotel|1st Round|2nd Round|Total / BEL|3|—|3 / CP|4|—|4 / EXC|2|—|2 / LUX|—|3|3 / Total|9|3|12";
+  check("Summary：在两张单上面，四列、每家酒店一行、合计", (await sumRows()) === EXPECT && (await evaluate(`return !!(${SUM}.compareDocumentPosition(${R1}) & Node.DOCUMENT_POSITION_FOLLOWING);`)), await sumRows());
+  check("Summary：合计 = 下面两张单的 Total Pax", await sumOk());
+  check("Summary：Need a look 没算进去，写 Not counted: 2 guests in Need a look；只在屏幕上", await evaluate(`return ${SUM}.querySelector('[data-relay-summary-look]').textContent.trim() === 'Not counted: 2 guests in Need a look' && ${SUM}.classList.contains('rl-screen-only');`));
+  await ctl({ both: true });
+  await goto(URL0);
+  await waitFor(`${SUM}?.textContent.includes('OYO')`, 30000);
+  check("Summary 两轮都有：BEL 只占一行；没有 id 的按文字并（不分大小写）；按最早接客时间排", (await sumRows()) === "Hotel|1st Round|2nd Round|Total / BEL|3|3|6 / CP|4|—|4 / EXC|2|—|2 / ZZ Side Street Inn|1|2|3 / OYO|—|4|4 / LUX|—|3|3 / Total|10|12|22", await sumRows());
+  check("Summary 两轮都有：合计 = Total Pax；两轮的 Need a look 加起来 3 guests", (await sumOk()) && (await evaluate(`return ${SUM}.querySelector('[data-relay-summary-look]').textContent.includes('3 guests');`)));
+  check("Summary 两轮都有：打印仍是两张单两页", (await pdfPages()) === 2);
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await sleep(500);
+  check("Summary 手机 390：四列放得下、不用滑，整页不晃", await evaluate(`const s = ${SUM}; return document.documentElement.scrollWidth <= innerWidth && s.scrollWidth <= s.clientWidth && s.getBoundingClientRect().right <= innerWidth;`));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ both: false, round2Empty: true });
+  await goto(URL0);
+  await waitFor(`${SUM} && !${SUM}.textContent.includes('EXC')`, 30000);
+  check("Summary 第二轮没人：2nd Round 全是 —，合计 0；没有 Need a look 就不写那句", (await sumRows()) === "Hotel|1st Round|2nd Round|Total / BEL|3|—|3 / CP|4|—|4 / Total|7|0|7" && (await sumOk()) && (await evaluate(`return !${SUM}.querySelector('[data-relay-summary-look]');`)), await sumRows());
+  await ctl({ round2Empty: false, lookNoPax: true });
+  await goto(URL0);
+  await waitFor(`${SUM}?.textContent.includes('EXC')`, 30000);
+  check("Summary Need a look 有一单没写人数：改写单数 2 orders，不少算", (await evaluate(`return ${SUM}.querySelector('[data-relay-summary-look]').textContent.trim();`)) === "Not counted: 2 orders in Need a look");
+  await ctl({ lookNoPax: false });
+  await goto(URL0);
+  await waitFor(`${SUM}?.textContent.includes('EXC')`, 30000);
 
   // 手机：整页不左右晃，单子在框里滑。
   await cdp("Emulation.setDeviceMetricsOverride", { width: 375, height: 800, deviceScaleFactor: 2, mobile: true });
@@ -98,6 +128,7 @@ async function run() {
   await ctl({ empty: true });
   await goto(URL0);
   check("这天没客人：两张单都写 No guests in this round.，没有 Total Pax / 色条 / Need a look", await waitFor("document.querySelectorAll('[data-relay-preview-round]').length === 2", 30000) && (await evaluate("return [...document.querySelectorAll('[data-relay-preview-round]')].every(s => s.textContent.includes('No guests in this round.') && !s.querySelector('[data-relay-total-pax], [data-relay-bus]')) && !document.querySelector('[data-relay-preview-look]');")));
+  check("Summary 两轮都没人：写 No guests in these rounds.，没有合计行", (await sumRows()) === "Hotel|1st Round|2nd Round|Total / No guests in these rounds.", await sumRows());
   await ctl({ empty: false });
 
   await goto(`${APP}/dispatch/relay-preview`);
