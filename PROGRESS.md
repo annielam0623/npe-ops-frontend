@@ -35,6 +35,7 @@
   - 13：后端 G487 拿掉司机页「手填多算一站」（e0b7a34e，stop_count 回到 main 原算法，站数规则另做）；接口字段不变。后端合并在主目录 06c4516d，等 Annie 跑 release.py 后推，推了发 SHA。
   - **Annie 12-27「你们哪里来的逻辑手填酒店多算一站啊」** ⇒ 向她说明：4c 自己加的、方案没写；前端 preview 把「没算手填」写成未核、主窗口转后端时问「要不要算一站」也在推这个方向；以后自己补的业务规则先标出来给她定。**Annie 原话「private tour是单独算的，有一个酒店就一个，两个酒店就2个，跟其他的分开」** ⇒ 原话转 13 并进 4c 站数方案（Relay 有站数；Private Tour 单独算 = 酒店数，手填是否算一站写明给她定；其他从 TI 出发、底下列 Shuttle 点）。记录，不是动手。
   - **Annie 12-27「DOR Lunch 直接合」** ⇒ 主窗口在 agent-a595a58eb833e05ab 把 main ab38a58e 并进 task/lunch-expected-backend（19b9d0ef，0 CR），跑检查后快进上线。**Annie「然后Private这个你做完直接推上线不要再问我了，已经讲很清楚了」** ⇒ Private Tour 手填酒店：检查过 + 后端 pt-typed-hotel 上线 + 13 PASS 就直接合，不再问她。
+  - **后端 G487 手填酒店已上 main d06f61a1**（13 核过；Annie 跑了 release.py，v220 两库已跑）。DG-3：前端上线前，现 Dispatch 整天 / 按团保存会清掉手填（现在没数据，不丢）⇒ 前端尽快跟上。合前给 13 核对；d06f61a1 在 Railway 是否部署我们核不了，照 DOR Lunch 的先例按 Annie「做完直接推上线」处理。站数规则 G488 Annie 说明天改，前端不动。Annie 已睡。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
