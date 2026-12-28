@@ -56,6 +56,8 @@
 - **Working Record preview 第 4 版已给 Annie，等「动手」**（版本 1798496183-fc33，`task/working-record-relay-preview` 188e7906，从 main 4ae8da12 开）：线上原样，Relay 改粉色、写 Relay driver；Relay assistant 粉色边框、写 not paid（字和样子是我们定的）。1 题：个人合计要不要也看得出 Relay——A 只分颜色；B（推荐）Days as Driver 下加小字「16 of these: relay only」。Export 内容两种都不变。正式版要改 hr-test 里助理灰底的断言；build 和 hr-test 还没跑。
 - **Annie 12-28 答 Working Record（原话）**「合计加上 relay only 小字。然后做个filter，可以根据tour 来查询，也可以根据工作来查询，比如relay，比如tour guider，bus driver 和Driver Guide」⇒ 题 1 = B；加两个筛选（Work、Tour）。没说动手；已转 0c 出第 5 版 preview（同链接）。我们定的：只留符合的卡片和人；个人月历合计和 Export 不跟着筛。
 - **Annie 12-28「导游模块动手」** ⇒ 5e 写 G484 前端正式版（照 preview 第 2 版；`task/guide-roster`，从 main 7136834c 开）。上线顺序：SQL ⇒ 后端 ⇒ 前端，前端等 c5 说后端已上线才合 main；旧后端 404 时 Guides 标签和 Guide 类型不出。已告诉 c5：这句只当前端动手，后端 SQL / 上线照他们的流程跟 Annie 确认。
+- **Annie 12-28（原话）**「然后我要在Today team这里加上个提示：点击在线的名字可以发message给他」⇒ 点名字发消息本来就有，只是页面没写；派 f9 出 preview（task/team-message-hint）：标题下加一行「Click an online name to send a message.」。没说动手。
+- **Annie 12-28 问（原话）**「全深色为什么要加night才能看见」⇒ 已答：照她 10-11 定的先藏着；浏览器会记住，?theme=day 换回。已提可以加只有 Super Admin 看得到的切换键，等她说要不要。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
