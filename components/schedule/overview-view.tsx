@@ -550,10 +550,10 @@ function Legend({ types }: { types: ScheduleShiftType[] }) {
           {t.label}
         </span>
       ))}
-      <span className="rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.14)] px-2 py-0.5 font-bold text-[#fde68a]">
+      <span className="rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-0.5 font-bold text-[#fde68a]">
         Off
       </span>
-      <span className="rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] px-2 py-0.5 font-bold text-[#fde68a]">
+      <span className="rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-0.5 font-bold text-[#fde68a]">
         Leave
       </span>
     </div>
@@ -705,7 +705,7 @@ function WeekBlock({
                         ) : leave.includes(i as DayIndex) ? (
                           <div
                             data-overview-leave
-                            className="flex min-h-[44px] items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] px-2 text-[12.5px] font-bold text-[#fde68a]"
+                            className="flex min-h-[44px] items-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 text-[12.5px] font-bold text-[#fde68a]"
                           >
                             Leave
                           </div>

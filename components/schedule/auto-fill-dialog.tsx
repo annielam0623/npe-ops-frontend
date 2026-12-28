@@ -1470,7 +1470,7 @@ function LeaveCard({ label }: { label: string }) {
   return (
     <div
       data-autofill-leave={label}
-      className="flex flex-1 flex-col justify-center gap-0.5 rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] px-2 py-1 text-[#fde68a]"
+      className="flex flex-1 flex-col justify-center gap-0.5 rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-1 text-[#fde68a]"
     >
       <b className="text-[12.5px] leading-tight">{label}</b>
     </div>
@@ -1625,7 +1625,7 @@ function LeaveRow({
               key={date}
               data-leave-saved={`${employee.id}|${date}`}
               title="Already on the schedule"
-              className="flex min-h-[40px] items-center justify-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] text-[11.5px] font-bold text-[#fde68a]"
+              className="flex min-h-[40px] items-center justify-center rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent text-[11.5px] font-bold text-[#fde68a]"
             >
               {TIME_OFF_LABEL[t.kind] ?? "Leave"}
             </div>
@@ -1649,7 +1649,7 @@ function LeaveRow({
             className={cn(
               "flex min-h-[40px] cursor-pointer items-center justify-center rounded-[6px] border text-[11.5px] font-bold",
               on
-                ? "border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] text-[#fde68a]"
+                ? "border-[rgba(250,204,21,.5)] bg-transparent text-[#fde68a]"
                 : "border-white/10 bg-white/[.03] text-white/35 hover:bg-white/[.07]",
             )}
           >

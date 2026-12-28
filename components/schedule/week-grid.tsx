@@ -307,7 +307,7 @@ export function WeekGrid({
                 <div
                   data-hourly-leave={hourly.id}
                   title={hourly.note ?? undefined}
-                  className="truncate rounded-[4px] bg-[rgba(253,224,71,.28)] px-1.5 py-px text-[10.5px] font-bold text-[#fde68a]"
+                  className="truncate rounded-[4px] border border-[rgba(250,204,21,.5)] bg-transparent px-1.5 py-px text-[10.5px] font-bold text-[#fde68a]"
                 >
                   {leaveLine(hourly)}
                 </div>
@@ -889,7 +889,7 @@ function OffOrTimeOffCard({
   return (
     <div
       data-time-off={timeOff.kind}
-      className="relative flex flex-1 flex-col justify-center gap-0.5 rounded-[6px] border border-[rgba(250,204,21,.5)] bg-[rgba(253,224,71,.28)] px-2 py-1 text-[#fde68a]"
+      className="relative flex flex-1 flex-col justify-center gap-0.5 rounded-[6px] border border-[rgba(250,204,21,.5)] bg-transparent px-2 py-1 text-[#fde68a]"
     >
       <b className="text-[12.5px] leading-tight">
         {/* G382：类别可以自己建，后端带 kind_label（PTO / Sick / Leave…）；旧后端没有时照旧。 */}
