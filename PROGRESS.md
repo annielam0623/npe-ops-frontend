@@ -51,6 +51,7 @@
 - **登记（检查，没修）**：dor 套跨午夜那一项红过一次，重跑两遍 364/364；推断是检查抢跑，未证实。msf 中途停查清了：并行时 MOCK_PORT 靠太近会撞（msf 还用 MOCK_PORT+1），各线端口隔开几百。
 - **Working Record preview 第 3 版已给 Annie**（版本 1798495321-96de，commit 8780127e）：Relay 单独粉色，不付钱的 Relay assistant 同色只有边框（我们定的）。天数算法没改（后端 field_snapshots.py person_days、前端 working-record-utils.ts totalsOf，主窗口核过）：只跑 Relay 算 Driver 1 天；开 Relay 又带团算 Driver & Guide 1 天。Total days 列是新加的。A / B 那题等她答 +「动手」。
 - **Annie 12-28 定 Working Record（原话）**「Working Record 我还是喜欢原来的这个模板，只是需要把relay和tour driver区分开」⇒ 整月新表不做（取代 G484 Q1 (a) 里 Working Record 那件），A / B 题作废，后端不用给 field-calendar 加 short。只在原来的样子上把 Relay 和 Tour 司机分开。不是动手；已转 0c 出第 4 版 preview（同链接，新分支 task/working-record-relay-preview）。
+- **✅ Tour type 下拉文字修复已推 main**：c5 PASS，main 4ae8da12 ⇒ **7136834c**（f9，man 744/744、tsc、eslint、build 过）。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
