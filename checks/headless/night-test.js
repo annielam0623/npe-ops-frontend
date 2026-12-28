@@ -286,6 +286,12 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     const red = (x) => near(x.line, [255, 59, 59, 255]) && x.glow;
     check("叠在一起的警告格：红压过删掉的和琥珀；删掉的压过琥珀、不发光", red(mix["off red"]) && red(mix.red) && red(mix["amber red"]) && !mix.off.glow && !mix["off amber"].glow && J(mix.off) === J(mix["off amber"]) && mix.amber.glow && near(mix.amber.line, [245, 158, 11, 255]), J(mix));
   }
+  // 主题存在 localStorage 里：不清掉的话，同一个 Chrome 资料目录里排在后面的套全都会在全深色里跑（12-28 出过：man 等 6 套假红）。
+  {
+    const page = await open("/dashboard", "day", "!document.documentElement.hasAttribute('data-theme')");
+    check("收尾：主题清回平时的，不带给后面的套", await page.evaluate(() => localStorage.getItem("npe_ops_theme") === null));
+    await page.close();
+  }
   await browser.close();
   check("没有页面报错", errors.length === 0, J(errors.slice(0, 3)));
   console.log(failures ? `${failures} FAILED` : `${ran}/${ran} passed`);
