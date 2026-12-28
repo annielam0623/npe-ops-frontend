@@ -46,15 +46,18 @@ async function startMock() {
     if (sc === "down" || FRESH.has(sc)) await stopMock();
     if (sc !== "down" && !(await portOpen())) await startMock();
     let exited = false;
+    let out = "";
     const t = spawn(process.execPath, [path.join(DIR, "teams-ui.mjs"), sc], { cwd: DIR });
     const code = new Promise((resolve) => {
+      t.stdout.on("data", (d) => (out += d));
       t.stdout.on("data", (d) => process.stdout.write(d.toString().split("\n").map((l) => (l.trim() ? l.replace(/^ERROR/, "FAIL ERROR").replace(/^(PASS|FAIL)/, `$1 [${sc}]`) : l)).join("\n")));
       t.stderr.on("data", (d) => process.stderr.write(d));
       const timer = setTimeout(() => {
         console.log(`FAIL [${sc}] scenario hung for 120s (killed)`);
         killTree(t); // the scenario's Chrome too, not just node
       }, 120000);
-      t.on("exit", (c) => ((exited = true), clearTimeout(timer), resolve(c)));
+      t.on("exit", () => ((exited = true), clearTimeout(timer)));
+      t.on("close", (c) => resolve(c)); // "close"：stdout 读完了，下面才看得到总结行
     });
     // Bring the mock back only if the page actually reached down-ready, and finish that before the
     // next scenario starts — never restart it later underneath another scenario (or after cleanup).
@@ -68,6 +71,11 @@ async function startMock() {
           })()
         : null;
     if ((await code) !== 0) failed++;
+    else if (!/^\d+\/\d+ passed\r?$/m.test(out)) {
+      // Chrome 中途没了时 teams-ui 会以 0 退出；没有自己的总结行就是没跑到底。
+      failed++;
+      console.log(`FAIL [${sc}] scenario stopped before its summary line`);
+    }
     await restart;
   }
   await stopMock();

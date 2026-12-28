@@ -119,7 +119,7 @@ async function run() {
 }
 
 async function main() {
-  const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${path.join(__dirname, process.env.CHROME_PROFILE || "chrome-profile")}`, "--window-size=1600,1000", "about:blank"]);
+  const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${process.env.CHROME_PROFILE_DIR || path.join(__dirname, process.env.CHROME_PROFILE || "chrome-profile")}`, "--window-size=1600,1000", "about:blank"]);
   let targets;
   for (let i = 0; i < 50; i++) {
     try {

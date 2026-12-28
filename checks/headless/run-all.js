@@ -57,7 +57,21 @@ function killStrayChrome() {
     execSync(`powershell -NoProfile -EncodedCommand ${Buffer.from(ps, "utf16le").toString("base64")}`, { stdio: "ignore" });
   } catch {}
 }
-const splitLines = (s) => s.split(NL).map((l) => l.split(CR).join("")).filter((l) => l.trim());
+// 每套跑到底才会打的总结行：「12/12 passed」或「ALL PASS」/「ALL PASSED」/「3 FAILED」。
+// Chrome 中途没了，等回包的 await 永远不回，node 会以 0 退出、一条 FAIL 也没有；没有这一行就是没跑到底。
+const SUMMARY = /^(\d+\/\d+ passed|ALL PASS(ED)?|\d+ FAILED)$/;
+// 按行收输出：一行可能分两次到（中文字也可能从中间断开），攒够一整行再处理。
+function eachLine(stream, onLine) {
+  let rest = "";
+  const emit = (l) => l.split(CR).join("").trim() && onLine(l.split(CR).join(""));
+  stream.setEncoding("utf8");
+  stream.on("data", (d) => {
+    const parts = (rest + d).split(NL);
+    rest = parts.pop();
+    parts.forEach(emit);
+  });
+  stream.on("end", () => emit(rest));
+}
 
 async function appUp() {
   try {
@@ -97,23 +111,29 @@ async function runSuite(name) {
   for (let i = 0; i < 50 && !(await portOpen(MOCK_PORT)); i++) await sleep(100);
   const log = [];
   const started = Date.now();
+  let timedOut = false;
   const code = await new Promise((resolve) => {
     const extra = flags.includes("--skip-poll") ? ["--skip-poll"] : [];
     const t = spawn(process.execPath, [path.join(DIR, `${name}-test.js`), ...extra], { cwd: DIR });
     const timer = setTimeout(() => {
+      timedOut = true;
       log.push(`FAIL  [run-all] suite timed out after ${SUITE_TIMEOUT / 1000}s`);
       killTree(t);
     }, SUITE_TIMEOUT);
-    const onData = (d) => {
-      const lines = splitLines(d.toString());
-      log.push(...lines);
-      lines.forEach((l) => console.log(`  [${name}] ${l}`));
+    const onLine = (l) => {
+      log.push(l);
+      console.log(`  [${name}] ${l}`);
     };
-    t.stdout.on("data", onData);
-    t.stderr.on("data", onData);
+    eachLine(t.stdout, onLine);
+    eachLine(t.stderr, onLine);
     // "close" 而不是 "exit"：exit 可能早于 stdout 管道读完，后面的 PASS / FAIL 行会丢。
     t.on("close", (c) => (clearTimeout(timer), resolve(c)));
   });
+  const ran = log.filter((l) => /^(PASS|FAIL)/.test(l)).length;
+  if (ran && !timedOut && !log.some((l) => SUMMARY.test(l.trim()))) {
+    log.push(`FAIL  [run-all] suite stopped before its summary line (exit ${code}, ${ran} checks ran) — did Chrome close?`);
+    console.log(`  [${name}] ${log[log.length - 1]}`);
+  }
   killTree(mock);
   killStrayChrome();
   for (let i = 0; i < 50 && (await portOpen(MOCK_PORT)); i++) await sleep(100);

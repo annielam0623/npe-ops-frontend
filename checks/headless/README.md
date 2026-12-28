@@ -15,6 +15,8 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 
 - 3198 上没有 `next dev` 时会自己起一个（`API_PROXY_TARGET` 指向模拟接口），跑完关掉。
 - 每套的逐项结果写在 `logs/<套名>.log`，最后打印汇总表。
+- **没跑到底算 FAIL**：每套结尾要打一行总结（`12/12 passed`，或 `ALL PASS` / `3 FAILED`），没有这一行（例如 Chrome 中途被关）
+  `run-all.js` 就补一条 FAIL，并以非 0 退出。新写的套也要打这一行。直接 `node <套名>-test.js` 没有这层，要自己看有没有总结行。
 - 需要本机装 Chrome：`C:/Program Files/Google/Chrome/Application/chrome.exe`。
 - 端口默认 app 3198 / mock 8799 / Chrome 调试 9333。几个窗口同时跑时用环境变量错开，不要再复制脚本改端口：
 
@@ -25,6 +27,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
   | `APP_URL` / `MOCK_URL` | `http://localhost:3198` / `http://localhost:8799` | 单独跑某套时 test 用的地址；`run-all.js` 会按上面两个自动设好 |
   | `CDP_PORT` | 9333（fod 9334） | 用固定调试端口的那些套的 Chrome 端口 |
   | `SUITE_TIMEOUT_S` | 480 | 只给 `run-all.js`：每套最长跑多少秒（da 接近 8 分钟，单独跑时可以设 720） |
+  | `CHROME_PROFILE_DIR` | 本目录下 `chrome-profile` | Chrome 用户目录（绝对路径）。**同一个 worktree 同时跑两套时必须设，而且要在本目录外面**、每次运行各用一个：`run-all.js` 收尾会关掉用户目录在本目录里的 Chrome |
 
   例：`MOCK_PORT=8899 APP_PORT=3298 CDP_PORT=9433 node run-all.js tp users teams`（Git Bash 写法）。
   `teams` 套的 Chrome 每次用临时目录、端口由 Chrome 自己挑；`tp` / `users` 用 puppeteer，也不占固定调试端口。
