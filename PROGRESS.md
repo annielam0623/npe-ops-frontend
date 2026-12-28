@@ -63,6 +63,7 @@
 - **Annie 12-28 看 Working Record 第 5 版（原话）**「这里的work改成Role」（圈的是筛选下拉「Work: Bus driver」）⇒ 已转 0c 改 preview；还没说动手。
 - **Today 的 team 提示 preview 已给 Annie，等「动手」**（f9）：https://claude.ai/artifact/4Vq9bZ3rKXLxUN8ugb1KAc 。电脑「Click an online name to send a message.」，手机「Tap an online name to message.」；没有别人在线时不出（我们定的）。更正：不在线的排班同事现在点不了（f9 核后端 staff_messages.py online()，只返回最近 30 分钟有操作的人）。
 - **Working Record preview 第 6 版（Work 已改 Role），等「动手」**（0c）：版本 1798497278-5c9d，链接不变，分支 task/working-record-relay-preview 897b3df5；tsc / eslint 过，build 和 hr-test 未跑（正式版再跑）。
+- **G484 导游模块前端正式版写完，没合 main**（5e）：task/guide-roster 06813cfa（从 7136834c 拉）。5e 报：guides 51/51、tp 284/284、fc 215/215、fc-sold-avail 36/36、users 80/80、night 90/90、gl 56/56、leave 59/59、wl 98/98，tsc / eslint / build 过，全是模拟接口；tp / users / night / gl / leave / wl 在最后一处小改（forecast-view.tsx）之前跑的。旧后端 404 / 403 时不出 Guides 标签。上线顺序：SQL → 后端 → c5 核对 PASS → 前端；真连验收还没做。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
