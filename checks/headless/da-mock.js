@@ -116,9 +116,11 @@ saved[PRIVATE_DAY] = [
 if (ctl.typedHotel) saved[PRIVATE_DAY] = [
   row({ id: 3101, shift: "bus_tour", manifest_id: 3, driver_hr_id: 2, guide_hr_id: 6, vehicle_id: 13, bus_label: null, location_ids: [101, 102] }),
   row({ id: 3001, shift: "private_tour", driver_hr_id: 5, guide_hr_id: 6, vehicle_id: 14, custom_tour_name: "ZZ Test Charter", order_number: null, order_number_set_by_staff: false }),
-  row({ id: 3002, shift: "private_tour", driver_hr_id: 4, guide_hr_id: 2, vehicle_id: 16, order_number: null, order_number_set_by_staff: false }),
-  row({ id: 3003, shift: "private_tour", driver_hr_id: 1, guide_typed_name: "ZZ Test Guide", vehicle_id: 15, order_number: null, order_number_set_by_staff: false, location_ids: [111] }),
+  row({ id: 3002, shift: "private_tour", driver_hr_id: 4, guide_hr_id: 2, vehicle_id: 16, order_number: "CHDK70GRP", order_number_set_by_staff: false }),
+  row({ id: 3003, shift: "private_tour", driver_hr_id: 1, guide_typed_name: "ZZ Test Guide", vehicle_id: 15, order_number: "CHDK70GRP", order_number_set_by_staff: false, location_ids: [111] }),
 ];
+// 后端 pt-typed-hotel §3：CHDWNB38F 对不上名单 ⇒ typed 原文；另两张对上名单（Excalibur / Venetian）。
+const TYPED_SUGGEST = { CHDWNB38F: { location_id: null, typed: "Cosmopolitan 5:15 AM" }, CHDK70GRP: { location_id: 100, typed: null }, CHDNOCAR1: { location_id: 113, typed: null } };
 const TYPED_LOCS = [[100, "Excalibur"], [101, "MGM Grand"], [102, "Treasure Island"], [105, "Aria"], [111, "Wynn Hotel"], [112, "Bellagio Hotel"], [113, "Venetian"], [114, "Caesars Palace"], [115, "Paris Las Vegas"], [116, "Planet Hollywood"], [117, "Mandalay Bay"], [118, "Luxor"], [119, "New York-New York"], [120, "Flamingo"], [121, "Harrah's"], [122, "The LINQ Hotel"], [123, "Circus Circus"], [124, "Sahara"]]
   .map(([id, name]) => ({ id, name, active: true, is_tour_bus: true, is_shuttle: false, ...(id === 102 ? { is_tour_departure: true } : {}) }))
   .concat([{ id: 104, name: "St George – Main St", active: true, is_tour_bus: false, is_shuttle: true }]);
@@ -342,7 +344,7 @@ function day(date) {
   });
   return {
     run_date: date, today: TODAY, rows: dayRows,
-    ...(g82 ? { private_orders: privateOrders().map(({ skip_match, ...o }) => ({ ...o, assigned_assignment_ids: dayRows.filter((r) => r.order_number === o.order_number).map((r) => r.id) })) } : {}),
+    ...(g82 ? { private_orders: privateOrders().map(({ skip_match, ...o }) => ({ ...o, ...(ctl.typedHotel ? { pickup_suggest: TYPED_SUGGEST[o.order_number] } : {}), assigned_assignment_ids: dayRows.filter((r) => r.order_number === o.order_number).map((r) => r.id) })) } : {}),
     sections: [
       { shift: "relay", manifest_id: null, title: "Morning Relay · 1st Round", sub: "4:30 - 5:15 AM", default_location_ids: [], color: null },
       { shift: "relay_2", manifest_id: null, title: "Morning Relay · 2nd Round", sub: "5:40 - 6:30 AM", default_location_ids: [], color: null },

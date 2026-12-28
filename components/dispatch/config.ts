@@ -138,6 +138,25 @@ export function cloneRow(
   };
 }
 
+/**
+ * 后端 pt-typed-hotel §3 自动带出（Annie 11-19「三个关键信息，其余自动带出」）：车的订单变了（staff 选 / 自动配）时调。
+ * 只在这台 Private 车还没有任何酒店（名单的、手填的都没有）时带；有了就不动（staff 改过就不再自动改）。只改页面，按 Save 才存。
+ */
+export function applyPickupSuggest(
+  row: DispatchRow,
+  orders: DispatchDay["private_orders"],
+): DispatchRow {
+  if (row.shift !== "private_tour" || !row.order_number) return row;
+  if (row.location_ids.length || row.pickup_typed?.trim()) return row;
+  const s = orders?.find((o) => o.order_number === row.order_number)
+    ?.pickup_suggest;
+  if (!s) return row;
+  if (s.location_id != null)
+    return { ...row, location_ids: [s.location_id] };
+  if (s.typed) return { ...row, pickup_typed: s.typed };
+  return row;
+}
+
 export function cloneRows(rows: DispatchRow[]): DispatchRow[] {
   return rows.map(cloneRow);
 }
@@ -535,7 +554,7 @@ export function analyze(
     // Private Tour 手填的酒店：按名字（不分大小写）另算，两台车手填同一家算一家。
     const typed = new Set<string>();
     for (const r of mine) {
-      if (r.pickup_typed) typed.add(r.pickup_typed.toLowerCase());
+      if (r.pickup_typed?.trim()) typed.add(r.pickup_typed.trim().toLowerCase());
       if (r.driver_hr_id) usedDrivers.add(r.driver_hr_id);
       for (const l of r.location_ids) {
         hotels.add(l);
@@ -733,7 +752,7 @@ export function analyze(
     // Private Tour 手填了酒店（pickup_typed）也算有酒店。
     if (
       !row.location_ids.length &&
-      !row.pickup_typed &&
+      !row.pickup_typed?.trim() &&
       row.shift !== META.bus_tour_shift
     )
       miss.push(["hotel", "addstop"]);

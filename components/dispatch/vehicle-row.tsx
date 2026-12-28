@@ -49,6 +49,7 @@ import {
   type ShuttleAsk,
   shuttleStopList,
   TOUR_NAME_MAX,
+  applyPickupSuggest,
 } from "./config";
 import {
   canSeatDown,
@@ -1346,7 +1347,9 @@ function Chips({
   counts?: Map<number, number> | null;
 }) {
   const viewOnly = useViewOnly();
-  if (!row.location_ids.length && !row.pickup_typed) return null;
+  // 手填的酒店：A 样子（给了 onDropTyped）显示成小标签；B 样子在输入框里，不另出标签。
+  const typed = onDropTyped ? row.pickup_typed?.trim() : null;
+  if (!row.location_ids.length && !typed) return null;
   // 旧 `.chips`：Add hotel 在上、已选的酒店在下。
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -1383,7 +1386,7 @@ function Chips({
           )}
         </button>
       ))}
-      {row.pickup_typed ? (
+      {typed ? (
         <button
           type="button"
           data-drop-typed
@@ -1391,7 +1394,7 @@ function Chips({
           title={viewOnly ? undefined : "Remove this typed hotel"}
           className="inline-flex items-center gap-[7px] rounded-[7px] border-[0.5px] border-black/[.09] bg-[#eef2f7] px-[9px] py-[5px] text-[12.5px] text-[#1a1a1a] hover:bg-[#e2e8f0]"
         >
-          {row.pickup_typed} (typed)
+          {typed} (typed)
           {viewOnly ? null : (
             <>
               {" "}
@@ -1899,9 +1902,28 @@ export function VanBlock({
   const dg = isDriverGuide(row);
   const guide = dg ? null : L.guide(row.guide_hr_id);
   // Private Tour 手填的酒店也算一家（「· N hotels」和「Needs hotel」）。
-  const nHotels = row.location_ids.length + (row.pickup_typed ? 1 : 0);
+  const nHotels = row.location_ids.length + (row.pickup_typed?.trim() ? 1 : 0);
+  // PREVIEW ONLY：?typedHotelUi=box ⇒ 题 1 的 B 样子（Add hotel 右边一个常驻输入框）；默认 A（下拉里一项 + 弹框）。
+  const boxUi =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("typedHotelUi") === "box";
+  const typedBox =
+    row.shift === "private_tour" && boxUi && !viewOnly ? (
+      <input
+        type="text"
+        data-f="pickup-typed"
+        aria-label="Type a hotel"
+        maxLength={PICKUP_TYPED_MAX}
+        value={row.pickup_typed ?? ""}
+        placeholder="Type a hotel"
+        onChange={(e) =>
+          onChange({ ...row, pickup_typed: e.target.value || null })
+        }
+        className="h-8 w-[260px] max-w-full rounded-[7px] border border-[#cbd2dc] bg-paper px-[11px] text-[13px] text-[#1a1a1a] max-[860px]:w-full"
+      />
+    ) : null;
   const typeHotel =
-    row.shift === "private_tour"
+    row.shift === "private_tour" && !boxUi
       ? () => {
           const t = askHotel(row.pickup_typed ?? null);
           if (t) onChange({ ...row, pickup_typed: t });
@@ -2118,11 +2140,16 @@ export function VanBlock({
                     row={row}
                     orders={orders}
                     onPick={(v) =>
-                      onChange({
-                        ...row,
-                        order_number: v || null,
-                        order_number_set_by_staff: !!v,
-                      })
+                      onChange(
+                        applyPickupSuggest(
+                          {
+                            ...row,
+                            order_number: v || null,
+                            order_number_set_by_staff: !!v,
+                          },
+                          orders,
+                        ),
+                      )
                     }
                   />
                 </div>
@@ -2192,22 +2219,32 @@ export function VanBlock({
                 <ShuttleHint ask={shuttleAsk} />
               </div>
             ) : (
-              <StopSelect
-                rows={rows}
-                idx={idx}
-                L={L}
-                shuttlePax={shuttleStopPax}
-                onType={typeHotel}
-                onAdd={(id) =>
-                  onChange({ ...row, location_ids: [...row.location_ids, id] })
-                }
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <StopSelect
+                  rows={rows}
+                  idx={idx}
+                  L={L}
+                  shuttlePax={shuttleStopPax}
+                  onType={typeHotel}
+                  onAdd={(id) =>
+                    onChange({
+                      ...row,
+                      location_ids: [...row.location_ids, id],
+                    })
+                  }
+                />
+                {typedBox}
+              </div>
             )}
             <Chips
               row={row}
               L={L}
               numbered={hasDefaults}
-              onDropTyped={() => onChange({ ...row, pickup_typed: null })}
+              onDropTyped={
+                boxUi
+                  ? undefined
+                  : () => onChange({ ...row, pickup_typed: null })
+              }
               onDrop={(id) =>
                 onChange({
                   ...row,
