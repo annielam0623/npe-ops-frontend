@@ -33,6 +33,10 @@
 - **Annie 12-28「全深色动手」** ⇒ 三节都做（照 preview v5；Q1 按推荐 A：Dashboard Schedule 撑满 + 公用 How to use 去 760）。派 f9：从 main 9406a014 拉 task/night-style，补检查、跑三节列的套。全深色仍藏着（只有 ?theme=night）；② 去底色、③ 框宽默认样子也变。做完主窗口看截图 ⇒ c5 核对 PASS ⇒ 合 main。
 - **Annie 12-28（原话）「导游模块方案同意，4题都按推荐」**（G484 方案 v2）⇒ 1 (a) Working Record 照月汇总排法、另开一件；2 A Team 页加 Guide 类型，Super Admin 和 Admin 能建；3 A 允许改 OFF、名字标红；4 A 导游日历不显示计划的团。不是「动手」。原话已转 c5；派 5e 出 preview（Guide roster、Monthly availability、Team 页 Guide 类型；分支 task/guide-roster-preview）。
   - c5：后端 G484-ec 已在任务分支开工（后端规矩：方案确认即可写）；SQL / release.py 等搬完库由 Annie 执行。Working Record 改版（人 × 1～31 号）另开一件，派 0c 出 preview（task/working-record-month-preview；先列旧功能对照表，月表排法跟 5e 一致）。
+- **Working Record 月表 preview 已给 Annie，等「动手」**（0c 做，主窗口看过截图）：https://claude.ai/artifact/CZ1kw4dZMdUSPzFYNs5wEf ，分支 `task/working-record-month-preview` 9acb2a4a（tsc / eslint 过，build 和 hr-test 没跑）。
+  - 和现在不同的三处：打开先是 Month（现在是 Week）；Month 改成一人一行、一天一列的整月表；车号和 📷 要点格子才看到。
+  - 问她一题（格子写什么）：A（推荐）只写团简称，点开看角色 / 团名全称 / 车号 / 📷；B 简称下面多写一行车号，行更高、字更密，R1 / R2 的车号和 📷 仍要点开。
+  - 她同意后要告诉后端 c5：`GET /api/field-calendar` 的 runs 加 `short`（团简称）。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
