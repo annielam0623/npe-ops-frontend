@@ -783,7 +783,8 @@ function LunchPanelV13({
         busManifest={busManifest}
         guide={guideBlock}
         staffTotals={lunch.staff_totals ?? null}
-        expected={lunch.compare.expected ?? gvr?.expected ?? null}
+        expected={lunch.compare.expected ?? null}
+        unpicked={lunch.compare.unpicked ?? null}
         receipt={lunch.receipt ?? null}
         receiptSub={lunch.receipt ? receiptSub(lunch.receipt, receipts) : ""}
         mismatch={gvr?.mismatch ?? null}
@@ -1041,7 +1042,7 @@ function LunchOutcome({
   const gvr = lunch.guide_vs_receipt;
   const exp = gvr?.expected;
   // 有没点口味的员工 ⇒ 三种是最少要有的数（后端 mismatch = 小票少于它）。
-  const atLeast = (exp?.unpicked ?? gvr?.unpicked ?? 0) > 0 ? "at least " : "";
+  const atLeast = (gvr?.unpicked ?? 0) > 0 ? "at least " : "";
   const v13Diffs =
     rc && exp && gvr?.mismatch
       ? [

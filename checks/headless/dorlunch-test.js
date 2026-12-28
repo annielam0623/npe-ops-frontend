@@ -224,7 +224,7 @@ async function run() {
     && (await text(`${D5}.querySelector('[data-count-block=staff] [data-block-empty]')`)) === "Not confirmed yet. Click Confirm."
     && /^Not confirmed yet\. The guide confirms/.test(await text(`${D5}.querySelector('[data-count-block=guide] [data-block-empty]')`)));
   check("roles from Dispatch: Tour guide, Driver", /Tour guide.*Driver/.test(await text(`${D5}.querySelector('[data-staff-table]')`)));
-  check("no receipt yet (front-end fallback): Should be on receipt 24 / 24 / 9 6 7 and '+2 staff meals, any flavor'", JSON.stringify(await cellsIn(D5, "tr[data-lunch-row=expected]")) === JSON.stringify(["24", "24", "9", "6", "7"]) && (await text(`${D5}.querySelector('[data-lunch-note=any-flavor]')`)) === "+2 staff meals, any flavor", JSON.stringify(await cellsIn(D5, "tr[data-lunch-row=expected]")));
+  check("no receipt yet (backend bus.expected from lunch-range): Should be on receipt 24 / 24 / 9 6 7 and '+2 staff meals, any flavor'", JSON.stringify(await cellsIn(D5, "tr[data-lunch-row=expected]")) === JSON.stringify(["24", "24", "9", "6", "7"]) && (await text(`${D5}.querySelector('[data-lunch-note=any-flavor]')`)) === "+2 staff meals, any flavor", JSON.stringify(await cellsIn(D5, "tr[data-lunch-row=expected]")));
   check("Bus Manifest now line above the blocks", /Bus Manifest now: 22 guests · Turkey 9 · Veggie 6 · Roast Beef 7/.test(await text(`${D5}.querySelector('[data-bus-manifest-now]')`)), await text(`${D5}.querySelector('[data-bus-manifest-now]')`));
   const colors = await evaluate(`const d=${D5}; return [getComputedStyle(d.querySelector('[data-lunch-confirm]')).backgroundColor, getComputedStyle(d.querySelector('[data-staff-add]')).backgroundColor, d.querySelector('[data-lunch-confirm]').textContent.trim()];`);
   check("Confirm is blue #3b82f6, + Add staff meal grey-green #6b8e74", colors[0] === "rgb(59, 130, 246)" && colors[1] === "rgb(107, 142, 116)" && colors[2] === "Confirm", JSON.stringify(colors));
@@ -298,6 +298,49 @@ async function run() {
   await toggleOn(TODAY, "43|A");
   check("without report.edit: no Confirm, no meal dropdown, no Remove / Add", await waitFor(`${detOn(TODAY, "43|A")} && ${detOn(TODAY, "43|A")}.querySelector('[data-staff-meals]')`)
     && await evaluate(`const d=${detOn(TODAY, "43|A")}; return !d.querySelector('[data-lunch-confirm]') && !d.querySelector('[data-staff-meal]') && !d.querySelector('[data-staff-remove]') && !d.querySelector('[data-staff-add]') && !/Not picked|Pick/.test(d.textContent) && d.querySelector('[data-count-block=staff] [data-block-empty]').textContent.trim()==='Not confirmed yet.';`));
+
+  // ── 后端 ae352201：Should be on receipt 只读后端 expected / unpicked（没小票也给），前端不再自己算 ──
+  await ctl({ reset: true, fakeExp: true });
+  await openLunch();
+  await evaluate(HELPERS);
+  await allFilter();
+  await waitFor("$bus('46|A')");
+  const exLog = (await mockLog()).filter((e) => e.path === "/api/operation-reports/lunch-range" || e.path === "/api/operation-reports/lunch-day");
+  check("backend expected: lunch-range / lunch-day asked (buses carry expected + unpicked)", exLog.length >= 2);
+  // (c) day / range 表（没有报告行的车，lunch-range）读 bus.expected / bus.unpicked
+  await toggleOn(TODAY, "43|A");
+  const X1 = detOn(TODAY, "43|A");
+  check("(a)(c) no receipt, range bus: Should be on receipt = backend bus.expected 91 / 31 32 28 (pax still guests + staff = 24), '+3 staff meals, any flavor'", await waitFor(`${X1} && ${X1}.querySelector('tr[data-lunch-row=expected]')`)
+    && JSON.stringify(await cellsIn(X1, "tr[data-lunch-row=expected]")) === JSON.stringify(["24", "91", "31", "32", "28"]) && (await text(`${X1}.querySelector('[data-lunch-note=any-flavor]')`)) === "+3 staff meals, any flavor", JSON.stringify(await cellsIn(X1, "tr[data-lunch-row=expected]")));
+  await toggleOn(TODAY, "43|A");
+  // (c) 明天的车（lunch-day?date=明天）也读 bus.expected
+  await toggleOn(TOMORROW, "46|A");
+  const X2 = detOn(TOMORROW, "46|A");
+  check("(a)(c) no receipt, tomorrow's bus from lunch-day: Should be on receipt = backend bus.expected 91 / 31 32 28", await waitFor(`${X2} && ${X2}.querySelector('tr[data-lunch-row=expected]')`)
+    && JSON.stringify((await cellsIn(X2, "tr[data-lunch-row=expected]")).slice(1)) === JSON.stringify(["91", "31", "32", "28"]), JSON.stringify(await cellsIn(X2, "tr[data-lunch-row=expected]")));
+  await toggleOn(TOMORROW, "46|A");
+  // (a) 有报告行、没小票（45|A，详情 compare.expected / compare.unpicked）
+  await toggleOn(dayOff(-2), "45|A");
+  const X3 = detOn(dayOff(-2), "45|A");
+  check("(a) no receipt, report detail: Should be on receipt = backend compare.expected 91 / 31 32 28, '+3 staff meals, any flavor'", await waitFor(`${X3} && ${X3}.querySelector('tr[data-lunch-row=expected]')`)
+    && JSON.stringify((await cellsIn(X3, "tr[data-lunch-row=expected]")).slice(1)) === JSON.stringify(["91", "31", "32", "28"]) && (await text(`${X3}.querySelector('[data-lunch-note=any-flavor]')`)) === "+3 staff meals, any flavor", JSON.stringify(await cellsIn(X3, "tr[data-lunch-row=expected]")));
+  await toggleOn(dayOff(-2), "45|A");
+  // 有小票的车照旧（fakeExp 只改没小票的）：42|A 仍 15 / 5 4 6
+  await toggleOn(TODAY, "42|A");
+  check("bus with a receipt unchanged: Should be on receipt 15 / 15 / 5 4 6", await waitFor(`${D1} && ${D1}.querySelector('tr[data-lunch-row=expected]')`) && JSON.stringify(await cellsIn(D1, "tr[data-lunch-row=expected]")) === JSON.stringify(["15", "15", "5", "4", "6"]), JSON.stringify(await cellsIn(D1, "tr[data-lunch-row=expected]")));
+  await toggleOn(TODAY, "42|A");
+  // (b) 后端 expected = null（43|B 不在 Bus Manifest、导游没确认）⇒ 跟以前一样：只有 'no longer on the Bus Manifest' 一行，没有员工 / 该有的数两行
+  await ctl({ reset: true, gone: true });
+  await openLunch();
+  await evaluate(HELPERS);
+  await allFilter();
+  await waitFor("$bus('43|B')");
+  await toggleOn(TODAY, "43|B");
+  const X4 = detOn(TODAY, "43|B");
+  check("(b) backend expected null: 'This bus is no longer on the Bus Manifest.', no + Staff meals / Should be on receipt / any-flavor rows", await waitFor(`${X4} && ${X4}.querySelector('[data-lunch-table=v14]')`)
+    && /This bus is no longer on the Bus Manifest\./.test(await text(`${X4}.querySelector('[data-lunch-table=v14]')`))
+    && await evaluate(`const d=${X4}; return !d.querySelector('tr[data-lunch-row=staff]') && !d.querySelector('tr[data-lunch-row=expected]') && !d.querySelector('[data-lunch-note=any-flavor]');`), await text(`${X4}.querySelector('[data-lunch-table=v14]')`));
+  await toggleOn(TODAY, "43|B");
 
   // ── 手机 ──
   await ctl({ reset: true });

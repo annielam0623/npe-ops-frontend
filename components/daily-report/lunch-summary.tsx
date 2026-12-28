@@ -884,7 +884,8 @@ function NoRecordPanel({
         busManifest={bus.bus_manifest}
         guide={guideBlockOf(bus)}
         staffTotals={bus.staff_totals}
-        expected={null}
+        expected={bus.expected ?? null}
+        unpicked={bus.unpicked ?? null}
         receipt={bus.receipt}
         receiptSub=""
         mismatch={null}
