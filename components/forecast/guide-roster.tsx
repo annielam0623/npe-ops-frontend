@@ -272,6 +272,7 @@ export function GuideRosterTable({
           actionLabel="Retry"
           onAction={() => setReload((n) => n + 1)}
         >
+          {save.kind === "saved" ? "Your changes were saved. " : ""}
           Failed to load the guide roster: {loadError}
         </ErrorBanner>
       ) : !data ? (
@@ -524,9 +525,20 @@ const CHANGED = "outline-2 -outline-offset-2 outline-dashed";
 const FAILED =
   "outline-[3px] -outline-offset-3 outline-solid !outline-[#dc2626]";
 
+/** 0 人才用文字代替数字；停开却还有客人的照样写人数（同 Bus Tour 的 cellValue，不藏人数）。 */
 function emptyText(row: RosterRow): string | null {
-  if (row.state === "closed") return "Closed";
-  return row.guests === 0 ? "No tour / no guests" : null;
+  if (row.guests > 0) return null;
+  return row.state === "closed" ? "Closed" : "No tour / no guests";
+}
+
+/** 停开却还有客人：线名下面写 Closed + 原因。 */
+function ClosedNote({ row }: { row: RosterRow }) {
+  if (row.state !== "closed" || row.guests === 0) return null;
+  return (
+    <div data-closed-note className="text-[11px] font-normal opacity-90">
+      {["Closed", row.closed_reason].filter(Boolean).join(": ")}
+    </div>
+  );
 }
 
 type Entry =
@@ -728,6 +740,7 @@ function DeskRow(p: RowProps) {
     >
       <td className={cn(td, "font-semibold")} style={line}>
         {row.tour}
+        <ClosedNote row={row} />
       </td>
       {empty ? (
         <td
@@ -800,7 +813,10 @@ function PhoneRow(p: RowProps) {
       }}
     >
       <div className="flex items-baseline justify-between gap-2 px-1.5">
-        <b>{row.tour}</b>
+        <div className="min-w-0">
+          <b>{row.tour}</b>
+          <ClosedNote row={row} />
+        </div>
         <span className="text-right text-[12px]">
           {empty
             ? [empty, row.state === "closed" ? row.closed_reason : ""]

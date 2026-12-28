@@ -101,6 +101,10 @@ const puts = async () => (await (await fetch(`${MOCK}/__log`)).json()).filter((e
     check("one of two guides is pink, two buses with two guides orange", (await stateOf("2026-12-29", "Antelope Canyon")) === "short" && (await stateOf("2026-12-29", "West Rim")) === "multi_bus");
     check("Private: bus number is — and the row is not pink", (await stateOf("2026-12-30", "Private")) === "ok" && (await text(row("2026-12-30", "Private"))).includes("8 —"));
     check("closed tour: Closed + the reason", (await text(row("2026-12-30", "Hoover"))).includes("Closed Dam road closed"));
+    const closedRow = row("2027-01-01", "Bryce & Zion");
+    const cells = await page.$$eval(`${closedRow} td`, (t) => t.slice(0, 3).map((c) => c.innerText.replace(/\s+/g, " ").trim()));
+    check("closed tour that still has guests: the number shows, with Closed + the reason, grey", cells.join("|") === "Bryce & Zion Closed: Snow on the road|6|1" && (await stateOf("2027-01-01", "Bryce & Zion")) === "closed", cells.join("|"));
+    if (process.env.SHOT_DIR) await (await $(closedRow)).screenshot({ path: path.join(process.env.SHOT_DIR, "closed-with-guests-1440.png") });
     check("no guests: words, and grey even with a guide", (await text(row("2026-12-29", "South Rim"))).includes("No tour / no guests") && (await stateOf("2026-12-30", "Multi-day")) === "no_guests");
     check("OFF mark on a planned guide", (await text(`${row("2026-12-30", "Antelope Canyon")} [data-off]`)) === "OFF");
     check("not matched name", (await text(`${row("2026-12-28", "South Rim")} [data-not-matched]`)) === "Not matched");
@@ -237,6 +241,10 @@ const puts = async () => (await (await fetch(`${MOCK}/__log`)).json()).filter((e
     // ── 手机 ──
     await roster(390);
     check("390 roster: the page does not scroll sideways", (await sideScroll()) <= 0);
+    const phoneClosed = await text(row("2027-01-01", "Bryce & Zion"));
+    check("390: closed tour that still has guests shows the number and Closed + the reason", phoneClosed.startsWith("Bryce & Zion Closed: Snow on the road 6 guests · 1 bus"), phoneClosed);
+    check("390: closed tour without guests as before", (await text(row("2027-01-01", "South Rim"))).startsWith("South Rim Closed: New Year's Day"));
+    if (process.env.SHOT_DIR) await (await $(row("2027-01-01", "Bryce & Zion"))).screenshot({ path: path.join(process.env.SHOT_DIR, "closed-with-guests-390.png") });
     await click(`${row("2026-12-31", "South Rim")} [data-add-guide]`);
     await click('[data-guide-option="available"]');
     check("390: a guide can be added", (await count("[data-staged-add]")) === 1 && (await sideScroll()) <= 0);
@@ -276,6 +284,35 @@ const puts = async () => (await (await fetch(`${MOCK}/__log`)).json()).filter((e
     await click("button", "Retry");
     await page.waitForSelector("[data-roster-day]", { timeout: 10000 }).catch(() => {});
     check("load failed: reason + Retry works", (await count("[data-roster-day]")) === 7);
+
+    // ── 存成了、重读失败 ──
+    const body = () => page.evaluate(() => document.body.innerText.replace(/\s+/g, " "));
+    const failed = (what) => page.waitForFunction((w) => document.body.innerText.includes(w), {}, `Failed to load the ${what}`);
+    await ctl({ guidesError: true });
+    await click('[aria-label="Next week"]');
+    await failed("guide roster");
+    check("load failed without a save: does not say it was saved", !(await body()).includes("Your changes were saved"));
+    await ctl({ guidesError: false });
+    await click('[aria-label="Previous week"]');
+    await page.waitForSelector("[data-roster-day]");
+    await click(`${row("2026-12-31", "Hoover")} [data-add-guide]`);
+    await click('[data-guide-option="available"]');
+    await ctl({ saveThenFail: true });
+    await save();
+    await failed("guide roster");
+    check("roster saved but not loaded again: says the changes were saved", (await body()).includes("Your changes were saved. Failed to load the guide roster: ") && (await text('[data-guides-save] [role="status"]')) === "Saved");
+    await ctl({ guidesError: false });
+    await click("button", "Retry");
+    await page.waitForSelector("[data-roster-day]");
+    check("roster: Retry clears the sentence and shows the saved guide", !(await body()).includes("Your changes were saved") && (await count(`${row("2026-12-31", "Hoover")} [data-guide]`)) === 2);
+    await month();
+    await click('[data-month-cell^="43|"][data-status="none"]');
+    await click('[data-set-status="off"]');
+    await ctl({ saveThenFail: true });
+    await save();
+    await failed("month");
+    check("month saved but not loaded again: says the changes were saved", (await body()).includes("Your changes were saved. Failed to load the month: "));
+    await ctl({ guidesError: false });
   } catch (e) {
     check("ran to the end", false, e.stack);
     if (page) await page.screenshot({ path: path.join(__dirname, "logs", "guides-failed.png") }).catch(() => {});

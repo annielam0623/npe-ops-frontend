@@ -174,6 +174,7 @@ export function GuideMonthTable({
           actionLabel="Retry"
           onAction={() => setReload((n) => n + 1)}
         >
+          {save.kind === "saved" ? "Your changes were saved. " : ""}
           Failed to load the month: {loadError}
         </ErrorBanner>
       ) : !data ? (

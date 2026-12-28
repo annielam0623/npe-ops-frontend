@@ -1,6 +1,7 @@
 // G484 导游模块的模拟接口（形状照后端 docs/interfaces/guide-roster-2026-12-28.md）：排导游表、月汇总、Guide 账号候选人。
 // 人名全是编的。fc-mock.js 和 tp-mock.js 都用。PUT 先逐项检查，有一项不行就整单不存（400 + failed）。
 // 控制（POST /__ctl）：guidesRace = 下一次排导游表 PUT 之前，别人刚把 Nora Finch 排上 12-30 West Rim；
+// saveThenFail = 下一次 PUT 存成后读接口开始回 500（存成了、重读失败）；
 // guidesError = 这几条接口都回 500；monthFail = 下一次月汇总 PUT 回 400，第 2 项不行。
 const TODAY = "2026-12-28";
 const short = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
@@ -64,7 +65,7 @@ function reset() {
   put("2026-12-29", { ANT: [61, ["Gia Moss"]], BZ: [18, ["Dina Fox"]], WR: [96, ["Nora Finch", "Theo Lang"]], SR: [0], HD: [20, ["Sam T"]], VOF: [9, ["Carl West"]] });
   put("2026-12-30", { ANT: [49, ["Gia Moss"], "Upper only"], BZ: [21, ["Dina Fox"]], WR: [104, []], SR: [26, ["Owen Hale"]], HD: [0, [], "", { closed: "Dam road closed" }], PVT: [8, ["Pam Reed"], "Two parties of 4, two SUVs"], MD: [0, ["Ruby Stone"], "Group canceled Dec 27"] });
   put("2026-12-31", { ANT: [170, ["Gia Moss", "Lena Park", "Nora Finch", "Theo Lang"]], BZ: [24, ["Dina Fox"]], WR: [51, ["Owen Hale"]], SR: [33, ["Ruby Stone"]], HD: [18, ["Eli Shaw"]] });
-  put("2027-01-01", { ANT: [44, ["Lena Park"]], BZ: [0], WR: [58, ["Nora Finch"]], SR: [0, [], "", { closed: "New Year's Day" }], HD: [16, ["Carl West"]] });
+  put("2027-01-01", { ANT: [44, ["Lena Park"]], BZ: [6, [], "", { closed: "Snow on the road" }], WR: [58, ["Nora Finch"]], SR: [0, [], "", { closed: "New Year's Day" }], HD: [16, ["Carl West"]] });
   put("2027-01-02", { ANT: [53, ["Lena Park"]], BZ: [19, ["Dina Fox"]], WR: [47, ["Theo Lang"]], SR: [28, ["Pam Reed"]], HD: [22, ["Eli Shaw"]], VOF: [11, ["Carl West"]] });
   const A = "available";
   for (const n of ["Gia Moss", "Lena Park", "Nora Finch", "Theo Lang", "Dina Fox", "Eli Shaw", "Pam Reed", "Owen Hale", "Ruby Stone", "Carl West"]) for (const d of [TODAY, "2026-12-29", "2026-12-30", "2026-12-31"]) st(n, d, A);
@@ -91,7 +92,7 @@ function dayOut(d) {
     const buses = src === "none" ? null : isCcl ? (c?.buses ?? 0) : Math.ceil(n / PER_BUS);
     const state = closed[k] ? "closed" : !n ? "no_guests" : buses !== null && names.length < buses ? "short" : buses >= 2 ? "multi_bus" : "ok";
     rows.push({
-      manifest_id, section: "", tour, fixed, guests: n, guests_per_bus: PER_BUS, buses, buses_source: src, guides_needed: buses,
+      manifest_id, section: "", tour, fixed, guests: n, guests_per_bus: PER_BUS, buses, buses_source: src, guides_needed: closed[k] ? 0 : buses,
       guides: names.map((g) => ({ plan_id: g.id, hr_id: g.hr_id, name: g.name, status: g.hr_id ? st(g.hr_id, d) : null, driver_guide: isCcl && ["BZ", "HD"].includes(code) && byName(g.name)?.position === "both", matched: g.hr_id !== null })),
       notes: note?.value ?? "", notes_meta: note ? { updated_by: note.by, updated_at: note.at } : null, running: !closed[k], closed_reason: closed[k] ?? "", state,
     });
@@ -156,11 +157,13 @@ function handle({ method, url, body, ctl, send }) {
     for (const id of body.remove) for (const k of Object.keys(plan)) plan[k] = plan[k].filter((g) => g.id !== id);
     for (const a of body.add) (plan[`${a.run_date}:${codeOf(a.manifest_id)}`] ??= []).push({ id: nextId++, hr_id: a.guide_hr_id ?? null, name: a.guide_name ?? people.find((x) => x.hr_id === a.guide_hr_id).name });
     for (const n of body.notes) { const k = `${n.date}:${codeOf(n.manifest_id)}`; if (n.value) notes[k] = { value: n.value, by: "ZZ Test Staff", at: "2026-12-28T19:04:00Z" }; else delete notes[k]; }
+    if (ctl.saveThenFail) { ctl.saveThenFail = false; ctl.guidesError = true; }
     send(200, { ok: true, added: body.add.length, removed: body.remove.length, notes: body.notes.length });
   } else if (p === "/api/guide-availability/month" && method === "GET") send(200, monthOut(q.get("month")));
   else if (p === "/api/guide-availability" && method === "PUT") {
     if (ctl.monthFail) { ctl.monthFail = false; send(400, { detail: "Max Dunn is no longer in HR. Nothing was saved.", failed: { list: "changes", index: 1 } }); return true; }
     for (const c of body.changes) set(c.hr_id, c.day, c.status, true);
+    if (ctl.saveThenFail) { ctl.saveThenFail = false; ctl.guidesError = true; }
     send(200, { ok: true, changed: body.changes.length });
   } else return false;
   return true;
