@@ -73,6 +73,7 @@
   - **改为加急**（c5 转 Annie 原话：「relay这个加急做」）：不单独做 preview，直接写正式版，用正式版截图给她看；她看过说可以且 c5 PASS 才合 main。
 - **群发邮件问候只写 first name（Annie 问）**：「在content studio里设置的var是name，我们系统里显示的客人名字是full name，为什么在email发送里只选了last name」，随后更正「错了，是只选了first name」。查后端 services/broadcast_send.py：群发邮件和短信开头的 Hi 是程序自动加的，只取 first_name；她截图的 Greeting 是 staff 排班邮件（sched_greeting），不管客人群发。对照：门票提醒邮件写 first + last，早班邮件写全名，早班短信只写 first（Annie 2026-08-26 定，要短），群发短信只写 first（Annie 2026-10-22 定）。已推荐：只把群发邮件改成全名，短信不动；要改是后端的活，等她定。
   - **Annie 动手**：「邮件统一改成全名，短信不动，动手」。已转 c5（后端）：群发、Tour 确认、Last Minute、单条回复、司机消息回复、Shuttle 确认，邮件开头的 Hi 都写 first + last；短信不动。我另提（不是 Annie 说的）：Email text 多一个 full_name 变量，前端 Email 的 Insert 键跟着换，已存模板里的 first_name 照旧；等 c5 定接口后派前端，后端先上、前端后上。
+  - **G489**：c5 同意，后端派给 后端G488-50，前端派给 5e（task/email-full-name）。约定：邮件正文支持 full_name 变量，短信里写了会 400；first_name 含义不变；字段不变；Hi 由后端加。后端先出改前 / 改后邮件给 Annie 看。上线：今晚停写前做完就今晚上，否则等搬库完；后端没上之前前端不能合 main。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
