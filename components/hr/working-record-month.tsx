@@ -103,16 +103,22 @@ export function MonthTable({
       </div>
       <div ref={scroller} className="relative overflow-x-auto">
         <table
-          className="w-full table-fixed border-separate border-spacing-0 text-[11px]"
-          style={{ minWidth: 150 + days.length * 30 + totalCols * 46 }}
+          className={cn(
+            "w-full table-fixed border-separate border-spacing-0 text-[11px]",
+            // 尺寸同 Monthly availability：窄屏 名字 126 / 日期 28 / 合计 40；1400 起 150 / 30 / 46；手机 96 / 34 / 40。
+            "[--day:28px] [--name:126px] [--sum:40px] max-sm:[--day:34px] max-sm:[--name:96px] min-[1400px]:[--day:30px] min-[1400px]:[--name:150px] min-[1400px]:[--sum:46px]",
+          )}
+          style={{
+            minWidth: `calc(var(--name) + ${days.length} * var(--day) + ${totalCols} * var(--sum))`,
+          }}
         >
           <colgroup>
-            <col className="w-[150px] max-sm:w-[96px]" />
+            <col className="w-(--name)" />
             {days.map((d) => (
               <col key={d} />
             ))}
             {Array.from({ length: totalCols }, (_, i) => (
-              <col key={i} className="w-[46px]" />
+              <col key={i} className="w-(--sum)" />
             ))}
           </colgroup>
           <thead>
@@ -134,7 +140,7 @@ export function MonthTable({
                   className={cn(
                     HEAD,
                     dayEdges(d, today),
-                    "min-w-[30px] text-center",
+                    "text-center",
                     d === today && "text-[#1d4ed8] night:text-sky-300",
                   )}
                 >
@@ -257,7 +263,7 @@ const HEAD =
 const CELL =
   "border-b-[0.5px] border-black/[.08] align-middle night:border-white/[.08]";
 const NAME =
-  "sticky left-0 z-10 w-[150px] min-w-[150px] border-r border-r-black/20 max-sm:w-[96px] max-sm:min-w-[96px] night:border-r-white/20";
+  "sticky left-0 z-10 border-r border-r-black/20 night:border-r-white/20";
 
 function weekday(ymd: string): number {
   const [y, m, d] = ymd.split("-").map(Number);
@@ -289,7 +295,7 @@ function TotalHead({
     <th
       className={cn(
         HEAD,
-        "w-[46px] min-w-[46px] px-0.5 text-center text-[10px] leading-[1.15]",
+        "px-0.5 text-center text-[10px] max-[1399px]:text-[9px] leading-[1.15]",
         first && "border-l-2 border-l-black/25 night:border-l-white/25",
       )}
     >
@@ -355,7 +361,7 @@ function DayButton({
     .join("\n");
   const chip = (role: FieldRole) =>
     cn(
-      "block min-w-0 flex-1 overflow-hidden rounded-[3px] py-px text-[10px] leading-[13px] font-bold tracking-[-.03em] whitespace-nowrap",
+      "block min-w-0 flex-1 overflow-hidden rounded-[3px] py-px text-[10px] leading-[13px] font-bold tracking-[-.03em] whitespace-nowrap sm:max-[1399px]:text-[9.5px] sm:max-[1399px]:tracking-[-.05em]",
       ROLE_BG[role],
       ROLE_TEXT[role],
       dashed && "outline-1 -outline-offset-1 outline-[#b45309] outline-dashed",
@@ -397,7 +403,7 @@ function DayButton({
 function TourName({ name }: { name: string }) {
   if (name.length <= 5) return name;
   return (
-    <span className="block text-[8.5px] leading-[9.5px] tracking-[-.05em] [overflow-wrap:anywhere] whitespace-normal">
+    <span className="block text-[8.5px] leading-[9.5px] tracking-[-.05em] sm:max-[1399px]:text-[8px] sm:max-[1399px]:tracking-[-.08em] [overflow-wrap:anywhere] whitespace-normal">
       {name.split(/(?<=[a-z])(?=[A-Z])/).map((part, i) => (
         <Fragment key={i}>
           {i ? <wbr /> : null}

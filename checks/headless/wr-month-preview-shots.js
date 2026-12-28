@@ -33,7 +33,7 @@ const btn = (t) => `[...document.querySelectorAll('button')].find(b=>b.textConte
     await fetch(`${MOCK}/__ctl`, { method: "POST", body: JSON.stringify({ superadmin: true }) });
     for (const w of [1280, 1440]) for (const [n, q] of [["a", ""], ["b", "?vans=1"]]) {
       await open(w, 1000, q); const s = await size(); console.log(w, n, JSON.stringify(s));
-      check(`${w}${n} 整页不横晃`, s.page <= 0); if (w === 1440) check(`${w}${n} 整月一屏`, s.table <= s.box + 1, `${s.table}/${s.box}`); check(`${w}${n} 字没被截`, !s.clipped.length, s.clipped.join());
+      check(`${w}${n} 整页不横晃`, s.page <= 0); if (w === 1440) check(`${w}${n} 整月一屏`, s.table <= s.box + 1, `${s.table}/${s.box}`); if (w === 1280) check(`${w}${n} 31 天都在屏里`, await ev(`const b=document.querySelector('[data-wr-month-table] .overflow-x-auto').getBoundingClientRect();return document.querySelectorAll('thead th')[31].getBoundingClientRect().right<=b.right`)); check(`${w}${n} 字没被截`, !s.clipped.length, s.clipped.join());
       await shot(`m-${w}-${n}`);
       if (w === 1440 && n === "a") {
         await shot("m-1440-card", await rect(`document.querySelector('[data-wr-month-table]')`, 4));
