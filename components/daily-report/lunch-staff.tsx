@@ -231,7 +231,9 @@ const TABLE =
 /**
  * G477 v1.4 Receipt check（charged）小表（后端 9d594e93，Q2「照建议」）：
  * Guest lunches（导游那一块；导游没确认 ⇒ Bus Manifest 现在的）+ Staff meals（staff 那一块）= Should be on receipt，再 Receipt。
- * Should be on receipt 用后端 compare.expected；后端没给（还没小票）就照后端同一算法自己算。
+ * Should be on receipt 只读后端算好的 expected（详情 compare.expected / lunch-day、lunch-range 每台车 expected，没小票也给；
+ * 后端 ae352201 lunch_reports.receipt_expected，这条规则只在后端算一次）；expected = null（没有客人份数）⇒ 不出员工 / 该有的数两行。
+ * 没点口味的员工数也读后端（compare.unpicked / bus.unpicked，跟 expected 并排）。
  * Receipt 红格只看后端 guide_vs_receipt.mismatch（每种）和 total_delta（合计）；两块（Staff / Guide count）不同不标红（Q3）。
  */
 export function ReceiptCheckTable({
@@ -239,6 +241,7 @@ export function ReceiptCheckTable({
   guide,
   staffTotals,
   expected,
+  unpicked,
   receipt,
   receiptSub,
   mismatch,
@@ -250,6 +253,8 @@ export function ReceiptCheckTable({
   guide: LunchFinal | null;
   staffTotals: LunchStaffTotals | null;
   expected: LunchExpected | null;
+  /** 没点口味的员工几人（后端 compare.unpicked / bus.unpicked，只进 total）。 */
+  unpicked: number | null;
   receipt: LunchReceiptTotal | null;
   receiptSub: string;
   mismatch: Partial<Record<LunchMeal, boolean>> | null;
@@ -267,19 +272,8 @@ export function ReceiptCheckTable({
   };
   const guideTotals = guide?.totals ?? null;
   const base = guideTotals ?? busManifest;
-  // 后端没给（还没小票）就照后端同一算法自己算：三种 = 客人 + 点了这种的员工（最少要有的数），total 还算上没点口味的员工。
-  const exp: LunchExpected | null =
-    expected ??
-    (base
-      ? {
-          total: mealTotal(base) + st.count,
-          turkey: base.turkey + st.turkey,
-          veggie: base.veggie + st.veggie,
-          beef: base.beef + st.beef,
-          unpicked: st.unpicked,
-        }
-      : null);
-  const anyFlavor = exp?.unpicked ?? st.unpicked ?? 0;
+  const exp = expected;
+  const anyFlavor = unpicked ?? 0;
   const receiptBad: Partial<Record<Col, boolean>> = {
     ...(mismatch ?? {}),
     total: !!totalDelta,

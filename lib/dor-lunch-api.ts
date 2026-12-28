@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 import type {
+  LunchExpected,
   LunchFinal,
   LunchMeal,
   LunchReceiptTotal,
@@ -61,6 +62,13 @@ export interface LunchRangeBus {
   driver_is_guide: boolean;
   staff_final: LunchStaffMeal[] | null;
   staff_totals: LunchStaffTotals;
+  /**
+   * 小票该有的数（Should be on receipt，后端 ae352201 lunch_reports.receipt_expected；没小票也给）：
+   * 客人份数（导游那一块，没确认 ⇒ Bus Manifest 现在的）+ 员工餐；算不出来（没有客人份数）⇒ null。前端不再自己算。
+   */
+  expected?: LunchExpected | null;
+  /** 没点口味的员工几人（同 staff_totals.unpicked，只进 expected.total）；expected = null 时也是 null。 */
+  unpicked?: number | null;
   crew_changed: boolean;
   follow_up: ReportPerson | null;
   differences: boolean;

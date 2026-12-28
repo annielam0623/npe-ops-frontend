@@ -296,8 +296,6 @@ export interface LunchExpected {
   turkey: number;
   veggie: number;
   beef: number;
-  /** 没点口味的员工几人：只算进 total，哪种都行（后端新键；旧后端没有）。 */
-  unpicked?: number;
 }
 
 /** 最后一次确认：谁、几点、合计、谁按的（guide / driver / staff）、定下的员工。 */
@@ -333,8 +331,13 @@ export interface LunchDetail {
     receipt_against?: "guide" | "current" | null;
     /** 第二步：小票合计 − receipt_against 那份（前端不显示）。 */
     receipt_delta?: LunchCounts3 | null;
-    /** G477 v1.3 Q2 A：小票该有的数（客人 + 员工；没点餐的员工只进 total）；没有小票 ⇒ null。 */
+    /**
+     * G477 v1.3 Q2 A：小票该有的数（客人 + 员工；没点餐的员工只进 total）。后端 ae352201 起没有小票也给（Should be on receipt 只读这个，
+     * 前端不再自己算）；没有客人份数（车不在 Bus Manifest、导游也没确认）⇒ null。
+     */
     expected?: LunchExpected | null;
+    /** 没点口味的员工几人（跟 expected 并排，不在 expected 里）；expected = null 时也是 null。 */
+    unpicked?: number | null;
   };
   /**
    * 第二步：导游确认的 vs 小票合计。G477 v1.3（Q2 A）多 expected / mismatch（每种严格相等）/ staff（人数），
@@ -347,7 +350,7 @@ export interface LunchDetail {
     expected?: LunchExpected;
     mismatch?: Record<keyof LunchCounts3, boolean>;
     staff?: number;
-    /** 没点口味的员工几人（同 expected.unpicked）。 */
+    /** 没点口味的员工几人（同 compare.unpicked）。 */
     unpicked?: number;
   } | null;
   // ── G477 v1.3（后端 docs/interfaces/G477_v13_lunch_staff_api.md）：没有这些键 = 旧后端，详情照老样子 ──

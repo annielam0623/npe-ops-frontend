@@ -25,19 +25,30 @@ function staffTotals(people) {
 }
 // v1.4：员工餐取 staff 那一块（没存 ⇒ 默认员工、meal 空）；客人份数取导游那一块（没确认 ⇒ Bus Manifest 现在的）。
 function staffUsed(b) { return b.staff_block?.staff ?? b.staff_default.map((p) => ({ name: p.name, role: p.role, meal: null })); }
+// 同 lunch_reports.receipt_expected（后端 ae352201：Should be on receipt 只在后端算，没小票也给）：
+// expected = {total, turkey, veggie, beef}（每种 = 客人 + 点了这种的员工；total = 客人合计 + 员工人数），unpicked 在 expected 旁边；没有客人份数 ⇒ null。
+// ctl.fakeExp：没小票的车后端给一组前端算不出来的数（证明前端只读后端、不自己算）。
+function receiptExpected(b) {
+  const base = b.guide_block ? b.guide_block.totals : b.bus_manifest;
+  if (!base) return null;
+  if (ctl.fakeExp && !b.receipt) return { expected: { total: 91, turkey: 31, veggie: 32, beef: 28 }, unpicked: 3, staff: 0 };
+  const st = staffTotals(staffUsed(b));
+  const exp = {}; KEYS.forEach((k) => (exp[k] = base[k] + st[k]));
+  return { expected: { total: KEYS.reduce((n, k) => n + base[k], 0) + st.count, ...exp }, unpicked: st.unpicked, staff: st.count };
+}
 // 同 lunch_reports.guide_vs_receipt（Q2 A）。
 function gvr(b) {
   const base = b.guide_block ? b.guide_block.totals : b.bus_manifest;
   if (!base || !b.receipt) return null;
-  const st = staffTotals(staffUsed(b));
-  const exp = {}; KEYS.forEach((k) => (exp[k] = base[k] + st[k]));
-  const expTotal = KEYS.reduce((n, k) => n + base[k], 0) + st.count;
+  const e = receiptExpected(b);
+  const exp = e.expected;
+  const expTotal = exp.total;
   const rec = b.receipt.totals;
   // 员工餐口味可选（Annie 12-26；ed 定的形状）：mismatch[k] = 小票少于最少数；合计照旧严格相等；没点口味的员工 unpicked 只算进 total。
   const mismatch = {}; KEYS.forEach((k) => (mismatch[k] = rec[k] < exp[k]));
   const totalDelta = KEYS.reduce((n, k) => n + rec[k], 0) - expTotal;
   const delta = {}; KEYS.forEach((k) => (delta[k] = rec[k] - base[k]));
-  return { same: totalDelta === 0 && !Object.values(mismatch).some(Boolean), delta, total_delta: totalDelta, expected: { total: expTotal, ...exp, unpicked: st.unpicked }, mismatch, staff: st.count, unpicked: st.unpicked };
+  return { same: totalDelta === 0 && !Object.values(mismatch).some(Boolean), delta, total_delta: totalDelta, expected: exp, mismatch, staff: e.staff, unpicked: e.unpicked };
 }
 function refresh(b) {
   b.final = b.guide_block;                       // 旧名 = guide_block
@@ -93,6 +104,8 @@ function seed() {
     { date: TOMORROW, mid: 46, b: bus({ manifest_id: 46, bus_key: "A", tour: "ZZ Test Hoover", bus_number: "7", guide_name: "ZZ Test Lee Wong", driver_name: "ZZ Test Kim Diaz",
       bus_manifest: T(10, 4, 3, 3), staff_default: [{ name: "ZZ Test Lee Wong", role: "guide", hr_id: 901 }, { name: "ZZ Test Kim Diaz", role: "driver", hr_id: null }] }) },
   ];
+  // ctl.gone：43|B 已不在 Bus Manifest、导游也没确认 ⇒ 没有客人份数，后端 expected / unpicked = null
+  if (ctl.gone) { const g = buses.find((x) => x.mid === 43 && x.b.bus_key === "B").b; g.bus_manifest = null; g.on_bus_manifest = false; }
   if (ctl.many) for (let i = 0; i < 25; i++) buses.push({ date: dayAgo(3 + Math.floor(i / 5)), mid: 50 + (i % 5), b: bus({ manifest_id: 50 + (i % 5), bus_key: "A",
     tour: `ZZ Test Extra ${i % 5}`, bus_number: "1", report_id: 400 + i, status: "open", bus_manifest: T(5, 2, 2, 1), staff_default: [] }) });
 }
@@ -111,7 +124,15 @@ function counts() {
   const tours = [...map.values()].sort((a, b) => a.tour.localeCompare(b.tour));
   return { unresolved: tours.reduce((n, t) => n + t.unresolved, 0), tours };
 }
-function pub(b) { const { ...x } = b; if (ctl.partner) x.ordered = x.ordered && { ...x.ordered, task_name: "", by: "" }; return x; }
+function pub(b) {
+  const { ...x } = b;
+  if (ctl.partner) x.ordered = x.ordered && { ...x.ordered, task_name: "", by: "" };
+  // 后端 ae352201 lunch_day._bus_out：每台车带 expected / unpicked（有没有小票都给；算不出来 ⇒ null）
+  const e = receiptExpected(b);
+  x.expected = e ? e.expected : null;
+  x.unpicked = e ? e.unpicked : null;
+  return x;
+}
 
 function range(q) {
   const from = q.get("from") && q.get("from") > START ? q.get("from") : START;
@@ -150,6 +171,8 @@ function reportOf(x) {
 function detailOf(x) {
   const b = x.b;
   const g = gvr(b);
+  // 后端 ae352201 extras：compare.expected / unpicked 没小票也给（receipt_expected）；没有客人份数 ⇒ null
+  const e = receiptExpected(b);
   const sb = b.staff_block, gb = b.guide_block;
   // v1.4：compare.same / totals_delta 比的是两块（只并排显示，前端不标红）
   const cmp = sb && gb ? { same: ["pax", ...KEYS].every((k) => sb.totals[k] === gb.totals[k]), totals_delta: Object.fromEntries(["pax", ...KEYS].map((k) => [k, gb.totals[k] - sb.totals[k]])) } : { same: true, totals_delta: null };
@@ -157,7 +180,7 @@ function detailOf(x) {
     restaurant: b.restaurant, dispatch: sb, guide: gb, submits: [], final: gb, staff_block: sb, guide_block: gb, bus_manifest: b.bus_manifest, guide_not_confirmed: !gb && x.date < TODAY,
     current: b.bus_manifest ? { totals: b.bus_manifest } : null, staff_default: b.staff_default, driver_is_guide: b.driver_is_guide, staff_final: b.staff_final,
     staff_totals: b.staff_totals, crew_changed: b.crew_changed,
-    compare: { against: sb && gb ? "guide" : null, ...cmp, receipt_against: g ? (gb ? "guide" : "current") : null, receipt_delta: g ? g.delta : null, expected: g ? g.expected : null },
+    compare: { against: sb && gb ? "guide" : null, ...cmp, receipt_against: g ? (gb ? "guide" : "current") : null, receipt_delta: g ? g.delta : null, expected: e ? e.expected : null, unpicked: e ? e.unpicked : null },
     receipt: b.receipt, guide_vs_receipt: g, ordered: b.ordered, ordered_vs_guide: null, guide_receipt_differ: !!g && !g.same,
     outcome: "", outcome_by: "", outcome_at: null,
     // 后端 b0307fb7：详情 lunch{} 带 no_show_changed。ctl {detailNs: true | false}；不设 = 不带这个键（旧后端）。
@@ -172,7 +195,7 @@ http.createServer(async (req, res) => {
     const body = JSON.parse((await raw(req)) || "{}");
     if (body.reset) { for (const k of Object.keys(ctl)) delete ctl[k]; log.length = 0; }
     Object.assign(ctl, body, { reset: undefined });
-    if (body.reset || "many" in body) seed();
+    if (body.reset || "many" in body || "gone" in body) seed();
     return send(res, 200, ctl);
   }
   if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("LOGIN"); }
