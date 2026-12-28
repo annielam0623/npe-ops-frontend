@@ -379,7 +379,7 @@ export interface RelayBlockedCar {
 
 /**
  * G443（Annie 12-11「动手」，preview D7271ZKiKLiSQJradNe6K7 v4）：relay-pull 顶层 day_buses = 当天全部大巴
- * （排车页的大巴行，不含 Farm out），每张车单在自己那几条色条下面空一行再列剩下的。旧后端没有这个键。
+ * （排车页的大巴行，不含 Farm out）。后端仍会给；车单不再显示（Annie 2026-12-28「把relay list里不在这个relay子页的Bus情况拿掉」）。
  */
 export interface RelayDayBus {
   manifest_id: number;
@@ -396,7 +396,7 @@ export interface RelayDayBus {
 export interface RelayPull {
 
   run_date: string;
-  /** G443：当天全部大巴（见 RelayDayBus）；旧后端没有 ⇒ 车单照旧。 */
+  /** G443：当天全部大巴（见 RelayDayBus）；页面不用。 */
   day_buses?: RelayDayBus[];
 
   round_labels: Record<string, { name: string; when: string }>;

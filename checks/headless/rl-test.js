@@ -893,24 +893,51 @@ async function toolbar114Checks() {
   await sleep(300);
   await ctl({ reset: true, layoutReset: true, textSize: false, spacing: false, edit: false, many: 0 });
 
-  // ── G443（Annie 12-11「动手」，preview D7271ZKiKLiSQJradNe6K7 v4）：车单自己的色条照旧，空一行，再列当天其他大巴 ──
+  // ── 车单底部只列这台车客人要去的大巴（Annie 2026-12-28「把relay list里不在这个relay子页的Bus情况拿掉」，取代 G443 的当天其他大巴）──
+  const bars = () => evaluate("return [...document.querySelectorAll('[data-relay-car]')].map(s => ({ car: s.dataset.relayCar, own: [...s.querySelectorAll('[data-relay-bus]')].map(x => x.textContent.trim()), all: [...s.querySelectorAll('.rl-bar')].map(x => x.textContent.trim()), last: s.lastElementChild.lastElementChild?.hasAttribute('data-relay-bus') ?? false, text: s.textContent }));");
+  await ctl({ dayBuses: false });
+  await open(URL0);
+  const plain = await bars();
   await ctl({ dayBuses: true });
   await open(URL0);
   {
-    const s901 = await evaluate(`const s = document.querySelector('[data-relay-car="901"]'); const own = [...s.querySelectorAll('[data-relay-bus]')]; const gap = [...s.querySelectorAll('[data-relay-day-gap]')]; const day = [...s.querySelectorAll('[data-relay-day-bus]')];
-      const kids = [...own[0].parentElement.children];
-      return { own: own.map(x => x.textContent.trim()), gaps: gap.length, gapH: gap[0] ? Math.round(gap[0].getBoundingClientRect().height) : 0, barH: Math.round(own[0].getBoundingClientRect().height), gapBg: gap[0] ? getComputedStyle(gap[0]).backgroundColor : '',
-        day: day.map(x => x.textContent.trim()), dayBg: day.map(x => getComputedStyle(x).backgroundColor), order: kids.map(k => k.hasAttribute('data-relay-bus') ? 'own' : k.hasAttribute('data-relay-day-gap') ? 'gap' : 'day').join(','), cls: day.every(x => x.className === 'rl-bar') };`);
-    check("G443 Relay 1（901）：自己的 3 条色条照旧（Antelope A / B、South C）", s901.own.length === 3 && s901.own.includes("Antelope: ZZ Luis + ZZ Scarlett - 2056=A") && s901.own.includes("South: ZZ Carlos + ZZ Glenn - 1855=C"), JSON.stringify(s901.own));
-    check("G443 901：色条 → 空一行（一条色条高、没底色）→ 当天其他大巴", s901.order === "own,own,own,gap,day,day" && s901.gaps === 1 && Math.abs(s901.gapH - s901.barH) <= 1 && s901.gapBg === "rgba(0, 0, 0, 0)", JSON.stringify(s901));
-    check("G443 901：其他大巴只列自己没有的、一辆一次（BZ 给了两遍只出一次），按团名再字母：BZ A、West；同 .rl-bar 写法、团色，不写人数",
-      JSON.stringify(s901.day) === JSON.stringify(["BZ: ZZ Tom + ZZ Ann - 2410=A", "West: ZZ Leo + ZZ Teresa - 1456"]) && s901.cls && JSON.stringify(s901.dayBg) === JSON.stringify([rgb("#c9e7b1"), rgb("#6861a6")]), JSON.stringify(s901));
-    const all = await evaluate(`return [...document.querySelectorAll('[data-relay-car]')].map(s => { const own = [...s.querySelectorAll('[data-relay-bus]')].map(x => x.textContent.trim()); const day = [...s.querySelectorAll('[data-relay-day-bus]')].map(x => x.textContent.trim()); return { car: s.dataset.relayCar, own, day, gaps: s.querySelectorAll('[data-relay-day-gap]').length }; });`);
-    check("G443 每张车单：自己色条 + 下面其他大巴 = 当天 5 辆各一次、最多一个空行", all.length > 1 && all.every((c) => c.gaps <= 1 && new Set([...c.own, ...c.day]).size === c.own.length + c.day.length && c.own.length + c.day.length === 5 && (c.day.length ? c.gaps === 1 : c.gaps === 0)), JSON.stringify(all));
+    const day = await bars();
+    const c901 = day.find((c) => c.car === "901");
+    check("Relay 1（901）：自己的 3 条色条照旧（Antelope A / B、South C）", c901.own.length === 3 && c901.own.includes("Antelope: ZZ Luis + ZZ Scarlett - 2056=A") && c901.own.includes("South: ZZ Carlos + ZZ Glenn - 1855=C"), JSON.stringify(c901.own));
+    check("后端给了 day_buses：每张车单只有自己的色条，没有其他大巴、没有空行", day.length > 1 && day.every((c) => c.all.join("|") === c.own.join("|") && c.all.every(Boolean) && (!c.own.length || c.last)) && !c901.text.includes("ZZ Teresa") && !c901.text.includes("2410=A"), JSON.stringify(day.map(({ car, own, all }) => ({ car, own, all }))));
+    check("有没有 day_buses，车单都一模一样", JSON.stringify(day) === JSON.stringify(plain));
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1200, height: 1250, deviceScaleFactor: 1.5, mobile: false });
+    await evaluate("document.querySelector('[data-relay-car=\"901\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -60);");
+    await sleep(400);
+    await shot("own-buses-901");
+    await cdp("Emulation.clearDeviceMetricsOverride");
   }
-  await ctl({ dayBuses: false });
+  await ctl({ noBusCar: 901 });
   await open(URL0);
-  check("G443 旧后端（没有 day_buses）：车单照旧，没有空行、没有其他大巴", await evaluate("return !document.querySelector('[data-relay-day-gap], [data-relay-day-bus]') && document.querySelectorAll('[data-relay-car=\"901\"] [data-relay-bus]').length === 3;"));
+  check("自己没有大巴的车：底部什么都不出，单子到 Total Pax 为止", await evaluate("const s = document.querySelector('[data-relay-car=\"901\"]'); return !!s.querySelector('[data-relay-total-pax]') && !s.querySelector('.rl-bar') && s.lastElementChild.tagName === 'TABLE';"));
+  await ctl({ dayBuses: false, noBusCar: 0 });
+
+  // ── 总表图例：自己也去接客的大巴只列一次（Annie 2026-12-28「然后查这个为什么会有重复显示」）──
+  const legend = () => evaluate("const rows = [...document.querySelectorAll('[data-relay-total=relay] .rl-legend tr')].flatMap(r => [...r.children].map(td => td.textContent.trim())); return rows;");
+  const times = (cells, name) => cells.filter((x) => x === name).length;
+  await open(URL0);
+  {
+    const l = await legend();
+    check("总表图例：SOUTH C（客人坐 + 自己接客）只列一次，ANTELOPE A / B、BZ 各一次", ["SOUTH C", "ANTELOPE A", "ANTELOPE B", "BZ"].every((n) => times(l, n) === 1), JSON.stringify(l));
+  }
+  await ctl({ legend: true });
+  await open(URL0);
+  {
+    const l = await legend();
+    check("总表图例：BZ F 只列一次，写 relay 卡司机 ZZ Nora，不写大巴司机 ZZ Tom", times(l, "BZ F") === 1 && l.includes("ZZ Nora - 2410=F") && !l.some((x) => x.includes("ZZ Tom")), JSON.stringify(l));
+    check("总表图例：两台 Hoover 都没字母、没车号，仍各列一次", times(l, "HOOVER") === 2 && l.includes("ZZ Yan") && l.includes("ZZ Mia"), JSON.stringify(l));
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1200, height: 1000, deviceScaleFactor: 1.5, mobile: false });
+    await evaluate("document.querySelector('[data-relay-total=relay] .rl-legend').scrollIntoView({ block: 'center' });");
+    await sleep(400);
+    await shot("legend");
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await ctl({ legend: false });
 }
 
 
