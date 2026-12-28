@@ -82,6 +82,8 @@
   - Excel：c5 派 后端G484-ec（G490），目标今天 17:15 前上；前后端谁先上都行。
   - 司机电子页，Annie 原话：「司机手机页上的那一组可以保留，但是first round的只显示1st round，2nd round只显示2nd round的/」。纯后端，已转 c5。怎么算一轮的大巴是我们定的：那一轮 relay 客人要去的大巴，加上那一轮自己去接客的大巴；两轮都有的两轮都列。
   - **总表图例重复**，Annie 截图问「然后查这个为什么会有重复显示」（12/29 总表 ANTELOPE CANYON B、BZ F、SOUTH D、SOUTH E 各两次）。原因（lib/relay-list.ts）：客人的 bus 带 id，自己也去接客的大巴（car.tour_buses）不带 id，busKey 算出两个键，同一辆列两次；Excel 按团 + 字母 + 车号去重，不会重复。只是显示重复，不影响排车和人数。修 bug，并进 0c 的 task/relay-list-own-buses 一起上。
+- **12/28 四位司机没发短信，查完**（Annie「查为什么今天这些没有发」；c5 查线上记录，只读，没补发）：Dan A、Richard B 只开 HooverDam，名单默认不勾（relay-panel.tsx defaultSkipped，按 Annie 10-18 的话做的），发的人没手动勾；Milton A、Michael R 有 2nd Round，默认该勾，3:36 和 4:25 两次发送都不在请求里，推断是被手动取消，系统不记谁取消。四位前一晚就排好，没有失败、没有被挡。Milton A、Dan A、Richard B 另外收到导游链接，Michael R 当天什么链接都没收到。12/22 Richard B、12/26 Milton A 和 WAYNE L、12/27 Luis D 也没发到。
+  - 已问 Annie：默认改成当天所有能发的司机都勾上，确认框列出没勾的人名（会改她 10-18 的规则）；纯前端，等她定，没动手。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
