@@ -202,7 +202,7 @@ table.afm .col-resizer {
 }
 
 /* ===== 全深色的 Railway 版式（https://claude.ai/artifact/N3npP7WGpEp3Xv7UuyKur1 v5，Annie 2026-12-28「全深色动手」；「我们现在的这些对比太局促了」）=====
- * 只在 <html data-theme="night"> 生效，平时一像素不变。不进 @layer：盖过组件里写死的 Tailwind 尺寸 / 颜色。
+ * 只在 <html data-theme="night"> 生效：这一段 CSS 不影响平时的样子（平时的样子另有改动：排班小卡片去底色、框一样宽，写在各组件里）。不进 @layer：盖过组件里写死的 Tailwind 尺寸 / 颜色。
  * 大框：边线更淡（.07）、圆角 16 → 14、内边距 18 → 24、块与块之间 18 → 24；标题大一号、字重 700 → 600、去掉发光、
  * 字色不用纯白（#ececf1）。等批的虚线框（border-dashed，只 Super Admin 看到的块）和有没读通知的 Notice（data-own-border）照旧黄色。shortcut 条那张卡另外排。 */
 [data-theme="night"] .db-section:not([data-shortcut-strip]) {
@@ -275,7 +275,8 @@ table.afm .col-resizer {
     0 0 14px 1px color-mix(in srgb, var(--w) 75%, transparent),
     inset 0 0 14px color-mix(in srgb, var(--w) 32%, transparent);
 }
-[data-theme="night"] .sched-glow-off {
+/* 删掉的不发光，压过琥珀；同一格又有出错 / 空档时让给红的（week-grid 里「红的优先」）。 */
+[data-theme="night"] .sched-glow-off:not(.sched-glow-red) {
   border-color: rgba(251, 191, 36, 0.7);
   box-shadow: none;
 }

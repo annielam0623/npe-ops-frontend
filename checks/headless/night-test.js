@@ -271,6 +271,21 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
   }
   await phoneOk("dashboard-schedule", "/dashboard", DB);
 
+  // 同一格几种状态叠在一起（现在线上走不到，直接拿 class 组合量）：红的优先，其次删掉的（不发光），再次琥珀。
+  {
+    const page = await open("/dashboard", "night", "!!document.querySelector('.db-section')");
+    const mix = await page.evaluate(() => Object.fromEntries(["off", "off red", "off amber", "red", "amber", "amber red"].map((k) => {
+      const e = document.createElement("div");
+      e.className = "sched-glow border " + k.split(" ").map((x) => "sched-glow-" + x).join(" ");
+      document.body.append(e);
+      const l = $look(e);
+      e.remove();
+      return [k, { line: l.line, glow: l.glow }];
+    })));
+    await page.close();
+    const red = (x) => near(x.line, [255, 59, 59, 255]) && x.glow;
+    check("叠在一起的警告格：红压过删掉的和琥珀；删掉的压过琥珀、不发光", red(mix["off red"]) && red(mix.red) && red(mix["amber red"]) && !mix.off.glow && !mix["off amber"].glow && J(mix.off) === J(mix["off amber"]) && mix.amber.glow && near(mix.amber.line, [245, 158, 11, 255]), J(mix));
+  }
   await browser.close();
   check("没有页面报错", errors.length === 0, J(errors.slice(0, 3)));
   console.log(failures ? `${failures} FAILED` : `${ran}/${ran} passed`);
