@@ -25,6 +25,7 @@
   - 📌 全深色 preview v4 已发布（同链接 N3npP7WGpEp3Xv7UuyKur1，版本 1798482694-1c20；task/night-pill-preview 41c808a0 已推，未合）：全深色格子同色边框发光、间距 2→6px、警告格更粗更亮；休假卡两个主题都去底；默认样子加发光前后逐像素 0 差异。修了 v3 的 bug（bg-transparent 盖掉空档红底 / 琥珀底，正式版别在 config.ts 班次色里写）。未含：Settings › HR › Schedule 周表没有全深色写法，Annie 若指那张要另做；/schedule 的 Overview 标签线上已隐藏。tsc / eslint 过，build 和检查套留到正式版。等 Q1 +「动手」。
   - Annie 12-28 看 v4（截图圈 Messages 栏头 Today's Pickup + 红数字；原话）「全深色，其他带颜色字体的小框，边框都要法官，只是不改变原来的线条的粗细。然后红色气泡的颜色不变，新的太暗了，按照旧得红色执行」（法官 = 发光）⇒ 记录，不是动手；已转 f9 出 v5：全深色里带颜色字的小框同色发光、线条粗细不变；红色气泡恢复旧的实心红，撤掉 v3 淡红胶囊。
   - 📌 全深色 preview v5 已发布（同链接，版本 1798483547-d9f5；task/night-pill-preview a91804ce 已推，未合）：Dashboard / Manifests 带颜色字、有边框的小框同色发光，线条粗细不变；红气泡恢复 #dc3545 实心白字；排班警告格拿掉 v4 多加的 1px 线。默认样子 10 张逐像素 0 差异；tsc / eslint 过，build 和检查套留到正式版。主窗口看过 3 张图。不加光的：白字的 Bus Tour 页签 / This week、Last Minute Order、搜索框、Legacy / NEW / ★ note 等。等 Annie「动手」（三节可分开）。
+  - 0c 交：task/notice-stale-read e89a5b70（Notice 旧回包跳过已读那条，新检查 5 条）、task/flaky-checks 4828dacc（只改测试）；主窗口读过两个 diff。da 1033/1033 三次；tasks 单独跑只剩老问题第 139 条（dev StrictMode 请求两次，main 上也挂）⇒ 同意改成「没被取消的请求正好 1 次」。等 0c 把两支合一起跑 build + tasks 3 次全过，再送 c5 核对。登记不修：today-team-section.tsx:206-222 载入时 scheduled 是空数组，排班的人短暂出现在 Online now。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
