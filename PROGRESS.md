@@ -28,6 +28,7 @@
   - **Private Tour 手填酒店 preview**：https://claude.ai/artifact/66F9ku9ErnhSq61bhMSRiW （同文件 Downloads\PrivateTour_typed_hotel_preview_2026-12-27.html），分支 task/private-typed-hotel-preview 6aeb9bd4（真 Dispatch 组件 + da-mock 截图；分支上已有可接着用的代码，含 preview 专用 ?typedHotelUi=box 开关，真做时删）。1 题已问 Annie：手填框放哪——A 下拉一项「Type a hotel...」+ 弹框（同司机 / 导游 / bus letter）/ **B Add hotel 右边常驻输入框（推荐，同后端方案，自动带出的 Rezdy 原文好改）**。已定：自动带出只在订单变了且车上没酒店时；只改页面按 Save 才存；手填算已有酒店；400 走红字 Not saved；每车一个手填。站数（driver_day.py COUNT(dispatch_stop) 不算手填）转 13 看。worktree agent-ab8c7bf8d368736af 有两个 node_modules 链接（根目录 + checks/headless），清前 cmd /c rmdir。等 Annie 选 A/B +「动手」，且后端先上。
   - 4c 核对（16927191，不改代码）：站数已算手填（driver_day.py stop_count = COUNT(s.id) + (a.pickup_typed IS NOT NULL)，司机页「其他车辆」N stops 会多一站，司机自己车的清单手填接在名单后），「未核」已核清；/api/dispatch/section 同样收 pickup_typed，本单元漏送会被清掉，前端原样送回即可（preview 分支 postRows 已照做）。
   - **Annie 12-27（原话）「我同意选B，但是在框后面做个说明可以手动编辑」** ⇒ 记下：B 常驻输入框 + 框后一句「可手动编辑」说明。不是「动手」。已让 preview 代理更新同一链接（v2：B 为主、框后灰字说明、手机宽度检查），等她看 +「动手」，且后端先上。
+  - **Annie 12-27（原话）「司机的站数，是这个司机有relay才有站数，否则的是直接就是TI出发，然后最下面有shuttle在外地接站或者下车的就好了」** ⇒ 司机页是后端模板（driver_day.py stop_count / driver_home.html:543），已原话转 13 查代码出方案给 Annie；记录，不是动手。前端 Dispatch 若要跟着变由 13 告知。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
