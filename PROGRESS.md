@@ -89,6 +89,8 @@
   - **Today 的 team 提示已上线**：c5 PASS，15:42 推 main 7d54439e，15:43 查过线上是新版。f9 只跑了相关 6 套，没跑全部。
   - **Relay list 两处改完**（0c，37bf9436）：c5 PASS；rl 176/176、rp 33/33、tsc / eslint / build 过；等 0c 对着合好 main 的版本重跑 build 和 rl 就合。总表重复的同一个原因还让人名写成大巴司机、漏写 relay 助理，一起修好。
   - **Relay Summary 那次的 da 补报：不是全过**：9159a8e2 上 832 条过、1 条失败，1100 秒又超时没跑完。失败的是「CCL 只给一台：填进 A，按人数补开的 B 空着」；main 上原来过不过还没核，0c 在查。
+  - **Relay list 两处已上线**：0c 在合好 main 的版本上重跑 rl 176/176、rp 33/33、build 过；15:45 推 main 37bf9436，15:46 查过线上是新版。
+- **Annie 新提（只记录，先 preview，没说动手）**：「我想把司机和他们要接的客人放在一起，这样比较不容易漏发，现在hoover太容易把司机给漏了，或者干脆hoover每天9点钟自动发送算了」。preview 排给 0c（Working Record 之后）：每一轮 / 每个 Tour bus pick up 团的块里，车上写司机和发没发，跟客人一起发。Hoover 9 点自动发已请 c5 查可行性。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
