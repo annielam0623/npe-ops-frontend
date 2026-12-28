@@ -44,6 +44,8 @@
 - **全深色正式版 3 处已补，送 c5 核对中**（`task/night-style` 47cf49a8，PASS 后快进 main）：f9 报 night 88/88、man 743、tasks 270、dbsec 25、tsc / eslint / build 过；其余套在补之前的版本上跑过，没重跑。
 - **登记，跟 Settings 全深色一起做**：全深色下几个白底弹窗里有浅色字看不清——teams/legacy-styles.ts:25 的 Cancel 键、team-permissions/contact-section.tsx:49 标题、LEGACY_ERROR_CLASS 报错字、hr/schedule-leave/leave-types-dialog.tsx:192 说明。只在 ?theme=night 出现。
 - **派 f9 修小 bug**（`task/tour-type-apos`）：Manifests 的 Send tour confirmation 弹窗，Tour type 下拉的选项按代码会显示成 Don&apos;t send（send-dialogs.tsx:2250），改成正常的撇号。
+- **c5 审查 night-style 47cf49a8：PASS，上 main 前还差**：f9 在最终 commit 上把 53 套 + night 全部重跑；顺带改 .sched-glow-off 的先后（只动 globals.css），改后的 diff 再给 c5 看一眼。默认样子会变，已核：样稿 v5 第 2、3 节标明「两个主题都变」并有默认样子的图。
+- **搬库停写时间未定**（c5 12-28）：17:00 决定今晚搬不搬，搬的话最早 21:00 以后停写，否则改 12-29 晚上；停写那段不合 main。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
