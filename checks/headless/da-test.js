@@ -2971,7 +2971,7 @@ async function run() {
     const hint = "document.querySelectorAll('[data-shuttle-hint]')";
     const issue = "[...document.querySelectorAll('[aria-label=\"Schedule check\"] [aria-label=Issues] > li')].find(l => l.textContent.includes('shuttle pick-up not chosen'))";
     const load = async () => { await goto(`${APP}/dispatch?date=2026-10-19`); await waitFor("document.querySelector('.vrow')", 60000); await sleep(2000); await helpers(); };
-    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0, shuttleOnB: 0, shuttleUnplaced: 0, shuttleEmpty: 0 };
+    const S0 = { shuttleVegas: 0, shuttleVegasIn: 0, shuttleFalse: 0, shuttleIn: 0, shuttleNull: 0, shuttleLegacy: 0, shuttleOnB: 0, shuttleUnplaced: 0, shuttleEmpty: 0, shuttleEvent: 0 };
     const none = async () => (await evaluate(`return ${hint}.length;`)) === 0 && !(await evaluate(`return !!${issue};`));
     const one = () => evaluate(`const hs = ${hint}; return hs.length === 1 ? hs[0].closest('.vrow').dataset.idx + '|' + hs[0].textContent : String(hs.length);`);
     await ctl({ hotelGroups: true, ...S0 });
@@ -3003,6 +3003,14 @@ async function run() {
     await ctl({ hotelGroups: true, ...S0, shuttleEmpty: 2 });
     await load();
     { const t = await one(); check("Shuttle：订单上车点空着 ⇒ 提示写「No pickup on the order (2) · 2 shuttle guests」", /^0\|Select today’s shuttle pick-up here: No pickup on the order \(2\)\s*· 2 shuttle guests$/.test(t), t); }
+    // 上车点对得上、但那个点不是 Shuttle 站（只勾 Event 的 ZZ Test Stadium）⇒ 提示不列这个站（后端 25 审 77e606f6 的备注）。
+    await ctl({ hotelGroups: true, ...S0, eventStops: true, shuttleFalse: 2, shuttleEvent: 3 });
+    await load();
+    { const t = await one(); check("Shuttle：2 位 St George（Shuttle 站）+ 3 位上车点是 Event 点（不是 Shuttle 站）⇒ 提示只列「St George – Main St (2) · 2 shuttle guests」，不列 ZZ Test Stadium", /^0\|Select today’s shuttle pick-up here: St George – Main St \(2\)\s*· 2 shuttle guests$/.test(t), t); }
+    await ctl({ hotelGroups: true, ...S0, eventStops: true, shuttleEvent: 3 });
+    await load();
+    check("Shuttle：只有上车点是 Event 点的 3 位 ⇒ 不出提示、右栏没有这条", await none());
+    await ctl({ eventStops: false });
     // 混合：只数 false / null = 外地 outbound 2 + 外地 inbound 3 + 对不上 1 = 6；Vegas 酒店的 outbound 6、inbound 4 不算。
     await ctl({ hotelGroups: true, ...S0, shuttleVegas: 6, shuttleVegasIn: 4, shuttleFalse: 2, shuttleIn: 3, shuttleNull: 1 });
     await load();
