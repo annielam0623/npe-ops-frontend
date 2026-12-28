@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 
 import {
   BC_BUILTIN,
-  BC_VARS,
+  BC_EMAIL_VARS,
+  BC_SMS_VARS,
   type BroadcastSet,
   bcBodyKey,
   bcEmailKey,
@@ -1107,7 +1108,7 @@ export function BroadcastSlotCard({
         }
         className={textareaClass(false)}
       />
-      <InsertBar vars={BC_VARS} onInsert={insert} />
+      <InsertBar vars={BC_SMS_VARS} onInsert={insert} />
       <p
         className={cn(
           "mt-1 text-[10px] tabular-nums",
@@ -1138,7 +1139,7 @@ export function BroadcastSlotCard({
         onChange={(e) => studio.setDraft(eKey, e.target.value)}
         className={textareaClass(false)}
       />
-      <InsertBar vars={BC_VARS} onInsert={insertEmail} />
+      <InsertBar vars={BC_EMAIL_VARS} onInsert={insertEmail} />
       <CardFooter
         dirty={dirty}
         state={state}

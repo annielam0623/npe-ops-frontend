@@ -38,11 +38,11 @@ async function run() {
   await ctl({ bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, bcCh: null, w3: null, partner: false, bcNoLink: null });
   await open();
 
-  await maybeRun("T1 Insert 行：SMS / Email 框下各一行「Insert: + first_name + tour_date + confirm_link」，Tour 页奶油色弹窗里是浅色小键（同 Content Studio 纸色底）", async () => {
+  await maybeRun("T1 Insert 行：SMS / Email 框下各一行「Insert: + first_name（Email 是 full_name，G489）+ tour_date + confirm_link」，Tour 页奶油色弹窗里是浅色小键（同 Content Studio 纸色底）", async () => {
     await openAcu();
     const m = await evaluate(`const bars = [...${dialog}.querySelectorAll('[data-insert-bar]')]; return { n: bars.length, texts: bars.map(b => b.textContent.replace(/\\s+/g, ' ').trim()), bg: getComputedStyle(bars[0].querySelector('button')).backgroundColor, inSms: !!${dialog}.querySelector('[data-broadcast-sms-box] [data-insert-bar]'), inEmail: !!${dialog}.querySelector('[data-broadcast-email-box] [data-insert-bar]') };`);
-    check("T1 Insert 行：SMS / Email 框下各一行「Insert: + first_name + tour_date + confirm_link」，Tour 页奶油色弹窗里是浅色小键（同 Content Studio 纸色底）",
-      m.n === 2 && m.texts.every((t) => t.replace(/\s+/g, "") === "Insert:+first_name+tour_date+confirm_link") && m.bg === "rgb(244, 243, 238)" && m.inSms && m.inEmail, JSON.stringify(m));
+    check("T1 Insert 行：SMS / Email 框下各一行「Insert: + first_name（Email 是 full_name，G489）+ tour_date + confirm_link」，Tour 页奶油色弹窗里是浅色小键（同 Content Studio 纸色底）",
+      m.n === 2 && m.texts.map((t) => t.replace(/\s+/g, "")).join() === "Insert:+first_name+tour_date+confirm_link,Insert:+full_name+tour_date+confirm_link" && m.bg === "rgb(244, 243, 238)" && m.inSms && m.inEmail, JSON.stringify(m));
   }, closeDialog);
 
   await maybeRun("T2 点 + confirm_link 插在光标处（SMS、Email 各自）", async () => {
@@ -56,10 +56,10 @@ async function run() {
     check("T2 点 + confirm_link 插在光标处（SMS、Email 各自）", m.sms === "Pick lunch {confirm_link} please" && m.email === "{confirm_link}", JSON.stringify(m));
   }, closeDialog);
 
-  await maybeRun("T3 提示：两个框的灰字和下面一行写 {first_name}, {tour_date} and {confirm_link}", async () => {
-    const m = await evaluate(`return { a: ${SMS_BOX}.placeholder, b: ${EMAIL_BOX}.placeholder, line: ${dialog}.textContent.includes('Supports {first_name}, {tour_date} and {confirm_link} · the signature is added automatically') };`);
-    check("T3 提示：两个框的灰字和下面一行写 {first_name}, {tour_date} and {confirm_link}",
-      m.a === "SMS text... (supports {first_name}, {tour_date} and {confirm_link})" && m.b === "Email text... (supports {first_name}, {tour_date} and {confirm_link})" && m.line, JSON.stringify(m));
+  await maybeRun("T3 提示：两个框的灰字和下面一行，SMS 写 {first_name}、Email 写 {full_name}（G489）", async () => {
+    const m = await evaluate(`return { a: ${SMS_BOX}.placeholder, b: ${EMAIL_BOX}.placeholder, line: ${dialog}.textContent.includes('SMS supports {first_name}, {tour_date} and {confirm_link} · Email supports {full_name}, {tour_date} and {confirm_link} · the signature is added automatically') };`);
+    check("T3 提示：两个框的灰字和下面一行，SMS 写 {first_name}、Email 写 {full_name}（G489）",
+      m.a === "SMS text... (supports {first_name}, {tour_date} and {confirm_link})" && m.b === "Email text... (supports {full_name}, {tour_date} and {confirm_link})" && m.line, JSON.stringify(m));
   }, closeDialog);
 
   const smsBody = "Choose your lunch: {confirm_link}";
@@ -159,7 +159,7 @@ async function run() {
   }, async () => { await closeDialog(); await ctl({ bcNoLink: null, bcNoPhone: null }); });
 
   await maybeRun("T9 How to use（Tour Tracking）：preview 第 7 节原文接在 Broadcast 那几句最后", async () => {
-    const ok = await evaluate(`return document.body.textContent.includes('Guests who already got the same text by SMS or email are not sent it again unless you tick Send anyway. Put {confirm_link} in either text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed before you send, and the text that uses the link is not sent to them. Ticket orders have no link.');`);
+    const ok = await evaluate(`return document.body.textContent.includes('Guests who already got the same text by SMS or email are not sent it again unless you tick Send anyway. Put {confirm_link} in either text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed before you send, and the text that uses the link is not sent to them. Ticket orders have no link. For the guest\\'s name, use {first_name} in the SMS text and {full_name} (first and last name) in the Email text.');`);
     check("T9 How to use（Tour Tracking）：preview 第 7 节原文接在 Broadcast 那几句最后", ok);
   });
 

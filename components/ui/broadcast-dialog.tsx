@@ -9,7 +9,8 @@ import {
   type BroadcastSendResult,
   type BroadcastTemplate,
   type NoConfirmLink,
-  BROADCAST_VARS,
+  BROADCAST_EMAIL_VARS,
+  BROADCAST_SMS_VARS,
   EMPTY_EMAIL_TEXT,
   EMPTY_SMS_TEXT,
   alreadyGot,
@@ -885,7 +886,7 @@ export function BroadcastDialog({
                   />
                   {phase.kind === "edit" ? (
                     <InsertBar
-                      vars={BROADCAST_VARS}
+                      vars={BROADCAST_SMS_VARS}
                       tone={theme === "tickets" ? "dark" : "light"}
                       onInsert={(v) => insertAtCursor(smsRef, body, setBody, v)}
                     />
@@ -942,7 +943,7 @@ export function BroadcastDialog({
                     disabled={phase.kind !== "edit"}
                     onChange={(event) => setEmailText(event.target.value)}
                     rows={5}
-                    placeholder="Email text... (supports {first_name}, {tour_date} and {confirm_link})"
+                    placeholder="Email text... (supports {full_name}, {tour_date} and {confirm_link})"
                     className={cn(
                       "block w-full resize-y rounded-md border px-2.5 py-2 font-[inherit] text-[13px]",
                       skin.textarea,
@@ -953,7 +954,7 @@ export function BroadcastDialog({
                   />
                   {phase.kind === "edit" ? (
                     <InsertBar
-                      vars={BROADCAST_VARS}
+                      vars={BROADCAST_EMAIL_VARS}
                       tone={theme === "tickets" ? "dark" : "light"}
                       onInsert={(v) =>
                         insertAtCursor(emailRef, emailText, setEmailText, v)
@@ -963,7 +964,16 @@ export function BroadcastDialog({
                 </div>
               ) : null}
               <p className={cn("mt-1 text-[11px]", skin.muted)}>
-                Supports {"{first_name}"}, {"{tour_date}"} and {"{confirm_link}"}
+                {[
+                  wantSms
+                    ? "SMS supports {first_name}, {tour_date} and {confirm_link}"
+                    : "",
+                  wantEmail
+                    ? "Email supports {full_name}, {tour_date} and {confirm_link}"
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 {signature ? " · the signature is added automatically" : ""}
               </p>
             </Step>

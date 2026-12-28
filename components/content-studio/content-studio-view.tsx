@@ -1196,7 +1196,7 @@ function Shell({
 
 const HOW_TO_ITEMS = [
   // 12-10 群发分开写（preview M97pQokQ5m3Ckt7Eti3FBN 第 ⑥ 节原文，Annie「群发分开写动手」）。
-  "Broadcasting: Each template has two texts. SMS text is what guests get by text message: keep it short, it must fit in 2 messages. Email text is what guests get by email: it can be longer, Enter starts a new line and a blank line starts a new paragraph. The signature is added under both.",
+  "Broadcasting: Each template has two texts. SMS text is what guests get by text message: keep it short, it must fit in 2 messages. Email text is what guests get by email: it can be longer, Enter starts a new line and a blank line starts a new paragraph. The signature is added under both. Use {first_name} in the SMS text and {full_name} (first and last name) in the Email text.",
   "Click a module, then a tab (Global, Email, SMS, Guest Page …).",
   "Click in a box and type. The Preview on the right updates as you type.",
   "Keep the { } variables such as {name}; add one with the buttons after Insert:.",

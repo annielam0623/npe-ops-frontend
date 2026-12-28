@@ -406,6 +406,19 @@ async function run() {
   const t3saved = (await mockLog()).filter((e) => e.path === "/api/template-settings/save" && e.body?.key === "tmpl__bcast__tour__t3__body").at(-1)?.body.value;
   check("群发模板改成普通字符：不红、能存", sc && !sc.red && saved >= 1 && t3saved === 'Hi {first_name}, café señor - "3"' && !(await cardErr(t3)), JSON.stringify({ sc, saved, t3saved }));
 
+  // ── G489 邮件用全名、短信用名 ──
+  {
+    const ins = (which) => evaluate(`const t = $card('${t3}').querySelector('[data-bc-${which}]'); let b = t.nextElementSibling; while (!b.querySelector('[data-insert]')) b = b.nextElementSibling; return [...b.querySelectorAll('[data-insert]')].map((x) => x.dataset.insert).join(); `);
+    const aside = () => evaluate("return document.querySelector('aside').textContent;");
+    check("群发模板 Insert：SMS 是 first_name，Email 是 full_name", (await ins("sms")) === "{first_name},{tour_date},{confirm_link}" && (await ins("email")) === "{full_name},{tour_date},{confirm_link}", `${await ins("sms")} | ${await ins("email")}`);
+    const mail = `$card('${t3}').querySelector('[data-bc-email]')`;
+    await evaluate(`${mail}.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); $setValue(${mail}, 'Dear {full_name}, or {first_name}'); return 1;`);
+    await sleep(200);
+    check("Email 预览：{full_name} 有姓；以前写的 {first_name} 照旧是名、不报错", (await aside()).includes("Dear Sarah Johnson, or Sarah") && !(await cardErr(t3)), `${await cardErr(t3)} | ${(await aside()).slice(0, 300)}`);
+    await evaluate(`$btn('Cancel', $card('${t3}')).click(); return 1;`);
+    await sleep(150);
+  }
+
   // ── G228 Team Messages（Annie 2026-10-30「23 全按推荐 动手」、置顶 24「要」；后端 4e 设计，mock）──
   {
     const P = "tmpl__global__";
@@ -978,7 +991,7 @@ async function run() {
   check("右边 Preview（Q2）：邮件样子，主题带示例线路名，正文变量换成示例数据（Excalibur Tour Lobby）", await evaluate("const m = document.querySelector('aside [data-preview=email]'); return !!m && m.textContent.includes('Shuttle Confirmation — One-way Shuttle: Las Vegas to Page — October 28, 2026') && m.textContent.includes('Be at Excalibur Tour Lobby before 5:30 AM') && !document.body.textContent.includes('No preview for Shuttle yet');"));
   await evaluate("$setValue($card('Email body').querySelector('textarea'), 'Hello {name}, see you soon.');");
   await sleep(150);
-  check("打字时 Preview 跟着变", await evaluate("return document.querySelector('aside [data-preview=email]').textContent.includes('Hello Dev, see you soon.');"));
+  check("打字时 Preview 跟着变", await evaluate("return document.querySelector('aside [data-preview=email]').textContent.includes('Hello Dev Carter, see you soon.') && document.querySelector('aside [data-preview=email]').textContent.includes('Hi Dev Carter,');"));
   await evaluate("$btn('Cancel', $card('Email body')).click();");
   await sleep(150);
   await evaluate("$btn('Discard', document.querySelector('[role=dialog]')).click();");

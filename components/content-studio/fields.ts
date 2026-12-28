@@ -3,6 +3,7 @@
  * ⛔ 键名错一个字，保存就会 404（后端只改已有的键）。
  */
 
+import { BROADCAST_EMAIL_VARS, BROADCAST_SMS_VARS } from "@/lib/broadcast-api";
 import { OPERATOR_SAMPLE } from "@/lib/sms-limit";
 
 export interface TextField {
@@ -37,6 +38,7 @@ export const VAR_WARN =
 export const SAMPLE: Record<string, string> = {
   "{name}": "Sarah",
   "{first_name}": "Sarah",
+  "{full_name}": "Sarah Johnson",
   "{date}": "January 10, 2026",
   "{tour_date}": "January 10, 2026",
   "{label}": "Grand Canyon South Rim Bus Tour",
@@ -138,6 +140,11 @@ export const SHUTTLE_SAMPLE: Record<string, string> = {
   "{qty}": "1",
   // White Label：{operator_*} 按 NPE 的值估字数 / 预览（后端按每位客人的 operator 换）。
   ...OPERATOR_SAMPLE,
+};
+/** G489：Shuttle 邮件的问候语和正文里的 {name} 是全名；短信、客人页仍是名。 */
+export const SHUTTLE_EMAIL_SAMPLE: Record<string, string> = {
+  ...SHUTTLE_SAMPLE,
+  "{name}": "Dev Carter",
 };
 export const SHUTTLE_SUBJECT_NOTE =
   "The subject is the same for every shuttle, like Tour emails: Shuttle Confirmation — product name — date [order #]. Nothing to fill in here.";
@@ -645,7 +652,9 @@ export const BC_SLOTS = 8;
 /** 前 4 个是内置模板：能改名、改正文，不能删（Annie 2026-08-19 定）。 */
 export const BC_BUILTIN = 4;
 /** 2026-12-23 多 {confirm_link}（客人自己那单的确认页链接，后端 fd3877f9 已进 SMS_PLACEHOLDERS）。 */
-export const BC_VARS = ["{first_name}", "{tour_date}", "{confirm_link}"];
+/** G489：短信用 {first_name}，邮件用 {full_name}（同两个群发对话框）。 */
+export const BC_SMS_VARS = BROADCAST_SMS_VARS;
+export const BC_EMAIL_VARS = BROADCAST_EMAIL_VARS;
 export const bcTitleKey = (set: BroadcastSet, i: number) =>
   `tmpl__bcast__${set}__t${i}__title`;
 /** SMS text（12-10 起这个键只是短信那段）。 */
