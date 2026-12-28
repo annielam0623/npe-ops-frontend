@@ -59,6 +59,7 @@
 - **Annie 12-28（原话）**「然后我要在Today team这里加上个提示：点击在线的名字可以发message给他」⇒ 点名字发消息本来就有，只是页面没写；派 f9 出 preview（task/team-message-hint）：标题下加一行「Click an online name to send a message.」。没说动手。
 - **Annie 12-28 问（原话）**「全深色为什么要加night才能看见」⇒ 已答：照她 10-11 定的先藏着；浏览器会记住，?theme=day 换回。已提可以加只有 Super Admin 看得到的切换键，等她说要不要。
 - **Working Record preview 第 5 版已给 Annie，等「动手」**（版本 1798497012-58b4，`task/working-record-relay-preview` cf592181，0 题）：relay only 小字 + Work / Tour 两个筛选。我们定的：Relay assistant 并进 Relay；Private Tour 合成一项；同一个团写法不同时分开列；个人月历、合计、Export 不跟着筛。生产里团名有几种写法未核。正式版时先合 main 7136834c，改 hr-test 助理灰底断言，跑 build / hr-test。
+- **Annie 12-28 改全深色的做法（原话）**「全深色是只用改现在在用全深色的面板上的图标，在用浅色面板的页面又不在改动的范围里，你就除了那几个浅色页面之外其他都改了就好了，不用打开或者关闭，这是一个UI的色设计」⇒ 主窗口的理解（已复述给她）：深色面板的页面默认就用 v5 的样子，没有开关；浅色面板的页面不动。取代 10-11「全深色先藏着、以后给 staff 选」和今天提的切换键。派 f9：先列页面分类（甲 深色已有写法 / 乙 深色还没写法 / 丙 浅色不动）⇒ 甲先做（task/dark-ui-default）⇒ 乙出图。丙类逐像素必须 0 差异；合 main 前主窗口看图 + c5。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
