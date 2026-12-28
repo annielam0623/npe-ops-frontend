@@ -68,6 +68,7 @@
 - **深色设计直接当默认：页面分类做完，第一批在写**（f9，task/dark-ui-default）：63 项 = 甲 5（Dashboard、Staff Schedule、My schedule、一周的确认排班链接、Manifests 上半部，加全站共用的侧栏 / 顶栏 / shortcut 条）、乙 17（深色但还没有写法）、丙 41（浅色卡片，不动）。清单：Downloads 深色页面清单_2026-12-28.md。
   - 主窗口定：甲先合 main；乙另出改前 / 改后图给 Annie 看过再合；丙内容区像素 0 差异；合作方 Morning Pickup 不做；丙类外框上的零散键不动；?theme=night 只对当次那一页有效，不再记在浏览器里。
   - 两条都改好：task/guide-roster 23d65a3b，guides 58/58，tsc / eslint / build 过（模拟接口）；已交 c5 复核。
+  - c5 复核 23d65a3b：PASS。没合 main，等 c5 发后端上线的 commit。合之前：① 合最新 main，全部套在最终 commit 上重跑；② 拿最终版接口文档再对一次；③ 合后用 ZZ Test 真连验收。CCL 出了名单、停开没派车的线车数显示横杠，属正常。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
