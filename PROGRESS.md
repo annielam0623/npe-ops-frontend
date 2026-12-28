@@ -70,6 +70,7 @@
   - 两条都改好：task/guide-roster 23d65a3b，guides 58/58，tsc / eslint / build 过（模拟接口）；已交 c5 复核。
   - c5 复核 23d65a3b：PASS。没合 main，等 c5 发后端上线的 commit。合之前：① 合最新 main，全部套在最终 commit 上重跑；② 拿最终版接口文档再对一次；③ 合后用 ZZ Test 真连验收。CCL 出了名单、停开没派车的线车数显示横杠，属正常。
 - **Relay preview 加 Summary 表，preview 在做**（0c，task/relay-preview-summary；c5 转来，纯前端）：Annie 原话「在relay preview里加一个summary表格，统计1st round和2nd round各酒店的pick up 人数是多少」。c5 定的做法（不是 Annie 说的）：放在两张轮次单上面，Hotel / 1st Round / 2nd Round / Total 四列，每家酒店一行，按最早接客时间排，数人数；Need a look 的客人不算进去，表下写一句；打印不带。先 preview，等「动手」。
+  - **改为加急**（c5 转 Annie 原话：「relay这个加急做」）：不单独做 preview，直接写正式版，用正式版截图给她看；她看过说可以且 c5 PASS 才合 main。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
