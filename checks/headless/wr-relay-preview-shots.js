@@ -70,7 +70,7 @@ const color = (el) => `(()=>{const x=${el};const s=getComputedStyle(x),b=getComp
       }
     }
     if (AFTER) {
-      await open("desk", "&relaytotals=1"); await ev(`${S('[data-wr-name="101"]')}?.click()`); await until(S("[data-wr-totals]")); await sleep(300); await shot("totals-b", S("[data-wr-totals]"));
+      await open("desk"); await ev(`${S('[data-wr-name="101"]')}?.click()`); await until(S("[data-wr-totals]")); await sleep(300); await shot("totals-b", S("[data-wr-totals]"));
       console.log("B:", (await ev(`return ${S("[data-wr-totals]")}.innerText`)).replace(/\s+/g, " "));
       const old = JSON.parse(fs.readFileSync(path.join(OUT, "sizes-before.json")));
       for (const k of Object.keys(sizes)) if (k.startsWith("phone")) console.log("INFO", k, sizes[k] === old[k] ? "同高" : `${old[k]} → ${sizes[k]}`); else check(`${k} 行高、格子高跟改前一样`, sizes[k] === old[k], sizes[k] === old[k] ? "" : `${old[k]} → ${sizes[k]}`);

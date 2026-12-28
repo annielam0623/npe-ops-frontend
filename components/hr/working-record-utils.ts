@@ -43,6 +43,106 @@ export function runTitle(run: FieldRun): string {
   return round ? `${base} · ${round}` : base;
 }
 
+export interface WorkJob {
+  run: FieldRun;
+  role: FieldRole;
+}
+
+/** 同一段（同 shift + 段名 + 车）既开车又带团 ⇒ 合成一张「Driver & Guide」。Relay 助理那趟单独一张灰卡、不合并。 */
+export function groupRuns(runs: FieldRun[]): WorkJob[] {
+  const out: WorkJob[] = [];
+  for (const r of runs) {
+    if (r.as === "relay_assistant") {
+      out.push({ run: r, role: "relay_assistant" });
+      continue;
+    }
+    const same = out.find(
+      (x) =>
+        x.run.as !== "relay_assistant" &&
+        x.run.shift === r.shift &&
+        runTitle(x.run) === runTitle(r) &&
+        (x.run.van ?? "") === (r.van ?? ""),
+    );
+    if (same && same.role !== r.as) same.role = "both";
+    else if (!same) out.push({ run: r, role: r.as });
+  }
+  return out;
+}
+
+/** ⚠ PREVIEW：总表的筛选（Annie 2026-12-28「可以根据tour 来查询，也可以根据工作来查询」）。空字符串 = All。 */
+export type WorkFilter = "" | "relay" | "guide" | "driver" | "both";
+export interface WorkingRecordFilter {
+  work: WorkFilter;
+  /** 卡片上那行团名（runTitle），原样比，不合并不同写法。 */
+  tour: string;
+}
+export const NO_FILTER: WorkingRecordFilter = { work: "", tour: "" };
+export const WORK_FILTER_OPTIONS: Array<{ value: WorkFilter; label: string }> =
+  [
+    { value: "", label: "All" },
+    { value: "relay", label: "Relay" },
+    { value: "guide", label: "Tour guide" },
+    { value: "driver", label: "Bus driver" },
+    { value: "both", label: "Driver & Guide" },
+  ];
+
+/** 一张卡只归一类：relay 两轮（开车、助理）都是 Relay；其余按卡上的角色。 */
+export function jobWork(job: WorkJob): Exclude<WorkFilter, ""> {
+  return job.role === "relay_assistant" || roundLabel(job.run)
+    ? "relay"
+    : job.role;
+}
+
+export function jobMatches(
+  job: WorkJob | null,
+  { work, tour }: WorkingRecordFilter,
+): boolean {
+  if (!work && !tour) return true;
+  if (!job) return false;
+  const kind = jobWork(job);
+  return (
+    (!work || kind === work) &&
+    (!tour || (kind !== "relay" && runTitle(job.run) === tour))
+  );
+}
+
+/** 这段日期里至少有一张卡符合的人。 */
+export function filterPeople(
+  people: FieldCalendarPerson[],
+  filter: WorkingRecordFilter,
+  from: string,
+  to: string,
+): FieldCalendarPerson[] {
+  return people.filter((p) =>
+    p.days.some(
+      (d) =>
+        d.date >= from &&
+        d.date <= to &&
+        groupRuns(d.runs).some((job) => jobMatches(job, filter)),
+    ),
+  );
+}
+
+/** 这段日期里实际有的团（relay 不算团）；正选着的团这段没有也留在单子里。 */
+export function tourOptions(
+  people: FieldCalendarPerson[],
+  from: string,
+  to: string,
+  selected: string,
+): Array<{ value: string; label: string }> {
+  const names = new Set(selected ? [selected] : []);
+  for (const d of people.flatMap((p) => p.days)) {
+    if (d.date < from || d.date > to) continue;
+    for (const job of groupRuns(d.runs)) {
+      const name = runTitle(job.run);
+      if (name && jobWork(job) !== "relay") names.add(name);
+    }
+  }
+  return [...names]
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({ value: name, label: name }));
+}
+
 export function hasText(value: string | null | undefined): value is string {
   return !!value && value.trim() !== "";
 }

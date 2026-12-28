@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ErrorBanner } from "@/components/ui/panel";
 import { usePhoneInfo } from "@/components/ui/phone";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { downloadCsv } from "@/lib/csv";
 import {
@@ -16,7 +17,6 @@ import type {
   FieldCalendarDay,
   FieldCalendarPerson,
   FieldRole,
-  FieldRun,
 } from "@/types/hr-working-record";
 
 import { profileSection } from "./fields";
@@ -33,18 +33,26 @@ import {
   dayHeader,
   EXPORT_HEADERS,
   exportRows,
+  filterPeople,
+  groupRuns,
   hasText,
   monthGrid,
   monthRange,
   monthTitle,
   jobLabel,
+  jobMatches,
+  NO_FILTER,
   roundLabel,
   runTitle,
   isNotCompleted,
   totalsOf,
+  tourOptions,
   weekDays,
   weekTitle,
+  WORK_FILTER_OPTIONS,
   WORK_SECTIONS,
+  type WorkFilter,
+  type WorkingRecordFilter,
 } from "./working-record-utils";
 
 /**
@@ -93,6 +101,8 @@ export function WorkingRecord({
   const [snapshot, setSnapshot] = useState<SnapshotTarget | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  /** ⚠ PREVIEW（Annie 2026-12-28「然后做个filter」）：只筛这张总表的显示；换周 / 换月、进出个人月历都保留。不存。 */
+  const [filter, setFilter] = useState<WorkingRecordFilter>(NO_FILTER);
   const info = usePhoneInfo("About Working Record");
 
   /** 这一页要的天：周表七天；按月叠的周表 / 月历是整月补满的周。 */
@@ -214,6 +224,16 @@ export function WorkingRecord({
       ? weekTitle(weeks[0])
       : monthTitle(range.from);
   const canExport = load.kind === "ready";
+  const filterText = [
+    WORK_FILTER_OPTIONS.find((o) => o.value && o.value === filter.work)?.label,
+    filter.tour,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const shown =
+    mode.view === "all" && filterText
+      ? filterPeople(people, filter, range.from, range.to)
+      : people;
 
   return (
     <div data-working-record>
@@ -315,16 +335,76 @@ export function WorkingRecord({
               : "This month"}
           </button>
         ) : null}
+        {mode.view === "all" ? (
+          <div
+            data-wr-filter
+            className="flex gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:ml-2"
+          >
+            <SelectMenu<WorkFilter>
+              aria-label="Filter by work"
+              data-wr-filter-work
+              value={filter.work}
+              options={WORK_FILTER_OPTIONS}
+              onChange={(work) => setFilter((f) => ({ ...f, work }))}
+              renderValue={(o) => <>Work: {o?.label}</>}
+              className={HR_BTN_CLASS}
+            />
+            <SelectMenu
+              aria-label="Filter by tour"
+              data-wr-filter-tour
+              value={filter.tour}
+              options={[
+                { value: "", label: "All" },
+                ...tourOptions(people, range.from, range.to, filter.tour),
+              ]}
+              onChange={(tour) => setFilter((f) => ({ ...f, tour }))}
+              renderValue={(o) => <>Tour: {o?.label}</>}
+              className={HR_BTN_CLASS}
+            />
+          </div>
+        ) : null}
+        {mode.view === "all" && filterText ? (
+          <span
+            data-wr-export-note
+            className="ml-auto text-[11.5px] text-white/70"
+          >
+            exports everyone
+          </span>
+        ) : null}
         <button
           type="button"
           data-wr-export
           disabled={!canExport || exporting}
           onClick={() => void runExport()}
-          className={cn(HR_BTN_CLASS, "ml-auto")}
+          className={cn(
+            HR_BTN_CLASS,
+            !(mode.view === "all" && filterText) && "ml-auto",
+          )}
         >
           {exporting ? "Preparing…" : "⬇ Export for payroll"}
         </button>
       </div>
+      {filterText ? (
+        <p data-wr-filter-note className="mb-3 text-[12.5px] text-white/85">
+          {mode.view === "person" ? (
+            <>This is the full month and totals. The filter is not used here.</>
+          ) : (
+            <>
+              Filtered: <b className="text-white">{filterText}</b>. Other work
+              is hidden.{" "}
+              <button
+                type="button"
+                data-wr-filter-clear
+                data-phone-keep
+                onClick={() => setFilter(NO_FILTER)}
+                className="cursor-pointer font-semibold text-[#7ab3e0] underline"
+              >
+                Clear
+              </button>
+            </>
+          )}
+        </p>
+      ) : null}
       {exportError ? (
         <p
           role="alert"
@@ -365,9 +445,19 @@ export function WorkingRecord({
           canSnapshot={canSnapshot}
           onSnapshot={setSnapshot}
         />
+      ) : filterText && load.kind === "ready" && !shown.length ? (
+        <div data-wr-filter-empty className={HR_CARD_CLASS}>
+          <p className={HR_EMPTY_CLASS}>
+            {filter.work === "relay" && filter.tour
+              ? "No matches. Relay is not part of a tour: set Tour to All to see relay."
+              : "No matches in this period."}
+          </p>
+        </div>
       ) : (
         <AllPeople
-          people={people}
+          people={shown}
+          allPeople={people}
+          filter={filter}
           loading={load.kind === "loading"}
           weeks={weeks}
           range={range}
@@ -406,6 +496,8 @@ interface GridProps {
 
 function AllPeople({
   people,
+  allPeople,
+  filter,
   loading,
   weeks,
   range,
@@ -414,16 +506,22 @@ function AllPeople({
   onOpen,
   onSnapshot,
 }: GridProps & {
+  /** 筛过的人（没开筛选时 = 全部）。 */
   people: FieldCalendarPerson[];
+  /** 没筛的全部人：日期下面的 Not completed 说的是那一天，不跟着筛。 */
+  allPeople: FieldCalendarPerson[];
+  filter: WorkingRecordFilter;
   loading: boolean;
   onOpen: (p: FieldCalendarPerson) => void;
 }) {
   const notCompleted = useMemo(
     () =>
       new Set(
-        people.flatMap((p) => p.days.filter(isNotCompleted).map((d) => d.date)),
+        allPeople.flatMap((p) =>
+          p.days.filter(isNotCompleted).map((d) => d.date),
+        ),
       ),
-    [people],
+    [allPeople],
   );
   return (
     <>
@@ -431,7 +529,8 @@ function AllPeople({
         const list = people
           .filter((p) => profileSection(p.position) === section.key)
           .sort((a, b) => a.name.localeCompare(b.name));
-        if (section.key === "unset" && !list.length) return null;
+        const filtering = !loading && (filter.work || filter.tour);
+        if ((section.key === "unset" || filtering) && !list.length) return null;
         return (
           <section
             key={section.key}
@@ -518,6 +617,7 @@ function AllPeople({
                                   {day ? (
                                     <DayJobs
                                       day={day}
+                                      filter={filter}
                                       person={p}
                                       canSnapshot={canSnapshot}
                                       onSnapshot={onSnapshot}
@@ -637,9 +737,8 @@ function PersonMonth({
             <TotalsRow
               label="Days as Driver"
               note={
-                // PREVIEW：?relaytotals=1 看第 1 题 B。
-                totals.relayOnlyDays &&
-                new URLSearchParams(window.location.search).has("relaytotals")
+                // Annie 2026-12-28「合计加上 relay only 小字」。
+                totals.relayOnlyDays
                   ? `${totals.relayOnlyDays} of these: relay only`
                   : undefined
               }
@@ -736,103 +835,88 @@ const RELAY_COLOR = {
   text: "text-[#9d174d] night:text-[#fbcfe8]",
 };
 
-/** 同一段（同 shift + 段名 + 车）既开车又带团 ⇒ 合成一张「Driver & Guide」。Relay 助理那趟单独一张灰卡、不合并。 */
-function groupRuns(runs: FieldRun[]) {
-  const out: Array<{ run: FieldRun; role: FieldRole }> = [];
-  for (const r of runs) {
-    if (r.as === "relay_assistant") {
-      out.push({ run: r, role: "relay_assistant" });
-      continue;
-    }
-    const same = out.find(
-      (x) =>
-        x.run.as !== "relay_assistant" &&
-        x.run.shift === r.shift &&
-        runTitle(x.run) === runTitle(r) &&
-        (x.run.van ?? "") === (r.van ?? ""),
-    );
-    if (same && same.role !== r.as) same.role = "both";
-    else if (!same) out.push({ run: r, role: r.as });
-  }
-  return out;
-}
-
 function DayJobs({
   day,
+  filter = NO_FILTER,
   person,
   canSnapshot,
   onSnapshot,
 }: {
   day: FieldCalendarDay;
+  /** 不给 = 不筛（个人月历）。 */
+  filter?: WorkingRecordFilter;
   person: FieldCalendarPerson;
   canSnapshot: boolean;
   onSnapshot: (t: SnapshotTarget) => void;
 }) {
   // 136 题 1 A：虚线框只标 Dispatch 还没点 Completed 的天（看 status，不看 source），卡上不再写 live。
   const notDone = isNotCompleted(day);
-  const jobs = groupRuns(day.runs);
+  const all = groupRuns(day.runs);
+  const jobs = all.length ? all : [null];
   const showCam = canSnapshot && day.snapshot;
   return (
     <>
-      {(jobs.length ? jobs : [null]).map((job, i) => {
-        const role: FieldRole = job?.role ?? day.role;
-        const title = job ? runTitle(job.run) : "";
-        const color =
-          job && role !== "relay_assistant" && roundLabel(job.run)
-            ? RELAY_COLOR
-            : { bg: ROLE_BG[role], text: ROLE_TEXT[role] };
-        return (
-          <span
-            key={i}
-            data-wr-job
-            data-wr-not-completed={notDone ? "" : undefined}
-            data-wr-role={role}
-            className={cn(
-              "mb-[3px] block rounded-[5px] border-[0.5px] px-[5px] py-0.5 leading-[1.3] text-[#1a1a1a] night:text-white/90",
-              color.bg,
-              notDone
-                ? "border border-dashed border-[#b45309]"
-                : role === "relay_assistant"
-                  ? "border-[#db2777] night:border-[#f472b6]"
-                  : "border-black/15 night:border-white/15",
-            )}
-          >
-            <b className={cn("block text-[10.5px]", color.text)}>
-              {jobLabel(role, job?.run)}
-              {showCam && i === 0 ? (
-                <button
-                  type="button"
-                  data-wr-cam={`${person.hr_id}|${day.date}`}
-                  aria-label={`Open the snapshot for ${person.name} on ${day.date}`}
-                  onClick={() =>
-                    onSnapshot({
-                      hrId: person.hr_id,
-                      name: person.name,
-                      date: day.date,
-                      kind: day.role === "guide" ? "guide" : "driver",
-                      other: day.role === "both" ? "guide" : null,
-                    })
-                  }
-                  className="float-right cursor-pointer text-[11px]"
-                >
-                  📷
-                </button>
-              ) : null}
-            </b>
-            {hasText(title) ? (
-              title
-            ) : (
-              <span className="text-[#8a8a8a] italic">no tour name</span>
-            )}
-            {" · "}
-            {job && hasText(job.run.van) ? (
-              job.run.van
-            ) : (
-              <span className="text-[#8a8a8a] italic">no van</span>
-            )}
-          </span>
-        );
-      })}
+      {jobs
+        .filter((job) => jobMatches(job, filter))
+        .map((job, i) => {
+          const role: FieldRole = job?.role ?? day.role;
+          const title = job ? runTitle(job.run) : "";
+          const color =
+            job && role !== "relay_assistant" && roundLabel(job.run)
+              ? RELAY_COLOR
+              : { bg: ROLE_BG[role], text: ROLE_TEXT[role] };
+          return (
+            <span
+              key={i}
+              data-wr-job
+              data-wr-not-completed={notDone ? "" : undefined}
+              data-wr-role={role}
+              className={cn(
+                "mb-[3px] block rounded-[5px] border-[0.5px] px-[5px] py-0.5 leading-[1.3] text-[#1a1a1a] night:text-white/90",
+                color.bg,
+                notDone
+                  ? "border border-dashed border-[#b45309]"
+                  : role === "relay_assistant"
+                    ? "border-[#db2777] night:border-[#f472b6]"
+                    : "border-black/15 night:border-white/15",
+              )}
+            >
+              <b className={cn("block text-[10.5px]", color.text)}>
+                {jobLabel(role, job?.run)}
+                {showCam && i === 0 ? (
+                  <button
+                    type="button"
+                    data-wr-cam={`${person.hr_id}|${day.date}`}
+                    aria-label={`Open the snapshot for ${person.name} on ${day.date}`}
+                    onClick={() =>
+                      onSnapshot({
+                        hrId: person.hr_id,
+                        name: person.name,
+                        date: day.date,
+                        kind: day.role === "guide" ? "guide" : "driver",
+                        other: day.role === "both" ? "guide" : null,
+                      })
+                    }
+                    className="float-right cursor-pointer text-[11px]"
+                  >
+                    📷
+                  </button>
+                ) : null}
+              </b>
+              {hasText(title) ? (
+                title
+              ) : (
+                <span className="text-[#8a8a8a] italic">no tour name</span>
+              )}
+              {" · "}
+              {job && hasText(job.run.van) ? (
+                job.run.van
+              ) : (
+                <span className="text-[#8a8a8a] italic">no van</span>
+              )}
+            </span>
+          );
+        })}
     </>
   );
 }
