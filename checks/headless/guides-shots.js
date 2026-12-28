@@ -300,6 +300,27 @@ async function startMock(file) {
       await page.screenshot({ path: path.join(OUT, "34-team-guide-created.png") });
       const line = (await (await fetch(`${MOCK}/__control?log=1`)).json()).map((e) => (typeof e === "string" ? e : JSON.stringify(e))).filter((e) => e.includes("hr_profile_id")).pop() || "";
       check("team: POST has account_type guide + hr_profile_id, no ticks", /guide/.test(line) && /41/.test(line) && !/items|duties|team_ids|home_path/.test(line), line);
+      // 建好的导游在 Team 名单里（rosterOf 从 /api/users 补），看得到用户名、能按 Reset password。
+      await click('[role="dialog"] button', "Done");
+      await sleep(800);
+      const guideRow = await page.evaluateHandle(() => [...document.querySelectorAll("tr")].find((r) => r.textContent.includes("zz.test.guide")) ?? null);
+      const rowEl = guideRow.asElement();
+      check("team: the new guide is on the Team list with Reset password on", !!rowEl && (await rowEl.evaluate((r) => [...r.querySelectorAll("button")].some((b) => b.textContent.trim() === "Reset password" && !b.disabled))));
+      // Driver + Guide：后端给的 role 是 driver，名单上写 Driver。
+      await fetch(`${APP}/api/team/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account_type: "guide", hr_profile_id: await page.evaluate(async () => (await (await fetch("/api/team/guide-candidates")).json()).items.find((c) => c.position === "both").hr_profile_id), username: "zz.test.both", password: "temp123" }) });
+      await page.reload({ waitUntil: "networkidle2" });
+      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+      await page.type('main input[type="search"]', "zz.test.");
+      await sleep(500);
+      const rowText = (u) => page.evaluate((n) => [...document.querySelectorAll("tr")].find((r) => r.textContent.includes(n))?.innerText ?? "", u);
+      check("team: Guide shows as Guide, Driver + Guide shows as Driver", /Guide/.test(await rowText("zz.test.guide")) && /Driver/.test(await rowText("zz.test.both")));
+      const list = await page.$("table");
+      await list.evaluate((t) => t.scrollIntoView({ block: "center" }));
+      check("team: search leaves only the two new guides", (await page.$$eval("table tbody tr", (rs) => rs.filter((r) => /@/.test(r.innerText)).length)) === 2);
+      await page.screenshot({ path: path.join(OUT, "35-team-guide-row.png") });
+      await page.evaluate(() => { for (let e = document.querySelector("table").parentElement; e; e = e.parentElement) e.scrollLeft = 9999; });
+      await sleep(300);
+      await page.screenshot({ path: path.join(OUT, "36-team-guide-reset.png") });
     }
   } catch (e) {
     check("ran to the end", false, e.stack);

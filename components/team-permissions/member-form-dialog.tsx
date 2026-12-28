@@ -254,7 +254,7 @@ export function MemberFormDialog({
   const guideAccount = accountType === "guide";
   const [guidePeople, setGuidePeople] = useState<GuideCandidate[] | null>(null);
   const [guideHrId, setGuideHrId] = useState<number | null>(null);
-  /** 建好了：导游账号不在 Team 名单里（后端 TEAM_ROLES 不含 driver / guide），所以在这里说一声，不直接关掉。 */
+  /** 建好了：临时密码只在这里还看得到，所以先写出来，不直接关掉。 */
   const [guideCreated, setGuideCreated] = useState<string | null>(null);
   const adding = mode.kind === "add";
   useEffect(() => {
@@ -809,8 +809,9 @@ export function MemberFormDialog({
                     not shown again after you close this.
                   </p>
                   <p className="m-0 mt-1.5 text-[#4b5563]">
-                    Guide accounts are not listed on the Team page. The login
-                    shows on the guide&apos;s record in Human Resource.
+                    The account is now on the Team list. If the guide forgets
+                    the username or password, find them there and click Reset
+                    password.
                   </p>
                 </div>
               ) : null}

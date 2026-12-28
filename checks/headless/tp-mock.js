@@ -379,7 +379,10 @@ http.createServer((req, res) => {
         if (!body.hr_profile_id) return send(res, 400, { detail: "Choose the guide's HR record." });
         if (!body.username || body.username.length < 3) return send(res, 400, { detail: "Username must be at least 3 characters." });
         if (!body.password || body.password.length < 6) return send(res, 400, { detail: "Password must be at least 6 characters." });
-        return send(res, 201, { ok: true, id: nextId++ });
+        const cand = require("./guides-data.js").candidates.find((c) => c.hr_profile_id === body.hr_profile_id);
+        const role = cand.position === "both" ? "driver" : "guide";
+        people.push({ id: nextId, username: body.username, display_name: cand.name, role, is_active: true, invite_used: true, items: [], duties: [], team_ids: [] });
+        return send(res, 201, { ok: true, id: nextId++, member: { role, account_type: "guide" } });
       }
       if (p === "/api/team/catalog" && m === "GET") {
         const out = {

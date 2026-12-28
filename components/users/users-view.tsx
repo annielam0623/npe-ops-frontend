@@ -1480,9 +1480,11 @@ function TeamHowTo({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           Guide accounts: click Add person and choose Guide. Pick the
           guide&apos;s HR record, type a username and a temporary password, then
           click Create account. Tell the guide both in person or by phone. They
-          must change the password the first time they sign in. Guide accounts
-          are not listed on this page; the login shows on the guide&apos;s
-          record in Human Resource.
+          must change the password the first time they sign in. A
+          person whose Position is Driver + Guide shows as Driver in the Role
+          column. If a guide forgets the username or password, search their name
+          on this page: the username is under the name. For the password, click
+          Reset password.
         </li>
         {isSuperAdmin ? (
           <>
