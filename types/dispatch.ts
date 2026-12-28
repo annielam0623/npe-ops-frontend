@@ -35,6 +35,11 @@ export interface DispatchRow {
   driver_typed_name: string | null;
   guide_typed_name: string | null;
   custom_tour_name: string | null;
+  /**
+   * Private Tour 手填的接客酒店（后端 dispatch_assignment.pickup_typed，最长 120 字；只 private_tour 车能有）。
+   * 不进 Pickup Locations。undefined = 后端没上线（保存不带键）；有了必须原样送回（整天覆盖，漏送 = 被清掉）。
+   */
+  pickup_typed?: string | null;
   note: string;
   location_ids: number[];
   /** 只显示：人从 HR 删掉后记下的名字。不送回。 */

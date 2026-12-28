@@ -4139,6 +4139,14 @@ function HowToUse({
           then Event Pick up places, each A to Z. The type comes from Settings
           &rsaquo; Pickup Locations.
         </li>
+        {/* Private Tour 手填接客酒店（后端方案 2026-12-27；preview，Annie 未定）。 */}
+        <li data-howto-private-typed-hotel>
+          Private Tour: if the guest&rsquo;s hotel is not in Add hotel, choose
+          &quot;Type a hotel...&quot; at the bottom of the list and type it. It
+          is only for that vehicle and is not added to Pickup Locations. The
+          driver sees it on the driver page. To change it, choose &quot;Type a
+          hotel...&quot; again; click it to remove it.
+        </li>
         {/* G368（后端 2c 契约 2026-12-02）：导游空着不再算 Driver & Guide。 */}
         <li data-howto-required>
           Before you send, fill in every vehicle: a driver and a bus number, and

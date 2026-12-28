@@ -104,6 +104,8 @@ export function cloneRow(
     driver_typed_name: r.driver_typed_name || null,
     guide_typed_name: r.guide_typed_name || null,
     custom_tour_name: r.custom_tour_name || null,
+    // undefined 留着（后端没上线时保存不送）。
+    pickup_typed: r.pickup_typed,
     note: r.note ?? "",
     location_ids: [...(r.location_ids ?? [])],
     driver_name: r.driver_name || null,
@@ -157,6 +159,7 @@ export function rowKey(r: DispatchRow): string {
     r.order_number_set_by_staff ? 1 : 0,
     r.seat_adjustment ?? 0,
     [...r.location_ids].sort((a, b) => a - b).join(","),
+    r.pickup_typed ?? "",
     r.farm_out ? `fo${r.partner_id ?? ""}` : "",
     r.ccl_removed ? "cclx" : "",
     assistantSig(r),
@@ -529,7 +532,10 @@ export function analyze(
     const key = sectionKey(s);
     const mine = rows.filter((r) => secOf(r) === key);
     const hotels = new Set<number>();
+    // Private Tour 手填的酒店：按名字（不分大小写）另算，两台车手填同一家算一家。
+    const typed = new Set<string>();
     for (const r of mine) {
+      if (r.pickup_typed) typed.add(r.pickup_typed.toLowerCase());
       if (r.driver_hr_id) usedDrivers.add(r.driver_hr_id);
       for (const l of r.location_ids) {
         hotels.add(l);
@@ -541,7 +547,7 @@ export function analyze(
       name: s.title,
       when: s.sub,
       vans: mine.length,
-      hotels: hotels.size,
+      hotels: hotels.size + typed.size,
     };
   });
   const byKey = new Map(sections.map((s) => [s.key, s]));
@@ -724,7 +730,12 @@ export function analyze(
       miss.push(["guide", "guide"]);
     if (!row.vehicle_id) miss.push(["vehicle", "vehicle"]);
     // 大巴团不提醒酒店（92 样稿，Annie 选 A）；Shuttle 站另有上面那条按车的提醒。
-    if (!row.location_ids.length && row.shift !== META.bus_tour_shift)
+    // Private Tour 手填了酒店（pickup_typed）也算有酒店。
+    if (
+      !row.location_ids.length &&
+      !row.pickup_typed &&
+      row.shift !== META.bus_tour_shift
+    )
       miss.push(["hotel", "addstop"]);
     if (!miss.length) return;
     const v = L.vehicle(row.vehicle_id);

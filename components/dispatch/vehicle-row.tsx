@@ -77,6 +77,14 @@ const TYPE_NEW_OPTION: SelectMenuOption = {
   pinned: true,
 };
 
+/**
+ * Private Tour 手填接客酒店（后端方案 PrivateTour_手填接客酒店_方案_2026-12-27 第 4 节）：Add hotel 下拉最后一项，
+ * 同司机 / 导游「Not in the list? Type a name...」的样子（pinned，打字对不上时紧接在黄底提示下面）。只给这一台车，不进 Pickup Locations。
+ */
+const TYPE_HOTEL = "__typehotel";
+/** 后端 dispatch_assignment.pickup_typed 最长 120 字。 */
+const PICKUP_TYPED_MAX = 120;
+
 /** 弹框要一个名字；取消或空 ⇒ null。空格规整、超长说出来让人改短（不悄悄截断）。 */
 function askText(
   question: string,
@@ -106,6 +114,15 @@ function askBusLetter(current: string | null): string | null {
     v = askText(`${problem}\n${question}`, v, BUS_LETTER_MAX);
   }
   return null;
+}
+
+/** Private Tour 手填酒店；取消 / 空 ⇒ null（不改）。 */
+function askHotel(current: string | null): string | null {
+  return askText(
+    "Type the guest's hotel for this Private Tour vehicle. It is only for this vehicle and is not added to Pickup Locations.",
+    current,
+    PICKUP_TYPED_MAX,
+  );
 }
 
 function askName(role: "driver" | "guide", current: string | null) {
@@ -693,6 +710,7 @@ function StopSelect({
   pax,
   shuttlePax,
   onAdd,
+  onType,
 }: {
   rows: DispatchRow[];
   idx: number;
@@ -702,6 +720,8 @@ function StopSelect({
   /** 巴士车（Annie 12-25）：这台车上每个 Shuttle 站的 Shuttle 客人数，有客人的站后面写「(2)」，没客人不写。 */
   shuttlePax?: Map<number, number>;
   onAdd: (id: number) => void;
+  /** Private Tour：给了就在下拉最后多一项「Type a hotel...」，选了调它（弹框手填）。 */
+  onType?: () => void;
 }) {
   const viewOnly = useViewOnly();
   const row = rows[idx];
@@ -776,8 +796,26 @@ function StopSelect({
               ...event.map(option),
             ]
           : []),
+        ...(onType
+          ? [
+              {
+                value: TYPE_HOTEL,
+                label: "Type a hotel...",
+                pinned: true,
+              },
+            ]
+          : []),
       ]}
-      onChange={(next) => next && onAdd(Number(next))}
+      {...(onType
+        ? {
+            searchThreshold: 0,
+            noMatch: (q: string) =>
+              `No hotel named “${q}” in Pickup Locations. Check the spelling, or type the guest's hotel below.`,
+          }
+        : {})}
+      onChange={(next) =>
+        next === TYPE_HOTEL ? onType?.() : next && onAdd(Number(next))
+      }
       caret={false}
       className={ADDSTOP}
       style={{ backgroundImage: ADDSTOP_CARET }}
@@ -1296,16 +1334,19 @@ function Chips({
   numbered,
   onDrop,
   counts,
+  onDropTyped,
 }: {
   row: DispatchRow;
   L: Lookup;
   numbered: boolean;
   onDrop: (id: number) => void;
+  /** Private Tour 手填的酒店：小标签「<名字> (typed)」排在名单酒店后面，点 ✕ 去掉（同名单酒店）。 */
+  onDropTyped?: () => void;
   /** Morning Relay 填位：每家酒店这一轮的客人数（没有这家 = 0）；null / 不给 = 不显示数字。 */
   counts?: Map<number, number> | null;
 }) {
   const viewOnly = useViewOnly();
-  if (!row.location_ids.length) return null;
+  if (!row.location_ids.length && !row.pickup_typed) return null;
   // 旧 `.chips`：Add hotel 在上、已选的酒店在下。
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -1342,6 +1383,25 @@ function Chips({
           )}
         </button>
       ))}
+      {row.pickup_typed ? (
+        <button
+          type="button"
+          data-drop-typed
+          onClick={() => onDropTyped?.()}
+          title={viewOnly ? undefined : "Remove this typed hotel"}
+          className="inline-flex items-center gap-[7px] rounded-[7px] border-[0.5px] border-black/[.09] bg-[#eef2f7] px-[9px] py-[5px] text-[12.5px] text-[#1a1a1a] hover:bg-[#e2e8f0]"
+        >
+          {row.pickup_typed} (typed)
+          {viewOnly ? null : (
+            <>
+              {" "}
+              <span aria-hidden className="text-[11px] text-[#1a1a1a]">
+                ✕
+              </span>
+            </>
+          )}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -1838,7 +1898,15 @@ export function VanBlock({
   const veh = L.vehicle(row.vehicle_id);
   const dg = isDriverGuide(row);
   const guide = dg ? null : L.guide(row.guide_hr_id);
-  const nHotels = row.location_ids.length;
+  // Private Tour 手填的酒店也算一家（「· N hotels」和「Needs hotel」）。
+  const nHotels = row.location_ids.length + (row.pickup_typed ? 1 : 0);
+  const typeHotel =
+    row.shift === "private_tour"
+      ? () => {
+          const t = askHotel(row.pickup_typed ?? null);
+          if (t) onChange({ ...row, pickup_typed: t });
+        }
+      : undefined;
   const hasDefaults = L.defaultStops(row.shift, row.manifest_id).length > 0;
   const hasDrv = hasDriver(row);
   const hasGuide = !!(row.guide_hr_id || row.guide_typed_name);
@@ -2113,6 +2181,7 @@ export function VanBlock({
                   idx={idx}
                   L={L}
                   shuttlePax={shuttleStopPax}
+                  onType={typeHotel}
                   onAdd={(id) =>
                     onChange({
                       ...row,
@@ -2128,6 +2197,7 @@ export function VanBlock({
                 idx={idx}
                 L={L}
                 shuttlePax={shuttleStopPax}
+                onType={typeHotel}
                 onAdd={(id) =>
                   onChange({ ...row, location_ids: [...row.location_ids, id] })
                 }
@@ -2137,6 +2207,7 @@ export function VanBlock({
               row={row}
               L={L}
               numbered={hasDefaults}
+              onDropTyped={() => onChange({ ...row, pickup_typed: null })}
               onDrop={(id) =>
                 onChange({
                   ...row,
