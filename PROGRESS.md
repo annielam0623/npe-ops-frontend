@@ -33,6 +33,7 @@
   - **Annie 12-27「你的英文页太搞笑了，什么叫you can edit it by hand？」⇒ 她给「type the hotel name if not in the list. 润色一下」⇒ 选 A**：框后说明定为「Type the hotel name if it's not in the list.」；How to use 半句改「change it if needed」。不是「动手」。已让 preview 代理出 v3（同链接）。
   - **Annie 12-27「动手」（Private Tour 手填酒店：B + 框后「Type the hotel name if it's not in the list.」+ How to use B 版）** ⇒ 派同一代理：v3 preview 后从 main ab38a58e 拉 task/private-typed-hotel 正式做（删 A 和 ?typedHotelUi），跑 da / fod / dr / rl / mf。**合 main 要等后端 task/pt-typed-hotel（v220 两库 + Annie 跑 release.py）先上**，再给 13 核对。
   - 13：后端 G487 拿掉司机页「手填多算一站」（e0b7a34e，stop_count 回到 main 原算法，站数规则另做）；接口字段不变。后端合并在主目录 06c4516d，等 Annie 跑 release.py 后推，推了发 SHA。
+  - **Annie 12-27「你们哪里来的逻辑手填酒店多算一站啊」** ⇒ 向她说明：4c 自己加的、方案没写；前端 preview 把「没算手填」写成未核、主窗口转后端时问「要不要算一站」也在推这个方向；以后自己补的业务规则先标出来给她定。**Annie 原话「private tour是单独算的，有一个酒店就一个，两个酒店就2个，跟其他的分开」** ⇒ 原话转 13 并进 4c 站数方案（Relay 有站数；Private Tour 单独算 = 酒店数，手填是否算一站写明给她定；其他从 TI 出发、底下列 Shuttle 点）。记录，不是动手。
   - **非阻塞（只记）**：
     - lunch-staff.tsx 没小票时前端自算 Should be on receipt（规则第二份）⇒ 需要后端：没小票也给 expected，前端去掉自算。
     - Dispatch Shuttle 提示：pickup_location_id 对上非 Shuttle 站（Event 点）时仍列出。
