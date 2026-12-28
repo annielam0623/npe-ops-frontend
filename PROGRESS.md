@@ -76,6 +76,7 @@
   - **G489**：c5 同意，后端派给 后端G488-50，前端派给 5e（task/email-full-name）。约定：邮件正文支持 full_name 变量，短信里写了会 400；first_name 含义不变；字段不变；Hi 由后端加。后端先出改前 / 改后邮件给 Annie 看。上线：今晚停写前做完就今晚上，否则等搬库完；后端没上之前前端不能合 main。
   - Relay Summary 最终 9159a8e2（没合 main）：f7d47468 产品代码 c5 PASS，最后一段等 c5 看；rp 33/33、rl 174/174、tab 73/73、tsc / eslint / build 过，da 超时后在重跑（已跑 710 条全过）。截图已给 Annie（Downloads 的 relay-summary-1228），等她说可以。
   - Annie 看过截图：「可以，上线」。等 c5 对 9159a8e2 的 PASS 和 da 结果，齐了就合 main。
+  - **已上线**：c5 PASS 后 15:17 推 main 9159a8e2，15:19 查过线上是新版。da（Dispatch 整页套）合并时没跑完，已跑 710 条全过，这次没改 Dispatch 页；0c 跑完补报条数。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
