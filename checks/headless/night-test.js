@@ -354,6 +354,102 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     await lines("一周确认页", "/schedule/confirm/link/tok-abc", "document.querySelector('.sched-glow')", { ".sched-glow": all("1px"), "=Looks good": all("1px"), "=Send my changes": all("1px") });
     await b2.close();
   }
+
+  // ── ⑤ 深色乙类 16 页（Annie 2026-12-28「今晚做完深色乙类16页」）──
+  // 每页平时（day）打开：① 次要键（DEEP_PILL）紫边、浅紫字、发光，day / night 一模一样；
+  // ② 边框粗细不变：同一个 DOM 先量一遍，再把 data-deep 拿掉（= 改版以前的样子）量一遍，每个元素逐个比，电脑 + 手机都是真 2 倍缩放。
+  {
+    const b2 = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, args: ["--no-sandbox", "--force-device-scale-factor=2"] });
+    const PILL = "deep:border-violet-400/90";
+    const B2 = [
+      // [名字, 网址, 模拟, ctl, 最少几个紫边键]
+      ["7 Days Forecast", "/forecast", "fc", {}, 1],
+      ["Daily Operation Report", "/daily-report", "dor", {}, 0],
+      ["Morning Pickup Tracking", "/morning-pickup/tracking", "mt", {}, 1],
+      ["几周确认页", "/schedule/confirm/period/tok-abc?start=2026-11-01&weeks=3", "sc", { reset: true, unavail: false, fail401: false, past: false, published: false, peerAsk: false }, 1],
+      ["Forms", "/forms", "cp", {}, 0],
+      ["Quotation", "/quotation", "pt", {}, 1],
+      ["单张报价", "/quotation/private-tour/15", "pt", {}, 1],
+      ["Quotation Library", "/quotation/private-tour/library", "pt", {}, 1],
+      ["My Workspace", "/workspace", "ws", {}, 1],
+      ["Workspace 单张", "/workspace/1042", "ws", {}, 1],
+      ["Public Mailboxes", "/settings/public-mailboxes", "flt", {}, 1],
+      ["Notifications", "/settings/notifications", "ns", {}, 0], // 自己的紫边键只在编辑时出现；看得见的变化是 Visible to 选中的小框发光，下面单独查
+      ["Navigation", "/settings/navigation", "dr", { role: "superadmin" }, 1],
+      ["Dispatch", "/dispatch", "da", {}, 1],
+      ["单团 Bus Manifest", "/dispatch/manifest?date=2026-10-05&tour=3", "mf", {}, 1],
+      ["Content Studio", "/settings/content-studio", "cs", {}, 0],
+    ];
+    const openB2 = async (url, vp, theme) => {
+      const page = await b2.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.evaluateOnNewDocument(HELP);
+      await page.setViewport(vp);
+      await page.goto(`${APP}${url}${theme ? `${url.includes("?") ? "&" : "?"}theme=${theme}` : ""}`, { waitUntil: "domcontentloaded" });
+      try { await page.waitForFunction("!!document.querySelector('[data-deep]') && !!document.querySelector('main')", { timeout: 60000 }); } catch { check(`${url}：页面画出来`, false); }
+      await page.waitForNetworkIdle({ idleTime: 600, timeout: 15000 }).catch(() => {});
+      await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
+      await sleep(500);
+      return page;
+    };
+    const readPills = (pill) => [...document.querySelectorAll("[data-deep] *")].filter((e) => typeof e.className === "string" && e.className.includes(pill) && e.getClientRects().length).map($look);
+    for (const [name, url, mock, up, min] of B2) {
+      await ctl(mock, up);
+      const seen = [];
+      for (const [vn, vp] of [["电脑", { ...PC, deviceScaleFactor: 2 }], ["手机 390", { ...PHONE, deviceScaleFactor: 2 }]]) {
+        const page = await openB2(url, vp);
+        const pills = await page.evaluate(readPills, PILL);
+        seen.push(...pills);
+        if (vn !== "电脑") {
+          // 有的页面紫边键只在手机上出现（Public Mailboxes 的 sm:hidden 键），电脑 + 手机合起来数
+          check(`乙类 · ${name}：平时就有紫边次要键（电脑 + 手机 ${seen.length} 个，至少 ${min}）`, seen.length >= min, J(seen.length));
+          check(`乙类 · ${name}：紫边键都是紫边、浅紫字、发光`, seen.every((b) => violet(b.line) && violet(b.color) && b.glow), J(seen.filter((b) => !(violet(b.line) && violet(b.color) && b.glow))).slice(0, 600));
+        }
+        const r = await page.evaluate(() => {
+          const els = () => [...document.body.querySelectorAll("*")].filter((e) => !["SCRIPT", "STYLE", "NEXTJS-PORTAL"].includes(e.tagName) && !e.closest("svg *"));
+          const w = () => els().map((e) => { const s = getComputedStyle(e); return { t: (e.getAttribute("aria-label") || e.textContent || e.tagName).trim().replace(/\s+/g, " ").slice(0, 30), w: ["Top", "Right", "Bottom", "Left"].map((k) => s["border" + k + "Width"]).join(" ") + (s.outlineStyle === "none" ? "" : " ol " + s.outlineWidth) }; });
+          const now = w();
+          const wraps = [...document.querySelectorAll("[data-deep]")];
+          wraps.forEach((e) => e.removeAttribute("data-deep"));
+          document.body.offsetHeight;
+          const before = w();
+          wraps.forEach((e) => e.setAttribute("data-deep", ""));
+          const diff = now.length !== before.length ? [`个数 ${before.length}→${now.length}`] : now.map((x, i) => x.w !== before[i].w ? `${x.t}: ${before[i].w} → ${x.w}` : null).filter(Boolean);
+          return { n: now.length, bordered: now.filter((x) => x.w !== "0px 0px 0px 0px").length, diff };
+        });
+        check(`乙类边框粗细 · ${name} · ${vn}：拿掉深色前后逐个一样（${r.bordered} 个有边框）`, r.n > 20 && r.diff.length === 0, J(r.diff.slice(0, 8)));
+        await page.close();
+      }
+      // day / night 两遍紫边键一模一样（night 是旧的全深色预览，两边都该是 v5 的样子）
+      const dn = {};
+      for (const th of ["day", "night"]) { const page = await openB2(url, { ...PC, deviceScaleFactor: 2 }, th); dn[th] = await page.evaluate(readPills, PILL); await page.close(); }
+      check(`乙类 · ${name}：紫边键 day / night 一模一样`, dn.day.length === dn.night.length && dn.day.every((b, i) => J(b) === J(dn.night[i])), J([dn.day.length, dn.night.length, dn.day.find((b, i) => J(b) !== J(dn.night[i]))]).slice(0, 600));
+    }
+    {
+      await ctl("ns", {});
+      const page = await openB2("/settings/notifications", { ...PC, deviceScaleFactor: 2 });
+      const on = await page.evaluate(() => ["Everyone", "Admins"].map((t) => [...document.querySelectorAll("[data-deep] button")].filter((b) => b.textContent.trim() === t && b.getClientRects().length).map($look).filter((b) => b.color[1] > 150 && b.color[2] < 160)).flat());
+      check(`乙类 · Notifications Visible to 选中的 Everyone / Admins：平时发光（${on.length} 个）`, on.length > 0 && on.every((b) => b.glow), J(on).slice(0, 400));
+      await page.close();
+    }
+    // Content Studio 首页的小标签发光；Staff Schedule 的 This week / Next week 紫边、‹ › 中性（乙类出图时请 Annie 看）
+    {
+      await ctl("cs", {});
+      const page = await openB2("/settings/content-studio", { ...PC, deviceScaleFactor: 2 });
+      const tags = await page.evaluate(() => [...document.querySelectorAll("[data-deep] .tag-glow")].filter((e) => e.getClientRects().length).map($look));
+      check(`乙类 · Content Studio 小标签：平时发光（${tags.length} 个）`, tags.length > 0 && tags.every((t) => t.glow), J(tags).slice(0, 400));
+      await page.close();
+    }
+    {
+      await ctl("sch", { role: "supervisor", meName: null, myWeeks: null, myHolidays: null, g435Inactive: [5] });
+      const page = await openB2(`/schedule?week=${W}`, { ...PC, deviceScaleFactor: 2 });
+      const s = await page.evaluate(() => ({ week: ["This week", "Next week"].map((t) => $look($btnT(t))), nav: [...document.querySelectorAll("main button, main a")].filter((e) => /^[‹›]$/.test(e.textContent.trim()) && e.getClientRects().length).map($look) }));
+      check("乙类 · Staff Schedule This week / Next week：紫边、浅紫字、发光", s.week.every((b) => b && violet(b.line) && violet(b.color) && b.glow), J(s.week));
+      check("乙类 · Staff Schedule ‹ ›：中性，不紫、不发光", s.nav.length >= 2 && s.nav.every((b) => !violet(b.line) && !violet(b.color) && !b.glow), J(s.nav));
+      await page.close();
+    }
+    await b2.close();
+  }
   await browser.close();
   check("没有页面报错", errors.length === 0, J(errors.slice(0, 3)));
   console.log(failures ? `${failures} FAILED` : `${ran}/${ran} passed`);

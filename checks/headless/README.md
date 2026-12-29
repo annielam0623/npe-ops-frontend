@@ -69,7 +69,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | g422 | G422 公共邮箱 + G425 电话 AI 留言（mock = mt-mock + g422-data.js，ctl.g422）：Multi Orders 公共邮箱卡（对上 / 对不上、一封一张卡、Subject、名字电话）、搜索挑单、Phone AI message + Morning、Not a guest — dismiss、?multi_orders= 高亮、How to use 两句、普通卡 / 旧后端不变、手机；Settings › Public Mailboxes 三块一个 Save |
 | flt | G474 Filter rules（Settings › Public Mailboxes 第 4 块；mock = mt-mock + g422-data.js 的 ctl.filter）：表 / Any sender·Any text、Add / Edit Done / × Undo（灰绿、只改页面）、校验红字（样稿 + 后端原文）、Save → Checking… → 预检弹框（N>0 红键 + 每条规则封数 + 5 封例子；N=0 蓝 Save）、Cancel 不存、删信出错弹框不关、400 关弹框红字、预检失败红字、结果绿字 + skipped、delete_note_ids、How to use 原文、Action Log、404 退回 Ignored senders、手机 390、staff 403 |
 | ns | /settings/notifications（统一自动通知开关页：总状态条、打开前确认、周三确认时间、Auto Send 仅 Super Admin、未接线 / 未知项） |
-| night | 全深色 ?theme=night（mock 把 dr / man / sch / sc / dbsec / g422 的模拟当上游，ctl.upstream 切）：次要键紫边、彩色小框发光且线条粗细不变、红气泡、Messages 灰数、白底弹窗按钮；两种主题的班次卡 / Off / Holiday / Leave 没有底色、停用 / 时间不对 / 申请黄卡底色保留；Dashboard 排班表和 How to use 同宽；手机 390；SHOT_DIR=目录 时截图 |
+| night | 全深色 ?theme=night（mock 把 dr / man / sch / sc / dbsec / g422 的模拟当上游，ctl.upstream 切）：次要键紫边、彩色小框发光且线条粗细不变、红气泡、Messages 灰数、白底弹窗按钮；两种主题的班次卡 / Off / Holiday / Leave 没有底色、停用 / 时间不对 / 申请黄卡底色保留；Dashboard 排班表和 How to use 同宽；手机 390；深色乙类 16 页：紫边次要键平时发光、day / night 一样，拿掉 data-deep 前后每个元素边框粗细逐个一样（电脑 + 手机，真 2 倍缩放；乙类的模拟用到时才起）；Staff Schedule This week / Next week 紫边、‹ › 中性；SHOT_DIR=目录 时截图 |
 | nav | 侧栏 |
 | olog | /order-log |
 | ops | /ops-summary |
