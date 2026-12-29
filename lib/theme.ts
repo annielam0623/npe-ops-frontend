@@ -1,16 +1,17 @@
 /**
- * 全深色主题（Annie 2026-10-11）：主样子照旧是「深色外框 + 白卡片」（同旧后台）；全深色另外做，
- * 做好的页面先藏着，以后一批开放给 staff 选。
+ * 旧的全深色预览（Annie 2026-10-11 起做，2026-12-28 定）：白卡片页面也变深色的写法（`night:` 变体）。
  *
- * - 开着时 <html data-theme="night">；样式用 globals.css 里的 `night:` 变体写（不用 `dark:`——
- *   那个跟着电脑系统的深色模式走，error / not-found 页在用）。没开时页面和现在完全一样。
- * - 现在还没有给 staff 的开关：网址带 `?theme=night` 打开、`?theme=day` 关掉，记在这个浏览器里。
- *   以后开放时在用户菜单加开关、改成跟账号走（user-prefs），这里的 key 一并换掉。
+ * - 正式的样子没有开关：深色面板默认用 globals.css「深色面板的样子」和 `deep:` 变体，浅色面板的页面保持原样
+ *   （Annie 2026-12-28「不用打开或者关闭，这是一个UI的色设计」）。
+ * - `night:` 的写法先留着，只给我们自己看：网址带 `?theme=night` 时，这一次打开的页面用 <html data-theme="night">，
+ *   刷新掉参数或重新打开就回到平时的样子，不记在浏览器里。
+ * - 以前会记在浏览器里（npe_ops_theme）：每次打开页面都清掉，开过预览的浏览器不会一直停在全深色。
+ * - 不用 `dark:`——那个跟着电脑系统的深色模式走，error / not-found 页在用。
  */
 export const THEME_STORAGE_KEY = "npe_ops_theme";
 
 /**
- * 页面画出来之前就设好 data-theme（放在 <head> 里同步执行），不然打开全深色时会先闪一下白卡片。
+ * 页面画出来之前就设好 data-theme（放在 <head> 里同步执行），不然打开预览时会先闪一下白卡片。
  * 内容是写死的字符串，不拼任何外部输入。
  */
-export const THEME_BOOT_SCRIPT = `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)};var u=new URLSearchParams(location.search).get("theme");if(u==="night")localStorage.setItem(k,"night");else if(u==="day")localStorage.removeItem(k);if(localStorage.getItem(k)==="night")document.documentElement.setAttribute("data-theme","night");}catch(e){}})();`;
+export const THEME_BOOT_SCRIPT = `(function(){try{localStorage.removeItem(${JSON.stringify(THEME_STORAGE_KEY)});}catch(e){}if(new URLSearchParams(location.search).get("theme")==="night")document.documentElement.setAttribute("data-theme","night");})();`;

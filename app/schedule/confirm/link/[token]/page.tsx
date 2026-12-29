@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ConfirmView } from "@/components/schedule/confirm-view";
+import { DeepPanel } from "@/components/ui/deep-panel";
 
 export const metadata: Metadata = {
   title: "Confirm your schedule",
@@ -14,5 +15,9 @@ export default async function ConfirmScheduleLinkPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  return <ConfirmView token={token} />;
+  return (
+    <DeepPanel>
+      <ConfirmView token={token} />
+    </DeepPanel>
+  );
 }
