@@ -95,6 +95,7 @@
 - **Relay 总表图例排版**，Annie 原话（附 12/29 截图）：「可以把这个版排得顺一些么，比如tour得nane，antelope canyon 改成Antelope。不要有超出页面的东西」。原因：图例格子不折行、没有固定列宽，4 台 relay 车时比纸宽。派 0c（task/relay-legend-fit），直接写正式版、出截图给她看，说可以且 c5 PASS 才合。团名简称从 Bus Manifest setup 的 Short name 来，不写死；已告诉她怎么填。
   - G489 前端写完（5e，task/email-full-name 115e9058，没合 main）：三个入口的 Email 键换成 full_name，SMS 不变；已交 c5 审，等后端上线。合之前要合新 main，重跑 bcsplit / man / tk / testsend / wl。登记不改：Content Studio 群发模板的 Email 框，预览画的是短信气泡。
   - 司机和客人一起发 + Hoover 自动发的 preview 改派 5e（0c 手上有加急）。
+  - G489 前端 115e9058：c5 PASS，等后端上 main 且部署完再合（后端预计 16:45 前后推）。改前改后邮件：Downloads 的 客人邮件全名_改前改后_2026-12-28.html，已给 Annie。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
