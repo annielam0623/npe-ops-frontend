@@ -24,6 +24,7 @@
 - G491 后端调研（08，Downloads\G491_后端准备_2026-12-29.md）：不用 migration / SQL；返回多 not_logged；config.hoover 多 manifest_id；Notice link 多 until=HH:MM（bc 在核会不会影响打开 Dispatch）；自动发最晚 9:00 AM。重复发是隔约 50 分钟重新打开页面再发（12-23 13 位、12-28 14 位），防重发挡不住，靠「发过的默认不勾」，这个事实已补进题表第 8 题。bc 样稿最新 1d49d02f。
 - G491 bc：until 不影响前端；样稿 8c054e4a（not_logged 黄框、两条新规则）；细节在准备稿第 7 节。主窗口定：过了接客时间的 Notice 第二天只留在 Check history，可以；Won’t send 键这次不做。已建议 08 总记录带 not_logged 的 key，等回。bc 待命等「动手」。
 - G491 08 同意：总记录带全部发成功的 key；not_logged = 逐条和总记录都没写上的人（正常为空）；can_wont_send 给 false。已转 bc。
+- **G484 前端可合状态：task/guide-roster @ cda70a2b**（cc；合 main c0708b55，导游改动一行没变；接口对 dd35edfc 文档 + 后端分支 4fdbede7 无出入）。tsc / eslint 0 错 / build 过；guides 58、tp 284、fc 215（第一次 214，之后 3 次都过，原因没证实）、fc-sold-avail 36、users 80、night 104、gl 56、leave 59、wl 98、nav 42、da 1060（要 1200 秒以上）等全过。没连真后端。合之前 main 再动要再合、重跑；深色第二批先上的话看一眼 Guides 弹框 Close / Back / Undo 的颜色。等后端上线 + 08 核对。cc 待命。
 
 ## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 晚 → 12-29，家里）**——下一个主窗口先读这段
