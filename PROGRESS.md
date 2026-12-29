@@ -109,6 +109,8 @@
   - **Working Record 上线**：606afe63 合 main，线上 16:27 确认到（/settings/hr）。合前在最终版重跑：wr 32、hr 165、payroll 153。
   - **Dispatch 旧 bug：CCL 预填被盖成空车**（0c 查清，Summary 之前就有，与今天的改动无关）：人数卡片先到、CCL 预填晚约 0.5–2 毫秒到时，「按人数补空车」拿着旧的空行盖掉刚填的 CCL 车（components/dispatch/dispatch-view.tsx 938 行没同步 stateRef）。只在还没存过、CCL 有排班的那天；上面仍有蓝条，下面是空车；没存之前刷新一般就好；没发现就存了，那份 CCL 不会再自动填（读代码得出，没实跑）。正式 build 28 次模拟里 6 次。已同意修（只修 bug、样子不变）：task/dispatch-ccl-prefill-race，过了交 c5。已请 c5 查最近有没有哪天中招。
   - 登记前端待办：tp 检查偶尔失败（Chrome 断开；「contact: HR-linked person’s Save sends email only」；和别的套并行时邮箱输入串字），main 上也有，原因没查。
+  - **Relay 总表图例合 main**：466251dc（Annie 原话「Relay 总表排版可以，上线」；与 c5 PASS 的 36de7a0f 改动一字不差，只多合了 main；rl 188、rp 33、tsc/eslint/build 过）。
+  - CCL 预填 bug：c5 只读查 11-27 到 12-29，没有哪天整天空着存进去，不用补数据（只比了车数和车号，没逐台比）。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
