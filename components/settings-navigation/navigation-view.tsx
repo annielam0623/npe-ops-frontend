@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL, DEEP_PILL_NEUTRAL } from "@/components/ui/buttons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -100,7 +101,8 @@ function move<T>(list: readonly T[], from: number, to: number): T[] {
 const INPUT =
   "h-9 rounded-[9px] border border-white/15 bg-[#081624] px-2.5 text-[13px] text-white placeholder:text-white/35 focus:border-[#38bdf8]/60 focus:outline-none";
 const SMALL_BTN =
-  "flex h-8 min-w-8 items-center justify-center rounded-[8px] border border-white/15 px-2 text-xs text-white/75 hover:bg-white/[.07] hover:text-white disabled:opacity-35 disabled:hover:bg-transparent";
+  "flex h-8 min-w-8 items-center justify-center rounded-[8px] border border-white/15 px-2 text-xs text-white/75 hover:bg-white/[.07] hover:text-white disabled:opacity-35 disabled:hover:bg-transparent " +
+  DEEP_PILL_NEUTRAL;
 const CARD = "rounded-[16px] border border-white/10 bg-white/[.032] p-4";
 
 /**
@@ -490,7 +492,7 @@ export function NavigationSettingsView() {
                 setDraft(d);
                 setNote(null);
               }}
-              className="h-9 rounded-[9px] border border-white/18 px-4 text-[13px] text-[#cbd5e1] hover:bg-white/[.07] disabled:opacity-50"
+              className={`h-9 rounded-[9px] border border-white/18 px-4 text-[13px] text-[#cbd5e1] hover:bg-white/[.07] disabled:opacity-50 ${DEEP_PILL}`}
             >
               Undo changes
             </button>

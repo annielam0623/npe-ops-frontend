@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SoonTag } from "@/components/nav/app-frame";
@@ -785,8 +786,9 @@ export function ForecastView() {
 
 /** 页头第 2 行的小长方形开关（Annie 2026-11-17 Tour Tracking「你把胶囊改成小长方形替代椭圆吧」）。 */
 const TOGGLE =
-  "inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-white/20 px-2 py-[3px] text-[12.5px] text-white select-none hover:bg-white/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-400 max-sm:hidden";
-const TOGGLE_ON = "border-white/45 bg-white/10";
+  "inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-white/20 px-2 py-[3px] text-[12.5px] text-white select-none hover:bg-white/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-400 max-sm:hidden " +
+  DEEP_PILL;
+const TOGGLE_ON = "border-white/45 bg-white/10 deep:bg-violet-400/25!";
 
 function Sep() {
   return <span aria-hidden className="h-4 w-px bg-white/15 max-sm:hidden" />;

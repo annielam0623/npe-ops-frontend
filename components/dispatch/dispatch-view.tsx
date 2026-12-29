@@ -2294,7 +2294,7 @@ export function DispatchView() {
                   {viewOnly ? null : headInfo.button}
                 </span>
                 {tag ? (
-                  <span className="relative -top-0.5 rounded-full border border-[rgba(59,130,246,.35)] bg-[rgba(59,130,246,.18)] px-2.5 py-1 text-[11px] font-bold tracking-[.05em] text-[#93c5fd] uppercase max-sm:top-0 max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9.5px] max-sm:tracking-normal">
+                  <span className="tag-glow relative -top-0.5 rounded-full border border-[rgba(59,130,246,.35)] [--g:#3b82f6] bg-[rgba(59,130,246,.18)] px-2.5 py-1 text-[11px] font-bold tracking-[.05em] text-[#93c5fd] uppercase max-sm:top-0 max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9.5px] max-sm:tracking-normal">
                     {tag}
                   </span>
                 ) : null}
@@ -3926,7 +3926,7 @@ function Shell({
  * 边框和底色照 Tracking 图标（tracking-widget.tsx）：--ac 的 38% 细边、12% 淡底，鼠标移上去 14px 同色光。
  */
 const PAGE_BTN =
-  "inline-flex h-8 items-center rounded-[9px] border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[13px] text-[12.5px] whitespace-nowrap text-[#cbd5e1] no-underline transition hover:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:outline-none";
+  "tag-glow [--g:var(--ac)] inline-flex h-8 items-center rounded-[9px] border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-[13px] text-[12.5px] whitespace-nowrap text-[#cbd5e1] no-underline transition hover:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)] focus-visible:outline-none";
 
 /** 旧 `.sitem`：图标块 + 大数字 + 小字；第二格起左边一条竖线。 */
 function Stat({

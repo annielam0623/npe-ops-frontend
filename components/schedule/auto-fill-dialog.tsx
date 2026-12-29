@@ -688,6 +688,7 @@ export function AutoFillDialog({
     >
       <div
         role="dialog"
+        data-deep
         aria-modal="true"
         aria-labelledby={titleId}
         className="flex max-h-[92vh] w-full max-w-[1180px] flex-col gap-3 overflow-y-auto rounded-xl border border-white/10 bg-[#0d1b2e] p-5 text-white/90 shadow-[0_8px_40px_rgba(0,0,0,.45)]"

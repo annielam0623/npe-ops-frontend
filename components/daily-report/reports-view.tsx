@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CenteredPage } from "@/components/ui/centered-page";
@@ -929,7 +930,7 @@ function Reports({
                 type="button"
                 onClick={() => void loadMore()}
                 disabled={loadingMore}
-                className="rounded-md border border-white/25 px-3 py-1 text-[12.5px] text-[#f8fafc] hover:bg-white/[.08] disabled:opacity-60"
+                className={`rounded-md border border-white/25 px-3 py-1 text-[12.5px] text-[#f8fafc] hover:bg-white/[.08] disabled:opacity-60 ${DEEP_PILL}`}
               >
                 {loadingMore ? "Loading…" : "Show more"}
               </button>

@@ -590,7 +590,7 @@ export function ContentStudioView() {
                   {m.text}
                 </span>
                 <span className="mt-4 flex items-center justify-between">
-                  <span className="rounded-full border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-2.5 py-[3px] text-[10px] font-semibold text-[var(--ac)]">
+                  <span className="tag-glow [--g:var(--ac)] rounded-full border border-[color-mix(in_srgb,var(--ac)_38%,transparent)] bg-[color-mix(in_srgb,var(--ac)_12%,transparent)] px-2.5 py-[3px] text-[10px] font-semibold text-[var(--ac)]">
                     {m.tag}
                   </span>
                   <span className="text-[15px] text-white/[.38]">→</span>

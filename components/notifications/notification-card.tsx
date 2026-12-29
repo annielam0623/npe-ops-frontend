@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { type ReactNode, useState } from "react";
 
 import { PageLink } from "@/components/ui/page-link";
@@ -221,7 +222,7 @@ export function NotificationCard({
               type="button"
               disabled={busy}
               onClick={onCancel}
-              className="rounded-[9px] border border-white/30 px-3.5 py-1.5 text-[13px] hover:bg-white/[.08] disabled:opacity-60"
+              className={`rounded-[9px] border border-white/30 px-3.5 py-1.5 text-[13px] hover:bg-white/[.08] disabled:opacity-60 ${DEEP_PILL}`}
             >
               Cancel
             </button>

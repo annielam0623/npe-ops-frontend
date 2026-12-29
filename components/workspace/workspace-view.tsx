@@ -12,7 +12,10 @@ import {
 } from "react";
 
 import { CenteredPage } from "@/components/ui/centered-page";
-import { DARK_PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
+import {
+  DARK_PRIMARY_BUTTON_CLASS,
+  DEEP_PILL,
+} from "@/components/ui/buttons";
 import { plex } from "@/components/ui/dark-page";
 import { HowToUse } from "@/components/ui/how-to-use";
 import { PhoneOneLine, usePhoneInfo } from "@/components/ui/phone";
@@ -189,7 +192,7 @@ export function WorkspaceView() {
             <button
               type="button"
               onClick={() => setReloadKey((k) => k + 1)}
-              className="mt-2 rounded-[8px] border border-white/15 px-3 py-1 text-white/80 hover:bg-white/[.07]"
+              className={`mt-2 rounded-[8px] border border-white/15 px-3 py-1 text-white/80 hover:bg-white/[.07] ${DEEP_PILL}`}
             >
               Retry
             </button>
@@ -394,7 +397,7 @@ function FileDrop({
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="mt-3 rounded-[9px] border border-white/15 px-4 py-1.5 font-semibold text-white/85 hover:bg-white/[.07]"
+        className={`mt-3 rounded-[9px] border border-white/15 px-4 py-1.5 font-semibold text-white/85 hover:bg-white/[.07] ${DEEP_PILL}`}
       >
         {file ? "Choose another file" : "Choose file"}
       </button>
@@ -575,7 +578,7 @@ function MyWork({
                   <td className="px-1.5 py-2.5 text-right">
                     <Link
                       href={`/workspace/${it.id}`}
-                      className="inline-block rounded-[8px] border border-white/15 px-3 py-1 font-semibold text-white hover:bg-white/[.07]"
+                      className={`inline-block rounded-[8px] border border-white/15 px-3 py-1 font-semibold text-white hover:bg-white/[.07] ${DEEP_PILL}`}
                     >
                       Open
                     </Link>

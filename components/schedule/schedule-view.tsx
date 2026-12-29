@@ -6,6 +6,8 @@ import type { ActionResult } from "@/components/ui/action-result";
 import {
   DARK_PRIMARY_BUTTON_CLASS,
   DARK_SECONDARY_BUTTON_CLASS,
+  DEEP_PILL,
+  DEEP_PILL_NEUTRAL,
 } from "@/components/ui/buttons";
 import { CenteredPage } from "@/components/ui/centered-page";
 import { CountBubble } from "@/components/ui/count-bubble";
@@ -2119,6 +2121,7 @@ const HEAD_SHAPE =
 const HEAD_BTN = cn(
   HEAD_SHAPE,
   "border-white/10 bg-white/[.04] font-medium hover:bg-white/[.08]",
+  DEEP_PILL,
 );
 const HEAD_SAVE = cn(
   HEAD_SHAPE,
@@ -2127,7 +2130,8 @@ const HEAD_SAVE = cn(
 /** 选中的页签：不用蓝底（蓝色只给提交键，Q2 A），白框 + 浅底 + 粗字。 */
 const HEAD_TAB_ON = cn(HEAD_SHAPE, "border-white/45 bg-white/[.16] font-bold");
 const HEAD_ICON =
-  "inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-[8px] border border-white/10 bg-white/[.04] text-white/80 transition hover:bg-white/[.08] max-sm:h-[26px]! max-sm:w-[26px]! max-sm:p-0!";
+  "inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-[8px] border border-white/10 bg-white/[.04] text-white/80 transition hover:bg-white/[.08] max-sm:h-[26px]! max-sm:w-[26px]! max-sm:p-0! " +
+  DEEP_PILL_NEUTRAL;
 
 function WeekNav({
   weekStart,

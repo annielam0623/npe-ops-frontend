@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PtQuoteList } from "@/components/pt/quote-list";
 import { PageVisibilityGate } from "@/components/ui/page-visibility-gate";
+import { DeepPanel } from "@/components/ui/deep-panel";
 
 export const metadata: Metadata = {
   title: "Quotation",
@@ -12,8 +13,10 @@ export const metadata: Metadata = {
 // 侧栏的 Soon 标签等 Annie 验收后再去掉。数据只在客户端组件里请求（session cookie 只随浏览器的同源请求）。
 export default function QuotationPage() {
   return (
-    <PageVisibilityGate pageKey="quotation">
-      <PtQuoteList />
-    </PageVisibilityGate>
+    <DeepPanel>
+      <PageVisibilityGate pageKey="quotation">
+        <PtQuoteList />
+      </PageVisibilityGate>
+    </DeepPanel>
   );
 }

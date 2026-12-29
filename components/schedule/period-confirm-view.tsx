@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { DARK_PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
+import {
+  DARK_PRIMARY_BUTTON_CLASS,
+  DEEP_PILL,
+} from "@/components/ui/buttons";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { shiftYmd, weekStartYmd } from "@/lib/la-date";
 import {
@@ -326,7 +329,7 @@ function WeekCard({ week, token }: { week: MyConfirmation; token: string }) {
                 <a
                   href={changeHref}
                   data-period-request-change
-                  className="rounded-[6px] border border-[#7ab3e0]/40 px-1.5 text-[11.5px] text-[#7ab3e0]"
+                  className={`rounded-[6px] border border-[#7ab3e0]/40 px-1.5 text-[11.5px] text-[#7ab3e0] ${DEEP_PILL}`}
                 >
                   Request change
                 </a>

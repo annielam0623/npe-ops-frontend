@@ -1,3 +1,4 @@
+import { DEEP_PILL } from "@/components/ui/buttons";
 import type {
   PtCity,
   PtPhotoLink,
@@ -23,9 +24,11 @@ export const FILLED_FIELD = FIELD.replace(
 export const LABEL =
   "flex flex-col gap-[5px] text-[11.5px] font-semibold text-white/72";
 export const PLAIN_BUTTON =
-  "rounded-[9px] border border-white/15 px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap text-white/85 hover:bg-white/[.07] disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-[9px] border border-white/15 px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap text-white/85 hover:bg-white/[.07] disabled:cursor-not-allowed disabled:opacity-50 " +
+  DEEP_PILL;
 export const SMALL_BUTTON =
-  "rounded-[8px] border border-white/15 px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap text-white/85 hover:bg-white/[.07] disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-[8px] border border-white/15 px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap text-white/85 hover:bg-white/[.07] disabled:cursor-not-allowed disabled:opacity-50 " +
+  DEEP_PILL;
 /** 先加在页面上、还要按 Save 才存的「+ Add …」：灰绿（Annie 2026-10-30）。 */
 export const ADD_SMALL_BUTTON =
   "rounded-[8px] border border-[#6b8e74] bg-[#6b8e74] px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap text-white hover:bg-[#5d7d66] disabled:cursor-not-allowed disabled:opacity-50";

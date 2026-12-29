@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useEffect, useRef, useState } from "react";
 
 import { lunchWhen } from "@/components/dispatch-manifest/lunch-submit";
@@ -1335,7 +1336,7 @@ export function Receipts({
             data-receipt-choose
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
-            className="rounded-lg border border-white/35 px-2.5 py-1 text-[12.5px] text-[#f8fafc] hover:bg-white/[.08] disabled:opacity-60"
+            className={`rounded-lg border border-white/35 px-2.5 py-1 text-[12.5px] text-[#f8fafc] hover:bg-white/[.08] disabled:opacity-60 ${DEEP_PILL}`}
           >
             Choose photos
           </button>
