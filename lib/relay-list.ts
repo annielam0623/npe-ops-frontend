@@ -316,6 +316,28 @@ export function buildRound(
   };
 }
 
+/**
+ * 总表图例一排放几台车：排数少、空格少的那种（一样时取一排少的，格子宽）。接驳车和大巴各自起一排。
+ */
+export function legendColumns(
+  relayCars: number,
+  buses: number,
+  max: number,
+): number {
+  let best = 1;
+  let bestScore = Infinity;
+  for (let cols = 1; cols <= max; cols++) {
+    const rows = Math.ceil(relayCars / cols) + Math.ceil(buses / cols);
+    const blanks = rows * cols - relayCars - buses;
+    const score = 2 * rows + blanks;
+    if (score < bestScore) {
+      best = cols;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 /** 换酒店要空一行：同一台车、同一家酒店连着的算一组。 */
 export function newGroup(
   prev: { guest: RelayGuest; carKey: string } | null,

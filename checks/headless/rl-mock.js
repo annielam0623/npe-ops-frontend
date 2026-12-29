@@ -145,6 +145,20 @@ function relayPull(date) {
     r1.push({ car: { id: 961, van: "2410", driver: "ZZ Nora", location_ids: [17], tour_buses: [{ ...bzF, manifest_id: 4 }] },
       guests: [gu(61, "Bea Bell", 4, { ...bzF, id: 811, sections: [] }), gu(62, "Hugo Hale", 9, hv(812, "ZZ Yan")), gu(63, "Iris Hale", 9, hv(813, "ZZ Mia"))] });
   }
+  // ctl.fit = { relays, short, long, assist, noVan, landscape }（Annie 2026-12-28 总表图例超出纸）：relays 台接驳车 + 7 台大巴（Antelope 3、BZ 1、Hoover 1、South 2），取代第一轮的车。
+  if (ctl.fit) {
+    const f = ctl.fit;
+    const nm = (x, y) => (f.long ? `ZZ ${x}anderson ${y}` : `ZZ ${x}`);
+    const bus = (id, tour, short, label, driver, guide, van, color, manifest_id) => ({ id, manifest_id, label, tour, ...(f.short ? { tour_short: short } : {}), sections: [], driver: nm(driver, "Montgomery"), guide: guide && nm(guide, "Villanueva"), van, color });
+    const seven = [
+      bus(821, "Antelope Canyon", "Antelope", "A", "Luis", "Scarlett", "2056", "#c6c8f0", 3), bus(822, "Antelope Canyon", "Antelope", "B", "Lankun", null, "2622", "#e7a3dc", 3), bus(823, "Antelope Canyon", "Antelope", "C", "Mia", "Yan", "2457", "#7a6ba8", 3),
+      bus(824, "BZ", "BZ", "F", "Jimmy", null, "2415", "#f4938e", 4), bus(825, "HooverDam", "Hoover", "B", "Dana", null, "1955", "#d9fbfe", 9), bus(826, "South Rim", "South", "D", "Carlos", "Glenn", "1855", "#b5de86", 1), bus(827, "South Rim", "South", "E", "Leo", "Teresa", "1456", "#c5e8b7", 1),
+    ];
+    r1.length = 0;
+    for (let i = 0; i < f.relays; i++)
+      r1.push({ car: { id: 971 + i, van: f.noVan && i === 0 ? "" : String(1724 + i), driver: nm(["Bruce", "David", "Robert", "Milo", "Owen", "Pete"][i], "Fitzgerald"), ...(f.assist ? { assistant: nm("Maria", "Hernandez") } : {}), location_ids: [30 + i], tour_buses: [], relay_color: DEFAULT_COLORS[i] },
+        guests: seven.filter((_, j) => j % f.relays === i).map(({ manifest_id, ...b }, j) => rich({ id: 300 + i * 10 + j, order_number: `CHDZZF${i}${j}`, name: "ZZ Guest", pickup_time: `4:${35 + i * 3} AM`, pickup_location: `ZZ Hotel ${i + 1}`, location_id: 30 + i, hotel: `ZZ Hotel ${i + 1}`, tour: b.tour }, { phone: "+15550100071", manifest_id, product_short: b.tour_short || b.tour, short_tag: "", hotel_short: `ZZ Hotel ${i + 1}`, bus: b })) });
+  }
   // ctl.many：true = 40 家酒店各 1 单；数字 = 这么多家（置顶 112 自动压的检查用）。
   const nMany = ctl.many === true ? 40 : Number(ctl.many) || 0;
   const extra = nMany
@@ -174,7 +188,7 @@ function relayPull(date) {
     }
   }
   return {
-    ...(ctl.old ? {} : { summary_orientation: st.orientations.summary || P }),
+    ...(ctl.old ? {} : { summary_orientation: ctl.fit?.landscape ? "landscape" : st.orientations.summary || P }),
     run_date: date,
     checked_at: "2026-11-02T20:00:00-08:00",
     round_labels: { relay: { name: "Morning Relay · 1st Round", when: "4:30 - 5:15 AM" }, relay_2: { name: "Morning Relay · 2nd Round", when: "5:40 - 6:30 AM" }, tour_car: { name: "Morning Relay · Tour bus pick up", when: "" } },
