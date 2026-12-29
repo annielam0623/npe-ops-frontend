@@ -60,6 +60,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | dorlunch | Daily Operation Report › Lunch（G477 v1.3）：Lunch 汇总表（按日期 × 团、每车一行、Not confirmed 灰字、Unresolved 用后端 counts、Show more）、展开 Guest meals（+ Staff meals / Should be on receipt、红格照后端 mismatch）、Staff meals 下拉 / Remove / + Add staff meal（灰绿）、Confirm 只发 {name, role, meal}（去掉 hr_id）、400 detail 原样红字、离页拦截、手机版不横晃 |
 | da | /dispatch（含 Morning Relay、离开提醒、Step 2 的 Import history 入口） |
 | hr | /settings/hr |
+| wr | /settings/hr › Working Record（Relay 粉 / 开团蓝 / 助理粉边框、合计 relay only、Role 和 Tour 筛选、Clear、没有结果、Export 仍全部人、个人月历不筛、手机 390；wr-mock 在 MOCK_PORT+1 上带起 hr-mock） |
 | imp | /dispatch/imports |
 | man | /manifests（新方案：两个标签、胶囊、字段弹窗、Cfm #） |
 | mclink、bclink | 群发 {confirm_link}（Annie 2026-12-23「confirm_link 选A，动手」；mclink = Main manifest › Send message，mock = man-mock；bclink = Tour Tracking › Broadcast，mock = tt-mock；ctl.bcNoLink / ctl.bcLongest，共用 bclink-cdp.js）：Insert 行插在光标处、{confirm_link} 不算坏字 / 拼错照红、字数按真实链接（编辑估 / check 的 sms_longest、confirm_link_max_chars）、Review 黄框三种第二句 + 逐单表 / 行（Not sent、Why 原文）、标题单数、全没链接 0 / Yes 灰、结果 Skipped 格 + 「No confirmation link N」一句 + Skipped: no confirmation link 灰字、How to use 原文、手机 390；SHOT_DIR=目录 时截图；单元检查 confirm-link-unit.mjs |

@@ -31,9 +31,9 @@ import type { BlockGate } from "./widget-gates";
 
 /** 名字一列 104px、每天一列 122px、格子高约 56px（Annie 2026-10-18 看预览定）。 */
 // Annie 2026-12-26「所有的框都一样宽」：七天列从固定 122px 改成「至少 122px、平分剩下的宽」，表格撑满大框，右边不再空一截。
-// 全深色格子间距大、四周留了光的位置，每天最少 116px，合起来和平时一样宽才开始横滑。
+// 新样子格子间距大、四周留了光的位置，每天最少 116px，合起来和以前一样宽才开始横滑。
 const COLS =
-  "grid-cols-[104px_repeat(7,minmax(122px,1fr))] night:grid-cols-[104px_repeat(7,minmax(116px,1fr))]";
+  "grid-cols-[104px_repeat(7,minmax(122px,1fr))] deep:grid-cols-[104px_repeat(7,minmax(116px,1fr))]";
 
 type Shared = ScheduleGroups & { meName: string | null };
 
@@ -372,7 +372,7 @@ function ScheduleTable({
     <div className="overflow-x-auto">
       <div
         className={cn(
-          "grid w-max min-w-full gap-[2px] night:gap-1.5 night:p-2",
+          "grid w-max min-w-full gap-[2px] deep:gap-1.5 deep:p-2",
           COLS,
         )}
       >
@@ -501,7 +501,7 @@ function Cell({
   return (
     <div
       className={cn(
-        "flex min-h-[56px] flex-col gap-[2px] rounded-[6px] night:gap-1.5",
+        "flex min-h-[56px] flex-col gap-[2px] rounded-[6px] deep:gap-1.5",
         today && "bg-sky-400/[.05]",
         mine && "bg-sky-400/[.08]",
       )}

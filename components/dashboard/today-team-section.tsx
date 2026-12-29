@@ -164,6 +164,15 @@ export function TodayTeamSection({
           </button>
         </span>
       </div>
+      {/* 提示（Annie 2026-12-28「点击在线的名字可以发message给他」）：名单不含自己，没有别人在线 / 不能发消息时不出。 */}
+      {messagingOn && people?.some((p) => p.online) ? (
+        <p data-team-hint className="-mt-1 mb-2 text-[12px] text-white/60">
+          <span className="max-sm:hidden">
+            Click an online name to send a message.
+          </span>
+          <span className="sm:hidden">Tap an online name to message.</span>
+        </p>
+      ) : null}
       {state.kind === "loading" ? (
         <p className="text-[12.5px] text-white/60">Loading…</p>
       ) : state.kind === "error" ? (

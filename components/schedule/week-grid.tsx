@@ -363,7 +363,7 @@ export function WeekGrid({
       ) : null}
       <div
         className={cn(
-          "grid min-w-[650px] gap-[2px] max-sm:min-w-[960px] night:gap-1.5",
+          "grid min-w-[650px] gap-[2px] max-sm:min-w-[960px] deep:gap-1.5",
           COLS,
         )}
       >
@@ -471,7 +471,7 @@ export function WeekGrid({
                 行头底色同员工行（#0b1727，sticky 要不透明才盖得住横向滚过来的格子）。 */}
             <div
               data-unassigned-head
-              className="sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] bg-[#0b1727] px-2 py-1.5 max-sm:night:shadow-[0_0_0_6px_#0b1727]"
+              className="sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] bg-[#0b1727] px-2 py-1.5 max-sm:deep:shadow-[0_0_0_6px_#0b1727]"
             >
               <span className="text-[17px] leading-tight font-bold text-white">
                 Unassigned
@@ -674,7 +674,7 @@ function PersonRow({
             : undefined
         }
         className={cn(
-          "sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] px-2 py-1.5 max-sm:night:shadow-[0_0_0_6px_#0b1727]",
+          "sticky left-0 z-[1] flex flex-col justify-center rounded-[6px] px-2 py-1.5 max-sm:deep:shadow-[0_0_0_6px_#0b1727]",
           mine ? "bg-[#0c2a3f]" : "bg-[#0b1727]",
           reorder?.dragging && "opacity-40",
           reorder?.moved && "ring-1 ring-amber-400",
@@ -836,7 +836,7 @@ function Cell({
       // Unassigned 那一行的格子不上底色（置顶 85 Q6，原来是淡红 bg-red-500/[.04]）。
       data-needs-cell={needs || undefined}
       className={cn(
-        "group relative flex min-h-[52px] flex-col gap-[2px] rounded-[6px] p-0 night:gap-1.5",
+        "group relative flex min-h-[52px] flex-col gap-[2px] rounded-[6px] p-0 deep:gap-1.5",
         changed && "outline-2 outline-offset-[-2px] outline-amber-500",
         today && "bg-sky-400/[.05]",
         mine && "bg-sky-400/[.08]",

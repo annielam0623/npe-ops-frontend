@@ -21,7 +21,6 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import {
   downloadRelayListExcel,
   fetchRelayPull,
-  type RelayDayBus,
   type RelayGuest,
   type RelayPull,
 } from "@/lib/dispatch-api";
@@ -32,10 +31,9 @@ import {
   busLegend,
   busName,
   buildRound,
-  dayBusKey,
   hotelText,
+  legendColumns,
   newGroup,
-  otherDayBuses,
   RELAY_LIST_ROUNDS,
   type RelayCarSheet,
   type RelayRoundList,
@@ -564,11 +562,7 @@ function Sheets({
     const round = rounds.find((r) => r.cars.some((c) => c.carId === onlyCar));
     const car = round?.cars.find((c) => c.carId === onlyCar);
     return car && round ? (
-      <CarSheet
-        car={car}
-        dateShort={dates.short}
-        dayBuses={data.day_buses}
-      />
+      <CarSheet car={car} dateShort={dates.short} />
     ) : (
       <p className="text-[13px] text-[#cbd5e1]">
         This car is not on the saved Morning Relay for this day.
@@ -595,12 +589,7 @@ function Sheets({
           {r.cars
             .filter((c) => c.rows.length > 0)
             .map((c) => (
-              <CarSheet
-                key={c.key}
-                car={c}
-                dateShort={dates.short}
-                dayBuses={data.day_buses}
-              />
+              <CarSheet key={c.key} car={c} dateShort={dates.short} />
             ))}
         </Fragment>
       ))}
@@ -619,49 +608,88 @@ const TOTAL_HEAD = [
   "Order Number",
 ];
 
-/** 总表图例：第一排接驳车，下面几排大巴（每个团一栏，同团的车叠在一起）。 */
-function Legend({ round }: { round: RelayRoundList }) {
-  const relayCars = round.cars.filter((c) => !c.isBus);
-  const cols = Math.max(relayCars.length, 1);
-  const byTour = new Map<string, typeof round.buses>();
-  for (const b of round.buses)
-    byTour.set(b.tour, [...(byTour.get(b.tour) ?? []), b]);
-  const tours = [...byTour.values()];
-  const depth = Math.max(0, ...tours.map((t) => t.length));
-  const busRows: (typeof round.buses)[] = [];
-  // 每 cols 个团一组；组里按「第几辆车」一排排往下叠。
-  for (let start = 0; start < tours.length; start += cols) {
-    const group = tours.slice(start, start + cols);
-    for (let i = 0; i < depth; i++) {
-      const row = group.map((t) => t[i] ?? null);
-      if (row.some(Boolean)) busRows.push(row as typeof round.buses);
-    }
-  }
-  const cell = (text: string, color: string | null, key: string) => (
-    <td key={key} style={color ? { background: color } : undefined}>
-      {text}
-    </td>
+/** 图例的一格：最后一段（「- 车号」、团名的字母）不拆开，长的在它前面折行。 */
+function LegendText({ text, tail }: { text: string; tail: number }) {
+  return tail > 0 ? (
+    <>
+      {text.slice(0, tail)}
+      <span className="whitespace-nowrap">{text.slice(tail)}</span>
+    </>
+  ) : (
+    text
   );
+}
+
+/**
+ * 总表图例：先接驳车，另起一排大巴（同团的车挨着，从左到右排满再换排）。跟下面客人表一样宽，长的折行，不超出纸
+ * （Annie 2026-12-28「可以把这个版排得顺一些么…不要有超出页面的东西」）。一个字比格子还宽时 sheet-fit.tsx 再缩图例的字。
+ */
+function Legend({
+  round,
+  landscape,
+}: {
+  round: RelayRoundList;
+  landscape: boolean;
+}) {
+  const relayCars = round.cars
+    .filter((c) => !c.isBus)
+    .map((c) => ({ key: c.key, name: c.title, who: c.who, color: c.color }));
+  const buses = round.buses.map((b) => ({
+    key: busKey(b),
+    name: busName(b),
+    who: busLegend(b),
+    color: b.color,
+  }));
+  const all = [...relayCars, ...buses];
+  if (!all.length) return null;
+  const cols = legendColumns(relayCars.length, buses.length, landscape ? 6 : 4);
+  const rows = [relayCars, buses].flatMap((list) =>
+    Array.from({ length: Math.ceil(list.length / cols) }, (_, i) =>
+      list.slice(i * cols, (i + 1) * cols),
+    ),
+  );
+  // 每台车占一样宽；名字格和人名格按最长的一行分（人名在「- 车号」前折行；团名是大写，一个字算 1.4 个）。
+  const nameLen = 1.4 * Math.max(...all.map((x) => x.name.length));
+  const whoLen = Math.max(
+    ...all.map((x) => {
+      const at = Math.max(x.who.lastIndexOf("- "), 0);
+      return Math.max(at, x.who.length - at);
+    }),
+  );
+  const share = Math.min(0.42, Math.max(0.3, nameLen / (nameLen + whoLen)));
+  const nameWidth = (share * 100) / cols;
   return (
     <table className="rl-legend mt-1.5">
+      <colgroup>
+        {Array.from({ length: cols }, (_, i) => (
+          <Fragment key={i}>
+            <col style={{ width: `${nameWidth}%` }} />
+            <col style={{ width: `${100 / cols - nameWidth}%` }} />
+          </Fragment>
+        ))}
+      </colgroup>
       <tbody>
-        <tr>
-          {relayCars.map((c) => [
-            cell(c.title, c.color, `${c.key}-t`),
-            cell(c.who, c.color, `${c.key}-w`),
-          ])}
-        </tr>
-        {busRows.map((row, i) => (
+        {rows.map((row, i) => (
           <tr key={i}>
-            {Array.from({ length: cols }, (_, j) => {
-              const b = row[j];
-              return b
-                ? [
-                    cell(busName(b), b.color, `${i}-${j}-n`),
-                    cell(busLegend(b), b.color, `${i}-${j}-w`),
-                  ]
-                : [<td key={`${i}-${j}-a`} />, <td key={`${i}-${j}-b`} />];
+            {row.map((x) => {
+              const style = x.color ? { background: x.color } : undefined;
+              return (
+                <Fragment key={x.key}>
+                  <td style={style}>
+                    <LegendText
+                      text={x.name}
+                      tail={x.name.search(/\S+ \S{1,3}$/)}
+                    />
+                  </td>
+                  <td style={style}>
+                    <LegendText text={x.who} tail={x.who.lastIndexOf("- ")} />
+                  </td>
+                </Fragment>
+              );
             })}
+            {row.length < cols ? (
+              <td className="!border-0" colSpan={(cols - row.length) * 2} />
+            ) : null}
           </tr>
         ))}
       </tbody>
@@ -763,7 +791,7 @@ function TotalSheet({
             ) : null}
           </span>
         </div>
-        <Legend round={round} />
+        <Legend round={round} landscape={orientation === "landscape"} />
         <table className="mt-2">
           <thead>
             <tr>
@@ -813,14 +841,10 @@ function TotalSheet({
 function CarSheet({
   car,
   dateShort,
-  dayBuses,
 }: {
   car: RelayCarSheet;
   dateShort: string;
-  /** G443：当天全部大巴（relay-pull day_buses）；旧后端 undefined ⇒ 照旧。 */
-  dayBuses?: RelayDayBus[];
 }) {
-  const otherBuses = otherDayBuses(car.buses, dayBuses);
   const hotelStyle = useHotelStyle();
   const sheet = car.textSheet;
   const font = useRelayCellFont(sheet, useContext(RelayLookContext).carPx);
@@ -904,7 +928,8 @@ function CarSheet({
             </tr>
           </tbody>
         </table>
-        {car.buses.length || otherBuses.length ? (
+        {/* 只列这台车客人要去的大巴；当天其他大巴（G443）Annie 2026-12-28 拿掉。 */}
+        {car.buses.length ? (
           <div className="mt-5">
             {car.buses.map((b) => (
               <div
@@ -916,27 +941,8 @@ function CarSheet({
                 {busBar(b)}
               </div>
             ))}
-            {/* G443：空一行（一条色条高），再列当天其他大巴：同样写法、同样颜色，没有人数、标题、框。 */}
-            {/* 自己没有色条时也空一行（同后端 Excel：Total Pax 下空一行再列）。 */}
-            {otherBuses.length ? (
-              <div data-relay-day-gap aria-hidden className="rl-bar">
-                {" "}
-              </div>
-            ) : null}
-            {otherBuses.map((b) => (
-              <div
-                key={`day:${dayBusKey(b)}`}
-
-                data-relay-day-bus
-                className="rl-bar"
-                style={b.color ? { background: b.color } : undefined}
-              >
-                {busBar(b)}
-              </div>
-            ))}
           </div>
         ) : null}
-
       </section>
     </>
   );

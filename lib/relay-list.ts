@@ -1,9 +1,4 @@
-import type {
-  RelayBus,
-  RelayDayBus,
-  RelayGuest,
-  RelayPull,
-} from "@/lib/dispatch-api";
+import type { RelayBus, RelayGuest, RelayPull } from "@/lib/dispatch-api";
 import { orientationOf, type Orientation } from "@/lib/relay-list-settings-api";
 import { compareBusLetters } from "@/lib/bus-letter";
 
@@ -136,7 +131,8 @@ export function relayCrew(
   assistant?: string | null,
 ): { driver: string | null; guide: string | null; assistant?: string } {
   const d = (relayDriver || "").trim();
-  const same = !!d && d.toLowerCase() === (bus.driver || "").trim().toLowerCase();
+  const same =
+    !!d && d.toLowerCase() === (bus.driver || "").trim().toLowerCase();
   const a = (assistant || "").trim();
   return {
     driver: d || null,
@@ -180,49 +176,26 @@ export const busKey = (b: {
 }) =>
   b.id != null ? `id:${b.id}` : `${b.tour}|${b.label ?? ""}|${b.van ?? ""}`;
 
-/** G443：一辆大巴的键「团|字母|车号」，同后端 relay_excel._bus_key（客人身上的 bus 没有 manifest_id）。 */
-export const dayBusKey = (b: {
+/**
+ * 一台车 car.tour_buses 里的大巴，跟客人身上的 bus 是不是同一辆：前者后端不给 id（routers/relay_pull._BUS_KEYS），
+ * 按 busKey 永远对不上，所以按 团 + 字母 + 车号 对。没车号的对不出是哪辆（同团几台都没字母、没车号）⇒ null，不并。
+ */
+const sameBusKey = (b: {
   tour: string;
   label: string | null;
   van: string | null;
-}) => `${b.tour}|${b.label ?? ""}|${b.van ?? ""}`;
-
-/**
- * G443（a4 契约）：车单底部空一行以下的大巴 = 当天其他大巴——day_buses 去掉这台车自己色条里已有的键（团|字母|车号），
- * 每个键只列一次，按团名再按字母排（不分大小写，同后端 casefold）。旧后端没有 day_buses ⇒ []。
- */
-export function otherDayBuses(
-  own: readonly RelayBus[],
-  day: readonly RelayDayBus[] | undefined,
-): RelayBus[] {
-  if (!day?.length) return [];
-  const seen = new Set(own.map(dayBusKey));
-  const rest: RelayBus[] = [];
-  for (const d of day) {
-    const k = dayBusKey(d);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    rest.push({ ...d });
-  }
-  const fold = (s: string | null | undefined) => (s ?? "").toLowerCase();
-  return rest.sort(
-    (a, b) =>
-      fold(a.tour).localeCompare(fold(b.tour)) ||
-      // G485：A–G → 手填的（不分大小写）→ 没字母，同后端。
-      compareBusLetters(a.label, b.label),
-  );
-}
-
+}): string | null => {
+  const van = (b.van ?? "").trim();
+  return van ? JSON.stringify([b.tour, b.label ?? "", van]) : null;
+};
 
 /** 去重、按团名再按字母排（同一个团的车排在一起，总表图例按团分栏）。 */
-
 function uniqueBuses(list: (RelayBus | null | undefined)[]): RelayBus[] {
   const seen = new Map<string, RelayBus>();
   for (const b of list) if (b && !seen.has(busKey(b))) seen.set(busKey(b), b);
   return [...seen.values()].sort(
     (a, b) =>
-      a.tour.localeCompare(b.tour) ||
-      compareBusLetters(a.label, b.label),
+      a.tour.localeCompare(b.tour) || compareBusLetters(a.label, b.label),
   );
 }
 
@@ -310,12 +283,13 @@ export function buildRound(
     .map(({ guest, car }) => ({ guest, car }));
   const relayCrewByBus = new Map<string, ReturnType<typeof relayCrew>>();
   for (const b of blocks)
-    for (const x of b.car.tour_buses ?? [])
-      if (!relayCrewByBus.has(busKey(x)))
-        relayCrewByBus.set(
-          busKey(x),
-          relayCrew(b.car.driver, x, b.car.assistant),
-        );
+    for (const x of b.car.tour_buses ?? []) {
+      const key = sameBusKey(x) ?? busKey(x);
+      if (!relayCrewByBus.has(key))
+        relayCrewByBus.set(key, relayCrew(b.car.driver, x, b.car.assistant));
+    }
+  const guestBuses = rows.map((r) => r.guest.bus);
+  const listed = new Set(guestBuses.map((x) => x && sameBusKey(x)));
   const label = data.round_labels?.[round];
   return {
     round,
@@ -327,13 +301,41 @@ export function buildRound(
     // 纸本图例：客人要去的大巴 + 这一轮里顺路接一站的大巴（South 1855=C 也列在大巴那几排）。
     // 这一轮当 relay 车开的大巴，人名换成 relay 卡司机（同抬头）；分段、团色照旧。
     buses: uniqueBuses([
-      ...rows.map((r) => r.guest.bus),
-      ...blocks.flatMap((b) => b.car.tour_buses ?? []),
+      ...guestBuses,
+      // 客人已经坐的那辆不再列一次（Annie 2026-12-28「为什么会有重复显示」）。
+      ...blocks
+        .flatMap((b) => b.car.tour_buses ?? [])
+        .filter((x) => {
+          const key = sameBusKey(x);
+          return !key || !listed.has(key);
+        }),
     ]).map((x) => {
-      const crew = relayCrewByBus.get(busKey(x));
+      const crew = relayCrewByBus.get(sameBusKey(x) ?? busKey(x));
       return crew ? { ...x, ...crew } : x;
     }),
   };
+}
+
+/**
+ * 总表图例一排放几台车：排数少、空格少的那种（一样时取一排少的，格子宽）。接驳车和大巴各自起一排。
+ */
+export function legendColumns(
+  relayCars: number,
+  buses: number,
+  max: number,
+): number {
+  let best = 1;
+  let bestScore = Infinity;
+  for (let cols = 1; cols <= max; cols++) {
+    const rows = Math.ceil(relayCars / cols) + Math.ceil(buses / cols);
+    const blanks = rows * cols - relayCars - buses;
+    const score = 2 * rows + blanks;
+    if (score < bestScore) {
+      best = cols;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 /** 换酒店要空一行：同一台车、同一家酒店连着的算一组。 */

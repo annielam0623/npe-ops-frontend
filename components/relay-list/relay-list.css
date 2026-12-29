@@ -25,7 +25,9 @@
 .rl-pagebreak span,
 .rl-paperedge span {
   position: absolute;
-  font: 700 11px Arial, sans-serif;
+  font:
+    700 11px Arial,
+    sans-serif;
   color: #d00000;
   background: #fff;
   padding: 0 4px;
@@ -96,6 +98,18 @@
   font-size: var(--rl-sum-legend, 10.5px);
   font-weight: var(--rl-sum-legend-w, 700);
   padding: 2px 6px;
+  /* 长的折行，不撑宽纸；--rl-legend-fit = 一个字比格子还宽时 sheet-fit.tsx 缩的字号。 */
+  white-space: normal;
+  line-height: 1.25;
+}
+.rl-sheet[data-legend-fit] .rl-legend td {
+  font-size: var(--rl-legend-fit);
+}
+.rl-sheet[data-legend-fit="break"] .rl-legend td {
+  overflow-wrap: anywhere;
+}
+.rl-sheet[data-legend-fit="break"] .rl-legend td span {
+  white-space: normal;
 }
 .rl-head {
   display: flex;

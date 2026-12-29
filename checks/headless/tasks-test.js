@@ -109,6 +109,9 @@ async function runMessaging() {
   await waitFor("document.querySelector('[data-today-team] [data-team-row]')", 20000);
   await sleep(1500);
   check("消息功能开关（默认只 Super Admin）：员工没有 Online now、名字不能点", await evaluate("return !document.querySelector('[data-online-now]') && !document.querySelector('[data-team-message]');"));
+  // 标题下的提示（Annie 2026-12-28「点击在线的名字可以发message给他」）
+  const HINT = "document.querySelector('[data-today-team] [data-team-hint]')";
+  check("提示 · 对我关着：不出", await evaluate(`return !${HINT};`));
   // 开给员工
   await ctl({ gates: "open", gateVis: { team_messages_direct: "staff", dashboard_today_team: "staff" } });
   await openDashboard();
@@ -116,6 +119,12 @@ async function runMessaging() {
   await waitFor("document.querySelector('[data-online-now]') && document.querySelectorAll('[data-today-team] [data-team-row]').length === 5", 20000);
   check("Online now：登录了、不在排班名单里的员工（ZZ Test Admin、Mia），A–Z；排班的人（Jing）不重复", await evaluate("const r = [...document.querySelectorAll('[data-online-row]')].map(x => x.dataset.onlineRow); return JSON.stringify(r) === JSON.stringify(['Mia', 'ZZ Test Admin']);"), await evaluate("return JSON.stringify([...document.querySelectorAll('[data-online-row]')].map(x => x.dataset.onlineRow));"));
   check("排班名单里在线的人（Jing）名字能点、带绿点；没在线的（Nadia）不能点；自己那一行不能点", await evaluate(`return !!${row("Jing")}?.querySelector('[data-team-message]') && !!${row("Jing")}?.querySelector('[data-team-online]') && !${row("Nadia")}?.querySelector('[data-team-message]') && !${row("Lizzie")}?.querySelector('[data-team-message]');`));
+  check("提示 · 有同事在线：标题下面一句 Click an online name to send a message.（电脑）", await evaluate(`const h = ${HINT}; const t = document.querySelector('[data-today-team] h2').getBoundingClientRect(); return h?.innerText.trim() === 'Click an online name to send a message.' && h.getBoundingClientRect().top >= t.bottom - 6 && h.getBoundingClientRect().bottom <= document.querySelector('[data-team-row]').getBoundingClientRect().top;`), await evaluate(`return ${HINT}?.innerText;`));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(400);
+  check("提示 · 手机宽 390：Tap an online name to message.，在屏幕里，整页不左右晃", await evaluate(`const h = ${HINT}; const r = h?.getBoundingClientRect(); return h?.innerText.trim() === 'Tap an online name to message.' && r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;`), await evaluate(`return ${HINT}?.innerText + ' ' + document.documentElement.scrollWidth;`));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
   // 点 Mia（没登记 Email）：黄字，Send 蓝色，先灰
   await evaluate("document.querySelector('[data-online-row=\"Mia\"] button').click();");
   await waitFor("document.querySelector('[data-team-message-dialog]')");
@@ -170,17 +179,24 @@ async function runMessaging() {
   check("发送失败：红字 Not sent — 后端原话", await evaluate("return document.querySelector('[data-team-message-dialog] [role=alert]').textContent === 'Not sent — Write a message first.';"));
   await ctl({ msgFail: false });
   await evaluate("[...document.querySelectorAll('[data-team-message-dialog] button')].find(b => b.textContent === 'Cancel').click();");
+  // 只有自己在线：名单空，不出提示
+  await ctl({ teamOnline: "alone" });
+  await openDashboard();
+  await waitFor("document.querySelector('[data-online-now]') && document.querySelectorAll('[data-today-team] [data-team-row]').length === 5", 20000);
+  check("提示 · 只有自己在线：写 No one else is online.，不出提示", await evaluate(`return document.querySelector('[data-online-now]').textContent.includes('No one else is online.') && !${HINT};`));
   // 开关没对我开（后端 403）：不出 Online now，名字不能点
   await ctl({ teamOnline: "403" });
   await openDashboard();
   await waitFor("document.querySelector('[data-today-team] [data-team-row]')", 20000);
   await sleep(1500);
+  check("提示 · 在线名单 403：不出", await evaluate(`return !${HINT};`));
   check("在线名单 403（开关没对我开）：Today's team 照旧，不出 Online now、名字不能点", await evaluate("return !document.querySelector('[data-online-now]') && !document.querySelector('[data-team-message]');"));
   // 后端没上（404）：不出 Online now，名字不能点，Today's team 照旧
   await ctl({ teamOnline: false });
   await openDashboard();
   await waitFor("document.querySelector('[data-today-team] [data-team-row]')", 20000);
   await sleep(1500);
+  check("提示 · 在线名单 404：不出", await evaluate(`return !${HINT};`));
   check("后端在线名单没上（404）：Today's team 照旧，不出 Online now、名字不能点", await evaluate("return !document.querySelector('[data-online-now]') && !document.querySelector('[data-team-message]');"));
   await ctl({ reset: true, teamOnline: false, directMsg: false, gates: "open", gateVis: {} });
 }
@@ -317,7 +333,7 @@ async function run() {
   })());
   check("Notice 横排：默认只放今天的通知 + 24 小时内的交接（Annie 2026-10-25），交接排第一；3 天前那条不在，写 4 new", await evaluate(`const t = ${NOTICE}.textContent; const lis = [...${NOTICE}.querySelectorAll('li')]; return lis.length === 4 && lis[0].dataset.noticeKind === 'handover' && t.includes('4 new') && !t.includes('Oct 18 – Oct 24') && !t.includes('more') && !t.includes('Show all');`), await evaluate(`return ${NOTICE}.textContent;`));
   check("Notice 横排：交接之后的通知按时间倒序（最新在最前）：Fri Oct 23 → Thu Oct 22 → Wed Oct 21", await evaluate(`const lis = [...${NOTICE}.querySelectorAll('li')].slice(1); return lis.length === 3 && lis[0].textContent.includes('Fri Oct 23') && lis[1].textContent.includes('Thu Oct 22') && lis[2].textContent.includes('Wed Oct 21');`));
-  check("Notice 横排：卡并排成一行、每张宽 330px 不被挤变形，底部有横向细滚动条（超出一屏就能向右拖）", await evaluate(`const ul = ${NOTICE}.querySelector('[data-notice-row]'); const lis = [...ul.querySelectorAll('li')]; const tops = lis.map((l) => Math.round(l.getBoundingClientRect().top)); const s = getComputedStyle(ul); return lis.every((l) => Math.round(l.getBoundingClientRect().width) === 330) && new Set(tops).size === 1 && s.overflowX === 'auto' && s.scrollbarWidth === 'thin' && ul.scrollWidth > ul.clientWidth && lis[0].getBoundingClientRect().left < lis[1].getBoundingClientRect().left;`));
+  check("Notice 横排：卡并排成一行、每张宽 329px 不被挤变形，底部有横向细滚动条（超出一屏就能向右拖）", await evaluate(`const ul = ${NOTICE}.querySelector('[data-notice-row]'); const lis = [...ul.querySelectorAll('li')]; const tops = lis.map((l) => Math.round(l.getBoundingClientRect().top)); const s = getComputedStyle(ul); return lis.every((l) => Math.round(l.getBoundingClientRect().width) === 329) && new Set(tops).size === 1 && s.overflowX === 'auto' && s.scrollbarWidth === 'thin' && ul.scrollWidth > ul.clientWidth && lis[0].getBoundingClientRect().left < lis[1].getBoundingClientRect().left;`));
   check("今天的通知、今天的交接只写钟点（没有日期、没有星期）", await evaluate(`const lis = [...${NOTICE}.querySelectorAll('li')]; return lis.every((l) => /\\d{1,2}:\\d{2} (AM|PM)/.test(l.textContent) && !/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{1,2}, \\d{1,2}:\\d{2}/.test(l.textContent) && !/(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \\d{1,2}:\\d{2}/.test(l.textContent));`));
   check("右上角有 Check history（白边框普通按钮，不是蓝色），在 Mark all as read 旁边", await evaluate(`const b = ${NOTICE}.querySelector('[data-check-history]'); if (!b) return false; const c = getComputedStyle(b).color; return b.textContent.trim() === 'Check history' && !/rgb\\(56, 189, 248\\)|rgb\\(59, 130, 246\\)/.test(c) && ${NOTICE}.textContent.includes('Mark all as read');`));
   // ── Check history：弹窗，最近 30 天，按天分组，最新在最前；红点没读、绿点读过；只列通知不列交接 ──
