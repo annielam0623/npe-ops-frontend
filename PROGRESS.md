@@ -15,6 +15,9 @@
 - 更正：Commission（G480）Papillon 样本 12-28 已给（8 行），还缺 Scenic、Gray Line；后端另有 3 题等 Annie（08 管）。不要再向她要 Papillon。
 - G491 preview 改色好了：preview/send-all @ f3d3074e（已推）。司机淡蓝 #dbeafe + #1d4ed8、导游淡紫 #ede9fe + #7c3aed（沿用 components/hr/working-record.tsx:700-713），客人不变，Relay assistant 同司机色；4 题没变。⚠️ 线上链接还是旧版 1798503144-d7bb：publish_files 被拒（会话没有 C:\Code\ops-5e-preview 的读权限），要 Annie /add-dir 后再发，发完改 README 版本号；这台电脑可以直接开 previews\send-all\page\index.html。等她看颜色 + 4 题 +「动手」。
 - Annie「两个工作窗口都开好了」⇒ 派工：npe-ops-frontend-57（工作窗口 1）= G484 前端合最新 main、对最终接口、全套重跑（C:\Code\ops-5e-guides，不合 main）；npe-ops-frontend-69（工作窗口 2）= G491 只读准备（改动清单、后端字段、所有发送入口、步骤），等 Annie「动手」才写代码。两个都要改名后报我。
+- 窗口改名：57 ⇒ 前端工作窗口-cc（会话 cce20c01；G484 已本地合 main c0708b55 = cda70a2b，在核字段、跑检查）；69 ⇒ 前端工作窗口-bc（会话 bc4cc1c8；G491）。
+- **G491 只读准备交回**（bc，Downloads\G491_前端准备_2026-12-29.md）：第 2 节 B1–B6 已转 08（多出 checked_at / preview_at、already_sent / sent_keys / key、先写记录再放锁、config.hoover 落默认值、按团取）。主窗口核过代码：relay-panel.tsx runsRelay 比的是「relay」开头，后端给「Morning Relay · …」，所以「默认只勾 relay」从没生效，线上一直全勾。**更正 12-28 那条「Dan A、Richard B 只开 HooverDam，名单默认不勾」：不成立**。bc 接着改样稿对齐线上 + 拟 How to use 英文稿（含防漏发那句），不写正式代码。
+- 📌 **等 Annie 的 12 题汇成表**：Downloads\Annie_待答题_2026-12-29_前端表.xlsx（深色 2、G491 9 含颜色和「动手」、G484 先不先上 1）。表外等她：AWS 截图、Scenic / Gray Line 样表、/add-dir C:\Code\ops-5e-preview。
 
 ## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 晚 → 12-29，家里）**——下一个主窗口先读这段
