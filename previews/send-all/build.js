@@ -11,6 +11,7 @@ const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta 
 .q{border-top:1px solid var(--line);margin-top:22px}.q h3{margin-top:18px}</style></head><body><main>
 <h1>Dispatch 发送：司机和客人一起发，Hoover 每天自动发</h1>
 <p>照你说的「把司机和他们要接的客人放在一起，这样比较不容易漏发」和「hoover 每天自动发送」画的。请看图，然后答<a href="#q">最后 4 题</a>。你回「动手」才开始写。</p>
+<p><b>12-29 按你说的改：</b>司机、导游的颜色跟客人分开了。司机是蓝色，导游是紫色，客人不变。<a href="#together">一起发</a>、<a href="#line">司机表</a>、<a href="#auto">Hoover 自动发</a>和<a href="#phone">手机</a>的图都照这样改了，功能和 4 道题没动。</p>
 <p class="mut">人名、电话、单号都是编的。图是照现在页面的样式画的样稿，不是真页面，没有连线上。点图可以看原大。</p>
 <nav><a href="#why">为什么会漏</a><a href="#together">一起发</a><a href="#line">谁还没收到</a><a href="#auto">Hoover 自动发</a><a href="#phone">手机</a><a href="#old">旧功能对照</a><a href="#data">数据从哪来</a><a href="#decided">已定</a><a href="#need">需要后端</a><a href="#q">4 题</a></nav>
 
@@ -24,10 +25,11 @@ const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta 
 
 <h2 id="together">2. 司机放进客人那一块，一起发</h2>
 <p>每台车下面先列司机（有 relay 助理也列），写明发没发过，再往下是这台车的客人。没收到的司机默认勾上，点 Preview &amp; send 就跟客人一起发。</p>
-${fig("01-send-hoover","Tour bus pick up：Hoover 的司机 Dan 还没收到，跟 3 单客人一起勾好。West Rim 已经发过，司机和客人都不会再发，要重发就勾 Send anyway。")}
+<p><b>颜色（12-29 改）：</b>司机行淡蓝底、蓝色条、蓝色标签；导游行淡紫底、紫色条、紫色标签；客人行不变。已经发过的照旧是淡黄底，但色条和标签还在。蓝和紫跟 Working Record 里司机、导游的颜色一样；Relay 助理跟司机同色。</p>
+${fig("01-send-hoover","Tour bus pick up：Hoover 的司机 Dan 还没收到，跟 3 单客人一起勾好。West Rim 已经发过，司机和客人都不会再发，要重发就勾 Send anyway。导游行只是示范颜色，发不发给导游看第 ② 题。")}
 ${fig("02-send-relay","1st Round：框头用红字写还有几位司机没收到。助理也在自己那台车下面。")}
 <h3>确认框：会发的、不会发的都写名字</h3>
-${fig("03-confirm","平常的样子：司机和客人分开列。","small2")}
+${fig("03-confirm","平常的样子：司机、导游、客人分开列，颜色跟名单一样。导游行只是示范颜色，发不发给导游看第 ② 题。","small2")}
 ${fig("04-confirm-unticked","有人不会收到时：红框写出名字和原因（没勾，或者他开的另一个团没存）。黄框写今天别的地方还有谁没收到，先发 1st Round 也不会忘了后面的人。","small2")}
 <h3>可以先发司机，客人晚点发</h3>
 <p>一起发不是只能一起发。现在很多天是司机先收到、客人后收到，这样做照旧可以：</p>
@@ -49,12 +51,13 @@ ${fig("07c-step1-result","发完：发到的写绿字，没发的写名字和原
 
 <h2 id="auto">4. Hoover 每天自动发</h2>
 <p>Settings › Auto Send 多一张卡，默认关着，只有 Super Admin 能改。你试过、觉得可以了再打开。</p>
+<p><b>颜色（12-29 改）：</b>卡片和 Recent runs 里的 Drivers 改成蓝色标签，跟 Send 页名单里的司机同色，客人的字不变。Hoover 名单本身的颜色看<a href="#together">第 2 节第一张图</a>。</p>
 ${fig("08-auto","新的卡。时间可以改。","small2")}
 ${fig("09-runs","每天发了什么，写在同一页的 Recent runs。最上面一行是有一台车没司机的例子：那台不发，另一台照发，同时给当班的人发 Notice。")}
 <ul><li>只发还没发过的人。早上已经手动发过的，不会再收到一次。</li><li>用的是 8:00 那一刻已经存好的排车。之后才换的司机，会出现在第 3 节那行红字里，要手动发。</li><li>当天没有 Hoover 就什么都不做。</li></ul>
 
 <h2 id="phone">5. 手机</h2>
-${phones([["m1-send","一起发"],["m2-confirm","确认框"],["m3-fail","司机没发到"],["m5-step1","谁还没收到 + 司机表"],["m4-auto","Hoover 自动发的卡"]])}
+${phones([["m1-send","一起发（导游行只是示范颜色，发不发给导游看第 ② 题）"],["m2-confirm","确认框（导游行只是示范颜色，发不发给导游看第 ② 题）"],["m3-fail","司机没发到"],["m5-step1","谁还没收到 + 司机表"],["m4-auto","Hoover 自动发的卡"]])}
 
 <h2 id="old">6. 旧功能对照：都保留</h2>
 ${tbl(["现在有的","做好以后"],[

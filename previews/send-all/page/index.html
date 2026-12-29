@@ -18,6 +18,7 @@ figure{margin:16px 0 26px}img{display:block;max-width:100%;height:auto;border-ra
 .q{border-top:1px solid var(--line);margin-top:22px}.q h3{margin-top:18px}.small2 img{max-width:min(100%,760px)}</style></head><body><main>
 <h1>Dispatch 发送：司机和客人一起发，Hoover 每天自动发</h1>
 <p>照你说的「把司机和他们要接的客人放在一起，这样比较不容易漏发」和「hoover 每天自动发送」画的。请看图，然后答<a href="#q">最后 4 题</a>。你回「动手」才开始写。</p>
+<p><b>12-29 按你说的改：</b>司机、导游的颜色跟客人分开了。司机是蓝色，导游是紫色，客人不变。<a href="#together">一起发</a>、<a href="#line">司机表</a>、<a href="#auto">Hoover 自动发</a>和<a href="#phone">手机</a>的图都照这样改了，功能和 4 道题没动。</p>
 <p class="mut">人名、电话、单号都是编的。图是照现在页面的样式画的样稿，不是真页面，没有连线上。点图可以看原大。</p>
 <nav><a href="#why">为什么会漏</a><a href="#together">一起发</a><a href="#line">谁还没收到</a><a href="#auto">Hoover 自动发</a><a href="#phone">手机</a><a href="#old">旧功能对照</a><a href="#data">数据从哪来</a><a href="#decided">已定</a><a href="#need">需要后端</a><a href="#q">4 题</a></nav>
 
@@ -31,10 +32,11 @@ figure{margin:16px 0 26px}img{display:block;max-width:100%;height:auto;border-ra
 
 <h2 id="together">2. 司机放进客人那一块，一起发</h2>
 <p>每台车下面先列司机（有 relay 助理也列），写明发没发过，再往下是这台车的客人。没收到的司机默认勾上，点 Preview &amp; send 就跟客人一起发。</p>
-<figure class=""><a href="01-send-hoover.png"><img src="01-send-hoover.png" width="1800" height="1086" alt="Tour bus pick up：Hoover 的司机 Dan 还没收到，跟 3 单客人一起勾好。West Rim 已经发过，司机和客人都不会再发，要重发就勾 Send anyway。"></a><figcaption>Tour bus pick up：Hoover 的司机 Dan 还没收到，跟 3 单客人一起勾好。West Rim 已经发过，司机和客人都不会再发，要重发就勾 Send anyway。</figcaption></figure>
+<p><b>颜色（12-29 改）：</b>司机行淡蓝底、蓝色条、蓝色标签；导游行淡紫底、紫色条、紫色标签；客人行不变。已经发过的照旧是淡黄底，但色条和标签还在。蓝和紫跟 Working Record 里司机、导游的颜色一样；Relay 助理跟司机同色。</p>
+<figure class=""><a href="01-send-hoover.png"><img src="01-send-hoover.png" width="1800" height="1136" alt="Tour bus pick up：Hoover 的司机 Dan 还没收到，跟 3 单客人一起勾好。West Rim 已经发过，司机和客人都不会再发，要重发就勾 Send anyway。导游行只是示范颜色，发不发给导游看第 ② 题。"></a><figcaption>Tour bus pick up：Hoover 的司机 Dan 还没收到，跟 3 单客人一起勾好。West Rim 已经发过，司机和客人都不会再发，要重发就勾 Send anyway。导游行只是示范颜色，发不发给导游看第 ② 题。</figcaption></figure>
 <figure class=""><a href="02-send-relay.png"><img src="02-send-relay.png" width="1800" height="894" alt="1st Round：框头用红字写还有几位司机没收到。助理也在自己那台车下面。"></a><figcaption>1st Round：框头用红字写还有几位司机没收到。助理也在自己那台车下面。</figcaption></figure>
 <h3>确认框：会发的、不会发的都写名字</h3>
-<figure class="small2"><a href="03-confirm.png"><img src="03-confirm.png" width="1290" height="801" alt="平常的样子：司机和客人分开列。"></a><figcaption>平常的样子：司机和客人分开列。</figcaption></figure>
+<figure class="small2"><a href="03-confirm.png"><img src="03-confirm.png" width="1290" height="954" alt="平常的样子：司机、导游、客人分开列，颜色跟名单一样。导游行只是示范颜色，发不发给导游看第 ② 题。"></a><figcaption>平常的样子：司机、导游、客人分开列，颜色跟名单一样。导游行只是示范颜色，发不发给导游看第 ② 题。</figcaption></figure>
 <figure class="small2"><a href="04-confirm-unticked.png"><img src="04-confirm-unticked.png" width="1290" height="1107" alt="有人不会收到时：红框写出名字和原因（没勾，或者他开的另一个团没存）。黄框写今天别的地方还有谁没收到，先发 1st Round 也不会忘了后面的人。"></a><figcaption>有人不会收到时：红框写出名字和原因（没勾，或者他开的另一个团没存）。黄框写今天别的地方还有谁没收到，先发 1st Round 也不会忘了后面的人。</figcaption></figure>
 <h3>可以先发司机，客人晚点发</h3>
 <p>一起发不是只能一起发。现在很多天是司机先收到、客人后收到，这样做照旧可以：</p>
@@ -44,8 +46,8 @@ figure{margin:16px 0 26px}img{display:block;max-width:100%;height:auto;border-ra
 <figure class="small2"><a href="04b-drivers-only.png"><img src="04b-drivers-only.png" width="1290" height="687" alt="只勾司机、不勾客人：照样能发，黄框写还有几位客人没发。"></a><figcaption>只勾司机、不勾客人：照样能发，黄框写还有几位客人没发。</figcaption></figure>
 <p class="mut">12/13 到 12/28 的发送记录（后端查的）：1st Round 16 天里有 14 天司机先发，多数只早 1–2 分钟，有 5 天早 13–71 分钟。2nd Round 的客人多在 5:00 前后发，只开 2nd Round 的司机有 8 天早 26–87 分钟收到；如果只能一起发，他们要等到 5:00 左右。Hoover 的客人和司机基本同时发，没有影响。</p>
 <h3>发完：两个结果分开写</h3>
-<figure class=""><a href="05-partial-fail.png"><img src="05-partial-fail.png" width="1800" height="1497" alt="司机没发到，客人照样发到。司机这边写原因，Retry drivers 只重发司机，不会再发客人。最下面写今天还有谁没收到。"></a><figcaption>司机没发到，客人照样发到。司机这边写原因，Retry drivers 只重发司机，不会再发客人。最下面写今天还有谁没收到。</figcaption></figure>
-<figure class=""><a href="06-red-card.png"><img src="06-red-card.png" width="1800" height="1134" alt="有红卡（CCL 去掉的车还没处理）时，后端会让所有司机都不发，客人不受影响。后端给的原因原样写出来。"></a><figcaption>有红卡（CCL 去掉的车还没处理）时，后端会让所有司机都不发，客人不受影响。后端给的原因原样写出来。</figcaption></figure>
+<figure class=""><a href="05-partial-fail.png"><img src="05-partial-fail.png" width="1800" height="1499" alt="司机没发到，客人照样发到。司机这边写原因，Retry drivers 只重发司机，不会再发客人。最下面写今天还有谁没收到。"></a><figcaption>司机没发到，客人照样发到。司机这边写原因，Retry drivers 只重发司机，不会再发客人。最下面写今天还有谁没收到。</figcaption></figure>
+<figure class=""><a href="06-red-card.png"><img src="06-red-card.png" width="1800" height="1136" alt="有红卡（CCL 去掉的车还没处理）时，后端会让所有司机都不发，客人不受影响。后端给的原因原样写出来。"></a><figcaption>有红卡（CCL 去掉的车还没处理）时，后端会让所有司机都不发，客人不受影响。后端给的原因原样写出来。</figcaption></figure>
 
 <h2 id="line">3. 一直看得到谁还没收到</h2>
 <p>Send 页最上面留一行红字，写还有几位司机没收到、是谁。发完也还在，直到全部发到才消失。</p>
@@ -56,12 +58,13 @@ figure{margin:16px 0 26px}img{display:block;max-width:100%;height:auto;border-ra
 
 <h2 id="auto">4. Hoover 每天自动发</h2>
 <p>Settings › Auto Send 多一张卡，默认关着，只有 Super Admin 能改。你试过、觉得可以了再打开。</p>
+<p><b>颜色（12-29 改）：</b>卡片和 Recent runs 里的 Drivers 改成蓝色标签，跟 Send 页名单里的司机同色，客人的字不变。Hoover 名单本身的颜色看<a href="#together">第 2 节第一张图</a>。</p>
 <figure class="small2"><a href="08-auto.png"><img src="08-auto.png" width="1050" height="647" alt="新的卡。时间可以改。"></a><figcaption>新的卡。时间可以改。</figcaption></figure>
-<figure class=""><a href="09-runs.png"><img src="09-runs.png" width="1500" height="446" alt="每天发了什么，写在同一页的 Recent runs。最上面一行是有一台车没司机的例子：那台不发，另一台照发，同时给当班的人发 Notice。"></a><figcaption>每天发了什么，写在同一页的 Recent runs。最上面一行是有一台车没司机的例子：那台不发，另一台照发，同时给当班的人发 Notice。</figcaption></figure>
+<figure class=""><a href="09-runs.png"><img src="09-runs.png" width="1500" height="447" alt="每天发了什么，写在同一页的 Recent runs。最上面一行是有一台车没司机的例子：那台不发，另一台照发，同时给当班的人发 Notice。"></a><figcaption>每天发了什么，写在同一页的 Recent runs。最上面一行是有一台车没司机的例子：那台不发，另一台照发，同时给当班的人发 Notice。</figcaption></figure>
 <ul><li>只发还没发过的人。早上已经手动发过的，不会再收到一次。</li><li>用的是 8:00 那一刻已经存好的排车。之后才换的司机，会出现在第 3 节那行红字里，要手动发。</li><li>当天没有 Hoover 就什么都不做。</li></ul>
 
 <h2 id="phone">5. 手机</h2>
-<div class="phones"><figure class="phone"><a href="m1-send.png"><img src="m1-send.png" width="780" height="1060" alt="一起发"></a><figcaption>一起发</figcaption></figure><figure class="phone"><a href="m2-confirm.png"><img src="m2-confirm.png" width="780" height="1220" alt="确认框"></a><figcaption>确认框</figcaption></figure><figure class="phone"><a href="m3-fail.png"><img src="m3-fail.png" width="780" height="2146" alt="司机没发到"></a><figcaption>司机没发到</figcaption></figure><figure class="phone"><a href="m5-step1.png"><img src="m5-step1.png" width="780" height="1442" alt="谁还没收到 + 司机表"></a><figcaption>谁还没收到 + 司机表</figcaption></figure><figure class="phone"><a href="m4-auto.png"><img src="m4-auto.png" width="780" height="1082" alt="Hoover 自动发的卡"></a><figcaption>Hoover 自动发的卡</figcaption></figure></div>
+<div class="phones"><figure class="phone"><a href="m1-send.png"><img src="m1-send.png" width="780" height="1164" alt="一起发（导游行只是示范颜色，发不发给导游看第 ② 题）"></a><figcaption>一起发（导游行只是示范颜色，发不发给导游看第 ② 题）</figcaption></figure><figure class="phone"><a href="m2-confirm.png"><img src="m2-confirm.png" width="780" height="1504" alt="确认框（导游行只是示范颜色，发不发给导游看第 ② 题）"></a><figcaption>确认框（导游行只是示范颜色，发不发给导游看第 ② 题）</figcaption></figure><figure class="phone"><a href="m3-fail.png"><img src="m3-fail.png" width="780" height="2146" alt="司机没发到"></a><figcaption>司机没发到</figcaption></figure><figure class="phone"><a href="m5-step1.png"><img src="m5-step1.png" width="780" height="1442" alt="谁还没收到 + 司机表"></a><figcaption>谁还没收到 + 司机表</figcaption></figure><figure class="phone"><a href="m4-auto.png"><img src="m4-auto.png" width="780" height="1082" alt="Hoover 自动发的卡"></a><figcaption>Hoover 自动发的卡</figcaption></figure></div>
 
 <h2 id="old">6. 旧功能对照：都保留</h2>
 <div class="scroll"><table><thead><tr><th>现在有的</th><th>做好以后</th></tr></thead><tbody><tr><td>司机表和 Send texts now</td><td>保留在 Step 1，当天全部司机都在</td></tr><tr><td>导游表、链接后面加一句话</td><td>保留，不动。导游不并进来（原因见第 8 节）</td></tr><tr><td>发过的客人不再发，Send anyway 重发，按酒店、整块全选</td><td>保留。司机也用同样的 Send anyway</td></tr><tr><td>红卡：司机、导游都不能发</td><td>保留。客人照发，司机写明原因</td></tr><tr><td>车没排齐：这台车的客人要勾 Send anyway 才发，司机不能发</td><td>保留</td></tr><tr><td>团没存：这个团不能发，红字点团名跳过去</td><td>保留。另外修好一个漏洞：Morning Relay 或 Private Tour 没存时，现在挡不住它们的司机</td></tr><tr><td>没号码、不在 HR 的司机</td><td>保留，写原因、不能勾，也算在「还没收到」里</td></tr><tr><td>Relay 助理没选人的黄色提醒</td><td>保留</td></tr><tr><td>不是今天要再确认一次的大红字</td><td>保留，司机和客人只问一次</td></tr><tr><td>Need a look、没车停的酒店红框和 Fix it、Copy 1st Round、Print、No tracking</td><td>保留，不动</td></tr><tr><td>换司机后客人链接自动跟着换</td><td>保留，不动</td></tr><tr><td>司机页开关关着时不能发</td><td>保留，写原因</td></tr></tbody></table></div>
