@@ -20,7 +20,7 @@
     - ① **防漏发小修**（5e，task/not-texted-list，Annie「防漏发小改动，动手」，含导游那一行）：Send 页常驻「N drivers / guides not texted yet」+ 两个确认框写名字和原因。**commit c0708b55 已推，已含 main f6eac09b；c5 代码审查 PASS，条件是 da 前半在 c0708b55 上全过**（有失败或又改了 relay-panel.tsx 要发回 c5）。已过：da 后半 283、CCL 新检查、rp 33、rl 188、tsc、eslint、build；da 前半收工时还在跑，家里没看到结果就自己跑 `DA_ONLY=part1`，全过直接合 main，不用再问 Annie。主窗口看过代码和截图。上线后告诉 Annie、补 Trello 卡和概览网页。样子上的小出入已告诉她。How to use 还没加说明，要先拟英文给她看。
     - ② **深色乙类 16 页**（f9，task/dark-ui-batch2，从 279a20b1 拉）：先出改前改后的图给 Annie 看过才合。含 Auto-fill、Add shift 两个弹窗，以及 Staff Schedule 的 This week / Next week 紫边。边框粗细一律不变。
   - **等后端上线才合**：
-    - G489 客人邮件全名：前端 115e9058（task/email-full-name，c5 PASS）。后端 17:22 还没上线（后端分支同名，35c3ea0a；重审没出结果），家里重新合并、重审、推。后端推 main 并部署好之后，5e 合最新 main，重跑 bcsplit / man / tk / testsend / wl + build，看 Signature 卡能显示 {full_name} 的后端 400，再合。
+    - G489 客人邮件全名：前端 115e9058（task/email-full-name，c5 PASS）。**后端 17:24 已推 main 355998b6，部署没确认**：要 Annie 看到 npe-receive 有 17:24 以后建的新版本、状态 Completed，前端才能合。确认后 5e 那支合最新 main，重跑 bcsplit / man / tk / testsend / wl + build，看 Signature 卡能显示后端的 400（原文 {full_name} only works in the email text. Use {first_name} in the SMS text.），再合。
     - G484 导游模块：前端 23d65a3b（task/guide-roster，c5 PASS）。后端上线后 5e 合最新 main，全套重跑，核对最终接口文档，再合，用 ZZ Test 线上走一遍。
     - G490 后端 0f1be884（Relay Excel 去掉别的车；司机页按轮显示）在 main 上；部署是按时间推断的（15:40 提交，15:55 建好并 COMPLETED），没人按提交号核对过。
   - **等 Annie（问过的不再重复问）**：
@@ -30,7 +30,7 @@
   - **明早请 Annie 或早班留意**：司机漏发的原因是推断（先发 1st Round，后面几批忘了），要问 Veronica（3:36）和 Jtian（4:25）才能确定。发完再看一遍 2nd Round 和 Hoover 有没有「Not sent」（防漏发上线后看最上面的红字）。
   - **登记的前端待办（没修）**：tp 检查偶尔失败（main 上也有）；ag 套并行时错过 2 条；Content Studio Email 预览画成短信气泡；dispatch-view.tsx apply() 没同步 stateRef（先复现再改）；splitKey 遇到「|」；DOR 跨午夜检查；run-all 单套被截断时退出码仍是 0；只在 ?theme=night 下出现的白弹窗浅字。
   - **Trello / 概览网页**：今日完成加 5 张、改 1 张（深色第一批），进行中加 1 张【等 Annie】；概览网页同步（版本 1798507346-9bfd，含 c5 加的后端卡；改之前先重读）。防漏发上线后，两处各补一张。
-  - 后端交接：后端仓库 origin 分支 task/handoff-1228 的 tasks/ACTIVE.md。
+  - 后端交接：后端仓库 main 的 NPE_每日交接.md。
   - （收工交接完）
 - 开工：task/main-1218，origin/main = dab1a43f。空闲 48.2 / 61.8 GB，node 0、chrome 15。在线只有 后端主窗口-c5，没有前端工作窗口。今天 17:30 下班（17:15 收尾）。
 - 7 天清单（12-21 至 12-27，Annie 提过没做完），已发 c5 并列给 Annie：① 全深色 Railway 样式 preview v3，等 Q1 +「动手」；② 数据如实展示（G481）35 题表，查过还是空的；③ 写死规则（G486）表，查过还是空的；④ Commission 供应商表自动对比，等样表；⑤ Commission 旧数据导入（12-24「要导，等建好以后再做」），前端没有开工记录，已请 c5 核后端；⑥ 导游模块（G484），等她确认方案 + 四题。G488 司机页站数是后端的，方案写明前端不动。
