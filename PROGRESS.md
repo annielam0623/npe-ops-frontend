@@ -114,6 +114,7 @@
   - Relay 图例 466251dc 线上 16:32 确认到，已告诉 Annie。
   - **深色第一批（甲类）做完**（f9，task/dark-ui-default = b401f716）：Dashboard、Staff Schedule、My schedule、一周确认页、Manifests 上半，加所有页面共用的 shortcut 条。其他 58 页对比 116 次，遮掉 shortcut 条后 112 次完全一样，4 次是细小像素差。54/54 套在 dd23709c 上全过，合 Working Record 后只补跑 hr、night、wr、dr。主窗口看过 7 张图没问题，已交 c5；f9 合最新 main 补跑后，PASS 就合。乙类 16 页（含 Auto-fill、Add shift 两个弹窗）开始做，先出图给 Annie 看。
   - 登记前端待办：ag 套并行跑时有一轮错 2 条，单独跑 23/23，原因没查。
+  - **深色第一批 c5 PASS，合并前改一处**：Manifests 的 ‹ › 和日期框边线从 0.5px 变成 1px，不合 Annie「不改变原来的线条的粗细」。f9 改回，并把 5 页 + shortcut 条的边框粗细新旧逐个比一遍、写进 night 检查；合最新 main 补跑后把 commit 发 c5 看。Staff Schedule 的 This week / Next week 仍是灰的（和 Manifests、My schedule 的紫边不一致），有意留到乙类出图给 Annie 看。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
