@@ -101,6 +101,7 @@
   - Relay 总表图例截图已给 Annie（Downloads 的 relay-legend-1228），等她说可以。做法：图例跟客人表同宽，长名在车号前折行，字号不变；大巴另起一排从左到右排满再换排，同团挨着（以前每个团一栏往下叠，这点是我们定的）。0c 报 1 到 6 台 relay、A4 / Letter、横竖版都不超；全套检查和 commit 随后到，还要 c5 PASS。
   - **漏发起因再更正**（c5 查库，仍是推断）：「没存的团被挡」多半不成立——3:37 发导游时 West Rim 三位都发到了，两个团之后也没再保存。更像是发的人先挑 1st Round 的人发，后面几批忘了：12/28 两次、12/26、12/22 的第一次发送都正好是当天 1st Round 的人（12/28 另有 Private 1 位、3:36 多 WAYNE L）。12/27 Luis D 解释不了。要问 Veronica、Jtian 才能确定。一起发的 preview 改为：按轮 / 团分组、常驻显示还有谁没收到、确认框列出没勾和被挡的人名。
   - **防漏发小修**（5e 出图，已给 Annie，等「动手」）：Send 页 Step 1 顶部常驻「N drivers / guides not texted yet」列名字和原因（导游行是我们建议加的）；司机、导游确认框分列会发 / 不会发的名字和原因；「They will get it again」改成只写以前发过又勾了的人。勾选、发送、拦截规则不动，不用等后端。图：Downloads「司机发送确认_小修图_2026-12-28」。已把漏发起因的第二次更正告诉 Annie。
+  - **司机和客人一起发 + Hoover 自动发 preview**（5e，已给 Annie，等她答 4 题 + 动手）：https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ 。① 几点：A 8:00（推荐）/ B 7:30 / C 9:00；② 发给谁：A 客人和司机（推荐）/ B 再加导游链接；③ 红卡：A 只看 Hoover 的车（推荐）/ B 任何红卡都不发司机；④ 做哪些：A 两样都做（推荐）/ B 只一起发 / C 只自动发。第 3 节 = 防漏发小修，可先上。需要后端：assignment_id + shift_code、司机短信防重发、Hoover 自动发、GRACE_MINUTES 60 分钟另限。已请 c5 查近两周客人提醒和司机短信谁先发。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
