@@ -105,6 +105,7 @@
   - **一起发会不会让司机晚收到**（c5 查 12/13–12/28）：1st Round 16 天里 14 天司机先发，多数早 1–2 分钟，5 天早 13–71 分钟；只开 2nd Round 的司机有 8 天比客人早 26–87 分钟（客人多在 5:00 前后）；Hoover 基本同时。做法：Step 1 照旧可以先发全部司机，发客人时只补还没收到的；一轮里只勾司机也能发。5e 补进 preview。后端已登记三项，等 Annie「动手」；Hoover 自动发要设截止，过了没发成就发 Notice。
   - **两件交 c5 核对**（0c）：① Relay 总表图例 task/relay-legend-fit = 36de7a0f（rl 188、rp 33、tsc/eslint/build 过；还等 Annie 看截图说可以）；② Working Record 正式版 task/working-record-relay = 606afe63（wr 32、hr 165、commission 66、tsc/eslint/build 过；payroll 153 在旧基线上过，正在最终版重跑；tp 偶尔 Chrome 断开，main 上也不稳）。Annie 已说动手，c5 PASS 就合。
   - **da「CCL 只给一台：填进 A」偶尔失败**（0c 在查，未定原因）：7136834c 23 次全过，9159a8e2 23 次失败 5 次，失败时等 10 秒 A 也没填上。两版的产品代码只差 Relay preview 页，猜是 Dispatch 本来就有的先后顺序问题，未证实；在查真页面会不会碰到。
+  - **c5 两个都 PASS**：36de7a0f 图例（等 Annie 可以）、606afe63 Working Record（等 payroll 在最终版重跑过就合）。Annie 15:54 已自己把 Antelope Canyon 的 Short name 改成 Antelope；Hoover 的短名还空着，会印 HOOVERDAM。登记：tp 检查偶尔失败，main 上也有，原因没查。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
