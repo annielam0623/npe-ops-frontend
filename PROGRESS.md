@@ -93,6 +93,8 @@
 - **Annie 新提（只记录，先 preview，没说动手）**：「我想把司机和他们要接的客人放在一起，这样比较不容易漏发，现在hoover太容易把司机给漏了，或者干脆hoover每天9点钟自动发送算了」。preview 排给 0c（Working Record 之后）：每一轮 / 每个 Tour bus pick up 团的块里，车上写司机和发没发，跟客人一起发。Hoover 9 点自动发已请 c5 查可行性。
   - c5 查完，两样都能做。Hoover 近两周（15 天）：最早一站告诉客人 9:15，9 点自动发太晚，建议 8:00、时间可改；司机链接 5 天没发（12/17、18、22、23、28）；客人提醒 12/22 整天没有记录（14 单 37 人），12/14、12/19 发出时已过 9:15。自动发：Auto Send 多一张 Hoover 卡，默认关，只补没发的，有问题当场发 Notice。一起发：前端依次调两个接口，后端给司机短信加防重发（12/23 有 13 位、12/28 有 14 位司机收了两条）。四题放进 preview。
 - **Relay 总表图例排版**，Annie 原话（附 12/29 截图）：「可以把这个版排得顺一些么，比如tour得nane，antelope canyon 改成Antelope。不要有超出页面的东西」。原因：图例格子不折行、没有固定列宽，4 台 relay 车时比纸宽。派 0c（task/relay-legend-fit），直接写正式版、出截图给她看，说可以且 c5 PASS 才合。团名简称从 Bus Manifest setup 的 Short name 来，不写死；已告诉她怎么填。
+  - G489 前端写完（5e，task/email-full-name 115e9058，没合 main）：三个入口的 Email 键换成 full_name，SMS 不变；已交 c5 审，等后端上线。合之前要合新 main，重跑 bcsplit / man / tk / testsend / wl。登记不改：Content Studio 群发模板的 Email 框，预览画的是短信气泡。
+  - 司机和客人一起发 + Hoover 自动发的 preview 改派 5e（0c 手上有加急）。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
