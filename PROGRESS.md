@@ -23,6 +23,7 @@
 - 📌 等 Annie：防漏发 How to use 3 处英文（英文稿第 1 节：改「Drivers with a Morning Relay car are ticked…」那条 + 新加两条），原文已贴给她，同意 +「动手」后 bc 做，可先上。
 - G491 后端调研（08，Downloads\G491_后端准备_2026-12-29.md）：不用 migration / SQL；返回多 not_logged；config.hoover 多 manifest_id；Notice link 多 until=HH:MM（bc 在核会不会影响打开 Dispatch）；自动发最晚 9:00 AM。重复发是隔约 50 分钟重新打开页面再发（12-23 13 位、12-28 14 位），防重发挡不住，靠「发过的默认不勾」，这个事实已补进题表第 8 题。bc 样稿最新 1d49d02f。
 - G491 bc：until 不影响前端；样稿 8c054e4a（not_logged 黄框、两条新规则）；细节在准备稿第 7 节。主窗口定：过了接客时间的 Notice 第二天只留在 Check history，可以；Won’t send 键这次不做。已建议 08 总记录带 not_logged 的 key，等回。bc 待命等「动手」。
+- G491 08 同意：总记录带全部发成功的 key；not_logged = 逐条和总记录都没写上的人（正常为空）；can_wont_send 给 false。已转 bc。
 
 ## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 晚 → 12-29，家里）**——下一个主窗口先读这段
