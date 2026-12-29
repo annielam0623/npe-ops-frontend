@@ -24,7 +24,7 @@
     - G484 导游模块：前端 23d65a3b（task/guide-roster，c5 PASS）。后端上线后 5e 合最新 main，全套重跑，核对最终接口文档，再合，用 ZZ Test 线上走一遍。
     - G490 后端 0f1be884（Relay Excel 去掉别的车；司机页按轮显示）在 main 上；部署是按时间推断的（15:40 提交，15:55 建好并 COMPLETED），没人按提交号核对过。
   - **等 Annie（问过的不再重复问）**：
-    - 「司机和客人一起发 + Hoover 自动发」4 题 + 动手：https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ（① 几点 A 8:00 / B 7:30 / C 9:00；② 发给谁 A 客人和司机 / B 加导游；③ 红卡 A 只看 Hoover / B 任何红卡都不发司机；④ A 两样都做 / B 只一起发 / C 只自动发；推荐都是 A）。另问过她：全选框只管客人、司机单独取消，行不行。
+    - 「司机和客人一起发 + Hoover 自动发」4 题 + 动手：https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ（① 几点 A 8:00 / B 7:30 / C 9:00；② 发给谁 A 客人和司机 / B 加导游；③ 红卡 A 只看 Hoover / B 任何红卡都不发司机；④ A 两样都做 / B 只一起发 / C 只自动发；推荐都是 A）。另问过她：全选框只管客人、司机单独取消，行不行。样稿源文件：分支 preview/send-all 的 previews/send-all/（有 README，换电脑先 npm ci；不合 main）。
     - 两张 Excel 还空着：数据如实展示 35 题（12-24）、写死规则（12-27）。Commission 供应商样表。
     - 数据库搬家今晚不搬，日期等 Annie 定（c5：第三次演练 17:08 通过，还差几项核对）；搬的时候停写那段不要合 main。
   - **明早请 Annie 或早班留意**：司机漏发的原因是推断（先发 1st Round，后面几批忘了），要问 Veronica（3:36）和 Jtian（4:25）才能确定。发完再看一遍 2nd Round 和 Hoover 有没有「Not sent」（防漏发上线后看最上面的红字）。
