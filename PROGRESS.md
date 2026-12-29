@@ -14,6 +14,7 @@
 - 08 结论（已报 Annie，等她同意）：G484 的 v221 可以在搬库前跑（只加空表 guide_availability + 一行 settings；只是不能跟搬库复制同时跑）；司机页入口不等 G488，直接在后端 task/guide-roster 里做。顺序：Annie 同意 → 补入口、四个 agent 审 → 她看 SQL 跑 v221（生产 + 备机）→ 合主目录复审 → release.py → 推 → 08 通知 → 前端 23d65a3b 合最新 main、重跑全套、合。
 - 更正：Commission（G480）Papillon 样本 12-28 已给（8 行），还缺 Scenic、Gray Line；后端另有 3 题等 Annie（08 管）。不要再向她要 Papillon。
 - G491 preview 改色好了：preview/send-all @ f3d3074e（已推）。司机淡蓝 #dbeafe + #1d4ed8、导游淡紫 #ede9fe + #7c3aed（沿用 components/hr/working-record.tsx:700-713），客人不变，Relay assistant 同司机色；4 题没变。⚠️ 线上链接还是旧版 1798503144-d7bb：publish_files 被拒（会话没有 C:\Code\ops-5e-preview 的读权限），要 Annie /add-dir 后再发，发完改 README 版本号；这台电脑可以直接开 previews\send-all\page\index.html。等她看颜色 + 4 题 +「动手」。
+- Annie「两个工作窗口都开好了」⇒ 派工：npe-ops-frontend-57（工作窗口 1）= G484 前端合最新 main、对最终接口、全套重跑（C:\Code\ops-5e-guides，不合 main）；npe-ops-frontend-69（工作窗口 2）= G491 只读准备（改动清单、后端字段、所有发送入口、步骤），等 Annie「动手」才写代码。两个都要改名后报我。
 
 ## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 晚 → 12-29，家里）**——下一个主窗口先读这段
