@@ -9,18 +9,17 @@
 ## 2026-12-28（周一）前端主窗口 `前端主窗口-e1`[893a53]（公司电脑 ANNIELAM；会话 e1915de7；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 白天，公司）**——下一个主窗口先读这段
   - Annie 17:21 原话：「先收工写交接吧，我回家再继续做」⇒ 今晚家里接着做，家里窗口先 `git fetch && git switch task/main-1218 && git pull`（交接在这个分支，main 上的 PROGRESS.md 停在 12-15，不要看那份）。
-  - **防漏发收没收完，家里先查远端**：`git merge-base --is-ancestor c0708b55 origin/main` 成立 = 公司已合；不成立 = 公司没合，由家里接。
   - 这台公司电脑上的 Downloads 文件家里看不到。
-  - **今天上 main（都由 c5 PASS 后从 C:\Code\ops-74 快进；origin/main = f6eac09b，线上都确认到）**：
+  - **今天上 main（都由 c5 PASS 后从 C:\Code\ops-74 快进；origin/main = c0708b55，线上都确认到）**：
     - 4ae8da12 / 7136834c：深色新样式预览、Notice 已读不再跳出来、Tour type 下拉文字。
     - 9159a8e2 Relay preview 加 Summary（Annie「可以，上线」）。
     - 7d54439e Today 的 team 提示可以发消息；606afe63 Working Record 分开 relay 和开团 + Role / Tour 筛选（Annie「动手」）。
     - 37bf9436 Relay List 只列自己的车 + 重复显示修好；466251dc 总表图例排版（Annie「Relay 总表排版可以，上线」）。
     - 279a20b1 深色第一批：Dashboard、Staff Schedule、My schedule、排班确认页、Manifests 上半、shortcut 条。
     - f6eac09b CCL 预填不再被盖成空车（旧 bug；da 1034/1034；c5 查过 11-27 到 12-29 没有留下坏数据）。
+    - **c0708b55 防漏发小改动（公司已合，家里不用再合；线上 17:37 确认到；da 1060/1060，c5 PASS）**：Send 页最上面常驻「N drivers / guides not texted yet」+ 司机、导游确认框写名字和原因。勾选、发送、拦截规则没变。限制：别的电脑发了要按 Refresh；Morning Relay / Private Tour 没存时认不出，等后端 assignment_id（G491）。How to use 还没加说明，要先拟英文给 Annie 看。
   - **在做，做完先交 c5，PASS 就合**：
-    - ① **防漏发小修**（5e，task/not-texted-list，Annie「防漏发小改动，动手」，含导游那一行）：Send 页常驻「N drivers / guides not texted yet」+ 两个确认框写名字和原因。**commit c0708b55 已推，已含 main f6eac09b；c5 代码审查 PASS，条件是 da 前半在 c0708b55 上全过**（有失败或又改了 relay-panel.tsx 要发回 c5）。已过：da 后半 283、CCL 新检查、rp 33、rl 188、tsc、eslint、build；da 前半收工时还在跑，家里没看到结果就自己跑 `DA_ONLY=part1`，全过直接合 main，不用再问 Annie。主窗口看过代码和截图。上线后告诉 Annie、补 Trello 卡和概览网页。样子上的小出入已告诉她。How to use 还没加说明，要先拟英文给她看。
-    - ② **深色乙类 16 页**（f9，task/dark-ui-batch2 @ 3ac38db1 已推，WIP，不能合 main）：16 页代码都改了，加 Staff Schedule 的 This week / Next week 紫边、HR › Schedule 的 Auto-fill 弹窗。
+    - **深色乙类 16 页**（f9，task/dark-ui-batch2 @ 3ac38db1 已推，WIP，不能合 main）：16 页代码都改了，加 Staff Schedule 的 This week / Next week 紫边、HR › Schedule 的 Auto-fill 弹窗。
       - 已过：tsc、eslint、16 页电脑 + 手机边框粗细 0 变化、其他页面像素没变、nav 42、night 104。
       - 下一步按顺序：弹窗检查 dlg-batch2.js（只跑了 Quotation）→ 重新出图拼图（今天的图没进 git）→ 其余检查套 + build，night 补乙类检查 → 图给 Annie 看、她同意 → c5 核对 → 合 main。
       - 脚本在同一分支 checks/dark-compare/，看里面的 README.md；改前画面要另开停在 279a20b1 的 worktree（OLD_DIR），家里可能要设 CHROME；Navigation 要用 superadmin 模拟才拍得到。
@@ -33,9 +32,9 @@
     - 「司机和客人一起发 + Hoover 自动发」4 题 + 动手：https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ（① 几点 A 8:00 / B 7:30 / C 9:00；② 发给谁 A 客人和司机 / B 加导游；③ 红卡 A 只看 Hoover / B 任何红卡都不发司机；④ A 两样都做 / B 只一起发 / C 只自动发；推荐都是 A）。另问过她：全选框只管客人、司机单独取消，行不行。样稿源文件：分支 preview/send-all 的 previews/send-all/（有 README，换电脑先 npm ci；不合 main）。
     - 两张 Excel 还空着：数据如实展示 35 题（12-24）、写死规则（12-27）。Commission 供应商样表。
     - 数据库搬家今晚不搬，日期等 Annie 定（c5：第三次演练 17:08 通过，还差几项核对）；搬的时候停写那段不要合 main。
-  - **明早请 Annie 或早班留意**：司机漏发的原因是推断（先发 1st Round，后面几批忘了），要问 Veronica（3:36）和 Jtian（4:25）才能确定。发完再看一遍 2nd Round 和 Hoover 有没有「Not sent」（防漏发上线后看最上面的红字）。
+  - **明早请 Annie 或早班留意**：司机漏发的原因是推断（先发 1st Round，后面几批忘了），要问 Veronica（3:36）和 Jtian（4:25）才能确定。发完再看一遍 2nd Round 和 Hoover 有没有「Not sent」（看 Send 页最上面的红字）。
   - **登记的前端待办（没修）**：tp 检查偶尔失败（main 上也有）；ag 套并行时错过 2 条；Content Studio Email 预览画成短信气泡；dispatch-view.tsx apply() 没同步 stateRef（先复现再改）；splitKey 遇到「|」；DOR 跨午夜检查；run-all 单套被截断时退出码仍是 0；只在 ?theme=night 下出现的白弹窗浅字。
-  - **Trello / 概览网页**：今日完成加 5 张、改 1 张（深色第一批），进行中加 1 张【等 Annie】；概览网页同步（版本 1798507346-9bfd，含 c5 加的后端卡；改之前先重读）。防漏发上线后，两处各补一张。
+  - **Trello / 概览网页**：今日完成加 6 张、改 1 张（深色第一批），进行中加 1 张【等 Annie】；概览网页同步（含 c5 加的后端卡；改之前先重读）。
   - 后端交接：后端仓库 main 的 NPE_每日交接.md。
   - （收工交接完）
 - 开工：task/main-1218，origin/main = dab1a43f。空闲 48.2 / 61.8 GB，node 0、chrome 15。在线只有 后端主窗口-c5，没有前端工作窗口。今天 17:30 下班（17:15 收尾）。
