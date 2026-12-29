@@ -53,7 +53,7 @@ export function personDotColor(employeeId: number): string {
  * 按班次类型存的 color 取；旧后端没有 color 时 open / mid / close 照原来，其余灰白（grey = 原来的兜底）。
  */
 // 没有底色（Annie 2026-12-26「小卡片变成无色的，但是保留文字和边框的颜色和发光」），边框、字色照旧。
-// 发光只在全深色（Annie 2026-12-28「schadule的小格子太不清晰了，我要他们的边框发光」）：边框用本色实线 + 同色发光（globals.css 的 .sched-glow，--g = 本色）。
+// 发光只在深色面板（外层 data-deep：Dashboard、Staff Schedule、My schedule、一周确认页）上（Annie 2026-12-28「schadule的小格子太不清晰了，我要他们的边框发光」）：边框用本色实线 + 同色发光（globals.css 的 .sched-glow，--g = 本色）。
 // 不写 bg-transparent：cn 只是拼接，bg-transparent 会盖过空档 / 停用这些警告格自己的红底、琥珀底。
 const SHIFT_CARDS: Record<ShiftColor, string> = {
   open: "sched-glow [--g:#34d399] border-emerald-400/40 text-emerald-300",

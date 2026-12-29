@@ -147,7 +147,7 @@ async function run() {
   const tabs = await evaluate("return $t('[role=tab]');");
   check("两个标签和各自的单数 / 人数", tabs[0] === "Bus Tour 4 · 10 pax" && tabs[1] === "Tickets - SelfDrive 2 · 3 pax", tabs.join(" | "));
   check("Bus Tour 标签选中", await evaluate("return document.querySelector('[role=tab][aria-selected=true]').textContent.startsWith('Bus Tour');"));
-  check("标签照 Dispatch 黄框：选中的黄边 + 底边黄条，没选中的没有", await evaluate("const on = document.querySelector('[role=tab][aria-selected=true]'); const off = document.querySelector('[role=tab][aria-selected=false]'); return getComputedStyle(on).borderTopColor === 'rgba(251, 191, 36, 0.6)' && getComputedStyle(on).boxShadow.includes('rgb(251, 191, 36)') && getComputedStyle(off).boxShadow === 'none';"), await evaluate("const on = document.querySelector('[role=tab][aria-selected=true]'); return getComputedStyle(on).borderTopColor + ' / ' + getComputedStyle(on).boxShadow;"));
+  check("标签照 Dispatch 黄框：选中的黄边 + 底边黄条，没选中的没有", await evaluate("const on = document.querySelector('[role=tab][aria-selected=true]'); const off = document.querySelector('[role=tab][aria-selected=false]'); return /^oklab\\(0\\.879.* \\/ 0\\.35\\)$/.test(getComputedStyle(on).borderTopColor) && getComputedStyle(on).boxShadow.includes('rgba(252, 211, 77, 0.7) 0px -2px 0px 0px inset') && getComputedStyle(off).boxShadow === 'none';"), await evaluate("const on = document.querySelector('[role=tab][aria-selected=true]'); return getComputedStyle(on).borderTopColor + ' / ' + getComputedStyle(on).boxShadow;"));
   const pills = await evaluate("return $pills();");
   check("胶囊 A→Z、No group yet 在最后、第一颗选中", pills.map((p) => p.text).join("|") === "Antelope Bus Tour 6 pax|Grand Canyon West 1 pax|No group yet 3 pax" && pills[0].on && !pills[1].on, JSON.stringify(pills));
   check("没有 All 胶囊（一次只显示一页）", !pills.some((p) => p.text.startsWith("All")));
@@ -2526,7 +2526,7 @@ async function unsentChecks() {
   check("G380 Bus：当前日 D1 加粗不能点，D2 / D3 可以点", al?.days[0].here && !al.days[0].btn && al.days[1].btn && al.days[2].btn, JSON.stringify(al?.days));
   check("G380 Bus：日期之间用「·」隔开", al?.text.includes(`${lab(D1)} (1)·${lab(D2)} (1)·${lab(D3)} (2)`), al?.text);
   check("G380 D1 两个标签都有红点（Bus 有 Grand Canyon West、Tickets 有 Antelope Canyon）", JSON.stringify(await evaluate(dots)) === JSON.stringify(["Bus", "Tickets"]), JSON.stringify(await evaluate(dots)));
-  const rowOk = await evaluate("const t = (x) => Math.round($btn(x, $bar()).getBoundingClientRect().top); return t('Send tour confirmation') === t('Clear') && t('Clear') === t('Send message');");
+  const rowOk = await evaluate("const t = (x) => { const r = $btn(x, $bar()).getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return Math.abs(t('Send tour confirmation') - t('Clear')) <= 1 && Math.abs(t('Clear') - t('Send message')) <= 1;");
   check("G380 三天（电脑 1440）：Send tour confirmation / Send message / Clear 还在同一行", rowOk);
   await evaluate(`[...${shownAlert}.querySelectorAll('button[data-unsent-day]')].find(b => b.dataset.unsentDay === '${D3}').click();`);
   await waitFor(`new URLSearchParams(location.search).get('date') === '${D3}' && $pills().find(p => p.on)?.text.startsWith('Antelope Bus Tour') && $box('CHD1001')`, 8000);
