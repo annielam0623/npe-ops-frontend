@@ -935,7 +935,10 @@ export function DispatchView() {
     if (!cur.base.length) {
       if (!p.rows?.length) return;
       setCclImportId(p.import_id);
-      setRows(cloneRows(p.rows));
+      const filled = cloneRows(p.rows);
+      setRows(filled);
+      // 按人数补开空车的 effect 可能在重画之前先跑：不同步的话它拿旧的空行算，把刚填的 CCL 整个盖掉。
+      stateRef.current = { ...stateRef.current, rows: filled };
       setBanner("prefill");
     } else if (p.changes?.length) {
       setBanner("revision");

@@ -130,12 +130,10 @@ type Confirm =
     }
   | {
       kind: "drivers";
-      names: string[];
+      /** 会发 / 不会发的人（名字和原因）。 */
+      who: NoticeSplit;
       /** 勾选的司机 key，原样传给后端（只发这些）。 */
       keys: string[];
-      /** 能发、但这次取消勾选的人数。 */
-      skipped: number;
-      lastText: string | null;
       /** 点 Send texts now 时重读的名单和页面上显示的不一样（期间存过排车）。 */
       changed: boolean;
     }
@@ -302,6 +300,217 @@ function holdsOfPeople<P>(
   const seen = new Map<string, UnsavedUnit>();
   for (const p of people) for (const u of holdsOf(p)) seen.set(u.unit, u);
   return [...seen.values()];
+}
+
+/**
+ * 防漏发小改动（Annie 2026-12-28「防漏发小改动，动手」，样稿三张图）：Step 1 顶上常驻「N drivers / guides not texted yet」，
+ * 确认框里会发的、不会发的都写名字和原因。司机、导游共用。只看名单，不改勾选、发送、拦截的规则。
+ */
+interface NoticePerson extends NoticeMark {
+  key: string;
+  name: string;
+  phone: string;
+  can_send: boolean;
+  why: string;
+  cars: {
+    /** 后端给的是段名（Morning Relay · 1st Round / Bus Tour / Private Tour）；导游的车没有。 */
+    shift?: string;
+    van?: string | null;
+    tour?: string | null;
+    role?: string;
+  }[];
+}
+
+/** 这台车叫什么：1st Round / 2nd Round、Private Tour、团名。 */
+function carLabel(c: NoticePerson["cars"][number]): string {
+  const shift = c.shift ?? "";
+  if (shift === "relay") return "1st Round";
+  if (shift === "relay_2") return "2nd Round";
+  if (shift.startsWith("Morning Relay"))
+    return shift.replace(/^Morning Relay · /, "");
+  if (shift.startsWith("Private")) return shift;
+  return c.tour || shift;
+}
+
+/** 他开 / 带的车，一台一段；van = 带车号（确认框用）。 */
+function runsOf(p: NoticePerson, van: string | null): string {
+  return uniq(
+    p.cars.map((c) =>
+      van === null
+        ? carLabel(c)
+        : [carLabel(c), c.van].filter(Boolean).join(van) +
+          (c.role === "relay_assistant" ? " (relay assistant)" : ""),
+    ),
+  )
+    .filter(Boolean)
+    .join(" + ");
+}
+
+/** 第 1 轮的人写在前面，再第 2 轮，再别的（同一档保持名单原来的顺序）。 */
+const roundRank = (p: NoticePerson) => {
+  const l = p.cars.map(carLabel);
+  return l.includes("1st Round") ? 0 : l.includes("2nd Round") ? 1 : 2;
+};
+
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const andList = (names: string[]) =>
+  names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+/**
+ * 常驻一行：这一天还没收到的人，同一轮 / 同一个团、同一个原因的合在一起。发过的不算（哪怕现在发不了）。
+ * 每次重读名单（打开 Send、↻ Refresh、发完）跟着更新；都收到了就不出。旧后端没带 sent_at = 不知道谁发过，不出。
+ */
+function NotTextedLine<P extends NoticePerson>({
+  people,
+  who,
+  holdsOf,
+}: {
+  people: P[];
+  who: "driver" | "guide";
+  holdsOf: (p: P) => UnsavedUnit[];
+}) {
+  if (!hasMarks(people)) return null;
+  const missing = people
+    .filter((p) => !p.sent_at)
+    .sort((a, b) => roundRank(a) - roundRank(b));
+  if (!missing.length) return null;
+  const groups = new Map<string, string[]>();
+  for (const p of missing) {
+    const why = !p.can_send
+      ? lowerFirst(p.why)
+      : holdsOf(p).length
+        ? "not saved in Assign"
+        : "";
+    const at = [runsOf(p, null), why].filter(Boolean).join(", ");
+    groups.set(at, [...(groups.get(at) ?? []), p.name]);
+  }
+  return (
+    <p data-not-texted={who} className={cn(NOCAR_BOX, "m-0 break-words")}>
+      {plural(missing.length, who)} not texted yet:{" "}
+      {[...groups]
+        .map(([at, names]) => andList(names) + (at ? ` (${at})` : ""))
+        .join(", ")}
+      .
+    </p>
+  );
+}
+
+/** 确认框要写的：会发的、不会发的（原因）、发过又勾了的、发过这次没勾的。 */
+interface NoticeSplit {
+  will: { key: string; name: string; phone: string; runs: string }[];
+  wont: { key: string; who: string; why: string }[];
+  again: string[];
+  sentOff: string[];
+}
+
+function splitNotice<P extends NoticePerson>(
+  people: P[],
+  picked: P[],
+  holdsOf: (p: P) => UnsavedUnit[],
+): NoticeSplit {
+  const keys = new Set(picked.map((p) => p.key));
+  const off = people.filter((p) => !keys.has(p.key));
+  const marks = hasMarks(people);
+  return {
+    will: picked.map((p) => ({
+      key: p.key,
+      name: p.name,
+      phone: p.phone,
+      runs: runsOf(p, " · "),
+    })),
+    wont: off
+      .filter((p) => !p.sent_at)
+      .map((p) => {
+        const holds = holdsOf(p);
+        const runs = runsOf(p, ", ");
+        return {
+          key: p.key,
+          who: p.name + (runs ? ` (${runs})` : ""),
+          why: !p.can_send
+            ? p.why
+            : holds.length
+              ? holdPersonText(holds)
+              : marks
+                ? "not ticked. Not texted yet for this day"
+                : "not ticked",
+        };
+      }),
+    again: picked.filter((p) => p.sent_at).map((p) => p.name),
+    sentOff: off.filter((p) => p.sent_at).map((p) => p.name),
+  };
+}
+
+/** 确认框里的名单（司机 / 导游同一个写法）。children = 夹在会发和不会发中间的（导游短信预览）。 */
+function NoticeWho({
+  split,
+  who,
+  children,
+}: {
+  split: NoticeSplit;
+  who: "driver" | "guide";
+  children?: React.ReactNode;
+}) {
+  const head = [
+    who === "driver" ? "Driver" : "Guide",
+    "Mobile",
+    who === "driver" ? "Runs" : "Buses",
+  ];
+  return (
+    <>
+      <div data-notice-will>
+        <b className="mb-1 block text-[#14532d]">
+          Will be texted · {plural(split.will.length, who)}
+        </b>
+        <div className={SEND_TABLE_WRAP}>
+          <table className={SEND_TABLE}>
+            <thead>
+              <tr>
+                {head.map((h) => (
+                  <th key={h} className={SEND_TH}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {split.will.map((p) => (
+                <tr key={p.key} className={SEND_TR}>
+                  <td className={SEND_TD}>{p.name}</td>
+                  <td className={SEND_TD}>{p.phone}</td>
+                  <td className={SEND_TD}>{p.runs}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {children}
+      {split.wont.length ? (
+        <div data-notice-wont className={cn(RED_BOX, "mb-0 max-w-none")}>
+          <b className="block">
+            Will NOT be texted · {plural(split.wont.length, who)}
+          </b>
+          {split.wont.map((p) => (
+            <div key={p.key}>
+              {p.who}: {p.why.replace(/\.$/, "")}.
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {split.again.length ? (
+        <p data-notice-again>
+          Already texted, will get it again: {split.again.join(", ")}.
+        </p>
+      ) : null}
+      {split.sentOff.length ? (
+        <p data-notice-sent-off>
+          Already texted, not ticked: {split.sentOff.join(", ")}.
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 /** 把短信里的网址变成可点的链接（新标签页打开），其余原样。 */
@@ -819,10 +1028,8 @@ export function RelayPanel({
       }
       setConfirm({
         kind: "drivers",
-        names: picked.map((p) => p.name),
+        who: splitNotice(fresh.people, picked, personHolds),
         keys: picked.map((p) => p.key),
-        skipped: canSend - picked.length,
-        lastText: lastSentText(fresh),
         changed,
       });
     } catch (e) {
@@ -1019,6 +1226,20 @@ export function RelayPanel({
           </>
         }
       >
+        {drivers ? (
+          <NotTextedLine
+            people={drivers.people}
+            who="driver"
+            holdsOf={personHolds}
+          />
+        ) : null}
+        {guideHint ? (
+          <NotTextedLine
+            people={guideHint.people}
+            who="guide"
+            holdsOf={personHolds}
+          />
+        ) : null}
         {hint ? (
           <OutgoingTexts text={hint.text} guideText={guideHint?.text} />
         ) : null}
@@ -1761,12 +1982,13 @@ export function RelayPanel({
       ) : confirm?.kind === "drivers" ? (
         <ConfirmDialog
           title="Text the drivers?"
-          confirmLabel={`Text ${plural(confirm.names.length, "driver")}`}
+          confirmLabel={`Text ${plural(confirm.keys.length, "driver")}`}
           submit
+          wide
           busyLabel="Sending…"
           sendFor={{
             date,
-            what: `the driver text to ${plural(confirm.names.length, "driver")}`,
+            what: `the driver text to ${plural(confirm.keys.length, "driver")}`,
           }}
           onClose={() => setConfirm(null)}
           onConfirm={() => sendDrivers(confirm.keys)}
@@ -1778,18 +2000,9 @@ export function RelayPanel({
             </p>
           ) : null}
           <p>
-            Text <b>{plural(confirm.names.length, "driver")}</b> the link to
-            their page for <b>{date}</b>: {confirm.names.join(", ")}?
+            For <b>{date}</b>. Check who gets it:
           </p>
-          {confirm.skipped ? (
-            <p>
-              {confirm.skipped} selected driver(s) will NOT receive this
-              message.
-            </p>
-          ) : null}
-          {confirm.lastText ? (
-            <p>{confirm.lastText} They will get it again.</p>
-          ) : null}
+          <NoticeWho split={confirm.who} who="driver" />
         </ConfirmDialog>
       ) : null}
     </>
@@ -1801,7 +2014,7 @@ export function RelayPanel({
  * 之后「1. 动手」）：Step 1 司机那块下面，同一次列名单（打开 Send、↻ Refresh）列出，自己一个 Send texts now。
  * - 能发的导游默认全勾；发不了的整行灰字、写原因。一个导游带两台车只收一条（后端合好的）。
  * - 导游页开关（guide_page）关着：Send 灰掉，旁边灰字照后端 page_off_text（同 G215 司机那块）。
- * - 框头写「Last sent 时间 by 谁（…）」，再发时确认框提醒「They will get it again」（Q4 A，照司机那块）。
+ * - 框头写「Last sent 时间 by 谁（…）」，再发时确认框按名字写「Already texted, will get it again」（2026-12-28，照司机那块）。
  * - 链接后面 staff 可以加一句（Annie「最好可以在text里的链接后面可以让staff自己增加一点内容，但是限制在一条短信的长度」，
  *   选 A 缩短固定段）：实时显示还剩几个字；超了、或有非 GSM 字符（中文、表情、弯引号、长破折号）时红字、Send 不能按。
  *   确认框里预览整条短信。后端没带 extra_max（还不收 extra）时不出输入框。
@@ -1835,10 +2048,8 @@ function GuideBox({
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [extra, setExtra] = useState("");
   const [confirm, setConfirm] = useState<{
-    names: string[];
+    who: NoticeSplit;
     keys: string[];
-    skipped: number;
-    lastText: string | null;
     changed: boolean;
     sms: string;
   } | null>(null);
@@ -1938,10 +2149,8 @@ function GuideBox({
         return;
       }
       setConfirm({
-        names: chosen.map((p) => p.name),
+        who: splitNotice(fresh.people, chosen, holdsOf),
         keys: chosen.map((p) => p.key),
-        skipped: can.length - chosen.length,
-        lastText: lastSentText(fresh),
         changed,
         sms: smsOf(fresh),
       });
@@ -2187,12 +2396,13 @@ function GuideBox({
       {confirm ? (
         <ConfirmDialog
           title="Text the guides?"
-          confirmLabel={`Text ${plural(confirm.names.length, "guide")}`}
+          confirmLabel={`Text ${plural(confirm.keys.length, "guide")}`}
           submit
+          wide
           busyLabel="Sending…"
           sendFor={{
             date,
-            what: `the guide text to ${plural(confirm.names.length, "guide")}`,
+            what: `the guide text to ${plural(confirm.keys.length, "guide")}`,
           }}
           onClose={() => setConfirm(null)}
           onConfirm={() => send(confirm.keys)}
@@ -2204,23 +2414,16 @@ function GuideBox({
             </p>
           ) : null}
           <p>
-            Text <b>{plural(confirm.names.length, "guide")}</b> the link to
-            their page for <b>{date}</b>: {confirm.names.join(", ")}?
+            For <b>{date}</b>. Check who gets it:
           </p>
-          <p
-            data-guide-sms-preview
-            className="rounded-[8px] border border-black/10 bg-[#f8fafc] px-3 py-2 text-[12.5px]"
-          >
-            <b>Text:</b> {confirm.sms}
-          </p>
-          {confirm.skipped ? (
-            <p>
-              {confirm.skipped} selected guide(s) will NOT receive this message.
+          <NoticeWho split={confirm.who} who="guide">
+            <p
+              data-guide-sms-preview
+              className="rounded-[8px] border border-black/10 bg-[#f8fafc] px-3 py-2 text-[12.5px]"
+            >
+              <b>Text:</b> {confirm.sms}
             </p>
-          ) : null}
-          {confirm.lastText ? (
-            <p>{confirm.lastText} They will get it again.</p>
-          ) : null}
+          </NoticeWho>
         </ConfirmDialog>
       ) : null}
     </>
