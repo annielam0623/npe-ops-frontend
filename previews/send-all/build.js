@@ -4,7 +4,7 @@ const fig=(f,c,cls="")=>{const[w,h]=size(f);return`<figure class="${cls}"><a hre
 const phones=a=>`<div class="phones">${a.map(([f,c])=>fig(f,c,"phone")).join("")}</div>`;
 const tbl=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const q=(id,t,now,opts,rec)=>`<section class="q" id="${id}"><h3>${t}</h3><p><b>现在：</b>${now}</p><ul>${opts.map(o=>`<li>${o}</li>`).join("")}</ul><p><b>推荐：</b>${rec}</p></section>`;
-const css=fs.readFileSync(path.join(__dirname,"../page/build.js"),"utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
+const css=fs.readFileSync(path.join(__dirname,"base.css.html"),"utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
 const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>司机和客人一起发</title>
 <meta name="claude:search" content="Preview in Chinese of a tour dispatch send page where drivers are texted together with their guests, a line listing drivers not texted yet, and a daily automatic Hoover Dam send. Mock screens with sample names for desktop and phone, a feature checklist, data flow and four questions.">
 <style>${css}
