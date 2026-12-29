@@ -116,6 +116,9 @@
   - 登记前端待办：ag 套并行跑时有一轮错 2 条，单独跑 23/23，原因没查。
   - **深色第一批 c5 PASS，合并前改一处**：Manifests 的 ‹ › 和日期框边线从 0.5px 变成 1px，不合 Annie「不改变原来的线条的粗细」。f9 改回，并把 5 页 + shortcut 条的边框粗细新旧逐个比一遍、写进 night 检查；合最新 main 补跑后把 commit 发 c5 看。Staff Schedule 的 This week / Next week 仍是灰的（和 Manifests、My schedule 的紫边不一致），有意留到乙类出图给 Annie 看。
   - **防漏发小修开工**：Annie 原话「防漏发小改动，动手」（问的时候写明包括导游那一行）。派 5e，分支 task/not-texted-list，只改 relay-panel.tsx；勾选、发送、拦截不动；「一起发」和 Hoover 自动发还没批，不带进来。
+  - **深色第一批上线**：279a20b1 合 main，线上 17:02 确认到。粗细已改回（只有 Manifests 的 ‹、日期框、› 三处变过），man 744、night 104、tasks 276、nav 42、rl 188、rp 33、tsc/eslint/build 过，c5 PASS。乙类在 task/dark-ui-batch2（从 279a20b1 拉），先出图给 Annie。
+  - G489：后端还没推 main（等 Annie 点弹窗），前端 115e9058 不合；17:15 前没推成就明天合。
+  - **Trello / 概览网页**：今日完成加 4 张（Relay preview Summary、Relay List 只印自己的车 + 排版、Working Record、Today 的 team 提示），「全深色样式」改成「深色页面新样式第一批」；进行中加【等 Annie】司机和客人一起发 + Hoover 自动发。概览网页同步（版本 1798506208-7d73）。G489 / G490 / G458 / G488 / G480 / G484 由 c5 放。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
