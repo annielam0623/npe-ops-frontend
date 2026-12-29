@@ -12,6 +12,8 @@
 - ✅ **Annie（原话）「今晚做完深色乙类16页和邮件全名」**：
   - 深色乙类 ⇒ 派前端工作窗口-64（task/dark-ui-batch2 @ 3ac38db1，合最新 main → dlg-batch2 → 重出对比图 → 全套 + build + night 补乙类 → 图给 Annie 同意 → 9a 核对 → 合 main）。要请 Annie 特别看：Staff Schedule This week / Next week 紫边、几周确认页班次小块实心底、DOR / Forms 看不出变化、Add shift 弹窗没改。
   - 邮件全名 ⇒ 派后台工作 agent（隔离 worktree）：fbb8e846 合 main c0708b55、重跑 tsc / eslint / build / bcsplit / man / tk / testsend / wl / mclink / bclink / tklink / cs / tt，核 Content Studio 签名卡 {full_name} 400 红字。9a 核不了 AWS 部署（没有 aws CLI，/health 无版本）⇒ 请 Annie 看 npe-receive Deployments。
+- **Annie（原话）「部署明天回公司看吧」** ⇒ G489 前端今晚只做到核对包 + 9a PASS，**不合 main**；明天 Annie 在公司看 AWS npe-receive Deployments（PRIMARY > :39、17:24 后、Completed）后再合最新 main、补跑、推。
+- 9a 通知：CCL 写 SOLO 算司机兼导游、不再填 Robert L，后端 4afb6fd8（Annie「动手」），接口不变。**前端待办（不急，随下一笔 Dispatch / Imports 提交）**：Dispatch Imports How to use（components/dispatch-imports/imports-view.tsx 第 4 条 CLOSED 之后）加「When CCL writes SOLO where the guide goes, the bus has no guide: the driver is filled in as Driver Guide.」Dispatch 页自己的 How to use 没讲 CCL，不用加。
 
 ## 2026-12-28（周一）前端主窗口 `前端主窗口-e1`[893a53]（公司电脑 ANNIELAM；会话 e1915de7；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 白天，公司）**——下一个主窗口先读这段
