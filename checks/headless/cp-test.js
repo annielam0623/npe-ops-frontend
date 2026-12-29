@@ -135,7 +135,9 @@ async function openNav() {
 const MEASURE = `
 const el = document.querySelector('[data-centered-page]');
 if (!el) return null;
-const par = el.parentElement;
+// 深色面板的 DeepPanel 是 display: contents，不占盒子：往上找第一个真正的盒子
+let par = el.parentElement;
+while (par && getComputedStyle(par).display === 'contents') par = par.parentElement;
 const ps = getComputedStyle(par);
 const w = par.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
 const cs = getComputedStyle(el);
