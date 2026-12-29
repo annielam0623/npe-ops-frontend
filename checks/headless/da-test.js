@@ -129,7 +129,8 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : run());
+    // DA_ONLY=part1 / part2：整套分两半，可以错开端口同时跑（part1 + part2 = 整套，一条不少）。
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : process.env.DA_ONLY === "notTexted" ? notTexted() : process.env.DA_ONLY === "part2" ? runPart2() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -770,7 +771,7 @@ async function run() {
   await ctl({ driver502: false });
   await evaluate(`$btn('Send texts now', ${dp}).click();`);
   await waitFor(dialog);
-  check("再发一次：确认框说上次已发、会再收到", await evaluate(`return ${dialog}.textContent.includes('They will get it again.');`));
+  check("再发一次：旧后端不知道谁发过 ⇒ 确认框不再笼统写 They will get it again（按名字写的见 notTexted 段）", await evaluate(`const t = ${dialog}.textContent; return t.includes('Will be texted · 1 driver') && !t.includes('get it again');`), await evaluate(`return ${dialog}.textContent;`));
   await evaluate(`$btn('Cancel', ${dialog}).click();`);
   check("页面说明按步骤写；右栏：保存不发、manifest / Send 都读存好的排车", await evaluate("const t = document.body.textContent.replace(/\\s+/g, ' '); return t.includes('Assign the buses, drivers and hotels, then Send: driver texts first, then guests’ morning pickup texts.') && t.includes('Saving does not text guests or drivers. Changes are saved when you press Save; tour manifests and the Send tab use the saved schedule.') && !t.includes('Save schedule');"));
   check("司机的错误只写在 Send to drivers，不写在早班发送那一块", await evaluate(`return !${rp}.querySelector('[role=alert]') || !${rp}.querySelector('[role=alert]').textContent.includes('drivers');`));
@@ -1056,7 +1057,7 @@ async function run() {
     await evaluate(`$btn('Send texts now', ${dp}).click();`);
     await waitFor(dialog);
     check("Send texts now：先重读名单再确认", (await since(b1, (e) => e.path === "/api/dispatch/driver-notice")).length === 1 && (await since(b1, (e) => e.path === "/api/dispatch/driver-notice/send")).length === 0);
-    check("名单变了：确认框说名单变了、按新名单写人数和名字、表换成新的", await evaluate(`const t = ${dialog}.textContent; return t.includes('The driver list changed') && t.includes('FREDDY, PAM') && !!$btn('Text 2 drivers', ${dialog}) && ${dp}.textContent.includes('2 drivers selected') && ${dp}.textContent.includes('+17025550102');`), await evaluate(`return ${dialog}.textContent;`));
+    check("名单变了：确认框说名单变了、按新名单写人数和名字、表换成新的", await evaluate(`const t = ${dialog}.textContent; return t.includes('The driver list changed') && [...${dialog}.querySelectorAll('[data-notice-will] tbody tr')].map((r) => r.children[0].textContent).join() === 'FREDDY,PAM' && !!$btn('Text 2 drivers', ${dialog}) && ${dp}.textContent.includes('2 drivers selected') && ${dp}.textContent.includes('+17025550102');`), await evaluate(`return ${dialog}.textContent;`));
     check("重读后新出现的能发的人默认勾上", await evaluate(`return ${dp}.querySelector('tr[data-key="typed:PAM"] input').checked;`));
     await evaluate(`$btn('Cancel', ${dialog}).click();`);
     await waitFor(`!${dialog}`);
@@ -1070,7 +1071,7 @@ async function run() {
     check("取消勾选一位：1 driver selected、全选取消", await evaluate(`return ${dp}.textContent.includes('1 driver selected.') && !${dp}.querySelector('th input[type=checkbox]').checked;`));
     await evaluate(`$btn('Send texts now', ${dp}).click();`);
     await waitFor(dialog);
-    check("确认框：只列勾选的人、写明几位不会收到", await evaluate(`const t = ${dialog}.textContent; return !!$btn('Text 1 driver', ${dialog}) && t.includes(': FREDDY?') && t.includes('1 selected driver(s) will NOT receive this message.');`), await evaluate(`return ${dialog}.textContent;`));
+    check("确认框：只列勾选的人、写明几位不会收到", await evaluate(`const t = ${dialog}.textContent; return !!$btn('Text 1 driver', ${dialog}) && ${dialog}.querySelector('[data-notice-will] tbody').textContent.includes('FREDDY') && !${dialog}.querySelector('[data-notice-will]').textContent.includes('PAM') && ${dialog}.querySelector('[data-notice-wont]').textContent.includes('PAM (2nd Round, 1328): not ticked.');`), await evaluate(`return ${dialog}.textContent;`));
     b1 = (await mockLog()).length;
     await evaluate(`$btn('Text 1 driver', ${dialog}).click();`);
     await waitFor(`!${dialog}`);
@@ -1168,7 +1169,7 @@ async function run() {
     // 再发：确认框提醒会再收到（Q4 A）
     await evaluate(`${gSend}.click();`);
     await waitFor(dialog);
-    check("再发：确认框写 Last sent … They will get it again.", await evaluate(`return ${dialog}.textContent.includes('They will get it again.');`));
+    check("再发：旧后端不知道谁发过 ⇒ 导游确认框不再笼统写 They will get it again", await evaluate(`const t = ${dialog}.textContent; return t.includes('Will be texted · 2 guides') && !t.includes('get it again');`), await evaluate(`return ${dialog}.textContent;`));
     // 后端 400：红字原话，Nothing was sent
     await ctl({ guide400: true });
     await evaluate(`$btn('Text 2 guides', ${dialog}).click();`);
@@ -3525,6 +3526,13 @@ async function run() {
     check("G300 存了以后：Changed 的车换了司机（5），备注 ZZ note stays 不变", !!changed && changed.driver_hr_id === 5 && changed.vehicle_id === 12, JSON.stringify(rows300));
   }
 
+  if (process.env.DA_ONLY === "part1") return;
+  await runPart2();
+}
+
+// 整套的后半（各段自己开页面，不靠前半留下的状态）。DA_ONLY=part2 单跑。
+async function runPart2() {
+  if (process.env.DA_ONLY === "part2") singleRunDialogs();
   await cclRemovedRed();
   await cclFillOnly();
   await cclKeep();
@@ -3537,6 +3545,7 @@ async function run() {
   await sendHold();
   await jumpVehicle();
   await typedHotel();
+  await notTexted();
 
   // 401
   await ctl({ fail401: true });
@@ -4598,7 +4607,7 @@ async function sendHold() {
   check("方案 A 导游：能发的 KEVIN / MARIA 都不在 West Rim ⇒ 没红字、Send texts now 能点", await evaluate(`const s = ${guideBox}; return !s.querySelector('[data-send-hold], [data-held]') && !s.querySelector('[data-guide-send]').disabled;`), await evaluate(`return ${guideBox}?.textContent;`));
   await evaluate(`[...${sendDrv}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Send texts now').click();`);
   await waitFor(dialog);
-  check("方案 A Send texts now 确认框：只发 FREDDY、不含 GIA（点 Cancel，不发）", await evaluate(`const t = ${dialog}.textContent; return t.includes('Text 1 driver') && t.includes('FREDDY') && !t.includes('GIA');`), await evaluate(`return ${dialog}?.textContent;`));
+  check("方案 A Send texts now 确认框：只发 FREDDY、不含 GIA（点 Cancel，不发）", await evaluate(`const t = ${dialog}.textContent; const w = ${dialog}.querySelector('[data-notice-will]').textContent; return t.includes('Text 1 driver') && w.includes('FREDDY') && !w.includes('GIA') && ${dialog}.querySelector('[data-notice-wont]').textContent.includes('GIA (West Rim Bus Tour, 2056): Not until West Rim Bus Tour is saved in Assign.');`), await evaluate(`return ${dialog}?.textContent;`));
   await evaluate(`$btn('Cancel', ${dialog}).click();`);
   await waitFor(`!${dialog}`);
   // 旧后端（车没带 assignment_id）：按团名对上。
@@ -4953,6 +4962,159 @@ async function typedHotel() {
   await sleep(300);
   ws.onmessage = orig;
   await ctl({ typedHotel: false, typedHotelReset: true, saveErr: "" });
+}
+
+// ── 防漏发小改动（Annie 2026-12-28「防漏发小改动，动手」）──
+// Step 1 最上面常驻「N drivers / guides not texted yet」；确认框写明会发 / 不会发的人和原因、发过又勾了的、发过这次没勾的。
+// 段名照后端原文。DA_ONLY=notTexted 单跑；NT_SHOT=<目录> ⇒ 存截图。
+async function notTexted() {
+  if (process.env.DA_ONLY === "notTexted") singleRunDialogs();
+  const R1 = "Morning Relay · 1st Round", R2 = "Morning Relay · 2nd Round";
+  const box = "document.querySelector('section[aria-label=\"Send to drivers & guides\"]')";
+  const sd = `${box}.querySelector('[aria-label="Send to driver"]')`;
+  const sg = `${box}.querySelector('[aria-label="Send to guide"]')`;
+  const line = (who) => `(document.querySelector('[data-not-texted="${who}"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '')`;
+  const part = (k) => `(${dialog}?.querySelector('[data-notice-${k}]')?.innerText.replace(/\\s+/g, ' ').trim() ?? '')`;
+  const willNames = `[...${dialog}.querySelectorAll('[data-notice-will] tbody tr')].map((r) => r.children[0].textContent).join()`;
+  const tick = (root, attr, key) => `${root}.querySelector('tr[${attr}="${key}"] input')`;
+  const wrVeh = `document.querySelector('[data-sec="bus_tour:3"] .vrow [data-f=vehicle]')`;
+  const is = async (name, expr, want) => { const got = await evaluate(`return ${expr};`); check(name, got === want, JSON.stringify(got)); };
+  const has = async (name, expr) => check(name, await evaluate(`return ${expr};`), await evaluate(`return ${dialog}?.innerText ?? document.querySelector('[data-not-texted]')?.textContent;`));
+  const tab = async (name) => { await evaluate(`document.getElementById('tab-${name}').click();`); await waitFor(`!document.getElementById('panel-${name}').hidden`); };
+  const refresh = async () => {
+    const b = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-refresh-lists]').click();");
+    await waitReq(b, (e) => e.path === "/api/dispatch/driver-notice");
+    await waitReq(b, (e) => e.path === "/api/dispatch/guide-notice");
+    await sleep(500);
+  };
+  const openDlg = async (root) => { await evaluate(`$btn('Send texts now', ${root}).click();`); await waitFor(`${dialog}?.querySelector('[data-notice-will]')`); };
+  const cancel = async () => { await evaluate(`$btn('Cancel', ${dialog}).click();`); await waitFor(`!${dialog}`); };
+  const shot = async (name) => {
+    if (!process.env.NT_SHOT) return;
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").writeFileSync(path.join(process.env.NT_SHOT, `${name}.png`), Buffer.from(r.data, "base64"));
+  };
+  const P = (key, name, n, cars, bad) => ({ key, name, phone: bad === "No mobile number in HR" ? "" : `+170255501${n}`, can_send: !bad, why: bad || "", cars });
+  const SENT = { sent_at: "2026-10-05T04:53:00+00:00", sent_by: "Annie", failed_at: null };
+  await ctl({
+    tourCar: true, tourCarTI: true, noticeIds: false, incomplete: null, incompletePeople: null, sendBlocked: null, driverFail: false, guideFail: false, relaySent: [], mockToday: "2026-10-05", resetDay: "2026-10-05",
+    marks: false, noticeMarks: { "hr:47": SENT, "hr:53": SENT },
+    driverPeople: [
+      P("hr:46", "PRIYA", 13, [{ shift: R2, van: "2061", tour: null }]),
+      P("hr:41", "MARCO", 11, [{ shift: R1, van: "2041", tour: null }]),
+      P("hr:42", "LENA", 12, [{ shift: R1, van: "2044", tour: null }]),
+      P("hr:43", "DAN", 14, [{ shift: "Bus Tour", van: "2056", tour: "West Rim Bus Tour" }]),
+      P("hr:44", "SAM", 15, [{ shift: "Bus Tour", van: "2070", tour: "Zion" }], "No mobile number in HR"),
+      P("hr:45", "TINA", 16, [{ shift: "Bus Tour", van: "2080", tour: "Zion" }], "Vehicle not complete: Bus 2080 — no guide"),
+      P("hr:47", "JOEL", 17, [{ shift: R1, van: "2039", tour: null }, { shift: "Private Tour", van: "2039", tour: null }]),
+    ],
+    guidePeople: [
+      P("hr:51", "MARIA", 21, [{ van: "2070", tour: "Zion" }]),
+      P("hr:52", "OWEN", 22, [{ van: "2071", tour: "Bryce" }]),
+      P("hr:53", "NOAH", 23, [{ van: "2072", tour: "Bryce" }]),
+      P("typed:ALEX", "ALEX", 24, [{ van: "2073", tour: "Bryce" }], "Typed in by hand, not in HR"),
+    ],
+  });
+  await gotoFresh(`${APP}/dispatch?date=2026-10-05&tab=send`);
+  await waitFor("document.querySelector('.vrow')", 60000);
+  await helpers();
+  await waitFor(`${sd}?.querySelector('tr[data-key="hr:46"]') && ${sg}?.querySelector('tr[data-guide-key="hr:51"]')`, 30000);
+  await has("漏发 旧后端（没带 sent_at）：不知道谁发过 ⇒ 不出那两行", "!document.querySelector('[data-not-texted]')");
+
+  await ctl({ marks: true });
+  await refresh();
+  await is("漏发 司机那行：人数、名字、第 1 轮在前、同轮合并、没号码 / 车没齐写原因；发过的 JOEL 不算", line("driver"),
+    "6 drivers not texted yet: MARCO and LENA (1st Round), PRIYA (2nd Round), DAN (West Rim Bus Tour), SAM (Zion, no mobile number in HR), TINA (Zion, vehicle not complete: Bus 2080 — no guide).");
+  await is("漏发 导游那行：手打的写原因；发过的 NOAH 不算", line("guide"),
+    "3 guides not texted yet: MARIA (Zion), OWEN (Bryce), ALEX (Bryce, typed in by hand, not in HR).");
+  await has("漏发 两行在 Step 1 最上面（司机、导游两块之前，司机在前）", `(() => { const F = Node.DOCUMENT_POSITION_FOLLOWING; const a = ${box}.querySelector('[data-not-texted="driver"]'), b = ${box}.querySelector('[data-not-texted="guide"]'); return !!(a.compareDocumentPosition(b) & F) && !!(b.compareDocumentPosition(${sd}) & F); })()`);
+  await has("漏发 默认全勾照旧：能发的（含发过的 JOEL）都勾着，SAM / TINA 不能勾", `['46', '41', '42', '43', '47'].every((k) => ${sd}.querySelector('tr[data-key="hr:' + k + '"] input').checked) && ['44', '45'].every((k) => !${sd}.querySelector('tr[data-key="hr:' + k + '"] input').checked && ${sd}.querySelector('tr[data-key="hr:' + k + '"] input').disabled)`);
+
+  // 没存
+  await tab("assign");
+  const from = await evaluate(`return $selValue(${wrVeh});`);
+  await pick(wrVeh, "13");
+  await waitFor(waiting);
+  await tab("send");
+  await refresh();
+  await has("漏发 West Rim 没存：DAN 那段写 not saved in Assign", `${line("driver")}.includes('DAN (West Rim Bus Tour, not saved in Assign)')`);
+
+  // 漏勾：PRIYA 去掉勾，发
+  await evaluate(`${tick(sd, "data-key", "hr:46")}.click();`);
+  await has("漏发 去掉勾不影响那一行（没发就还列着）", `${line("driver")}.includes('PRIYA (2nd Round)')`);
+  await evaluate("document.querySelector('[data-not-texted]').scrollIntoView({ block: 'center' });");
+  await shot("pc-1-line");
+  let b = (await mockLog()).length;
+  await openDlg(sd);
+  await is("漏发 司机确认框：会发的三位（含发过又勾着的 JOEL）", willNames, "MARCO,LENA,JOEL");
+  await is("漏发 司机确认框：会发的写人数、电话、开什么车；两台车用 + 连", part("will"),
+    "Will be texted · 3 drivers Driver Mobile Runs MARCO +17025550111 1st Round · 2041 LENA +17025550112 1st Round · 2044 JOEL +17025550117 1st Round · 2039 + Private Tour · 2039");
+  await is("漏发 司机确认框：不会发的四位，各写原因（没勾 / 没存 / 没号码 / 车没齐）", part("wont"),
+    "Will NOT be texted · 4 drivers PRIYA (2nd Round, 2061): not ticked. Not texted yet for this day. DAN (West Rim Bus Tour, 2056): Not until West Rim Bus Tour is saved in Assign. SAM (Zion, 2070): No mobile number in HR. TINA (Zion, 2080): Vehicle not complete: Bus 2080 — no guide.");
+  await is("漏发 司机确认框：发过又勾了的只列 JOEL", part("again"), "Already texted, will get it again: JOEL.");
+  await has("漏发 司机确认框：没有笼统的 They will get it again、没有「发过没勾」那行、键写 Text 3 drivers", `!${dialog}.textContent.includes('They will get it again') && !${dialog}.querySelector('[data-notice-sent-off]') && !!$btn('Text 3 drivers', ${dialog})`);
+  await shot("pc-2-drivers");
+  await evaluate(`$btn('Text 3 drivers', ${dialog}).click();`);
+  const sent = (await waitReq(b, (e) => e.path === "/api/dispatch/driver-notice/send"))[0]?.body;
+  check("漏发 真发的只有勾着的三位（规则没变）", JSON.stringify(sent?.recipients) === '["hr:41","hr:42","hr:47"]', JSON.stringify(sent));
+  await waitFor(`!${dialog} && ${line("driver")}.startsWith('4 ')`);
+  await is("漏发 发完名单变少：MARCO、LENA 没了，剩四位", line("driver"),
+    "4 drivers not texted yet: PRIYA (2nd Round), DAN (West Rim Bus Tour, not saved in Assign), SAM (Zion, no mobile number in HR), TINA (Zion, vehicle not complete: Bus 2080 — no guide).");
+
+  // 第二次：只勾 PRIYA ⇒ 发过没勾的另写一行，不算「不会收到」
+  await evaluate(`for (const k of ['41', '42', '47']) { const i = ${sd}.querySelector('tr[data-key="hr:' + k + '"] input'); if (i.checked) i.click(); }`);
+  await sleep(200);
+  await evaluate(`{ const i = ${tick(sd, "data-key", "hr:46")}; if (!i.checked) i.click(); }`);
+  await openDlg(sd);
+  await is("漏发 只勾 PRIYA：发过没勾的另写一行", part("sent-off"), "Already texted, not ticked: MARCO, LENA, JOEL.");
+  await has("漏发 只勾 PRIYA：会发 1 位、没有 will get it again、红框不含发过的人", `${willNames} === 'PRIYA' && !${dialog}.querySelector('[data-notice-again]') && !/MARCO|LENA|JOEL/.test(${part("wont")})`);
+  await cancel();
+
+  // 导游
+  await evaluate(`${tick(sg, "data-guide-key", "hr:52")}.click();`);
+  b = (await mockLog()).length;
+  await openDlg(sg);
+  await is("漏发 导游确认框：会发的 MARIA、NOAH", willNames, "MARIA,NOAH");
+  await is("漏发 导游确认框：不会发的写原因", part("wont"), "Will NOT be texted · 2 guides OWEN (Bryce, 2071): not ticked. Not texted yet for this day. ALEX (Bryce, 2073): Typed in by hand, not in HR.");
+  await is("漏发 导游确认框：发过又勾了的只列 NOAH", part("again"), "Already texted, will get it again: NOAH.");
+  await has("漏发 导游确认框：短信预览还在", `!!${dialog}.querySelector('[data-guide-sms-preview]')?.textContent.startsWith('Text:')`);
+  await shot("pc-3-guides");
+  await evaluate(`$btn('Text 2 guides', ${dialog}).click();`);
+  await waitFor(`!${dialog} && ${line("guide")}.startsWith('2 ')`);
+  await is("漏发 导游发完名单变少", line("guide"), "2 guides not texted yet: OWEN (Bryce), ALEX (Bryce, typed in by hand, not in HR).");
+
+  // 手机
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await sleep(600);
+  const fits = "document.documentElement.scrollWidth <= innerWidth + 1";
+  await has("漏发 手机 390：两行都看得到、不出屏、整页不左右晃", `${fits} && [...document.querySelectorAll('[data-not-texted]')].length === 2 && [...document.querySelectorAll('[data-not-texted]')].every((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && x.scrollWidth <= x.clientWidth + 1; })`);
+  await evaluate("document.querySelector('[data-not-texted]').scrollIntoView({ block: 'center' });");
+  await shot("phone-1-line");
+  for (const [who, root] of [["司机", sd], ["导游", sg]]) {
+    await openDlg(root);
+    await has(`漏发 手机 390 ${who}确认框：框、红框、发送键都在屏幕里，整页不左右晃`, `${fits} && (() => { const d = ${dialog}.getBoundingClientRect(), w = ${dialog}.querySelector('[data-notice-wont]').getBoundingClientRect(), k = [...${dialog}.querySelectorAll('button')].find((x) => /^Text \\d/.test(x.textContent.trim())).getBoundingClientRect(); return d.left >= 0 && d.right <= innerWidth && w.right <= innerWidth && k.right <= innerWidth && k.bottom <= innerHeight; })()`);
+    await shot(who === "司机" ? "phone-2-drivers" : "phone-3-guides");
+    await cancel();
+  }
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await sleep(300);
+
+  // 全部发到
+  await ctl({ noticeMarks: Object.fromEntries([41, 42, 43, 44, 45, 46, 47, 51, 52].map((n) => ["hr:" + n, SENT]).concat([["hr:53", SENT]])) });
+  await refresh();
+  await waitFor("!document.querySelector('[data-not-texted=\"driver\"]')", 5000);
+  await is("漏发 司机全部发到 ⇒ 司机那行消失；导游还剩 ALEX", `(document.querySelector('[data-not-texted="driver"]') ? 'still ' : '') + ${line("guide")}`, "1 guide not texted yet: ALEX (Bryce, typed in by hand, not in HR).");
+  await ctl({ noticeMarks: Object.fromEntries([41, 42, 43, 44, 45, 46, 47, 51, 52, 53].map((n) => ["hr:" + n, SENT]).concat([["typed:ALEX", SENT]])) });
+  await refresh();
+  await waitFor("!document.querySelector('[data-not-texted]')", 5000);
+  await has("漏发 导游也全部发到 ⇒ 两行都没了", "!document.querySelector('[data-not-texted]')");
+
+  // 改回去，不留没存的改动给后面
+  await tab("assign");
+  await pick(wrVeh, from);
+  await waitFor(`!(${waiting})`);
+  await ctl({ driverPeople: null, guidePeople: null, marks: false, noticeMarks: {}, tourCar: false, tourCarTI: false });
 }
 
 main().catch((e) => { console.error(e); process.exit(2); });
