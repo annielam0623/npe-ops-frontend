@@ -7,6 +7,17 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
+- 🏁 **收工交接（12-28 晚 → 12-29，家里）**——下一个主窗口先读这段
+  - Annie 原话：「今晚就把手头的完成就好了。」「我去睡觉了，你做完就提交然后写交接收工」。今晚 **main 没动**（origin/main 仍 c0708b55）：两件都做到「可以合」，各有一步要 Annie 明天来。
+  - **① 邮件全名（G489）**：origin/task/email-full-name @ **a7670ad6**，9a PASS。等 Annie 在公司看 AWS npe-receive Deployments（Oregon › ECS › npe-receive › Deployments：PRIMARY 版本 > :39、17:24 以后建、Completed、Running 1 / Desired 1）。看到就合最新 main，main 若动了群发 / Content Studio / Manifests 补跑对应套，tsc / build 后推 main。
+  - **② 深色乙类 16 页**：origin/task/dark-ui-batch2 @ **db51ee66**（64 做，检查见下面当天记录），已交 9a 审（写交接时还没回）。改前 / 改后图 https://claude.ai/artifact/KS6tYXFHrPv1oXTr7sU9FF （Annie 名下，她能开）。主窗口原想审过就合，被 auto mode 拦（样子改动要 Annie 看过图），所以等她同意。合前：9a PASS + Annie 同意 → 合最新 main → tsc / build / night / da / cp → 推。
+    - 📌 **图上两题等 Annie 答**（原文）：
+      - 题 1 Staff Schedule：This week / Next week 改成紫边。改前是灰的，跟 Manifests、My schedule 的紫边键不一样；改后紫边发光，跟它们一致。‹ › 翻页键用中性灰，不发光。请确认：This week / Next week 用紫边，可以吗？（推荐：可以，跟别页一致）
+      - 题 2 几周确认页：右边 Request change 改成了紫边；左边的班次小块（Open / Mid / Close）还是实心底色，没跟着改。别的排班格子 12-26 已经改成透明底 + 彩色边。请选：A 保持实心底（现在这样）；B 也改成透明底 + 彩色边，跟别的排班格子一样。（主窗口推荐 B，跟别的排班格子一致；选 B 要 64 / 下一个窗口补改再出图）
+      - 另告知（不用答）：DOR、Forms 刚打开 0 像素变化；Add shift 弹窗现在打不开、没改；Auto-fill 弹窗格子透明 + 发光、每行高约 5px；Dispatch Today 圆角 9→8px。
+  - **待办（不急）**：Dispatch Imports How to use 加 CCL SOLO 那句（见下）。
+  - **窗口 / 清理**：前端工作窗口-64 [8a7437] 收工，worktree D:/ops-wt-64-dark2（改后）、D:/ops-wt-64-dark-old（改前 279a20b1）留着出图用；邮件 agent worktree d:\npe-ops-frontend\.claude\worktrees\agent-ac024d97f52210222（npm ci 装的 node_modules，不是 junction）合后可清。没有 dev server / Chrome 在跑（64、agent 都报关了）。
+  - **Trello / 概览网页**：Trello——G489 卡改成「后端已上 main；前端审过，等 12/29 Annie 确认 AWS 后上线」；进行中新建【等 Annie】深色第二批卡。概览网页（改前重读，版本 1798525006 → 1798533288）同样两处：进行中加深色第二批（等 Annie）、G489 卡文字同步，计数 46 → 47。
 - 开工：main 快进到 origin/main c0708b55（主目录干净）；交接在 task/main-1218（worktree D:/npe-ops-wt-main1218）。空闲内存 7.8 / 31.7 GB，node 1、chrome 50。在线：后端主窗口-9a、前端工作窗口-64 [8a7437]（会话 6411bff4，原 npe-ops-frontend-63）。
 - 7 天清单（12-22 至 12-28）已列给 Annie 并发 9a：① G491 一起发 + Hoover 自动发（4 题 + 动手）；② G489 邮件全名前端（等 AWS 部署确认）；③ G484 导游模块（等搬库 → v221 → 后端）；④ 深色乙类 16 页；⑤ 防漏发 How to use 英文稿；⑥ 两张 Excel + Commission 样表。
 - ✅ **Annie（原话）「今晚做完深色乙类16页和邮件全名」**：
@@ -14,6 +25,7 @@
   - 邮件全名 ⇒ 派后台工作 agent（隔离 worktree）：fbb8e846 合 main c0708b55、重跑 tsc / eslint / build / bcsplit / man / tk / testsend / wl / mclink / bclink / tklink / cs / tt，核 Content Studio 签名卡 {full_name} 400 红字。9a 核不了 AWS 部署（没有 aws CLI，/health 无版本）⇒ 请 Annie 看 npe-receive Deployments。
 - **Annie（原话）「部署明天回公司看吧」** ⇒ G489 前端今晚只做到核对包 + 9a PASS，**不合 main**；明天 Annie 在公司看 AWS npe-receive Deployments（PRIMARY > :39、17:24 后、Completed）后再合最新 main、补跑、推。
 - **G489 前端核对包 a7670ad6（origin/task/email-full-name）9a PASS，等明天 Annie 核 AWS 部署后合**：工作 agent 把 main c0708b55 合进 fbb8e846（无冲突），另加修复：签名卡写 {full_name} 按 Save 前端先拦、红字只写后端原话（旧后台也先拦）；后端回这句 400 时 useCardSave 只显示原话、红、不出 Saved；cs-mock 照 is_bcast_sms_key 回 400，cs-test +2。tsc 0、eslint 0 error、build 过；cs 297、bcsplit 12、man 744、tk 167、testsend 62、wl 98、mclink 19、bclink 14、tklink 14、tt 264。9a：范围同后端（template_settings.py:166-169，区分大小写子串，原话一字不差）；非阻塞：模板卡三键一次存、只有 body 被拒会走「Partly saved…」，前端先拦，走不到，不改。明天合时：合最新 main，main 若动了群发 / Content Studio / Manifests 补跑对应套。agent worktree .claude/worktrees/agent-ac024d97f52210222（node_modules 是 npm ci 装的，不是 junction）合后可清。
+- **深色乙类核对包（64）**：origin/task/dark-ui-batch2 = db51ee66（3ac38db1 + 合 main c0708b55 的 24093acc + 两笔只改检查）。dlg-batch2 16 页电脑 + 手机每个键点过，没有新的低对比字（变的只有深色弹窗 Close / Cancel、手机 ⋯ 菜单键变紫边）；拼图 13 页有预期变化，DOR / Forms / HR › Schedule 页面 0 差异；night 188（补乙类 84 条：紫边键发光、day / night 一样、拿掉 data-deep 前后逐元素比边框粗细，电脑 + 手机 2 倍，16 页全 0 变化）；其余 84 套 82 过，os 195/196、pl 184/186 在改前 279a20b1 同样不过（日期相关旧问题）；改了两套检查：cp（DeepPanel display:contents 跳过量宽，18/18）、da（Today 紫边等新样子，1060/1060）。tsc 0、eslint 0 error（要排除 .next-sch）、build 过。主窗口看过图页结构和 4 处标注。已交 9a 审。auto mode 拦了「审过直接合 main」的派工，改成等 Annie 看图。
 - 9a 通知：CCL 写 SOLO 算司机兼导游、不再填 Robert L，后端 4afb6fd8（Annie「动手」），接口不变。**前端待办（不急，随下一笔 Dispatch / Imports 提交）**：Dispatch Imports How to use（components/dispatch-imports/imports-view.tsx 第 4 条 CLOSED 之后）加「When CCL writes SOLO where the guide goes, the bus has no guide: the driver is filled in as Driver Guide.」Dispatch 页自己的 How to use 没讲 CCL，不用加。
 
 ## 2026-12-28（周一）前端主窗口 `前端主窗口-e1`[893a53]（公司电脑 ANNIELAM；会话 e1915de7；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
