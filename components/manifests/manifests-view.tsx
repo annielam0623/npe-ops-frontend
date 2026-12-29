@@ -1243,7 +1243,7 @@ export function ManifestsView() {
                 aria-label="Manifest date"
                 value={date}
                 onChange={(e) => changeDate(e.target.value)}
-                className="h-7 min-w-[120px] rounded-[7px] border-[0.5px] border-black/15 bg-paper px-3.5 text-center text-[13px] font-medium text-[#1a1a1a] focus:outline-none deep:rounded-lg deep:border deep:border-white/[.08] sm:deep:h-10 deep:bg-white/[.03] deep:text-white/85 deep:[color-scheme:dark]"
+                className="h-7 min-w-[120px] rounded-[7px] border-[0.5px] border-black/15 bg-paper px-3.5 text-center text-[13px] font-medium text-[#1a1a1a] focus:outline-none deep:rounded-lg deep:border-white/[.08] sm:deep:h-10 deep:bg-white/[.03] deep:text-white/85 deep:[color-scheme:dark]"
               />
               <button
                 type="button"

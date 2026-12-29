@@ -314,6 +314,46 @@ const violet = (c) => !!c && c[3] > 150 && c[2] > 200 && c[2] > c[1] + 50 && c[0
     check("?theme=night 只管这一次打开，不记住", now2[0] === "night" && now2[1] === null && next === null, J([now2, next]));
     await page.close();
   }
+  // ── ④ 边框粗细和改版以前一样（Annie 2026-12-28「只是不改变原来的线条的粗细」）──
+  // 下面的数是改版以前（main 466251dc）量的。0.5px 在 1 倍屏上算出来也是 1px，所以另开一个真 2 倍缩放的 Chrome 量。
+  {
+    const b2 = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, args: ["--no-sandbox", "--force-device-scale-factor=2"] });
+    const all = (n) => [n, n, n, n].join(" ");
+    const lines = async (name, url, ready, want, act) => {
+      for (const [vn, vp] of [["电脑", PC], ["手机 390", { ...PHONE, deviceScaleFactor: 2 }]]) {
+        const page = await b2.newPage();
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.evaluateOnNewDocument(HELP);
+        await page.setViewport(vp);
+        await page.goto(`${APP}${url}`, { waitUntil: "domcontentloaded" });
+        try { await page.waitForFunction(ready, { timeout: 60000 }); } catch { check(`${name} · ${vn}：页面画出来`, false, ready); }
+        await sleep(700);
+        if (act) await act(page);
+        const got = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => {
+          const find = (s) => s.startsWith("=") ? [...document.querySelectorAll("button, a, input")].filter((e) => e.getClientRects().length && (e.getAttribute("aria-label") || e.textContent).trim().startsWith(s.slice(1))) : [...document.querySelectorAll(s)];
+          return [k, [...new Set(find(k).map((e) => ["Top", "Right", "Bottom", "Left"].map((x) => getComputedStyle(e)["border" + x + "Width"]).join(" ")))]];
+        })), Object.keys(want));
+        const bad = Object.keys(want).filter((k) => J(got[k]) !== J([].concat(want[k])) && !(vn !== "电脑" && !got[k].length));
+        check(`边框粗细 · ${name} · ${vn}：跟改版以前一样（${Object.values(got).filter((v) => v.length).length} 处）`, !bad.length, J(bad.map((k) => [k, want[k], got[k]])));
+        await page.close();
+      }
+    };
+    await ctl("man", { role: "staff", fail401: false, fail: false, prefsFail: false, cfm404: false, prefs: { bus: null, tickets: null } });
+    await lines("Manifests", "/manifests", MAN, {
+      "[aria-label='Previous day']": all("0.5px"), "[aria-label='Manifest date']": all("0.5px"), "[aria-label='Next day']": all("0.5px"),
+      "=Today": all("1px"), "=☰ Columns": all("1px"), "=↓ Export CSV": all("1px"), "=↑ Upload confirmation": all("1px"), "=Clear": all("1px"),
+      "[role=tab]": all("1px"), "input[placeholder^='Search order']": all("1px"),
+      "[data-shortcut-strip] .tag-glow": all("1px"),
+    });
+    await ctl("dr", { role: "superadmin", shortcuts: J(["tracking_widget", "dispatch", "forecast", "manifests", "schedule"]) });
+    await lines("Dashboard", "/dashboard", LANES, { ".db-section": all("1px"), ".db-section[data-shortcut-strip] .tag-glow": all("1px"), "main .tag-glow": all("1px") });
+    await ctl("sch", { role: "supervisor", meName: null, myWeeks: null, myHolidays: null, g435Inactive: [5] });
+    await lines("Staff Schedule", `/schedule?week=${W}`, SCH, { ".sched-glow:not(.sched-glow-red)": all("1px"), ".sched-glow-red": all("2px"), "=This week": all("1px"), "=Next week": all("1px"), "=My schedule": all("1px") });
+    await ctl("sc", { reset: true, unavail: false, fail401: false, past: false, published: false, peerAsk: false });
+    await lines("My schedule", "/my-schedule?week=2026-11-01", "document.querySelector('[data-slot]')", { "=This week": all("1px"), "=Next week": all("1px"), "[data-slot]": all("1px") });
+    await lines("一周确认页", "/schedule/confirm/link/tok-abc", "document.querySelector('.sched-glow')", { ".sched-glow": all("1px"), "=Looks good": all("1px"), "=Send my changes": all("1px") });
+    await b2.close();
+  }
   await browser.close();
   check("没有页面报错", errors.length === 0, J(errors.slice(0, 3)));
   console.log(failures ? `${failures} FAILED` : `${ran}/${ran} passed`);
