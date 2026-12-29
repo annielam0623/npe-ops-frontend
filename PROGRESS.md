@@ -142,6 +142,8 @@
   - **深色第一批上线**：279a20b1 合 main，线上 17:02 确认到。粗细已改回（只有 Manifests 的 ‹、日期框、› 三处变过），man 744、night 104、tasks 276、nav 42、rl 188、rp 33、tsc/eslint/build 过，c5 PASS。乙类在 task/dark-ui-batch2（从 279a20b1 拉），先出图给 Annie。
   - G489：后端还没推 main（等 Annie 点弹窗），前端 115e9058 不合；17:15 前没推成就明天合。
   - **Trello / 概览网页**：今日完成加 4 张（Relay preview Summary、Relay List 只印自己的车 + 排版、Working Record、Today 的 team 提示），「全深色样式」改成「深色页面新样式第一批」；进行中加【等 Annie】司机和客人一起发 + Hoover 自动发。概览网页同步（版本 1798506208-7d73）。G489 / G490 / G458 / G488 / G480 / G484 由 c5 放。
+  - **CCL 预填修复做完**：f6eac09b（c6e96848 + main 279a20b1）。da 1034/1034（分四段，在 c6e96848 上；合 main 后只重跑新加的那条），dr 92、tsc、eslint、build 在 f6eac09b 上过；新检查 5 种间隔旧代码全失败、新代码全过。等 c5 PASS。
+  - 登记前端待办（0c 读代码发现，没复现）：dispatch-view.tsx 约 1367 行 apply() 也没同步 stateRef。人数卡片或 CCL 关团刚更新、「补开空车」还没跑的一瞬间 staff 改了一格，那一格可能被盖回去。先做固定顺序的复现再改。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
