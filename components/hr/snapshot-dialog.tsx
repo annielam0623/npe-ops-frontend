@@ -6,7 +6,10 @@ import { Modal } from "@/components/ui/modal";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { fetchFieldSnapshot } from "@/lib/hr-working-record-api";
 import { cn } from "@/lib/utils";
-import type { FieldGuestStatus, FieldSnapshot } from "@/types/hr-working-record";
+import type {
+  FieldGuestStatus,
+  FieldSnapshot,
+} from "@/types/hr-working-record";
 
 import { clock, dayHeader, hasText, roundLabel } from "./working-record-utils";
 import { SelectMenu } from "@/components/ui/select-menu";
@@ -101,9 +104,11 @@ export function SnapshotDialog({
                 ? "Guide"
                 : snap?.data.role === "relay_assistant"
                   ? "Relay assistant"
-                  : "Driver"}{" "}
-              ·{" "}
-              {dayHeader(target.date)}
+                  : snap?.data.shifts.length &&
+                      snap.data.shifts.every((s) => roundLabel(s))
+                    ? "Relay driver"
+                    : "Driver"}{" "}
+              · {dayHeader(target.date)}
             </span>
           </div>
           {target.other ? (
@@ -188,9 +193,24 @@ export function SnapshotDialog({
                           <Td>
                             {hasText(s.title) ? s.title : "No tour name"}
                             {round ? ` · ${round}` : ""}
-                            {s.as === "relay_assistant"
-                              ? ` · Relay assistant${hasText(s.driver_name) ? ` (with ${s.driver_name})` : ""}`
-                              : ""}
+                            {s.as === "relay_assistant" ? (
+                              <>
+                                {" · "}
+                                <span className="rounded-[4px] border border-[#f472b6] px-1 font-bold whitespace-nowrap text-[#f9a8d4]">
+                                  Relay assistant · not paid
+                                </span>
+                                {hasText(s.driver_name)
+                                  ? ` (with ${s.driver_name})`
+                                  : ""}
+                              </>
+                            ) : round && kind === "driver" ? (
+                              <>
+                                {" · "}
+                                <span className="rounded-[4px] bg-[#9d174d]/70 px-1 font-bold whitespace-nowrap text-[#fbcfe8]">
+                                  Relay driver
+                                </span>
+                              </>
+                            ) : null}
                           </Td>
                           <Td>{hasText(s.van) ? s.van : "No van"}</Td>
                         </tr>
