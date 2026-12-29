@@ -103,6 +103,8 @@
   - **防漏发小修**（5e 出图，已给 Annie，等「动手」）：Send 页 Step 1 顶部常驻「N drivers / guides not texted yet」列名字和原因（导游行是我们建议加的）；司机、导游确认框分列会发 / 不会发的名字和原因；「They will get it again」改成只写以前发过又勾了的人。勾选、发送、拦截规则不动，不用等后端。图：Downloads「司机发送确认_小修图_2026-12-28」。已把漏发起因的第二次更正告诉 Annie。
   - **司机和客人一起发 + Hoover 自动发 preview**（5e，已给 Annie，等她答 4 题 + 动手）：https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ 。① 几点：A 8:00（推荐）/ B 7:30 / C 9:00；② 发给谁：A 客人和司机（推荐）/ B 再加导游链接；③ 红卡：A 只看 Hoover 的车（推荐）/ B 任何红卡都不发司机；④ 做哪些：A 两样都做（推荐）/ B 只一起发 / C 只自动发。第 3 节 = 防漏发小修，可先上。需要后端：assignment_id + shift_code、司机短信防重发、Hoover 自动发、GRACE_MINUTES 60 分钟另限。已请 c5 查近两周客人提醒和司机短信谁先发。
   - **一起发会不会让司机晚收到**（c5 查 12/13–12/28）：1st Round 16 天里 14 天司机先发，多数早 1–2 分钟，5 天早 13–71 分钟；只开 2nd Round 的司机有 8 天比客人早 26–87 分钟（客人多在 5:00 前后）；Hoover 基本同时。做法：Step 1 照旧可以先发全部司机，发客人时只补还没收到的；一轮里只勾司机也能发。5e 补进 preview。后端已登记三项，等 Annie「动手」；Hoover 自动发要设截止，过了没发成就发 Notice。
+  - **两件交 c5 核对**（0c）：① Relay 总表图例 task/relay-legend-fit = 36de7a0f（rl 188、rp 33、tsc/eslint/build 过；还等 Annie 看截图说可以）；② Working Record 正式版 task/working-record-relay = 606afe63（wr 32、hr 165、commission 66、tsc/eslint/build 过；payroll 153 在旧基线上过，正在最终版重跑；tp 偶尔 Chrome 断开，main 上也不稳）。Annie 已说动手，c5 PASS 就合。
+  - **da「CCL 只给一台：填进 A」偶尔失败**（0c 在查，未定原因）：7136834c 23 次全过，9159a8e2 23 次失败 5 次，失败时等 10 秒 A 也没填上。两版的产品代码只差 Relay preview 页，猜是 Dispatch 本来就有的先后顺序问题，未证实；在查真页面会不会碰到。
 - **Trello / 概览网页**：已补 12-25 至 12-27。今日完成 6 张（DOR Lunch、Commission 从进行中挪过来；新建 Relay 红字提醒、Dispatch Shuttle / Relay 统计、Bus letter、Private Tour 手填酒店）；进行中新建 2 张【等 Annie】（全深色样式、写死规则）。概览网页同步，版本 1798480620-cf77。AWS、G484、G488、CCL 拉取时段、旧数据导入的卡留给 c5。
 
 ## 2026-12-25（周五）前端主窗口 `前端主窗口-81`[43bfb2]（家里，公司电脑；会话 819eba77 续；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
