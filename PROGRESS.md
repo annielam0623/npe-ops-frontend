@@ -8,7 +8,9 @@
 
 ## 2026-12-28（周一）前端主窗口 `前端主窗口-e1`[893a53]（公司电脑 ANNIELAM；会话 e1915de7；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 白天，公司）**——下一个主窗口先读这段
-  - Annie 17:21 原话：「先收工写交接吧，我回家再继续做」⇒ 今晚家里接着做，家里窗口先 git pull。这台公司电脑上的 Downloads 文件家里看不到。
+  - Annie 17:21 原话：「先收工写交接吧，我回家再继续做」⇒ 今晚家里接着做，家里窗口先 `git fetch && git switch task/main-1218 && git pull`（交接在这个分支，main 上的 PROGRESS.md 停在 12-15，不要看那份）。
+  - **写这段时（17:29）还有两件没收完，家里先查远端就知道结果**：① 防漏发：`git merge-base --is-ancestor c0708b55 origin/main` 成立 = 公司已合；不成立 = 公司没合，由家里接。② 深色乙类：远端有 task/dark-ui-batch2 = 进度已推；没有 = 改动还只在公司电脑 C:\Code\npe-ops-frontend\.claude\worktrees\dark-ui（43 个文件），家里不要重做，等公司推。
+  - 这台公司电脑上的 Downloads 文件家里看不到。
   - **今天上 main（都由 c5 PASS 后从 C:\Code\ops-74 快进；origin/main = f6eac09b，线上都确认到）**：
     - 4ae8da12 / 7136834c：深色新样式预览、Notice 已读不再跳出来、Tour type 下拉文字。
     - 9159a8e2 Relay preview 加 Summary（Annie「可以，上线」）。
