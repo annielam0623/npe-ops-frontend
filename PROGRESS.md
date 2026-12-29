@@ -6,6 +6,13 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
+- 开工：main 快进到 origin/main c0708b55（主目录干净）；交接在 task/main-1218（worktree D:/npe-ops-wt-main1218）。空闲内存 7.8 / 31.7 GB，node 1、chrome 50。在线：后端主窗口-9a、前端工作窗口-64 [8a7437]（会话 6411bff4，原 npe-ops-frontend-63）。
+- 7 天清单（12-22 至 12-28）已列给 Annie 并发 9a：① G491 一起发 + Hoover 自动发（4 题 + 动手）；② G489 邮件全名前端（等 AWS 部署确认）；③ G484 导游模块（等搬库 → v221 → 后端）；④ 深色乙类 16 页；⑤ 防漏发 How to use 英文稿；⑥ 两张 Excel + Commission 样表。
+- ✅ **Annie（原话）「今晚做完深色乙类16页和邮件全名」**：
+  - 深色乙类 ⇒ 派前端工作窗口-64（task/dark-ui-batch2 @ 3ac38db1，合最新 main → dlg-batch2 → 重出对比图 → 全套 + build + night 补乙类 → 图给 Annie 同意 → 9a 核对 → 合 main）。要请 Annie 特别看：Staff Schedule This week / Next week 紫边、几周确认页班次小块实心底、DOR / Forms 看不出变化、Add shift 弹窗没改。
+  - 邮件全名 ⇒ 派后台工作 agent（隔离 worktree）：fbb8e846 合 main c0708b55、重跑 tsc / eslint / build / bcsplit / man / tk / testsend / wl / mclink / bclink / tklink / cs / tt，核 Content Studio 签名卡 {full_name} 400 红字。9a 核不了 AWS 部署（没有 aws CLI，/health 无版本）⇒ 请 Annie 看 npe-receive Deployments。
+
 ## 2026-12-28（周一）前端主窗口 `前端主窗口-e1`[893a53]（公司电脑 ANNIELAM；会话 e1915de7；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 白天，公司）**——下一个主窗口先读这段
   - Annie 17:21 原话：「先收工写交接吧，我回家再继续做」⇒ 今晚家里接着做，家里窗口先 `git fetch && git switch task/main-1218 && git pull`（交接在这个分支，main 上的 PROGRESS.md 停在 12-15，不要看那份）。
