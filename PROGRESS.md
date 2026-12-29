@@ -8,6 +8,7 @@
 
 ## 2026-12-28（周一）前端主窗口 `前端主窗口-e1`[893a53]（公司电脑 ANNIELAM；会话 e1915de7；Annie「开工，你是今天的前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 白天，公司）**——下一个主窗口先读这段
+  - Annie 17:21 原话：「先收工写交接吧，我回家再继续做」⇒ 今晚家里接着做，家里窗口先 git pull。这台公司电脑上的 Downloads 文件家里看不到。
   - **今天上 main（都由 c5 PASS 后从 C:\Code\ops-74 快进；origin/main = f6eac09b，线上都确认到）**：
     - 4ae8da12 / 7136834c：深色新样式预览、Notice 已读不再跳出来、Tour type 下拉文字。
     - 9159a8e2 Relay preview 加 Summary（Annie「可以，上线」）。
@@ -16,7 +17,7 @@
     - 279a20b1 深色第一批：Dashboard、Staff Schedule、My schedule、排班确认页、Manifests 上半、shortcut 条。
     - f6eac09b CCL 预填不再被盖成空车（旧 bug；da 1034/1034；c5 查过 11-27 到 12-29 没有留下坏数据）。
   - **在做，做完先交 c5，PASS 就合**：
-    - ① **防漏发小修**（5e，task/not-texted-list，Annie「防漏发小改动，动手」，含导游那一行；今晚做完）：Send 页常驻「N drivers / guides not texted yet」+ 两个确认框写名字和原因。预计 17:45 给 commit。
+    - ① **防漏发小修**（5e，task/not-texted-list，Annie「防漏发小改动，动手」，含导游那一行）：Send 页常驻「N drivers / guides not texted yet」+ 两个确认框写名字和原因。**commit c0708b55 已推，已含 main f6eac09b；c5 代码审查 PASS，条件是 da 前半在 c0708b55 上全过**（有失败或又改了 relay-panel.tsx 要发回 c5）。已过：da 后半 283、CCL 新检查、rp 33、rl 188、tsc、eslint、build；da 前半收工时还在跑，家里没看到结果就自己跑 `DA_ONLY=part1`，全过直接合 main，不用再问 Annie。主窗口看过代码和截图。上线后告诉 Annie、补 Trello 卡和概览网页。样子上的小出入已告诉她。How to use 还没加说明，要先拟英文给她看。
     - ② **深色乙类 16 页**（f9，task/dark-ui-batch2，从 279a20b1 拉）：先出改前改后的图给 Annie 看过才合。含 Auto-fill、Add shift 两个弹窗，以及 Staff Schedule 的 This week / Next week 紫边。边框粗细一律不变。
   - **等后端上线才合**：
     - G489 客人邮件全名：前端 115e9058（task/email-full-name，c5 PASS）。后端推 main 并部署好之后，5e 合最新 main，重跑 bcsplit / man / tk / testsend / wl + build，看 Signature 卡能显示 {full_name} 的后端 400，再合。
@@ -26,7 +27,7 @@
     - 「司机和客人一起发 + Hoover 自动发」4 题 + 动手：https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ（① 几点 A 8:00 / B 7:30 / C 9:00；② 发给谁 A 客人和司机 / B 加导游；③ 红卡 A 只看 Hoover / B 任何红卡都不发司机；④ A 两样都做 / B 只一起发 / C 只自动发；推荐都是 A）。另问过她：全选框只管客人、司机单独取消，行不行。
     - 两张 Excel 还空着：数据如实展示 35 题（12-24）、写死规则（12-27）。Commission 供应商样表。
     - 数据库搬家今晚还是 12-29（c5 在问）；停写那段不要合 main。
-  - **明早请 Annie 或早班留意**：司机漏发的原因是推断（先发 1st Round，后面几批忘了），要问 Veronica（3:36）和 Jtian（4:25）才能确定。发完再看一遍 2nd Round 和 Hoover 有没有「Not sent」。
+  - **明早请 Annie 或早班留意**：司机漏发的原因是推断（先发 1st Round，后面几批忘了），要问 Veronica（3:36）和 Jtian（4:25）才能确定。发完再看一遍 2nd Round 和 Hoover 有没有「Not sent」（防漏发上线后看最上面的红字）。
   - **登记的前端待办（没修）**：tp 检查偶尔失败（main 上也有）；ag 套并行时错过 2 条；Content Studio Email 预览画成短信气泡；dispatch-view.tsx apply() 没同步 stateRef（先复现再改）；splitKey 遇到「|」；DOR 跨午夜检查；run-all 单套被截断时退出码仍是 0；只在 ?theme=night 下出现的白弹窗浅字。
   - **Trello / 概览网页**：今日完成加 5 张、改 1 张（深色第一批），进行中加 1 张【等 Annie】；概览网页同步（版本 1798506208-7d73，之后 c5 会再加后端的）。CCL 修复和防漏发还没写进概览网页；防漏发上线后补 Trello 卡。
   - （收工交接完）
