@@ -18,6 +18,9 @@
 - 窗口改名：57 ⇒ 前端工作窗口-cc（会话 cce20c01；G484 已本地合 main c0708b55 = cda70a2b，在核字段、跑检查）；69 ⇒ 前端工作窗口-bc（会话 bc4cc1c8；G491）。
 - **G491 只读准备交回**（bc，Downloads\G491_前端准备_2026-12-29.md）：第 2 节 B1–B6 已转 08（多出 checked_at / preview_at、already_sent / sent_keys / key、先写记录再放锁、config.hoover 落默认值、按团取）。主窗口核过代码：relay-panel.tsx runsRelay 比的是「relay」开头，后端给「Morning Relay · …」，所以「默认只勾 relay」从没生效，线上一直全勾。**更正 12-28 那条「Dan A、Richard B 只开 HooverDam，名单默认不勾」：不成立**。bc 接着改样稿对齐线上 + 拟 How to use 英文稿（含防漏发那句），不写正式代码。
 - 📌 **等 Annie 的 12 题汇成表**：Downloads\Annie_待答题_2026-12-29_前端表.xlsx（深色 2、G491 9 含颜色和「动手」、G484 先不先上 1）。表外等她：AWS 截图、Scenic / Gray Line 样表、/add-dir C:\Code\ops-5e-preview。
+- 08 核过 G491 B1–B6：可以用，7 处补充已进准备稿第 6 节；生产上 relay_round = tour_car 只有 id 5 Hoover。等 Annie「动手」才开工：先 B1 + B2，再 B3–B6。
+- bc 交回：样稿 preview/send-all c4a36bee（7 题 = 表第 4–10 题；线上链接仍是旧图，发布被拒，等 /add-dir）；How to use 英文稿 Downloads\G491_How_to_use_英文稿_2026-12-29.md。主窗口定：Dispatch 上自动发的人名用订单时间线已有的「Auto send」，Send Log 的 scheduler 不动、只登记。
+- 📌 等 Annie：防漏发 How to use 3 处英文（英文稿第 1 节：改「Drivers with a Morning Relay car are ticked…」那条 + 新加两条），原文已贴给她，同意 +「动手」后 bc 做，可先上。
 
 ## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 晚 → 12-29，家里）**——下一个主窗口先读这段
