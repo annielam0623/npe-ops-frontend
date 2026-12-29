@@ -29,6 +29,8 @@ export interface TextField {
   smsMeter?: boolean;
   /** Reset to Default：把这一格的草稿换成这个键已保存的值（非 Default 的 Farm out 版本用）。 */
   resetKey?: string;
+  /** G489：这格的字也接在群发短信后面（群发签名）：写了 {full_name} 不让存，红字照后端原话。 */
+  noFullName?: boolean;
 }
 
 export const VAR_WARN =

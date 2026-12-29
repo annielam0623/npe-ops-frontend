@@ -426,6 +426,34 @@ async function run() {
     await sleep(150);
   }
 
+  // ── G489 签名也接在短信后面：写 {full_name} 不让存，红字只写后端原话 ──
+  {
+    const SIG = "✍ Signature";
+    const FN = "{full_name} only works in the email text. Use {first_name} in the SMS text.";
+    const sigTa = `$card('${SIG}').querySelector('textarea')`;
+    const alertOf = () => evaluate(`const a = $card('${SIG}').querySelector('[role=alert]'); return a ? { t: a.textContent, c: getComputedStyle(a).color } : null;`);
+    const before = await evaluate(`return ${sigTa}.value;`);
+    let n = (await mockLog()).length;
+    await evaluate(`$setValue(${sigTa}, 'Thanks, {full_name}'); return 1;`);
+    await sleep(100);
+    await evaluate(`$btn('Save', $card('${SIG}')).click(); return 1;`);
+    await sleep(300);
+    let a = await alertOf();
+    check("签名写 {full_name}：按 Save 红字只写后端原话、不发请求", !!a && a.t === FN && a.c === "rgb(220, 38, 38)" && (await since(n, (e) => e.path.endsWith("/save"))).length === 0, JSON.stringify(a));
+    // 页面没挡住、后端回 400 的那条路（mock ctl.bcSigSaveFail）：红字同样只写原话
+    await ctl({ bcSigSaveFail: true });
+    n = (await mockLog()).length;
+    await evaluate(`$setValue(${sigTa}, 'Thanks, NPE team'); return 1;`);
+    await sleep(100);
+    await evaluate(`$btn('Save', $card('${SIG}')).click(); return 1;`);
+    await sleep(600);
+    a = await alertOf();
+    check("签名存时后端回 400（{full_name} 那句）：红字原话，不加 Nothing was saved / Click Save again", !!a && a.t === FN && a.c === "rgb(220, 38, 38)" && (await since(n, (e) => e.path.endsWith("/save"))).length === 1 && !(await evaluate(`return $card('${SIG}').querySelector('[data-save-ok]');`)), JSON.stringify(a));
+    await ctl({ bcSigSaveFail: false });
+    await evaluate(`$setValue(${sigTa}, ${JSON.stringify(before)}); return 1;`);
+    await sleep(150);
+  }
+
   // ── G228 Team Messages（Annie 2026-10-30「23 全按推荐 动手」、置顶 24「要」；后端 4e 设计，mock）──
   {
     const P = "tmpl__global__";

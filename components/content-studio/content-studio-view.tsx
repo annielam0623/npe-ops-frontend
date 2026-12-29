@@ -917,6 +917,7 @@ function BroadcastPanel({
           label: "✍ Signature",
           rows: 2,
           hint: `Added under the SMS text and under the Email text of every ${name} broadcast.`,
+          noFullName: true,
         }}
         studio={studio}
       />

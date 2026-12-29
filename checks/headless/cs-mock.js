@@ -339,6 +339,11 @@ http.createServer(async (req, res) => {
     if (!byKey[body.key]) return send(res, 404, { detail: `Settings key not seeded: ${body.key}` });
     // ctl.teamSaveFail：后端拒了一个页面没挡住的（例如别的规则），原话照回。
     if (TEAM_RULES[body.key] && ctl.teamSaveFail) return send(res, 400, { detail: ctl.teamSaveFail });
+    // G489（后端 355998b6 template_settings.py）：群发短信正文、签名里写 {full_name} ⇒ 400 原话。
+    // ctl.bcSigSaveFail：签名键不管写什么都回这句（测页面没挡住时红字也只写原话）。
+    const isBcSms = /^tmpl__bcast__(tour|tix)__(t\d+__body|signature)$/.test(body.key);
+    if (isBcSms && (String(body.value).includes("{full_name}") || (ctl.bcSigSaveFail && body.key.endsWith("__signature"))))
+      return send(res, 400, { detail: "{full_name} only works in the email text. Use {first_name} in the SMS text." });
     const teamErr = teamProblem(body.key, body.value);
     if (teamErr) return send(res, 400, { detail: teamErr });
     const gpErr = guestPageProblem(body.key, body.value);
