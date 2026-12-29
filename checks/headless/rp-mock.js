@@ -1,9 +1,9 @@
 // 模拟后端：Relay preview（/dispatch/relay-preview，Annie 2026-12-04「动手」）。
 // GET /api/dispatch/relay-preview 的形状照后端 a2 e13d7736（app/services/relay_preview.py）。
-// 控制：POST /__ctl {fail401, fail403, fail500, empty}；GET /__log。
+// 控制：POST /__ctl {fail401, fail403, fail500, empty, both, round2Empty}（both = 有酒店两轮都有客人；round2Empty = 第二轮没人、没有 Need a look；lookNoPax = Need a look 多一单没写人数）；GET /__log。
 const http = require("http");
 
-const ctl = { fail401: false, fail403: false, fail500: false, empty: false };
+const ctl = { fail401: false, fail403: false, fail500: false, empty: false, both: false, round2Empty: false, lookNoPax: false };
 const log = [];
 
 function send(res, status, body) {
@@ -29,6 +29,7 @@ function preview(date) {
   const lux = [guest("ZZRP06", "ZZ Daniel", 3, "5:45 AM", "Luxor", "LUX", 7, SOUTH, "GC South")];
   const hotel = (gs) => ({ location_id: gs[0].location_id, hotel: gs[0].hotel, hotel_short: gs[0].hotel_short, first_pickup: gs[0].pickup_time, pax: gs.reduce((s, g) => s + g.pax, 0), guests: gs });
   const look1 = [{ ...guest("ZZRP07", "ZZ Olivia", 2, "", "MGM", "MGM", 8, BZ_B, "BZ"), reason: "No pickup time", round: "relay" }];
+  if (ctl.lookNoPax) look1.push({ ...guest("ZZRP08", "ZZ Omar", null, "", "MGM", "MGM", 8, BZ_B, "BZ"), reason: "No pickup time", round: "relay" });
   const round = (code, name, when, hotels, bars, look) => ({
     round: code, name, when, color: "#c8cdd3",
     guest_count: hotels.reduce((s, h) => s + h.guests.length, 0), pax: hotels.reduce((s, h) => s + h.pax, 0),
@@ -36,6 +37,22 @@ function preview(date) {
   });
   if (ctl.empty)
     return { run_date: date, checked_at: "2026-12-05T02:00:00+00:00", rounds: [round("relay", "Morning Relay · 1st Round", "4:30–5:30 AM", [], [], []), round("relay_2", "Morning Relay · 2nd Round", "5:30–6:30 AM", [], [], [])] };
+  if (ctl.both) {
+    // BEL 两轮都有；第二轮最早的 OYO（5:35）排在第一轮 EXC（4:50）后面；没有 location_id 的两轮文字大小写不同也算一家。
+    const oyo = [guest("ZZRP11", "ZZ Mia", 4, "5:35 AM", "OYO", "OYO", 9, SOUTH, "GC South")];
+    const bel2 = [guest("ZZRP12", "ZZ Noah", 3, "5:40 AM", "Bellagio", "BEL", 4, SOUTH, "GC South"), guest("ZZRP13", "ZZ Emma", null, "5:40 AM", "Bellagio", "BEL", 4, SOUTH, "GC South")];
+    const txt = (o, pax, time, name) => [guest(o, "ZZ Leo", pax, time, name, "", null, SOUTH, "GC South")];
+    const look2 = [{ ...guest("ZZRP16", "ZZ Ava", 1, "5:50 AM", "ZZ Unknown Hotel", "", null, SOUTH, "GC South"), reason: "Hotel not found", round: "relay_2" }];
+    return { run_date: date, checked_at: "2026-12-05T02:00:00+00:00", rounds: [
+      round("relay", "Morning Relay · 1st Round", "4:30–5:30 AM", [hotel(bel), hotel(cp), hotel(exc), hotel(txt("ZZRP14", 1, "4:55 AM", "ZZ Side Street Inn"))], [{ text: "BZ B", color: "#9dc3e6", pax: 6 }, { text: "GC South", color: "#c5e8b7", pax: 4 }], look1),
+      round("relay_2", "Morning Relay · 2nd Round", "5:30–6:30 AM", [hotel(oyo), hotel(bel2), hotel(lux), hotel(txt("ZZRP15", 2, "6:00 AM", "ZZ side street inn"))], [{ text: "GC South", color: "#c5e8b7", pax: 12 }], look2),
+    ] };
+  }
+  if (ctl.round2Empty)
+    return { run_date: date, checked_at: "2026-12-05T02:00:00+00:00", rounds: [
+      round("relay", "Morning Relay · 1st Round", "4:30–5:30 AM", [hotel(bel), hotel(cp)], [{ text: "BZ B", color: "#9dc3e6", pax: 4 }, { text: "GC South", color: "#c5e8b7", pax: 3 }], []),
+      round("relay_2", "Morning Relay · 2nd Round", "5:30–6:30 AM", [], [], []),
+    ] };
   return {
     run_date: date,
     checked_at: "2026-12-05T02:00:00+00:00",

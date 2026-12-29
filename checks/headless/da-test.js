@@ -129,7 +129,7 @@ async function main() {
   try {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "cclRace" ? cclRace() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -1507,6 +1507,8 @@ async function run() {
   await waitFor(`document.querySelectorAll('[data-sec="bus_tour:3"] .vrow').length === 2`);
   await sleep(300);
   check("CCL 只给一台：填进 A，按人数补开的 B 空着；CCL 预填照样出现（补开的空车不算动过手）", (await evaluate(LETTERS(3))) === "A,B" && (await evaluate(`const r = document.querySelectorAll('[data-sec="bus_tour:3"] .vrow'); return r[0].textContent.includes('Bruce O') && r[1].textContent.includes('Needs driver');`)) && (await evaluate("return !!document.querySelector('section[aria-label=CCL]');")), await evaluate(LETTERS(3)) + " | " + await evaluate(`return [...document.querySelectorAll('[data-sec="bus_tour:3"] .vrow')].map(r => r.textContent.slice(0, 80)).join(' || ');`));
+
+  await cclRace();
 
   // ── Completed 之后（后端 G56，Annie 2026-10-12）：变化列在 Step 1 顶上；车下面的名单不给 Auto、新单标出来 ──
   await ctl({ completed: true, resetSeats: true });
@@ -3544,6 +3546,36 @@ async function run() {
   await waitFor("location.pathname === '/auth/login'");
   check("未登录跳旧后台登录页", (await evaluate("return location.href;")).startsWith(`${APP}/auth/login?next=`));
   await ctl({ fail401: false });
+}
+
+/**
+ * 固定返回顺序：Step 1 的人数卡片先到、CCL 预填紧接着到（晚几毫秒）。以前按人数补开的空车会把刚填的 CCL 车整个盖掉，
+ * 蓝条还在、车却全空。页面里扣住这两个接口的第一次回复，都到了再按 gap 放。
+ */
+async function cclRace() {
+  const hold = (gap) => `(() => {
+    const real = window.fetch; const got = {}; let go; const both = new Promise((r) => (go = r));
+    const kind = (u) => (u.includes('/api/dispatch/imports/day') ? 'ccl' : u.includes('/api/dispatch/manifests?') ? 'cards' : null);
+    window.fetch = async (...a) => {
+      const k = kind(String(a[0]?.url ?? a[0])); const r = await real(...a);
+      if (!k || got[k]) return r;
+      const body = await r.clone().text(); got[k] = 1; if (got.ccl && got.cards) go(); await both;
+      if (k === 'ccl') { const end = performance.now() + ${gap}; while (performance.now() < end) await new Promise((q) => { const c = new MessageChannel(); c.port1.onmessage = q; c.port2.postMessage(0); }); }
+      window.__order = [...(window.__order ?? []), k];
+      return new Response(body, { status: r.status, headers: r.headers });
+    };
+  })();`;
+  const bad = [];
+  for (const gap of [1, 2, 3, 4, 6]) {
+    const { identifier } = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: hold(gap) });
+    await goto(`${APP}/dispatch?date=2026-10-12`);
+    await waitFor("window.__order?.length === 2 && document.querySelector('section[aria-label=CCL]') && document.querySelectorAll('[data-sec=\"bus_tour:3\"] .vrow').length === 2");
+    await sleep(500);
+    const st = await evaluate("const r = document.querySelectorAll('[data-sec=\"bus_tour:3\"] .vrow'); return { order: (window.__order ?? []).join(','), n: r.length, a: !!r[0]?.textContent.includes('Bruce O'), b: !!r[1]?.textContent.includes('Needs driver'), bar: !!document.querySelector('section[aria-label=CCL]') };");
+    if (st.order !== "cards,ccl" || st.n !== 2 || !st.a || !st.b || !st.bar) bad.push({ gap, ...st });
+    await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  }
+  check("CCL 预填比人数卡片晚到几毫秒：A 照样填好司机和车，补开的 B 空着，不会被空车盖掉", !bad.length, JSON.stringify(bad));
 }
 
 // ── 135：Dispatch 发送的日子不是今天（洛杉矶）⇒ 先弹 This is not today（Annie 2026-11-13，后端 54 转，风险方案 B）──

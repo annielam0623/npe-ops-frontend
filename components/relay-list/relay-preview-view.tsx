@@ -15,6 +15,7 @@ import {
 } from "@/lib/dispatch-api";
 import { isYmd } from "@/lib/la-date";
 import { hotelText, relayDates, tourText } from "@/lib/relay-list";
+import { relaySummary, shortRoundName } from "@/lib/relay-preview-summary";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 
 /**
@@ -53,6 +54,7 @@ const HEAD = [
 const HOW_TO = [
   "Relay preview shows the guests of each Morning Relay round grouped by hotel, before drivers and vans are set. Guests at a hotel that has no relay car yet are included. It is read-only: nothing here is sent or saved.",
   "It uses the saved Dispatch schedule. If you changed something on Assign, you will be asked to save first.",
+  "Summary on top shows how many guests each hotel has in the 1st round and the 2nd round. It counts guests, not orders. A dash means no guests from that hotel in that round. Guests in Need a look are not counted. Summary is not printed.",
   "Hotels are listed from the earliest pickup. Inside a hotel, guests are sorted by pickup time, then by name.",
   "The bars at the bottom show which tour bus the guests go to, with the number of guests. Drivers and vans are not shown here; use the Relay List for the final sheets.",
   "Need a look lists guests that cannot be put under a hotel because their pickup time or hotel could not be read. Fix them, then reload this page.",
@@ -138,6 +140,10 @@ export function RelayPreviewView() {
         </ErrorBanner>
       ) : (
         <>
+          <Summary
+            rounds={view.data.rounds}
+            dateShort={relayDates(view.data.run_date).short}
+          />
           {/* A4 宽 210mm：手机上这一块自己左右滑，整页不晃（同 Relay list）。 */}
           <div className="overflow-x-auto print:overflow-visible">
             {view.data.rounds.map((r) => (
@@ -155,6 +161,95 @@ export function RelayPreviewView() {
         </>
       )}
     </main>
+  );
+}
+
+/**
+ * 两轮各酒店几位客人（Annie 2026-12-28，算法见 lib/relay-preview-summary.ts）。样子照下面的单子（.rl-sheet），高度随内容；
+ * 只在屏幕上，不印。放在可左右滑的框外面：手机上四列直接放得下。
+ */
+function Summary({
+  rounds,
+  dateShort,
+}: {
+  rounds: RelayPreviewRound[];
+  dateShort: string;
+}) {
+  const { columns, rows, roundTotals, total, notCounted } =
+    relaySummary(rounds);
+  const color = rounds[0]?.color || GREY;
+  const big = { fontSize: "var(--rl-car-total, 20px)" };
+  return (
+    <section
+      data-relay-preview-summary
+      className="rl-sheet rl-screen-only max-w-[210mm] [--rl-ph:0px] [--rl-pw:100%] max-sm:[--rl-car-head:18px] max-sm:[--rl-pad:12px]"
+    >
+      <div className="rl-head" style={{ background: color }}>
+        <span>Summary</span>
+        <span className="whitespace-nowrap">
+          Service Date: &nbsp;{dateShort}
+        </span>
+      </div>
+      <table className="mt-1.5 table-fixed">
+        <thead>
+          <tr>
+            {["Hotel", ...columns, "Total"].map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr>
+              <td
+                colSpan={columns.length + 2}
+                className="!font-normal !whitespace-normal text-[#555]"
+              >
+                No guests in these rounds.
+              </td>
+            </tr>
+          ) : (
+            <>
+              {rows.map((r) => (
+                <tr key={r.key} data-relay-summary-row={r.hotel}>
+                  <td
+                    className="[overflow-wrap:anywhere] !whitespace-normal"
+                    style={{ background: color }}
+                  >
+                    {r.hotel}
+                  </td>
+                  {r.pax.map((n, i) => (
+                    <td key={columns[i]}>{n ?? "—"}</td>
+                  ))}
+                  <td>{r.total}</td>
+                </tr>
+              ))}
+              <tr data-relay-summary-total>
+                <td style={big}>Total</td>
+                {roundTotals.map((n, i) => (
+                  <td key={columns[i]} style={big}>
+                    {n}
+                  </td>
+                ))}
+                <td style={big}>{total}</td>
+              </tr>
+            </>
+          )}
+        </tbody>
+      </table>
+      {notCounted.orders ? (
+        <p
+          data-relay-summary-look
+          className="mt-2 text-[14px] font-bold text-[#8a5a00]"
+        >
+          Not counted:{" "}
+          {notCounted.pax
+            ? `${notCounted.pax} ${notCounted.pax === 1 ? "guest" : "guests"}`
+            : `${notCounted.orders} ${notCounted.orders === 1 ? "order" : "orders"}`}{" "}
+          in Need a look
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -269,7 +364,7 @@ function NeedALook({ rounds }: { rounds: RelayPreviewRound[] }) {
   const rows = rounds.flatMap((r) =>
     r.need_a_look.map((g) => ({
       g,
-      round: r.name.split(" · ").pop() || r.name,
+      round: shortRoundName(r.name),
       key: `${r.round}-${g.id}`,
     })),
   );

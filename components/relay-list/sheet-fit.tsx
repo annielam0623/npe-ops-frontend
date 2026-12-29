@@ -65,9 +65,32 @@ function contentHeight(sheet: HTMLElement): number {
 
 function widest(sheet: HTMLElement): number {
   let w = 0;
-  for (const t of Array.from(sheet.querySelectorAll("table")))
+  // 图例不算：它自己折行 / 缩字（fitLegend），不能让整张单跟着压、出黄框。
+  for (const t of Array.from(sheet.querySelectorAll("table:not(.rl-legend)")))
     w = Math.max(w, t.getBoundingClientRect().width);
   return w / drawScale(sheet);
+}
+
+/** 图例缩字的最小值（px）；再放不下就在字中间折。 */
+const MIN_LEGEND_PX = 8;
+
+/** 总表图例比纸里能用的宽度还宽（一个字就比格子宽）⇒ 只缩图例的字。平常折行就够，不会缩。 */
+function fitLegend(sheet: HTMLElement, room: number) {
+  sheet.removeAttribute("data-legend-fit");
+  sheet.style.removeProperty("--rl-legend-fit");
+  const legend = sheet.querySelector<HTMLElement>(".rl-legend");
+  const cell = legend?.querySelector("td");
+  if (!legend || !cell) return;
+  const over = () =>
+    legend.getBoundingClientRect().width / drawScale(sheet) > room + 0.5;
+  if (!over()) return;
+  let px = parseFloat(getComputedStyle(cell).fontSize);
+  sheet.setAttribute("data-legend-fit", "small");
+  while (over() && px > MIN_LEGEND_PX) {
+    px = Math.max(MIN_LEGEND_PX, px - 0.5);
+    sheet.style.setProperty("--rl-legend-fit", `${px}px`);
+  }
+  if (over()) sheet.setAttribute("data-legend-fit", "break");
 }
 
 /** staff 当天调的行距（Q10 A：当上限，超页时从这里往下压）；null = 默认。 */
@@ -116,6 +139,7 @@ export function fitSheet(
     }
   }
   const wide = over() > 0.5;
+  fitLegend(sheet, sheet.clientWidth - 2 * side);
 
   // 上下：先酒店间空隙，再行内上下内边距。
   if (contentHeight(sheet) > limit) {
