@@ -415,6 +415,13 @@ async function run() {
     await evaluate(`${mail}.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); $setValue(${mail}, 'Dear {full_name}, or {first_name}'); return 1;`);
     await sleep(200);
     check("Email 预览：{full_name} 有姓；以前写的 {first_name} 照旧是名、不报错", (await aside()).includes("Dear Sarah Johnson, or Sarah") && !(await cardErr(t3)), `${await cardErr(t3)} | ${(await aside()).slice(0, 300)}`);
+    const n = (await mockLog()).length;
+    await evaluate(`$setValue($card('${t3}').querySelector('[data-bc-sms]'), 'Hi {full_name}'); return 1;`);
+    await sleep(100);
+    await evaluate(`$btn('Save', $card('${t3}')).click(); return 1;`);
+    await sleep(300);
+    const c = await evaluate(`return $card('${t3}').textContent;`);
+    check("短信写 {full_name}：写后端那句、存不了", c.split("{full_name} only works in the email text. Use {first_name} in the SMS text.").length >= 3 && (await since(n, (e) => e.path.endsWith("/save"))).length === 0, c.slice(0, 600));
     await evaluate(`$btn('Cancel', $card('${t3}')).click(); return 1;`);
     await sleep(150);
   }

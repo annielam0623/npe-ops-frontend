@@ -215,8 +215,8 @@ async function run() {
     await openMessage();
     await set(SMS, "ZZ Test {full_name}");
     await sleep(150);
-    const n = await evaluate(`return { off: $btn('Review', $dialog()).disabled, why: $dialog().querySelector('[data-sms-problem]')?.textContent ?? '' };`);
-    check("M16b (G489) 短信写 {full_name}：Review 灰、花括号标红", n.off && n.why.includes("{"), JSON.stringify(n));
+    const n = await evaluate(`return { off: $btn('Review', $dialog()).disabled, why: $dialog().querySelector('[data-sms-problem]')?.textContent ?? '', rep: !!$dialog().querySelector('[data-sms-replace]') };`);
+    check("M16b (G489) 短信写 {full_name}：Review 灰、只写后端那句、没有 Replace", n.off && n.why === "{full_name} only works in the email text. Use {first_name} in the SMS text." && !n.rep, JSON.stringify(n));
   }, closeDialog);
 
   await maybeRun("M12 没写 {confirm_link}：后端回 no_confirm_link []，不出黄框、不出 Example", async () => {

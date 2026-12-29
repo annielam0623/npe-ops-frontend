@@ -4,7 +4,13 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { InsertBar } from "@/components/ui/insert-bar";
-import { SMS_CHAR_LIMIT, smsCheck, smsLength } from "@/lib/sms-limit";
+import {
+  FULL_NAME_IN_SMS,
+  hasFullName,
+  SMS_CHAR_LIMIT,
+  smsCheck,
+  smsLength,
+} from "@/lib/sms-limit";
 import type { TemplateSetting } from "@/lib/template-settings-api";
 import { cn } from "@/lib/utils";
 
@@ -1029,7 +1035,14 @@ export function BroadcastSlotCard({
   const ref = useRef<HTMLTextAreaElement>(null);
   const emailRef = useRef<HTMLTextAreaElement>(null);
   const smsText = fillSample(body.trim());
-  const sms = templateSms(smsText, body.trim());
+  // G489：短信里写了 {full_name}，直接说后端那句。
+  const sms = hasFullName(body)
+    ? {
+        over: true,
+        text: FULL_NAME_IN_SMS,
+        problem: () => FULL_NAME_IN_SMS,
+      }
+    : templateSms(smsText, body.trim());
   const setName = set === "tour" ? "Tour" : "Tickets";
 
   function insert(v: string) {
@@ -1117,7 +1130,8 @@ export function BroadcastSlotCard({
             : "text-[#1a1a1a] night:text-white/50",
         )}
       >
-        ≈ {sms.text}
+        {hasFullName(body) ? null : "≈ "}
+        {sms.text}
       </p>
       <label
         htmlFor={`bc-${set}-${index}-email`}

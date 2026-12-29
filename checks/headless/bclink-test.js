@@ -158,6 +158,18 @@ async function run() {
     await open();
   }, async () => { await closeDialog(); await ctl({ bcNoLink: null, bcNoPhone: null }); });
 
+  await maybeRun("T12 (G489) 短信写 {full_name}：红字写后端那句、Send 灰、没有 Replace；只发邮件就不拦", async () => {
+    await openAcu();
+    await set(SMS_BOX, "ZZ Test {full_name}");
+    await set(EMAIL_BOX, "Dear {full_name}");
+    await sleep(150);
+    const m = await evaluate(`const d = ${dialog}; return { why: d.querySelector('[data-sms-problem]')?.textContent, rep: !!d.querySelector('[data-sms-replace]'), off: ${SEND}.disabled };`);
+    await evaluate(`$btn('Email only', ${dialog}).click(); return 1;`);
+    await sleep(150);
+    const e = await evaluate(`const d = ${dialog}; return { off: ${SEND}.disabled, line: d.textContent.includes('Email supports {full_name}') && !d.textContent.includes('SMS supports') };`);
+    check("T12 (G489) 短信写 {full_name}：红字写后端那句、Send 灰、没有 Replace；只发邮件就不拦", m.why === "{full_name} only works in the email text. Use {first_name} in the SMS text." && !m.rep && m.off && !e.off && e.line, JSON.stringify({ m, e }));
+  }, closeDialog);
+
   await maybeRun("T9 How to use（Tour Tracking）：preview 第 7 节原文接在 Broadcast 那几句最后", async () => {
     const ok = await evaluate(`return document.body.textContent.includes('Guests who already got the same text by SMS or email are not sent it again unless you tick Send anyway. Put {confirm_link} in either text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed before you send, and the text that uses the link is not sent to them. Ticket orders have no link. For the guest\\'s name, use {first_name} in the SMS text and {full_name} (first and last name) in the Email text.');`);
     check("T9 How to use（Tour Tracking）：preview 第 7 节原文接在 Broadcast 那几句最后", ok);
