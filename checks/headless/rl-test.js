@@ -121,6 +121,7 @@ async function main() {
     await fitChecks();
     await spacingChecks();
     await toolbar114Checks();
+    await legendFitChecks();
   } finally {
     ws.close();
     chrome.kill();
@@ -235,7 +236,7 @@ async function run() {
   await waitFor("document.querySelector('[data-relay-car=\"907\"]')", 30000);
   check("relay 卡司机 ≠ 大巴司机：2556 抬头「ANTELOPE CANYON  ZZ Robert - 2556」，不写大巴司机 / 导游，用团色，不占 Relay 编号", await evaluate(`const s = document.querySelector('[data-relay-car="907"] .rl-head'); const t = s.textContent.replace(/\\s+/g, ' '); return t.includes('ANTELOPE CANYON ZZ Robert - 2556') && !t.includes('ZZ John') && !t.includes('ZZ Olivia') && !t.includes('Relay') && !/^rgba\\(0, 0, 0, 0\\)$/.test(getComputedStyle(s).backgroundColor);`));
   check("2556 的客人归属不变：底部色条仍是「Antelope: ZZ Luis + ZZ Scarlett - 2056=A」", await evaluate("const b = [...document.querySelectorAll('[data-relay-car=\"907\"] [data-relay-bus]')].map(x => x.textContent.trim()); return b.length === 1 && b[0] === 'Antelope: ZZ Luis + ZZ Scarlett - 2056=A';"));
-  check("加了 2556 后 relay 卡司机 = 大巴司机的 1855 照旧「ZZ Carlos + ZZ Glenn - 1855=C」，普通 relay 车照旧 Relay 1 / Relay 2", await evaluate("const h = document.querySelector('[data-relay-car=\"902\"] .rl-head').textContent.replace(/\\s+/g, ' '); const r = [...document.querySelector('[data-relay-total=relay] .rl-legend tr').children].map(td => td.textContent.trim()); return h.includes('SOUTH C ZZ Carlos + ZZ Glenn - 1855=C') && JSON.stringify(r) === JSON.stringify(['Relay 1','ZZ Bruce - 1724','Relay 2','ZZ David - 1725']);"));
+  check("加了 2556 后 relay 卡司机 = 大巴司机的 1855 照旧「ZZ Carlos + ZZ Glenn - 1855=C」，普通 relay 车照旧 Relay 1 / Relay 2", await evaluate("const h = document.querySelector('[data-relay-car=\"902\"] .rl-head').textContent.replace(/\\s+/g, ' '); const r = [...document.querySelector('[data-relay-total=relay] .rl-legend tr').children].map(td => td.textContent.trim()).filter(Boolean); return h.includes('SOUTH C ZZ Carlos + ZZ Glenn - 1855=C') && JSON.stringify(r) === JSON.stringify(['Relay 1','ZZ Bruce - 1724','Relay 2','ZZ David - 1725']);"));
   check("RELAY SPLITS 总表图例：2556 那格「ANTELOPE CANYON | ZZ Robert - 2556」，整张总表不出现 ZZ John / ZZ Olivia；客人行照列", await evaluate("const t = document.querySelector('[data-relay-total=relay]'); const cells = [...t.querySelectorAll('.rl-legend td')].map(td => td.textContent.trim()); const i = cells.indexOf('ANTELOPE CANYON'); return i >= 0 && cells[i + 1] === 'ZZ Robert - 2556' && !t.textContent.includes('ZZ John') && !t.textContent.includes('ZZ Olivia') && !!t.querySelector('tr[data-relay-row=CHDZZR01]');"));
   check("总表图例里 1855 照旧「SOUTH C | ZZ Carlos + ZZ Glenn - 1855=C」", await evaluate("const cells = [...document.querySelectorAll('[data-relay-total=relay] .rl-legend td')].map(td => td.textContent.trim()); const i = cells.indexOf('SOUTH C'); return i >= 0 && cells[i + 1] === 'ZZ Carlos + ZZ Glenn - 1855=C';"));
   // 后端 5dde636d：没字母的大巴也带 bus（并带 id）。Annie 11-21「我记得我们原来设计的relay split单里是会把这台车去接的客人最后上哪台bus，哪个司机和导游，都显示出来」。
@@ -940,6 +941,76 @@ async function toolbar114Checks() {
   await ctl({ legend: false });
 }
 
+// ── 总表图例不超出纸（Annie 2026-12-28「不要有超出页面的东西」）──
+// 每种情况量：图例左右 = 客人表左右、都在纸的边距里；每格的字不出格子；同一排一样高；同团的车挨着；一排不空一半以上；黄框没出。
+const LEGEND = `
+  const s = document.querySelector('[data-relay-total=relay]'); const l = s.querySelector('.rl-legend');
+  const g = [...s.querySelectorAll('table')].find((t) => t !== l && t.querySelector('thead'));
+  const R = (e) => e.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(s).paddingRight);
+  const tds = [...l.querySelectorAll('td')].filter((d) => d.textContent.trim());
+  const cut = tds.filter((d) => { const r = document.createRange(); r.selectNodeContents(d); return [...r.getClientRects()].some((q) => q.right > R(d).right + 0.5 || q.left < R(d).left - 0.5 || q.bottom > R(d).bottom + 0.5); }).map((d) => d.textContent);
+  const names = tds.filter((_, i) => i % 2 === 0).map((d) => d.textContent.trim());
+  const rows = [...l.rows].map((r) => [...r.cells].filter((d) => d.textContent.trim()).length / 2);
+  return { inPaper: R(l).right <= R(s).right - pad + 1 && R(l).left >= R(s).left + pad - 1, same: Math.abs(R(l).left - R(g).left) <= 1 && Math.abs(R(l).right - R(g).right) <= 1, over: Math.round(R(l).right - R(s).right + pad), cut, names, rows, fit: s.dataset.legendFit ?? '', px: getComputedStyle(tds[0]).fontSize, wide: s.previousElementSibling?.dataset.wide === "1", breaks: tds.filter((d) => R(d).height > 34).length };`;
+async function legendFitChecks() {
+  await ctl({ reset: true, layoutReset: true, layout: true, edit: true, textSize: false, spacing: false, noSettings: false, many: 0, legend: false, noLetter: false, assist: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1200, height: 1000, deviceScaleFactor: 1.5, mobile: false });
+  const setLayout = (body) => fetch(`${MOCK}/api/settings/print-layout?page=relay_list`, { method: "PUT", body: JSON.stringify(body) }).then((r) => r.status);
+  const look = async (fit, media) => {
+    await ctl({ fit });
+    await open(URL0);
+    await waitFor("document.querySelector('[data-relay-total=relay] .rl-legend')", 30000);
+    if (media) await cdp("Emulation.setEmulatedMedia", { media });
+    await sleep(500);
+    const r = await evaluate(LEGEND);
+    if (media) await cdp("Emulation.setEmulatedMedia", { media: "" });
+    return r;
+  };
+  const WANT = (n) => [...Array.from({ length: n }, (_, i) => `Relay ${i + 1}`)];
+  const good = (r, n) => r.inPaper && r.same && !r.cut.length && JSON.stringify(r.names.slice(0, n)) === JSON.stringify(WANT(n)) && r.names.length === n + 7 && !r.wide;
+  for (const paper of ["a4", "letter"]) {
+    await setLayout({ page_setup: { paper, margin_mm: null } });
+    for (const landscape of [false, true]) {
+      for (const long of [false, true]) {
+        const bad = [];
+        for (let relays = 1; relays <= 6; relays++) {
+          const r = await look({ relays, short: !long, long, assist: long, noVan: long, landscape });
+          if (!good(r, relays)) bad.push({ relays, ...r });
+          if (process.env.LEGEND_LOG) console.log(paper, landscape ? "L" : "P", long ? "long" : "short", relays, r.rows.join("+"), r.fit, r.px, r.over);
+        }
+        check(`总表图例：${paper} ${landscape ? "横" : "竖"}版、${long ? "长名 + 助理 + No vehicle" : "短名"}，1–6 台 relay 都不超出纸、跟客人表对齐、不切字`, !bad.length, JSON.stringify(bad));
+      }
+    }
+  }
+  await setLayout({ page_setup: null });
+  for (const short of [true, false]) {
+    const r = await look({ relays: 4, short });
+    check(`总表图例：4 台 relay + 7 台大巴（${short ? "短" : "长"}团名）接驳车一排、大巴两排挨着`, r.rows.join("+") === "4+4+3" && r.names.slice(4).join("|") === (short ? "ANTELOPE A|ANTELOPE B|ANTELOPE C|BZ F|HOOVER B|SOUTH D|SOUTH E" : "ANTELOPE CANYON A|ANTELOPE CANYON B|ANTELOPE CANYON C|BZ F|HOOVERDAM B|SOUTH RIM D|SOUTH RIM E"), JSON.stringify(r));
+    await shotSheet(short ? "legend-4-short" : "legend-4-long");
+  }
+  const pr = await look({ relays: 4, short: false }, "print");
+  check("总表图例：打印时也不超出纸", good(pr, 4), JSON.stringify(pr));
+  // 图例字号被设得很大：只缩图例，整张单不跟着压、不出黄框。
+  const st = await setLayout({ text: { summary: { legend: { d: 12 } } } });
+  const big = await look({ relays: 6, short: false, long: true });
+  check("总表图例：图例字号设到最大 ⇒ 图例自己缩，仍在纸里", st === 200 && good(big, 6), `${st} ${JSON.stringify(big)}`);
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await ctl({ reset: true, layoutReset: true, layout: false, fit: null });
+}
+/** 第一轮总表整张截图；打印版另存 PDF。 */
+async function shotSheet(name) {
+  if (!process.env.SHOT_DIR) return;
+  nodeFs.mkdirSync(process.env.SHOT_DIR, { recursive: true });
+  for (const media of ["", "print"]) {
+    await cdp("Emulation.setEmulatedMedia", { media });
+    const c = await evaluate("const s = document.querySelector('[data-relay-total=relay]'); s.style.scrollMarginTop = '200px'; s.scrollIntoView({ block: 'start' }); await new Promise((r) => setTimeout(r, 400)); const q = s.getBoundingClientRect(); return { x: q.left + scrollX, y: q.top + scrollY, width: q.width + 8, height: 440, scale: 1 };");
+    const p = await cdp("Page.captureScreenshot", { format: "png", clip: c });
+    nodeFs.writeFileSync(path.join(process.env.SHOT_DIR, `${name}${media && "-print"}.png`), Buffer.from(p.data, "base64"));
+  }
+  await cdp("Emulation.setEmulatedMedia", { media: "" });
+  const r = await cdp("Page.printToPDF", { printBackground: true, preferCSSPageSize: true, pageRanges: "1" });
+  nodeFs.writeFileSync(path.join(process.env.SHOT_DIR, name + ".pdf"), Buffer.from(r.data, "base64"));
+}
 
 main().catch((e) => {
   console.error(e);
