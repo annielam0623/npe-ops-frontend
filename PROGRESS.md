@@ -92,6 +92,9 @@
 
 - Supplier files View 链接写好（bc，task/supplier-file-view @ 55cf503c，基于 aed4679e；commission 168、hr 165、tsc 0、eslint 0 错、build 过，模拟接口）。主窗口核过 diff + 截图，已发 08。顺序：How to use 上线并核过 → 合最新 main 重跑 → 推。
 
+- ⚠️ **How to use 7526be30 于 15:49 推上 main，但到 15:55 线上还是旧版**（mt 首跑 372/373，那条是请求到达顺序误报，同一提交重跑 373/373；gl 56、night 188、tsc 0、eslint 0 错、build 过）。ops 正常、仍走 AWS。原因未知，请 Annie 看 Railway ops › Deployments。**View 链接 715849ce 检查全过、08 PASS，等部署弄清楚再推。**
+- 📌 **Dashboard 排班 preview v2**（cc，task/dashboard-schedule-missing @ 419b6adf）https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf ：打开自动出两周，Reservation Team 在上、Admin - Office staff 在下；Reservation 全员可见；去掉 This week / Next week 键（我们补的，普通员工也两周也是）。题 1：能编辑排班的人看不看得到草稿周，A（推荐）看得到、标 Draft / B 发布后才显示。不用后端改；有 schedule.edit 的人必须走只读 range 接口（weeks 接口会自动建草稿）。等 Annie 答 +「动手」。/schedule 组名键两题待定。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
