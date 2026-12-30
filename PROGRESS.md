@@ -39,6 +39,9 @@
 - 🌙 **深色第二批备到 task/dark-ui-batch2 @ 426915bd**（已合 main ab20d10d；bc 报 tsc 0、eslint 0 错、build 过、night 188 / cp 18 / sc 65 / nav 42 / guides 58 / fc 215 / commission 137，模拟接口；原 16 页 + Staff Schedule 跟昨晚的图逐像素 0 差异）。Guides 弹框的 Close / Back / Undo 会变紫边，图里没拍 ⇒ bc 补图给 Annie、This week / This month 统一成紫边、补跑 da；CR-10 上 main 后再合一次。仍等 Annie「深色可以，上线」。
 - 🔎 **CR-10 防重复 task/papillon-already-logged @ 58215773**：主窗口读过 diff、08 PASS ⇒ cc 重跑 hr，全过就快进合 main。cc 报 tsc 0、eslint 0 错 3 警告、build 过、commission 155、hr 165（最后一处小改前）；「存完变 Matched」没连真后端走过。preview 没画到的 4 处（手机卡片、号读不出不能选、筛选时查不到不加行、新行其他提醒一起显示）已告诉 Annie。
 - ⏸️ **Live drivers How to use 又换一版**（08 给，替换上面那版）：末尾加「After the pickup round ends, new messages may show only on the order page, unless the driver messages the guest again.」；后端 216c8b2b 已推 main，等 08 确认部署 Completed 才放行。
+- 🔴 **ops main 全停，等 08 通知**（CR-10 也等，已通知 cc / bc）：AWS-3f 看到 ops 请求还全打到旧后端 ⇒ 拟把 Railway ops 服务的 API_PROXY_TARGET 改成 https://hooks.nationalparkexpress.com 再重新 build；Annie 还没答应，由她自己改。
+  - 主窗口只读核过（origin/main ab20d10d）：后端地址只有 lib/api-proxy.ts → next.config.ts 一处，没有直连。hooks 的 DNS 直指 AWS ALB，不过 Cloudflare，按理不会撞 10-12 的 Error 1000；⛔ hooks 不要开橙色云，变量不要填 confirm。
+  - 已请 08 先确认：hooks 连哪个库（不同库就不能在搬完前切）、SESSION_SECRET 一致、ALB idle timeout 实际是 300、APP_ENV、ops 网址变量。9 条验收清单已发 08；切成功的外部标记 = ops /auth/login 响应只剩一个 x-railway-request-id（现在两个）。建议先单独推 CR-10 再改变量，等 08 定。
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
