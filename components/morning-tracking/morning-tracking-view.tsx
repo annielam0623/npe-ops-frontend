@@ -1026,7 +1026,7 @@ export function MorningTrackingView() {
               ? [
                   "Live drivers shows each driver's and guide's phone page side by side, read-only. Picked up, Boarded and No show show the time they were marked. It refreshes every 30 seconds. Tap Text, or a guest in Messages, to reply: SMS and email go together from the company number, and the driver sees your reply in their conversation. Tap WhatsApp next to Call to open a chat with the guest in your own WhatsApp. A guest has no WhatsApp button when their number looks wrong.",
                   // 早班消息从客人收到早班短信 / 邮件开始（Annie 2026-12-30，后端 morning-msg-start）；起点 = 当天第一次发成功，或司机当天第一次给这位客人发消息，取早的。
-                  "In Live drivers, a guest's conversation starts when the morning pickup text or email goes out, or when a driver first messages that guest that day, whichever comes first. Anything the guest wrote before that is on the order page, and in Tour Tracking if the order is listed there. If neither has happened yet, the guest is still listed but no conversation shows.",
+                  "In Live drivers, a guest's conversation starts when the morning pickup text or email goes out, or when a driver first messages that guest that day, whichever comes first. Anything the guest wrote before that is on the order page, and in Tour Tracking if the order is listed there. If neither has happened yet, the guest is still listed but no conversation shows. After the pickup round ends, new messages may show only on the order page, unless the driver messages the guest again.",
                 ]
               : []),
             // No show 改方向（Annie 2026-11-17「动手」）：后端带了 Relay / Bus 分开的标记才写这几条。
