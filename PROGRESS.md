@@ -21,6 +21,8 @@
 - ✅ **G480 Annie 10:49 在 cc 窗口原话「动手」**（主窗口核过记录，是她本人）⇒ cc 写正式代码：task/papillon-check（从 4d9f493a 拉，C:\Code\ops-5e-guides），照 preview 1798653619-859c。Q2、Q3、第 8 节四条、Check product 她**没有逐条答**，照推荐做，不算她已选。已转 08。交核对包 ⇒ 后端 PASS ⇒ 合 main（前端先上或跟后端一起上，要兼容旧后端）。
 - 08：G480 后端 85 也开工（照推荐）。顺序：**前端先上 → 确认线上生效 → 告诉 85 和 08 → 后端再合**。停推 main：若今晚搬库，20:00 起全停，建议 17:30 前推完；搬不搬 Annie 未定。
 - ✅ **G480 Annie 在后端主窗口原话（08 转）「Papillon 按推荐，动手」** ⇒ Q2、Q3、第 8 节四条、人数看不清提示核对、金额可改都按推荐定了，不再问。「Check product」没单列给她选，照推荐做，她说不要再改。已转 cc。
+- **G480 前端核对包**：origin/task/papillon-check @ **ab20d10d**（基于 4d9f493a，13 文件 +1657 / -118，CR 0），已发 08 核对，主窗口读过 lib / components 的 diff，没有要改的。cc 报（只用模拟数据）：tsc 0、eslint 0 错 3 警告、build 过；commission 137/137（原 66 + 新 71）、hr 165、nav 42、night 104；28 条用例都过，没逐个模拟 502 / 503 / 504 / 524。旧后端样子测过。PASS 后由 cc 合 main ⇒ 主窗口核线上 ⇒ 通知 85 / 08 上后端。
+  - 跟 preview 不同：文件条「1 to check」用后端原句；「(some cells not read)」；「1 fewer on the supplier sheet. Check the # of pax.」；Check pax 说明句；弹窗多一列放 Correct as read；add-on 改名弹框用后端原句；团标题对比数按显示的行算（顺带修的旧问题）。preview 1798657390-2b40。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
