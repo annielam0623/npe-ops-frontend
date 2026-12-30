@@ -17,10 +17,10 @@
 12. 没有带 (Papillon) 的 add-on ⇒ 顶部红条，照后端原句。
 
 **上传和读表**
-13. 上传 ⇒ 201 后马上显示已存、在读；轮询到读完，行数、人数、金额出来，对比重拉。
-14. 读失败、读太久 ⇒ 红字写明 The file is saved；Read again ⇒ POST read，再轮询。
-15. 上传时断线（请求中断）⇒ 重拉列表：有 ⇒ 照状态显示；没有 ⇒ Not uploaded。
-16. 换周、离开页签 ⇒ 轮询停；没有在读的文件 ⇒ 不轮询。
+13. 上传中 ⇒ 写 Uploading and reading…，上传键不能点；201 ⇒ 行数、人数、金额出来，对比重拉。
+14. 201 + read_status error（读失败、读太久）⇒ 红字照 read_error；Read again ⇒ POST read，成功后变绿。
+15. 断线 / 502–504、524 / 90 秒没回音 ⇒ 重拉列表：有 ⇒ Saved. Not read yet. + Read again；没有 ⇒ not uploaded。只重拉，不自动重传。
+16. 同一周重传同一文件 409 ⇒ 红字原句，不多出一个文件。上传中换周 ⇒ 结果不写到别的周上。
 17. edited = true ⇒ 没有 Read again。
 
 **读出的行**

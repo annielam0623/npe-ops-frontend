@@ -1,7 +1,8 @@
-// G480 Papillon 对账单的模拟接口（形状照后端G480-85 接口 v1.1 + 2026-12-30 两点：上传先存、后台读；金额能改）。
+// G480 Papillon 对账单的模拟接口（形状照后端G480-85 接口 v1.1 + 2026-12-30 定的：上传同步读、上限 65 秒；金额能改）。
 // 单号、人名、金额全是编的。commission-mock.js 用：handle() 认得就回 true。日期按请求的 from 往后排（同 commission-mock）。
 // 对比结果由 linesOf + ENTRIES 现算，改了行再拉 supplier-check 会跟着变。
-// 控制（POST /__ctl）：papReads = 上传 / Read again 后拉几次文件列表才读完；papReadFail = "error" | "timeout"（读完变 error）；
+// 控制（POST /__ctl）：papReadFail = "error" | "timeout"（上传 / Read again 照样 201 / 200，read_status error）；
+// papCut = "saved" | "lost"（上传断线：文件存上了、状态 waiting / 没存上），这时叫 send(null)，由 commission-mock 掐断连接；
 // papSaveFail = "400"（第 1 行不行）| "409"（version 不同）；papNoAddon = 没有带 (Papillon) 的 add-on；
 // papUnknown = 26 号行回一个前端不认识的结果；papCheckFail = supplier-check 回 500。
 const H = "GCW - Over The Edge (Papillon)";
@@ -30,7 +31,7 @@ const LINES = [
 ];
 let files, lines, version, nextId;
 function reset() {
-  files = [{ id: 1, file_name: FILE, status: "read", error: null, polls: 0, edited: false }];
+  files = [{ id: 1, file_name: FILE, status: "read", error: null, edited: false }];
   lines = LINES.map(([day, supplier_conf, reference, invoice, pax, amount, unsure], i) => ({ line_id: `1-${i + 1}`, day, service_date: null, supplier_conf, reference, invoice, sheet_product: "[ZZ1] Over the Edge with Heli and Boat", product_name: H, addon_id: 1, pax, amount, unsure: [...unsure], problems: [], edited_by: null, edited_at: null }));
   version = 1;
   nextId = 10;
@@ -40,9 +41,9 @@ const dated = (from) => lines.map(({ day, ...l }) => ({ ...l, service_date: l.se
 const sum = (list) => list.reduce((a, l) => a + Math.round(Number(l.amount ?? 0) * 100), 0) / 100;
 const totals = () => ({ lines: lines.length, pax: lines.reduce((a, l) => a + (l.pax ?? 0), 0), amount: sum(lines).toFixed(2), invoice_total: null, pax_unread: lines.filter((l) => l.pax === null).length, amount_unread: lines.filter((l) => l.amount === null).length });
 function fileOut(f) {
-  const read = f.status === "read";
-  const todo = read ? lines.filter((l) => l.unsure.length).length : 0;
-  return { id: f.id, file_name: f.file_name, size: 210000, content_type: "application/pdf", inline: true, note: "", week: 52, uploaded_by: "ZZ Test Lisa", uploaded_at: "2026-12-26T18:00:00Z", read_status: f.status, read_error: f.error, lines: read ? lines.length : 0, edited: f.edited, notice: todo ? `${todo} ${todo === 1 ? "line" : "lines"} to check.` : null, totals: read ? totals() : null };
+  const done = f.status === "read";
+  const todo = done ? lines.filter((l) => l.unsure.length).length : 0;
+  return { id: f.id, file_name: f.file_name, size: 210000, content_type: "application/pdf", inline: true, note: "", week: 52, uploaded_by: "ZZ Test Lisa", uploaded_at: "2026-12-26T18:00:00Z", read_status: f.status, read_error: f.error, lines: done ? lines.length : 0, edited: f.edited, notice: todo ? `${todo} ${todo === 1 ? "line" : "lines"} to check.` : null, totals: done ? totals() : null };
 }
 function entries(from) {
   return ENTRIES.map(([id, order_number, supplier_conf, lead_guest_name, day, pax]) => ({ id, order_number, supplier_conf, lead_guest_name, day, pax, service_date: addDays(from, day), addon_id: 1 }));
@@ -78,15 +79,7 @@ function check(from, ctl) {
   for (const r of Object.values(by_entry)) if (r.result in g) g[r.result] += 1;
   return { by_entry, confs: [...confs.values()], not_logged, groups: [g], notice: ctl.papNoAddon ? `No add-on has "(Papillon)" in its product name, so Papillon statements can't be checked. An admin can fix this in Add-ons.` : null, files_read: ls ? 1 : 0, files_waiting: 0 };
 }
-/** 拉一次列表 = 过了一会儿：reading 的数到 0 就读完。 */
-function tick(ctl) {
-  for (const f of files) {
-    if (f.status !== "reading" || --f.polls > 0) continue;
-    f.status = ctl.papReadFail ? "error" : "read";
-    f.error = ctl.papReadFail ? (ctl.papReadFail === "timeout" ? TIMEOUT : FAILED) : null;
-  }
-}
-const startReading = (f, ctl) => Object.assign(f, { status: "reading", error: null, polls: ctl.papReads ?? 2 });
+const read = (f, ctl) => Object.assign(f, { status: ctl.papReadFail ? "error" : "read", error: ctl.papReadFail ? (ctl.papReadFail === "timeout" ? TIMEOUT : FAILED) : null });
 const EDITABLE = ["supplier_conf", "service_date", "pax", "addon_id", "amount"];
 
 function handle({ method, path, query, body, fileName, ctl, send }) {
@@ -97,11 +90,14 @@ function handle({ method, path, query, body, fileName, ctl, send }) {
     else send(200, check(from, ctl));
     return true;
   }
-  if (path === base && method === "GET") { tick(ctl); send(200, { files: files.map(fileOut) }); return true; }
+  if (path === base && method === "GET") { send(200, { files: files.map(fileOut) }); return true; }
   if (path === base && method === "POST") {
-    const f = startReading({ id: nextId++, file_name: fileName ?? "file.pdf", edited: false }, ctl);
-    files.push(f);
-    send(201, { file: fileOut(f) });
+    const name = fileName ?? "file.pdf";
+    if (files.some((x) => x.file_name === name)) { send(409, { detail: `${name}: this file is already uploaded for this week.` }); return true; }
+    const f = { id: nextId++, file_name: name, status: "waiting", error: null, edited: false };
+    if (ctl.papCut !== "lost") files.push(f);
+    if (ctl.papCut) send(null);
+    else send(201, { file: fileOut(read(f, ctl)) });
     return true;
   }
   const m = /^\/api\/commission\/supplier-files\/(\d+)(?:\/(read|lines))?$/.exec(path);
@@ -110,7 +106,7 @@ function handle({ method, path, query, body, fileName, ctl, send }) {
   if (!f) { send(404, { detail: "File not found. It may have been removed." }); return true; }
   if (m[2] === "read") {
     if (f.edited) send(409, { detail: "Someone has fixed lines in this file, so it can't be read again." });
-    else send(200, { file: fileOut(startReading(f, ctl)) });
+    else send(200, { file: fileOut(read(f, ctl)) });
     return true;
   }
   if (m[2] === "lines" && method === "GET") { send(200, { file: fileOut(f), lines: dated("2026-12-21"), version }); return true; }

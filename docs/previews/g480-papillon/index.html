@@ -52,13 +52,16 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 <p>能改的是 Order、日期、人数、add-on 和金额。金额读不出时格子是空的，标黄，员工对着原件填。Amount 加起来跟单子上的发票合计不一样时，会写一句提醒，并标出是哪几行。</p>
 <p>有人改过的文件不再出「Read again」，免得把改好的盖掉。每次改动记进 Action Log。</p>
 
-<h2 id="reading">读表要等一会儿：三种状态</h2>
-<p>文件先存下，上传就完成了；系统在后台读，读一份可能要一分多钟，读完页面自己更新。关掉页面也不影响。每种状态都写明文件已经存了，免得员工再传一遍。等的时候可以做页面上别的事。</p>
-<div class="scroll"><table class="t"><tr><th>状态</th><th>文件旁边的字</th></tr>
-<tr><td><b>读表中</b></td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="dim">Saved. Reading… this can take a minute or two.</span> ⋯</span></td></tr>
+<h2 id="reading">上传和读表：每种情况页面怎么写</h2>
+<p>上传时系统先把文件存下，接着读，最多读 65 秒，读完页面才更新。没读成的都写明文件已经存了，免得员工再传一遍。</p>
+<div class="scroll"><table class="t"><tr><th>情况</th><th>页面上写</th></tr>
+<tr><td><b>正在上传和读</b></td><td><span class="en" style="display:inline-block;margin:0;padding:8px 12px"><span class="btn blue" style="opacity:.45">Uploading…</span> <span class="dim">Uploading and reading Papillon_Nov16-22.pdf… This can take about a minute. Keep this page open.</span></span></td></tr>
 <tr><td><b>读失败</b></td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="d">The file is saved, but it could not be read.</span> <span class="link">Read again</span> ⋯</span></td></tr>
-<tr><td><b>读太久</b>（算失败）</td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="d">The file is saved, but reading took too long. No need to upload it again.</span> <span class="link">Read again</span> ⋯</span></td></tr></table></div>
-<p>上传时断线、分不清存没存上：页面自己重新拉一次文件列表。列表里有，就照上面显示；没有，才写「Not uploaded. Try again.」</p>
+<tr><td><b>读太久</b>（超过 65 秒）</td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="d">The file is saved, but reading took too long. No need to upload it again.</span> <span class="link">Read again</span> ⋯</span></td></tr>
+<tr><td><b>同一周又传了同一个文件</b></td><td><span class="en" style="display:inline-block;margin:0;padding:8px 12px"><span class="d">Papillon_Nov16-22.pdf: this file is already uploaded for this week.</span></span></td></tr>
+<tr><td><b>断线，文件其实存上了</b></td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="dim">Saved. Not read yet.</span> <span class="link">Read again</span> ⋯</span></td></tr>
+<tr><td><b>断线，文件没存上</b></td><td><span class="en" style="display:inline-block;margin:0;padding:8px 12px"><span class="d">Papillon_Nov16-22.pdf: not uploaded. Check your connection and try again.</span></span></td></tr></table></div>
+<p>断线时，或者等了 90 秒还没回音，页面自己重新拉一次文件列表，看文件在不在，再决定写哪一句。员工不用自己判断。</p>
 
 <h2 id="warn">几种提醒</h2>
 <div class="two"><div>
@@ -81,9 +84,9 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 
 <h2 id="text">页面上的英文说明</h2>
 <p>上传框下面那句，改成：</p>
-<div class="en body">Drop files here (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read and matched to the rows below; reading can take a minute or two. Other files are saved only.</div>
+<div class="en body">Drop files here (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read and matched to the rows below; this can take about a minute. Other files are saved only.</div>
 <p>How to use 里 Supplier files 那条，改成：</p>
-<div class="en body">Supplier files (above the table) keeps the supplier's sheets and photos for the week you are looking at. Click Upload supplier files or drop files in the box (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read, which can take a minute or two; other files are saved only. The conf # a guide types is the Order number on the Papillon statement. Orders that share a conf # on the same day are added up, then compared with the statement. Supplier paid shows what Papillon paid for that conf #, once for all its orders. Click the number of lines next to a file to see what was read. Yellow cells were hard to read: compare them with the original, fix them or click Correct as read, then click Save.</div>
+<div class="en body">Supplier files (above the table) keeps the supplier's sheets and photos for the week you are looking at. Click Upload supplier files or drop files in the box (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read, which can take about a minute; other files are saved only. The conf # a guide types is the Order number on the Papillon statement. Orders that share a conf # on the same day are added up, then compared with the statement. Supplier paid shows what Papillon paid for that conf #, once for all its orders. Click the number of lines next to a file to see what was read. Yellow cells were hard to read: compare them with the original, fix them or click Correct as read, then click Save.</div>
 <p>再加一条：</p>
 <div class="en body">Supplier check results: Matched = the same # of pax. Pax differs = the totals are not the same, so an order may be missing. Check conf. # = the conf # looks like one on the statement but a 0/O or 1/I is different. Check date = the conf # is on the statement with another date. Check pax = the # of pax on the statement could not be read. No conf. # = the guide did not type one. Not on supplier sheet = the statement does not have it. Not logged by guide = it is on the statement but no guide logged it: click + Add as missed sale. The check never changes a row, its status or Supplier Pay NPE?.</div>
 
