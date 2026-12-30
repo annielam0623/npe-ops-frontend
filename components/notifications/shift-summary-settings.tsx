@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useEffect, useState } from "react";
 
 import { SelectMenu } from "@/components/ui/select-menu";
@@ -294,7 +295,7 @@ export function ShiftSummarySettings({
                   reset(config);
                   setResult(null);
                 }}
-                className="rounded-[9px] border border-white/30 px-3.5 py-1.5 text-[13px] hover:bg-white/[.08] disabled:opacity-60"
+                className={`rounded-[9px] border border-white/30 px-3.5 py-1.5 text-[13px] hover:bg-white/[.08] disabled:opacity-60 ${DEEP_PILL}`}
               >
                 Cancel
               </button>

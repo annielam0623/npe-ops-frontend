@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useEffect, useRef, useState } from "react";
 
 import { PageLink } from "@/components/ui/page-link";
@@ -155,7 +156,7 @@ export function MyWeeksView({
                 <PageLink
                   href={`/my-schedule?week=${w.week_start}`}
                   data-my-week-confirm
-                  className="ml-auto inline-flex h-[26px] items-center rounded-[8px] border border-white/25 bg-white/[.06] px-2.5 text-[12px] font-semibold whitespace-nowrap text-white hover:bg-white/[.12]"
+                  className={`ml-auto inline-flex h-[26px] items-center rounded-[8px] border border-white/25 bg-white/[.06] px-2.5 text-[12px] font-semibold whitespace-nowrap text-white hover:bg-white/[.12] ${DEEP_PILL}`}
                 >
                   <span className="max-sm:hidden">Confirm or change →</span>
                   <span className="sm:hidden">Confirm →</span>

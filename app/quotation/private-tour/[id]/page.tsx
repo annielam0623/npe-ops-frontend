@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { PtQuoteEditor } from "@/components/pt/quote-editor";
 import { PageVisibilityGate } from "@/components/ui/page-visibility-gate";
+import { DeepPanel } from "@/components/ui/deep-panel";
 
 export const metadata: Metadata = {
   title: "Private tour quote",
@@ -17,8 +18,10 @@ export default async function PtQuotePage({
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
   return (
-    <PageVisibilityGate pageKey="quotation">
-      <PtQuoteEditor id={Number(id)} />
-    </PageVisibilityGate>
+    <DeepPanel>
+      <PageVisibilityGate pageKey="quotation">
+        <PtQuoteEditor id={Number(id)} />
+      </PageVisibilityGate>
+    </DeepPanel>
   );
 }

@@ -12,7 +12,10 @@ import {
 import { PtItemQuotes } from "@/components/pt/item-quotes";
 import { TcqReview } from "@/components/tcq/tcq-review";
 import { CenteredPage } from "@/components/ui/centered-page";
-import { DARK_PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
+import {
+  DARK_PRIMARY_BUTTON_CLASS,
+  DEEP_PILL,
+} from "@/components/ui/buttons";
 import { plex } from "@/components/ui/dark-page";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
@@ -50,7 +53,8 @@ type View =
 const FIELD =
   "rounded-[9px] border border-white/15 bg-[#081624] px-3 py-2 text-[13px] text-[#f8fafc] outline-none focus:border-white/35";
 const PLAIN_BUTTON =
-  "rounded-[9px] border border-white/15 px-3.5 py-2 text-[13px] font-semibold text-white/85 hover:bg-white/[.07] disabled:opacity-50";
+  "rounded-[9px] border border-white/15 px-3.5 py-2 text-[13px] font-semibold text-white/85 hover:bg-white/[.07] disabled:opacity-50 " +
+  DEEP_PILL;
 
 /**
  * 一条工作项（G66 阶段一）：客户 / 主题、状态、下一步（Save）；负责人（Reassign）；读取失败原因 + Read again；

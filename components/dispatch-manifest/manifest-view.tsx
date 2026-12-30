@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -326,7 +327,8 @@ function versionOf(data: ManifestData): ManifestVersion {
 // 样子照旧后台 admin/tour_manifest.html（Annie 2026-10-07：和旧版一模一样）。
 /** .mf-nav a.back */
 const NAV_LINK =
-  "inline-flex h-7 items-center rounded-lg border border-[rgba(147,197,253,.35)] px-[11px] text-[13px] text-[#93c5fd] no-underline hover:bg-white/[.07]";
+  "inline-flex h-7 items-center rounded-lg border border-[rgba(147,197,253,.35)] px-[11px] text-[13px] text-[#93c5fd] no-underline hover:bg-white/[.07] " +
+  DEEP_PILL;
 /** .mf-warn */
 const WARN =
   "mb-3.5 rounded-[10px] border border-[rgba(251,191,36,.34)] bg-[rgba(251,191,36,.10)] px-3.5 py-2.5 text-[13px] text-[#fde68a]";

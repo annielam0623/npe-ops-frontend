@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useId, useState } from "react";
 
 import { Modal } from "@/components/ui/modal";
@@ -102,7 +103,7 @@ export function NoShowNoteDialog({
           data-ns-note-cancel
           disabled={saving}
           onClick={onCancel}
-          className="rounded-[9px] border border-white/30 px-3.5 py-[7px] text-[13px] hover:bg-white/[.08] disabled:opacity-60"
+          className={`rounded-[9px] border border-white/30 px-3.5 py-[7px] text-[13px] hover:bg-white/[.08] disabled:opacity-60 ${DEEP_PILL}`}
         >
           Cancel
         </button>

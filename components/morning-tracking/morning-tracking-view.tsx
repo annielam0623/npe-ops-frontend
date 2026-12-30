@@ -25,6 +25,8 @@ import { isYmd, laMinuteOfDay, laToday, shiftYmd } from "@/lib/la-date";
 import {
   DARK_PRIMARY_BUTTON_CLASS,
   DARK_SECONDARY_BUTTON_CLASS,
+  DEEP_PILL,
+  DEEP_PILL_NEUTRAL,
 } from "@/components/ui/buttons";
 import {
   buildMorningExportUrl,
@@ -708,7 +710,7 @@ export function MorningTrackingView() {
               data-tap
               href={date ? buildMorningExportUrl(date) : undefined}
               title="Excel of the morning messages sent for this date"
-              className={BTN}
+              className={cn(BTN, DEEP_PILL)}
             >
               ⬇ Export
             </a>
@@ -1117,7 +1119,8 @@ function phoneDay(ymd: string): string {
 
 /** 旧页面 .btn-nav：32px 方块的 ‹ ›。 */
 const NAV_BTN =
-  "flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/15 bg-[#1a2f4a] text-[16px] text-[#a0c0e0] hover:bg-[#1e3a5f] hover:text-white disabled:opacity-60";
+  "flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/15 bg-[#1a2f4a] text-[16px] text-[#a0c0e0] hover:bg-[#1e3a5f] hover:text-white disabled:opacity-60 " +
+  DEEP_PILL_NEUTRAL;
 
 function DriverPill({
   share,
@@ -1252,7 +1255,7 @@ function RefreshLight({
     <span
       data-refresh-light={kind}
       title={full}
-      className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#38bdf8]/20 bg-[#38bdf8]/[.06] px-2 py-0.5 font-mono text-[11px] tracking-[.06em] whitespace-nowrap text-[#7ab3e0] uppercase max-sm:px-1.5 max-sm:text-[10px]"
+      className="tag-glow inline-flex items-center gap-1.5 rounded-[6px] border border-[#38bdf8]/20 [--g:#38bdf8] bg-[#38bdf8]/[.06] px-2 py-0.5 font-mono text-[11px] tracking-[.06em] whitespace-nowrap text-[#7ab3e0] uppercase max-sm:px-1.5 max-sm:text-[10px]"
     >
       <span
         aria-hidden

@@ -2350,8 +2350,9 @@ async function run() {
     await openDispatch(rosterBtn);
     check("Drivers & guides 键在 Step 2 按钮条里、紧跟 Import history", await evaluate(`const b = ${rosterBtn}; const prev = b.previousElementSibling; return b.textContent.includes('Drivers & guides') && !!prev && prev.textContent.includes('Import history');`));
     check(
-      "键的图标：橙色 #f97316 细线人形（不是 👥），键本身照旧灰描边、不是蓝色",
-      await evaluate(`const b = ${rosterBtn}; const i = b.querySelector('svg[data-roster-icon]'); const bg = getComputedStyle(b).backgroundColor; return !!i && i.getAttribute('stroke') === '#f97316' && i.getAttribute('fill') === 'none' && !b.textContent.includes('👥') && b.textContent.trim() === 'Drivers & guides' && (bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent');`),
+      // 深色乙类（Annie 2026-12-28）：键是次要键（BTN_GHOST），深色面板上平时是紫边、淡紫底，不是蓝色。
+      "键的图标：橙色 #f97316 细线人形（不是 👥），键本身是次要键的紫边、不是蓝色",
+      await evaluate(`const b = ${rosterBtn}; const i = b.querySelector('svg[data-roster-icon]'); const s = getComputedStyle(b); const rgba = (v) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = v; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; }; const c = rgba(s.borderTopColor), bg = rgba(s.backgroundColor); return !!i && i.getAttribute('stroke') === '#f97316' && i.getAttribute('fill') === 'none' && !b.textContent.includes('👥') && b.textContent.trim() === 'Drivers & guides' && c[2] > 200 && c[2] > c[1] + 50 && bg[3] < 40;`),
     );
     await evaluate(`${rosterBtn}.click();`);
     await waitFor("document.querySelector('[data-roster]')");
@@ -3177,12 +3178,16 @@ async function run() {
     check("Super Admin：标题行 Today 后面是 Driver page ↗ 按键，带当前日期、同源 /driver/preview、新标签页", await evaluate(`const a = ${link}; return a.tagName === 'A' && a.textContent === 'Driver page ↗' && a.getAttribute('href') === '/driver/preview?date=2026-10-18' && a.target === '_blank' && a.rel.includes('noopener') && !!a.closest('header') && !!(${todayBtn}.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);`), await evaluate(`return ${link}?.outerHTML;`));
     check("Super Admin：Driver 旁边是 Guide page ↗ 按键，同样写法、同源 /guide/preview 带当前日期、新标签页", await evaluate(`const a = ${glink}, d = ${link}; return a.tagName === 'A' && a.textContent === 'Guide page ↗' && a.getAttribute('href') === '/guide/preview?date=2026-10-18' && a.target === '_blank' && a.rel.includes('noopener') && a.className === d.className && d.nextElementSibling === a;`), await evaluate(`return ${glink}?.outerHTML;`));
     // Annie 2026-11-19（样稿 Aot6cngarzBxtDyGzQZKcc 选 B，「用B」「动手」）：边框照顶上 Tracking 图标——Driver 蓝 #3b82f6、Guide 绿 #22c55e，38% 细边 + 12% 淡底，移上去才发光；尺寸、字色同 Today。
-    check("两个按键同 Today 一样高、同圆角、同字号、同字色、没下划线", await evaluate(`const t = getComputedStyle(${todayBtn}); return [${link}, ${glink}].every(e => { const s = getComputedStyle(e); return s.height === t.height && s.borderTopLeftRadius === t.borderTopLeftRadius && s.fontSize === t.fontSize && s.color === t.color && !s.textDecorationLine.includes('underline'); });`), await evaluate(`const t = getComputedStyle(${todayBtn}), s = getComputedStyle(${link}); return JSON.stringify({ today: [t.height, t.fontSize, t.color], link: [s.height, s.fontSize, s.color, s.textDecorationLine] });`));
+    // 深色乙类（Annie 2026-12-28）：Today 是次要键，变紫边浅紫字；两个页面键照旧灰白字（#cbd5e1），只是平时就用自己的颜色发光。
+    // Today 用紫边键的形状（deep:rounded-lg = 8px），两个页面键照旧 9px 圆角。
+    check("两个按键同 Today 一样高、同字号，圆角照旧 9px、灰白字 #cbd5e1、没下划线", await evaluate(`const t = getComputedStyle(${todayBtn}); return [${link}, ${glink}].every(e => { const s = getComputedStyle(e); return s.height === t.height && s.borderTopLeftRadius === '9px' && s.fontSize === t.fontSize && s.color === 'rgb(203, 213, 225)' && !s.textDecorationLine.includes('underline'); });`), await evaluate(`const t = getComputedStyle(${todayBtn}), s = getComputedStyle(${link}); return JSON.stringify({ today: [t.height, t.fontSize, t.color, t.borderTopLeftRadius], link: [s.height, s.fontSize, s.color, s.textDecorationLine, s.borderTopLeftRadius] });`));
     const tone = (sel) => evaluate(`const e = ${sel}, s = getComputedStyle(e); return JSON.stringify({ ac: e.style.getPropertyValue('--ac').trim(), border: s.borderTopColor, bg: s.backgroundColor, shadow: s.boxShadow });`).then(JSON.parse);
     const dTone = await tone(link), gTone = await tone(glink);
     const isMix = (c, a) => /\b0?\.?\d*\)$/.test(c) && c !== "rgba(0, 0, 0, 0)" && c.includes(a);
-    check("Driver page ↗：Morning 蓝 #3b82f6 的淡边（38%）+ 淡底（12%），平时不发光", dTone.ac === "#3b82f6" && isMix(dTone.border, "0.38") && isMix(dTone.bg, "0.12") && dTone.shadow === "none", JSON.stringify(dTone));
-    check("Guide page ↗：Tour 绿 #22c55e 的淡边（38%）+ 淡底（12%），平时不发光", gTone.ac === "#22c55e" && isMix(gTone.border, "0.38") && isMix(gTone.bg, "0.12") && gTone.shadow === "none" && gTone.border !== dTone.border, JSON.stringify(gTone));
+    // 深色乙类（Annie 2026-12-28）：深色面板上平时就发光（tag-glow，--g = --ac），边变实一些，底色照旧 12%。
+    const glows = (t, rgb) => t.shadow.includes(rgb) && /6px/.test(t.shadow);
+    check("Driver page ↗：Morning 蓝 #3b82f6 的边 + 淡底（12%），平时就用蓝色发光", dTone.ac === "#3b82f6" && isMix(dTone.border, "0.9") && isMix(dTone.bg, "0.12") && glows(dTone, "0.231373 0.509804 0.964706"), JSON.stringify(dTone));
+    check("Guide page ↗：Tour 绿 #22c55e 的边 + 淡底（12%），平时就用绿色发光", gTone.ac === "#22c55e" && isMix(gTone.border, "0.9") && isMix(gTone.bg, "0.12") && glows(gTone, "0.133333 0.772549 0.368627") && gTone.border !== dTone.border, JSON.stringify(gTone));
     check("颜色写法同 Tracking 图标（border / bg / hover 光都用 --ac 的 color-mix）", await evaluate(`return [${link}, ${glink}].every(e => e.className.includes('border-[color-mix(in_srgb,var(--ac)_38%,transparent)]') && e.className.includes('bg-[color-mix(in_srgb,var(--ac)_12%,transparent)]') && e.className.includes('hover:shadow-[0_0_14px_color-mix(in_srgb,var(--ac)_35%,transparent)]'));`));
     check("Open shift opens today ⚙ 不动：还是文字链接样子，跟在 Guide page ↗ 后面", await evaluate(`const o = document.querySelector('[data-open-window-link]'); return !!o && o.textContent === 'Open shift opens today ⚙' && getComputedStyle(o).borderTopWidth === '0px' && !!(${glink}.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING);`));
     await waitFor("!document.querySelector('button[aria-label=\"Next day\"]').disabled");

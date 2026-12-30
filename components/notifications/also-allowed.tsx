@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useEffect, useState } from "react";
 
 import { describeError, isStatus } from "@/lib/api-errors";
@@ -169,7 +170,7 @@ export function AlsoAllowed({
               setDraft(null);
               setState({ kind: "idle" });
             }}
-            className="cursor-pointer rounded-lg border border-white/20 px-3 py-1 text-[12.5px] text-white/80"
+            className={`cursor-pointer rounded-lg border border-white/20 px-3 py-1 text-[12.5px] text-white/80 ${DEEP_PILL}`}
           >
             Cancel
           </button>

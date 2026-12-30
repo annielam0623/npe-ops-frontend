@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { WorkspaceItemView } from "@/components/workspace/item-view";
+import { DeepPanel } from "@/components/ui/deep-panel";
 
 export const metadata: Metadata = {
   title: "Work item",
@@ -15,5 +16,9 @@ export default async function WorkspaceItemPage({
 }) {
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  return <WorkspaceItemView id={Number(id)} />;
+  return (
+    <DeepPanel>
+      <WorkspaceItemView id={Number(id)} />
+    </DeepPanel>
+  );
 }

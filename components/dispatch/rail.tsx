@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL, DEEP_PILL_NEUTRAL } from "@/components/ui/buttons";
 import { useCallback, useEffect, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -112,7 +113,7 @@ export function Rail({
           type="button"
           data-schedule-collapse
           onClick={onToggle}
-          className="cursor-pointer rounded-md border border-white/15 bg-white/[.05] px-2 py-0.5 text-[11.5px] font-semibold text-[#cbd5e1] hover:bg-white/[.1]"
+          className={`cursor-pointer rounded-md border border-white/15 bg-white/[.05] px-2 py-0.5 text-[11.5px] font-semibold text-[#cbd5e1] hover:bg-white/[.1] ${DEEP_PILL_NEUTRAL}`}
         >
           Collapse ▾
         </button>
@@ -177,7 +178,7 @@ export function Rail({
                               [it.namesKey ?? ""]: !o[it.namesKey ?? ""],
                             }))
                           }
-                          className="mt-[9px] inline-flex items-center gap-1.5 rounded-lg border border-white/16 bg-white/[.04] px-[11px] py-[5px] text-[11.5px] font-semibold text-[#cbd5e1] hover:bg-white/[.09] hover:text-white"
+                          className={`mt-[9px] inline-flex items-center gap-1.5 rounded-lg border border-white/16 bg-white/[.04] px-[11px] py-[5px] text-[11.5px] font-semibold text-[#cbd5e1] hover:bg-white/[.09] hover:text-white ${DEEP_PILL}`}
                         >
                           {collapsed ? (
                             <>

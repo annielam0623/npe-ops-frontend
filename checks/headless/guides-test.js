@@ -197,15 +197,30 @@ const puts = async () => (await (await fetch(`${MOCK}/__log`)).json()).filter((e
     await click('[data-forecast-tab="guides"]');
     await page.waitForSelector("[data-roster-day]");
 
+    // 深色第二批：This week 紫边发光（在本周时变淡），‹ › 中性，同 Staff Schedule
+    const navLook = () => page.$$eval("[data-period-nav] button", (bs) => bs.map((b) => {
+      const s = getComputedStyle(b);
+      const rgb = (v) => { const x = document.createElement("canvas").getContext("2d"); x.fillStyle = v; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
+      const violet = (v) => { const [r, g, bl, a] = rgb(v); return a > 60 && bl > g + 40 && r > g; };
+      return { t: b.textContent.trim(), violet: violet(s.borderTopColor) && violet(s.color), glow: /rgba\(167, 139, 250/.test(s.boxShadow), op: Number(s.opacity) };
+    }));
+    const navOk = (l, label, op) => l.length === 3 && [l[0], l[1]].every((b) => !b.violet && !b.glow) && l[2].t === label && l[2].violet && l[2].glow && l[2].op === op;
+    let look = await navLook();
+    check("This week: purple, dimmed on the current week; arrows neutral", navOk(look, "This week", 0.5), JSON.stringify(look));
+
     // 过去的一周
     await click('[aria-label="Previous week"]');
     await page.waitForSelector("[data-no-snapshot]");
+    look = await navLook();
+    check("This week: full purple on another week", navOk(look, "This week", 1), JSON.stringify(look));
     check("past week: no snapshot sentence, nothing to edit", (await text("[data-no-snapshot]")) === "No snapshot was saved for this day." && (await count("[data-roster-day] button")) === 0);
 
     // ── 月汇总 ──
     await month();
     await click('[aria-label="Next month"]');
     await page.waitForFunction(() => document.querySelector("[data-period-label]").textContent === "January 2027" && document.querySelector("[data-month-cell]"));
+    look = await navLook();
+    check("This month: full purple on another month", navOk(look, "This month", 1), JSON.stringify(look));
     check("month: 31 days x 12 guides", (await count("[data-month-cell]")) === 31 * 12);
     await click('[data-month-cell="43|2027-01-05"]');
     await click('[data-set-status="off"]');

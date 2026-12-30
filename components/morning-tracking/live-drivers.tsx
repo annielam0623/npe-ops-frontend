@@ -886,11 +886,11 @@ function TourList({
                     {g.pax} pax
                   </span>
                   {guide && g.relay_status === "picked_up" ? (
-                    <span className="rounded-md border border-green-500/45 bg-green-500/15 px-2 text-[12px] font-bold text-[#86efac]">
+                    <span className="tag-glow rounded-md border border-green-500/45 [--g:#22c55e] bg-green-500/15 px-2 text-[12px] font-bold text-[#86efac]">
                       ✓ On board
                     </span>
                   ) : guide && g.relay_status === "no_show" ? (
-                    <span className="rounded-md border border-red-500/45 bg-red-500/15 px-2 text-[12px] font-bold text-[#fca5a5]">
+                    <span className="tag-glow rounded-md border border-red-500/45 [--g:#ef4444] bg-red-500/15 px-2 text-[12px] font-bold text-[#fca5a5]">
                       ✗ No show
                     </span>
                   ) : null}

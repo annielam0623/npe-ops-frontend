@@ -1,0 +1,52 @@
+// node dlg.js <line> <case,..> : 每个键点一遍，凡是新冒出来的弹窗 / 浮层：改前改后逐元素比样式 + 对比度
+const {spawn,execSync}=require("child_process"),fs=require("fs"),net=require("net");
+const NEW=require("path").resolve(__dirname,"../.."),OLD=process.env.OLD_DIR||(()=>{throw new Error("set OLD_DIR = the before worktree")})(),HL=NEW+"/checks/headless";
+const pp=require(HL+"/node_modules/puppeteer-core");
+const N=+process.argv[2];const only=process.argv[3].split(",");const MP=15200+N*400,OUT=__dirname+"/out/bw";fs.mkdirSync(OUT,{recursive:true});
+const J=JSON.stringify,sleep=ms=>new Promise(r=>setTimeout(r,ms));const open=p=>new Promise(r=>{const s=net.connect(p,"127.0.0.1");s.on("connect",()=>{s.destroy();r(true)});s.on("error",()=>r(false))});
+const kill=p=>{try{execSync(`taskkill /PID ${p.pid} /T /F`,{stdio:"ignore"})}catch{}};
+const dev=(w,port)=>spawn("cmd",["/c",`npx next dev --turbopack -p ${port}`],{cwd:w,stdio:"ignore",env:{...process.env,API_PROXY_TARGET:`http://localhost:${MP}`,NEXT_DIST_DIR:[".next-checks",".next-sch",".next"][N]}});
+const ctl=async(u,up)=>{for(let i=0;i<100;i++){try{const r=await fetch(`http://127.0.0.1:${MP}/__ctl`,{method:"POST",body:J({upstream:u,up})});if(r.status!==502)return}catch{}await sleep(200)}throw Error("ctl "+u)};
+const DBS={reset:true,fail401:false,failGet:false,notReady:false,now:null,perms:null,me:"lizzie",supervisor:false,admin:false,superadmin:true,notices:true,teamOnline:true,directMsg:true,gates:"open",gateVis:{},testPerson:true,sections:true,mySection:null,adminEmpty:false,adminWeek:"published"};
+const W="2027-06-06",ad=(y,n)=>new Date(Date.parse(y)+n*864e5).toISOString().slice(0,10);
+const api=(p,m,b)=>fetch(`http://127.0.0.1:${MP}${p}`,{method:m,headers:{"Content-Type":"application/json"},body:b&&J(b)});
+let seeded=false;
+const CASES={
+ schfull:["/schedule?week="+W,async()=>{await ctl("sch",{role:"supervisor",tick:null,phase2:true,shiftColors:true,g435:true,g435Inactive:[]});if(!seeded){seeded=true;for(const c of ["amber","rose","teal","orange","grey"])await api("/api/settings/schedule/shift-types","POST",{key:"n_"+c,label:"ZZ "+c,color:c,sort_order:50,default_start_time:"08:00",default_end_time:"16:00"});const put=(e,i,t,a="08:00",z="16:00")=>({date:ad(W,i),shift_type:t,start_time:a,end_time:z,employee_id:e});await api("/api/schedule/weeks/"+W,"GET");await api("/api/schedule/weeks/"+W+"/slots/bulk","POST",{replace:true,slots:[put(1,0,"open"),put(1,1,"mid"),put(1,2,"close"),...["amber","rose","teal","orange"].map((c,i)=>put(1,3+i,"n_"+c)),put(2,0,"n_grey"),put(2,1,"mid","14:00","10:00"),put(5,0,"close")]});await api("/api/schedule/time-off","PUT",{employee_id:2,dates:[ad(W,3)],kind:"sick",note:null});await ctl("sch",{publishAs:W})}await ctl("sch",{g435Inactive:[5]})}],
+ myreq:["/my-schedule?week=2026-11-01",()=>ctl("sc",{reset:true,unavail:false,fail401:false,past:false,published:false,peerAsk:false}),async p=>{await p.evaluate(()=>document.querySelector('[data-add-day="2026-11-04"]')?.click());await sleep(600);await p.evaluate(()=>document.querySelector("[data-add-shift=open]")?.click());await sleep(800)}],
+ confirm:["/schedule/confirm/link/tok-abc",()=>ctl("sc",{reset:true,unavail:false,fail401:false,past:false,published:false,peerAsk:false})],
+ multi:["/dashboard",()=>ctl("g422",{multi:true,g422:true,dismiss409:false,role:"admin",multi404:false,ignored:false,ignored400:false})],
+ mansearch:["/manifests",()=>ctl("man",{role:"admin",fail401:false,fail:false,prefsFail:false,cfm404:false,prefs:{bus:null,tickets:null}}),async p=>{await p.type("input[placeholder^='Search order']","CHD").catch(()=>{});await sleep(1500)}],
+ manmenu:["/manifests",()=>ctl("man",{role:"admin",fail401:false,fail:false,prefsFail:false,cfm404:false,prefs:{bus:null,tickets:null}}),async p=>{await p.evaluate(()=>[...document.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")==="More actions"&&b.getClientRects().length)?.click())}],
+ star:["/manifests",()=>ctl("man",{role:"admin",fail401:false}),async p=>{await p.evaluate(()=>document.querySelector("[data-phone-star]")?.click());await sleep(500)}],
+ dashmore:["/dashboard",()=>ctl("db",DBS),async p=>{await p.evaluate(()=>[...document.querySelectorAll("button")].find(b=>/shortcuts/i.test(b.getAttribute("aria-label")||"")&&b.getClientRects().length)?.click());await sleep(400)}],
+ dashdr:["/dashboard",()=>ctl("dr",{role:"superadmin",shortcuts:J(["tracking_widget","dispatch","forecast","manifests","schedule"])})],
+ dashdb:["/dashboard",()=>ctl("db",DBS)],
+ manbus:["/manifests",()=>ctl("man",{role:"admin",fail401:false,fail:false,prefsFail:false,cfm404:false,prefs:{bus:null,tickets:null}}),async p=>{await p.evaluate(()=>document.querySelector("tbody input[type=checkbox]")?.click())}],
+ mantix:["/manifests",()=>ctl("man",{role:"admin",fail401:false,fail:false,prefsFail:false,cfm404:false,prefs:{bus:null,tickets:null}}),async p=>{await p.evaluate(()=>[...document.querySelectorAll("button")].find(b=>/^Tickets/.test(b.textContent.trim()))?.click());await sleep(1500);await p.evaluate(()=>document.querySelector("tbody input[type=checkbox]")?.click())}],
+ schsup:["/schedule",()=>ctl("sch",{role:"supervisor",tick:null,phase2:true,shiftColors:true,g435:true,g435Inactive:[]})],
+ schstaff:["/schedule",()=>ctl("sch",{role:"staff",meName:"Anita"})],
+ my:["/my-schedule?week=2026-11-01",()=>ctl("sc",{reset:true,unavail:false,fail401:false,past:false,published:false,peerAsk:false})],
+};
+const NOW=Date.now();
+const LIB=`
+window.$c=v=>{const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});c.clearRect(0,0,1,1);c.fillStyle=v;c.fillRect(0,0,1,1);return[...c.getImageData(0,0,1,1).data]};
+window.$vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>2&&r.height>2&&s.visibility!=='hidden'};
+window.$keys=root=>[...root.querySelectorAll('button,summary,[role=button],td[onclick],[data-cell],[data-order-link]')].filter(e=>$vis(e)&&!e.disabled&&!e.closest('aside nav,header'));
+window.$pop=()=>{const all=[...document.querySelectorAll('[role=dialog],[role=menu],[role=listbox],[data-popover],.fixed,.absolute')].filter(e=>$vis(e)&&!window.$had.has(e)&&e.getBoundingClientRect().width>90&&e.getBoundingClientRect().height>40&&e.textContent.trim());return all.filter(e=>!all.some(o=>o!==e&&o.contains(e)))};
+window.$lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
+window.$bg=e=>{const st=[];for(let x=e;x;x=x.parentElement){const s=getComputedStyle(x);const c=$c(s.backgroundColor);if(c[3])st.push(c);if(c[3]===255)break;}let b=[6,16,28];for(const c of st.reverse()){const a=c[3]/255;b=b.map((v,i)=>v*(1-a)+c[i]*a)}return b};
+window.$read=root=>[...root.querySelectorAll('*')].filter($vis).map(e=>{const s=getComputedStyle(e);const own=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data.trim()).join('');let k=null;if(own){const b=$bg(e),c=$c(s.color),a=c[3]/255,f=[0,1,2].map(i=>b[i]*(1-a)+c[i]*a);const x=$lum(b),y=$lum(f);k=+((Math.max(x,y)+.05)/(Math.min(x,y)+.05)).toFixed(2)}let op=1;for(let x=e;x;x=x.parentElement)op*=+getComputedStyle(x).opacity;return{t:(own||e.textContent.trim()||e.tagName).slice(0,40),own:!!own,k,op,bgl:Math.round($lum($bg(e))*100),st:[s.color,s.backgroundColor,s.borderTopColor,s.borderTopWidth,s.boxShadow,s.padding,s.fontSize,s.borderRadius,s.minHeight].join('|')}});
+`;
+(async()=>{const PO=3381+N*2,PN=3382+N*2;const d1=dev(OLD,PO);await sleep(1500);const d2=dev(NEW,PN);while(!(await open(PO)&&await open(PN)))await sleep(300);
+const mock=spawn(process.execPath,[HL+"/night-mock.js"],{cwd:HL,stdio:"ignore",env:{...process.env,MOCK_PORT:String(MP)}});while(!await open(MP))await sleep(200);
+const b=await pp.launch({executablePath:process.env.CHROME||"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true,args:["--no-sandbox","--force-device-scale-factor=2"]});
+const VP={pc:{width:1440,height:1000,deviceScaleFactor:2},ph:{width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true}};
+async function load(port,cs,vp){const[url,set,act]=CASES[cs];await set();const c=await b.createBrowserContext();const p=await c.newPage();p.on("dialog",d=>d.dismiss().catch(()=>{}));await p.setViewport(VP[vp]);await p.evaluateOnNewDocument(LIB+`;(()=>{const R=Date,t=${NOW};class D extends R{constructor(...a){a.length?super(...a):super(t)}static now(){return t}}globalThis.Date=D;})()`);await p.goto(`http://localhost:${port}${url}`,{waitUntil:"domcontentloaded",timeout:180000});await sleep(700);await p.waitForNetworkIdle({idleTime:500,timeout:8000}).catch(()=>{});await p.addStyleTag({content:"*,*::before,*::after{animation:none!important;transition:none!important}nextjs-portal{display:none!important}"});if(act)await act(p);await sleep(300);return{p,c}}
+
+const read=p=>p.evaluate(()=>[...document.body.querySelectorAll("*")].filter(e=>!(e.hasAttribute("data-deep")&&getComputedStyle(e).display==="contents")&&!["SCRIPT","STYLE","NEXTJS-PORTAL"].includes(e.tagName)&&!e.closest("svg *")).map(e=>{const s=getComputedStyle(e);return{tag:e.tagName,v:e.getClientRects().length>0,t:(e.getAttribute("aria-label")||e.textContent||"").trim().replace(/\s+/g," ").slice(0,32),c:(e.getAttribute("class")||"").slice(0,70),d:[...e.attributes].filter(a=>a.name.startsWith("data-")).map(a=>a.name).join(","),w:["Top","Right","Bottom","Left"].map(k=>s["border"+k+"Width"]).join(" "),st:s.borderTopStyle,ol:s.outlineStyle==="none"?"0":s.outlineWidth,row:!!e.closest("[data-shortcut-strip],[data-fit-labels]")}}));
+for(const cs of only)for(const vp of["pc","ph"]){const out=[];for(const port of[PO,PN]){let w=await load(port,cs,vp);await w.c.close();w=await load(port,cs,vp);out.push(await read(w.p));if(port===PN)await w.p.screenshot({path:OUT+"/"+cs+"-"+vp+".png"});await w.c.close()}
+const[a,b2]=out;if(a.length!==b2.length||a.some((e,i)=>e.tag!==b2[i].tag)){console.log("## "+cs+" "+vp+" 结构对不上 "+a.length+"/"+b2.length+" 首个 "+J([a,b2].map(x=>x[a.findIndex((e,i)=>e.tag!==b2[i]?.tag)])))}
+const g={};let n=0;a.forEach((e,i)=>{const f=b2[i];if(!f)return;if(e.w!==f.w||e.ol!==f.ol){n++;const k=e.w+" → "+f.w+(e.ol!==f.ol?" outline "+e.ol+"→"+f.ol:"")+(f.v?"":" (看不见)");(g[k]??=[]).push((f.d||f.tag)+"「"+f.t+"」")}});
+console.log("## "+cs+" "+vp+" 元素 "+b2.length+"，有边框 "+b2.filter(e=>e.v&&e.w!=="0px 0px 0px 0px").length+"，粗细变了 "+n);for(const k in g)console.log("   "+k+" ×"+g[k].length+" "+[...new Set(g[k])].slice(0,8).join(" | "))}
+await b.close();kill(mock);kill(d1);kill(d2)})();

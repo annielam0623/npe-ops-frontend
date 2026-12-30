@@ -1,5 +1,6 @@
 "use client";
 
+import { DEEP_PILL } from "@/components/ui/buttons";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ActionLogPanel } from "@/components/action-log/action-log-panel";
@@ -730,7 +731,7 @@ function ListBlock({
         type="button"
         aria-expanded={add.open}
         onClick={add.toggle}
-        className="mt-2.5 rounded-md border border-white/[.18] bg-white/[.05] px-2.5 py-1 text-xs font-semibold text-[#f8fafc] sm:hidden"
+        className={`mt-2.5 rounded-md border border-white/[.18] bg-white/[.05] px-2.5 py-1 text-xs font-semibold text-[#f8fafc] sm:hidden ${DEEP_PILL}`}
       >
         {add.open ? "Close" : "+ Add"}
       </button>
