@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>主管看属下的班表</title>
-<meta name="claude:search" content="Staff Schedule 页的改版样稿：有直接属下在别组的主管，也能看到属下那一组的四周班表。有现在和改后的对照图、手机版、备选样子、Dashboard 读不到班表时的提示、数据来去和两道待答题。深色页面，名字都是编的。">
+<html lang="zh"><head><meta charset="utf-8"><title>Dashboard 两组两周班表</title>
+<meta name="claude:search" content="Dashboard 排班块的改版样稿第 2 版：打开就自动显示 Reservation Team 和 Admin - Office staff 各两周的班表。有现在和改后的对照图、手机版、草稿看不看得到的一道题、旧功能对照、数据来去；后面附待定的 Staff Schedule 换组设计和两道题。名字都是编的。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{color-scheme:dark;margin:0;background:#06101c;color:#e8eef5;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
@@ -15,12 +15,91 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 .tall{max-height:900px;overflow-y:auto;border:1px solid #263a53;border-radius:10px}.tall img{border:0}
 @media(max-width:820px){.two,.ph{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}table{font-size:13px}td,th{padding:7px 6px}}
 </style></head><body><main>
-<h1>主管在 Staff Schedule 也能看到属下那一组的班表</h1>
-<p>位置：侧栏 Staff Schedule（/schedule）。改后，有直接属下排在别组的主管，页面上方会多两个组名键，点一下就换到那一组的四周班表。没有属下在别组的员工，页面一点不变。</p>
+<h1>Dashboard 自动显示两组、两周的班表（第 2 版）</h1>
+<p>位置：Dashboard 最下面的 Schedule 那一块。改后打开就看到四张表，不用点：Reservation Team 的这周和下周在上，Admin - Office staff 的这周和下周在下。</p>
 <p>这是样稿，还没写代码。图里的名字和班次都是编的，Morgan 代表 Clin 这样的主管：自己排在 Admin - Office staff，属下排在 Reservation Team。</p>
-<nav><a href="#now">现在</a><a href="#after">改后</a><a href="#do">怎样改属下的班</a><a href="#alt">备选</a><a href="#dash">Dashboard 提示</a><a href="#data">数据来去</a><a href="#backend">需要后端</a><a href="#ask">待答题</a></nav>
+<nav><a href="#d-now">现在</a><a href="#d-after">改后</a><a href="#d-q">第 1 题</a><a href="#d-set">已定</a><a href="#d-old">旧功能对照</a><a href="#d-data">数据来去</a><a href="#dash">读不到时的提示</a><a href="#pending">待定：Staff Schedule 页</a></nav>
 
-<h2 id="now">现在：每个人只看到自己那一组</h2>
+<h2 id="d-now">现在：一次只看一周，没发布的看不到</h2>
+<figure><figcaption>主管打开 Dashboard（Reservation Team 这周已发布，Admin - Office staff 这周还是草稿）</figcaption><img src="dash2-now.png" alt="只有 Reservation Team 这一周的表，Admin - Office staff 写着还没发布"></figure>
+<ul>
+<li>现在：两组都在，但只出这一周，下周要点 Next week。<code>components/dashboard/schedule-section.tsx:71、152-160</code></li>
+<li>现在：草稿对谁都不显示，能编辑排班的人也一样，只有一句 “hasn't been published yet”。<code>components/dashboard/schedule-groups.ts:117</code></li>
+<li>未核：没有用 Clin 的真实账号打开看过。Clin 说看不到那张表的原因还没查到，在等带网址的整页截图。</li>
+</ul>
+
+<h2 id="d-after">改后：打开就是两组、两周</h2>
+<figure><figcaption>主管看到的（按第 1 题选 A：草稿也显示，标 Draft）</figcaption><img src="dash2-a.png" alt="四张表：Reservation Team 这周和下周，Admin - Office staff 这周和下周，草稿周标 Draft"></figure>
+<figure><figcaption>Reservation 普通员工看到的：两组、两周都在，没发布的那周写一句话</figcaption><img src="dash2-staff.png" alt="员工看到三张表，Admin - Office staff 下周写着还没发布"></figure>
+<div class="ph"><figure><figcaption>手机</figcaption><img src="dash2-phone.png" alt="手机上四张表上下排，每张可以左右滑"></figure><div>
+<h3>手机上</h3><ul><li>四张表上下排，每张表照旧左右滑看后面几天，整页不会左右晃。</li><li>Draft 后面那句说明不显示，只留 Draft 标签。</li></ul></div></div>
+
+<h2 id="d-q">请你定</h2>
+<div class="q"><h3>1. 还没发布的周，能编辑排班的人在 Dashboard 上看不看得到？</h3>
+<p>页面：Dashboard 最下面的 Schedule。现在草稿对谁都不显示。Admin - Office staff 这周和下周在线上都还是草稿（主窗口提供，这次没有再核），照现在的规则，Clin 在自己那组只会看到 “还没发布” 两句话，看不到班。</p>
+<ul><li><b>A（推荐）</b>：能编辑排班的人看得到草稿，那一周标 Draft，并写 “Staff can't see this week on the Dashboard until it is published.” 效果见上面主管那张图。</li>
+<li><b>B</b>：照旧，发布以后才显示。效果见下图。</li></ul>
+<p>两种选法里，普通员工在 Dashboard 上都看不到草稿。</p></div>
+<figure><figcaption>选 B 时主管看到的</figcaption><img src="dash2-b.png" alt="只有 Reservation Team 这周有表，其余三周都写还没发布"></figure>
+
+<h2 id="d-set">已定</h2>
+<h3>照你说的</h3><ul>
+<li>打开 Dashboard 自动出两周，属下那组在上，Admin - Office staff 整组在下。</li>
+<li>Reservation Team 的班，所有员工在 Dashboard 都看得到，不管自己在哪一组、是不是主管。</li>
+<li>同一组的员工看得到整组人的班，不只自己的。</li></ul>
+<h3>现状照旧，请你看一眼</h3><ul>
+<li>Admin - Office staff 那组，现在别组的员工也看得到，这次不改。<code>components/dashboard/schedule-groups.ts:70-90</code></li>
+<li>两组的上下顺序对每个人都一样，Reservation Team 固定在上。这是你 12-07 定的，正好就是 Clin 要的顺序。</li>
+<li>没有勾 Staff Schedule 查看权限的账号，照旧看不到这一块。<code>components/dashboard/dashboard-view.tsx:192</code></li>
+<li>员工在 Staff Schedule 页本来就看得到自己组的草稿周（四周计划），跟 Dashboard 不一样，这次不动。</li></ul>
+<h3>我们补的，你没有提过</h3><ul>
+<li>普通员工也自动出两周，所有人看到的样子一样。</li>
+<li>去掉 This week / Next week 两个键，因为两周已经同时在页面上。</li>
+<li>最上面的 Today's team 不动，草稿那天照旧写 “还没发布”。</li></ul>
+
+<h2 id="d-old">旧功能对照</h2>
+<div class="scroll"><table><tr><th>现在有的</th><th>改后</th></tr>
+<tr><td>看这一周</td><td>保留，自动显示</td></tr>
+<tr><td>点 Next week 看下一周</td><td>不用点，自动显示。键去掉</td></tr>
+<tr><td>看下下周和以后</td><td>现在 Dashboard 本来就翻不到。照旧点 Open schedule → 去看</td></tr>
+<tr><td>Open schedule →（带着组和周）</td><td>保留，每组每周各一个，打开对应的那一周</td></tr>
+<tr><td>My schedule →</td><td>保留，打开这一周。以前先点 Next week 再点它会开到下一周，现在到那页再点一下 Next week</td></tr>
+<tr><td>自己那一行排最上、Your team 标记、今天那列变色、Unassigned 红色行</td><td>保留</td></tr>
+<tr><td>Super Admin 控制谁看得到这一块</td><td>保留，一个开关管整块</td></tr>
+<tr><td>Today's team 上的 Full week ↗</td><td>保留，跳到这一块</td></tr></table></div>
+
+<h2 id="d-data">数据从哪来、到哪去</h2>
+<div class="scroll"><table><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
+<tr><td>谁在哪一组</td><td>HR › Schedule 的排班名单</td><td>Dashboard 分两段、Your team 标记</td></tr>
+<tr><td>两周的班、发布了没有</td><td>HR › Schedule 排好的班和发布状态</td><td>Dashboard 只显示，不写回任何地方</td></tr>
+<tr><td>能不能看草稿（选 A 时）</td><td>Team 页里这个人的排班编辑权限</td><td>决定草稿周显示班，还是显示 “还没发布”</td></tr></table></div>
+<p><b>不用后端改。</b></p><ul>
+<li>员工：照旧用现在的整周接口，这周、下周各读一次。</li>
+<li>选 A 时，能编辑排班的人改用 HR › Schedule 总览的只读接口，一次读回两组两周，草稿也在里面。<code>后端 app/routers/schedule.py:755-797</code></li>
+<li>不让他们用整周接口读下周，是因为那个接口遇到还没建的周会自动建一份草稿，并抄上一周的空班。打开 Dashboard 不应该改动排班。<code>后端 app/services/schedule.py:1015-1060</code></li>
+<li>“属下是谁” 在 Dashboard 用不到：两组本来就给所有人看。它只跟下面待定的那一节有关。</li></ul>
+<h3>做完要检查的</h3><ul>
+<li>这几种人都看得到 Reservation Team 的班：Admin - Office 的普通员工、不在排班名单上的员工、主管。</li>
+<li>普通员工在任何情况下都看不到草稿周的班。</li>
+<li>打开 Dashboard 不会新建任何一周。</li>
+<li>其中一周读不到，另一周照常显示。</li></ul>
+<h2 id="dash">Dashboard：班表读不到时写出原因，不再整块消失</h2>
+<p>Dashboard 有两块排班：Today’s team 和最下面的 Schedule。这一节是查问题时发现的缺口，没有证据说 Clin 遇到过。</p>
+<figure><figcaption>现在：其中一组读不到（没有权限或找不到），两块一起消失，没有一个字</figcaption><img src="dash-now.png" alt="任务块旁边和页面底部都没有排班"></figure>
+<p>现在：<code>components/dashboard/schedule-section.tsx:98</code>、<code>components/dashboard/today-team-section.tsx:128-129</code>；两组一起读，一组失败就全部失败：<code>components/dashboard/schedule-groups.ts:74-90</code></p>
+<figure><figcaption>改后：只有一组读不到，另一组照常显示</figcaption><img src="dash-one.png" alt="Reservation Team 正常显示，Admin - Office staff 写红字原因和 Retry"></figure>
+<figure><figcaption>改后：全部读不到，两块都写原因</figcaption><img src="dash-all.png" alt="两块排班都写红字原因和 Retry"></figure>
+<div class="scroll"><table><tr><th>情况</th><th>页面上的英文</th></tr>
+<tr><td>一组没有权限</td><td>Admin - Office staff: couldn't load this team's schedule. Your account doesn't have access to it. Retry</td></tr>
+<tr><td>一组因为别的原因读不到</td><td>Admin - Office staff: couldn't load this team's schedule. （后面接系统回的原因） Retry</td></tr>
+<tr><td>全部没有权限</td><td>Couldn't load the schedule. Your account doesn't have access to it. Ask an admin to check your Staff Schedule access. Retry</td></tr>
+<tr><td>全部因为别的原因读不到</td><td>Couldn't load the schedule. （后面接系统回的原因） Retry</td></tr></table></div>
+<p>图是照现在一周的样子画的，改成两周后提示的写法一样。</p><ul><li>没有勾 Staff Schedule 的人照旧不出这两块，也不会看到红字。<code>components/dashboard/dashboard-view.tsx:192</code></li>
+<li>两组这一周的班是同一次读回来的，这一步失败时两组都会写原因；名单和班次设置是分开读的，才能只坏一组。</li></ul>
+
+<h2 id="pending">待定：Staff Schedule 页也能换组</h2>
+<p>这一节是第 1 版的内容，原样留着。侧栏 Staff Schedule（/schedule）里，有直接属下排在别组的主管，页面上方多两个组名键，点一下换到那一组的四周。这部分要后端先改。它跟上面 Dashboard 的改动互不影响，可以先不管。</p>
+<h3 id="now">现在：每个人只看到自己那一组</h3>
 <p>同一页，员工看到的是 Reservation Team，主管看到的是自己那组 Admin - Office staff，页面上没有地方换组。</p>
 <div class="two"><figure><figcaption>Reservation 员工打开</figcaption><img src="now-staff.png" alt="员工看到 Reservation Team 四周班表"></figure>
 <figure><figcaption>主管打开：没有属下的班</figcaption><img src="now-manager.png" alt="主管只看到 Admin - Office staff 的班表"></figure></div>
@@ -31,7 +110,7 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 <li>未核：没有用 Clin 的真实账号打开看过，以上按代码和模拟数据。</li>
 </ul>
 
-<h2 id="after">改后（推荐 A）：上方两个组名键，一次看一组</h2>
+<h3 id="after">改后（推荐 A）：上方两个组名键，一次看一组</h3>
 <figure><figcaption>选 Reservation Team：看到属下那组的四周</figcaption><img src="a-reservation.png" alt="上方有两个组名键，下面是 Reservation Team 四周班表"></figure>
 <figure><figcaption>选 Admin - Office staff：自己那组，旁边标 Your team，内容跟现在一样</figcaption><img src="a-office.png" alt="选中 Admin - Office staff，显示自己组的班表"></figure>
 <div class="ph"><figure><figcaption>手机</figcaption><img src="a-phone.png" alt="手机上组名键排在上方"></figure><div>
@@ -47,30 +126,16 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 <li>属下全在自己那组，或者没有属下：不出键，页面不变。</li>
 <li>还没发布的周里，别人请的是什么假仍然不显示种类，跟现在员工看到的一样。</li></ul></div></div>
 
-<h2 id="do">怎样改属下的班：照旧去 HR › Schedule</h2>
+<h3 id="do">怎样改属下的班：照旧去 HR › Schedule</h3>
 <p>Staff Schedule 仍然只能看。最上面那行 “Manage the schedule in Settings › Human Resource › Schedule →” 照旧，点过去会打开正在看的那一组，在那里编辑、发布、批改班。能做什么照主管现有的权限，这次不加也不减。</p>
 <ul><li>现在：这行链接已经会带上正在看的组和周。<code>components/schedule/schedule-view.tsx:1202-1220</code></li>
 <li>现在：这行只给能编辑排班、能批假的人和 Super Admin。<code>components/schedule/schedule-view.tsx:600-602</code></li></ul>
 
-<h2 id="alt">备选 B：两组上下摊开</h2>
+<h3 id="alt">备选 B：两组上下摊开</h3>
 <p>不用点，但第二组要滑过前一组的四周才看得到。下图可以在框里往下滑。</p>
 <div class="tall"><img src="b-stacked.png" alt="两组四周班表上下排列，很长"></div>
 
-<h2 id="dash">Dashboard：班表读不到时写出原因，不再整块消失</h2>
-<p>Dashboard 有两块排班：Today’s team 和最下面的 Schedule。这一节是查问题时发现的缺口，没有证据说 Clin 遇到过。</p>
-<figure><figcaption>现在：其中一组读不到（没有权限或找不到），两块一起消失，没有一个字</figcaption><img src="dash-now.png" alt="任务块旁边和页面底部都没有排班"></figure>
-<p>现在：<code>components/dashboard/schedule-section.tsx:98</code>、<code>components/dashboard/today-team-section.tsx:128-129</code>；两组一起读，一组失败就全部失败：<code>components/dashboard/schedule-groups.ts:74-90</code></p>
-<figure><figcaption>改后：只有一组读不到，另一组照常显示</figcaption><img src="dash-one.png" alt="Reservation Team 正常显示，Admin - Office staff 写红字原因和 Retry"></figure>
-<figure><figcaption>改后：全部读不到，两块都写原因</figcaption><img src="dash-all.png" alt="两块排班都写红字原因和 Retry"></figure>
-<div class="scroll"><table><tr><th>情况</th><th>页面上的英文</th></tr>
-<tr><td>一组没有权限</td><td>Admin - Office staff: couldn't load this team's schedule. Your account doesn't have access to it. Retry</td></tr>
-<tr><td>一组因为别的原因读不到</td><td>Admin - Office staff: couldn't load this team's schedule. （后面接系统回的原因） Retry</td></tr>
-<tr><td>全部没有权限</td><td>Couldn't load the schedule. Your account doesn't have access to it. Ask an admin to check your Staff Schedule access. Retry</td></tr>
-<tr><td>全部因为别的原因读不到</td><td>Couldn't load the schedule. （后面接系统回的原因） Retry</td></tr></table></div>
-<ul><li>没有勾 Staff Schedule 的人照旧不出这两块，也不会看到红字。<code>components/dashboard/dashboard-view.tsx:192</code></li>
-<li>两组这一周的班是同一次读回来的，这一步失败时两组都会写原因；名单和班次设置是分开读的，才能只坏一组。</li></ul>
-
-<h2 id="data">数据从哪来、到哪去</h2>
+<h3 id="data">数据从哪来、到哪去</h3>
 <div class="scroll"><table><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
 <tr><td>谁是谁的主管</td><td>Settings › Team 里每个人的 Manager（<code>staff_managers</code>），只有 Super Admin 能改</td><td>决定 Staff Schedule 出不出组名键、出哪几组。请假由谁批照旧也用它</td></tr>
 <tr><td>员工在哪一组</td><td>HR › Schedule 的排班名单</td><td>组名键、班表里的人</td></tr>
@@ -78,19 +143,18 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 <tr><td>主管选了哪一组</td><td>主管点的键</td><td>记在这台电脑，跟 HR › Schedule 共用；不存进系统，不影响别人</td></tr>
 <tr><td>读不到的原因</td><td>系统的回答</td><td>只写在 Dashboard 上，不发通知</td></tr></table></div>
 
-<h2 id="backend">需要后端</h2>
+<h3 id="backend">需要后端</h3>
 <ol>
 <li><code>GET /api/schedule/sections</code> 多回一项 <code>viewable_sections</code>：本人那组，加上在职的直接属下所在的组。没有这一项时，前端当作只能看自己那组，页面不变。</li>
 <li><code>GET /api/schedule/my-weeks?section=组</code>：只收 <code>viewable_sections</code> 里的组，其他组回 403；不带 <code>section</code> 照旧读本人那组。现在：带了也会改回本人那组（<code>app/routers/schedule.py:422-431</code>）。</li>
 <li>不用改的：名单和班次设置现在已经能按组读。<code>app/routers/schedule.py:269-275</code></li>
 </ol>
 
-<h2 id="ask">待答题</h2>
-<div class="q"><h3>1. 主管看两组，用哪种样子？</h3><p>页面：侧栏 Staff Schedule。现在主管只看到自己那组，看不到属下那组。</p>
+<h3 id="ask">待定的两题</h3>
+<div class="q"><h3>2. 主管看两组，用哪种样子？</h3><p>页面：侧栏 Staff Schedule。现在主管只看到自己那组，看不到属下那组。</p>
 <ul><li><b>A（推荐）</b>：上方两个组名键，一次看一组，跟 HR › Schedule 一样。</li><li><b>B</b>：两组上下摊开，不用点，但页面有八张表那么长。</li></ul></div>
-<div class="q"><h3>2. 选 A 的话，主管第一次打开时先显示哪一组？</h3><p>这条规则是我们补的，你没有提过。两种选法都会记住上次选的组，下次直接打开那一组。</p>
+<div class="q"><h3>3. 第 2 题选 A 的话，主管第一次打开时先显示哪一组？</h3><p>这条规则是我们补的，你没有提过。两种选法都会记住上次选的组，下次直接打开那一组。</p>
 <ul><li><b>A（推荐）</b>：先显示属下那一组。主管自己的班在 My schedule 也看得到。</li><li><b>B</b>：先显示自己那一组，要看属下再点一下。</li></ul></div>
-<p>Dashboard 的英文提示没有另外出题，有想改的字直接说。</p>
 <h3>只列出来，这次不做</h3>
 <p>班表发布后员工之间换班，现在默认只通知 Annie 和 Tessa，不通知员工的 Manager。<code>后端 app/services/schedule_swap.py:35</code>。线上有没有另外设过通知人，未核。</p>
 </main></body></html>
