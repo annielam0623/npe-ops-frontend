@@ -74,6 +74,8 @@
 - ✅ **深色第二批上线 aed4679e**（bc 14:29:32 推，58215773 快进；da 1060、guides 61、fc 215、night 188、cp 18、sc 65、nav 42、commission 155 全过，模拟接口）。14:31 从外面核：线上静态代码是新版，主要页面 200，/api/me 401；登录后画面没人核过，Annie 验收时看。
 - **14:31 已回 08「就位」**：可以请 Annie 改 ops 后端地址；到验收完 ops main 不推任何东西。改后要核 x-railway-request-id 2 → 1，再走 9 条验收，然后才推 How to use bf01c11f（要先合最新 main）。
 
+- ✅ **ops 后端换到 AWS：15:17:01 PT 生效**（Annie 改 API_PROXY_TARGET = https://hooks.nationalparkexpress.com 并重新部署）。/auth/login 的 x-railway-request-id 2 → 1；主要页面 200、未登录接口 401、乱路径 404。**登录后的验收 9 条进行中**，验收完前 ops main 不推。退回：登录不了或大面积报错 ⇒ Annie 改回 https://npe-confirmation-service-production.up.railway.app 再部署。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
