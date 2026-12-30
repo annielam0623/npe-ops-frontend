@@ -32,6 +32,7 @@
 - 派工（12:10 后）：cc = ① CR-10 等「动手」② Morning Pickup Tracking How to use 加一条（08 转 Annie 今天规则「morning 的 message 只收客人收到 morning 短信 / 邮件之后的消息」+「动手」；后端 G491-d4 先上线，前端再推）：「In Live drivers, a guest's conversation starts when the morning pickup text or email goes out. Anything the guest wrote before that is in Tour Tracking. If a guest has not been sent the morning pickup message, no conversation shows here.」
 - bc = 深色第二批 8e1b0df0 合最新 main ab20d10d、重跑检查、看 Guides 弹框颜色，备成可合，不推 main（Annie 还没同意图）。报 08：两件都要 17:15 前推完，CR-10 要她 15:30 前说动手、深色要 15:00 前同意，否则明天。
 - 早班消息：后端 41a77eed 已推 main（AWS 部署未确认）。How to use 改用 d4 发 cc 的新版（加订单页；上一条的英文作废），等 08 说部署 Completed 再推，17:15 前没等到就明天。早班 Tracking 对话框本来就带 line=morning（morning-tracking-view.tsx:1071、conversation-modal.tsx:383-385、booking-notes-api.ts:23-29），08 定不用改。
+- ✅ **CR-10 Annie 在 cc 窗口原话「Papillon 单子动手」** ⇒ cc 照 preview 1798658077-d69b 写弹框 + 显示重复提醒；交包 ⇒ 08 PASS ⇒ 17:15 前上 main。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
