@@ -27,7 +27,9 @@
 18. 点行数打开；看不清的格子标黄；Open the original 新标签打开。
 18b. Add-on 下拉只有在用、产品名带 (Papillon) 的；amount 发字符串 "120.00"，格式不对页面先挡。
 19. 改号、日期、人数、add-on、金额 ⇒ 淡黄，写没存几处；Save 只发改过或点了 Correct as read 的字段。
-20. Correct as read ⇒ 带上原值发出去，黄色去掉。
+20. Correct as read ⇒ 5 个可改字段带原值发出去，黄色去掉。
+20b. 「N to check」和 Correct as read 只看后端的 `to_check`，不看 unsure / problems：同一行出现两次、只差 sheet_product ⇒ 有 Correct as read，按了 Save 后清掉；unsure 只有 invoice_total、或 problems 只有发票合计对不上 ⇒ 不算要核对。
+20c. 5 个字段里有空的（没读出来、没认出 add-on）⇒ Correct as read 不能按，要先填；填好才发，不发 null。
 21. Save 成功 ⇒ 绿 Saved，对比重拉（B0R61KTD 改成 BOR6IKTD 后变 Matched）。
 22. 400 ⇒ 那一行红字原句，改动留着；409 ⇒ 红字原句 + Reload。
 23. 有没存的改动时关弹窗、换周、换页签先问。

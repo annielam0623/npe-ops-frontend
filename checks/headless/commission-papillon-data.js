@@ -29,22 +29,28 @@ const LINES = [
   [2, "B0R61KTD", "8FJ5YH2K", "INV-5103", 1, "60.00", ["supplier_conf"]], [4, "3MD8KE5U", "9RT4VB6L", "INV-5104", 2, "120.00", []],
   [4, "6YH2TC7N", "5WC7XS3J", "INV-5105", null, null, ["pax", "amount"]], [4, "9XC5VJ2P", "3GM7ZR6E", "INV-5106", 3, "180.00", []],
 ];
+const EDITABLE = ["supplier_conf", "service_date", "pax", "addon_id", "amount"];
+// 要不要核对：跟后端 to_check 同一个条件（没认出 add-on、同一行出现两次且值不同、可改的格子没看清）。发票合计对不上不算
+const toCheck = (l) => l.addon_id == null || !!l.twice || l.unsure.some((k) => EDITABLE.includes(k));
 let files, lines, version, nextId;
-function reset() {
+// papTwice：第 2 行在文件里出现两次、只差产品名；papInvoice：第 1 行只有发票合计对不上（不算要核对）
+function reset(ctl = {}) {
   files = [{ id: 1, file_name: FILE, status: "read", error: null, edited: false }];
   lines = LINES.map(([day, supplier_conf, reference, invoice, pax, amount, unsure], i) => ({ line_id: `1-${i + 1}`, day, service_date: null, supplier_conf, reference, invoice, sheet_product: "[ZZ1] Over the Edge with Heli and Boat", product_name: H, addon_id: 1, pax, amount, unsure: [...unsure], problems: [], edited_by: null, edited_at: null }));
+  if (ctl.papTwice) Object.assign(lines[1], { twice: true, unsure: ["sheet_product"], problems: ["This row is in the file twice with different values. Check it against the file."] });
+  if (ctl.papInvoice) Object.assign(lines[0], { unsure: ["invoice_total"], problems: ["ZZ Test: the invoice total doesn't match its rows."] });
   version = 1;
   nextId = 10;
 }
 reset();
-const dated = (from) => lines.map(({ day, ...l }) => ({ ...l, service_date: l.service_date ?? addDays(from, day) }));
+const dated = (from) => lines.map(({ day, twice, ...l }) => ({ ...l, service_date: l.service_date ?? addDays(from, day), to_check: toCheck({ ...l, twice }) }));
 const sum = (list) => list.reduce((a, l) => a + Math.round(Number(l.amount ?? 0) * 100), 0) / 100;
 const totals = () => ({ lines: lines.length, pax: lines.reduce((a, l) => a + (l.pax ?? 0), 0), amount: sum(lines).toFixed(2), invoice_total: null, pax_unread: lines.filter((l) => l.pax === null).length, amount_unread: lines.filter((l) => l.amount === null).length });
 const readable = (f) => !/\.(xlsx|xls|csv)$/i.test(f.file_name);
 function fileOut(f) {
   const done = f.status === "read";
-  const todo = done ? lines.filter((l) => l.unsure.length).length : 0;
-  return { id: f.id, file_name: f.file_name, size: 210000, content_type: "application/pdf", inline: true, note: "", week: 52, readable: readable(f), uploaded_by: "ZZ Test Lisa", uploaded_at: "2026-12-26T18:00:00Z", read_status: f.status, read_error: f.error, lines: done ? lines.length : 0, edited: f.edited, notice: todo ? `${todo} ${todo === 1 ? "line" : "lines"} to check.` : null, totals: done ? totals() : null };
+  const todo = done ? lines.filter(toCheck).length : 0;
+  return { id: f.id, file_name: f.file_name, size: 210000, content_type: "application/pdf", inline: true, note: "", week: 52, readable: readable(f), uploaded_by: "ZZ Test Lisa", uploaded_at: "2026-12-26T18:00:00Z", read_status: f.status, read_error: f.error, lines: done ? lines.length : 0, edited: f.edited, notice: todo ? `${todo} ${todo === 1 ? "row needs" : "rows need"} checking against the file.` : null, totals: done ? totals() : null };
 }
 function entries(from) {
   return ENTRIES.map(([id, order_number, supplier_conf, lead_guest_name, day, pax]) => ({ id, order_number, supplier_conf, lead_guest_name, day, pax, service_date: addDays(from, day), addon_id: 1 }));
@@ -81,7 +87,6 @@ function check(from, ctl) {
   return { by_entry, confs: [...confs.values()], not_logged, groups: [g], notice: ctl.papNoAddon ? `No add-on has "(Papillon)" in its product name, so Papillon statements can't be checked. An admin can fix this in Add-ons.` : null, files_read: ls ? 1 : 0, files_waiting: 0 };
 }
 const read = (f, ctl) => !readable(f) ? f : Object.assign(f, { status: ctl.papReadFail ? "error" : "read", error: ctl.papReadFail ? (ctl.papReadFail === "timeout" ? TIMEOUT : FAILED) : null });
-const EDITABLE = ["supplier_conf", "service_date", "pax", "addon_id", "amount"];
 
 function handle({ method, path, query, body, fileName, ctl, send }) {
   const base = "/api/commission/supplier-files";
@@ -118,12 +123,15 @@ function handle({ method, path, query, body, fileName, ctl, send }) {
     const badAddon = body.lines.find((c) => "addon_id" in c && ![1, 3].includes(c.addon_id));
     if (badAddon) { send(400, { detail: "Pick an add-on that is on and has (Papillon) in its product name.", line_id: badAddon.line_id }); return true; }
     if (ctl.papSaveFail === "400") { send(400, { detail: "# of pax must be a whole number from 1 to 999.", line_id: body.lines[0].line_id }); return true; }
+    const empty = body.lines.find((c) => EDITABLE.some((k) => k in c && (c[k] === null || c[k] === "")));
+    if (empty) { send(400, { detail: "Enter the number of guests.", line_id: empty.line_id }); return true; }
     for (const c of body.lines) {
       const l = lines.find((x) => x.line_id === c.line_id);
       const keys = Object.keys(c).filter((k) => k !== "line_id");
       if (!l || keys.some((k) => !EDITABLE.includes(k))) { send(400, { detail: "This line can't be changed.", line_id: c.line_id }); return true; }
       for (const k of keys) l[k] = c[k];
       l.unsure = l.unsure.filter((k) => !keys.includes(k));
+      if (l.twice && keys.length && !l.unsure.some((k) => EDITABLE.includes(k))) Object.assign(l, { twice: false, problems: [] });
       Object.assign(l, { edited_by: "ZZ Test", edited_at: "2026-12-26T19:00:00Z" });
     }
     f.edited = true;
