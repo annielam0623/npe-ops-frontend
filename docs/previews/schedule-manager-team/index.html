@@ -74,14 +74,15 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 <tr><td>两周的班、发布了没有</td><td>HR › Schedule 排好的班和发布状态</td><td>Dashboard 只显示，不写回任何地方</td></tr>
 <tr><td>能不能看草稿（选 A 时）</td><td>Team 页里这个人的排班编辑权限</td><td>决定草稿周显示班，还是显示 “还没发布”</td></tr></table></div>
 <p><b>不用后端改。</b></p><ul>
-<li>员工：照旧用现在的整周接口，这周、下周各读一次。</li>
-<li>选 A 时，能编辑排班的人改用 HR › Schedule 总览的只读接口，一次读回两组两周，草稿也在里面。<code>后端 app/routers/schedule.py:755-797</code></li>
-<li>不让他们用整周接口读下周，是因为那个接口遇到还没建的周会自动建一份草稿，并抄上一周的空班。打开 Dashboard 不应该改动排班。<code>后端 app/services/schedule.py:1015-1060</code></li>
+<li>不能编辑排班的人：照旧用现在的整周接口，这周、下周各读一次。</li>
+<li>能编辑排班的人：第 1 题不管选 A 还是 B，都改用 HR › Schedule 总览的只读接口，一次读回两组两周，草稿也在里面。选 A 就显示草稿并标 Draft，选 B 就把草稿当作还没发布，只写那一句话。<code>后端 app/routers/schedule.py:755-797</code></li>
+<li>不让他们再用整周接口，是因为那个接口遇到还没建的周会自动建一份草稿，并抄上一周的空班。最上面的 Today's team 现在也用它读这一周，会一起换成只读接口，样子不变。<code>components/dashboard/today-team-section.tsx</code> 打开 Dashboard 不应该改动排班。<code>后端 app/services/schedule.py:1015-1060</code></li>
 <li>“属下是谁” 在 Dashboard 用不到：两组本来就给所有人看。它只跟下面待定的那一节有关。</li></ul>
 <h3>做完要检查的</h3><ul>
 <li>这几种人都看得到 Reservation Team 的班：Admin - Office 的普通员工、不在排班名单上的员工、主管。</li>
 <li>普通员工在任何情况下都看不到草稿周的班。</li>
-<li>打开 Dashboard 不会新建任何一周。</li>
+<li>选 A 或选 B，能编辑排班的人打开 Dashboard 都不会新建任何一周：Schedule 和 Today's team 都不再用整周接口。</li>
+<li>还没建的周，能编辑排班的人也只看到 “hasn't been published yet”，不报错。</li>
 <li>其中一周读不到，另一周照常显示。</li></ul>
 <h2 id="dash">Dashboard：班表读不到时写出原因，不再整块消失</h2>
 <p>Dashboard 有两块排班：Today’s team 和最下面的 Schedule。这一节是查问题时发现的缺口，没有证据说 Clin 遇到过。</p>
