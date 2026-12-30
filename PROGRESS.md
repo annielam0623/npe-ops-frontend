@@ -71,6 +71,9 @@
 
 - 08 核 Staff Schedule 主管看属下：两条接口都能做，Risk B、要 code-reviewer + security-auditor、不要迁移。viewable_sections 只给 key、按 sort_order（本人组 + 在职非 is_test 直接属下所在组）；my-weeks?section= 不在名单里 403、没这组 404。前端：记住的组先对名单、403 退回 my_section、没这项照旧；后端先上。Annie「动手」+ ops 切换验收完 ⇒ 08 派 d4 做后端，前端 cc 做。Dashboard 那张表没复现，不能算修好。
 
+- ✅ **深色第二批上线 aed4679e**（bc 14:29:32 推，58215773 快进；da 1060、guides 61、fc 215、night 188、cp 18、sc 65、nav 42、commission 155 全过，模拟接口）。14:31 从外面核：线上静态代码是新版，主要页面 200，/api/me 401；登录后画面没人核过，Annie 验收时看。
+- **14:31 已回 08「就位」**：可以请 Annie 改 ops 后端地址；到验收完 ops main 不推任何东西。改后要核 x-railway-request-id 2 → 1，再走 9 条验收，然后才推 How to use bf01c11f（要先合最新 main）。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
