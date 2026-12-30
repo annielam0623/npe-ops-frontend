@@ -25,10 +25,31 @@ img{max-width:100%;border-radius:10px;display:block}.two{display:grid;grid-templ
 li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}}
 .close{max-width:900px}.close td{font-size:13.5px}@media(max-width:600px){.close th,.close td{padding:6px 5px;font-size:12px;white-space:normal;overflow-wrap:anywhere}.close th{font-size:11px;overflow-wrap:normal}.close small{font-size:11px}.close td:not(:nth-last-child(2)):not(:last-child){font-size:11px}.close td b{white-space:nowrap;overflow-wrap:normal}.close table{table-layout:auto}.close th,.close td{padding:6px 4px}}</style></head><body><main>
 <h1>上传 Papillon 对账单，自动跟导游报的数对比</h1>
-<p>位置：Settings › Human Resource › Guide &amp; Driver Commission。这是样稿，单号、人名、金额都是编的，还没写进系统。这次只做 Papillon；Scenic 和 Gray Line 没有样表，照旧只存文件。</p>
-<nav class="nav"><a href="#now">现在</a><a href="#after">改后的表</a><a href="#results">每种结果</a><a href="#lines">读出的行</a><a href="#reading">读表状态</a><a href="#warn">提醒</a><a href="#phone">手机</a><a href="#text">英文文字</a><a href="#data">数据来去</a><a href="#rules">定了什么</a></nav>
+<p>位置：Settings › Human Resource › Guide &amp; Driver Commission。这是样稿，单号、人名、金额都是编的，2026-12-30 已上线。这次只做 Papillon；Scenic 和 Gray Line 没有样表，照旧只存文件。</p>
+<nav class="nav"><a href="#twice">新：防止加两次</a><a href="#now">现在</a><a href="#after">改后的表</a><a href="#results">每种结果</a><a href="#lines">读出的行</a><a href="#reading">读表状态</a><a href="#warn">提醒</a><a href="#phone">手机</a><a href="#text">英文文字</a><a href="#data">数据来去</a><a href="#rules">定了什么</a></nav>
 
-<h2 id="now">现在的样子</h2>
+<h2 id="twice">新：加漏报前，先看是不是已经报过了（Annie 2026-12-30「动手」）</h2>
+<p><b>现在：</b>导游报了，但没填 conf # 或填错了，Papillon 单子上那一行就对不上，会显示红字「Not logged by guide」。员工点「+ Add as missed sale」会直接加一行，同一单就有两条，佣金多付一次。</p>
+<p><b>改后：</b>点的时候，如果同一天、同一个产品还有「No conf. #」或「Not on supplier sheet」的行，先弹框列出来。没有这种行，就跟现在一样直接加。</p>
+<div class="en" style="max-width:860px;border:1px solid #cbd2dc"><div class="head">Is this sale already logged?</div><div class="body">
+<p style="margin:0 0 4px">Papillon statement: conf. # <b>9XC5VJ2P</b> · 11/20/2026 (Fri) · 3 pax · $180.00</p>
+<p style="margin:0 0 10px">These rows have the same date and product, but no conf. # or one that isn’t on the statement. One of them may be this sale.</p>
+<div class="scroll"><table><tr><th>Order #</th><th>Lead guest</th><th># of pax</th><th>Conf. # typed</th><th>Supplier check</th><th></th></tr>
+<tr><td>CHD1NN35C</td><td>ZZ Test Gus</td><td class="r">3</td><td><span class="dim">—</span></td><td><span class="a">No conf. #</span></td><td class="nw"><span class="btn">This is the sale</span></td></tr>
+<tr><td>CHD1NN36D</td><td>ZZ Test Hal</td><td class="r">4</td><td>5ZN4PLW7</td><td><span class="a">Not on supplier sheet</span></td><td class="nw"><span class="btn">This is the sale</span></td></tr></table></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:12px"><span class="btn">Cancel</span><span class="btn add">None of these. Add a new row</span></div></div></div>
+<ul><li><b>This is the sale</b>：不加新行。把 9XC5VJ2P 填进那一行的 Supplier Conf.，那一行变淡黄，员工按 Save changes 才存。存完就对上了，红字行消失。</li>
+<li><b>None of these. Add a new row</b>：跟现在的「+ Add as missed sale」一样，加一行，按 Save changes 才存。</li>
+<li>已付的行员工不能改，按钮的位置写「Paid. Ask an admin to change it.」。</li>
+<li>页面正按人或状态筛选时，被藏起来的行也会列出来，写「Set the filters to All to change it.」。</li>
+<li>「Check conf. #」的行不列：它在单子上那一行已经认出来了，不会再出红字，不会加两次。</li></ul>
+<p><b>How to use 里也加两句：</b></p>
+<div class="en body">Before you add a sale from the statement, the page shows rows on the same date that have no conf. # or one that isn’t on the statement. If one of them is the same sale, click This is the sale: its conf. # is filled in, and no second row is added.</div>
+<p><b>顺带要修的一处：</b>员工自己点「+ Add a missed sale」、填了已经有的订单号时，系统不会拦，只在存完后回一句提醒。但那一行存好就从页面上收起，这句提醒没有显示出来，员工看不到。改成在「Saved」旁边显示：</p>
+<div class="en body"><span class="btn blue">Save changes</span> &nbsp;<span class="g">Saved</span><div style="color:#78350f;margin-top:6px">CHD5MM81B already has a GCW - Over The Edge (Papillon) row on 2026-11-20. Check it is not entered twice.</div></div>
+<p><b>数据从哪来、到哪去：</b>弹框里的行来自这张表已有的数据和现在的对比结果，不用后端加东西。选了哪一行，只改那一行的 Supplier Conf.，走原来的 Save changes；对比结果跟着重算。</p>
+
+<h2 id="now">上线前的样子</h2>
 <p>页面上已经有上传框和 Supplier check 这一列，但后端还不会读文件：真实系统里传上去只会存着，每行都是「No supplier file yet」。下图是现在的页面配模拟数据。</p>
 <div class="scroll"><img src="now.png" alt="现在的 Commission entries 页面，模拟数据"></div>
 
