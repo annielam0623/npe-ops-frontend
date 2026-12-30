@@ -25,6 +25,7 @@
   - 跟 preview 不同：文件条「1 to check」用后端原句；「(some cells not read)」；「1 fewer on the supplier sheet. Check the # of pax.」；Check pax 说明句；弹窗多一列放 Correct as read；add-on 改名弹框用后端原句；团标题对比数按显示的行算（顺带修的旧问题）。preview 1798657390-2b40。
 - ✅ **G480 前端上 main ab20d10d**（08 PASS；cc 从 4d9f493a 快进，main 没动过所以没重跑），11:06 线上 /settings/hr 已是新代码（cc 和主窗口各核过静态文件；登录后的页面没核，请 Annie 看）。已通知 85 / 08 上后端。origin/main = ab20d10d。
   - 08 登记、不挡上线：同一 conf # 同一天分在 West 和 South 两个团时，Supplier paid 各显示一次，像付了两次；少见。
+- **G480 后端已上线 c117503e**（85 报 11:13 核到新接口生效）。📌 等 Annie：在 11/16–11/22 那一周上传 Downloads\0409_001.pdf，把读出的行截图发来 ⇒ 转 85 逐格核（应为 7 行 / 29 人 / $1,740.00）。没核上之前读图不算验收。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
