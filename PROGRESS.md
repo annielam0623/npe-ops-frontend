@@ -37,6 +37,7 @@
 - G491 08 同意：总记录带全部发成功的 key；not_logged = 逐条和总记录都没写上的人（正常为空）；can_wont_send 给 false。已转 bc。
 - **G484 前端可合状态：task/guide-roster @ cda70a2b**（cc；合 main c0708b55，导游改动一行没变；接口对 dd35edfc 文档 + 后端分支 4fdbede7 无出入）。tsc / eslint 0 错 / build 过；guides 58、tp 284、fc 215（第一次 214，之后 3 次都过，原因没证实）、fc-sold-avail 36、users 80、night 104、gl 56、leave 59、wl 98、nav 42、da 1060（要 1200 秒以上）等全过。没连真后端。合之前 main 再动要再合、重跑；深色第二批先上的话看一眼 Guides 弹框 Close / Back / Undo 的颜色。等后端上线 + 08 核对。cc 待命。
 - **G484 前端 cda70a2b：08 PASS**，先不合，等 08 发后端上线的提交号。Annie 还没同意不等搬库、没跑 v221；08 已把完整 SQL 发给她。建 Guide 账号那句报错后端换文字，前端不用动。
+- **G480 前端要做的（08 转来，Annie 没说「动手」，先不写）**：几张单会共用一个 Papillon conf #，「Supplier paid」按 conf # 只显示一次，写明合起来几张（例 `$1,080 for 6 orders`）；人数按同号同日加总后再比，不同时写出两边总数。新增显示：「Check conf. #」（号只差 0/O 或 1/I；**前端要先于后端上线认得它**，否则会显示成「Not on supplier sheet」）；没填号的行标「No conf. #」（看 Annie 答 Q3，没定）。08 转述 Annie 12-29 在 85 窗口定：导游填的 conf # = 对账单的 Order 列，样本换成 0409_001.pdf。方案在后端 main 的 docs/G480_papillon_plan_2026-12-29.md（审查中，08 说今晚推）；接口形状动手后再给。
 
 ## 2026-12-28 晚（家里 AnniesPC）前端主窗口 `前端主窗口-70`[ba8741]（会话 7028a157；Annie「开工，你是今晚前端主窗口，今天工作的10：30」⇒ 按 22:30 收工；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-28 晚 → 12-29，家里）**——下一个主窗口先读这段
