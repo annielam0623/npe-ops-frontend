@@ -7,6 +7,18 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
+- 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
+  - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
+  - **今晚上 main 两笔（origin/main = 4d9f493a）**：
+    - **a7670ad6 G489 邮件全名**（c0708b55 快进；Annie「要」）。后端主窗口-2c / 后端AWS-3e 核过 AWS npe-receive :49 12-29 17:59 Completed、含 355998b6。推前主窗口重跑 tsc 0、build 过。线上 Content Studio 代码里已有新文字（核过）。
+    - **4d9f493a G484 导游模块前端**（= cda70a2b + 合 a7670ad6；Annie「导游模块检查跑完你就直接推」）。后端 b80bc843 已上 main、部署核过（/api/guide-roster 404 → 401）。后台 agent 对后端 main 接口文档无出入；tsc 0、eslint 0 error、build 过；guides 58、tp 284、fc 215（第一次跑到 162 停在峡谷余位 Refresh 那步，重跑全过，按偶发）、fc-sold-avail 36、users 80、night 104、gl 56、leave 59、wl 98、nav 42、da 1060（1214 秒）。线上 /forecast 代码已有 Guides（核过）。**还没做：ZZ Test 真连走一遍**（明天）。
+  - **等 Annie（今晚第一次问，已给完整原文）**：
+    - 深色第二批题 2 补改：task/dark-ui-batch2 @ **8e1b0df0**（6a 做，合了 a7670ad6；改 components/schedule/period-confirm-view.tsx：班次块透明底 + shiftCardClass 发光边，电脑高约 32px / 字 13、手机 30px / 12，手机日期列 64 → 52px、Request change 不折行）；图 https://claude.ai/artifact/KS6tYXFHrPv1oXTr7sU9FF 最上面「12-29 补改」节。tsc / eslint / build、night 188、cp 18、sc 65 过。请她确认「改后」可以 ⇒ 同意后后端主窗口核对 ⇒ 合最新 main（现 4d9f493a，main 有 G484，要看 Guides 弹框 Close / Back / Undo 颜色）⇒ 合。
+    - G491 样稿：preview/send-all @ **f60ee0b5**（03 做，worktree D:/ops-wt-send-all-preview），链接 Vn6U3TBq3UeTP32qYjntLQ 新版本 1798615574-2922（含颜色版）。照题表改：8:30、自动发 Guides 勾（默认勾）、第 3½ 节红卡按车（手动 Step 1 / 2、确认框、Hoover 自动发、手机）、题 9 手工发理解、手动名单去掉导游、第 10 节 How to use 英文改后句子。**2 道新题**（原文已发 Annie、已转后端）：① 同一司机 / 导游当天既在红卡车又在别的车，发不发（A 先不发这个人〔推荐〕/ B 照发、司机页不显示红卡车 / C 照发、全列）；② 红卡车上的客人照发吗（A 照发、只挡司机导游〔推荐〕/ B 也不发、手动要 Send anyway、自动跳过发 Notice）。答完 + 「动手」才写代码（后端 G498 + G491 B1–B6）。
+  - 仍等：Commission Scenic / Gray Line 样表；两张 Excel；防漏发 How to use 3 处英文「说明文字动手」。
+  - 待办（不急）：Dispatch Imports How to use 加 CCL SOLO 那句；Send Log scheduler 名字没统一。
+  - **窗口 / 清理**：前端工作窗口-6a（会话 6abde3a8，D:/ops-wt-64-dark2）、前端工作窗口-03（会话 03a52e5a，D:/ops-wt-send-all-preview）都已推、没留 dev server / Chrome。G484 agent worktree d:\npe-ops-frontend\.claude\worktrees\agent-ab3f1cfa5aa6ff282、G489 agent worktree agent-ac024d97f52210222 都已上 main，可清。
+  - **Trello / 概览网页**：Trello——G484 卡改【12/29 新上线】挪今日完成（G489 卡后端主窗口已挪）；深色第二批、G491 两张卡改文字（等 Annie）。概览网页同样三处，由后台 agent 改（改前重读，后端也在改这页）。
 - 开工：main = origin/main c0708b55（没动），主目录干净；交接 task/main-1218 快进到 a40d24aa（worktree D:/npe-ops-wt-main1218）。空闲 10.1 / 31.7 GB，node 1、chrome 58。在线：后端主窗口-2c（会话 2cb964df；今晚先落 G484，上线后发提交号给前端）、后端G484-50。
 - 7 天清单已列给 Annie：① G484（cda70a2b 等后端提交号）② 深色第二批题 2 补改 ③ G491 样稿照答案改 + 红卡按车（G498）④ G489 等 AWS ⑤ Commission 样表 ⑥ 两张 Excel ⑦ 防漏发 How to use 3 处英文。默认按白天选的「12346」做。
 - Annie「两个工作窗口都开好了」⇒ 派工：npe-ops-frontend-78 = 深色第二批题 2（D:/ops-wt-64-dark2，合最新 main → 几周确认页班次块透明底 + 发光边、放大到 shortcut 图标比例 → 出改前 / 改后图 → 等 Annie 同意，不合 main）；npe-ops-frontend-94 = G491 样稿照题表答案改（preview/send-all @ 8c054e4a，新 worktree；8:30、自动发加导游、红卡按车、题 9 手工发理解写明；更新同链接 Vn6U3TBq3UeTP32qYjntLQ；不写正式代码）。两个都要改名后报我。
