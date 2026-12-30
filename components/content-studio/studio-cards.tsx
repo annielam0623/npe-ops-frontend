@@ -4,13 +4,20 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { InsertBar } from "@/components/ui/insert-bar";
-import { SMS_CHAR_LIMIT, smsCheck, smsLength } from "@/lib/sms-limit";
+import {
+  FULL_NAME_IN_SMS,
+  hasFullName,
+  SMS_CHAR_LIMIT,
+  smsCheck,
+  smsLength,
+} from "@/lib/sms-limit";
 import type { TemplateSetting } from "@/lib/template-settings-api";
 import { cn } from "@/lib/utils";
 
 import {
   BC_BUILTIN,
-  BC_VARS,
+  BC_EMAIL_VARS,
+  BC_SMS_VARS,
   type BroadcastSet,
   bcBodyKey,
   bcEmailKey,
@@ -225,9 +232,12 @@ function useCardSave(studio: Studio) {
     if (result.failed.length) {
       setState("error");
       setError(
-        result.ok.length
-          ? `Partly saved: ${result.ok.length} went through, ${result.failed.length} did not (${result.failed[0].message}). Please save again.`
-          : `Nothing was saved: ${result.failed[0].message}. Click Save again.`,
+        // G489：后端说 {full_name} 不能进短信（短信正文 / 签名）：只写这句原话，不套「Click Save again」（再存也一样）。
+        !result.ok.length && result.failed[0].message === FULL_NAME_IN_SMS
+          ? FULL_NAME_IN_SMS
+          : result.ok.length
+            ? `Partly saved: ${result.ok.length} went through, ${result.failed.length} did not (${result.failed[0].message}). Please save again.`
+            : `Nothing was saved: ${result.failed[0].message}. Click Save again.`,
       );
     } else {
       setState("saved");
@@ -378,9 +388,11 @@ export function TextFieldCard({
           void run([field.key], () =>
             unknown.length
               ? `Unknown variable(s): ${unknown.join(", ")}. Fix or remove them before saving.`
-              : sms?.over
-                ? sms.problem("SMS template")
-                : null,
+              : field.noFullName && hasFullName(value)
+                ? FULL_NAME_IN_SMS
+                : sms?.over
+                  ? sms.problem("SMS template")
+                  : null,
           )
         }
       />
@@ -1028,7 +1040,14 @@ export function BroadcastSlotCard({
   const ref = useRef<HTMLTextAreaElement>(null);
   const emailRef = useRef<HTMLTextAreaElement>(null);
   const smsText = fillSample(body.trim());
-  const sms = templateSms(smsText, body.trim());
+  // G489：短信里写了 {full_name}，直接说后端那句。
+  const sms = hasFullName(body)
+    ? {
+        over: true,
+        text: FULL_NAME_IN_SMS,
+        problem: () => FULL_NAME_IN_SMS,
+      }
+    : templateSms(smsText, body.trim());
   const setName = set === "tour" ? "Tour" : "Tickets";
 
   function insert(v: string) {
@@ -1107,7 +1126,7 @@ export function BroadcastSlotCard({
         }
         className={textareaClass(false)}
       />
-      <InsertBar vars={BC_VARS} onInsert={insert} />
+      <InsertBar vars={BC_SMS_VARS} onInsert={insert} />
       <p
         className={cn(
           "mt-1 text-[10px] tabular-nums",
@@ -1116,7 +1135,8 @@ export function BroadcastSlotCard({
             : "text-[#1a1a1a] night:text-white/50",
         )}
       >
-        ≈ {sms.text}
+        {hasFullName(body) ? null : "≈ "}
+        {sms.text}
       </p>
       <label
         htmlFor={`bc-${set}-${index}-email`}
@@ -1138,7 +1158,7 @@ export function BroadcastSlotCard({
         onChange={(e) => studio.setDraft(eKey, e.target.value)}
         className={textareaClass(false)}
       />
-      <InsertBar vars={BC_VARS} onInsert={insertEmail} />
+      <InsertBar vars={BC_EMAIL_VARS} onInsert={insertEmail} />
       <CardFooter
         dirty={dirty}
         state={state}

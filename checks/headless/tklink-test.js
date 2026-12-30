@@ -43,15 +43,15 @@ async function run() {
   await ctl({ bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, bcNoLink: null, bcNoPhone: null, fail401: false, statusFail: "" });
   await open();
 
-  await maybeRun("K1 深色 Insert 行：SMS / Email 框下各一行「Insert: + first_name + tour_date + confirm_link」，深色小键（天蓝字）、字看得清", async () => {
+  await maybeRun("K1 深色 Insert 行：SMS / Email 框下各一行「Insert: + first_name（Email 是 full_name，G489）+ tour_date + confirm_link」，深色小键（天蓝字）、字看得清", async () => {
     await openAll();
     const m = await evaluate(`const bars = [...${dialog}.querySelectorAll('[data-insert-bar]')]; const b = bars[0]?.querySelector('[data-insert="{confirm_link}"]'); return {
       n: bars.length, texts: bars.map(x => x.textContent.replace(/\\s+/g, '')), color: b && getComputedStyle(b).color,
       inSms: !!${dialog}.querySelector('[data-broadcast-sms-box] [data-insert-bar]'), inEmail: !!${dialog}.querySelector('[data-broadcast-email-box] [data-insert-bar]') };`);
     const btn = await contrast(`${dialog}.querySelector('[data-insert="{confirm_link}"]')`);
     const label = await contrast(`${dialog}.querySelector('[data-insert-bar] span')`);
-    check("K1 深色 Insert 行：SMS / Email 框下各一行「Insert: + first_name + tour_date + confirm_link」，深色小键（天蓝字）、键上的字对比度 ≥ 4.5",
-      m.n === 2 && m.texts.every((t) => t === "Insert:+first_name+tour_date+confirm_link") && m.inSms && m.inEmail && btn && !btn.light && btn.ratio >= 4.5,
+    check("K1 深色 Insert 行：SMS / Email 框下各一行「Insert: + first_name（Email 是 full_name，G489）+ tour_date + confirm_link」，深色小键（天蓝字）、键上的字对比度 ≥ 4.5",
+      m.n === 2 && m.texts.join() === "Insert:+first_name+tour_date+confirm_link,Insert:+full_name+tour_date+confirm_link" && m.inSms && m.inEmail && btn && !btn.light && btn.ratio >= 4.5,
       JSON.stringify({ m, btn }));
     check("K1b 「Insert:」小字在深色底上对比度 ≥ 4.5", label && label.ratio >= 4.5, JSON.stringify(label));
   }, closeDialog);

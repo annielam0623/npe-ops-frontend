@@ -1417,7 +1417,7 @@ export function WhiteLabelPreview({
           </div>
         </div>
         <div className="px-3.5 py-2.5 text-[#24364f] night:text-white/80">
-          Hi Sarah, …{" "}
+          Hi Sarah Johnson, …{" "}
           <i className="text-[#5b6472] night:text-white/45">
             (same email text as NPE)
           </i>

@@ -59,8 +59,19 @@ export function skippedLabel(a: {
 /**
  * 两个群发对话框（Main manifest Send message、Tracking Broadcast）SMS / Email 框下面「Insert:」的占位符
  * （Annie 2026-12-23「confirm_link 选A，动手」：照 Content Studio 群发模板的 InsertBar，多一个 + confirm_link）。
+ * G489（Annie 2026-12-28「邮件统一改成全名，短信不动，动手」）：短信用 {first_name}，邮件用 {full_name}（名 + 姓）；
+ * 短信里写 {full_name} 后端回 400。以前存的邮件模板里的 {first_name} 照旧能用，只是不再给这个键。
  */
-export const BROADCAST_VARS = ["{first_name}", "{tour_date}", "{confirm_link}"];
+export const BROADCAST_SMS_VARS = [
+  "{first_name}",
+  "{tour_date}",
+  "{confirm_link}",
+];
+export const BROADCAST_EMAIL_VARS = [
+  "{full_name}",
+  "{tour_date}",
+  "{confirm_link}",
+];
 
 const CH_NAME = (c: BroadcastChannel) => (c === "sms" ? "SMS" : "Email");
 

@@ -38,7 +38,8 @@ import {
   sendManifestTour,
 } from "@/lib/manifests-api";
 import {
-  BROADCAST_VARS,
+  BROADCAST_EMAIL_VARS,
+  BROADCAST_SMS_VARS,
   EMPTY_EMAIL_TEXT,
   EMPTY_SMS_TEXT,
   alreadyGot,
@@ -834,8 +835,9 @@ export function MessageDialog({
       }
     >
       <p data-message-intro className={info.hide}>
-        {plural(guests, "order")} (one message per order). Use {"{first_name}"}{" "}
-        and {"{tour_date}"} to fill in each guest&rsquo;s details, and{" "}
+        {plural(guests, "order")} (one message per order). Use{" "}
+        {"{first_name}"} in the SMS text, {"{full_name}"} in the Email text and{" "}
+        {"{tour_date}"} in both to fill in each guest&rsquo;s details, and{" "}
         {"{confirm_link}"} for the link to each guest&rsquo;s own confirmation
         page. This is logged in Broadcasting Log. Orders that already got the
         exact same message for this tour date are skipped unless you tick Send
@@ -880,7 +882,7 @@ export function MessageDialog({
             )}
           />
           <InsertBar
-            vars={BROADCAST_VARS}
+            vars={BROADCAST_SMS_VARS}
             tone="light"
             onInsert={(v) => insertAtCursor(smsRef, text, setText, v)}
           />
@@ -932,7 +934,7 @@ export function MessageDialog({
             )}
           />
           <InsertBar
-            vars={BROADCAST_VARS}
+            vars={BROADCAST_EMAIL_VARS}
             tone="light"
             onInsert={(v) => insertAtCursor(emailRef, emailText, setEmailText, v)}
           />

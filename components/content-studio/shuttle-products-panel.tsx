@@ -106,7 +106,7 @@ export const SHUTTLE_HOW_TO = [
     The <b>Email</b>, <b>SMS</b> and <b>Guest Page</b> tabs are shared by all
     shuttle routes. A change there goes to every shuttle guest.
   </>,
-  "Keep the { } variables such as {name}; add one with the buttons after Insert:. {url} is the confirm link: a guest who opens it is confirmed.",
+  "Keep the { } variables such as {name}; add one with the buttons after Insert:. {url} is the confirm link: a guest who opens it is confirmed. {name} is the guest's full name in the email, and the first name in the SMS and on the guest page.",
   <>
     <b>Routes</b> tab: click a route, then fill only what is different for it:
     Route-Specific Information (one item per line, as many lines as you need),
