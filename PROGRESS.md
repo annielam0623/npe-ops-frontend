@@ -20,6 +20,7 @@
 - G480 接口 v1.3（85 审查后加）；preview 1798653619-859c，分支 @ c0d2eef7。📌 等 Annie（主窗口已问一次，原文已给）：conf # 在当天 Papillon 单子上、但导游报的产品不是 Papillon ⇒ A 黄字「Check product」+「This conf. # is on the Papillon statement.」，只提示、Supplier paid 写「—」（推荐）/ B 照旧显示「No supplier file yet」。这条是后端自己加的规则，不是她提的。
 - ✅ **G480 Annie 10:49 在 cc 窗口原话「动手」**（主窗口核过记录，是她本人）⇒ cc 写正式代码：task/papillon-check（从 4d9f493a 拉，C:\Code\ops-5e-guides），照 preview 1798653619-859c。Q2、Q3、第 8 节四条、Check product 她**没有逐条答**，照推荐做，不算她已选。已转 08。交核对包 ⇒ 后端 PASS ⇒ 合 main（前端先上或跟后端一起上，要兼容旧后端）。
 - 08：G480 后端 85 也开工（照推荐）。顺序：**前端先上 → 确认线上生效 → 告诉 85 和 08 → 后端再合**。停推 main：若今晚搬库，20:00 起全停，建议 17:30 前推完；搬不搬 Annie 未定。
+- ✅ **G480 Annie 在后端主窗口原话（08 转）「Papillon 按推荐，动手」** ⇒ Q2、Q3、第 8 节四条、人数看不清提示核对、金额可改都按推荐定了，不再问。「Check product」没单列给她选，照推荐做，她说不要再改。已转 cc。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
