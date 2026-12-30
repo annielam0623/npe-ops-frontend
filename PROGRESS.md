@@ -97,6 +97,8 @@
 
 - 3f 转：Annie 确认换 AWS 后**没有被要求重新登录、没有页面报错**。7526be30 没上线的原因仍未知：没听说动过自动部署设置，没有截图可证；不为触发而另推提交（08），等 Annie 的 Railway 截图。preview v2 已更新到 76f51bef（有 schedule.edit 的人 A / B 都走只读 range，Today's team 一起换）。
 
+- ✅ **How to use 上线 7526be30**：15:49 推，15:57:59 核到线上新句；仍走 AWS（x-railway-request-id 1 个）。Annie 的 Railway 截图：部署成功，自动部署正常，只是这次约 8 分钟才换（以后推完等够 10 分钟再判断没上线）。已放 bc 推 View 链接 715849ce。待 Annie 看 Live drivers：CHDWWUF36、CHDLA4Q0A。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
