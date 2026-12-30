@@ -7,6 +7,17 @@
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
 ## 2026-12-29（周二）前端主窗口 `前端主窗口-2c`[7c5a5b]（公司电脑 ANNIELAM；会话 2cf3ac72；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码；17:30 下班）
+- 🏁 **收工交接（12-29 白天，公司 → 家里）**——下一个主窗口先读这段
+  - **main 今天没动**（origin/main 仍 c0708b55）。Annie 今天选的 5 件（「12346」）都没上线，都卡在等她或等后端；照规矩她选的当天要做完，今晚她一答就接着做。
+  - **家里能拿到的文件**：本分支 docs/handoffs/2026-12-29/ 有题表（12 题，17:10 看还没填）、G491 前端准备稿、How to use 英文稿。题表里「新图」写的是公司电脑路径，家里看分支 preview/send-all @ 8c054e4a 的 previews/send-all/page/index.html（线上链接 Vn6U3TBq3UeTP32qYjntLQ 仍是旧图，没有新颜色）。
+  - **① G484 导游模块**：前端 task/guide-roster @ **cda70a2b**，08 PASS，**先不要合**。08 转来：v221 已在生产和备机执行（生产它只读核过：表 8 列 0 行、固定团组 5 个；备机是 Annie 说跑完、08 没核）；后端还没上 main，今晚在家里那台落地。现在合前端会读不到接口。等后端主窗口部署核对完发提交号 → 合最新 main、重跑全套（da 要 1200 秒以上）→ 合 → 只用 ZZ Test 线上走一遍。题表第 12 题（先不先上）看来已由她跑 SQL 作答，不用再问；她在本窗口没有说过原话。
+  - **② G489 邮件全名**：task/email-full-name @ **a7670ad6**（9a PASS）。只等 AWS npe-receive Deployments（12-28 17:24 以后任一 Completed、Running 1 / Desired 1）→ 合最新 main、tsc / build、推。
+  - **③ 深色第二批**：task/dark-ui-batch2 @ **db51ee66**（9a PASS）。等题 1、2；题 2 选 B 要先补改、再出图给她看。跟 G484 谁先合，后合的要看 Guides 弹框 Close / Back / Undo 颜色。
+  - **④ G491 一起发 + Hoover 自动发**：等题 3–11，第 11 题是「动手」。没动手不写代码；动手后后端先 B1 + B2 再 B3–B6。防漏发 How to use 3 处英文可以先上，等她「说明文字动手」。
+  - **⑤ Commission（G480）自动对比**：缺 Scenic、Gray Line 样表（Papillon 已有），后端另有 3 题由后端主窗口问；没有「动手」。
+  - 待办（不急）：Dispatch Imports How to use 加 CCL SOLO 那句；Send Log 的 scheduler 名字没统一。
+  - 窗口：前端工作窗口-cc（C:\Code\ops-5e-guides）、前端工作窗口-bc（C:\Code\ops-5e-preview）的分支都已推、工作区干净。
+  - **Trello / 概览网页**：__TW__
 - 开工 11:05：task/main-1218 快进到 afb5c082；origin/main = c0708b55（昨晚没动）。空闲 39.4 / 61.8 GB，node 0、chrome 52。在线只有后端主窗口-08（会话 087061fc），没有前端工作窗口。
 - 7 天清单（12-22 至 12-28，Annie 提过没做完）已列给 Annie，前后端分开列（08 只列后端的）：① G489 邮件全名（a7670ad6，等 AWS 部署确认；17:24 以后任何一个 Completed 版本都算）；② 深色乙类 16 页（db51ee66，等看图 + 2 题）；③ G491 一起发 + Hoover 自动发（4 题 + 动手）；④ G484 导游模块（23d65a3b，等搬库 → v221 → 后端）；⑤ 两张 Excel（数据如实展示、写死规则，修改时间没变，没填过）；⑥ Commission 供应商样表。
 - **Annie 选今天要完成的（原话「12346」）** ⇒ ① G489、② 深色第二批、③ G491、④ G484、⑥ Commission 供应商表；没选两张 Excel。只是选件，不是各题答案，也不是「动手」。已转 08：请它判断 v221 能不能在搬库前跑、G484 能不能先不带司机页入口；搬库 / 停写时间没定，定了 08 通知，那段不合 main。
