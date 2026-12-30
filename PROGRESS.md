@@ -83,6 +83,8 @@
 
 - **Supplier files 图片点不开：Annie 定改法**（原话）「文字是ok的，证明系统判断对了，确实是一张其他的图片。把you can press Read again这几个字拍成view就可以了」⇒ 红字到「The file is saved.」为止，后接 View 链接（图片弹框、PDF 新页、HEIC 写 Download）；Read again 链接和 ⋯ 照旧；文件名不改成链接。只改前端显示，后端文字不动。派 bc（task/supplier-file-view），等 cc 推完 How to use 再合最新 main、核过再推。
 
+- **G480 读单逐格核完**（85 核、08 转）：0409_001.pdf 7 行的日期、conf #、Reference、人数、三列金额全对，合计 7 / 29 / $1,740.00。只错一处：产品代码原单 [PWW5] 存成 [PWWS]、没标看不清，不影响金额和找产品，登记不改。⚠️ 7 行都是 Not logged by guide：生产 commission_entries 还是 0 行，**跟导游销售「对上」那条路在真数据上还没验过**，等有第一笔真销售再验。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
