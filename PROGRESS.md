@@ -47,6 +47,7 @@
   - 登记，不挡上线：① 导游没填 conf # 又选错 Papillon 产品（West 选成 South）时，弹框只找同一产品，列不出这一行，仍可能加出第二行（08 提，要不要补先出 preview）；② newRowWarnings 用文字当 key，两句一样会重复。
   - How to use 最新版在 task/morning-howto-replies @ bf01c11f（基于 58215773，tsc / eslint / build 过，mt / gl 在跑），等改完地址验收 + 我放行。
   - 改地址前的基准：ops /auth/login 有 2 个 x-railway-request-id，改完应剩 1 个。
+  - How to use bf01c11f 检查跑完：cc 报 tsc 0、eslint 0 错 3 警告、build 过、mt 373/373、gl 56 全过（模拟接口），可快进；仍等改完地址验收 + 后端 216c8b2b 部署确认 ⇒ 主窗口放行。
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
