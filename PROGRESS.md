@@ -52,6 +52,7 @@
 - 🌙 **深色第二批 @ aed4679e**（合 main 58215773；4631eb25 = Guides This week / This month 紫边、‹ › 中性，主窗口读过这一处 diff）：bc 报 aed4679e tsc 0 / eslint 0 错 / build 过 / commission 155；4631eb25 guides 61、fc 215、night 188（合 CR-10 前跑）；da 在跑。图 KS6tYXFHrPv1oXTr7sU9FF 版本 1798663229-8f4d，已请 Annie 看最上面两节（Guides、几周确认页班次块），等「深色可以，上线」。
 - How to use：08 说 216c8b2b 已在 AWS 上线、可单独推 bf01c11f；但 ops 现在走的是旧 Railway 那台 ⇒ 主窗口请 08 确认 Railway 那台也 ≥ 216c8b2b 才放行。外面查过：Railway 那台已有 G480 新接口（c117503e）。
   - 08 定：旧 Railway 那台的提交号查不到 ⇒ **How to use bf01c11f 先放着**，等 ops 换到 AWS（已是 216c8b2b）并验收后作为第一件推；今天没换成，就等 Annie 哪次打开旧程序控制台顺手看到提交号 ≥ 216c8b2b 再推。
+- 深色第二批 da 1060/1060 过（4631eb25），检查齐；aed4679e 可快进，已请 08 有空先核对。等 Annie「深色可以，上线」+ 恢复推送。
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
