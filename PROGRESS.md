@@ -64,6 +64,8 @@
 
 - 08 回 Clin：直接属下（staff_managers）= Veronica、ANITA、Nadz77、Jtian；属下权限减她的 = 空，开关也没有差 ⇒ **不是缺权限**，表不显示按 bug 查（cc）。她看不到属下的只有「只给本人」的：Notice、My schedule / 确认页、本人请假页、站内消息。Team lead 不能当「属下」（她带的 4 个 team 里有 Annie、Leon、Tessa）。要做新规则：后端 permissions.codes_for 一处 + 本人数据各加「看属下」入口，要 security-auditor；等 Annie 定范围。
 
+- **cc 查 Clin（模拟，58215773）**：Dashboard 的表照她的状态画得出来，没复现消失。**确定的缺口：侧栏 Staff Schedule（/schedule）只给看本人那组**（schedule-view.tsx:212-216 取 my_section，没有组切换；后端 my-weeks 同样），她在 Admin - Office ⇒ 看不到 Reservation 属下的班；HR › Schedule 能切组能编辑发布。另一可能：她开的是 confirm 旧 Dashboard（没有员工排班，"Today's Schedule" 是写死的假团次）。Annie 指哪一页待她答。已请 cc 出 preview（只认 staff_managers 的直接属下；加「读不到写原因、一组出错不连累另一组」），不写代码。发现：换班默认只通知 Annie + Tessa，不通知 Manager（schedule_swap.py:35，线上设置未核）。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
