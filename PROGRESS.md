@@ -16,6 +16,7 @@
 - 📌 **G480 前端 preview**（cc，会话 cce20c01）：https://claude.ai/artifact/3wtWBDGJe6eM1xG3smMVTZ ，分支 task/papillon-check-preview @ 288c8e2a（只有 docs/previews/g480-papillon/）。前端 0 题；Q2、Q3、方案第 8 节四条规则由 08 统一问 Annie，样稿照推荐画、标「等确认」。主窗口看过，叫 cc 补一张关键列特写（新列在大表右边要拖才看得到）。没有「动手」，不写正式代码。
   - 动手后要改：lib/commission-api.ts:308-416、commission-model.ts:84 / 286-323、commission.tsx（618-627 未知结果现在落到「Not on supplier sheet」，改中性文字；:246 接口报错误显示「No supplier file yet」，改红字 + Retry；加 Supplier paid 列）、commission-supplier.tsx:94-192、commission-addons.tsx:126-180、新弹窗「读出的行」、commission mock / 检查套。
   - 跟 85 在对：上传约 100 秒会撞 Cloudflare 切断（建议先存、后台读、前端轮询）；读错的金额能不能改（前端建议能）。
+- 08 定：G480 上传先存、后台读，读太久算失败、可 Read again；金额员工能改、写 log。⚠️ **Annie 今晚可能搬库，搬之前停推 main**：前端要上的（G480、深色第二批）争取 16:30 前可合，具体停推时间等 08 通知。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
