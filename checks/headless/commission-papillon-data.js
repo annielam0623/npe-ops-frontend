@@ -52,14 +52,16 @@ function fileOut(f) {
   const todo = done ? lines.filter(toCheck).length : 0;
   return { id: f.id, file_name: f.file_name, size: 210000, content_type: "application/pdf", inline: true, note: "", week: 52, readable: readable(f), uploaded_by: "ZZ Test Lisa", uploaded_at: "2026-12-26T18:00:00Z", read_status: f.status, read_error: f.error, lines: done ? lines.length : 0, edited: f.edited, notice: todo ? `${todo} ${todo === 1 ? "row needs" : "rows need"} checking against the file.` : null, totals: done ? totals() : null };
 }
-function entries(from) {
-  return ENTRIES.map(([id, order_number, supplier_conf, lead_guest_name, day, pax]) => ({ id, order_number, supplier_conf, lead_guest_name, day, pax, service_date: addDays(from, day), addon_id: 1 }));
+// papMaybe：没填号的 32、号不在单子上的 33 跟红字行 9XC5VJ2P 同一天（CR-10 弹框）
+const dayOf = (id, day, ctl) => (ctl.papMaybe && (id === 32 || id === 33) ? 4 : day);
+function entries(from, ctl) {
+  return ENTRIES.map(([id, order_number, supplier_conf, lead_guest_name, day, pax]) => ({ id, order_number, supplier_conf, lead_guest_name, day, pax, service_date: addDays(from, dayOf(id, day, ctl)), addon_id: 1 }));
 }
 function check(from, ctl) {
   const ls = ctl.papNoAddon || !files.some((f) => f.status === "read") ? null : dated(from);
   // papItem：27 号行报成别的产品（号在当天的单子上），不跟同号的 28 号加在一起
   const isItem = (e) => ctl.papItem && e.id === 27;
-  const es = entries(from), by_entry = {}, used = new Set(), confs = new Map();
+  const es = entries(from, ctl), by_entry = {}, used = new Set(), confs = new Map();
   for (const e of es) {
     const out = { result: "none", supplier_pax: null, conf_key: null, sheet_conf: null, sheet_date: null };
     by_entry[e.id] = out;
@@ -147,4 +149,4 @@ function handle({ method, path, query, body, fileName, ctl, send }) {
   if (method === "DELETE") { files = files.filter((x) => x !== f); send(200, { deleted: f.id }); return true; }
   return false;
 }
-module.exports = { ENTRIES, entries, handle, reset, check };
+module.exports = { ENTRIES, dayOf, entries, handle, reset, check };

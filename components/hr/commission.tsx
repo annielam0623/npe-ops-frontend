@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -36,6 +37,7 @@ import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 
 import { CommissionAddons, fmtUs } from "./commission-addons";
+import { AlreadyLoggedDialog } from "./commission-already-logged";
 import { CommissionHistory } from "./commission-history";
 import {
   CHECK_BITS,
@@ -184,6 +186,8 @@ export function Commission({
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
 
   const [drafts, setDrafts] = useState<Record<number, RowDraft>>({});
   const [payDrafts, setPayDrafts] = useState<Record<number, string>>({});
@@ -195,6 +199,14 @@ export function Commission({
     Record<string, { error?: string; warnings?: string[] }>
   >({});
   const [save, setSave] = useState<SaveState>(null);
+  /** 新加的行存好后就收起，它们的提醒（同单已有一行、没有价…）放在 Saved 下面，下次存或换周才拿掉。 */
+  const [newRowWarnings, setNewRowWarnings] = useState<string[]>([]);
+  /** 加红字行之前先问：这几行里有没有同一单。 */
+  const [maybeLogged, setMaybeLogged] = useState<{
+    line: SupplierLine;
+    rows: CommissionEntry[];
+  } | null>(null);
+  const [checkingLine, setCheckingLine] = useState(false);
   const [addonsDirty, setAddonsDirty] = useState(false);
   const [logVersion, setLogVersion] = useState(0);
   const [history, setHistory] = useState<CommissionEntry | null>(null);
@@ -313,6 +325,7 @@ export function Commission({
     setDeletes(new Set());
     setNewRows([]);
     setRowMsgs({});
+    setNewRowWarnings([]);
   }
 
   /** 换周 / 换筛选：有没存的改动先问（同离开页面）。 */
@@ -332,6 +345,53 @@ export function Commission({
     setNewRows((cur) => [{ key: nextKey, draft, lookup: null, fromLine }, ...cur]);
     setNextKey((k) => k + 1);
     setSave(null);
+  }
+  /** 红字行（单子上有、没人报）⇒ 新的一行。 */
+  function addFromLine(l: SupplierLine) {
+    addNew(
+      {
+        ...EMPTY_DRAFT,
+        supplier_conf: l.supplier_conf,
+        lead_guest_name: l.lead_guest_name,
+        service_date: l.service_date ?? "",
+        pax: l.pax == null ? "" : String(l.pax),
+        addon_id: l.addon_id == null ? "" : String(l.addon_id),
+      },
+      l.line_id,
+    );
+  }
+  /**
+   * 点「+ Add as missed sale」：同一天、同一个产品还有 No conf. # / Not on supplier sheet 的行 ⇒ 先问是不是同一单。
+   * Check conf. # 的行不算：单子上对应的那一行已经认给它了，不会再出红字。
+   * 已经要删的、号已经在改的行不列。页面在筛选时，藏起来的行也要查，所以不带筛选再拉一次。
+   */
+  async function askThenAdd(l: SupplierLine) {
+    let all = rows;
+    if (person || status || tourFilter) {
+      setCheckingLine(true);
+      try {
+        all = (await fetchCommissionEntries(range, { person: "", status: "", tour: "" })).rows;
+      } catch (e) {
+        if (isStatus(e, 401)) return onUnauthorized();
+        setSave({ error: `Couldn’t check for rows already logged, so nothing was added. ${describeError(e)}` });
+        return;
+      } finally {
+        setCheckingLine(false);
+      }
+      if (rangeRef.current !== range) return; // 等的时候换了周
+    }
+    const maybe = all.filter((r) => {
+      const res = check?.by_entry[String(r.id)]?.result;
+      return (
+        (res === "no_conf" || res === "not_on_sheet") &&
+        r.service_date === l.service_date &&
+        (l.addon_id == null || r.addon_id === l.addon_id) &&
+        !deletes.has(r.id) &&
+        (!drafts[r.id] || drafts[r.id].supplier_conf.trim() === r.supplier_conf)
+      );
+    });
+    if (maybe.length) setMaybeLogged({ line: l, rows: maybe });
+    else addFromLine(l);
   }
   function patchNew(key: number, patch: Partial<NewRow>) {
     setNewRows((cur) => cur.map((n) => (n.key === key ? { ...n, ...patch } : n)));
@@ -399,6 +459,7 @@ export function Commission({
       return;
     }
     setSave("saving");
+    setNewRowWarnings([]);
     const msgs: Record<string, { error?: string; warnings?: string[] }> = {};
     const payload: CommissionEntryInput[] = [];
     const keys: string[] = [];
@@ -482,6 +543,9 @@ export function Commission({
     setDeletes((cur) => new Set([...cur].filter((id) => !okKeys.has(`d:${id}`))));
     setNewRows((cur) => cur.filter((n) => !okKeys.has(`n:${n.key}`)));
     setRowMsgs(msgs);
+    setNewRowWarnings(
+      newRows.flatMap((n) => (okKeys.has(`n:${n.key}`) ? (msgs[`n:${n.key}`]?.warnings ?? []) : [])),
+    );
     const paidErr = msgs["p:true"]?.error ?? msgs["p:false"]?.error;
     setSave(
       failed
@@ -506,7 +570,20 @@ export function Commission({
     return true;
   });
   const usedLines = new Set(newRows.map((n) => n.fromLine).filter(Boolean));
-  const notLogged = (check?.not_logged ?? []).filter((l) => !usedLines.has(l.line_id));
+  // 选了「This is the sale」（或自己把号填进某一行）还没存 ⇒ 那一条红字也先收起，免得又加一次
+  const sameConf = (a: string, b: string) =>
+    a.replace(/\s/g, "").toUpperCase() === b.replace(/\s/g, "").toUpperCase();
+  const notLogged = (check?.not_logged ?? []).filter(
+    (l) =>
+      !usedLines.has(l.line_id) &&
+      !editedIds.some(
+        (id) =>
+          !!l.supplier_conf &&
+          drafts[id].service_date === l.service_date &&
+          !sameConf(byId.get(id)!.supplier_conf, l.supplier_conf) &&
+          sameConf(drafts[id].supplier_conf, l.supplier_conf),
+      ),
+  );
   const lineTour = (l: SupplierLine) => tourOf(l, addons);
   const groups = groupByTour(keepConfsTogether(visibleRows, check), addons);
   const newByTour = (t: string) =>
@@ -1194,19 +1271,8 @@ export function Commission({
           <button
             type="button"
             className={cn(ADD_BTN, "px-2 py-[3px] text-[11.5px]")}
-            onClick={() =>
-              addNew(
-                {
-                  ...EMPTY_DRAFT,
-                  supplier_conf: l.supplier_conf,
-                  lead_guest_name: l.lead_guest_name,
-                  service_date: l.service_date ?? "",
-                  pax: l.pax == null ? "" : String(l.pax),
-                  addon_id: l.addon_id == null ? "" : String(l.addon_id),
-                },
-                l.line_id,
-              )
-            }
+            disabled={checkingLine}
+            onClick={() => void askThenAdd(l)}
           >
             + Add as missed sale
           </button>
@@ -1381,6 +1447,11 @@ export function Commission({
               </span>
             ) : null}
           </div>
+          {newRowWarnings.map((w) => (
+            <p key={w} className="mb-2 text-[12px] text-[#78350f]" data-new-row-warning>
+              {w}
+            </p>
+          ))}
           {save && typeof save === "object" ? (
             <p className={cn(ST_RED, "mb-2")}>{save.error}</p>
           ) : null}
@@ -1520,19 +1591,8 @@ export function Commission({
                           <button
                             type="button"
                             className={cn(ADD_BTN, "mt-1 px-2 py-[3px] text-[11.5px]")}
-                            onClick={() =>
-                              addNew(
-                                {
-                                  ...EMPTY_DRAFT,
-                                  supplier_conf: l.supplier_conf,
-                                  lead_guest_name: l.lead_guest_name,
-                                  service_date: l.service_date ?? "",
-                                  pax: l.pax == null ? "" : String(l.pax),
-                                  addon_id: l.addon_id == null ? "" : String(l.addon_id),
-                                },
-                                l.line_id,
-                              )
-                            }
+                            disabled={checkingLine}
+                            onClick={() => void askThenAdd(l)}
                           >
                             + Add as missed sale
                           </button>
@@ -1661,13 +1721,45 @@ export function Commission({
           "Each tour is shown and counted on its own (for example Grand Canyon West and Grand Canyon South). Pick a tour at the top to see only that one.",
           "To fix a row, click Edit. For a sale the guide did not log, click + Add a missed sale, type the order # and press Tab: the guest, date, guide and driver fill in. If the order has more than one tour date, pick the date. Then click Save changes. Nothing is saved until you click it. Click History to see every change.",
           "Supplier files (above the table) keeps the supplier’s sheets and photos for the week you are looking at. Click Upload supplier files or drop files in the box (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read, which can take about a minute; other files are saved only. The conf # a guide types is the Order number on the Papillon statement. Orders that share a conf # on the same day are added up, then compared with the statement. Supplier paid shows what Papillon paid for that conf #, once for all its orders. Click the number of lines next to a file to see what was read. Yellow cells were hard to read: compare them with the original, fix them or click Correct as read, then click Save.",
-          "Supplier check results: Matched = the same # of pax. Pax differs = the totals are not the same, so an order may be missing. Check conf. # = the conf # looks like one on the statement but a 0/O or 1/I is different. Check date = the conf # is on the statement with another date. Check pax = the # of pax on the statement could not be read. Check product = the conf # is on the Papillon statement, but the row has another product. No conf. # = the guide did not type one. Not on supplier sheet = the statement does not have it. Not logged by guide = it is on the statement but no guide logged it: click + Add as missed sale. The check never changes a row, its status or Supplier Pay NPE?.",
+          "Supplier check results: Matched = the same # of pax. Pax differs = the totals are not the same, so an order may be missing. Check conf. # = the conf # looks like one on the statement but a 0/O or 1/I is different. Check date = the conf # is on the statement with another date. Check pax = the # of pax on the statement could not be read. Check product = the conf # is on the Papillon statement, but the row has another product. No conf. # = the guide did not type one. Not on supplier sheet = the statement does not have it. Not logged by guide = it is on the statement but no guide logged it: click + Add as missed sale. Before you add a sale from the statement, the page shows rows on the same date that have no conf. # or one that isn’t on the statement. If one of them is the same sale, click This is the sale: its conf. # is filled in, and no second row is added. The check never changes a row, its status or Supplier Pay NPE?.",
           "Week # starts on Monday, and January 1 is always in week 1. Use ‹ › to move by week, or type a date range. Pick a name to see only that person’s rows.",
           "A paid row is locked for staff. Admins can still change it or set it back to Pending.",
           "For admins: Commission = the add-on’s rate per guest × # of pax. With a guide and a driver, each gets half; with only one of them, that person gets all of it. Set Supplier Pay NPE? when the supplier has paid (Yes, Debited or N/A), and change Status to Paid when the commission is paid, then click Save changes. Totals by person adds up the rows shown, for each tour. Export CSV downloads the rows shown.",
           "For admins: Add-ons sets the buttons guides see. Each line is a tour, the text on the button, the product, the commission per pax and the date it starts. Click + Add an add-on to add a button, or New rate to change a rate, then click Save add-ons. Rows with an earlier service date keep the old rate. Commission is paid separately from payroll.",
         ]}
       />
+
+      {maybeLogged ? (
+        <AlreadyLoggedDialog
+          line={maybeLogged.line}
+          rows={maybeLogged.rows}
+          dayText={dayLabel(maybeLogged.line.service_date)}
+          checkCell={checkCell}
+          blocked={(r) =>
+            (r.locked ?? (r.status === "paid" && !manage))
+              ? "Paid. Ask an admin to change it."
+              : !byId.has(r.id)
+                ? "Set the filters to All to change it."
+                : !maybeLogged.line.supplier_conf
+                  ? "The statement’s conf. # can’t be read. Fix it in the file first."
+                  : null
+          }
+          onPick={(r) => {
+            const conf = maybeLogged.line.supplier_conf;
+            setDrafts((cur) => ({
+              ...cur,
+              [r.id]: { ...(cur[r.id] ?? draftOf(r)), supplier_conf: conf },
+            }));
+            setSave(null);
+            setMaybeLogged(null);
+          }}
+          onAddNew={() => {
+            addFromLine(maybeLogged.line);
+            setMaybeLogged(null);
+          }}
+          onClose={() => setMaybeLogged(null)}
+        />
+      ) : null}
 
       {history ? (
         <CommissionHistory
