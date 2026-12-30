@@ -21,10 +21,11 @@
 14. 201 + read_status error（读失败、读太久）⇒ 红字照 read_error；Read again ⇒ POST read，成功后变绿。
 15. 断线 / 502–504、524 / 90 秒没回音 ⇒ 重拉列表：有 ⇒ Saved. Not read yet. + Read again；没有 ⇒ not uploaded。只重拉，不自动重传。
 16. 同一周重传同一文件 409 ⇒ 红字原句，不多出一个文件。上传中换周 ⇒ 结果不写到别的周上。
-17. edited = true ⇒ 没有 Read again。
+17. edited = true ⇒ 没有 Read again。readable = false（Excel / CSV）⇒ 灰字 Saved. Only Papillon PDFs and photos can be read for now.，没有 Read again；waiting + readable ⇒ Saved. Not read yet. + Read again；正在读时再按 ⇒ 409 红字原句，状态不变成读失败。
 
 **读出的行**
 18. 点行数打开；看不清的格子标黄；Open the original 新标签打开。
+18b. Add-on 下拉只有在用、产品名带 (Papillon) 的；amount 发字符串 "120.00"，格式不对页面先挡。
 19. 改号、日期、人数、add-on、金额 ⇒ 淡黄，写没存几处；Save 只发改过或点了 Correct as read 的字段。
 20. Correct as read ⇒ 带上原值发出去，黄色去掉。
 21. Save 成功 ⇒ 绿 Saved，对比重拉（B0R61KTD 改成 BOR6IKTD 后变 Matched）。

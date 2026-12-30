@@ -49,7 +49,7 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 <div class="yel" style="margin-bottom:10px">1 line to check. Compare the yellow cells with the original. Fix them, or click Correct as read, then click Save.</div>
 <div class="scroll"><table id="sheet"></table></div>
 <div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px"><span class="dim">1 change not saved</span><span class="btn">Close</span><span class="btn blue">Save</span></div></div></div>
-<p>能改的是 Order、日期、人数、add-on 和金额。金额读不出时格子是空的，标黄，员工对着原件填。Amount 加起来跟单子上的发票合计不一样时，会写一句提醒，并标出是哪几行。</p>
+<p>能改的是 Order、日期、人数、add-on 和金额；add-on 只能选产品名带「(Papillon)」的。改金额只影响这里的显示，不动佣金。金额读不出时格子是空的，标黄，员工对着原件填。Amount 加起来跟单子上的发票合计不一样时，会写一句提醒，并标出是哪几行。</p>
 <p>有人改过的文件不再出「Read again」，免得把改好的盖掉。每次改动记进 Action Log。</p>
 
 <h2 id="reading">上传和读表：每种情况页面怎么写</h2>
@@ -74,7 +74,9 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 <div class="files en" style="margin-top:0"><span class="chip">Papillon_Nov23-28.pdf · <span class="d">The dates on this statement are Nov 23–28, not this week. Remove it, go to that week and upload it there.</span> ⋯</span></div>
 <p><b>没有 Order 这一列的旧版单子</b>，对不了：</p>
 <div class="files en"><span class="chip">Papillon_old.pdf · <span class="d">This statement has no Order column, so it can't be matched.</span> <span class="link">Read again</span> ⋯</span></div>
-<p><b>Excel / CSV，或别家的单子</b>，只存不读：</p>
+<p><b>别家的 PDF 或照片</b>，读了才知道不是 Papillon：</p>
+<div class="files en"><span class="chip">GrayLine_Nov.pdf · <span class="d">No Papillon statement was found in this file.</span> <span class="link">Read again</span> ⋯</span></div>
+<p><b>Excel / CSV</b>，只存不读：</p>
 <div class="files en"><span class="chip">Scenic_Nov.xlsx · <span class="dim">Saved. Only Papillon PDFs and photos can be read for now.</span> ⋯</span></div>
 </div></div>
 
