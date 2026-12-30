@@ -17,6 +17,7 @@
   - 动手后要改：lib/commission-api.ts:308-416、commission-model.ts:84 / 286-323、commission.tsx（618-627 未知结果现在落到「Not on supplier sheet」，改中性文字；:246 接口报错误显示「No supplier file yet」，改红字 + Retry；加 Supplier paid 列）、commission-supplier.tsx:94-192、commission-addons.tsx:126-180、新弹窗「读出的行」、commission mock / 检查套。
   - 跟 85 在对：上传约 100 秒会撞 Cloudflare 切断（建议先存、后台读、前端轮询）；读错的金额能不能改（前端建议能）。
 - G480 读表方式 08 / 85 最终定：上传同步读、65 秒上限，超时或读失败回 201 + read_status = error（文件已存，可 Read again），重传同一文件 409，前端等 90 秒、断了重新拉列表，不轮询；金额员工能改、写 log。⚠️ **Annie 今晚可能搬库，搬之前停推 main**：前端要上的（G480、深色第二批）争取 16:30 前可合，具体停推时间等 08 通知。
+- G480 接口 v1.3（85 审查后加）；preview 1798653619-859c，分支 @ c0d2eef7。📌 等 Annie（主窗口已问一次，原文已给）：conf # 在当天 Papillon 单子上、但导游报的产品不是 Papillon ⇒ A 黄字「Check product」+「This conf. # is on the Papillon statement.」，只提示、Supplier paid 写「—」（推荐）/ B 照旧显示「No supplier file yet」。这条是后端自己加的规则，不是她提的。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
