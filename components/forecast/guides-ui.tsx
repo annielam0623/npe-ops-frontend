@@ -2,13 +2,20 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-import { DARK_PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
+import {
+  DARK_PRIMARY_BUTTON_CLASS,
+  DEEP_PILL,
+  DEEP_PILL_NEUTRAL,
+} from "@/components/ui/buttons";
 import { cn } from "@/lib/utils";
 
 import { plural } from "./guides-config";
 
 const NAV_BTN =
-  "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-[5px] border border-white/30 px-2 text-[12.5px] font-semibold text-white hover:bg-white/10 disabled:cursor-default disabled:border-white/10 disabled:text-white/40";
+  "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-[5px] border border-white/30 px-2 text-[12.5px] font-semibold text-white hover:bg-white/10 disabled:cursor-default disabled:opacity-50 ";
+/** ‹ › 中性，This week / This month 紫边，同 Staff Schedule；已经在这一期时整个键变淡。 */
+const ARROW_BTN = NAV_BTN + DEEP_PILL_NEUTRAL;
+const NOW_BTN = NAV_BTN + DEEP_PILL;
 
 /** ‹ 期间 › + 回到现在。 */
 export function PeriodNav({
@@ -30,7 +37,7 @@ export function PeriodNav({
     <div className="flex items-center gap-1.5" data-period-nav>
       <button
         type="button"
-        className={NAV_BTN}
+        className={ARROW_BTN}
         aria-label={`Previous ${unit}`}
         onClick={() => onMove(-1)}
       >
@@ -44,7 +51,7 @@ export function PeriodNav({
       </span>
       <button
         type="button"
-        className={NAV_BTN}
+        className={ARROW_BTN}
         aria-label={`Next ${unit}`}
         onClick={() => onMove(1)}
       >
@@ -52,7 +59,7 @@ export function PeriodNav({
       </button>
       <button
         type="button"
-        className={NAV_BTN}
+        className={NOW_BTN}
         disabled={atNow}
         onClick={onNow}
       >

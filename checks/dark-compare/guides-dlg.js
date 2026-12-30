@@ -44,6 +44,12 @@ async function walk(b, port, tag, vp) {
   await page.waitForSelector("[data-roster-day]");
   await page.evaluate(() => scrollTo(0, 0));
   await snap("1-roster");
+  await click('[aria-label="Next week"]');
+  await page.waitForFunction(() => document.querySelector("[data-period-label]").textContent.startsWith("Jan 3") && document.querySelector("[data-roster-day]"));
+  await page.evaluate(() => scrollTo(0, 0));
+  await snap("1b-next-week");
+  await click("[data-period-nav] button", "This week");
+  await page.waitForSelector('[data-roster-day="2026-12-30"]');
   await click(`${day("2026-12-30", "West Rim")} [data-add-guide]`);
   await snap("2-picker-close");
   await click('[data-guide-option="off"]', "Lena Park");
@@ -56,6 +62,8 @@ async function walk(b, port, tag, vp) {
   await snap("5-month");
   await click('[aria-label="Next month"]');
   await page.waitForFunction(() => document.querySelector("[data-period-label]").textContent === "January 2027" && document.querySelector("[data-month-cell]"));
+  await page.evaluate(() => scrollTo(0, 0));
+  await snap("5b-next-month");
   await click('[data-month-cell="43|2027-01-05"]');
   await snap("6-day-close");
   await click('[data-set-status="off"]');
