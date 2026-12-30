@@ -14,11 +14,10 @@ import {
   isUnavailable,
   type MyConfirmation,
 } from "@/lib/schedule-confirm-api";
-import { SHIFT_SWATCH, shiftColorOf } from "@/lib/schedule-shift-colors";
 import { formatClock } from "@/lib/schedule-time";
 import { cn } from "@/lib/utils";
 
-import { DAY_LABELS, TIME_OFF_LABEL } from "./config";
+import { DAY_LABELS, TIME_OFF_LABEL, shiftCardClass } from "./config";
 
 /** 整段最多几周（同 Period，后端 1–8）。 */
 const MAX_WEEKS = 8;
@@ -298,7 +297,7 @@ function WeekCard({ week, token }: { week: MyConfirmation; token: string }) {
             <li
               key={date}
               data-period-day={date}
-              className="grid grid-cols-[64px_1fr_auto] items-center gap-2 border-t border-white/[.06] py-1.5 text-[13px] first:border-t-0"
+              className="grid grid-cols-[64px_1fr_auto] items-center gap-2 border-t max-sm:grid-cols-[52px_1fr_auto] border-white/[.06] py-1.5 text-[13px] first:border-t-0"
             >
               <span className="text-white/70">
                 {DAY_LABELS[d]} {Number(date.slice(8))}
@@ -306,15 +305,20 @@ function WeekCard({ week, token }: { week: MyConfirmation; token: string }) {
               <span className="flex flex-wrap gap-1">
                 {day.length ? (
                   day.map((s) => (
+                    // 透明底 + 同色发光边，同 Dashboard Schedule 的排班格（shiftCardClass）；
+                    // 大小照 shortcut 条的键（高 2.5em ≈ 32px、圆角 .6em）（Annie 2026-12-29 题 2 选 B）。
                     <span
                       key={s.id}
-                      className="rounded-[5px] px-1.5 text-[12px] text-white tabular-nums"
-                      style={{
-                        background: SHIFT_SWATCH[shiftColorOf(s.shift_type)],
-                      }}
+                      data-period-confirm-shift
+                      className={cn(
+                        "inline-flex h-[2.5em] items-center gap-[.45em] rounded-[.6em] border px-[.85em] text-[13px] whitespace-nowrap tabular-nums max-sm:text-[12px]",
+                        shiftCardClass(s.shift_type),
+                      )}
                     >
-                      {typeLabel(s.shift_type)} · {formatClock(s.start_time)}–
-                      {formatClock(s.end_time)}
+                      <b>{typeLabel(s.shift_type)}</b>
+                      <span className="text-white">
+                        {formatClock(s.start_time)}–{formatClock(s.end_time)}
+                      </span>
                     </span>
                   ))
                 ) : off ? (
@@ -329,7 +333,7 @@ function WeekCard({ week, token }: { week: MyConfirmation; token: string }) {
                 <a
                   href={changeHref}
                   data-period-request-change
-                  className={`rounded-[6px] border border-[#7ab3e0]/40 px-1.5 text-[11.5px] text-[#7ab3e0] ${DEEP_PILL}`}
+                  className={`rounded-[6px] border border-[#7ab3e0]/40 px-1.5 text-[11.5px] whitespace-nowrap text-[#7ab3e0] ${DEEP_PILL}`}
                 >
                   Request change
                 </a>
