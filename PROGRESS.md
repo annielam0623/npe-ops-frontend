@@ -81,6 +81,8 @@
 
 - 🟢 **ops main 恢复推送**（08，约 15:36）。已放 cc 推 How to use：先合 aed4679e、重跑 tsc / eslint / build / mt / gl / night，全过再推；推完我核线上 + /auth/login 的 x-railway-request-id 仍是 1 个，报 08。上线后请 Annie 看 Live drivers 两单：CHDWWUF36（应没有对话、6 人）、CHDLA4Q0A（5:18–6:29 共 8 条）。85 在逐格核 0409_001.pdf 的 7 行。
 
+- **Supplier files 图片点不开：Annie 定改法**（原话）「文字是ok的，证明系统判断对了，确实是一张其他的图片。把you can press Read again这几个字拍成view就可以了」⇒ 红字到「The file is saved.」为止，后接 View 链接（图片弹框、PDF 新页、HEIC 写 Download）；Read again 链接和 ⋯ 照旧；文件名不改成链接。只改前端显示，后端文字不动。派 bc（task/supplier-file-view），等 cc 推完 How to use 再合最新 main、核过再推。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
