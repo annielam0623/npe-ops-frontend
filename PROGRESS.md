@@ -62,6 +62,8 @@
 - 🐞 **Clin 续**：Annie（原话）「她可以在后台编辑和发布，但是在dashboard她看不到员工的schedule那张表，明白没有」⇒ 整张表没有，不是没发布；派 cc 查（task/dashboard-schedule-missing，模拟 admin，先报原因再写）。
 - 📝 **新规则（先记录，没说动手）**：Annie（原话）「她设置成res的manager，在员工的leader那里也选了她的名字，她就需要看到所有assign成为她属下的员工能够看到的界面和相关的操作，否则她怎样管理」。现状（读后端 services/leave_requests.py:158-177、387、688-744，前端 users/reporting-lines-panel.tsx）：Manager / Team lead 只用来分配批假，不放开任何页面或权限。08 只读查「属下有、她没有」的差集 + 评估；cc 对比前端两种人看到的块 / 菜单 / 按键。
 
+- 08 回 Clin：直接属下（staff_managers）= Veronica、ANITA、Nadz77、Jtian；属下权限减她的 = 空，开关也没有差 ⇒ **不是缺权限**，表不显示按 bug 查（cc）。她看不到属下的只有「只给本人」的：Notice、My schedule / 确认页、本人请假页、站内消息。Team lead 不能当「属下」（她带的 4 个 team 里有 Annie、Leon、Tessa）。要做新规则：后端 permissions.codes_for 一处 + 本人数据各加「看属下」入口，要 security-auditor；等 Annie 定范围。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
