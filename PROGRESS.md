@@ -42,6 +42,7 @@
 - 🔴 **ops main 全停，等 08 通知**（CR-10 也等，已通知 cc / bc）：AWS-3f 看到 ops 请求还全打到旧后端 ⇒ 拟把 Railway ops 服务的 API_PROXY_TARGET 改成 https://hooks.nationalparkexpress.com 再重新 build；Annie 还没答应，由她自己改。
   - 主窗口只读核过（origin/main ab20d10d）：后端地址只有 lib/api-proxy.ts → next.config.ts 一处，没有直连。hooks 的 DNS 直指 AWS ALB，不过 Cloudflare，按理不会撞 10-12 的 Error 1000；⛔ hooks 不要开橙色云，变量不要填 confirm。
   - 已请 08 先确认：hooks 连哪个库（不同库就不能在搬完前切）、SESSION_SECRET 一致、ALB idle timeout 实际是 300、APP_ENV、ops 网址变量。9 条验收清单已发 08；切成功的外部标记 = ops /auth/login 响应只剩一个 x-railway-request-id（现在两个）。建议先单独推 CR-10 再改变量，等 08 定。
+  - 08 定：hr 重跑全过就**先单独推 CR-10**（已放行 cc），主窗口核线上；之后到改完地址验收完，ops main 不再推，How to use 也等。a–e 由 AWS-3f 拿证据，齐了才请 Annie 改。改完主窗口从外面查 x-railway-request-id 报 08。
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
