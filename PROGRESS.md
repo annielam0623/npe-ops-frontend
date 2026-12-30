@@ -29,6 +29,8 @@
 - **G480 后端已上线 c117503e**（85 报 11:13 核到新接口生效）。📌 等 Annie：在 11/16–11/22 那一周上传 Downloads\0409_001.pdf，把读出的行截图发来 ⇒ 转 85 逐格核（应为 7 行 / 29 人 / $1,740.00）。没核上之前读图不算验收。
 - ⚠️ **G480 CR-10（08 报，已知限制）**：导游报了但没填 conf #（或号错得多）时，单子那行仍在「Not logged by guide」，员工点「+ Add as missed sale」会多出一条 commission（佣金多付）。派 cc 出提醒弹框的 preview，跟 85 对数据；等 Annie「动手」才写。
 - 📌 **CR-10 preview 已给 Annie，等「动手」**：同链接 3wtWBDGJe6eM1xG3smMVTZ 最上面一节（1798658077-d69b，分支 task/papillon-double-hint @ 75473e3b，只有 preview）。点「+ Add as missed sale」时同天同产品有 No conf. # / Not on supplier sheet 的行 ⇒ 弹框「Is this sale already logged?」，每行「This is the sale」（把号填进那行，Save changes 才存）/「None of these. Add a new row」。Check conf. # 不列（单子那行已算用掉）。不用后端。顺带：手动加同一订单号时后端回的 warning 现在不显示（50495e1f 起的旧 bug，后端也不拦重复），改成显示在 Saved 下面，一起问。动手后约 20 分钟 + 检查 + 08 核对。
+- 派工（12:10 后）：cc = ① CR-10 等「动手」② Morning Pickup Tracking How to use 加一条（08 转 Annie 今天规则「morning 的 message 只收客人收到 morning 短信 / 邮件之后的消息」+「动手」；后端 G491-d4 先上线，前端再推）：「In Live drivers, a guest's conversation starts when the morning pickup text or email goes out. Anything the guest wrote before that is in Tour Tracking. If a guest has not been sent the morning pickup message, no conversation shows here.」
+- bc = 深色第二批 8e1b0df0 合最新 main ab20d10d、重跑检查、看 Guides 弹框颜色，备成可合，不推 main（Annie 还没同意图）。报 08：两件都要 17:15 前推完，CR-10 要她 15:30 前说动手、深色要 15:00 前同意，否则明天。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
