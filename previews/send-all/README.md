@@ -1,6 +1,6 @@
 # preview：一起发 + Hoover 自动发
 
-只是样稿，不是正式代码，不合 main。Annie 还没答题、没说「动手」。结尾 7 题 = Downloads\Annie_待答题_2026-12-29_前端表.xlsx 的第 4–10 题。
+只是样稿，不是正式代码，不合 main。12-29 晚已照 Annie 题表答案（第 3–10 题）改，加了红卡按车挡（G498）；第 11 题她选「先等等」，没动手。结尾 2 道新题。
 
 - 线上样稿：https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ （版本 1798503144-d7bb；12-29 的颜色版和「对齐线上文字 + 7 题」版都还没发上去）
 - `mock.js`：每张图的假数据和 HTML；`build.js`：拼成 `page/index.html`；`page/`：成品
