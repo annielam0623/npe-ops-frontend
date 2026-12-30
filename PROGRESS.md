@@ -36,6 +36,7 @@
 
 - ⏸️ **Live drivers How to use 先不推**（08 转 Annie 新规则：司机给客人发过的消息和客人之后的回答，没发过早班也要显示）：原英文「no conversation shows here」不成立，d4 改后端 + 给新英文 ⇒ cc 换上重跑检查 ⇒ 08 报后端提交号、部署 Completed ⇒ 主窗口放行。17:15 前赶不上就等搬库完。
   - 新版英文已到（08 给，替换前两版），cc 换进 task/morning-howto-replies（旧版 a5c2915c 作废）：「In Live drivers, a guest's conversation starts when the morning pickup text or email goes out, or when a driver first messages that guest that day, whichever comes first. Anything the guest wrote before that is on the order page, and in Tour Tracking if the order is listed there. If neither has happened yet, the guest is still listed but no conversation shows.」仍等 08 报提交号 + 部署完成才推。
+- 🌙 **深色第二批备到 task/dark-ui-batch2 @ 426915bd**（已合 main ab20d10d；bc 报 tsc 0、eslint 0 错、build 过、night 188 / cp 18 / sc 65 / nav 42 / guides 58 / fc 215 / commission 137，模拟接口；原 16 页 + Staff Schedule 跟昨晚的图逐像素 0 差异）。Guides 弹框的 Close / Back / Undo 会变紫边，图里没拍 ⇒ bc 补图给 Annie、This week / This month 统一成紫边、补跑 da；CR-10 上 main 后再合一次。仍等 Annie「深色可以，上线」。
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
