@@ -13,6 +13,9 @@
 - G484 前端线上核过：/forecast 200，加载的代码里有 guide-roster。ZZ Test 还没走。
 - G480 前端派 前端工作窗口-cc：先只读准备 + 模拟数据 preview，等 Annie「动手」才写代码；接口形状由 后端G480-85 直接发 cc。
 - 核过后端 main：G333 午餐单判据统一 11-27 已上线（82f9fec8，按团定含不含餐）；导游页 / 司兼导两行名单 12-20 已上线（45ede42e、cf98937a）。看板两张旧卡已请 08 收。lunch / 导游页指哪件由 08 问 Annie，前端不再问。
+- 📌 **G480 前端 preview**（cc，会话 cce20c01）：https://claude.ai/artifact/3wtWBDGJe6eM1xG3smMVTZ ，分支 task/papillon-check-preview @ 288c8e2a（只有 docs/previews/g480-papillon/）。前端 0 题；Q2、Q3、方案第 8 节四条规则由 08 统一问 Annie，样稿照推荐画、标「等确认」。主窗口看过，叫 cc 补一张关键列特写（新列在大表右边要拖才看得到）。没有「动手」，不写正式代码。
+  - 动手后要改：lib/commission-api.ts:308-416、commission-model.ts:84 / 286-323、commission.tsx（618-627 未知结果现在落到「Not on supplier sheet」，改中性文字；:246 接口报错误显示「No supplier file yet」，改红字 + Retry；加 Supplier paid 列）、commission-supplier.tsx:94-192、commission-addons.tsx:126-180、新弹窗「读出的行」、commission mock / 检查套。
+  - 跟 85 在对：上传约 100 秒会撞 Cloudflare 切断（建议先存、后台读、前端轮询）；读错的金额能不能改（前端建议能）。
 
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
