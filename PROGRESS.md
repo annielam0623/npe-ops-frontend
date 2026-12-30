@@ -85,6 +85,9 @@
 
 - **G480 读单逐格核完**（85 核、08 转）：0409_001.pdf 7 行的日期、conf #、Reference、人数、三列金额全对，合计 7 / 29 / $1,740.00。只错一处：产品代码原单 [PWW5] 存成 [PWWS]、没标看不清，不影响金额和找产品，登记不改。⚠️ 7 行都是 Not logged by guide：生产 commission_entries 还是 0 行，**跟导游销售「对上」那条路在真数据上还没验过**，等有第一笔真销售再验。
 
+- 📝 **Clin：Annie 定方向（原话，不是动手）**「clin的那个： dashboard自动出现属下team的两周的班，然后下一个section是admin那一组全部的班。同属一个team或者分类的staff都能看到整个team或所属类别的排班」⇒ 指首页 Dashboard：属下那组两周在上、Admin - Office staff 两周在下，不用点。现状：Dashboard 一次一周、两组都给所有员工看、只给已发布的周。cc 出 preview v2（题：能编辑排班的人看不看得到草稿）。/schedule 组名键那节标待定。
+- 📌 **Commission「+ Add a missed sale」按订单号带出：等 Annie「动手」**。她（原话）「这里要改一下，输入订单号就应该可以自动填充其他信息了，service data，product name， tour guide和bus driver这些本来就在订单而且dispatch里已经确认了的东西」。查代码：输入后按 Enter / 离开格子已会带出客人名、日期、导游、司机（commission.tsx:399-442；后端 guide_commission.py:409-433），只是没有提示；Product Name 不带。提议三处：① 产品按订单的团缩小，只有一项自动选；② 格子提示 + Looking up…；③ 导游 / 司机带不出写原因。已请她先拿真订单号试（不按 Save）。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
