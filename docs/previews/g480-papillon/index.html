@@ -90,7 +90,7 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 <p>How to use 里 Supplier files 那条，改成：</p>
 <div class="en body">Supplier files (above the table) keeps the supplier's sheets and photos for the week you are looking at. Click Upload supplier files or drop files in the box (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read, which can take about a minute; other files are saved only. The conf # a guide types is the Order number on the Papillon statement. Orders that share a conf # on the same day are added up, then compared with the statement. Supplier paid shows what Papillon paid for that conf #, once for all its orders. Click the number of lines next to a file to see what was read. Yellow cells were hard to read: compare them with the original, fix them or click Correct as read, then click Save.</div>
 <p>再加一条：</p>
-<div class="en body">Supplier check results: Matched = the same # of pax. Pax differs = the totals are not the same, so an order may be missing. Check conf. # = the conf # looks like one on the statement but a 0/O or 1/I is different. Check date = the conf # is on the statement with another date. Check pax = the # of pax on the statement could not be read. No conf. # = the guide did not type one. Not on supplier sheet = the statement does not have it. Not logged by guide = it is on the statement but no guide logged it: click + Add as missed sale. The check never changes a row, its status or Supplier Pay NPE?.</div>
+<div class="en body">Supplier check results: Matched = the same # of pax. Pax differs = the totals are not the same, so an order may be missing. Check conf. # = the conf # looks like one on the statement but a 0/O or 1/I is different. Check date = the conf # is on the statement with another date. Check pax = the # of pax on the statement could not be read. Check product = the conf # is on the Papillon statement, but the row has another product. No conf. # = the guide did not type one. Not on supplier sheet = the statement does not have it. Not logged by guide = it is on the statement but no guide logged it: click + Add as missed sale. The check never changes a row, its status or Supplier Pay NPE?.</div>
 
 <h2 id="data">数据从哪来、到哪去</h2>
 <div class="scroll"><table class="t"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
@@ -101,9 +101,9 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 
 <h2 id="rules">定了什么，还等什么</h2>
 <div class="two"><div><p><b class="tag">Annie 已经定的</b></p><ul><li>导游填的 conf # = 对账单的 Order 那一列。</li><li>这次先做 Papillon。</li></ul>
-<p><b class="tag">等确认（后端窗口统一问，这里照推荐画，还没定）</b></p><ul><li>对上以后「Supplier Pay NPE?」要不要自动改成 Yes。样稿画的是不改，只显示金额。</li><li>直升机没填 conf # 能不能存。样稿画的是能存，标「No conf. #」。如果定「不能存」，这个标记就不做。</li><li>同一个 conf #、同一天的订单，人数先加起来再比；对不上时这几张都标出来。</li><li>只差 0/O 或 1/I 的号只提示，不自动算对上。</li><li>同一个 conf # 出现在两个日期：不合并，标「Check date」。</li><li>能进这页录数的员工，都能改读错的行。他们也看得到 Papillon 付的金额，读错的金额也能改。</li></ul></div>
+<p><b class="tag">等确认（后端窗口统一问，这里照推荐画，还没定）</b></p><ul><li>对上以后「Supplier Pay NPE?」要不要自动改成 Yes。样稿画的是不改，只显示金额。</li><li>直升机没填 conf # 能不能存。样稿画的是能存，标「No conf. #」。如果定「不能存」，这个标记就不做。</li><li>同一个 conf #、同一天的订单，人数先加起来再比；对不上时这几张都标出来。</li><li>只差 0/O 或 1/I 的号只提示，不自动算对上。</li><li>同一个 conf # 出现在两个日期：不合并，标「Check date」。</li><li>号在 Papillon 单子上、但报的产品不是 Papillon 的：标「Check product」，不自动改。</li><li>能进这页录数的员工，都能改读错的行。他们也看得到 Papillon 付的金额，读错的金额也能改。</li></ul></div>
 <div><p><b class="tag">我们自己定的，不合适请说</b></p><ul>
-<li>金额一格只写一次，写明是几张订单合起来的。按人筛选时，张数和金额仍按这个号的全部订单算。</li><li>Check conf. # 和 Check date 的行，Supplier paid 写「—」；改对以后才算进去。</li><li>共用 conf # 的行排在一起，别的行顺序不变。</li></ul></div></div>
+<li>金额一格只写一次，写明是几张订单合起来的。按人筛选时，张数和金额仍按这个号的全部订单算。</li><li>Check conf. #、Check date 和 Check product 的行，Supplier paid 写「—」；改对以后才算进去。</li><li>共用 conf # 的行排在一起，别的行顺序不变。</li></ul></div></div>
 </main><script>{
 const H='GCW - Over The Edge (Papillon)',S='GCW - Flight of the Condor (Scenic)';
 const M='<span class="g">✓ Matched</span>';
@@ -130,10 +130,11 @@ document.getElementById('res').innerHTML='<tr><th>页面上写</th><th>什么情
 ['Check conf. #（新，等确认）','日期一样，号只差 0/O 或 1/I。单子上的号也写出来','对着看，点 Edit 改成对的号'],
 ['Check date（新，等确认）','号对得上，日期不同。单子上的日期也写出来，例：Supplier sheet: 11/18/2026','查是哪天，改日期'],
 ['Check pax（新）','号对得上，但单子上的人数看不清','点文件的「4 lines」，对着原件填人数'],
+['Check product（新，等确认）','导游填的号在当天的 Papillon 单子上，但报的产品不是 Papillon 的，多半按错了键。下面写 This conf. # is on the Papillon statement.','点 Edit 改成对的产品'],
 ['No conf. #（新，等确认）','导游没填号，这天已经有读好的 Papillon 单子','补上号就会参加对比'],
 ['Not on supplier sheet','单子盖住了这天，但上面没有这个号','查号，或问 Papillon'],
 ['Not logged by guide','单子上有、没有导游报。红字一行，带金额','点「+ Add as missed sale」'],
-['No supplier file yet','这天还没有读好的单子；Scenic、Gray Line 的行也是这句','上传单子'],
+['No supplier file yet','这天还没有读好的单子，或者单子上还没有一行认出是哪个 Papillon 产品；Scenic、Gray Line 的行也是这句','上传单子；已经传了就点文件的「4 lines」选产品'],
 ['Can’t show this result. Reload the page.','页面不认识的结果。现在的代码会把它错写成「Not on supplier sheet」，这次改掉','刷新页面']].map(r=>'<tr>'+r.map((x,i)=>`<td>${i?x:'<b>'+x+'</b>'}</td>`).join('')+'</tr>').join('');
 document.getElementById('sheet').innerHTML='<tr>'+['Travel Date','Order','Reference','Product on the statement','Add-on','# of pax','Amount','Invoice'].map(h=>`<th>${h}</th>`).join('')+'</tr>'+[
 ['11/16/2026','7QK2M9XB','2LD8WQ4T',18,'$1,080.00','INV-5101'],['11/17/2026','4HTW8RN3','6PX3NC9A',5,'$300.00','INV-5102'],['11/18/2026','B0R61KTD','8FJ5YH2K',1,'$60.00','INV-5103'],['11/20/2026','9XC5VJ2P','3GM7ZR6E',3,'$180.00','INV-5104']].map((l,i)=>`<tr class="${i===2?'chg':''}">`+td(`<span class="in">${l[0]}</span>`)+td(`<span class="in ${i===2?'un':''}">${l[1]}</span>${i===2?'<small>was BOR61KTD · changed, not saved</small>':''}`)+td(l[2])+td('Over the Edge with Heli and Boat')+td(`<span class="in">Helicopter · ${H} ▾</span>`)+td(`<span class="in ${i===3?'un':''}">${l[3]}</span>${i===3?'<small class="link">Correct as read</small>':''}`,'r')+td(`<span class="in">${l[4]}</span>`,'r')+td(l[5])+'</tr>').join('');

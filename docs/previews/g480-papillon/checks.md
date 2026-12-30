@@ -7,6 +7,8 @@
 2. 同号的行不挨着时排到一起；别的行顺序不变。
 3. Pax differs：两行都写 `Guides: 3 pax · Supplier: 5 pax` 和差 2 个；`$300.00 for 2 orders`。
 4. Check conf. # 写出单子上的号；Check date 写出单子上的日期；Check pax、No conf. #、Not on supplier sheet 各一行，Supplier paid 照样稿。
+4b. check_item（papItem）⇒ `Check product` + `This conf. # is on the Papillon statement.`，Supplier paid 写 —；团标题 `1 check product`。
+4c. 单子没有一行认出 Papillon add-on ⇒ 没有对比、没有 Not logged 行，文件旁照后端 notice；选好 add-on 存了以后才对。
 5. 不认识的结果（papUnknown）⇒ `Can't show this result. Reload the page.` 灰字，不是 Not on supplier sheet。
 6. Not logged by guide 行带金额；+ Add as missed sale 带进 conf #（= Order）、日期、人数、add-on，只收起这一行。
 7. 团标题每种结果的数都在，加起来等于行数。
@@ -28,7 +30,7 @@
 18b. Add-on 下拉只有在用、产品名带 (Papillon) 的；amount 发字符串 "120.00"，格式不对页面先挡。
 19. 改号、日期、人数、add-on、金额 ⇒ 淡黄，写没存几处；Save 只发改过或点了 Correct as read 的字段。
 20. Correct as read ⇒ 5 个可改字段带原值发出去，黄色去掉。
-20b. 「N to check」和 Correct as read 只看后端的 `to_check`，不看 unsure / problems：同一行出现两次、只差 sheet_product ⇒ 有 Correct as read，按了 Save 后清掉；unsure 只有 invoice_total、或 problems 只有发票合计对不上 ⇒ 不算要核对。
+20b. 「N to check」和 Correct as read 只看后端的 `to_check`，不看 unsure / problems：同一行出现两次、只差 sheet_product ⇒ 有 Correct as read，按了 Save 后清掉；发票合计对不上 ⇒ 也算要核对，Correct as read 带 amount 发回后那句消失。
 20c. 5 个字段里有空的（没读出来、没认出 add-on）⇒ Correct as read 不能按，要先填；填好才发，不发 null。
 21. Save 成功 ⇒ 绿 Saved，对比重拉（B0R61KTD 改成 BOR6IKTD 后变 Matched）。
 22. 400 ⇒ 那一行红字原句，改动留着；409 ⇒ 红字原句 + Reload。

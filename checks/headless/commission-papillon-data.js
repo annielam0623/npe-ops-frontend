@@ -1,4 +1,4 @@
-// G480 Papillon 对账单的模拟接口（形状照后端G480-85 接口最终版 v1.2：上传同步读、上限 65 秒；readable；金额能改）。
+// G480 Papillon 对账单的模拟接口（形状照后端G480-85 接口v1.3：上传同步读、上限 65 秒；readable；金额能改）。
 // 单号、人名、金额全是编的。commission-mock.js 用：handle() 认得就回 true。日期按请求的 from 往后排（同 commission-mock）。
 // 对比结果由 linesOf + ENTRIES 现算，改了行再拉 supplier-check 会跟着变。
 // 控制（POST /__ctl）：papReadFail = "error" | "timeout"（上传 / Read again 照样 201 / 200，read_status error）；
@@ -30,20 +30,20 @@ const LINES = [
   [4, "6YH2TC7N", "5WC7XS3J", "INV-5105", null, null, ["pax", "amount"]], [4, "9XC5VJ2P", "3GM7ZR6E", "INV-5106", 3, "180.00", []],
 ];
 const EDITABLE = ["supplier_conf", "service_date", "pax", "addon_id", "amount"];
-// 要不要核对：跟后端 to_check 同一个条件（没认出 add-on、同一行出现两次且值不同、可改的格子没看清）。发票合计对不上不算
-const toCheck = (l) => l.addon_id == null || !!l.twice || l.unsure.some((k) => EDITABLE.includes(k));
+// 要不要核对：跟后端 to_check 同一个条件（problems 不为空，或可改的格子没看清）
+const toCheck = (l) => l.addon_id == null || l.problems.length > 0 || l.unsure.some((k) => EDITABLE.includes(k));
 let files, lines, version, nextId;
-// papTwice：第 2 行在文件里出现两次、只差产品名；papInvoice：第 1 行只有发票合计对不上（不算要核对）
+// papTwice：第 2 行在文件里出现两次、只差产品名；papInvoice：第 1 行发票合计对不上，把 amount 发回来就算确认
 function reset(ctl = {}) {
   files = [{ id: 1, file_name: FILE, status: "read", error: null, edited: false }];
   lines = LINES.map(([day, supplier_conf, reference, invoice, pax, amount, unsure], i) => ({ line_id: `1-${i + 1}`, day, service_date: null, supplier_conf, reference, invoice, sheet_product: "[ZZ1] Over the Edge with Heli and Boat", product_name: H, addon_id: 1, pax, amount, unsure: [...unsure], problems: [], edited_by: null, edited_at: null }));
-  if (ctl.papTwice) Object.assign(lines[1], { twice: true, unsure: ["sheet_product"], problems: ["This row is in the file twice with different values. Check it against the file."] });
-  if (ctl.papInvoice) Object.assign(lines[0], { unsure: ["invoice_total"], problems: ["ZZ Test: the invoice total doesn't match its rows."] });
+  if (ctl.papTwice) Object.assign(lines[1], { twice: true, unsure: ["sheet_product"], problems: ["ZZ Test: this row is in the file twice. The other row says ZZ Test product."] });
+  if (ctl.papInvoice) Object.assign(lines[0], { badInvoice: true, unsure: ["invoice_total"], problems: ["ZZ Test: the invoice total doesn't match its rows."] });
   version = 1;
   nextId = 10;
 }
 reset();
-const dated = (from) => lines.map(({ day, twice, ...l }) => ({ ...l, service_date: l.service_date ?? addDays(from, day), to_check: toCheck({ ...l, twice }) }));
+const dated = (from) => lines.map(({ day, twice, badInvoice, ...l }) => ({ ...l, service_date: l.service_date ?? addDays(from, day), to_check: toCheck(l) }));
 const sum = (list) => list.reduce((a, l) => a + Math.round(Number(l.amount ?? 0) * 100), 0) / 100;
 const totals = () => ({ lines: lines.length, pax: lines.reduce((a, l) => a + (l.pax ?? 0), 0), amount: sum(lines).toFixed(2), invoice_total: null, pax_unread: lines.filter((l) => l.pax === null).length, amount_unread: lines.filter((l) => l.amount === null).length });
 const readable = (f) => !/\.(xlsx|xls|csv)$/i.test(f.file_name);
@@ -57,6 +57,8 @@ function entries(from) {
 }
 function check(from, ctl) {
   const ls = ctl.papNoAddon || !files.some((f) => f.status === "read") ? null : dated(from);
+  // papItem：27 号行报成别的产品（号在当天的单子上），不跟同号的 28 号加在一起
+  const isItem = (e) => ctl.papItem && e.id === 27;
   const es = entries(from), by_entry = {}, used = new Set(), confs = new Map();
   for (const e of es) {
     const out = { result: "none", supplier_pax: null, conf_key: null, sheet_conf: null, sheet_date: null };
@@ -64,12 +66,13 @@ function check(from, ctl) {
     if (!ls) continue;
     const conf = norm(e.supplier_conf);
     if (!conf) { out.result = "no_conf"; continue; }
+    if (isItem(e)) { out.result = "check_item"; continue; }
     const same = ls.filter((l) => norm(l.supplier_conf) === conf);
     const hit = same.filter((l) => l.service_date === e.service_date);
     const near = ls.find((l) => l.service_date === e.service_date && loose(l.supplier_conf) === loose(conf));
     if (hit.length) {
       hit.forEach((l) => used.add(l.line_id));
-      const group = es.filter((x) => norm(x.supplier_conf) === conf && x.service_date === e.service_date);
+      const group = es.filter((x) => !isItem(x) && norm(x.supplier_conf) === conf && x.service_date === e.service_date);
       const logged = group.reduce((a, x) => a + x.pax, 0);
       const pax = hit.some((l) => l.pax === null) ? null : hit.reduce((a, l) => a + l.pax, 0);
       out.conf_key = `${conf}|${e.service_date}`;
@@ -82,7 +85,7 @@ function check(from, ctl) {
   }
   if (ctl.papUnknown) by_entry[26].result = "zz_new_value";
   const not_logged = (ls ?? []).filter((l) => !used.has(l.line_id)).map((l) => ({ line_id: l.line_id, file_id: 1, file_name: FILE, supplier_conf: l.supplier_conf, service_date: l.service_date, lead_guest_name: "", product_name: H, addon_id: 1, pax: l.pax, amount: l.amount, manifest_id: 11, tour: "Grand Canyon West" }));
-  const g = { manifest_id: 11, tour: "Grand Canyon West", matched: 0, pax_differs: 0, check_conf: 0, check_date: 0, check_pax: 0, no_conf: 0, not_on_sheet: 0, none: 0, not_logged: not_logged.length };
+  const g = { manifest_id: 11, tour: "Grand Canyon West", matched: 0, pax_differs: 0, check_conf: 0, check_date: 0, check_pax: 0, check_item: 0, no_conf: 0, not_on_sheet: 0, none: 0, not_logged: not_logged.length };
   for (const r of Object.values(by_entry)) if (r.result in g) g[r.result] += 1;
   return { by_entry, confs: [...confs.values()], not_logged, groups: [g], notice: ctl.papNoAddon ? `No add-on has "(Papillon)" in its product name, so Papillon statements can't be checked. An admin can fix this in Add-ons.` : null, files_read: ls ? 1 : 0, files_waiting: 0 };
 }
@@ -132,6 +135,7 @@ function handle({ method, path, query, body, fileName, ctl, send }) {
       for (const k of keys) l[k] = c[k];
       l.unsure = l.unsure.filter((k) => !keys.includes(k));
       if (l.twice && keys.length && !l.unsure.some((k) => EDITABLE.includes(k))) Object.assign(l, { twice: false, problems: [] });
+      if (l.badInvoice && keys.includes("amount")) Object.assign(l, { badInvoice: false, problems: [] });
       Object.assign(l, { edited_by: "ZZ Test", edited_at: "2026-12-26T19:00:00Z" });
     }
     f.edited = true;
