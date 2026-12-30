@@ -49,15 +49,15 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 <div class="yel" style="margin-bottom:10px">1 line to check. Compare the yellow cells with the original. Fix them, or click Correct as read, then click Save.</div>
 <div class="scroll"><table id="sheet"></table></div>
 <div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px"><span class="dim">1 change not saved</span><span class="btn">Close</span><span class="btn blue">Save</span></div></div></div>
-<p>能改的是 Order、日期、人数和 add-on。金额只显示不能改，读不出写「—」。Amount 加起来跟单子上的发票合计不一样时，会写一句提醒，并标出是哪几行。</p>
+<p>能改的是 Order、日期、人数、add-on 和金额。金额读不出时格子是空的，标黄，员工对着原件填。Amount 加起来跟单子上的发票合计不一样时，会写一句提醒，并标出是哪几行。</p>
 <p>有人改过的文件不再出「Read again」，免得把改好的盖掉。每次改动记进 Action Log。</p>
 
 <h2 id="reading">读表要等一会儿：三种状态</h2>
-<p>文件先存下，再去读，读一份可能要一分多钟。每种状态都写明文件已经存了，免得员工再传一遍。等的时候可以做页面上别的事。</p>
+<p>文件先存下，上传就完成了；系统在后台读，读一份可能要一分多钟，读完页面自己更新。关掉页面也不影响。每种状态都写明文件已经存了，免得员工再传一遍。等的时候可以做页面上别的事。</p>
 <div class="scroll"><table class="t"><tr><th>状态</th><th>文件旁边的字</th></tr>
 <tr><td><b>读表中</b></td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="dim">Saved. Reading… this can take a minute or two.</span> ⋯</span></td></tr>
 <tr><td><b>读失败</b></td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="d">The file is saved, but it could not be read.</span> <span class="link">Read again</span> ⋯</span></td></tr>
-<tr><td><b>超时</b>（等太久，页面不再等）</td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="a">The file is saved, but reading took too long. No need to upload it again.</span> <span class="link">Read again</span> ⋯</span></td></tr></table></div>
+<tr><td><b>读太久</b>（算失败）</td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="d">The file is saved, but reading took too long. No need to upload it again.</span> <span class="link">Read again</span> ⋯</span></td></tr></table></div>
 <p>上传时断线、分不清存没存上：页面自己重新拉一次文件列表。列表里有，就照上面显示；没有，才写「Not uploaded. Try again.」</p>
 
 <h2 id="warn">几种提醒</h2>
@@ -96,7 +96,7 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 
 <h2 id="rules">定了什么，还等什么</h2>
 <div class="two"><div><p><b class="tag">Annie 已经定的</b></p><ul><li>导游填的 conf # = 对账单的 Order 那一列。</li><li>这次先做 Papillon。</li></ul>
-<p><b class="tag">等确认（后端窗口统一问，这里照推荐画，还没定）</b></p><ul><li>对上以后「Supplier Pay NPE?」要不要自动改成 Yes。样稿画的是不改，只显示金额。</li><li>直升机没填 conf # 能不能存。样稿画的是能存，标「No conf. #」。如果定「不能存」，这个标记就不做。</li><li>同一个 conf #、同一天的订单，人数先加起来再比；对不上时这几张都标出来。</li><li>只差 0/O 或 1/I 的号只提示，不自动算对上。</li><li>同一个 conf # 出现在两个日期：不合并，标「Check date」。</li><li>能进这页录数的员工，都能改读错的行。他们也看得到 Papillon 付的金额。</li></ul></div>
+<p><b class="tag">等确认（后端窗口统一问，这里照推荐画，还没定）</b></p><ul><li>对上以后「Supplier Pay NPE?」要不要自动改成 Yes。样稿画的是不改，只显示金额。</li><li>直升机没填 conf # 能不能存。样稿画的是能存，标「No conf. #」。如果定「不能存」，这个标记就不做。</li><li>同一个 conf #、同一天的订单，人数先加起来再比；对不上时这几张都标出来。</li><li>只差 0/O 或 1/I 的号只提示，不自动算对上。</li><li>同一个 conf # 出现在两个日期：不合并，标「Check date」。</li><li>能进这页录数的员工，都能改读错的行。他们也看得到 Papillon 付的金额，读错的金额也能改。</li></ul></div>
 <div><p><b class="tag">我们自己定的，不合适请说</b></p><ul>
 <li>金额一格只写一次，写明是几张订单合起来的。按人筛选时，张数和金额仍按这个号的全部订单算。</li><li>Check conf. # 和 Check date 的行，Supplier paid 写「—」；改对以后才算进去。</li><li>共用 conf # 的行排在一起，别的行顺序不变。</li></ul></div></div>
 </main><script>{
@@ -131,7 +131,7 @@ document.getElementById('res').innerHTML='<tr><th>页面上写</th><th>什么情
 ['No supplier file yet','这天还没有读好的单子；Scenic、Gray Line 的行也是这句','上传单子'],
 ['Can’t show this result. Reload the page.','页面不认识的结果。现在的代码会把它错写成「Not on supplier sheet」，这次改掉','刷新页面']].map(r=>'<tr>'+r.map((x,i)=>`<td>${i?x:'<b>'+x+'</b>'}</td>`).join('')+'</tr>').join('');
 document.getElementById('sheet').innerHTML='<tr>'+['Travel Date','Order','Reference','Product on the statement','Add-on','# of pax','Amount','Invoice'].map(h=>`<th>${h}</th>`).join('')+'</tr>'+[
-['11/16/2026','7QK2M9XB','2LD8WQ4T',18,'$1,080.00','INV-5101'],['11/17/2026','4HTW8RN3','6PX3NC9A',5,'$300.00','INV-5102'],['11/18/2026','B0R61KTD','8FJ5YH2K',1,'$60.00','INV-5103'],['11/20/2026','9XC5VJ2P','3GM7ZR6E',3,'$180.00','INV-5104']].map((l,i)=>`<tr class="${i===2?'chg':''}">`+td(`<span class="in">${l[0]}</span>`)+td(`<span class="in ${i===2?'un':''}">${l[1]}</span>${i===2?'<small>was BOR61KTD · changed, not saved</small>':''}`)+td(l[2])+td('Over the Edge with Heli and Boat')+td(`<span class="in">Helicopter · ${H} ▾</span>`)+td(`<span class="in ${i===3?'un':''}">${l[3]}</span>${i===3?'<small class="link">Correct as read</small>':''}`,'r')+td(l[4],'r')+td(l[5])+'</tr>').join('');
+['11/16/2026','7QK2M9XB','2LD8WQ4T',18,'$1,080.00','INV-5101'],['11/17/2026','4HTW8RN3','6PX3NC9A',5,'$300.00','INV-5102'],['11/18/2026','B0R61KTD','8FJ5YH2K',1,'$60.00','INV-5103'],['11/20/2026','9XC5VJ2P','3GM7ZR6E',3,'$180.00','INV-5104']].map((l,i)=>`<tr class="${i===2?'chg':''}">`+td(`<span class="in">${l[0]}</span>`)+td(`<span class="in ${i===2?'un':''}">${l[1]}</span>${i===2?'<small>was BOR61KTD · changed, not saved</small>':''}`)+td(l[2])+td('Over the Edge with Heli and Boat')+td(`<span class="in">Helicopter · ${H} ▾</span>`)+td(`<span class="in ${i===3?'un':''}">${l[3]}</span>${i===3?'<small class="link">Correct as read</small>':''}`,'r')+td(`<span class="in">${l[4]}</span>`,'r')+td(l[5])+'</tr>').join('');
 const card=(o,g,d,c,p)=>`<div class="card"><div class="row"><b>${o}</b><span class="a">Pending</span></div><div>${g} · ${d}</div><small>${H} · From Guide</small><div>${c}</div><div>${p}</div><div class="row"><span></span><span><span class="link">Edit</span> &nbsp;<span class="link">History</span></span></div></div>`;
 document.getElementById('ph').innerHTML=card('CHD6GG48D','ZZ Test Carl','11/17/2026 (Tue) · 2 pax',PD,'Supplier paid: <b>$300.00</b> for 2 orders')+card('CHD6GG49E','ZZ Test Dina','11/17/2026 (Tue) · 1 pax',PD,'<span class="dim">Supplier paid: with the order above</span>')+
 `<div class="card"><span class="d">Not logged by guide</span><div>11/20/2026 (Fri) · 3 pax · 9XC5VJ2P</div><small>${H}</small><div>Supplier paid: <b>$180.00</b></div><span class="btn add" style="margin-top:6px">+ Add as missed sale</span></div>`;
