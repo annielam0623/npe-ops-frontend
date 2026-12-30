@@ -90,6 +90,8 @@
 
 - 📝 Annie 补（原话）「而且servation team在dashboard的班要全部人可见」⇒ 进 Dashboard 排班 preview v2 的「已定」。按代码现在已是全员可见（两组都给，开关 staff，要 schedule.view），不能改窄。
 
+- Supplier files View 链接写好（bc，task/supplier-file-view @ 55cf503c，基于 aed4679e；commission 168、hr 165、tsc 0、eslint 0 错、build 过，模拟接口）。主窗口核过 diff + 截图，已发 08。顺序：How to use 上线并核过 → 合最新 main 重跑 → 推。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
