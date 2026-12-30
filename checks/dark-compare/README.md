@@ -18,6 +18,7 @@
 | `node bw-batch2.js <0-2> <名字,…>` | 乙类：逐元素比边框粗细（真 2 倍缩放） |
 | `node dlg-batch2.js <0-2> <名字,…>` | 乙类：每个键点一遍，弹窗改前 / 改后比样式和对比度，截图到 `out/dlg2/` |
 | `node bw.js`、`node dlg.js` | 甲类同样的两项 |
+| `node guides-dlg.js` | 7 Days › Guides（G484）：排导游表、月汇总、弹框 Close / Back / Undo，改前 / 改后逐元素比 + 截图到 `out/guides/`（电脑 + 手机） |
 | `node af.js` | HR › Schedule 的 Auto-fill 三步，截图到 `out/af/` |
 | `node pair.js out/cmp forecast-pc,forecast-ph` | 改前 + 改后拼成一张，存到 `out/send/` |
 | `bash suites-line.sh <工作目录> <1-3> <.next-checks / .next-sch / .next> 套名…` | 跑检查套的一条线 |
