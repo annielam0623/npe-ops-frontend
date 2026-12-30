@@ -76,6 +76,9 @@
 
 - ✅ **ops 后端换到 AWS：15:17:01 PT 生效**（Annie 改 API_PROXY_TARGET = https://hooks.nationalparkexpress.com 并重新部署）。/auth/login 的 x-railway-request-id 2 → 1；主要页面 200、未登录接口 401、乱路径 404。**登录后的验收 9 条进行中**，验收完前 ops main 不推。退回：登录不了或大面积报错 ⇒ Annie 改回 https://npe-confirmation-service-production.up.railway.app 再部署。
 
+- ✅ **ops 换 AWS 验收**：Annie（原话，约 15:34）「测试全部都过了，唯一的一个问题是我上传了另外的图片系统帮我读了，然后我自己是看不到那张图片的，更没有办法点开」。她总的说全过，没逐条回。0409_001.pdf 在 11/16–11/22 那周读出 7 lines · 29 pax · $1,740.00（总数对；逐格待 85 核）。已问 08 能不能恢复 ops main（恢复后先推 How to use bf01c11f，要先合 aed4679e）。
+- 🐞 **Supplier files 图片点不开**：现状 View 藏在文件旁 ⋯ 里（commission-supplier.tsx:293-306），文件名是普通字点不了（:223-225）。先请 Annie 试 ⋯ › View；提议：文件名改成可点，照片弹框看、PDF 开新页。等她说「动手」。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
