@@ -23,7 +23,7 @@ small{display:block;font-size:11.5px;color:#4b5563}.link{color:#1d4ed8;text-deco
 .t td,.t th{border:1px solid #2b3f59;padding:8px 10px;text-align:left;vertical-align:top;font-size:15px}.t th{background:#12233a}
 img{max-width:100%;border-radius:10px;display:block}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.tag{color:#fcd34d}
 li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}}
-</style></head><body><main>
+.close{max-width:900px}.close td{font-size:13.5px}@media(max-width:600px){.close th,.close td{padding:6px 5px;font-size:12px;white-space:normal;overflow-wrap:anywhere}.close th{font-size:11px;overflow-wrap:normal}.close small{font-size:11px}.close td:not(:nth-last-child(2)):not(:last-child){font-size:11px}.close td b{white-space:nowrap;overflow-wrap:normal}.close table{table-layout:auto}.close th,.close td{padding:6px 4px}}</style></head><body><main>
 <h1>上传 Papillon 对账单，自动跟导游报的数对比</h1>
 <p>位置：Settings › Human Resource › Guide &amp; Driver Commission。这是样稿，单号、人名、金额都是编的，还没写进系统。这次只做 Papillon；Scenic 和 Gray Line 没有样表，照旧只存文件。</p>
 <nav class="nav"><a href="#now">现在</a><a href="#after">改后的表</a><a href="#results">每种结果</a><a href="#lines">读出的行</a><a href="#reading">读表状态</a><a href="#warn">提醒</a><a href="#phone">手机</a><a href="#text">英文文字</a><a href="#data">数据来去</a><a href="#rules">定了什么</a></nav>
@@ -33,7 +33,9 @@ li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)
 <div class="scroll"><img src="now.png" alt="现在的 Commission entries 页面，模拟数据"></div>
 
 <h2 id="after">改后的表</h2>
-<p>多一列 <b>Supplier paid</b>。几张订单共用一个 conf # 时，这几行排在一起，金额合成一格、只写一次，并写明是几张订单合起来的。</p>
+<p>多一列 <b>Supplier paid</b>。几张订单共用一个 conf # 时，这几行排在一起，金额合成一格、只写一次，并写明是几张订单合起来的。先看这几列的特写，完整的表在下面。</p>
+<div class="en close"><div class="head"><span>特写：只放跟这次有关的五列</span></div><div class="scroll"><table id="close"></table></div></div>
+<p><b>完整的表</b>：列很多，往右拖才看得到 Supplier check 和 Supplier paid。</p>
 <div class="en"><div class="head"><span>Commission entries</span><span>‹ &nbsp;Week 47 · Nov 16–22, 2026&nbsp; ›</span></div><div class="body">
 <div class="files"><b>Supplier files (1)</b><span class="chip">Papillon_Nov16-22.pdf · <span class="link g">4 lines · 27 pax · $1,620.00</span> <span class="a">1 to check</span> ⋯</span><span style="margin-left:auto" class="btn blue">↑ Upload supplier files</span></div>
 <div class="scroll"><table id="main"></table></div></div></div>
@@ -116,6 +118,7 @@ document.getElementById('main').innerHTML='<tr>'+['Supplier Pay NPE?','From','Or
 `<tr><td class="grp" colspan="18">Grand Canyon West <span>· 12 rows · 30 pax · $872.00 commission · $0.00 paid · $872.00 pending · Supplier check: <span class="g">6 matched</span> · <span class="a">2 pax differ</span> · <span class="a">1 check conf. #</span> · <span class="a">1 no conf. #</span> · <span class="a">1 not on supplier sheet</span> · <span class="d">1 not logged by guide</span></span></td></tr>`+
 rows.map(r=>{const c=r[4]*(r[5]===H?30:16);return '<tr>'+td('<span class="in">&nbsp;&nbsp;&nbsp;▾</span>')+td('Guide')+td(r[0])+td(r[1])+td(r[2])+td(r[3],'nw')+td(r[4],'r')+td(r[5])+td(47,'r')+td('ZZ Test Ben')+td(m(c/2),'r')+td('ZZ Test Ray')+td(m(c/2),'r')+td(m(c),'r')+td(r[6])+(r[8]?`<td class="nw" rowspan="${r[8]}">${r[7]}</td>`:'')+td('<span class="a">Pending</span>')+td('<span class="link">Edit</span> · <span class="link">Delete</span> · <span class="link">History</span>','nw')+'</tr>'}).join('')+
 '<tr>'+td('')+td('<span class="d">Supplier sheet</span><small>Papillon_Nov16-22.pdf</small>')+td('—')+td('9XC5VJ2P')+td('')+td('11/20/2026 (Fri)','nw')+td(3,'r')+td(H)+td(47,'r')+td('—')+td('')+td('—')+td('')+td('')+td('<span class="d">Not logged by guide</span>')+td('$180.00','nw')+td('—')+td('<span class="btn add">+ Add as missed sale</span>')+'</tr>';
+document.getElementById('close').innerHTML='<tr>'+['Order #','Supplier Conf.','# of Pax','Supplier check','Supplier paid'].map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.filter(r=>r[5]===H).map(r=>'<tr>'+td(r[0])+td(r[1])+td(r[4],'r')+td(r[6])+(r[8]?`<td rowspan="${r[8]}">${r[7].replace('$','<b>$').replace('<small>','</b><small>')}</td>`:'')+'</tr>').join('')+'<tr>'+td('—')+td('9XC5VJ2P')+td(3,'r')+td('<span class="d">Not logged by guide</span>')+td('<b>$180.00</b>')+'</tr>';
 document.getElementById('res').innerHTML='<tr><th>页面上写</th><th>什么情况</th><th>员工怎么办</th></tr>'+[
 ['✓ Matched','号一样，这个号当天所有订单的人数加起来，跟单子一样','不用管'],
 ['Pax differs','号一样，加起来的人数不一样。写出两边总数和差几个','可能漏报了一张订单，用「+ Add a missed sale」补；或者改人数'],
