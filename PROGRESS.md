@@ -35,6 +35,7 @@
 - ✅ **CR-10 Annie 在 cc 窗口原话「Papillon 单子动手」** ⇒ cc 照 preview 1798658077-d69b 写弹框 + 显示重复提醒；交包 ⇒ 08 PASS ⇒ 17:15 前上 main。
 
 - ⏸️ **Live drivers How to use 先不推**（08 转 Annie 新规则：司机给客人发过的消息和客人之后的回答，没发过早班也要显示）：原英文「no conversation shows here」不成立，d4 改后端 + 给新英文 ⇒ cc 换上重跑检查 ⇒ 08 报后端提交号、部署 Completed ⇒ 主窗口放行。17:15 前赶不上就等搬库完。
+  - 新版英文已到（08 给，替换前两版），cc 换进 task/morning-howto-replies（旧版 a5c2915c 作废）：「In Live drivers, a guest's conversation starts when the morning pickup text or email goes out, or when a driver first messages that guest that day, whichever comes first. Anything the guest wrote before that is on the order page, and in Tour Tracking if the order is listed there. If neither has happened yet, the guest is still listed but no conversation shows.」仍等 08 报提交号 + 部署完成才推。
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
