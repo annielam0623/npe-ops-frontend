@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>Papillon 对账单自动对比</title>
+<meta name="claude:search" content="Commission 页读 Papillon 对账单、自动跟导游报的数对比的样稿。内容有：现在的样子、改后的表、读出的行、三种提醒、手机版、英文文字和数据来去。全部是编的数据。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#06101c;color:#e8eef5;font:16px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1680px;margin:auto;padding:28px 20px 60px}
+h1{font-size:32px;line-height:1.15;margin:0 0 8px}h2{font-size:21px;margin:44px 0 6px}main>p,main>ul,.lead{max-width:900px}p{margin:6px 0 12px}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:10px 0;font-size:14px}.nav a{color:#9cc3ff;flex:none}
+.en{color:#1a1a1a;font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:#f5f3ee;border-radius:12px;overflow:hidden;margin:12px 0}
+.head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e8e8e8;font-weight:600}
+.body{padding:12px 16px}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}.en th{border:1px solid #cfd4dc;background:#f1f3f6;color:#374151;font-size:11.5px;text-align:left;padding:8px 10px;white-space:nowrap}
+.en td{border:1px solid #e1e5ea;padding:8px 10px;vertical-align:middle}.en td.grp{background:#e8eef5;font-weight:700;border-color:#cfd4dc}.grp span{font-weight:400;color:#374151}
+.r{text-align:right;white-space:nowrap}.nw{white-space:nowrap}.g{color:#1e6b43!important;font-weight:600}.a{color:#b45309!important;font-weight:600}.d{color:#b3261e!important;font-weight:600}.dim{color:#4b5563}
+small{display:block;font-size:11.5px;color:#4b5563}.link{color:#1d4ed8;text-decoration:underline}
+.btn{display:inline-block;border-radius:6px;padding:6px 12px;font-size:12.5px;font-weight:600;border:1px solid #cbd2dc;background:#fff;color:#374151}.blue{background:#3b82f6;border-color:#3b82f6;color:#fff}.add{background:#6b8e74;border-color:#6b8e74;color:#fff}.red{background:#b3261e;border-color:#b3261e;color:#fff}
+.in{display:inline-block;border:1px solid #cbd2dc;border-radius:6px;padding:4px 8px;background:#fff;white-space:nowrap}.un{background:#fde68a;border-color:#d97706}
+.chip{display:inline-flex;flex-wrap:wrap;gap:6px;border:1px solid #cbd2dc;border-radius:6px;background:#fff;padding:3px 8px}.files{border:1px solid #e1e5ea;background:#f9fafb;border-radius:8px;padding:9px 12px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar{border:1px solid #f0b4b0;background:#fdeceb;color:#8f1d16;border-radius:8px;padding:10px 12px;font-weight:600}.yel{border:1px solid #fcd34d;background:#fffbeb;color:#78350f;border-radius:8px;padding:10px 12px}
+.chg{background:#fef3c7}.phone{width:390px;max-width:100%}.card{border-top:1px solid #e5e7eb;padding:9px 0}.card:first-child{border:0}.row{display:flex;justify-content:space-between;gap:8px}
+.t td,.t th{border:1px solid #2b3f59;padding:8px 10px;text-align:left;vertical-align:top;font-size:15px}.t th{background:#12233a}
+img{max-width:100%;border-radius:10px;display:block}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.tag{color:#fcd34d}
+li{margin:5px 0}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}}
+.close{max-width:900px}.close td{font-size:13.5px}@media(max-width:600px){.close th,.close td{padding:6px 5px;font-size:12px;white-space:normal;overflow-wrap:anywhere}.close th{font-size:11px;overflow-wrap:normal}.close small{font-size:11px}.close td:not(:nth-last-child(2)):not(:last-child){font-size:11px}.close td b{white-space:nowrap;overflow-wrap:normal}.close table{table-layout:auto}.close th,.close td{padding:6px 4px}}</style></head><body><main>
+<h1>上传 Papillon 对账单，自动跟导游报的数对比</h1>
+<p>位置：Settings › Human Resource › Guide &amp; Driver Commission。这是样稿，单号、人名、金额都是编的，还没写进系统。这次只做 Papillon；Scenic 和 Gray Line 没有样表，照旧只存文件。</p>
+<nav class="nav"><a href="#now">现在</a><a href="#after">改后的表</a><a href="#results">每种结果</a><a href="#lines">读出的行</a><a href="#reading">读表状态</a><a href="#warn">提醒</a><a href="#phone">手机</a><a href="#text">英文文字</a><a href="#data">数据来去</a><a href="#rules">定了什么</a></nav>
+
+<h2 id="now">现在的样子</h2>
+<p>页面上已经有上传框和 Supplier check 这一列，但后端还不会读文件：真实系统里传上去只会存着，每行都是「No supplier file yet」。下图是现在的页面配模拟数据。</p>
+<div class="scroll"><img src="now.png" alt="现在的 Commission entries 页面，模拟数据"></div>
+
+<h2 id="after">改后的表</h2>
+<p>多一列 <b>Supplier paid</b>。几张订单共用一个 conf # 时，这几行排在一起，金额合成一格、只写一次，并写明是几张订单合起来的。先看这几列的特写，完整的表在下面。</p>
+<div class="en close"><div class="head"><span>特写：只放跟这次有关的五列</span></div><div class="scroll"><table id="close"></table></div></div>
+<p><b>完整的表</b>：列很多，往右拖才看得到 Supplier check 和 Supplier paid。</p>
+<div class="en"><div class="head"><span>Commission entries</span><span>‹ &nbsp;Week 47 · Nov 16–22, 2026&nbsp; ›</span></div><div class="body">
+<div class="files"><b>Supplier files (1)</b><span class="chip">Papillon_Nov16-22.pdf · <span class="link g">4 lines · 27 pax · $1,620.00</span> <span class="a">1 to check</span> ⋯</span><span style="margin-left:auto" class="btn blue">↑ Upload supplier files</span></div>
+<div class="scroll"><table id="main"></table></div></div></div>
+
+<h2 id="results">每种结果是什么意思</h2>
+<div class="scroll"><table class="t" id="res"></table></div>
+
+<h2 id="lines">点「4 lines」看读出的行，读错了可以改</h2>
+<p>读文件靠看图，0 和 O 有时分不准。看不清的格子标黄，员工对着原件改；读对了就点「Correct as read」，黄色去掉。改动先放在页面上，按 Save 才存，存完对比结果跟着变。</p>
+<div class="en"><div class="head"><span>Papillon_Nov16-22.pdf <span class="dim" style="font-weight:400">· 4 lines · 27 pax · $1,620.00</span></span><span class="link">Open the original</span></div><div class="body">
+<div class="yel" style="margin-bottom:10px">1 line to check. Compare the yellow cells with the original. Fix them, or click Correct as read, then click Save.</div>
+<div class="scroll"><table id="sheet"></table></div>
+<div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px"><span class="dim">1 change not saved</span><span class="btn">Close</span><span class="btn blue">Save</span></div></div></div>
+<p>能改的是 Order、日期、人数、add-on 和金额；add-on 只能选产品名带「(Papillon)」的。改金额只影响这里的显示，不动佣金。金额读不出时格子是空的，标黄，员工对着原件填。Amount 加起来跟单子上的发票合计不一样时，会写一句提醒，并标出是哪几行。</p>
+<p>有人改过的文件不再出「Read again」，免得把改好的盖掉。每次改动记进 Action Log。</p>
+
+<h2 id="reading">上传和读表：每种情况页面怎么写</h2>
+<p>上传时系统先把文件存下，接着读，最多读 65 秒，读完页面才更新。没读成的都写明文件已经存了，免得员工再传一遍。</p>
+<div class="scroll"><table class="t"><tr><th>情况</th><th>页面上写</th></tr>
+<tr><td><b>正在上传和读</b></td><td><span class="en" style="display:inline-block;margin:0;padding:8px 12px"><span class="btn blue" style="opacity:.45">Uploading…</span> <span class="dim">Uploading and reading Papillon_Nov16-22.pdf… This can take about a minute. Keep this page open.</span></span></td></tr>
+<tr><td><b>读失败</b></td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="d">The file is saved, but it could not be read.</span> <span class="link">Read again</span> ⋯</span></td></tr>
+<tr><td><b>读太久</b>（超过 65 秒）</td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="d">The file is saved, but reading took too long. No need to upload it again.</span> <span class="link">Read again</span> ⋯</span></td></tr>
+<tr><td><b>同一周又传了同一个文件</b></td><td><span class="en" style="display:inline-block;margin:0;padding:8px 12px"><span class="d">Papillon_Nov16-22.pdf: this file is already uploaded for this week.</span></span></td></tr>
+<tr><td><b>断线，文件其实存上了</b></td><td><span class="chip en" style="margin:0;overflow:visible;padding:4px 8px">Papillon_Nov16-22.pdf · <span class="dim">Saved. Not read yet.</span> <span class="link">Read again</span> ⋯</span></td></tr>
+<tr><td><b>断线，文件没存上</b></td><td><span class="en" style="display:inline-block;margin:0;padding:8px 12px"><span class="d">Papillon_Nov16-22.pdf: not uploaded. Check your connection and try again.</span></span></td></tr></table></div>
+<p>断线时，或者等了 90 秒还没回音，页面自己重新拉一次文件列表，看文件在不在，再决定写哪一句。员工不用自己判断。</p>
+
+<h2 id="warn">几种提醒</h2>
+<div class="two"><div>
+<p><b>Add-ons 里没有一个产品名带「(Papillon)」</b>，系统就认不出哪些是 Papillon。页面顶部出红条：</p>
+<div class="bar">No add-on has "(Papillon)" in its product name, so Papillon statements can't be checked. An admin can fix this in Add-ons.</div>
+<p><b>在 Add-ons 里改名或停用，会弄丢「(Papillon)」</b>，保存前先问：</p>
+<div class="en" style="max-width:480px"><div class="head">Save this add-on?</div><div class="body">Helicopter will no longer have "(Papillon)" in its product name, so its sales won't be checked against Papillon statements.<div style="text-align:right;margin-top:12px"><span class="btn">Cancel</span> <span class="btn blue">Save anyway</span></div></div></div>
+</div><div>
+<p><b>对账单的日期不在这一周</b>：</p>
+<div class="files en" style="margin-top:0"><span class="chip">Papillon_Nov23-28.pdf · <span class="d">The dates on this statement are Nov 23–28, not this week. Remove it, go to that week and upload it there.</span> ⋯</span></div>
+<p><b>没有 Order 这一列的旧版单子</b>，对不了：</p>
+<div class="files en"><span class="chip">Papillon_old.pdf · <span class="d">This statement has no Order column, so it can't be matched.</span> <span class="link">Read again</span> ⋯</span></div>
+<p><b>别家的 PDF 或照片</b>，读了才知道不是 Papillon：</p>
+<div class="files en"><span class="chip">GrayLine_Nov.pdf · <span class="d">No Papillon statement was found in this file.</span> <span class="link">Read again</span> ⋯</span></div>
+<p><b>Excel / CSV</b>，只存不读：</p>
+<div class="files en"><span class="chip">Scenic_Nov.xlsx · <span class="dim">Saved. Only Papillon PDFs and photos can be read for now.</span> ⋯</span></div>
+</div></div>
+
+<h2 id="phone">手机版</h2>
+<p>还是一张订单一张卡。共用 conf # 的几张卡排在一起，金额写在第一张上，后面几张写「with the order above」。</p>
+<div class="en phone"><div class="body" id="ph"></div></div>
+
+<h2 id="text">页面上的英文说明</h2>
+<p>上传框下面那句，改成：</p>
+<div class="en body">Drop files here (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read and matched to the rows below; this can take about a minute. Other files are saved only.</div>
+<p>How to use 里 Supplier files 那条，改成：</p>
+<div class="en body">Supplier files (above the table) keeps the supplier's sheets and photos for the week you are looking at. Click Upload supplier files or drop files in the box (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read, which can take about a minute; other files are saved only. The conf # a guide types is the Order number on the Papillon statement. Orders that share a conf # on the same day are added up, then compared with the statement. Supplier paid shows what Papillon paid for that conf #, once for all its orders. Click the number of lines next to a file to see what was read. Yellow cells were hard to read: compare them with the original, fix them or click Correct as read, then click Save.</div>
+<p>再加一条：</p>
+<div class="en body">Supplier check results: Matched = the same # of pax. Pax differs = the totals are not the same, so an order may be missing. Check conf. # = the conf # looks like one on the statement but a 0/O or 1/I is different. Check date = the conf # is on the statement with another date. Check pax = the # of pax on the statement could not be read. Check product = the conf # is on the Papillon statement, but the row has another product. No conf. # = the guide did not type one. Not on supplier sheet = the statement does not have it. Not logged by guide = it is on the statement but no guide logged it: click + Add as missed sale. The check never changes a row, its status or Supplier Pay NPE?.</div>
+
+<h2 id="data">数据从哪来、到哪去</h2>
+<div class="scroll"><table class="t"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
+<tr><td>订单行、conf #、人数</td><td>导游页 / Driver&amp;Guide 页的销售键，或这里补的漏报。订单号带出客人、日期、导游、司机</td><td>这张表、每人合计、CSV、销售报表 Add-ons（照旧）</td></tr>
+<tr><td>单子上的 Order、日期、人数、金额</td><td>员工上传的 Papillon 对账单，系统看图读出，员工可以改</td><td>只到 Supplier check、Supplier paid 和「Not logged by guide」行</td></tr>
+<tr><td>哪个 add-on 是 Papillon</td><td>Add-ons 设置里的产品名带「(Papillon)」</td><td>决定哪些行参加对比</td></tr>
+<tr><td>对比结果</td><td>后端每次打开时现算</td><td>只显示。不改佣金、不改 Paid、不改 Supplier Pay NPE?</td></tr></table></div>
+
+<h2 id="rules">定了什么，还等什么</h2>
+<div class="two"><div><p><b class="tag">Annie 已经定的</b></p><ul><li>导游填的 conf # = 对账单的 Order 那一列。</li><li>这次先做 Papillon。</li><li>对上以后「Supplier Pay NPE?」要不要自动改成 Yes。定了：不改，只显示金额。</li><li>直升机没填 conf # 能不能存。定了：能存，标「No conf. #」。</li><li>同一个 conf #、同一天的订单，人数先加起来再比；对不上时这几张都标出来。</li><li>只差 0/O 或 1/I 的号只提示，不自动算对上。</li><li>同一个 conf # 出现在两个日期：不合并，标「Check date」。</li><li>能进这页录数的员工，都能改读错的行。他们也看得到 Papillon 付的金额，读错的金额也能改。</li></ul><p><b class="tag">等确认（先照推荐做了）</b></p><ul><li>号在 Papillon 单子上、但报的产品不是 Papillon 的：标「Check product」，不自动改。</li></ul></div>
+<div><p><b class="tag">我们自己定的，不合适请说</b></p><ul>
+<li>金额一格只写一次，写明是几张订单合起来的。按人筛选时，张数和金额仍按这个号的全部订单算。</li><li>Check conf. #、Check date 和 Check product 的行，Supplier paid 写「—」；改对以后才算进去。</li><li>共用 conf # 的行排在一起，别的行顺序不变。</li></ul></div></div>
+</main><script>{
+const H='GCW - Over The Edge (Papillon)',S='GCW - Flight of the Condor (Scenic)';
+const M='<span class="g">✓ Matched</span>';
+const PD='<span class="a">Pax differs</span><small>Guides: 3 pax · Supplier: 5 pax</small><small>2 more on the supplier sheet. An order may be missing.</small>';
+const rows=[
+['CHD4TT10A','7QK2M9XB','ZZ Test Mark','11/16/2026 (Mon)',2,H,M,'$1,080.00<small>for 6 orders</small>',6],
+['CHD4TT11B','7QK2M9XB','ZZ Test Ann','11/16/2026 (Mon)',2,H,M],['CHD4TT12C','7QK2M9XB','ZZ Test Lucas','11/16/2026 (Mon)',2,H,M],
+['CHD4TT13D','7QK2M9XB','ZZ Test Emma','11/16/2026 (Mon)',5,H,M],['CHD4TT14E','7QK2M9XB','ZZ Test Noah','11/16/2026 (Mon)',5,H,M],['CHD4TT15F','7QK2M9XB','ZZ Test Olivia','11/16/2026 (Mon)',2,H,M],
+['CHD6GG48D','4HTW8RN3','ZZ Test Carl','11/17/2026 (Tue)',2,H,PD,'$300.00<small>for 2 orders</small>',2],['CHD6GG49E','4HTW8RN3','ZZ Test Dina','11/17/2026 (Tue)',1,H,PD],
+['CHD2VB57E','BOR6IKTD','ZZ Test Eli','11/18/2026 (Wed)',1,H,'<span class="a">Check conf. #</span><small>Supplier sheet: <b>B0R61KTD</b></small>','<span class="dim">—</span>',1],
+['CHD8QW22B','SC-4410','ZZ Test Fay','11/19/2026 (Thu)',2,S,'<span class="dim">No supplier file yet</span>','<span class="dim">—</span>',1],
+['CHD1NN35C','','ZZ Test Gus','11/21/2026 (Sat)',2,H,'<span class="a">No conf. #</span>','<span class="dim">—</span>',1],
+['CHD1NN36D','5ZN4PLW7','ZZ Test Hal','11/21/2026 (Sat)',4,H,'<span class="a">Not on supplier sheet</span>','<span class="dim">—</span>',1]];
+const m=n=>'$'+n.toFixed(2);
+const td=(x,c='')=>`<td class="${c}">${x}</td>`;
+document.getElementById('main').innerHTML='<tr>'+['Supplier Pay NPE?','From','Order # (CHD#)','Supplier Conf.','Lead Guest Name','Service Date','# of Pax','Product Name','Week #','Tour Guide','Due Guide','Bus Driver','Due Driver','Commission','Supplier check','Supplier paid','Status',''].map(h=>`<th${h==='Supplier paid'?' style="background:#dbeafe"':''}>${h}</th>`).join('')+'</tr>'+
+`<tr><td class="grp" colspan="18">Grand Canyon West <span>· 12 rows · 30 pax · $872.00 commission · $0.00 paid · $872.00 pending · Supplier check: <span class="g">6 matched</span> · <span class="a">2 pax differ</span> · <span class="a">1 check conf. #</span> · <span class="a">1 no conf. #</span> · <span class="a">1 not on supplier sheet</span> · <span class="d">1 not logged by guide</span></span></td></tr>`+
+rows.map(r=>{const c=r[4]*(r[5]===H?30:16);return '<tr>'+td('<span class="in">&nbsp;&nbsp;&nbsp;▾</span>')+td('Guide')+td(r[0])+td(r[1])+td(r[2])+td(r[3],'nw')+td(r[4],'r')+td(r[5])+td(47,'r')+td('ZZ Test Ben')+td(m(c/2),'r')+td('ZZ Test Ray')+td(m(c/2),'r')+td(m(c),'r')+td(r[6])+(r[8]?`<td class="nw" rowspan="${r[8]}">${r[7]}</td>`:'')+td('<span class="a">Pending</span>')+td('<span class="link">Edit</span> · <span class="link">Delete</span> · <span class="link">History</span>','nw')+'</tr>'}).join('')+
+'<tr>'+td('')+td('<span class="d">Supplier sheet</span><small>Papillon_Nov16-22.pdf</small>')+td('—')+td('9XC5VJ2P')+td('')+td('11/20/2026 (Fri)','nw')+td(3,'r')+td(H)+td(47,'r')+td('—')+td('')+td('—')+td('')+td('')+td('<span class="d">Not logged by guide</span>')+td('$180.00','nw')+td('—')+td('<span class="btn add">+ Add as missed sale</span>')+'</tr>';
+document.getElementById('close').innerHTML='<tr>'+['Order #','Supplier Conf.','# of Pax','Supplier check','Supplier paid'].map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.filter(r=>r[5]===H).map(r=>'<tr>'+td(r[0])+td(r[1])+td(r[4],'r')+td(r[6])+(r[8]?`<td rowspan="${r[8]}">${r[7].replace('$','<b>$').replace('<small>','</b><small>')}</td>`:'')+'</tr>').join('')+'<tr>'+td('—')+td('9XC5VJ2P')+td(3,'r')+td('<span class="d">Not logged by guide</span>')+td('<b>$180.00</b>')+'</tr>';
+document.getElementById('res').innerHTML='<tr><th>页面上写</th><th>什么情况</th><th>员工怎么办</th></tr>'+[
+['✓ Matched','号一样，这个号当天所有订单的人数加起来，跟单子一样','不用管'],
+['Pax differs','号一样，加起来的人数不一样。写出两边总数和差几个','可能漏报了一张订单，用「+ Add a missed sale」补；或者改人数'],
+['Check conf. #（新）','日期一样，号只差 0/O 或 1/I。单子上的号也写出来','对着看，点 Edit 改成对的号'],
+['Check date（新）','号对得上，日期不同。单子上的日期也写出来，例：Supplier sheet: 11/18/2026','查是哪天，改日期'],
+['Check pax（新）','号对得上，但单子上的人数看不清','点文件的「4 lines」，对着原件填人数'],
+['Check product（新，等确认）','导游填的号在当天的 Papillon 单子上，但报的产品不是 Papillon 的，多半按错了键。下面写 This conf. # is on the Papillon statement.','点 Edit 改成对的产品'],
+['No conf. #（新）','导游没填号，这天已经有读好的 Papillon 单子','补上号就会参加对比'],
+['Not on supplier sheet','单子盖住了这天，但上面没有这个号','查号，或问 Papillon'],
+['Not logged by guide','单子上有、没有导游报。红字一行，带金额','点「+ Add as missed sale」'],
+['No supplier file yet','这天还没有读好的单子，或者单子上还没有一行认出是哪个 Papillon 产品；Scenic、Gray Line 的行也是这句','上传单子；已经传了就点文件的「4 lines」选产品'],
+['Can’t show this result. Reload the page.','页面不认识的结果。现在的代码会把它错写成「Not on supplier sheet」，这次改掉','刷新页面']].map(r=>'<tr>'+r.map((x,i)=>`<td>${i?x:'<b>'+x+'</b>'}</td>`).join('')+'</tr>').join('');
+document.getElementById('sheet').innerHTML='<tr>'+['Travel Date','Order','Reference','Product on the statement','Add-on','# of pax','Amount','Invoice'].map(h=>`<th>${h}</th>`).join('')+'</tr>'+[
+['11/16/2026','7QK2M9XB','2LD8WQ4T',18,'$1,080.00','INV-5101'],['11/17/2026','4HTW8RN3','6PX3NC9A',5,'$300.00','INV-5102'],['11/18/2026','B0R61KTD','8FJ5YH2K',1,'$60.00','INV-5103'],['11/20/2026','9XC5VJ2P','3GM7ZR6E',3,'$180.00','INV-5104']].map((l,i)=>`<tr class="${i===2?'chg':''}">`+td(`<span class="in">${l[0]}</span>`)+td(`<span class="in ${i===2?'un':''}">${l[1]}</span>${i===2?'<small>was BOR61KTD · changed, not saved</small>':''}`)+td(l[2])+td('Over the Edge with Heli and Boat')+td(`<span class="in">Helicopter · ${H} ▾</span>`)+td(`<span class="in ${i===3?'un':''}">${l[3]}</span>${i===3?'<small class="link">Correct as read</small>':''}`,'r')+td(`<span class="in">${l[4]}</span>`,'r')+td(l[5])+'</tr>').join('');
+const card=(o,g,d,c,p)=>`<div class="card"><div class="row"><b>${o}</b><span class="a">Pending</span></div><div>${g} · ${d}</div><small>${H} · From Guide</small><div>${c}</div><div>${p}</div><div class="row"><span></span><span><span class="link">Edit</span> &nbsp;<span class="link">History</span></span></div></div>`;
+document.getElementById('ph').innerHTML=card('CHD6GG48D','ZZ Test Carl','11/17/2026 (Tue) · 2 pax',PD,'Supplier paid: <b>$300.00</b> for 2 orders')+card('CHD6GG49E','ZZ Test Dina','11/17/2026 (Tue) · 1 pax',PD,'<span class="dim">Supplier paid: with the order above</span>')+
+`<div class="card"><span class="d">Not logged by guide</span><div>11/20/2026 (Fri) · 3 pax · 9XC5VJ2P</div><small>${H}</small><div>Supplier paid: <b>$180.00</b></div><span class="btn add" style="margin-top:6px">+ Add as missed sale</span></div>`;
+}</script></body></html>

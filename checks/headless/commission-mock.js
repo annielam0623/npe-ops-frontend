@@ -4,6 +4,7 @@
 // 行的日期按请求的 from 往后排（不随真实日期变）。
 const http = require("http");
 const { STANDARD, permsBody } = require("./role-standard");
+const pap = require("./commission-papillon-data");
 
 const ctl = {
   /** superadmin / admin（带 manage）/ staff（只有 enter）。 */
@@ -16,6 +17,12 @@ const ctl = {
   paidFail: false,
   /** 销售报表 add-ons 去掉 commission（没有 Manage）。 */
   salesNoMoney: false,
+  /** true ⇒ G480 的 Papillon 数据和接口（commission-papillon-data.js，pap* 控制也在那里）；false ⇒ 旧后端的样子。 */
+  pap: false,
+  /** 上传 / 读行等几毫秒才回。 */
+  papDelay: 0,
+  /** 改 / 停用 Papillon add-on 先回 409 confirm。 */
+  papConfirm: false,
 };
 const log = [];
 
@@ -69,6 +76,9 @@ const SEED = [
   { id: 14, order_number: "CHD6GG48D", supplier_conf: "GL-0921", lead_guest_name: "ZZ Test Emma", day: 3, pax: 3, addon_id: 4, guide: null, driver: P.al, paid: false, source: "guide", supplier_pay: "na" },
   { id: 15, order_number: "CHD2VB57E", supplier_conf: "GL-0933", lead_guest_name: "ZZ Test Noah", day: 4, pax: 6, addon_id: 4, guide: P.gina, driver: P.ray, paid: false, source: "guide", supplier_pay: "" },
 ];
+const PAP_SEED = pap.ENTRIES.map(([id, order_number, supplier_conf, lead_guest_name, day, pax]) => ({ id, order_number, supplier_conf, lead_guest_name, day, pax, addon_id: 1, guide: id % 2 ? P.ben : P.gina, driver: P.ray, paid: false, source: "guide", supplier_pay: "" }));
+// 26 号跟 21–25 同一个 conf #，故意放到 29 号后面：页面要把它排回去
+PAP_SEED.splice(8, 0, PAP_SEED.splice(5, 1)[0]);
 const deleted = new Set();
 
 function entryOut(s, from) {
@@ -116,6 +126,8 @@ http.createServer(async (req, res) => {
     if (b.reset) {
       deleted.clear();
       log.length = 0;
+      Object.assign(ctl, { pap: false, papDelay: 0, papConfirm: false, papReadFail: null, papReading: false, papCut: null, papSaveFail: null, papNoAddon: false, papUnknown: false, papCheckFail: false, papItem: false, papTwice: false, papInvoice: false, papLinesFail: false });
+      pap.reset(b);
     }
     Object.assign(ctl, b);
     return send(res, 200, ctl);
@@ -151,7 +163,7 @@ http.createServer(async (req, res) => {
   if (p === "/api/commission/entries") {
     const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
-    let rows = SEED.filter((s) => !deleted.has(s.id)).map((s) => entryOut(s, from)).filter((r) => r.service_date <= to);
+    let rows = (ctl.pap ? PAP_SEED : SEED).filter((s) => !deleted.has(s.id)).map((s) => entryOut(s, from)).filter((r) => r.service_date <= to);
     const person = url.searchParams.get("person");
     if (person) rows = rows.filter((r) => `hr:${r.guide?.hr_id}` === person || `hr:${r.driver?.hr_id}` === person);
     const st = url.searchParams.get("status");
@@ -206,11 +218,23 @@ http.createServer(async (req, res) => {
       { id: "1-1", at: "2026-12-21T22:51:00Z", by: "ZZ Test Ben", action: "create", label: "Commission CHD4TT10A", what: null, from: null, to: null },
     ] });
   if (p === "/api/commission/action-log") return send(res, 200, { next_cursor: null, entries: [] });
-  if (p === "/api/commission/addons" && req.method === "PUT") { entry.body = await readBody(req); return send(res, 200, { changed: true, addon: entry.body, rate: null }); }
+  if (p === "/api/commission/addons" && req.method === "PUT") {
+    entry.body = await readBody(req);
+    if (ctl.papConfirm === "other") return send(res, 409, { detail: "ZZ Test other conflict." });
+    if (ctl.papConfirm && !entry.body.confirm_papillon) return send(res, 409, { detail: `Without "(Papillon)" in the product name, ${entry.body.label} will not be checked against Papillon statements. Save anyway?`, confirm: "papillon" });
+    return send(res, 200, { changed: true, addon: entry.body, rate: null });
+  }
   if (p === "/api/commission/rates" && req.method === "PUT") { entry.body = await readBody(req); return send(res, 200, { changed: true, rate: { id: 99, ...entry.body, created_by: "ZZ Test" } }); }
 
   // ── Supplier files / check（v2.7）──
   if (p.startsWith("/api/commission/supplier-") && !ctl.supplier) return send(res, 404, { detail: "Not Found" });
+  if (ctl.pap && p.startsWith("/api/commission/supplier-")) {
+    let body = null, fileName = null;
+    if (req.method === "POST" && p === "/api/commission/supplier-files") fileName = /filename="([^"]+)"/.exec((await readRaw(req)).toString("latin1"))?.[1] ?? null;
+    else if (req.method === "PUT") body = entry.body = await readBody(req);
+    if (ctl.papDelay && req.method !== "GET") await new Promise((r) => setTimeout(r, ctl.papDelay));
+    if (pap.handle({ method: req.method, path: p, query: url.searchParams, body, fileName, ctl, send: (st, b) => (st === null ? req.socket.destroy() : send(res, st, b)) })) return;
+  }
   if (p === "/api/commission/supplier-files" && req.method === "GET") return send(res, 200, { files });
   if (p === "/api/commission/supplier-files" && req.method === "POST") {
     const raw = (await readRaw(req)).toString("latin1");

@@ -346,6 +346,295 @@ async function run() {
   check("没有 Manage（回包没有 commission）：不出 Commission 行，合计按 Pax", await evaluate(`const s = document.querySelector('[data-sales-add-ons]'); return ![...s.querySelectorAll('td')].some(td => td.textContent.trim() === 'Commission') && s.textContent.includes('Grand Canyon West total');`));
 }
 
+// ── ⑥ G480：Papillon 单子自动对比（docs/previews/g480-papillon/checks.md 的 28 条，名字前的 #n 就是那里的编号） ──
+const cellOf = (id, k) => `(() => { const h = [...document.querySelectorAll('[data-commission-table] thead th')].map(t => t.textContent.trim()).indexOf(${JSON.stringify(k)}); const r = ${row(id)}; return r ? r.children[h] : null; })()`;
+const FILES = q("[data-supplier-files]");
+const DLG = `document.querySelector('[role="dialog"]')`;
+const line = (n) => `document.querySelector('[data-sheet-line="1-${n}"]')`;
+const visibleIds = `[...document.querySelectorAll('[data-entry-row]')].map(r => r.dataset.entryRow).join(',')`;
+const near = async (el) => evaluate(`const e = ${el}; return e ? getComputedStyle(e).color + '|' + getComputedStyle(e).backgroundColor : '';`);
+
+async function openPap(opts = {}, role = "superadmin") {
+  await ctl({ reset: true, role, supplier: true, pap: true, ...opts });
+  const ok = await openCommission();
+  await waitFor(`${FILES} && !document.body.textContent.includes('Loading…')`, 8000);
+  return ok;
+}
+const TMP = require("fs").mkdtempSync(path.join(require("os").tmpdir(), "commission-zz-"));
+async function uploadFile(name, wait = true) {
+  const f = path.join(TMP, name);
+  require("fs").writeFileSync(f, "%PDF-1.4 ZZ Test");
+  await cdp("DOM.enable");
+  const doc = await cdp("DOM.getDocument", { depth: -1 });
+  const node = await cdp("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "[data-supplier-files] input[type=file]" });
+  await cdp("DOM.setFileInputFiles", { nodeId: node.nodeId, files: [f] });
+  if (wait) {
+    await sleep(200);
+    await waitFor(`!!$btn('↑ Upload supplier files')`, 10000);
+    await sleep(500);
+  }
+}
+const chip = (name) => `[...document.querySelectorAll('[data-supplier-file]')].find(f => f.textContent.includes(${JSON.stringify(name)}))`;
+async function openLines() {
+  await evaluate(`[...document.querySelectorAll('[data-supplier-file="1"] button')].find(b => b.textContent.includes('lines ·')).click();`);
+  return waitFor(line(1), 6000);
+}
+const setLine = (n, label, v) => evaluate(`$setValue(${line(n)}.querySelector('[aria-label="${label}"]'), ${JSON.stringify(v)});`);
+const dlgSave = async () => {
+  await evaluate(`[...${DLG}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save').click();`);
+  await sleep(700);
+};
+
+async function papillon() {
+  // ── 对比表 ──
+  check("⑥ Papillon 数据：打开出表", await openPap());
+  const c21 = await text(cellOf(21, "Supplier paid"));
+  check("#1 6 张同号共 18 人 ⇒ 都 ✓ Matched", await evaluate(`return [21,22,23,24,25,26].every(id => document.querySelector('[data-entry-row="'+id+'"]').textContent.includes('✓ Matched'));`));
+  check("#1 Supplier paid 一格 $1,080.00 for 6 orders，rowspan 6", c21 === "$1,080.00for 6 orders" && (await evaluate(`return ${cellOf(21, "Supplier paid")}.rowSpan === 6 && [22,23,24,25,26].every(id => !document.querySelector('[data-entry-row="'+id+'"] [data-supplier-paid]'));`)), c21);
+  const ids = await evaluate(`return ${visibleIds};`);
+  check("#2 后端把 26 号排在 29 号后面 ⇒ 页面排回同号的一起，别的行顺序不变", ids === "21,22,23,24,25,26,27,28,29,30,31,32,33", ids);
+  const c27 = await text(cellOf(27, "Supplier check"));
+  const c28 = await text(cellOf(28, "Supplier check"));
+  check("#3 Pax differs：两行都写两边总数和差 2 个", c27 === c28 && c27 === "Pax differsGuides: 3 pax · Supplier: 5 pax2 more on the supplier sheet. An order may be missing.", c27);
+  check("#3 $300.00 for 2 orders", (await text(cellOf(27, "Supplier paid"))) === "$300.00for 2 orders");
+  const others = [];
+  for (const id of [29, 30, 31, 32, 33]) others.push(`${await text(cellOf(id, "Supplier check"))}=${await text(cellOf(id, "Supplier paid"))}`);
+  check("#4 Check conf. # / Check date / Check pax / No conf. # / Not on supplier sheet 各一行，金额格 —",
+    others.join("|") === "Check conf. #Supplier sheet: B0R61KTD=—|Check dateSupplier sheet: 12/25/2026=—|Check paxThe # of pax on the supplier sheet can’t be read.=—|No conf. #=—|Not on supplier sheet=—", others.join("|"));
+  const head = await text(`document.querySelector('[data-tour-group="Grand Canyon West"]')`);
+  const counts = [...head.split("Supplier check: ")[1].matchAll(/(\d+) /g)].map((m) => Number(m[1]));
+  check("#7 团标题每种结果的数都在", head.includes("Supplier check: 6 matched · 2 pax differ · 1 check conf. # · 1 check date · 1 check pax · 1 no conf. # · 1 not on supplier sheet · 1 not logged by guide"), head);
+  check("#7 加起来 = 13 行 + 1 行没报的", counts.reduce((a, b) => a + b, 0) === 14 && head.includes("13 rows"), counts.join("+"));
+  await shot("5-papillon-table");
+
+  const nl = q("[data-not-logged]");
+  check("#6 Not logged 行带金额 $180.00", (await text(nl)).includes("$180.00") && (await text(nl)).includes("9XC5VJ2P"), await text(nl));
+  await evaluate(`$btn('+ Add as missed sale', ${nl}).click();`);
+  await sleep(250);
+  check("#6 + Add as missed sale 带 conf / 日期 / 人数 / add-on，那一行收起", await evaluate(`const r = document.querySelector('[data-new-row]'); const v = (l) => r.querySelector('[aria-label="' + l + '"]').value; return v('Supplier Conf.') === '9XC5VJ2P' && v('Service date') === '2026-12-25' && v('# of pax') === '3' && v('Product name') === '1' && !${nl};`));
+  const aligned = `(() => { const n = document.querySelectorAll('[data-commission-table] thead th').length; let left = 0; for (const tr of document.querySelectorAll('[data-commission-table] tbody tr')) { let w = [...tr.children].reduce((a, c) => a + c.colSpan, 0); if (left > 0) { w += 1; left -= 1; } const s = [...tr.children].find(c => c.rowSpan > 1); if (s) left = s.rowSpan - 1; if (w !== n) return 'row ' + tr.textContent.slice(0, 40) + ' ' + w + '/' + n; } return 'ok'; })()`;
+  check("#10 有新加的行时每行格子数都对（金额格不错位）", (await evaluate(`return ${aligned};`)) === "ok", await evaluate(`return ${aligned};`));
+  await evaluate(`$btn('Edit', ${row(23)}).click(); $btn('Delete', ${row(24)}).click();`);
+  await sleep(250);
+  check("#10 改一行、删一行时也不错位", (await evaluate(`return ${aligned};`)) === "ok", await evaluate(`return ${aligned};`));
+  await evaluate(`$btn('Cancel', ${row(23)}).click(); $btn('Undo delete', ${row(24)}).click(); $btn('Remove', document.querySelector('[data-new-row]')).click();`);
+  await sleep(200);
+
+  await evaluate(`$setValue(document.querySelector('select[aria-label="Guide or driver"]'), 'hr:201');`);
+  await waitFor(`${visibleIds} === '21,23,25,27,29,31,33'`, 6000);
+  await sleep(400);
+  check("#8 按人筛选：剩一部分同号的行，格子不错位，张数还是 6", (await evaluate(`return ${aligned};`)) === "ok" && (await text(cellOf(21, "Supplier paid"))) === "$1,080.00for 6 orders" && (await evaluate(`return ${cellOf(21, "Supplier paid")}.rowSpan;`)) === 3, await evaluate(`return ${visibleIds} + ' ' + ${aligned};`));
+  const fh = await text(`document.querySelector('[data-tour-group="Grand Canyon West"]')`);
+  check("#7 按人筛选时标题的数按显示的行算（3 matched）", fh.includes("7 rows") && fh.includes("3 matched · 1 pax differ"), fh);
+  await evaluate(`$setValue(document.querySelector('select[aria-label="Guide or driver"]'), '');`);
+  await waitFor(`${visibleIds}.startsWith('21,22')`, 6000);
+  await evaluate(`$setValue(document.querySelector('select[aria-label="Show rows"]'), 'diff');`);
+  await sleep(250);
+  check("#9 Differences only：只藏 Matched，金额格跟着变", (await evaluate(`return ${visibleIds};`)) === "27,28,29,30,31,32,33" && (await evaluate(`return ${aligned};`)) === "ok");
+  await evaluate(`$setValue(document.querySelector('select[aria-label="Show rows"]'), 'all');`);
+
+  // ── 颜色 ──
+  check("#28 蓝只有 Upload / Save，灰绿只有 Add", await evaluate(`const bad = [...document.querySelectorAll('[data-commission] button')].filter(b => { const c = getComputedStyle(b).backgroundColor; const t = b.textContent.trim(); return (c === 'rgb(59, 130, 246)' && !/^(↑ Upload|Save)/.test(t)) || (c === 'rgb(107, 142, 116)' && !t.startsWith("+ Add")); }).map(b => b.textContent); return bad.length === 0;`));
+
+  // ── 读出的行 ──
+  const c1 = await text(chip("Papillon_ZZ.pdf"));
+  check("文件条：6 lines · 29 pax · $1,740.00（有格子没读出来）+ 后端 notice 原句", c1.includes("6 lines · 29 pax · $1,740.00 (some cells not read)") && c1.includes("2 rows need checking against the file."), c1);
+  check("#18 点行数打开", await openLines());
+  await shot("6-papillon-lines");
+  check("#18 看不清的格子标黄（B0R61KTD；人数、金额空着）", await evaluate(`const y = (n, l) => getComputedStyle(document.querySelector('[data-sheet-line="1-' + n + '"] [aria-label="' + l + '"]')).backgroundColor === 'rgb(253, 230, 138)'; return y(3, 'Order') && y(5, '# of pax') && y(5, 'Amount') && !y(1, 'Order') && !y(3, '# of pax');`));
+  check("#18 Open the original 新标签打开原件", await evaluate(`const a = ${DLG}.querySelector('a'); return a.textContent.trim() === 'Open the original' && a.target === '_blank' && a.getAttribute('href') === '/api/commission/supplier-files/1/file';`));
+  check("黄框：2 lines to check.", (await text(DLG)).includes("2 lines to check. Compare the yellow cells with the original. Fix them, or click Correct as read, then click Save."));
+  check("#18b Add-on 下拉只有带 (Papillon) 的两个", (await evaluate(`return [...${line(1)}.querySelector('select').options].map(o => o.value).join(',');`)) === "1,3");
+  check("#20c 有空格子的行：没有 Correct as read，写 Fill in the empty cells.", await evaluate(`return !$btn('Correct as read', ${line(5)}) && ${line(5)}.textContent.includes('Fill in the empty cells.') && !!$btn('Correct as read', ${line(3)});`));
+
+  await setLine(3, "Order", "BOR6IKTD");
+  await sleep(150);
+  check("#19 改了 ⇒ 淡黄、was … changed, not saved、1 change not saved", await evaluate(`return ${line(3)}.className.includes('fef3c7') && ${line(3)}.textContent.includes('was B0R61KTD · changed, not saved') && ${DLG}.textContent.includes('1 change not saved');`));
+  await evaluate(`window.__confirms = []; [...${DLG}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Close').click();`);
+  await sleep(150);
+  check("#23 没存时关弹窗先问，答 No 留着", (await evaluate(`return window.__confirms.length === 1 && !!${DLG};`)));
+  check("#23 离开页面（关标签）也拦", await evaluate(`const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented;`));
+  await setLine(5, "Amount", "abc");
+  let before = (await mockLog()).length;
+  await dlgSave();
+  check("#18b 金额格式不对：页面先挡，红字，不发请求", (await since(before, (e) => e.method === "PUT")).length === 0 && (await text(line(5))).includes("Enter the amount like 120.00."));
+  await setLine(5, "Amount", "$240");
+  await setLine(5, "# of pax", "4");
+  before = (await mockLog()).length;
+  await dlgSave();
+  let put = (await since(before, (e) => e.method === "PUT"))[0];
+  check("#19 Save 只发改过的格子，金额是字符串 \"240.00\"", JSON.stringify(put?.body) === JSON.stringify({ version: 1, lines: [{ line_id: "1-3", supplier_conf: "BOR6IKTD" }, { line_id: "1-5", pax: 4, amount: "240.00" }] }), JSON.stringify(put?.body));
+  check("#21 Save 成功 ⇒ 绿 Saved，黄框没了", await evaluate(`const s = [...${DLG}.querySelectorAll('span')].find(e => e.textContent.trim() === 'Saved'); return !!s && getComputedStyle(s).color === 'rgb(30, 107, 67)' && !${DLG}.textContent.includes('to check.');`));
+  await evaluate(`[...${DLG}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Close').click();`);
+  await sleep(500);
+  check("#21 对比重拉：29、31 号变 ✓ Matched，出金额", !(await evaluate(`return !!${DLG};`)) && (await text(cellOf(29, "Supplier check"))) === "✓ Matched" && (await text(cellOf(29, "Supplier paid"))) === "$60.00" && (await text(cellOf(31, "Supplier check"))) === "✓ Matched");
+  await evaluate(`document.querySelector('[data-supplier-file="1"] [aria-label^="More for"]').click();`);
+  await sleep(150);
+  check("#17 有人改过 ⇒ ⋯ 里没有 Read again", !(await text(chip("Papillon_ZZ.pdf"))).includes("Read again"));
+
+  // Correct as read
+  await openPap({ papTwice: true, papInvoice: true });
+  await openLines();
+  check("#20b 出现两次 / 发票合计对不上的行：写后端的句子，有 Correct as read", await evaluate(`return ${line(2)}.textContent.includes('this row is in the file twice') && !!$btn('Correct as read', ${line(2)}) && !!$btn('Correct as read', ${line(1)}) && !$btn('Correct as read', ${line(4)});`));
+  check("#20b 4 lines to check", (await text(DLG)).includes("4 lines to check."));
+  await evaluate(`$btn('Correct as read', ${line(3)}).click();`);
+  await sleep(150);
+  check("#20 点了 ⇒ 黄色去掉，写 Checked, not saved · Undo", await evaluate(`return ${line(3)}.textContent.includes('Checked, not saved') && getComputedStyle(${line(3)}.querySelector('[aria-label="Order"]')).backgroundColor === 'rgb(255, 255, 255)';`));
+  await evaluate(`$btn('Undo', ${line(3)}).click();`);
+  await sleep(100);
+  check("#20 Undo ⇒ 黄色回来，没有没存的", await evaluate(`return getComputedStyle(${line(3)}.querySelector('[aria-label="Order"]')).backgroundColor === 'rgb(253, 230, 138)' && !${DLG}.textContent.includes('not saved');`));
+  await evaluate(`[1, 2, 3].forEach(n => $btn('Correct as read', document.querySelector('[data-sheet-line="1-' + n + '"]')).click());`);
+  before = (await mockLog()).length;
+  await dlgSave();
+  put = (await since(before, (e) => e.method === "PUT"))[0];
+  check("#20 Save 带 5 个字段的原值", JSON.stringify(put?.body?.lines?.[2]) === JSON.stringify({ line_id: "1-3", supplier_conf: "B0R61KTD", service_date: "2026-12-23", pax: 1, addon_id: 1, amount: "60.00" }) && put.body.lines.length === 3, JSON.stringify(put?.body));
+  check("#20b 存完三行都不用再核对，只剩空着的那行", (await text(DLG)).includes("1 line to check.") && (await evaluate(`return !$btn('Correct as read', ${DLG});`)));
+
+  // 400 / 409 / 读不到行
+  await openPap({ papSaveFail: "400" });
+  await openLines();
+  await setLine(1, "# of pax", "17");
+  await dlgSave();
+  check("#22 400 ⇒ 那一行红字后端原句，改动留着", await evaluate(`return ${line(1)}.textContent.includes('# of pax must be a whole number from 1 to 999.') && ${line(1)}.querySelector('[aria-label="# of pax"]').value === '17' && ${DLG}.textContent.includes('Not saved. See the red text on the row.');`));
+  await ctl({ papSaveFail: "409" });
+  await dlgSave();
+  check("#22 409 ⇒ 红字原句 + Reload，改动留着", await evaluate(`return ${DLG}.textContent.includes('This file changed after you opened it.') && !!$btn('Reload', ${DLG}) && ${line(1)}.querySelector('[aria-label="# of pax"]').value === '17';`));
+  await evaluate(`window.confirm = () => true; $btn('Reload', ${DLG}).click();`);
+  await waitFor(line(1), 5000);
+  check("#22 Reload ⇒ 拿最新的行，草稿清掉", (await evaluate(`return ${line(1)}.querySelector('[aria-label="# of pax"]').value;`)) === "18");
+  await openPap({ papLinesFail: true });
+  await evaluate(`[...document.querySelectorAll('[data-supplier-file="1"] button')].find(b => b.textContent.includes('lines ·')).click();`);
+  check("行读不到 ⇒ 弹窗里红字 + Retry，不是空的", await waitFor(`${DLG}?.textContent.includes('ZZ Test lines error') && !!$btn('Retry', ${DLG})`, 5000));
+
+  // ── 对比的特别情况 ──
+  await openPap({ papItem: true, papUnknown: true });
+  check("#4b Check product：This conf. # is on the Papillon statement.，金额 —", (await text(cellOf(27, "Supplier check"))) === "Check productThis conf. # is on the Papillon statement." && (await text(cellOf(27, "Supplier paid"))) === "—" && (await text(`document.querySelector('[data-tour-group="Grand Canyon West"]')`)).includes("1 check product"));
+  check("#5 不认识的结果 ⇒ 灰字 Can’t show this result. Reload the page.", (await text(cellOf(26, "Supplier check"))) === "Can’t show this result. Reload the page." && (await near(`${cellOf(26, "Supplier check")}.firstElementChild`)).startsWith("rgb(75, 85, 99)"));
+  await openPap({ papNoAddon: true });
+  const bar = await text(q("[data-supplier-notice]"));
+  check("#12 没有 (Papillon) 的 add-on ⇒ 顶部红条后端原句", bar === `No add-on has "(Papillon)" in its product name, so Papillon statements can't be checked. An admin can fix this in Add-ons.`, bar);
+  check("#4c 这时没有对比、没有 Not logged 行", !(await evaluate(`return !!${nl};`)) && (await text(cellOf(21, "Supplier check"))) === "No supplier file yet");
+  await openPap({ papCheckFail: true });
+  const ce = await text(q("[data-supplier-check-error]"));
+  check("#11 supplier-check 500 ⇒ 红字 + Retry，不写 No supplier file yet", ce === "Supplier check didn’t load. ZZ Test check error Retry" && !(await evaluate(`return document.body.textContent.includes('No supplier file yet');`)), ce);
+  await ctl({ papCheckFail: false });
+  await evaluate(`$btn('Retry', ${q("[data-supplier-check-error]")}).click();`);
+  check("#11 Retry 后恢复", await waitFor(`!${q("[data-supplier-check-error]")} && ${row(21)}.textContent.includes('✓ Matched')`, 5000));
+
+  // ── 上传和读表 ──
+  await openPap({ papDelay: 1500 });
+  before = (await mockLog()).length;
+  await uploadFile("Papillon_New.pdf", false);
+  await sleep(400);
+  check("#13 上传中：Uploading and reading…，上传键不能点", await evaluate(`return ${FILES}.textContent.includes('Uploading and reading Papillon_New.pdf… This can take about a minute. Keep this page open.') && $btn('Uploading…', ${FILES}).disabled;`));
+  await waitFor(`${FILES}.textContent.includes('1 file uploaded.')`, 8000);
+  await sleep(400);
+  check("#13 201 ⇒ 行数人数金额出来，对比重拉一次", (await text(chip("Papillon_New.pdf"))).includes("6 lines · 29 pax") && (await since(before, (e) => e.path === "/api/commission/supplier-check")).length === 1);
+  await ctl({ papDelay: 0 });
+  before = (await mockLog()).length;
+  await uploadFile("Papillon_New.pdf");
+  check("#16 同一周重传 ⇒ 409 红字原句，不多出一个文件", !(await text(FILES)).includes("Papillon_New.pdf: Papillon_New.pdf:") && (await text(FILES)).includes("Papillon_New.pdf: this file is already uploaded for this week.") && (await text(FILES)).includes("Supplier files (2)"), await text(FILES));
+  for (const [kind, want] of [["error", "The file is saved, but it could not be read."], ["timeout", "The file is saved, but reading took too long. No need to upload it again."]]) {
+    await ctl({ papReadFail: kind });
+    await uploadFile(`Papillon_${kind}.pdf`);
+    const t = await text(chip(`Papillon_${kind}.pdf`));
+    check(`#14 201 + error（${kind}）⇒ 红字照 read_error + Read again`, t.includes(want) && t.includes("Read again"), t);
+  }
+  await ctl({ papReadFail: null });
+  before = (await mockLog()).length;
+  await evaluate(`$btn('Read again', ${chip("Papillon_timeout.pdf")}).click();`);
+  await waitFor(`${chip("Papillon_timeout.pdf")}.textContent.includes('6 lines')`, 5000);
+  check("#14 Read again ⇒ POST read，成功后绿字行数", (await since(before, (e) => /\/read$/.test(e.path) && e.method === "POST")).length === 1 && (await text(chip("Papillon_timeout.pdf"))).includes("6 lines"));
+  await ctl({ papCut: "saved" });
+  before = (await mockLog()).length;
+  await uploadFile("Papillon_cut.pdf");
+  let t = await text(chip("Papillon_cut.pdf"));
+  check("#15 断线、文件存上了 ⇒ Saved. Not read yet. + Read again，没有自动重传", t?.includes("Saved. Not read yet.") && t.includes("Read again") && (await since(before, (e) => e.path === "/api/commission/supplier-files" && e.method === "POST")).length === 1, `${t} / ${await text(FILES)}`);
+  await ctl({ papCut: "lost" });
+  before = (await mockLog()).length;
+  await uploadFile("Papillon_lost.pdf");
+  check("#15 断线、没存上 ⇒ not uploaded. Check your connection and try again.，没有自动重传", (await text(FILES)).includes("Papillon_lost.pdf: not uploaded. Check your connection and try again.") && (await since(before, (e) => e.path === "/api/commission/supplier-files" && e.method === "POST")).length === 1, await text(FILES));
+  await ctl({ papCut: null, papDelay: 4000 });
+  await evaluate(`window.__timeout = AbortSignal.timeout; AbortSignal.timeout = (ms) => { window.__ms = ms; return window.__timeout.call(AbortSignal, 600); };`);
+  await uploadFile("Papillon_slow.pdf");
+  check("#15 等到 90 秒没回音 ⇒ 重拉列表再写哪一句（这里还没存上）", (await evaluate(`return window.__ms;`)) === 90000 && (await text(FILES)).includes("Papillon_slow.pdf: not uploaded."), await text(FILES));
+  await evaluate(`AbortSignal.timeout = window.__timeout;`);
+  await sleep(4000);
+  await ctl({ papDelay: 0, papReading: true });
+  await evaluate(`$btn('Read again', ${chip("Papillon_cut.pdf")}).click();`);
+  await sleep(700);
+  t = await text(chip("Papillon_cut.pdf"));
+  check("#17 正在读时再按 ⇒ 409 红字原句，状态还是 Not read yet", t.includes("This file is being read right now. Try again in a minute.") && t.includes("Saved. Not read yet."), t);
+  await ctl({ papReading: false });
+  await uploadFile("Scenic_ZZ.xlsx");
+  t = await text(chip("Scenic_ZZ.xlsx"));
+  check("#17 Excel ⇒ 灰字 Only Papillon PDFs and photos…，没有 Read again", t.includes("Saved. Only Papillon PDFs and photos can be read for now.") && !t.includes("Read again"), t);
+  await shot("7-papillon-files");
+  // 上传中换周
+  await openPap({ papDelay: 1500 });
+  await uploadFile("Papillon_week.pdf", false);
+  await sleep(300);
+  await evaluate(`document.querySelector('[aria-label="Next week"]').click();`);
+  await waitFor(`${FILES}?.textContent.includes('uploaded')`, 8000);
+  const lastList = (await mockLog()).filter((e) => e.path === "/api/commission/supplier-files" && e.method === "GET").pop();
+  check("#16 上传中换周 ⇒ 写明是哪一周的，列表重拉现在这一周", (await text(FILES)).includes("1 file uploaded to the week of 12/21/2026.") && lastList.query.includes("from=2026-12-28"), `${await text(FILES)} ${lastList.query}`);
+
+  // ── Add-ons ──
+  const rename = async () => {
+    await evaluate(`$setValue(document.querySelector('[data-addon-row="1"] input[aria-label^="Product"]') ?? document.querySelectorAll('[data-addon-row="1"] input')[1], 'GCW - Over The Edge');`);
+    await sleep(150);
+    await evaluate(`$btn('Save add-ons').click();`);
+    await sleep(600);
+  };
+  await openPap({ papConfirm: true });
+  before = (await mockLog()).length;
+  await rename();
+  check("#24 409 confirm papillon ⇒ 先问，写后端那句", (await text(DLG))?.includes("Save this add-on?") && (await text(DLG)).includes("will not be checked against Papillon statements. Save anyway?"), await text(DLG));
+  await evaluate(`$btn('Cancel', ${DLG}).click();`);
+  await sleep(500);
+  let puts = await since(before, (e) => e.path === "/api/commission/addons");
+  check("#24 Cancel ⇒ 不存（只有第一次那个请求），写 Helicopter: not saved.", puts.length === 1 && !puts[0].body.confirm_papillon && (await text(q("[data-commission-addons]"))).includes("Helicopter: not saved."));
+  await evaluate(`$btn('Save add-ons').click();`);
+  await waitFor(DLG, 4000);
+  await evaluate(`$btn('Save anyway', ${DLG}).click();`);
+  await sleep(800);
+  puts = await since(before, (e) => e.path === "/api/commission/addons");
+  check("#24 Save anyway ⇒ 同一份内容 + confirm_papillon: true", puts.length === 3 && puts[2].body.confirm_papillon === true && puts[2].body.product_name === "GCW - Over The Edge" && !(await evaluate(`return !!${DLG};`)), JSON.stringify(puts.map((x) => x.body)));
+  await openPap({ papConfirm: "other" });
+  await rename();
+  check("#24 别的 409 ⇒ 照旧红字原句，不弹框", !(await evaluate(`return !!${DLG};`)) && (await text(q("[data-commission-addons]"))).includes("ZZ Test other conflict."));
+
+  // ── 员工、手机 ──
+  await openPap({}, "staff");
+  const sh = await evaluate(`return [...document.querySelectorAll('[data-commission-table] thead th')].map(t => t.textContent.trim()).join('|');`);
+  check("#25 员工：看得到 Supplier paid 和金额，没有佣金列", sh.includes("Supplier check|Supplier paid|Status") && !sh.includes("Commission") && !sh.includes("Due") && (await text(cellOf(21, "Supplier paid"))).includes("$1,080.00"), sh);
+  await openLines();
+  await setLine(1, "# of pax", "17");
+  await dlgSave();
+  check("#25 员工能改读出的行", (await text(DLG)).includes("Saved"));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await openPap();
+  await sleep(600);
+  const cards = await evaluate(`return [...document.querySelectorAll('[data-commission] .sm\\\\:hidden b')].map(b => b.textContent).filter(x => /^CHD/.test(x)).join(',');`);
+  const body = await text(q("[data-commission]"));
+  check("#27 手机：同号的卡挨着，金额在第一张，后面写 with the order above", cards.startsWith("CHD4TT10A,CHD4TT11B,CHD4TT12C,CHD4TT13D,CHD4TT14E,CHD4TT15F") && body.includes("Supplier paid: $1,080.00 for 6 orders") && body.split("Supplier paid: with the order above").length === 7, cards);
+  check("#27 手机：整页不横晃", await evaluate(`return document.documentElement.scrollWidth <= window.innerWidth + 1;`), await evaluate(`return document.documentElement.scrollWidth;`));
+  await shot("8-papillon-phone");
+  await openLines();
+  check("#27 手机：弹窗不出屏、整页不横晃，表在弹窗里自己左右滑", await evaluate(`const d = ${DLG}.getBoundingClientRect(); return d.left >= 0 && d.right <= window.innerWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1;`));
+  await shot("9-papillon-phone-lines");
+  await cdp("Emulation.clearDeviceMetricsOverride");
+
+  // ── 旧后端（没有 G480 的字段和接口）──
+  await ctl({ reset: true, role: "superadmin", supplier: true });
+  await openCommission();
+  await waitFor(`${row(11)}?.textContent.includes('✓ Matched')`, 6000);
+  await uploadFile("Old_backend.pdf");
+  const oh = await evaluate(`return [...document.querySelectorAll('[data-commission-table] thead th')].map(t => t.textContent.trim()).join('|');`);
+  check("#26 旧后端：表照旧，没有 Supplier paid 一列、没有红条", oh.includes("Supplier check|Status") && !oh.includes("Supplier paid") && !(await evaluate(`return !!${q("[data-supplier-notice]")};`)), oh);
+  check("#26 旧后端：行数是普通字（点不开空弹窗），waiting 的没有 Read again，⋯ 里也没有", await evaluate(`const s = ${FILES}; const links = [...s.querySelectorAll('button')].filter(b => / lines?$/.test(b.textContent.trim())); const w = [...s.querySelectorAll('[data-supplier-file]')].filter(f => f.textContent.includes('Reading supplier sheets is not set up yet')); return links.length === 0 && w.length > 0 && w.every(f => !f.textContent.includes('Read again'));`));
+}
+
 async function main() {
   const chrome = spawn(CHROME, [
     "--headless=new",
@@ -378,12 +667,17 @@ async function main() {
   await cdp("Runtime.enable");
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_NOW });
   try {
-    await run();
+    if (process.env.ONLY !== "papillon") await run();
+    await papillon();
   } catch (e) {
     check("suite crashed", false, e.stack || String(e));
   } finally {
     ws.close();
     chrome.kill();
+    await sleep(300);
+    try {
+      require("fs").rmSync(TMP, { recursive: true, force: true });
+    } catch {}
   }
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} passed`);

@@ -28,6 +28,7 @@ import {
   type CommissionLookupDay,
   type CommissionOptions,
   type SupplierCheck,
+  type SupplierConf,
   type SupplierLine,
 } from "@/lib/commission-api";
 import { laToday } from "@/lib/la-date";
@@ -37,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { CommissionAddons, fmtUs } from "./commission-addons";
 import { CommissionHistory } from "./commission-history";
 import {
+  CHECK_BITS,
   checkCounts,
   draftChanged,
   draftOf,
@@ -46,6 +48,7 @@ import {
   groupTotals,
   inputOf,
   isWholeWeek,
+  keepConfsTogether,
   NO_TOUR,
   paxError,
   personTotals,
@@ -88,6 +91,8 @@ import {
  *   Main manifest 的日期 / 客人 + Dispatch 那台车的导游 / 司机）。到：这张表、Totals by person、CSV、销售报表 Add-ons。
  * - Add-ons 表（团 / 键上的字 / 产品 / 每人费率 / 生效日期）：到导游页的键、Product 下拉、算 Commission、分团统计。
  * - Supplier files（v2.7）：员工 / Admin 传 supplier 的表或照片 ⇒ 后端读 ⇒ 每行 Supplier check、红字「导游没报」行。
+ *   G480（preview g480-papillon，Annie 2026-12-30「动手」）：Papillon 单子的 Order = 导游填的 conf #；同号同日的订单人数加起来再比，
+ *   Supplier paid 一列显示这个号的金额（只写一次）。只显示，不改佣金、Paid、Supplier Pay NPE?。
  *
  * 规矩：先选后存（淡黄 = 没存，一个蓝 Save changes）；离开 / 换周 / 换页签先问；Saved 绿 / 后端原话红字。
  * 金额键只有 Admin（settings.hr.commission.manage）才有，「有键才出」。Q1 A：Paid 的行员工只读（Locked），Admin 能改、能改回 Pending。
@@ -114,7 +119,7 @@ interface NewRow {
     | { state: "pick"; days: CommissionLookupDay[] }
     | { state: "error"; message: string };
   /** 从 supplier 表「+ Add as missed sale」来的：那一行就不再显示红字。 */
-  fromLine?: number;
+  fromLine?: number | string;
 }
 
 type SaveState = null | "saving" | "saved" | { error: string };
@@ -196,6 +201,9 @@ export function Commission({
 
   const [supplierOn, setSupplierOn] = useState(false);
   const [check, setCheck] = useState<SupplierCheck | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  /** 后端给了 confs（G480）才有 Supplier paid 一列；记住它，换周时表头不跳。 */
+  const [paidOn, setPaidOn] = useState(false);
   const [checkKey, setCheckKey] = useState(0);
   const [diffOnly, setDiffOnly] = useState(false);
 
@@ -232,6 +240,12 @@ export function Commission({
     return () => c.abort();
   }, [range, person, status, tourFilter, reloadKey, onUnauthorized]);
 
+  // 换周 ⇒ 上一周的对比先拿掉，不套到新的行上
+  useEffect(() => {
+    setCheck(null);
+    setCheckError(null);
+  }, [range]);
+
   useEffect(() => {
     if (!supplierOn) {
       setCheck(null);
@@ -239,11 +253,18 @@ export function Commission({
     }
     const c = new AbortController();
     fetchSupplierCheck(range, c.signal)
-      .then(setCheck)
+      .then((r) => {
+        setCheck(r);
+        setCheckError(null);
+        setPaidOn(!!r.confs);
+      })
       .catch((e) => {
         if (c.signal.aborted) return;
         if (isStatus(e, 401)) onUnauthorized();
-        else setCheck(null);
+        else {
+          setCheck(null);
+          setCheckError(describeError(e));
+        }
       });
     return () => c.abort();
   }, [supplierOn, range, checkKey, reloadKey, onUnauthorized]);
@@ -307,7 +328,7 @@ export function Commission({
   }
 
   // ── 补漏报 ──
-  function addNew(draft: RowDraft = EMPTY_DRAFT, fromLine?: number) {
+  function addNew(draft: RowDraft = EMPTY_DRAFT, fromLine?: number | string) {
     setNewRows((cur) => [{ key: nextKey, draft, lookup: null, fromLine }, ...cur]);
     setNextKey((k) => k + 1);
     setSave(null);
@@ -487,7 +508,7 @@ export function Commission({
   const usedLines = new Set(newRows.map((n) => n.fromLine).filter(Boolean));
   const notLogged = (check?.not_logged ?? []).filter((l) => !usedLines.has(l.line_id));
   const lineTour = (l: SupplierLine) => tourOf(l, addons);
-  const groups = groupByTour(visibleRows, addons);
+  const groups = groupByTour(keepConfsTogether(visibleRows, check), addons);
   const newByTour = (t: string) =>
     newRows.filter((n) =>
       (n.draft.addon_id ? tourOf({ addon_id: Number(n.draft.addon_id) }, addons) : NO_TOUR) === t,
@@ -615,20 +636,89 @@ export function Commission({
     }
   }
 
+  /** Supplier check 一格（preview g480-papillon 的结果表）。每种结果各自一段，要改哪种只动那一段。 */
   function checkCell(r: CommissionEntry) {
     if (!supplierOn) return null;
-    const c = check?.by_entry[String(r.id)];
-    if (!c || c.result === "none")
-      return <span className={ST_DIM}>No supplier file yet</span>;
-    if (c.result === "matched")
-      return <span className="text-[12px] font-semibold text-[#1e6b43]">✓ Matched</span>;
-    if (c.result === "pax_differs")
-      return <span className={AMBER}>Supplier: {c.supplier_pax ?? "?"} pax</span>;
-    return <span className={AMBER}>Not on supplier sheet</span>;
+    if (!check) return <span className={ST_DIM}>{checkError ? "—" : "Loading…"}</span>;
+    const c = check.by_entry[String(r.id)];
+    if (!c) return <span className={ST_DIM}>—</span>;
+    const flag = (label: string, ...notes: ReactNode[]) => (
+      <span className="block">
+        <span className={AMBER}>{label}</span>
+        {notes.map((n, i) => (
+          <span key={i} className="block text-[11.5px] text-[#4b5563]">
+            {n}
+          </span>
+        ))}
+      </span>
+    );
+    switch (c.result) {
+      case "none":
+        return <span className={ST_DIM}>No supplier file yet</span>;
+      case "matched":
+        return <span className="text-[12px] font-semibold text-[#1e6b43]">✓ Matched</span>;
+      case "pax_differs": {
+        // 同号的几张订单加起来比；没有 conf（按客人名对上的 / 旧后端）⇒ 只比这一行
+        const conf = confOf(r);
+        const logged = conf ? conf.logged_pax : r.pax;
+        const sheet = conf ? conf.supplier_pax : c.supplier_pax;
+        const more = logged != null && sheet != null ? sheet - logged : 0;
+        return flag(
+          "Pax differs",
+          `Guides: ${logged ?? "?"} pax · Supplier: ${sheet ?? "?"} pax`,
+          ...(more > 0
+            ? [`${more} more on the supplier sheet. An order may be missing.`]
+            : more < 0
+              ? [`${-more} fewer on the supplier sheet. Check the # of pax.`]
+              : []),
+        );
+      }
+      case "check_pax":
+        return flag("Check pax", "The # of pax on the supplier sheet can’t be read.");
+      case "check_conf":
+        return flag(
+          "Check conf. #",
+          <>
+            Supplier sheet: <b>{c.sheet_conf ?? "?"}</b>
+          </>,
+        );
+      case "check_date":
+        return flag(
+          "Check date",
+          c.sheet_date
+            ? `Supplier sheet: ${fmtUs(c.sheet_date)}`
+            : "The date on the supplier sheet can’t be read.",
+        );
+      case "check_item":
+        return flag("Check product", "This conf. # is on the Papillon statement.");
+      case "no_conf":
+        return flag("No conf. #");
+      case "not_on_sheet":
+        return flag("Not on supplier sheet");
+      default:
+        return <span className={ST_DIM}>Can’t show this result. Reload the page.</span>;
+    }
   }
 
-  // 表头：12 列 + Supplier check + Admin 的 4 列（Supplier Pay、Due Guide、Due Driver、Commission）
-  const cols = 12 + (supplierOn ? 1 : 0) + (manage ? 4 : 0);
+  function confOf(r: CommissionEntry): SupplierConf | undefined {
+    const key = check?.by_entry[String(r.id)]?.conf_key;
+    return key ? check?.confs?.find((c) => c.key === key) : undefined;
+  }
+  const paidText = (c: SupplierConf | undefined) =>
+    !c || c.amount == null ? (
+      <span className={ST_DIM}>—</span>
+    ) : (
+      <>
+        {money(c.amount)}
+        {c.orders > 1 ? (
+          <span className="block text-[11.5px] text-[#4b5563]">for {c.orders} orders</span>
+        ) : null}
+      </>
+    );
+
+  const showPaid = supplierOn && paidOn;
+  // 表头：12 列 + Supplier check + Supplier paid + Admin 的 4 列（Supplier Pay、Due Guide、Due Driver、Commission）
+  const cols = 12 + (supplierOn ? 1 : 0) + (showPaid ? 1 : 0) + (manage ? 4 : 0);
 
   // ── 画 ──
   if (load.kind === "forbidden")
@@ -750,7 +840,8 @@ export function Commission({
     // 合计按这个团的全部行算（Differences only 藏起来的行也算）
     const groupRows = rows.filter((r) => tourOf(r, addons) === tour);
     const t = groupTotals(groupRows);
-    const cc = checkCounts(groupRows, check, linesByTour(tour).length, tour);
+    const cc = checkCounts(groupRows, check);
+    const notLoggedHere = linesByTour(tour).length;
     const bits: ReactNode[] = [
       `${t.rows} ${t.rows === 1 ? "row" : "rows"}`,
       `${t.pax} pax`,
@@ -763,10 +854,21 @@ export function Commission({
       );
     if (supplierOn && check) {
       const parts: ReactNode[] = [];
-      if (cc.matched) parts.push(<span key="m" className="text-[#1e6b43]">{cc.matched} matched</span>);
-      if (cc.pax_differs) parts.push(<span key="p" className="text-[#b45309]">{cc.pax_differs} pax differ</span>);
-      if (cc.not_on_sheet) parts.push(<span key="n" className="text-[#b45309]">{cc.not_on_sheet} not on supplier sheet</span>);
-      if (cc.not_logged) parts.push(<span key="l" className="text-[#b3261e]">{cc.not_logged} not logged by guide</span>);
+      for (const { key, text } of CHECK_BITS) {
+        const n = cc.get(key);
+        if (n)
+          parts.push(
+            <span key={key} className={key === "matched" ? "text-[#1e6b43]" : "text-[#b45309]"}>
+              {n} {text}
+            </span>,
+          );
+      }
+      if (notLoggedHere)
+        parts.push(
+          <span key="l" className="text-[#b3261e]">
+            {notLoggedHere} not logged by guide
+          </span>,
+        );
       if (parts.length)
         bits.push(
           <span key="sc">
@@ -810,7 +912,24 @@ export function Commission({
     );
   };
 
-  function entryRow(r: CommissionEntry) {
+  /** 一个团里：每个 conf # 的第一行出金额格、盖住下面同号的几行；同号的第二行起不出格子。 */
+  function paidSpans(g: CommissionEntry[]): Map<number, number> {
+    const out = new Map<number, number>();
+    let first: CommissionEntry | null = null;
+    for (const r of g) {
+      const same = first && confOf(r) && confOf(first)?.key === confOf(r)?.key;
+      if (same && first) {
+        out.set(first.id, (out.get(first.id) ?? 1) + 1);
+        out.set(r.id, 0);
+      } else {
+        out.set(r.id, 1);
+        first = r;
+      }
+    }
+    return out;
+  }
+
+  function entryRow(r: CommissionEntry, span: number) {
     const editing = drafts[r.id];
     const d = editing ?? draftOf(r);
     const locked = r.locked ?? (r.status === "paid" && !manage);
@@ -882,7 +1001,16 @@ export function Commission({
         </td>
         {manage ? <td className={cn(TD, NUM)}>{r.due_driver ? money(r.due_driver) : ""}</td> : null}
         {manage ? <td className={cn(TD, NUM)}>{r.commission ? money(r.commission) : ""}</td> : null}
-        {supplierOn ? <td className={TD}>{checkCell(r)}</td> : null}
+        {supplierOn ? <td className={cn(TD, "min-w-[170px]")}>{checkCell(r)}</td> : null}
+        {showPaid && span > 0 ? (
+          <td
+            className={cn(TD, "bg-[#f5f3ee] whitespace-nowrap")}
+            rowSpan={span > 1 ? span : undefined}
+            data-supplier-paid
+          >
+            {paidText(confOf(r))}
+          </td>
+        ) : null}
         <td className={TD}>
           {manage && r.status !== "" ? (
             <select
@@ -986,6 +1114,7 @@ export function Commission({
           {manage ? <td className={TD} /> : null}
           {manage ? <td className={TD} /> : null}
           {supplierOn ? <td className={cn(TD, ST_DIM)}>Checks after save</td> : null}
+          {showPaid ? <td className={TD} /> : null}
           <td className={TD} />
           <td className={TD}>
             <button
@@ -1057,6 +1186,9 @@ export function Commission({
             <span className="text-[12px] font-semibold text-[#b3261e]">Not logged by guide</span>
           </td>
         ) : null}
+        {showPaid ? (
+          <td className={cn(TD, "whitespace-nowrap")}>{l.amount ? money(l.amount) : "—"}</td>
+        ) : null}
         <td className={cn(TD, ST_DIM)}>—</td>
         <td className={TD}>
           <button
@@ -1084,7 +1216,8 @@ export function Commission({
   }
 
   // 手机：一单一张卡（< 640px）；改的时候卡里出同一组输入框
-  function phoneCard(r: CommissionEntry) {
+  function phoneCard(r: CommissionEntry, span: number) {
+    const conf = confOf(r);
     const editing = drafts[r.id];
     const d = editing ?? draftOf(r);
     const set = (patch: Partial<RowDraft>) =>
@@ -1144,6 +1277,16 @@ export function Commission({
               {r.driver ? `Driver ${r.driver.name}${manage && r.due_driver ? ` ${money(r.due_driver)}` : ""}` : ""}
             </div>
             {supplierOn ? <div>{checkCell(r)}</div> : null}
+            {showPaid && conf?.amount != null ? (
+              span > 0 ? (
+                <div>
+                  Supplier paid: <b>{money(conf.amount)}</b>
+                  {conf.orders > 1 ? ` for ${conf.orders} orders` : ""}
+                </div>
+              ) : (
+                <div className="text-[#4b5563]">Supplier paid: with the order above</div>
+              )
+            ) : null}
           </>
         )}
         <div className="mt-1 flex items-center justify-between gap-2">
@@ -1186,8 +1329,18 @@ export function Commission({
     <div data-commission>
       <div className={HR_CARD_CLASS}>
         {header}
+        {supplierOn && check?.notice ? (
+          <p
+            role="alert"
+            className="mx-4 mt-3 rounded-lg border border-[#f0b4b0] bg-[#fdeceb] px-3 py-2.5 text-[12.5px] font-semibold text-[#8f1d16]"
+            data-supplier-notice
+          >
+            {check.notice}
+          </p>
+        ) : null}
         <SupplierFiles
           range={range}
+          addons={addons}
           onUnauthorized={onUnauthorized}
           onAvailable={onSupplierAvailable}
           onChanged={onSupplierChanged}
@@ -1231,6 +1384,14 @@ export function Commission({
           {save && typeof save === "object" ? (
             <p className={cn(ST_RED, "mb-2")}>{save.error}</p>
           ) : null}
+          {supplierOn && checkError ? (
+            <p className={cn(ST_RED, "mb-2")} data-supplier-check-error>
+              Supplier check didn’t load. {checkError}{" "}
+              <button type="button" className={LINK} onClick={onSupplierChanged}>
+                Retry
+              </button>
+            </p>
+          ) : null}
           {optionsError ? <p className={cn(ST_RED, "mb-2")}>{optionsError}</p> : null}
 
           {load.kind === "loading" ? (
@@ -1265,6 +1426,7 @@ export function Commission({
                       {manage ? <th className={TH}>Due Driver</th> : null}
                       {manage ? <th className={TH}>Commission</th> : null}
                       {supplierOn ? <th className={TH}>Supplier check</th> : null}
+                      {showPaid ? <th className={TH}>Supplier paid</th> : null}
                       <th className={TH}>Status</th>
                       <th className={TH} />
                     </tr>
@@ -1272,6 +1434,7 @@ export function Commission({
                   <tbody>
                     {tours.map((tour) => {
                       const g = groups.find((x) => x.tour === tour)?.rows ?? [];
+                      const spans = paidSpans(g);
                       return (
                         <Fragment key={tour}>
                           <tr data-tour-group={tour}>
@@ -1280,7 +1443,7 @@ export function Commission({
                             </td>
                           </tr>
                           {newByTour(tour).map(newRow)}
-                          {g.map(entryRow)}
+                          {g.map((r) => entryRow(r, spans.get(r.id) ?? 1))}
                           {linesByTour(tour).map(lineRow)}
                         </Fragment>
                       );
@@ -1296,6 +1459,7 @@ export function Commission({
                 ) : null}
                 {tours.map((tour) => {
                   const g = groups.find((x) => x.tour === tour)?.rows ?? [];
+                  const spans = paidSpans(g);
                   return (
                     <div key={tour} className="mb-3">
                       <div className="rounded-md bg-[#e8eef5] px-2 py-1.5 text-[12.5px] font-bold">
@@ -1337,16 +1501,22 @@ export function Commission({
                           <span className="col-span-2">{msgLine(`n:${n.key}`)}</span>
                         </div>
                       ))}
-                      {g.map(phoneCard)}
+                      {g.map((r) => phoneCard(r, spans.get(r.id) ?? 1))}
                       {linesByTour(tour).map((l) => (
                         <div key={l.line_id} className="border-t border-[#e5e7eb] py-2 text-[12.5px]">
                           <span className="font-semibold text-[#b3261e]">Not logged by guide</span>
                           <div>
-                            {l.lead_guest_name} · {dayLabel(l.service_date)} · {l.pax ?? "?"} pax
+                            {l.lead_guest_name ? `${l.lead_guest_name} · ` : ""}
+                            {dayLabel(l.service_date)} · {l.pax ?? "?"} pax
                           </div>
                           <div className="text-[12px] text-[#4b5563]">
                             {l.product_name} · {l.supplier_conf}
                           </div>
+                          {showPaid && l.amount ? (
+                            <div>
+                              Supplier paid: <b>{money(l.amount)}</b>
+                            </div>
+                          ) : null}
                           <button
                             type="button"
                             className={cn(ADD_BTN, "mt-1 px-2 py-[3px] text-[11.5px]")}
@@ -1490,7 +1660,8 @@ export function Commission({
           "Guides log add-on sales (Helicopter, Air tour, Walking Tour and so on) on the guide page: they type the # of pax and the airline confirmation # and click Save. Each sale shows here as a row marked From: Guide, with the order #, guest, service date, guide and driver filled in. Guides can change or delete their own rows on the tour day.",
           "Each tour is shown and counted on its own (for example Grand Canyon West and Grand Canyon South). Pick a tour at the top to see only that one.",
           "To fix a row, click Edit. For a sale the guide did not log, click + Add a missed sale, type the order # and press Tab: the guest, date, guide and driver fill in. If the order has more than one tour date, pick the date. Then click Save changes. Nothing is saved until you click it. Click History to see every change.",
-          "Supplier files (above the table) keeps the supplier’s sheets and photos for the week you are looking at. Click Upload supplier files or drop files in the box (Excel, CSV, PDF or photos, up to 10 MB each); they are saved and read right away. Each line is matched to a row by Supplier Conf. # (or by service date, guest name and product when there is no conf. #). The Supplier check column shows Matched, Supplier: N pax or Not on supplier sheet. A sale on the supplier sheet that no guide logged shows as a red row: click + Add as missed sale. Nothing changes by itself. If a file could not be read, click Read again.",
+          "Supplier files (above the table) keeps the supplier’s sheets and photos for the week you are looking at. Click Upload supplier files or drop files in the box (up to 10 MB each). Papillon statements (PDF or photo) are saved, then read, which can take about a minute; other files are saved only. The conf # a guide types is the Order number on the Papillon statement. Orders that share a conf # on the same day are added up, then compared with the statement. Supplier paid shows what Papillon paid for that conf #, once for all its orders. Click the number of lines next to a file to see what was read. Yellow cells were hard to read: compare them with the original, fix them or click Correct as read, then click Save.",
+          "Supplier check results: Matched = the same # of pax. Pax differs = the totals are not the same, so an order may be missing. Check conf. # = the conf # looks like one on the statement but a 0/O or 1/I is different. Check date = the conf # is on the statement with another date. Check pax = the # of pax on the statement could not be read. Check product = the conf # is on the Papillon statement, but the row has another product. No conf. # = the guide did not type one. Not on supplier sheet = the statement does not have it. Not logged by guide = it is on the statement but no guide logged it: click + Add as missed sale. The check never changes a row, its status or Supplier Pay NPE?.",
           "Week # starts on Monday, and January 1 is always in week 1. Use ‹ › to move by week, or type a date range. Pick a name to see only that person’s rows.",
           "A paid row is locked for staff. Admins can still change it or set it back to Pending.",
           "For admins: Commission = the add-on’s rate per guest × # of pax. With a guide and a driver, each gets half; with only one of them, that person gets all of it. Set Supplier Pay NPE? when the supplier has paid (Yes, Debited or N/A), and change Status to Paid when the commission is paid, then click Save changes. Totals by person adds up the rows shown, for each tour. Export CSV downloads the rows shown.",

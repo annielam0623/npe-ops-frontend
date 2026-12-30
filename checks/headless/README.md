@@ -60,6 +60,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | dorlunch | Daily Operation Report › Lunch（G477 v1.3）：Lunch 汇总表（按日期 × 团、每车一行、Not confirmed 灰字、Unresolved 用后端 counts、Show more）、展开 Guest meals（+ Staff meals / Should be on receipt、红格照后端 mismatch）、Staff meals 下拉 / Remove / + Add staff meal（灰绿）、Confirm 只发 {name, role, meal}（去掉 hr_id）、400 detail 原样红字、离页拦截、手机版不横晃 |
 | da | /dispatch（含 Morning Relay、离开提醒、Step 2 的 Import history 入口） |
 | hr | /settings/hr |
+| commission | /settings/hr › Guide & Driver Commission + 销售报表 Add-ons；⑥ = G480 Papillon 单子自动对比（#n 对 docs/previews/g480-papillon/checks.md，数据在 commission-papillon-data.js；只跑这部分：ONLY=papillon） |
 | wr | /settings/hr › Working Record（Relay 粉 / 开团蓝 / 助理粉边框、合计 relay only、Role 和 Tour 筛选、Clear、没有结果、Export 仍全部人、个人月历不筛、手机 390；wr-mock 在 MOCK_PORT+1 上带起 hr-mock） |
 | imp | /dispatch/imports |
 | man | /manifests（新方案：两个标签、胶囊、字段弹窗、Cfm #） |

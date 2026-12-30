@@ -9,21 +9,34 @@ import { describeError, isStatus } from "@/lib/api-errors";
 import {
   deleteSupplierFile,
   fetchSupplierFiles,
+  noAnswer,
   rereadSupplierFile,
   supplierFileUrl,
   uploadSupplierFile,
+  type CommissionAddon,
   type CommissionRange,
   type SupplierFile,
 } from "@/lib/commission-api";
 
-import { LINK, SAVE_BTN, ST_GREEN, ST_RED, WHITE_BTN } from "./payroll-ui";
+import { fmtUs } from "./commission-addons";
+import { SupplierLines, totalsText } from "./commission-supplier-lines";
+import {
+  LINK,
+  SAVE_BTN,
+  ST_DIM,
+  ST_GREEN,
+  ST_RED,
+  WHITE_BTN,
+} from "./payroll-ui";
 
 /*
  * Commission entries 卡里表上面的「Supplier files」一条（preview v2.7 第 3 节，Annie 2026-12-26
  * 「上传supplie数据就是在staff输入和调整数据那一页」）。员工和 Admin 都能传、看、删。
  * 选了就传、传完就存（同 DOR Lunch 收据上传），所以上传键是蓝色。后端合同：4d hr-commission-supplier-2026-12-26 第 2 节。
- * read_status：read（绿字几行）/ error（红字 + Read again）/ waiting（存好了、还没读：读 supplier 表要等 Annie 的样本，
- * 灰字照后端那句）。后端还没上线：列表回 404 ⇒ onAvailable(false)，整条不出。
+ * G480（preview g480-papillon，Annie 2026-12-30「动手」）：Papillon 的 PDF / 照片存好后接着读（最多 65 秒，页面等 90 秒），
+ * read_status：read（绿字几行几人多少钱，点开能看能改）/ error（红字 + Read again，文件已经存了）/
+ * waiting（Excel、CSV 只存不读；或上传断线，可以 Read again）。没等到回音 ⇒ 重拉列表看文件在不在，不自动重传。
+ * 旧后端没有 readable / totals ⇒ 照旧样子。列表回 404 ⇒ onAvailable(false)，整条不出。
  */
 
 const ACCEPT =
@@ -37,13 +50,17 @@ function kind(f: SupplierFile): "image" | "pdf" | "other" {
   return "other";
 }
 
+const isTableFile = (name: string) => /\.(xlsx?|csv)$/i.test(name);
+
 export function SupplierFiles({
   range,
+  addons,
   onUnauthorized,
   onAvailable,
   onChanged,
 }: {
   range: CommissionRange;
+  addons: CommissionAddon[];
   onUnauthorized: () => void;
   onAvailable: (ok: boolean) => void;
   /** 传 / 删 / 读完 ⇒ 页面重拉对比。 */
@@ -52,13 +69,20 @@ export function SupplierFiles({
   const [files, setFiles] = useState<SupplierFile[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: number; errors: string[] } | null>(
-    null,
-  );
+  /** 正在传的文件名；null = 没在传。 */
+  const [busy, setBusy] = useState<string | null>(null);
+  /** otherWeek = 传的时候人已经换到别的周 ⇒ 写明是哪一周的。 */
+  const [result, setResult] = useState<{
+    ok: number;
+    errors: string[];
+    otherWeek: string | null;
+  } | null>(null);
   const [menu, setMenu] = useState<number | null>(null);
   const [removing, setRemoving] = useState<SupplierFile | null>(null);
   const [viewing, setViewing] = useState<SupplierFile | null>(null);
+  const [opened, setOpened] = useState<SupplierFile | null>(null);
+  /** Read again 没成（正在读 / 有人改过…）：那个文件旁的红字，文件原来的状态不变。 */
+  const [readMsgs, setReadMsgs] = useState<Record<number, string>>({});
   /** 正在 Read again 的文件。 */
   const [rereading, setRereading] = useState<Set<number>>(new Set());
   const viewTitle = useId();
@@ -83,17 +107,27 @@ export function SupplierFiles({
     [range, onAvailable, onUnauthorized],
   );
 
+  // 传 / 读要等一分钟，回来时人可能已经换了周：一律重拉现在这一周的，不把旧的那一周画上来
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
+
   useEffect(() => {
     const c = new AbortController();
     setFiles(null);
     setResult(null);
+    setReadMsgs({});
+    setOpened(null);
     void load(c.signal);
     return () => c.abort();
   }, [load]);
 
   async function upload(list: File[]) {
     if (!list.length || busy) return;
-    setBusy(true);
+    const week = range;
+    const known = new Set((files ?? []).map((f) => f.id));
+    setBusy(list[0].name);
     setResult(null);
     let ok = 0;
     const errors: string[] = [];
@@ -102,39 +136,62 @@ export function SupplierFiles({
         errors.push(`${f.name}: File is too large (max 10 MB).`);
         continue;
       }
+      setBusy(f.name);
       try {
-        await uploadSupplierFile(f, range.from, note);
+        known.add((await uploadSupplierFile(f, week.from, note)).id);
         ok += 1;
       } catch (e) {
         if (isStatus(e, 401)) {
           onUnauthorized();
           return;
         }
-        errors.push(`${f.name}: ${describeError(e)}`);
+        if (!noAnswer(e)) {
+          // 后端的句子有的已经以文件名开头，不写两遍
+          const m = describeError(e);
+          errors.push(m.startsWith(`${f.name}:`) ? m : `${f.name}: ${m}`);
+          continue;
+        }
+        // 没等到回音：文件可能已经存上了，看列表里有没有
+        try {
+          const now = (await fetchSupplierFiles(week)).files;
+          const saved = now.find((x) => x.file_name === f.name && !known.has(x.id));
+          if (saved) {
+            known.add(saved.id);
+            ok += 1;
+          } else
+            errors.push(
+              `${f.name}: not uploaded. Check your connection and try again.`,
+            );
+        } catch {
+          errors.push(
+            `${f.name}: no answer from the system, so it may or may not be uploaded. Reload the page and check the list before you try again.`,
+          );
+        }
       }
     }
-    setBusy(false);
-    setResult({ ok, errors });
+    setBusy(null);
+    const moved = rangeRef.current.from !== week.from || rangeRef.current.to !== week.to;
+    setResult({ ok, errors, otherWeek: moved ? week.from : null });
     if (ok) setNote("");
-    await load();
-    onChanged();
+    await loadRef.current();
+    onChangedRef.current();
   }
 
   async function reread(f: SupplierFile) {
     setRereading((cur) => new Set([...cur, f.id]));
+    setReadMsgs((cur) => ({ ...cur, [f.id]: "" }));
     try {
       const nf = await rereadSupplierFile(f.id);
       setFiles((cur) => cur?.map((x) => (x.id === f.id ? nf : x)) ?? cur);
       onChangedRef.current();
     } catch (e) {
       if (isStatus(e, 401)) return onUnauthorized();
-      setFiles((cur) =>
-        cur?.map((x) =>
-          x.id === f.id
-            ? { ...x, read_status: "error", read_error: describeError(e) }
-            : x,
-        ) ?? cur,
-      );
+      const m = noAnswer(e)
+        ? "No answer yet. Wait a minute, then reload the page."
+        : describeError(e);
+      setReadMsgs((cur) => ({ ...cur, [f.id]: m }));
+      await loadRef.current();
+      onChangedRef.current();
     } finally {
       setRereading((cur) => new Set([...cur].filter((x) => x !== f.id)));
     }
@@ -147,7 +204,7 @@ export function SupplierFiles({
       <FileDropZone
         multiple
         accept={ACCEPT}
-        disabled={busy}
+        disabled={busy !== null}
         onFiles={(fs) => void upload(fs)}
         className="rounded-lg border border-[#e1e5ea] bg-[#f9fafb] px-3 py-2 text-[12px] text-[#374151]"
       >
@@ -160,7 +217,7 @@ export function SupplierFiles({
               <span
                 key={f.id}
                 data-supplier-file={f.id}
-                className="relative inline-flex max-w-full items-center gap-1.5 rounded-md border border-[#cbd2dc] bg-white px-2 py-[3px]"
+                className="relative inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-[#cbd2dc] bg-white px-2 py-[3px]"
               >
                 <span className="max-w-[220px] truncate" title={f.file_name}>
                   {f.file_name}
@@ -169,13 +226,43 @@ export function SupplierFiles({
                 {rereading.has(f.id) ? (
                   <span className="text-[#4b5563]">Reading…</span>
                 ) : f.read_status === "waiting" ? (
-                  <span className="text-[#4b5563]">
-                    {f.read_error || "Saved. Not read yet."}
-                  </span>
+                  <>
+                    <span className="text-[#4b5563]">
+                      {f.readable === false
+                        ? "Saved. Only Papillon PDFs and photos can be read for now."
+                        : f.read_error || "Saved. Not read yet."}
+                    </span>
+                    {f.readable ? (
+                      <button
+                        type="button"
+                        className={LINK}
+                        onClick={() => void reread(f)}
+                      >
+                        Read again
+                      </button>
+                    ) : null}
+                  </>
                 ) : f.read_status === "read" ? (
-                  <span className="font-semibold text-[#1e6b43]">
-                    {f.lines} {f.lines === 1 ? "line" : "lines"}
-                  </span>
+                  <>
+                    {f.totals ? (
+                      <button
+                        type="button"
+                        className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-[#1e6b43] underline"
+                        onClick={() => setOpened(f)}
+                      >
+                        {totalsText(f)}
+                      </button>
+                    ) : (
+                      <span className="font-semibold text-[#1e6b43]">
+                        {totalsText(f)}
+                      </span>
+                    )}
+                    {f.notice ? (
+                      <span className="font-semibold text-[#b45309]">
+                        {f.notice}
+                      </span>
+                    ) : null}
+                  </>
                 ) : (
                   <>
                     <span className="font-semibold text-[#b3261e]">
@@ -190,6 +277,11 @@ export function SupplierFiles({
                     </button>
                   </>
                 )}
+                {readMsgs[f.id] ? (
+                  <span className="font-semibold text-[#b3261e]">
+                    {readMsgs[f.id]}
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   aria-label={`More for ${f.file_name}`}
@@ -222,6 +314,18 @@ export function SupplierFiles({
                     >
                       {kind(f) === "pdf" ? "Open" : "Download"}
                     </a>
+                    {f.read_status === "read" && f.totals && !f.edited && !rereading.has(f.id) ? (
+                      <button
+                        type="button"
+                        className="cursor-pointer px-3 py-1 text-left hover:bg-[#f1f3f6]"
+                        onClick={() => {
+                          setMenu(null);
+                          void reread(f);
+                        }}
+                      >
+                        Read again
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="cursor-pointer px-3 py-1 text-left text-[#b3261e] hover:bg-[#fdeceb]"
@@ -249,7 +353,7 @@ export function SupplierFiles({
             <button
               type="button"
               className={SAVE_BTN}
-              disabled={busy}
+              disabled={busy !== null}
               onClick={() => inputRef.current?.click()}
             >
               {busy ? "Uploading…" : "↑ Upload supplier files"}
@@ -269,20 +373,30 @@ export function SupplierFiles({
           </div>
         </div>
         <p className="mt-1.5 text-[11.5px] text-[#4b5563] max-sm:hidden">
-          Drop Excel, CSV, PDF or photos here (up to 10 MB each). They are saved
-          and read right away, then matched to the rows below.
+          Drop files here (up to 10 MB each). Papillon statements (PDF or photo)
+          are saved, then read and matched to the rows below; this can take
+          about a minute. Other files are saved only.
         </p>
+        {busy ? (
+          <p className={`mt-1 ${ST_DIM}`}>
+            {isTableFile(busy)
+              ? `Uploading ${busy}…`
+              : `Uploading and reading ${busy}… This can take about a minute. Keep this page open.`}
+          </p>
+        ) : null}
         {loadError ? <p className={`mt-1 ${ST_RED}`}>{loadError}</p> : null}
         {result ? (
           <p className="mt-1 flex flex-wrap gap-x-3">
             {result.ok ? (
               <span className={ST_GREEN}>
-                {result.ok} {result.ok === 1 ? "file" : "files"} uploaded.
+                {result.ok} {result.ok === 1 ? "file" : "files"} uploaded
+                {result.otherWeek ? ` to the week of ${fmtUs(result.otherWeek)}` : ""}.
               </span>
             ) : null}
             {result.errors.map((m) => (
               <span key={m} className={ST_RED}>
                 {m}
+                {result.otherWeek ? ` (week of ${fmtUs(result.otherWeek)})` : ""}
               </span>
             ))}
           </p>
@@ -315,6 +429,19 @@ export function SupplierFiles({
           {removing.file_name} will be removed for everyone. Its lines leave the
           supplier check.
         </ConfirmDialog>
+      ) : null}
+
+      {opened ? (
+        <SupplierLines
+          file={opened}
+          addons={addons}
+          onClose={() => setOpened(null)}
+          onSaved={() => {
+            void load();
+            onChanged();
+          }}
+          onUnauthorized={onUnauthorized}
+        />
       ) : null}
 
       {viewing ? (
