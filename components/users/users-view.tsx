@@ -1476,6 +1476,16 @@ function TeamHowTo({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           Name: click ✏️ Name to change how a person&apos;s name shows. This
           does not change their initials, which are their signature on actions.
         </li>
+        <li data-howto-guide>
+          Guide accounts: click Add person and choose Guide. Pick the
+          guide&apos;s HR record, type a username and a temporary password, then
+          click Create account. Tell the guide both in person or by phone. They
+          must change the password the first time they sign in. A
+          person whose Position is Driver + Guide shows as Driver in the Role
+          column. If a guide forgets the username or password, search their name
+          on this page: the username is under the name. For the password, click
+          Reset password.
+        </li>
         {isSuperAdmin ? (
           <>
             <li>

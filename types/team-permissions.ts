@@ -52,8 +52,10 @@ export interface TeamCatalog {
  * white_label（Annie 2026-12-22「把gray line这种划为另一类就好了」「叫white label」，后端 c9 / a6）：White Label 合作方，
  * 只有 /partner/morning-tracking，没有勾选和职责（后端 400 "A White Label account has no permissions or duties."），
  * 绑一家合作方公司（PUT /api/team/members/{id}/operator）。
+ * guide（G484，Annie 2026-12-28「4题都按推荐」第 2 题 A）：给 HR 里的导游开登录账号，只有新建时用；
+ * 只看自己当天的车和自己的日历，没有勾选 / 职责 / 团队。
  */
-export type AccountType = "staff" | "partner" | "white_label";
+export type AccountType = "staff" | "partner" | "white_label" | "guide";
 
 export interface TeamMemberUser {
   kind: "user";
@@ -200,6 +202,21 @@ export interface NewTeamAccount extends NewTeamInvite {
   display_name: string | null;
   email: string | null;
   phone?: string | null;
+}
+
+/**
+ * 导游账号（G484 接口第 6 节）：只走 POST /api/team/members。
+ * 不能带 items / duties / team_ids / home_path，带了后端回 400。display_name 空 = 用 HR 的名字。
+ */
+export interface NewGuideAccount {
+  account_type: "guide";
+  hr_profile_id: number;
+  username: string;
+  password: string;
+  display_name: string;
+  initials: string;
+  email: string;
+  phone: string;
 }
 
 export interface TeamInviteResult {

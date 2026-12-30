@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
   saveCommissionAddon,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/commission-api";
 import { laToday } from "@/lib/la-date";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/types";
 
 import {
   HR_CARD_CLASS,
@@ -57,6 +59,12 @@ interface Edit {
   rate?: { rate: string; from: string };
 }
 
+/** 后端 409 + confirm "papillon"：这次改名 / 停用会让这个 add-on 不再跟 Papillon 单子对（G480）⇒ 先问。别的 409 不是。 */
+const asksPapillon = (e: unknown) =>
+  e instanceof ApiError &&
+  e.status === 409 &&
+  (e.body as { confirm?: unknown } | null)?.confirm === "papillon";
+
 const INPUT =
   "rounded-md border border-[#cbd2dc] bg-white px-2 py-[5px] text-[12.5px] text-[#1a1a1a]";
 
@@ -78,6 +86,20 @@ export function CommissionAddons({
   const [save, setSave] = useState<
     null | "saving" | "saved" | { errors: string[] }
   >(null);
+
+  /** 正在问的那句（后端原话）；答了才往下存。 */
+  const [ask, setAsk] = useState<string | null>(null);
+  const answer = useRef<((yes: boolean) => void) | null>(null);
+  const askFirst = (text: string) =>
+    new Promise<boolean>((resolve) => {
+      answer.current = resolve;
+      setAsk(text);
+    });
+  const reply = (yes: boolean) => {
+    setAsk(null);
+    answer.current?.(yes);
+    answer.current = null;
+  };
 
   const base = (a: CommissionAddon): Edit => ({
     label: a.label,
@@ -167,15 +189,22 @@ export function CommissionAddons({
           e.product_name.trim() !== b.product_name ||
           e.active !== b.active
         )
-          ok = await run(a.label, () =>
-            saveCommissionAddon({
+          ok = await run(a.label, async () => {
+            const body = {
               id: a.id,
               manifest_id: a.manifest_id,
               label: e.label.trim(),
               product_name: e.product_name.trim(),
               active: e.active,
-            }),
-          );
+            };
+            try {
+              await saveCommissionAddon(body);
+            } catch (err) {
+              if (!asksPapillon(err)) throw err;
+              if (!(await askFirst(describeError(err)))) throw new Error("not saved.");
+              await saveCommissionAddon({ ...body, confirm_papillon: true });
+            }
+          });
         if (ok && e.rate)
           ok = await run(`${a.label} new rate`, () =>
             saveCommissionRate({
@@ -468,6 +497,21 @@ export function CommissionAddons({
           rate. Untick On to hide a button; rows already logged keep it.
         </p>
       </div>
+      {ask ? (
+        <ConfirmDialog
+          title="Save this add-on?"
+          confirmLabel="Save anyway"
+          busyLabel="Saving…"
+          submit
+          onClose={() => reply(false)}
+          onConfirm={async () => {
+            reply(true);
+            return { status: "ok" };
+          }}
+        >
+          {ask}
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

@@ -283,41 +283,59 @@ export function paxError(v: string): string | null {
 
 // ── Supplier check（v2.5–v2.7）──
 
-export interface CheckCounts {
-  matched: number;
-  pax_differs: number;
-  not_on_sheet: number;
-  not_logged: number;
-}
+/** 团标题里数的几种结果，按这个顺序写。 */
+export const CHECK_BITS = [
+  { key: "matched", text: "matched" },
+  { key: "pax_differs", text: "pax differ" },
+  { key: "check_conf", text: "check conf. #" },
+  { key: "check_date", text: "check date" },
+  { key: "check_pax", text: "check pax" },
+  { key: "check_item", text: "check product" },
+  { key: "no_conf", text: "no conf. #" },
+  { key: "not_on_sheet", text: "not on supplier sheet" },
+] as const;
 
-/** 一组的对比数：组里每行的结果 + supplier 表里有、导游没报、归这个团的行。 */
+/** 一组里每种结果各几行。按显示的行现算（按人筛选时跟前面的行数对得上）。 */
 export function checkCounts(
   rows: CommissionEntry[],
   check: SupplierCheck | null,
-  notLoggedHere: number,
-  tour?: string,
-): CheckCounts {
-  // v2.7 后端按团给了数 ⇒ 用后端的
-  const g = tour ? check?.groups?.find((x) => x.tour === tour) : undefined;
-  if (g)
-    return {
-      matched: g.matched,
-      pax_differs: g.pax_differs,
-      not_on_sheet: g.not_on_sheet,
-      not_logged: notLoggedHere,
-    };
-  const c: CheckCounts = {
-    matched: 0,
-    pax_differs: 0,
-    not_on_sheet: 0,
-    not_logged: notLoggedHere,
-  };
-  if (!check) return c;
+): Map<string, number> {
+  const out = new Map<string, number>();
   for (const r of rows) {
-    const res = check.by_entry[String(r.id)]?.result;
-    if (res === "matched") c.matched += 1;
-    else if (res === "pax_differs") c.pax_differs += 1;
-    else if (res === "not_on_sheet") c.not_on_sheet += 1;
+    const res = check?.by_entry[String(r.id)]?.result;
+    if (res) out.set(res, (out.get(res) ?? 0) + 1);
   }
-  return c;
+  return out;
+}
+
+/** 对上同一个 conf # 的行挨在一起（跟着第一行走），别的行顺序不变。 */
+export function keepConfsTogether<T extends { id: number }>(
+  rows: T[],
+  check: SupplierCheck | null,
+): T[] {
+  const keyOf = (r: T) => check?.by_entry[String(r.id)]?.conf_key ?? null;
+  const by = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = keyOf(r);
+    if (k) by.set(k, [...(by.get(k) ?? []), r]);
+  }
+  const done = new Set<string>();
+  return rows.flatMap((r) => {
+    const k = keyOf(r);
+    if (!k) return [r];
+    if (done.has(k)) return [];
+    done.add(k);
+    return by.get(k) ?? [];
+  });
+}
+
+/** add-on 是不是 Papillon 的（同后端 is_papillon：产品名带 "(Papillon)"）。 */
+export const isPapillon = (productName: string) =>
+  productName.toLowerCase().includes("(papillon)");
+
+/** 单子上的金额："1,080.00" / "$120" ⇒ "1080.00" / "120.00"；不像金额 ⇒ null。 */
+export function sheetAmount(v: string): string | null {
+  // "(60.00)" = 退款，存成 -60.00（同后端）
+  const t = v.replace(/[$,\s]/g, "").replace(/^\((.*)\)$/, "-$1");
+  return /^-?\d{1,7}(\.\d{1,2})?$/.test(t) ? Number(t).toFixed(2) : null;
 }

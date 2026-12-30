@@ -6,6 +6,7 @@
 //       | staffonly=1（后端 d7：catalog 每项带 staff_only；关着时不带，前端按 isSendCode 判断）
 //       | wl=1（White Label 第三类，后端 a6 2026-12-22：account_type 三值、多一个 White Label 账号 zz.grayline 绑 operator 2、
 //         GET /api/team/partner-operators、PUT /api/team/members/{id}/operator；要和 acctype=1 一起）| opfail=1（下一次 PUT …/operator 回 400 "Unknown partner company."）
+//       | guide=1（G484：GET /api/team/guide-candidates 有名单，新建收 account_type guide + hr_profile_id；关着 404，页面不出 Guide）
 //       | stay=1（Stay signed in，后端 c9 2026-12-22：每行 / 详情带 stay_signed_in + stay_signed_in_allowed，
 //         PUT /api/team/members/{id}/stay-signed-in {on}；只 Super Admin）| stayfail=1（下一次那个 PUT 回 400 原话）
 // 后端 d7（53a1a39d）：外部账号存勾选时去掉发送项（B1），切成 partner 时删掉发送勾、返回删完的 items（B2）。
@@ -18,6 +19,7 @@ let staffOnlyFlag = false;
 // White Label（后端 a6）：wl=1 打开。operator 2 = Gray Line（开关关着）。
 let wl = false, opFail = false;
 let stay = false, stayFail = false;
+let guideOn = false;
 const OFFICE = ["staff", "supervisor", "admin", "superadmin"];
 const stayAllowedOf = (p) => OFFICE.includes(p.role || "staff");
 const stayFields = (p) => (stay ? { stay_signed_in: !!p.stay && stayAllowedOf(p), stay_signed_in_allowed: stayAllowedOf(p) } : {});
@@ -125,7 +127,7 @@ function reset() {
   g435 = false; g435owner = true; g435stale = false;
   wl = false; opFail = false;
   stay = false; stayFail = false;
-  viewer = "superadmin"; detailFail = 0; delFail = ""; contact404 = false; importBad = false; importFail = false; importConflict = false; nohome = false; nodefault = false; acctype = false; typeFail = false; team500 = false; team403 = false;
+  viewer = "superadmin"; detailFail = 0; delFail = ""; contact404 = false; importBad = false; importFail = false; importConflict = false; nohome = false; nodefault = false; guideOn = false; acctype = false; typeFail = false; team500 = false; team403 = false;
   people = [
     person(1, "annie", "Annie", ALL, { role: "superadmin", team_ids: [1, 2] }),
     person(2, "grace", "Grace Liu", ADMIN, { role: "admin", duties: ["complaints", "refunds"], team_ids: [1] }),
@@ -214,6 +216,7 @@ http.createServer((req, res) => {
         people.push(g);
       }
       if (q.opfail) opFail = q.opfail === "1";
+      if (q.guide) guideOn = q.guide === "1";
       if (q.stay) stay = q.stay === "1";
       if (q.stayfail) stayFail = q.stayfail === "1";
       if (q.stayon) { const who = people.find((x) => x.username === q.stayon); if (who) who.stay = true; }
@@ -368,6 +371,18 @@ http.createServer((req, res) => {
         }
         if (p === "/api/team/members" && m === "GET")
           return send(res, 200, people.filter((x) => x.role !== "superadmin" && !["driver", "guide"].includes(x.role)).map(row));
+      }
+      if (p === "/api/team/guide-candidates" && m === "GET" && guideOn) return send(res, 200, { items: require("./guides-data.js").candidates });
+      if (p === "/api/team/members" && m === "POST" && guideOn && body.account_type === "guide") {
+        const extra = ["items", "duties", "team_ids", "home_path"].filter((k) => k in body);
+        if (extra.length) return send(res, 400, { detail: `Guide accounts do not take ${extra.join(", ")}.` });
+        if (!body.hr_profile_id) return send(res, 400, { detail: "Choose the guide's HR record." });
+        if (!body.username || body.username.length < 3) return send(res, 400, { detail: "Username must be at least 3 characters." });
+        if (!body.password || body.password.length < 6) return send(res, 400, { detail: "Password must be at least 6 characters." });
+        const cand = require("./guides-data.js").candidates.find((c) => c.hr_profile_id === body.hr_profile_id);
+        const role = cand.position === "both" ? "driver" : "guide";
+        people.push({ id: nextId, username: body.username, display_name: cand.name, role, is_active: true, invite_used: true, items: [], duties: [], team_ids: [] });
+        return send(res, 201, { ok: true, id: nextId++, member: { role, account_type: "guide" } });
       }
       if (p === "/api/team/catalog" && m === "GET") {
         const out = {

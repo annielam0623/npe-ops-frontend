@@ -242,6 +242,7 @@ export type {
   Duty,
   FieldRolesInput,
   FieldRolesResult,
+  NewGuideAccount,
   NewTeamAccount,
   NewTeamInvite,
   PermItem,
@@ -525,3 +526,18 @@ export type {
   ScheduleWorkWindow,
   ScheduleWorkWindowInput,
 } from "./schedule";
+export type {
+  GuideAvailabilityChange,
+  GuideCandidate,
+  GuideMonth,
+  GuideMonthCell,
+  GuideMonthPerson,
+  GuideRoster,
+  GuideRosterSave,
+  GuideStatus,
+  RosterDay,
+  RosterGuide,
+  RosterGuideOption,
+  RosterRow,
+  RosterRowState,
+} from "./guide-roster";

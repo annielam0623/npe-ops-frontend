@@ -4,6 +4,7 @@ import type {
   AccountType,
   FieldRolesInput,
   FieldRolesResult,
+  NewGuideAccount,
   NewTeamAccount,
   NewTeamInvite,
   TeamCatalog,
@@ -74,7 +75,7 @@ export function saveContactDuties(id: number, duties: string[]): Promise<void> {
 
 /** Super Admin 直接建号：首次登录必须改密码；勾选按请求存（不套默认组）。 */
 export function createTeamAccount(
-  account: NewTeamAccount,
+  account: NewTeamAccount | NewGuideAccount,
 ): Promise<{ ok?: boolean; id?: number } | null> {
   return apiFetch<{ ok?: boolean; id?: number } | null>("/api/team/members", {
     method: "POST",

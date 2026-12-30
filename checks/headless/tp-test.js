@@ -1531,6 +1531,57 @@ async function fill(page, label, value) {
     await ctl("reset=1");
   }
 
+  // ── Guide 账号（G484，2026-12-28）：HR 里的导游开账号；名单读不到（后端没到）就没有 Guide 这一类 ──
+  {
+    const openAdd = async () => {
+      await page.goto(PAGE, { waitUntil: "domcontentloaded" });
+      await waitText(page, "Ben Staff", 60000);
+      await click(page, "+ Add person").catch(() => click(page, "Add person"));
+      await waitText(page, "Account type", 10000);
+      await sleep(600);
+    };
+    const types = () => page.$$eval('[role="dialog"] label', (ls) => ls.filter((l) => l.querySelector('input[type="radio"]')).map((l) => l.innerText.trim()));
+    const pickGuide = () => page.evaluate(() => [...document.querySelectorAll('[role="dialog"] label')].find((l) => l.innerText.trim() === "Guide").click());
+    await ctl("reset=1&g212=1&acctype=1");
+    await openAdd();
+    const old = await types();
+    check("guide: server without it (404) — no Guide type, the others as before", !old.includes("Guide") && old.includes("Staff"), old.join());
+    await ctl("reset=1&g212=1&acctype=1&guide=1");
+    await openAdd();
+    check("guide: Guide type is there", (await types()).includes("Guide"));
+    await pickGuide();
+    await sleep(300);
+    const t = await dialogText(page);
+    check("guide: no access, duties, contact, home page or invite link", !/Copy access|Duties|Home page|Contact|invite link/i.test(t), t);
+    await click(page, "Create account", "dialog");
+    await sleep(300);
+    check("guide: HR record is required", (await dialogText(page)).includes("Choose the guide's HR record."));
+    await page.click('[role="dialog"] [aria-label="HR record"]');
+    await sleep(300);
+    await page.evaluate(() => [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.includes("Gia Moss")).click());
+    const inputs = await page.$$('[role="dialog"] input[type="text"]');
+    await inputs[0].type("zz.test.guide");
+    await inputs[1].type("abc");
+    await click(page, "Create account", "dialog");
+    await waitText(page, "Password must be at least 6 characters.", 8000).catch(() => {});
+    check("guide: refused by the server — the reason shows, the form stays", (await dialogText(page)).includes("Password must be at least 6 characters.") && !(await page.$("[data-guide-created]")));
+    await inputs[1].type("123");
+    await click(page, "Create account", "dialog");
+    await page.waitForSelector("[data-guide-created]", { timeout: 10000 }).catch(() => {});
+    const done = await page.$eval("[data-guide-created]", (e) => e.innerText.replace(/\s+/g, " ")).catch(() => "");
+    check("guide: shows the username and temporary password once", done.startsWith("Account created for Gia Moss. Username: zz.test.guide Temporary password: abc123"), done);
+    const sent = (await ctl("log=1")).map((e) => (typeof e === "string" ? e : JSON.stringify(e))).filter((e) => e.includes("hr_profile_id")).pop() || "";
+    check("guide: request has the HR record, no items / duties / team_ids / home_path", /41/.test(sent) && !/items|duties|team_ids|home_path/.test(sent), sent);
+    await click(page, "Done", "dialog");
+    await waitText(page, "zz.test.guide", 10000).catch(() => {});
+    const inList = await page.evaluate(() => {
+      const r = [...document.querySelectorAll("tr")].find((x) => x.innerText.includes("zz.test.guide"));
+      return !!r && [...r.querySelectorAll("button")].some((b) => b.innerText.trim() === "Reset password" && !b.disabled);
+    });
+    check("guide: on the Team list, Reset password can be used", inList);
+    await ctl("reset=1");
+  }
+
   check("no page errors", consoleErrors.length === 0, consoleErrors.join(" | "));
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASS");

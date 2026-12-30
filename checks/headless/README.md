@@ -52,6 +52,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | cs | /settings/content-studio |
 | sd | G430 Special days（mock 自己起 cs-mock / man-mock 当上游，ctl.upstream 切）：Content Studio › Special days（Days 列表 / Show the last 12 months、Pick days / From – to、62 天红字、内置类别锁 Tour、Lunch offered 至少一样、先选后存、蓝 Save / 绿 Saved / 400 原话红字、冲突黄框、改 Status 走 PUT、重复提醒、离开要问；Categories 内置只改名、停用、+ Add category 暂存）、Main manifest 黄框按标签分 + 冲突行淡红红字、partner 不标、手机 390 |
 | wl | Content Studio › White Label（后端正式形状，mock 校验原话照抄后端，自己起 cs-mock 当上游）：只 Super Admin、不挂 SOON、存前前端拦（太长 / < > " / 邮箱，原话同后端）、label 重名 409、合作方切换、Partner label、每格 Use NPE（灰只读 = NPE 值 / 取消勾必填）、Logo 类型 / 1 MB 红字、Use NPE 改回删 logo、agent 已被别家用灰掉、NPE 红框 Global 两个 Reply-To、先选后存、依次 PUT/POST → agents → logo、蓝 Save / 绿 Saved / 400 和 409 逐条红字、切合作方 / 回模块网格要问、Action Log 读自己的接口、404 照样画出 Save 不能点、手机 390 |
+| guides | /forecast › Guides（G484；guides-mock = fc-mock 打开导游接口，数据在 guides-data.js，「今天」定在 2026-12-28）：排导游表行颜色 / 停开 / OFF / Not matched、CCL 日和过去日子只读、选 OFF 先问、先选后存、整单拒绝（全成全不成 + 红框）、离开拦截、存完回 Bus Tour 重拉、月汇总、只能看、partner 和旧后端 404 没有标签、500 Retry、手机不横晃。Team 页的 Guide 账号在 tp 套 |
 | gl | White Label 合作方 /partner/morning-tracking（后端 c9 形状；Team 接口转给 tp-mock wl=1）：White Label 账号落地 / 只有这页 / 别的页送回、外框只有 Morning Pickup + White Label 标签、在这页不请求员工接口、列同员工页（Tour 在 Name 后，无 Driver mark / 司机电话 / 金额，Email 在 Phone 后）、只读只有 View N、Bus # 走同站 live-map、Notes 只读弹窗 + 404 红字、日期范围 / 空状态 / 400 原话、开关关 / 没绑公司 / 员工 / CCL 原话、手机 390；Super Admin ?operator_id= 黄字预览；Team：三类账号（White Label 只 Super Admin）、Partner company 下拉必选、建号后绑公司失败红字、Edit 绑公司、Change… 改成 White Label |
 | dr | dashboard 改版阶段一：侧栏（收起 / 平铺 / 拖拽 / 钉住）、My shortcuts、Messages 每窗两张、Forms、占位页、Settings → Navigation |
 | dbsec | Dashboard 排班分两组（G411，mock 用 tasks-mock 的 ctl.sections）：整周两张表自己组在上 + Your team、Today's team 两段、Admin 组班次名、Open schedule 带 section、空组不出 / 只剩一组不出组名、没发布那句、开关不分组、旧后端同以前、手机 |
@@ -59,6 +60,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | dorlunch | Daily Operation Report › Lunch（G477 v1.3）：Lunch 汇总表（按日期 × 团、每车一行、Not confirmed 灰字、Unresolved 用后端 counts、Show more）、展开 Guest meals（+ Staff meals / Should be on receipt、红格照后端 mismatch）、Staff meals 下拉 / Remove / + Add staff meal（灰绿）、Confirm 只发 {name, role, meal}（去掉 hr_id）、400 detail 原样红字、离页拦截、手机版不横晃 |
 | da | /dispatch（含 Morning Relay、离开提醒、Step 2 的 Import history 入口） |
 | hr | /settings/hr |
+| commission | /settings/hr › Guide & Driver Commission + 销售报表 Add-ons；⑥ = G480 Papillon 单子自动对比（#n 对 docs/previews/g480-papillon/checks.md，数据在 commission-papillon-data.js；只跑这部分：ONLY=papillon） |
 | wr | /settings/hr › Working Record（Relay 粉 / 开团蓝 / 助理粉边框、合计 relay only、Role 和 Tour 筛选、Clear、没有结果、Export 仍全部人、个人月历不筛、手机 390；wr-mock 在 MOCK_PORT+1 上带起 hr-mock） |
 | imp | /dispatch/imports |
 | man | /manifests（新方案：两个标签、胶囊、字段弹窗、Cfm #） |

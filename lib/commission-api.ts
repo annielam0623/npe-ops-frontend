@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { ApiError } from "@/types";
 import type { ActionLogPage } from "@/types";
 
 // ── HR › Guide & Driver Commission（Annie 2026-12-24 起，preview https://claude.ai/artifact/NDTPGHWAgZUjQSCC9LA9vv v2.7；
@@ -276,6 +277,8 @@ export interface CommissionAddonInput {
   product_name: string;
   sort_order?: number;
   active?: boolean;
+  /** 后端 409 confirm "papillon" 问过、答了 Save anyway 才带。 */
+  confirm_papillon?: true;
   /** 新加一行要带第一条价。 */
   rate?: string;
   from?: string;
@@ -302,7 +305,7 @@ export function deleteCommissionRate(id: number): Promise<{ deleted: number }> {
 
 // ── Supplier files + Supplier check（v2.7，后端 4d 合同第 2、3 节）──
 
-/** waiting = 存好了、还没读（读 supplier 表要等 Annie 的样本；read_error 是要显示的那句）。 */
+/** waiting = 存好了、还没读（G480：Excel / CSV 只存不读；上传断线时也停在这）。 */
 export type SupplierReadStatus = "waiting" | "read" | "error";
 
 export interface SupplierFile {
@@ -320,17 +323,107 @@ export interface SupplierFile {
   /** error / waiting 时要显示的那句（后端原话）。 */
   read_error: string | null;
   lines: number;
+  // ── 下面是 G480 加的；旧后端没有 ⇒ 页面照旧，不出行数的链接、不出 Read again（waiting 时）──
+  /** true = 这种文件会读（PDF / 照片）；Excel、CSV = false。 */
+  readable?: boolean;
+  /** 有人改过行 ⇒ 不能再 Read again。 */
+  edited?: boolean;
+  /** 读出来了、但有话要说（几行要核对、日期不在这一周…），后端原话。 */
+  notice?: string | null;
+  totals?: SupplierTotals | null;
 }
+
+/** pax_unread / amount_unread > 0 ⇒ 有格子没读出来，合计不全。 */
+export interface SupplierTotals {
+  lines: number;
+  pax: number;
+  amount: string;
+  invoice_total: string | null;
+  pax_unread: number;
+  amount_unread: number;
+}
+
+/** staff 能改的 5 格。 */
+export const SHEET_FIELDS = [
+  "supplier_conf",
+  "service_date",
+  "pax",
+  "addon_id",
+  "amount",
+] as const;
+export type SheetField = (typeof SHEET_FIELDS)[number];
+
+/** 从 Papillon 单子上读出的一行（supplier_conf = Order 那一列 = 导游填的 conf #）。 */
+export interface SheetLine {
+  line_id: string;
+  service_date: string | null;
+  supplier_conf: string;
+  reference: string;
+  invoice: string;
+  sheet_product: string;
+  product_name: string;
+  addon_id: number | null;
+  pax: number | null;
+  amount: string | null;
+  /** 没看清、还没人核对的格子名（可能有页面不改的格子，例如 invoice_total：不管它）。 */
+  unsure: string[];
+  /** 要显示的句子。 */
+  problems: string[];
+  /** 还要不要人核对（后端跟 file.notice 用同一个判断）。 */
+  to_check: boolean;
+}
+
+export interface SheetLines {
+  file: SupplierFile;
+  lines: SheetLine[];
+  version: string | number;
+}
+
+/** 只发改了的、或点了 Correct as read 的格子；发了就算核对过。 */
+export type SheetLineChange = { line_id: string } & Partial<{
+  supplier_conf: string;
+  service_date: string;
+  pax: number;
+  addon_id: number;
+  amount: string;
+}>;
 
 export type SupplierCheckResult =
   | "matched"
   | "pax_differs"
+  | "check_pax"
+  | "check_conf"
+  | "check_date"
+  | "check_item"
+  | "no_conf"
   | "not_on_sheet"
   | "none";
 
+export interface SupplierEntryCheck {
+  /** 可能有页面还不认识的新值 ⇒ 按「不认识」显示，不当成 not_on_sheet。 */
+  result: SupplierCheckResult | (string & {});
+  supplier_pax?: number | null;
+  /** 对上了哪个 conf #（confs 里的 key）。 */
+  conf_key?: string | null;
+  sheet_conf?: string | null;
+  sheet_date?: string | null;
+}
+
+/** 一个 conf # + 日期：同号的订单人数加起来再比，金额也只有一份。 */
+export interface SupplierConf {
+  key: string;
+  supplier_conf: string;
+  service_date: string;
+  entry_ids: number[];
+  orders: number;
+  logged_pax: number;
+  supplier_pax: number | null;
+  amount: string | null;
+}
+
 /** supplier 表里有、没对上任何一行（导游没报）。 */
 export interface SupplierLine {
-  line_id: number;
+  line_id: number | string;
   file_id: number;
   file_name: string;
   supplier_conf: string;
@@ -339,28 +432,19 @@ export interface SupplierLine {
   product_name: string;
   addon_id: number | null;
   pax: number | null;
+  amount?: string | null;
   manifest_id?: number | null;
   tour?: string;
 }
 
-export interface SupplierCheckGroup {
-  manifest_id: number | null;
-  tour: string;
-  matched: number;
-  pax_differs: number;
-  not_on_sheet: number;
-  none: number;
-  not_logged: number;
-}
-
 export interface SupplierCheck {
   /** 每行的对比结果（键 = entry id）。 */
-  by_entry: Record<
-    string,
-    { result: SupplierCheckResult; supplier_pax?: number | null }
-  >;
+  by_entry: Record<string, SupplierEntryCheck>;
   not_logged: SupplierLine[];
-  groups?: SupplierCheckGroup[];
+  /** G480 才有；没有 ⇒ 不出 Supplier paid 一列。 */
+  confs?: SupplierConf[];
+  /** 整个对比做不了的原因（例如没有带 (Papillon) 的 add-on），后端原话。 */
+  notice?: string | null;
   files_read?: number;
   files_waiting?: number;
 }
@@ -387,6 +471,19 @@ export function fetchSupplierCheck(
   });
 }
 
+/** 上传 / Read again 最多等多久：后端读表上限 65 秒。 */
+const READ_TIMEOUT_MS = 90_000;
+
+/**
+ * 没等到后端的回音（断线、等太久、网关错误）：文件可能已经存上了，要重拉列表才知道。
+ * 后端自己回的错都有 detail；5xx 没有 detail = 中间的转发断了。
+ */
+export function noAnswer(e: unknown): boolean {
+  if (!(e instanceof ApiError)) return true;
+  const detail = (e.body as { detail?: unknown } | null)?.detail;
+  return e.status >= 500 && detail === undefined;
+}
+
 /** 一个一个传（每个各自成败）。from = 当时看的那段的第一天（文件记在那一周）。 */
 export async function uploadSupplierFile(
   file: File,
@@ -399,7 +496,7 @@ export async function uploadSupplierFile(
   if (note.trim()) form.append("note", note.trim());
   const r = await apiFetch<{ file: SupplierFile }>(
     "/api/commission/supplier-files",
-    { method: "POST", body: form },
+    { method: "POST", body: form, signal: AbortSignal.timeout(READ_TIMEOUT_MS) },
   );
   return r.file;
 }
@@ -407,9 +504,30 @@ export async function uploadSupplierFile(
 export async function rereadSupplierFile(id: number): Promise<SupplierFile> {
   const r = await apiFetch<{ file: SupplierFile }>(
     `/api/commission/supplier-files/${id}/read`,
-    { method: "POST" },
+    { method: "POST", signal: AbortSignal.timeout(READ_TIMEOUT_MS) },
   );
   return r.file;
+}
+
+export function fetchSheetLines(
+  id: number,
+  signal?: AbortSignal,
+): Promise<SheetLines> {
+  return apiFetch(`/api/commission/supplier-files/${id}/lines`, {
+    cache: "no-store",
+    signal,
+  });
+}
+
+/** 全存或全不存。400 {detail, line_id}；409 = 打开之后被别人改过 / 重读过。 */
+export function saveSheetLines(
+  id: number,
+  body: { version: string | number; lines: SheetLineChange[] },
+): Promise<SheetLines> {
+  return apiFetch(`/api/commission/supplier-files/${id}/lines`, {
+    method: "PUT",
+    body,
+  });
 }
 
 export function deleteSupplierFile(id: number): Promise<unknown> {
