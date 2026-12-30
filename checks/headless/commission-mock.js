@@ -126,7 +126,7 @@ http.createServer(async (req, res) => {
     if (b.reset) {
       deleted.clear();
       log.length = 0;
-      Object.assign(ctl, { pap: false, papDelay: 0, papConfirm: false, papReadFail: null, papReading: false, papCut: null, papSaveFail: null, papNoAddon: false, papUnknown: false, papCheckFail: false, papItem: false, papTwice: false, papInvoice: false, papLinesFail: false });
+      Object.assign(ctl, { pap: false, papDelay: 0, papConfirm: false, papReadFail: null, papReading: false, papCut: null, papSaveFail: null, papNoAddon: false, papUnknown: false, papCheckFail: false, papItem: false, papTwice: false, papInvoice: false, papLinesFail: false, papMaybe: false, papPaid: false, entriesFail: false });
       pap.reset(b);
     }
     Object.assign(ctl, b);
@@ -163,7 +163,8 @@ http.createServer(async (req, res) => {
   if (p === "/api/commission/entries") {
     const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
-    let rows = (ctl.pap ? PAP_SEED : SEED).filter((s) => !deleted.has(s.id)).map((s) => entryOut(s, from)).filter((r) => r.service_date <= to);
+    if (ctl.entriesFail) return send(res, 500, { detail: "ZZ Test entries error" });
+    let rows = (ctl.pap ? PAP_SEED.map((s) => ({ ...s, day: pap.dayOf(s.id, s.day, ctl), paid: !!ctl.papPaid && s.id === 33 })) : SEED).filter((s) => !deleted.has(s.id)).map((s) => entryOut(s, from)).filter((r) => r.service_date <= to);
     const person = url.searchParams.get("person");
     if (person) rows = rows.filter((r) => `hr:${r.guide?.hr_id}` === person || `hr:${r.driver?.hr_id}` === person);
     const st = url.searchParams.get("status");
