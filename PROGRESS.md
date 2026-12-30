@@ -18,7 +18,7 @@
   - 仍等：Commission Scenic / Gray Line 样表；两张 Excel；防漏发 How to use 3 处英文「说明文字动手」。
   - 待办（不急）：Dispatch Imports How to use 加 CCL SOLO 那句；Send Log scheduler 名字没统一。
   - **窗口 / 清理**：前端工作窗口-6a（会话 6abde3a8，D:/ops-wt-64-dark2）、前端工作窗口-03（会话 03a52e5a，D:/ops-wt-send-all-preview）都已推、没留 dev server / Chrome。G484 agent worktree d:\npe-ops-frontend\.claude\worktrees\agent-ab3f1cfa5aa6ff282、G489 agent worktree agent-ac024d97f52210222 都已上 main，可清。
-  - **Trello / 概览网页**：Trello——G484 卡改【12/29 新上线】挪今日完成（G489 卡后端主窗口已挪）；深色第二批、G491 两张卡改文字（等 Annie）。概览网页同样三处，由后台 agent 改（改前重读，后端也在改这页）。
+  - **Trello / 概览网页**：Trello——G484 卡改【12/29 新上线】挪今日完成（G489 卡后端主窗口已挪）；深色第二批、G491 两张卡改文字（等 Annie）。概览网页同样三处（改前重读；版本 1798615290-a740 → 1798617080-02ac；今日完成 123 → 124、进行中 46 → 45；G489 后端已挪，没动）。
 - 开工：main = origin/main c0708b55（没动），主目录干净；交接 task/main-1218 快进到 a40d24aa（worktree D:/npe-ops-wt-main1218）。空闲 10.1 / 31.7 GB，node 1、chrome 58。在线：后端主窗口-2c（会话 2cb964df；今晚先落 G484，上线后发提交号给前端）、后端G484-50。
 - 7 天清单已列给 Annie：① G484（cda70a2b 等后端提交号）② 深色第二批题 2 补改 ③ G491 样稿照答案改 + 红卡按车（G498）④ G489 等 AWS ⑤ Commission 样表 ⑥ 两张 Excel ⑦ 防漏发 How to use 3 处英文。默认按白天选的「12346」做。
 - Annie「两个工作窗口都开好了」⇒ 派工：npe-ops-frontend-78 = 深色第二批题 2（D:/ops-wt-64-dark2，合最新 main → 几周确认页班次块透明底 + 发光边、放大到 shortcut 图标比例 → 出改前 / 改后图 → 等 Annie 同意，不合 main）；npe-ops-frontend-94 = G491 样稿照题表答案改（preview/send-all @ 8c054e4a，新 worktree；8:30、自动发加导游、红卡按车、题 9 手工发理解写明；更新同链接 Vn6U3TBq3UeTP32qYjntLQ；不写正式代码）。两个都要改名后报我。
