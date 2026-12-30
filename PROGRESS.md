@@ -56,6 +56,9 @@
   - 08 核对 **PASS**（aed4679e，只读代码，没看图、没重跑）。推的顺序：ops 换到 AWS 并验收 → How to use bf01c11f → 深色（Annie 同意图后；bc 合最新 main，在最后一版重跑 tsc / eslint / build / da / guides / fc / night / commission）；可以明天推。
 - **14:08 深色第二批：Annie 看过图，原话「深色可以，上线」**（aed4679e，08 已 PASS）。**还没上线**：ops main 仍停推；已问 08 能不能不等 AWS 先放这一批，bc 在 aed4679e 上补跑 da / guides / fc / night / cp / sc / nav。08 回可以 + 检查全过才放 bc 推。
 
+- **08 回：深色可以现在推**（不等 AWS），条件：bc 在 aed4679e 检查全过、赶在 Annie 改 API_PROXY_TARGET 之前推完、我核线上后报 08 提交号 + 时间；推完 main 继续停。已放行 bc。
+- 🐞 **Clin 看不到 Dashboard 排班（查因中，没改东西）**：Annie 原话「有个功能缺陷要改一下，clin是res team的manager，但是她去看不到dashboard的员工的schedule」。08 只读查生产：账号 role=admin，schedule.view / edit / publish 都有；dashboard_week_schedule、dashboard_today_team 都是 staff；Reservation Team 12/27、1/3 两周已发布（12/27 周是她发布的）；**Admin - Office staff 12/27、1/3 两周还是草稿**（上次发布到 12/20 周），她本人在这组。Dashboard 对谁都只给已发布的周（schedule-groups.ts:116-119）。生产日志没查成（08 命令被拒）。已请 Annie 说明是哪组 / 给截图；若是 Reservation 也看不到，再用 mock 照这个状态查。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
