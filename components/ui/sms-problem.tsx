@@ -5,6 +5,8 @@ import {
   badCharsHead,
   canMakePlain,
   explainSmsChars,
+  FULL_NAME_IN_SMS,
+  hasFullName,
   showSmsChar,
   smsBadMask,
   type SmsVerdict,
@@ -45,6 +47,20 @@ export function SmsProblem({
 }) {
   const { bad, long } = verdict;
   if (!bad.length && !long) return null;
+  // 先只说这一句（不说花括号发不了：{first_name} 也有花括号，看不懂）；改好了再查别的字。
+  if (placeholders && hasFullName(typed))
+    return (
+      <p
+        role="alert"
+        data-sms-problem
+        className={cn(
+          "mt-1 text-[12px] leading-[1.45] font-semibold",
+          dark ? "text-red-300" : "text-[#c0392b]",
+        )}
+      >
+        {FULL_NAME_IN_SMS}
+      </p>
+    );
   const badAt = smsBadMask(typed, placeholders);
   const mark = dark
     ? "rounded-[3px] bg-red-400/25 px-0.5 font-bold text-red-200 outline outline-1 outline-red-300/60"

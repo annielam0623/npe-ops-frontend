@@ -43,11 +43,11 @@ async function run() {
   await ctl({ role: "admin", bcAlready: [], bcRace: [], bcBusy: false, bcCheckFail: 0, w3: null, bcHalf: null, bcNoLink: null, bcLongest: null, fail: false, fail401: false });
   await openPage();
 
-  await maybeRun("M1 Insert 行：SMS / Email 框下各一行「Insert: + first_name + tour_date + confirm_link」，纸色底浅蓝框（同 Content Studio，不是蓝色实心）", async () => {
+  await maybeRun("M1 Insert 行：SMS / Email 框下各一行「Insert: + first_name（Email 是 full_name，G489）+ tour_date + confirm_link」，纸色底浅蓝框（同 Content Studio，不是蓝色实心）", async () => {
     await openMessage();
     const m = await evaluate(`const bars = [...$dialog().querySelectorAll('[data-insert-bar]')]; return { n: bars.length, texts: bars.map(b => b.textContent.replace(/\\s+/g, ' ').trim()), bg: getComputedStyle(bars[0].querySelector('button')).backgroundColor, smsBar: !!$dialog().querySelector('[data-message-sms-box] [data-insert-bar]'), emailBar: !!$dialog().querySelector('[data-message-email-box] [data-insert-bar]') };`);
-    check("M1 Insert 行：SMS / Email 框下各一行「Insert: + first_name + tour_date + confirm_link」，纸色底浅蓝框（同 Content Studio，不是蓝色实心）",
-      m.n === 2 && m.texts.every((t) => t.replace(/\s+/g, "") === "Insert:+first_name+tour_date+confirm_link") && m.bg === "rgb(244, 243, 238)" && m.smsBar && m.emailBar, JSON.stringify(m));
+    check("M1 Insert 行：SMS / Email 框下各一行「Insert: + first_name（Email 是 full_name，G489）+ tour_date + confirm_link」，纸色底浅蓝框（同 Content Studio，不是蓝色实心）",
+      m.n === 2 && m.texts.map((t) => t.replace(/\s+/g, "")).join() === "Insert:+first_name+tour_date+confirm_link,Insert:+full_name+tour_date+confirm_link" && m.bg === "rgb(244, 243, 238)" && m.smsBar && m.emailBar, JSON.stringify(m));
   }, closeDialog);
 
   await maybeRun("M2 点 + confirm_link：插在光标处（SMS、Email 各自的框），光标落在插入的字后面", async () => {
@@ -57,16 +57,16 @@ async function run() {
     await sleep(150);
     await set(EMAIL, "Line one\nLine two");
     await evaluate(`const t = ${EMAIL}; t.focus(); t.setSelectionRange(9, 9); return 1;`);
-    await evaluate(`$dialog().querySelector('[data-message-email-box] [data-insert="{first_name}"]').click(); return 1;`);
+    await evaluate(`$dialog().querySelector('[data-message-email-box] [data-insert="{full_name}"]').click(); return 1;`);
     await sleep(150);
     const m = await evaluate(`return { sms: ${SMS}.value, email: ${EMAIL}.value, caret: ${EMAIL}.selectionStart };`);
     check("M2 点 + confirm_link：插在光标处（SMS、Email 各自的框），光标落在插入的字后面",
-      m.sms === "Hello {confirm_link}world" && m.email === "Line one\n{first_name}Line two" && m.caret === 9 + "{first_name}".length, JSON.stringify(m));
+      m.sms === "Hello {confirm_link}world" && m.email === "Line one\n{full_name}Line two" && m.caret === 9 + "{full_name}".length, JSON.stringify(m));
   }, closeDialog);
 
   await maybeRun("M3 开头那句加半句（preview 原文）", async () => {
     const t = await text();
-    check("M3 开头那句加半句（preview 原文）", t.includes("2 orders (one message per order). Use {first_name} and {tour_date} to fill in each guest’s details, and {confirm_link} for the link to each guest’s own confirmation page. This is logged in Broadcasting Log."), t.slice(0, 400));
+    check("M3 开头那句加半句（preview 原文）", t.includes("2 orders (one message per order). Use {first_name} in the SMS text, {full_name} in the Email text and {tour_date} in both to fill in each guest’s details, and {confirm_link} for the link to each guest’s own confirmation page. This is logged in Broadcasting Log."), t.slice(0, 400));
   }, closeDialog);
 
   const smsMsg = "Your tour on {tour_date} has a holiday lunch menu. Please choose your lunch here: {confirm_link}";
@@ -201,6 +201,24 @@ async function run() {
     await closeDialog();
   }, closeDialog);
 
+  await maybeRun("M16 (G489) 邮件写 {full_name} 或以前的 {first_name} 都原样发出去；短信写 {full_name} 不能 Review", async () => {
+    await openMessage();
+    await set(SMS, "ZZ Test {first_name}");
+    await set(EMAIL, "Dear {full_name}, old {first_name}");
+    const from = (await mockLog()).length;
+    await evaluate(`$btn('Review', $dialog()).click(); return 1;`);
+    await waitFor(`$btn('Yes, send now', $dialog())`);
+    const m = await evaluate(`return { mail: $dialog().querySelector('[data-confirm-email]').textContent, red: !!$dialog().querySelector('[data-sms-problem], [role=alert]') };`);
+    const ck = (await since(from, (e) => e.path.endsWith("/broadcast/check"))).at(-1)?.body;
+    check("M16a (G489) 邮件写 {full_name} 或以前的 {first_name}：不报错，原样交给后端", m.mail.includes("Dear {full_name}, old {first_name}") && !m.red && JSON.stringify(ck).includes("Dear {full_name}, old {first_name}"), JSON.stringify({ m, ck }));
+    await closeDialog();
+    await openMessage();
+    await set(SMS, "ZZ Test {full_name}");
+    await sleep(150);
+    const n = await evaluate(`return { off: $btn('Review', $dialog()).disabled, why: $dialog().querySelector('[data-sms-problem]')?.textContent ?? '', rep: !!$dialog().querySelector('[data-sms-replace]') };`);
+    check("M16b (G489) 短信写 {full_name}：Review 灰、只写后端那句、没有 Replace", n.off && n.why === "{full_name} only works in the email text. Use {first_name} in the SMS text." && !n.rep, JSON.stringify(n));
+  }, closeDialog);
+
   await maybeRun("M12 没写 {confirm_link}：后端回 no_confirm_link []，不出黄框、不出 Example", async () => {
     await ctl({ bcNoLink: { CHD1002: NO_TC } });
     await openMessage();
@@ -250,7 +268,7 @@ async function run() {
   }, closeDialog);
 
   await maybeRun("M13 How to use（Main manifest › Send message）：preview 第 7 节原文接在 One message per order. 后面", async () => {
-    const ok = await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Manifests')); return !!d && d.textContent.replace(/\\s+/g, ' ').includes('One message per order. Put {confirm_link} in the text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed at Review, and the text that uses the link is not sent to them. It shows up in Broadcasting Log.');`);
+    const ok = await evaluate(`const d = [...document.querySelectorAll('details')].find(x => x.textContent.includes('How to use — Manifests')); return !!d && d.textContent.replace(/\\s+/g, ' ').includes('One message per order. Put {confirm_link} in the text to send each guest the link from their tour confirmation. Guests who have no link for this tour date are listed at Review, and the text that uses the link is not sent to them. It shows up in Broadcasting Log. For the guest\\'s name, use {first_name} in the SMS text and {full_name} (first and last name) in the Email text.');`);
     check("M13 How to use（Main manifest › Send message）：preview 第 7 节原文接在 One message per order. 后面", ok);
   });
 

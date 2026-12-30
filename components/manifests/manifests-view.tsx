@@ -3617,7 +3617,9 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           order. Put {"{confirm_link}"} in the text to send each guest the link
           from their tour confirmation. Guests who have no link for this tour
           date are listed at Review, and the text that uses the link is not
-          sent to them. It shows up in Broadcasting Log. Orders that already got the
+          sent to them. It shows up in Broadcasting Log. For the guest&apos;s
+          name, use {"{first_name}"} in the SMS text and {"{full_name}"} (first
+          and last name) in the Email text. Orders that already got the
           same text by SMS or email for this tour date (from here or from
           Tracking) are not sent it again unless you tick Send anyway. A changed
           message goes to everyone. SMS can be at

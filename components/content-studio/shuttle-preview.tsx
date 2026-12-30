@@ -9,6 +9,7 @@ import type {
 
 import {
   isWebLink,
+  SHUTTLE_EMAIL_SAMPLE,
   SHUTTLE_LABEL_KEYS,
   SHUTTLE_SAMPLE,
   shuttleRoutePart,
@@ -17,11 +18,11 @@ import { sharedField, type ShuttleTab } from "./shuttle-products-panel";
 import type { Studio } from "./studio-cards";
 
 /** 变量换成示例数据，换上去的部分标黄（同 preview）。 */
-function filled(text: string): ReactNode[] {
+function filled(text: string, sample: Record<string, string>): ReactNode[] {
   return text.split(/(\{[a-z_]+\})/g).map((part, i) =>
-    SHUTTLE_SAMPLE[part] ? (
+    sample[part] ? (
       <span key={i} className="rounded-[3px] bg-[#fef3c7] px-0.5">
-        {SHUTTLE_SAMPLE[part]}
+        {sample[part]}
       </span>
     ) : (
       part
@@ -152,9 +153,9 @@ export function ShuttlePreview({
       </div>
     ) : null;
 
-  const body = (t: string, empty: string) =>
+  const body = (t: string, empty: string, sample = SHUTTLE_SAMPLE) =>
     t.trim() ? (
-      <div className="whitespace-pre-wrap text-[#444]">{filled(t)}</div>
+      <div className="whitespace-pre-wrap text-[#444]">{filled(t, sample)}</div>
     ) : (
       <i className="text-[#bbb]">{empty}</i>
     );
@@ -177,9 +178,9 @@ export function ShuttlePreview({
         </h4>
         <p className="m-0 mb-2.5 text-[12px] text-[#7f9cbc]">{routeName}</p>
         <p className="m-0 mb-2">
-          Hi <b>Dev</b>,
+          Hi <b>{SHUTTLE_EMAIL_SAMPLE["{name}"]}</b>,
         </p>
-        {body(text("email"), "(empty)")}
+        {body(text("email"), "(empty)", SHUTTLE_EMAIL_SAMPLE)}
         <Details guests />
         {extras("mail")}
         <div className="mt-3 mb-1 text-center">
@@ -224,7 +225,7 @@ export function ShuttlePreview({
           National Park Express
         </div>
         <div className="rounded-[14px_14px_14px_4px] bg-[#e5e5ea] px-3 py-[9px] text-[12px] leading-[1.6] [overflow-wrap:anywhere] whitespace-pre-wrap text-[#1a1a1a]">
-          {text("sms").trim() ? filled(text("sms")) : <i>(empty)</i>}
+          {text("sms").trim() ? filled(text("sms"), SHUTTLE_SAMPLE) : <i>(empty)</i>}
         </div>
       </div>
     </div>

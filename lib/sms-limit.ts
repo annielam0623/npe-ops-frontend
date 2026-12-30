@@ -433,6 +433,13 @@ export function canMakePlain(bad: readonly string[]): boolean {
   return bad.some((c) => toPlainSms(c) !== c);
 }
 
+/** G489：{full_name} 只能写在邮件里。原文照后端 400（发送、check、Content Studio 保存都是这句）。 */
+export const FULL_NAME_IN_SMS =
+  "{full_name} only works in the email text. Use {first_name} in the SMS text.";
+export function hasFullName(text: string): boolean {
+  return text.includes("{full_name}");
+}
+
 /** 第一句（有坏字时）。noEmail = 对话框里这位客人没邮箱。 */
 export function badCharsHead(
   count: number,
