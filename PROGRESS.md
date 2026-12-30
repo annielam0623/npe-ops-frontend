@@ -59,6 +59,9 @@
 - **08 回：深色可以现在推**（不等 AWS），条件：bc 在 aed4679e 检查全过、赶在 Annie 改 API_PROXY_TARGET 之前推完、我核线上后报 08 提交号 + 时间；推完 main 继续停。已放行 bc。
 - 🐞 **Clin 看不到 Dashboard 排班（查因中，没改东西）**：Annie 原话「有个功能缺陷要改一下，clin是res team的manager，但是她去看不到dashboard的员工的schedule」。08 只读查生产：账号 role=admin，schedule.view / edit / publish 都有；dashboard_week_schedule、dashboard_today_team 都是 staff；Reservation Team 12/27、1/3 两周已发布（12/27 周是她发布的）；**Admin - Office staff 12/27、1/3 两周还是草稿**（上次发布到 12/20 周），她本人在这组。Dashboard 对谁都只给已发布的周（schedule-groups.ts:116-119）。生产日志没查成（08 命令被拒）。已请 Annie 说明是哪组 / 给截图；若是 Reservation 也看不到，再用 mock 照这个状态查。
 
+- 🐞 **Clin 续**：Annie（原话）「她可以在后台编辑和发布，但是在dashboard她看不到员工的schedule那张表，明白没有」⇒ 整张表没有，不是没发布；派 cc 查（task/dashboard-schedule-missing，模拟 admin，先报原因再写）。
+- 📝 **新规则（先记录，没说动手）**：Annie（原话）「她设置成res的manager，在员工的leader那里也选了她的名字，她就需要看到所有assign成为她属下的员工能够看到的界面和相关的操作，否则她怎样管理」。现状（读后端 services/leave_requests.py:158-177、387、688-744，前端 users/reporting-lines-panel.tsx）：Manager / Team lead 只用来分配批假，不放开任何页面或权限。08 只读查「属下有、她没有」的差集 + 评估；cc 对比前端两种人看到的块 / 菜单 / 按键。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
