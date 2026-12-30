@@ -126,7 +126,7 @@ http.createServer(async (req, res) => {
     if (b.reset) {
       deleted.clear();
       log.length = 0;
-      Object.assign(ctl, { pap: false, papDelay: 0, papConfirm: false, papReadFail: null, papReading: false, papCut: null, papSaveFail: null, papNoAddon: false, papUnknown: false, papCheckFail: false, papItem: false, papTwice: false, papInvoice: false, papLinesFail: false, papMaybe: false, papPaid: false, entriesFail: false });
+      Object.assign(ctl, { pap: false, papDelay: 0, papConfirm: false, papReadFail: null, papReading: false, papCut: null, papSaveFail: null, papNoAddon: false, papUnknown: false, papCheckFail: false, papItem: false, papTwice: false, papNotFound: false, papInvoice: false, papLinesFail: false, papMaybe: false, papPaid: false, entriesFail: false });
       pap.reset(b);
     }
     Object.assign(ctl, b);
@@ -229,6 +229,10 @@ http.createServer(async (req, res) => {
 
   // ── Supplier files / check（v2.7）──
   if (p.startsWith("/api/commission/supplier-") && !ctl.supplier) return send(res, 404, { detail: "Not Found" });
+  if (ctl.papNotFound && req.method === "GET" && /^\/api\/commission\/supplier-files\/\d+\/file$/.test(p)) {
+    res.writeHead(200, { "Content-Type": "image/png" });
+    return res.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  }
   if (ctl.pap && p.startsWith("/api/commission/supplier-")) {
     let body = null, fileName = null;
     if (req.method === "POST" && p === "/api/commission/supplier-files") fileName = /filename="([^"]+)"/.exec((await readRaw(req)).toString("latin1"))?.[1] ?? null;

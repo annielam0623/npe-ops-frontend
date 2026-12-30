@@ -39,6 +39,7 @@ function reset(ctl = {}) {
   lines = LINES.map(([day, supplier_conf, reference, invoice, pax, amount, unsure], i) => ({ line_id: `1-${i + 1}`, day, service_date: null, supplier_conf, reference, invoice, sheet_product: "[ZZ1] Over the Edge with Heli and Boat", product_name: H, addon_id: 1, pax, amount, unsure: [...unsure], problems: [], edited_by: null, edited_at: null }));
   if (ctl.papTwice) Object.assign(lines[1], { twice: true, unsure: ["sheet_product"], problems: ["ZZ Test: this row is in the file twice. The other row says ZZ Test product."] });
   if (ctl.papInvoice) Object.assign(lines[0], { badInvoice: true, unsure: ["invoice_total"], problems: ["ZZ Test: the invoice total doesn't match its rows."] });
+  if (ctl.papNotFound) files.push(...NOT_FOUND_FILES.map((f) => ({ status: "error", edited: false, ...f })));
   version = 1;
   nextId = 10;
 }
@@ -46,11 +47,22 @@ reset();
 const dated = (from) => lines.map(({ day, twice, badInvoice, ...l }) => ({ ...l, service_date: l.service_date ?? addDays(from, day), to_check: toCheck(l) }));
 const sum = (list) => list.reduce((a, l) => a + Math.round(Number(l.amount ?? 0) * 100), 0) / 100;
 const totals = () => ({ lines: lines.length, pax: lines.reduce((a, l) => a + (l.pax ?? 0), 0), amount: sum(lines).toFixed(2), invoice_total: null, pax_unread: lines.filter((l) => l.pax === null).length, amount_unread: lines.filter((l) => l.amount === null).length });
+// 读不出的几句是后端 commission_supplier_read.py 的原句（ERR_NOT_FOUND / ERR_SLOW / ERR_FAILED）；54、55 是后端以后改了文字
+const NF = "No Papillon statement was found in this file. Check that it is the right file. The file is saved";
+const NOT_FOUND_FILES = [
+  { id: 51, file_name: "ZZ_other.jpg", type: "image/jpeg", error: `${NF}; you can press Read again.` },
+  { id: 52, file_name: "ZZ_other.pdf", error: `${NF}; you can press Read again.` },
+  { id: 53, file_name: "ZZ_other.heic", type: "image/heic", inline: false, error: `${NF}; you can press Read again.` },
+  { id: 54, file_name: "ZZ_new_tail.jpg", type: "image/jpeg", error: `${NF}.` },
+  { id: 55, file_name: "ZZ_new_text.jpg", type: "image/jpeg", error: "ZZ Test new sentence; you can press Read again." },
+  { id: 56, file_name: "ZZ_slow.jpg", type: "image/jpeg", error: "Reading took too long. The file is saved. Press Read again in a minute." },
+  { id: 57, file_name: "ZZ_failed.jpg", type: "image/jpeg", error: "Reading didn't work this time. The file is saved. Press Read again in a minute." },
+];
 const readable = (f) => !/\.(xlsx|xls|csv)$/i.test(f.file_name);
 function fileOut(f) {
   const done = f.status === "read";
   const todo = done ? lines.filter(toCheck).length : 0;
-  return { id: f.id, file_name: f.file_name, size: 210000, content_type: "application/pdf", inline: true, note: "", week: 52, readable: readable(f), uploaded_by: "ZZ Test Lisa", uploaded_at: "2026-12-26T18:00:00Z", read_status: f.status, read_error: f.error, lines: done ? lines.length : 0, edited: f.edited, notice: todo ? `${todo} ${todo === 1 ? "row needs" : "rows need"} checking against the file.` : null, totals: done ? totals() : null };
+  return { id: f.id, file_name: f.file_name, size: 210000, content_type: f.type ?? "application/pdf", inline: f.inline ?? true, note: "", week: 52, readable: readable(f), uploaded_by: "ZZ Test Lisa", uploaded_at: "2026-12-26T18:00:00Z", read_status: f.status, read_error: f.error, lines: done ? lines.length : 0, edited: f.edited, notice: todo ? `${todo} ${todo === 1 ? "row needs" : "rows need"} checking against the file.` : null, totals: done ? totals() : null };
 }
 // papMaybe：没填号的 32、号不在单子上的 33 跟红字行 9XC5VJ2P 同一天（CR-10 弹框）
 const dayOf = (id, day, ctl) => (ctl.papMaybe && (id === 32 || id === 33) ? 4 : day);

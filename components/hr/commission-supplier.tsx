@@ -50,6 +50,13 @@ function kind(f: SupplierFile): "image" | "pdf" | "other" {
   return "other";
 }
 
+/**
+ * 「No Papillon statement was found…」这一句：读对了，只是传错了图，要紧的是看一眼图，所以结尾的「; you can press Read again.」
+ * 不显示，后面接 View（Annie 2026-12-30）。库里存的原句不变；认开头那半句，后端改了结尾也照样出 View，整句换了就原样显示。
+ */
+const NOT_FOUND = "No Papillon statement was found in this file.";
+const READ_AGAIN_TAIL = /; you can press Read again\.$/;
+
 const isTableFile = (name: string) => /\.(xlsx?|csv)$/i.test(name);
 
 export function SupplierFiles({
@@ -197,6 +204,29 @@ export function SupplierFiles({
     }
   }
 
+  /** 看原件：图片开弹框，PDF 开新标签页，浏览器看不了的（HEIC）下载。 */
+  function viewLink(f: SupplierFile) {
+    const k = kind(f);
+    if (k === "image")
+      return (
+        <button type="button" className={LINK} onClick={() => setViewing(f)}>
+          View
+        </button>
+      );
+    return (
+      <a
+        // 手机上按钮统一变大（globals.css [data-phone-compact]），链接跟旁边的 Read again 一样大
+        className={`${LINK} max-sm:px-[10px] max-sm:py-[3px] max-sm:text-[13px]`}
+        href={supplierFileUrl(f.id)}
+        target={k === "pdf" ? "_blank" : undefined}
+        rel="noreferrer"
+        download={k === "other" ? f.file_name : undefined}
+      >
+        {k === "pdf" ? "View" : "Download"}
+      </a>
+    );
+  }
+
   if (files === null && !loadError) return null;
 
   return (
@@ -266,8 +296,11 @@ export function SupplierFiles({
                 ) : (
                   <>
                     <span className="font-semibold text-[#b3261e]">
-                      {f.read_error || "Could not read this file."}
+                      {f.read_error?.startsWith(NOT_FOUND)
+                        ? f.read_error.replace(READ_AGAIN_TAIL, ".")
+                        : f.read_error || "Could not read this file."}
                     </span>
+                    {f.read_error?.startsWith(NOT_FOUND) ? viewLink(f) : null}
                     <button
                       type="button"
                       className={LINK}

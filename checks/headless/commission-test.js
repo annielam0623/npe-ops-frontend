@@ -708,6 +708,45 @@ async function papillon() {
   check("⑦ 手机：填好、弹框关掉", await evaluate(`return !${DLG} && [...document.querySelectorAll('input[aria-label="Supplier Conf."]')].some(i => i.offsetParent && i.value === '9XC5VJ2P');`));
   await cdp("Emulation.clearDeviceMetricsOverride");
 
+  // ── 不是 Papillon 单子的文件：红字到 The file is saved. 为止 + View（Annie 2026-12-30）──
+  await openPap({ papNotFound: true });
+  const NF = "No Papillon statement was found in this file. Check that it is the right file. The file is saved.";
+  const nf = (id) => `document.querySelector('[data-supplier-file="${id}"]')`;
+  // 红字|后面的链接（不含 ⋯）
+  const nfParts = (id) => evaluate(`const f = ${nf(id)}; return [$txt(f.querySelectorAll(':scope > span')[2]), ...[...f.querySelectorAll('button, a')].map(b => b.textContent.trim()).filter(x => x !== '⋯')].join('|');`);
+  const linkOf = (id, t) => `[...${nf(id)}.querySelectorAll('button, a')].find(b => b.textContent.trim() === '${t}')`;
+  before = (await mockLog()).length;
+  let np = await nfParts(51);
+  check("⑧ 图片：红字到 The file is saved. 为止，接 View、Read again", np === `${NF}|View|Read again`, np);
+  check("⑧ View 跟 Read again 一个样子（字号、颜色、下划线）", await evaluate(`const s = (e) => { const c = getComputedStyle(e); return [c.fontSize, c.color, c.textDecorationLine, c.cursor].join(); }; return s(${linkOf(51, "View")}) === s(${linkOf(51, "Read again")});`));
+  await shot("13-not-found-view");
+  await evaluate(`${linkOf(51, "View")}.click();`);
+  check("⑧ 图片按 View ⇒ 弹框里看得到图", await waitFor(`${DLG}?.querySelector('img')?.naturalWidth > 0`, 5000) && (await evaluate(`return ${DLG}.querySelector('img').getAttribute('src') === '/api/commission/supplier-files/51/file' && ${DLG}.textContent.includes('ZZ_other.jpg');`)));
+  await evaluate(`$btn('Close', ${DLG}).click();`);
+  await sleep(200);
+  np = await nfParts(52);
+  check("⑧ PDF：View 开新标签页，不下载", np === `${NF}|View|Read again` && (await evaluate(`const a = ${linkOf(52, "View")}; return a.tagName === 'A' && a.target === '_blank' && !a.hasAttribute('download') && a.getAttribute('href') === '/api/commission/supplier-files/52/file';`)), np);
+  np = await nfParts(53);
+  check("⑧ HEIC：写 Download，点了下载", np === `${NF}|Download|Read again` && (await evaluate(`const a = ${linkOf(53, "Download")}; return a.getAttribute('download') === 'ZZ_other.heic' && !a.target && a.getAttribute('href') === '/api/commission/supplier-files/53/file';`)), np);
+  np = await nfParts(54);
+  check("⑧ 后端自己去掉了结尾 ⇒ 原样显示，View 照出", np === `${NF}|View|Read again`, np);
+  np = await nfParts(55);
+  check("⑧ 后端整句换了 ⇒ 原样显示，照旧只有 Read again", np === "ZZ Test new sentence; you can press Read again.|Read again", np);
+  np = `${await nfParts(56)} / ${await nfParts(57)}`;
+  check("⑧ 另外两句不变，没有 View", np === "Reading took too long. The file is saved. Press Read again in a minute.|Read again / Reading didn't work this time. The file is saved. Press Read again in a minute.|Read again", np);
+  await evaluate(`${nf(51)}.querySelector('[aria-label^="More for"]').click();`);
+  await sleep(150);
+  check("⑧ ⋯ 菜单照旧：View / Download / Remove", (await evaluate(`return [...${nf(51)}.querySelectorAll('.absolute > *')].map(x => x.textContent.trim()).join('|');`)) === "View|Download|Remove");
+  check("⑧ 看文件不写任何东西", (await since(before, (e) => e.method !== "GET")).length === 0);
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await openPap({ papNotFound: true });
+  check("⑧ 手机：View 看得到、在屏内，整页不横晃", await evaluate(`const b = ${linkOf(51, "View")}.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= window.innerWidth && document.documentElement.scrollWidth <= window.innerWidth + 1;`));
+  check("⑧ 手机：PDF / HEIC 的链接跟 Read again 一样大", await evaluate(`const s = (e) => { const c = getComputedStyle(e); return [c.fontSize, c.paddingLeft, c.paddingTop].join(); }; const b = s(${linkOf(52, "Read again")}); return b === s(${linkOf(52, "View")}) && b === s(${linkOf(53, "Download")}) && b === s(${linkOf(51, "View")});`));
+  await shot("14-not-found-phone");
+  await evaluate(`${linkOf(51, "View")}.click();`);
+  check("⑧ 手机：View 弹框不出屏", await waitFor(DLG, 4000) && (await evaluate(`const d = ${DLG}.getBoundingClientRect(); return d.left >= 0 && d.right <= window.innerWidth + 1;`)));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+
   // ── 旧后端（没有 G480 的字段和接口）──
   await ctl({ reset: true, role: "superadmin", supplier: true });
   await openCommission();
