@@ -43,6 +43,10 @@
   - 主窗口只读核过（origin/main ab20d10d）：后端地址只有 lib/api-proxy.ts → next.config.ts 一处，没有直连。hooks 的 DNS 直指 AWS ALB，不过 Cloudflare，按理不会撞 10-12 的 Error 1000；⛔ hooks 不要开橙色云，变量不要填 confirm。
   - 已请 08 先确认：hooks 连哪个库（不同库就不能在搬完前切）、SESSION_SECRET 一致、ALB idle timeout 实际是 300、APP_ENV、ops 网址变量。9 条验收清单已发 08；切成功的外部标记 = ops /auth/login 响应只剩一个 x-railway-request-id（现在两个）。建议先单独推 CR-10 再改变量，等 08 定。
   - 08 定：hr 重跑全过就**先单独推 CR-10**（已放行 cc），主窗口核线上；之后到改完地址验收完，ops main 不再推，How to use 也等。a–e 由 AWS-3f 拿证据，齐了才请 Annie 改。改完主窗口从外面查 x-railway-request-id 报 08。
+- ✅ **CR-10 防重复上 main 58215773**（ab20d10d 快进，12:33 推；12:35 主窗口和 cc 各自核到线上静态代码是新版，没登录看过页面；cc 报 hr 165/165、commission 155/155，模拟接口）。之后 ops main 全停。
+  - 登记，不挡上线：① 导游没填 conf # 又选错 Papillon 产品（West 选成 South）时，弹框只找同一产品，列不出这一行，仍可能加出第二行（08 提，要不要补先出 preview）；② newRowWarnings 用文字当 key，两句一样会重复。
+  - How to use 最新版在 task/morning-howto-replies @ bf01c11f（基于 58215773，tsc / eslint / build 过，mt / gl 在跑），等改完地址验收 + 我放行。
+  - 改地址前的基准：ops /auth/login 有 2 个 x-railway-request-id，改完应剩 1 个。
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
