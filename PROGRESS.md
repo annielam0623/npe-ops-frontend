@@ -98,6 +98,7 @@
 - **08 核过选餐「需要后端」11 条：都能做，按现在看不用改数据库**（不是动手，后端不派）。要点：能按餐馆归表；导游选的口味用新键存、只认新键（12-24 前后旧确认存过空口味的默认员工）；改餐和 Confirm 同一把锁；锁住后「confirm again」提示和 How to use 要改；解开期间小票仍用上次锁住的数（建议）。后端只限团当天、不限几点，早上 Confirm 现在就可以。
   - 派 bc 样稿补：没分车的客人一行 Not on a bus 算进合计、没设餐馆的团一组 No restaurant set、How to use 改前改后英文。
 - 选餐样稿更新到 **82486fd1**（Not on a bus、No restaurant set、How to use 改前改后英文、「需要后端」照 08 改），Downloads\crew-meal-preview 已换新。又补一条我们加的：当天还有客人没分车 ⇒ 一直 NOT FINAL。Annie 答了选口味 / 谁解锁 / 几点按 / Send message，转 bc 定稿。
+- **Confirm 时间不用再问**：Annie 12-31 后端窗口原话「5：15有餐的3个tour都出发了」（08 转）⇒ 理解为客人上完车、标好 No show 后就 Confirm 锁住，办公室随后截屏；不写死 5:15、不自动锁。已叫 bc 改样稿。选餐还等：Send message 拿不拿掉、谁选司导口味、谁能解锁、「动手」。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
