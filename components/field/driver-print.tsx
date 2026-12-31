@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isStatus } from "@/lib/api-errors";
-import { fieldError, isFieldPageClosed } from "@/lib/field-api";
+import { fieldError, fieldErrorCode } from "@/lib/field-api";
 import { fetchDriverPrint } from "@/lib/field-driver-api";
+import { buildChangePasswordRedirectUrl } from "@/lib/safe-redirect";
 
 import { FieldNotice } from "./field-frame";
 
@@ -52,7 +53,13 @@ export function DriverPrint({
       (e: unknown) => {
         if (!current) return;
         if (isStatus(e, 401)) setState({ kind: "expired" });
-        else if (isFieldPageClosed(e)) setState({ kind: "closed" });
+        else if (fieldErrorCode(e) === "page_closed")
+          setState({ kind: "closed" });
+        else if (fieldErrorCode(e) === "password_change")
+          // 用密码登录、还没改初始密码：同旧页，先去改密码再回来。
+          window.location.href = buildChangePasswordRedirectUrl(
+            window.location.href,
+          );
         else {
           setState({
             kind: "none",

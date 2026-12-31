@@ -121,6 +121,12 @@ async function run() {
   await open({ segs: [40], patch: { 40: { dg_hidden: ["name", "ticket", "lunch"] } } });
   check("按团关掉名字 / 票种 / 餐：单号当标题，✎ Change 照旧", await ev("return $txt($g(402), '.gx-l1') === 'ZZ-4024 pax✎ Change' && !$g(404).querySelector('.by');"));
 
+  await open({ segs: [40], patch: { 40: { dg_hidden: ["name", "order"] } } });
+  await waitFor("document.querySelector('.tab b')");
+  check("名字和单号都关掉：写 Guest，没读的短信照样在行里", await ev("return $txt($g(401), '.gx-n') === 'Guest' && !$g(401).querySelector('.gx-o') && !$g(401).textContent.includes('ZZ-401') && $txt($g(401), '.g-msg') === 'GUESTIs lunch at noon?';"));
+  await ev("$g(401).querySelector('.b-text').click();");
+  check("单号关掉时 Text 照样打开这位客人的对话", await waitFor("$txt(document, '.m.in')?.startsWith('Is lunch at noon?')") && await ev("return document.querySelector('.thd-call').getAttribute('href') === 'tel:+17025550100';") && await last("messages/read") === '{"order_number":"ZZ-401","date":"2026-12-31"}');
+
   // ── 一天多段 / 没名单 / 没排班 ──
   await open({ segs: [10, 30, 50, 60, 20] });
   check("一天多段：每段一行标题；没摘要卡的带车号；卡片里不再写团名", await ev("return [...document.querySelectorAll('.seg-title')].map((e) => e.textContent).join('|') === 'Morning RelayMorning Relay3:45 AM – 5:00 AM|Bus TourZZ Test Antelope7:00 AM|Bus TourZZ Test Zion7:00 AM2801|Tour not set2802|Bus TourZZ Test West Rim7:00 AM' && !!$s(60).querySelector('.pending') && !$txt($s(20), '.tc-veh').includes('West Rim');"));
@@ -150,6 +156,7 @@ async function run() {
   await ctl({ sendDelay: 400 });
   await ev("const b = $b(document.querySelector('.qb'), 'I have arrived'); b.click(); b.click(); $b(document.querySelector('.qb'), \"I can't\").click();");
   check("连点三下只发一次；发的时候键灰掉；发完出蓝底一条", await waitFor("document.querySelectorAll('.m.out').length === 1 && !document.querySelector('.qb button').disabled") && (await posts("messages/send")).length === 1 && await last("messages/send") === '{"order_number":"ZZ-102","reply_id":1,"date":"2026-12-31"}');
+  check("快捷回复发出后还停在这个对话里：最后一条就是刚发的那句 + You · 时间，来信都还在，没跳回收件箱", await ev("const m = [...document.querySelectorAll('.msgs .m')], l = m.at(-1); return m.length === 3 && l.className === 'm out' && l.firstChild.textContent === 'I have arrived at your pickup point.' && $txt(l, 'small') === 'You · 4:05 AM' && $txt(document, '.thd-who b') === 'Zed Brown' && !document.querySelector('.th');"));
   await ctl({ sendDelay: 0, sendMode: "nomap" });
   await ev("$b(document.querySelector('.qb'), \"I can't\").click();");
   check("拿不到车的位置：Sent without bus map", await waitFor("$txt(document, '.mnote') === 'Sent without bus map: bus location not available.'"));
@@ -186,6 +193,8 @@ async function run() {
   check("链接过期：This link has expired，Sign in 带着这一页的网址", await ev("return $txt(document, '.card h1') === 'This link has expired' && document.querySelector('.card a').getAttribute('href') === '/auth/login?next=' + encodeURIComponent('/field/driver?date=2026-12-31');"));
   await open({ auth: "closed" });
   check("开关关着：This page isn't open yet", await ev("return $txt(document, '.card') === \"NPEThis page isn't open yetPlease contact the office.\";"));
+  await open({ auth: "password" }, "?date=2026-12-31", "location.pathname === '/auth/change-password'");
+  check("密码登录但要先改密码：去改密码页，改完回这一页", await ev("return location.search;") === "?next=" + encodeURIComponent("/field/driver?date=2026-12-31"));
   await open({ dayFail: true });
   check("名单读失败：红字 + Try again，不写 Nothing scheduled", await ev("return $txt(document, '.gl-err') === 'Could not load your guest list.' && !document.body.textContent.includes('Nothing scheduled');"));
   await ctl({ dayFail: false });

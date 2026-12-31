@@ -2,12 +2,7 @@
 
 import { useState } from "react";
 
-import {
-  type FieldManifest,
-  type FieldRun,
-  saveAllBoarded,
-  saveBoarding,
-} from "@/lib/field-api";
+import { type FieldRun, saveAllBoarded, saveBoarding } from "@/lib/field-api";
 import {
   DRIVER_API,
   type DriverGuest,
@@ -26,7 +21,6 @@ import {
   GuestText,
   MarkKeys,
   PrintKey,
-  shownBlocks,
   SplitWarning,
   TourBlockHead,
 } from "./driver-parts";
@@ -128,7 +122,7 @@ export function DriverTourList({
 }) {
   const { preview, isToday } = mode;
   const dg = seg.driver_guide;
-  const hidden = dg ? (seg.dg_hidden ?? []) : [];
+  const hidden = dg ? seg.dg_hidden : [];
   const ahead = !!mode.opensNote;
   /** 照画、灰掉：明天的链接、预览。 */
   const locked = ahead || preview;
@@ -139,7 +133,7 @@ export function DriverTourList({
   const [allBusy, setAllBusy] = useState(false);
   const [editing, setEditing] = useState<ReadonlySet<number>>(new Set());
 
-  const blocks = shownBlocks(seg);
+  const { blocks } = m;
   const guests = guestsOf(blocks);
   const markOf = (g: DriverGuest) => stateOf(g.id, g.boarding);
   const seats = (list: DriverGuest[]) =>
@@ -219,8 +213,10 @@ export function DriverTourList({
     bus_label: "",
     manifest: null,
     relay_no_show: [],
-    restaurant: seg.restaurant ?? null,
+    restaurant: seg.restaurant,
     lunch_check: seg.lunch_check,
+    commission: seg.commission,
+    dg_hidden: seg.dg_hidden,
   };
   const sendable = isToday || locked;
 
@@ -287,13 +283,13 @@ export function DriverTourList({
       ) : null}
       {blocks.map((block, i) => (
         <section
-          key={`${block.kind}|${block.section ?? ""}|${block.time}|${block.hotel}|${block.product}`}
+          key={`${block.kind}|${block.section}|${block.time}|${block.hotel}|${block.product}`}
           className={cn("stn", i % 2 ? "stn-b" : "stn-a")}
         >
           <TourBlockHead block={block} />
           <ul className="gl-list">
             {block.guests.map((g) => {
-              const msg = rowMessages.of(g.order_number);
+              const msg = rowMessages.of(g.message_order);
               return (
                 <li key={g.id} className="g" data-guest={g.id}>
                   {dg ? (
@@ -338,7 +334,7 @@ export function DriverTourList({
                     guest={g}
                     dot={!!msg}
                     preview={preview}
-                    onText={() => rowMessages.open(g.order_number)}
+                    onText={() => rowMessages.open(g.message_order)}
                   >
                     {live || locked ? (
                       <MarkKeys
@@ -397,17 +393,10 @@ function TourCard({
 }) {
   const dg = seg.driver_guide;
   const r = dg ? seg.restaurant : null;
-  /** 司兼导的卡片跟导游页共用。 */
-  const asGuide: FieldManifest = {
-    ...m,
-    guide_lunch_bar: m.guide_lunch_bar ?? [],
-    guide_mismatch: m.guide_mismatch ?? 0,
-    guide_blocks: undefined,
-  };
   return (
     <div className="tcard">
       {dg ? (
-        <CardBig manifest={asGuide} />
+        <CardBig manifest={m} />
       ) : (
         <div className="tc-big">
           <b>{m.summary.pax}</b>
@@ -422,15 +411,11 @@ function TourCard({
         {titled ? null : <span className="tc-tour">{seg.title}</span>}
         <PrintKey seg={seg} mode={mode} />
       </div>
-      {!dg ? (
-        <DriverLunchBar manifest={m} total />
-      ) : (
-        <LunchBar manifest={asGuide} />
-      )}
-      {dg && m.guide_mismatch ? (
+      {!dg ? <DriverLunchBar manifest={m} total /> : <LunchBar manifest={m} />}
+      {dg && m.lunch_mismatch ? (
         <div className="mm">
-          Lunch doesn&apos;t match pax · {m.guide_mismatch} guest
-          {m.guide_mismatch === 1 ? "" : "s"} <span>— marked red below</span>
+          Lunch doesn&apos;t match pax · {m.lunch_mismatch} guest
+          {m.lunch_mismatch === 1 ? "" : "s"} <span>— marked red below</span>
         </div>
       ) : null}
       {r ? (
@@ -446,7 +431,7 @@ function TourCard({
               📍 {r.address}
             </a>
           ) : null}
-          {!(r.phone || r.can_send || r.address || r.text_number || r.email) ? (
+          {r.no_contact && !r.address ? (
             <p className="rest-none">
               No phone or email for {r.name} — ask the office
             </p>
@@ -465,16 +450,15 @@ function DriverLunchBar({
   /** 最前面的 Lunch total 只放在摘要卡里。 */
   total: boolean;
 }) {
-  const cells = Object.entries(m.lunch_bar ?? {});
-  if (!cells.length) return null;
+  if (!m.lunch_bar.length) return null;
   return (
     <div className="lunch-bar">
-      {total && m.lunch_total !== undefined ? (
+      {total && m.lunch_total !== null ? (
         <span className="lb lb-total">
           <b>{m.lunch_total}</b> Lunch total
         </span>
       ) : null}
-      {cells.map(([label, n]) => (
+      {m.lunch_bar.map(({ label, n }) => (
         <span key={label} className="lb">
           <b>{n}</b> {label}
         </span>

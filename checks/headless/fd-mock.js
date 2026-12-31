@@ -1,7 +1,7 @@
 // 模拟后端：司机手机页 /field/driver、Print version、预览（形状照旧模板 app/templates/field/driver_home.html 用的那一份 + call_url / wa_url，
 // 后端 1d59a3a1 的 field._driver_day_context、relay_pull、driver_tour_view、tour_manifest、driver_messages）。
 // 只连本机，不连真实后端，什么都不会真发。人名、单号、电话都是编的。
-// 控制：POST /__ctl {reset, segs: [要出的段 id], day: "today"|"tomorrow"|"past", role, auth: "ok"|"expired"|"closed", dayFail, dayDelay,
+// 控制：POST /__ctl {reset, segs: [要出的段 id], day: "today"|"tomorrow"|"past", role, auth: "ok"|"expired"|"closed"|"password", dayFail, dayDelay,
 //   inbox: 500 / inboxDelay, templates: 500, thread: 500, read: 500, sendMode: "ok"|"failed"|"nomap"|500, sendDelay,
 //   fail: {boarding|all|relay|lunch|confirm…: {status, detail}}, skip, me: "staff"|"noperm", preview: 401|403, drivers, print: "ok"|"none"|"notyours"|500,
 //   availability, noMessages, html（/old 回的旧页，比对用）}；GET /__log、/__day。
@@ -65,7 +65,7 @@ const noShow = (g) => g.boarding === "no_show" || (g.relay_status === "no_show" 
 const all = (r) => (r.blocks || []).flatMap((b) => b.guests);
 const find = (id) => { for (const r of Object.values(db)) for (const g of all(r)) if (g.id === id) return { r, g }; return null; };
 const shown = () => ctl.segs.map((id) => db[id]);
-const links = (g) => ({ call_url: callUrl(g.phone), wa_url: waUrl(g.phone) });
+const links = (g) => ({ has_phone: !!g.phone, call_url: callUrl(g.phone), wa_url: waUrl(g.phone) });
 const sum = (list, f) => list.reduce((n, g) => n + f(g), 0);
 function counts(r) {
   const t = { beef: 0, turkey: 0, veggie: 0 };
@@ -73,37 +73,40 @@ function counts(r) {
   return t;
 }
 const LETTERS = [["beef", "B", "Roast Beef"], ["turkey", "T", "Turkey"], ["veggie", "V", "Veggie"]];
-function tourGuest(g, kind, dg) {
-  const { changed, first_name, last_name, ...rest } = g;
+function tourGuest(g, kind, r) {
+  const dg = r.driver_guide, off = (k, v) => (dg && r.dg_hidden.includes(k) ? "" : v);
+  const { changed, first_name, last_name, phone, ...rest } = g;
   const text = LETTERS.filter(([k]) => g.lunch[k]).map(([k, l]) => `${g.lunch[k]} ${l}`).join(" ");
   const d = g.lunch.beef + g.lunch.turkey + g.lunch.veggie - g.pax;
   const gl = g.lunch.has_lunch ? { text, bad: d !== 0, why: d ? (d < 0 ? `${-d} short` : `${d} extra`) : "" } : null;
-  return { ...rest, ...links(g), lunch_no_show: g.lunch.has_lunch && noShow(g), lunch_text: !g.lunch.has_lunch ? "" : g.lunch.default ? `${g.pax} Turkey (default)` : text,
-    ...(dg ? { guide_name: `${last_name} / ${first_name}`, guide_lunch: gl, guide_changed: changed, can_change_lunch: !!gl && kind === "tour" && g.boarding !== "no_show" } : {}) };
+  const add_ons = dg ? r.buttons.map((b) => ({ ...b, pax: null, supplier_conf: null, paid: false, ...r.entries[g.order_number]?.[b.addon_id] })) : [];
+  return { ...rest, ...links(g), order_number: off("order", g.order_number), message_order: g.order_number, ticket: off("ticket", g.ticket), add_ons, lunch_no_show: g.lunch.has_lunch && noShow(g), lunch_text: !g.lunch.has_lunch ? "" : g.lunch.default ? `${g.pax} Turkey (default)` : text,
+    guide_name: dg ? off("name", `${last_name} / ${first_name}`) : "", guide_lunch: dg ? off("lunch", gl) || null : null, guide_changed: dg ? off("lunch", changed) : "", can_change_lunch: dg && !!gl && kind === "tour" && g.boarding !== "no_show" };
 }
 function segment(r) {
   const today = ctl.day === "today";
   const { type, blocks: raw, compact, sent, confirm, receipts, buttons, entries, unplaced, stopsOnCard, bus_bars, other_bus_bars, farm_out_guests, ...common } = r;
-  const seg = { ...common, relay: null, tour_compact: null, manifest: null };
+  const seg = { ...common, restaurant: null, lunch_check: null, commission: null, relay: null, tour_compact: null, manifest: null };
   if (type === "numbers") seg.tour_compact = compact;
   if (type === "relay") {
     const gs = all(r), st = (s) => sum(gs.filter((g) => g.relay_status === s), (g) => g.pax);
-    const blocks = raw.map((b) => ({ ...b, pax: sum(b.guests, (g) => g.pax), bookings: new Set(b.guests.map((g) => g.order_number)).size, guests: b.guests.map((g) => ({ ...g, ...links(g) })) }));
+    const blocks = raw.map((b) => ({ ...b, pax: sum(b.guests, (g) => g.pax), bookings: new Set(b.guests.map((g) => g.order_number)).size, guests: b.guests.map(({ phone, ...g }) => ({ ...g, ...links({ phone }) })) }));
     seg.relay = { summary: { pax: sum(gs, (g) => g.pax), pickups: raw.length, first: raw[0]?.time || "", last: raw.at(-1)?.time || "", picked_up: st("picked_up"), no_show: st("no_show") }, blocks, bus_bars, other_bus_bars, farm_out_guests };
   }
   if (type === "tour") {
     const dg = r.driver_guide, gs = all(r), t = counts(r), seats = (s) => sum(gs.filter((g) => g.boarding === s), (g) => g.seat_pax);
-    const blocks = raw.map((b) => ({ ...b, pax: sum(b.guests, (g) => g.seat_pax), bookings: new Set(b.guests.map((g) => g.order_number)).size, guests: b.guests.map((g) => tourGuest(g, b.kind, dg)) }));
+    const blocks = raw.map((b) => ({ ...b, pax: sum(b.guests, (g) => g.seat_pax), bookings: new Set(b.guests.map((g) => g.order_number)).size, guests: b.guests.map((g) => tourGuest(g, b.kind, r)) }));
     const pax = sum(gs, (g) => g.seat_pax), withLunch = sum(gs.filter((g) => g.lunch.has_lunch), (g) => g.pax);
     seg.manifest = { totals: { pax, boarded: seats("boarded") }, summary: { pax, pickups: 4, first: "5:30 AM", last: "6:45 AM", picked_up: seats("boarded"), no_show: seats("no_show") },
-      lunch_bar: raw.length ? { Turkey: t.turkey, Veggie: t.veggie, "Roast Beef": t.beef, "No lunch": pax - withLunch } : {}, lunch_total: t.beef + t.turkey + t.veggie,
-      not_picked_up: sum(gs.filter((g) => g.relay_status === "no_show"), (g) => g.seat_pax), not_split: false, unplaced, blocks, driver_blocks: blocks };
+      show_stops: !!stopsOnCard, lunch_mismatch: 0, lunch_bar: raw.length ? [["Turkey", t.turkey], ["Veggie", t.veggie], ["Roast Beef", t.beef], ["No lunch", pax - withLunch]].map(([label, n]) => ({ label, n })) : [], lunch_total: t.beef + t.turkey + t.veggie,
+      not_picked_up: sum(gs.filter((g) => g.relay_status === "no_show"), (g) => g.seat_pax), not_split: false, unplaced, blocks };
     if (dg) {
-      Object.assign(seg.manifest, { guide_blocks: blocks, guide_card_stops: stopsOnCard, guide_lunch_bar: LETTERS.map(([k, , label]) => ({ label, n: t[k] })), guide_mismatch: blocks.flatMap((b) => b.guests).filter((g) => g.guide_lunch?.bad).length });
+      Object.assign(seg.manifest, { lunch_bar: LETTERS.map(([k, , label]) => ({ label, n: t[k] })), lunch_mismatch: blocks.flatMap((b) => b.guests).filter((g) => g.guide_lunch?.bad).length });
       const key = JSON.stringify(t);
-      seg.restaurant = r.restaurant && { ...r.restaurant, send: !sent ? { state: "send", label: "" } : { state: sent === key ? "sent" : "update", label: "Sent by ZZ Test Driver on Dec 31, 9:05 AM" } };
+      const { text_number, email, ...rest } = r.restaurant || {};
+      seg.restaurant = r.restaurant && { ...rest, no_contact: !(rest.phone || rest.can_send), send: !sent ? { state: "send", label: "" } : { state: sent === key ? "sent" : "update", label: "Sent by ZZ Test Driver on Dec 31, 9:05 AM" } };
       seg.lunch_check = { can_confirm: today, confirmed_label: confirm ? "Confirmed by ZZ Test Driver at 11:40 AM" : "", receipts, no_show_changed: !!confirm && confirm !== key };
-      seg.commission = { buttons, entries, can_edit: today };
+      seg.commission = { buttons, can_edit: today };
     }
   }
   return seg;
@@ -168,8 +171,9 @@ http.createServer((req, res) => {
       if (url.searchParams.get("hr_id") !== "7") return send(404, { detail: "No driver with that HR profile." });
       return send(200, { ...d, can_mark_relay: false, opens_note: null, show_availability: false, live_preview: ctl.day === "today", messages: { inbox: inbox(), templates: TEMPLATES } });
     }
-    if (ctl.auth === "expired") return send(401, { detail: "Not authenticated" });
-    if (ctl.auth === "closed") return send(403, { detail: "This page isn't open yet. Please contact the office." });
+    if (ctl.auth === "expired") return send(401, { detail: "This link has expired.", code: "link_expired" });
+    if (ctl.auth === "closed") return send(403, { detail: "This page isn't open yet. Please contact the office.", code: "page_closed" });
+    if (ctl.auth === "password") return send(403, { detail: "Change your password first.", code: "password_change" });
     if (what === "day") { if (ctl.dayFail) return send(500, { detail: "" }); const out = day(); return later(ctl.dayDelay, () => send(200, out)); }
     if (what === "print") {
       if (ctl.print === "none") return send(200, { message: "The Bus Manifest has not been sent to you yet." });

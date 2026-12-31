@@ -31,14 +31,6 @@ export function hasCard(seg: DriverSegment): boolean {
 export const guestsOf = (blocks: readonly DriverBlock[]) =>
   blocks.flatMap((b) => b.guests);
 
-/** 这一段画哪一份分块：司兼导 = 导游页那份；普通司机 = Vegas 上车的按节，其余按时间地点。 */
-export function shownBlocks(seg: DriverSegment): DriverBlock[] {
-  const m = seg.manifest;
-  if (!m) return [];
-  if (seg.driver_guide && m.guide_blocks?.length) return m.guide_blocks;
-  return m.driver_blocks?.length ? m.driver_blocks : m.blocks;
-}
-
 /** 右边带框的人数方块。 */
 export function BlockCount({
   pax,
@@ -63,7 +55,8 @@ export function BlockCount({
 export function TourBlockHead({
   block,
 }: {
-  block: Omit<FieldBlock, "guests">;
+  /** 只看数字那种段的 shuttle 块没有 section。 */
+  block: Omit<FieldBlock, "guests" | "section"> & { section?: string };
 }) {
   return (
     <div className="stn-h">
@@ -150,7 +143,7 @@ export function GuestKeys({
   onText,
   children,
 }: {
-  guest: { phone?: string | null; call_url: string; wa_url: string };
+  guest: { has_phone: boolean; call_url: string; wa_url: string };
   /** 有没读的客人短信。 */
   dot: boolean;
   preview: boolean;
@@ -178,7 +171,7 @@ export function GuestKeys({
   }
   return (
     <div className="g-btns">
-      {!guest.phone ? null : guest.call_url ? (
+      {!guest.has_phone ? null : guest.call_url ? (
         <a className="b-call" href={guest.call_url}>
           Call
         </a>

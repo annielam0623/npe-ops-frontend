@@ -10,7 +10,7 @@ import type {
 
 /**
  * 司机手机页 /field/driver 的接口。后端 `app/routers/field.py`：
- *  - 读：`GET /driver/api/day?date=`（形状 = 旧模板 driver_home.html 用的那一份，再加 call_url / wa_url）；
+ *  - 读：`GET /driver/api/day?date=`（跟导游页同名的字段照后端 docs/interfaces/field-day-api-2026-12-31.md；司机页自己的等后端定名）；
  *  - 写：照旧页的 `/driver/api/*`。改餐、午餐一排、自费键和 Boarded 跟导游页同一套（lib/field-api.ts，base 传 DRIVER_API）；
  *  - Messages 单独读（inbox / templates）：晚到或失败都不挡名单。
  */
@@ -24,6 +24,8 @@ export interface DriverStop {
 /** 团车名单上的一位客人：导游页那些字段，再加司机页自己写的几样。 */
 export interface DriverGuest extends FieldGuest {
   name: string;
+  /** Text 键、对话、收件箱按它认单；order_number 按团关掉时是空的，这个照给。 */
+  message_order: string;
   /** 票种明细，如「2 Adult」。 */
   ticket?: string | null;
   lunch_text?: string | null;
@@ -35,21 +37,11 @@ export type DriverBlock = Omit<FieldBlock, "guests"> & {
   guests: DriverGuest[];
 };
 
-export interface DriverManifest extends Omit<
-  FieldManifest,
-  "blocks" | "guide_blocks" | "guide_lunch_bar" | "guide_mismatch"
-> {
+/** blocks、lunch_bar 照后端给的先后写：普通司机和司兼导各是各的分法、各的口味，后端挑好只给一份。 */
+export interface DriverManifest extends Omit<FieldManifest, "blocks"> {
   totals: { pax: number; boarded: number };
-  /** 口味 → 份数，照后端给的先后写。 */
-  lunch_bar: Record<string, number>;
   not_picked_up: number;
   blocks: DriverBlock[];
-  /** Vegas 上车的按 Bus Manifest 的节分；读不到 = null，用 blocks。 */
-  driver_blocks?: DriverBlock[] | null;
-  /** 下面三样只有司兼导段才有。 */
-  guide_blocks?: DriverBlock[] | null;
-  guide_lunch_bar?: { label: string; n: number }[];
-  guide_mismatch?: number;
 }
 
 /** 有单独导游、由 relay 送人的车：司机只看数字。 */
@@ -73,7 +65,7 @@ export interface RelayGuest {
   first_name?: string | null;
   last_name?: string | null;
   pax: number;
-  phone?: string | null;
+  has_phone: boolean;
   call_url: string;
   wa_url: string;
   relay_status?: RelayStatus;
@@ -131,10 +123,11 @@ export interface DriverSegment {
   /** 司机自己兼导游。 */
   driver_guide: boolean;
   /** Content Studio「Driver & Guide」按团关掉的项：name / order / ticket / lunch。 */
-  dg_hidden?: string[] | null;
-  restaurant?: FieldRestaurant | null;
-  lunch_check?: FieldLunchCheck | null;
-  commission?: FieldCommission | null;
+  dg_hidden: string[];
+  /** 下面三样只有司兼导段才有。 */
+  restaurant: FieldRestaurant | null;
+  lunch_check: FieldLunchCheck | null;
+  commission: FieldCommission | null;
 }
 
 export interface DriverDay {

@@ -18,7 +18,7 @@ import {
   DriverThreadView,
   type RowMessages,
 } from "./driver-messages";
-import { type DriverMode, hasCard, shownBlocks } from "./driver-parts";
+import { type DriverMode, hasCard } from "./driver-parts";
 import { DriverRelayList } from "./driver-relay";
 import { DriverTourList, DriverTourNumbers } from "./driver-tour";
 
@@ -30,20 +30,26 @@ type View =
 /** 每张单在 Routes 上那一块是不是深绿底、能拨的号码（同一单几行时底色取第一行，号码取第一个能拨的）。 */
 function rowsByOrder(day: DriverDay) {
   const rows = new Map<string, { green: boolean; callUrl: string | null }>();
+  const add = (order: string, green: boolean, callUrl: string | null) => {
+    const row = rows.get(order);
+    if (!row) rows.set(order, { green, callUrl });
+    else row.callUrl ??= callUrl;
+  };
   for (const seg of day.segments) {
-    const blocks = seg.tour_compact
-      ? []
-      : seg.manifest
-        ? shownBlocks(seg)
-        : (seg.relay?.blocks ?? []);
-    blocks.forEach((block, i) => {
-      for (const g of block.guests) {
-        const callUrl = (g.phone && g.call_url) || null;
-        const row = rows.get(g.order_number);
-        if (!row) rows.set(g.order_number, { green: i % 2 === 0, callUrl });
-        else row.callUrl ??= callUrl;
-      }
-    });
+    if (seg.tour_compact) continue;
+    if (seg.manifest) {
+      seg.manifest.blocks.forEach((block, i) =>
+        block.guests.forEach((g) =>
+          add(g.message_order, i % 2 === 0, g.call_url || null),
+        ),
+      );
+    } else {
+      seg.relay?.blocks.forEach((block, i) =>
+        block.guests.forEach((g) =>
+          add(g.order_number, i % 2 === 0, g.call_url || null),
+        ),
+      );
+    }
   }
   return rows;
 }
