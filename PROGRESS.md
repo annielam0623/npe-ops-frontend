@@ -130,6 +130,7 @@
   - 现状（cc 查）：存过的一天 CCL 发来要按 Apply changes、再 Save 才存；配卡先车号、再司机、最后字母，配上就换成 CCL 的，配不上多一张卡；CCL 只有 Discord 一个来源。action_log 2026-10-29 起有每台车改前改后，能补几成没查。
 - 上车确认框后端是 2aa53e44（85），要先上 main 前端才能上；仍等 Annie 选 A / B +「动手」。
 - **选餐手机黄字改原文**（Annie 12-31 前端主窗口）：「The office does not have these meals yet. Tap Confirm lunch.」改成「Please make sure all lunch counts are correct before clicking the Confirm Lunch button.」一字不改；bc 在改样稿。
+  - CCL 标志，08 核过「需要后端」：做得到，要 migration（SQL 先给 Annie 看、由她执行）；**不按旧日志补**，上线前存的车不写谁几点存的。cc 查 Apply 后先按单张卡 Save 会不会丢 CCL 标签，样稿跟着改。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
