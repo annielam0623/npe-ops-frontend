@@ -136,6 +136,8 @@
   - 重新读过的规矩（后端 docs/interfaces/dispatch-ccl-fill-only-2026-11-27.md、app/services/dispatch_import.py `_pair_blocks` / `revision_changes`）：同一个团里先按车号、再按司机、最后按字母认卡；认上的只填 / 换司机、导游、车号，酒店、客人、备注、字母不动；CCL 空着或对不上的不清掉原值；CCL 多出来的车加新卡；CCL 去掉的车留着标红 + Keep；staff 自己加、CCL 从没有过的车留着、不红；手动 Apply changes 再 Save 才存。
   - 新理解（已讲给 Annie，等她确认，没确认前不改样稿、不写代码）：卡不换、不多出「旧安排卡」；标在同一张卡上被 CCL 填 / 换的那几格，旁边写原来是什么、谁几点存的。
 
+- **报数表 Staff Meals 合并字母（Annie 12-31 原话，记录，不是「动手」）**：「一台bus两个人就把这个bus 的letter合并了」⇒ 同团同车的几行，NPE Bus 合成一格，人名 / Role / Meal 照旧一人一行。已派 bc 改样稿（在 c1d1a6b6 上接着改）。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
