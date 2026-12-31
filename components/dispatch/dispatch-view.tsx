@@ -2374,7 +2374,7 @@ export function DispatchView() {
                     Driver page ↗
                   </a>
                   <a
-                    href={`/field/preview/guide?date=${day.run_date}`}
+                    href={`/guide/preview?date=${day.run_date}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-guide-preview
