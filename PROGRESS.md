@@ -103,6 +103,7 @@
 - **导游的午餐确认步骤（Annie 12-31 前端主窗口给的原文，照用；记录，不是「动手」）**：Lunch Confirmation Steps — 1. Complete boarding and mark all No Shows. 2. Verify lunch counts based on guests marked as Boarded. 3. Double-check all lunch details and click Confirm. 4. All changes made before 5:40 AM are synced to the office. 5. The office submits the lunch details to the restaurant at 5:45 AM.
   - 取代「不写死钟点」。📌 问 Annie：5:40 AM 以前按过 Confirm 还能不能改了再 Confirm（A 能，5:40 起锁〔推荐〕/ B 一按就锁）。已派 bc 改样稿、告诉 08（「谁能解锁」先等这题）。
   - 08：5:40 锁能做（服务端按洛杉矶时间判，不跑定时任务）；份数算法不用改，加「还有几位没标」提示就够。📌 并进 5:40 那题问 Annie：到 5:40 还没 Confirm 的车，A 仍能 Confirm 一次、表上标 Late（推荐）/ B 也锁住，由办公室打电话问。
+- **5:40 那题答了（Annie 12-31 前端主窗口原话）**：「也就是说导游如果有修改的话需要在5：40之前完成」⇒ 5:40 AM 以前按过 Confirm 还能改、再 Confirm 就同步；5:40 AM 起锁住。到点没 Confirm 过的车能补 Confirm 一次、标 Late，是我们补的，不出题。选餐还等：Send message 拿不拿掉、导游是否一起选司导口味、5:40 以后谁能改、「动手」。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
