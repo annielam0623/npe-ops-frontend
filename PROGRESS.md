@@ -95,6 +95,8 @@
 - **选餐新流程样稿好了**：task/crew-meal-preview @ 360ea06b，给 Annie 的本地副本 C:\Users\annzh\Downloads\crew-meal-preview\index.html（主窗口看过画面）。「需要后端」11 条已交 08 核。没写代码。
   - 📌 等 Annie（12-31 问）：① 导游几点按 Confirm（现在页面教导游午餐时核对三明治再按，她图里最后的数是早上 5:41 发的；推荐上车点完人就按，之后的 No show 不减份数）② 手机 Send message 拿不拿掉（推荐拿掉）③ 样稿可不可以 +「动手」。另两条（Confirm 时导游一起选口味、谁能解锁）08 在问。
   - 样稿里我们补的：没选齐口味也能 Confirm，写 Not picked；导游没选的用 office 填的；office 口味下拉保留；一家餐馆当天几个团放一张表；没 Confirm 的车不出数、表头红条 NOT FINAL。
+- **08 核过选餐「需要后端」11 条：都能做，按现在看不用改数据库**（不是动手，后端不派）。要点：能按餐馆归表；导游选的口味用新键存、只认新键（12-24 前后旧确认存过空口味的默认员工）；改餐和 Confirm 同一把锁；锁住后「confirm again」提示和 How to use 要改；解开期间小票仍用上次锁住的数（建议）。后端只限团当天、不限几点，早上 Confirm 现在就可以。
+  - 派 bc 样稿补：没分车的客人一行 Not on a bus 算进合计、没设餐馆的团一组 No restaurant set、How to use 改前改后英文。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
