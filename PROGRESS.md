@@ -112,6 +112,8 @@
 - **一键上车加确认弹框（新功能，08 转）**。Annie 12-31 在 85 窗口原话：「导游在按all guest onboard这个键的时候，如果没有relay no show的时候就让他过，如果有relay no show的时候需要提醒他有客人relay的时候没接上，他需要确认这些客人都商量巴士，然后即使是全部客人都接上了，也需要让他确认all guests are sitting in the bus now」。后端 85 做接口（task/all-boarded-confirm）；前端派 cc（导游页 + 司兼导，task/all-boarded-confirm-ops，从 478e33f4 拉），先 preview，她说「动手」才写。87da4c13、478e33f4 不加提交，先上不用等它。
 - **司导口味谁选，定了**：Annie 12-31 后端主窗口原话「司机和导游的餐的type由导游来选」（08 转）⇒ 导游选自己和司机的；司兼导自己选；司机只看。选餐还等：Send message 拿不拿掉、5:40 以后谁能改、「动手」。
 - **选餐样稿定在 task/crew-meal-preview @ 413a5683**（取代 0d73cf20），Downloads 已换；含车字母、5:40 前后、Late、导游选司导口味。「需要后端」变了的几条在 2eedcb2a 已请 08 再看。📌 12-31 已问 Annie：Send message 拿掉（推荐）还是保留；5:40 以后办公室能不能改（推荐能改、记谁几点）。答完 +「动手」才写。
+- **小票键和 Send message 键都拿掉（Annie 12-31 前端主窗口原话）**：「餐的小票和send message的按钮都拿掉」⇒ 导游页、司兼导的午餐那排只剩 Confirm lunch、Call；小票由 office 在 DOR Lunch › Details 传（现在就有），核对照旧，旧记录保留。跟选餐新流程一起改；导游使用说明里也不写这两样。
+  - 选餐只剩：5:40 以后办公室能不能改（问过一次，推荐能改）+「动手」。08 又核 2eedcb2a：都能做；补 4 处文字 / 情况（bc 在改）。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
