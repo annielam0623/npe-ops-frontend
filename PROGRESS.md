@@ -33,6 +33,8 @@
 3. ⛔ 不点任何给客人的 Send。要试发送只用 Annie 自己的邮箱，由她决定。
 4. 登录不了或大面积报错：马上报后端主窗口 / 后端AWS-3f，不自己改地址。
 
+**给后端（08 要求写在这里）**：G501 更正：Clin 的问题在侧栏 Staff Schedule，不是 Dashboard；她看得到 Office、看不到 Res team；版式是属下那组这一周在上、自己那组在下，This week / Next week 翻周；搬完库后由后端主窗口改待办。契约不撤：viewable_sections + my-weeks?section=，Risk B；Annie 没说「动手」，后端先不写。
+
 **等 Annie（都问过一次，不重复问）**
 - Dashboard 自动出两周排班：preview v2 https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf （task/dashboard-schedule-missing @ 76f51bef，只有样稿）。题 1：能编辑排班的人看不看草稿，A（推荐）看得到、标 Draft / B 发布后才显示；等「A，动手」或「B，动手」。不用后端改。Clin 是 Admin 账号，本人在 Admin - Office 组，Reservation 的两周已发布，Admin 组 12/27、1/3 两周还是草稿。
   - ✅ **以这条为准（约 16:55）**：Annie 在 cc 窗口原话「clin是看不到res team的，她能看到office的，你哪里的问题啊」⇒ 问题在侧栏 **Staff Schedule（/schedule）**，不是 Dashboard：这页只给本人那组（schedule-view.tsx:212-216，后端 my-weeks 同）。她下面那句「两题的答案」答的就是 /schedule：属下那组这一周在上，自己那组在下，This week / Next week 翻周。cc 出 preview v3（同一分支 task/dashboard-schedule-missing），等她「动手」。后端契约照 08 之前定的（viewable_sections + my-weeks?section=，Risk B，G501），要后端先上。**不用再要 Clin 的截图**；下一条的 Dashboard 查因作废。
