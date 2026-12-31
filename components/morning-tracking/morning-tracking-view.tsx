@@ -78,6 +78,7 @@ import { TrackingTable } from "./tracking-table";
 import { type MarkEditing, markKey, type MarkSaveStatus } from "./mark-cell";
 import { NoShowNoteDialog } from "./no-show-note-dialog";
 import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
+import { SingleFlight, type FlightMode } from "@/lib/single-flight";
 import { setVisibleInterval } from "@/lib/visible-poll";
 
 type LoadState =
@@ -160,7 +161,8 @@ export function MorningTrackingView() {
   // 文件夹页签（司机实时页 ⑪ A）：Tracking = 现在的表；Live drivers = 一人一列的司机页，先只 Super Admin（开关默认关）。
   const [tab, setTab] = useState<"tracking" | "live">("tracking");
   const [live, setLive] = useState<LiveState>({ kind: "idle" });
-  const liveSeqRef = useRef(0);
+  /** Live drivers 静默刷新失败（表那边的 refreshError 会被表自己刷新成功清掉，所以分开记）。 */
+  const [liveRefreshError, setLiveRefreshError] = useState<string | null>(null);
   /** 司机刚标的 No show（bookings.id → 第一次看到的时间）：那一行闪三下、带 NEW 五分钟（⑥ A）。 */
   const [nsSeen, setNsSeen] = useState<Map<number, number>>(new Map());
   const nsKnownRef = useRef<Set<number> | null>(null);
@@ -168,8 +170,9 @@ export function MorningTrackingView() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const redirectingRef = useRef(false);
-  /** 只认最新一次请求的结果：换日期以后，旧日期晚到的响应丢掉。 */
-  const requestSeqRef = useRef(0);
+  /** 表、Live drivers 各自同时只跑一个请求：慢的时候不叠，换日期就取消旧的（lib/single-flight.ts）。 */
+  const [loadFlight] = useState(() => new SingleFlight());
+  const [liveFlight] = useState(() => new SingleFlight());
   /** 当前看的日期：写完 / 弹窗回调里重拉用它，点的时候那天已经换走了也不会把旧日期的行拉回来。 */
   const dateRef = useRef(date);
   dateRef.current = date;
@@ -198,51 +201,65 @@ export function MorningTrackingView() {
     setSearch(takeSearchParam("q") ?? "");
   }, []);
 
-  const load = useCallback(
-    async (target: string, silent: boolean) => {
-      const seq = ++requestSeqRef.current;
-      if (!silent) {
-        setState({ kind: "loading" });
-      }
-      try {
-        const data = await fetchMorningTracking(target);
-        if (seq !== requestSeqRef.current) {
-          return;
-        }
-        setState({ kind: "ready", data });
-        setRefreshError(null);
-        setNow(Date.now());
-        // 新冒出来的 No show：跟上一次比（第一次打开 / 换日期不算新的）。
-        const ns = new Set(
-          data.rows.filter((r) => r.ns_unhandled).map((r) => r.id),
-        );
-        const known = nsKnownRef.current;
-        nsKnownRef.current = ns;
-        if (known) {
-          const fresh = [...ns].filter((id) => !known.has(id));
-          if (fresh.length)
-            setNsSeen((m) => {
-              const next = new Map(m);
-              for (const id of fresh) next.set(id, Date.now());
-              return next;
-            });
-        }
-      } catch (error) {
-        if (seq !== requestSeqRef.current) {
-          return;
-        }
-        if (isStatus(error, 401)) {
-          redirectToLogin();
-        } else if (isStatus(error, 403)) {
-          setState({ kind: "forbidden" });
-        } else if (silent) {
-          setRefreshError(describeError(error));
-        } else {
-          setState({ kind: "error", message: describeError(error) });
-        }
-      }
+  // 换日期 / 离开页面：还在读的旧日期取消掉（清理先于下面各个读取的 effect 跑）。
+  useEffect(
+    () => () => {
+      loadFlight.cancel();
+      liveFlight.cancel();
     },
-    [redirectToLogin],
+    [date, loadFlight, liveFlight],
+  );
+
+  const load = useCallback(
+    (target: string, silent: boolean, mode: FlightMode = "now") =>
+      loadFlight.run(target, mode, async (signal) => {
+        if (!silent) {
+          setState({ kind: "loading" });
+        }
+        try {
+          const data = await fetchMorningTracking(target, signal);
+          if (signal.aborted || target !== dateRef.current) {
+            return;
+          }
+          setState({ kind: "ready", data });
+          setRefreshError(null);
+          setNow(Date.now());
+          // 新冒出来的 No show：跟上一次比（第一次打开 / 换日期不算新的）。
+          const ns = new Set(
+            data.rows.filter((r) => r.ns_unhandled).map((r) => r.id),
+          );
+          const known = nsKnownRef.current;
+          nsKnownRef.current = ns;
+          if (known) {
+            const fresh = [...ns].filter((id) => !known.has(id));
+            if (fresh.length)
+              setNsSeen((m) => {
+                const next = new Map(m);
+                for (const id of fresh) next.set(id, Date.now());
+                return next;
+              });
+          }
+        } catch (error) {
+          if (signal.aborted || target !== dateRef.current) {
+            return;
+          }
+          if (isStatus(error, 401)) {
+            redirectToLogin();
+          } else if (isStatus(error, 403)) {
+            setState({ kind: "forbidden" });
+          } else if (silent) {
+            // 已有内容留着，只提示；还没有内容（第一次就没读到）才写成读不到。
+            const message = describeError(error);
+            setState((s) =>
+              s.kind === "ready" ? s : { kind: "error", message },
+            );
+            setRefreshError(message);
+          } else {
+            setState({ kind: "error", message: describeError(error) });
+          }
+        }
+      }),
+    [loadFlight, redirectToLogin],
   );
 
   const data = state.kind === "ready" ? state.data : null;
@@ -252,22 +269,32 @@ export function MorningTrackingView() {
     !partnerView && pageVisibility.visible("morning_live_drivers");
 
   const loadLive = useCallback(
-    async (target: string, silent: boolean) => {
-      const seq = ++liveSeqRef.current;
-      if (!silent) setLive({ kind: "loading" });
-      try {
-        const data = await fetchLiveDrivers(target);
-        if (seq !== liveSeqRef.current) return;
-        setLive({ kind: "ready", data });
-      } catch (error) {
-        if (seq !== liveSeqRef.current) return;
-        if (isStatus(error, 401)) redirectToLogin();
-        else if (isStatus(error, 403)) setLive({ kind: "forbidden" });
-        else if (silent) setRefreshError(describeError(error));
-        else setLive({ kind: "error", message: describeError(error) });
-      }
-    },
-    [redirectToLogin],
+    (target: string, silent: boolean, mode: FlightMode = "now") =>
+      liveFlight.run(target, mode, async (signal) => {
+        if (!silent) {
+          setLive({ kind: "loading" });
+          setLiveRefreshError(null);
+        }
+        try {
+          const data = await fetchLiveDrivers(target, signal);
+          if (signal.aborted || target !== dateRef.current) return;
+          setLive({ kind: "ready", data });
+          setLiveRefreshError(null);
+        } catch (error) {
+          if (signal.aborted || target !== dateRef.current) return;
+          if (isStatus(error, 401)) redirectToLogin();
+          else if (isStatus(error, 403)) setLive({ kind: "forbidden" });
+          else {
+            const message = describeError(error);
+            // 静默刷新失败：已有内容留着，上面提示一句。
+            setLive((s) =>
+              silent && s.kind === "ready" ? s : { kind: "error", message },
+            );
+            if (silent) setLiveRefreshError(message);
+          }
+        }
+      }),
+    [liveFlight, redirectToLogin],
   );
 
   // 切到 Live drivers / 换日期：读一次司机页数据。
@@ -286,8 +313,9 @@ export function MorningTrackingView() {
     if (tab !== "live" || !date || endMinute === null || !canLive) return;
     return setVisibleInterval(() => {
       if (date === laToday() && laMinuteOfDay() < endMinute) {
-        void load(date, true);
-        void loadLive(date, true);
+        // 上一次还没回来就跳过这一轮，不叠请求。
+        void load(date, true, "poll");
+        void loadLive(date, true, "poll");
       }
     }, LIVE_POLL_MS);
   }, [tab, date, endMinute, canLive, load, loadLive]);
@@ -312,7 +340,7 @@ export function MorningTrackingView() {
     }
     return setVisibleInterval(() => {
       if (date === laToday() && laMinuteOfDay() < endMinute) {
-        void load(date, true);
+        void load(date, true, "poll");
       } else {
         setNow(Date.now());
       }
@@ -507,6 +535,7 @@ export function MorningTrackingView() {
     setMarkStatus(new Map());
     setDriver("");
     setRefreshError(null);
+    setLiveRefreshError(null);
     setLive({ kind: "idle" });
     setDate(next);
   }
@@ -855,13 +884,21 @@ export function MorningTrackingView() {
                 onDismiss={chatParam.dismiss}
               />
             ) : null}
-            {refreshError ? (
+            {refreshError && state.kind !== "error" ? (
               <TrackingBanner
                 dark
                 actionLabel="Retry"
                 onAction={() => void load(date, true)}
               >
                 Not updating — {refreshError}
+              </TrackingBanner>
+            ) : tab === "live" && live.kind === "ready" && liveRefreshError ? (
+              <TrackingBanner
+                dark
+                actionLabel="Retry"
+                onAction={() => void loadLive(date, true)}
+              >
+                Not updating — {liveRefreshError}
               </TrackingBanner>
             ) : null}
             {actionError ? (
@@ -1075,8 +1112,9 @@ export function MorningTrackingView() {
           source={{ kind: "order", line: "morning" }}
           onClose={() => setConversation(null)}
           onChanged={() => {
-            void load(dateRef.current, true);
-            if (tab === "live") void loadLive(dateRef.current, true);
+            // 发完回复：正在读就等它回来再补一次，新消息不会漏。
+            void load(dateRef.current, true, "after");
+            if (tab === "live") void loadLive(dateRef.current, true, "after");
           }}
           onUnauthorized={redirectToLogin}
           sendBoth={conversationBoth}

@@ -1314,7 +1314,9 @@ async function run() {
     await waitFor("document.querySelector('[data-phone-today]') && document.querySelectorAll('[data-mt-phone-row]').length > 0", 30000);
     await sleep(800);
     const log = (await mockLog()).slice(from);
-    check("手机：带 ?date=昨天打开也只看今天（最后一次读的是今天）", log.filter((e) => e.path === "/api/notifications/morning-pickup/tracking").pop()?.query === `?date=${todayYmd}`, JSON.stringify(log.map((e) => e.query)));
+    // 看页面最后显示的日期（日期框 + 地址栏），不看 mock 收到的先后：昨天、今天两个请求几乎同时发，到的次序偶尔会反。
+    const shownDay = await evaluate("return document.querySelector('input[aria-label=\"Date\"]').value + ' ' + new URLSearchParams(location.search).get('date');");
+    check("手机：带 ?date=昨天打开也只看今天（页面最后显示的是今天，也读过今天）", shownDay === `${todayYmd} ${todayYmd}` && log.some((e) => e.path === "/api/notifications/morning-pickup/tracking" && e.query === `?date=${todayYmd}`), `${shownDay} ${JSON.stringify(log.map((e) => e.query))}`);
     check("手机：不出 ‹ 日期 › Today，写「Today · …」", await evaluate("return document.querySelector('input[aria-label=\"Date\"]').getBoundingClientRect().height === 0 && document.querySelector('[data-phone-today]').textContent.startsWith('Today · ');"));
     check("手机：数字一行、签到率进度条单独一行占满", await evaluate("const s = document.querySelector('[data-mt-stats]'); const c = [...s.querySelectorAll('[data-stat]')]; const bar = s.querySelector('[data-rate-bar]').getBoundingClientRect(); return c.length === 4 && new Set(c.map(x => Math.round(x.getBoundingClientRect().top))).size === 1 && bar.top > c[0].getBoundingClientRect().bottom - 1 && Math.abs(bar.width - s.getBoundingClientRect().width) < 2;"));
     check("手机：Export 收进 ⋯，顶栏是小灯 + ⋯ + Refresh；司机按钮一行横着滑；搜索框单独一行", await evaluate("const ex = [...document.querySelectorAll('a')].find(a => a.textContent.includes('Export')); const g = document.querySelector('[aria-label=\"Filter by driver\"]'); const vis = [...document.querySelectorAll('input[aria-label=Search]')].filter((x) => x.getBoundingClientRect().height > 0); return ex.getBoundingClientRect().height === 0 && document.querySelector('[data-phone-more]').getBoundingClientRect().width > 0 && getComputedStyle(g).flexWrap === 'nowrap' && getComputedStyle(g).overflowX === 'auto' && vis.length === 1 && document.documentElement.scrollWidth <= innerWidth + 1;"));
@@ -1467,6 +1469,153 @@ async function run() {
       from = (await mockLog()).length;
       await ctl({ clearMark: "A1004" });
       check("Live drivers 每 30 秒刷新：35 秒内又读了一次 live-drivers 和 tracking；A1004 改回没标后页签数字变 1", (await waitFor(`(async () => true)() && document.querySelector('[data-ns-badge]')?.textContent === '1'`, 40000)) && (await mockLog()).slice(from).some((e) => e.path === "/api/notifications/morning-pickup/live-drivers") && (await mockLog()).slice(from).some((e) => e.path === "/api/notifications/morning-pickup/tracking"));
+    }
+    // ── 接口慢时不叠请求（2026-12-30 换 AWS 后 live-drivers 几十秒才回）：假时钟 + 扣住请求，不真等 ──
+    //   __adv(秒)：时钟往前走，到点的 30 / 60 秒定时器照次数触发；__hold = true 后 tracking / live-drivers 扣住，
+    //   __free('live' | 'track', 'ok' | 'err') 放最早那条；取消的（signal）从在跑的里去掉。
+    {
+      const fake = await cdp("Page.addScriptToEvaluateOnNewDocument", {
+        source: `(() => {
+          let skew = 0; const now = Date.now.bind(Date); Date.now = () => now() + skew;
+          const timers = new Map(); let id = 9e6; const si = window.setInterval.bind(window), ci = window.clearInterval.bind(window);
+          window.setInterval = (fn, ms, ...a) => { if (ms !== 30000 && ms !== 60000) return si(fn, ms, ...a); timers.set(++id, { fn, ms, next: Date.now() + ms }); return id; };
+          window.clearInterval = (t) => (timers.delete(t) ? undefined : ci(t));
+          window.__adv = async (sec) => { for (let i = 0; i < sec; i += 5) { skew += 5000; for (const [k, t] of [...timers]) if (timers.has(k) && Date.now() >= t.next) { t.next += t.ms; t.fn(); } await new Promise((r) => setTimeout(r, 0)); } };
+          const real = window.fetch.bind(window); window.__req = []; window.__hold = false;
+          window.fetch = (u, o = {}) => {
+            const s = String(u?.url ?? u); const kind = s.includes('/morning-pickup/live-drivers') ? 'live' : s.includes('/morning-pickup/tracking') ? 'track' : null;
+            if (!kind) return real(u, o);
+            const e = { kind, date: new URL(s, location.href).searchParams.get('date'), state: 'run' }; window.__req.push(e);
+            return new Promise((ok, no) => {
+              o.signal?.addEventListener('abort', () => { if (e.state === 'run') { e.state = 'aborted'; no(new DOMException('Aborted', 'AbortError')); } });
+              e.free = (how) => { if (e.state !== 'run') return; e.state = how; how === 'err' ? ok(new Response(JSON.stringify({ detail: 'mock slow server' }), { status: 502, headers: { 'content-type': 'application/json' } })) : real(u, o).then(ok, no); };
+              if (!window.__hold) e.free('ok');
+            });
+          };
+          window.__run = (kind) => window.__req.filter((e) => e.kind === kind && e.state === 'run');
+          window.__free = (kind, how) => window.__run(kind)[0]?.free(how);
+          window.__vis = (v) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
+        })();`,
+      });
+      const counts = () => evaluate("return { live: __run('live').length, track: __run('track').length, sent: __req.length };");
+      const people = "document.querySelectorAll('[data-live-person]').length === 2";
+      const settle = () => sleep(250);
+      const reset = async () => {
+        await evaluate("for (let i = 0; i < 9; i++) { for (const k of ['live', 'track']) __free(k, 'ok'); await new Promise((r) => setTimeout(r, 40)); }");
+        await sleep(500);
+        await evaluate("__req.length = 0;");
+      };
+      await ctl({ addNoShow: "A1004" });
+      await openTracking();
+      // 1. 第一次打开就要 45 秒
+      await evaluate("__hold = true; __req.length = 0; document.querySelector('[data-mt-tab=\"live\"]').click();");
+      await waitFor("__run('live').length === 1");
+      await evaluate("await __adv(45);");
+      await settle();
+      let c = await counts();
+      check("慢接口：打开 Live drivers 45 秒没回，中间到点的刷新跳过，同时只有一条 live-drivers、一条 tracking 在跑", c.live === 1 && c.track === 1 && c.sent === 2, JSON.stringify(c));
+      await evaluate("__free('live', 'ok');");
+      check("慢接口：45 秒后回来的那条照样画出两列，不停在 Loading", await waitFor(people));
+      // 2. 静默刷新很久：内容留着
+      await reset();
+      await evaluate("await __adv(30);");
+      await settle();
+      const first = await counts();
+      await evaluate("await __adv(60);");
+      await settle();
+      c = await counts();
+      check("慢接口：自动刷新 60 秒没回，只有第一条在跑，没有新发", first.live === 1 && first.track === 1 && c.live === 1 && c.track === 1 && c.sent === first.sent, JSON.stringify([first, c]));
+      check("慢接口：自动刷新等着的时候继续显示上一次的两列，不退回 Loading", await evaluate(`return ${people} && !document.querySelector('main').textContent.includes('Loading…');`));
+      await evaluate("__vis('hidden'); await __adv(5); __vis('visible');");
+      await settle();
+      c = await counts();
+      check("慢接口：切走再切回来，上一次还没回来 ⇒ 不再发，内容留着", c.live === 1 && c.track === 1 && c.sent === first.sent && (await evaluate(`return ${people};`)), JSON.stringify(c));
+      await reset();
+      await evaluate("__vis('hidden'); await __adv(5); __vis('visible');");
+      await settle();
+      c = await counts();
+      check("切走再切回来，没有在跑的 ⇒ 马上补一次（各一条），内容留着", c.live === 1 && c.track === 1 && (await evaluate(`return ${people};`)), JSON.stringify(c));
+      // 3. 出错后恢复
+      await evaluate("__free('track', 'ok'); __free('live', 'err');");
+      check("自动刷新失败：两列留着，上面写 Not updating — …", await waitFor(`${people} && document.querySelector('main').textContent.includes('Not updating — ')`));
+      await evaluate("__req.length = 0; await __adv(30);");
+      await settle();
+      c = await counts();
+      check("失败后下一轮 30 秒照常再试（live-drivers、tracking 各一条）", c.live === 1 && c.track === 1, JSON.stringify(c));
+      await evaluate("__free('track', 'ok');");
+      await settle();
+      check("只有表刷新成功：Live drivers 的 Not updating 提示还在（内容还是旧的）", await evaluate("return document.querySelector('main').textContent.includes('Not updating — ');"));
+      await evaluate("__free('live', 'ok');");
+      check("再试成功：提示消失，两列照旧", await waitFor(`${people} && !document.querySelector('main').textContent.includes('Not updating — ')`));
+      await reset();
+      await evaluate("await __adv(30);");
+      await settle();
+      await evaluate("__free('track', 'err'); __free('live', 'err');");
+      await settle();
+      await evaluate("__req.length = 0; await __adv(30);");
+      await settle();
+      c = await counts();
+      check("两个都失败：内容留着，下一轮两个都再试", c.live === 1 && c.track === 1 && (await evaluate(`return ${people};`)), JSON.stringify(c));
+      // 断了（睡眠、断网）：过 2 分钟没回，取消重发，不会卡死
+      await evaluate("await __adv(150);");
+      await settle();
+      c = await evaluate("return { run: __run('live').length, aborted: __req.filter((e) => e.kind === 'live' && e.state === 'aborted').length };");
+      check("一条超过 2 分钟没回：取消它重发一条，还是只有一条在跑", c.run === 1 && c.aborted === 1, JSON.stringify(c));
+      // 4. Retry 马上发
+      await reset();
+      await evaluate("await __adv(30);");
+      await settle();
+      await evaluate("__free('track', 'ok'); __free('live', 'err');");
+      await waitFor("document.querySelector('main').textContent.includes('Not updating — ')");
+      await evaluate("__req.length = 0; await __adv(30);");
+      await settle();
+      await evaluate("[...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === 'Retry').click();");
+      await settle();
+      c = await evaluate("return { run: __run('live').length, aborted: __req.filter((e) => e.kind === 'live' && e.state === 'aborted').length };");
+      check("点 Retry：正在跑的那条取消，马上发一条新的", c.run === 1 && c.aborted === 1, JSON.stringify(c));
+      // 5. 回复后补读一次
+      await reset();
+      await evaluate(`${mike}.querySelector('[data-live-guest="A1001"] [data-live-text]').click();`);
+      await waitFor("document.querySelector('[role=dialog] textarea')");
+      await evaluate("await __adv(30);");
+      await settle();
+      const before = await counts();
+      for (const word of ["one", "two"]) {
+        await evaluate(`$setValue(document.querySelector('[role=dialog] textarea'), 'ZZ Test reply ${word}'); $btn('Send →', document.querySelector('[role=dialog]')).click();`);
+        await waitFor("document.querySelector('[role=dialog] textarea').value === '' && document.querySelectorAll('[data-send-result=ok]').length === 2");
+        await sleep(400);
+      }
+      c = await counts();
+      check("回复时正在读：先不叠，还是各一条在跑", before.live === 1 && before.track === 1 && c.live === 1 && c.track === 1 && c.sent === before.sent, JSON.stringify([before, c]));
+      await evaluate("__free('live', 'ok'); __free('track', 'ok');");
+      await sleep(600);
+      c = await counts();
+      check("那条回来后各补读一次（回了两次也只补一次）", c.live === 1 && c.track === 1 && c.sent === before.sent + 2, JSON.stringify([before, c]));
+      await evaluate("__free('live', 'ok'); __free('track', 'ok');");
+      await sleep(600);
+      c = await counts();
+      check("补读完就停，不再多发", c.live === 0 && c.track === 0 && c.sent === before.sent + 2, JSON.stringify(c));
+      await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));");
+      await sleep(200);
+      if (await evaluate("return !!document.querySelector('[role=dialog]');")) await evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => /close|×/i.test(b.getAttribute('aria-label') || b.textContent))?.click();");
+      await waitFor("!document.querySelector('[role=dialog]')");
+      // 6. 换日期
+      await reset();
+      await evaluate("await __adv(30);");
+      await settle();
+      const old = await evaluate("return __run('live')[0].date;");
+      await evaluate("[...document.querySelectorAll('button')].find((b) => /previous day/i.test(b.getAttribute('aria-label') || '')).click();");
+      await settle();
+      const moved = await evaluate("return { shown: document.querySelector('input[aria-label=\"Date\"]').value, live: __run('live').map((e) => e.date), track: __run('track').map((e) => e.date), aborted: __req.filter((e) => e.state === 'aborted').map((e) => e.date) };");
+      check("换日期：旧日期两条都取消，新日期马上各发一条", moved.shown !== old && moved.live.join() === moved.shown && moved.track.join() === moved.shown && moved.aborted.length === 2 && moved.aborted.every((d) => d === old), JSON.stringify([old, moved]));
+      await evaluate("__free('track', 'ok');");
+      await settle();
+      check("换日期：新日期没回来前不画旧日期的人", await evaluate("return document.querySelectorAll('[data-live-person]').length === 0 && document.querySelector('main').textContent.includes('Loading…');"));
+      await evaluate("__free('live', 'ok');");
+      // mock 只有今天有人，别的日期回空名单
+      check("换日期：新日期回来照常画出来（那天没人排班的那句）", await waitFor("document.querySelector('main').textContent.includes('No drivers or guides scheduled for this date.')"));
+      await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
+      await ctl({ clearMark: "A1004" });
     }
     // G443（Annie 2026-12-13「格式是CHD# - Sout - 1956 - A」）：relay 客人订单行 = 订单号 - 团简称 - 车号 - 字母，空的段省掉；
     // 后端带 order_line 就照原样，没有就用 bus_tag（"2415=A" / "2415" / "A"）在前端拼。
