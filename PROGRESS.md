@@ -18,6 +18,13 @@
 **后端 12-31 做**：合作方接口去掉 other_sender（没有实际泄露）。
 **Trello / 概览网页**：加「Morning Pickup 搜索框」一张卡，今日完成 132；搬库、Live drivers 提速由 08 改。概览版本 1798706118-5b09，改前先重读。
 
+## 2026-12-31 前端主窗口 `前端主窗口-2c`
+
+- **导游页 / 司兼导页搬到 ops（08 转来，只评估，没动手）**。Annie 12-31 在后端主窗口原话：「今天要上线几项：导游和司兼导页面：一键on board；增加导游和司机的餐的选择，然后汇总报数，格式同lunch的统计表；增加west rim 和south rim的optional 按键，就是我们之前设计的直升机和airtour的销售」「你要搞清楚，我们现在所有的开发工作都要去到新前端」。
+  - 已回 08：地址建议 /field/guide、/field/driver（/guide、/driver 现在经 fallback 是后端旧页，同名会立刻顶掉）；登录能放行（照 /schedule/confirm/link）；/l/<令牌> 走 ops 时 cookie 能种在 ops（读代码推断，没拿有效令牌实测）。后端要：GET /guide/api/day、/driver/api/day，现场链接单独的网址设置，landing_path 可切回旧页。
+  - 建议先上导游页（约 40 分钟），司兼导要连 relay、Messages 整个司机页一起搬（约再加 1 小时）；要 1 个前端工作窗口，今天没开。
+  - 等 08 问 Annie：原样搬还是用 11-23 的改版第 13 版；一键 on board 和自费键旧页已有，她是要搬还是没看到；导游选的餐算哪一块。**她说动手前不派工、不写代码；选餐要先 preview。**
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
