@@ -38,6 +38,10 @@
   - cc 导游页画面已出（模拟数据，跟旧页一样）：C:\Code\ops-cc-field\docs\previews\field-guide\index.html，12-31 给 Annie 看。还差真接口（85）、只读预览 + Dispatch「Guide page ↗」指到新页（加派）、08 核对。
   - bc 加派 My availability（task/field-availability，/field/availability，现在就做）、司机 Print version、Driver preview，跟司机页一批。
   - ops 里还进旧页的：侧栏 Messages（Soon，只 Super Admin）、Dispatch 的 Driver page ↗ / Guide page ↗、Bus Manifest 打印 / 下载 / 按车导游预览、登录 / 改密码 / 注册 / 重设密码；旧后台 Utilities 三页新前端没有。总清单由 08 合成一份给她。
+- **导游页本体做完**：task/field-guide @ 61962ebd（没合 main），对照页 https://claude.ai/artifact/RSo2ihweqfKGxpvVVHhsdN 。cc 报 fg 61/61、nav 42、perm 54、sc 65、tsc 0、eslint 0 错、build 过（之后有小改，交之前重跑）。只读预览在做，cc 估 13:30 前交。公用外框 task/field-shell @ bf3b10c4 给 bc 用。
+  - 上线前还缺后端（85）：GET /guide/api/day、预览两个只读接口、登录后回 /field/guide。前三样没上之前 Dispatch「Guide page ↗」不能换。短信链接最后切。
+  - bc My availability 开工（task/field-availability）；要 85 补 landing_for 放行 /field/*、month 接口的 home / home_label。「Saved.」改绿字（旧页白字）。
+  - 客人链接（reminder / confirmation）也要逐渐搬（Annie 12-31 在 08 窗口说），08 出方案，前端先不动。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
