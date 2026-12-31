@@ -10,7 +10,7 @@
 
 **线上**：ops main = 52e66e0f（Morning 搜索框）。数据库和后端都在 AWS。
 **早上先做**：
-1. 请 Annie 看 Morning Pickup › Tracking / Live drivers 的搜索框，电脑和手机各一次；请她开两次 Live drivers，两次秒数分开记，发 08（00:06 她说「现在速度好像快一点了，我明天再试试」；搬库后第一次约 20 秒）。
+1. 请 Annie 看 Morning Pickup › Tracking / Live drivers 的搜索框，电脑和手机各一次。~~请她开两次 Live drivers 记秒数~~ 不用了：她 12-31 早上跟 08 说「我今天点live driver已经能在3秒内打开了」（08 转来），后端不再查变慢原因（G500），以后又变慢再查。
 2. **4333555c（Live drivers 不重复读取）没上线**，她还没明说同意；已给她讲过是什么。同意后 cc 先合最新 main（跟搜索框改的是同一个文件）、重跑检查、08 再核，才推。
 **等 Annie（都问过一次，不重复问）**：G505 寄件人标注「动手」（https://claude.ai/artifact/XSuoTLEkCQXvggAiottr8h ；她同意后 3f 补门票对话、订单页两处 other_sender）；其余见下面 12-30 交接。
 **已定**：Morning / Tour Tracking 归属照旧、不加 30 分钟（CLAUDE.md 已写）。主管看不到属下的清单 10 处已告诉她，新查的 5 处没出样稿，排在 Staff Schedule 后面。
