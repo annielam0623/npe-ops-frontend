@@ -101,6 +101,10 @@
 
 - ✅ **Supplier files View 链接上线 715849ce**（bc 15:58:30 推，16:00:08 核到线上新代码，仍走 AWS；commission 168、hr 165、tsc 0、eslint 0 错、build 过，模拟接口）。origin/main = 715849ce，前端没有等着推的。登录后样子待 Annie 看。
 
+- 🔴 **Live drivers 报错（换 AWS 后第一个，原因未定）**：Annie 约 16:00 打开 12/30 的 Live drivers，红框「The origin web server returned an invalid or incomplete response to Cloudflare」；同页 Tracking 正常。两种可能：ops 换版那一下断开（715849ce 约 16:00 换好）/ 接口太慢（程序在 AWS、库在 Railway；3f 看到 16:00–16:05 有一条 51.7 秒，未证实是它）。16:01:10 从外面查 24 次都正常。等 Annie 点 Retry 的结果和秒数 + 3f 的日志。
+  - **明早风险**：截止时间（10:30）前每 30 秒刷新、上一次没回来照发、只认最后一次 ⇒ 超过 30 秒页面一直读取中、请求叠加（morning-tracking-view.tsx:254-293）。cc 写修复 task/live-drivers-no-overlap（先不推）；已请 08 定后端要不要今天合并查询、明早前要不要退回旧地址。
+  - **ops main 暂停推**，查清前不上新东西。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
