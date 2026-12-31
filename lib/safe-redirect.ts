@@ -57,7 +57,13 @@ export function buildChangePasswordRedirectUrl(currentUrl: string): string {
   return `/auth/change-password?next=${encodeURIComponent(currentPath(currentUrl))}`;
 }
 
-/** 外勤手机页（/field/guide，以后还有司机页）：短信链接进来的人没有后台账号，全站的登录 / 改密码跳转都不管它。 */
+/**
+ * 外勤手机页（/field/guide、/field/driver、/field/availability …）：短信链接进来的人没有后台账号，
+ * 全站的权限拦截、登录 / 改密码跳转都不管它，认人由各页自己的接口判。
+ * `/field/preview/…` 除外：那是办公室看的只读预览，要登录、按 dispatch.view 拦（lib/staff-permissions.ts）。
+ */
 export function isFieldPath(pathname: string): boolean {
+  if (pathname === "/field/preview" || pathname.startsWith("/field/preview/"))
+    return false;
   return pathname === "/field" || pathname.startsWith("/field/");
 }
