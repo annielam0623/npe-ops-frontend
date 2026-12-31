@@ -65,6 +65,7 @@
   - 派工：cc 对真接口（只读）+ 把 My availability 合进 task/field-guide 一起上、链接改 /field/availability、重跑全套；bc 核 home / home_label，报提交号给 cc。合好后 08 核差异，Annie 同意才合 main。
 - cc：线上 field_day_api.py 跟模拟数据逐键一致，没登录时的回应对得上，a3ffeb69 不用改；**带真数据的页面没人看过**（没有登录）。定：不在生产上造 ZZ Test 导游的班；Annie 同意 → 合 main → 她从 Dispatch 的 Guide page ↗ 进只读预览看真数据；cc 先写好退回办法。
   - 📌 12-31 已问 Annie：导游页 + My availability 合在一起上线，可不可以（导游手机收到的链接不变）。
+- cc 核 home：后端 933cc254 现在给 /guide、/driver，所以新 /field/availability 点 Back to my day 会回旧页；后端文档写明切短信链接时一起改，前端照给的值用、不改。真接口 6 种日子没对到（没登录）。a3ffeb69 已含最新 main，试合 bfc71475 没冲突，等 bc 报号后合成最终版。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
