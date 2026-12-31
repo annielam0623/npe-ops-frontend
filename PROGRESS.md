@@ -124,6 +124,7 @@
 - **司导选餐在手机上怎么选（08 转，记录，不是「动手」）**：Annie 12-31 后端主窗口原话「lunch for staff： Driver --点击出3个选择随他选一个，Guide -也是一样，选了之后，就显示 Beef，Turkey。」⇒ 一块 Lunch for staff，Driver / Guide 两行，点开选一个就收起并显示；放 Confirm lunch 上面（我们的理解）；只有两种口味的团（South Rim）出 2 个（我们补的）。bc 在改，00ccf719 还不是最后一版。
 - **小票：Annie 12-31 前端主窗口原话「以后小票由office自己上传」** ⇒ 用 Daily Operation Report › Lunch › Details 现有的上传；导游手机页和使用说明都不提小票。「纸本还是拍照」不用再问。
 - **新需求：Dispatch 车卡标 CCL、之前的安排标谁几点存的（记录，不是「动手」）**。Annie 12-31 前端主窗口原话：「现在CCL过来的assignmnet，如果某个tour在他们的assignment发布之前已经安排了司机或导游，CCL进来的这张车卡需要标注出CCL的标志，说明是CCL排的，然后之前的安排需要标注出是谁在什么时候保存的」。派 cc 查现状 + 出 preview（task/ccl-tag-preview），已告诉 08；后端现在有没有每台车谁几点存的，未核清（保存是删了重插）。
+- **选餐定稿换成 task/crew-meal-preview @ 70697061**（取代 00ccf719），Downloads 已换：Lunch for staff 点开选、办公室 5:40 后补填、小票原话。我们补的一条已请 08 核：办公室填过后导游不用再 Confirm，同时存的先存算数。📌 等 Annie「选餐动手」。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
