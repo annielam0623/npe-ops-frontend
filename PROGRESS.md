@@ -24,6 +24,10 @@
   - 已回 08：地址建议 /field/guide、/field/driver（/guide、/driver 现在经 fallback 是后端旧页，同名会立刻顶掉）；登录能放行（照 /schedule/confirm/link）；/l/<令牌> 走 ops 时 cookie 能种在 ops（读代码推断，没拿有效令牌实测）。后端要：GET /guide/api/day、/driver/api/day，现场链接单独的网址设置，landing_path 可切回旧页。
   - 建议先上导游页（约 40 分钟），司兼导要连 relay、Messages 整个司机页一起搬（约再加 1 小时）；要 1 个前端工作窗口，今天没开。
   - 等 08 问 Annie：原样搬还是用 11-23 的改版第 13 版；一键 on board 和自费键旧页已有，她是要搬还是没看到；导游选的餐算哪一块。**她说动手前不派工、不写代码；选餐要先 preview。**
+- ▶ **Annie（12-31，前端主窗口原话）「前端工作窗口开好了，动手」** ⇒ 照上面的说明开工：先导游页，再整个司机页（含司兼导），旧页原样搬；选餐先 preview。
+  - 前端工作窗口-cc：导游页 /field/guide，task/field-guide（从 073e587c 拉）。做完不直接合 main：08 核 + Annie 看截图。
+  - 前端工作窗口-bc：导游 / 司机选餐 preview，task/crew-meal-preview；之后接司机页。
+  - 08：请补 GET /guide/api/day（最急）、/driver/api/day、现场链接单独网址设置 + 可切回旧页、ZZ Test 导游链接。切短信链接放最后一步。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
