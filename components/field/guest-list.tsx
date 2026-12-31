@@ -144,7 +144,7 @@ export function GuestLine1({
   );
 }
 
-/** 客人行的 Call / WhatsApp：号码由后端定（call_url / wa_url）；不能直接拨 ⇒ Call 灰掉。 */
+/** 客人行的 Call / WhatsApp：出哪个由后端定（has_phone / has_call / has_wa）；不能直接拨 ⇒ Call 灰掉。 */
 export function GuestPhoneKeys({
   guest,
   preview = false,
@@ -156,11 +156,11 @@ export function GuestPhoneKeys({
   if (!guest.has_phone) return null;
   return (
     <>
-      {guest.call_url && preview ? (
+      {guest.has_call && preview ? (
         <span className="b-call" aria-disabled="true">
           Call
         </span>
-      ) : guest.call_url ? (
+      ) : guest.has_call ? (
         <a className="b-call" href={guest.call_url}>
           Call
         </a>
@@ -169,11 +169,11 @@ export function GuestPhoneKeys({
           Call
         </span>
       )}
-      {guest.wa_url && preview ? (
+      {guest.has_wa && preview ? (
         <span className="b-wa" aria-disabled="true">
           WhatsApp
         </span>
-      ) : guest.wa_url ? (
+      ) : guest.has_wa ? (
         <a
           className="b-wa"
           href={guest.wa_url}

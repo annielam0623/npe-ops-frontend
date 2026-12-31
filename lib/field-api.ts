@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 import { describeError } from "@/lib/api-errors";
-import { ApiError } from "@/types";
+import { ApiError, type ApiFetchOptions } from "@/types";
 
 /**
  * 外勤手机页（/field/guide，以后还有司机页）的接口。后端 `app/routers/field.py`：
@@ -34,9 +34,12 @@ export interface FieldGuest {
   seat_pax: number;
   /** false ⇒ Call / WhatsApp 都不出。 */
   has_phone: boolean;
-  /** 客人 Call 键拨的 `tel:…`；有电话但这里空 = 号码不能直接拨，键灰掉。 */
+  /** false ⇒ 号码不能直接拨，Call 灰掉。 */
+  has_call: boolean;
+  /** false ⇒ 不出 WhatsApp 键。 */
+  has_wa: boolean;
+  /** `tel:…` / `https://wa.me/…`。预览里一律是空的：出不出键只看上面三个。 */
   call_url: string;
-  /** WhatsApp 键；空 = 不出键。 */
   wa_url: string;
   boarding: Boarding;
   relay_status: "picked_up" | "no_show" | null;
@@ -85,9 +88,11 @@ export interface FieldManifest {
 export interface FieldRestaurant {
   name: string;
   address: string;
+  /** 预览里一律是空的：出不出 Call 看 has_phone。 */
   phone: string;
+  has_phone: boolean;
   can_send: boolean;
-  /** 不能打电话、也不能发。 */
+  /** 没电话、不能发、也没有地址。 */
   no_contact: boolean;
   send: { state: "send" | "sent" | "update"; label: string };
 }
@@ -139,13 +144,24 @@ export interface GuideDay {
   runs: FieldRun[];
 }
 
-/** 网址里的日期原样交给后端：读不懂、不能看的日子由后端退回今天（同旧页）。 */
-export function fetchGuideDay(date: string | null, signal?: AbortSignal) {
-  return apiFetch<GuideDay>(`${GUIDE_API}/day`, {
-    query: { date: date || undefined },
+/** 读名单：回来的不是 JSON（网关的报错页之类）也算没读到，不能当成空名单。 */
+async function read<T extends object>(
+  path: string,
+  query: ApiFetchOptions["query"],
+  signal?: AbortSignal,
+): Promise<T> {
+  const data = await apiFetch<T>(`${GUIDE_API}${path}`, {
+    query,
     cache: "no-store",
     signal,
   });
+  if (!data || typeof data !== "object") throw new Error("Not JSON");
+  return data;
+}
+
+/** 网址里的日期原样交给后端：读不懂、不能看的日子由后端退回今天（同旧页）。 */
+export function fetchGuideDay(date: string | null, signal?: AbortSignal) {
+  return read<GuideDay>("/day", { date: date || undefined }, signal);
 }
 
 /** 办公室只读预览的选人页：这一天有 bus tour 车、有 HR 档案的导游。 */
@@ -163,11 +179,11 @@ export function fetchGuidePreviewList(
   date: string | null,
   signal?: AbortSignal,
 ) {
-  return apiFetch<GuidePreviewList>(`${GUIDE_API}/preview`, {
-    query: { date: date || undefined },
-    cache: "no-store",
+  return read<GuidePreviewList>(
+    "/preview",
+    { date: date || undefined },
     signal,
-  });
+  );
 }
 
 export function fetchGuidePreviewDay(
@@ -175,11 +191,11 @@ export function fetchGuidePreviewDay(
   date: string | null,
   signal?: AbortSignal,
 ) {
-  return apiFetch<GuidePreviewDay>(`${GUIDE_API}/preview/day`, {
-    query: { hr_id: hrId, date: date || undefined },
-    cache: "no-store",
+  return read<GuidePreviewDay>(
+    "/preview/day",
+    { hr_id: hrId, date: date || undefined },
     signal,
-  });
+  );
 }
 
 export function saveBoarding(base: string, guestId: number, state: Boarding) {
