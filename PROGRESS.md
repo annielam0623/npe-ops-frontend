@@ -35,6 +35,7 @@
 
 **等 Annie（都问过一次，不重复问）**
 - Dashboard 自动出两周排班：preview v2 https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf （task/dashboard-schedule-missing @ 76f51bef，只有样稿）。题 1：能编辑排班的人看不看草稿，A（推荐）看得到、标 Draft / B 发布后才显示；等「A，动手」或「B，动手」。不用后端改。Clin 是 Admin 账号，本人在 Admin - Office 组，Reservation 的两周已发布，Admin 组 12/27、1/3 两周还是草稿。
+  - ⚠️ **Annie 约 16:40 在 cc 窗口改了方向（原话，不是动手）**：「两题的答案：先显示属下的一周的表，下面是自己的组别的表，还是按照以前我们的可以点击下一周看之后一周的排班」⇒ 一次一周，属下那组在上、自己那组在下，This week / Next week 保留；**v2 的自动两周、四张表作废**。主窗口读过 components/dashboard/schedule-section.tsx、schedule-groups.ts（main 715849ce）：线上版式现在就是这样（Reservation 在上、Admin - Office 在下，一次一周）。所以剩下的是：Clin 为什么整块看不到。组列表、设置、名单任何一个接口回 403 / 404，整块就不显示、也不写原因（schedule-section.tsx 的 setHidden）；也可能她开的是 confirm 旧首页。模拟没复现，要她本人的首页截图（带网址栏）。第 1 题（草稿）还没答。
 - Commission 输入订单号自动带出，三处：产品只列订单那个团的、只剩一项就自动选；写明按 Enter 并显示 Looking up…；导游 / 司机带不出时写原因。等「动手」。
 - G491 一起发 + Hoover 自动发 + G498：样稿 https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ ，2 题加「动手」。
 - G480：Scenic、Gray Line 样表；真有导游填 commission 以后再核一次「对上」（生产 commission_entries 还是 0 行）。
