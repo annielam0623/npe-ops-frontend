@@ -109,6 +109,7 @@
   2. 卖 optional：West Rim = Helicopter、Air tour；South Rim = Helicopter、Walking Tour（填 Pax、Airline conf #，Save / Delete / Cancel）。她可能还有要补的说法，写之前先列给她。
   3. 这次导游页加的所有功能：All / Rest of guests boarded 一键上车、Boarded / No show、改餐、Confirm lunch、小票、选司机导游的餐（没上线的等定稿再写）、My availability 等；写之前照代码列全，不凭记忆。
   - Lunch Confirmation Steps 因此不放 Confirm lunch 键旁边，放进这张说明；已告诉 bc 改样稿。放哪里、什么样子（页面里 / 可打印的一张）写稿时先给她看 preview。
+- **一键上车加确认弹框（新功能，08 转）**。Annie 12-31 在 85 窗口原话：「导游在按all guest onboard这个键的时候，如果没有relay no show的时候就让他过，如果有relay no show的时候需要提醒他有客人relay的时候没接上，他需要确认这些客人都商量巴士，然后即使是全部客人都接上了，也需要让他确认all guests are sitting in the bus now」。后端 85 做接口（task/all-boarded-confirm）；前端派 cc（导游页 + 司兼导，task/all-boarded-confirm-ops，从 478e33f4 拉），先 preview，她说「动手」才写。87da4c13、478e33f4 不加提交，先上不用等它。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
