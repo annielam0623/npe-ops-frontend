@@ -49,6 +49,9 @@
   - 已核（073e587c）：ops 只有侧栏 Messages 链到旧路径（nav-config.ts:507）；Utilities、Test orders、/order/{单号} 都是 0 处。
 - **导游页 + 只读预览完整版**：task/field-guide @ 28c7ae7f（= f6d3c5b0 去掉预览图；含 main 073e587c，没合；图在 docs/field-guide-preview），已交 08 先核代码。cc 报 fg 77、da 1060、nav 42、ow 24、tsc 0、eslint 0 错、build 过；perm 54 是最后样式改动前跑的。**顺序：85 三个接口（/guide/api/day、/guide/api/preview、/guide/api/preview/day）上线 → cc 对字段重跑 → 08 PASS → Annie 同意 → 合 main。** 普通合并。
   - 📌 等 Annie（12-31 问过一次）：① 导游页几处不同可不可以（「导游页可以」）② 预览里 Pick another guide 深蓝字看不清，推荐换浅蓝。
+- **08 核对结果**：My availability bfc71475 **代码 PASS**（只读代码）。导游页 f6d3c5b0 / 28c7ae7f **没过**：字段名跟 85 的 /guide/api/day 对不上，cc 在改，改完报新提交号，08 核差异；公用外框没问题。
+  - My availability 合 main 前要等 85：登录后认 /field/*、month 接口 home / home_label。合的时候把导游新页的 My availability 链接从 /my-availability 一起改到 /field/availability。
+  - 85：/guide/api/day 写了没提交没上线，两个预览接口没写，窗口从 12:21 起在等人操作，已请 Annie 去看。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
