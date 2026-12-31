@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh"><head><meta charset="utf-8"><title>导游和司机选自己的餐</title>
+<meta name="claude:search" content="导游和司机在手机页上选自己午餐的样稿：三种手机页可以点选和保存，下面的 Lunch 统计表、餐馆短信和小票核对跟着变。后面有五条待定的事、现状和数据来去。深色页面。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{color-scheme:dark;margin:0;background:#06101c;color:#e8eef5;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
@@ -128,7 +129,7 @@ a.tbd{text-decoration:none}
 <h3>照已有规矩定的</h3>
 <ul><li>先选，按蓝色 Save 才存；成功绿字，失败红字。</li><li>口味可选可不选，不选也不拦任何键（12-26）。</li><li>员工餐继续叫 Staff meals，不收费，统计表用同样的列和青色。</li><li>Confirm lunch 仍然只管客人份数，跟选员工餐分开存。</li></ul>
 <h3>我们补的，你可以改</h3>
-<ul><li>选餐的键照这个团当天有的口味出，不带餐的车不出这一块。</li><li>再点一下选中的口味就取消。</li><li>发给餐馆以后又改了餐，照客人改餐的做法：键变成 Send update，由导游再发一次，系统不自动发。</li><li>还没选的人，在餐馆短信里写成 any flavor，只算进总数。</li><li>换了导游或司机，新的人从没选开始，旧的人选的不带过去。</li><li>司机页上加一行，看得到导游替他选的餐。</li></ul>
+<ul><li>选餐的键照这个团当天有的口味出，不带餐的车不出这一块。</li><li>再点一下选中的口味就取消。</li><li>发给餐馆以后又改了餐，照客人改餐的做法：键变成 Send update，由导游再发一次，系统不自动发。</li><li>餐馆短信里，导游没选的人用 office 填的口味；两边都没有就写 any flavor，只算进总数。</li><li>换了导游或司机，新的人从没选开始，旧的人选的不带过去。</li><li>司机页上加一行，看得到导游替他选的餐。</li></ul>
 
 <h2 id="data">数据从哪来、到哪去</h2>
 <div class="scroll"><table class="doc"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
@@ -162,13 +163,13 @@ function check(id,meals,src){const c=cnt(meals),e=add(c),un=meals.filter(x=>!x).
  const bad={n:R.n!==e.n,t:R.t<e.t,v:R.v<e.v,b:R.b<e.b};$(id).innerHTML=`<table class="nt">${H}${r("Guest lunches","Guide count",{p:13,n:13,t:8,v:5,b:0})}${r("+ Staff meals",src+" · no charge",{...c,p:c.n},"tl")}${r("Should be on receipt",un?`+${un} staff meal${un>1?"s":""}, any flavor`:"",e,"sum")}${r("Receipt","From 1 receipt",R,"",bad)}</table><p style="margin:8px 0 0">${Object.values(bad).some(Boolean)?'<b style="color:#f87171">Differences</b>':'<span class="gr">Matched</span>'}</p>`;return !Object.values(bad).some(Boolean)}
 function draw(){
  for(const k in S)$("p-"+k).innerHTML=phone(k);
- const s=S.day.saved,c=cnt(s),office=["v","v"],use=s.map((x,i)=>x||office[i]),un=s.filter(x=>!x).length;
+ const s=S.day.saved,c=cnt(s),office=["v","v"],use=s.map((x,i)=>x||office[i]),cu=cnt(use);
  $("drv").innerHTML=s[1]?`<b>${N[s[1]]}</b> · picked by ZZ Test Maria Lopez`:"Your guide has not picked your lunch yet.";
- const parts=["b","t","v"].filter(f=>c[f]).map(f=>`${N[f]} ${c[f]}`);if(un)parts.push(`${un} any flavor`);
- $("msg").textContent=`NPE lunch order for Thu Dec 31\nSouth Rim - Bus 1 (V12) - Guide ZZ Test Maria Lopez\nRoast Beef ${c.b} / Turkey ${8+c.t} / Veggie ${5+c.v} - Total ${13+c.n}\nIncludes ${c.n} crew: ${parts.join(", ")}`;
+ const parts=["b","t","v"].filter(f=>cu[f]).map(f=>`${N[f]} ${cu[f]}`);
+ $("msg").textContent=`NPE lunch order for Thu Dec 31\nSouth Rim - Bus 1 (V12) - Guide ZZ Test Maria Lopez\nRoast Beef ${cu.b} / Turkey ${8+cu.t} / Veggie ${5+cu.v} - Total ${13+cu.n}\nIncludes ${cu.n} crew: ${parts.join(", ")}`;
  $("gc").innerHTML=`<table class="nt">${H}${r("Guests","",{p:13,n:13,t:8,v:5,b:0})}</table>`;
  $("gm").innerHTML=`<div class="new" style="margin-top:14px"><p class="lab">Staff meals (no charge)</p><p class="st">Picked by ZZ Test Maria Lopez · ${S.day.at}</p><div class="scroll"><table class="sm"><tr><th>Name</th><th>Role</th><th>Meal</th></tr>${S.day.p.map((p,i)=>`<tr><td>${p.n}</td><td>${p.r}</td><td>${N[s[i]]||"—"}</td></tr>`).join("")}</table></div><div class="scroll" style="margin-top:8px"><table class="nt">${H}${r("+ Staff meals","",{...c,p:c.n},"tl")}${r("Guests + staff meals","",add(c),"sum")}</table></div></div>`;
- const same=check("ra",use,"Guide count"+(un?", then staff count":""));check("rb",office,"Staff count");
+ const same=check("ra",use,"Guide count"+(s.every(Boolean)?"":", then staff count"));check("rb",office,"Staff count");
  const L=(b,g,sc,gc,st,gp,rc,ok)=>`<span class="b1"><b>${b}</b></span><span class="b1">Guests ${g}</span><span class="b1">Staff count ${sc} · Guide count ${gc}</span><span class="b1 te">Staff ${st}</span><span class="b1 te new">Guide picked ${gp}</span><span class="b1">Receipt ${rc}</span><span class="b1 ${ok?"gr":""}" ${ok?"":'style="color:#f87171;font-weight:700"'}>${ok?"Matched":"Differences"}</span><span class="b1 am">Open</span><u class="mu">Details</u>`;
  const got=a=>a.filter(Boolean).length+letters(a);
  $("line1").innerHTML=L("Bus 1",13,14,13,"2 (V, V)",got(s),15,same);
