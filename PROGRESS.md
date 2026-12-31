@@ -45,7 +45,7 @@
 - **My availability 做完**：task/field-availability @ bfc71475（建在 field-shell bf3b10c4 上，没合 main）。bc 报 fa 35/35、nav 42、sc 65、tsc 0、eslint 0 错、build 过。跟旧页不同：Saved. 绿字；没存就离开时先问「The days you changed are not saved yet. Leave without saving them?」。切换时：两页上的链接改到 /field/availability、旧网址跳新页，必须在 landing_for 上线以后。
 - **司机页整页派 bc**（task/field-driver，从 61962ebd 拉）：relay / 四种段 / Messages / Print version / Driver preview；照 64 条对照表。选餐等 Annie 答题。
 - bc 接单司机页，估 14:00 前后交（C:\Code\ops-bc-driver）。
-- 📌 08 转 Annie 12-31（后端主窗口原话）：「现在旧前端唯一需要维持的功能就是客人的链接」「留着confirmation也行，但是要确定所有开发是走向ops，你彻底清查一下，然后写死规矩」。08 请 ops CLAUDE.md 同步一条，**等 Annie 在前端主窗口同意才写**。剩下的旧页清单在后端 G508；confirm 上 25 个旧员工页换不换提示由 08 问她。
+- 📌 08 转 Annie 12-31（后端主窗口原话）：「现在旧前端唯一需要维持的功能就是客人的链接」「留着confirmation也行，但是要确定所有开发是走向ops，你彻底清查一下，然后写死规矩」。08 请 ops CLAUDE.md 同步一条，✅ Annie 12-31 在前端主窗口看过原文说「可以」，已写进 CLAUDE.md。剩下的旧页清单在后端 G508；confirm 上 25 个旧员工页换不换提示由 08 问她。
   - 已核（073e587c）：ops 只有侧栏 Messages 链到旧路径（nav-config.ts:507）；Utilities、Test orders、/order/{单号} 都是 0 处。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
