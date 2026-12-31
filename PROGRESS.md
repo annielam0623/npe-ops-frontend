@@ -25,6 +25,7 @@
 - **G505 样稿好了，等 Annie「动手」**（没有题）：https://claude.ai/artifact/XSuoTLEkCQXvggAiottr8h ，task/other-sender-preview @ bf13056c（只有 docs）。那条消息时间下面多一行黄字「From jane@agency.example, not the email on this order」；合作方页不显示。
   - 需要后端（23:11 已转 3f）：① 合作方接口 partner.py /morning-tracking/notes 把 other_sender 邮箱带给合作方，建议去掉（读代码核过，没实测）② 门票对话 GET /booking-notes/{id}?source=tickets 缺这个键 ③ 订单页 orders.py booking_notes 缺这个键 ④ 只登记：②③ 两处没去掉 Agency emails 的信，原来就有。
 - 4333555c：23:11 仍没推，origin/main 715849ce，等 Annie 在 cc 窗口同意；23:40 没等到就今晚不推。
+- G505 后端回（3f）：合作方那处核实，**没有实际泄露**（生产库 partner / white_label 账号 0 个，早班这类来信 0 封，23:11 只读查），12-31 修；门票、订单页两处等 Annie 说「动手」后同一个包做，加好发字段名和提交号。第 ④ 点请 08 登记。今晚后端不再推。
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
