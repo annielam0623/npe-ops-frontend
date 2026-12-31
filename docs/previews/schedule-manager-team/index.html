@@ -16,7 +16,7 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 @media(max-width:820px){.two,.ph{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}table{font-size:13px}td,th{padding:7px 6px}}
 </style></head><body><main>
 <h1>Leader 和 manager 看得到属下的班表（第 3 版）</h1>
-<p>页面：侧栏 <b>Staff Schedule</b>。改后，有属下排在别组的 leader 或 manager，打开就看到属下那组这一周的班，下面是自己那组，点 Next week 两组一起翻到下一周。</p>
+<p>页面：侧栏 <b>Staff Schedule</b>。改后，有属下排在别组的 leader 或 manager，打开就看到属下那组这一周的班，下面是自己那组。两张表各有各的翻周键，各翻各的。</p>
 <p>这是样稿，还没写代码。图里的名字和班次都是编的，Morgan 代表 Clin：自己排在 Admin - Office staff，属下排在 Reservation Team。</p>
 <nav><a href="#now">现在</a><a href="#after">改后</a><a href="#set">已定</a><a href="#old">旧功能对照</a><a href="#dash">Dashboard</a><a href="#pages">其他页面</a><a href="#data">数据来去</a></nav>
 
@@ -26,14 +26,15 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 <p><code>components/schedule/schedule-view.tsx:212-216</code>，<code>后端 app/routers/schedule.py:422-431</code></p>
 
 <h2 id="after">改后：属下在上，自己在下，一次一周</h2>
-<figure><figcaption>打开就是这一周</figcaption><img src="v3-this.png" alt="上面 Reservation Team 这一周，下面 Admin - Office staff 这一周"></figure>
-<figure><figcaption>点 Next week：两组一起翻到下一周</figcaption><img src="v3-next.png" alt="两组的下一周，自己那组有 Confirm or change 键"></figure>
+<figure><figcaption>打开时两张表都是这一周，每张表右上方有自己的翻周键</figcaption><img src="v3-this.png" alt="上面 Reservation Team 这一周，下面 Admin - Office staff 这一周"></figure>
+<figure><figcaption>只在 Reservation Team 那张点 Next week：它翻到下一周，Office 还是这一周</figcaption><img src="v3-next.png" alt="Reservation Team 是下一周，Admin - Office staff 还是这一周"></figure>
 <div class="ph"><figure><figcaption>手机</figcaption><img src="v3-phone.png" alt="手机上两组上下排"></figure><div>
-<ul><li>手机上也是属下在上、自己在下，每张表左右滑看后面几天。</li><li>‹ › 可以一直翻到第 4 周。</li></ul></div></div>
+<ul><li>手机上也是属下在上、自己在下，每张表左右滑看后面几天。</li><li>翻周键在每张表的组名下面。</li><li>‹ › 可以一直翻到第 4 周。</li></ul></div></div>
 
 <h2 id="set">已定</h2>
 <ul>
-<li>属下那组在上，自己那组在下，点 Next week 看下一周。依据你今天的回答。</li>
+<li>属下那组在上，自己那组在下，点 Next week 看下一周。依据你 12-30 的回答。</li>
+<li>每张表各有各的 ‹ 日期 › This week / Next week，翻一张不影响另一张。依据你说的 “日历各用各的”。</li>
 <li>Leader 和 manager 都算：Team 页里设的 Manager，和 team 的 Team lead。依据你说的 “任何一个部门的leader或manager都要看到自己属下的”。</li>
 <li>属下分在几个组，就出几张表，自己那组永远在最下面。</li>
 <li>还没发布的周，leader 和 manager 也看得到，跟员工现在在这一页看到的一样。</li>
@@ -42,10 +43,10 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}.q{ba
 
 <h2 id="old">旧功能对照</h2>
 <div class="scroll"><table><tr><th>现在有的</th><th>改后（只对有属下在别组的人）</th></tr>
-<tr><td>一次看四周</td><td>改成一次看一周，‹ › 翻到第 4 周，内容不少</td></tr>
+<tr><td>一次看四周</td><td>改成每张表一次看一周，各自用 ‹ › 翻到第 4 周，内容不少</td></tr>
 <tr><td>Confirm or change →、确认截止时间</td><td>保留，只在自己那组的下一周出现。属下那组写员工要在什么时候前确认</td></tr>
 <tr><td>Final / Waiting for confirmation / Plan 等状态</td><td>保留，写在每张表的标题上</td></tr>
-<tr><td>通知里的链接打开某一周</td><td>保留，直接翻到那一周</td></tr>
+<tr><td>通知里的链接打开某一周</td><td>保留，打开时两张表都在那一周，之后各翻各的</td></tr>
 <tr><td>My schedule →、顶上去 HR › Schedule 的链接、How to use</td><td>保留</td></tr></table></div>
 
 <h2 id="dash">Dashboard：版式不变，没发布的周也给 leader 和 manager 看</h2>
