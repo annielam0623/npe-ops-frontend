@@ -72,6 +72,8 @@
   - **需要后端**（已请 08 转 85，随第 2 批，不挡上线）：month 回 403（没连导游档案）时也带 home / home_label，否则返回键跟旧页不同。
 - **导游页 + My availability 合并版 task/field-guide @ 87da4c13：08 代码 PASS**。合 main 还差两样：① cc 在 87da4c13 上重跑的检查全过（约 14:00）② Annie 在前端主窗口同意（已问，没答）。有冲突或又改代码要再给 08 核。
   - 上线后只读看：/field/guide 没登录出链接过期页、/field/availability 去登录页、Dispatch 的 Guide page ↗ 能打开（要登录，Annie 看）、短信旧链接照旧开旧页；看完把提交号告诉 08。
+- **后端第 2 批已上线：main bc8b5be4**（代码 3ae412d5）：/driver/api/day、/driver/api/preview、/driver/api/preview/day、/driver/api/print；主窗口 13:34 没登录探过，ops 上都是 401。接口文档在后端 docs/interfaces/field-day-api-2026-12-31.md。第 3 批补：写接口参数、空名单文字、403 带 home / home_label；之前照旧模板 driver_home.html 写。
+  - 派 bc：对字段、跟后端代码逐键比、基于 87da4c13、Driver page ↗ 改指 /field/preview/driver、跑全套、报提交号和预计时间；不合 main，08 核 + Annie 同意。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
