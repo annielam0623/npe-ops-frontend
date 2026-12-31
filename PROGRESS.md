@@ -29,6 +29,7 @@
 - 📌 **Morning / Tour Tracking 归属（Annie 重申，已写进 CLAUDE.md）**，原话：「morning pick的tracking只进当天morning不管司机还是staff发出去的信息，客人回复的信息，或者当天的客人用tour reminder在2am到tour出发后半小时之内的信息，其他时段和内容一律进tour tracking，不进morning」。
   - 读后端代码（origin/main 6afe7221，note_modules.py belongs_to_morning、morning_cutoff.py）**跟这条不一样**：① 结束时刻现在是「这一轮接客结束（1st 5:15、2nd 6:30、巴士最后一站发车）/ 签到 / Picked up 等标记」取最晚，读不出用 10:30（12-15 定的），不是出发后 30 分钟；② 开始没有 2:00 AM 下限，当天 0 点起就算；③ 窗口外、没有 tour 行的单仍留在 morning（防止哪儿都看不见）。已转 08 核对、备方案，**改代码等 Annie「动手」**。
 - 4333555c：到 23:59 origin/main 仍是 715849ce，没推；过了 23:40，今晚不推，12-31 另找时间，仍要 Annie 在 cc 窗口同意。
+- Morning / Tour 归属，08 核过：三处差异属实。同一个结束时刻也管司机页、Live drivers 的早班对话和 Dashboard 的 Today's Pickup / Tour 栏，会一起变；按这次的规则等于替换 G453（12-15）。出发时间字段、旧消息条数后端出方案时查。**已问 Annie，等「动手」**，答复原话转 08；今晚不改代码和旧数据。后端 CLAUDE.md 由 08 在它窗口请她确认后写。
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
