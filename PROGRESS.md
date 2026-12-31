@@ -10,6 +10,7 @@
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
 - 今晚顺序：20:45 前记数 → 21:00 搬库 → 08 / 3f 说可以抽查 → 带 Annie 照「📦 12-30 交接」清单做 → 4333555c。已问 08 搬库是否照常、记数能不能由后端只读查。cc 等的时候细查「主管看不到属下」的页面清单（只读）。
+- 08 回：21:00 照常搬，准备没做完就往后推，最晚 22:30 开始；caeba31f 的镜像标签还没核到，3f 先请 Annie 看。搬前搬后的数由后端用同一条查询各查一份对比；Annie 只看 12/31 Main Manifest 和 Forecast 的总数，搬前搬后各一次（已请她 20:45 前发来）。搬完 D3、D4 过了 08 才说「可以抽查了」；4333555c 等 08 说后端不再换版。
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
@@ -46,7 +47,7 @@
 **给后端（08 要求写在这里）**：G501 更正：Clin 的问题在侧栏 Staff Schedule，不是 Dashboard；她看得到 Office、看不到 Res team；版式是属下那组这一周在上、自己那组在下，This week / Next week 翻周；搬完库后由后端主窗口改待办。契约不撤：viewable_sections + my-weeks?section=，Risk B；Annie 没说「动手」，后端先不写。
 
 **等 Annie（都问过一次，不重复问）**
-- 📌 **Staff Schedule 主管看属下那组：preview v3 已出，没有题，只等「动手」**：https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf ，task/dashboard-schedule-missing @ 3bd486a9（只有 docs）。/schedule：属下那组这一周在上，自己那组在下，~~This week / Next week 一起翻~~ **两张表各翻各的**（Annie 收工后在 cc 窗口原话「日历各用各的」；cc 在改样稿），‹ › 到第 4 周；没有别组属下的人页面不变。Dashboard 只改一处：leader / manager 看得到自己 team 和属下那组的草稿，标 Draft，员工照旧看不到（从她的总规矩推出，代替 v2 第 1 题）。
+- 📌 **Staff Schedule 主管看属下那组：preview v3 已出，没有题，只等「动手」**：https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf ，task/dashboard-schedule-missing @ 549e6d55（只有 docs）。/schedule：属下那组这一周在上，自己那组在下，~~This week / Next week 一起翻~~ **两张表各翻各的**（Annie 收工后在 cc 窗口原话「日历各用各的」；样稿已改，翻周键位置是用原截图拼的），‹ › 到第 4 周；没有别组属下的人页面不变。Dashboard 只改一处：leader / manager 看得到自己 team 和属下那组的草稿，标 Draft，员工照旧看不到（从她的总规矩推出，代替 v2 第 1 题）。
   - 后端先做：viewable_sections（Manager + Team lead 都算）、my-weeks?section=；Dashboard 草稿走 range 接口，要确认没有 schedule.edit 的 Team lead / Manager 也读得到。
   - cc 粗查（只读），主管还看不到属下的：请假申请（设了 Manager 后 Team lead 看不到，leave_requests.py:157-179）、换班通知（只给 Annie 和 Tessa，schedule_swap.py:35）、Today's tasks / History（只看 tasks.view_all，tasks.py:40-61）、HR › Profile 和 Working Record（只看勾）。下次开工细查，各自先出样稿。
   - 「读不到时写原因」这版拿掉了，原稿在 76f51bef，要做时单独提。
