@@ -99,6 +99,8 @@
 
 - ✅ **How to use 上线 7526be30**：15:49 推，15:57:59 核到线上新句；仍走 AWS（x-railway-request-id 1 个）。Annie 的 Railway 截图：部署成功，自动部署正常，只是这次约 8 分钟才换（以后推完等够 10 分钟再判断没上线）。已放 bc 推 View 链接 715849ce。待 Annie 看 Live drivers：CHDWWUF36、CHDLA4Q0A。
 
+- ✅ **Supplier files View 链接上线 715849ce**（bc 15:58:30 推，16:00:08 核到线上新代码，仍走 AWS；commission 168、hr 165、tsc 0、eslint 0 错、build 过，模拟接口）。origin/main = 715849ce，前端没有等着推的。登录后样子待 Annie 看。
+
 ## 2026-12-29 晚（家里 AnniesPC）前端主窗口 `前端主窗口-04`[0690c3]（会话 0461ec7b；Annie「开工，你是今天前端主窗口」；只分工和汇报，不写代码）
 - 🏁 **收工交接（12-29 晚 → 12-30）**——下一个主窗口先读这段
   - Annie 原话：「有什么改动我们明天再做」「做完你就收工写交接」。
