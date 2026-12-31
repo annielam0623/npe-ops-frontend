@@ -68,6 +68,8 @@
 - cc 核 home：后端 933cc254 现在给 /guide、/driver，所以新 /field/availability 点 Back to my day 会回旧页；后端文档写明切短信链接时一起改，前端照给的值用、不改。真接口 6 种日子没对到（没登录）。a3ffeb69 已含最新 main，试合 bfc71475 没冲突，等 bc 报号后合成最终版。
 - cc：da 1060/1060、ow 24/24（起跑 8d0c5f76，中途换成 a3ffeb69），已补给 08；最终提交号上再跑一遍。
   - **退回办法**：components/dispatch/dispatch-view.tsx 的 data-guide-preview 链接 /field/preview/guide?date= 改回 /guide/preview?date=，checks/headless/da-test.js 同一网址改回（4 行），推 main 即可，不用后端、不用退别的；cc 会在最终提交号上备好退回分支。外框出问题才整批 revert。
+- **My availability 定用 bfc71475**（bc 核过 home / home_label，不用改）：fa 35、nav 42、sc 65、perm 54、tsc 0、eslint 0 错、build 过；登录后的真内容没对到。cc 合进导游页；新导游页、新司机页的链接都改 /field/availability，旧 /my-availability 不动。
+  - **需要后端**（已请 08 转 85，随第 2 批，不挡上线）：month 回 403（没连导游档案）时也带 home / home_label，否则返回键跟旧页不同。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
