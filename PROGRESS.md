@@ -47,6 +47,8 @@
 - bc 接单司机页，估 14:00 前后交（C:\Code\ops-bc-driver）。
 - 📌 08 转 Annie 12-31（后端主窗口原话）：「现在旧前端唯一需要维持的功能就是客人的链接」「留着confirmation也行，但是要确定所有开发是走向ops，你彻底清查一下，然后写死规矩」。08 请 ops CLAUDE.md 同步一条，✅ Annie 12-31 在前端主窗口看过原文说「可以」，已写进 CLAUDE.md。剩下的旧页清单在后端 G508；confirm 上 25 个旧员工页换不换提示由 08 问她。
   - 已核（073e587c）：ops 只有侧栏 Messages 链到旧路径（nav-config.ts:507）；Utilities、Test orders、/order/{单号} 都是 0 处。
+- **导游页 + 只读预览完整版**：task/field-guide @ f6d3c5b0（含 main 073e587c，没合），已交 08 先核代码。cc 报 fg 77、da 1060、nav 42、ow 24、tsc 0、eslint 0 错、build 过；perm 54 是最后样式改动前跑的。**顺序：85 三个接口（/guide/api/day、/guide/api/preview、/guide/api/preview/day）上线 → cc 对字段重跑 → 08 PASS → Annie 同意 → 合 main。** 合之前去掉 docs/previews 的 PNG。
+  - 📌 等 Annie（12-31 问过一次）：① 导游页几处不同可不可以（「导游页可以」）② 预览里 Pick another guide 深蓝字看不清，推荐换浅蓝。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
