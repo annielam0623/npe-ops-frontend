@@ -38,6 +38,7 @@
   - 手机「必须放一行」（原话）。✅ **样稿好了，没有题，等 Annie「动手」**：https://claude.ai/artifact/75UXMiU3fnobrjtGR5u8L6 ，task/morning-search-style @ 3db14b3e（从 4333555c 拉，只有 docs）。电脑 320×38 紧挨 Live drivers；手机同一行 26px，360 / 390 都不换行。（原写的「Super Admin only 缩成 SA」作废：那是模拟数据，线上没有这几个字。）
   - 只登记：① 手机上司机多（模拟 12 位）时司机按钮被压窄、名字看不出（morning-tracking-view.tsx:916 起，DriverPill 没禁止收缩），原来就有，这次不修（Annie 收窄范围，见下）② Tour Tracking（tour-tracking-view.tsx:784）、门票 Tracking（tickets-tracking-view.tsx:700）、Gray Line 页（partner-tracking-view.tsx:331）的搜索框仍是旧样子，她没提，不动。
   - **范围收窄（Annie 在 cc 窗口，原话）**：「没关系了，你改的只是search bar其他内容都不动就行了」⇒ 只动搜索框，records 数留在司机那一行最右边，司机按钮、日期、统计、表格都不动；手机上只缩小两个页签。样稿已更新 @ 4b3b5887（只有 docs），同一链接，**等「动手」**。上线排在 4333555c 一起或之后。
+  - ▶️ **Annie「动手」并要求上线**（12-31 约 00:20，原话：「已经让它动手了，做完推上线，我要睡觉了」）。只推搜索框，从 origin/main 715849ce 另拉分支，**不带 4333555c**（她还没明说同意）。流程：cc 检查 → 08 PASS → 1:30 AM 前推；赶不上就等早班过后；cc 那边权限拦下就停，等她早上处理。
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
