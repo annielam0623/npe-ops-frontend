@@ -6,6 +6,17 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 📦 12-30 晚交接（2c 写，12-31 00:40；这一节最新，跟下面不同的以这里为准）
+
+**线上**：ops main = 52e66e0f（Morning 搜索框）。数据库和后端都在 AWS。
+**早上先做**：
+1. 请 Annie 看 Morning Pickup › Tracking / Live drivers 的搜索框，电脑和手机各一次；请她开两次 Live drivers，两次秒数分开记，发 08（00:06 她说「现在速度好像快一点了，我明天再试试」；搬库后第一次约 20 秒）。
+2. **4333555c（Live drivers 不重复读取）没上线**，她还没明说同意；已给她讲过是什么。同意后 cc 先合最新 main（跟搜索框改的是同一个文件）、重跑检查、08 再核，才推。
+**等 Annie（都问过一次，不重复问）**：G505 寄件人标注「动手」（https://claude.ai/artifact/XSuoTLEkCQXvggAiottr8h ；她同意后 3f 补门票对话、订单页两处 other_sender）；其余见下面 12-30 交接。
+**已定**：Morning / Tour Tracking 归属照旧、不加 30 分钟（CLAUDE.md 已写）。主管看不到属下的清单 10 处已告诉她，新查的 5 处没出样稿，排在 Staff Schedule 后面。
+**后端 12-31 做**：合作方接口去掉 other_sender（没有实际泄露）。
+**Trello / 概览网页**：加「Morning Pickup 搜索框」一张卡，今日完成 132；搬库、Live drivers 提速由 08 改。概览版本 1798706118-5b09，改前先重读。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
@@ -39,6 +50,7 @@
   - 只登记：① 手机上司机多（模拟 12 位）时司机按钮被压窄、名字看不出（morning-tracking-view.tsx:916 起，DriverPill 没禁止收缩），原来就有，这次不修（Annie 收窄范围，见下）② Tour Tracking（tour-tracking-view.tsx:784）、门票 Tracking（tickets-tracking-view.tsx:700）、Gray Line 页（partner-tracking-view.tsx:331）的搜索框仍是旧样子，她没提，不动。
   - **范围收窄（Annie 在 cc 窗口，原话）**：「没关系了，你改的只是search bar其他内容都不动就行了」⇒ 只动搜索框，records 数留在司机那一行最右边，司机按钮、日期、统计、表格都不动；手机上只缩小两个页签。样稿已更新 @ 4b3b5887（只有 docs），同一链接，**等「动手」**。上线排在 4333555c 一起或之后。
   - ▶️ **Annie「动手」并要求上线**（12-31 约 00:20，原话：「已经让它动手了，做完推上线，我要睡觉了」）。只推搜索框，从 origin/main 715849ce 另拉分支，**不带 4333555c**（她还没明说同意）。流程：cc 检查 → 08 PASS → 1:30 AM 前推；赶不上就等早班过后；cc 那边权限拦下就停，等她早上处理。
+  - ✅ **已上线**：ops main 715849ce → **52e66e0f**（cc 00:33:06 推，08 PASS，不含 4333555c）。cc 报 mt 380/380、gl 56/56、night 188/188（模拟接口）、tsc 0、eslint 0 错、build 过。2c 核线上：00:34:42 新版出现，js 里有新搜索框代码；登录页、Dashboard、Morning tracking / send、Tour tracking、Order List、Dispatch、Schedule 都 200，/api/me 401，x-railway-request-id 1。**登录后的样子没人在线上看过，等 Annie 早上看。**
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
