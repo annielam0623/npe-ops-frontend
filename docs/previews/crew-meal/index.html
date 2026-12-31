@@ -67,7 +67,7 @@ a.tbd{text-decoration:none}
 .sheet{background:#fff;color:#111;border-radius:8px;padding:16px 18px;font:14px/1.45 Arial,sans-serif;max-width:660px;margin:10px 0}
 .sheet .sd{font-weight:700;margin-bottom:10px}.sheet .ttl{font-weight:700;margin:14px 0 5px}
 .sheet table{width:100%;min-width:500px}.sheet td,.sheet th{border:1px solid #bdbdbd;padding:5px 9px;text-align:center;font-size:13.5px}.sheet th{background:#d9d9d9}.sheet td:nth-child(2){text-align:left}
-.sheet .stf th{background:#a9dcc3}.sheet .stf td{background:#eaf7f0}.sheet .stf td:nth-child(2){text-align:left}
+.sheet .stf th{background:#a9dcc3}.sheet .stf td{background:#eaf7f0}.sheet .stf td:nth-child(2){text-align:left}.sheet td[colspan="2"]+td{text-align:center}
 .sheet tr.tot td:nth-child(n){text-align:center}.sheet tr.tot td{font-weight:700;border-top:2px solid #111;background:#fff}
 .sheet td.dg,.dg{background:#d9c6f0!important}.sheet td.tg{background:#c3e6b5!important}.sheet td.dr{background:#bcd7f5!important}
 .sheet td.mt{background:#ffd9a0!important}.sheet td.mv{background:#cdeab0!important}.sheet td.mb{background:#f8c4cc!important}.sheet .wait{color:#666;font-style:italic}
@@ -83,7 +83,10 @@ a.tbd{text-decoration:none}
 
 <h2 id="before">头一天的表</h2>
 <p>放在 Daily Operation Report › Lunch，明天那几台车的下面，一天一家餐馆一张，照你给的图的版式。全部自动带出，Meal 空着。白色这一块就是截屏的范围。</p>
-<div class="dor"><p class="lab">Restaurant count · Fri Jan 1 · ZZ Test Cafe</p><div class="sheet" id="s1"></div></div>
+<div class="dor"><p class="lab">Restaurant count · Fri Jan 1 · ZZ Test Cafe</p><div class="sheet" id="s1"></div>
+<div class="new" style="margin-top:20px;padding:6px 8px"><p class="lab">No restaurant set · Fri Jan 1</p><p class="st">These tours have lunch but no restaurant. Set one on Supplier › Restaurant.</p><div class="scroll"><table class="nt"><tr><th>Tour</th><th>NPE Bus</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th><th>Total</th><th>Staff meals</th></tr><tr><td>South Rim</td><td>1</td><td>7</td><td>5</td><td>0</td><td>12</td><td>2</td></tr></table></div></div></div>
+<p>还没分车的客人单独一行 Not on a bus，算进合计，这样跟 Ordered 对得上。有餐但没设餐馆的团放在下面单独一组，不进任何一家餐馆的表。</p>
+<p>餐馆按每个团现在的设置归。以后改了某个团的餐馆，以前日子的表也会跟着归到新的餐馆。</p>
 
 <h2 id="phone">手机上确认</h2>
 <p>可以试：在第一台按 Confirm lunch，选好口味再确认，看它锁住，下面的表也会跟着变。</p>
@@ -102,6 +105,14 @@ a.tbd{text-decoration:none}
 <tr><td>换导游和司机的口味</td><td>手机上没有</td><td>跟客人的数一起锁住</td></tr>
 <tr><td>客人或 office 在别处改餐</td><td>Bus Manifest 跟着变，已确认的数不变</td><td>一样；报数表用锁住的数，Details 里看得到 Bus Manifest 现在的数</td></tr>
 <tr><td>要改锁住的数</td><td>没有锁</td><td>谁能解锁：<span class="tbd">待 Annie 定</span></td></tr></table></div>
+
+<h3>手机页 How to use 要改的几句</h3>
+<p>下面是英文原文，改前的两句导游页和司机页都有，文字几乎一样。第一句按 Annie 答的几点按 Confirm 二选一 <span class="tbd">待 Annie 定</span>。</p>
+<div class="scroll"><table class="doc"><tr><th>改前</th><th>改后</th></tr>
+<tr><td>At lunch, check the sandwiches against the card, then tap Confirm lunch, the first button in the lunch row.<br><small>司机页开头是 At lunch on that bus</small></td><td><b>定一个钟点：</b>By [time] on the day of the tour, check the lunch numbers on the card, then tap Confirm lunch, the first button in the lunch row.<br><br><b>客人上车以后：</b>After your guests are on the bus, check the lunch numbers on the card, then tap Confirm lunch, the first button in the lunch row.</td></tr>
+<tr><td>The office sees your numbers, your name and the time. If a lunch or a No show changes after that, tap Confirm lunch again: the last confirm counts.</td><td>The office sees your numbers, your name and the time, and sends them to the restaurant. After you confirm, the numbers are locked and Change turns grey. You can still mark a No show, but the locked count does not change.</td></tr>
+<tr><td>（没有）</td><td>Pick a meal for yourself and your driver when you confirm.<br><small>司兼导的页面写 Pick your own meal when you confirm. 一起选口味还 <span class="tbd">待 Annie 定</span></small></td></tr></table></div>
+<p>现在标 No show 后出的提示「No show changed after confirm — confirm again」，锁住以后换成图上那句黄字。教 Send message 的几句，等你同意拿掉那个键才删。</p>
 
 <h2 id="day">当天的表</h2>
 <p>同一个位置，同一个版式。有一台车没确认，表最上面就是红条 NOT FINAL，那台车黄底、不出数，合计也写明只到了几台；红条在截屏范围里，截下来餐馆也看得到。全部确认以后变成绿条 FINAL COUNT。</p>
@@ -129,7 +140,7 @@ a.tbd{text-decoration:none}
 <h3>照你以前定的</h3>
 <ul><li>导游确认的只进 Guide count，不改 office 那一块（12-25「两块就单独的」）。</li><li>Ordered 只记客人（12-24 第 4 题选 A）。</li><li>口味可选可不选（12-26，当时说的是 office 那张表）。</li></ul>
 <h3>我们补的，你可以改</h3>
-<ul><li>口味没选齐也能确认，那个人的 Meal 写 Not picked，只算进总份数。</li><li>导游没选、office 填了口味的人，表和小票核对都用 office 填的。</li><li>office 用 + Add staff meal 加的人也列进表里。</li><li>车上还没排导游或司机，写 Not assigned yet，不算份数。</li><li>一家餐馆当天有几个团，都列在同一张表里。</li><li>一张表超过 6 台车时，客人表和员工表改成左右并排，好一屏截下。</li></ul>
+<ul><li>口味没选齐也能确认，那个人的 Meal 写 Not picked，只算进总份数。</li><li>导游没选、office 填了口味的人，表和小票核对都用 office 填的。</li><li>office 用 + Add staff meal 加的人也列进表里。</li><li>车上还没排导游或司机，写 Not assigned yet，不算份数。</li><li>一家餐馆当天有几个团，都列在同一张表里。</li><li>当天还有客人没分到车，表上也出 Not on a bus 那一行，并且一直是 NOT FINAL。</li><li>解锁以后、重新确认以前，报数表算没确认；小票仍用上次锁住的数比。</li><li>一张表超过 6 台车时，客人表和员工表改成左右并排，好一屏截下。</li></ul>
 
 <h2 id="now">现在是什么样</h2>
 <div class="scroll"><table class="doc"><tr><th>现在</th><th>看的文件</th></tr>
@@ -143,9 +154,10 @@ a.tbd{text-decoration:none}
 
 <h2 id="data">数据从哪来、到哪去</h2>
 <div class="scroll"><table class="doc"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
-<tr><td>车、导游、司机</td><td>Dispatch 排的，自动带出；office 确认过员工名单的用那份名单</td><td>两天的报数表、手机上确认时的名单</td></tr>
+<tr><td>车、导游、司机</td><td>Dispatch 排的，自动带出；office 确认过员工名单的用那份名单</td><td>两天的报数表；手机上确认时的名单只有 Dispatch 排的人</td></tr>
 <tr><td>客人的份数，头一天</td><td>Order List → Main manifest → Dispatch 的 Bus Manifest</td><td>头一天的表；勾订餐任务时存进 Ordered（照旧）</td></tr>
 <tr><td>客人的份数，当天</td><td>同一份 Bus Manifest，加上导游的改餐和 No show，确认那一刻锁住</td><td>当天的表、Guide count、小票核对</td></tr>
+<tr><td>这个团去哪家餐馆</td><td>Supplier › Restaurant 现在的设置</td><td>报数表按餐馆分；没设的单独一组</td></tr>
 <tr><td>司机导游的总份数</td><td>上面那份名单的人数</td><td>头一天的表；勾订餐任务时另存一格，不加进 Ordered</td></tr>
 <tr><td>司机导游的口味</td><td>导游或司兼导确认时选，一起锁住 <span class="tbd">待 Annie 定</span>；没选的用 office 填的</td><td>当天的表、司机页、小票核对</td></tr>
 <tr><td>谁几点确认的</td><td>按 Confirm 时记下（照旧）</td><td>Guide count、手机页、操作记录</td></tr>
@@ -153,17 +165,17 @@ a.tbd{text-decoration:none}
 
 <h2 id="be">需要后端</h2>
 <ol>
-<li><b>报数表接口</b>：按日期给出每家餐馆一张表：每台车的车号、导游、客人三种份数和合计、员工名单（名字、身份、口味）、有没有确认、谁几点确认；再给整张表的合计和几台已确认。头一天用 Bus Manifest 现在的数，不给口味；当天只给锁住的数，没确认的车标成没确认，不拿 Bus Manifest 的数代替。</li>
-<li><b>Confirm 带员工口味</b>（等 Annie 定）：手机的确认接口多收每个人的口味，跟客人份数存进同一份 guide_snapshot。只收这台车名单上的人和这个团当天有的口味；没选可以为空。现在 confirm() 里是 staff=None。</li>
-<li><b>锁定</b>：确认以后，手机改餐、再次 Confirm 都由服务端拒绝，不只是把键变灰；两个人同时按，只认第一次。No show 照样能标，不改锁住的数。拒绝的话用英文写明原因。</li>
-<li><b>解锁</b>（等 Annie 定谁能解）：解开后导游能改、能再确认；记谁、几点解的，前后数字写操作记录。解开期间报数表算没确认。</li>
+<li><b>报数表接口</b>：按日期给出每家餐馆一张表：每台车的车号、导游、客人三种份数和合计、员工名单（名字、身份、口味）、有没有确认、谁几点确认；再给整张表的合计和几台已确认。没分车的客人单独一行并算进合计，跟 lunch_ordered.py 的 tour_totals 一致；有餐但没设餐馆的团单独一组。头一天用 Bus Manifest 现在的数，不给口味；当天只给锁住的数，没确认的车标成没确认，不拿 Bus Manifest 的数代替。餐馆按团现在的设置归。</li>
+<li><b>Confirm 带员工口味</b>（等 Annie 定）：确认接口多收每个人的口味，跟客人份数存进同一份 guide_snapshot，用一个新键。名单只有 Bus Manifest 排的导游和司机；office 另外加的人，口味仍由 office 填。只收这个团有的口味，没选可以为空。Special days 的限制能不能直接用在司机导游身上，写方案时再核。</li>
+<li><b>锁定</b>：确认以后，手机改餐、再次 Confirm 都由服务端拒绝，不只是把键变灰，拒绝时用英文写明原因。改餐和 Confirm 排同一把锁，拿到锁以后才读份数；两个人同时按，只认第一次。司兼导走同一套。No show 照样能标，不改锁住的数；no_show_changed 那句提示换成新的黄字。</li>
+<li><b>解锁</b>（等 Annie 定谁能解）：解开后导游能改、能再确认；记谁、几点解的，前后数字写操作记录。解开期间，报数表算没确认，小票仍用上次锁住的数比（我们补的）。</li>
 <li><b>手机页的接口</b>：给出锁没锁、锁住的份数、谁几点确认、确认以后多了几位 No show、这台车的员工名单、能选的口味和已选的口味。有单独导游的车，司机只读。</li>
 <li><b>office 改餐</b>：从 Bus Manifest、客人确认页或 Rezdy 进来的改动照旧进 Bus Manifest，不动锁住的数。</li>
-<li><b>小票该有的数</b>：每个人先用导游选的口味，没有就用 office 填的，都没有只算进总数。只在 receipt_expected 那一处算；旧记录没有导游选的口味，结果不变。</li>
+<li><b>小票该有的数</b>：每个人先用导游选的口味，没有就用 office 填的，都没有只算进总数。只在 receipt_expected 那一处算。导游选的口味只认第 2 条的新键：12-24 前后的旧确认里存过默认员工、口味全空，不能当成导游选的。</li>
 <li><b>Lunch 详情</b>：Guide count 带上导游选的员工餐，跟 office 的 Staff meals 分开给。</li>
 <li><b>Ordered</b>：存快照时另记员工总份数，跟客人的合计分开；旧记录没有这一格就不显示。</li>
 <li><b>Send message</b>：先不动。Annie 说拿掉以后再停手机上的两个发送入口，已发过的记录保留。</li>
-<li>上线那天以前已经确认过的车，不补锁。</li></ol>
+<li><b>旧的确认</b>：有第 2 条的新键才算锁住；以前确认过的车没有这个键，不算锁，也不补。</li></ol>
 </main>
 <script>
 const $=i=>document.getElementById(i),N={t:"Turkey",v:"Veggie",b:"Roast Beef"};
@@ -182,13 +194,13 @@ const phone=k=>{const s=S[k],lk=!!s.at,off=lk?'disabled class="dis"':"";
 function sheet(date,buses,day){const ok=b=>!day||b.ok,got=buses.filter(ok),all=got.length===buses.length,q=[0,1,2].map(i=>sum(got.map(b=>b.q[i])));
  const miss=buses.filter(b=>!ok(b)).map(b=>"Bus "+b.b).join(", ");
  const flag=!day?'<div class="flag pre">PRELIMINARY COUNT · day before the tour</div>':all?`<div class="flag fin">FINAL COUNT · all ${buses.length} buses confirmed</div>`:`<div class="flag no">NOT FINAL · ${miss} not confirmed</div>`;
- return `${flag}<div class="sd">Service Date: ${date}</div><div class="scroll"><div class="ttl">Guest Meals (charged)</div><table><tr><th>NPE Bus</th><th>Tour Guide</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th><th>Total</th></tr>${buses.map(b=>`<tr><td>${b.b}</td><td>${b.p[0].n}</td>${ok(b)?b.q.map(x=>`<td>${x}</td>`).join("")+`<td><b>${sum(b.q)}</b></td>`:'<td colspan="4" class="nc">Not confirmed</td>'}</tr>`).join("")}<tr class="tot"><td colspan="2">${all?"Total":`${got.length} of ${buses.length} buses only`}</td>${q.map(x=>`<td>${x}</td>`).join("")}<td>${sum(q)}</td></tr></table>
+ return `${flag}<div class="sd">Service Date: ${date}</div><div class="scroll"><div class="ttl">Guest Meals (charged)</div><table><tr><th>NPE Bus</th><th>Tour Guide</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th><th>Total</th></tr>${buses.map(b=>`<tr>${b.p.length?`<td>${b.b}</td><td>${b.p[0].n}</td>`:`<td colspan="2" style="text-align:center"><b>Not on a bus</b></td>`}${ok(b)?b.q.map(x=>`<td>${x}</td>`).join("")+`<td><b>${sum(b.q)}</b></td>`:'<td colspan="4" class="nc">Not confirmed</td>'}</tr>`).join("")}<tr class="tot"><td colspan="2">${all?"Total":`${got.length} of ${buses.length} buses only`}</td>${q.map(x=>`<td>${x}</td>`).join("")}<td>${sum(q)}</td></tr></table>
 <div class="ttl">Staff Meals (complimentary – no charge)</div><table class="stf"><tr><th>NPE Bus</th><th>Name</th><th>Role</th><th>Meal</th></tr>${buses.map(b=>b.p.map((p,i)=>{const m=day&&b.ok?b.m[i]:"";return `<tr><td>${b.b}</td><td>${p.n}</td><td class="${p.r[1]}">${p.r[0]}</td><td class="${m?"m"+m:day&&!b.ok?"nc":""}">${!day?"":!b.ok?"Not confirmed":N[m]||"Not picked"}</td></tr>`}).join("")).join("")}<tr class="tot"><td colspan="3">Total staff meals</td><td>${sum(buses.map(b=>b.p.length))}</td></tr></table></div>`}
 const H='<tr><th></th><th>Pax</th><th>Total</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th></tr>';
 const r=(l,s,x,c="",bad=[])=>`<tr class="${c}"><td>${l}${s?`<small>${s}</small>`:""}</td>${x.map((v,i)=>`<td class="${bad[i]?"bad":""}">${v}</td>`).join("")}</tr>`;
 function draw(){
  for(const k in S)$("p-"+k).innerHTML=phone(k);
- $("s1").innerHTML=sheet("2027/01/01",[{b:"A",p:[T],q:[4,11,2]},{b:"B",p:[M,K],q:[14,5,6]},{b:"C",p:[E,L],q:[20,6,12]}]);
+ $("s1").innerHTML=sheet("2027/01/01",[{b:"A",p:[T],q:[4,11,2]},{b:"B",p:[M,K],q:[14,5,6]},{b:"C",p:[E,L],q:[20,6,12]},{b:"",p:[],q:[2,1,0]}]);
  const s=S.day,m=s.pick,lk=!!s.at;
  $("s2").innerHTML=sheet("2026/12/31",[{b:"A",p:[T],q:S.dg.q,m:S.dg.pick,ok:1},{b:"B",p:[M,K],q:s.q,m,ok:lk},{b:"C",p:[E,L],q:[20,6,11],m:["t","t"],ok:cc}],1);
  $("cbtn").disabled=cc;
