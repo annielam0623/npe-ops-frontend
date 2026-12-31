@@ -8,10 +8,10 @@
 
 ## 📦 12-30 晚交接（2c 写，12-31 00:40；这一节最新，跟下面不同的以这里为准）
 
-**线上**：ops main = 52e66e0f（Morning 搜索框）。数据库和后端都在 AWS。
+**线上**：ops main = **073e587c**（12-31 11:02 起，Live drivers 不重复读取；上一版 52e66e0f 是 Morning 搜索框）。数据库和后端都在 AWS。
 **早上先做**：
 1. 请 Annie 看 Morning Pickup › Tracking / Live drivers 的搜索框，电脑和手机各一次。~~请她开两次 Live drivers 记秒数~~ 不用了：她 12-31 早上跟 08 说「我今天点live driver已经能在3秒内打开了」（08 转来），后端不再查变慢原因（G500），以后又变慢再查。
-2. **4333555c（Live drivers 不重复读取）没上线**，她还没明说同意；已给她讲过是什么。同意后 cc 先合最新 main（跟搜索框改的是同一个文件）、重跑检查、08 再核，才推。
+2. ✅ **Live drivers 不重复读取已上线**（Annie 12-31 在前端主窗口原话：「Live drivers 更新上线」）：4333555c 合进 52e66e0f = **073e587c**（task/live-drivers-no-overlap，自动合并、无冲突、没手改代码）。cc 窗口没开，合并和检查由 2c 做：tsc 0、eslint 0 错 3 警告、build 过、mt 399/399、gl 56/56、night 188/188（模拟接口）；08 PASS；11:00:51 推，11:02:33 线上换新，js 里有新代码；登录页、Dashboard、Morning tracking / send、Tour tracking、Order List、Dispatch、Schedule 都 200，/api/me 401，x-railway-request-id 1。**登录后没人看过，等 Annie 打开 Live drivers 看一眼。** Trello 和概览网页已加卡（今日完成 133；改前先重读）。
 **等 Annie（都问过一次，不重复问）**：G505 寄件人标注「动手」（https://claude.ai/artifact/XSuoTLEkCQXvggAiottr8h ；她同意后 3f 补门票对话、订单页两处 other_sender）；其余见下面 12-30 交接。
 **已定**：Morning / Tour Tracking 归属照旧、不加 30 分钟（CLAUDE.md 已写）。主管看不到属下的清单 10 处已告诉她，新查的 5 处没出样稿，排在 Staff Schedule 后面。
 **归属规则的后端现状（08 12-31 转来，前端没另查代码）**：后端 CLAUDE.md 已写同一条（1d59a3a1，Annie 在 08 窗口同意），代码没改。核对时知道两个例外：① 过了早班结束时刻的客人来信，最后一次是从早班线发给他、单上又没有已发送的 Tour 行时，先留在 Morning；② 最后一次是从门票线发给他的，过了结束时刻照旧归门票，结束前照样进 Morning。另有几处没照规则走（例：过了结束时刻从 Morning 页发的员工回复仍记 Morning），登记在后端 G507，由 08 问 Annie，前端不问。
