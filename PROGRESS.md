@@ -33,6 +33,11 @@
 3. ⛔ 不点任何给客人的 Send。要试发送只用 Annie 自己的邮箱，由她决定。
 4. 登录不了或大面积报错：马上报后端主窗口 / 后端AWS-3f，不自己改地址。
 
+**🔴 Annie 定的总规矩（12-30 约 16:57，cc 窗口，原话；不是「动手」）**：「我已经说过，任何一个部门的leader或manager都要看到自己属下的所有工作页面也好排班页面也好，任何跟她teams有关的都要能看到」
+- 「属下」= Manager 名下的直接属下 + 本人当 Team lead 的 team 的成员。之前写的「Team lead 不算」全部作废（viewable_sections、My team 都照这个）。
+- 不只排班：任务、请假、换班、工时等跟 team 有关的页面都要。下次开工 cc 先只读列出 leader / manager 看不到属下的页面。
+- 📌 待 Annie 定（已问一次）：Clin 带的 4 个 team 里有 Annie、Leon、Tessa，照这条 Clin 会看到这三位的 Notice、班、请假。A 照规矩都看得到 / B（推荐）Super Admin 的本人内容除外，班表照常显示。三人是不是都是 Super Admin 未核。
+
 **给后端（08 要求写在这里）**：G501 更正：Clin 的问题在侧栏 Staff Schedule，不是 Dashboard；她看得到 Office、看不到 Res team；版式是属下那组这一周在上、自己那组在下，This week / Next week 翻周；搬完库后由后端主窗口改待办。契约不撤：viewable_sections + my-weeks?section=，Risk B；Annie 没说「动手」，后端先不写。
 
 **等 Annie（都问过一次，不重复问）**
