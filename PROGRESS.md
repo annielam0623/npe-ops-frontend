@@ -28,6 +28,8 @@
   - 前端工作窗口-cc：导游页 /field/guide，task/field-guide（从 073e587c 拉）。做完不直接合 main：08 核 + Annie 看截图。
   - 前端工作窗口-bc：导游 / 司机选餐 preview，task/crew-meal-preview；之后接司机页。
   - 08：请补 GET /guide/api/day（最急）、/driver/api/day、现场链接单独网址设置 + 可切回旧页、ZZ Test 导游链接。切短信链接放最后一步。
+  - 08 回：接口由**后端G480-85** 做（/guide/api/day → /driver/api/day → 链接可切换，默认现状），字段定稿直接发 cc。原样搬，不用第 13 版。选餐按 08 推荐四条画（前一天能选当天能改；算导游报的那块；发餐馆的数含导游司机；有单独导游的车由导游替司机选），**Annie 没逐条答，看 preview 时定，不另问**。自费键线上启用：West Rim Helicopter、Air tour；South Rim Helicopter、Walking Tour（08 只读核）。
+  - 切换前：Annie 在线上给 ZZ Test 导游发一次链接（令牌要生产密钥，窗口造不出来），手机验收后她明说才切短信链接，前后端都不自己切。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
