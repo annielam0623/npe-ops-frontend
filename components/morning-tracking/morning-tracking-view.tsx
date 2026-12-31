@@ -791,53 +791,79 @@ export function MorningTrackingView() {
               />
             </div>
 
-            {canLive ? (
+            {/* 搜索框固定在页签右边、跟页签一样高（Annie 2026-12-31「动手」，样稿 https://claude.ai/artifact/75UXMiU3fnobrjtGR5u8L6 ）；
+                没有页签的人（合作方、开关没对他开）从最左边开始。手机上两个页签缩小，搜索框同一行。 */}
+            <div className="mb-3 flex items-center gap-4 max-sm:gap-2.5 sm:mb-[18px]">
+              {canLive ? (
+                <div
+                  role="tablist"
+                  aria-label="Morning tracking views"
+                  className="flex shrink-0 items-center gap-2 max-sm:gap-[7px]"
+                >
+                  {(["tracking", "live"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === t}
+                      data-mt-tab={t}
+                      data-phone-keep
+                      onClick={() => changeTab(t)}
+                      className={cn(
+                        "relative whitespace-nowrap max-sm:h-[26px] max-sm:py-0 max-sm:pr-3! max-sm:pl-2! max-sm:text-[12.5px]",
+                        tab === t
+                          ? DARK_PRIMARY_BUTTON_CLASS
+                          : DARK_SECONDARY_BUTTON_CLASS,
+                      )}
+                    >
+                      {t === "tracking" ? "Tracking" : "Live drivers"}
+                      {t === "live" &&
+                      pageVisibility.visibilityOf("morning_live_drivers") ===
+                        "super_admin_only" ? (
+                        <span className="ml-1.5 text-[10px] font-bold text-[#fcd34d]">
+                          Super Admin only
+                        </span>
+                      ) : null}
+                      {/* 没处理的 No show：红数字；有 No show 都处理了：绿点（站内规矩）。 */}
+                      {nsBadge.unhandled ? (
+                        <span
+                          data-ns-badge
+                          className="absolute -top-[6px] -right-[6px] h-[17px] min-w-[17px] rounded-[9px] bg-[#ef4444] px-1 text-center text-[10.5px] leading-[17px] font-bold text-white shadow-[0_0_0_2px_#0d1b2e]"
+                        >
+                          {nsBadge.unhandled}
+                        </span>
+                      ) : nsBadge.any ? (
+                        <span
+                          data-ns-badge-ok
+                          className="absolute -top-[4px] -right-[4px] size-2.5 rounded-full bg-[#22c55e] shadow-[0_0_0_2px_#0d1b2e]"
+                        />
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {/* 样子照顶栏的搜索框（components/order-lookup/top-order-search.tsx）；用法不变：打字就筛当天的名单。 */}
               <div
-                role="tablist"
-                aria-label="Morning tracking views"
-                className="mb-3 flex items-center gap-2 sm:mb-[18px]"
+                data-mt-search
+                className="flex h-[38px] w-80 max-w-full min-w-0 items-center gap-2.5 rounded-[6px] border border-[rgba(251,191,36,.8)] bg-[rgba(251,191,36,.05)] px-[13px] text-[13px] focus-within:border-[#fbbf24] max-sm:h-[26px] max-sm:w-auto max-sm:flex-1 max-sm:gap-1.5 max-sm:px-[9px]"
               >
-                {(["tracking", "live"] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === t}
-                    data-mt-tab={t}
-                    onClick={() => changeTab(t)}
-                    className={cn(
-                      "relative",
-                      tab === t
-                        ? DARK_PRIMARY_BUTTON_CLASS
-                        : DARK_SECONDARY_BUTTON_CLASS,
-                    )}
-                  >
-                    {t === "tracking" ? "Tracking" : "Live drivers"}
-                    {t === "live" &&
-                    pageVisibility.visibilityOf("morning_live_drivers") ===
-                      "super_admin_only" ? (
-                      <span className="ml-1.5 text-[10px] font-bold text-[#fcd34d]">
-                        Super Admin only
-                      </span>
-                    ) : null}
-                    {/* 没处理的 No show：红数字；有 No show 都处理了：绿点（站内规矩）。 */}
-                    {nsBadge.unhandled ? (
-                      <span
-                        data-ns-badge
-                        className="absolute -top-[6px] -right-[6px] h-[17px] min-w-[17px] rounded-[9px] bg-[#ef4444] px-1 text-center text-[10.5px] leading-[17px] font-bold text-white shadow-[0_0_0_2px_#0d1b2e]"
-                      >
-                        {nsBadge.unhandled}
-                      </span>
-                    ) : nsBadge.any ? (
-                      <span
-                        data-ns-badge-ok
-                        className="absolute -top-[4px] -right-[4px] size-2.5 rounded-full bg-[#22c55e] shadow-[0_0_0_2px_#0d1b2e]"
-                      />
-                    ) : null}
-                  </button>
-                ))}
+                <span aria-hidden className="text-[15px] font-bold text-white">
+                  ⌕
+                </span>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={
+                    isPhone && canLive
+                      ? "Search…"
+                      : "Search order #, name, phone…"
+                  }
+                  aria-label="Search order #, name, phone"
+                  className="min-w-0 flex-1 bg-transparent font-medium text-[#f8fafc] outline-none placeholder:text-white/90 [&::-webkit-search-cancel-button]:appearance-none"
+                />
               </div>
-            ) : null}
+            </div>
 
             {state.kind === "error" ? (
               <TrackingBanner
@@ -875,11 +901,11 @@ export function MorningTrackingView() {
             ) : null}
 
             {/* 旧页面永远有 All（没有司机、还没加载完也有），照旧。 */}
-            <div className="mb-3.5 flex flex-wrap items-center gap-1.5 max-sm:mb-2.5 max-sm:flex-nowrap">
+            <div className="mb-3.5 flex items-center gap-1.5 max-sm:mb-2.5">
               <div
                 role="group"
                 aria-label="Filter by driver"
-                className="flex flex-wrap gap-1.5 max-sm:min-w-0 max-sm:flex-1 max-sm:flex-nowrap max-sm:overflow-x-auto"
+                className="flex min-w-0 flex-1 flex-wrap gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto"
               >
                 <DriverPill
                   active={!activeDriver}
@@ -908,30 +934,9 @@ export function MorningTrackingView() {
                 ))}
               </div>
 
-              <div className="ml-2 flex flex-1 items-center gap-2 max-sm:hidden">
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search order #, name, phone…"
-                  aria-label="Search"
-                  className="w-[220px] rounded-[7px] border border-white/15 bg-[#1a2f4a] px-3 py-[5px] text-[13px] text-[#e0eaf6] outline-none placeholder:text-[#5a7a9a] focus:border-[#185FA5] max-sm:hidden [&::-webkit-search-cancel-button]:appearance-none"
-                />
-                <span className="ml-auto font-mono text-[11.5px] tracking-[.06em] text-[#5a7a9a] uppercase">
-                  {data ? `${filtered.length} records` : "— records"}
-                </span>
-              </div>
-            </div>
-            {/* 手机：搜索单独一行（司机按钮那行横着滑）。 */}
-            <div className="mb-2.5 sm:hidden">
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search order #, name, phone…"
-                aria-label="Search"
-                className="w-full rounded-[7px] border border-white/15 bg-[#1a2f4a] px-3 py-[5px] text-[13px] text-[#e0eaf6] outline-none placeholder:text-[#5a7a9a] focus:border-[#185FA5] [&::-webkit-search-cancel-button]:appearance-none"
-              />
+              <span className="self-end pb-[5px] pl-1.5 font-mono text-[11.5px] tracking-[.06em] whitespace-nowrap text-[#5a7a9a] uppercase max-sm:hidden">
+                {data ? `${filtered.length} records` : "— records"}
+              </span>
             </div>
 
             {tab === "live" && canLive ? (

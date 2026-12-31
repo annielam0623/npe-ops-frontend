@@ -1386,11 +1386,36 @@ async function run() {
     await ctl({ live: true, staffPerms: ["morning.view", "messages.view", "messages.reply"], superAdmin: false, extraWidgets: LIVE_OFF });
     await openTracking();
     check("开关没对我开：没有 Tracking / Live drivers 页签、没有 Driver mark 列、没有 No show 红行", await evaluate("return !document.querySelector('[data-mt-tab]') && ![...document.querySelectorAll('main thead th')].some((th) => th.textContent.includes('Driver mark')) && !document.querySelector('[data-ns-row]');"));
+    check("没有页签时：搜索框在同一位置那一行、从最左边开始（跟司机按钮左边对齐），38px 高", await evaluate("const s = document.querySelector('[data-mt-search]').getBoundingClientRect(); const g = document.querySelector('[aria-label=\"Filter by driver\"]').getBoundingClientRect(); return Math.abs(s.x - g.x) < 1 && s.height === 38 && s.bottom < g.top;"));
     // Super Admin
     await ctl({ live: true, staffPerms: null, superAdmin: true, extraWidgets: LIVE_ON });
     await openTracking();
     check("Super Admin：两个页签 Tracking / Live drivers，Live drivers 旁边写 Super Admin only，默认在 Tracking", await waitFor("document.querySelectorAll('[data-mt-tab]').length === 2 && document.querySelector('[data-mt-tab=\"live\"]').textContent.includes('Super Admin only') && document.querySelector('[data-mt-tab=\"tracking\"]').getAttribute('aria-selected') === 'true'"));
     check("整合：页签照旧（Annie「tracking和live driver的显示不要变」）——单独一行（日期行和司机行之间）、选中的照旧实心蓝 #3b82f6、大小照旧 text-sm px-4", await evaluate("const t = document.querySelector('[role=tablist]').getBoundingClientRect(); const d = document.querySelector('[data-mt-stats]').getBoundingClientRect(); const g = document.querySelector('[aria-label=\"Filter by driver\"]').getBoundingClientRect(); const on = document.querySelector('[data-mt-tab=\"tracking\"]'); const cs = getComputedStyle(on); return t.top >= d.bottom - 1 && t.bottom <= g.top + 1 && cs.backgroundColor === 'rgb(59, 130, 246)' && cs.fontSize === '14px' && cs.paddingLeft === '16px';"));
+    // 搜索框（Annie 2026-12-31「动手」）：黄框，固定在 Live drivers 右边、跟页签一样高；司机按钮行不再有它，人数留在那一行最右边。
+    const box = () => evaluate(`const q = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right }; };
+      const s = document.querySelectorAll('[data-mt-search]'); const live = document.querySelector('[data-mt-tab="live"]'); const g = document.querySelector('[aria-label="Filter by driver"]');
+      const rec = [...document.querySelectorAll('main span')].find((e) => /^(\\d+|—) records$/.test(e.textContent)); const i = s[0].querySelector('input');
+      return { n: s.length, inputs: document.querySelectorAll('main input[type=search]').length, s: q(s[0]), live: live && q(live), g: q(g), rec: rec && q(rec), ph: i.placeholder, aria: i.getAttribute('aria-label'), border: getComputedStyle(s[0]).borderTopColor, bw: getComputedStyle(s[0]).borderTopWidth, over: document.documentElement.scrollWidth - innerWidth };`);
+    const b1 = await box();
+    check("搜索框：只有一个，黄色细线框 320 宽，在 Live drivers 右边、跟页签一样高（差 ≤ 1px）；人数在司机按钮那一行右边", b1.n === 1 && b1.inputs === 1 && /251, 191, 36/.test(b1.border) && b1.bw === "1px" && Math.abs(b1.s.w - 320) < 1 && b1.s.x > b1.live.r && b1.s.x - b1.live.r < 30 && Math.abs(b1.s.y - b1.live.y) <= 1 && Math.abs(b1.s.h - b1.live.h) <= 1 && b1.rec.x > b1.g.x + b1.g.w - 1 && b1.rec.y > b1.s.y + b1.s.h && b1.ph === "Search order #, name, phone…", JSON.stringify(b1));
+    await evaluate("document.querySelector('[data-mt-tab=\"live\"]').click();");
+    await waitFor("document.querySelectorAll('[data-live-person]').length === 2");
+    const b2 = await box();
+    check("换到 Live drivers：搜索框位置、大小都不变", JSON.stringify(b1.s) === JSON.stringify(b2.s), JSON.stringify([b1.s, b2.s]));
+    await evaluate("document.querySelector('[data-mt-tab=\"tracking\"]').click();");
+    for (const w of [390, 360]) {
+      await ctl({ extraWidgets: LIVE_ON.map((x) => (x.key === "morning_live_drivers" ? { ...x, visibility: "staff" } : x)) });
+      await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: 844, deviceScaleFactor: 1, mobile: true });
+      await openTracking();
+      await waitFor("!!document.querySelector('[data-mt-tab=\"live\"]') && document.querySelector('[data-mt-search] input').placeholder === 'Search…'");
+      const p = await box();
+      check(`手机 ${w}：两个页签和搜索框同一行、都是 26px 高，搜索框占满剩下的宽；提示字 Search…，读屏名字完整；不左右晃`, p.n === 1 && p.inputs === 1 && p.live.h === 26 && p.s.h === 26 && Math.abs(p.s.y - p.live.y) <= 1 && p.s.x > p.live.r && p.s.w >= 150 && w - p.s.r < 20 && p.ph === "Search…" && p.aria === "Search order #, name, phone" && p.over <= 0, JSON.stringify(p));
+    }
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await ctl({ extraWidgets: LIVE_ON });
+    await openTracking();
+    await waitFor("document.querySelectorAll('[data-mt-tab]').length === 2 && document.querySelectorAll('main tbody tr').length > 1");
     const cols = await orderCol();
     check("Tracking 表多一列 Driver mark，紧跟 Check-in Time", cols.indexOf("Driver mark") === cols.indexOf("Check-in Time") + 1, cols.join(","));
     check("司机标了 No show、没人处理的 A1002 顶到最上面，淡红底，Driver mark 写「✗ No show 6:03 AM」+「Van 12 Mike」+ ⚠️ Take action", await evaluate("const tr = document.querySelector('main tbody tr'); const m = tr.querySelector('[data-driver-mark]'); return tr.dataset.nsRow === 'A1002' && tr.className.includes('rgba(239,68,68') && m.dataset.driverMark === 'no_show' && m.textContent.includes('✗ No show 6:03 AM') && m.textContent.includes('Van 12 Mike') && !!m.querySelector('[data-ns-take-action]');"), await evaluate("return document.querySelector('main tbody tr')?.textContent;"));
