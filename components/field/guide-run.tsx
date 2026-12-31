@@ -113,9 +113,9 @@ function RunBody({
   const ahead = !!opensNote && !preview;
   const locked = ahead || preview;
   const canMark = isToday || locked;
-  const blocks = m.guide_blocks?.length ? m.guide_blocks : (m.blocks ?? []);
+  const blocks = m.blocks;
   const guests = blocks.flatMap((b) => b.guests);
-  const hidden = run.dg_hidden ?? [];
+  const hidden = run.dg_hidden;
 
   /** 刚标的和存好的时刻；比这时刻晚开始读的名单以后端为准。 */
   const [marks, setMarks] = useState<
@@ -235,10 +235,10 @@ function RunBody({
           </span>
         </div>
         <LunchBar manifest={m} />
-        {m.guide_mismatch ? (
+        {m.lunch_mismatch ? (
           <div className="mm">
-            Lunch doesn&apos;t match pax · {m.guide_mismatch} guest
-            {m.guide_mismatch === 1 ? "" : "s"} <span>— marked red below</span>
+            Lunch doesn&apos;t match pax · {m.lunch_mismatch} guest
+            {m.lunch_mismatch === 1 ? "" : "s"} <span>— marked red below</span>
           </div>
         ) : null}
         {r ? (
@@ -254,8 +254,7 @@ function RunBody({
                 📍 {r.address}
               </a>
             ) : null}
-            {!(r.phone || r.can_send) &&
-            !(r.address || r.text_number || r.email) ? (
+            {r.no_contact && !r.address ? (
               <p className="rest-none">
                 No phone or email for {r.name} — ask the office
               </p>
@@ -384,7 +383,7 @@ function RunBody({
                     </button>
                   ))}
                 </div>
-              ) : g.phone ? (
+              ) : g.has_phone ? (
                 <div className="gx-keys">
                   <GuestPhoneKeys guest={g} />
                 </div>

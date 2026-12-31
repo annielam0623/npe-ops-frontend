@@ -1,3 +1,4 @@
+// day() 是旧模板那一份（只给比对用的 /__day），接口回的是 apiDay()：照后端 app/services/field_day_api.py 逐个挑字段（docs/interfaces/field-day-api-2026-12-31.md）。
 // 模拟后端：导游手机页 /field/guide（形状照旧模板 app/templates/field/guide_home.html 用的那一份 + call_url / wa_url，后端 1d59a3a1
 // 的 tour_manifest.guide_view / guide_list、lunch_reports.field_state、restaurant_notify.status、guide_commission.field_state）。
 // 只连本机，不连真实后端，什么都不会真发。人名、单号、电话都是编的。
@@ -83,11 +84,11 @@ function run(r) {
     id: r.id, tour: r.tour, van: r.van, bus_label: r.bus_label, dg_hidden: r.dg_hidden,
     relay_no_show: gs.filter((g) => g.relay_status === "no_show"),
     restaurant: r.restaurant && { ...r.restaurant, send: !r.sent ? { state: "send", label: "" } : { state: r.sent === key ? "sent" : "update", label: "Sent by ZZ Test Guide on Dec 31, 9:05 AM" } },
-    lunch_check: { can_confirm: today, confirmed_label: r.confirm ? "Confirmed by ZZ Test Guide at 11:40 AM" : "", receipts: r.receipts, no_show_changed: !!r.confirm && r.confirm !== gs.filter((g) => g.lunch_no_show).map((g) => g.id).join() },
+    lunch_check: r.noCheck ? null : { can_confirm: today, confirmed_label: r.confirm ? "Confirmed by ZZ Test Guide at 11:40 AM" : "", receipts: r.receipts, no_show_changed: !!r.confirm && r.confirm !== gs.filter((g) => g.lunch_no_show).map((g) => g.id).join() },
     commission: r.buttons.length ? { buttons: r.buttons, entries: r.entries, can_edit: today } : undefined,
     manifest: r.noList ? null : {
       summary: { pax: blocks.reduce((n, b) => n + b.pax, 0), pickups: 3, first: "5:30 AM", last: "6:45 AM", picked_up: seats((g) => g.boarding === "boarded"), no_show: seats((g) => g.boarding === "no_show") },
-      guide_card_stops: r.stops, not_split: r.not_split, unplaced: r.unplaced, lunch_total: t.beef + t.turkey + t.veggie,
+      guide_card_stops: r.stops, not_split: r.not_split, unplaced: r.unplaced, lunch_total: r.noTotal ? null : t.beef + t.turkey + t.veggie,
       guide_lunch_bar: [{ label: "Roast Beef", n: t.beef }, { label: "Turkey", n: t.turkey }, { label: "Veggie", n: t.veggie }],
       guide_mismatch: gs.filter((g) => g.guide_lunch?.bad).length, guide_blocks: blocks, blocks,
     },
@@ -101,6 +102,26 @@ function day() {
     opens_note: ctl.day === "tomorrow" ? "Opens on Fri Jan 1" : null, runs };
 }
 
+function apiGuest(g, hidden, c) {
+  const off = (k) => hidden.includes(k);
+  const phone = { has_phone: !!g.phone, call_url: g.call_url, wa_url: g.wa_url };
+  const mine = c?.entries[g.order_number] || {};
+  return { id: g.id, guide_name: off("name") ? "" : g.guide_name, order_number: off("order") ? "" : g.order_number, short_tag: off("order") ? "" : g.short_tag, pax: g.pax, seat_pax: g.seat_pax,
+    guide_lunch: off("lunch") ? null : g.guide_lunch, guide_changed: off("lunch") ? "" : g.guide_changed, can_change_lunch: g.can_change_lunch, lunch: g.lunch, lunch_no_show: g.lunch_no_show,
+    relay_status: g.relay_status, boarding: g.boarding, ...phone,
+    add_ons: !c || !g.order_number ? [] : c.buttons.map((b) => { const e = mine[b.addon_id]; return { addon_id: b.addon_id, label: b.label, pax: e ? e.pax : null, supplier_conf: e ? e.supplier_conf || "" : null, paid: !!e?.paid }; }) };
+}
+function apiRun(r) {
+  const m = r.manifest, c = r.commission, t = r.restaurant;
+  return { id: r.id, tour: r.tour, bus_label: r.bus_label, van: r.van, dg_hidden: r.dg_hidden,
+    manifest: m && { summary: m.summary, show_stops: m.guide_card_stops, lunch_total: m.lunch_total ?? null, lunch_bar: m.guide_lunch_bar, lunch_mismatch: m.guide_mismatch, not_split: m.not_split, unplaced: m.unplaced,
+      blocks: m.guide_blocks.map((b) => ({ section: b.section, kind: b.kind, label: b.label, time: b.time, hotel: b.hotel, product: b.product, pax: b.pax, bookings: b.bookings, guests: b.guests.map((g) => apiGuest(g, r.dg_hidden, c)) })) },
+    relay_no_show: r.relay_no_show.map((g) => ({ id: g.id, guide_name: g.guide_name, pax: g.pax, pickup_location: g.pickup_location || "", phone: g.phone || "", has_phone: !!g.phone, call_url: g.call_url, wa_url: g.wa_url })),
+    restaurant: t && { name: t.name, address: t.address, phone: t.phone, can_send: t.can_send, no_contact: !(t.phone || t.can_send), send: t.send },
+    lunch_check: r.lunch_check || null, commission: c ? { buttons: c.buttons, can_edit: c.can_edit } : null };
+}
+const apiDay = () => { const d = day(); return { ...d, show_availability: !ctl.noAvail, runs: d.runs.map(apiRun) }; };
+
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
@@ -111,6 +132,7 @@ http.createServer((req, res) => {
     const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type }); res.end(type === "application/json" ? JSON.stringify(body) : body); };
     if (p === "/__ctl") { const c = JSON.parse(raw.toString() || "{}"); if (c.reset) reset(); Object.assign(ctl, c); if (c.patch) for (const [id, v] of Object.entries(c.patch)) Object.assign(db[id], v); return send(200, { ok: true }); }
     if (p === "/__log") return send(200, log);
+    if (p === "/__apiday") return send(200, apiDay());
     if (p === "/__day") return send(200, day());
     const isForm = (req.headers["content-type"] || "").includes("multipart");
     let body = null;
@@ -128,19 +150,21 @@ http.createServer((req, res) => {
     if (!p.startsWith("/guide/api/")) return send(404, { detail: "Not Found" });
     if (p === "/guide/api/preview" || p === "/guide/api/preview/day") {
       if (ctl.preview) return send(ctl.preview, { detail: { 401: "Not authenticated", 403: "You don't have access to this page." }[ctl.preview] || "" });
-      const d = day();
+      const d = apiDay();
       const { view_date, today_label } = d;
       if (p.endsWith("/preview")) return send(200, { view_date, today_label, guides: ctl.guides || [{ hr_id: 7, name: "ZZ Test Guide", runs: 2 }, { hr_id: 8, name: "ZZ Test Second Guide", runs: 1 }] });
       if (url.searchParams.get("hr_id") !== "7") return send(404, { detail: "No guide with that HR profile." });
       return send(200, { ...d, opens_note: null, live_preview: ctl.day === "today" });
     }
-    if (ctl.auth === "expired") return send(401, { detail: "Not authenticated" });
-    if (ctl.auth === "closed") return send(403, { detail: "This page isn't open yet. Please contact the office." });
-    if (ctl.auth === "role") return send(403, { detail: "Guides only" });
     const what = p.slice("/guide/api/".length);
+    // 读名单的接口报错带 code；写接口照旧只有 detail。
+    const deny = { expired: [401, "link_expired", "This link has expired. Open the newest link in your text messages, or call dispatch.", "Not authenticated"], nosign: [401, "not_signed_in", "Open the link in your text message, or sign in.", "Not authenticated"],
+      closed: [403, "page_closed", "Please contact the office.", "This page isn't open yet. Please contact the office."], role: [403, "no_access", "This account can't open this page. Please contact the office.", "Guides only"],
+      pw: [403, "password_change", "Change your password first, then open this page again.", "Password change required"] }[ctl.auth];
+    if (deny) return what === "day" ? send(deny[0], { detail: deny[2], code: deny[1] }) : send(deny[0], { detail: deny[3] });
     if (what === "day") {
-      if (ctl.dayFail) return send(500, { detail: "" });
-      const out = day();
+      if (ctl.dayFail) return ctl.dayFail === 503 ? send(503, { detail: "Could not load your list. Pull down to try again, or call dispatch.", code: "read_failed" }) : send(500, { detail: "" });
+      const out = apiDay();
       return setTimeout(() => send(200, out), ctl.dayDelay || 0);
     }
     const name = { boarding: "boarding", "boarding/all": "all", lunch: "lunch", "lunch/confirm": "confirm", "lunch/receipt": "receipt", commission: "commission", "commission/delete": "delete", "restaurant/preview": "preview", "restaurant/send": "send" }[what];

@@ -8,7 +8,7 @@ const s = (n: number) => (n === 1 ? "" : "s");
 /** 摘要卡大字：只写「N pax」；带 shuttle 客人或被派了 relay 的车才写站数和时间段。 */
 export function CardBig({ manifest }: { manifest: FieldManifest }) {
   const { summary } = manifest;
-  const stops = manifest.guide_card_stops ?? true;
+  const stops = manifest.show_stops;
   return (
     <div className="tc-big">
       <b>{summary.pax}</b>
@@ -30,15 +30,15 @@ export function CardBig({ manifest }: { manifest: FieldManifest }) {
 
 /** 午餐格子：最前面黄色 Lunch total，后面 Roast Beef / Turkey / Veggie。 */
 export function LunchBar({ manifest }: { manifest: FieldManifest }) {
-  if (!manifest.guide_lunch_bar.length) return null;
+  if (!manifest.lunch_bar.length) return null;
   return (
     <div className="lunch-bar">
-      {manifest.lunch_total !== undefined ? (
+      {manifest.lunch_total !== null ? (
         <span className="lb gx-total">
           <b>{manifest.lunch_total}</b>Lunch total
         </span>
       ) : null}
-      {manifest.guide_lunch_bar.map((x) => (
+      {manifest.lunch_bar.map((x) => (
         <span key={x.label} className="lb">
           <b>{x.n}</b>
           {x.label}
@@ -153,7 +153,7 @@ export function GuestPhoneKeys({
   /** 办公室看的只读预览：两个键照画、点不了。 */
   preview?: boolean;
 }) {
-  if (!guest.phone) return null;
+  if (!guest.has_phone) return null;
   return (
     <>
       {guest.call_url && preview ? (

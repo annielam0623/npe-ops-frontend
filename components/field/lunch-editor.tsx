@@ -10,9 +10,9 @@ import {
 } from "@/lib/field-api";
 
 const KINDS = [
-  ["beef", "Roast Beef"],
-  ["turkey", "Turkey"],
-  ["veggie", "Veggie"],
+  ["beef", "Roast Beef", "B"],
+  ["turkey", "Turkey", "T"],
+  ["veggie", "Veggie", "V"],
 ] as const;
 
 /** 改餐编辑器（旧 _lunch_editor.html openEditor）：不等于人数也能存，存前红框提醒一次。导游页、司兼导共用。 */
@@ -34,7 +34,14 @@ export function LunchEditor({
   });
   // 打开时的人数和原来的餐：别的地方存好重读名单时，这一格正在改的不跟着变。
   const [pax] = useState(guest.pax);
-  const [was] = useState(guest.guide_lunch?.text || "none");
+  const [was] = useState(
+    // 这个团关掉了午餐显示 ⇒ 没有 guide_lunch，原来的餐从份数写。
+    guest.guide_lunch?.text ||
+      KINDS.filter(([key]) => guest.lunch[key])
+        .map(([key, , letter]) => `${guest.lunch[key]} ${letter}`)
+        .join(" ") ||
+      "none",
+  );
   const [warned, setWarned] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

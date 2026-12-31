@@ -7,8 +7,9 @@ import {
   fetchGuideDay,
   fieldError,
   type GuideDay,
-  isFieldPageClosed,
+  fieldErrorCode,
 } from "@/lib/field-api";
+import { buildChangePasswordRedirectUrl } from "@/lib/safe-redirect";
 
 import { FieldFrame, FieldNotice } from "./field-frame";
 import { GUIDE_HOWTO } from "./guide-howto";
@@ -45,7 +46,13 @@ export function GuideView({ date }: { date: string | null }) {
       } catch (e) {
         if (mine !== latest.current) return;
         if (isStatus(e, 401)) setState({ kind: "expired" });
-        else if (isFieldPageClosed(e)) setState({ kind: "closed" });
+        else if (fieldErrorCode(e) === "page_closed")
+          setState({ kind: "closed" });
+        else if (fieldErrorCode(e) === "password_change")
+          // 用密码登录、还没改初始密码的导游：同旧页，先去改密码再回来。
+          window.location.href = buildChangePasswordRedirectUrl(
+            window.location.href,
+          );
         else if (refresh) setStale(true);
         else setState({ kind: "error", message: fieldError(e, LOAD_FAILED) });
       }
@@ -109,9 +116,11 @@ export function GuideView({ date }: { date: string | null }) {
         <h1>Hello, {day.name}</h1>
         <p className="date">{day.today_label}</p>
         {/* 后端的页面，点了要先登录（短信链接打不开它）。 */}
-        <p className="avail-link">
-          <a href="/my-availability">My availability</a>
-        </p>
+        {day.show_availability ? (
+          <p className="avail-link">
+            <a href="/my-availability">My availability</a>
+          </p>
+        ) : null}
       </section>
       {stale ? (
         <div className="stale-note" role="alert">
