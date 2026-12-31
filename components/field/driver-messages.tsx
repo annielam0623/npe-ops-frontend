@@ -96,7 +96,7 @@ type Line = { message: DriverMessage; noMap?: boolean };
 
 /**
  * 一位客人的对话，下面是快捷回复。
- * ⚠️ 快捷回复点一下就真发给客人（旧页就这样，Annie 定的）。打开对话 = 已读；预览不算已读、不能发。
+ * ⚠️ 快捷回复点一下就真发给客人（旧页就这样）。打开对话 = 已读；预览不算已读、不能发。
  */
 export function DriverThreadView({
   order,
