@@ -13,10 +13,10 @@
 **线上**：ops origin/main = 715849ce。今天上线：G480 供应商单子对比 ab20d10d、CR-10 防重复 58215773、深色第二批 aed4679e、Live drivers How to use 7526be30、Supplier files 的 View 链接 715849ce。ops 后端 15:17 起连 AWS（https://hooks.nationalparkexpress.com ），Annie 原话「测试全部都过了」。
 
 **🔴 没上线：Live drivers 不重复读取**，task/live-drivers-no-overlap @ 4333555c（基于 715849ce，可快进）。08 PASS；cc 报 tsc 0、eslint 0 错、build 过、mt 392/392、gl 56/56、night 188/188（模拟接口）。08 已放行，但 cc 推 main 被它那边的权限拦下，要 Annie 本人在「前端工作窗口-cc」同意；别的窗口不代推。
-- 她同意后：先确认后端没在换版，fetch 后 main 还是 715849ce 才快进推。19:30 前部署不完就不推，等搬库完成；明天早班前要上。
+- 她同意后：先确认后端没在换版，fetch 后 main 还是 715849ce 才快进推。⏸️ 08 约 16:53：后端 AWS 换版还没确认（c78749a1 之后又推了只有文档的 f90ca4db）；17:00 前 3f 没报「换好」⇒ **留到今晚搬库完成后再推**，搬完、后端没在换版、Annie 在推的那个窗口同意，才推；明天早班前要上。
 - 推完等够 10 分钟再核：/morning-pickup/tracking 的静态文件变了、/auth/login 的 x-railway-request-id 仍是 1 个、主要页面 200、/api/me 401，时间报 08。
 
-**🔴 今晚 21:00 搬数据库（Annie 定），预计 22:00 前恢复**。ops 不退回，继续连 AWS。19:30 后到搬完 ops main 不推任何东西。停写期间保存报错是正常的。
+**🔴 今晚 21:00 搬数据库（Annie 定），预计 22:00 前恢复**。ops 不退回，继续连 AWS。17:00 起到搬完 ops main 不推任何东西。停写期间保存报错是正常的。
 **后端提速**（d4，SQL 1,310 条降到 304 条，估 5.5–8.5 秒，AWS 上没验过）：08 说先上它，3f 核 AWS 换版后再请 Annie 开 Live drivers 数秒数；没叫之前不要请她点。
 
 **今晚的前端抽查**：由家里晚上的前端窗口带 Annie 做；家里没有前端窗口，就由家里的后端窗口照这份做。
@@ -47,7 +47,7 @@
   我们补的规则：单独一页放 My schedule 下面；先只有 Super Admin 看得到、能选任何员工；主管看了不变已读、不通知属下；换 Manager 后原主管马上看不到；属下 Notice 里别人的请假 / 换班申请不列。08 核过：能做，Risk B + security-auditor，不用迁移，归 G501。草稿周照 My schedule 的现状显示、标 Draft。后端注意：请假两张表合并要去重；leave_request / schedule_request 不能整类去掉，里面有通知本人结果的，要按链接分。答了 ≠ 动手。
 - 后端提速 c78749a1 12-30 16:36 推 main，回包不变；AWS 换版由 3f 核，真实秒数没验。
 
-**下一步**：① 4333555c 上线 ② 搬库后抽查 ③ Annie 说「动手」的先做，Dashboard 两周排班和 Commission 自动带出都只改前端。
+**下一步**：① 搬库后抽查 ② 4333555c 上线 ③ Annie 说「动手」的先做，Commission 自动带出只改前端。Clin 看不到 Dashboard 排班：等她的整页截图再查。
 **不急**：Dispatch Imports How to use 加 CCL SOLO 一句；Send Log 的 scheduler 名字没统一；CR-10 登记的三条。
 **窗口**：bc 收尾完（worktree 都干净，服务已关）；cc 等 Annie 同意推，服务已关。
 **Trello / 概览网页**：深色第二批移到今日完成，新增 Commission 供应商单子对比（今日完成）、Dashboard 两周排班和 Commission 自动带出（进行中，等 Annie）；概览 header 改 12-30，今日完成 126、进行中 46。后端件由 08 改。4333555c 上线后再加 Live drivers 一张。
