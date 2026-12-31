@@ -35,6 +35,7 @@
 
 **等 Annie（都问过一次，不重复问）**
 - Dashboard 自动出两周排班：preview v2 https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf （task/dashboard-schedule-missing @ 76f51bef，只有样稿）。题 1：能编辑排班的人看不看草稿，A（推荐）看得到、标 Draft / B 发布后才显示；等「A，动手」或「B，动手」。不用后端改。Clin 是 Admin 账号，本人在 Admin - Office 组，Reservation 的两周已发布，Admin 组 12/27、1/3 两周还是草稿。
+  - ✅ **以这条为准（约 16:55）**：Annie 在 cc 窗口原话「clin是看不到res team的，她能看到office的，你哪里的问题啊」⇒ 问题在侧栏 **Staff Schedule（/schedule）**，不是 Dashboard：这页只给本人那组（schedule-view.tsx:212-216，后端 my-weeks 同）。她下面那句「两题的答案」答的就是 /schedule：属下那组这一周在上，自己那组在下，This week / Next week 翻周。cc 出 preview v3（同一分支 task/dashboard-schedule-missing），等她「动手」。后端契约照 08 之前定的（viewable_sections + my-weeks?section=，Risk B，G501），要后端先上。**不用再要 Clin 的截图**；下一条的 Dashboard 查因作废。
   - ⚠️ **Annie 约 16:40 在 cc 窗口改了方向（原话，不是动手）**：「两题的答案：先显示属下的一周的表，下面是自己的组别的表，还是按照以前我们的可以点击下一周看之后一周的排班」⇒ 一次一周，属下那组在上、自己那组在下，This week / Next week 保留；**v2 的自动两周、四张表作废**。主窗口读过 components/dashboard/schedule-section.tsx、schedule-groups.ts（main 715849ce）：线上版式现在就是这样（Reservation 在上、Admin - Office 在下，一次一周）。所以剩下的是：Clin 为什么整块看不到。组列表、设置、名单任何一个接口回 403 / 404，整块就不显示、也不写原因（schedule-section.tsx 的 setHidden）；也可能她开的是 confirm 旧首页。模拟没复现，要她本人的首页截图（带网址栏）。cc 查代码（后端 c78749a1）：四个接口都只查 schedule.view，没有按组另拦，按代码她不会 403 / 404；08 今天查过生产，开关是 staff、权限也有。剩下两种没证实：打开的是 confirm 旧首页，或请求在半路被拦（如 Cloudflare）。已请 Annie 要 Clin 的整页截图：有 Schedule 标题 ⇒ 草稿或报错；没有 ⇒ 看网址，再查请求。第 1 题（草稿）还没答。
 - Commission 输入订单号自动带出，三处：产品只列订单那个团的、只剩一项就自动选；写明按 Enter 并显示 Looking up…；导游 / 司机带不出时写原因。等「动手」。
 - G491 一起发 + Hoover 自动发 + G498：样稿 https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ ，2 题加「动手」。
@@ -47,10 +48,10 @@
   我们补的规则：单独一页放 My schedule 下面；先只有 Super Admin 看得到、能选任何员工；主管看了不变已读、不通知属下；换 Manager 后原主管马上看不到；属下 Notice 里别人的请假 / 换班申请不列。08 核过：能做，Risk B + security-auditor，不用迁移，归 G501。草稿周照 My schedule 的现状显示、标 Draft。后端注意：请假两张表合并要去重；leave_request / schedule_request 不能整类去掉，里面有通知本人结果的，要按链接分。答了 ≠ 动手。
 - 后端提速 c78749a1 12-30 16:36 推 main，回包不变；AWS 换版由 3f 核，真实秒数没验。
 
-**下一步**：① 搬库后抽查 ② 4333555c 上线 ③ Annie 说「动手」的先做，Commission 自动带出只改前端。Clin 看不到 Dashboard 排班：等她的整页截图再查。
+**下一步**：① 搬库后抽查 ② 4333555c 上线 ③ Annie 说「动手」的先做，Commission 自动带出只改前端。Staff Schedule 主管看属下那组：要前后端一起改。
 **不急**：Dispatch Imports How to use 加 CCL SOLO 一句；Send Log 的 scheduler 名字没统一；CR-10 登记的三条。
 **窗口**：bc 收尾完（worktree 都干净，服务已关）；cc 等 Annie 同意推，服务已关。
-**Trello / 概览网页**：深色第二批移到今日完成，新增 Commission 供应商单子对比（今日完成）、Dashboard 排班（改成查原因）、My team、Commission 自动带出（进行中，等 Annie）；概览 header 改 12-30，连后端件今日完成 128、进行中 48。后端件由 08 改。4333555c 上线后再加 Live drivers 一张。
+**Trello / 概览网页**：深色第二批移到今日完成，新增 Commission 供应商单子对比（今日完成）、Staff Schedule 主管看属下那组、My team、Commission 自动带出（进行中，等 Annie）；概览 header 改 12-30，连后端件今日完成 128、进行中 48。后端件由 08 改。4333555c 上线后再加 Live drivers 一张。
 
 - ⏸️ **最新（08 转，约 12:45）：改 ops 地址暂缓**，AWS 入口 12-28 以来 3 次 5xx，AWS-3f 先修；**搬库日期请 Annie 重定，今晚 20:00 停推线先不算数**（下面写的今晚搬库以这条为准）。🔴 **ops main 仍全停**，等 08 下一条通知；排队等推：How to use bf01c11f。- ⛔ **今晚搬库，停推 main**（Annie 12-30 在后端主窗口原话，08 转：「可以，今晚 21:30 停用，通知写 21:30–23:00」）：**20:00 起到后端主窗口通知「搬完」为止，前后端都不推、不合并 main**；最后一次推要在 20:00 前且部署完成，最好 17:15 前。21:30 到约 21:55 员工不能保存、发送、登录，页面报错属正常。家里今晚开的窗口也照这条。
 - 开工 09:37：task/main-1218 快进到 47df12c9；origin/main = 4d9f493a（昨晚上了 G489、G484 前端）。空闲 47.3 / 61.8 GB，node 0、chrome 14。在线：前端工作窗口-cc、-bc（待命），后端G491-d4、G484-3f、G480-85；没看到后端主窗口。
