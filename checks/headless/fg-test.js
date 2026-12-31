@@ -47,7 +47,7 @@ async function run() {
   await vw(390);
   // ── 打开、版面 ──
   await open({}, "?date=2026-12-31");
-  check("打开：不套后台外框，NPE + GUIDE + Sign out；Hello、日期、My availability；标题 Guide — NPE", await ev("return !document.querySelector('nav, [data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEGuide' && document.querySelector('.signout').getAttribute('href') === '/auth/logout' && $txt(document, 'h1') === 'Hello, ZZ Test Guide' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a').getAttribute('href') === '/my-availability' && document.title === 'Guide — NPE';"));
+  check("打开：不套后台外框，NPE + GUIDE + Sign out；Hello、日期、My availability；标题 Guide — NPE", await ev("return !document.querySelector('nav, [data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEGuide' && document.querySelector('.signout').getAttribute('href') === '/auth/logout' && $txt(document, 'h1') === 'Hello, ZZ Test Guide' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a').getAttribute('href') === '/field/availability' && document.title === 'Guide — NPE';"));
   check("网址的日期原样交给 GET /guide/api/day", (await posts("day")).every((e) => e.query === "?date=2026-12-31") && (await posts("day")).length > 0);
   check("全站的 /api/me 回 401：人还在这一页，没被带去登录", await ev("return location.pathname === '/field/guide';"));
   check("两台车：各有车名；第一台写站数和时间段，第二台只写 N pax", await ev("return $txt($run(1), '.run-name') === 'ZZ Test West Rim' && $txt($run(1), '.run-meta') === 'Bus A · Van 12' && $txt($run(1), '.tc-big') === '12pax · 3 pickup stops5:30 AM – 6:45 AM' && $txt($run(2), '.tc-big') === '8pax';"));
