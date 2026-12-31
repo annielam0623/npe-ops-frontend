@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { DriverBlock, DriverSegment } from "@/lib/field-driver-api";
-import type { FieldBlock } from "@/lib/field-api";
+import type { FieldBlock, FieldGuest } from "@/lib/field-api";
 
 /** 司机页几种段共用的小块（旧 driver_home.html）。 */
 
@@ -143,7 +143,10 @@ export function GuestKeys({
   onText,
   children,
 }: {
-  guest: { has_phone: boolean; call_url: string; wa_url: string };
+  guest: Pick<
+    FieldGuest,
+    "has_phone" | "has_call" | "has_wa" | "call_url" | "wa_url"
+  >;
   /** 有没读的客人短信。 */
   dot: boolean;
   preview: boolean;
@@ -157,7 +160,7 @@ export function GuestKeys({
         <span className="b-call" aria-disabled="true">
           Call
         </span>
-        {guest.wa_url ? (
+        {guest.has_wa ? (
           <span className="b-wa" aria-disabled="true">
             WhatsApp
           </span>
@@ -171,7 +174,7 @@ export function GuestKeys({
   }
   return (
     <div className="g-btns">
-      {!guest.has_phone ? null : guest.call_url ? (
+      {!guest.has_phone ? null : guest.has_call ? (
         <a className="b-call" href={guest.call_url}>
           Call
         </a>
@@ -180,7 +183,7 @@ export function GuestKeys({
           Call
         </span>
       )}
-      {guest.wa_url ? (
+      {guest.has_wa ? (
         <a
           className="b-wa"
           href={guest.wa_url}

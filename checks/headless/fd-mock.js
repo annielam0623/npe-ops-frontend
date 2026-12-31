@@ -65,7 +65,7 @@ const noShow = (g) => g.boarding === "no_show" || (g.relay_status === "no_show" 
 const all = (r) => (r.blocks || []).flatMap((b) => b.guests);
 const find = (id) => { for (const r of Object.values(db)) for (const g of all(r)) if (g.id === id) return { r, g }; return null; };
 const shown = () => ctl.segs.map((id) => db[id]);
-const links = (g) => ({ has_phone: !!g.phone, call_url: callUrl(g.phone), wa_url: waUrl(g.phone) });
+const links = (g) => ({ has_phone: !!g.phone, has_call: !!callUrl(g.phone), has_wa: !!waUrl(g.phone), call_url: callUrl(g.phone), wa_url: waUrl(g.phone) });
 const sum = (list, f) => list.reduce((n, g) => n + f(g), 0);
 function counts(r) {
   const t = { beef: 0, turkey: 0, veggie: 0 };
@@ -73,6 +73,8 @@ function counts(r) {
   return t;
 }
 const LETTERS = [["beef", "B", "Roast Beef"], ["turkey", "T", "Turkey"], ["veggie", "V", "Veggie"]];
+// can_change_lunch = false 时三样份数是 0（同导游页的接口）。
+const canChange = (dg, gl, kind, g) => dg && !!gl && kind === "tour" && g.boarding !== "no_show";
 function tourGuest(g, kind, r) {
   const dg = r.driver_guide, off = (k, v) => (dg && r.dg_hidden.includes(k) ? "" : v);
   const { changed, first_name, last_name, phone, ...rest } = g;
@@ -80,38 +82,43 @@ function tourGuest(g, kind, r) {
   const d = g.lunch.beef + g.lunch.turkey + g.lunch.veggie - g.pax;
   const gl = g.lunch.has_lunch ? { text, bad: d !== 0, why: d ? (d < 0 ? `${-d} short` : `${d} extra`) : "" } : null;
   const add_ons = dg ? r.buttons.map((b) => ({ ...b, pax: null, supplier_conf: null, paid: false, ...r.entries[g.order_number]?.[b.addon_id] })) : [];
-  return { ...rest, ...links(g), order_number: off("order", g.order_number), message_order: g.order_number, ticket: off("ticket", g.ticket), add_ons, lunch_no_show: g.lunch.has_lunch && noShow(g), lunch_text: !g.lunch.has_lunch ? "" : g.lunch.default ? `${g.pax} Turkey (default)` : text,
-    guide_name: dg ? off("name", `${last_name} / ${first_name}`) : "", guide_lunch: dg ? off("lunch", gl) || null : null, guide_changed: dg ? off("lunch", changed) : "", can_change_lunch: dg && !!gl && kind === "tour" && g.boarding !== "no_show" };
+  if (!canChange(dg, gl, kind, g)) rest.lunch = { ...rest.lunch, beef: 0, turkey: 0, veggie: 0 };
+  return { ...rest, ...links(g), name: off("name", g.name), short_tag: off("order", g.short_tag), order_number: off("order", g.order_number), pickup_location: dg ? "" : g.pickup_location, message_order: g.order_number, ticket: off("ticket", g.ticket), add_ons, lunch_no_show: g.lunch.has_lunch && noShow(g), lunch_text: dg || !g.lunch.has_lunch ? "" : g.lunch.default ? `${g.pax} Turkey (default)` : text,
+    guide_name: dg ? off("name", `${last_name} / ${first_name}`) : "", guide_lunch: dg ? off("lunch", gl) || null : null, guide_changed: dg ? off("lunch", changed) : "", can_change_lunch: canChange(dg, gl, kind, g) };
 }
 function segment(r) {
   const today = ctl.day === "today";
   const { type, blocks: raw, compact, sent, confirm, receipts, buttons, entries, unplaced, stopsOnCard, bus_bars, other_bus_bars, farm_out_guests, ...common } = r;
-  const seg = { ...common, restaurant: null, lunch_check: null, commission: null, relay: null, tour_compact: null, manifest: null };
+  const seg = { ...common, load_failed: false, restaurant: null, lunch_check: null, commission: null, relay: null, tour_compact: null, manifest: null };
   if (type === "numbers") seg.tour_compact = compact;
   if (type === "relay") {
     const gs = all(r), st = (s) => sum(gs.filter((g) => g.relay_status === s), (g) => g.pax);
     const blocks = raw.map((b) => ({ ...b, pax: sum(b.guests, (g) => g.pax), bookings: new Set(b.guests.map((g) => g.order_number)).size, guests: b.guests.map(({ phone, ...g }) => ({ ...g, ...links({ phone }) })) }));
-    seg.relay = { summary: { pax: sum(gs, (g) => g.pax), pickups: raw.length, first: raw[0]?.time || "", last: raw.at(-1)?.time || "", picked_up: st("picked_up"), no_show: st("no_show") }, blocks, bus_bars, other_bus_bars, farm_out_guests };
+    seg.relay = { summary: !gs.length ? null : { pax: sum(gs, (g) => g.pax), pickups: raw.length, first: raw[0]?.time || "", last: raw.at(-1)?.time || "", picked_up: st("picked_up"), no_show: st("no_show") }, blocks, bus_bars, other_bus_bars, farm_out_guests, checkins_failed: !!ctl.checkinsFailed };
+    if (ctl.checkinsFailed) blocks.forEach((b) => b.guests.forEach((g) => (g.checked_in_at = "")));
   }
   if (type === "tour") {
     const dg = r.driver_guide, gs = all(r), t = counts(r), seats = (s) => sum(gs.filter((g) => g.boarding === s), (g) => g.seat_pax);
     const blocks = raw.map((b) => ({ ...b, pax: sum(b.guests, (g) => g.seat_pax), bookings: new Set(b.guests.map((g) => g.order_number)).size, guests: b.guests.map((g) => tourGuest(g, b.kind, r)) }));
     const pax = sum(gs, (g) => g.seat_pax), withLunch = sum(gs.filter((g) => g.lunch.has_lunch), (g) => g.pax);
     seg.manifest = { totals: { pax, boarded: seats("boarded") }, summary: { pax, pickups: 4, first: "5:30 AM", last: "6:45 AM", picked_up: seats("boarded"), no_show: seats("no_show") },
-      show_stops: !!stopsOnCard, lunch_mismatch: 0, lunch_bar: raw.length ? [["Turkey", t.turkey], ["Veggie", t.veggie], ["Roast Beef", t.beef], ["No lunch", pax - withLunch]].map(([label, n]) => ({ label, n })) : [], lunch_total: t.beef + t.turkey + t.veggie,
+      show_stops: r.driver_guide ? !!stopsOnCard : true, lunch_mismatch: 0, lunch_bar: raw.length ? [["Turkey", t.turkey], ["Veggie", t.veggie], ["Roast Beef", t.beef], ["No lunch", pax - withLunch]].map(([label, n]) => ({ label, n })) : [], lunch_total: t.beef + t.turkey + t.veggie,
       not_picked_up: sum(gs.filter((g) => g.relay_status === "no_show"), (g) => g.seat_pax), not_split: false, unplaced, blocks };
     if (dg) {
-      Object.assign(seg.manifest, { lunch_bar: LETTERS.map(([k, , label]) => ({ label, n: t[k] })), lunch_mismatch: blocks.flatMap((b) => b.guests).filter((g) => g.guide_lunch?.bad).length });
+      Object.assign(seg.manifest, { lunch_bar: LETTERS.map(([k, , label]) => ({ label, n: t[k] })), lunch_mismatch: gs.filter((g) => g.lunch.has_lunch && g.lunch.beef + g.lunch.turkey + g.lunch.veggie !== g.pax).length });
       const key = JSON.stringify(t);
       const { text_number, email, ...rest } = r.restaurant || {};
-      seg.restaurant = r.restaurant && { ...rest, no_contact: !(rest.phone || rest.can_send), send: !sent ? { state: "send", label: "" } : { state: sent === key ? "sent" : "update", label: "Sent by ZZ Test Driver on Dec 31, 9:05 AM" } };
+      seg.restaurant = r.restaurant && { ...rest, has_phone: !!rest.phone, no_contact: !(rest.phone || rest.can_send || rest.address), send: !sent ? { state: "send", label: "" } : { state: sent === key ? "sent" : "update", label: "Sent by ZZ Test Driver on Dec 31, 9:05 AM" } };
       seg.lunch_check = { can_confirm: today, confirmed_label: confirm ? "Confirmed by ZZ Test Driver at 11:40 AM" : "", receipts, no_show_changed: !!confirm && confirm !== key };
       seg.commission = { buttons, can_edit: today };
     }
   }
+  if (ctl.loadFailed === r.id) Object.assign(seg, { load_failed: true, relay: null, manifest: null });
   return seg;
 }
 const DATES = { today: ["2026-12-31", "Thursday, December 31"], tomorrow: ["2027-01-01", "Friday, January 1"], past: ["2026-12-30", "Wednesday, December 30"] };
+// 员工预览：号码一律不给（同导游页的接口）。
+const forPreview = (d) => JSON.parse(JSON.stringify(d), (k, v) => (k === "call_url" || k === "wa_url" ? "" : k === "restaurant" && v ? { ...v, phone: "" } : v));
 function day() {
   const segments = shown().map(segment);
   return { name: "ZZ Test Driver", role_label: ctl.role, view_date: DATES[ctl.day][0], today_label: DATES[ctl.day][1], is_today: ctl.day === "today", can_mark_relay: ctl.day === "today",
@@ -128,7 +135,7 @@ function inbox() {
   return { unread_total: threads.filter((t) => t.unread).length, threads };
 }
 const TEMPLATES = [{ id: 1, body: "I have arrived at your pickup point." }, { id: 2, body: "I can't find you.\nPlease walk to your bus." }];
-const PRINT = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#e9ecef;font-family:Arial}.pages{display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}.page{width:297mm;min-height:210mm;background:#fff}</style></head><body><div class="pages"><div class="page" id="p1">ZZ Test Bus Manifest</div></div><script>document.getElementById('p1').dataset.ran='1'</script></body></html>`;
+const PRINT = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#e9ecef;font-family:Arial}.pages{display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}.page{width:297mm;min-height:210mm;background:#fff}</style></head><body><div class="pages"><div class="page" id="p1">ZZ Test Bus Manifest</div></div><script>var p=document.getElementById('p1');p.dataset.ran='1';addEventListener('load',function(){var o;try{parent.document.title;o='open'}catch(e){o='closed'}parent.postMessage({ran:o},'*')});function R(){var r=p.getBoundingClientRect();parent.postMessage({box:[r.left,r.right,r.bottom,innerWidth,innerHeight]},'*')}addEventListener('resize',R);addEventListener('load',R)</script></body></html>`;
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
@@ -141,6 +148,9 @@ http.createServer((req, res) => {
     const later = (ms, go) => (ms ? setTimeout(go, ms) : go());
     if (p === "/__ctl") { const c = JSON.parse(raw.toString() || "{}"); if (c.reset) reset(); Object.assign(ctl, c); if (c.patch) for (const [id, v] of Object.entries(c.patch)) Object.assign(db[id], v); return send(200, { ok: true }); }
     if (p === "/__log") return send(200, log);
+    // 没清空、没挑过的原始数据：拿去喂后端的真代码，跟这里的回应逐键比。
+    if (p === "/__raw") return send(200, { role: ctl.role, availability: !!ctl.availability, inbox: inbox(), templates: TEMPLATES, print: PRINT, others: day().other_vans,
+      segments: shown().map((r) => ({ seg: segment({ ...r, dg_hidden: [] }), hidden: r.dg_hidden, restaurant: r.restaurant, entries: r.entries || {}, guests: Object.fromEntries(all(r).map((g) => [g.id, { phone: g.phone, lunch: g.lunch, order: g.order_number }])) })) });
     if (p === "/__day") return send(200, { ...day(), inbox: inbox(), templates: TEMPLATES });
     const isForm = (req.headers["content-type"] || "").includes("multipart");
     let body = null;
@@ -168,24 +178,25 @@ http.createServer((req, res) => {
       if (ctl.preview) return send(ctl.preview, { detail: { 401: "Not authenticated", 403: "You don't have access to this page." }[ctl.preview] });
       const d = day();
       if (what === "preview") return send(200, { view_date: d.view_date, today_label: d.today_label, drivers: ctl.drivers || [{ hr_id: 7, name: "ZZ Test Driver", runs: 1 }, { hr_id: 8, name: "ZZ Test Second Driver", runs: 2 }] });
-      if (url.searchParams.get("hr_id") !== "7") return send(404, { detail: "No driver with that HR profile." });
-      return send(200, { ...d, can_mark_relay: false, opens_note: null, show_availability: false, live_preview: ctl.day === "today", messages: { inbox: inbox(), templates: TEMPLATES } });
+      if (url.searchParams.get("hr_id") !== "7") return send(404, { detail: "No driver with that HR profile.", code: "not_found" });
+      return send(200, { ...forPreview(d), role_label: "Driver", can_mark_relay: false, opens_note: null, show_availability: false, live_preview: ctl.day === "today", messages: ctl.noPreviewMessages ? null : { inbox: inbox(), templates: TEMPLATES } });
     }
     if (ctl.auth === "expired") return send(401, { detail: "This link has expired.", code: "link_expired" });
     if (ctl.auth === "closed") return send(403, { detail: "This page isn't open yet. Please contact the office.", code: "page_closed" });
     if (ctl.auth === "password") return send(403, { detail: "Change your password first.", code: "password_change" });
-    if (what === "day") { if (ctl.dayFail) return send(500, { detail: "" }); const out = day(); return later(ctl.dayDelay, () => send(200, out)); }
+    if (what === "day") { if (ctl.dayFail) return ctl.dayFail === "html" ? send(200, "<html>bad gateway</html>", "text/html") : send(500, { detail: "" }); const out = day(); return later(ctl.dayDelay, () => send(200, out)); }
     if (what === "print") {
       if (ctl.print === "none") return send(200, { message: "The Bus Manifest has not been sent to you yet." });
-      if (ctl.print === "notyours") return send(404, { detail: "This bus is not on your schedule for this day." });
+      if (ctl.print === "notyours") return send(404, { detail: "This bus is not on your schedule for this day.", code: "not_found" });
+      if (ctl.print === "html") return send(200, "<html>bad gateway</html>", "text/html");
       if (ctl.print === 500) return send(500, "x", "text/plain");
       return send(200, { html: PRINT });
     }
     if (what.startsWith("messages/")) {
       const m = what.slice(9);
       if (m === "templates") return ctl.templates ? send(ctl.templates, { detail: "" }) : send(200, { templates: TEMPLATES });
-      if (m === "inbox") { if (ctl.inbox) return send(ctl.inbox, { detail: "Could not load messages. Check your signal and try again." }); const out = inbox(); return later(ctl.inboxDelay, () => send(200, out)); }
-      if (m === "thread") return ctl.thread ? send(502, "x", "text/plain") : thread(ctl.day === "today");
+      if (m === "inbox") { if (ctl.inbox === "html") return send(200, "<html>bad gateway</html>", "text/html"); if (ctl.inbox) return send(ctl.inbox, { detail: "Could not load messages. Check your signal and try again." }); const out = inbox(); return later(ctl.inboxDelay, () => send(200, out)); }
+      if (m === "thread") return ctl.thread === "html" ? send(200, "<html>bad gateway</html>", "text/html") : ctl.thread ? send(502, "x", "text/plain") : thread(ctl.day === "today");
       if (m === "read") { if (ctl.read) return send(500, { detail: "Could not load messages. Check your signal and try again." }); const t = talks.find((x) => x.order === body.order_number); if (t) t.unread = false; return send(200, { ok: true, unread_total: inbox().unread_total }); }
       if (m === "send") return later(ctl.sendDelay, () => {
         if (ctl.sendMode === 500) return send(500, { detail: "Could not save the message. Call the office." });

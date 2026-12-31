@@ -431,7 +431,7 @@ function TourCard({
               📍 {r.address}
             </a>
           ) : null}
-          {r.no_contact && !r.address ? (
+          {r.no_contact ? (
             <p className="rest-none">
               No phone or email for {r.name} — ask the office
             </p>

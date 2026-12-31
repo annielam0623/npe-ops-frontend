@@ -120,29 +120,61 @@ export function DriverPrint({
   );
 }
 
-/** 定稿放在 iframe 里（它的样式和分页脚本不跟 ops 混）；框撑到跟内容一样大，左右上下都由外面这一页来滚。 */
+/** 加在定稿最后：把纸的大小报给外面这一页（框是 sandbox，外面读不到里面）；框里不出滚动条，免得占掉宽度。 */
+const REPORT_SIZE = `<style>html { overflow: hidden }</style><script>(function () {
+  function report() {
+    var d = document.documentElement;
+    parent.postMessage({ sheet: [d.scrollWidth, d.scrollHeight] }, "*");
+  }
+  addEventListener("load", report);
+  addEventListener("resize", report);
+})()</script>`;
+
+/**
+ * 定稿是整页 HTML，放在 sandbox 的 iframe 里：它的样式和分页脚本照用，但拿不到 ops 的登录和页面。
+ * 框撑到跟纸一样大，左右上下都由外面这一页来滚。
+ */
 function Sheet({ html }: { html: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
-  const fit = useCallback(() => {
-    const el = frame.current;
-    const doc = el?.contentDocument?.documentElement;
-    if (!el || !doc) return;
-    let width = document.documentElement.clientWidth;
-    el.style.width = `${width}px`;
-    el.style.height = "0px";
-    // 纸是居中的：窄屏上左边会伸到框外面、滚不到 ⇒ 加宽到整张纸都在框里。每次只差一半，几次就到。
-    for (let i = 0; i < 30 && doc.scrollWidth > width; i += 1) {
-      width = doc.scrollWidth;
-      el.style.width = `${width}px`;
-    }
-    el.style.height = `${doc.scrollHeight}px`;
-  }, []);
-
   useEffect(() => {
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [fit]);
+    const el = frame.current;
+    if (!el) return;
+    let width = 0;
+    // 先压到 0 高再量：报回来的高度不会小于框本身。改了大小，里面的 resize 会再报一次。
+    const reset = () => {
+      width = document.documentElement.clientWidth;
+      el.style.width = `${width}px`;
+      el.style.height = "0px";
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== el.contentWindow) return;
+      const size: unknown = e.data?.sheet;
+      if (!Array.isArray(size) || !size.every(Number.isFinite)) return;
+      const [w, h] = size as number[];
+      // 纸是居中的：窄屏上左边会伸到框外面、滚不到 ⇒ 加宽到整张纸都在框里。每次只差一半，几次就到。
+      if (w > width) {
+        width = Math.min(w, 10000);
+        el.style.width = `${width}px`;
+      } else {
+        el.style.height = `${h}px`;
+      }
+    };
+    reset();
+    window.addEventListener("message", onMessage);
+    window.addEventListener("resize", reset);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("resize", reset);
+    };
+  }, [html]);
 
-  return <iframe ref={frame} title="Bus Manifest" srcDoc={html} onLoad={fit} />;
+  return (
+    <iframe
+      ref={frame}
+      title="Bus Manifest"
+      sandbox="allow-scripts"
+      srcDoc={html + REPORT_SIZE}
+    />
+  );
 }

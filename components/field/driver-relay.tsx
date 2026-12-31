@@ -81,6 +81,12 @@ export function DriverRelayList({
             </div>
           </div>
         ) : null}
+        {guests.length && relay.checkins_failed ? (
+          <p className="gl-warn">
+            Check-in times could not be loaded. Refresh the page, or call
+            dispatch.
+          </p>
+        ) : null}
         {guests.length ? (
           relay.blocks.map((block, i) => (
             <section
@@ -121,7 +127,11 @@ export function DriverRelayList({
                         </div>
                         <div className={cn("g-ci", g.checked_in_at && "done")}>
                           <span className="g-ci-l">
-                            {g.checked_in_at ? "Checked in" : "Not checked in"}
+                            {g.checked_in_at
+                              ? "Checked in"
+                              : relay.checkins_failed
+                                ? "Check-in not loaded"
+                                : "Not checked in"}
                           </span>
                           <span className="g-ci-t">
                             {g.checked_in_at || "–"}

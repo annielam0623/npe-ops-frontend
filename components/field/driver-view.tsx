@@ -127,8 +127,8 @@ export function DriverView({ date }: { date: string | null }) {
           <p className="date">{day.today_label}</p>
           {day.show_availability ? (
             <p className="avail-link">
-              {/* 后端的页面，点了要用自己的账号登录（短信链接打不开它）。 */}
-              <a href="/my-availability">My availability</a>
+              {/* 点了要用自己的账号登录（短信链接打不开它）。 */}
+              <a href="/field/availability">My availability</a>
             </p>
           ) : null}
           {day.is_today ? null : (

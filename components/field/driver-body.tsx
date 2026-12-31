@@ -74,7 +74,10 @@ export function DriverBody({
   const [inbox, setInbox] = useState<DriverInbox | null>(
     preview?.messages?.inbox ?? null,
   );
-  const [inboxError, setInboxError] = useState<string | null>(null);
+  const [inboxError, setInboxError] = useState<string | null>(
+    // 预览的 Messages 跟名单一起来；null = 读不出来，不能空着像没有消息。
+    preview && !preview.messages ? "Could not load the messages." : null,
+  );
   const [replies, setReplies] = useState<QuickReply[] | null>(
     preview ? (preview.messages?.templates ?? []) : null,
   );
@@ -238,6 +241,22 @@ export function DriverBody({
   );
 }
 
+/** 这一段的名单读不出来；别的段照常。预览里没有重读，刷新页面就行。 */
+function ListNotRead({ onRetry }: { onRetry: (() => void) | null }) {
+  return (
+    <div role="alert">
+      <p className="gl-err">
+        Could not load the guest list for this run. Try again, or call dispatch.
+      </p>
+      {onRetry ? (
+        <button type="button" className="retry" onClick={onRetry}>
+          Try again
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function Routes({
   day,
   mode,
@@ -329,6 +348,8 @@ function Routes({
                   rowMessages={rowMessages}
                   onChanged={onChanged}
                 />
+              ) : seg.load_failed ? (
+                <ListNotRead onRetry={mode.preview ? null : onChanged} />
               ) : seg.bus_tour ? (
                 <p className="seg-pending">
                   Guest list not uploaded yet. It will appear here once dispatch

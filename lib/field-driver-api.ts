@@ -7,14 +7,25 @@ import type {
   FieldManifest,
   FieldRestaurant,
 } from "@/lib/field-api";
+import type { ApiFetchOptions } from "@/types";
 
 /**
  * 司机手机页 /field/driver 的接口。后端 `app/routers/field.py`：
- *  - 读：`GET /driver/api/day?date=`（跟导游页同名的字段照后端 docs/interfaces/field-day-api-2026-12-31.md；司机页自己的等后端定名）；
+ *  - 读：`GET /driver/api/day?date=`（跟导游页同名的字段照后端 docs/interfaces/field-day-api-2026-12-31.md）；
  *  - 写：照旧页的 `/driver/api/*`。改餐、午餐一排、自费键和 Boarded 跟导游页同一套（lib/field-api.ts，base 传 DRIVER_API）；
  *  - Messages 单独读（inbox / templates）：晚到或失败都不挡名单。
  */
 export const DRIVER_API = "/driver/api";
+
+/** 读接口：不走缓存；回来的不是 JSON（网关的报错页之类）也算没读到，不能当成没排班、没消息、没发过定稿。 */
+async function read<T extends object>(
+  path: string,
+  options: Pick<ApiFetchOptions, "query" | "signal"> = {},
+): Promise<T> {
+  const data = await apiFetch<T>(path, { ...options, cache: "no-store" });
+  if (!data || typeof data !== "object") throw new Error("Not JSON");
+  return data;
+}
 
 export interface DriverStop {
   hotel: string;
@@ -65,7 +76,10 @@ export interface RelayGuest {
   first_name?: string | null;
   last_name?: string | null;
   pax: number;
+  /** 出哪几个键只看这三个（同导游页）；预览里两个网址是空的。 */
   has_phone: boolean;
+  has_call: boolean;
+  has_wa: boolean;
   call_url: string;
   wa_url: string;
   relay_status?: RelayStatus;
@@ -101,6 +115,8 @@ export interface DriverRelay {
   /** 这一轮其他大巴，不写人数。 */
   other_bus_bars: { text: string; color: string }[];
   farm_out_guests: RelayFarmOutGuest[];
+  /** 签到时间读不出来：不能写成 Not checked in。 */
+  checkins_failed: boolean;
 }
 
 export interface DriverSegment {
@@ -116,6 +132,8 @@ export interface DriverSegment {
   stops: DriverStop[];
   /** staff 按过 Send to driver ⇒ 出 Print version 键。 */
   print_copy: boolean;
+  /** 这一段的名单读不出来：写读不出来，不写还没上传。站点和别的段照给。 */
+  load_failed: boolean;
   /** null = 不是 relay 段，或者这一段的名单读不出来。 */
   relay: DriverRelay | null;
   tour_compact: DriverTourCompact | null;
@@ -148,9 +166,8 @@ export interface DriverDay {
 }
 
 export function fetchDriverDay(date: string | null) {
-  return apiFetch<DriverDay>(`${DRIVER_API}/day`, {
+  return read<DriverDay>(`${DRIVER_API}/day`, {
     query: { date: date || undefined },
-    cache: "no-store",
   });
 }
 
@@ -212,16 +229,14 @@ export interface QuickReply {
 }
 
 export function fetchDriverInbox(date: string) {
-  return apiFetch<DriverInbox>(`${DRIVER_API}/messages/inbox`, {
+  return read<DriverInbox>(`${DRIVER_API}/messages/inbox`, {
     query: { date },
-    cache: "no-store",
   });
 }
 
 export async function fetchQuickReplies(): Promise<QuickReply[]> {
-  const r = await apiFetch<{ templates: QuickReply[] }>(
+  const r = await read<{ templates: QuickReply[] }>(
     `${DRIVER_API}/messages/templates`,
-    { cache: "no-store" },
   );
   return r.templates;
 }
@@ -232,13 +247,12 @@ export function fetchDriverConversation(
   date: string,
   hrId: string | null,
 ) {
-  return apiFetch<DriverConversation>(
+  return read<DriverConversation>(
     hrId
       ? "/driver/preview/api/messages/thread"
       : `${DRIVER_API}/messages/thread`,
     {
       query: { hr_id: hrId ?? undefined, order_number: order, date },
-      cache: "no-store",
     },
   );
 }
@@ -262,11 +276,10 @@ export function sendQuickReply(order: string, replyId: number, date: string) {
 
 /** html = staff 按 Send to driver 那一刻存下的打印页；还没发 = 只有 message。不是自己的车回 404。 */
 export function fetchDriverPrint(run: string | null, date: string | null) {
-  return apiFetch<{ html?: string | null; message?: string | null }>(
+  return read<{ html?: string | null; message?: string | null }>(
     `${DRIVER_API}/print`,
     {
       query: { run: run || undefined, date: date || undefined },
-      cache: "no-store",
     },
   );
 }
@@ -290,9 +303,9 @@ export function fetchDriverPreviewList(
   date: string | null,
   signal?: AbortSignal,
 ) {
-  return apiFetch<DriverPreviewList>(`${DRIVER_API}/preview`, {
+  return read<DriverPreviewList>(`${DRIVER_API}/preview`, {
     query: { date: date || undefined },
-    cache: "no-store",
+
     signal,
   });
 }
@@ -302,9 +315,9 @@ export function fetchDriverPreviewDay(
   date: string | null,
   signal?: AbortSignal,
 ) {
-  return apiFetch<DriverPreviewDay>(`${DRIVER_API}/preview/day`, {
+  return read<DriverPreviewDay>(`${DRIVER_API}/preview/day`, {
     query: { hr_id: hrId, date: date || undefined },
-    cache: "no-store",
+
     signal,
   });
 }

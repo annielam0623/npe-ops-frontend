@@ -25,6 +25,7 @@ async function waitFor(expr, ms = 12000) {
 }
 const HELP = `
 window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
+window.__msgs = []; addEventListener('message', (e) => window.__msgs.push(e.data));
 window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
 window.$s = (id) => document.querySelector('[data-segment="' + id + '"]');
 window.$b = (root, t) => root && [...root.querySelectorAll('button, .bt-receipt, a')].find((b) => b.textContent.trim().startsWith(t));
@@ -48,7 +49,7 @@ async function run() {
   await vw(390);
   // ── Morning Relay ──
   await open({ segs: [10], availability: true, others: true }, "?date=2026-12-31");
-  check("打开：不套后台外框，NPE + Driver + Sign out；Good morning、日期、My availability；标题", await ev("return !document.querySelector('[data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEDriver' && $txt(document, 'h1') === 'Good morning, ZZ Test Driver' && $txt(document, '.date') === 'Thursday, December 31' && !!document.querySelector('.avail-link a') && !document.querySelector('.date-note') && document.title === 'Today — NPE Driver';"));
+  check("打开：不套后台外框，NPE + Driver + Sign out；Good morning、日期、My availability；标题", await ev("return !document.querySelector('[data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEDriver' && $txt(document, 'h1') === 'Good morning, ZZ Test Driver' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a')?.getAttribute('href') === '/field/availability' && !document.querySelector('.date-note') && document.title === 'Today — NPE Driver';"));
   check("网址的日期原样交给 GET /driver/api/day；全站 /api/me 回 401 也不被带走", (await posts("day")).every((e) => e.query === "?date=2026-12-31") && await ev("return location.pathname === '/field/driver';"));
   check("relay 摘要卡：人数、站数、时间段、车号、进度；助理一行；一段时不出标题行", await ev("return $txt($s(10), '.sum-row') === '15 pax2 pickups3:55 AM – 4:10 AM2415' && $txt($s(10), '.sum-prog') === 'Picked up 5/15 · 1 no show' && $txt($s(10), '.seg-crew') === 'Relay assistant: ZZ Test Helper' && !$s(10).querySelector('.seg-title');"));
   check("分站：时间、酒店、上车点、人数、bookings；客人行 = 名字、人数、order_line、签到", await ev("return $txt($s(10), '.stn-h') === '3:55 AMExcaliburTour lobby, lower level93 bookings' && $txt($g(101), '.g-row') === 'Zoe Alvarez3 paxZZ-101 - WR - 2457=AChecked in3:41 AM' && $txt($g(102), '.g-ci') === 'Not checked in–' && document.querySelectorAll('.stn-a, .stn-b').length === 2;"));
@@ -72,6 +73,9 @@ async function run() {
   check("后端没给原因：Could not save. Check your signal and try again.", await waitFor("$txt($s(10), '.gl-err') === 'Could not save. Check your signal and try again.'"));
   await open({ segs: [70], role: "Relay assistant" });
   check("relay 没客人：No guests for this vehicle yet.，标题行带车号；只当助理 = Relay assistant", await ev("return $txt($s(70), '.seg-empty') === 'No guests for this vehicle yet.' && $txt($s(70), '.seg-title') === 'Morning RelayMorning Relay7:00 AM2415' && $txt(document, '.tag') === 'Relay assistant' && !document.querySelector('.avail-link') && document.querySelectorAll('.howto li').length === 29;"));
+
+  await open({ segs: [10], checkinsFailed: true });
+  check("签到时间读不出来：写没读到，不写 Not checked in；名单照给", await ev("return $txt($s(10), '.gl-warn') === 'Check-in times could not be loaded. Refresh the page, or call dispatch.' && $txt($g(101), '.g-ci') === 'Check-in not loaded–' && !document.querySelector('.day').textContent.includes('Not checked in') && !!$b($g(101), 'Picked up');"));
 
   // ── 普通司机 ──
   await open({ segs: [20] });
@@ -132,6 +136,13 @@ async function run() {
   check("一天多段：每段一行标题；没摘要卡的带车号；卡片里不再写团名", await ev("return [...document.querySelectorAll('.seg-title')].map((e) => e.textContent).join('|') === 'Morning RelayMorning Relay3:45 AM – 5:00 AM|Bus TourZZ Test Antelope7:00 AM|Bus TourZZ Test Zion7:00 AM2801|Tour not set2802|Bus TourZZ Test West Rim7:00 AM' && !!$s(60).querySelector('.pending') && !$txt($s(20), '.tc-veh').includes('West Rim');"));
   check("名单没传：站点清单 + 一句说明；没有站点也写清楚", await ev("return $txt($s(50), '.stops') === '1ExcaliburTour lobby2Luxor' && $txt($s(50), '.seg-pending') === 'Guest list not uploaded yet. It will appear here once dispatch uploads it.' && $txt($s(60), '.seg-empty') === 'No stops assigned to this run yet.' && $txt($s(60), '.seg-pending') === 'Guest list is not connected yet — it will appear here.';"));
   check("多段时有 Messages，手机上不左右晃", await ev(`return document.querySelectorAll('.tab').length === 2 && ${flat};`));
+  await open({ segs: [10, 50, 20], loadFailed: 20 });
+  check("一段名单读失败：写读不出来 + Try again，不写还没上传；别的段照常", await ev("return $txt($s(20), '.gl-err') === 'Could not load the guest list for this run. Try again, or call dispatch.' && !$s(20).textContent.includes('not uploaded') && !!$g(101) && $txt($s(50), '.seg-pending').startsWith('Guest list not uploaded yet.');"));
+  await ctl({ loadFailed: 0 });
+  await ev("$b($s(20), 'Try again').click();");
+  check("按 Try again：名单出来了", await waitFor("!!$g(201)"));
+  await open({ segs: [10], loadFailed: 10 });
+  check("relay 名单读失败：站点照给，不写 not connected yet", await ev("return $txt($s(10), '.stops') === '1ExcaliburTour lobby' && $txt($s(10), '.gl-err').startsWith('Could not load the guest list') && !$s(10).querySelector('.seg-pending');"));
   await open({ segs: [] });
   check("没排班：Nothing scheduled today", await ev("return $txt(document, '.empty') === 'Nothing scheduled todayYou have no runs assigned for Thursday, December 31.If that looks wrong, call dispatch.';"));
 
@@ -201,22 +212,32 @@ async function run() {
   await ev("$b(document, 'Try again').click();");
   check("按 Try again 读到了", await waitFor("!!$s(10)"));
 
+  await open({ dayFail: "html" });
+  check("名单回来的不是 JSON：也写没读到，不写 Nothing scheduled", await ev("return $txt(document, '.gl-err') === 'Could not load your guest list.' && !document.body.textContent.includes('Nothing scheduled');"));
+  await open({ segs: [10], inbox: "html" });
+  await ev("$b(document, 'Messages').click();");
+  check("收件箱回来的不是 JSON：红字，不写 No messages", await waitFor("$txt(document, '.gl-err') === 'Could not load. Check your signal and try again.'") && await ev("return !document.querySelector('.m-empty');"));
+
   // ── Print version ──
   await open({ segs: [20] });
   check("Print version 键带着车和日期；没发过定稿的不出", await ev("return document.querySelector('a.tc-print').getAttribute('href') === '/field/driver/print?run=20&date=2026-12-31';"));
   const PR = "?run=20&date=2026-12-31";
-  await open({}, PR, "document.querySelector('iframe')?.contentDocument?.getElementById('p1')", "driver/print");
+  await open({}, PR, "window.__msgs.some((m) => m.box)", "driver/print");
   check("竖着拿：先叫他横过来；View anyway 能看", await ev("return $txt(document, '.turn') === 'Turn the iPad sidewaysView anyway' && getComputedStyle(document.querySelector('.turn')).display === 'flex';"));
   await ev("$b(document, 'View anyway').click();");
-  check("定稿原样（它自己的脚本照跑）；窄屏整张纸都滚得到；返回栏固定在顶上，‹ Back 回那一天", await waitFor("!document.querySelector('.turn')") && await ev("const f = document.querySelector('iframe'), p = f.contentDocument.getElementById('p1'), r = p.getBoundingClientRect(); return p.dataset.ran === '1' && r.left > -1 && r.right < f.clientWidth + 1 && f.clientHeight >= r.bottom && document.documentElement.scrollWidth > r.right - 1 && document.querySelector('.bar a').getAttribute('href') === '/field/driver?date=2026-12-31' && getComputedStyle(document.querySelector('.bar')).position === 'fixed';"), await ev("const f = document.querySelector('iframe'), r = f.contentDocument.getElementById('p1').getBoundingClientRect(); return [r.left, r.right, r.bottom, f.clientWidth, f.clientHeight, document.documentElement.scrollWidth].join();"));
+  check("定稿原样（它自己的脚本照跑）；放在 sandbox 里，碰不到外面这一页", await waitFor("!document.querySelector('.turn') && window.__msgs.some((m) => m.ran)") && await ev("return __msgs.find((m) => m.ran).ran === 'closed' && document.querySelector('iframe').getAttribute('sandbox') === 'allow-scripts';"));
+  await sleep(300);
+  check("窄屏整张纸都滚得到；返回栏固定在顶上，‹ Back 回那一天", await ev("const f = document.querySelector('iframe'), [l, r, b, w, h] = __msgs.filter((m) => m.box).at(-1).box; return l > -1 && r < w + 1 && r - l > 1000 && f.clientWidth === w && f.clientHeight >= b - 1 && document.documentElement.scrollWidth > r - 1 && document.querySelector('.bar a').getAttribute('href') === '/field/driver?date=2026-12-31' && getComputedStyle(document.querySelector('.bar')).position === 'fixed';"), await ev("const f = document.querySelector('iframe'); return JSON.stringify([__msgs, f.clientWidth, f.clientHeight, document.documentElement.scrollWidth]);"));
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1180, height: 820, deviceScaleFactor: 1, mobile: true });
-  await open({}, PR, "document.querySelector('iframe')?.contentDocument?.getElementById('p1')", "driver/print");
+  await open({}, PR, "window.__msgs.some((m) => m.box)", "driver/print");
   check("横着拿 iPad：不出提示，不左右晃", await ev(`return getComputedStyle(document.querySelector('.turn')).display === 'none' && ${flat};`));
   await vw(390);
   await open({ print: "none" }, PR, "document.querySelector('.drv-none a')", "driver/print");
   check("还没发定稿：写一句 + Back", await waitFor("$txt(document, '.drv-none') === 'NPEThe Bus Manifest has not been sent to you yet.‹ Back'"));
   await open({ print: "notyours" }, PR, "document.querySelector('.drv-none a')", "driver/print");
   check("不是自己的车：This bus is not on your schedule for this day.，不出 Try again", await waitFor("$txt(document, '.drv-none') === 'NPEThis bus is not on your schedule for this day.‹ Back'"));
+  await open({ print: "html" }, PR, "document.querySelector('.drv-none button')", "driver/print");
+  check("定稿回来的不是 JSON：写没读到，不写没发过", await ev("return $txt(document, '.drv-none h1') === 'Could not load the Bus Manifest.';"));
   await open({ print: 500 }, PR, "document.querySelector('.drv-none button')", "driver/print");
   await ctl({ print: "ok" });
   await ev("$b(document, 'Try again').click();");
@@ -231,6 +252,7 @@ async function run() {
   await pv({}, "?hr_id=7&date=2026-12-31");
   check("看某位司机：顶上写只读和 Pick another driver；没有 My availability", await ev("return $txt(document, '.date-note') === 'Preview as ZZ Test Driver — read-only. Pick another driver' && document.querySelector('.date-note a').getAttribute('href') === '/field/preview/driver?date=2026-12-31' && !document.querySelector('.avail-link') && document.querySelectorAll('.b-on').length === 17;"));
   check("所有键点不了，Call / WhatsApp / Text / Print version 都不是链接；今天用真颜色", await ev("const run = $s(10).parentElement; return [...run.querySelectorAll('button, input')].every((b) => b.disabled) && !run.querySelector('a.b-call, a.b-wa, a.tc-print') && getComputedStyle($g(101).querySelector('.g-btns')).opacity === '1' && getComputedStyle($b($g(104), 'Picked up')).backgroundColor === 'rgb(34, 197, 94)';"));
+  check("预览里没有可拨的号码：接口给的网址是空的，Call / WhatsApp 照画；页面上没有 tel: / wa.me 链接", await ev("return !document.querySelector('a[href^=tel], a[href*=wa]') && $g(101).querySelectorAll('.b-call, .b-wa').length === 2 && !$g(103).querySelector('.b-wa') && $g(401).querySelectorAll('.b-call, .b-wa').length === 2 && [...$s(40).querySelector('.lunch-row').children].some((e) => e.textContent.trim() === 'Call');"));
   await ev("document.querySelectorAll('.day button, .day label, .day .b-call, .day .b-wa, .day .b-text, .day .tc-print').forEach((e) => e.click()); $b(document, 'Messages').click();");
   await waitFor("document.querySelector('.th')");
   await ev("document.querySelector('.th').click();");
@@ -240,6 +262,9 @@ async function run() {
   check("全按一遍：没发、没标、没算已读", (await log()).every((e) => e.method === "GET"));
   await pv({ day: "tomorrow" }, "?hr_id=7&date=2027-01-01");
   check("看别的日子：键淡掉", await ev("return getComputedStyle($g(101).querySelector('.g-btns')).opacity === '0.45' && !document.querySelector('.lock-note');"));
+  await pv({ noPreviewMessages: true }, "?hr_id=7");
+  await ev("$b(document, 'Messages').click();");
+  check("预览里 Messages 读不出来：写红字，不空着", await waitFor("$txt(document, '.gl-err') === 'Could not load the messages.'"));
   await pv({ drivers: [] });
   check("那天没人：No driver has a run on this day.", await ev("return $txt(document, '.pv-empty') === 'No driver has a run on this day.';"));
   await pv({}, "?hr_id=99");
