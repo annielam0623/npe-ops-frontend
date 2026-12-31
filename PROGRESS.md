@@ -99,6 +99,7 @@
   - 派 bc 样稿补：没分车的客人一行 Not on a bus 算进合计、没设餐馆的团一组 No restaurant set、How to use 改前改后英文。
 - 选餐样稿最新 **0d73cf20**（Confirm 时间照 Annie 原话改；Downloads 已换）；上一版 **82486fd1**（Not on a bus、No restaurant set、How to use 改前改后英文、「需要后端」照 08 改），Downloads\crew-meal-preview 已换新。又补一条我们加的：当天还有客人没分车 ⇒ 一直 NOT FINAL。Annie 答了选口味 / 谁解锁 / 几点按 / Send message，转 bc 定稿。
 - **Confirm 时间不用再问**：Annie 12-31 后端窗口原话「5：15有餐的3个tour都出发了」（08 转）⇒ 理解为客人上完车、标好 No show 后就 Confirm 锁住，办公室随后截屏；不写死 5:15、不自动锁。已叫 bc 改样稿。选餐还等：Send message 拿不拿掉、谁选司导口味、谁能解锁、「动手」。
+- **报数表车字母（Annie 12-31 前端主窗口原话，记录，不是「动手」）**：「NPE bus的letter必须对应客人，如果有客人没有assign bus就顺着放下一个字母」⇒ 每行字母 = 客人在 Bus Manifest 上的车；没分车的客人用接下去的字母（A、B、C 之后 D），取代「Not on a bus」那行，算进合计；只在表上显示，不在 Dispatch 建车。车字母按团排，同店几个团按团分组。已派 bc 改样稿、告诉 08。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
