@@ -1,5 +1,8 @@
 import { isPasswordChangeRequired } from "@/lib/api-errors";
-import { buildChangePasswordRedirectUrl } from "@/lib/safe-redirect";
+import {
+  buildChangePasswordRedirectUrl,
+  isFieldPath,
+} from "@/lib/safe-redirect";
 import { buildQueryString } from "@/lib/utils";
 import { ApiError, type ApiFetchOptions } from "@/types";
 
@@ -9,9 +12,12 @@ import { ApiError, type ApiFetchOptions } from "@/types";
  * 不会有漏网的。`redirectingToChangePassword` 防多个并发请求同时触发时各跳一次。
  */
 let redirectingToChangePassword = false;
-function maybeRedirectToChangePassword(error: ApiError): void {
+function maybeRedirectToChangePassword(error: ApiError, path: string): void {
   if (
     typeof window === "undefined" ||
+    // 外勤手机页：手机上留着要改密码的旧后台 cookie 时，全站的 /api/me 会回这个 403；短信链接本身有效，不能把人带走。
+    // 这一页自己的接口（/guide/api/…）回这个，才是真的要先改密码。
+    (isFieldPath(window.location.pathname) && path.startsWith("/api/")) ||
     redirectingToChangePassword ||
     !isPasswordChangeRequired(error)
   ) {
@@ -76,7 +82,7 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     const error = await ApiError.fromResponse(response);
-    maybeRedirectToChangePassword(error);
+    maybeRedirectToChangePassword(error, path);
     throw error;
   }
 

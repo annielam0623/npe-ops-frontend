@@ -523,6 +523,8 @@ export const NO_NAV_PREFIXES: readonly string[] = [
   "/schedule/confirm/link",
   // 整段排班（Period）的邮件链接页，同上。
   "/schedule/confirm/period",
+  // 外勤手机页（导游、司机…）和办公室看的预览 /field/preview：都是手机版面，没有侧栏 / 顶栏（Annie 2026-12-31）。
+  "/field",
 ];
 
 export function isActive(item: NavItem, pathname: string): boolean {
