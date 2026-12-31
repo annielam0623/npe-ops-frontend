@@ -56,3 +56,8 @@ export function buildLegacyLoginRedirectUrl(currentUrl: string): string {
 export function buildChangePasswordRedirectUrl(currentUrl: string): string {
   return `/auth/change-password?next=${encodeURIComponent(currentPath(currentUrl))}`;
 }
+
+/** 外勤手机页（/field/guide，以后还有司机页）：短信链接进来的人没有后台账号，全站的登录 / 改密码跳转都不管它。 */
+export function isFieldPath(pathname: string): boolean {
+  return pathname === "/field" || pathname.startsWith("/field/");
+}

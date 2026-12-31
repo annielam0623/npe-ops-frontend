@@ -1,0 +1,248 @@
+import { apiFetch } from "@/lib/api-client";
+import { describeError } from "@/lib/api-errors";
+import { ApiError } from "@/types";
+
+/**
+ * 外勤手机页（/field/guide，以后还有司机页）的接口。后端 `app/routers/field.py`：
+ *  - 读：`GET /guide/api/day?date=YYYY-MM-DD`（形状 = 旧模板 guide_home.html 用的那一份，再加 call_url / wa_url）；
+ *  - 写：照旧页的 `/guide/api/*`，经 next.config.ts 的 fallback 转给后端。
+ * 认人靠短信链接种的 `npe_field` cookie，或者导游自己的密码登录；没有后台账号也能用。
+ * `base` 传 "/guide/api" 或 "/driver/api"：两页的写接口同一套，只有前缀不同。
+ */
+export const GUIDE_API = "/guide/api";
+
+export type Boarding = "boarded" | "no_show" | null;
+
+export interface FieldGuest {
+  id: number;
+  order_number: string;
+  guide_name: string;
+  short_tag?: string | null;
+  pax: number;
+  /** 这一行占几个人头（往返的回程行 = 0）。On board / no show 按它算。 */
+  seat_pax: number;
+  phone?: string | null;
+  /** 客人 Call 键拨的 `tel:…`；空 = 号码不能直接拨，键灰掉。 */
+  call_url: string;
+  /** WhatsApp 键；空 = 不出键。 */
+  wa_url: string;
+  boarding: Boarding;
+  relay_status?: "picked_up" | "no_show" | null;
+  lunch: { has_lunch: boolean; beef: number; turkey: number; veggie: number };
+  guide_lunch: { text: string; bad: boolean; why: string } | null;
+  /** 「Changed by Maria at 9:44 AM · was 1 B 2 T」；没改过 = ""。 */
+  guide_changed: string;
+  can_change_lunch: boolean;
+  lunch_no_show?: boolean;
+}
+
+export interface FieldBlock {
+  kind: string;
+  label: string;
+  section?: string;
+  time: string;
+  hotel: string;
+  product: string;
+  pax: number;
+  bookings: number;
+  guests: FieldGuest[];
+}
+
+export interface FieldManifest {
+  summary: {
+    pax: number;
+    pickups: number;
+    first: string;
+    last: string;
+    picked_up: number;
+    no_show: number;
+  };
+  /** 摘要卡写不写站数和时间段。 */
+  guide_card_stops?: boolean;
+  guide_lunch_bar: { label: string; n: number }[];
+  lunch_total?: number;
+  guide_mismatch: number;
+  not_split: boolean;
+  unplaced: number;
+  guide_blocks?: FieldBlock[];
+  blocks?: FieldBlock[];
+}
+
+export interface FieldRestaurant {
+  name: string;
+  address: string;
+  phone: string;
+  text_number: string;
+  email: string;
+  can_send: boolean;
+  send?: { state: "send" | "sent" | "update"; label: string } | null;
+}
+
+export interface FieldLunchCheck {
+  can_confirm: boolean;
+  confirmed_label: string;
+  receipts: number;
+  no_show_changed: boolean;
+}
+
+export interface FieldCommissionEntry {
+  pax: number;
+  supplier_conf?: string | null;
+  paid?: boolean;
+}
+
+export interface FieldCommission {
+  /** 这个团配了哪些自费键就出哪些，前端不写死。 */
+  buttons: { addon_id: number; label: string }[];
+  /** 订单号 → addon_id → 已登记的。 */
+  entries?: Record<string, Record<string, FieldCommissionEntry>> | null;
+  can_edit: boolean;
+}
+
+export interface FieldRelayNoShow {
+  id?: number;
+  guide_name: string;
+  pax: number;
+  pickup_location?: string | null;
+  phone?: string | null;
+}
+
+export interface FieldRun {
+  id: number;
+  tour: string;
+  van: string;
+  bus_label: string;
+  manifest: FieldManifest | null;
+  relay_no_show: FieldRelayNoShow[];
+  restaurant: FieldRestaurant | null;
+  lunch_check?: FieldLunchCheck | null;
+  commission?: FieldCommission | null;
+  /** Content Studio「Driver & Guide」按团关掉的项：name / order / lunch。 */
+  dg_hidden?: string[] | null;
+}
+
+export interface GuideDay {
+  name: string;
+  role_label: string;
+  view_date: string;
+  today_label: string;
+  is_today: boolean;
+  /** 明天的链接：「Opens on Sat Oct 31」；当天 = null。 */
+  opens_note: string | null;
+  runs: FieldRun[];
+}
+
+/** 网址里的日期原样交给后端：读不懂、不能看的日子由后端退回今天（同旧页）。 */
+export function fetchGuideDay(date: string | null, signal?: AbortSignal) {
+  return apiFetch<GuideDay>(`${GUIDE_API}/day`, {
+    query: { date: date || undefined },
+    cache: "no-store",
+    signal,
+  });
+}
+
+export function saveBoarding(base: string, guestId: number, state: Boarding) {
+  return apiFetch<unknown>(`${base}/boarding`, {
+    method: "POST",
+    body: { guest_id: guestId, state },
+  });
+}
+
+export function saveAllBoarded(base: string, guestIds: number[]) {
+  return apiFetch<{ marked?: number[]; skipped?: number[] }>(
+    `${base}/boarding/all`,
+    { method: "POST", body: { guest_ids: guestIds } },
+  );
+}
+
+export interface LunchCounts {
+  beef: number;
+  turkey: number;
+  veggie: number;
+}
+
+export function saveLunch(base: string, guestId: number, n: LunchCounts) {
+  return apiFetch<unknown>(`${base}/lunch`, {
+    method: "POST",
+    body: {
+      guest_id: guestId,
+      beef: n.beef,
+      turkey: n.turkey,
+      veggie: n.veggie,
+    },
+  });
+}
+
+export function confirmLunch(base: string, runId: number) {
+  return apiFetch<unknown>(`${base}/lunch/confirm`, {
+    method: "POST",
+    body: { assignment_id: runId },
+  });
+}
+
+export function addReceipt(base: string, runId: number, file: File) {
+  const body = new FormData();
+  body.append("assignment_id", String(runId));
+  body.append("file", file);
+  return apiFetch<unknown>(`${base}/lunch/receipt`, { method: "POST", body });
+}
+
+export function saveCommission(
+  base: string,
+  body: {
+    guest_id: number;
+    addon_id: number;
+    pax: number;
+    supplier_conf: string;
+  },
+) {
+  return apiFetch<unknown>(`${base}/commission`, { method: "POST", body });
+}
+
+export function deleteCommission(
+  base: string,
+  body: { guest_id: number; addon_id: number },
+) {
+  return apiFetch<unknown>(`${base}/commission/delete`, {
+    method: "POST",
+    body,
+  });
+}
+
+export interface RestaurantMessage {
+  text: string;
+  restaurant: string;
+  to: { sms?: string; email?: string };
+}
+
+export function previewRestaurantMessage(base: string, runId: number) {
+  return apiFetch<RestaurantMessage>(`${base}/restaurant/preview`, {
+    query: { assignment_id: runId },
+    cache: "no-store",
+  });
+}
+
+/** ⚠️ 真发给餐厅。一个渠道成功 = 200 + ok，没成功的那个写在 failed；全失败 = 503，原因也在 failed。 */
+export function sendRestaurantMessage(base: string, runId: number) {
+  return apiFetch<{ ok?: boolean; failed?: string[] }>(
+    `${base}/restaurant/send`,
+    { method: "POST", body: { assignment_id: runId } },
+  );
+}
+
+/** 红字写后端给的原话；没有原话（网断了、回的不是 JSON）⇒ fallback（同旧页的那句）。 */
+export function fieldError(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError)) return fallback;
+  const detail = (error.body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  return Array.isArray(detail) ? describeError(error) : fallback;
+}
+
+const CLOSED = "This page isn't open yet";
+
+/** 整页开关关着（后端 field_link.FieldPageClosed，403）。别的 403（账号不是导游）照原话显示。 */
+export function isFieldPageClosed(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 403) return false;
+  const detail = (error.body as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" && detail.startsWith(CLOSED);
+}

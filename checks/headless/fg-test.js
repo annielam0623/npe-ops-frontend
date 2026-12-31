@@ -1,0 +1,243 @@
+// fg 套：导游手机页 /field/guide（旧后台 /guide 原样搬，Annie 2026-12-31「动手」）。mock 用 fg-mock.js，不连真实后端、不真发。
+const { spawn } = require("child_process");
+const path = require("path");
+const APP = process.env.APP_URL || "http://localhost:3198";
+const MOCK = process.env.MOCK_URL || "http://localhost:8799";
+const PORT = Number(process.env.CDP_PORT) || 9333;
+const results = [];
+const check = (name, ok, detail = "") => { results.push(!!ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail && !ok ? `  → ${detail}` : ""}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ctl = (b) => fetch(`${MOCK}/__ctl`, { method: "POST", body: JSON.stringify(b) });
+const log = async () => (await fetch(`${MOCK}/__log`)).json();
+let ws, seq = 0;
+const pending = new Map();
+const errors = [];
+const cdp = (method, params = {}) => new Promise((resolve, reject) => { pending.set(++seq, { resolve, reject }); ws.send(JSON.stringify({ id: seq, method, params })); });
+async function ev(expr) {
+  const r = await cdp("Runtime.evaluate", { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || JSON.stringify(r.exceptionDetails));
+  return r.result.value;
+}
+async function waitFor(expr, ms = 12000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { try { if (await ev(`return !!(${expr});`)) return true; } catch {} await sleep(80); }
+  return false;
+}
+const HELP = `
+window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
+window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
+window.$run = (id) => document.querySelector('.run[data-run="' + id + '"]');
+window.$b = (root, t) => [...root.querySelectorAll('button, .bt-receipt, a')].find((b) => b.textContent.trim().startsWith(t));
+window.$set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+window.$on = (id) => $run(id).querySelector('[data-on]').textContent + '|' + $run(id).querySelector('[data-ns]').textContent;
+window.$txt = (root, sel) => root.querySelector(sel)?.textContent.replace(/\\s+/g, ' ').trim() ?? null;`;
+const vw = (w) => cdp("Emulation.setDeviceMetricsOverride", { width: w, height: 844, deviceScaleFactor: 1, mobile: true });
+async function open(c = {}, q = "", ready = "document.querySelector('.howto, .card, .retry')") {
+  await ctl({ reset: true, ...c });
+  await cdp("Page.navigate", { url: `${APP}/field/guide${q}` });
+  await sleep(150);
+  const ok = await waitFor(ready);
+  await sleep(120);
+  return ok;
+}
+const posts = async (p) => (await log()).filter((e) => e.path === `/guide/api/${p}`);
+const flat = "document.documentElement.scrollWidth <= innerWidth";
+
+async function run() {
+  await vw(390);
+  // ── 打开、版面 ──
+  await open({}, "?date=2026-12-31");
+  check("打开：不套后台外框，NPE + GUIDE + Sign out；Hello、日期、My availability；标题 Guide — NPE", await ev("return !document.querySelector('nav, [data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEGuide' && document.querySelector('.signout').getAttribute('href') === '/auth/logout' && $txt(document, 'h1') === 'Hello, ZZ Test Guide' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a').getAttribute('href') === '/my-availability' && document.title === 'Guide — NPE';"));
+  check("网址的日期原样交给 GET /guide/api/day", (await posts("day")).every((e) => e.query === "?date=2026-12-31") && (await posts("day")).length > 0);
+  check("全站的 /api/me 回 401：人还在这一页，没被带去登录", await ev("return location.pathname === '/field/guide';"));
+  check("两台车：各有车名；第一台写站数和时间段，第二台只写 N pax", await ev("return $txt($run(1), '.run-name') === 'ZZ Test West Rim' && $txt($run(1), '.run-meta') === 'Bus A · Van 12' && $txt($run(1), '.tc-big') === '12pax · 3 pickup stops5:30 AM – 6:45 AM' && $txt($run(2), '.tc-big') === '8pax';"));
+  check("餐合计 Lunch total / Roast Beef / Turkey / Veggie，relay No show 的客人不算；不符写红字", await ev("return $txt($run(1), '.lunch-bar') === '7Lunch total2Roast Beef5Turkey0Veggie' && $txt($run(1), '.mm') === \"Lunch doesn't match pax · 1 guest — marked red below\" && $txt($g(102), '.gx-lunch.bad') === '1 B 2 T1 short';"));
+  check("没分车的黄字、酒店没接到的红框", await ev("return $txt($run(1), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.' && $txt($run(1), '.np') === 'Not picked up at the hotel · 1 — look out for them at TIChen / Zara2 pax · Excalibur · +1 702 555 0100' && $txt($g(103), '.g-ns') === 'Not picked up at hotel';"));
+  check("Call / WhatsApp：美国号两个都有；英国号 Call 灰、WhatsApp 能点；坏号码只有灰 Call；没号码都没有", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + ':' + (e.getAttribute('href') || 'off')).join(' '); return [101, 102, 104, 105].map(f).join(' / ');") === "Call:tel:+17025550100 WhatsApp:https://wa.me/17025550100 / Call:off WhatsApp:https://wa.me/442079460000 / Call:off / ");
+  check("自费键照接口给的出：West Rim = Helicopter、Air tour；South Rim = Helicopter、Walking Tour；已登记写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === "Helicopter|Air tour / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / Helicopter|Walking Tour");
+  check("午餐一排的顺序：Confirm lunch → Send message → Call → Add receipt；没排餐馆的车只有头尾两个", await ev("const f = (id) => [...$run(id).querySelector('.lunch-row').children].map((e) => e.textContent.trim()).join('|'); return f(1) === 'Confirm lunch|Add receipt' && f(2) === 'Confirm lunch|Send message|Call|Add receipt' && $run(2).querySelector('.lunch-row .b-call').getAttribute('href') === 'tel:(702) 555-0199';"));
+  check("How to use 25 条", await ev("return document.querySelectorAll('.howto li').length === 25;"));
+  for (const w of [360, 390]) { await vw(w); await ev("document.querySelector('.howto').open = true;"); check(`手机 ${w}：整页不左右晃`, await ev(`return ${flat};`)); }
+
+  // ── Boarded / No show ──
+  await ev("$b($g(101), 'Boarded').click();");
+  check("标 Boarded：变绿、On board 3；存的是 guest_id + state", await waitFor("$on(1) === '3|0' && $b($g(101), 'Boarded').getAttribute('aria-pressed') === 'true'") && JSON.stringify((await posts("boarding")).at(-1).body) === '{"guest_id":101,"state":"boarded"}');
+  await ev("$b($g(101), 'Boarded').click();");
+  check("再按一次 = 取消（state null）", await waitFor("$on(1) === '0|0'") && (await posts("boarding")).at(-1).body.state === null);
+  let reads = (await posts("day")).length;
+  await ev("$b($g(101), 'No show').click();");
+  check("带餐客人标 No show：重读名单，餐合计 7 → 4，改餐键收起，No show 3", await waitFor("$on(1) === '0|3' && $txt($run(1), '.gx-total') === '4Lunch total' && !$b($g(101), '✎')") && (await posts("day")).length === reads + 1);
+  await ctl({ writeFail: { boarding: { status: 400, detail: "This guest is not on your bus." } } });
+  await ev("$b($g(102), 'Boarded').click();");
+  check("标记没存上：红字写后端原话，键不变", await waitFor("$txt($run(1), '.gl-err') === 'This guest is not on your bus.'") && await ev("return $b($g(102), 'Boarded').getAttribute('aria-pressed') === 'false' && !$b($g(102), 'Boarded').disabled;"));
+  await ctl({ writeFail: { boarding: { status: 502 } } });
+  await ev("$b($g(102), 'Boarded').click();");
+  check("后端没给原因（502）：Could not save. Try again.", await waitFor("$txt($run(1), '.gl-err') === 'Could not save. Try again.'"));
+
+  // ── 一键 Boarded ──
+  await open();
+  check("有 relay No show ⇒ 键写 Rest of guests boarded；没有 ⇒ All guests boarded", await ev("return $txt($run(1), '.bt-all') === 'Rest of guests boarded' && $txt($run(2), '.bt-all') === 'All guests boarded';"));
+  await ev("__answer = false; $run(1).querySelector('.bt-all').click();");
+  check("确认框原文；按取消什么都不存", await ev("return __confirm[0];") === "Mark the other 10 guests as Boarded? 2 No show stay as they are." && (await posts("boarding/all")).length === 0);
+  await ev("__answer = true; $run(1).querySelector('.bt-all').click();");
+  check("确定：没标的都 Boarded，relay No show 那位不动，键变灰", await waitFor("$on(1) === '10|0' && $run(1).querySelector('.bt-all').disabled") && await ev("return $b($g(103), 'Boarded').getAttribute('aria-pressed') === 'false';") && JSON.stringify((await posts("boarding/all"))[0].body.guest_ids) === "[101,102,104,105]");
+  await ctl({ skip: 202 });
+  await ev("$run(2).querySelector('.bt-all').click();");
+  check("没有 No show 的确认框原文；后端跳过一位 ⇒ 重读名单，那位没标上", await waitFor("$on(2) === '3|0'") && await ev("return __confirm.at(-1);") === "No one is marked No show. Mark all 8 guests as Boarded?");
+  await ctl({ writeFail: { all: { status: 400, detail: "Reload the page." } } });
+  await ev("$run(2).querySelector('.bt-all').click();");
+  check("一键没存上：红字，键还能再按", await waitFor("$txt($run(2), '.gl-err') === 'Reload the page.' && !$run(2).querySelector('.bt-all').disabled"));
+
+  // ── 改餐 ──
+  await open();
+  await ev("$b($g(101), '✎').click();");
+  await waitFor("$g(101).querySelector('.ed')");
+  check("改餐编辑器：Change lunch for 3 guests · was 1 B 2 T，Total: 3 / 3", await ev("return $txt($g(101), '.ed-h') === 'Change lunch for 3 guests · was 1 B 2 T' && $txt($g(101), '.tot') === 'Total: 3 / 3';"));
+  await ev("$g(101).querySelectorAll('.ctr button')[5].click();");
+  await waitFor("$txt($g(101), '.tot') === 'Total: 4 / 3 · 1 extra'");
+  await ev("$b($g(101), 'Save').click();");
+  check("份数不等于人数：先红框问一句，还没存", await waitFor("$txt($g(101), '.warn') === '4 lunches for 3 guests — 1 extra. Save anyway? It will stay marked red.' && !!$b($g(101), 'Save anyway') && !!$b($g(101), 'Back')") && (await posts("lunch")).length === 0);
+  await ev("$b($g(101), 'Back').click();");
+  check("Back 回到编辑，没关掉", await waitFor("!$g(101).querySelector('.warn') && !!$b($g(101), 'Cancel')"));
+  await ctl({ writeFail: { lunch: { status: 400, detail: "You can only change lunch on the day of the tour." } } });
+  await ev("$b($g(101), 'Save').click(); await new Promise((r) => setTimeout(r, 150)); $b($g(101), 'Save anyway').click();");
+  check("改餐没存上：红字，填的数还在", await waitFor("$txt($g(101), '.ed-err') === 'You can only change lunch on the day of the tour.'") && await ev("return $txt($g(101), '.tot').startsWith('Total: 4');"));
+
+  // ── 2c 点名：存好重读时，别人正在改的不能丢 ──
+  await ctl({ writeFail: {} });
+  await ev("$b($g(102), '✎').click(); $b($g(102), 'Air tour').click();");
+  await waitFor("$g(102).querySelector('.ed') && $g(102).querySelector('.cm-pax')");
+  await ev("$g(102).querySelectorAll('.ctr button')[1].click(); $set($g(102).querySelector('.cm-pax'), '3'); $set($g(102).querySelector('.cm-conf'), 'AIR77');");
+  await ev("scrollTo(0, 900);");
+  const y = await ev("return scrollY;");
+  await ev("$b($g(101), 'Save anyway').click();");
+  check("改餐存好：编辑器收起，餐、合计、Changed by 都更新", await waitFor("!$g(101).querySelector('.ed') && $txt($g(101), '.gx-lunch') === '1 B 2 T 1 V1 extra' && $txt($run(1), '.gx-total') === '8Lunch total' && $txt($g(101), '.by').startsWith('Changed by ZZ Test Guide')") && JSON.stringify((await posts("lunch")).at(-1).body) === '{"guest_id":101,"beef":1,"turkey":2,"veggie":1}');
+  check("重读后，另一位客人没存的餐和自费格都还在，页面没跳走", await ev("return $txt($g(102), '.tot') === 'Total: 4 / 4' && $g(102).querySelector('.cm-pax').value === '3' && $g(102).querySelector('.cm-conf').value === 'AIR77';") && Math.abs((await ev("return scrollY;")) - y) < 120);
+  // 重读还没回来时又标了一位：不能被旧名单盖掉
+  await ctl({ dayDelay: 900 });
+  await ev("$b($g(104), 'No show').click();");
+  await sleep(250);
+  await ev("$b($g(105), 'Boarded').click();");
+  await waitFor("$b($g(105), 'Boarded').getAttribute('aria-pressed') === 'true'");
+  await sleep(1300);
+  check("重读还没回来时又标了一位：标记不会被旧名单盖掉", await ev("return $b($g(105), 'Boarded').getAttribute('aria-pressed') === 'true' && $on(1) === '2|1';"), await ev("return $on(1);"));
+
+  // ── 2c 点名：存成功、重读失败，不能写成没存上 ──
+  await open();
+  await ctl({ dayFail: true });
+  await ev("$b($g(101), 'No show').click();");
+  check("存成功但重读失败：标记留着，写「Your change was saved, but…」，不出 Could not save", await waitFor("$txt(document, '.stale-note .gl-err') === 'Your change was saved, but the page could not refresh. The totals may be old.'") && await ev("return $b($g(101), 'No show').getAttribute('aria-pressed') === 'true' && $on(1) === '0|3' && !document.body.textContent.includes('Could not save') && !!$g(102);"));
+  await ev("$b($g(202), '✎').click();");
+  await waitFor("$g(202).querySelector('.ed')");
+  await ev("$g(202).scrollIntoView({ block: 'center' }); $g(202).querySelectorAll('.ctr button')[1].click(); await new Promise((r) => setTimeout(r, 80)); $b($g(202), 'Save').click(); await new Promise((r) => setTimeout(r, 80)); $b($g(202), 'Save anyway').click();");
+  await waitFor("!$g(202).querySelector('.ed')");
+  await sleep(250);
+  check("滚到中间改餐、重读又失败：那句贴在屏幕顶上看得到", await ev("const r = document.querySelector('.stale-note').getBoundingClientRect(); return scrollY > 600 && r.top >= 0 && r.bottom < innerHeight / 2;"));
+  await ctl({ dayFail: false });
+  await ev("$b(document, 'Refresh').click();");
+  check("按 Refresh 读到了：那句收起，合计更新", await waitFor("!document.querySelector('.stale-note') && $txt($run(1), '.gx-total') === '4Lunch total'"));
+
+  // ── 自费键 ──
+  await open();
+  await ev("$b($g(101), 'Air tour').click();");
+  await waitFor("$txt($g(101), '.cm-t') === 'Air tour'");
+  await ev("$b($g(101), 'Save').click();");
+  check("自费键没填人数：红字，不存；没登记过 Delete 灰", await waitFor("$txt($g(101), '.cm-err') === 'Enter the number of guests (1 to 999).'") && (await posts("commission")).length === 0 && await ev("return $b($g(101), 'Delete').disabled;"));
+  await ev("$set($g(101).querySelector('.cm-pax'), '2'); $set($g(101).querySelector('.cm-conf'), ' PAP9 ');");
+  await ctl({ writeFail: { commission: { status: 400, detail: "Already paid. Call the office." } } });
+  await ev("$b($g(101), 'Save').click();");
+  check("自费键没存上：红字，填的还在", await waitFor("$txt($g(101), '.cm-err') === 'Already paid. Call the office.' && $g(101).querySelector('.cm-pax').value === '2'"));
+  await ctl({ writeFail: {} });
+  await ev("$b($g(101), 'Save').click();");
+  check("存好：键写「Air tour · 2 pax」，表单收起；存的内容对", await waitFor("!!$b($g(101), 'Air tour · 2 pax') && !$g(101).querySelector('.cm-form')") && JSON.stringify((await posts("commission")).at(-1).body) === '{"guest_id":101,"addon_id":12,"pax":2,"supplier_conf":"PAP9"}');
+  await ev("$b($g(102), 'Helicopter').click();");
+  await waitFor("$g(102).querySelector('.cm-form')");
+  check("再点开：带出原来的人数和确认号", await ev("return $g(102).querySelector('.cm-pax').value === '2' && $g(102).querySelector('.cm-conf').value === 'PAP123';"));
+  await ev("$b($g(102), 'Delete').click();");
+  check("Delete 先问一句再删", await waitFor("!!$b($g(102), 'Helicopter') && !$b($g(102), 'Helicopter ·')") && await ev("return __confirm.at(-1);") === "Delete Helicopter for this guest?" && JSON.stringify((await posts("commission/delete"))[0].body) === '{"guest_id":102,"addon_id":11}');
+
+  // ── 午餐一排 ──
+  await ev("$b($run(2), 'Send message').click();");
+  check("Send message 先出预览，没发", await waitFor("$txt($run(2), '.via') === 'To ZZ Test Diner · Text +17025550111 · Email azhou@nationalparkexpress.com'") && (await posts("restaurant/send")).length === 0);
+  await ev("$b($run(2).querySelector('.rest-preview'), 'Cancel').click();");
+  check("Cancel 收起预览，键又能按", await waitFor("!$run(2).querySelector('.rest-preview') && !$b($run(2), 'Send message').disabled"));
+  const sendNow = async () => { await ev("$b($run(2), 'Send').click();"); await waitFor("$run(2).querySelector('.rest-preview')"); await ev("$b($run(2).querySelector('.rest-preview'), 'Send').click();"); };
+  await ctl({ sendMode: "fail" });
+  await sendNow();
+  check("两个渠道都没发出去：红字写两个原因，预览还在，能再按", await waitFor("$txt($run(2), '.rest-err') === 'Text to +17025550111 failed. Email failed.' && !$b($run(2).querySelector('.rest-preview'), 'Send').disabled"));
+  await ctl({ sendMode: "partly" });
+  await ev("$b($run(2).querySelector('.rest-preview'), 'Send').click();");
+  check("只有一个渠道成功：键写 Sent，红字留着没成功的那个", await waitFor("$b($run(2), 'Sent')?.disabled && $txt($run(2), '.rest-err') === 'Email failed.' && !$run(2).querySelector('.rest-preview')"));
+  await open({ one: 2 });
+  check("只有一台车：不出上面的车名行", await ev("return !document.querySelector('.run-h');"));
+  await sendNow();
+  check("都发成功：重读，写 Sent by …，键灰", await waitFor("$b($run(2), 'Sent')?.disabled && $txt($run(2), '.lc-meta').startsWith('Sent by ZZ Test Guide')"));
+  await ev("$b($g(202), '✎').click();");
+  await waitFor("$g(202).querySelector('.ed')");
+  await ev("const c = $g(202).querySelectorAll('.ctr button'); c[0].click(); await new Promise((r) => setTimeout(r, 60)); $g(202).querySelectorAll('.ctr button')[3].click(); await new Promise((r) => setTimeout(r, 60)); $b($g(202), 'Save').click();");
+  check("发过以后又改了餐：键变 Send update，橙字 Changed after it was sent", await waitFor("!!$b($run(2), 'Send update') && $txt($run(2), '.stale') === 'Changed after it was sent'"));
+  await ctl({ writeFail: { confirm: { status: 400, detail: "Not today." } } });
+  await ev("$b($run(2), 'Confirm lunch').click();");
+  check("Confirm lunch 没存上：红字，键能再按", await waitFor("$txt($run(2), '.lc-err') === 'Not today.' && !$b($run(2), 'Confirm lunch').disabled"));
+  await ctl({ writeFail: {} });
+  await ev("$b($run(2), 'Confirm lunch').click();");
+  check("Confirm lunch：写 Confirmed by … at …，红字收起", await waitFor("$txt($run(2), '.lc-meta')?.startsWith('Confirmed by ZZ Test Guide at 11:40 AM') && !$run(2).querySelector('.lc-err')"));
+  const pick = (size) => ev(`const i = $run(2).querySelector('input[type=file]'); const d = new DataTransfer(); d.items.add(new File([new Uint8Array(${size})], 'r.jpg', { type: 'image/jpeg' })); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true }));`);
+  await pick(10 * 1024 * 1024 + 1);
+  check("小票超过 10 MB：红字，不传", await waitFor("$txt($run(2), '.lc-err') === 'The photo is bigger than 10 MB. Pick a smaller one.'") && (await posts("lunch/receipt")).length === 0);
+  await pick(500);
+  check("Add receipt：传上去，写 1 receipt", await waitFor("$txt($run(2), '.rc-n') === '1 receipt'") && /name="assignment_id"\r\n\r\n2\r\n/.test((await posts("lunch/receipt"))[0].form));
+
+  // ── 明天的链接 / 过去 / 没车 / 没名单 ──
+  await open({ day: "tomorrow" }, "?date=2027-01-01");
+  check("明天的链接：当天的键都在但灰，写 Opens on Fri Jan 1；Call / WhatsApp 能点", await ev("const off = [...document.querySelectorAll('.bt-all, .bt-confirm, .bt-send, .chg, .cm-b, .g-mark button')]; return off.length > 20 && off.every((b) => b.disabled) && document.querySelectorAll('.bt-receipt.off').length === 2 && $txt($run(1), '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && !!$g(101).querySelector('a.b-call') && !!$g(101).querySelector('a.b-wa');"));
+  await open({ day: "past" });
+  check("过去的日子：没有 Boarded / No show / 一键 / 改餐 / Send，只有 Call / WhatsApp", await ev("return !document.querySelector('.g-mark, .bt-all, .chg, .bt-send') && !!$g(101).querySelector('.gx-keys a.b-call');"));
+  await open({ day: "none" });
+  check("今天没带车：No bus today", await ev("return $txt(document, '.placeholder') === 'No bus todayYou are not on a bus tour today. If that looks wrong, call dispatch.';"));
+  await open({ patch: { 1: { noList: true }, 2: { dg_hidden: ["name", "lunch"] } } });
+  check("没传名单的车写一句；按团关掉名字 / 午餐 ⇒ 单号当标题，✎ Change 照旧", await ev("return $txt($run(1), '.empty-l') === 'Guest list not uploaded yet. It will appear here once dispatch uploads it.' && $txt($g(202), '.gx-n') === 'ZZ-2002' && !$g(202).querySelector('.gx-lunch, .gx-o') && !!$b($g(202), '✎');"));
+
+  // ── 进不来 / 读不到 ──
+  await open({ auth: "expired" }, "?date=2026-12-31");
+  check("链接过期（401）：This link has expired，Sign in 带着这一页的网址；人没被带走", await ev("return $txt(document, '.card h1') === 'This link has expired' && getComputedStyle(document.querySelector('.card h1')).fontWeight === '700' && document.querySelector('.card a').getAttribute('href') === '/auth/login?next=' + encodeURIComponent('/field/guide?date=2026-12-31') && location.pathname === '/field/guide' && !document.querySelector('.fld');"));
+  check("过期页手机上不左右晃", await ev(`return ${flat};`));
+  await open({ auth: "closed" });
+  check("开关关着（403）：This page isn't open yet，没有 Sign in", await ev("return $txt(document, '.card') === \"NPEThis page isn't open yetPlease contact the office.\";"));
+  await open({ auth: "role" });
+  check("别的 403：照后端原话写", await ev("return $txt(document, '.gl-err') === 'Guides only';"));
+  await open({ dayFail: true });
+  check("名单读失败：红字 + Try again，不写 No bus today", await ev("return $txt(document, '.gl-err') === 'Could not load your guest list.' && !!$b(document, 'Try again') && !document.body.textContent.includes('No bus today');"));
+  await ctl({ dayFail: false });
+  await ev("$b(document, 'Try again').click();");
+  check("按 Try again 读到了", await waitFor("!!document.querySelector('.run')"));
+  await open({ me: "pw" });
+  check("手机上留着要改密码的旧后台 cookie（/api/me 403）：不被带去改密码页", await ev("return location.pathname === '/field/guide' && !!document.querySelector('.run');"));
+  await open();
+  await ctl({ auth: "expired" });
+  await ev("$b($g(101), 'No show').click();");
+  check("开着页面时链接过期：标记写红字，不跳走", await waitFor("$txt($run(1), '.gl-err') === 'Not authenticated'"));
+  check("没有页面报错", errors.length === 0, errors.slice(0, 3).join(" | "));
+}
+
+(async () => {
+  const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${path.join(__dirname, "chrome-profile")}`, "about:blank"]);
+  let page;
+  for (let i = 0; i < 50 && !page; i++) { try { page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === "page"); } catch {} if (!page) await sleep(200); }
+  ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+    const p = pending.get(m.id);
+    if (p) { pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result); }
+  };
+  await cdp("Page.enable"); await cdp("Runtime.enable");
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: HELP });
+  let code = 0;
+  try { await run(); } catch (e) { console.log(`FAIL  中途出错  → ${e.stack}`); code = 1; }
+  ws.close(); chrome.kill();
+  const ok = results.filter(Boolean).length;
+  console.log(`${ok}/${results.length} passed`);
+  process.exit(code || (ok === results.length ? 0 : 1));
+})();

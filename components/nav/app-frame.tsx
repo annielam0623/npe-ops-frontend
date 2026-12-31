@@ -19,6 +19,7 @@ import { usePageVisibility } from "@/lib/page-visibility";
 import { canSeeSettingsItem } from "@/lib/permissions";
 import { requiredForPath, usePermissions } from "@/lib/staff-permissions";
 import { opensInOps, pageHref } from "@/lib/page-switch";
+import { isFieldPath } from "@/lib/safe-redirect";
 import { cn } from "@/lib/utils";
 import type { CurrentUser } from "@/types";
 
@@ -53,6 +54,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const perms = usePermissions();
   const vis = usePageVisibility();
+  // 外勤手机页（/field/guide）：谁打开都是这一页自己，不看后台账号是什么身份、不等 /api/me。
+  if (isFieldPath(pathname)) return <>{children}</>;
   // White Label 账号（Annie 2026-12-22）：只有 /partner/morning-tracking，自己的外框，别的页送回这页。
   if (perms.isWhiteLabel && !vis.isSuperAdmin) {
     return (

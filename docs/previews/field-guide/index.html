@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>导游手机页搬家对照</title>
+<meta name="claude:search" content="导游手机页从旧后台搬到 ops 新前端 /field/guide：旧页和新页并排截图、逐项对照表、跟旧页不同的几处英文原文、需要后端做的事。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{color-scheme:dark;margin:0;background:#1b2430;color:#eef2f7;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}main{max-width:1000px;margin:auto;padding:32px 20px 72px}
+h1{font-size:32px;line-height:1.25;margin:0 0 10px}h2{font-size:23px;margin:48px 0 8px;line-height:1.3}
+main>p,main>ul{max-width:820px}p{margin:8px 0 14px}li{margin:6px 0}
+img{display:block;width:100%;max-width:390px;height:auto;border:1px solid #435266;border-radius:8px}figure{margin:14px 0}figcaption{margin:0 0 8px;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid #39475a}th{color:#b9c6d6}td:nth-child(2){white-space:nowrap}
+code{font:13px/1.5 Consolas,monospace;color:#c3cfdd;overflow-wrap:anywhere}q{quotes:none;color:#ffe6a8}
+@media(max-width:600px){.two{gap:8px}h1{font-size:26px}}
+</style></head><body><main>
+<h1>导游手机页搬到新前端：样子跟旧页一样</h1>
+<p>左边是旧页，右边是新页，用的是同一份编出来的数据。除了一个键的字体，量过的字、位置、大小、颜色都一样；那个键在电脑截图里字体略有不同，手机上两边都用手机自己的字体。</p>
+<p>还没上线，司机和导游的短信链接也没有改，现在打开的仍是旧页。</p>
+
+<h2>当天</h2>
+<p>打开了一位客人的改餐和自费键。</p>
+<div class="two"><figure><figcaption>旧页</figcaption><img src="today-old.png" alt="旧导游页，当天，两台车"></figure><figure><figcaption>新页</figcaption><img src="today-new.png" alt="新导游页，当天，两台车"></figure></div>
+<h2>发给餐厅之前的预览</h2>
+<div class="two"><figure><figcaption>旧页</figcaption><img src="sent-old.png" alt="旧页，点了 Send message"></figure><figure><figcaption>新页</figcaption><img src="sent-new.png" alt="新页，点了 Send message"></figure></div>
+<h2>明天的链接</h2>
+<p>当天才能按的键都在，但是灰的。</p>
+<div class="two"><figure><figcaption>旧页</figcaption><img src="tomorrow-old.png" alt="旧页，明天的链接"></figure><figure><figcaption>新页</figcaption><img src="tomorrow-new.png" alt="新页，明天的链接"></figure></div>
+
+<h2>跟旧页不同的地方</h2>
+<div class="two">
+<figure><figcaption>名单读不到</figcaption><img src="error.png" alt="红字 Could not load your guest list 和 Try again 键"></figure>
+<figure><figcaption>存好了，但名单没能更新</figcaption><img src="stale.png" alt="红字说明已存好、合计可能是旧的，和 Refresh 键"></figure></div>
+<ul>
+<li><b>名单读不到：</b>旧页会写 “No bus today”，导游会以为今天没班。新页写红字 <q>Could not load your guest list.</q> 和 <q>Try again</q> 键。</li>
+<li><b>存好了但名单没更新：</b>写 <q>Your change was saved, but the page could not refresh. The totals may be old.</q> 和 <q>Refresh</q> 键，一直贴在屏幕顶上，免得导游再按一次。</li>
+<li><b>存好以后不整页重开：</b>名单在原地更新，位置不跳。另一位客人正在改、还没存的餐和自费键不会丢；旧页会丢。</li>
+<li><b>刚打开时</b>先出 <q>Loading…</q>，再出名单。</li>
+<li><b>链接过期：</b>一律写 <q>This link has expired</q>。旧页还有一种 “This link does not work”，新页分不出来；从短信点进来时，那一句仍由旧的链接入口显示。</li>
+</ul>
+<div class="two"><figure><figcaption>链接过期</figcaption><img src="expired.png" alt="This link has expired 说明页"></figure><figure><figcaption>页面还没开放</figcaption><img src="closed.png" alt="This page isn't open yet 说明页"></figure></div>
+
+<h2>旧功能对照</h2>
+<div class="tw"><table><tr><th>旧页有的</th><th>新页</th><th>说明</th></tr>
+<tr><td>NPE、GUIDE、Sign out、Hello、日期、My availability</td><td>搬了</td><td></td></tr>
+<tr><td>摘要卡：人数、站数和时间段、车、On board、No show、餐合计、餐不符</td><td>搬了</td><td>带 shuttle 或 relay 的车才写站数和时间段，照旧</td></tr>
+<tr><td>没分车的黄字、酒店没接到的红框</td><td>搬了</td><td></td></tr>
+<tr><td>All guests boarded / Rest of guests boarded</td><td>搬了</td><td>确认框的字一样</td></tr>
+<tr><td>Boarded / No show，再按一次取消</td><td>搬了</td><td></td></tr>
+<tr><td>✎ Change 改餐，份数不对再问一次</td><td>搬了</td><td>保存方式照旧页</td></tr>
+<tr><td>自费键：人数、确认号、Save、Delete、Paid 灰掉</td><td>搬了</td><td>哪个团出哪些键，由系统设置决定</td></tr>
+<tr><td>Confirm lunch、Send message、Call、Add receipt</td><td>搬了</td><td>先预览再发；小票最大 10 MB</td></tr>
+<tr><td>餐厅名、地址开地图</td><td>搬了</td><td></td></tr>
+<tr><td>客人的 Call / WhatsApp，号码不对时灰掉</td><td>搬了</td><td></td></tr>
+<tr><td>按节分组、按姓排；按团关掉名字 / 单号 / 午餐</td><td>搬了</td><td>顺序和开关由后端给</td></tr>
+<tr><td>明天的链接、过去的日子、No bus today、名单还没上传</td><td>搬了</td><td></td></tr>
+<tr><td>How to use，25 条</td><td>搬了</td><td>一字没改</td></tr>
+<tr><td>员工看的只读预览（按导游、按车两种）</td><td>没搬</td><td>不在这次范围，照旧用旧页</td></tr>
+</table></div>
+
+<h2>数据从哪来、到哪去</h2>
+<ul><li>从哪来：排车表里这位导游的车、Bus Manifest 的客人名单、餐厅设置、自费键设置，都由后端一次给齐。</li>
+<li>到哪去：跟旧页存到同一个地方。上车标记、改餐、自费、Confirm lunch、小票，后台各页照旧看得到。</li></ul>
+
+<h2>需要后端</h2>
+<ul><li>读名单的接口 <code>GET /guide/api/day</code>，现在用模拟数据，等定稿再对。</li>
+<li>密码登录的导游，登录后要能回到 <code>/field/guide</code>。现在后端只认 <code>/guide</code>，会回到旧页。</li>
+<li>切换短信链接：域名和跳转地址都要改。等 Annie 在手机上看过、说可以再切。</li></ul>
+<p>对照的旧页是后端 <code>1d59a3a1</code> 的 <code>app/templates/field/guide_home.html</code> 等模板，2026-12-31。</p>
+</main></body></html>
