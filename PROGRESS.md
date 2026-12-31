@@ -63,6 +63,8 @@
 - **08：导游页 a3ffeb69 代码 PASS**（只读代码，没跑检查）。还差：da / ow 结果补给 08、85 第 1 批上线、cc 对真接口、Annie 同意。
 - **后端第 1 批已上线：main 933cc254**（12-31 13:16 提交）。主窗口没登录探过：confirm 和 ops 上 /guide/api/day、/guide/api/preview、/guide/api/preview/day、/my-availability/api/month 都是 401，不存在的路径 404 ⇒ 接口在；登录后的内容没看过。/driver/api/day 还是 404（第 2 批，目标 17:00）。没带 next 的登录和短信链接仍开旧页。
   - 派工：cc 对真接口（只读）+ 把 My availability 合进 task/field-guide 一起上、链接改 /field/availability、重跑全套；bc 核 home / home_label，报提交号给 cc。合好后 08 核差异，Annie 同意才合 main。
+- cc：线上 field_day_api.py 跟模拟数据逐键一致，没登录时的回应对得上，a3ffeb69 不用改；**带真数据的页面没人看过**（没有登录）。定：不在生产上造 ZZ Test 导游的班；Annie 同意 → 合 main → 她从 Dispatch 的 Guide page ↗ 进只读预览看真数据；cc 先写好退回办法。
+  - 📌 12-31 已问 Annie：导游页 + My availability 合在一起上线，可不可以（导游手机收到的链接不变）。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
