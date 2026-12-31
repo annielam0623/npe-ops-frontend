@@ -1,0 +1,1241 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>All guests boarded 确认弹框样稿</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+/*
+ * 外勤手机页（导游 / 司机）的样式：逐条照搬旧后台模板 app/templates/field/*.html（后端 1d59a3a1，Annie 2026-12-31「动手」原样搬）。
+ * 全部关在 .fld 里面，不影响别的 ops 页面；类名跟旧模板一样，方便对照。司机页以后共用这一份。
+ */
+.fld {
+  /* —— base.html —— */
+
+  --bg: #06101c;
+  --bg-2: #081624;
+  --panel: #0b1724;
+  --panel-2: #0d1b2a;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-2: rgba(255, 255, 255, 0.16);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --muted-2: #64748b;
+  --blue: #3b82f6;
+  --blue-soft: #7ab3e0;
+  --green: #22c55e;
+  --red: #ef4444;
+  --amber: #f59e0b;
+  background:
+    radial-gradient(
+      circle at 80% 4%,
+      rgba(14, 165, 233, 0.12),
+      transparent 32%
+    ),
+    var(--bg);
+  color: var(--text);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial,
+    sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: 40px;
+  min-height: 100vh;
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+  .brand .logo {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+  }
+  a.logo {
+    color: inherit;
+    text-decoration: none;
+  }
+  .brand .tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #38bdf8;
+  }
+
+  .signout {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+  }
+  .signout:active {
+    background: rgba(255, 255, 255, 0.07);
+  }
+  main {
+    padding: 18px 14px 0;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  /* Tailwind 的全站重置把列表编号去掉了，旧页有。 */
+  .howto ol {
+    list-style: decimal;
+  }
+  /* —— guide_home.html —— */
+  .hello {
+    margin-bottom: 18px;
+  }
+  .hello h1 {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .hello .date {
+    color: #fff;
+    font-size: 13px;
+    margin-top: 2px;
+  }
+  .avail-link a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid var(--blue);
+    color: #fff;
+    text-decoration: none;
+    font-size: 14px;
+  }
+  .placeholder {
+    border: 1px dashed var(--line-2);
+    border-radius: 14px;
+    background: var(--panel);
+    padding: 22px 18px;
+    text-align: center;
+  }
+  .ph-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .ph-body {
+    font-size: 13.5px;
+    color: #fff;
+    margin-top: 6px;
+  }
+  .run {
+    margin-bottom: 18px;
+  }
+  .run-h {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 4px 2px 10px;
+  }
+  .run-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .run-meta {
+    margin-left: auto;
+    font-size: 12.5px;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .tcard {
+    background: #10243b;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .tc-big {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tc-big b {
+    font-size: 30px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+  }
+  .tc-big span {
+    color: #fff;
+    font-size: 13px;
+  }
+  .tc-big em {
+    margin-left: auto;
+    font-style: normal;
+    color: var(--amber);
+    font-weight: 700;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tc-veh {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: #fff;
+  }
+  .van {
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(59, 130, 246, 0.2);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    padding: 1px 8px;
+    border-radius: 6px;
+  }
+  .big-on {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .big-on b {
+    font-size: 24px;
+    line-height: 1;
+    color: #86efac;
+    font-variant-numeric: tabular-nums;
+  }
+  .big-on span {
+    font-size: 12.5px;
+    color: #fff;
+  }
+  .lunch-bar {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .lunch-bar span {
+    flex: 1;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+    padding: 5px 2px;
+    font-size: 11px;
+    color: #fff;
+  }
+  .lunch-bar b {
+    display: block;
+    font-size: 17px;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .gl-warn {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--amber);
+    font-size: 13px;
+  }
+  .np {
+    margin: 0 0 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+  }
+  .np-h {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fca5a5;
+  }
+  .np ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: #fff;
+    margin-top: 3px;
+  }
+  .np li {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .np .w {
+    color: #fff;
+  }
+  .stn {
+    border: 1px solid rgba(122, 160, 210, 0.3);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .stn-a {
+    background: #081920;
+    border-color: rgba(45, 212, 191, 0.28);
+  }
+  .stn-b {
+    background: #06101c;
+  }
+  .stn-h {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 11px 12px;
+  }
+  .stn-where {
+    min-width: 0;
+    flex: 1;
+  }
+  .stn-line {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .stn-time {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--amber);
+    font-variant-numeric: tabular-nums;
+  }
+  .stn-hotel {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--amber);
+  }
+  .stn-spot {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #fff;
+    line-height: 1.45;
+  }
+  .stn-px {
+    flex: 0 0 auto;
+    text-align: center;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    padding: 2px 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .stn-px b {
+    display: block;
+    font-size: 20px;
+    line-height: 1.1;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .stn-px small {
+    font-size: 10px;
+    color: #fff;
+  }
+  .kind {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .k-tour {
+    background: rgba(59, 130, 246, 0.2);
+    color: #9fc5f5;
+  }
+  .k-outbound {
+    background: rgba(248, 201, 160, 0.2);
+    color: #f8c9a0;
+  }
+  .k-inbound {
+    background: rgba(185, 211, 240, 0.2);
+    color: #b9d3f0;
+  }
+  .g {
+    padding: 11px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .g-ns {
+    margin-top: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fca5a5;
+  }
+  .b-call {
+    flex: 0 0 64px;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    color: var(--blue-soft);
+    font-weight: 600;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .b-call[aria-disabled="true"] {
+    opacity: 0.45;
+  }
+  .b-wa {
+    min-height: 40px;
+    border-radius: 10px;
+    border: 1px solid rgba(37, 211, 102, 0.55);
+    color: #4ade80;
+    font-weight: 600;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .b-wa[aria-disabled="true"] {
+    opacity: 0.45;
+  }
+  .empty-l {
+    padding: 10px 2px 14px;
+    font-size: 13px;
+    color: #fff;
+  }
+
+  .gx-keys {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .all-on {
+    margin: 10px 0 4px;
+  }
+  .all-on .bt-all {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    color: #fff;
+    background: rgba(34, 197, 94, 0.18);
+    border: 1px solid rgba(34, 197, 94, 0.7);
+  }
+  .all-on .bt-all:disabled {
+    opacity: 0.45;
+    color: var(--muted);
+    border-color: var(--line-2);
+    background: transparent;
+  }
+
+  .lunch-keys {
+    margin-top: 8px;
+  }
+  .lunch-keys .lunch-row {
+    margin-top: 0;
+  }
+  .lunch-keys .lunch-row > button,
+  .lunch-keys .lunch-row > .bt-receipt {
+    min-height: 44px;
+  }
+  .lc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .gx-keys > .b-call,
+  .gx-keys > button {
+    flex: 1 1 0;
+    min-height: 42px;
+  }
+  .gx-keys > .b-wa {
+    flex: 1.3 1 0;
+    min-height: 42px;
+  }
+  .g-mark button {
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .g-mark .b-on[aria-pressed="true"] {
+    color: #fff;
+    background: rgba(34, 197, 94, 0.25);
+    border-color: rgba(34, 197, 94, 0.7);
+  }
+  .g-mark .b-no[aria-pressed="true"] {
+    color: #fff;
+    background: rgba(239, 68, 68, 0.25);
+    border-color: rgba(239, 68, 68, 0.7);
+  }
+
+  .pv-h {
+    font-size: 20px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .pv-d {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+  .pv-date {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  /* 旧页没给这两个写字体，用的是浏览器默认的小字。 */
+  .pv-date input,
+  .pv-date button {
+    font: 400 13.3333px Arial;
+  }
+  .pv-date input {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .pv-date button {
+    background: var(--blue);
+    color: #fff;
+    border: 0;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-weight: 700;
+  }
+  .pv-list {
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .pv-list a {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .pv-list .r {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .pv-empty {
+    color: var(--muted);
+  }
+  .pv-howto {
+    margin-top: 22px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .pv-howto summary {
+    cursor: pointer;
+    color: var(--text);
+  }
+  .pv-howto ol {
+    list-style: decimal;
+    margin: 8px 0 0 18px;
+  }
+  .g-mark button:disabled {
+    opacity: 0.45;
+    color: var(--muted);
+  }
+
+  /* 预览看今天：颜色同导游手机，仍点不了。:where 不加权重，餐厅那个 Call 和坏号码照旧灰。 */
+  &:where(.live) .g-mark button:disabled,
+  &:where(.live) .b-call[aria-disabled="true"],
+  &:where(.live) .b-wa[aria-disabled="true"] {
+    opacity: 1;
+  }
+  .gx-keys .b-call.b-call-bad[aria-disabled="true"] {
+    opacity: 0.4;
+  }
+  .lock-note {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: #fff;
+  }
+  /* 旧页没给颜色：浏览器默认的蓝色下划线链接。 */
+  .lock-note a {
+    color: #0000ee;
+    text-decoration: underline;
+  }
+  .gl-err {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .howto {
+    margin-top: 22px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    font-size: 13px;
+    color: #fff;
+    line-height: 1.6;
+  }
+  .howto summary {
+    padding: 11px 14px;
+    cursor: pointer;
+    color: var(--blue-soft);
+    font-weight: 600;
+    min-height: 44px;
+  }
+  .howto ol {
+    padding: 0 14px 12px 32px;
+  }
+
+  /* —— _guide_list.html —— */
+
+  .gx-l1 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .gx-n {
+    font-size: 17.5px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.25;
+  }
+  .gx-p {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 0 7px;
+  }
+  .gx-o {
+    font-size: 13px;
+    color: #fff;
+  }
+  .gx-q {
+    font-size: 13px;
+    color: #fff;
+  }
+  .gx-st {
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 6px;
+    padding: 1px 8px;
+    white-space: nowrap;
+  }
+  .gx-st.on {
+    color: #86efac;
+    background: rgba(34, 197, 94, 0.16);
+    border: 1px solid rgba(34, 197, 94, 0.45);
+  }
+  .gx-st.no {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+  }
+
+  .gx-lc {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    margin-left: auto;
+  }
+  .gx-lc:empty {
+    display: none;
+  }
+  .gx-lunch {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.09);
+    border-radius: 99px;
+    padding: 0 10px;
+    line-height: 24px;
+  }
+  .gx-lunch.bad {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.55);
+  }
+  .gx-lunch.bad i {
+    font-style: normal;
+    font-weight: 700;
+    margin-left: 5px;
+  }
+  .gx-lc .chg {
+    font-size: 14.5px;
+    line-height: 24px;
+    padding: 0 10px;
+    color: var(--blue-soft);
+  }
+  .lunch-bar .gx-total {
+    background: rgba(250, 204, 21, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.55);
+  }
+
+  /* —— _lunch_editor.html —— */
+  .mm {
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fca5a5;
+  }
+  .mm span {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .rest {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .rest-name {
+    color: #fff;
+    font-weight: 600;
+  }
+  .rest-addr {
+    display: block;
+    color: var(--blue-soft);
+    text-decoration: none;
+    margin-top: 2px;
+  }
+  .rest-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .rest-btns .b-call {
+    flex: 0 0 64px;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    color: var(--blue-soft);
+    font-weight: 600;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .rest-btns .b-call[aria-disabled="true"] {
+    opacity: 0.45;
+  }
+  .rest-none {
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .bt-send {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    background: #3b82f6;
+    border: 1px solid #3b82f6;
+    border-radius: 8px;
+    padding: 7px 14px;
+    min-height: 40px;
+  }
+  .bt-send:disabled {
+    opacity: 0.45;
+  }
+  .sent {
+    display: inline-block;
+    background: #fef3c7;
+    color: #713f12;
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .stale {
+    font-size: 11.5px;
+    color: var(--amber);
+    font-weight: 700;
+  }
+  .rest-preview {
+    margin-top: 8px;
+  }
+  .msg {
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    background: #0d1d30;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    white-space: pre-line;
+    color: #e5edf7;
+  }
+  .msg .via {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+    white-space: normal;
+  }
+  .rest-err {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #fca5a5;
+    font-weight: 700;
+  }
+  .chg {
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    padding: 0 8px;
+    line-height: 22px;
+  }
+  .chg:disabled {
+    opacity: 0.45;
+  }
+  .chd {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--amber);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    border-radius: 4px;
+    padding: 0 5px;
+  }
+  .by {
+    font-size: 11.5px;
+    color: var(--muted-2);
+    margin-top: 3px;
+  }
+  .ed {
+    margin-top: 9px;
+    padding: 10px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .ed-h {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 8px;
+  }
+  .ed-h b {
+    color: #fff;
+  }
+  .lg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .li {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 4px;
+    text-align: center;
+  }
+  .li .nm {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .ctr {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .ctr button {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+  }
+  .ctr span {
+    min-width: 28px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .tot {
+    text-align: center;
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .tot b.ok {
+    color: var(--green);
+  }
+  .tot b.bad {
+    color: var(--red);
+  }
+  .warn {
+    margin-top: 9px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    background: rgba(239, 68, 68, 0.12);
+    font-size: 12.5px;
+    color: #fca5a5;
+  }
+  .ed-btns {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 9px;
+  }
+  .ed-btns button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 8px;
+    padding: 8px 16px;
+  }
+  .ed-btns .cancel {
+    color: #cbd5e1;
+    background: transparent;
+    border: 1px solid var(--line-2);
+  }
+  .ed-btns .save {
+    color: #fff;
+    background: #3b82f6;
+    border: 1px solid #3b82f6;
+  }
+  .ed-err {
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: #fca5a5;
+    font-weight: 700;
+  }
+  .lc {
+    margin-top: 4px;
+  }
+  .bt-confirm {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    background: #16a34a;
+    border: 1px solid #16a34a;
+    border-radius: 8px;
+    padding: 7px 14px;
+    min-height: 40px;
+  }
+  .bt-confirm:disabled {
+    opacity: 0.45;
+  }
+  .lc-ns {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f59e0b;
+  }
+  .bt-receipt {
+    font-size: 13px;
+    font-weight: 700;
+    color: #cbd5e1;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    padding: 7px 14px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  .bt-receipt.off {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .rc-n {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* —— _commission_keys.html —— */
+  .cm {
+    margin-top: 8px;
+  }
+  .cm-btns {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .cm-b {
+    flex: 1 1 0;
+    min-height: 40px;
+    border-radius: 10px;
+    border: 1px dashed rgba(167, 139, 250, 0.7);
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 0 8px;
+  }
+  .cm-b.on {
+    border-style: solid;
+    background: rgba(167, 139, 250, 0.22);
+  }
+  .cm-b:disabled {
+    opacity: 0.45;
+  }
+  .cm-form {
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(167, 139, 250, 0.55);
+    background: rgba(167, 139, 250, 0.08);
+  }
+  .cm-t {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+  .cm-in {
+    display: flex;
+    gap: 8px;
+  }
+  .cm-in label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: #fff;
+  }
+  .cm-in label:first-child {
+    flex: 0 0 76px;
+  }
+  .cm-in label:last-child {
+    flex: 1 1 auto;
+  }
+  .cm-in input {
+    min-height: 40px;
+    border-radius: 8px;
+    border: 1px solid var(--line-2);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    padding: 0 10px;
+    width: 100%;
+  }
+  .cm-acts {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .cm-acts button {
+    flex: 1 1 0;
+    min-height: 42px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .cm-acts .cm-save {
+    background: rgba(34, 197, 94, 0.2);
+    border-color: rgba(34, 197, 94, 0.7);
+  }
+  .cm-acts .cm-del {
+    border-color: rgba(239, 68, 68, 0.6);
+  }
+  .cm-acts button:disabled {
+    opacity: 0.45;
+  }
+  .cm-err {
+    margin-top: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  /* 新加的（旧页没有）：存好了但名单没更新。贴在屏幕顶上，滚到中间改的人也看得到，免得以为没存上再按一次。 */
+  .stale-note {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin-bottom: 14px;
+    padding: 10px;
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+  .stale-note .retry {
+    margin-bottom: 0;
+  }
+  /* 新加的（旧页没有）：名单读不到 / 存好但没重读成功时的键，样子同 My availability。 */
+  .retry {
+    min-height: 44px;
+    margin-bottom: 14px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid var(--blue);
+    color: #fff;
+    font-size: 14px;
+  }
+}
+
+/* —— link_expired.html（链接过期 / 页面没开放）—— */
+.fld-notice {
+  --bg: #06101c;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --line: rgba(255, 255, 255, 0.16);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial,
+    sans-serif;
+  line-height: 1.55;
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  .card {
+    max-width: 420px;
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px 20px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .logo {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    margin-bottom: 14px;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  p {
+    color: var(--muted);
+    font-size: 15px;
+    margin-top: 8px;
+  }
+}
+
+body{margin:0;background:#1b2430;color:#eef2f7;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}main{max-width:1260px;margin:auto;padding:32px 20px 72px}
+main h1{font-size:30px;line-height:1.3;margin:0 0 10px}main h2{font-size:22px;margin:44px 0 6px}main>p,main>ul,main>ol{max-width:820px}main>p{margin:8px 0 14px}main>ul li,main>ol li{margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:24px}figure{margin:12px 0;width:390px;max-width:100%}figcaption{font-weight:600;margin-bottom:8px}
+.ph.fld{position:relative;height:640px;min-height:0;overflow:hidden;border:1px solid #435266;border-radius:12px;padding:0}.pg{padding:16px 14px}
+.ov{position:absolute;inset:0;background:rgba(0,0,0,.66);display:flex;align-items:center;padding:14px}
+.dlg{width:100%;background:var(--panel-2);border:1px solid var(--line-2);border-radius:14px;padding:16px;color:#fff;font-size:15px;line-height:1.5}
+.dlg h4{font-size:18px;line-height:1.35;font-weight:700;margin:0 0 6px}.dlg p{margin:0 0 10px}.dlg .hint{font-size:13px;color:var(--amber)}.dlg .nsl{color:#fca5a5;font-weight:600}.dlg .er{color:#fca5a5}
+.who{border-top:1px solid var(--line);padding:10px 0}.ht{font-size:13px;margin:2px 0 8px}.who .g-mark{display:flex;gap:8px}.who .g-mark button{flex:1;min-height:44px;margin:0}
+.ks{display:flex;gap:8px;margin-top:6px}.ks button{flex:1;min-height:46px;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.05);color:#fff;font-weight:600;font-size:15px}.ks .nx{border-color:#cbd5e1}.ks .nx:disabled{opacity:.4}.ks .ok{background:var(--blue);border-color:var(--blue)}
+.en{display:block;color:#ffe6a8}.tw{overflow-x:auto;max-width:1000px}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid #39475a}th{color:#b9c6d6}code{font:13px Consolas,monospace;color:#c3cfdd;overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>All guests boarded：按下去先确认，再存</h1>
+<p>导游页和司兼导页用同一个弹框。只做在 ops 的新页面，旧页面不加。下面的客人都是编的。</p>
+
+<h2>没有 relay No show 的客人</h2>
+<p>只确认一次。按 Yes, confirm 才存；按 Cancel 就关掉，什么都不存。</p>
+<div class="row"><figure><figcaption>只有这一个弹框</figcaption><div class="ph fld" inert><div class="pg"><div class="run-h"><span class="run-name">ZZ Test West Rim</span><span class="run-meta">Bus A · Van 12</span></div>
+<div class="tcard"><div class="tc-veh"><span class="van">Bus A · Van 12</span><span>ZZ Test West Rim</span></div><div class="big-on"><b>On board 0 / 12</b><span>· 0 no show</span></div></div>
+<div class="all-on"><button class="bt-all" type="button" tabindex="-1">All guests boarded</button></div>
+<section class="stn stn-a"><div class="g"><div class="gx-l1"><span class="gx-n">Alvarez / Zoe</span><span class="gx-p">3 pax</span><span class="gx-o">ZZ-1001</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Brown / Zed</span><span class="gx-p">4 pax</span><span class="gx-o">ZZ-1002</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Dubois / Zacharie</span><span class="gx-p">1 pax</span><span class="gx-o">ZZ-1004</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div></section></div><div class="ov"><div class="dlg"><h4>All guests are sitting in the bus now</h4><p>12 guests will be marked Boarded.</p><div class="ks"><button type="button">Cancel</button><button type="button" class="ok">Yes, confirm</button></div></div></div></div></figure></div>
+
+<h2>有 relay No show 的客人</h2>
+<p>先列出 relay 司机没接到的人，导游逐个答在不在车上，然后再做同样的最后确认。</p>
+<div class="row"><figure><figcaption>第 1 步：刚打开，还没答</figcaption><div class="ph fld" inert><div class="pg"><div class="run-h"><span class="run-name">ZZ Test West Rim</span><span class="run-meta">Bus A · Van 12</span></div>
+<div class="tcard"><div class="tc-veh"><span class="van">Bus A · Van 12</span><span>ZZ Test West Rim</span></div><div class="big-on"><b>On board 0 / 12</b><span>· 0 no show</span></div></div><div class="np"><div class="np-h">Not picked up at the hotel · 2 — look out for them at TI</div><ul><li><b>Chen / Zara</b><span class="w">2 pax · Excalibur</span></li><li><b>Evans / Zack</b><span class="w">2 pax · Luxor</span></li></ul></div>
+<div class="all-on"><button class="bt-all" type="button" tabindex="-1">All guests boarded</button></div>
+<section class="stn stn-a"><div class="g"><div class="gx-l1"><span class="gx-n">Alvarez / Zoe</span><span class="gx-p">3 pax</span><span class="gx-o">ZZ-1001</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Brown / Zed</span><span class="gx-p">4 pax</span><span class="gx-o">ZZ-1002</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Dubois / Zacharie</span><span class="gx-p">1 pax</span><span class="gx-o">ZZ-1004</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div></section></div><div class="ov"><div class="dlg"><h4>Not picked up at the hotel</h4><p>The relay driver marked these guests No show. Are they on the bus now?</p><div class="who"><div class="gx-l1"><span class="gx-n">Chen / Zara</span><span class="gx-p">2 pax</span><span class="gx-o">ZZ-1003</span></div><div class="ht">Excalibur</div><div class="g-mark"><button type="button" class="b-on" aria-pressed="false">Boarded</button><button type="button" class="b-no" aria-pressed="false">No show</button></div></div><div class="who"><div class="gx-l1"><span class="gx-n">Evans / Zack</span><span class="gx-p">2 pax</span><span class="gx-o">ZZ-1005</span></div><div class="ht">Luxor</div><div class="g-mark"><button type="button" class="b-on" aria-pressed="false">Boarded</button><button type="button" class="b-no" aria-pressed="false">No show</button></div></div><p class="hint">Tap Boarded or No show for each guest.</p><div class="ks"><button type="button">Cancel</button><button type="button" class="nx" disabled>Next</button></div></div></div></div></figure><figure><figcaption>第 1 步：都答了，可以按 Next</figcaption><div class="ph fld" inert><div class="pg"><div class="run-h"><span class="run-name">ZZ Test West Rim</span><span class="run-meta">Bus A · Van 12</span></div>
+<div class="tcard"><div class="tc-veh"><span class="van">Bus A · Van 12</span><span>ZZ Test West Rim</span></div><div class="big-on"><b>On board 0 / 12</b><span>· 0 no show</span></div></div><div class="np"><div class="np-h">Not picked up at the hotel · 2 — look out for them at TI</div><ul><li><b>Chen / Zara</b><span class="w">2 pax · Excalibur</span></li><li><b>Evans / Zack</b><span class="w">2 pax · Luxor</span></li></ul></div>
+<div class="all-on"><button class="bt-all" type="button" tabindex="-1">All guests boarded</button></div>
+<section class="stn stn-a"><div class="g"><div class="gx-l1"><span class="gx-n">Alvarez / Zoe</span><span class="gx-p">3 pax</span><span class="gx-o">ZZ-1001</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Brown / Zed</span><span class="gx-p">4 pax</span><span class="gx-o">ZZ-1002</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Dubois / Zacharie</span><span class="gx-p">1 pax</span><span class="gx-o">ZZ-1004</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div></section></div><div class="ov"><div class="dlg"><h4>Not picked up at the hotel</h4><p>The relay driver marked these guests No show. Are they on the bus now?</p><div class="who"><div class="gx-l1"><span class="gx-n">Chen / Zara</span><span class="gx-p">2 pax</span><span class="gx-o">ZZ-1003</span></div><div class="ht">Excalibur</div><div class="g-mark"><button type="button" class="b-on" aria-pressed="true">Boarded</button><button type="button" class="b-no" aria-pressed="false">No show</button></div></div><div class="who"><div class="gx-l1"><span class="gx-n">Evans / Zack</span><span class="gx-p">2 pax</span><span class="gx-o">ZZ-1005</span></div><div class="ht">Luxor</div><div class="g-mark"><button type="button" class="b-on" aria-pressed="false">Boarded</button><button type="button" class="b-no" aria-pressed="true">No show</button></div></div><div class="ks"><button type="button">Cancel</button><button type="button" class="nx" >Next</button></div></div></div></div></figure><figure><figcaption>第 2 步：最后确认</figcaption><div class="ph fld" inert><div class="pg"><div class="run-h"><span class="run-name">ZZ Test West Rim</span><span class="run-meta">Bus A · Van 12</span></div>
+<div class="tcard"><div class="tc-veh"><span class="van">Bus A · Van 12</span><span>ZZ Test West Rim</span></div><div class="big-on"><b>On board 0 / 12</b><span>· 0 no show</span></div></div><div class="np"><div class="np-h">Not picked up at the hotel · 2 — look out for them at TI</div><ul><li><b>Chen / Zara</b><span class="w">2 pax · Excalibur</span></li><li><b>Evans / Zack</b><span class="w">2 pax · Luxor</span></li></ul></div>
+<div class="all-on"><button class="bt-all" type="button" tabindex="-1">All guests boarded</button></div>
+<section class="stn stn-a"><div class="g"><div class="gx-l1"><span class="gx-n">Alvarez / Zoe</span><span class="gx-p">3 pax</span><span class="gx-o">ZZ-1001</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Brown / Zed</span><span class="gx-p">4 pax</span><span class="gx-o">ZZ-1002</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div><div class="g"><div class="gx-l1"><span class="gx-n">Dubois / Zacharie</span><span class="gx-p">1 pax</span><span class="gx-o">ZZ-1004</span></div><div class="g-mark gx-keys"><button class="b-on" tabindex="-1" type="button">Boarded</button><button class="b-no" tabindex="-1" type="button">No show</button></div></div></section></div><div class="ov"><div class="dlg"><h4>All guests are sitting in the bus now</h4><p>10 guests will be marked Boarded.</p><p class="nsl">No show: Evans / Zack · 2 pax</p><div class="ks"><button type="button">Back</button><button type="button" class="ok">Yes, confirm</button></div></div></div></div></figure></div>
+<ul><li>第 1 步按 Cancel：关掉，什么都不存。第 2 步按 Back：回到第 1 步，答过的还在。</li>
+<li>按 Yes, confirm 才一起存：在车上的标 Boarded，不在的标 No show。</li>
+<li>导游已经自己标过 Boarded 或 No show 的客人，不再问，也不改。</li></ul>
+
+<h2>要你选的一题</h2>
+<p><b>第 1 步里，relay 没接到、现在也没上车的人怎么办？</b>你说的是导游要确认这些客人都上了巴士，没有说真的没来的怎么处理。上面画的是 A，「No show」这个键是我们补的。</p>
+<ul><li><b>A（推荐）</b>：每位客人有 Boarded 和 No show 两个键，没来的当场标 No show，不用退出去。</li>
+<li><b>B</b>：只列名单，一个键确认全部都上了。有人没来就要按 Cancel，回名单里把那位标 No show，再按一次 All guests boarded。</li></ul>
+
+<h2>跟现在不同的地方</h2>
+<div class="tw"><table><tr><th></th><th>现在</th><th>改后</th></tr>
+<tr><td>没有 No show</td><td>手机自带的确认框：<span class="en">No one is marked No show. Mark all 12 guests as Boarded?</span></td><td>上面第一张图</td></tr>
+<tr><td>有 relay No show</td><td>手机自带的确认框，不写是谁：<span class="en">Mark the other 8 guests as Boarded? 4 No show stay as they are.</span>这几位留着不标，要到名单里一个个点</td><td>先逐个答，再最后确认</td></tr>
+<tr><td>键上的字</td><td>有 relay No show 或车上标了 No show，都写 Rest of guests boarded</td><td>导游自己在车上标了 No show 才写 Rest of guests boarded，否则写 All guests boarded</td></tr>
+<tr><td>只剩 relay No show 没标</td><td>键是灰的</td><td>键可以按，因为还要确认这几位</td></tr>
+<tr><td>所有客人都已经一个个标过</td><td>键是灰的，没有确认</td><td>不变</td></tr></table></div>
+<p>「现在」查自 <code>components/field/guide-run.tsx</code>、<code>driver-tour.tsx</code> 的 <code>markAll</code>，和后端 <code>tour_manifest.py</code> 的 <code>mark_all_boarded</code>。</p>
+
+<h2>其他会出现的英文</h2>
+<ul><li>没存上，弹框不关：<span class="en">Could not save. Try again.</span></li>
+<li>导游按确认的同时，relay 司机刚标了一位 No show：其他人照样存好，再弹一次第 1 步，只列新的这位：<span class="en">The relay driver just marked these guests No show. Are they on the bus now?</span></li>
+<li>How to use 里这一条改成：<span class="en">When everyone is on the bus, tap All guests boarded. If the relay driver marked guests No show, they are listed first: tap Boarded or No show for each one, then Next. Then confirm that all guests are sitting in the bus. Nothing is saved until you tap Yes, confirm. Guests you already marked are not changed. If you have marked someone No show, the button says Rest of guests boarded. To undo one guest, tap that guest's Boarded button.</span></li></ul>
+
+<h2>数据从哪来、到哪去</h2>
+<ul><li><b>从哪来：</b>名字、人数、单号、酒店来自这台车的 Main manifest 名单；relay No show 是早班接客司机在自己页面上标的。导游不用打任何字。司兼导页如果设了不显示名字或单号，弹框里也照样不显示。</li>
+<li><b>到哪去：</b>存成导游的 Boarded / No show 标记，跟现在一个个点的一样。这页的 On board 人数和午餐份数跟着变，Main manifest 和 Live drivers 也读这些标记。relay 司机原来标的 No show 留着，不改。</li></ul>
+<h2>需要后端</h2>
+<ul><li>一键标 Boarded 的接口多收一份「导游确认过的 relay No show 客人」。后端在做，还没上线。</li>
+<li>司兼导页现在读不到这些客人的酒店，要后端补上；没补之前，司兼导的弹框不显示酒店，其他一样。</li></ul>
+</main></body></html>
