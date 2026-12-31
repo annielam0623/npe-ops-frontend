@@ -52,6 +52,10 @@
 - **08 核对结果**：My availability bfc71475 **代码 PASS**（只读代码）。导游页 f6d3c5b0 / 28c7ae7f **没过**：字段名跟 85 的 /guide/api/day 对不上，cc 在改，改完报新提交号，08 核差异；公用外框没问题。
   - My availability 合 main 前要等 85：登录后认 /field/*、month 接口 home / home_label。合的时候把导游新页的 My availability 链接从 /my-availability 一起改到 /field/availability。
   - 85：/guide/api/day 写了没提交没上线，两个预览接口没写，窗口从 12:21 起在等人操作，已请 Annie 去看。
+- **司机页（含司兼导）写完，没合 main**：task/field-driver @ 14400059（基于导游页 28c7ae7f）。bc 报 fd 80、fg 77、nav 42、sc 65、tsc 0、eslint 0 错、build 过（模拟接口）；08 还没核。64 条对照表 docs/field-driver/old-features.md；对照图在分支 docs/field-driver-preview @ 1fc51f46，给 Annie 的本地副本 C:\Users\annzh\Downloads\driver-page-preview\index.html。
+  - 跟旧页不同 6 处（12-31 列给 Annie）：① 存好后原地更新，不整页刷新 ② 名单读不到 / 存好没刷新，写法同导游页 ③ Pick another driver 改成跟那一行同色加下划线 ④ 打印版手机竖屏整张都滚得到（旧页左边约 366px 滚不到）⑤ 打开 Messages 后 Routes 的红点和行内短信一起更新 ⑥ 预览选人页日期框字体跟页面一样。
+  - 主窗口看图发现：对照图 inbox-send.png 和 inbox-inbox.png 是同一张，「发完快捷回复的对话」没有截到；已叫 bc 查原因、重出、核检查套。
+- 导游页 cc 推了 8d0c5f76（字段名改成 85 接口文档的），cc 还没正式报、08 还没核；bc 要合进司机页重跑后报新提交号。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
