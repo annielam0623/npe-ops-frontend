@@ -39,6 +39,7 @@ export function GuideRun({
   run,
   showTitle,
   isToday,
+  preview,
   opensNote,
   readAt,
   onChanged,
@@ -46,6 +47,8 @@ export function GuideRun({
   run: FieldRun;
   showTitle: boolean;
   isToday: boolean;
+  /** 办公室看的只读预览：键照画、全灰，哪天都一样。 */
+  preview: boolean;
   /** 明天的链接才有：当天的按钮照画、灰掉。 */
   opensNote: string | null;
   /** 这份名单是什么时候开始读的（performance.now）：之后才标的，不能被它盖掉。 */
@@ -71,6 +74,7 @@ export function GuideRun({
           source={run}
           vehicle={vehicle}
           isToday={isToday}
+          preview={preview}
           opensNote={opensNote}
           readAt={readAt}
           onChanged={onChanged}
@@ -90,6 +94,7 @@ function RunBody({
   source,
   vehicle,
   isToday,
+  preview,
   opensNote,
   readAt,
   onChanged,
@@ -98,13 +103,16 @@ function RunBody({
   source: FieldRun;
   vehicle: string;
   isToday: boolean;
+  /** 办公室看的只读预览：键照画、全灰，哪天都一样。 */
+  preview: boolean;
   opensNote: string | null;
   readAt: number;
   onChanged: () => void;
 }) {
   const m = run.manifest;
-  const ahead = !!opensNote;
-  const canMark = isToday || ahead;
+  const ahead = !!opensNote && !preview;
+  const locked = ahead || preview;
+  const canMark = isToday || locked;
   const blocks = m.guide_blocks?.length ? m.guide_blocks : (m.blocks ?? []);
   const guests = blocks.flatMap((b) => b.guests);
   const hidden = run.dg_hidden ?? [];
@@ -122,10 +130,11 @@ function RunBody({
     marks[g.id]?.at > readAt ? marks[g.id].state : g.boarding;
   const seats = (list: FieldGuest[]) =>
     list.reduce((sum, g) => sum + (g.seat_pax || 0), 0);
-  const onBoard = canMark
+  const live = canMark && !preview;
+  const onBoard = live
     ? seats(guests.filter((g) => boardingOf(g) === "boarded"))
     : m.summary.picked_up;
-  const noShow = canMark
+  const noShow = live
     ? seats(guests.filter((g) => boardingOf(g) === "no_show"))
     : m.summary.no_show;
 
@@ -299,10 +308,12 @@ function RunBody({
             <button
               type="button"
               className="bt-all"
-              disabled={ahead || allBusy || !unmarked.length}
+              disabled={locked || allBusy || !unmarked.length}
               onClick={() => void markAll()}
             >
-              {noShowSeats ? "Rest of guests boarded" : "All guests boarded"}
+              {noShowSeats && !preview
+                ? "Rest of guests boarded"
+                : "All guests boarded"}
             </button>
           ) : null}
           {lunchRow ? (
@@ -310,7 +321,8 @@ function RunBody({
               base={GUIDE_API}
               run={source}
               sendable={canMark}
-              locked={ahead}
+              locked={locked}
+              preview={preview}
               onSaved={onChanged}
             />
           ) : null}
@@ -336,7 +348,7 @@ function RunBody({
                 hidden={hidden}
                 change={
                   g.can_change_lunch && canMark
-                    ? ahead
+                    ? locked
                       ? "locked"
                       : "live"
                     : null
@@ -353,19 +365,19 @@ function RunBody({
                 base={GUIDE_API}
                 commission={run.commission}
                 guest={g}
-                locked={ahead}
+                locked={locked}
                 onSaved={onChanged}
               />
               {canMark ? (
                 <div className="g-mark gx-keys">
-                  <GuestPhoneKeys guest={g} />
+                  <GuestPhoneKeys guest={g} preview={preview} />
                   {(["boarded", "no_show"] as const).map((state) => (
                     <button
                       key={state}
                       type="button"
                       className={state === "boarded" ? "b-on" : "b-no"}
                       aria-pressed={boardingOf(g) === state}
-                      disabled={ahead || saving.has(g.id)}
+                      disabled={locked || saving.has(g.id)}
                       onClick={() => void mark(g, state)}
                     >
                       {state === "boarded" ? "Boarded" : "No show"}

@@ -217,6 +217,47 @@ async function run() {
   await ctl({ auth: "expired" });
   await ev("$b($g(101), 'No show').click();");
   check("开着页面时链接过期：标记写红字，不跳走", await waitFor("$txt($run(1), '.gl-err') === 'Not authenticated'"));
+  // ── 办公室看的只读预览 /field/preview/guide（旧 /guide/preview）──
+  const pv = async (c = {}, q = "", ready = "document.querySelector('.pv-h, .run, .gl-err, .placeholder')") => {
+    await ctl({ reset: true, me: "staff", ...c });
+    await cdp("Page.navigate", { url: `${APP}/field/preview/guide${q}` });
+    await sleep(150);
+    const ok = await waitFor(ready);
+    await sleep(120);
+    return ok;
+  };
+  await pv({}, "?date=2026-12-31");
+  check("预览选人页：标题、说明原文、日期、两位导游和台数；NPE 点回 Dashboard；没有后台侧栏", await ev("return $txt(document, '.pv-h') === 'Guide page preview' && $txt(document, '.pv-d') === 'Thursday, December 31 — read-only. You see what the guide sees, with every button greyed out.' && document.querySelector('.pv-date input').value === '2026-12-31' && [...document.querySelectorAll('.pv-list a')].map((a) => [...a.children].map((s) => s.textContent).join(':') + a.getAttribute('href')).join('|') === 'ZZ Test Guide:2 buses/field/preview/guide?hr_id=7&date=2026-12-31|ZZ Test Second Guide:1 bus/field/preview/guide?hr_id=8&date=2026-12-31' && document.querySelector('a.logo').getAttribute('href') === '/dashboard' && document.querySelectorAll('.pv-howto li').length === 5 && !document.querySelector('nav, [data-app-topbar]') && document.title === 'Guide preview — NPE';"));
+  await ev("$set(document.querySelector('.pv-date input'), '2027-01-01'); $b(document, 'Show').click();");
+  check("换一天按 Show：网址带那天，读那天的名单", await waitFor("location.search === '?date=2027-01-01' && document.querySelector('.pv-list')") && (await posts("preview")).some((e) => e.query === "?date=2027-01-01"));
+  await pv();
+  await ev("document.querySelector('.pv-list a').click();");
+  check("点一位导游：Preview as … — read-only，没有 My availability；Pick another guide 带日期回选人页", await waitFor("location.search === '?hr_id=7&date=2026-12-31' && document.querySelectorAll('.run').length === 2") && await ev("return $txt(document, '.hello') === 'Hello, ZZ Test GuideThursday, December 31Preview as ZZ Test Guide — read-only. Pick another guide' && document.querySelector('.lock-note a').getAttribute('href') === '/field/preview/guide?date=2026-12-31' && !document.querySelector('.avail-link') && document.title === 'Guide — NPE';"));
+  const OFF = "[...document.querySelectorAll('main button, main input')].every((b) => b.disabled) && !document.querySelector('main a.b-call, main a.b-wa') && document.querySelectorAll('.b-on').length === 8";
+  check("今天：所有键都点不了、Call / WhatsApp 不是链接；一键写 All guests boarded", await ev(`return ${OFF} && [...document.querySelectorAll('.bt-all')].every((b) => b.textContent === 'All guests boarded') && document.querySelectorAll('.bt-receipt.off').length === 2;`));
+  check("今天：Boarded / No show / Call / WhatsApp 用手机上的颜色（不淡），坏号码的 Call 照旧淡", await ev("const o = (e) => getComputedStyle(e).opacity; return o($g(101).querySelector('.b-on')) === '1' && o($g(101).querySelector('.b-call')) === '1' && o($g(101).querySelector('.b-wa')) === '1' && o($g(104).querySelector('.b-call')) === '0.4';"));
+  await ev("document.querySelectorAll('main button, main label, main .b-call, main .b-wa').forEach((e) => e.click());");
+  await sleep(300);
+  check("把所有键都按一遍：什么请求都没发出去", (await log()).every((e) => e.method === "GET"));
+  for (const w of [360, 390]) { await vw(w); check(`预览 ${w}：整页不左右晃`, await ev(`return ${flat};`)); }
+  for (const d of ["tomorrow", "past"]) {
+    await pv({ day: d }, "?hr_id=7&date=x");
+    check(`预览${d === "past" ? "过去的日子" : "明天"}：键都画出来、全灰，没有「Opens on」那行`, await ev(`return ${OFF} && document.querySelectorAll('.bt-all').length === 2 && getComputedStyle($g(101).querySelector('.b-on')).opacity === '0.45' && ![...document.querySelectorAll('.lock-note')].some((e) => e.textContent.includes('Opens on'));`));
+  }
+  await pv({ guides: [] });
+  check("那天没有导游：No guide has a bus tour on this day.", await ev("return $txt(document, '.pv-empty') === 'No guide has a bus tour on this day.';"));
+  await pv({}, "?hr_id=99");
+  check("没有这位导游：照后端原话写", await ev("return $txt(document, '.gl-err') === 'No guide with that HR profile.';"));
+  await pv({ preview: 500 });
+  await ctl({ preview: 0 });
+  await ev("$b(document, 'Try again').click();");
+  check("读失败：红字 + Try again，再按就读到了", await waitFor("!!document.querySelector('.pv-list')"));
+  await pv({ me: "partner" });
+  check("partner（有 dispatch.view）能开，同旧页", await ev("return !!document.querySelector('.pv-list');"));
+  await pv({ me: "noperm" }, "", "document.querySelector('[data-no-access]')");
+  check("没有 dispatch.view：写没有权限，不请求名单", await ev("return !!document.querySelector('[data-no-access]') && !document.querySelector('.pv-h');") && !(await log()).some((e) => e.path.startsWith("/guide/api/")));
+  await pv({ me: undefined, preview: 401 }, "?hr_id=7&date=2026-12-31", "location.pathname === '/auth/login'");
+  check("没登录（只有短信链接也一样）：去登录页，登录后回到这一页，看不到名单", await ev("return location.pathname + location.search;") === `/auth/login?next=${encodeURIComponent("/field/preview/guide?hr_id=7&date=2026-12-31")}`);
   check("没有页面报错", errors.length === 0, errors.slice(0, 3).join(" | "));
 }
 

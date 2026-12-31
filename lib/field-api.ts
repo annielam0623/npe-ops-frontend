@@ -141,6 +141,40 @@ export function fetchGuideDay(date: string | null, signal?: AbortSignal) {
   });
 }
 
+/** 办公室只读预览的选人页：这一天有 bus tour 车、有 HR 档案的导游。 */
+export interface GuidePreviewList {
+  view_date: string;
+  today_label: string;
+  guides: { hr_id: number; name: string; runs: number }[];
+}
+
+/** 看某位导游：同 GuideDay；live_preview = 看的是今天，Boarded / No show / Call 用手机上的颜色。 */
+export type GuidePreviewDay = GuideDay & { live_preview: boolean };
+
+/** 只读、要后台登录 + dispatch.view；不认短信链接的 cookie。 */
+export function fetchGuidePreviewList(
+  date: string | null,
+  signal?: AbortSignal,
+) {
+  return apiFetch<GuidePreviewList>(`${GUIDE_API}/preview`, {
+    query: { date: date || undefined },
+    cache: "no-store",
+    signal,
+  });
+}
+
+export function fetchGuidePreviewDay(
+  hrId: string,
+  date: string | null,
+  signal?: AbortSignal,
+) {
+  return apiFetch<GuidePreviewDay>(`${GUIDE_API}/preview/day`, {
+    query: { hr_id: hrId, date: date || undefined },
+    cache: "no-store",
+    signal,
+  });
+}
+
 export function saveBoarding(base: string, guestId: number, state: Boarding) {
   return apiFetch<unknown>(`${base}/boarding`, {
     method: "POST",

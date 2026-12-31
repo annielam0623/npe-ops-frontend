@@ -33,6 +33,7 @@ export function LunchRow({
   run,
   sendable,
   locked,
+  preview = false,
   onSaved,
 }: {
   base: string;
@@ -41,6 +42,8 @@ export function LunchRow({
   sendable: boolean;
   /** 明天的链接：照画、灰掉。 */
   locked: boolean;
+  /** 办公室看的只读预览：连 Confirm / Call / Add receipt 也点不了。 */
+  preview?: boolean;
   onSaved: () => void;
 }) {
   const check = run.lunch_check ?? null;
@@ -120,7 +123,7 @@ export function LunchRow({
     }
   }
 
-  const receiptOff = !check?.can_confirm;
+  const checkOff = preview || !check?.can_confirm;
   const sendLabel = restaurant?.send?.label;
   const showMeta =
     (check &&
@@ -135,7 +138,7 @@ export function LunchRow({
           <button
             type="button"
             className="bt-confirm"
-            disabled={!check.can_confirm || busy === "confirm"}
+            disabled={checkOff || busy === "confirm"}
             onClick={() =>
               void check1("confirm", () => confirmLunch(base, run.id))
             }
@@ -163,19 +166,23 @@ export function LunchRow({
                 : "Send message"}
           </button>
         ) : null}
-        {showCall ? (
+        {showCall && preview ? (
+          <span className="b-call" aria-disabled="true">
+            Call
+          </span>
+        ) : showCall ? (
           <a className="b-call" href={`tel:${restaurant.phone}`}>
             Call
           </a>
         ) : null}
         {check ? (
-          <label className={receiptOff ? "bt-receipt off" : "bt-receipt"}>
+          <label className={checkOff ? "bt-receipt off" : "bt-receipt"}>
             Add receipt
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
               hidden
-              disabled={receiptOff || busy === "receipt"}
+              disabled={checkOff || busy === "receipt"}
               onChange={(e) => {
                 const input = e.currentTarget;
                 const file = input.files?.[0];

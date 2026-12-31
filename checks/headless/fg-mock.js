@@ -3,6 +3,7 @@
 // 只连本机，不连真实后端，什么都不会真发。人名、单号、电话都是编的。
 // 控制：POST /__ctl {reset, day: "today"|"tomorrow"|"none"|"past", auth: "ok"|"expired"|"closed"|"role", dayFail (GET day 500), dayDelay,
 //   writeFail: {boarding|all|lunch|confirm|receipt|commission|delete|preview|send: {status, detail}}, sendMode: "ok"|"partly"|"fail",
+//   me: "staff"|"partner" (有 dispatch.view)|"noperm"（预览用），preview: 401|403|500, guides: [] (选人页没人)，
 //   skip (一键时跳过的客人 id), me: 401|"pw", one (只留一台车), html (GET /guide 回的旧页，比对用)}；GET /__log。
 const http = require("http");
 const PORT = Number(process.env.MOCK_PORT) || 8799;
@@ -115,11 +116,24 @@ http.createServer((req, res) => {
     let body = null;
     if (raw.length && !isForm) try { body = JSON.parse(raw.toString()); } catch {}
     log.push({ method: req.method, path: p, query: url.search, body, form: isForm ? raw.toString("latin1").slice(0, 600) : null });
-    if (p === "/guide" && ctl.html) return send(200, ctl.html, "text/html; charset=utf-8");
+    if ((p === "/guide" || p === "/guide/preview") && ctl.html) return send(200, ctl.html, "text/html; charset=utf-8");
     // 全站外框读的接口：短信链接进来的人没有后台账号 ⇒ 401；手机上留着要改密码的旧 cookie ⇒ 403。
+    if (["staff", "partner", "noperm"].includes(ctl.me)) {
+      if (p === "/api/me") return send(200, { username: "zz", display_name: "ZZ Test", email: null, role: ctl.me === "partner" ? "partner" : "admin", is_superadmin: false });
+      if (p === "/api/me/permissions") return send(200, { is_superadmin: false, default_home: null, permissions: ctl.me === "noperm" ? [] : [{ code: "dispatch.view", module: "dispatch", wired: true }] });
+      if (p.startsWith("/api/")) return send(404, { detail: "Not Found" });
+    }
     if (p.startsWith("/api/")) return ctl.me === "pw" ? send(403, { detail: "Password change required" }) : send(401, { detail: "Not authenticated" });
     if (p.startsWith("/auth/")) return send(200, `<h1>login ${url.search}</h1>`, "text/html");
     if (!p.startsWith("/guide/api/")) return send(404, { detail: "Not Found" });
+    if (p === "/guide/api/preview" || p === "/guide/api/preview/day") {
+      if (ctl.preview) return send(ctl.preview, { detail: { 401: "Not authenticated", 403: "You don't have access to this page." }[ctl.preview] || "" });
+      const d = day();
+      const { view_date, today_label } = d;
+      if (p.endsWith("/preview")) return send(200, { view_date, today_label, guides: ctl.guides || [{ hr_id: 7, name: "ZZ Test Guide", runs: 2 }, { hr_id: 8, name: "ZZ Test Second Guide", runs: 1 }] });
+      if (url.searchParams.get("hr_id") !== "7") return send(404, { detail: "No guide with that HR profile." });
+      return send(200, { ...d, opens_note: null, live_preview: ctl.day === "today" });
+    }
     if (ctl.auth === "expired") return send(401, { detail: "Not authenticated" });
     if (ctl.auth === "closed") return send(403, { detail: "This page isn't open yet. Please contact the office." });
     if (ctl.auth === "role") return send(403, { detail: "Guides only" });

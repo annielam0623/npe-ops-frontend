@@ -1,20 +1,35 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { cn } from "@/lib/utils";
 
 import "./field.css";
 
 /** 外勤手机页的外框（旧 field/base.html）：NPE + 角色、Sign out。没有后台的侧栏和顶栏。 */
 export function FieldFrame({
   roleLabel,
+  preview = false,
+  live = false,
   children,
 }: {
   roleLabel: string;
+  /** 办公室看的只读预览：NPE 点回 Dashboard。 */
+  preview?: boolean;
+  /** 预览看的是今天：灰掉的 Boarded / No show / Call 用手机上的颜色。 */
+  live?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="fld">
+    <div className={cn("fld", live && "live")}>
       <div className="topbar">
         <div className="brand">
-          <span className="logo">NPE</span>
+          {preview ? (
+            <Link className="logo" href="/dashboard" title="Back to Dashboard">
+              NPE
+            </Link>
+          ) : (
+            <span className="logo">NPE</span>
+          )}
           <span className="tag">{roleLabel}</span>
         </div>
         {/* 后端的登出页，不是 ops 的路由。 */}

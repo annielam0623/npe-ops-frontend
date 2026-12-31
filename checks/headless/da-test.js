@@ -3152,7 +3152,7 @@ async function run() {
     const link = "document.querySelector('[data-driver-preview]')";
     const glink = "document.querySelector('[data-guide-preview]')";
     const ow = "document.querySelector('[data-open-window-link]')";
-    const both = (d) => evaluate(`const a = ${link}, g = ${glink}; return !!a && !!g && a.getAttribute('href') === '/driver/preview?date=${d}' && g.getAttribute('href') === '/guide/preview?date=${d}' && a.target === '_blank' && g.target === '_blank' && !!a.closest('header');`);
+    const both = (d) => evaluate(`const a = ${link}, g = ${glink}; return !!a && !!g && a.getAttribute('href') === '/driver/preview?date=${d}' && g.getAttribute('href') === '/field/preview/guide?date=${d}' && a.target === '_blank' && g.target === '_blank' && !!a.closest('header');`);
     for (const [who, opts] of [
       ["不是 Super Admin（admin）", {}],
       ["员工只勾 dispatch.view（只看）", { staffPerms: ["dispatch.view", "manifests.view"] }],
@@ -3176,7 +3176,7 @@ async function run() {
     // Annie 2026-11-19「只改driver和guide那个链接吧，把preview这个字拿掉就好」「全部同意推荐，动手」：按键「Driver page ↗」「Guide page ↗」，同 Today 灰描边。
     const todayBtn = "[...document.querySelectorAll('header button')].find(b => b.textContent.trim() === 'Today')";
     check("Super Admin：标题行 Today 后面是 Driver page ↗ 按键，带当前日期、同源 /driver/preview、新标签页", await evaluate(`const a = ${link}; return a.tagName === 'A' && a.textContent === 'Driver page ↗' && a.getAttribute('href') === '/driver/preview?date=2026-10-18' && a.target === '_blank' && a.rel.includes('noopener') && !!a.closest('header') && !!(${todayBtn}.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);`), await evaluate(`return ${link}?.outerHTML;`));
-    check("Super Admin：Driver 旁边是 Guide page ↗ 按键，同样写法、同源 /guide/preview 带当前日期、新标签页", await evaluate(`const a = ${glink}, d = ${link}; return a.tagName === 'A' && a.textContent === 'Guide page ↗' && a.getAttribute('href') === '/guide/preview?date=2026-10-18' && a.target === '_blank' && a.rel.includes('noopener') && a.className === d.className && d.nextElementSibling === a;`), await evaluate(`return ${glink}?.outerHTML;`));
+    check("Super Admin：Driver 旁边是 Guide page ↗ 按键，同样写法、ops 的 /field/preview/guide 带当前日期、新标签页", await evaluate(`const a = ${glink}, d = ${link}; return a.tagName === 'A' && a.textContent === 'Guide page ↗' && a.getAttribute('href') === '/field/preview/guide?date=2026-10-18' && a.target === '_blank' && a.rel.includes('noopener') && a.className === d.className && d.nextElementSibling === a;`), await evaluate(`return ${glink}?.outerHTML;`));
     // Annie 2026-11-19（样稿 Aot6cngarzBxtDyGzQZKcc 选 B，「用B」「动手」）：边框照顶上 Tracking 图标——Driver 蓝 #3b82f6、Guide 绿 #22c55e，38% 细边 + 12% 淡底，移上去才发光；尺寸、字色同 Today。
     // 深色乙类（Annie 2026-12-28）：Today 是次要键，变紫边浅紫字；两个页面键照旧灰白字（#cbd5e1），只是平时就用自己的颜色发光。
     // Today 用紫边键的形状（deep:rounded-lg = 8px），两个页面键照旧 9px 圆角。
@@ -3194,7 +3194,7 @@ async function run() {
     await evaluate("document.querySelector('button[aria-label=\"Next day\"]').click();");
     await waitFor("location.search === '?date=2026-10-19'");
     check("换天：链接跟着换成 2026-10-19", await waitFor(`${link}?.getAttribute('href') === '/driver/preview?date=2026-10-19'`, 10000));
-    check("换天：Guide 链接也跟着换成 2026-10-19", await waitFor(`${glink}?.getAttribute('href') === '/guide/preview?date=2026-10-19'`, 10000));
+    check("换天：Guide 链接也跟着换成 2026-10-19", await waitFor(`${glink}?.getAttribute('href') === '/field/preview/guide?date=2026-10-19'`, 10000));
     // 手机（Annie 11-19 ③ B）：两个按键收进 Today 旁边的 ⋯；⚙ 照旧在日期下面单独一行（B2）。
     await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await sleep(500);
@@ -3204,7 +3204,7 @@ async function run() {
     check("手机：Today 同一行右边有 ⋯", await evaluate(`const m = ${more}, t = ${todayBtn}; if (!m || !m.offsetParent) return false; const a = m.getBoundingClientRect(), b = t.getBoundingClientRect(); return m.textContent.trim() === '⋯' && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 6 && a.left >= b.right - 1 && a.right <= 390;`), await evaluate(`const m = ${more}?.getBoundingClientRect(), b = ${todayBtn}.getBoundingClientRect(); return JSON.stringify({ more: m && [m.left, m.top, m.right], today: [b.left, b.top, b.right] });`));
     await evaluate(`${more}.click();`);
     await sleep(300);
-    check("手机：点 ⋯ ⇒ 出 Driver page ↗、Guide page ↗ 两个按键，带当前日期、看得见、不出屏", await evaluate(`const m = document.querySelector('header [data-phone-more-menu]'); if (!m) return false; const d = m.querySelector('[data-driver-preview]'), g = m.querySelector('[data-guide-preview]'); const r = m.getBoundingClientRect(); return !!d && !!g && d.textContent === 'Driver page ↗' && g.textContent === 'Guide page ↗' && d.getAttribute('href') === '/driver/preview?date=2026-10-19' && g.getAttribute('href') === '/guide/preview?date=2026-10-19' && d.offsetParent && g.offsetParent && r.left >= 0 && r.right <= 390;`), await evaluate("return document.querySelector('header [data-phone-more-menu]')?.outerHTML.slice(0, 400);"));
+    check("手机：点 ⋯ ⇒ 出 Driver page ↗、Guide page ↗ 两个按键，带当前日期、看得见、不出屏", await evaluate(`const m = document.querySelector('header [data-phone-more-menu]'); if (!m) return false; const d = m.querySelector('[data-driver-preview]'), g = m.querySelector('[data-guide-preview]'); const r = m.getBoundingClientRect(); return !!d && !!g && d.textContent === 'Driver page ↗' && g.textContent === 'Guide page ↗' && d.getAttribute('href') === '/driver/preview?date=2026-10-19' && g.getAttribute('href') === '/field/preview/guide?date=2026-10-19' && d.offsetParent && g.offsetParent && r.left >= 0 && r.right <= 390;`), await evaluate("return document.querySelector('header [data-phone-more-menu]')?.outerHTML.slice(0, 400);"));
     check("手机 · Super Admin：⚙ 不在 ⋯ 里，照旧在日期下面单独一行、看得见", await evaluate(`const o = [...document.querySelectorAll('[data-open-window-link]')].find(e => e.offsetParent); const p = document.querySelector('header [aria-label="Next day"]').getBoundingClientRect(); if (!o) return false; const r = o.getBoundingClientRect(); return !o.closest('[data-phone-more-menu]') && r.top >= p.bottom - 1 && r.height > 0 && r.right <= 390;`));
     check("手机：页面没有左右晃", await evaluate("return document.documentElement.scrollWidth <= innerWidth + 1;"));
     await evaluate(`${more}.click();`);

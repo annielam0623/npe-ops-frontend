@@ -90,6 +90,7 @@ export function GuestLine1({
   hidden,
   change,
   onChange,
+  qty,
 }: {
   guest: FieldGuest;
   block: FieldBlock;
@@ -97,6 +98,8 @@ export function GuestLine1({
   /** live = 能点；locked = 灰掉（明天的链接）；null = 不出。 */
   change: "live" | "locked" | null;
   onChange: () => void;
+  /** 票种明细（如「2 Adult」），写在人数后面；只有司兼导那一段传，导游页不出。 */
+  qty?: string;
 }) {
   const showName = !hidden.includes("name");
   const showOrder = !hidden.includes("order");
@@ -109,6 +112,7 @@ export function GuestLine1({
         {showName ? guest.guide_name : showOrder ? order : "Guest"}
       </span>
       <span className="gx-p">{guest.pax} pax</span>
+      {qty ? <span className="gx-q">{qty}</span> : null}
       {showName && showOrder ? <span className="gx-o">{order}</span> : null}
       {guest.relay_status === "picked_up" ? (
         <span className="gx-st on">✓ On board</span>
@@ -141,11 +145,22 @@ export function GuestLine1({
 }
 
 /** 客人行的 Call / WhatsApp：号码由后端定（call_url / wa_url）；不能直接拨 ⇒ Call 灰掉。 */
-export function GuestPhoneKeys({ guest }: { guest: FieldGuest }) {
+export function GuestPhoneKeys({
+  guest,
+  preview = false,
+}: {
+  guest: FieldGuest;
+  /** 办公室看的只读预览：两个键照画、点不了。 */
+  preview?: boolean;
+}) {
   if (!guest.phone) return null;
   return (
     <>
-      {guest.call_url ? (
+      {guest.call_url && preview ? (
+        <span className="b-call" aria-disabled="true">
+          Call
+        </span>
+      ) : guest.call_url ? (
         <a className="b-call" href={guest.call_url}>
           Call
         </a>
@@ -154,7 +169,11 @@ export function GuestPhoneKeys({ guest }: { guest: FieldGuest }) {
           Call
         </span>
       )}
-      {guest.wa_url ? (
+      {guest.wa_url && preview ? (
+        <span className="b-wa" aria-disabled="true">
+          WhatsApp
+        </span>
+      ) : guest.wa_url ? (
         <a
           className="b-wa"
           href={guest.wa_url}

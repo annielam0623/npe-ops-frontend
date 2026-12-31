@@ -492,11 +492,88 @@
     border-color: rgba(239, 68, 68, 0.7);
   }
 
+  .pv-h {
+    font-size: 20px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .pv-d {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+  .pv-date {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  /* 旧页没给这两个写字体，用的是浏览器默认的小字。 */
+  .pv-date input,
+  .pv-date button {
+    font: 400 13.3333px Arial;
+  }
+  .pv-date input {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .pv-date button {
+    background: var(--blue);
+    color: #fff;
+    border: 0;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-weight: 700;
+  }
+  .pv-list {
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .pv-list a {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .pv-list .r {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .pv-empty {
+    color: var(--muted);
+  }
+  .pv-howto {
+    margin-top: 22px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .pv-howto summary {
+    cursor: pointer;
+    color: var(--text);
+  }
+  .pv-howto ol {
+    list-style: decimal;
+    margin: 8px 0 0 18px;
+  }
   .g-mark button:disabled {
     opacity: 0.45;
     color: var(--muted);
   }
 
+  /* 预览看今天：颜色同导游手机，仍点不了。:where 不加权重，餐厅那个 Call 和坏号码照旧灰。 */
+  &:where(.live) .g-mark button:disabled,
+  &:where(.live) .b-call[aria-disabled="true"],
+  &:where(.live) .b-wa[aria-disabled="true"] {
+    opacity: 1;
+  }
   .gx-keys .b-call.b-call-bad[aria-disabled="true"] {
     opacity: 0.4;
   }
@@ -504,6 +581,11 @@
     margin: 8px 0 0;
     font-size: 13px;
     color: #fff;
+  }
+  /* 旧页没给颜色：浏览器默认的蓝色下划线链接。 */
+  .lock-note a {
+    color: #0000ee;
+    text-decoration: underline;
   }
   .gl-err {
     margin: 0 0 10px;

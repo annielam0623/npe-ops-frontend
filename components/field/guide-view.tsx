@@ -124,6 +124,25 @@ export function GuideView({ date }: { date: string | null }) {
           </button>
         </div>
       ) : null}
+      <GuideRuns day={day} readAt={state.readAt} onChanged={refresh} />
+    </FieldFrame>
+  );
+}
+
+/** 名单 + How to use；只读预览（guide-preview.tsx）共用。 */
+export function GuideRuns({
+  day,
+  preview = false,
+  readAt,
+  onChanged,
+}: {
+  day: GuideDay;
+  preview?: boolean;
+  readAt: number;
+  onChanged: () => void;
+}) {
+  return (
+    <>
       {day.runs.length ? (
         day.runs.map((run) => (
           <GuideRun
@@ -131,9 +150,10 @@ export function GuideView({ date }: { date: string | null }) {
             run={run}
             showTitle={day.runs.length > 1}
             isToday={day.is_today}
+            preview={preview}
             opensNote={day.opens_note}
-            readAt={state.readAt}
-            onChanged={refresh}
+            readAt={readAt}
+            onChanged={onChanged}
           />
         ))
       ) : (
@@ -152,6 +172,6 @@ export function GuideView({ date }: { date: string | null }) {
           ))}
         </ol>
       </details>
-    </FieldFrame>
+    </>
   );
 }
