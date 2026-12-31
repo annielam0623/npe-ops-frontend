@@ -61,6 +61,8 @@
 - **08：导游页 8d0c5f76 代码 PASS**（只读代码，没跑检查）。合 main 前还差：da / ow 结果补给 08 → 85 第 1 批上线（「改完密码回来」也靠它）→ cc 对真接口（跟那份工作树不同就再比一次）→ Annie 同意。
 - **导游页最终版改为 a3ffeb69**（8d0c5f76 的 PASS 不算它，已再交 08 核差异）：照 85 的审查加 has_call / has_wa / 餐馆 has_phone 三个标记，员工预览不再带可拨号码；回来的不是 JSON 也写没读到。cc 报 fg 87、tsc 0、eslint 0 错、build 过；nav 42、perm 54 是 8d0c5f76 上跑的；da、ow 还在跑。bc 的司机页改合这个版本。
 - **08：导游页 a3ffeb69 代码 PASS**（只读代码，没跑检查）。还差：da / ow 结果补给 08、85 第 1 批上线、cc 对真接口、Annie 同意。
+- **后端第 1 批已上线：main 933cc254**（12-31 13:16 提交）。主窗口没登录探过：confirm 和 ops 上 /guide/api/day、/guide/api/preview、/guide/api/preview/day、/my-availability/api/month 都是 401，不存在的路径 404 ⇒ 接口在；登录后的内容没看过。/driver/api/day 还是 404（第 2 批，目标 17:00）。没带 next 的登录和短信链接仍开旧页。
+  - 派工：cc 对真接口（只读）+ 把 My availability 合进 task/field-guide 一起上、链接改 /field/availability、重跑全套；bc 核 home / home_label，报提交号给 cc。合好后 08 核差异，Annie 同意才合 main。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
