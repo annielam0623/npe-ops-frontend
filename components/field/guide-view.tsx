@@ -115,10 +115,10 @@ export function GuideView({ date }: { date: string | null }) {
       <section className="hello">
         <h1>Hello, {day.name}</h1>
         <p className="date">{day.today_label}</p>
-        {/* 后端的页面，点了要先登录（短信链接打不开它）。 */}
+        {/* 点了要先登录（短信链接打不开它）。 */}
         {day.show_availability ? (
           <p className="avail-link">
-            <a href="/my-availability">My availability</a>
+            <a href="/field/availability">My availability</a>
           </p>
         ) : null}
       </section>

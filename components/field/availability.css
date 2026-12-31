@@ -1,0 +1,168 @@
+/* 导游填可工作日：照搬旧后台 field/my_availability.html 的样式（后端 1d59a3a1）。类名加 av- 前缀，不跟导游页 / 司机页的撞。
+ * 旧页的按键没写字体，用的是浏览器默认；Tailwind 重置成继承，这里还原。 */
+.fld {
+  .av-hd h1 {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .av-hd p {
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  .av-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--blue-soft);
+    text-decoration: underline;
+  }
+  .av-nav button,
+  .av-day,
+  .av-b {
+    font-family: Arial;
+    font-weight: 400;
+    line-height: normal;
+  }
+  .av-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px 0;
+  }
+  .av-nav strong {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .av-nav button {
+    width: 48px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    background: var(--panel);
+    color: #fff;
+    font-size: 22px;
+  }
+  .av-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .av-k::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    margin-right: 6px;
+    vertical-align: -1px;
+  }
+  .av-k.av-on::before,
+  .av-day.av-on,
+  .av-b.av-on {
+    background: #15803d;
+  }
+  .av-k.av-off::before,
+  .av-day.av-off,
+  .av-b.av-off {
+    background: #b91c1c;
+  }
+  .av-k.av-none::before,
+  .av-day.av-none {
+    background: #334155;
+  }
+  .av-dow,
+  .av-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+  }
+  .av-dow span {
+    text-align: center;
+    font-size: 12px;
+    padding-bottom: 4px;
+  }
+  .av-grid {
+    min-height: 260px;
+    align-content: start;
+  }
+  .av-day {
+    min-height: 46px;
+    border-radius: 9px;
+    border: 2px solid transparent;
+    color: #fff;
+    font-size: 16px;
+  }
+  .av-day.av-draft {
+    border: 2px dashed #fff;
+  }
+  .av-day.av-picked {
+    outline: 3px solid #38bdf8;
+    outline-offset: 1px;
+  }
+  .av-day.av-locked {
+    opacity: 0.45;
+  }
+  .av-msg {
+    font-size: 14px;
+    margin: 10px 0;
+    min-height: 21px;
+  }
+  .av-err {
+    color: #fca5a5;
+  }
+  /* 旧页是白字；全站「成功的用绿色」（Annie 2026-10-29）。 */
+  .av-ok {
+    color: #4ade80;
+  }
+  .av-bar {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-2);
+    border-top: 1px solid var(--line-2);
+    margin: 0 -14px;
+    padding: 10px 14px 4px;
+  }
+  .av-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .av-b {
+    flex: 1;
+    min-height: 48px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    color: #fff;
+    font-size: 15px;
+  }
+  .av-undo {
+    background: var(--panel);
+  }
+  .av-save {
+    background: #1d4ed8;
+  }
+  .av-b:disabled,
+  .av-nav button:disabled {
+    opacity: 0.4;
+  }
+  .av-howto {
+    margin-top: 18px;
+    font-size: 14px;
+  }
+  .av-howto summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  .av-howto ol {
+    list-style: decimal;
+    padding-left: 20px;
+  }
+  .av-howto li {
+    margin-bottom: 6px;
+  }
+}

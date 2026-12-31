@@ -47,7 +47,7 @@ async function run() {
   await vw(390);
   // ── 打开、版面 ──
   await open({}, "?date=2026-12-31");
-  check("打开：不套后台外框，NPE + GUIDE + Sign out；Hello、日期、My availability；标题 Guide — NPE", await ev("return !document.querySelector('nav, [data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEGuide' && document.querySelector('.signout').getAttribute('href') === '/auth/logout' && $txt(document, 'h1') === 'Hello, ZZ Test Guide' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a').getAttribute('href') === '/my-availability' && document.title === 'Guide — NPE';"));
+  check("打开：不套后台外框，NPE + GUIDE + Sign out；Hello、日期、My availability；标题 Guide — NPE", await ev("return !document.querySelector('nav, [data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEGuide' && document.querySelector('.signout').getAttribute('href') === '/auth/logout' && $txt(document, 'h1') === 'Hello, ZZ Test Guide' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a').getAttribute('href') === '/field/availability' && document.title === 'Guide — NPE';"));
   check("网址的日期原样交给 GET /guide/api/day", (await posts("day")).every((e) => e.query === "?date=2026-12-31") && (await posts("day")).length > 0);
   check("全站的 /api/me 回 401：人还在这一页，没被带去登录", await ev("return location.pathname === '/field/guide';"));
   check("两台车：各有车名；第一台写站数和时间段，第二台只写 N pax", await ev("return $txt($run(1), '.run-name') === 'ZZ Test West Rim' && $txt($run(1), '.run-meta') === 'Bus A · Van 12' && $txt($run(1), '.tc-big') === '12pax · 3 pickup stops5:30 AM – 6:45 AM' && $txt($run(2), '.tc-big') === '8pax';"));
@@ -217,6 +217,8 @@ async function run() {
   check("密码登录但要先改密码：去改密码页，改完回这一页", await ev("return location.pathname + location.search;") === "/auth/change-password?next=%2Ffield%2Fguide");
   await open({ dayFail: 503 });
   check("后端 503 read_failed：照后端原话写 + Try again，不写 No bus today", await ev("return $txt(document, '.gl-err') === 'Could not load your list. Pull down to try again, or call dispatch.' && !!$b(document, 'Try again') && !document.body.textContent.includes('No bus today');"));
+  await open({ dayFail: "html" });
+  check("回来的不是 JSON：当没读到，写红字 + Try again", await ev("return $txt(document, '.gl-err') === 'Could not load your guest list.' && !!$b(document, 'Try again') && !document.body.textContent.includes('No bus today');"));
   await open({ noAvail: true });
   check("show_availability = false：不出 My availability", await ev("return !document.querySelector('.avail-link') && !!document.querySelector('.run');"));
   await open({ patch: { 1: { dg_hidden: ["order", "lunch"], entries: { "ZZ-1002": { 11: { pax: 2, supplier_conf: "PAP123", paid: false } } } } } });
@@ -251,6 +253,7 @@ async function run() {
   const OFF = "[...document.querySelectorAll('main button, main input')].every((b) => b.disabled) && !document.querySelector('main a.b-call, main a.b-wa') && document.querySelectorAll('.b-on').length === 8";
   check("今天：所有键都点不了、Call / WhatsApp 不是链接；一键写 All guests boarded", await ev(`return ${OFF} && [...document.querySelectorAll('.bt-all')].every((b) => b.textContent === 'All guests boarded') && document.querySelectorAll('.bt-receipt.off').length === 2;`));
   check("今天：Boarded / No show / Call / WhatsApp 用手机上的颜色（不淡），坏号码的 Call 照旧淡", await ev("const o = (e) => getComputedStyle(e).opacity; return o($g(101).querySelector('.b-on')) === '1' && o($g(101).querySelector('.b-call')) === '1' && o($g(101).querySelector('.b-wa')) === '1' && o($g(104).querySelector('.b-call')) === '0.4';"));
+  check("预览接口不给号码，键照画：Call / WhatsApp、餐馆 Call 都在，页面里没有 tel: / wa.me", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + (e.classList.contains('b-call-bad') ? '(bad)' : '')).join(' '); return [101, 102, 104, 105].map(f).join(' / ') === 'Call WhatsApp / Call(bad) WhatsApp / Call(bad) / ' && !!$run(2).querySelector('.lunch-row span.b-call') && !/tel:|wa\\.me/.test(document.querySelector('main').innerHTML);"));
   await ev("document.querySelectorAll('main button, main label, main .b-call, main .b-wa').forEach((e) => e.click());");
   await sleep(300);
   check("把所有键都按一遍：什么请求都没发出去", (await log()).every((e) => e.method === "GET"));

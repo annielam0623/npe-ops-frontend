@@ -104,10 +104,10 @@ function day() {
 
 function apiGuest(g, hidden, c) {
   const off = (k) => hidden.includes(k);
-  const phone = { has_phone: !!g.phone, call_url: g.call_url, wa_url: g.wa_url };
+  const phone = { has_phone: !!g.phone, has_call: !!g.call_url, has_wa: !!g.wa_url, call_url: g.call_url, wa_url: g.wa_url };
   const mine = c?.entries[g.order_number] || {};
   return { id: g.id, guide_name: off("name") ? "" : g.guide_name, order_number: off("order") ? "" : g.order_number, short_tag: off("order") ? "" : g.short_tag, pax: g.pax, seat_pax: g.seat_pax,
-    guide_lunch: off("lunch") ? null : g.guide_lunch, guide_changed: off("lunch") ? "" : g.guide_changed, can_change_lunch: g.can_change_lunch, lunch: g.lunch, lunch_no_show: g.lunch_no_show,
+    guide_lunch: off("lunch") ? null : g.guide_lunch, guide_changed: off("lunch") ? "" : g.guide_changed, can_change_lunch: g.can_change_lunch, lunch: g.can_change_lunch ? g.lunch : { has_lunch: g.lunch.has_lunch, beef: 0, turkey: 0, veggie: 0 }, lunch_no_show: g.lunch_no_show,
     relay_status: g.relay_status, boarding: g.boarding, ...phone,
     add_ons: !c || !g.order_number ? [] : c.buttons.map((b) => { const e = mine[b.addon_id]; return { addon_id: b.addon_id, label: b.label, pax: e ? e.pax : null, supplier_conf: e ? e.supplier_conf || "" : null, paid: !!e?.paid }; }) };
 }
@@ -116,10 +116,12 @@ function apiRun(r) {
   return { id: r.id, tour: r.tour, bus_label: r.bus_label, van: r.van, dg_hidden: r.dg_hidden,
     manifest: m && { summary: m.summary, show_stops: m.guide_card_stops, lunch_total: m.lunch_total ?? null, lunch_bar: m.guide_lunch_bar, lunch_mismatch: m.guide_mismatch, not_split: m.not_split, unplaced: m.unplaced,
       blocks: m.guide_blocks.map((b) => ({ section: b.section, kind: b.kind, label: b.label, time: b.time, hotel: b.hotel, product: b.product, pax: b.pax, bookings: b.bookings, guests: b.guests.map((g) => apiGuest(g, r.dg_hidden, c)) })) },
-    relay_no_show: r.relay_no_show.map((g) => ({ id: g.id, guide_name: g.guide_name, pax: g.pax, pickup_location: g.pickup_location || "", phone: g.phone || "", has_phone: !!g.phone, call_url: g.call_url, wa_url: g.wa_url })),
-    restaurant: t && { name: t.name, address: t.address, phone: t.phone, can_send: t.can_send, no_contact: !(t.phone || t.can_send), send: t.send },
+    relay_no_show: r.relay_no_show.map((g) => ({ id: g.id, guide_name: g.guide_name, pax: g.pax, pickup_location: g.pickup_location || "", phone: g.phone || "", has_phone: !!g.phone, has_call: !!g.call_url, has_wa: !!g.wa_url, call_url: g.call_url, wa_url: g.wa_url })),
+    restaurant: t && { name: t.name, address: t.address, phone: t.phone, has_phone: !!t.phone, can_send: t.can_send, no_contact: !(t.phone || t.can_send || t.address), send: t.send },
     lunch_check: r.lunch_check || null, commission: c ? { buttons: c.buttons, can_edit: c.can_edit } : null };
 }
+// 员工预览：号码一律不给（后端 for_preview）。
+const forPreview = (d) => JSON.parse(JSON.stringify(d), (k, v) => (k === "call_url" || k === "wa_url" ? "" : k === "restaurant" && v ? { ...v, phone: "" } : v));
 const apiDay = () => { const d = day(); return { ...d, show_availability: !ctl.noAvail, runs: d.runs.map(apiRun) }; };
 
 http.createServer((req, res) => {
@@ -132,7 +134,7 @@ http.createServer((req, res) => {
     const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type }); res.end(type === "application/json" ? JSON.stringify(body) : body); };
     if (p === "/__ctl") { const c = JSON.parse(raw.toString() || "{}"); if (c.reset) reset(); Object.assign(ctl, c); if (c.patch) for (const [id, v] of Object.entries(c.patch)) Object.assign(db[id], v); return send(200, { ok: true }); }
     if (p === "/__log") return send(200, log);
-    if (p === "/__apiday") return send(200, apiDay());
+    if (p === "/__apiday") return send(200, url.search ? forPreview(apiDay()) : apiDay());
     if (p === "/__day") return send(200, day());
     const isForm = (req.headers["content-type"] || "").includes("multipart");
     let body = null;
@@ -154,7 +156,7 @@ http.createServer((req, res) => {
       const { view_date, today_label } = d;
       if (p.endsWith("/preview")) return send(200, { view_date, today_label, guides: ctl.guides || [{ hr_id: 7, name: "ZZ Test Guide", runs: 2 }, { hr_id: 8, name: "ZZ Test Second Guide", runs: 1 }] });
       if (url.searchParams.get("hr_id") !== "7") return send(404, { detail: "No guide with that HR profile." });
-      return send(200, { ...d, opens_note: null, live_preview: ctl.day === "today" });
+      return send(200, { ...forPreview(d), opens_note: null, live_preview: ctl.day === "today" });
     }
     const what = p.slice("/guide/api/".length);
     // 读名单的接口报错带 code；写接口照旧只有 detail。
@@ -163,7 +165,7 @@ http.createServer((req, res) => {
       pw: [403, "password_change", "Change your password first, then open this page again.", "Password change required"] }[ctl.auth];
     if (deny) return what === "day" ? send(deny[0], { detail: deny[2], code: deny[1] }) : send(deny[0], { detail: deny[3] });
     if (what === "day") {
-      if (ctl.dayFail) return ctl.dayFail === 503 ? send(503, { detail: "Could not load your list. Pull down to try again, or call dispatch.", code: "read_failed" }) : send(500, { detail: "" });
+      if (ctl.dayFail) return ctl.dayFail === "html" ? send(200, "<html>bad gateway</html>", "text/html") : ctl.dayFail === 503 ? send(503, { detail: "Could not load your list. Pull down to try again, or call dispatch.", code: "read_failed" }) : send(500, { detail: "" });
       const out = apiDay();
       return setTimeout(() => send(200, out), ctl.dayDelay || 0);
     }

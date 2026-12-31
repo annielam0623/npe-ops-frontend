@@ -20,7 +20,7 @@ export function hasLunchRow(run: FieldRun, sendable: boolean): boolean {
   return !!(
     run.lunch_check ||
     (run.restaurant?.can_send && sendable) ||
-    run.restaurant?.phone
+    run.restaurant?.has_phone
   );
 }
 
@@ -50,7 +50,7 @@ export function LunchRow({
   const restaurant = run.restaurant;
   const sendState = restaurant?.send?.state;
   const showSend = !!restaurant?.can_send && sendable;
-  const showCall = !!restaurant?.phone;
+  const showCall = !!restaurant?.has_phone;
 
   const [busy, setBusy] = useState<"confirm" | "receipt" | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
