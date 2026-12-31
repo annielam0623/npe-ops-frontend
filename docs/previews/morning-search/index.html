@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>Morning 搜索框样稿</title>
+<meta name="claude:search" content="Morning Pickup Tracking 页搜索框的改版样稿：样子改成跟 Dashboard 顶上的搜索框一样，放在 Tracking 和 Live drivers 右边，高度跟两个页签一样，位置固定。有现在和改后的图、司机多少的对照、手机版。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{color-scheme:dark;margin:0;background:#1b2430;color:#eef2f7;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}main{max-width:1240px;margin:auto;padding:32px 20px 72px}
+h1{font-size:34px;line-height:1.2;margin:0 0 10px}h2{font-size:23px;margin:52px 0 8px;line-height:1.3}
+main>p,main>ul{max-width:860px}p{margin:8px 0 14px}li{margin:6px 0}
+img{display:block;max-width:100%;height:auto;border:1px solid #435266;border-radius:8px}figure{margin:16px 0}figcaption{margin:0 0 8px;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}.ph img{max-width:390px;width:100%}
+code{font:13px/1.5 Consolas,monospace;color:#c3cfdd;overflow-wrap:anywhere}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}h1{font-size:27px}}
+</style></head><body><main>
+<h1>Morning 的搜索框：跟 Dashboard 一样，固定在 Live drivers 右边</h1>
+<p>黄色细线框、⌕、白色提示字，都跟 Dashboard 顶上的搜索框一样。高度跟 Tracking、Live drivers 两个页签一样，位置不再变动。</p>
+<p>这是样稿，还没写代码。图里的人名和单号都是编的，搜索框是放到现在页面上截的图。没有要你选的题。</p>
+
+<h2>现在和改后</h2>
+<figure><figcaption>Dashboard 顶上的搜索框，照这个样子</figcaption><img src="dash.png" alt="Dashboard 顶栏右边的黄框搜索框"></figure>
+<figure><figcaption>现在：排在司机按钮后面，司机多就被挤到下一行</figcaption><img src="now-12.png" alt="12 位司机，搜索框在按钮下面一行，蓝底灰框"></figure>
+<figure><figcaption>改后：在 Live drivers 右边，司机按钮自己一行</figcaption><img src="t12.png" alt="12 位司机，黄框搜索框在 Live drivers 右边"></figure>
+
+<h2>司机多少、哪个页签，位置都一样</h2>
+<p>四张图里，搜索框离左边、离上面的距离量过，完全一样。</p>
+<div class="two">
+<figure><figcaption>Tracking，2 位司机</figcaption><img src="t2.png" alt="Tracking 页签，2 位司机"></figure>
+<figure><figcaption>Tracking，12 位司机</figcaption><img src="t12.png" alt="Tracking 页签，12 位司机"></figure>
+<figure><figcaption>Live drivers，2 位司机</figcaption><img src="l2.png" alt="Live drivers 页签，2 位司机"></figure>
+<figure><figcaption>Live drivers，12 位司机</figcaption><img src="l12.png" alt="Live drivers 页签，12 位司机"></figure></div>
+
+<h2>看不到 Live drivers 的人</h2>
+<p>Live drivers 现在只有 Super Admin 看得到，其他员工和合作方没有这两个页签。他们的搜索框放在同一行、同一高度，从最左边开始，也不会动。</p>
+<figure><img src="notab.png" alt="没有页签时，搜索框在最左边"></figure>
+<p>司机少的日子，这些人的名单会往下移一行。司机多的日子不会，因为现在搜索框本来就占一行。</p>
+
+<h2>窗口窄和手机</h2>
+<figure><figcaption>窗口窄：还在同一行</figcaption><img src="w820.png" alt="窄窗口下搜索框仍在页签右边"></figure>
+<p>手机上两个页签旁边放不下，所以搜索框在页签下面单独一行，高度也跟页签一样。司机按钮移到它下面。</p>
+<div class="two ph">
+<figure><figcaption>手机，现在</figcaption><img src="phone-now.png" alt="手机现在：司机按钮在上，搜索在下"></figure>
+<figure><figcaption>手机，改后</figcaption><img src="phone-new.png" alt="手机改后：搜索在页签下面，司机按钮在搜索下面"></figure></div>
+
+<h2>已定</h2>
+<ul>
+<li>人数（例如 “35 records”）放在搜索框右边，一搜就看得到剩几个。它在后面，数字变长也推不动搜索框。</li>
+<li>用法不变：打字就筛当天的名单，两个页签共用，不会弹出 Dashboard 那个订单窗口。</li>
+<li>往下滚时，搜索框会跟着页面滚走，跟现在一样。现在留在屏幕上的只有最上面的导航和写着 Morning Pickup Tracking 的那一条。</li>
+<li>这一页本来就是深色，没有另外的浅色版。</li>
+<li>Gray Line 合作方自己的那一页是另一个页面，这次不动。</li></ul>
+
+<h2>数据从哪来、到哪去</h2>
+<p>只改样子和位置。搜的还是这一页已经读出来的名单，不多读、不多存，后端不用改。</p>
+<p>按代码查的：<code>components/morning-tracking/morning-tracking-view.tsx:842、908-972</code>，<code>components/order-lookup/top-order-search.tsx:101-205</code>。代码版本 4333555c，2026-12-31。</p>
+</main></body></html>
