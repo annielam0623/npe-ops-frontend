@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>导游和司机选自己的餐</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{color-scheme:dark;margin:0;background:#06101c;color:#e8eef5;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}main{max-width:1240px;margin:auto;padding:32px 20px 72px}
+h1{font-size:34px;line-height:1.2;margin:0 0 10px}h2{font-size:23px;margin:56px 0 8px;line-height:1.3}h3{font-size:17px;margin:26px 0 8px}
+main>p,main>ul{max-width:860px}p{margin:8px 0 14px}li{margin:6px 0}a{color:#9cc3ff}
+nav{display:flex;gap:20px;overflow-x:auto;padding:12px 0;font-size:15px}nav a{flex:none}
+.scroll{overflow-x:auto}table{border-collapse:collapse}.doc{width:100%;font-size:15px}.doc td,.doc th{border:1px solid #2b3f59;padding:9px 11px;text-align:left;vertical-align:top}.doc th{background:#12233a}
+code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
+.q{background:#0d1c2f;border:1px solid #35506f;border-radius:12px;padding:18px 22px;margin:18px 0;max-width:920px}.q h3{margin-top:0}
+.cap{font-weight:600;margin:0 0 8px}.cap small{display:block;font-weight:400;color:#a9b8ca}
+.row{display:flex;flex-wrap:wrap;gap:32px 14px;margin:22px 0;align-items:flex-start}
+.tbd{display:inline-block;background:#fde68a;color:#5b3a00;border-radius:5px;padding:1px 8px;font:600 12.5px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+a.tbd{text-decoration:none}
+/* 手机：颜色照 field/base.html */
+.phone{width:390px;max-width:100%;border:1px solid #2b3f59;border-radius:18px;overflow:hidden;color:#f8fafc;font:14px/1.55 "Segoe UI",Roboto,Arial,sans-serif;
+ background:radial-gradient(circle at 80% 4%,rgba(14,165,233,.12),transparent 32%),#06101c}
+.col{width:390px;max-width:100%}
+.phone button{font:inherit;cursor:pointer}.phone button:disabled{cursor:default}
+.tb{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.tb b{font-size:20px;font-weight:900;letter-spacing:-.05em}.tb i{font:700 10px sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#38bdf8;margin-left:9px}
+.tb u{text-decoration:none;font-size:13px;color:#94a3b8;border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:7px 12px}
+.pm{padding:18px 14px}.hi{font-size:23px;font-weight:700;letter-spacing:-.02em}.dt{font-size:13px;margin-bottom:14px}
+.tc{background:#10243b;border:1px solid rgba(59,130,246,.45);border-radius:14px;padding:14px;margin-bottom:10px}
+.tc .n{font-size:13px}.tc .n b{font-size:30px;line-height:1;margin-right:6px}
+.ln{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px}
+.van{font-size:12px;font-weight:600;background:rgba(59,130,246,.2);border:1px solid rgba(59,130,246,.35);padding:1px 8px;border-radius:6px;margin-right:8px}
+.ob{font-size:24px;line-height:1;color:#86efac;font-weight:700;margin-right:8px}
+.lb{display:flex;gap:6px;margin-top:10px}.lb span{flex:1;text-align:center;background:rgba(255,255,255,.06);border-radius:8px;padding:5px 2px;font-size:11px}.lb b{display:block;font-size:17px}
+.lb .y,.lb .y b{color:#fde047}.ad{color:#7ab3e0}
+.all{width:100%;min-height:44px;border-radius:10px;font-weight:600;color:#fff;background:rgba(34,197,94,.18);border:1px solid rgba(34,197,94,.7);font-size:15px!important}
+.keys{display:flex;gap:6px;margin-top:8px}.keys button{flex:1 1 auto;min-height:44px;border-radius:8px;font-size:12.5px;font-weight:700;color:#fff;border:1px solid rgba(255,255,255,.16);background:none;padding:0 6px}
+.keys .g{background:#16a34a}.keys .s{background:#3b82f6}.phone .dis{opacity:.45}
+.stamp{display:inline-block;background:#fef3c7;color:#713f12;border-radius:4px;padding:1px 7px;font-size:11.5px;font-weight:600;margin-top:8px}
+/* 新的一块 */
+.crew{margin:12px 0;border:1px solid rgba(94,234,212,.4);background:rgba(94,234,212,.05);border-radius:12px;padding:12px}
+.crew h4{margin:0 0 2px;font-size:15px}.crew .w{font-size:13px;margin:10px 0 5px}.crew .w b{font-weight:600}.crew .w span{color:#cbd5e1}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.04);color:#f8fafc;font-weight:600;font-size:13px}
+.seg button[aria-pressed=true]{background:rgba(94,234,212,.2);border-color:#5eead4}
+.act{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;font-size:12.5px}
+.act button{background:#3b82f6;border:1px solid #3b82f6;color:#fff;border-radius:8px;min-height:44px;padding:0 20px;font-weight:700}.act button:disabled{opacity:.45}
+.ok{color:#4ade80}
+.msg{white-space:pre-wrap;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:#0d1d30;padding:10px 12px;font-size:12.5px;margin-top:10px}
+.gst{border:1px solid rgba(45,212,191,.28);background:#081920;border-radius:12px;padding:11px 12px;margin-top:10px}
+.gst p{margin:0}.gst em{font-style:normal;float:right}
+.ado{display:flex;gap:6px;margin-top:8px}.ado button{flex:1;min-height:40px;border-radius:10px;border:1px dashed rgba(167,139,250,.7);background:none;color:#fff;font-size:13px;font-weight:600}
+/* DOR */
+.dor{border:1px solid rgba(255,255,255,.14);border-radius:12px;background:#0a1726;padding:16px;font:13px/1.5 "Segoe UI",Arial,sans-serif;color:#f8fafc;margin:10px 0 24px}
+.dor .lab{font-weight:700;font-size:11.5px;letter-spacing:.05em;color:rgba(255,255,255,.62);text-transform:uppercase;margin:0 0 2px}
+.dor .st{color:rgba(255,255,255,.62);font-size:12px;margin:0 0 6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:10px}.cd{border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.04);padding:10px 12px}
+.nt td,.nt th{border:1px solid rgba(255,255,255,.16);padding:4px 13px;text-align:center}.nt td:first-child{text-align:left;font-weight:700}.nt th{color:rgba(255,255,255,.62);font-size:11.5px}
+.nt small{display:block;font-weight:400;color:rgba(255,255,255,.6)}.tl td{color:#5eead4}.sum td{font-weight:700;border-top:2px solid rgba(255,255,255,.4)}
+.nt td.bad{background:rgba(248,113,113,.2);color:#fca5a5;font-weight:700}
+.sm td,.sm th{border:1px solid rgba(94,234,212,.25);padding:4px 11px;text-align:left}.sm th{color:rgba(255,255,255,.62);font-size:11.5px}
+.dd{border:1px solid rgba(255,255,255,.3);background:#0f2238;border-radius:6px;padding:1px 9px;display:inline-block;min-width:92px}
+.add{background:#6b8e74;border-radius:8px;padding:3px 11px;font-weight:700;display:inline-block;margin:8px 8px 0 0}.cf{background:#3b82f6;border-radius:8px;padding:5px 15px;font-weight:700;display:inline-block;margin-top:8px}
+.big{width:100%;min-width:960px}.big td,.big th{padding:9px 10px;border-top:1px solid rgba(255,255,255,.14);text-align:left;vertical-align:top}.big th{color:rgba(255,255,255,.55);border:0;font-size:12px}
+.or{color:#fb923c;font-weight:700}.am{color:#fbbf24;font-weight:700}.te{color:#5eead4}.mu{color:rgba(255,255,255,.6)}.gr{color:#4ade80;font-weight:700}.b1{display:inline-block;margin-right:11px}
+.new{outline:2px dashed #fde68a;outline-offset:3px;border-radius:4px}
+@media(max-width:820px){h1{font-size:28px}.doc{font-size:13px}.doc td,.doc th{padding:7px 6px}.dor{padding:12px 10px}.nt td,.nt th{padding:4px 7px}}
+</style></head><body><main>
+<h1>导游和司机选自己的餐</h1>
+<p>导游在手机页上选自己和司机的餐，司兼导选自己的。选好的餐进 Daily Operation Report 的 Lunch 统计表，放在导游报的那一块，发给餐馆的数也把他们算进去。</p>
+<p>这是样稿，还没写代码；名字和数字都是编的。图上标 <span class="tbd">待 Annie 定</span> 的地方先照推荐的画，后面有每一条的完整说明。</p>
+<nav><a href="#phone">手机页</a><a href="#sum">统计表</a><a href="#ask">待 Annie 定</a><a href="#now">现在</a><a href="#set">已定和我们补的</a><a href="#data">数据从哪来、到哪去</a><a href="#be">需要后端</a></nav>
+
+<h2 id="phone">手机页（餐可以点，点完按 Save）</h2>
+<p>新加的只有青色框的 Crew lunch，放在午餐那一排键的下面、客人名单的上面，其余照现在的页面。South Rim 平时只有 Turkey 和 Veggie，所以只出两个键。</p>
+<div class="row">
+ <div class="col"><div class="cap">导游，前一天打开<small>其他键照旧灰着，只有选餐能用 <a class="tbd" href="#q1">待 Annie 定 1</a></small></div><div class="phone" id="p-eve"></div></div>
+ <div class="col"><div class="cap">导游，当天<small>导游替司机选 <a class="tbd" href="#q4">待 Annie 定 4</a>；改了会带到下面的统计表</small></div><div class="phone" id="p-day"></div></div>
+ <div class="col"><div class="cap">司兼导，当天<small>只有自己一行 <a class="tbd" href="#q4">待 Annie 定 4</a>；Lower Antelope 三种都有</small></div><div class="phone" id="p-dg"></div></div>
+</div>
+<div class="row">
+ <div class="col"><div class="cap">有单独导游的车，司机的页面<small>司机不选，只看到导游替他选了什么</small></div><div class="phone"><div class="pm"><div class="tc"><div class="n"><b>14</b>pax</div><div class="ln"><span class="van">Bus 1 · V12</span>South Rim</div><div class="lb"><span class="y"><b>13</b>Lunch total</span><span><b>8</b>Turkey</span><span><b>5</b>Veggie</span></div></div><div class="crew"><h4>Your lunch</h4><div id="drv"></div></div></div></div></div>
+ <div class="col"><div class="cap">West Rim 的客人行<small>自费键是 Helicopter、Air tour。这个团不带餐，没有 Crew lunch</small></div><div class="phone"><div class="pm"><div class="gst"><p><b>ZZ Test Olivia Chen</b> · 2 pax · ZZ10231</p><div class="ado"><button type="button">Helicopter</button><button type="button">Air tour</button></div></div></div></div></div>
+ <div class="col"><div class="cap">导游发给餐馆的短信<small>把导游和司机算进去 <a class="tbd" href="#q3">待 Annie 定 3</a></small></div><div class="phone"><div class="pm"><div class="msg" id="msg" style="margin:0"></div></div></div></div>
+</div>
+
+<h2 id="sum">统计表（Daily Operation Report › Lunch）</h2>
+<p>用现在的 Lunch 统计表，不另建一张。黄色虚线框是新加的。</p>
+<div class="cap">总表</div>
+<div class="dor scroll"><table class="big"><tr><th>Tour date</th><th>Tour</th><th>Unresolved</th><th>Lunch check</th></tr>
+<tr><td class="or">Dec 31<br><span class="mu" style="font-weight:400">Thursday</span></td><td><b>South Rim</b><br><span class="mu">ZZ Test Maria Lopez / ZZ Test Ken Wu</span></td><td class="am">1</td><td id="line1"></td></tr>
+<tr><td></td><td><b>Lower Antelope</b><br><span class="mu">ZZ Test Tom Reed</span></td><td class="am">1</td><td id="line2"></td></tr></table></div>
+<div class="cap">点开 Details：South Rim · Bus 1 <small>两块各自保留、并排显示。导游选的只进右边，左边 office 填的不动 <a class="tbd" href="#q2">待 Annie 定 2</a></small></div>
+<div class="dor"><div class="two">
+<div class="cd"><p class="lab">Staff count · before the tour</p><p class="st">Staff · ZZ Test Annie · Dec 31, 7:05 AM</p><div class="scroll"><table class="nt"><tr><th></th><th>Pax</th><th>Total</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th></tr><tr><td>Guests</td><td>14</td><td>14</td><td>9</td><td>5</td><td>0</td></tr></table></div>
+<p class="lab" style="margin-top:12px">Staff meals (no charge)</p><div class="scroll"><table class="sm"><tr><th>Name</th><th>Role</th><th>Meal</th><th></th></tr><tr><td>ZZ Test Maria Lopez</td><td>Tour guide</td><td><span class="dd">Veggie ▾</span></td><td class="mu"><u>Remove</u></td></tr><tr><td>ZZ Test Ken Wu</td><td>Driver</td><td><span class="dd">Veggie ▾</span></td><td class="mu"><u>Remove</u></td></tr></table></div><span class="add">+ Add staff meal</span><br><span class="cf">Confirm again</span></div>
+<div class="cd"><p class="lab">Guide count · on the bus</p><p class="st">Guide · ZZ Test Maria Lopez · Dec 31, 12:40 PM</p><div class="scroll" id="gc"></div><div id="gm"></div></div>
+</div></div>
+<div class="cap">小票核对：员工餐用哪一块 <a class="tbd" href="#q5">待 Annie 定 5</a></div>
+<p>同一张小票（Turkey 9、Veggie 6），两种算法的结果。红格是小票少于该有的数。</p>
+<div class="two"><div class="dor"><p class="lab">A（推荐）：用导游选的</p><div class="scroll" id="ra"></div></div><div class="dor"><p class="lab">B：用 office 填的</p><div class="scroll" id="rb"></div></div></div>
+
+<h2 id="ask">待 Annie 定</h2>
+<div class="q" id="q1"><h3>1. 什么时候能选？</h3>
+<p>现在：导游提前收到的链接能打开明天的页面，但当天才用的键都是灰的，页面上也没有选自己餐的地方。链接从发出起 12 小时有效。</p>
+<ul><li><b>A（推荐）</b>：前一天能选，当天还能改。前一天的链接过期以后，当天用当天发的链接改。</li><li><b>B</b>：只有当天能选。前一天看不到他们要什么。</li></ul></div>
+<div class="q" id="q2"><h3>2. 选好的餐算哪一块？</h3>
+<p>现在：统计表分两块，Staff count 是 office 出发前填的，里面有员工餐；Guide count 是导游上车后报的，只有客人。你 12-25 说过「两块就单独的」。</p>
+<ul><li><b>A（推荐）</b>：算导游报的那一块，不改 office 那一块。两边都填了同一个人，就各自保留、并排显示。</li><li><b>B</b>：直接填进 office 那一块的 Staff meals。只有一份名单，但导游选的会改掉 office 填的。</li></ul></div>
+<div class="q" id="q3"><h3>3. 发给餐馆的份数，包不包含导游和司机？</h3>
+<p>现在：导游按 Send message 发给餐馆的只有客人的份数。office 前一天打电话订餐用的 Ordered 也只有客人。</p>
+<ul><li><b>A（推荐）</b>：导游发给餐馆的数包含导游和司机，短信里多一行写明其中几份是员工的。前一天电话订的 Ordered 照旧只算客人，所以餐馆当天收到的数会比前一天多出员工这几份。</li><li><b>B</b>：前一天的 Ordered 也包含。餐馆前后两个数一致，但那时还没选的人只能算份数，没有口味。</li><li><b>C</b>：都照旧只算客人，员工餐由导游自己跟餐馆说。</li></ul></div>
+<div class="q" id="q4"><h3>4. 同一台车的司机，谁来选？</h3>
+<p>现在：导游和司机各有自己的手机页，司兼导用司机页，上面的午餐键跟导游页一样。</p>
+<ul><li><b>A（推荐）</b>：有单独导游的车，由导游替司机选，司机只看得到结果。司兼导自己选。</li><li><b>B</b>：各选各的。司机没选的话，导游看得到但不能代选。</li></ul></div>
+<div class="q" id="q5"><h3>5. 核对小票时，员工餐用哪一块？</h3>
+<p>现在：小票该有的数是导游报的客人份数，加上 office 填的员工餐。导游也能选以后，同一个人可能两边口味不同，要选一边来算。</p>
+<ul><li><b>A（推荐）</b>：先用导游选的，导游没选的那个人用 office 填的，两边都没有口味就只算进总数。导游选的是当天餐馆真正做的那份。</li><li><b>B</b>：照旧用 office 填的，导游选的只显示。导游当天改了口味，小票就可能标红。</li></ul></div>
+
+<h2 id="now">现在是什么样</h2>
+<div class="scroll"><table class="doc"><tr><th>现在</th><th>看的文件</th></tr>
+<tr><td>导游页的顺序是：团的卡片、All guests boarded、午餐一排键（Confirm lunch、Send message、Call、Add receipt）、客人名单。All guests boarded 已经有，一键把还没标的客人都标成 Boarded。</td><td><code>app/templates/field/guide_home.html</code></td></tr>
+<tr><td>司兼导的那一段跟导游页是同一套午餐键；普通司机只看到午餐总数。</td><td><code>app/templates/field/driver_home.html</code></td></tr>
+<tr><td>链接从发出起 12 小时有效，不用登录，按 HR 档案认人。</td><td><code>app/services/field_link.py</code></td></tr>
+<tr><td>员工餐只有 office 能填，口味可以不选；没选的只算进总数。导游 Confirm lunch 只存客人份数。</td><td><code>app/services/lunch_reports.py</code>、<code>components/daily-report/lunch-staff.tsx</code></td></tr>
+<tr><td>发给餐馆的短信只算客人，No show 不算。发过以后数变了，键会变成 Send update。</td><td><code>app/services/restaurant_notify.py</code></td></tr>
+<tr><td>前一天订餐的 Ordered 是整团客人的份数，存第一次的，不覆盖。</td><td><code>app/services/lunch_ordered.py</code></td></tr>
+<tr><td>Antelope 三种餐都有；South Rim 只有 Turkey、Veggie；West Rim 不带餐。Special days 可以再限制某一天的餐。</td><td><code>app/services/tour_config.py</code>、<code>app/services/lunch_menu.py</code></td></tr>
+<tr><td>自费键跟着每个团的设置出。线上启用的：West Rim 是 Helicopter、Air tour；South Rim 是 Helicopter、Walking Tour。</td><td><code>app/templates/field/_commission_keys.html</code>；启用清单由后端窗口 12-31 只读核对</td></tr></table></div>
+
+<h2 id="set">已定和我们补的</h2>
+<h3>照已有规矩定的</h3>
+<ul><li>先选，按蓝色 Save 才存；成功绿字，失败红字。</li><li>口味可选可不选，不选也不拦任何键（12-26）。</li><li>员工餐继续叫 Staff meals，不收费，统计表用同样的列和青色。</li><li>Confirm lunch 仍然只管客人份数，跟选员工餐分开存。</li></ul>
+<h3>我们补的，你可以改</h3>
+<ul><li>选餐的键照这个团当天有的口味出，不带餐的车不出这一块。</li><li>再点一下选中的口味就取消。</li><li>发给餐馆以后又改了餐，照客人改餐的做法：键变成 Send update，由导游再发一次，系统不自动发。</li><li>还没选的人，在餐馆短信里写成 any flavor，只算进总数。</li><li>换了导游或司机，新的人从没选开始，旧的人选的不带过去。</li><li>司机页上加一行，看得到导游替他选的餐。</li></ul>
+
+<h2 id="data">数据从哪来、到哪去</h2>
+<div class="scroll"><table class="doc"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
+<tr><td>这台车的导游、司机</td><td>Dispatch 排的人，自动带出，不用填名字</td><td>手机页的 Crew lunch；统计表的名字和身份</td></tr>
+<tr><td>能选的口味</td><td>这个团的午餐设置，加上 Special days 当天的限制</td><td>Crew lunch 的键</td></tr>
+<tr><td>选了什么、谁选的、几点</td><td>导游或司兼导在手机上选，按 Save</td><td>统计表的 Guide count、司机页、餐馆短信、小票核对</td></tr>
+<tr><td>客人的份数</td><td>Order List → Main manifest → Dispatch 的 Bus Manifest，加上导游的改餐和 No show（照旧）</td><td>Confirm lunch、餐馆短信、小票核对（照旧）</td></tr>
+<tr><td>office 填的员工餐</td><td>统计表的 Staff count（照旧）</td><td>Staff count；导游没选的人，小票核对用它</td></tr></table></div>
+
+<h2 id="be">需要后端</h2>
+<ul><li>按天、团、车、人存导游这边选的餐，记谁选的和时间，写操作记录。跟 Confirm lunch 分开存，前一天就能存。</li><li>手机页的接口给出：能替谁选、当天有哪几种口味、已选的餐；再加一个保存的接口。导游只能动自己这台车，司兼导只能动自己。</li><li>Lunch 统计表的接口把导游这边选的餐单独给出来，不混进 office 的 Staff meals。</li><li>小票该有的数按第 5 条定的算。</li><li>餐馆短信按第 3 条定的加上员工，员工餐改了也要变成 Send update。</li></ul>
+</main>
+<script>
+const $=i=>document.getElementById(i),N={b:"Roast Beef",t:"Turkey",v:"Veggie"};
+const M={n:"ZZ Test Maria Lopez",r:"Tour guide",me:1},K={n:"ZZ Test Ken Wu",r:"Driver"},T={n:"ZZ Test Tom Reed",r:"Driver & guide",me:1};
+const S={eve:{p:[M,K],f:["t","v"],pick:["",""],saved:["",""],at:""},day:{p:[M,K],f:["t","v"],pick:["t","v"],saved:["t","v"],at:"Dec 30, 4:20 PM"},dg:{p:[T],f:["b","t","v"],pick:["b"],saved:["b"],at:"Dec 31, 6:10 AM"}};
+const C={eve:{tag:"Guide",hi:"Maria",d:"Friday, January 1",pax:12,bus:"Bus 1 · V12",tour:"South Rim",on:"0 / 12",ns:0,l:[["Turkey",7],["Veggie",5]],rest:"ZZ Test Lodge",ado:["Helicopter","Walking Tour"],g:"ZZ Test Emma Hall",m:"Veggie 2"},
+day:{tag:"Guide",hi:"Maria",d:"Thursday, December 31",pax:14,bus:"Bus 1 · V12",tour:"South Rim",on:"13 / 14",ns:1,l:[["Turkey",8],["Veggie",5]],rest:"ZZ Test Lodge",conf:"Confirmed by Maria at 12:40 PM",ado:["Helicopter","Walking Tour"],g:"ZZ Test Noah Park",m:"Turkey 2"},
+dg:{tag:"Driver",hi:"Tom",d:"Thursday, December 31",pax:9,bus:"Bus A · V07",tour:"Lower Antelope",on:"9 / 9",ns:0,l:[["Beef",4],["Turkey",3],["Veggie",2]],rest:"ZZ Test Cafe",conf:"Confirmed by Tom at 11:55 AM",ado:[],g:"ZZ Test Liam Ortiz",m:"Beef 2"}};
+const crew=k=>{const s=S[k],dirty=s.pick.join()!==s.saved.join();return `<section class="crew"><h4>Crew lunch</h4>${s.p.map((p,i)=>`<div class="w"><b>${p.n}</b> <span>· ${p.r}${p.me?" (you)":""}</span></div><div class="seg">${s.f.map(f=>`<button type="button" data-k="${k}" data-i="${i}" data-f="${f}" aria-pressed="${s.pick[i]===f}">${N[f]}</button>`).join("")}</div>`).join("")}<div class="act"><button type="button" data-save="${k}" ${dirty?"":"disabled"}>Save</button>${dirty?"Not saved yet":s.at?`<span><span class="ok">Saved</span> · ${s.at}</span>`:"Pick a meal, then Save."}</div></section>`};
+const phone=k=>{const c=C[k],e=k==="eve",d=e?' disabled class="dis':' class="';return `<div class="tb"><span><b>NPE</b><i>${c.tag}</i></span><u>Sign out</u></div><div class="pm"><div class="hi">Hello, ${c.hi}</div><div class="dt">${c.d}</div>
+<div class="tc"><div class="n"><b>${c.pax}</b>pax</div><div class="ln"><span class="van">${c.bus}</span>${c.tour}</div><div class="ln"><span class="ob">On board ${c.on}</span>· ${c.ns} no show</div><div class="lb"><span class="y"><b>${c.l.reduce((a,x)=>a+x[1],0)}</b>Lunch total</span>${c.l.map(x=>`<span><b>${x[1]}</b>${x[0]}</span>`).join("")}</div><div class="ln"><b>Lunch · ${c.rest}</b></div></div>
+${e?'<div class="dt">Opens on Fri Jan 1 — the grey buttons work on the day.</div>':""}<button type="button"${d} all">All guests boarded</button><div class="keys"><button type="button"${d} g">Confirm lunch</button><button type="button"${d} s">Send message</button><button type="button">Call</button><button type="button"${d}">Add receipt</button></div>${c.conf?`<span class="stamp">${c.conf}</span>`:""}
+${crew(k)}<div class="gst"><p><em>${c.m}</em><b>${c.g}</b> · 2 pax</p>${c.ado.length?`<div class="ado">${c.ado.map(a=>`<button type="button"${d}">${a}</button>`).join("")}</div>`:""}</div></div>`};
+const cnt=a=>({n:a.length,t:a.filter(x=>x==="t").length,v:a.filter(x=>x==="v").length,b:a.filter(x=>x==="b").length});
+const H='<tr><th></th><th>Pax</th><th>Total</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th></tr>';
+const r=(l,s,x,c="",bad={})=>`<tr class="${c}"><td>${l}${s?`<small>${s}</small>`:""}</td>${["p","n","t","v","b"].map(q=>`<td class="${bad[q]?"bad":""}">${x[q]??"—"}</td>`).join("")}</tr>`;
+const add=c=>({p:13+c.n,n:13+c.n,t:8+c.t,v:5+c.v,b:c.b});
+const letters=a=>{const l=a.filter(Boolean).map(x=>x.toUpperCase()).join(", ");return l?` (${l})`:""};
+function check(id,meals,src){const c=cnt(meals),e=add(c),un=meals.filter(x=>!x).length,R={n:15,t:9,v:6,b:0};
+ const bad={n:R.n!==e.n,t:R.t<e.t,v:R.v<e.v,b:R.b<e.b};$(id).innerHTML=`<table class="nt">${H}${r("Guest lunches","Guide count",{p:13,n:13,t:8,v:5,b:0})}${r("+ Staff meals",src+" · no charge",{...c,p:c.n},"tl")}${r("Should be on receipt",un?`+${un} staff meal${un>1?"s":""}, any flavor`:"",e,"sum")}${r("Receipt","From 1 receipt",R,"",bad)}</table><p style="margin:8px 0 0">${Object.values(bad).some(Boolean)?'<b style="color:#f87171">Differences</b>':'<span class="gr">Matched</span>'}</p>`;return !Object.values(bad).some(Boolean)}
+function draw(){
+ for(const k in S)$("p-"+k).innerHTML=phone(k);
+ const s=S.day.saved,c=cnt(s),office=["v","v"],use=s.map((x,i)=>x||office[i]),un=s.filter(x=>!x).length;
+ $("drv").innerHTML=s[1]?`<b>${N[s[1]]}</b> · picked by ZZ Test Maria Lopez`:"Your guide has not picked your lunch yet.";
+ const parts=["b","t","v"].filter(f=>c[f]).map(f=>`${N[f]} ${c[f]}`);if(un)parts.push(`${un} any flavor`);
+ $("msg").textContent=`NPE lunch order for Thu Dec 31\nSouth Rim - Bus 1 (V12) - Guide ZZ Test Maria Lopez\nRoast Beef ${c.b} / Turkey ${8+c.t} / Veggie ${5+c.v} - Total ${13+c.n}\nIncludes ${c.n} crew: ${parts.join(", ")}`;
+ $("gc").innerHTML=`<table class="nt">${H}${r("Guests","",{p:13,n:13,t:8,v:5,b:0})}</table>`;
+ $("gm").innerHTML=`<div class="new" style="margin-top:14px"><p class="lab">Staff meals (no charge)</p><p class="st">Picked by ZZ Test Maria Lopez · ${S.day.at}</p><div class="scroll"><table class="sm"><tr><th>Name</th><th>Role</th><th>Meal</th></tr>${S.day.p.map((p,i)=>`<tr><td>${p.n}</td><td>${p.r}</td><td>${N[s[i]]||"—"}</td></tr>`).join("")}</table></div><div class="scroll" style="margin-top:8px"><table class="nt">${H}${r("+ Staff meals","",{...c,p:c.n},"tl")}${r("Guests + staff meals","",add(c),"sum")}</table></div></div>`;
+ const same=check("ra",use,"Guide count"+(un?", then staff count":""));check("rb",office,"Staff count");
+ const L=(b,g,sc,gc,st,gp,rc,ok)=>`<span class="b1"><b>${b}</b></span><span class="b1">Guests ${g}</span><span class="b1">Staff count ${sc} · Guide count ${gc}</span><span class="b1 te">Staff ${st}</span><span class="b1 te new">Guide picked ${gp}</span><span class="b1">Receipt ${rc}</span><span class="b1 ${ok?"gr":""}" ${ok?"":'style="color:#f87171;font-weight:700"'}>${ok?"Matched":"Differences"}</span><span class="b1 am">Open</span><u class="mu">Details</u>`;
+ const got=a=>a.filter(Boolean).length+letters(a);
+ $("line1").innerHTML=L("Bus 1",13,14,13,"2 (V, V)",got(s),15,same);
+ $("line2").innerHTML=L("Bus A",9,9,9,"1",got(S.dg.saved),10,true);
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.f){const s=S[b.dataset.k],i=+b.dataset.i;s.pick[i]=s.pick[i]===b.dataset.f?"":b.dataset.f;draw()}
+ else if(b.dataset.save){const s=S[b.dataset.save];s.saved=[...s.pick];s.at=b.dataset.save==="eve"?"Dec 31, 4:20 PM":"Dec 31, 1:05 PM";draw()}});
+draw();
+</script></body></html>
