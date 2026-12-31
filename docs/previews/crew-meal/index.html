@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>导游手机确认午餐，办公室截屏发餐馆</title>
+<html lang="zh"><head><meta charset="utf-8"><title>导游在手机上确认午餐，办公室截屏发餐馆</title>
 <meta name="claude:search" content="午餐报数样稿：导游在手机上确认并锁定份数，办公室在 Lunch 页截屏报数表发给餐馆。含头一天和当天两张表、手机确认前后、锁住以后各操作的变化、小票核对和需要后端的清单。深色页面。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -63,11 +63,13 @@ a.tbd{text-decoration:none}
 .new{outline:2px dashed #fde68a;outline-offset:3px;border-radius:4px}
 .sheet .flag{border-radius:5px;padding:6px 10px;font-weight:700;margin-bottom:10px}.flag.pre{background:#e2e8f0}.flag.no{background:#b91c1c;color:#fff}.flag.fin{background:#15803d;color:#fff}
 .sheet td.nc{background:#fde68a;color:#7c2d12;font-weight:700}.lock{color:#fde68a;font-weight:700}.gone{text-decoration:line-through;opacity:.6}
+.flag.may{background:#fde68a;color:#5b3a00}
+.keys button[aria-pressed=true]{background:rgba(34,197,94,.25);border-color:#22c55e}.demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}.demo button{font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;background:#12233a;color:#e8eef5;border:1px solid #35506f;border-radius:9px;padding:8px 14px;cursor:pointer}.demo button[aria-pressed=true]{border-color:#fde68a;color:#fde68a}.demo button:disabled{opacity:.45}
 /* 报数表：版式照 Annie 给的两张图 */
 .sheet{background:#fff;color:#111;border-radius:8px;padding:16px 18px;font:14px/1.45 Arial,sans-serif;max-width:660px;margin:10px 0}
 .sheet .sd{font-weight:700;margin-bottom:10px}.sheet .ttl{font-weight:700;margin:14px 0 5px}
 .sheet table{width:100%;min-width:500px}.sheet td,.sheet th{border:1px solid #bdbdbd;padding:5px 9px;text-align:center;font-size:13.5px}.sheet th{background:#d9d9d9}.sheet td:nth-child(2){text-align:left}
-.sheet .stf th{background:#a9dcc3}.sheet .stf td{background:#eaf7f0}.sheet .stf td:nth-child(2){text-align:left}.sheet td[colspan="2"]+td{text-align:center}
+.sheet .stf th{background:#a9dcc3}.sheet .stf td{background:#eaf7f0}.sheet .stf td:nth-child(2){text-align:left}
 .sheet tr.tot td:nth-child(n){text-align:center}.sheet tr.tot td{font-weight:700;border-top:2px solid #111;background:#fff}
 .sheet td.dg,.dg{background:#d9c6f0!important}.sheet td.tg{background:#c3e6b5!important}.sheet td.dr{background:#bcd7f5!important}
 .sheet td.mt{background:#ffd9a0!important}.sheet td.mv{background:#cdeab0!important}.sheet td.mb{background:#f8c4cc!important}.sheet .wait{color:#666;font-style:italic}
@@ -76,48 +78,56 @@ a.tbd{text-decoration:none}
 .read{background:#0b2a2a;border:1px solid #2c6660;border-radius:12px;padding:14px 22px;max-width:920px}
 @media(max-width:820px){h1{font-size:28px}.doc{font-size:13px}.doc td,.doc th{padding:7px 6px}.dor{padding:12px 10px}.nt td,.nt th{padding:4px 7px}}
 </style></head><body><main>
-<h1>导游在手机上确认，午餐数锁定，办公室截屏发餐馆</h1>
-<p>导游在手机上按 Confirm lunch，系统就用手机上的数，并且锁住。办公室打开 Lunch 里的报数表，截屏发给餐馆。头一天的表只有客人的份数和司机导游的总份数，当天确认以后变成最后的数。</p>
-<p>这是样稿，还没写代码；名字和数字都是编的。标着 <span class="tbd">待 Annie 定</span> 的地方已经在问，先画了一种样子。</p>
-<nav><a href="#before">头一天的表</a><a href="#phone">手机上确认</a><a href="#lock">锁住以后</a><a href="#day">当天的表</a><a href="#check">Details</a><a href="#set">我们的理解</a><a href="#now">现在</a><a href="#data">数据从哪来、到哪去</a><a href="#be">需要后端</a></nav>
+<h1>导游在手机上确认午餐，办公室截屏发餐馆</h1>
+<p>导游上完客人、标好 No show，在手机上按 Confirm lunch，数就同步到办公室。早上 5:40 以后数锁住，办公室 5:45 打开 Lunch 里的报数表，截屏发给餐馆。头一天的表只有客人的份数和司机导游的总份数。</p>
+<p>这是样稿，还没写代码；名字和数字都是编的。标着 <span class="tbd">待 Annie 定</span> 的地方已经在问，先照推荐的画。</p>
+<nav><a href="#before">头一天的表</a><a href="#phone">手机上确认</a><a href="#lock">5:40 前后</a><a href="#day">当天的表</a><a href="#check">Details</a><a href="#set">我们的理解</a><a href="#now">现在</a><a href="#data">数据从哪来、到哪去</a><a href="#be">需要后端</a></nav>
 
 <h2 id="before">头一天的表</h2>
 <p>放在 Daily Operation Report › Lunch，明天那几台车的下面，一天一家餐馆一张，照你给的图的版式。全部自动带出，Meal 空着。白色这一块就是截屏的范围。</p>
 <div class="dor"><p class="lab">Restaurant count · Fri Jan 1 · ZZ Test Cafe</p><div class="sheet" id="s1"></div>
+<p class="am" style="margin:8px 0 0;font-weight:400">Lower Antelope, Bus D: 3 guests are not on a bus yet.</p>
 <div class="new" style="margin-top:20px;padding:6px 8px"><p class="lab">No restaurant set · Fri Jan 1</p><p class="st">These tours have lunch but no restaurant. Set one on Supplier › Restaurant.</p><div class="scroll"><table class="nt"><tr><th>Tour</th><th>NPE Bus</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th><th>Total</th><th>Staff meals</th></tr><tr><td>South Rim</td><td>1</td><td>7</td><td>5</td><td>0</td><td>12</td><td>2</td></tr></table></div></div></div>
-<p>还没分车的客人单独一行 Not on a bus，算进合计，这样跟 Ordered 对得上。有餐但没设餐馆的团放在下面单独一组，不进任何一家餐馆的表。</p>
+<p>你的原话：「NPE bus的letter必须对应客人，如果有客人没有assign bus就顺着放下一个字母」。每一行的字母就是这些客人在 Bus Manifest 上的车字母，份数只算坐这台车的客人；员工表的字母也一样。图上 Lower Antelope 有 A、B、C 三台车，还有 3 位客人没分车，就放在 D 那一行，算进合计。</p>
+<p>下一个字母怎么放，细节如下 <span class="tbd">我们补的，不对请说</span></p>
+<ul><li>D 那一行的 Tour Guide 空着，员工表不给它加人。白色表下面的黄字提醒办公室还有几位没分车，不在截屏范围里。</li><li>在 Dispatch 分好车以后，这一行自动没了，客人算进真正的车。</li><li>下一个字母跳过这个团当天已经用掉的，Farm out 的车也算：我们的车是 A、B，Farm out 是 C，没分车的就是 D。</li><li>手填的车名，例如 VIP，照样显示，但不占顺序。A 到 G 都用完，接着用 H、I。</li><li>一个团只有一台车，客人全算这台车；这台车没填字母，表上写 A。一台车都还没排，全部客人放 A。</li><li>车字母是每个团各排各的，两个团都可以有 A。同一家餐馆当天有几个团，表里按团分开写团名。</li><li>到了当天还有客人没分车，那一行没有导游能确认，写 Not confirmed、不出数，表一直是 NOT FINAL。黄字提醒办公室先去 Dispatch 分车。</li></ul>
+<p>有餐但没设餐馆的团放在下面单独一组，不进任何一家餐馆的表。</p>
 <p>餐馆按每个团现在的设置归。以后改了某个团的餐馆，以前日子的表也会跟着归到新的餐馆。</p>
 
 <h2 id="phone">手机上确认</h2>
-<p>可以试：在第一台按 Confirm lunch，选好口味再确认，看它锁住，下面的表也会跟着变。</p>
+<p>你给的 5 步放进给导游的 app 使用说明，另做，这里不画。可以试：第一台还有 2 位客人没标，点 Boarded 或 No show，再按 Confirm lunch；确认后点 Change 改一下，看提醒；再换成 5:40 以后，看它怎么锁。</p>
+<div class="demo"><span>演示时间</span><button type="button" data-time="0">5:40 AM 以前</button><button type="button" data-time="1">5:40 AM 以后</button></div>
 <div class="row">
  <div class="col"><div class="cap">导游，当天（Bus B）<small>Confirm 时一起选自己和司机的口味 <span class="tbd">待 Annie 定</span></small></div><div class="phone" id="p-day"></div></div>
- <div class="col"><div class="cap">司兼导，当天（Bus A），已经锁住<small>确认以后又有一位客人 No show</small></div><div class="phone" id="p-dg"></div></div>
+ <div class="col"><div class="cap">司兼导，当天（Bus A），已经确认<small>5:40 AM 以前还能改</small></div><div class="phone" id="p-dg"></div></div>
  <div class="col"><div class="cap">Send message 拿掉 <span class="tbd">我们的推断，不对请说</span><small>办公室截屏发以后，导游不用自己再发。你没说过要拿掉，你点头以前这个键照旧保留</small></div><div class="phone"><div class="pm"><div class="dt" style="margin:0 0 4px">Now</div><div class="keys" style="margin:0 0 16px"><button type="button" class="g">Confirm lunch</button><button type="button" class="s">Send message</button><button type="button">Call</button><button type="button">Add receipt</button></div><div class="dt" style="margin:0 0 4px">New</div><div class="keys" style="margin:0"><button type="button" class="g">Confirm lunch</button><button type="button">Call</button><button type="button">Add receipt</button></div></div></div>
  <div class="cap" style="margin-top:28px">Bus B 司机的页面<small>司机不选，看得到导游替他选了什么</small></div><div class="phone"><div class="pm"><div class="crew" style="margin:0"><h4>Your lunch</h4><div id="drv"></div></div></div></div></div>
 </div>
 
-<h2 id="lock">锁住以后，各样操作变成什么</h2>
-<div class="scroll"><table class="doc"><tr><th>操作</th><th>现在</th><th>锁住以后</th></tr>
-<tr><td>给客人改餐（Change）</td><td>Confirm 以后还能改，要再按一次 Confirm 才算进去</td><td>键变灰，不能改</td></tr>
-<tr><td>标 No show</td><td>能标；页面提示再 Confirm 一次</td><td>照样能标，不影响点人。锁住的份数不减，黄字写明确认以后又有几位 No show</td></tr>
-<tr><td>再按 Confirm lunch</td><td>能再按，以最后一次为准</td><td>键变成 Locked，不能再按</td></tr>
-<tr><td>换导游和司机的口味</td><td>手机上没有</td><td>跟客人的数一起锁住</td></tr>
-<tr><td>客人或 office 在别处改餐</td><td>Bus Manifest 跟着变，已确认的数不变</td><td>一样；报数表用锁住的数，Details 里看得到 Bus Manifest 现在的数</td></tr>
-<tr><td>要改锁住的数</td><td>没有锁</td><td>谁能解锁：<span class="tbd">待 Annie 定</span></td></tr></table></div>
+<h3>没标完就确认 <span class="tbd">我们补的，不对请说</span></h3>
+<p>现在的份数是全部客人扣掉标了 No show 的，还没标的也算进去；所有客人都标完时，跟你说的按 Boarded 算结果一样。所以算法不改，只在确认时提示还有几位没标，可以回去标，也可以照样确认。</p>
 
-<h3>手机页 How to use 要改的几句</h3>
-<p>下面是英文原文，改前的两句导游页和司机页都有，文字几乎一样。什么时候按 Confirm，依据是你 12-31 的原话「5：15有餐的3个tour都出发了」：客人上完车、No show 标好，导游就确认并锁住，办公室随后截屏。<span class="tbd">我们这样理解，不对请说</span></p>
+<h2 id="lock">5:40 AM 前后，各样操作变成什么</h2>
+<p>你的原话：「也就是说导游如果有修改的话需要在5：40之前完成」。所以 5:40 AM 以前，按过 Confirm 还能改，改完再按一次就同步；5:40 AM 起锁住，导游不能再改。时间由系统按拉斯维加斯时间判断，手机上的时间不算数。</p>
+<div class="scroll"><table class="doc"><tr><th>操作</th><th>现在</th><th>5:40 AM 以前</th><th>5:40 AM 起</th></tr>
+<tr><td>给客人改餐（Change）</td><td>Confirm 以后还能改，再按一次才算进去</td><td>能改；确认过的要再按 Confirm again 才同步。没再按以前，黄字提醒办公室还没收到这个改动 <span class="tbd">我们补的，不对请说</span></td><td>确认过的车，键变灰，不能改</td></tr>
+<tr><td>标 No show</td><td>能标；提示再 Confirm 一次</td><td>同上</td><td>照样能标，不影响点人；锁住的份数不减，黄字写明</td></tr>
+<tr><td>再按 Confirm</td><td>能再按，以最后一次为准</td><td>一样</td><td>键变成 Locked，不能再按</td></tr>
+<tr><td>还没确认过的车</td><td>当天都能按</td><td>按 Confirm lunch</td><td>还能确认一次，按完就锁；报数表上那台车写 Late <span class="tbd">我们补的，不对请说</span></td></tr>
+<tr><td>改了但没再按 Confirm</td><td>已确认的数不变</td><td>办公室看到的是上次确认的数，表下面黄字提醒</td><td>用上次确认的数，后来的改动不算 <span class="tbd">我们补的，不对请说</span></td></tr>
+<tr><td>客人或 office 在别处改餐</td><td>Bus Manifest 跟着变，已确认的数不变</td><td>一样，导游再确认才算进去</td><td>不变，Details 里看得到 Bus Manifest 现在的数</td></tr>
+<tr><td>要改锁住的数</td><td>没有锁</td><td>不用解锁</td><td>谁能解锁：<span class="tbd">待 Annie 定</span></td></tr></table></div>
+<h3>手机页 How to use</h3>
+<p>导游页和司机页现有的说明里，跟新流程对不上的旧句子改对，说法跟你的 5 步一致。</p>
 <div class="scroll"><table class="doc"><tr><th>改前</th><th>改后</th></tr>
-<tr><td>At lunch, check the sandwiches against the card, then tap Confirm lunch, the first button in the lunch row.<br><small>司机页开头是 At lunch on that bus</small></td><td>After your guests are on the bus, mark any No show first. Then check the lunch numbers on the card and tap Confirm lunch, the first button in the lunch row.</td></tr>
-<tr><td>The office sees your numbers, your name and the time. If a lunch or a No show changes after that, tap Confirm lunch again: the last confirm counts.</td><td>The office sees your numbers, your name and the time, and sends them to the restaurant. After you confirm, the numbers are locked and Change turns grey. You can still mark a No show, but the locked count does not change.</td></tr>
-<tr><td>（没有）</td><td>Pick a meal for yourself and your driver when you confirm.<br><small>司兼导的页面写 Pick your own meal when you confirm. 一起选口味还 <span class="tbd">待 Annie 定</span></small></td></tr></table></div>
-<p>现在标 No show 后出的提示「No show changed after confirm — confirm again」，锁住以后换成图上那句黄字。教 Send message 的几句，等你同意拿掉那个键才删。</p>
+<tr><td>At lunch, check the sandwiches against the card, then tap Confirm lunch, the first button in the lunch row. The office sees your numbers, your name and the time. If a lunch or a No show changes after that, tap Confirm lunch again: the last confirm counts.<br><small>司机页开头是 At lunch on that bus，其余一样</small></td><td>After boarding is complete and all No Shows are marked, check the lunch numbers on the card, then tap Confirm lunch, the first button in the lunch row. The office sees your numbers, your name and the time. If you change a lunch or a No show before 5:40 AM, tap Confirm again to sync it to the office. From 5:40 AM the numbers are locked.</td></tr></table></div>
+<p>现在标 No show 后出的提示「No show changed after confirm — confirm again」，换成图上的黄字。教 Send message 的几句，等你同意拿掉那个键才删。</p>
 
 <h2 id="day">当天的表</h2>
-<p>同一个位置，同一个版式。有一台车没确认，表最上面就是红条 NOT FINAL，那台车黄底、不出数，合计也写明只到了几台；红条在截屏范围里，截下来餐馆也看得到。全部确认以后变成绿条 FINAL COUNT。</p>
-<div class="dor"><p class="lab">Restaurant count · Thu Dec 31 · ZZ Test Cafe</p><div class="sheet" id="s2"></div></div>
-<p><button type="button" class="blue" id="cbtn">演示：Bus C 的导游确认</button></p>
+<p>同一个位置，同一个版式，表最上面那一条写明能不能发，也在截屏范围里：</p>
+<ul><li>红条 NOT FINAL：有车没确认。那台车黄底、不出数，合计写明只到了几台。</li><li>黄条 MAY STILL CHANGE：都确认了，但还没到 5:40 AM，数还可能变。</li><li>绿条 FINAL COUNT：都确认了，也过了 5:40 AM。办公室 5:45 AM 截屏发这一张。</li></ul>
+<div class="demo"><span>演示</span><button type="button" data-time="0">5:40 AM 以前</button><button type="button" data-time="1">5:40 AM 以后</button><button type="button" id="cbtn">Bus C 的导游确认</button><button type="button" id="ubtn"></button></div>
+<div class="dor"><p class="lab">Restaurant count · Thu Dec 31 · ZZ Test Cafe</p><div class="sheet" id="s2"></div><p class="am" id="n2" style="margin:8px 0 0;font-weight:400"></p></div>
 
 <h2 id="check">点开 Details</h2>
 <p>office 填的在左，导游确认的在右，各自保留。导游选的口味只进右边。</p>
@@ -135,18 +145,19 @@ a.tbd{text-decoration:none}
 
 <h2 id="set">我们的理解和补的细节</h2>
 <div class="read"><h3 style="margin-top:0">按你的话这样理解，不对请说</h3>
-<p>你 12-31 的两句原话：「我们office头一天报的只是客人的数量，种类和司导的总数」；「导游在手机上confirm，系统就跟它手机的数字同步并锁定，我们在lunch里的总的统计表截屏发给餐馆，这一步由办公室来做」。</p>
-<ul><li>客人上完车、No show 标好以后，导游就按 Confirm 并锁住，办公室随后截屏。依据是「5：15有餐的3个tour都出发了」。系统不写死钟点，也不会到点自动锁。现在页面上教导游的是午餐时再按，这句说明跟着改。</li><li>有单独导游的车，导游替司机选；没有单独导游的车，司兼导自己选、自己确认。</li><li>小票核对用锁住的客人份数和导游选的口味；没有口味的人只算进总数。</li><li>手机上的 Send message 可以拿掉。</li></ul></div>
+<p>你 12-31 的两句原话：「我们office头一天报的只是客人的数量，种类和司导的总数」；「导游在手机上confirm，系统就跟它手机的数字同步并锁定，我们在lunch里的总的统计表截屏发给餐馆，这一步由办公室来做」。「也就是说导游如果有修改的话需要在5：40之前完成」。</p>
+<ul><li>有单独导游的车，导游替司机选；没有单独导游的车，司兼导自己选、自己确认。</li><li>小票核对用导游最后确认的客人份数和导游选的口味；没有口味的人只算进总数。</li><li>手机上的 Send message 可以拿掉。</li></ul></div>
 <h3>照你以前定的</h3>
 <ul><li>导游确认的只进 Guide count，不改 office 那一块（12-25「两块就单独的」）。</li><li>Ordered 只记客人（12-24 第 4 题选 A）。</li><li>口味可选可不选（12-26，当时说的是 office 那张表）。</li></ul>
 <h3>我们补的，你可以改</h3>
-<ul><li>口味没选齐也能确认，那个人的 Meal 写 Not picked，只算进总份数。</li><li>导游没选、office 填了口味的人，表和小票核对都用 office 填的。</li><li>office 用 + Add staff meal 加的人也列进表里。</li><li>车上还没排导游或司机，写 Not assigned yet，不算份数。</li><li>一家餐馆当天有几个团，都列在同一张表里。</li><li>当天还有客人没分到车，表上也出 Not on a bus 那一行，并且一直是 NOT FINAL。</li><li>解锁以后、重新确认以前，报数表算没确认；小票仍用上次锁住的数比。</li><li>一张表超过 6 台车时，客人表和员工表改成左右并排，好一屏截下。</li></ul>
+<ul><li>口味没选齐也能确认，那个人的 Meal 写 Not picked，只算进总份数。</li><li>导游没选、office 填了口味的人，表和小票核对都用 office 填的。</li><li>office 用 + Add staff meal 加的人也列进表里。</li><li>车上还没排导游或司机，写 Not assigned yet，不算份数。</li><li>一家餐馆当天有几个团，都列在同一张表里，按团分开。</li><li>当天还有客人没分到车，也放在下一个字母那一行，并且一直是 NOT FINAL。</li><li>解锁以后、重新确认以前，报数表算没确认；小票仍用上次确认的数比。</li><li>确认时还有客人没标，提示几位没标，不拦。</li><li>一张表超过 6 台车时，客人表和员工表改成左右并排，好一屏截下。</li></ul>
 
 <h2 id="now">现在是什么样</h2>
 <div class="scroll"><table class="doc"><tr><th>现在</th><th>看的文件</th></tr>
+<tr><td>车字母下拉有 A 到 G，也能手填任何车名。同一个团同一天，自己的车不能重复，不分大小写；不同的团可以都有 A。</td><td><code>app/services/bus_labels.py</code>、<code>app/services/dispatch.py</code></td></tr>
 <tr><td>Lunch 总表一台车一行，只有合计，不按口味分。最上面已经列出明天的车。没有给餐馆的报数表。</td><td><code>components/daily-report/lunch-summary.tsx</code>、<code>app/services/lunch_day.py</code></td></tr>
 <tr><td>导游或司兼导按 Confirm lunch，只存客人的份数，不带员工餐；只限当天、自己的车；能再按，以最后一次为准。</td><td><code>app/services/lunch_reports.py</code></td></tr>
-<tr><td>Confirm 以后还能改餐。改了餐，已存的数不变，要再 Confirm。确认以后 No show 变了，页面会提示再 Confirm。</td><td><code>app/services/guide_lunch.py</code>、<code>app/services/lunch_reports.py</code></td></tr>
+<tr><td>Confirm 以后还能改餐。改了餐，已存的数不变，要再 Confirm。确认以后 No show 变了，页面会提示再 Confirm。份数是全部客人扣掉 No show，没标的也算。</td><td><code>app/services/guide_lunch.py</code>、<code>app/services/lunch_reports.py</code>、<code>app/services/tour_manifest.py</code></td></tr>
 <tr><td>员工餐只有 office 能填，默认带出 Dispatch 排的导游和司机，司兼导算一人，每台车最多 9 人。</td><td><code>app/services/lunch_reports.py</code>、<code>components/daily-report/lunch-staff.tsx</code></td></tr>
 <tr><td>Send message 由导游或司兼导当天发自己的车，只有客人的份数，发到餐馆存的短信号和邮箱。office 没有发给餐馆的功能。</td><td><code>app/services/restaurant_notify.py</code>、<code>app/routers/field.py</code></td></tr>
 <tr><td>Ordered 在订餐任务勾 Done 时存下第二天整团客人的份数，只存第一次的，不含员工。</td><td><code>app/services/lunch_ordered.py</code></td></tr>
@@ -154,62 +165,83 @@ a.tbd{text-decoration:none}
 
 <h2 id="data">数据从哪来、到哪去</h2>
 <div class="scroll"><table class="doc"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
+<tr><td>车字母</td><td>客人在 Dispatch 的 Bus Manifest 上坐的那台车；没分车的客人由后端接下一个字母，前端不自己推</td><td>两天的报数表。接出来的字母只给表用，不改 Dispatch</td></tr>
 <tr><td>车、导游、司机</td><td>Dispatch 排的，自动带出；office 确认过员工名单的用那份名单</td><td>两天的报数表；手机上确认时的名单只有 Dispatch 排的人</td></tr>
 <tr><td>客人的份数，头一天</td><td>Order List → Main manifest → Dispatch 的 Bus Manifest</td><td>头一天的表；勾订餐任务时存进 Ordered（照旧）</td></tr>
-<tr><td>客人的份数，当天</td><td>同一份 Bus Manifest，加上导游的改餐和 No show，确认那一刻锁住</td><td>当天的表、Guide count、小票核对</td></tr>
+<tr><td>客人的份数，当天</td><td>同一份 Bus Manifest，加上导游的改餐，扣掉 No show；每次确认时存一份，5:40 AM 起锁住最后一份</td><td>当天的表、Guide count、小票核对</td></tr>
 <tr><td>这个团去哪家餐馆</td><td>Supplier › Restaurant 现在的设置</td><td>报数表按餐馆分；没设的单独一组</td></tr>
 <tr><td>司机导游的总份数</td><td>上面那份名单的人数</td><td>头一天的表；勾订餐任务时另存一格，不加进 Ordered</td></tr>
-<tr><td>司机导游的口味</td><td>导游或司兼导确认时选，一起锁住 <span class="tbd">待 Annie 定</span>；没选的用 office 填的</td><td>当天的表、司机页、小票核对</td></tr>
+<tr><td>司机导游的口味</td><td>导游或司兼导确认时选，跟客人的数一起存 <span class="tbd">待 Annie 定</span>；没选的用 office 填的</td><td>当天的表、司机页、小票核对</td></tr>
 <tr><td>谁几点确认的</td><td>按 Confirm 时记下（照旧）</td><td>Guide count、手机页、操作记录</td></tr>
 <tr><td>报数表</td><td>以上各样，系统自动填和加总</td><td>办公室截屏发给餐馆，系统不发</td></tr></table></div>
 
 <h2 id="be">需要后端</h2>
 <ol>
-<li><b>报数表接口</b>：按日期给出每家餐馆一张表：每台车的车号、导游、客人三种份数和合计、员工名单（名字、身份、口味）、有没有确认、谁几点确认；再给整张表的合计和几台已确认。没分车的客人单独一行并算进合计，跟 lunch_ordered.py 的 tour_totals 一致；有餐但没设餐馆的团单独一组。头一天用 Bus Manifest 现在的数，不给口味；当天只给锁住的数，没确认的车标成没确认，不拿 Bus Manifest 的数代替。餐馆按团现在的设置归。</li>
+<li><b>报数表接口</b>：按日期给出每家餐馆一张表，表里按团分组、带团名：每台车的车字母（Bus Manifest 上的，原样，手填的也照给）、导游、客人三种份数和合计、员工名单（名字、身份、口味）、有没有确认、谁几点确认；再给整张表的合计和几台已确认。没分车的客人放在这个团的下一个字母，由后端算好给：取 bus_labels.py 里 A–G 第一个这个团当天没用过的，Farm out 的车也算用过，比较时不分大小写，都用完接 H、I；手填的车名不占顺序。只有一台车就全算它，没填字母给 A；一台车都没有就全部放 A。这个字母只给报数表用，不写进 Dispatch。这一行没有导游和员工，标明是没分车、几位客人；当天这一行算没确认、不出数。合计跟 lunch_ordered.py 的 tour_totals 一致；有餐但没设餐馆的团单独一组。头一天用 Bus Manifest 现在的数，不给口味；当天只给导游最后确认的数，没确认的车标成没确认，另给有没有过 5:40、哪台车是 Late、哪台车确认后又改了；不拿 Bus Manifest 的数代替。餐馆按团现在的设置归。</li>
 <li><b>Confirm 带员工口味</b>（等 Annie 定）：确认接口多收每个人的口味，跟客人份数存进同一份 guide_snapshot，用一个新键。名单只有 Bus Manifest 排的导游和司机；office 另外加的人，口味仍由 office 填。只收这个团有的口味，没选可以为空。Special days 的限制能不能直接用在司机导游身上，写方案时再核。</li>
-<li><b>锁定</b>：确认以后，手机改餐、再次 Confirm 都由服务端拒绝，不只是把键变灰，拒绝时用英文写明原因。改餐和 Confirm 排同一把锁，拿到锁以后才读份数；两个人同时按，只认第一次。司兼导走同一套。No show 照样能标，不改锁住的数；no_show_changed 那句提示换成新的黄字。</li>
-<li><b>解锁</b>（等 Annie 定谁能解）：解开后导游能改、能再确认；记谁、几点解的，前后数字写操作记录。解开期间，报数表算没确认，小票仍用上次锁住的数比（我们补的）。</li>
-<li><b>手机页的接口</b>：给出锁没锁、锁住的份数、谁几点确认、确认以后多了几位 No show、这台车的员工名单、能选的口味和已选的口味。有单独导游的车，司机只读。</li>
-<li><b>office 改餐</b>：从 Bus Manifest、客人确认页或 Rezdy 进来的改动照旧进 Bus Manifest，不动锁住的数。</li>
+<li><b>5:40 AM 锁定</b>：5:40 AM 以前能改餐、能再 Confirm，最后一次为准；5:40 AM 起，确认过的车由服务端拒绝改餐和再 Confirm，没确认过的车还能确认一次，记成 Late，按完就锁。时间由服务端按洛杉矶时间判断，不信手机的时间。改餐和 Confirm 排同一把锁，拿到锁以后才判断时间、读份数；两个人同时按，只认第一次。司兼导走同一套。No show 照样能标，不改锁住的数。拒绝时用英文写明原因。5:40 只写在一个地方，手机页、报数表都读它。</li>
+<li><b>解锁</b>（等 Annie 定谁能解）：解开后导游能改、能再确认；记谁、几点解的，前后数字写操作记录。解开期间，报数表算没确认，小票仍用上次确认的数比（我们补的）。</li>
+<li><b>手机页的接口</b>：给出锁没锁、最后确认的份数、谁几点确认、是不是 Late、确认以后有没有改动或新的 No show、还有几位客人没标、这台车的员工名单、能选的口味和已选的口味。有单独导游的车，司机只读。</li>
+<li><b>office 改餐</b>：从 Bus Manifest、客人确认页或 Rezdy 进来的改动照旧进 Bus Manifest，不动已确认的数。</li>
 <li><b>小票该有的数</b>：每个人先用导游选的口味，没有就用 office 填的，都没有只算进总数。只在 receipt_expected 那一处算。导游选的口味只认第 2 条的新键：12-24 前后的旧确认里存过默认员工、口味全空，不能当成导游选的。</li>
 <li><b>Lunch 详情</b>：Guide count 带上导游选的员工餐，跟 office 的 Staff meals 分开给。</li>
 <li><b>Ordered</b>：存快照时另记员工总份数，跟客人的合计分开；旧记录没有这一格就不显示。</li>
 <li><b>Send message</b>：先不动。Annie 说拿掉以后再停手机上的两个发送入口，已发过的记录保留。</li>
-<li><b>旧的确认</b>：有第 2 条的新键才算锁住；以前确认过的车没有这个键，不算锁，也不补。</li></ol>
+<li><b>旧的确认</b>：有第 2 条的新键才算锁；以前确认过的车没有这个键，不算锁，也不补。</li></ol>
 </main>
 <script>
 const $=i=>document.getElementById(i),N={t:"Turkey",v:"Veggie",b:"Roast Beef"};
 const TG=["Tour Guide","tg"],DR=["Driver","dr"],DG=["Driver Guide","dg"];
-const M={n:"ZZ Test Maria Lopez",r:TG,me:1},K={n:"ZZ Test Ken Wu",r:DR},T={n:"ZZ Test Tom Reed",r:DG,me:1},E={n:"ZZ Test Emma Hall",r:TG},L={n:"ZZ Test Leo Park",r:DR};
-const S={day:{tag:"Guide",hi:"Maria",pax:24,bus:"Bus B · V12",on:"24 / 24",ns:0,q:[12,5,7],p:[M,K],pick:["",""],g:"ZZ Test Noah Park",m:"2 T"},
-dg:{tag:"Driver",hi:"Tom",pax:14,bus:"Bus A · V07",on:"13 / 14",ns:1,q:[3,9,2],p:[T],pick:["b"],at:"5:05 AM",late:1,g:"ZZ Test Liam Ortiz",m:"2 V"}};
-let open=false,cc=false;const sum=a=>a.reduce((x,y)=>x+y,0);
-const phone=k=>{const s=S[k],lk=!!s.at,off=lk?'disabled class="dis"':"";
- const mid=lk?`<section class="crew"><h4>Lunch <span class="lock">· Locked</span></h4><div>Confirmed by ${s.hi} at ${s.at}</div>${s.p.map((p,i)=>`<div class="w"><b>${p.n}</b> <span>· ${p.r[0]} · ${N[s.pick[i]]||"Not picked"}</span></div>`).join("")}<div style="margin-top:8px">The office sends these numbers to the restaurant.</div>${s.late?`<div class="am" style="margin-top:8px">${s.late} no show after you confirmed. The locked count did not change.</div>`:""}</section>`
- :open?`<section class="crew"><h4>Confirm lunch</h4><div>Guests: Turkey ${s.q[0]} · Veggie ${s.q[1]} · Roast Beef ${s.q[2]} · <b>Total ${sum(s.q)}</b></div>${s.p.map((p,i)=>`<div class="w"><b>${p.n}</b> <span>· ${p.r[0]}${p.me?" (you)":""}</span></div><div class="seg">${["t","v","b"].map(f=>`<button type="button" data-i="${i}" data-f="${f}" aria-pressed="${s.pick[i]===f}">${N[f]}</button>`).join("")}</div>`).join("")}<div style="margin-top:12px">After you confirm, the numbers are locked.</div><div class="act"><button type="button" data-go>Confirm and lock</button><button type="button" data-x style="background:none;border-color:rgba(255,255,255,.3)">Cancel</button></div></section>`:"";
- return `<div class="tb"><span><b>NPE</b><i>${s.tag}</i></span><u>Sign out</u></div><div class="pm"><div class="hi">Hello, ${s.hi}</div><div class="dt">Thursday, December 31</div>
-<div class="tc"><div class="n"><b>${s.pax}</b>pax</div><div class="ln"><span class="van">${s.bus}</span>Lower Antelope</div><div class="ln"><span class="ob">On board ${s.on}</span>· ${s.ns} no show</div><div class="lb"><span class="y"><b>${sum(s.q)}</b>Lunch total</span><span><b>${s.q[2]}</b>Beef</span><span><b>${s.q[0]}</b>Turkey</span><span><b>${s.q[1]}</b>Veggie</span></div><div class="ln"><b>Lunch · ZZ Test Cafe</b></div></div>
-<button type="button" class="all">All guests boarded</button><div class="keys"><button type="button" class="g${lk?" dis":""}" ${lk?"disabled":"data-open"}>${lk?"Locked":"Confirm lunch"}</button><button type="button">Call</button><button type="button">Add receipt</button></div>${mid}
-<div class="gst"><p><em>${s.m}</em><b>${s.g}</b> · 2 pax</p><div class="keys"><button type="button">Boarded</button><button type="button">No show</button><button type="button" ${off}>Change</button></div></div></div>`};
+const M={n:"ZZ Test Maria Lopez",r:TG,me:1},K={n:"ZZ Test Ken Wu",r:DR},T={n:"ZZ Test Tom Reed",r:DG,me:1},E={n:"ZZ Test Emma Hall",r:TG},L={n:"ZZ Test Leo Park",r:DR},V={n:"ZZ Test Ava Brooks",r:DG};
+// q0 = 别的客人；g = 图上那一单 2 位客人
+const S={day:{tag:"Guide",hi:"Maria",pax:24,bus:"Bus B · V12",q0:[10,5,7],p:[M,K],pick:["",""],g:"ZZ Test Noah Park",meal:"t",mark:""},
+dg:{tag:"Driver",hi:"Tom",pax:14,bus:"Bus A · V07",q0:[3,7,2],p:[T],pick:["b"],g:"ZZ Test Liam Ortiz",meal:"v",mark:"b",c:{q:[3,9,2],p:["b"],mark:"b",at:"5:05 AM"}}};
+let lock=false,open="",cc=false,un=false;const sum=a=>a.reduce((x,y)=>x+y,0),clock=()=>lock?"5:42 AM":"5:10 AM";
+const live=s=>{const q=[...s.q0];if(s.mark!=="n")q["tvb".indexOf(s.meal)]+=2;return q};
+const isLocked=s=>!!s.c&&(lock||s.c.late),changed=s=>!!s.c&&(live(s).join()!==s.c.q.join()||s.pick.join()!==s.c.p.join());
+const phone=k=>{const s=S[k],q=live(s),lk=isLocked(s),ch=changed(s),conf=!!s.c&&!ch,shown=lk?s.c.q:q,left=s.mark?0:2;
+ const key=lk?"Locked":ch?"Confirm again":conf?"Confirmed":"Confirm lunch",off=lk||conf;
+ const lines=(a)=>s.p.map((p,i)=>`<div class="w"><b>${p.n}</b> <span>· ${p.r[0]} · ${N[a[i]]||"Not picked"}</span></div>`).join("");
+ let mid="";
+ if(open===k)mid=`<section class="crew"><h4>Confirm lunch</h4><div>Guests: Turkey ${q[0]} · Veggie ${q[1]} · Roast Beef ${q[2]} · <b>Total ${sum(q)}</b></div>${left?`<div class="am" style="margin-top:8px">${left} guests are not marked Boarded or No show yet. They are counted.</div>`:""}${s.p.map((p,i)=>`<div class="w"><b>${p.n}</b> <span>· ${p.r[0]}${p.me?" (you)":""}</span></div><div class="seg">${["t","v","b"].map(f=>`<button type="button" data-k="${k}" data-i="${i}" data-f="${f}" aria-pressed="${s.pick[i]===f}">${N[f]}</button>`).join("")}</div>`).join("")}<div style="margin-top:12px">${lock?"It is after 5:40 AM. You can confirm once, then the numbers are locked.":"You can still change and confirm again before 5:40 AM."}</div><div class="act"><button type="button" data-go="${k}">Confirm</button><button type="button" data-x style="background:none;border-color:rgba(255,255,255,.3)">Go back</button></div></section>`;
+ else if(s.c)mid=`<section class="crew"><h4>Lunch · ${lk?'<span class="lock">Locked</span>':'<span class="ok">Confirmed</span>'}</h4><div>Confirmed by ${s.hi} at ${s.c.at}${s.c.late?" · Late":""}</div>${lines(s.c.p)}${lk?(s.c.mark!==s.mark&&s.mark==="n"?`<div class="am" style="margin-top:8px">2 no shows after the lunch count was locked. The locked count did not change.</div>`:""):ch?'<div class="am" style="margin-top:8px">The office does not have this change yet. Tap Confirm again before 5:40 AM.</div>':'<div style="margin-top:8px">You can change it until 5:40 AM.</div>'}</section>`;
+ else if(lock)mid='<div class="am" style="margin-top:10px">It is after 5:40 AM and lunch is not confirmed. Confirm now.</div>';
+ return `<div class="tb"><span><b>NPE</b><i>${s.tag}</i></span><u>Sign out</u></div><div class="pm"><div class="hi">Hello, ${s.hi}</div><div class="dt">Thursday, December 31 · ${lock?"after 5:40 AM":"before 5:40 AM"}</div>
+<div class="tc"><div class="n"><b>${s.pax}</b>pax</div><div class="ln"><span class="van">${s.bus}</span>Lower Antelope</div><div class="ln"><span class="ob">On board ${s.pax-(s.mark==="b"?0:2)} / ${s.pax}</span>· ${s.mark==="n"?2:0} no show</div><div class="lb"><span class="y"><b>${sum(shown)}</b>Lunch total</span><span><b>${shown[2]}</b>Beef</span><span><b>${shown[0]}</b>Turkey</span><span><b>${shown[1]}</b>Veggie</span></div><div class="ln"><b>Lunch · ZZ Test Cafe</b></div></div>
+<button type="button" class="all">All guests boarded</button><div class="keys"><button type="button" class="g${off?" dis":""}" ${off?"disabled":`data-open="${k}"`}>${key}</button><button type="button">Call</button><button type="button">Add receipt</button></div>${mid}
+<div class="gst"><p><em>2 ${s.meal.toUpperCase()}</em><b>${s.g}</b> · 2 pax</p><div class="keys"><button type="button" data-mark="b" data-k="${k}" aria-pressed="${s.mark==="b"}">Boarded</button><button type="button" data-mark="n" data-k="${k}" aria-pressed="${s.mark==="n"}">No show</button><button type="button" ${lk?'disabled class="dis"':`data-chg="${k}"`}>Change</button></div></div></div>`};
+const grp=(a,i,n)=>new Set(a.map(b=>b.t)).size>1&&(!i||a[i-1].t!==a[i].t)?`<tr><td colspan="${n}" style="text-align:left;font-weight:700;background:#f1f1f1">${a[i].t}</td></tr>`:"";
 function sheet(date,buses,day){const ok=b=>!day||b.ok,got=buses.filter(ok),all=got.length===buses.length,q=[0,1,2].map(i=>sum(got.map(b=>b.q[i])));
  const miss=buses.filter(b=>!ok(b)).map(b=>"Bus "+b.b).join(", ");
- const flag=!day?'<div class="flag pre">PRELIMINARY COUNT · day before the tour</div>':all?`<div class="flag fin">FINAL COUNT · all ${buses.length} buses confirmed</div>`:`<div class="flag no">NOT FINAL · ${miss} not confirmed</div>`;
- return `${flag}<div class="sd">Service Date: ${date}</div><div class="scroll"><div class="ttl">Guest Meals (charged)</div><table><tr><th>NPE Bus</th><th>Tour Guide</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th><th>Total</th></tr>${buses.map(b=>`<tr>${b.p.length?`<td>${b.b}</td><td>${b.p[0].n}</td>`:`<td colspan="2" style="text-align:center"><b>Not on a bus</b></td>`}${ok(b)?b.q.map(x=>`<td>${x}</td>`).join("")+`<td><b>${sum(b.q)}</b></td>`:'<td colspan="4" class="nc">Not confirmed</td>'}</tr>`).join("")}<tr class="tot"><td colspan="2">${all?"Total":`${got.length} of ${buses.length} buses only`}</td>${q.map(x=>`<td>${x}</td>`).join("")}<td>${sum(q)}</td></tr></table>
-<div class="ttl">Staff Meals (complimentary – no charge)</div><table class="stf"><tr><th>NPE Bus</th><th>Name</th><th>Role</th><th>Meal</th></tr>${buses.map(b=>b.p.map((p,i)=>{const m=day&&b.ok?b.m[i]:"";return `<tr><td>${b.b}</td><td>${p.n}</td><td class="${p.r[1]}">${p.r[0]}</td><td class="${m?"m"+m:day&&!b.ok?"nc":""}">${!day?"":!b.ok?"Not confirmed":N[m]||"Not picked"}</td></tr>`}).join("")).join("")}<tr class="tot"><td colspan="3">Total staff meals</td><td>${sum(buses.map(b=>b.p.length))}</td></tr></table></div>`}
+ const flag=!day?'<div class="flag pre">PRELIMINARY COUNT · day before the tour</div>':!all?`<div class="flag no">NOT FINAL · ${miss} not confirmed</div>`:!lock?'<div class="flag may">MAY STILL CHANGE · until 5:40 AM</div>':`<div class="flag fin">FINAL COUNT · all ${buses.length} buses confirmed</div>`;
+ return `${flag}<div class="sd">Service Date: ${date}</div><div class="scroll"><div class="ttl">Guest Meals (charged)</div><table><tr><th>NPE Bus</th><th>Tour Guide</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th><th>Total</th></tr>${buses.map((b,i)=>`${grp(buses,i,6)}<tr><td>${b.b}${b.late?" <b>(Late)</b>":""}</td><td>${b.p.length?b.p[0].n:""}</td>${ok(b)?b.q.map(x=>`<td>${x}</td>`).join("")+`<td><b>${sum(b.q)}</b></td>`:'<td colspan="4" class="nc">Not confirmed</td>'}</tr>`).join("")}<tr class="tot"><td colspan="2">${all?"Total":`${got.length} of ${buses.length} buses only`}</td>${q.map(x=>`<td>${x}</td>`).join("")}<td>${sum(q)}</td></tr></table>
+<div class="ttl">Staff Meals (complimentary – no charge)</div><table class="stf"><tr><th>NPE Bus</th><th>Name</th><th>Role</th><th>Meal</th></tr>${buses.map((b,j)=>grp(buses,j,4)+b.p.map((p,i)=>{const m=day&&b.ok?b.m[i]:"";return `<tr><td>${b.b}</td><td>${p.n}</td><td class="${p.r[1]}">${p.r[0]}</td><td class="${m?"m"+m:day&&!b.ok?"nc":""}">${!day?"":!b.ok?"Not confirmed":N[m]||"Not picked"}</td></tr>`}).join("")).join("")}<tr class="tot"><td colspan="3">Total staff meals</td><td>${sum(buses.map(b=>b.p.length))}</td></tr></table></div>`}
 const H='<tr><th></th><th>Pax</th><th>Total</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th></tr>';
 const r=(l,s,x,c="",bad=[])=>`<tr class="${c}"><td>${l}${s?`<small>${s}</small>`:""}</td>${x.map((v,i)=>`<td class="${bad[i]?"bad":""}">${v}</td>`).join("")}</tr>`;
 function draw(){
  for(const k in S)$("p-"+k).innerHTML=phone(k);
- $("s1").innerHTML=sheet("2027/01/01",[{b:"A",p:[T],q:[4,11,2]},{b:"B",p:[M,K],q:[14,5,6]},{b:"C",p:[E,L],q:[20,6,12]},{b:"",p:[],q:[2,1,0]}]);
- const s=S.day,m=s.pick,lk=!!s.at;
- $("s2").innerHTML=sheet("2026/12/31",[{b:"A",p:[T],q:S.dg.q,m:S.dg.pick,ok:1},{b:"B",p:[M,K],q:s.q,m,ok:lk},{b:"C",p:[E,L],q:[20,6,11],m:["t","t"],ok:cc}],1);
- $("cbtn").disabled=cc;
- $("drv").innerHTML=!lk?"Your guide has not confirmed lunch yet.":m[1]?`<b>${N[m[1]]}</b> · picked by ${M.n}`:"No meal picked. Ask your guide.";
- const g=[24,24,12,5,7],c=["t","v","b"].map(f=>lk?m.filter(x=>x===f).length:0),st=[2,2,...c],un=2-sum(c),ex=g.map((x,i)=>x+st[i]),R=["—",26,13,5,8],bad=[0,R[1]!==ex[1],R[2]<ex[2],R[3]<ex[3],R[4]<ex[4]];
- $("gc").innerHTML=lk?`<p class="st">Guide · ${M.n} · Dec 31, ${s.at} · <span class="lock">Locked</span></p><div class="scroll"><table class="nt">${H}${r("Guests","",g)}</table></div><div class="new" style="margin-top:14px"><p class="lab">Staff meals (no charge)</p><div class="scroll"><table class="sm"><tr><th>Name</th><th>Role</th><th>Meal</th></tr>${s.p.map((p,i)=>`<tr><td>${p.n}</td><td>${p.r[0]}</td><td>${N[m[i]]||"Not picked"}</td></tr>`).join("")}</table></div></div>`:'<p class="am" style="margin:6px 0;font-weight:400">Not confirmed yet.</p>';
- $("ra").innerHTML=`<table class="nt">${H}${r("Guest lunches",lk?"Guide count · locked":"Bus Manifest now · the guide has not confirmed",g)}${r("+ Staff meals",lk?"Guide picks · no charge":"Staff count · no charge",st,"tl")}${r("Should be on receipt",un?`Includes ${un} staff meal${un>1?"s":""}, any flavor`:"",ex,"sum")}${r("Receipt","From 1 receipt",R,"",bad)}</table><p style="margin:8px 0 0">${bad.some(Boolean)?'<b style="color:#f87171">Differences</b>':'<span class="gr">Matched</span>'}</p>`;
+ $("s1").innerHTML=sheet("2027/01/01",[{b:"A",p:[T],q:[4,11,2]},{b:"B",p:[M,K],q:[14,5,6]},{b:"C",p:[E,L],q:[20,6,12]},{b:"D",p:[],q:[2,1,0]}].map(b=>({t:"Lower Antelope",...b})).concat({t:"Upper Antelope",b:"A",p:[V],q:[5,2,3]}));
+ const s=S.day,c=s.c,a=S.dg.c;
+ const rows=[{b:"A",p:[T],q:a.q,m:a.p,ok:1},{b:"B",p:[M,K],q:c?c.q:[0,0,0],m:c?c.p:[],ok:!!c,late:c&&c.late},{b:"C",p:[E,L],q:[20,6,11],m:["t","t"],ok:!!cc,late:cc==="late"}];if(un)rows.push({b:"D",p:[],q:[2,1,0]});
+ $("s2").innerHTML=sheet("2026/12/31",rows,1);
+ const notes=[];if(un)notes.push("Lower Antelope, Bus D: 3 guests are not on a bus yet. Put them on a bus in Dispatch first.");
+ for(const [b,x] of [["A",S.dg],["B",s]])if(changed(x)&&!isLocked(x))notes.push(`Bus ${b}: changed after it was confirmed. The guide has not confirmed again.`);
+ $("n2").innerHTML=notes.join("<br>");
+ $("cbtn").disabled=!!cc;$("ubtn").textContent=un?"演示：在 Dispatch 分好车":"演示：有 3 位客人没分车";
+ document.querySelectorAll("[data-time]").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.time==="1")===lock));
+ $("drv").innerHTML=!c?"Your guide has not confirmed lunch yet.":c.p[1]?`<b>${N[c.p[1]]}</b> · picked by ${M.n}`:"No meal picked. Ask your guide.";
+ const gq=c?c.q:live(s),px=c?(c.mark==="n"?22:24):(s.mark==="n"?22:24),g=[px,sum(gq),...gq],m=c?c.p:[],ct=["t","v","b"].map(f=>m.filter(x=>x===f).length),st=[2,2,...ct],up=2-sum(ct),ex=g.map((x,i)=>x+st[i]),R=["—",26,13,5,8],bad=[0,R[1]!==ex[1],R[2]<ex[2],R[3]<ex[3],R[4]<ex[4]];
+ $("gc").innerHTML=c?`<p class="st">Guide · ${M.n} · Dec 31, ${c.at}${c.late?" · Late":""} · ${isLocked(s)?'<span class="lock">Locked</span>':"can change until 5:40 AM"}</p><div class="scroll"><table class="nt">${H}${r("Guests","",g)}</table></div><div class="new" style="margin-top:14px"><p class="lab">Staff meals (no charge)</p><div class="scroll"><table class="sm"><tr><th>Name</th><th>Role</th><th>Meal</th></tr>${s.p.map((p,i)=>`<tr><td>${p.n}</td><td>${p.r[0]}</td><td>${N[m[i]]||"Not picked"}</td></tr>`).join("")}</table></div></div>`:'<p class="am" style="margin:6px 0;font-weight:400">Not confirmed yet.</p>';
+ $("ra").innerHTML=`<table class="nt">${H}${r("Guest lunches",c?"Guide count":"Bus Manifest now · the guide has not confirmed",g)}${r("+ Staff meals",c?"Guide picks · no charge":"Staff count · no charge",st,"tl")}${r("Should be on receipt",up?`Includes ${up} staff meal${up>1?"s":""}, any flavor`:"",ex,"sum")}${r("Receipt","From 1 receipt",R,"",bad)}</table><p style="margin:8px 0 0">${bad.some(Boolean)?'<b style="color:#f87171">Differences</b>':'<span class="gr">Matched</span>'}</p>`;
 }
-document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset,s=S.day;
- if(d.f)s.pick[+d.i]=s.pick[+d.i]===d.f?"":d.f;else if("open" in d)open=true;else if("x" in d){open=false;s.pick=["",""]}else if("go" in d){s.at="5:10 AM";open=false}else if(b.id==="cbtn")cc=true;else return;draw()});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.f){const p=S[d.k].pick;p[+d.i]=p[+d.i]===d.f?"":d.f}
+ else if(d.mark){const s=S[d.k];s.mark=s.mark===d.mark?"":d.mark}
+ else if(d.chg){const s=S[d.chg];s.meal=s.meal==="t"?"v":"t"}
+ else if(d.open)open=d.open;
+ else if("x" in d){const s=S[open];if(s)s.pick=s.c?[...s.c.p]:s.p.map(()=>"");open=""}
+ else if(d.go){const s=S[d.go];s.c={q:live(s),p:[...s.pick],mark:s.mark,at:clock(),late:lock};open=""}
+ else if(d.time){lock=d.time==="1";open=""}
+ else if(b.id==="cbtn")cc=lock?"late":"ok";else if(b.id==="ubtn")un=!un;else return;draw()});
 draw();
 </script></body></html>
