@@ -254,7 +254,7 @@ async function run() {
   check("整合：签到率进度条 = 33%", await evaluate("return document.querySelector('[data-rate-bar] > span').style.width === '33%';"));
   check("整合：司机按钮是 5px 小长方形、下面细绿线 = 签到比例（Mike 1/2 = 50%、Ana 0/2 = 0%，All 没有线）",
     await evaluate("const b = [...document.querySelectorAll('[aria-label=\"Filter by driver\"] button')]; const w = (t) => b.find((x) => x.textContent.startsWith(t)).querySelector('[data-driver-bar]')?.style.width; return getComputedStyle(b[0]).borderRadius === '5px' && w('Mike') === '50%' && w('Ana') === '0%' && !b[0].querySelector('[data-driver-bar]');"));
-  check("整合：司机按钮、搜索框、记录数同一行（电脑）", await evaluate("const g = document.querySelector('[aria-label=\"Filter by driver\"]').getBoundingClientRect(); const i = [...document.querySelectorAll('input[aria-label=Search]')].find((x) => x.getBoundingClientRect().height > 0).getBoundingClientRect(); return Math.abs(g.top - i.top) < 10;"));
+  check("搜索框在日期行和司机按钮行中间，记录数留在司机按钮那一行最右（电脑）", await evaluate("const q = (e) => e.getBoundingClientRect(); const g = q(document.querySelector('[aria-label=\"Filter by driver\"]')); const d = q(document.querySelector('[data-mt-stats]')); const i = q(document.querySelector('[data-mt-search]')); const r = q([...document.querySelectorAll('main span')].find((x) => /^\\d+ records$/.test(x.textContent))); return i.top >= d.bottom - 1 && i.bottom <= g.top && r.left >= g.right - 1 && r.top >= g.top - 2 && r.bottom <= g.bottom + 2;"));
   let pills = await evaluate("return $t('[aria-label=\"Filter by driver\"] button');");
   check("司机按钮：All 5、Mike 1/2、Ana 0/2", pills.join("|") === "All 5|Mike 1/2|Ana 0/2", pills.join("|"));
   await evaluate("$btn('Ana ').click();");
@@ -1319,7 +1319,7 @@ async function run() {
     check("手机：带 ?date=昨天打开也只看今天（页面最后显示的是今天，也读过今天）", shownDay === `${todayYmd} ${todayYmd}` && log.some((e) => e.path === "/api/notifications/morning-pickup/tracking" && e.query === `?date=${todayYmd}`), `${shownDay} ${JSON.stringify(log.map((e) => e.query))}`);
     check("手机：不出 ‹ 日期 › Today，写「Today · …」", await evaluate("return document.querySelector('input[aria-label=\"Date\"]').getBoundingClientRect().height === 0 && document.querySelector('[data-phone-today]').textContent.startsWith('Today · ');"));
     check("手机：数字一行、签到率进度条单独一行占满", await evaluate("const s = document.querySelector('[data-mt-stats]'); const c = [...s.querySelectorAll('[data-stat]')]; const bar = s.querySelector('[data-rate-bar]').getBoundingClientRect(); return c.length === 4 && new Set(c.map(x => Math.round(x.getBoundingClientRect().top))).size === 1 && bar.top > c[0].getBoundingClientRect().bottom - 1 && Math.abs(bar.width - s.getBoundingClientRect().width) < 2;"));
-    check("手机：Export 收进 ⋯，顶栏是小灯 + ⋯ + Refresh；司机按钮一行横着滑；搜索框单独一行", await evaluate("const ex = [...document.querySelectorAll('a')].find(a => a.textContent.includes('Export')); const g = document.querySelector('[aria-label=\"Filter by driver\"]'); const vis = [...document.querySelectorAll('input[aria-label=Search]')].filter((x) => x.getBoundingClientRect().height > 0); return ex.getBoundingClientRect().height === 0 && document.querySelector('[data-phone-more]').getBoundingClientRect().width > 0 && getComputedStyle(g).flexWrap === 'nowrap' && getComputedStyle(g).overflowX === 'auto' && vis.length === 1 && document.documentElement.scrollWidth <= innerWidth + 1;"));
+    check("手机：Export 收进 ⋯，顶栏是小灯 + ⋯ + Refresh；司机按钮一行横着滑；搜索框只有一个、在司机按钮上面", await evaluate("const ex = [...document.querySelectorAll('a')].find(a => a.textContent.includes('Export')); const g = document.querySelector('[aria-label=\"Filter by driver\"]'); const vis = [...document.querySelectorAll('main input[type=search]')].filter((x) => x.getBoundingClientRect().height > 0); return ex.getBoundingClientRect().height === 0 && document.querySelector('[data-phone-more]').getBoundingClientRect().width > 0 && getComputedStyle(g).flexWrap === 'nowrap' && getComputedStyle(g).overflowX === 'auto' && vis.length === 1 && vis[0].getBoundingClientRect().bottom <= g.getBoundingClientRect().top && document.documentElement.scrollWidth <= innerWidth + 1;"));
     check("手机：「Drag columns」操作提示不显示", await evaluate("const e = [...document.querySelectorAll('span')].find(s => s.textContent.includes('Drag columns to reorder')); return !e || e.getBoundingClientRect().height === 0;"));
     check("手机：标题栏有 ★，shortcut 条收起", await evaluate("const s = document.querySelector('[data-phone-shortcuts]'); return document.querySelector('[data-phone-star]').getBoundingClientRect().width > 0 && s.getBoundingClientRect().height === 0;"));
 
@@ -1388,11 +1388,36 @@ async function run() {
     await ctl({ live: true, staffPerms: ["morning.view", "messages.view", "messages.reply"], superAdmin: false, extraWidgets: LIVE_OFF });
     await openTracking();
     check("开关没对我开：没有 Tracking / Live drivers 页签、没有 Driver mark 列、没有 No show 红行", await evaluate("return !document.querySelector('[data-mt-tab]') && ![...document.querySelectorAll('main thead th')].some((th) => th.textContent.includes('Driver mark')) && !document.querySelector('[data-ns-row]');"));
+    check("没有页签时：搜索框在同一位置那一行、从最左边开始（跟司机按钮左边对齐），38px 高", await evaluate("const s = document.querySelector('[data-mt-search]').getBoundingClientRect(); const g = document.querySelector('[aria-label=\"Filter by driver\"]').getBoundingClientRect(); return Math.abs(s.x - g.x) < 1 && s.height === 38 && s.bottom < g.top;"));
     // Super Admin
     await ctl({ live: true, staffPerms: null, superAdmin: true, extraWidgets: LIVE_ON });
     await openTracking();
     check("Super Admin：两个页签 Tracking / Live drivers，Live drivers 旁边写 Super Admin only，默认在 Tracking", await waitFor("document.querySelectorAll('[data-mt-tab]').length === 2 && document.querySelector('[data-mt-tab=\"live\"]').textContent.includes('Super Admin only') && document.querySelector('[data-mt-tab=\"tracking\"]').getAttribute('aria-selected') === 'true'"));
     check("整合：页签照旧（Annie「tracking和live driver的显示不要变」）——单独一行（日期行和司机行之间）、选中的照旧实心蓝 #3b82f6、大小照旧 text-sm px-4", await evaluate("const t = document.querySelector('[role=tablist]').getBoundingClientRect(); const d = document.querySelector('[data-mt-stats]').getBoundingClientRect(); const g = document.querySelector('[aria-label=\"Filter by driver\"]').getBoundingClientRect(); const on = document.querySelector('[data-mt-tab=\"tracking\"]'); const cs = getComputedStyle(on); return t.top >= d.bottom - 1 && t.bottom <= g.top + 1 && cs.backgroundColor === 'rgb(59, 130, 246)' && cs.fontSize === '14px' && cs.paddingLeft === '16px';"));
+    // 搜索框（Annie 2026-12-31「动手」）：黄框，固定在 Live drivers 右边、跟页签一样高；司机按钮行不再有它，人数留在那一行最右边。
+    const box = () => evaluate(`const q = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right }; };
+      const s = document.querySelectorAll('[data-mt-search]'); const live = document.querySelector('[data-mt-tab="live"]'); const g = document.querySelector('[aria-label="Filter by driver"]');
+      const rec = [...document.querySelectorAll('main span')].find((e) => /^(\\d+|—) records$/.test(e.textContent)); const i = s[0].querySelector('input');
+      return { n: s.length, inputs: document.querySelectorAll('main input[type=search]').length, s: q(s[0]), live: live && q(live), g: q(g), rec: rec && q(rec), ph: i.placeholder, aria: i.getAttribute('aria-label'), border: getComputedStyle(s[0]).borderTopColor, bw: getComputedStyle(s[0]).borderTopWidth, over: document.documentElement.scrollWidth - innerWidth };`);
+    const b1 = await box();
+    check("搜索框：只有一个，黄色细线框 320 宽，在 Live drivers 右边、跟页签一样高（差 ≤ 1px）；人数在司机按钮那一行右边", b1.n === 1 && b1.inputs === 1 && /251, 191, 36/.test(b1.border) && b1.bw === "1px" && Math.abs(b1.s.w - 320) < 1 && b1.s.x > b1.live.r && b1.s.x - b1.live.r < 30 && Math.abs(b1.s.y - b1.live.y) <= 1 && Math.abs(b1.s.h - b1.live.h) <= 1 && b1.rec.x > b1.g.x + b1.g.w - 1 && b1.rec.y > b1.s.y + b1.s.h && b1.ph === "Search order #, name, phone…", JSON.stringify(b1));
+    await evaluate("document.querySelector('[data-mt-tab=\"live\"]').click();");
+    await waitFor("document.querySelectorAll('[data-live-person]').length === 2");
+    const b2 = await box();
+    check("换到 Live drivers：搜索框位置、大小都不变", JSON.stringify(b1.s) === JSON.stringify(b2.s), JSON.stringify([b1.s, b2.s]));
+    await evaluate("document.querySelector('[data-mt-tab=\"tracking\"]').click();");
+    for (const w of [390, 360]) {
+      await ctl({ extraWidgets: LIVE_ON.map((x) => (x.key === "morning_live_drivers" ? { ...x, visibility: "staff" } : x)) });
+      await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: 844, deviceScaleFactor: 1, mobile: true });
+      await openTracking();
+      await waitFor("!!document.querySelector('[data-mt-tab=\"live\"]') && document.querySelector('[data-mt-search] input').placeholder === 'Search…'");
+      const p = await box();
+      check(`手机 ${w}：两个页签和搜索框同一行、都是 26px 高，搜索框占满剩下的宽；提示字 Search…，读屏名字完整；不左右晃`, p.n === 1 && p.inputs === 1 && p.live.h === 26 && p.s.h === 26 && Math.abs(p.s.y - p.live.y) <= 1 && p.s.x > p.live.r && p.s.w >= 150 && w - p.s.r < 20 && p.ph === "Search…" && p.aria === "Search order #, name, phone" && p.over <= 0, JSON.stringify(p));
+    }
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await ctl({ extraWidgets: LIVE_ON });
+    await openTracking();
+    await waitFor("document.querySelectorAll('[data-mt-tab]').length === 2 && document.querySelectorAll('main tbody tr').length > 1");
     const cols = await orderCol();
     check("Tracking 表多一列 Driver mark，紧跟 Check-in Time", cols.indexOf("Driver mark") === cols.indexOf("Check-in Time") + 1, cols.join(","));
     check("司机标了 No show、没人处理的 A1002 顶到最上面，淡红底，Driver mark 写「✗ No show 6:03 AM」+「Van 12 Mike」+ ⚠️ Take action", await evaluate("const tr = document.querySelector('main tbody tr'); const m = tr.querySelector('[data-driver-mark]'); return tr.dataset.nsRow === 'A1002' && tr.className.includes('rgba(239,68,68') && m.dataset.driverMark === 'no_show' && m.textContent.includes('✗ No show 6:03 AM') && m.textContent.includes('Van 12 Mike') && !!m.querySelector('[data-ns-take-action]');"), await evaluate("return document.querySelector('main tbody tr')?.textContent;"));
@@ -1432,6 +1457,10 @@ async function run() {
     await evaluate("$setValue(document.querySelector('input[type=search]'), 'A1003');");
     check("置顶 78 + G443：relay 客人订单号 - 团简写（A1001 - GC，旧后端没 order_line / bus_tag）、导游列照旧 A1003 · ZN；简写空（A1002）或没有这个键（A1004）只写单号", await evaluate(`const has = (col, o, s) => [...col.querySelector('[data-live-guest="' + o + '"]').querySelectorAll('div,span')].some(e => e.textContent.trim() === s); return has(${mike}, 'A1001', 'A1001 - GC') && has(${ana}, 'A1003', 'A1003 · ZN') && has(${mike}, 'A1002', 'A1002') && !${mike}.querySelector('[data-live-guest="A1002"]').textContent.includes('A1002 -') && has(${ana}, 'A1004', 'A1004') && !${ana}.querySelector('[data-live-guest="A1004"]').textContent.includes('A1004 ·');`));
     check("搜索 A1003：Live drivers 里那位客人标黄", await waitFor(`${ana}.querySelector('[data-live-guest="A1003"]').className.includes('ring-yellow-400') && !${mike}.querySelector('[data-live-guest="A1001"]').className.includes('ring-yellow-400')`));
+    await evaluate("document.querySelector('[data-mt-tab=\"tracking\"]').click();");
+    check("带着搜索字切回 Tracking：字还在，表里只剩 A1003", await waitFor("document.querySelector('[data-mt-search] input').value === 'A1003' && document.querySelectorAll('main tbody tr').length === 1 && document.querySelector('main tbody tr').textContent.includes('A1003')"));
+    await evaluate("document.querySelector('[data-mt-tab=\"live\"]').click();");
+    check("再切到 Live drivers：字还在，那位客人还是标黄", await waitFor(`document.querySelector('[data-mt-search] input').value === 'A1003' && ${ana}?.querySelector('[data-live-guest="A1003"]')?.className.includes('ring-yellow-400')`));
     await evaluate("$setValue(document.querySelector('input[type=search]'), '');");
     // 司机筛选：只看 Mike
     await evaluate("[...document.querySelectorAll('[aria-label=\"Filter by driver\"] button')].find((b) => b.textContent.startsWith('Mike')).click();");
