@@ -80,6 +80,8 @@
   - bc 报：跟后端 bc8b5be4 真代码逐键比 80 多次请求 0 差别；fd 94、fg 87、fa 35、da 1060、nav 42、ow 24、sc 65、perm 54、tsc 0、eslint 0 错、build 过（模拟接口）。登录后的真数据没对到。
   - 跟旧页不同的新文字（要 Annie 知道）：「Could not load the guest list for this run. Try again, or call dispatch.」+ Try again；「Check-in times could not be loaded. Refresh the page, or call dispatch.」、客人行「Check-in not loaded」；预览 Messages「Could not load the messages.」。旧页这几种会写成还没上传 / Not checked in / 空着。
   - 上线顺序：08 PASS + Annie「司机页可以」→ 合 main；Dispatch 的 Driver page ↗ 随之改指 /field/preview/driver。短信链接不切。
+- **08：司机页 478e33f4 代码 PASS**（没重跑检查、没用真登录看过；How to use 30 条逐字比过 0 差别）。导游页先合、司机页后合，两件都只差 Annie 同意（12-31 已问，没答）。合完把提交号发 08。
+  - 上线后真机看：打印定稿在 iPad 横屏的宽度和滚动（Safari 没人试过）。短信链接的切换开关在 85 第 3 批。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
