@@ -14,6 +14,9 @@
 - **数据库已切到 AWS**（08 转来）：停写约 21:24，新程序 21:49:33 启动，D3、D4 过，08 说可以抽查（只看、不改数据）。D5（补停写期间订单）、D6（TripGuru 对账）还在做；CHDQ45MT4、CHDHQKW3V 暂时显示 PROCESSING 是已知的。
 - 21:55 外部核：ops /auth/login 200、/api/me 401、/orders /dispatch /tracking /schedule 200（0.2–0.5 秒，只是外壳）；confirm 登录页 200。搬库前的 12/31 总人数没收到 Annie 的数，已向 08 要后端搬前那份。登录后的抽查已请 Annie 做，结果待记。
 - 4333555c 仍没推：等 08 说后端不再换版 + Annie 在 cc 窗口同意。ops main 仍 715849ce。
+- 抽查并到「后端AWS-3f」窗口那一轮（08 要求，免得 Annie 做两份），已请 3f 补：重新登录、Order List 最新 Rezdy / TripGuru 单、点开一张订单。恢复通知还没发给员工，Annie 要先测完。12/31 搬前基线（08，只数 Rezdy CONFIRMED）：201 行、576 人，新旧库逐行相同。
+- 08 报 **D5、D6 做完**：停写期间 10 份 Rezdy 更新全部处理完，TripGuru 没有要补的。CHDQ45MT4、CHDHQKW3V 是 PROCESSING、没有日期，属正常状态，不再当问题。还差 D8（客人短信 / 邮件核对）和 Quick Stats。
+- 4333555c 还在等：08 要再推一次后端 main（交接），换版好了会说；之后请 Annie 在 cc 窗口同意。
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
