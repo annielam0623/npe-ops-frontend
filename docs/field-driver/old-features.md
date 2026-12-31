@@ -129,4 +129,4 @@
 3. 自费键的 Save 旧页是绿色，改餐和 Send 是蓝色。原样搬就照旧色。
 4. 凌晨在车上用：页面先出 Routes，Messages 晚到或失败都不能挡住名单。
 5. ops 的 Dispatch 有一处直接链到 `/driver/preview`（`components/dispatch/dispatch-view.tsx`），切换时要一起改。
-6. 司机页只有客人短信的内容会自己变，但旧页没有自动刷新，要重新打开才更新。原样搬就不加。
+6. 旧页没有自动刷新，新的客人短信要重新打开页面或点 Messages 才看得到。原样搬就不加。
