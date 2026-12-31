@@ -82,6 +82,12 @@
   - 上线顺序：08 PASS + Annie「司机页可以」→ 合 main；Dispatch 的 Driver page ↗ 随之改指 /field/preview/driver。短信链接不切。
 - **08：司机页 478e33f4 代码 PASS**（没重跑检查、没用真登录看过；How to use 30 条逐字比过 0 差别）。导游页先合、司机页后合，两件都只差 Annie 同意（12-31 已问，没答）。合完把提交号发 08。
   - 上线后真机看：打印定稿在 iPad 横屏的宽度和滚动（Safari 没人试过）。短信链接的切换开关在 85 第 3 批。
+- **选餐规则变了（只记录，不是「动手」）**。Annie 12-31 前端主窗口原话：「选餐的功能有变化，刚跟staff确认，我们office头一天报的只是客人的数量，种类和司导的总数--种类由第二天导游直接发给餐馆。给你看一下我们头一天和第二天发的样子」，附两张截图：Guest Meals (charged) 按车分 Turkey / Veggie / Roast Beef / Total；Staff Meals (complimentary – no charge) 按人列 Bus / Name / Role / Meal，头一天 Meal 空、第二天填口味。
+  - 主窗口的理解：头一天 = 客人各口味份数 + 司导总份数；第二天 = 导游选自己和司机的口味，跟客人最后的数一起直接发餐馆。原来 4 题由此定：1 当天选；2 两次都含司导（头一天只有总数）；3 导游替司机选；4 小票用导游选的，没选的只算总数。Ordered 照旧只记客人，司导总数另记。
+  - 现状（后端 main restaurant_notify.py、lunch_ordered.py）：系统里只有导游 / 司兼导当天能发餐馆，内容只算客人；头一天 office 没有系统发送，只有任务打勾时存 Ordered。
+  - 剩 1 题（样稿好了一起问）：头一天的表由系统 Send 到餐馆（A 推荐）还是只出表、staff 自己截图发（B）。
+  - 第二天那张截图的合计 72 漏了 Bus B 的 48 份，应为 120（16 + 48 + 56）；已告诉 Annie。
+  - 派 bc 改 preview（task/crew-meal-preview），已通知 08。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
