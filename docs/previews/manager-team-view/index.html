@@ -12,7 +12,7 @@ nav{display:flex;gap:20px;overflow-x:auto;padding:12px 0;font-size:15px}nav a{fl
 code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
 .q{background:#0d1c2f;border:1px solid #35506f;border-radius:12px;padding:18px 22px;margin:18px 0;max-width:920px}.q h3{margin-top:0}
 .cap{font-weight:600;margin:20px 0 8px}
-.phone{width:390px;max-width:100%}
+.phone{width:390px;max-width:100%}.box{max-width:560px}
 /* 样稿 */
 .app{container-type:inline-size;border:1px solid #263a53;border-radius:12px;overflow:hidden;background:#06101c;font-size:14px;line-height:1.5}
 .top{padding:14px 20px;border-bottom:1px solid #1c2c42;font-size:19px;font-weight:700}
@@ -32,18 +32,21 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:12px 16px}
 .d{background:#fff;border:1px solid #dcd9cf;border-radius:7px;padding:6px 8px;font-size:13px}.d b{display:block;color:#4b5563;font-size:12.5px}
 .foot{padding:9px 16px;color:#4b5563;border-top:1px solid #e4e1d8}
+.b{border:1px solid #2f6fdd;background:#2563eb;color:#fff;border-radius:6px;padding:4px 11px;font-weight:600}.rs{font-size:16px;width:100%;max-width:360px;border:1px solid #cbd2dc;border-radius:6px;padding:6px 9px;background:#fff;color:#1a1a1a}
+.tag{border:1px solid #b45309;color:#92400e;border-radius:5px;padding:0 6px;font-size:12.5px;font-weight:600;margin-left:6px}.empty p{margin:8px 0}
 .empty{padding:14px 16px;color:#4b5563}.note{padding:9px 16px;font-weight:600;color:#1d4ed8}
 @container (max-width:639px){.in{padding:14px 12px}.top{padding:11px 14px;font-size:17px}.wk{grid-template-columns:minmax(0,1fr)}.d{display:flex;gap:12px}.d b{width:80px}.it{flex-direction:column}}
 @media(max-width:820px){h1{font-size:28px}.doc table{font-size:13px}.doc td,.doc th{padding:7px 6px}}
 </style></head><body><main>
 <h1>主管看属下的内容：新页面 My team</h1>
 <p>主管打开 My team，选一个直接属下，就看到这个人的 Notice、本周的班和确认情况、全部请假，要处理的从这里打开。</p>
-<p>这是样稿，还没写代码。名字、订单、班次都是编的。Dashboard 的两周班表是另一份样稿，这里不重复。</p>
+<p>这是样稿，还没写代码。名字、订单、班次都是编的。Dashboard 的两周班表是另一份样稿，这里不重复问；两份的后端都归在 G501。</p>
 <nav><a href="#look">样稿</a><a href="#ask">请你定</a><a href="#now">现在</a><a href="#set">已定和我们补的</a><a href="#data">数据来去</a></nav>
 
-<h2 id="look">样稿（可以点名字）</h2>
+<h2 id="look">样稿（可以点名字，也可以按 Won’t send）</h2>
 <p>图里按推荐的选法画：第 1、2、3 题都是 A。</p>
 <div class="cap">电脑</div><div class="app" data-app></div>
+<div class="cap">按 Won’t send 时的确认框</div><div class="app box"><div class="in"><section class="card" id="box"></section></div></div>
 <div class="cap">手机</div><div class="app phone" data-app></div>
 
 <h2 id="ask">请你定</h2>
@@ -76,43 +79,56 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
 <li>只当 Team lead 不算，因为你说的是“在员工的 leader 那里也选了她的名字”。</li>
 <li>请假按 Review 打开现有的批复框，换班按 Open in Schedule 到 HR › Schedule 那一组那一周。批的时候要先安排顶班、已发布的周要按 Save 才生效，这些步骤都照旧，不另做一套。<code>components/hr/schedule-overview/leave-requests-block.tsx</code> <code>components/schedule/responses-card.tsx:220</code></li>
 <li>不做替属下提请假：能编辑排班的主管本来就能在 HR › Schedule 直接记休假。这里只看和批。</li>
-<li>属下在 Notice 里被 @ 到的 Note 照样显示，Note 本来就在订单上，员工都看得到。</li></ul>
+<li>属下在 Notice 里被 @ 到的照样显示，<b>会带出那条 Note 的备注内容</b>。Note 本来就写在订单上，员工都看得到。</li>
+<li>全部请假 = 属下自己申请的，加上主管在 HR › Schedule 直接记的假。同一天两边都有的只显示一次。</li>
+<li>班表跟属下在 My schedule 看到的一样：没发布的周他本人也看得到，所以这里也显示，标 Draft；还没建的周写 “isn’t ready yet”。<code>app/services/schedule.py:3247-3256、1347-1390</code></li></ul>
 <h3>我们补的，你没有提过，请看一眼</h3><ul>
 <li>做成单独一页 My team，放在左边菜单 My schedule 下面，只有名下有属下的人看得到。</li>
 <li>刚上线先只有 Super Admin 看得到，你检查过再打开。Super Admin 能选任何员工，方便检查。</li>
 <li>主管打开看，不会把属下的 Notice 变成已读，也不会通知属下。</li>
-<li>换了 Manager 之后，原来的主管马上就看不到了。</li></ul>
+<li>换了 Manager 之后，原来的主管马上就看不到了。</li>
+<li>属下自己也是主管或 Super Admin 时，他要批的别人的请假、换班申请不列出来，只列关于他本人的。</li>
+<li>有的提醒点进去是“自己的”页面（确认班表、自己的请假），这种不给 Open，不然主管打开的是自己的班。属下的班和请假就在同一页下面。</li>
+<li>按 Won’t send 先出确认框，写明会替所有收到的人消掉。记录写主管本人，和按的时候在看谁。</li>
+<li>属下不在排班名单上、账号已停用，各写一句英文说明，不留空白。</li></ul>
 
 <h2 id="data">数据从哪来、到哪去</h2>
 <p>主管不用填任何东西。</p>
 <div class="scroll doc"><table><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
 <tr><td>谁是属下</td><td>Team 页每个人的 Manager</td><td>My team 上面那排名字；后端每次都拿它核对能不能看</td></tr>
-<tr><td>Notice</td><td>系统发给属下的那一份，去掉站内消息</td><td>Open 去 Order details 或 Main manifest；Won’t send 照旧消掉所有人的这一条，写进记录</td></tr>
+<tr><td>Notice</td><td>系统发给属下的那一份，去掉站内消息</td><td>Open 去 Order details 或 Main manifest；Won’t send 照旧消掉所有人的这一条，记录写主管和当时在看谁</td></tr>
 <tr><td>班和确认</td><td>HR › Schedule 排的班，属下在 My schedule 按的 Accept 和申请</td><td>批或拒照旧写回排班、通知本人</td></tr>
-<tr><td>请假</td><td>属下在 My schedule 提交的申请，全部历史</td><td>批或拒照旧写进排班、发邮件给本人</td></tr></table></div>
+<tr><td>请假</td><td>属下在 My schedule 提交的申请，加上主管在 HR › Schedule 直接记的假</td><td>批或拒照旧写进排班、发邮件给本人</td></tr></table></div>
 <h3>要后端做</h3><ul>
 <li>新的只读接口：我的属下名单、某个属下的 Notice、某周的班和确认、全部请假。不是自己的直接属下就拒绝；合作方账号一律拒绝；站内消息在后端就去掉，不靠页面隐藏。</li>
+<li>请假要合并两处：申请（<code>leave_requests</code>）和直接记的假（<code>schedule_time_off</code>）。批准的申请也会写进第二处，要去重。</li>
+<li>“别人的申请”不能只按类型去掉：<code>leave_request</code> 和 <code>schedule_request</code> 这两类里，也有告诉本人结果的提醒。要按链接分，去批复页的不列，去本人页面的留下。</li>
 <li>看 Notice 时不能顺手改数据。现在本人打开时，会自动消掉已取消订单的提醒。<code>app/services/notices.py list_notices</code></li>
 <li>第 1 题选 A 或 B：Won’t send（和 Got it）要认“我是他的主管”。第 2 题选 B：Accept 同样，还要记录是谁替按的。</li>
 <li>批请假、批换班用现有接口，不改。批换班照旧要有编辑排班的权限，没有的主管只能看，不出 Open in Schedule。</li>
-<li>这几个接口会给出别人的数据，上线前要做安全检查。</li></ul>
+<li>这几个接口会给出别人的数据，上线前要做安全检查。后端主窗口核过：能做，不用改数据库结构。</li></ul>
 </main>
 <script>{
 const P=[
-{n:"ZZ Test Ana",c:2,
- no:[["New order · not sent","CHD4TT10A · ZZ Test Guest Lee · Tour date 01/02/2027","Today 9:12 AM",1],["Pickup location missing","CHD4TT22K · ZZ Test Guest Kim · Tour date 01/01/2027","Today 8:40 AM",1],["Schedule published","Your shifts for Jan 3–9 are ready.","Yesterday 4:05 PM",0]],
- wk:["Off","Morning","Morning","Afternoon","Afternoon","Morning","Off"],st:["Not confirmed yet","amb"],rq:"Asked to swap Wed Jan 6 with ZZ Test Ben",
- lv:[["Vacation","Jan 18–20, 2027 · 3 days","Family trip","Waiting","amb"],["Sick","Nov 12, 2026 · 1 day","","Approved","grn"]]},
+{n:"ZZ Test Ana",c:3,
+ no:[["New order · not sent","CHD4TT10A · ZZ Test Guest Lee · Tour date 01/02/2027","Today 9:12 AM",1],["Pickup location missing","CHD4TT22K · ZZ Test Guest Kim · Tour date 01/01/2027","Today 8:40 AM",1],["Confirm your schedule","Please check your shifts for Jan 3–9.","Today 8:00 AM",2]],
+ wk:["Off","Morning","Morning","Afternoon","Afternoon","Morning","Off"],dr:1,st:["Not confirmed yet","amb"],rq:"Asked to swap Wed Jan 6 with ZZ Test Ben",
+ lv:[["Vacation","Jan 18–20, 2027 · 3 days","Family trip","Waiting","amb"],["Sick","Nov 12, 2026 · 1 day","","Added by ZZ Test Morgan","grn"]]},
 {n:"ZZ Test Ben",c:0,no:[],wk:["Morning","Morning","Off","Off","Afternoon","Afternoon","Morning"],st:["Confirmed Dec 30, 10:21 AM","grn"],rq:"",
  lv:[["Vacation","Oct 5–6, 2026 · 2 days","","Approved","grn"]]},
-{n:"ZZ Test Cleo",c:1,no:[["Mention","ZZ Test Dan mentioned you in a Note on CHD7QQ31B","Today 7:58 AM",0]],wk:["Off","Off","Afternoon","Afternoon","Morning","Morning","Morning"],st:["Confirmed Dec 29, 3:47 PM","grn"],rq:"",lv:[]}];
+{n:"ZZ Test Cleo",c:1,no:[["Mention","ZZ Test Dan mentioned you in a Note on CHD7QQ31B","Today 7:58 AM",0]],wk:["Off","Off","Afternoon","Afternoon","Morning","Morning","Morning"],st:["Confirmed Dec 29, 3:47 PM","grn"],rq:"",lv:[]},
+{n:"ZZ Test Dan",c:0,no:[],lv:[]},{n:"ZZ Test Eve",c:0,off:1}];
 const D=["Sun 1/3","Mon 1/4","Tue 1/5","Wed 1/6","Thu 1/7","Fri 1/8","Sat 1/9"];
-const draw=(el,i)=>{const p=P[i];el.innerHTML=`<div class="top">My team</div><div class="in">
+const box=who=>`<header>Won’t send this order’s message?</header><div class="empty">CHD4TT10A · ZZ Test Guest Lee<p><b>This clears the notice for everyone who got it, not only ${who}.</b></p><p>Your name and the reason go in the log.</p><label>Reason<br><input class="rs" aria-label="Reason" placeholder="Required"></label><p class="acts"><button class="b" data-x>Won’t send</button><button class="w" data-x>Cancel</button></p></div>`;
+document.getElementById("box").innerHTML=box(P[0].n);
+const draw=(el,i,ask)=>{const p=P[i];el.innerHTML=`<div class="top">My team</div><div class="in">
 <p class="sub">See what each person who reports to you sees. Looking here doesn’t mark anything as read.</p>
 <div class="people">${P.map((x,k)=>`<button data-k="${k}" aria-pressed="${k===i}">${x.n}${x.c?`<span class="n">${x.c}</span>`:""}</button>`).join("")}</div>
-<section class="card"><header>Notice <span>${p.n}</span></header>${p.no.map(x=>`<div class="it"><div><span class="kind ${x[3]?"red":""}">${x[0]}</span><p>${x[1]}</p><small>${x[2]}</small></div><div class="acts"><button class="w">Open</button>${x[3]?`<button class="w">Won’t send</button>`:""}</div></div>`).join("")||`<div class="empty">No open notices.</div>`}</section>
-<section class="card"><header>Schedule · Jan 3–9, 2027 <span class="${p.st[1]}">${p.st[0]}</span></header><div class="wk">${p.wk.map((s,k)=>`<div class="d"><b>${D[k]}</b>${s}</div>`).join("")}</div>${p.rq?`<div class="it"><div><span class="kind">Shift change request</span><p>${p.rq}</p></div><div class="acts"><button class="w">Open in Schedule</button></div></div>`:""}<div class="foot">To change shifts, open Human Resource › Schedule.</div></section>
-<section class="card"><header>Leave <span>All requests, newest first</span></header>${p.lv.map(x=>`<div class="it"><div><span class="kind">${x[0]}</span> · <b class="${x[4]}">${x[3]}</b><p>${x[1]}${x[2]?` · “${x[2]}”`:""}</p></div>${x[3]==="Waiting"?`<div class="acts"><button class="w">Review</button></div>`:""}</div>`).join("")||`<div class="empty">No leave requests.</div>`}</section></div>`;
-el.querySelectorAll("[data-k]").forEach(b=>b.addEventListener("click",()=>draw(el,+b.dataset.k)))};
+${ask?`<section class="card">${box(p.n)}</section>`:""}${p.off?`<section class="card"><div class="empty">${p.n}’s account is turned off, so there is nothing to show.</div></section>`:`<section class="card"><header>Notice <span>${p.n}</span></header>${p.no.map(x=>`<div class="it"><div><span class="kind ${x[3]===1?"red":""}">${x[0]}</span><p>${x[1]}</p><small>${x[2]}</small></div>${x[3]===2?"":`<div class="acts"><button class="w">Open</button>${x[3]?`<button class="w" data-ws>Won’t send</button>`:""}</div>`}</div>`).join("")||`<div class="empty">No open notices.</div>`}</section>
+${p.wk?`<section class="card"><header><div>Schedule · Jan 3–9, 2027${p.dr?`<b class="tag">Draft</b>`:""}</div><span class="${p.st[1]}">${p.st[0]}</span></header><div class="wk">${p.wk.map((s,k)=>`<div class="d"><b>${D[k]}</b>${s}</div>`).join("")}</div>${p.rq?`<div class="it"><div><span class="kind">Shift change request</span><p>${p.rq}</p></div><div class="acts"><button class="w">Open in Schedule</button></div></div>`:""}<div class="foot">To change shifts, open Human Resource › Schedule.</div></section>`:`<section class="card"><header>Schedule</header><div class="empty">${p.n} isn’t on the schedule.</div></section>`}
+<section class="card"><header>Leave <span>Requests and days added by a manager, newest first</span></header>${p.lv.map(x=>`<div class="it"><div><span class="kind">${x[0]}</span> · <b class="${x[4]}">${x[3]}</b><p>${x[1]}${x[2]?` · “${x[2]}”`:""}</p></div>${x[3]==="Waiting"?`<div class="acts"><button class="w">Review</button></div>`:""}</div>`).join("")||`<div class="empty">No leave.</div>`}</section>`}</div>`;
+el.querySelectorAll("[data-k]").forEach(b=>b.addEventListener("click",()=>draw(el,+b.dataset.k)));
+el.querySelectorAll("[data-ws]").forEach(b=>b.addEventListener("click",()=>draw(el,i,1)));
+el.querySelectorAll("[data-x]").forEach(b=>b.addEventListener("click",()=>draw(el,i)))};
 document.querySelectorAll("[data-app]").forEach(e=>draw(e,0));
 }</script></body></html>
