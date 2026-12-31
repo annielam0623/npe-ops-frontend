@@ -104,6 +104,11 @@
   - 取代「不写死钟点」。📌 问 Annie：5:40 AM 以前按过 Confirm 还能不能改了再 Confirm（A 能，5:40 起锁〔推荐〕/ B 一按就锁）。已派 bc 改样稿、告诉 08（「谁能解锁」先等这题）。
   - 08：5:40 锁能做（服务端按洛杉矶时间判，不跑定时任务）；份数算法不用改，加「还有几位没标」提示就够。📌 并进 5:40 那题问 Annie：到 5:40 还没 Confirm 的车，A 仍能 Confirm 一次、表上标 Late（推荐）/ B 也锁住，由办公室打电话问。
 - **5:40 那题答了（Annie 12-31 前端主窗口原话）**：「也就是说导游如果有修改的话需要在5：40之前完成」⇒ 5:40 AM 以前按过 Confirm 还能改、再 Confirm 就同步；5:40 AM 起锁住。到点没 Confirm 过的车能补 Confirm 一次、标 Late，是我们补的，不出题。选餐还等：Send message 拿不拿掉、导游是否一起选司导口味、5:40 以后谁能改、「动手」。
+- **待做：给导游的 app 使用说明（一张）**。Annie 12-31 前端主窗口原话：「我写的那个说明放在给导游的一张app的使用说明里吧，你先把这个记下来，我们还要加上卖optional的说明，已经这次在导游页面上加的所有功能的说明」⇒ 只记录，还没开始写。内容（英文）：
+  1. Lunch Confirmation Steps：她的 5 条原文（见上），照用。
+  2. 卖 optional：West Rim = Helicopter、Air tour；South Rim = Helicopter、Walking Tour（填 Pax、Airline conf #，Save / Delete / Cancel）。她可能还有要补的说法，写之前先列给她。
+  3. 这次导游页加的所有功能：All / Rest of guests boarded 一键上车、Boarded / No show、改餐、Confirm lunch、小票、选司机导游的餐（没上线的等定稿再写）、My availability 等；写之前照代码列全，不凭记忆。
+  - Lunch Confirmation Steps 因此不放 Confirm lunch 键旁边，放进这张说明；已告诉 bc 改样稿。放哪里、什么样子（页面里 / 可打印的一张）写稿时先给她看 preview。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
