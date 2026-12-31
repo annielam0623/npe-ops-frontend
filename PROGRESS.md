@@ -39,11 +39,11 @@
 - G491 一起发 + Hoover 自动发 + G498：样稿 https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ ，2 题加「动手」。
 - G480：Scenic、Gray Line 样表；真有导游填 commission 以后再核一次「对上」（生产 commission_entries 还是 0 行）。
 - 防漏发 How to use 3 处英文；两张 Excel（12-24、12-27）；G484 导游排班 ZZ Test 走一遍。
-- 📌 **My team（主管看属下）** 样稿：task/manager-team-view @ a84d6f12，docs/previews/manager-team-view/index.html（bc 16:37 交，没有功能代码；网页链接还没有，bc 发布被拒，要 Annie 在 bc 窗口加 /add-dir）。主管选一个直接属下，看这个人的 Notice、本周的班和确认、全部请假。3 题已在主窗口问过一次：
+- 📌 **My team（主管看属下）** 样稿：task/manager-team-view @ 0691f937，docs/previews/manager-team-view/index.html（bc 16:37 交，没有功能代码；网页链接还没有，bc 发布被拒，要 Annie 在 bc 窗口加 /add-dir）。主管选一个直接属下，看这个人的 Notice、本周的班和确认、全部请假。3 题已在主窗口问过一次：
   1. 属下的 Notice 能处理到哪一步：A（推荐）看 + Open + Won't send / B 再加 Got it / C 只能看和 Open。
   2. 能不能替属下按 Accept：A（推荐）不能 / B 可以，记录写谁替按。
   3. 站内消息：A（推荐）不给看 / B 只看没读条数 / C 全部看得到。
-  我们补的规则：单独一页放 My schedule 下面；先只有 Super Admin 看得到、能选任何员工；主管看了不变已读、不通知属下；换 Manager 后原主管马上看不到。要 4 个后端只读接口，已请 08 核可行性。答了 ≠ 动手。
+  我们补的规则：单独一页放 My schedule 下面；先只有 Super Admin 看得到、能选任何员工；主管看了不变已读、不通知属下；换 Manager 后原主管马上看不到；属下 Notice 里别人的请假 / 换班申请不列。08 核过：能做，Risk B + security-auditor，不用迁移，归 G501。草稿周照 My schedule 的现状显示、标 Draft。后端注意：请假两张表合并要去重；leave_request / schedule_request 不能整类去掉，里面有通知本人结果的，要按链接分。答了 ≠ 动手。
 - 后端提速 c78749a1 12-30 16:36 推 main，回包不变；AWS 换版由 3f 核，真实秒数没验。
 
 **下一步**：① 4333555c 上线 ② 搬库后抽查 ③ Annie 说「动手」的先做，Dashboard 两周排班和 Commission 自动带出都只改前端。
