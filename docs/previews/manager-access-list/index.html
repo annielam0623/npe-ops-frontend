@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>主管看属下的页面清单</title>
+<meta name="claude:search" content="一份清单：leader 和 manager 现在哪些页面看不到自己的属下，每页写现在谁看得到、改成什么样、后端要不要改，并注明代码位置。深色底的表格页，按已有样稿、还没有样稿、提醒、不用改分段。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{color-scheme:dark;margin:0;background:#06101c;color:#e8eef5;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}main{max-width:1240px;margin:auto;padding:32px 20px 72px}
+h1{font-size:34px;line-height:1.2;margin:0 0 10px}h2{font-size:23px;margin:48px 0 8px;line-height:1.3}
+main>p,main>ul,main>ol{max-width:860px}p{margin:8px 0 14px}li{margin:6px 0}a{color:#9cc3ff}
+table{border-collapse:collapse;width:100%;font-size:15px;table-layout:fixed}td,th{border:1px solid #2b3f59;padding:10px 12px;text-align:left;vertical-align:top}th{background:#12233a}
+col.a{width:17%}col.b{width:35%}col.c{width:33%}col.d{width:15%}
+code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere;display:block;margin-top:6px}
+@media(max-width:700px){h1{font-size:27px}.stack,.stack tbody{display:block}.stack colgroup,.stack thead{display:none}.stack tr{display:block;border-top:1px solid #2b3f59;padding:14px 0}.stack td{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;color:#93a9c2;font-size:13px}.stack td:first-child::before{content:none}.stack td:first-child{font-size:18px}}</style></head><body><main>
+<h1>Leader 和 manager 还有 10 处看不到属下</h1>
+<p>5 处已经画在两份样稿里，5 处是这次新查出来的，还没有样稿。新查出来的都照你的规矩定好了改法，没有新题；My team 样稿里原来那 3 题不变。</p>
+<ul>
+<li><b>属下是谁：</b>Team 页里 Manager 设成这个人的员工，加上这个人当 Team lead 的那些 team 的成员。</li>
+<li><b>看得到不等于能批：</b>请假、换班由谁批，都不变。</li>
+<li><b>Clin：</b>Clin 是 Admin 账号，如果权限没有被单独关掉，任务、换班申请这几处已经看得到。Clin 真正缺的是别组的班表、没发布的周、属下的 Notice、全部请假，和归别的 Manager 批的请假。新查出来的 5 处，主要帮到普通员工账号的 Team lead 和 Manager。</li>
+</ul>
+<p>以上都是读代码查的，没有用真实账号登录看，也没有查生产上每个人的权限。</p>
+
+<h2>已经在样稿里的 5 处</h2>
+<p>前两处在班表样稿，后三处在 My team 样稿。</p>
+<table class="stack"><colgroup><col class="a"><col class="b"><col class="c"><col class="d"></colgroup><thead><tr><th>页面</th><th>现在谁看得到</th><th>照你的规矩改成</th><th>后端要不要改</th></tr></thead><tbody><tr><td data-l="页面"><b>Staff Schedule</b></td><td data-l="现在谁看得到">每个人只看自己排在的那一组。属下排在别组，设成谁的 Manager 都看不到。<code>components/schedule/schedule-view.tsx:212-216</code><code>后端 app/routers/schedule.py:422-431</code></td><td data-l="照你的规矩改成">属下那组在上，自己那组在下，两张表各翻各的。<br><a href="https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf">班表样稿</a></td><td data-l="后端要不要改">要，后端先做</td></tr><tr><td data-l="页面"><b>Dashboard 排班</b></td><td data-l="现在谁看得到">能看排班的员工都看得到两组。还没发布的周，谁都看不到，主管也一样。<code>components/dashboard/schedule-groups.ts:117</code></td><td data-l="照你的规矩改成">版式不动。主管看得到自己 team 和属下那组没发布的周，标 Draft。在同一份班表样稿里。</td><td data-l="后端要不要改">用现有接口，要确认没有改班权限的主管也读得到</td></tr><tr><td data-l="页面"><b>属下的 Notice</b></td><td data-l="现在谁看得到">只有收到的本人。<code>后端 app/routers/notices.py:32</code><code>后端 app/services/notices.py:77</code></td><td data-l="照你的规矩改成">主管选一个属下，看这个人的 Notice。在 My team 样稿里。</td><td data-l="后端要不要改">要</td></tr><tr><td data-l="页面"><b>属下的 My schedule</b><br>班和确认情况</td><td data-l="现在谁看得到">这一页只能打开自己的。有改班权限的人，可以在 HR › Schedule 看谁确认了。<code>后端 app/routers/schedule.py:1154、1303</code></td><td data-l="照你的规矩改成">主管在 My team 里直接看这个人的班、确认没有。</td><td data-l="后端要不要改">要</td></tr><tr><td data-l="页面"><b>属下的全部请假</b></td><td data-l="现在谁看得到">主管只看得到归自己批的：等批的，和最近 30 天处理过的。更早的看不到。<code>后端 app/services/leave_requests.py:336-378</code></td><td data-l="照你的规矩改成">主管在 My team 里看这个人的全部请假。</td><td data-l="后端要不要改">要</td></tr></tbody></table>
+
+<h2>这次新查出来的 5 处</h2>
+<p>做之前会先给你看样稿。</p>
+<table class="stack"><colgroup><col class="a"><col class="b"><col class="c"><col class="d"></colgroup><thead><tr><th>页面</th><th>现在谁看得到</th><th>照你的规矩改成</th><th>后端要不要改</th></tr></thead><tbody><tr><td data-l="页面"><b>请假申请</b><br>Team lead 这一层</td><td data-l="现在谁看得到">员工设了 Manager，申请就只给 Manager 看；没设，才给 Team lead。所以有 Manager 的员工，Team lead 看不到这个人的申请。<code>后端 app/services/leave_requests.py:157-178、336-360</code></td><td data-l="照你的规矩改成">两个人都看得到。批的人不变，还是先归 Manager；不归自己批的，写明在等谁批，没有 Approve 和 Reject。</td><td data-l="后端要不要改">要</td></tr><tr><td data-l="页面"><b>换班、改班申请</b><br>HR › Schedule 里</td><td data-l="现在谁看得到">主管打得开这一页，班表也全看得到。但没有改班权限的主管，申请那一栏是空的，也看不到谁确认了。<code>后端 app/routers/schedule.py:795、1303-1306</code></td><td data-l="照你的规矩改成">看得到属下的申请和确认情况，只看。批换班、改班照旧要有改班权限。</td><td data-l="后端要不要改">要</td></tr><tr><td data-l="页面"><b>Today's tasks</b></td><td data-l="现在谁看得到">有“看所有人的任务”权限的人看全部。没有的主管只看得到自己的。<code>后端 app/routers/tasks.py:55-61</code><code>后端 app/services/daily_tasks.py:677</code></td><td data-l="照你的规矩改成">没有这个权限的主管，也看得到属下今天的任务：谁负责、几点前做完、做了没有、交给了谁。只看，不能替属下勾 Done。</td><td data-l="后端要不要改">要</td></tr><tr><td data-l="页面"><b>Today's tasks 的 History</b></td><td data-l="现在谁看得到">只有“看所有人的任务”权限的人，其他人整块不出现。<code>后端 app/routers/tasks.py:67-70</code><code>components/tasks/task-history.tsx:20</code></td><td data-l="照你的规矩改成">主管看得到属下每天的任务做完没有、几点做完。</td><td data-l="后端要不要改">要</td></tr><tr><td data-l="页面"><b>发给 team 的消息</b><br>Dashboard 的 Messages</td><td data-l="现在谁看得到">只有发的人和那个 team 的成员。Team lead 如果没有把自己也加进成员里，就看不到。<code>后端 app/services/staff_messages.py:149-150、275-283</code></td><td data-l="照你的规矩改成">发给整个 team 的消息，这个 team 的 lead 一定看得到。一对一的消息不在这里改，那是 My team 样稿里的第 3 题。</td><td data-l="后端要不要改">要</td></tr></tbody></table>
+
+<h2>两种提醒，主管不会另外收到</h2>
+<p>你的规矩说的是看得到，没有说要多发提醒，所以我们不加。</p>
+<table class="stack"><colgroup><col class="a"><col class="b"><col class="c"><col class="d"></colgroup><thead><tr><th>提醒</th><th>现在谁收到</th><th>我们的处理</th><th>后端要不要改</th></tr></thead><tbody><tr><td data-l="提醒"><b>换班的提醒和邮件</b></td><td data-l="现在谁收到">固定只发给你和 Tessa。设置里可以换人，现在的设置没有核。<code>后端 app/services/schedule_swap.py:35、108-116</code></td><td data-l="我们的处理">主管在 HR › Schedule 看得到申请就够了，不另外发。</td><td data-l="后端要不要改">这次不改</td></tr><tr><td data-l="提醒"><b>下班了任务还没做完</b></td><td data-l="现在谁收到">系统内提醒发给所有 Supervisor、Admin 和 Super Admin 账号。普通员工账号的 Team lead 收不到。<code>后端 app/services/daily_tasks.py:1393-1401</code></td><td data-l="我们的处理">主管在 Today's tasks 看得到没做完的，不另外发。</td><td data-l="后端要不要改">这次不改</td></tr></tbody></table>
+
+<h2>不用改的</h2>
+<table class="stack"><colgroup><col style="width:28%"><col></colgroup><thead><tr><th>页面</th><th>为什么不用改</th></tr></thead><tbody><tr><td><b>HR › Schedule 的班表</b></td><td data-l="为什么不用改">名下有属下的人都打得开，两组都看得到，没发布的周也看得到。Staff Schedule 顶上有进去的链接。<code>后端 app/routers/schedule.py:764-765</code><code>components/schedule/schedule-view.tsx:603-604</code></td></tr><tr><td><b>My Workspace</b></td><td data-l="为什么不用改">每个能用这一页的人，都可以切到 Whole team 看所有人的。<code>后端 app/services/workspace.py:355-363</code></td></tr><tr><td><b>Task Board、Bug Reports、Daily Operation Report</b></td><td data-l="为什么不用改">能打开的人看到的是全部，不分是谁的。员工默认都有。<code>后端 app/services/permissions.py:138-139</code></td></tr><tr><td><b>Order Log、Send Log</b></td><td data-l="为什么不用改">同上，谁做的、谁发的都列出来。<code>后端 app/routers/order_log.py:29</code><code>后端 app/routers/send_log.py:24</code></td></tr><tr><td><b>HR › Commission 的记录</b></td><td data-l="为什么不用改">能录入的人看得到所有人录的。金额只给 Admin 以上，照你定的不变。<code>后端 app/routers/guide_commission.py:111-119</code></td></tr><tr><td><b>HR › Profile、Working Record</b></td><td data-l="为什么不用改">这两页是司机和导游的，不是办公室员工的。系统里司机、导游不能设 Manager，所以没有“谁的属下”，照旧按权限。<code>后端 app/services/leave_requests.py:44</code><code>后端 app/routers/settings_hr.py:305-312</code></td></tr><tr><td><b>HR › Payroll</b></td><td data-l="为什么不用改">导游工资，你定过只给 Admin 以上，不因为是主管就打开。<code>后端 app/services/permissions.py:150-153</code></td></tr><tr><td><b>Settings 里的页面</b></td><td data-l="为什么不用改">管设置用的，不是属下的工作内容。Team 页的名单照旧只有 Admin 以上看得到。<code>后端 app/routers/team_api.py:156</code></td></tr><tr><td><b>订单、Dispatch、Manifests、Tracking、报表</b></td><td data-l="为什么不用改">按页面的权限，能打开就看到全部，没有只看自己的。</td></tr></tbody></table>
+
+<h2>建议的先后</h2>
+<ol>
+<li><b>Staff Schedule 和 Dashboard 排班。</b>样稿已经好了，Clin 现在缺的就是这个。</li>
+<li><b>My team。</b>Notice、班和确认、全部请假一次解决。</li>
+<li><b>请假申请、换班和改班申请。</b>都在 HR › Schedule 同一页，一起做。</li>
+<li><b>Today's tasks 和 History。</b></li>
+<li><b>发给 team 的消息。</b>可以跟着前面任何一批做。</li>
+</ol>
+<p>这几处都要先知道“谁是谁的属下”。后端做一份，所有页面共用；换了 Manager 或 Team lead，每一页会一起变。</p>
+<p>代码版本：前端 715849ce，后端 caeba31f，2026-12-30。</p>
+</main></body></html>
