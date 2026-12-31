@@ -53,11 +53,10 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <tr><td>谁几点存的</td><td>车卡上看不到。数据库里每次保存都会把车删掉重写，名字和时间全变成最后一次保存的人，没动过的车也一样。</td><td>后端 <code>dispatch.py</code> save_day、save_section、_insert_rows</td></tr>
 <tr><td>CCL 怎么进来</td><td>只有 Discord 一个来源：系统定时拉、打开页面时拉、按 Pull from Discord 拉。三种都算 CCL，没有另外的手动上传。</td><td>后端 <code>dispatch_import.py</code> run_pull</td></tr></table></div>
 
-<h2>以前排的车</h2>
-<p>操作日志从 2026-10-29 起，每次保存都记了每台车改前改后的司机、导游、车号，还有谁几点存的，所以能推出一部分。</p>
-<ul><li><b>Bus Tour：</b>日志按「团 + Bus 字母」记，多数能推出来。换过字母的可能对错。</li>
-<li><b>Morning Relay、Private Tour：</b>没有字母，日志按第几台记。中间加过、删过车就对不准。</li>
-<li><b>打算：</b>上线那天，只给当天和以后的日子补一次，司机和车号都对得上、而且只有一台对得上才补，对不上的不写。更早的日子不补，也不写猜的名字。</li></ul>
+<h2>上线前存的车</h2>
+<ul><li><b>谁几点存的：</b>不写，不猜。上线后有人改了司机、导游或车号再存，才开始写。</li>
+<li><b>CCL 标签：</b>也不标。后端认得出这台车现在跟 CCL 哪一行对得上，但认不出是 staff 先排的还是 CCL 先排的。车卡上现有的 <span class="en">CCL: BRUCE O</span> 这类字照旧。</li>
+<li><b>上线后 CCL 再发来、换掉了这种车：</b>标 CCL，Before CCL 只写原来的司机、导游、车号，不写谁几点存的。</li></ul>
 
 <h2>数据从哪来、到哪去</h2>
 <ul><li><b>从哪来：</b>CCL 的安排和发布时间来自 CCL 在 Discord 发的排车消息；staff 的名字和时间来自按 Save 的那个账号。staff 不用多填任何东西。</li>
@@ -66,8 +65,10 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <h2>需要后端</h2>
 <ul><li>每台车多存几样：是不是 CCL 排的、CCL 几点发的；staff 谁几点存的；CCL 换掉之前的司机、导游、车号和谁几点存的；CCL 排了以后谁几点改过。要加数据库栏位，SQL 你看过才执行。</li>
 <li>保存时照旧删掉重写，但没改过司机、导游、车号的车，要把上面这些原样带过去。页面存的时候本来就送回原来的编号，可以拿它对。整天存、单块存都要做。</li>
-<li>CCL 有没有换，由后端按这次采用的 CCL 自己判断，不信页面送来的。采用 CCL 的那一次，页面一定是整天存；之后单块存只要把记录原样带过去。</li>
+<li>CCL 有没有换，由后端按这次采用的 CCL 自己判断，不信页面送来的。</li>
+<li>单块存（只存一个团）：按 Apply changes 以后，不管按哪张卡的 Save，页面都是整天存，会送采用的是哪份 CCL，所以标签不会漏。存完以后再按单张卡的 Save 才是单块存，不送 CCL 是哪份，后端只要把记录原样带过去。查自 <code>dispatch-view.tsx</code> saveUnit、save、applyRevision，和 <code>lib/dispatch-api.ts</code> saveDispatchSection。</li>
+<li>CCL 的卡送来时没带旧编号的，后端按车号、再按司机配一次。只靠 Bus 字母配上的不算。</li>
+<li>手填的名字后来连到 Human Resource、名字没变的，不算改过。
 <li>打开 Dispatch 的接口，每台车带回这些；标不标也由后端定。</li>
-<li>Copy 前一天的排车：算按 Copy 的人那时存的，不带 CCL 标签。</li>
-<li>上线那天按日志补一次，规则如上。</li></ul>
+<li>Copy 前一天的排车：算按 Copy 的人那时存的，不带 CCL 标签。</li></ul>
 </main></body></html>
