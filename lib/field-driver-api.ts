@@ -1,0 +1,317 @@
+import { apiFetch } from "@/lib/api-client";
+import type {
+  FieldBlock,
+  FieldCommission,
+  FieldGuest,
+  FieldLunchCheck,
+  FieldManifest,
+  FieldRestaurant,
+} from "@/lib/field-api";
+
+/**
+ * 司机手机页 /field/driver 的接口。后端 `app/routers/field.py`：
+ *  - 读：`GET /driver/api/day?date=`（形状 = 旧模板 driver_home.html 用的那一份，再加 call_url / wa_url）；
+ *  - 写：照旧页的 `/driver/api/*`。改餐、午餐一排、自费键和 Boarded 跟导游页同一套（lib/field-api.ts，base 传 DRIVER_API）；
+ *  - Messages 单独读（inbox / templates）：晚到或失败都不挡名单。
+ */
+export const DRIVER_API = "/driver/api";
+
+export interface DriverStop {
+  hotel: string;
+  spot?: string | null;
+}
+
+/** 团车名单上的一位客人：导游页那些字段，再加司机页自己写的几样。 */
+export interface DriverGuest extends FieldGuest {
+  name: string;
+  /** 票种明细，如「2 Adult」。 */
+  ticket?: string | null;
+  lunch_text?: string | null;
+  lunch: FieldGuest["lunch"] & { default?: boolean };
+  pickup_location?: string | null;
+}
+
+export type DriverBlock = Omit<FieldBlock, "guests"> & {
+  guests: DriverGuest[];
+};
+
+export interface DriverManifest extends Omit<
+  FieldManifest,
+  "blocks" | "guide_blocks" | "guide_lunch_bar" | "guide_mismatch"
+> {
+  totals: { pax: number; boarded: number };
+  /** 口味 → 份数，照后端给的先后写。 */
+  lunch_bar: Record<string, number>;
+  not_picked_up: number;
+  blocks: DriverBlock[];
+  /** Vegas 上车的按 Bus Manifest 的节分；读不到 = null，用 blocks。 */
+  driver_blocks?: DriverBlock[] | null;
+  /** 下面三样只有司兼导段才有。 */
+  guide_blocks?: DriverBlock[] | null;
+  guide_lunch_bar?: { label: string; n: number }[];
+  guide_mismatch?: number;
+}
+
+/** 有单独导游、由 relay 送人的车：司机只看数字。 */
+export interface DriverTourCompact {
+  total: number;
+  guide: string;
+  ti: number;
+  my_relay: number;
+  other_relay: number;
+  no_show: number;
+  not_split: boolean;
+  unplaced: number;
+  shuttles: Omit<FieldBlock, "guests" | "section">[];
+}
+
+export interface RelayGuest {
+  id: number;
+  order_number: string;
+  /** 「订单号 - 团简称 - 车号 - 字母」，后端拼好。 */
+  order_line?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  pax: number;
+  phone?: string | null;
+  call_url: string;
+  wa_url: string;
+  relay_status?: RelayStatus;
+  /** 早班 tracking 页签到的时间；没签到 = ""。 */
+  checked_in_at?: string | null;
+}
+
+export type RelayStatus = "picked_up" | "no_show" | null;
+
+/** 转给合作公司的客人：照接，不上我们的车。没有电话。 */
+export interface RelayFarmOutGuest {
+  pickup_time?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  pax: number;
+  pickup_location?: string | null;
+  tour?: string | null;
+  order_number: string;
+}
+
+export interface DriverRelay {
+  summary: FieldManifest["summary"] | null;
+  blocks: {
+    time: string;
+    hotel: string;
+    spot: string;
+    pax: number;
+    bookings: number;
+    guests: RelayGuest[];
+  }[];
+  /** 自己车上的客人去哪几辆大巴。 */
+  bus_bars: { text: string; color: string; pax: number }[];
+  /** 这一轮其他大巴，不写人数。 */
+  other_bus_bars: { text: string; color: string }[];
+  farm_out_guests: RelayFarmOutGuest[];
+}
+
+export interface DriverSegment {
+  id: number;
+  /** 是不是 bus tour 班次：名单还没传时写哪一句。 */
+  bus_tour: boolean;
+  kind: string;
+  title: string;
+  tour_unset: boolean;
+  when: string;
+  van: string;
+  crew_line: string;
+  stops: DriverStop[];
+  /** staff 按过 Send to driver ⇒ 出 Print version 键。 */
+  print_copy: boolean;
+  /** null = 不是 relay 段，或者这一段的名单读不出来。 */
+  relay: DriverRelay | null;
+  tour_compact: DriverTourCompact | null;
+  manifest: DriverManifest | null;
+  /** 司机自己兼导游。 */
+  driver_guide: boolean;
+  /** Content Studio「Driver & Guide」按团关掉的项：name / order / ticket / lunch。 */
+  dg_hidden?: string[] | null;
+  restaurant?: FieldRestaurant | null;
+  lunch_check?: FieldLunchCheck | null;
+  commission?: FieldCommission | null;
+}
+
+export interface DriverDay {
+  name: string;
+  /** Driver；当天只当 Relay 助理 = Relay assistant。 */
+  role_label: string;
+  view_date: string;
+  today_label: string;
+  is_today: boolean;
+  can_mark_relay: boolean;
+  /** 明天的链接：「Opens on Sat Oct 31」；当天 = null。 */
+  opens_note: string | null;
+  show_availability: boolean;
+  /** 这一天全是有单独导游的车 ⇒ 没有 Messages。 */
+  show_messages: boolean;
+  segments: DriverSegment[];
+  other_vans: { van: string; driver: string; stop_count: number }[];
+}
+
+export function fetchDriverDay(date: string | null) {
+  return apiFetch<DriverDay>(`${DRIVER_API}/day`, {
+    query: { date: date || undefined },
+    cache: "no-store",
+  });
+}
+
+/** `date` = 正在看的那一天；能不能标由后端判。 */
+export function saveRelayStatus(
+  guestId: number,
+  state: RelayStatus,
+  date: string,
+) {
+  return apiFetch<unknown>(`${DRIVER_API}/relay-status`, {
+    method: "POST",
+    body: { guest_id: guestId, state, date },
+  });
+}
+
+// ── Messages ────────────────────────────────────────────────────────────────
+
+export interface DriverThread {
+  order_number: string;
+  guest_name: string;
+  pax: number;
+  pickup_location?: string | null;
+  pickup_time?: string | null;
+  last: { text: string; time: string; from: MessageFrom };
+  last_guest_text: string;
+  unread: boolean;
+}
+
+export interface DriverInbox {
+  unread_total: number;
+  threads: DriverThread[];
+}
+
+export type MessageFrom = "guest" | "you" | "office";
+
+export interface DriverMessage {
+  from: MessageFrom;
+  text: string;
+  time: string;
+  channel?: string | null;
+  status?: string | null;
+  name?: string | null;
+  /** 该带「走到大巴」链接却拿不到车的位置 = "unavailable"。 */
+  bus_map?: string | null;
+}
+
+export interface DriverConversation {
+  order_number: string;
+  guest_name: string;
+  pickup_location?: string | null;
+  pickup_time?: string | null;
+  can_reply: boolean;
+  messages: DriverMessage[];
+}
+
+export interface QuickReply {
+  id: number;
+  body: string;
+}
+
+export function fetchDriverInbox(date: string) {
+  return apiFetch<DriverInbox>(`${DRIVER_API}/messages/inbox`, {
+    query: { date },
+    cache: "no-store",
+  });
+}
+
+export async function fetchQuickReplies(): Promise<QuickReply[]> {
+  const r = await apiFetch<{ templates: QuickReply[] }>(
+    `${DRIVER_API}/messages/templates`,
+    { cache: "no-store" },
+  );
+  return r.templates;
+}
+
+/** hrId = 办公室看的只读预览（按那位司机的视角，不算已读）。 */
+export function fetchDriverConversation(
+  order: string,
+  date: string,
+  hrId: string | null,
+) {
+  return apiFetch<DriverConversation>(
+    hrId
+      ? "/driver/preview/api/messages/thread"
+      : `${DRIVER_API}/messages/thread`,
+    {
+      query: { hr_id: hrId ?? undefined, order_number: order, date },
+      cache: "no-store",
+    },
+  );
+}
+
+export function markConversationRead(order: string, date: string) {
+  return apiFetch<{ unread_total: number }>(`${DRIVER_API}/messages/read`, {
+    method: "POST",
+    body: { order_number: order, date },
+  });
+}
+
+/** ⚠️ 真发给客人。ok = false 时那条也存下了，状态是 failed。 */
+export function sendQuickReply(order: string, replyId: number, date: string) {
+  return apiFetch<{ ok: boolean; message: DriverMessage }>(
+    `${DRIVER_API}/messages/send`,
+    { method: "POST", body: { order_number: order, reply_id: replyId, date } },
+  );
+}
+
+// ── Print version / 预览 ────────────────────────────────────────────────────
+
+/** html = staff 按 Send to driver 那一刻存下的打印页；还没发 = 只有 message。不是自己的车回 404。 */
+export function fetchDriverPrint(run: string | null, date: string | null) {
+  return apiFetch<{ html?: string | null; message?: string | null }>(
+    `${DRIVER_API}/print`,
+    {
+      query: { run: run || undefined, date: date || undefined },
+      cache: "no-store",
+    },
+  );
+}
+
+/** 办公室只读预览的选人页：这一天有排车、有 HR 档案的司机。 */
+export interface DriverPreviewList {
+  view_date: string;
+  today_label: string;
+  drivers: { hr_id: number; name: string; runs: number }[];
+}
+
+/** 看某位司机：同 DriverDay；live_preview = 看的是今天，键用手机上的颜色。 */
+export type DriverPreviewDay = DriverDay & {
+  live_preview: boolean;
+  /** 按那位司机的已读记录算；读不出来 = null。 */
+  messages: { inbox: DriverInbox | null; templates: QuickReply[] } | null;
+};
+
+/** 只读、要后台登录 + dispatch.view；不认短信链接的 cookie。 */
+export function fetchDriverPreviewList(
+  date: string | null,
+  signal?: AbortSignal,
+) {
+  return apiFetch<DriverPreviewList>(`${DRIVER_API}/preview`, {
+    query: { date: date || undefined },
+    cache: "no-store",
+    signal,
+  });
+}
+
+export function fetchDriverPreviewDay(
+  hrId: string,
+  date: string | null,
+  signal?: AbortSignal,
+) {
+  return apiFetch<DriverPreviewDay>(`${DRIVER_API}/preview/day`, {
+    query: { hr_id: hrId, date: date || undefined },
+    cache: "no-store",
+    signal,
+  });
+}
