@@ -42,6 +42,8 @@
   - 上线前还缺后端（85）：GET /guide/api/day、预览两个只读接口、登录后回 /field/guide。前三样没上之前 Dispatch「Guide page ↗」不能换。短信链接最后切。
   - bc My availability 开工（task/field-availability）；要 85 补 landing_for 放行 /field/*、month 接口的 home / home_label。「Saved.」改绿字（旧页白字）。
   - 客人链接（reminder / confirmation）也要逐渐搬（Annie 12-31 在 08 窗口说），08 出方案，前端先不动。
+- **My availability 做完**：task/field-availability @ bfc71475（建在 field-shell bf3b10c4 上，没合 main）。bc 报 fa 35/35、nav 42、sc 65、tsc 0、eslint 0 错、build 过。跟旧页不同：Saved. 绿字；没存就离开时先问「The days you changed are not saved yet. Leave without saving them?」。切换时：两页上的链接改到 /field/availability、旧网址跳新页，必须在 landing_for 上线以后。
+- **司机页整页派 bc**（task/field-driver，从 61962ebd 拉）：relay / 四种段 / Messages / Print version / Driver preview；照 64 条对照表。选餐等 Annie 答题。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
