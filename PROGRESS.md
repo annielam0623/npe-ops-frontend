@@ -129,6 +129,7 @@
 - **CCL 标志样稿好了**：task/ccl-tag-preview @ 5cead9f8，本地副本 C:\Users\annzh\Downloads\ccl-tag-preview\index.html；「需要后端」已交 08 核。📌 12-31 问 Annie 2 题 +「动手」：① CCL 排的跟 staff 之前排的不一样：A 照现在换掉，留一行 Before CCL（推荐）/ B 不换、多加一张卡 ② staff 改了 CCL 的车：A 标签留着、加一行谁几点改的（推荐）/ B 去掉标签。
   - 现状（cc 查）：存过的一天 CCL 发来要按 Apply changes、再 Save 才存；配卡先车号、再司机、最后字母，配上就换成 CCL 的，配不上多一张卡；CCL 只有 Discord 一个来源。action_log 2026-10-29 起有每台车改前改后，能补几成没查。
 - 上车确认框后端是 2aa53e44（85），要先上 main 前端才能上；仍等 Annie 选 A / B +「动手」。
+- **选餐手机黄字改原文**（Annie 12-31 前端主窗口）：「The office does not have these meals yet. Tap Confirm lunch.」改成「Please make sure all lunch counts are correct before clicking the Confirm Lunch button.」一字不改；bc 在改样稿。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
