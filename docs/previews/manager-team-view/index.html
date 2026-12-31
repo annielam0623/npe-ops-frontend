@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh"><head><meta charset="utf-8"><title>主管看属下的内容</title>
-<meta name="claude:search" content="新页面 My team 的样稿：主管选一个直接属下，看到这个人的 Notice、My schedule 和请假，能打开、能批。页面里的样稿可以点，后面有三道题、现状和数据来去。深色外框加白卡片，数据是编的。">
+<meta name="claude:search" content="新页面 My team 的样稿：主管选一个属下，看到这个人的 Notice、My schedule 和请假，能打开、能批。页面里的样稿可以点，后面有三道题、现状和数据来去。深色外框加白卡片，数据是编的。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{color-scheme:dark;margin:0;background:#06101c;color:#e8eef5;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
@@ -39,7 +39,7 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
 @media(max-width:820px){h1{font-size:28px}.doc table{font-size:13px}.doc td,.doc th{padding:7px 6px}}
 </style></head><body><main>
 <h1>主管看属下的内容：新页面 My team</h1>
-<p>主管打开 My team，选一个直接属下，就看到这个人的 Notice、本周的班和确认情况、全部请假，要处理的从这里打开。</p>
+<p>主管打开 My team，选一个属下，就看到这个人的 Notice、本周的班和确认情况、全部请假，要处理的从这里打开。</p>
 <p>这是样稿，还没写代码。名字、订单、班次都是编的。Dashboard 的两周班表是另一份样稿，这里不重复问；两份的后端都归在 G501。</p>
 <nav><a href="#look">样稿</a><a href="#ask">请你定</a><a href="#now">现在</a><a href="#set">已定和我们补的</a><a href="#data">数据来去</a></nav>
 
@@ -75,8 +75,8 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
 
 <h2 id="set">已定和我们补的</h2>
 <h3>从你的话和现有规则推出来的</h3><ul>
-<li>“属下”= Team 页里 Manager 选了这个人的员工，只算直接一层，跟请假批复同一份名单。<code>staff_managers</code></li>
-<li>只当 Team lead 不算，因为你说的是“在员工的 leader 那里也选了她的名字”。</li>
+<li>“属下”= Team 页里 Manager 选了这个人的员工，加上这个人当 Team lead 的那些 team 的全部成员，重复的只列一次，不列自己。依据是你 12-30 说的：“任何一个部门的leader或manager都要看到自己属下的所有工作页面也好排班页面也好，任何跟她teams有关的都要能看到”。<code>staff_managers</code> <code>teams.lead_user_id</code> <code>user_teams</code></li>
+<li>看得到不等于能批：请假照旧先发给 Manager，没设 Manager 才发给 Team lead。申请不归他批的，只能看，没有 Review。<code>app/services/leave_requests.py:157-189</code></li>
 <li>请假按 Review 打开现有的批复框，换班按 Open in Schedule 到 HR › Schedule 那一组那一周。批的时候要先安排顶班、已发布的周要按 Save 才生效，这些步骤都照旧，不另做一套。<code>components/hr/schedule-overview/leave-requests-block.tsx</code> <code>components/schedule/responses-card.tsx:220</code></li>
 <li>不做替属下提请假：能编辑排班的主管本来就能在 HR › Schedule 直接记休假。这里只看和批。</li>
 <li>属下在 Notice 里被 @ 到的照样显示，<b>会带出那条 Note 的备注内容</b>。Note 本来就写在订单上，员工都看得到。</li>
@@ -86,7 +86,7 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
 <li>做成单独一页 My team，放在左边菜单 My schedule 下面，只有名下有属下的人看得到。</li>
 <li>刚上线先只有 Super Admin 看得到，你检查过再打开。Super Admin 能选任何员工，方便检查。</li>
 <li>主管打开看，不会把属下的 Notice 变成已读，也不会通知属下。</li>
-<li>换了 Manager 之后，原来的主管马上就看不到了。</li>
+<li>换了 Manager 或 Team lead，或者员工离开那个 team，原来的主管马上就看不到了（除非还有另一层关系）。</li>
 <li>属下自己也是主管或 Super Admin 时，他要批的别人的请假、换班申请不列出来，只列关于他本人的。</li>
 <li>有的提醒点进去是“自己的”页面（确认班表、自己的请假），这种不给 Open，不然主管打开的是自己的班。属下的班和请假就在同一页下面。</li>
 <li>按 Won’t send 先出确认框，写明会替所有收到的人消掉。记录写主管本人，和按的时候在看谁。</li>
@@ -95,12 +95,12 @@ code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere}
 <h2 id="data">数据从哪来、到哪去</h2>
 <p>主管不用填任何东西。</p>
 <div class="scroll doc"><table><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
-<tr><td>谁是属下</td><td>Team 页每个人的 Manager</td><td>My team 上面那排名字；后端每次都拿它核对能不能看</td></tr>
+<tr><td>谁是属下</td><td>Team 页每个人的 Manager、每个 team 的 Team lead 和成员</td><td>My team 上面那排名字；后端每次都拿它核对能不能看</td></tr>
 <tr><td>Notice</td><td>系统发给属下的那一份，去掉站内消息</td><td>Open 去 Order details 或 Main manifest；Won’t send 照旧消掉所有人的这一条，记录写主管和当时在看谁</td></tr>
 <tr><td>班和确认</td><td>HR › Schedule 排的班，属下在 My schedule 按的 Accept 和申请</td><td>批或拒照旧写回排班、通知本人</td></tr>
 <tr><td>请假</td><td>属下在 My schedule 提交的申请，加上主管在 HR › Schedule 直接记的假</td><td>批或拒照旧写进排班、发邮件给本人</td></tr></table></div>
 <h3>要后端做</h3><ul>
-<li>新的只读接口：我的属下名单、某个属下的 Notice、某周的班和确认、全部请假。不是自己的直接属下就拒绝；合作方账号一律拒绝；站内消息在后端就去掉，不靠页面隐藏。</li>
+<li>新的只读接口：我的属下名单、某个属下的 Notice、某周的班和确认、全部请假。不是自己的属下（Manager 或 Team lead 两种关系都算）就拒绝；合作方账号一律拒绝；站内消息在后端就去掉，不靠页面隐藏。</li>
 <li>请假要合并两处：申请（<code>leave_requests</code>）和直接记的假（<code>schedule_time_off</code>）。批准的申请也会写进第二处，要去重。</li>
 <li>“别人的申请”不能只按类型去掉：<code>leave_request</code> 和 <code>schedule_request</code> 这两类里，也有告诉本人结果的提醒。要按链接分，去批复页的不列，去本人页面的留下。</li>
 <li>看 Notice 时不能顺手改数据。现在本人打开时，会自动消掉已取消订单的提醒。<code>app/services/notices.py list_notices</code></li>
@@ -122,7 +122,7 @@ const D=["Sun 1/3","Mon 1/4","Tue 1/5","Wed 1/6","Thu 1/7","Fri 1/8","Sat 1/9"];
 const box=who=>`<header>Won’t send this order’s message?</header><div class="empty">CHD4TT10A · ZZ Test Guest Lee<p><b>This clears the notice for everyone who got it, not only ${who}.</b></p><p>Your name and the reason go in the log.</p><label>Reason<br><input class="rs" aria-label="Reason" placeholder="Required"></label><p class="acts"><button class="b" data-x>Won’t send</button><button class="w" data-x>Cancel</button></p></div>`;
 document.getElementById("box").innerHTML=box(P[0].n);
 const draw=(el,i,ask)=>{const p=P[i];el.innerHTML=`<div class="top">My team</div><div class="in">
-<p class="sub">See what each person who reports to you sees. Looking here doesn’t mark anything as read.</p>
+<p class="sub">See what each person on your team sees. Looking here doesn’t mark anything as read.</p>
 <div class="people">${P.map((x,k)=>`<button data-k="${k}" aria-pressed="${k===i}">${x.n}${x.c?`<span class="n">${x.c}</span>`:""}</button>`).join("")}</div>
 ${ask?`<section class="card">${box(p.n)}</section>`:""}${p.off?`<section class="card"><div class="empty">${p.n}’s account is turned off, so there is nothing to show.</div></section>`:`<section class="card"><header>Notice <span>${p.n}</span></header>${p.no.map(x=>`<div class="it"><div><span class="kind ${x[3]===1?"red":""}">${x[0]}</span><p>${x[1]}</p><small>${x[2]}</small></div>${x[3]===2?"":`<div class="acts"><button class="w">Open</button>${x[3]?`<button class="w" data-ws>Won’t send</button>`:""}</div>`}</div>`).join("")||`<div class="empty">No open notices.</div>`}</section>
 ${p.wk?`<section class="card"><header><div>Schedule · Jan 3–9, 2027${p.dr?`<b class="tag">Draft</b>`:""}</div><span class="${p.st[1]}">${p.st[0]}</span></header><div class="wk">${p.wk.map((s,k)=>`<div class="d"><b>${D[k]}</b>${s}</div>`).join("")}</div>${p.rq?`<div class="it"><div><span class="kind">Shift change request</span><p>${p.rq}</p></div><div class="acts"><button class="w">Open in Schedule</button></div></div>`:""}<div class="foot">To change shifts, open Human Resource › Schedule.</div></section>`:`<section class="card"><header>Schedule</header><div class="empty">${p.n} isn’t on the schedule.</div></section>`}
