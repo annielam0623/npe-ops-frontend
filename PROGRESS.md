@@ -22,6 +22,9 @@
 - 4333555c 仍等 08 推完后端交接、确认换版。
 - 22:42 08 说后端换版完成并核过（45595540）；4333555c 可快进，**已请 Annie 去 cc 窗口同意**，23:40 前没同意就今晚先不推。推完核线上，再请她开两次 Live drivers，两次秒数分开记，报 08。
 - **G505（3f 转来，不急今晚）**：客人邮件里有订单号就直接挂到那张单的对话，寄件人可能不是订单上的客人。后端 0232c60c 已推 main（部署中），by-order 接口每条 note 多一个 other_sender。前端要在 Tracking 对话气泡上标出，已派 cc 先出 preview，**等 Annie 看过说「动手」**。订单页 booking_notes 没带这个键，cc 查完再定。
+- **G505 样稿好了，等 Annie「动手」**（没有题）：https://claude.ai/artifact/XSuoTLEkCQXvggAiottr8h ，task/other-sender-preview @ bf13056c（只有 docs）。那条消息时间下面多一行黄字「From jane@agency.example, not the email on this order」；合作方页不显示。
+  - 需要后端（23:11 已转 3f）：① 合作方接口 partner.py /morning-tracking/notes 把 other_sender 邮箱带给合作方，建议去掉（读代码核过，没实测）② 门票对话 GET /booking-notes/{id}?source=tickets 缺这个键 ③ 订单页 orders.py booking_notes 缺这个键 ④ 只登记：②③ 两处没去掉 Agency emails 的信，原来就有。
+- 4333555c：23:11 仍没推，origin/main 715849ce，等 Annie 在 cc 窗口同意；23:40 没等到就今晚不推。
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
