@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh"><head><meta charset="utf-8"><title>导游和司机选自己的餐</title>
-<meta name="claude:search" content="导游和司机在手机页上选自己午餐的样稿：三种手机页可以点选和保存，下面的 Lunch 统计表、餐馆短信和小票核对跟着变。后面有五条待定的事、现状和数据来去。深色页面。">
+<meta name="claude:search" content="导游和司机在手机页上选自己午餐的样稿：三种手机页可以点选和保存，下面的 Lunch 统计表、餐馆短信和小票核对跟着变。后面有四条待定的事、现状和数据来去。深色页面。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{color-scheme:dark;margin:0;background:#06101c;color:#e8eef5;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
@@ -72,13 +72,13 @@ a.tbd{text-decoration:none}
 <p>新加的只有青色框的 Crew lunch，放在午餐那一排键的下面、客人名单的上面，其余照现在的页面。South Rim 平时只有 Turkey 和 Veggie，所以只出两个键。</p>
 <div class="row">
  <div class="col"><div class="cap">导游，前一天打开<small>其他键照旧灰着，只有选餐能用 <a class="tbd" href="#q1">待 Annie 定 1</a></small></div><div class="phone" id="p-eve"></div></div>
- <div class="col"><div class="cap">导游，当天<small>导游替司机选 <a class="tbd" href="#q4">待 Annie 定 4</a>；改了会带到下面的统计表</small></div><div class="phone" id="p-day"></div></div>
- <div class="col"><div class="cap">司兼导，当天<small>只有自己一行 <a class="tbd" href="#q4">待 Annie 定 4</a>；Lower Antelope 三种都有</small></div><div class="phone" id="p-dg"></div></div>
+ <div class="col"><div class="cap">导游，当天<small>导游替司机选 <a class="tbd" href="#q3">待 Annie 定 3</a>；改了会带到下面的统计表</small></div><div class="phone" id="p-day"></div></div>
+ <div class="col"><div class="cap">司兼导，当天<small>只有自己一行 <a class="tbd" href="#q3">待 Annie 定 3</a>；Lower Antelope 三种都有</small></div><div class="phone" id="p-dg"></div></div>
 </div>
 <div class="row">
  <div class="col"><div class="cap">有单独导游的车，司机的页面<small>司机不选，只看到导游替他选了什么</small></div><div class="phone"><div class="pm"><div class="tc"><div class="n"><b>14</b>pax</div><div class="ln"><span class="van">Bus 1 · V12</span>South Rim</div><div class="lb"><span class="y"><b>13</b>Lunch total</span><span><b>8</b>Turkey</span><span><b>5</b>Veggie</span></div></div><div class="crew"><h4>Your lunch</h4><div id="drv"></div></div></div></div></div>
  <div class="col"><div class="cap">West Rim 的客人行<small>自费键是 Helicopter、Air tour。这个团不带餐，没有 Crew lunch</small></div><div class="phone"><div class="pm"><div class="gst"><p><b>ZZ Test Olivia Chen</b> · 2 pax · ZZ10231</p><div class="ado"><button type="button">Helicopter</button><button type="button">Air tour</button></div></div></div></div></div>
- <div class="col"><div class="cap">导游发给餐馆的短信<small>把导游和司机算进去 <a class="tbd" href="#q3">待 Annie 定 3</a></small></div><div class="phone"><div class="pm"><div class="msg" id="msg" style="margin:0"></div></div></div></div>
+ <div class="col"><div class="cap">导游发给餐馆的短信<small>把导游和司机算进去 <a class="tbd" href="#q2">待 Annie 定 2</a></small></div><div class="phone"><div class="pm"><div class="msg" id="msg" style="margin:0"></div></div></div></div>
 </div>
 
 <h2 id="sum">统计表（Daily Operation Report › Lunch）</h2>
@@ -87,13 +87,13 @@ a.tbd{text-decoration:none}
 <div class="dor scroll"><table class="big"><tr><th>Tour date</th><th>Tour</th><th>Unresolved</th><th>Lunch check</th></tr>
 <tr><td class="or">Dec 31<br><span class="mu" style="font-weight:400">Thursday</span></td><td><b>South Rim</b><br><span class="mu">ZZ Test Maria Lopez / ZZ Test Ken Wu</span></td><td class="am">1</td><td id="line1"></td></tr>
 <tr><td></td><td><b>Lower Antelope</b><br><span class="mu">ZZ Test Tom Reed</span></td><td class="am">1</td><td id="line2"></td></tr></table></div>
-<div class="cap">点开 Details：South Rim · Bus 1 <small>两块各自保留、并排显示。导游选的只进右边，左边 office 填的不动 <a class="tbd" href="#q2">待 Annie 定 2</a></small></div>
+<div class="cap">点开 Details：South Rim · Bus 1 <small>两块各自保留、并排显示。导游选的只进右边，左边 office 填的不动</small></div>
 <div class="dor"><div class="two">
 <div class="cd"><p class="lab">Staff count · before the tour</p><p class="st">Staff · ZZ Test Annie · Dec 31, 7:05 AM</p><div class="scroll"><table class="nt"><tr><th></th><th>Pax</th><th>Total</th><th>Turkey</th><th>Veggie</th><th>Roast Beef</th></tr><tr><td>Guests</td><td>14</td><td>14</td><td>9</td><td>5</td><td>0</td></tr></table></div>
 <p class="lab" style="margin-top:12px">Staff meals (no charge)</p><div class="scroll"><table class="sm"><tr><th>Name</th><th>Role</th><th>Meal</th><th></th></tr><tr><td>ZZ Test Maria Lopez</td><td>Tour guide</td><td><span class="dd">Veggie ▾</span></td><td class="mu"><u>Remove</u></td></tr><tr><td>ZZ Test Ken Wu</td><td>Driver</td><td><span class="dd">Veggie ▾</span></td><td class="mu"><u>Remove</u></td></tr></table></div><span class="add">+ Add staff meal</span><br><span class="cf">Confirm again</span></div>
 <div class="cd"><p class="lab">Guide count · on the bus</p><p class="st">Guide · ZZ Test Maria Lopez · Dec 31, 12:40 PM</p><div class="scroll" id="gc"></div><div id="gm"></div></div>
 </div></div>
-<div class="cap">小票核对：员工餐用哪一块 <a class="tbd" href="#q5">待 Annie 定 5</a></div>
+<div class="cap">小票核对：员工餐用哪一块 <a class="tbd" href="#q4">待 Annie 定 4</a></div>
 <p>同一张小票（Turkey 9、Veggie 6），两种算法的结果。红格是小票少于该有的数。</p>
 <div class="two"><div class="dor"><p class="lab">A（推荐）：用导游选的</p><div class="scroll" id="ra"></div></div><div class="dor"><p class="lab">B：用 office 填的</p><div class="scroll" id="rb"></div></div></div>
 
@@ -101,16 +101,13 @@ a.tbd{text-decoration:none}
 <div class="q" id="q1"><h3>1. 什么时候能选？</h3>
 <p>现在：导游提前收到的链接能打开明天的页面，但当天才用的键都是灰的，页面上也没有选自己餐的地方。链接从发出起 12 小时有效。</p>
 <ul><li><b>A（推荐）</b>：前一天能选，当天还能改。前一天的链接过期以后，当天用当天发的链接改。</li><li><b>B</b>：只有当天能选。前一天看不到他们要什么。</li></ul></div>
-<div class="q" id="q2"><h3>2. 选好的餐算哪一块？</h3>
-<p>现在：统计表分两块，Staff count 是 office 出发前填的，里面有员工餐；Guide count 是导游上车后报的，只有客人。你 12-25 说过「两块就单独的」。</p>
-<ul><li><b>A（推荐）</b>：算导游报的那一块，不改 office 那一块。两边都填了同一个人，就各自保留、并排显示。</li><li><b>B</b>：直接填进 office 那一块的 Staff meals。只有一份名单，但导游选的会改掉 office 填的。</li></ul></div>
-<div class="q" id="q3"><h3>3. 发给餐馆的份数，包不包含导游和司机？</h3>
-<p>现在：导游按 Send message 发给餐馆的只有客人的份数。office 前一天打电话订餐用的 Ordered 也只有客人。</p>
+<div class="q" id="q2"><h3>2. 发给餐馆的份数，包不包含导游和司机？</h3>
+<p>现在：导游按 Send message 发给餐馆的只有客人的份数。office 前一天打电话订餐用的 Ordered 也只有客人：你 12-24 的第 4 题选了 A，Ordered 只记客人。</p>
 <ul><li><b>A（推荐）</b>：导游发给餐馆的数包含导游和司机，短信里多一行写明其中几份是员工的。前一天电话订的 Ordered 照旧只算客人，所以餐馆当天收到的数会比前一天多出员工这几份。</li><li><b>B</b>：前一天的 Ordered 也包含。餐馆前后两个数一致，但那时还没选的人只能算份数，没有口味。</li><li><b>C</b>：都照旧只算客人，员工餐由导游自己跟餐馆说。</li></ul></div>
-<div class="q" id="q4"><h3>4. 同一台车的司机，谁来选？</h3>
+<div class="q" id="q3"><h3>3. 同一台车的司机，谁来选？</h3>
 <p>现在：导游和司机各有自己的手机页，司兼导用司机页，上面的午餐键跟导游页一样。</p>
 <ul><li><b>A（推荐）</b>：有单独导游的车，由导游替司机选，司机只看得到结果。司兼导自己选。</li><li><b>B</b>：各选各的。司机没选的话，导游看得到但不能代选。</li></ul></div>
-<div class="q" id="q5"><h3>5. 核对小票时，员工餐用哪一块？</h3>
+<div class="q" id="q4"><h3>4. 核对小票时，员工餐用哪一块？</h3>
 <p>现在：小票该有的数是导游报的客人份数，加上 office 填的员工餐。导游也能选以后，同一个人可能两边口味不同，要选一边来算。</p>
 <ul><li><b>A（推荐）</b>：先用导游选的，导游没选的那个人用 office 填的，两边都没有口味就只算进总数。导游选的是当天餐馆真正做的那份。</li><li><b>B</b>：照旧用 office 填的，导游选的只显示。导游当天改了口味，小票就可能标红。</li></ul></div>
 
@@ -127,7 +124,7 @@ a.tbd{text-decoration:none}
 
 <h2 id="set">已定和我们补的</h2>
 <h3>照已有规矩定的</h3>
-<ul><li>先选，按蓝色 Save 才存；成功绿字，失败红字。</li><li>口味可选可不选，不选也不拦任何键（12-26）。</li><li>员工餐继续叫 Staff meals，不收费，统计表用同样的列和青色。</li><li>Confirm lunch 仍然只管客人份数，跟选员工餐分开存。</li></ul>
+<ul><li>导游选的餐算导游报的那一块（Guide count），不改 office 那一块；两边都填了同一个人，就各自保留、并排显示。依据是你 12-25 说的「两块就单独的」。</li><li>先选，按蓝色 Save 才存；成功绿字，失败红字。</li><li>口味可选可不选，不选也不拦任何键（12-26）。</li><li>员工餐继续叫 Staff meals，不收费，统计表用同样的列和青色。</li><li>Confirm lunch 仍然只管客人份数，跟选员工餐分开存。</li></ul>
 <h3>我们补的，你可以改</h3>
 <ul><li>选餐的键照这个团当天有的口味出，不带餐的车不出这一块。</li><li>再点一下选中的口味就取消。</li><li>发给餐馆以后又改了餐，照客人改餐的做法：键变成 Send update，由导游再发一次，系统不自动发。</li><li>餐馆短信里，导游没选的人用 office 填的口味；两边都没有就写 any flavor，只算进总数。</li><li>换了导游或司机，新的人从没选开始，旧的人选的不带过去。</li><li>司机页上加一行，看得到导游替他选的餐。</li></ul>
 
@@ -140,7 +137,7 @@ a.tbd{text-decoration:none}
 <tr><td>office 填的员工餐</td><td>统计表的 Staff count（照旧）</td><td>Staff count；导游没选的人，小票核对用它</td></tr></table></div>
 
 <h2 id="be">需要后端</h2>
-<ul><li>按天、团、车、人存导游这边选的餐，记谁选的和时间，写操作记录。跟 Confirm lunch 分开存，前一天就能存。</li><li>手机页的接口给出：能替谁选、当天有哪几种口味、已选的餐；再加一个保存的接口。导游只能动自己这台车，司兼导只能动自己。</li><li>Lunch 统计表的接口把导游这边选的餐单独给出来，不混进 office 的 Staff meals。</li><li>小票该有的数按第 5 条定的算。</li><li>餐馆短信按第 3 条定的加上员工，员工餐改了也要变成 Send update。</li></ul>
+<ul><li>按天、团、车、人存导游这边选的餐，记谁选的和时间，写操作记录。跟 Confirm lunch 分开存，前一天就能存。</li><li>手机页的接口给出：能替谁选、当天有哪几种口味、已选的餐；再加一个保存的接口。导游只能动自己这台车，司兼导只能动自己。</li><li>Lunch 统计表的接口把导游这边选的餐单独给出来，不混进 office 的 Staff meals。</li><li>小票该有的数按第 4 条定的算。</li><li>餐馆短信按第 2 条定的加上员工，员工餐改了也要变成 Send update。</li></ul>
 </main>
 <script>
 const $=i=>document.getElementById(i),N={b:"Roast Beef",t:"Turkey",v:"Veggie"};
