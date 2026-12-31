@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>对话标出寄件人样稿</title>
+<meta name="claude:search" content="Tracking 对话的改版样稿：客人邮件如果不是从订单上的邮箱寄来的，在那条消息下面多一行，写出寄件邮箱。有现在和改后的对照图，Tour、门票、早班、订单页、手机、深色和长邮箱都有。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{color-scheme:dark;margin:0;background:#06101c;color:#e8eef5;font:16px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}main{max-width:1240px;margin:auto;padding:32px 20px 72px}
+h1{font-size:34px;line-height:1.2;margin:0 0 10px}h2{font-size:23px;margin:52px 0 8px;line-height:1.3}
+main>p,main>ul{max-width:860px}p{margin:8px 0 14px}li{margin:6px 0}
+img{display:block;max-width:100%;height:auto;border:1px solid #263a53;border-radius:10px}figure{margin:16px 0}figcaption{margin:0 0 8px;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}.ph img{max-width:360px;width:100%}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid #2b3f59;padding:9px 11px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#12233a}
+code{font:13px/1.5 Consolas,monospace;color:#b9cbe0;overflow-wrap:anywhere;display:block}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}h1{font-size:27px}table{font-size:13px}td,th{padding:7px 6px}}
+</style></head><body><main>
+<h1>邮件不是从订单上的邮箱寄来的，对话里写出来</h1>
+<p>那条消息下面多一行黄字，写明是哪个邮箱寄来的。从订单上的邮箱寄来的，跟现在完全一样。</p>
+<p>这是样稿，还没写代码。图里的名字、单号和邮箱都是编的，黄字是加在现在页面的截图上的。没有要你选的题。</p>
+
+<h2>现在分不出来，改后多一行</h2>
+<div class="two">
+<figure><figcaption>现在：两条都只写 Guest via Email</figcaption><img src="tour-now.png" alt="Tour 对话，两封邮件都标 Guest via Email"></figure>
+<figure><figcaption>改后：第二条写出寄件邮箱</figcaption><img src="tour-new.png" alt="Tour 对话，第二封下面多一行 From jane@agency.example, not the email on this order"></figure></div>
+<p>为什么会有别人的信：现在只要邮件里写了我们的订单号，系统就把它放进那张单的对话，不看是谁寄的。所以旅行社或供应商写来的，看起来也像客人写的。</p>
+<p>回复照旧：按 Send 还是发给订单上的客人，不会发给这个寄件人。</p>
+
+<h2>门票和早班也一样</h2>
+<div class="two">
+<figure><figcaption>门票</figcaption><img src="tix-new.png" alt="门票对话，多一行寄件邮箱"></figure>
+<figure><figcaption>早班，深色</figcaption><img src="mor-new.png" alt="早班深色对话，多一行浅黄字"></figure></div>
+
+<h2>手机和长邮箱</h2>
+<div class="two ph">
+<figure><figcaption>手机，邮箱很长时自动换行</figcaption><img src="tour-phone.png" alt="手机上长邮箱换成三行"></figure>
+<figure><figcaption>手机，早班</figcaption><img src="mor-phone.png" alt="手机上的早班深色对话"></figure></div>
+<div class="two"><figure><figcaption>电脑，邮箱很长</figcaption><img src="tour-long.png" alt="电脑上长邮箱换成两行"></figure></div>
+
+<h2>订单页的 Chat history 也写</h2>
+<figure><figcaption>现在</figcaption><img src="ord-now.png" alt="订单页 Chat history 现在"></figure>
+<figure><figcaption>改后</figcaption><img src="ord-new.png" alt="订单页 Chat history，多一行黄字"></figure>
+<figure><figcaption>改后，深色</figcaption><img src="ord-night.png" alt="订单页 Chat history 深色"></figure>
+<p>搜索订单的结果和 Daily Operation Report 里的 Chat history 是同样的排法，也一样加，没有另外画图。</p>
+
+<h2>已定</h2>
+<ul>
+<li>黄字用这两种对话窗里现在提醒用的黄色：浅底深黄，深底浅黄。</li>
+<li>只写邮箱，不猜这个人是旅行社还是供应商。</li>
+<li>只标邮件，短信不标。</li>
+<li>合作方（Gray Line）自己的那一页不写，不让合作方看到别人的邮箱。</li>
+<li>Tour 和早班里，已经分到 Agency emails 的旅行社来信照旧在那一块，不搬回对话。门票对话和订单页现在还会列出这种信，也会标上寄件邮箱。</li></ul>
+
+<h2>哪些地方要改</h2>
+<table><tr><th>地方</th><th>前端</th><th>后端给了寄件邮箱没有</th></tr>
+<tr><td>Tour、早班的对话，还有从 Dashboard 打开的</td><td>共用一个对话窗<code>components/ui/conversation-modal.tsx:1202 NoteBubble</code></td><td>给了<code>app/routers/booking_notes.py:669</code></td></tr>
+<tr><td>门票的对话</td><td>同一个对话窗，但走另一条接口<code>lib/booking-notes-api.ts:59 fetchTicketNotes</code></td><td><b>还没有，要加</b><code>app/routers/booking_notes.py:228、553</code></td></tr>
+<tr><td>订单页、搜索结果的 Chat history</td><td>同一个文件里的两块<code>components/order-lookup/lifecycle.tsx:500、611</code></td><td><b>还没有，要加</b><code>app/routers/orders.py:1083</code></td></tr>
+<tr><td>Daily Operation Report 的 Chat history</td><td><code>components/daily-report/order-story.tsx:476 StoryChat</code></td><td>跟订单页同一份，加一次就都有</td></tr></table>
+
+<h2>数据从哪来、到哪去</h2>
+<ul>
+<li><b>从哪来：</b>寄件邮箱是邮件进来时存下的。后端拿它跟这张单上的邮箱比：订单和门票上的客人邮箱，还有我们以前给这张单发过信的邮箱。都对不上，才把它给页面。</li>
+<li><b>到哪去：</b>只显示给员工看，不存新东西，也不影响发送。这种信现在已经不会贴进发给客人的邮件里。</li>
+<li><b>员工要做的：</b>什么都不用填。</li></ul>
+<p>按代码查的，没有用真实订单看。代码版本：前端 715849ce，后端 0232c60c，2026-12-30。</p>
+</main></body></html>
