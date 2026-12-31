@@ -34,6 +34,10 @@
   - 题 1 什么时候能选：A 前一天能选当天能改（推荐）/ B 只当天。题 2 发餐馆的份数：A 导游发的数含导游司机，前一天的 Ordered 照旧只算客人（推荐）/ B Ordered 也含 / C 都只算客人。题 3 有单独导游的车：A 导游替司机选（推荐）/ B 各选各的。题 4 小票核对：A 先用导游选的，没选的用 office 填的（推荐）/ B 用 office 填的。
   - 已定：算导游那一块，不改 office 那一块（她 12-25「两块就单独的」）。West Rim 不带餐，不出这一块；South Rim 只有 Turkey / Veggie。需要后端的 5 项在样稿最后一节。
 - cc 导游页已开工（task/field-guide，C:\Code\ops-cc-field）。唯一故意不同：名单读失败写红字 + 重试，不写「No bus today」，交回时给 Annie 看。
+- Annie 12-31（后端主窗口原话，08 转）：「现在的问题是旧前端没有更新，我完全看不到任何改变，也没有入口，新前端完全没做，我看到的还是旧的页面。你全部检查一下，还有那些内容是需改或者发布到旧前端去了」。
+  - cc 导游页画面已出（模拟数据，跟旧页一样）：C:\Code\ops-cc-field\docs\previews\field-guide\index.html，12-31 给 Annie 看。还差真接口（85）、只读预览 + Dispatch「Guide page ↗」指到新页（加派）、08 核对。
+  - bc 加派 My availability（task/field-availability，/field/availability，现在就做）、司机 Print version、Driver preview，跟司机页一批。
+  - ops 里还进旧页的：侧栏 Messages（Soon，只 Super Admin）、Dispatch 的 Driver page ↗ / Guide page ↗、Bus Manifest 打印 / 下载 / 按车导游预览、登录 / 改密码 / 注册 / 重设密码；旧后台 Utilities 三页新前端没有。总清单由 08 合成一份给她。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
