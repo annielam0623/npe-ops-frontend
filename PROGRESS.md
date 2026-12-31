@@ -76,6 +76,10 @@
   - 派 bc：对字段、跟后端代码逐键比、基于 87da4c13、Driver page ↗ 改指 /field/preview/driver、跑全套、报提交号和预计时间；不合 main，08 核 + Annie 同意。
 - **87da4c13 检查齐了，只差 Annie 同意**（cc 报，模拟接口）：fg 87、fa 35、nav 42、ow 24、perm 54、sc 65、da 1060、tsc 0、eslint 0 错、build 过。她同意后由主窗口快进合 main。退回分支 task/guide-preview-rollback @ 6ae43d0b（只改回 Guide page ↗；tsc 0、eslint 0 错，da 没跑）。
 - bc 估司机页 14:20 左右报提交号，已转 08。
+- **司机页 task/field-driver @ 478e33f4（含 87da4c13），已交 08 核，没合 main**。对照图 docs/field-driver-preview @ f69403bc，Downloads\driver-page-preview 已换新，对话图对了（是截图脚本没点进对话，不是页面问题）。
+  - bc 报：跟后端 bc8b5be4 真代码逐键比 80 多次请求 0 差别；fd 94、fg 87、fa 35、da 1060、nav 42、ow 24、sc 65、perm 54、tsc 0、eslint 0 错、build 过（模拟接口）。登录后的真数据没对到。
+  - 跟旧页不同的新文字（要 Annie 知道）：「Could not load the guest list for this run. Try again, or call dispatch.」+ Try again；「Check-in times could not be loaded. Refresh the page, or call dispatch.」、客人行「Check-in not loaded」；预览 Messages「Could not load the messages.」。旧页这几种会写成还没上传 / Not checked in / 空着。
+  - 上线顺序：08 PASS + Annie「司机页可以」→ 合 main；Dispatch 的 Driver page ↗ 随之改指 /field/preview/driver。短信链接不切。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
