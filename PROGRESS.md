@@ -8,6 +8,44 @@
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 
+### 📦 12-30 交接（17:00 收工，Annie 原话「今天5点收工」；这一节最新，跟下面旧条目不同的以这里为准）
+
+**线上**：ops origin/main = 715849ce。今天上线：G480 供应商单子对比 ab20d10d、CR-10 防重复 58215773、深色第二批 aed4679e、Live drivers How to use 7526be30、Supplier files 的 View 链接 715849ce。ops 后端 15:17 起连 AWS（https://hooks.nationalparkexpress.com ），Annie 原话「测试全部都过了」。
+
+**🔴 没上线：Live drivers 不重复读取**，task/live-drivers-no-overlap @ 4333555c（基于 715849ce，可快进）。08 PASS；cc 报 tsc 0、eslint 0 错、build 过、mt 392/392、gl 56/56、night 188/188（模拟接口）。08 已放行，但 cc 推 main 被它那边的权限拦下，要 Annie 本人在「前端工作窗口-cc」同意；别的窗口不代推。
+- 她同意后：先确认后端没在换版，fetch 后 main 还是 715849ce 才快进推。19:30 前部署不完就不推，等搬库完成；明天早班前要上。
+- 推完等够 10 分钟再核：/morning-pickup/tracking 的静态文件变了、/auth/login 的 x-railway-request-id 仍是 1 个、主要页面 200、/api/me 401，时间报 08。
+
+**🔴 今晚 21:00 搬数据库（Annie 定），预计 22:00 前恢复**。ops 不退回，继续连 AWS。19:30 后到搬完 ops main 不推任何东西。停写期间保存报错是正常的。
+**后端提速**（d4，SQL 1,310 条降到 304 条，估 5.5–8.5 秒，AWS 上没验过）：08 说先上它，3f 核 AWS 换版后再请 Annie 开 Live drivers 数秒数；没叫之前不要请她点。
+
+**今晚的前端抽查**：由家里晚上的前端窗口带 Annie 做；家里没有前端窗口，就由家里的后端窗口照这份做。
+1. **20:45 前先记数**：Forecast 上 12/31 每个团的人数；Main Manifest 12/31 每个团的人数和总数；Order List 最新一张 Rezdy 单和最新一张 TripGuru 单的单号、时间。写进 PROGRESS 当晚一节。
+2. **后端主窗口说搬完了再开始**，逐条记结果：
+   - 退出再登录 ops，能进 Dashboard。
+   - Order List：停用那段时间的新单进来了没有。Rezdy 和 TripGuru 各找最新一张，看时间。
+   - Forecast、Main Manifest 12/31 的人数跟第 1 步一样。不一样先看 Order List 有没有新单、取消或改期能解释；解释不了就报后端主窗口。
+   - Dispatch 当天：车、司机、导游都在。
+   - Main Manifest 找一张 ZZ Test 单存一句备注，刷新后还在。没有 ZZ Test 单就跳过、写明，不拿真单试。
+   - Morning Pickup › Live drivers：记从点开到出名单的秒数。搬库前约一分钟（AWS 最慢一次 51.7 秒）。
+   - Live drivers：CHDWWUF36 应是 6 人、没有对话；CHDLA4Q0A 应有 12/30 5:18–6:29 共 8 条。两单在 12/30 那天，要能看到那天的记录才核，看不到就写「没核」。
+   - 司机手机页打开一个（staff 预览）。
+3. ⛔ 不点任何给客人的 Send。要试发送只用 Annie 自己的邮箱，由她决定。
+4. 登录不了或大面积报错：马上报后端主窗口 / 后端AWS-3f，不自己改地址。
+
+**等 Annie（都问过一次，不重复问）**
+- Dashboard 自动出两周排班：preview v2 https://claude.ai/artifact/6XEvJXjMb76kPSDVaCq2Uf （task/dashboard-schedule-missing @ 76f51bef，只有样稿）。题 1：能编辑排班的人看不看草稿，A（推荐）看得到、标 Draft / B 发布后才显示；等「A，动手」或「B，动手」。不用后端改。Clin 是 Admin 账号，本人在 Admin - Office 组，Reservation 的两周已发布，Admin 组 12/27、1/3 两周还是草稿。
+- Commission 输入订单号自动带出，三处：产品只列订单那个团的、只剩一项就自动选；写明按 Enter 并显示 Looking up…；导游 / 司机带不出时写原因。等「动手」。
+- G491 一起发 + Hoover 自动发 + G498：样稿 https://claude.ai/artifact/Vn6U3TBq3UeTP32qYjntLQ ，2 题加「动手」。
+- G480：Scenic、Gray Line 样表；真有导游填 commission 以后再核一次「对上」（生产 commission_entries 还是 0 行）。
+- 防漏发 How to use 3 处英文；两张 Excel（12-24、12-27）；G484 导游排班 ZZ Test 走一遍。
+- 记录、没开工：manager 要看到属下能看到的一切；属下本人的 Notice、确认页、请假、消息以后出方案。
+
+**下一步**：① 4333555c 上线 ② 搬库后抽查 ③ Annie 说「动手」的先做，Dashboard 两周排班和 Commission 自动带出都只改前端。
+**不急**：Dispatch Imports How to use 加 CCL SOLO 一句；Send Log 的 scheduler 名字没统一；CR-10 登记的三条。
+**窗口**：bc 收尾完（worktree 都干净，服务已关）；cc 等 Annie 同意推，服务已关。
+**Trello / 概览网页**：深色第二批移到今日完成，新增 Commission 供应商单子对比（今日完成）、Dashboard 两周排班和 Commission 自动带出（进行中，等 Annie）；概览 header 改 12-30，今日完成 126、进行中 46。后端件由 08 改。4333555c 上线后再加 Live drivers 一张。
+
 - ⏸️ **最新（08 转，约 12:45）：改 ops 地址暂缓**，AWS 入口 12-28 以来 3 次 5xx，AWS-3f 先修；**搬库日期请 Annie 重定，今晚 20:00 停推线先不算数**（下面写的今晚搬库以这条为准）。🔴 **ops main 仍全停**，等 08 下一条通知；排队等推：How to use bf01c11f。- ⛔ **今晚搬库，停推 main**（Annie 12-30 在后端主窗口原话，08 转：「可以，今晚 21:30 停用，通知写 21:30–23:00」）：**20:00 起到后端主窗口通知「搬完」为止，前后端都不推、不合并 main**；最后一次推要在 20:00 前且部署完成，最好 17:15 前。21:30 到约 21:55 员工不能保存、发送、登录，页面报错属正常。家里今晚开的窗口也照这条。
 - 开工 09:37：task/main-1218 快进到 47df12c9；origin/main = 4d9f493a（昨晚上了 G489、G484 前端）。空闲 47.3 / 61.8 GB，node 0、chrome 14。在线：前端工作窗口-cc、-bc（待命），后端G491-d4、G484-3f、G480-85；没看到后端主窗口。
 - 7 天清单（12-23 至 12-29，Annie 提过没做完）已列给 Annie：① 深色第二批 16 页（8e1b0df0，等她看补改图）② G491 一起发 + Hoover 自动发 + G498 红卡按车（f60ee0b5，2 道新题 + 动手）③ G484 导游模块 ZZ Test 线上走一遍 ④ G480 Commission 自动对比（缺 Scenic / Gray Line 样表 + 动手）⑤ 防漏发 How to use 3 处英文 ⑥ 两张 Excel。等她选。
