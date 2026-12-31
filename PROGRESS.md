@@ -74,6 +74,8 @@
   - 上线后只读看：/field/guide 没登录出链接过期页、/field/availability 去登录页、Dispatch 的 Guide page ↗ 能打开（要登录，Annie 看）、短信旧链接照旧开旧页；看完把提交号告诉 08。
 - **后端第 2 批已上线：main bc8b5be4**（代码 3ae412d5）：/driver/api/day、/driver/api/preview、/driver/api/preview/day、/driver/api/print；主窗口 13:34 没登录探过，ops 上都是 401。接口文档在后端 docs/interfaces/field-day-api-2026-12-31.md。第 3 批补：写接口参数、空名单文字、403 带 home / home_label；之前照旧模板 driver_home.html 写。
   - 派 bc：对字段、跟后端代码逐键比、基于 87da4c13、Driver page ↗ 改指 /field/preview/driver、跑全套、报提交号和预计时间；不合 main，08 核 + Annie 同意。
+- **87da4c13 检查齐了，只差 Annie 同意**（cc 报，模拟接口）：fg 87、fa 35、nav 42、ow 24、perm 54、sc 65、da 1060、tsc 0、eslint 0 错、build 过。她同意后由主窗口快进合 main。退回分支 task/guide-preview-rollback @ 6ae43d0b（只改回 Guide page ↗；tsc 0、eslint 0 错，da 没跑）。
+- bc 估司机页 14:20 左右报提交号，已转 08。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
