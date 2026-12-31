@@ -26,6 +26,9 @@
   - 需要后端（23:11 已转 3f）：① 合作方接口 partner.py /morning-tracking/notes 把 other_sender 邮箱带给合作方，建议去掉（读代码核过，没实测）② 门票对话 GET /booking-notes/{id}?source=tickets 缺这个键 ③ 订单页 orders.py booking_notes 缺这个键 ④ 只登记：②③ 两处没去掉 Agency emails 的信，原来就有。
 - 4333555c：23:11 仍没推，origin/main 715849ce，等 Annie 在 cc 窗口同意；23:40 没等到就今晚不推。
 - G505 后端回（3f）：合作方那处核实，**没有实际泄露**（生产库 partner / white_label 账号 0 个，早班这类来信 0 封，23:11 只读查），12-31 修；门票、订单页两处等 Annie 说「动手」后同一个包做，加好发字段名和提交号。第 ④ 点请 08 登记。今晚后端不再推。
+- 📌 **Morning / Tour Tracking 归属（Annie 重申，已写进 CLAUDE.md）**，原话：「morning pick的tracking只进当天morning不管司机还是staff发出去的信息，客人回复的信息，或者当天的客人用tour reminder在2am到tour出发后半小时之内的信息，其他时段和内容一律进tour tracking，不进morning」。
+  - 读后端代码（origin/main 6afe7221，note_modules.py belongs_to_morning、morning_cutoff.py）**跟这条不一样**：① 结束时刻现在是「这一轮接客结束（1st 5:15、2nd 6:30、巴士最后一站发车）/ 签到 / Picked up 等标记」取最晚，读不出用 10:30（12-15 定的），不是出发后 30 分钟；② 开始没有 2:00 AM 下限，当天 0 点起就算；③ 窗口外、没有 tour 行的单仍留在 morning（防止哪儿都看不见）。已转 08 核对、备方案，**改代码等 Annie「动手」**。
+- 4333555c：到 23:59 origin/main 仍是 715849ce，没推；过了 23:40，今晚不推，12-31 另找时间，仍要 Annie 在 cc 窗口同意。
 
 ## 2026-12-30（周三）前端主窗口 `前端主窗口-2c`[9f4300]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码；17:30 下班）
 

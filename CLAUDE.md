@@ -103,6 +103,11 @@
   - Dispatch / Bus Manifest / Tracking 只从 Main manifest 取单；Main manifest 里没有的单就是没有，不另造「missing / 原因不明 / check Rezdy」一类提醒。
   - 订单状态（取消、On Hold、改期等）一律查 Order List，那里都标注了；不靠猜，也不另去 Rezdy 查。
   - 新页面、新功能要订单数据时，按这条流向从上一环取；拿不到就写进「需要后端」，不自己绕到 Rezdy。现有和这条冲突的地方先报给 Annie / 主窗口，不擅自删。
+- **Morning Pickup 的 Tracking 只进当天早班的消息，其余一律进 Tour Tracking**（Annie 2026-12-30 晚重申，要求写进工作要求、不要让她再重复。原话：
+  「morning pick的tracking只进当天morning不管司机还是staff发出去的信息，客人回复的信息，或者当天的客人用tour reminder在2am到tour出发后半小时之内的信息，其他时段和内容一律进tour tracking，不进morning」）：
+  - 进 Morning：① 当天早班的消息，司机发的、staff 发的、客人回复的都算；② 当天的客人从 tour reminder 来的消息，时间在当天 2:00 AM 到 tour 出发后 30 分钟之内。
+  - 其他时段、其他内容一律进 Tour Tracking，不进 Morning。
+  - 归属由后端判（`note_modules.py` / `morning_cutoff.py` 一处），前端不另写一套；做跟 Tracking、对话、Live drivers、Dashboard 消息有关的功能、preview、检查时都照这条核，不再问 Annie 归哪边。
 - **只要 3 个关键输入，其余自动带出；每个设计都写清数据从哪来、到哪去**（Annie 2026-11-19，经后端主窗口转达，原话：「我们的系统是有数据流的，通常只要3个关键信息输入：订单号，名字和电话，一切信息都应该是自动显示出来的」「接下来我们所有功能的设计和增加都要遵循这个原则，数据从哪里来，到哪里去」；同日在前端主窗口回「全部同意推荐，动手」，并确认「写」）：
   - staff 要填的表单只要求订单号 / 名字 / 电话这类关键输入，其余从数据流自动带出，需要的地方可以改；系统里已有的数据不设计成必须手填的格子。
   - 每个功能的设计、preview、方案、开工确认（前后端都算）都要有一节「数据从哪来、到哪去」：每样数据从哪来（上游哪一步 / 哪张表），到哪去（下游哪些页面、发送、报表会读）。
