@@ -4,7 +4,7 @@ import { ApiError } from "@/types";
 
 /**
  * 外勤手机页（/field/guide，以后还有司机页）的接口。后端 `app/routers/field.py`：
- *  - 读：`GET /guide/api/day?date=YYYY-MM-DD`（形状 = 旧模板 guide_home.html 用的那一份，再加 call_url / wa_url）；
+ *  - 读：`GET /guide/api/day?date=YYYY-MM-DD`（形状见后端 docs/interfaces/field-day-api-2026-12-31.md）；
  *  - 写：照旧页的 `/guide/api/*`，经 next.config.ts 的 fallback 转给后端。
  * 认人靠短信链接种的 `npe_field` cookie，或者导游自己的密码登录；没有后台账号也能用。
  * `base` 传 "/guide/api" 或 "/driver/api"：两页的写接口同一套，只有前缀不同。
@@ -13,33 +13,47 @@ export const GUIDE_API = "/guide/api";
 
 export type Boarding = "boarded" | "no_show" | null;
 
+/** 这位客人的一个自费键；pax = null 表示还没登记。 */
+export interface FieldAddOn {
+  addon_id: number;
+  label: string;
+  pax: number | null;
+  supplier_conf: string | null;
+  /** 已 Paid ⇒ 键灰掉。 */
+  paid: boolean;
+}
+
 export interface FieldGuest {
   id: number;
-  order_number: string;
+  /** 按团关掉的项由后端清空：名字、单号可能是 ""。 */
   guide_name: string;
-  short_tag?: string | null;
+  order_number: string;
+  short_tag: string;
   pax: number;
   /** 这一行占几个人头（往返的回程行 = 0）。On board / no show 按它算。 */
   seat_pax: number;
-  phone?: string | null;
-  /** 客人 Call 键拨的 `tel:…`；空 = 号码不能直接拨，键灰掉。 */
+  /** false ⇒ Call / WhatsApp 都不出。 */
+  has_phone: boolean;
+  /** 客人 Call 键拨的 `tel:…`；有电话但这里空 = 号码不能直接拨，键灰掉。 */
   call_url: string;
   /** WhatsApp 键；空 = 不出键。 */
   wa_url: string;
   boarding: Boarding;
-  relay_status?: "picked_up" | "no_show" | null;
+  relay_status: "picked_up" | "no_show" | null;
   lunch: { has_lunch: boolean; beef: number; turkey: number; veggie: number };
   guide_lunch: { text: string; bad: boolean; why: string } | null;
   /** 「Changed by Maria at 9:44 AM · was 1 B 2 T」；没改过 = ""。 */
   guide_changed: string;
   can_change_lunch: boolean;
-  lunch_no_show?: boolean;
+  lunch_no_show: boolean;
+  /** 出哪些自费键、什么顺序，都照这个；空 = 不出。 */
+  add_ons: FieldAddOn[];
 }
 
 export interface FieldBlock {
   kind: string;
   label: string;
-  section?: string;
+  section: string;
   time: string;
   hotel: string;
   product: string;
@@ -52,30 +66,30 @@ export interface FieldManifest {
   summary: {
     pax: number;
     pickups: number;
-    first: string;
-    last: string;
+    first: string | null;
+    last: string | null;
     picked_up: number;
     no_show: number;
   };
   /** 摘要卡写不写站数和时间段。 */
-  guide_card_stops?: boolean;
-  guide_lunch_bar: { label: string; n: number }[];
-  lunch_total?: number;
-  guide_mismatch: number;
+  show_stops: boolean;
+  lunch_total: number | null;
+  /** 空 = 一个餐格子都不出。 */
+  lunch_bar: { label: string; n: number }[];
+  lunch_mismatch: number;
   not_split: boolean;
   unplaced: number;
-  guide_blocks?: FieldBlock[];
-  blocks?: FieldBlock[];
+  blocks: FieldBlock[];
 }
 
 export interface FieldRestaurant {
   name: string;
   address: string;
   phone: string;
-  text_number: string;
-  email: string;
   can_send: boolean;
-  send?: { state: "send" | "sent" | "update"; label: string } | null;
+  /** 不能打电话、也不能发。 */
+  no_contact: boolean;
+  send: { state: "send" | "sent" | "update"; label: string };
 }
 
 export interface FieldLunchCheck {
@@ -85,26 +99,17 @@ export interface FieldLunchCheck {
   no_show_changed: boolean;
 }
 
-export interface FieldCommissionEntry {
-  pax: number;
-  supplier_conf?: string | null;
-  paid?: boolean;
-}
-
 export interface FieldCommission {
-  /** 这个团配了哪些自费键就出哪些，前端不写死。 */
   buttons: { addon_id: number; label: string }[];
-  /** 订单号 → addon_id → 已登记的。 */
-  entries?: Record<string, Record<string, FieldCommissionEntry>> | null;
   can_edit: boolean;
 }
 
 export interface FieldRelayNoShow {
-  id?: number;
+  id: number;
   guide_name: string;
   pax: number;
-  pickup_location?: string | null;
-  phone?: string | null;
+  pickup_location: string;
+  phone: string;
 }
 
 export interface FieldRun {
@@ -112,13 +117,14 @@ export interface FieldRun {
   tour: string;
   van: string;
   bus_label: string;
+  /** null = 名单还没传。 */
   manifest: FieldManifest | null;
   relay_no_show: FieldRelayNoShow[];
   restaurant: FieldRestaurant | null;
-  lunch_check?: FieldLunchCheck | null;
-  commission?: FieldCommission | null;
+  lunch_check: FieldLunchCheck | null;
+  commission: FieldCommission | null;
   /** Content Studio「Driver & Guide」按团关掉的项：name / order / lunch。 */
-  dg_hidden?: string[] | null;
+  dg_hidden: string[];
 }
 
 export interface GuideDay {
@@ -129,6 +135,7 @@ export interface GuideDay {
   is_today: boolean;
   /** 明天的链接：「Opens on Sat Oct 31」；当天 = null。 */
   opens_note: string | null;
+  show_availability: boolean;
   runs: FieldRun[];
 }
 
@@ -272,11 +279,12 @@ export function fieldError(error: unknown, fallback: string): string {
   return Array.isArray(detail) ? describeError(error) : fallback;
 }
 
-const CLOSED = "This page isn't open yet";
-
-/** 整页开关关着（后端 field_link.FieldPageClosed，403）。别的 403（账号不是导游）照原话显示。 */
-export function isFieldPageClosed(error: unknown): boolean {
-  if (!(error instanceof ApiError) || error.status !== 403) return false;
-  const detail = (error.body as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" && detail.startsWith(CLOSED);
+/**
+ * 读名单的接口（…/api/day）报错时带的 code：link_expired / not_signed_in（401），
+ * page_closed / no_access / password_change（403），read_failed（503）。写接口没有 code ⇒ null。
+ */
+export function fieldErrorCode(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const code = (error.body as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : null;
 }

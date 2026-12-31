@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   deleteCommission,
+  type FieldAddOn,
   type FieldCommission,
   fieldError,
   type FieldGuest,
@@ -39,19 +40,17 @@ export function CommissionKeys({
     if (open !== null) paxRef.current?.focus();
   }, [open]);
 
-  if (!commission?.buttons.length || !guest.order_number) return null;
-  const mine = commission.entries?.[guest.order_number] ?? {};
-  const current = commission.buttons.find((b) => b.addon_id === open) ?? null;
+  if (!commission || !guest.add_ons.length) return null;
+  const current = guest.add_ons.find((b) => b.addon_id === open) ?? null;
 
-  function toggle(addonId: number) {
-    if (open === addonId) {
+  function toggle(addOn: FieldAddOn) {
+    if (open === addOn.addon_id) {
       setOpen(null);
       return;
     }
-    const entry = mine[String(addonId)];
-    setOpen(addonId);
-    setPax(entry ? String(entry.pax) : "");
-    setConf(entry?.supplier_conf ?? "");
+    setOpen(addOn.addon_id);
+    setPax(addOn.pax === null ? "" : String(addOn.pax));
+    setConf(addOn.supplier_conf ?? "");
     setError(null);
   }
 
@@ -88,7 +87,7 @@ export function CommissionKeys({
   }
 
   function remove() {
-    if (!current || !mine[String(current.addon_id)]) return;
+    if (!current || current.pax === null) return;
     if (!window.confirm(`Delete ${current.label} for this guest?`)) return;
     void run(() =>
       deleteCommission(base, {
@@ -101,18 +100,18 @@ export function CommissionKeys({
   return (
     <div className="cm">
       <div className="cm-btns">
-        {commission.buttons.map((b) => {
-          const entry = mine[String(b.addon_id)];
+        {guest.add_ons.map((b) => {
+          const entered = b.pax !== null;
           return (
             <button
               key={b.addon_id}
               type="button"
-              className={cn("cm-b", entry && "on")}
-              disabled={locked || !commission.can_edit || !!entry?.paid}
-              onClick={() => toggle(b.addon_id)}
+              className={cn("cm-b", entered && "on")}
+              disabled={locked || !commission.can_edit || b.paid}
+              onClick={() => toggle(b)}
             >
               {b.label}
-              {entry ? ` · ${entry.pax} pax${entry.paid ? " · Paid" : ""}` : ""}
+              {entered ? ` · ${b.pax} pax${b.paid ? " · Paid" : ""}` : ""}
             </button>
           );
         })}
@@ -160,7 +159,7 @@ export function CommissionKeys({
             <button
               type="button"
               className="cm-del"
-              disabled={busy || !mine[String(current.addon_id)]}
+              disabled={busy || current.pax === null}
               onClick={remove}
             >
               Delete
