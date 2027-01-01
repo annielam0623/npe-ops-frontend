@@ -28,8 +28,8 @@ function cal(s){const a=s.g.amy;let g="<span></span>".repeat(5);
   g+='<button type="button" data-d="'+d+'" class="av-day av-'+(v==="available"?"on":v==="off"?"off":"none")+(s.draft[d]?" av-draft":"")+(s.picked.includes(d)?" av-picked":"")+(d<FIRST?" av-locked":"")+'">'+i+"</button>"}
  const n=Object.keys(s.draft).length,p=s.picked.length;
  return '<section class="hm"><h2>My availability</h2><div class="av-nav"><button type="button" disabled>‹</button><strong>January 2027</strong><button type="button" disabled>›</button></div><div class="av-legend"><span class="av-k av-on">Available</span><span class="av-k av-off">OFF</span><span class="av-k av-none">Not answered</span></div><div class="av-dow">'+DN.map(x=>"<span>"+x+"</span>").join("")+'</div><div class="av-grid">'+g+'</div><div class="av-row" style="margin-top:12px"><button type="button" class="av-b av-on" data-a="on" '+(p?"":"disabled")+'>Available</button><button type="button" class="av-b av-off" data-a="off" '+(p?"":"disabled")+'>OFF</button></div><div class="av-row"><button type="button" class="av-b av-undo" data-a="undo" '+(n?"":"disabled")+'>Undo changes</button><button type="button" class="av-b av-save" data-a="save" '+(n?"":"disabled")+">"+(n?"Save "+n+(n>1?" days":" day"):"Save")+'</button></div><p class="av-msg'+(s.tone?" av-"+s.tone:"")+'" role="status">'+s.msg+"</p></section>"}
-function sched(s){const L=[["2027-01-05","South Rim"]];DAYS.slice(0,1).forEach(d=>{const t=tourOf(s,"amy",d);if(t)L.push([d,t])});
- return '<section class="hm"><h2>My schedule</h2><ul class="hs">'+L.map(([d,t],i)=>'<li><div class="hs-r"><span class="hs-d">'+wd(d)+", "+sd(d)+'</span><span class="hs-t">'+t+'</span><span class="rl">Guide</span><span class="hs-a">'+(i?"":"›")+"</span></div></li>").join("")+"</ul></section>"}
+function sched(s){const L=[["2027-01-05","South Rim"]];DAYS.slice(0,2).forEach(d=>{const t=tourOf(s,"amy",d);if(t)L.push([d,t])});
+ return '<section class="hm"><h2>My schedule</h2><ul class="hs">'+L.map(([d,t],i)=>'<li><div class="hs-r"><span class="hs-d">'+wd(d)+", "+sd(d)+'</span><span class="hs-t">'+t+'</span><span class="rl">Guide</span><span class="hs-a">'+(i?"":"›")+"</span>"+(i?"":'<span class="hs-v">Sprinter · Van 12</span>')+"</div></li>").join("")+"</ul></section>"}
 const phone=s=>'<div class="fld"><div class="topbar"><div class="brand"><span class="logo">NPE</span><span class="tag">Guide</span></div><span class="signout">Sign out</span></div><main><section class="hello"><h1>Good morning, ZZ Test Amy</h1><p class="date">Monday, January 4</p></section>'+sched(s)+'<section class="hm"><h2>Today’s task</h2><p class="hm-e">No tour today</p></section>'+cal(s)+"</main></div>";
 
 /* ── 办公室 ── */
@@ -78,7 +78,7 @@ const FLOW=[
  ["live","My availability",["→","哪天，Available 还是 OFF"],"导游的日子",["→","存了马上看到"],"Guides：Monthly availability、Guide roster"],
  ["mon","My availability",["→","真的改了才发"],"Notice（开关默认关）",["→","谁、哪几天、撞到哪个团"],"Dashboard › Notice"],
  ["live","My availability",["←","改好的日子"],"导游的日子",["←","办公室直接改，不发 Notice"],"Guides › Monthly availability"],
- ["mon","My schedule",["←","明天起七天：日期、团、Role"],"排班（来源见上面）",["←","谁带哪个团"],"Guides、CCL 名单、Dispatch"],
+ ["mon","My schedule",["←","明天起七天：日期、团、Role，明天那行有车"],"排班（来源见上面）",["←","谁带哪个团"],"Guides、CCL 名单、Dispatch"],
  ["mon","",null,"导游的日子",["→","OFF 标出来"],"Dispatch 导游下拉、Bus Tour 表"],
  ["live","今天、明天的客人名单",["←","哪台车、哪些客人"],"排车",["←","Save 存好的车，发短信链接"],"Dispatch",["→","车和名单"],"司机手机"],
  ["live","Boarded / No show",["→","客人上没上车、几点"],"上车记录",["→","同一份标记"],"Bus Manifest、Main manifest、Morning Tracking、Live drivers",["→","No show 人数"],"司机手机"],

@@ -1311,7 +1311,7 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <ul class="l" style="margin-top:16px"><li><b>总开关：</b>放在 Settings › Notifications，默认关，你自己开。开之前不发。</li><li><b>发给谁：</b>此刻在班的人；没人在班就发 Super Admin <span class="tb">我们补的，不对请说</span></li><li><b>办公室替导游改：</b>不发 Notice。</li></ul>
 
 <h2>三、周一上什么</h2>
-<div class="two"><div><h3><span class="tg mon">周一上</span></h3><ul class="l"><li>导游用账号密码登录，登录一次管 9 小时，登录后到主页。</li><li>主页：My schedule（明天起七天，日期、团、Role）、Today’s task、My availability。日历上不写团。</li><li>上面第二段的三样。</li></ul></div>
+<div class="two"><div><h3><span class="tg mon">周一上</span></h3><ul class="l"><li>导游用账号密码登录，登录一次管 9 小时，登录后到主页。没账号的 12 位要先建好账号、连上 HR 档案。</li><li>主页：My schedule（明天起七天，日期、团、Role；明天那行写车型车号，Dispatch 排了车才有）、Today’s task、My availability。日历上不写团。</li><li>上面第二段的三样。</li></ul></div>
 <div><h3><span class="tg later">以后</span></h3><ul class="l"><li>手机号加短信验证码登录。</li><li>排导游时选 Role。Dispatch 和 CCL 名单的日子，Role 本来就知道；只有还在 Guides 计划里的日子，司兼导的 Role 先空着 <span class="tb">我们补的，不对请说</span></li><li>给导游发短信，告诉他换班了。</li></ul></div></div>
 
 <h2>四、总流程</h2>
@@ -1345,7 +1345,7 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <tr><td>Notice 发给谁</td><td>在班的人，没人就给 Super Admin <span class="tb">我们补的，不对请说</span></td><td>No show 的通知现在就是这样</td></tr>
 <tr><td>司兼导登录后到哪</td><td>到主页 <span class="tb">我们补的，不对请说</span>。纯司机不变，仍到司机页</td><td>你 9-16 定的：司机登录后永远默认司机页</td></tr>
 <tr><td>返回键、短信链接</td><td>照旧到当天页</td><td>现在就是这样</td></tr>
-<tr><td>司兼导那天只开 relay、不带团</td><td>My schedule 也列出来 <span class="tb">我们补的，不对请说</span></td><td>那也是一天的班</td></tr></table></div>
+<tr><td>司兼导早上开 relay</td><td>My schedule 写一行 Morning Relay，开两轮也只写一行。同一天还带团，团另外一行，排在下面 <span class="tb">我们补的，不对请说</span></td><td>那也是一天的班。12 月以来很多天都是早上开 relay、再上团（后端查的库）</td></tr></table></div>
 
 </details>
 <details><summary>现在和改后</summary>
@@ -1362,12 +1362,12 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <tr><td>导游的日子</td><td>导游在手机上存的，或办公室在月表改的</td><td>月表、Guide roster、选导游的名单、Dispatch 下拉、Bus Tour 表、导游手机</td></tr>
 <tr><td>Notice</td><td>导游这次真的改了的日子；那天在哪个团，看 Guides 排班表，CCL 名单到了用 CCL 的</td><td>在班的人的 Dashboard</td></tr>
 <tr><td>Guides 排的导游</td><td>管导游的人在 7 Days Forecast 里选</td><td>CCL 照着出名单，名单自动进 Dispatch；也给 My schedule</td></tr>
-<tr><td>My schedule</td><td>每一天只用一个来源，不混：Dispatch 存好了用 Dispatch，没有就用 CCL 名单，再没有用 Guides 排的 <span class="tb">我们补的，不对请说</span>。CCL 的名字对不上 HR 就不显示，不猜</td><td>只给导游自己看</td></tr></table></div>
+<tr><td>My schedule</td><td>团每天只用一个来源，不混：Dispatch 那天至少排了一台团的大巴就用 Dispatch，没有就用 CCL 名单，再没有用 Guides 排的。relay 和 private tour 只看 Dispatch <span class="tb">我们补的，不对请说</span>。CCL 的名字对不上 HR 就不显示，不猜</td><td>只给导游自己看</td></tr></table></div>
 <p style="margin-top:10px">导游只点日子，别的都自动带出。</p>
 
 </details>
 <details><summary>需要后端</summary>
-<p>四样都不用改数据库。</p><ul class="l"><li><b>Notice 和总开关：</b>导游自己存、真的改了才发，一次 Save 一条；办公室代改不发。带上哪位、哪几天、改成什么、撞到的团。开关放进现有的 notification_switches，没写就是关。</li><li><b>OFF：</b>Dispatch 当天的导游名单和 Bus Tour 表多给 OFF，外部公司不给。</li><li><b>主页接口：</b>明天起七天的日期、团、Role（来源顺序见「数据从哪来、到哪去」），今天有没有团，不带客人资料。</li><li><b>登录后到主页：</b>导游和司兼导；纯司机、返回键、短信链接都不变。</li></ul>
+<p>四样都不用改数据库。</p><ul class="l"><li><b>Notice 和总开关：</b>导游自己存、真的改了才发，一次 Save 一条；办公室代改不发。带上哪位、哪几天、改成什么、撞到的团。开关放进现有的 notification_switches，没写就是关。</li><li><b>OFF：</b>Dispatch 当天的导游名单和 Bus Tour 表多给 OFF，外部公司不给。</li><li><b>主页接口：</b>明天起七天的日期、团、Role，明天那行加车型车号（来源顺序见「数据从哪来、到哪去」），今天有没有团，不带客人资料。</li><li><b>登录后到主页：</b>导游和司兼导；纯司机、返回键、短信链接都不变。</li></ul>
 </details>
 <details><summary>现在的依据：看了哪些文件</summary>
 <p>导游存了就算数、办公室没有通知：<code>后端 services/guide_availability.py、routers/guide_availability.py；前端 components/field/availability-view.tsx</code></p><p>Notice 的样子、发给谁、总开关：<code>前端 components/dashboard/notice-panel.tsx、components/notifications/*；后端 services/no_show_reports.py、notification_switches.py</code></p>
@@ -1408,8 +1408,8 @@ function cal(s){const a=s.g.amy;let g="<span></span>".repeat(5);
   g+='<button type="button" data-d="'+d+'" class="av-day av-'+(v==="available"?"on":v==="off"?"off":"none")+(s.draft[d]?" av-draft":"")+(s.picked.includes(d)?" av-picked":"")+(d<FIRST?" av-locked":"")+'">'+i+"</button>"}
  const n=Object.keys(s.draft).length,p=s.picked.length;
  return '<section class="hm"><h2>My availability</h2><div class="av-nav"><button type="button" disabled>‹</button><strong>January 2027</strong><button type="button" disabled>›</button></div><div class="av-legend"><span class="av-k av-on">Available</span><span class="av-k av-off">OFF</span><span class="av-k av-none">Not answered</span></div><div class="av-dow">'+DN.map(x=>"<span>"+x+"</span>").join("")+'</div><div class="av-grid">'+g+'</div><div class="av-row" style="margin-top:12px"><button type="button" class="av-b av-on" data-a="on" '+(p?"":"disabled")+'>Available</button><button type="button" class="av-b av-off" data-a="off" '+(p?"":"disabled")+'>OFF</button></div><div class="av-row"><button type="button" class="av-b av-undo" data-a="undo" '+(n?"":"disabled")+'>Undo changes</button><button type="button" class="av-b av-save" data-a="save" '+(n?"":"disabled")+">"+(n?"Save "+n+(n>1?" days":" day"):"Save")+'</button></div><p class="av-msg'+(s.tone?" av-"+s.tone:"")+'" role="status">'+s.msg+"</p></section>"}
-function sched(s){const L=[["2027-01-05","South Rim"]];DAYS.slice(0,1).forEach(d=>{const t=tourOf(s,"amy",d);if(t)L.push([d,t])});
- return '<section class="hm"><h2>My schedule</h2><ul class="hs">'+L.map(([d,t],i)=>'<li><div class="hs-r"><span class="hs-d">'+wd(d)+", "+sd(d)+'</span><span class="hs-t">'+t+'</span><span class="rl">Guide</span><span class="hs-a">'+(i?"":"›")+"</span></div></li>").join("")+"</ul></section>"}
+function sched(s){const L=[["2027-01-05","South Rim"]];DAYS.slice(0,2).forEach(d=>{const t=tourOf(s,"amy",d);if(t)L.push([d,t])});
+ return '<section class="hm"><h2>My schedule</h2><ul class="hs">'+L.map(([d,t],i)=>'<li><div class="hs-r"><span class="hs-d">'+wd(d)+", "+sd(d)+'</span><span class="hs-t">'+t+'</span><span class="rl">Guide</span><span class="hs-a">'+(i?"":"›")+"</span>"+(i?"":'<span class="hs-v">Sprinter · Van 12</span>')+"</div></li>").join("")+"</ul></section>"}
 const phone=s=>'<div class="fld"><div class="topbar"><div class="brand"><span class="logo">NPE</span><span class="tag">Guide</span></div><span class="signout">Sign out</span></div><main><section class="hello"><h1>Good morning, ZZ Test Amy</h1><p class="date">Monday, January 4</p></section>'+sched(s)+'<section class="hm"><h2>Today’s task</h2><p class="hm-e">No tour today</p></section>'+cal(s)+"</main></div>";
 
 /* ── 办公室 ── */
@@ -1458,7 +1458,7 @@ const FLOW=[
  ["live","My availability",["→","哪天，Available 还是 OFF"],"导游的日子",["→","存了马上看到"],"Guides：Monthly availability、Guide roster"],
  ["mon","My availability",["→","真的改了才发"],"Notice（开关默认关）",["→","谁、哪几天、撞到哪个团"],"Dashboard › Notice"],
  ["live","My availability",["←","改好的日子"],"导游的日子",["←","办公室直接改，不发 Notice"],"Guides › Monthly availability"],
- ["mon","My schedule",["←","明天起七天：日期、团、Role"],"排班（来源见上面）",["←","谁带哪个团"],"Guides、CCL 名单、Dispatch"],
+ ["mon","My schedule",["←","明天起七天：日期、团、Role，明天那行有车"],"排班（来源见上面）",["←","谁带哪个团"],"Guides、CCL 名单、Dispatch"],
  ["mon","",null,"导游的日子",["→","OFF 标出来"],"Dispatch 导游下拉、Bus Tour 表"],
  ["live","今天、明天的客人名单",["←","哪台车、哪些客人"],"排车",["←","Save 存好的车，发短信链接"],"Dispatch",["→","车和名单"],"司机手机"],
  ["live","Boarded / No show",["→","客人上没上车、几点"],"上车记录",["→","同一份标记"],"Bus Manifest、Main manifest、Morning Tracking、Live drivers",["→","No show 人数"],"司机手机"],
