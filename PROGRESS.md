@@ -223,6 +223,11 @@
 
 - **Morning Tracking 底色调深（Annie 12-31 前端主窗口原话 + 线上截图，记录，不是「动手」）**：「现在morning tracking页面的颜色对比太弱了，感觉怎么画面太白很难辨认。把主页面的颜色从浅蓝调成dashboard的深蓝」⇒ 现状：表格卡片底 #1a2f4a、整页底 #0d1b2e（morning-tracking-view.tsx）。已派 bc 先出现在 / 改后对比图（Downloads\morning-tracking-dark-preview），灰蓝小字一起提亮，手机列表一起换。Live drivers 不改（Annie：「Live drivers不用，因为导游的页面已经是深蓝」）。
 
+- **导游页 / 司机页最新提交号（08 核过 PASS，等 Annie 说上线，没合 main）**：导游页 + My availability **task/field-guide-2 @ 4a4670b0**（取代 7b7a0645），司机页 **task/field-driver-2 @ c8e5b174**（取代 82b6738a，已并入 4a4670b0）；上面写的旧提交号都作废。
+  - 改了什么（cc）：My availability 日历换发光边（没选灰、可以工作红、off 黄，格子透明；正点选的日子沿用蓝框，是我们建议的，preview 写明）；司机页 320 / 360 / 375 / 389 宽五个键同一排，No show 不再被挤出屏外。
+  - 检查（cc 报，模拟接口）：c8e5b174 fd 101、fg 88、fa 38、nav 42，tsc 0、eslint 0 错、build 过；4a4670b0 ow 24、perm 54、sc 65。2c 核过：4a4670b0 含 origin/main、c8e5b174 含 4a4670b0、Downloads 样稿跟提交一致。
+  - 样稿：docs/guide-page-preview-2 @ 803d9db7（08 已打开给 Annie），架构样稿 docs/guide-home-preview @ 2f04f33d。退回分支 task/guide-preview-rollback 上线前要照新提交重备。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
