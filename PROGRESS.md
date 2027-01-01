@@ -21,6 +21,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - ✅ **G512 手机部分做完（cc）**：task/field-day-confirm @ bf23f16a，没合 main；cc 报（模拟接口）fg 136、fd 109、tsc 0、build 过；截图 Downloads\guide-lunch-for-staff；2c 读过 lunch-block、看过截图。没连过真后端。
 - **确认框精简版 + 红框换字改进正式分支**：08 说依据她今晚的「我今晚要完成导游页面的修改」不用再等动手，2c 同意：只在分支、单独一个提交，上线前她还会看。司兼导页那句也照同样说法（2c 补的，要跟她写明）。cc 改完并入 main 9f91ae63、全套重跑，报最终提交号给 08 核。
 - 🔴 **选餐明天先不上（Annie 12-31 晚前端主窗口原话：「选餐这个明天先不上」）**：G512 做好留在分支（手机 task/field-day-confirm、办公室 task/dor-lunch-count、后端 task/crew-meal），都不合 main，等她再说。
+  - 接着原话：「只上一键on board」⇒ 两个新功能里明天只上一键上车；弹框只在新导游页 / 司兼导页上，所以跟导游页、司机页一起上（已跟她写明）。
   - 明天上线用 **task/field-day-release**（cc 在拆：e718a934 + 两处字 + main 9f91ae63，不含 bf23f16a），报最终提交号 → 08 核 → 她说「上线」才合。Confirm lunch 保持现有做法（只存客人份数）。
   - 上线顺序：后端 G511（2aa53e44）先上 → 前端 field-day-release。退回分支要照新提交重备。
 
