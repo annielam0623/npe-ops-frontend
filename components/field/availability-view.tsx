@@ -34,9 +34,9 @@ const TEXT = { available: "Available", off: "OFF" } as const;
 /** 同后端 services/guide_availability.py 的 LOCKED。 */
 const LOCKED = "This week is locked. Call the office to change it.";
 const HOWTO = [
-  "Use ‹ and › to change the month. Green is Available, red is OFF, grey is Not answered.",
+  "Use ‹ and › to change the month. A red border is Available, a yellow border is OFF, a grey border is Not answered.",
   "Tap a day to pick it. Tap more days to pick several at once. Tap a picked day again to drop it.",
-  "Tap Available or OFF. The days change color with a dashed border: they are not saved yet.",
+  "Tap Available or OFF. The border changes color and turns dashed: the days are not saved yet.",
   "Tap Save. To take back changes you have not saved, tap Undo changes.",
   "After you save, you can still switch a day between Available and OFF, but not back to Not answered.",
   "This week (Sunday to Saturday) and past days are locked. To change them, call the office.",

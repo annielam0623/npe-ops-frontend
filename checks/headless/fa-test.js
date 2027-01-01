@@ -50,7 +50,16 @@ async function run() {
   check("打开：不套后台外框，NPE + Guide + Sign out，标题、名字、返回链接、网页标题", await ev("return !document.querySelector('nav, [data-app-topbar]') && document.querySelector('.brand').textContent === 'NPEGuide' && document.querySelector('h1').textContent === 'My availability' && document.querySelector('[data-av-name]').textContent === 'ZZ Test Guide' && document.querySelector('.av-back').textContent === 'Back to my day' && document.title === 'My availability — NPE';"));
   check("先开能改的第一天那个月（洛杉矶 12-31 ⇒ January 2027），只读这一个月", await ev("return $m();") === "January 2027" && (await log()).filter((e) => e.path.endsWith("/month")).every((e) => e.query === "?month=2027-01"));
   check("1 月 1 日在周五那一列，31 天", await ev("return document.querySelectorAll('.av-day').length === 31 && document.querySelectorAll('.av-grid > span').length === 5;"));
-  check("绿 / 红 / 灰照后端给的状态", await ev("const c = (d) => getComputedStyle($d(d)).backgroundColor; return c('2027-01-05') + c('2027-01-06') + c('2027-01-07');") === "rgb(21, 128, 61)rgb(185, 28, 28)rgb(51, 65, 85)");
+  const LOOK = "const g = (e, p) => { const c = getComputedStyle(e, p); return [c.backgroundColor, c.borderTopColor, c.color, c.boxShadow === 'none' ? 'dark' : 'glow'].join(' '); };";
+  const CLEAR = "rgba(0, 0, 0, 0)", RED = "rgb(251, 113, 133)", YELLOW = "rgb(251, 191, 36)", GREY = "rgb(229, 231, 235)";
+  const red = `${CLEAR} ${RED} rgb(253, 164, 175) glow`, yellow = `${CLEAR} ${YELLOW} rgb(252, 211, 77) glow`, grey = `${CLEAR} ${GREY} rgb(255, 255, 255) glow`;
+  let look = await ev(LOOK + "return ['2027-01-05', '2027-01-06', '2027-01-07'].map((d) => g($d(d)));");
+  check("透明底发光边：Available 红、OFF 黄、没填灰", look.join() === [red, yellow, grey].join(), look.join());
+  look = await ev(LOOK + "return [...document.querySelectorAll('.av-k')].map((e) => g(e, '::before').replace(/ rgb\\([^)]*\\) glow$/, ' glow'));");
+  check("图例同样：透明底、红 / 黄 / 灰发光边", look.join() === [RED, YELLOW, GREY].map((c) => `${CLEAR} ${c} glow`).join(), look.join());
+  look = await ev(LOOK + "return [$b('Available'), $b('OFF')].map((e) => g(e));");
+  check("Available / OFF 两个键同样", look.join() === [red, yellow].join(), look.join());
+  check("锁住的：透明底、淡、不发光", await ev("const c = getComputedStyle($d('2027-01-02')); return c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.boxShadow === 'none' && c.opacity === '0.45';"));
   check("读屏文字：日期、状态、锁没锁", await ev("return $d('2027-01-06').getAttribute('aria-label') + ' / ' + $d('2027-01-02').getAttribute('aria-label');") === "January 6, OFF / January 2, Not answered, locked");
   check("全站的 /api/* 都回 403：人还在这一页", await ev("return location.pathname;") === "/field/availability");
   check("没选时四个键都灰", await ev("return [...document.querySelectorAll('.av-bar button')].every((b) => b.disabled);"));
@@ -59,9 +68,9 @@ async function run() {
   check("点锁住的日子：红字说明，选不上", await waitFor("$s() === 'This week is locked. Call the office to change it.'") && await ev("return $red('[data-av-status]') === 'rgb(252, 165, 165)' && $d('2027-01-02').getAttribute('aria-pressed') === 'false';"));
 
   await ev("$d('2027-01-10').click();"); await ev("$d('2027-01-11').click();"); await ev("$d('2027-01-12').click();"); await ev("$d('2027-01-12').click();");
-  check("能多选，再点一下取消；Available / OFF 亮，Save 还灰", await waitFor("document.querySelectorAll('.av-picked').length === 2 && !$b('Available').disabled && !$b('OFF').disabled && $b('Save').disabled && $s() === ''"));
+  check("能多选，再点一下取消；Available / OFF 亮，Save 还灰", await waitFor("document.querySelectorAll('.av-picked').length === 2 && getComputedStyle($d('2027-01-10')).outlineColor === 'rgb(56, 189, 248)' && !$b('Available').disabled && !$b('OFF').disabled && $b('Save').disabled && $s() === ''"));
   await ev("$b('OFF').click();");
-  check("按 OFF：变红、虚线框、Save 2 days、Not saved yet；还没有存", await waitFor("$b('Save 2 days') && $s() === 'Not saved yet. Tap Save.' && getComputedStyle($d('2027-01-10')).borderStyle === 'dashed'") && (await puts()).length === 0);
+  check("按 OFF：变黄、虚线框、Save 2 days、Not saved yet；还没有存", await waitFor("$b('Save 2 days') && $s() === 'Not saved yet. Tap Save.' && getComputedStyle($d('2027-01-10')).borderStyle === 'dashed' && getComputedStyle($d('2027-01-10')).borderTopColor === 'rgb(251, 191, 36)'") && (await puts()).length === 0);
   await ev("$d('2027-01-05').click();"); await ev("$b('Available').click();");
   check("设回原来的状态不算改动（还是 2 天）", await waitFor("$b('Save 2 days') && !$d('2027-01-05').classList.contains('av-draft')"));
   await ev("$b('Undo changes').click();");
