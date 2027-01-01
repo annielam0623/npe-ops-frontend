@@ -275,7 +275,7 @@ async function run() {
   await waitFor("document.querySelectorAll('[data-visibility-row]').length > 0");
   const vcur = (k) => `document.querySelector('[data-visibility-row="${k}"] [role=radio][aria-checked=true]')?.dataset.visibility`;
   // quotation 这个 key 加进来后变成 16 行（Annie 2026-10-26「仅 super admin 可见」）；员工权限总开关 staff_permissions 加进来后 17 行；G192 dispatch_roster 加进来后 18 行；G215 driver_page / guide_page 加进来后 20 行；（main 上已 21 行，这条原来没跟着改）司机实时页 morning_live_drivers 加进来后 22 行；置顶 86 hr_working_record 加进来后 23 行。
-  check("Super Admin：页面最下面有 Page visibility，25 行（11-08 加 Staff Schedule · Period，11-18 加 Order lifecycle），每行名字 + 位置 + 三档控件", await evaluate("const rows = [...document.querySelectorAll('[data-visibility-row]')]; return !!document.querySelector('[data-page-visibility-list]') && document.querySelector('[data-page-visibility-list]').textContent.includes('Page visibility') && rows.length === 25 && rows.every((r) => r.querySelectorAll('[role=radio]').length === 3);"));
+  check("Super Admin：页面最下面有 Page visibility，27 行（12-31 加 New driver page / New guide page；这时后端还没有这两个键，照默认值画、不报错），每行名字 + 位置 + 三档控件", await evaluate("const rows = [...document.querySelectorAll('[data-visibility-row]')]; return !!document.querySelector('[data-page-visibility-list]') && document.querySelector('[data-page-visibility-list]').textContent.includes('Page visibility') && rows.length === 27 && rows.every((r) => r.querySelectorAll('[role=radio]').length === 3);"));
   check("Staff Schedule · Period（schedule_period）：紧跟 Confirm your schedule，没登记时默认 Super Admin only", await evaluate(`const keys = [...document.querySelectorAll('[data-visibility-row]')].map((r) => r.dataset.visibilityRow); return keys[keys.indexOf('schedule_confirm_page') + 1] === 'schedule_period' && document.querySelector('[data-visibility-row=schedule_period]').textContent.includes('Staff Schedule · Period') && ${vcur('schedule_period')} === 'super_admin_only';`));
   check("G215：Driver page / Guide page 两行紧跟在 Dispatch · Farm out 后面，写在哪、只有 Everyone 才开，没登记时默认 Super Admin only", await evaluate(`const keys = [...document.querySelectorAll('[data-visibility-row]')].map((r) => r.dataset.visibilityRow); const i = keys.indexOf('farm_out_dispatch'); const t = (k) => document.querySelector('[data-visibility-row=' + k + ']').textContent; return keys[i + 1] === 'driver_page' && keys[i + 2] === 'guide_page' && t('driver_page').includes('Driver page') && t('driver_page').includes('/driver and Dispatch → Send to driver. Opens only on Everyone') && t('guide_page').includes('Guide page') && t('guide_page').includes('/guide and Send to guide. Opens only on Everyone') && ${vcur('driver_page')} === 'super_admin_only' && ${vcur('guide_page')} === 'super_admin_only';`));
   from = (await mockLog()).length;
@@ -313,6 +313,35 @@ async function run() {
   await evaluate(`${aa}.querySelector('[data-also-allowed-save]').click();`);
   check("后端拒（400）：红字照后端原话，Ken 还留在页面上", await waitFor(`(${aa}.querySelector('[role=alert]')?.textContent || '') === 'Only active staff accounts can be added.' && !!${aa}.querySelector('[data-also-allowed-person="9"]')`));
   await ctl({ allowFail: false, allowList: false });
+
+  // ── New driver page / New guide page（后端 field-day-api 第 3 批：短信链接和主页切到 ops 新页；名单也收司机 / 导游账号）──
+  await ctl({ reset: true, extras: false });
+  await open();
+  await waitFor("document.querySelectorAll('[data-visibility-row]').length > 0");
+  const row = (k) => `document.querySelector('[data-visibility-row=${k}]')`;
+  check("后端没有这两个键：两行紧跟 Guide page，默认 Super Admin only，没有 Also allowed、没有红字；说明写清跟 Driver page / Guide page 不是同一个", await evaluate(`const keys = [...document.querySelectorAll('[data-visibility-row]')].map((r) => r.dataset.visibilityRow); const i = keys.indexOf('guide_page'); return keys[i + 1] === 'new_driver_page' && keys[i + 2] === 'new_guide_page' && ${vcur("new_driver_page")} === 'super_admin_only' && ${vcur("new_guide_page")} === 'super_admin_only' && ${row("new_driver_page")}.textContent.includes('new text links and the home page after sign-in open the new driver page. This is not the Driver page switch: keep that one on Everyone') && ${row("new_guide_page")}.textContent.includes('open the new guide page. This is not the Guide page switch: keep that one on Everyone') && !document.querySelector('[data-also-allowed], [data-page-visibility-list] [role=alert]');`));
+  await ctl({ fieldPages: true, allowList: true });
+  await open();
+  await waitFor("document.querySelectorAll('[data-also-allowed]').length === 3", 30000);
+  const nd = "document.querySelector('[data-also-allowed=new_driver_page]')";
+  const opts = (box) => evaluate(`return (await $selOptions(${box}.querySelector('[data-also-allowed-add]'))).slice(1).map((o) => o.label).join('|');`);
+  await waitFor(`!${nd}.querySelector('[data-also-allowed-add]').disabled`);
+  const o1 = await opts(nd);
+  check("New driver page 的名单：后台账号 + 在用的司机 / 导游；停用的、partner、Super Admin 不列", o1 === "Joy Chen (supervisor)|Ken Ito (staff)|Lina Park (admin)|ZZ Test Driver (driver)|ZZ Test Guide (guide)", o1);
+  const o2 = await opts("document.querySelector('[data-also-allowed=schedule_period]')");
+  check("别的行照旧：只有后台账号，说明字不变", o2 === "Joy Chen (supervisor)|Ken Ito (staff)" && await evaluate(`return document.querySelector('[data-also-allowed=schedule_period]').textContent.includes('Super Admins always see it.') && ${nd}.textContent.includes('only the people added here get the new page') && !${nd}.textContent.includes('Super Admins always see it');`), o2);
+  from = (await mockLog()).length;
+  await evaluate(`await $sel(${nd}.querySelector('[data-also-allowed-add]'), '40'); return 1;`);
+  check("挑司机：先放在页面上，没发 PUT", (await waitFor(`!!${nd}.querySelector('[data-also-allowed-person="40"]')`)) && (await since(from, (e) => e.method === "PUT")).length === 0);
+  await evaluate(`${nd}.querySelector('[data-also-allowed-save]').click();`);
+  check("Save：PUT {allowed_users:{new_driver_page:[40]}}，绿字 Saved；New guide page 还是 Nobody", (await waitFor(`!!${nd}.querySelector('[data-also-allowed-saved]')`)) && (await since(from, (e) => e.method === "PUT")).map((e) => JSON.stringify(e.body)).join() === '{"allowed_users":{"new_driver_page":[40]}}' && await evaluate("return document.querySelector('[data-also-allowed=new_guide_page]').textContent.includes('Nobody');"));
+  from = (await mockLog()).length;
+  await evaluate(`${row("new_guide_page")}.querySelector('[data-visibility=staff]').click();`);
+  check("New guide page 点 Everyone：只 PUT new_guide_page，Guide page / New driver page 不动", (await waitFor(`${vcur("new_guide_page")} === 'staff'`)) && (await since(from, (e) => e.method === "PUT")).map((e) => JSON.stringify(e.body)).join() === '{"widgets":{"new_guide_page":"staff"}}' && await evaluate(`return ${vcur("guide_page")} === 'super_admin_only' && ${vcur("new_driver_page")} === 'super_admin_only';`));
+  await ctl({ usersFail: true });
+  await open();
+  check("司机 / 导游账号读不到：那一行写红字，不静静地少人", await waitFor(`(${nd}?.querySelector('[role=alert]')?.textContent || '') === 'Could not read the accounts.'`, 30000));
+  await ctl({ reset: true, extras: false });
 
   await g380Checks();
   await shiftChecks();

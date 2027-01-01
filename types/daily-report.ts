@@ -648,6 +648,8 @@ export interface DashboardWidget {
    * 这一项能不能「另外按人放开」（后端 33，2026-11-08：目前只有 schedule_period）。没带 = 后端还旧。
    */
   allow_list?: boolean;
+  /** 名单也收司机 / 导游账号（new_driver_page / new_guide_page）。没带 = 只收后台账号。 */
+  allow_field_accounts?: boolean;
   /** 另外放开的人：Super Admin 拿到 {id, name, role}，其他人只拿到 id。 */
   allowed_users?: (AllowedUser | number)[];
 }

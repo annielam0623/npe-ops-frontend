@@ -21,6 +21,14 @@ const PEOPLE = [
   { id: 9, name: "Ken Ito", role: "staff" },
 ];
 let allowed;
+// 新司机页 / 新导游页两个开关（后端 953dfea7）：ctl.fieldPages 开着才有，名单也收司机 / 导游账号；ctl.usersFail：/api/users 读不到。
+const FIELD_PEOPLE = [
+  { id: 40, name: "ZZ Test Driver", role: "driver" },
+  { id: 41, name: "ZZ Test Guide", role: "guide" },
+  { id: 42, name: "ZZ Test Left", role: "driver", off: true },
+];
+const FIELD_KEYS = { new_driver_page: "New driver page", new_guide_page: "New guide page" };
+let fieldAllowed;
 // G380（后端 1e 03e9a574）：ctl.g380 开着 = 新后端，开关列表多 unsent_order_notice（group Main manifest，默认关），
 // 另有 GET / PUT /api/settings/unsent-order-notice（只 Super Admin）。ctl.g380TeamMissing：存着的 team 被删了；ctl.g380Put400：PUT 回 400。
 const TEAMS = [
@@ -45,6 +53,7 @@ function shiftView() {
 function fresh() {
   shiftCfg = { before_end_minutes: 20, after_end_minutes: 30, cc_user_ids: [1] };
   allowed = [7];
+  fieldAllowed = { new_driver_page: [], new_guide_page: [] };
   state = { operation_report_notify: { on: false, at: null }, daily_task_reminders: { on: false, at: null }, unsent_order_notice: { on: false, at: null }, daily_task_shift_summary: { on: false, at: null } };
   unsentTeam = { team_id: null, team_name: null, team_missing: false };
   // 「谁看得到」开关（2026-10-25）：开始时一个都没登记（同后端现状），PUT 过的才有。
@@ -129,14 +138,29 @@ http.createServer(async (req, res) => {
       if (role !== "superadmin") return send(res, 403, { detail: "Super Admin access required." });
       if (body.allowed_users) {
         if (ctl.allowFail) return send(res, 400, { detail: "Only active staff accounts can be added." });
-        allowed = [...body.allowed_users.schedule_period];
+        for (const [k, ids] of Object.entries(body.allowed_users)) {
+          if (k in fieldAllowed) fieldAllowed[k] = [...ids];
+          else allowed = [...ids];
+        }
       }
       Object.assign(widgetVis, body.widgets || {});
     }
     const widgets = Object.entries(widgetVis).map(([key, visibility]) => ({ key, label: key, visibility, default: visibility, visible_to_me: visibility === "staff" || role === "superadmin" || (visibility === "admin" && role === "admin") }));
     if (ctl.allowList && !widgetVis.schedule_period)
       widgets.push({ key: "schedule_period", label: "Staff Schedule · Period", visibility: "super_admin_only", default: "super_admin_only", visible_to_me: role === "superadmin", allow_list: true, ...(role === "superadmin" ? { allowed_users: allowed.map((id) => PEOPLE.find((x) => x.id === id)) } : {}) });
+    if (ctl.fieldPages)
+      for (const [key, label] of Object.entries(FIELD_KEYS)) {
+        const old = widgets.findIndex((w) => w.key === key);
+        if (old >= 0) widgets.splice(old, 1);
+        const visibility = widgetVis[key] || "super_admin_only";
+        widgets.push({ key, label, visibility, default: "super_admin_only", visible_to_me: visibility === "staff" || role === "superadmin", allow_list: true, allow_field_accounts: true, ...(role === "superadmin" ? { allowed_users: fieldAllowed[key].map((id) => { const { off: _off, ...u } = [...PEOPLE, ...FIELD_PEOPLE].find((x) => x.id === id); return u; }) } : {}) });
+      }
     return send(res, 200, { readable: true, widgets });
+  }
+
+  if (p === "/api/users") {
+    if (ctl.usersFail) return send(res, 500, { detail: "Could not read the accounts." });
+    return send(res, 200, [...PEOPLE, ...FIELD_PEOPLE, { id: 20, name: "CCL", role: "partner" }, { id: 1, name: "ZZ Test", role: "superadmin" }].map((x) => ({ id: x.id, username: `u${x.id}`, display_name: x.name, initials: null, role: x.role, is_active: !x.off, invite_used: true, invite_token: null, created_by: null, created_at: null, team_ids: [], is_self: x.id === 1 })));
   }
 
   if (p === "/api/team/members")

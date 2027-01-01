@@ -6,11 +6,25 @@ import { useEffect, useState } from "react";
 import { describeError, isStatus } from "@/lib/api-errors";
 import { usePageVisibility, type VisibilityKey } from "@/lib/page-visibility";
 import { fetchTeamMembers } from "@/lib/team-permissions-api";
+import { fetchUsers } from "@/lib/users-api";
 import type { AllowedUser, TeamMemberUser } from "@/types";
 import { SelectMenu } from "@/components/ui/select-menu";
 
 /** 名单只收在用的后台账号（后端 33）：partner / 司机 / 导游 / 停用的不列。 */
 const OK_ROLES = new Set(["staff", "supervisor", "admin"]);
+/** 后端带 allow_field_accounts 的那几项另收司机 / 导游账号；他们不在 Team 名单里，从 /api/users 取。 */
+const FIELD_ROLES = new Set(["driver", "guide"]);
+
+async function fetchFieldPeople(signal: AbortSignal): Promise<AllowedUser[]> {
+  const rows = await fetchUsers(signal);
+  return rows
+    .filter((r) => r.is_active && FIELD_ROLES.has(r.role))
+    .map((r) => ({
+      id: r.id,
+      name: r.display_name || r.username,
+      role: r.role,
+    }));
+}
 
 /**
  * Page visibility「Also allowed」（Annie 2026-11-08「然后是super admin用，然后要可以assign给几个admin也可以用」，
@@ -25,6 +39,8 @@ export function AlsoAllowed({
   onUnauthorized: () => void;
 }) {
   const vis = usePageVisibility(onUnauthorized);
+  const on = vis.isSuperAdmin && vis.hasAllowList(pageKey);
+  const withField = vis.allowsFieldAccounts(pageKey);
   const saved = vis.allowedUsersOf(pageKey);
   const savedKey = saved.map((u) => u.id).join(",");
   const [draft, setDraft] = useState<AllowedUser[] | null>(null);
@@ -39,9 +55,13 @@ export function AlsoAllowed({
   const dirty = draft !== null && draft.map((u) => u.id).join(",") !== savedKey;
 
   useEffect(() => {
+    if (!on) return;
     const controller = new AbortController();
-    fetchTeamMembers(controller.signal)
-      .then((rows) =>
+    Promise.all([
+      fetchTeamMembers(controller.signal),
+      withField ? fetchFieldPeople(controller.signal) : [],
+    ])
+      .then(([rows, field]) =>
         setPeople(
           rows
             .filter(
@@ -58,16 +78,20 @@ export function AlsoAllowed({
               name: r.display_name || r.username,
               role: r.role ?? "",
             }))
+            .concat(field)
             .sort((a, b) => a.name.localeCompare(b.name)),
         ),
       )
       .catch((e) => {
         if (controller.signal.aborted) return;
         if (isStatus(e, 401)) onUnauthorized();
-        else setPeople([]);
+        else {
+          setPeople([]);
+          setState({ kind: "error", message: describeError(e) });
+        }
       });
     return () => controller.abort();
-  }, [onUnauthorized]);
+  }, [on, withField, onUnauthorized]);
 
   // 有没存的改动时关标签页 / 刷新先问。
   useEffect(() => {
@@ -80,7 +104,7 @@ export function AlsoAllowed({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
 
-  if (!vis.isSuperAdmin || !vis.hasAllowList(pageKey)) return null;
+  if (!on) return null;
 
   const options = (people ?? []).filter(
     (p) => !list.some((u) => u.id === p.id),
@@ -186,8 +210,9 @@ export function AlsoAllowed({
         </button>
       </span>
       <p className="w-full text-[11.5px] text-white/50">
-        Super Admins always see it. People added here see it too, whatever their
-        role.
+        {withField
+          ? "While this is not on Everyone, only the people added here get the new page. Driver and guide accounts can be added too."
+          : "Super Admins always see it. People added here see it too, whatever their role."}
       </p>
     </div>
   );

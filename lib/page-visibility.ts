@@ -102,6 +102,20 @@ export const VISIBILITY_KEYS = {
     where: "/guide and Send to guide. Opens only on Everyone",
     default: "super_admin_only",
   },
+  // 短信链接和登录后的主页切到 ops 新司机页 / 新导游页（后端 field-day-api 第 3 批）。只有 Everyone = 切；
+  // 跟上面两项（整页开门）是两回事，那两项要一直留在 Everyone。Also allowed 也收司机 / 导游账号。
+  new_driver_page: {
+    label: "New driver page",
+    where:
+      "When on Everyone, new text links and the home page after sign-in open the new driver page. This is not the Driver page switch: keep that one on Everyone",
+    default: "super_admin_only",
+  },
+  new_guide_page: {
+    label: "New guide page",
+    where:
+      "When on Everyone, new text links and the home page after sign-in open the new guide page. This is not the Guide page switch: keep that one on Everyone",
+    default: "super_admin_only",
+  },
   // 司机实时页（Annie 2026-11-02「同意默认关」：先只 Super Admin，她检查好了再打开）。
   morning_live_drivers: {
     label: "Morning Pickup Tracking · Live drivers",
@@ -201,6 +215,8 @@ interface Entry {
   visibleToMe: boolean;
   /** 能「另外按人放开」（后端 allow_list）。 */
   allowList: boolean;
+  /** 名单也收司机 / 导游账号（后端 allow_field_accounts）。 */
+  fieldAccounts: boolean;
   /** 另外放开的人（只有 Super Admin 拿得到名字；别人这里是空的）。 */
   allowedUsers: AllowedUser[];
 }
@@ -238,6 +254,7 @@ function entriesFrom(widgets: DashboardWidget[]): Snapshot["entries"] {
       visibility: v,
       visibleToMe: !!w.visible_to_me,
       allowList: w.allow_list === true,
+      fieldAccounts: w.allow_field_accounts === true,
       allowedUsers: (w.allowed_users ?? []).filter(
         (u): u is AllowedUser => typeof u === "object" && u !== null,
       ),
@@ -285,6 +302,8 @@ export interface PageVisibility {
   setVisibility: (key: VisibilityKey, v: Visibility) => Promise<void>;
   /** 这一项能不能另外按人放开（后端带 allow_list: true）。 */
   hasAllowList: (key: VisibilityKey) => boolean;
+  /** 这一项的名单收不收司机 / 导游账号（后端带 allow_field_accounts: true）。 */
+  allowsFieldAccounts: (key: VisibilityKey) => boolean;
   /** 另外放开的人（Super Admin 才有名字）。 */
   allowedUsersOf: (key: VisibilityKey) => AllowedUser[];
   /** Super Admin 整份替换名单；失败抛出后端原话。 */
@@ -327,6 +346,7 @@ export function usePageVisibility(onUnauthorized?: () => void): PageVisibility {
       });
     },
     hasAllowList: (key) => snap.entries[key]?.allowList === true,
+    allowsFieldAccounts: (key) => snap.entries[key]?.fieldAccounts === true,
     allowedUsersOf: (key) => snap.entries[key]?.allowedUsers ?? [],
     setAllowedUsers: async (key, ids) => {
       const result = await updateAllowedUsers(key, ids);
