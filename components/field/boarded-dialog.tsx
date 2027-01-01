@@ -16,8 +16,8 @@ export interface BoardedAsk {
   rest: FieldGuest[];
   /** relay 司机标了 No show 的：列出来，没上车的点 No show，其余当作在车上。 */
   relay: FieldGuest[];
-  /** 车上已经有人标了 No show ⇒ 标题写 All other guests。 */
-  others: boolean;
+  /** 车上已经标了 No show 的：列出来给导游对，不改。 */
+  marked: FieldGuest[];
 }
 
 const seats = (list: FieldGuest[]) =>
@@ -32,12 +32,13 @@ export function boardedAsk<G extends FieldGuest>(
   return {
     rest: open.filter((g) => g.relay_status !== "no_show"),
     relay: open.filter((g) => g.relay_status === "no_show"),
-    others: guests.some((g) => markOf(g) === "no_show"),
+    marked: guests.filter((g) => markOf(g) === "no_show"),
   };
 }
 
 /**
  * 按 All guests boarded 以后的确认框，导游页和司兼导页共用。按 Yes, confirm 才存。
+ * 先让导游对一遍 No show 标全了没有（Annie 2026-12-31「要让导游先确认是否还有no show没有标记上」）。
  * 有 relay 没接到的客人就列在里面，只点没上车的（Annie 2026-12-31「导游只需要去标记出真正no show的客人就可以确认剩下的都上车了」）。
  */
 export function BoardedDialog({
@@ -78,6 +79,8 @@ export function BoardedDialog({
 
   const noShow = now.relay.filter((g) => away.has(g.id));
   const onBoard = now.relay.filter((g) => !away.has(g.id));
+  /** 已经标的 + 在这里刚点的。 */
+  const listed = [...now.marked, ...noShow];
   const n = seats([...now.rest, ...onBoard]);
 
   const showName = !hidden.includes("name");
@@ -142,7 +145,7 @@ export function BoardedDialog({
       setNow({
         rest: [],
         relay: again,
-        others: now.others || noShow.length > 0,
+        marked: [...now.marked, ...noShow],
       });
       setAway(new Set());
       setLate(true);
@@ -163,10 +166,16 @@ export function BoardedDialog({
       }}
     >
       <h2 id="boarded-dlg-title" ref={title} tabIndex={-1}>
-        {now.others || noShow.length
-          ? "All other guests are sitting in the bus now"
-          : "All guests are sitting in the bus now"}
+        Did you mark every No show?
       </h2>
+      {listed.length ? (
+        <p className="dlg-ns">
+          Marked No show:{" "}
+          {listed.map((g) => `${label(g)} · ${g.pax} pax`).join(", ")}
+        </p>
+      ) : (
+        <p>No one is marked No show yet.</p>
+      )}
       {now.relay.length ? (
         <>
           <p className="dlg-hint">
@@ -202,17 +211,12 @@ export function BoardedDialog({
         </>
       ) : null}
       <div className={cn("dlg-sum", now.relay.length && "dlg-line")}>
-        {n ? (
-          <p>
-            {n} guest{n === 1 ? "" : "s"} will be marked Boarded.
-          </p>
-        ) : null}
-        {noShow.length ? (
-          <p className="dlg-ns">
-            No show:{" "}
-            {noShow.map((g) => `${label(g)} · ${g.pax} pax`).join(", ")}
-          </p>
-        ) : null}
+        <p>
+          {listed.length
+            ? "All other guests are sitting in the bus now."
+            : "All guests are sitting in the bus now."}
+          {n ? ` ${n} guest${n === 1 ? "" : "s"} will be marked Boarded.` : ""}
+        </p>
       </div>
       {error ? (
         <p className="dlg-err" role="alert">
@@ -221,7 +225,7 @@ export function BoardedDialog({
       ) : null}
       <div className="dlg-keys">
         <button type="button" disabled={busy} onClick={cancel}>
-          Cancel
+          Not yet
         </button>
         <button
           type="button"
