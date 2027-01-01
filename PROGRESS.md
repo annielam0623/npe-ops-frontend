@@ -13,6 +13,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 
 **G511 上车确认框改成一个弹框（Annie 12-31 晚在 08 窗口原话，08 转；样稿 04455ee2 的第 1 步和 A / B 题作废）**：「有 relay 没接到的客人，先列出来，导游逐个点 Boarded 或 No show。----- 那我还要一键上车做什么？导游只需要去标记出真正no show的客人就可以确认剩下的都上车了」⇒ 弹框里列出 relay No show 的客人，默认当作在车上，每位只有一个 No show 键（可再点取消），直接 Yes, confirm；先存 No show、成功了才一键 Boarded，失败留在弹框重试。后端 2aa53e44 不用改。
 - Annie 同晚前端主窗口原话：「导游可以点一键上车，然后弹窗询问：是否确定所有客人都上车了，点yes，就保存。然后moring tracking页面筒步为boarded」⇒ 跟正在做的一样。2c 查过代码：一键对每位走 tour_manifest.mark_boarding()，跟逐个点同一份记录；Tracking 的 Bus 列读的就是它（manifest_noshow._marks_for），页面每 60 秒刷新（config.ts POLL_INTERVAL_MS）；staff 在 Tracking 手动改过的以 staff 为准。没真机走过，上线后用测试档案走一遍，把「Tracking 变 Boarded」列进验收。
+- ✅ **G511 前端做完（cc）**：task/field-day-confirm @ **e718a934**（从 c8e5b174），没合 main，已交 08 核。cc 报（模拟接口）：fg 106、fd 102、fa 38、nav 42、tsc 0、eslint 0 错 3 警告、build 过；2c 读过弹框代码、看过截图（Downloads\guide-boarded-dialog）。上线要后端 2aa53e44 先上。cc 补的三处字句已给 Annie 看。G512 手机部分接着做在同一分支。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
 1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
