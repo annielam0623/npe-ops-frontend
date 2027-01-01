@@ -213,6 +213,10 @@
 
 - **导游 My schedule 的格式（Annie 12-31 在 08 窗口原话，抄自样稿；不是「动手」）**：「导游的schedule明天排第一个，然后往下排一周的时间，通常车型车号只有头一天晚上才知道，所以明天之后的不用放上去，格式就是Date tour name，role就好了」⇒ 样稿 6929a568：从明天起七天，没班的日子不列，只有明天那行加车型车号，翻周键和 Planned 去掉。
 
+- **导游页 3 处改完（cc，没合 main）**：导游页 task/field-guide-2 @ 7b7a0645（取代 87da4c13），司机页 task/field-driver-2 @ 82b6738a（取代 478e33f4），preview docs/guide-page-preview-2 @ 1bf7cc5f 已覆盖 Downloads\guide-page-preview，已给 Annie；08 在核差异。
+  - cc 报（模拟接口）：fg 88、fd 98、fa 35、nav 42、ow 24、perm 54、sc 65、tsc 0、eslint 0 错、build 过；fa / nav / ow / perm / sc 是在只差键宽 CSS 的前一个提交上跑的。
+  - 派 cc 修：司机页 360 宽客人那排五个键太挤、No show 被切掉（上线前要修；要明显变样就先给图）。📌 问 Annie：餐馆没电话没邮箱那句提示要不要一起拿掉。退回分支 6ae43d0b 是照 87da4c13 备的，上线前要照新提交重备。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
