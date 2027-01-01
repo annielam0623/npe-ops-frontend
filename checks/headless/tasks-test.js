@@ -342,7 +342,7 @@ async function run() {
   await waitFor("document.querySelector('[data-notice-history] [data-history-item]')", 8000);
   check("Check history：请求 include_read=true&limit=200，弹窗标题 Notice history，底部写 Showing the last 30 days.", (await since(from, (e) => e.path === "/api/notices" && (e.query || "").includes("include_read=true") && (e.query || "").includes("limit=200"))).length >= 1 && await evaluate("const d = document.querySelector('[data-notice-history]'); return d.textContent.includes('Notice history') && d.textContent.includes('Showing the last 30 days.');"));
   check("历史：4 条通知都在（含 3 天前那条），没有交接；按天分组，第一组是 Today", await evaluate("const d = document.querySelector('[data-notice-history]'); const days = [...d.querySelectorAll('[data-history-day]')]; return d.querySelectorAll('[data-history-item]').length === 4 && !d.textContent.includes('Handover') && !d.textContent.includes('passed you') && days.length === 2 && days[0].querySelector('h3').textContent.startsWith('Today') && days[1].textContent.includes('Oct 18 – Oct 24');"), await evaluate("return document.querySelector('[data-notice-history]').textContent;"));
-  check("历史：不是今天的写日期 + 钟点（如 Oct 22, 10:42 AM），不只写星期", await evaluate("const li = [...document.querySelectorAll('[data-history-item]')].find((l) => l.textContent.includes('Oct 18 – Oct 24')); return /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{1,2}, \\d{1,2}:\\d{2} (AM|PM)/.test(li.textContent) && !/(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \\d{1,2}:\\d{2}/.test(li.textContent);"), await evaluate("return [...document.querySelectorAll('[data-history-item]')].map((l) => l.textContent).join(' | ');"));
+  check("历史：不是今天的写日期 + 钟点（如 Oct 22, 10:42 AM），不只写星期", await evaluate("const li = [...document.querySelectorAll('[data-history-item]')].find((l) => l.textContent.includes('Oct 18 – Oct 24')); return /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{1,2}(, \\d{4})?, \\d{1,2}:\\d{2} (AM|PM)/.test(li.textContent) && !/(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \\d{1,2}:\\d{2}/.test(li.textContent);"), await evaluate("return [...document.querySelectorAll('[data-history-item]')].map((l) => l.textContent).join(' | ');"));
   check("历史：最新在最前（Fri Oct 23 → Thu Oct 22 → Wed Oct 21 → 3 天前的发布），没读的红点", await evaluate("const items = [...document.querySelectorAll('[data-history-item]')]; return items[0].textContent.includes('Fri Oct 23') && items[1].textContent.includes('Thu Oct 22') && items[2].textContent.includes('Wed Oct 21') && items[3].textContent.includes('Oct 18 – Oct 24') && items.every((l) => l.querySelector('[data-status-dot=unhandled]'));"));
   from = (await mockLog()).length;
   await evaluate("const li = [...document.querySelectorAll('[data-history-item]')].find((l) => l.textContent.includes('Oct 18 – Oct 24')); [...li.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Got it').click();");
@@ -441,6 +441,17 @@ async function run() {
     check(`G446 pickup_time_choice（${flags ? "带字段" : "没字段"}）：Mark all as read 之后还在（没有 POST /api/notices/96/read、没调 read-all），别的清掉（不改不消）`,
       m.pt && m.n === 1 && !m.mark && !posts.some((e) => e.path === "/api/notices/96/read" || e.path === "/api/notices/read-all") && posts.length >= 1, JSON.stringify({ m, posts: posts.map((e) => e.path) }));
   }
+
+  // ── G491：hoover_not_sent（Got it 只看后端 can_got_it；没有 Won't send）──
+  for (const kind of ["open", "locked"]) {
+    await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, confirmNotices: true, pickupNotice: false, pickupTimeNotice: false, g414Notices: false, g414Flags: true, hooverNotice: kind });
+    await goto(`${APP}/dashboard`);
+    await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('some were not sent')`);
+    await helpers();
+    const hv = await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('some were not sent')); if (!li) return null; const a = li.querySelector('a'); return { kind: li.querySelector('p').textContent, link: a?.textContent.trim(), href: a?.getAttribute('href'), gotIt: [...li.querySelectorAll('button')].some(b => b.textContent.trim() === 'Got it'), wont: /won.t send/i.test(li.textContent) };`);
+    check(`G491 hoover_not_sent（can_got_it ${kind === "open"}）：标签 Hoover Dam · not sent，Open Dispatch → 带日期和 tab=send，${kind === "open" ? "有" : "没有"} Got it，没有 Won't send`, !!hv && /hoover dam · not sent/i.test(hv.kind) && hv.link === "Open Dispatch →" && hv.href === "/dispatch?date=2027-01-01&tab=send&until=09:15" && hv.gotIt === (kind === "open") && !hv.wont, JSON.stringify(hv));
+  }
+  await ctl({ hooverNotice: false });
 
   // ── DOR Lunch：lunch_mismatch 标签「Lunch doesn't match」、不红、有 Got it、Open report → /daily-report?id=9（带 / 不带 can_got_it 两种）──
   for (const flags of [true, false]) {

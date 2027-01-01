@@ -39,6 +39,8 @@ const KIND_LABEL: Record<string, string> = {
   mention: "Mention",
   // G380（Annie 2026-11-23 Q6–Q8）：Res team 当班的人收，点进 Main manifest 那一单（href 带 ?order=，勾上）；发出去后端自动消。
   unsent_order: "New order · not sent",
+  // G491：Hoover Dam 8:30 自动发有没发出去的，发给当班的人；link 是 /dispatch?date=…&tab=send，能不能 Got it 看 can_got_it。
+  hoover_not_sent: "Hoover Dam · not sent",
   // G398（后端 f085f208）：给排班的人的两种提醒，内容照后端 title + body。
   schedule_empty_week: "Empty schedule week",
   schedule_publish_reminder: "Publish next week",
@@ -245,7 +247,9 @@ export function noticeLinkLabel(notice: ApiNotice): string {
             ? "Open order →"
             : notice.type === "unsent_order"
               ? "Open in Main manifest →"
-              : "Open →";
+              : notice.type === "hoover_not_sent"
+                ? "Open Dispatch →"
+                : "Open →";
 }
 
 /** 右上角「Check history」（白边框普通按钮，不是蓝色：蓝色只给提交键）。 */

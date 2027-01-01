@@ -44,22 +44,19 @@ import type {
 } from "@/types/auto-send";
 import { SelectMenu } from "@/components/ui/select-menu";
 
+import { HooverCard, HooverHowTo, hooverResult } from "./hoover";
+import { clock, LABEL, NOTE, num, SAVE_BTN } from "./shared";
+
 type View =
   | { kind: "loading" }
   | { kind: "forbidden" }
   | { kind: "error"; message: string }
   | { kind: "ready"; data: AutoSendSettings };
 
-/** 白卡片上的提交键（Annie 2026-10-11：蓝色只给提交）。 */
-const SAVE_BTN =
-  "h-9 cursor-pointer rounded-[7px] bg-[#3b82f6] px-5 text-[13px] font-semibold whitespace-nowrap text-white hover:bg-[#2f76e8] disabled:cursor-not-allowed disabled:opacity-60";
 const ADD_BTN =
   "cursor-pointer rounded-[6px] border border-[#6b8e74] bg-[#6b8e74] text-white hover:bg-[#5d7d66] px-2.5 py-[3px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 const CHIP =
   "inline-flex items-center gap-1 rounded-[6px] border-[0.5px] border-black/20 bg-[#fafaf9] py-0.5 pr-1 pl-2 font-mono text-[12px] text-[#1a1a1a] night:border-white/15 night:bg-white/[.06] night:text-white/85";
-const LABEL = "text-[12px] font-semibold text-[#1a1a1a] night:text-white/85";
-const NOTE = "text-[11.5px] text-[#1a1a1a] night:text-white/50";
-
 const WHEN = new Intl.DateTimeFormat("en-US", {
   timeZone: LA_TIME_ZONE,
   month: "short",
@@ -69,14 +66,6 @@ const WHEN = new Intl.DateTimeFormat("en-US", {
 });
 const fmt = (iso: string | null) =>
   iso ? WHEN.format(new Date(iso)).replace(/\s/g, " ") : "—";
-
-/** "18:00" → "6:00 PM"。 */
-function clock(hhmm: string): string {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
-  if (!m) return hhmm;
-  const h = Number(m[1]);
-  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
-}
 
 const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -106,12 +95,11 @@ const KIND_LABEL: Record<AutoSendRun["kind"], string> = {
   tickets: "Ticket reminders",
   tickets_summary: "Ticket summary email",
   last_minute: "Last Minute (tours)",
+  hoover: "Hoover Dam morning reminder",
 };
 
-const num = (v: unknown) => (typeof v === "number" ? v : 0);
-
 /** 一批的结果写成一句话（summary 的形状按种类不同，见 types/auto-send.ts）。 */
-function runResult(r: AutoSendRun): { text: string; bad?: boolean } {
+function runResult(r: AutoSendRun): { text: ReactNode; bad?: boolean } {
   const s = r.summary ?? {};
   if (r.status === "off") return { text: "Auto-send was off" };
   if (r.status === "failed")
@@ -119,10 +107,14 @@ function runResult(r: AutoSendRun): { text: string; bad?: boolean } {
   if (r.status === "running")
     return r.stale
       ? {
-          text: "Started over 2 hours ago. Unsent orders go out in the next run.",
+          text:
+            r.kind === "hoover"
+              ? "Started over 2 hours ago and did not finish. Check Dispatch for who is not sent."
+              : "Started over 2 hours ago. Unsent orders go out in the next run.",
           bad: true,
         }
       : { text: "Sending…" };
+  if (r.kind === "hoover") return hooverResult(s);
   // 后端 f361134c：alert_failed 是没收到「跳过的单」提醒邮件的收件人列表（tour / last_minute 都有）。
   const alertFailed = Array.isArray(s.alert_failed)
     ? s.alert_failed.length
@@ -230,31 +222,50 @@ export function AutoSendView() {
     return () => controller.abort();
   }, [reloadKey, redirectToLogin, tickPerms.ready, tickPerms.active]);
 
-  /** 存一份整份设置；成功后页面上的「已存」换成返回的，并重拉一次记录。 */
-  async function save(config: AutoSendConfig): Promise<ActionResult> {
-    try {
-      const saved = await saveAutoSend(withoutRetiredKeys(config));
-      setView((v) =>
-        v.kind === "ready"
-          ? {
-              kind: "ready",
-              data: { ...v.data, config: saved, readable: true },
-            }
-          : v,
-      );
-      fetchAutoSend()
-        .then((data) =>
-          setView((v) => (v.kind === "ready" ? { kind: "ready", data } : v)),
-        )
-        .catch(() => {});
-      return { status: "ok" };
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        redirectToLogin();
-        return { status: "redirecting" };
+  /** 最近一次存好 / 读到的设置，和正在存的那一个：两张卡先后点 Save 时排队，每次都在最新的那份上改，不互相盖掉。 */
+  const configRef = useRef<AutoSendConfig | null>(null);
+  if (view.kind === "ready") configRef.current ??= view.data.config;
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const saveSeqRef = useRef(0);
+
+  /** 改一节、存整份设置；成功后页面上的「已存」换成返回的，并重拉一次记录。 */
+  function save(
+    change: (config: AutoSendConfig) => AutoSendConfig,
+  ): Promise<ActionResult> {
+    const job = queueRef.current.then(async (): Promise<ActionResult> => {
+      const current = configRef.current;
+      if (!current) return { status: "error", message: "Reload the page." };
+      const seq = ++saveSeqRef.current;
+      try {
+        const saved = await saveAutoSend(withoutRetiredKeys(change(current)));
+        configRef.current = saved;
+        setView((v) =>
+          v.kind === "ready"
+            ? {
+                kind: "ready",
+                data: { ...v.data, config: saved, readable: true },
+              }
+            : v,
+        );
+        fetchAutoSend()
+          .then((data) => {
+            // 重读的路上又存了一次：这份是旧的，不用。
+            if (seq !== saveSeqRef.current) return;
+            configRef.current = data.config;
+            setView((v) => (v.kind === "ready" ? { kind: "ready", data } : v));
+          })
+          .catch(() => {});
+        return { status: "ok" };
+      } catch (error) {
+        if (isStatus(error, 401)) {
+          redirectToLogin();
+          return { status: "redirecting" };
+        }
+        return { status: "error", message: describeError(error) };
       }
-      return { status: "error", message: describeError(error) };
-    }
+    });
+    queueRef.current = job;
+    return job;
   }
 
   const data = view.kind === "ready" ? view.data : null;
@@ -294,6 +305,7 @@ export function AutoSendView() {
               data?.config.tickets.daily_report?.after_time !== undefined
             }
             tourReport={data?.config.tour.daily_report !== undefined}
+            hoover={!!data?.config.hoover}
           />
           {!view.data.readable ? (
             <p
@@ -311,26 +323,32 @@ export function AutoSendView() {
               saved={view.data.config}
               readable={readable}
               templates={view.data.tour_templates}
-              onSave={(tour) => save({ ...view.data.config, tour })}
+              onSave={(tour) => save((c) => ({ ...c, tour }))}
               onToggleEnabled={(enabled) =>
-                save({
-                  ...view.data.config,
-                  tour: { ...view.data.config.tour, enabled },
-                })
+                save((c) => ({ ...c, tour: { ...c.tour, enabled } }))
               }
             />
             <TicketsCard
               saved={view.data.config}
               readable={readable}
               ticketTypes={view.data.ticket_types}
-              onSave={(tickets) => save({ ...view.data.config, tickets })}
+              onSave={(tickets) => save((c) => ({ ...c, tickets }))}
               onToggleEnabled={(enabled) =>
-                save({
-                  ...view.data.config,
-                  tickets: { ...view.data.config.tickets, enabled },
-                })
+                save((c) => ({ ...c, tickets: { ...c.tickets, enabled } }))
               }
             />
+            {view.data.config.hoover ? (
+              <HooverCard
+                saved={view.data.config.hoover}
+                readable={readable}
+                nextRun={nextRun([view.data.config.hoover.time])}
+                onSave={(edits) =>
+                  save((c) =>
+                    c.hoover ? { ...c, hoover: { ...c.hoover, ...edits } } : c,
+                  )
+                }
+              />
+            ) : null}
           </div>
 
           <Runs runs={view.data.runs} />
@@ -358,11 +376,13 @@ function HowToUse({
   lastMinute,
   reportTime,
   tourReport,
+  hoover,
 }: {
   v3: boolean;
   lastMinute: boolean;
   reportTime: boolean;
   tourReport: boolean;
+  hoover: boolean;
 }) {
   if (v3)
     return (
@@ -370,14 +390,18 @@ function HowToUse({
         lastMinute={lastMinute}
         reportTime={reportTime}
         tourReport={tourReport}
+        hoover={hoover}
       />
     );
   return (
     <LegacyHowTo title="How to use — Auto Send">
       <li>
-        Tour confirmations and ticket reminders each have their own switch, off
-        until you turn it on. When one is on, it starts at its next send time. A
-        batch that just passed is not sent again.
+        {hoover
+          ? "Tour confirmations, ticket reminders and the Hoover Dam morning reminder"
+          : "Tour confirmations and ticket reminders"}{" "}
+        each have their own switch, off until you turn it on. When one is on, it
+        starts at its next send time. A batch that just passed is not sent
+        again.
       </li>
       <li>
         Tour confirmations go out at each send time to bus tour orders from the
@@ -397,6 +421,7 @@ function HowToUse({
         whose Cfm # doesn&apos;t match the product are skipped and listed
         together in one email after each run.
       </li>
+      {hoover ? <HooverHowTo /> : null}
       <li>
         Orders already sent by hand are not sent again, and the other way round.
         To send again by hand, tick Send anyway. Auto-sent messages show as
@@ -415,19 +440,25 @@ function HowToUseV3({
   lastMinute,
   reportTime,
   tourReport,
+  hoover,
 }: {
   lastMinute: boolean;
   /** 置顶 98：门票每日报告带 after_time ⇒ 换成 preview 题 6 A 那条。 */
   reportTime: boolean;
   /** 置顶 98：后端带 tour.daily_report ⇒ 加团确认每日报告那条。 */
   tourReport: boolean;
+  /** G491：后端带 config.hoover ⇒ 加 Hoover Dam 那几条。 */
+  hoover: boolean;
 }) {
   return (
     <LegacyHowTo title="How to use — Auto Send">
       <li>
-        Tour confirmations and ticket reminders each have their own switch, off
-        until you turn it on. When one is on, it starts at its next send time. A
-        batch that just passed is not sent again.
+        {hoover
+          ? "Tour confirmations, ticket reminders and the Hoover Dam morning reminder"
+          : "Tour confirmations and ticket reminders"}{" "}
+        each have their own switch, off until you turn it on. When one is on, it
+        starts at its next send time. A batch that just passed is not sent
+        again.
       </li>
       <li>
         Tour confirmations go out at each send time to bus tour orders from the
@@ -502,6 +533,7 @@ function HowToUseV3({
         Messages go out one guest at a time, about one second apart, so a big
         batch takes a few minutes.
       </li>
+      {hoover ? <HooverHowTo /> : null}
       <li>
         Orders already sent by hand are not sent again, and the other way round.
         To send again by hand, tick Send anyway. Auto-sent messages show as
