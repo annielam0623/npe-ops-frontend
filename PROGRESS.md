@@ -186,6 +186,10 @@
   - 上线清单加：/field/availability 的 Back to my day 现在回旧页 /guide，等后端第 3 批的 home 一起改。Send message / Add receipt 这版还在，跟选餐新流程一起拿掉。
   - CCL 样稿 f0d06808：08 已 PASS，等 Annie 两点答复和「动手」。
 
+- **导游页要改 3 处 + 想要导游首页（Annie 12-31 在 08 窗口原话，08 转）；导游页、司机页先不合 main**：「导游页我已经说过要把send给餐馆的键拿掉了。把send message和call 都拿掉，然后把guest on board键和confirm lunch键放一排。 点了车上客人on board以后，西峡的两个optional键才出现，不然太占地方了。然后我觉得我们要不要给导游一个首页啊，把my schedule放在首页，每次一点击链接看到的是首页，然后首页永远不过期」。
+  - cc 改 3 处（新分支，从 87da4c13 / 478e33f4 拉；餐馆的 Send message、Call、Add receipt 拿掉，客人行的 Call / WhatsApp 不动），改完重出 guide-page-preview。窗口推的：South Rim 自费键同样做；已填过自费的改回没上车也照样显示。
+  - bc 出首页样稿（不写代码，放 Downloads\guide-home-preview）。窗口推的：名单只在当天和前一天打得开、My availability 免登录、离职失效 + 办公室可换新链接。My schedule 数据来源 08 在核。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
