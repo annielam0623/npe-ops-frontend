@@ -182,6 +182,10 @@
 
 - **导游整页 preview（Annie 12-31 在 08 窗口原话，08 转）**：「一个完整的导游页面preview，包括My availability点击进去后看到是什么样子」⇒ bc 用 87da4c13 的真页面 + 模拟数据做，放 Downloads\guide-page-preview。她看过再答三个新页能不能上线。
 
+- **导游整页 preview 做好**：docs/guide-page-preview @ 5d994520，本地 C:\Users\annzh\Downloads\guide-page-preview\index.html（能点的手机 + 27 张图，照 87da4c13；bc 比过刚打开的 7 种状态跟真页面一样，点开后的没逐个比）。已给 Annie。
+  - 上线清单加：/field/availability 的 Back to my day 现在回旧页 /guide，等后端第 3 批的 home 一起改。Send message / Add receipt 这版还在，跟选餐新流程一起拿掉。
+  - CCL 样稿 f0d06808：08 已 PASS，等 Annie 两点答复和「动手」。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
