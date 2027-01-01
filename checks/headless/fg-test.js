@@ -57,11 +57,11 @@ async function run() {
   check("自费键：没标 Boarded 的不出；已经填过的照样出，写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === " / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / ");
   check("餐馆只剩名字和地图；没有 Send message、餐馆 Call、Add receipt", await ev("return $txt($run(2), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && !/Send message|Add receipt/.test(document.querySelector('main').textContent) && !document.querySelector('input[type=file]') && ![...document.querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g'));"));
   check("How to use 22 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 22 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
-  // 一排两个键：同一行、不溢出、每个词都不断开（最多两行）。
+  // 一排两个键：同一行、不溢出、字都在一行里。
   const ROW = "const a = $run(id).querySelector('.bt-all'), c = $run(id).querySelector('.bt-confirm'), box = a.parentElement.getBoundingClientRect(), ra = a.getBoundingClientRect(), rc = c?.getBoundingClientRect();";
   for (const w of [360, 390]) {
     await vw(w);
-    check(`手机 ${w}：All guests boarded 和 Confirm lunch 同一排，字不溢出、不断词`, await ev(`return [1, 2].every((id) => { ${ROW} const fits = (b) => { const t = document.createRange(); t.selectNodeContents(b); const lines = new Set([...t.getClientRects()].map((r) => Math.round(r.top))).size; return b.scrollWidth <= b.clientWidth && lines <= 2; }; return a.nextElementSibling === c && Math.abs(ra.top - rc.top) < 1 && Math.abs(ra.height - rc.height) < 1 && ra.left >= box.left - 1 && rc.right <= box.right + 1 && rc.left - ra.right >= 7 && fits(a) && fits(c); });`));
+    check(`手机 ${w}：All guests boarded 和 Confirm lunch 同一排，字不溢出、不折行`, await ev(`return [1, 2].every((id) => { ${ROW} const fits = (b) => { const t = document.createRange(); t.selectNodeContents(b); const lines = new Set([...t.getClientRects()].map((r) => Math.round(r.top))).size; return b.scrollWidth <= b.clientWidth && lines === 1; }; return a.nextElementSibling === c && Math.abs(ra.top - rc.top) < 1 && Math.abs(ra.height - rc.height) < 1 && ra.left >= box.left - 1 && rc.right <= box.right + 1 && rc.left - ra.right >= 7 && fits(a) && fits(c); });`));
   }
   for (const w of [360, 390]) { await vw(w); await ev("document.querySelector('.howto').open = true;"); check(`手机 ${w}：整页不左右晃`, await ev(`return ${flat};`)); }
 
