@@ -190,6 +190,10 @@
   - cc 改 3 处（新分支，从 87da4c13 / 478e33f4 拉；餐馆的 Send message、Call、Add receipt 拿掉，客人行的 Call / WhatsApp 不动），改完重出 guide-page-preview。窗口推的：South Rim 自费键同样做；已填过自费的改回没上车也照样显示。
   - bc 出首页样稿（不写代码，放 Downloads\guide-home-preview）。窗口推的：名单只在当天和前一天打得开、My availability 免登录、离职失效 + 办公室可换新链接。My schedule 数据来源 08 在核。
 
+- **导游首页样稿做好**：docs/guide-home-preview @ 762fd6e3，本地 C:\Users\annzh\Downloads\guide-home-preview\index.html，已给 Annie，没写代码。
+  - 📌 问 Annie 三题（12-31 问过一次）：① 填可工作日不用登录（会改 12-28 定的「只认账号登录，因为链接会被转发」；A 推荐免登录，B 给 7 位开账号）；② 首页不过期后客人名单（改 10-19 的 12 小时；A 推荐只在当天和前一天能开，B 名单仍要当天的 12 小时链接）；③ 换 / 停链接放哪（A 推荐 Settings › Human Resource › Profile，B 7 Days Forecast › Guides）。
+  - My schedule 读 Guides 排班表还是 Dispatch，08 在核；短信示例网址改 ops，bc 在改。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
