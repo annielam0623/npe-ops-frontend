@@ -18,6 +18,9 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
   - 样图看过后 Annie 改字（原话）：「这个提示应该是一下客人在relay标为no show，please make sure they are on the bus now, and rest of guest are all board」⇒ 橙字换成 These guests were marked No show by relay. Please make sure they are on the bus now, and the rest of the guests are all on board.；cc 更新样图（task/boarded-noshow-preview），仍等「动手」。08 已核 e718a934 PASS（第一版）。
   - Annie 又说「太多内容了」⇒ 精简（取代上面两版的字）：没有 relay 没接到的只写 Did you mark every No show?；有的写 Is everyone on the bus now? + No show by relay: + 每位名字、人数和 No show 键；键都是 Not yet / Yes, confirm，其余字全去掉。cc 重出样图，等「动手」。 精简版样图已给 Annie（task/boarded-noshow-preview @ f35089ff，Downloads\guide-boarded-dialog-v2）。
 - 📌 **导游页最上面红框换字（Annie 12-31 晚看 guide-page-preview 原话；不是「动手」）**：「这里我觉得在最上面no show提醒那里说：these guests are marked no show on relay，please confirm they are at TI」⇒ 现在是 Not picked up at the hotel · N — look out for them at TI（components/field/guide-run.tsx:256），换成 These guests are marked No show on relay. Please confirm they are at TI.。Live drivers 里照画导游页的那一句（live-drivers.tsx:844）和 How to use（guide-howto.ts:6）跟着换。跟确认框一起等「动手」。
+- ✅ **G512 手机部分做完（cc）**：task/field-day-confirm @ bf23f16a，没合 main；cc 报（模拟接口）fg 136、fd 109、tsc 0、build 过；截图 Downloads\guide-lunch-for-staff；2c 读过 lunch-block、看过截图。没连过真后端。
+- **确认框精简版 + 红框换字改进正式分支**：08 说依据她今晚的「我今晚要完成导游页面的修改」不用再等动手，2c 同意：只在分支、单独一个提交，上线前她还会看。司兼导页那句也照同样说法（2c 补的，要跟她写明）。cc 改完并入 main 9f91ae63、全套重跑，报最终提交号给 08 核。
+- 上线顺序：后端 G511（2aa53e44）、G512（task/crew-meal）先上 → 前端。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
 1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
