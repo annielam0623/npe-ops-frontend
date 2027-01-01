@@ -1,0 +1,40 @@
+// 打开 build.js 出的 app.html，走一遍每个状态并截整页图。node shots.js <app.html> <图目录>
+const p = require("puppeteer-core"), fs = require("fs"), path = require("path");
+const [, , APP, DIR] = process.argv;
+(async () => {
+  const b = await p.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+  const g = await b.newPage(); let ask = [], answer = true, bad = 0;
+  g.on("pageerror", (e) => { bad++; console.log("ERR", e.message); }); g.on("console", (m) => m.type() === "error" && (bad++, console.log("CON", m.text())));
+  g.on("dialog", (d) => { ask.push(d.message()); answer ? d.accept() : d.dismiss(); });
+  await g.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await g.goto("file:///" + path.resolve(APP).replace(/\\/g, "/"));
+  const z = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+  const open = async (...a) => { await g.evaluate((a) => __open(...a), a); await z(400); };
+  const tap = async (t, root = "body", n = 0) => { const ok = await g.evaluate((t, root, n) => { const e = [...document.querySelector(root).querySelectorAll("button,a,summary")].filter((x) => x.textContent.trim().startsWith(t) && !x.disabled)[n]; e && e.click(); return !!e; }, t, root, n); if (!ok) { bad++; console.log("NO", t, root); } await z(); };
+  const type = async (sel, v) => { await g.click(sel, { clickCount: 3 }); await g.keyboard.type(v); };
+  const box = async (msg) => g.evaluate((m) => { const o = document.createElement("div"); o.id = "fakebox"; o.style.cssText = "position:absolute;left:0;right:0;top:0;bottom:0;background:#0008;z-index:99"; o.innerHTML = '<div style="position:absolute;top:240px;left:35px;right:35px;background:#fff;color:#111;border-radius:14px;padding:20px 20px 12px;font:16px/1.45 sans-serif"><p class="fbm"></p><div style="text-align:right;margin-top:16px;color:#1a5fd0;font-weight:600">Cancel &nbsp;&nbsp;&nbsp; OK</div></div>'; o.querySelector(".fbm").textContent = m; document.body.style.position = "relative"; document.body.append(o); }, msg);
+  const shot = async (n, sel) => { const h = await g.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (h > 0) { bad++; console.log("OVERFLOW", n, h); } const o = { path: path.join(DIR, n + ".jpg"), type: "jpeg", quality: 72 }; if (sel) await (await g.$(sel)).screenshot(o); else await g.screenshot({ ...o, fullPage: true }); await g.evaluate(() => document.getElementById("fakebox")?.remove()); console.log("shot", n); };
+  const W = { day: "today", one: 1 }, R = { day: "today", one: 2 };
+  await open("guide", W); await shot("01-west-rim");
+  await tap("Boarded", '[data-guest="102"]'); await tap("No show", '[data-guest="104"]'); await shot("02-marked");
+  await open("guide", W); answer = false; ask = []; await tap("All guests boarded"); await tap("Rest of guests boarded").catch(() => 0);
+  fs.writeFileSync(path.join(DIR, "ask.json"), JSON.stringify(ask)); console.log(ask); if (ask[0]) { await box(ask[0]); await shot("03-all-ask"); }
+  answer = true; await tap(ask.length && ask[0].startsWith("No one") ? "All guests boarded" : "Rest of guests boarded"); await shot("04-all-done");
+  await open("guide", W); await tap("✎ Change", '[data-guest="102"]'); await shot("05-change", '[data-guest="102"]');
+  await tap("Helicopter", '[data-guest="101"]'); await type('[data-guest="101"] .cm-pax', "3"); await type('[data-guest="101"] .cm-conf', "PAP456"); await shot("06-addon-wr", '[data-guest="101"]');
+  await tap("Save", '[data-guest="101"]'); await shot("07-addon-saved", '[data-guest="101"]');
+  await tap("Helicopter", '[data-guest="102"]'); await shot("08-addon-edit", '[data-guest="102"]');
+  await open("guide", R); await shot("09-south-rim"); await tap("Walking Tour", '[data-guest="201"]'); await shot("10-addon-sr", '[data-guest="201"]');
+  await tap("Confirm lunch"); await shot("11-lunch-confirmed", ".all-on"); await tap("Send message"); await shot("12-send", ".all-on"); await tap("Send", ".rest-preview"); await shot("13-sent", ".all-on");
+  await (await g.$(".bt-receipt input")).uploadFile(path.join(DIR, "13-sent.jpg")); await z(400); await shot("14-receipt", ".all-on");
+  await tap("📖"); await shot("15-howto", ".howto");
+  await open("guide", { day: "tomorrow", one: 1 }); await shot("16-tomorrow"); await open("guide", {}); await shot("17-two-tours"); await open("guide", { day: "none" }); await shot("18-no-bus");
+  await open("guide", W); await tap("My availability"); await z(400); await shot("20-av-open");
+  await g.click('[data-day="2027-01-01"]'); await z(); await shot("21-av-locked");
+  await g.click('[data-day="2027-01-12"]'); await g.click('[data-day="2027-01-13"]'); await z(); await shot("22-av-picked");
+  await tap("OFF", ".av-bar"); await shot("23-av-draft");
+  ask = []; answer = false; await tap("Back to my day"); console.log("leave", ask, await g.evaluate(() => document.title)); await box(ask[0]); await shot("24-av-leave");
+  await tap("Save 2"); await z(300); await shot("25-av-saved"); ask = []; await tap("Back to my day"); await z(300); console.log("back", ask, await g.evaluate(() => document.title + "|" + document.querySelector("h1").textContent)); await tap("My availability"); await z(300); console.log("kept", await g.evaluate(() => document.querySelector('[data-day="2027-01-12"]').className));
+  await tap("‹"); await shot("26-av-dec"); await tap("📖"); await shot("27-av-howto", ".av-howto"); await open("avail", {}, { auth: "notLinked" }); await shot("28-av-not-linked");
+  console.log("bad", bad); await b.close();
+})();
