@@ -23,10 +23,11 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;align-items:start}.two>div{min-width:0}
 .of+.of{margin-top:14px}.nl{display:flex;flex-wrap:wrap;gap:12px}.nt{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);border-radius:12px;padding:12px 14px;width:330px;max-width:100%}.nt.hot{border-left:3px solid #f87171}.nt p{margin:2px 0}.nt-t,.nt-f{display:flex;justify-content:space-between;align-items:center;gap:10px}.nt-t{font-size:12px;color:#cbd5e1}.nt-t .red{font-weight:700}.nt-h{color:#fca5a5;font-weight:700}.nt-f{margin-top:8px}.nt-f a{color:#38bdf8;font-weight:600}.warn{background:#fff0b8;border:1px solid #b98900;border-radius:10px;padding:10px 16px;max-width:860px;margin:14px 0}
 .d3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.d3 small{color:#cbd5e1;font-size:11px}
+.cl td{color:#fff;font-weight:700;font-size:10px;min-width:30px}.cl.cb td,.cb .sw{background:transparent}.cb td{border-color:transparent}.cb td i.c{position:absolute;inset:2px;border-radius:5px;border:1px solid var(--g);box-shadow:0 0 5px color-mix(in srgb,var(--g) 45%,transparent),inset 0 0 7px color-mix(in srgb,var(--g) 18%,transparent)}.cb .available{--g:#fb7185}.cb .off{--g:#fbbf24}.cb .na{--g:#64748b}.lg.cb .sw{border-color:var(--g);box-shadow:0 0 5px color-mix(in srgb,var(--g) 50%,transparent)}.op .amb,.gd.amb{color:#6b4300;font-weight:700}.cap{font-size:12.5px;color:#cbd5e1;margin:12px 0 4px}.rw{display:flex;flex-wrap:wrap;gap:6px}.rw span{border-radius:4px;padding:4px 10px;color:#1c1917;font-size:13px}.rw b.r{color:#a01414}.rw b.y{color:#6b4300}.pick{border:2px solid #b98900;border-radius:12px;padding:4px 18px 18px;margin-top:26px;background:#fffdf5}
 </style></head><body><div class="pg">
 <h1>导游管理样稿</h1>
 <p class="q">你 1 月 1 日说的：「导游上报自己的ava是不需要审批的，他们不是雇员，只需要知会公司就好了」</p>
-<p>审批全部拿掉了。导游存了就算数，办公室收到一条 Notice。这一页没有要你选的题，看完觉得可以就说「动手」。名字和日期都是编的。标 <span class="tb">我们补的，不对请说</span> 的是我们加的。</p>
+<p>审批全部拿掉了。导游存了就算数，办公室收到一条 Notice。有一题要你选：办公室月表用哪套颜色，在第二段。其他看完觉得可以就说「动手」。名字和日期都是编的。标 <span class="tb">我们补的，不对请说</span> 的是我们加的。</p>
 <p class="warn"><b>先要建账号：12 位导游还没有账号，9 位纯导游全在里面</b>，另外 3 位是司兼导（后端查的库）。不建的话，纯导游一位都登录不了，报不了日子，也看不到主页。在 Team 页建。</p>
 
 <h2>一、走一遍</h2>
@@ -35,10 +36,11 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 
 <h2>二、新加的几处</h2>
 <div class="two"><div><h3>Notice</h3><p>导游每按一次 Save，真的改了日子才发，一次一条。</p><div data-pic="n1"></div></div><div><h3>已经排上团又改 OFF</h3><p>左边红条，写明哪天哪个团。那天在哪个团，以 Guides 排班表为准；CCL 名单到了用 CCL 的。</p><div data-pic="n2"></div></div><div><h3>Dispatch 的三个下拉</h3><p>导游下拉里 OFF 的人标红。司机下拉里的司兼导 <span class="tb">我们补的，不对请说</span>、Assistant 下拉 <span class="tb">我们补的，不对请说</span> 也一样标。CCL 看不到这个标记。</p><div data-pic="disp"></div></div><div><h3>在 Dispatch 里选到 OFF 的人</h3><p>也先问一句，按 Assign anyway 照旧能排 <span class="tb">我们补的，不对请说</span>。CCL 名单自动带进来的人不问，只标红。</p><div data-pic="dask"></div></div><div><h3>Bus Tour 表加导游</h3><p>选到 OFF 的人先问一句，跟 Guides 页现在的一样。</p><div data-pic="bus"></div></div></div>
+<div class="pick"><h3>要你选：办公室的 Available 和 OFF 用哪套颜色</h3><p>现在两边的颜色对不上。导游手机上 Available 是红边、OFF 是黄边，是你 12 月 31 日定的：「没有选择的日子就是发光的灰色边，可以工作的日子就是发光的红色边，黄色就off」。办公室的 Monthly availability 是绿 = Available、红 = OFF。同一个红色，导游看是能上班，办公室看是 OFF。</p><div class="two"><div><h3>A 照现在：绿 / 红</h3><div data-pic="ca"></div></div><div><h3>B 跟手机一样：红 / 黄（推荐）</h3><div data-pic="cb"></div></div></div><p style="margin-top:14px"><b>推荐 B：</b>导游打电话来说「我那天标了红的」，两边看到的是同一个意思。选 B 的话，Guides 页、Bus Tour 表、Dispatch 下拉里的 OFF 都一起从红换成黄。红色 Notice 不变，那是提醒，不是 OFF 的颜色。</p></div>
 <ul class="l" style="margin-top:16px"><li><b>总开关：</b>放在 Settings › Notifications。上线时是关的，要你打开才会发。</li><li><b>发给谁：</b>此刻在班的人；没人在班就发 Super Admin <span class="tb">我们补的，不对请说</span></li><li><b>办公室替导游改：</b>不发 Notice。</li></ul>
 
 <h2>三、周一上什么</h2>
-<div class="two"><div><h3><span class="tg mon">周一上</span></h3><ul class="l"><li>导游用账号密码登录，登录一次管 9 小时，登录后到主页。没账号的 12 位要先建好账号、连上 HR 档案。</li><li>主页：My schedule（明天起七天，日期、团、Role；明天那行写车型车号，Dispatch 排了车才有）、Today’s task、My availability。日历上不写团。</li><li>上面第二段的三样。</li></ul></div>
+<div class="two"><div><h3><span class="tg mon">周一上</span></h3><ul class="l"><li>导游用账号密码登录，登录一次管 9 小时，登录后到主页。没账号的 12 位要先建好账号、连上 HR 档案。</li><li><b>主页，周一必须有：</b>新导游页和新司机页上都没有进 My availability 的地方，没有主页，导游找不到在哪里报日子。万一别的赶不上，先单独上主页。</li><li>主页上有：My schedule（明天起七天，日期、团、Role；明天那行写车型车号，Dispatch 排了车才有）、Today’s task、My availability。日历上不写团。</li><li>上面第二段的几处。</li></ul></div>
 <div><h3><span class="tg later">以后</span></h3><ul class="l"><li>手机号加短信验证码登录。</li><li>排导游时选 Role。Dispatch 和 CCL 名单的日子，Role 本来就知道；只有还在 Guides 计划里的日子，司兼导的 Role 先空着 <span class="tb">我们补的，不对请说</span></li><li>给导游发短信，告诉他换班了。</li></ul></div></div>
 
 <h2>四、总流程</h2>
@@ -53,6 +55,7 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <tr><td>导游改日子，办公室没有通知</td><td>只写操作日志</td><td><span class="tg mon">周一上</span> Notice</td></tr>
 <tr><td>办公室改排班，导游没有通知</td><td>只写操作日志</td><td><span class="tg mon">周一上</span> 导游在主页看</td></tr>
 <tr><td>排了团以后改 OFF，不会主动提醒</td><td>Guides 页标红 OFF，打开才看到</td><td><span class="tg mon">周一上</span> 红色 Notice</td></tr>
+<tr><td>新导游页、新司机页上没有进 My availability 的地方</td><td>页面做好了，要知道网址才打得开</td><td><span class="tg mon">周一上</span> 主页上有，必须有的一项</td></tr>
 <tr><td>导游看不到后天起的班</td><td>手机上只有今天、明天的团</td><td><span class="tg mon">周一上</span> My schedule</td></tr>
 <tr><td>12 位导游没有账号</td><td>报不了日子，纯导游 9 位全在里面</td><td>周一前建好</td></tr>
 <tr><td>没账号的导游从短信链接进来，按 Boarded 不记是谁</td><td>Morning Tracking 只写 by the guide (text link)</td><td>建了账号就有名字。All guests boarded 的确认框里，「relay 没接到、确认在车上」的那几位，操作日志现在会写是谁确认的</td></tr>
