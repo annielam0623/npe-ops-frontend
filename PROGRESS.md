@@ -155,6 +155,8 @@
   - 08 推荐、未经 Annie 确认：⑤ 删员工卡时酒店 / 备注搬到 CCL 卡（那项空着或还是默认站点才搬）；⑥ 已发早班的，删之前提醒、由员工重发。一台变两台时景点确认号的键会变，写的时候一起处理。
   - 已全部转 cc 画样稿，画好先给 08 对规矩再给 Annie。
 
+- **CCL 样稿重画好（cc，task/ccl-tag-preview @ 3ac91a46，只有样稿）**，已给 Annie；本地 C:\Users\annzh\Downloads\ccl-tag-preview\index.html。cc 在补六句窗口推的做法，08 在对规矩。下一步：Annie 看图改或说「动手」⇒ 先 migration（她执行）→ 后端 → 前端。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
