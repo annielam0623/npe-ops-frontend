@@ -165,6 +165,10 @@
 
 - **CCL 样稿 bd8b3fe7：08 核对通过（只核文字，没有代码）**。等 Annie 答 A / B 和「动手」；她说了把原话发 08：先 migration（她执行）→ 后端 → 前端（cc）。选 A 时后端另要跟当天最近 Apply 过的那一版比，员工删掉的车才不会再列出来，不用多加栏位。
 
+- **Dispatch 只有改过的卡 Save 才变蓝（Annie 12-31 看 CCL 样稿原话，记录，不是「动手」）**：「如果只换CCL自己改过的那一格的话，为什么上下两张卡都要save，只应该是那些有变化的card才需要save啊」。
+  - 现状（dispatch-view.tsx unitSaveState）：按整个团判，团里一张改了，每张卡的 Save 都蓝；黄条「Not saved yet」已按卡判。这是线上现有的样子，不是 CCL 新加的。
+  - 已派 cc 改样稿：Save 按卡变蓝；按下照旧整团存。窗口推的：删卡后没有蓝键可按，在「vehicle was removed」那句旁放 Save；CCL 改的写「CCL changed the driver」。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
