@@ -19,6 +19,7 @@ body{margin:0;background:#eef1f5;color:#1b2430;font:16px/1.7 "Microsoft YaHei",s
 #keys{min-width:1240px}#keys th,#keys td{font-size:13.5px}#keys th[scope=row]{position:sticky;left:0;background:#f6f8fb;min-width:120px}#keys .sep{background:#e2e7ee}#keys td:nth-child(8){white-space:nowrap}
 .tg{display:inline-block;border-radius:4px;padding:0 7px;font-size:12.5px;font-weight:700;white-space:nowrap;border:1px solid}.tg.live{background:#e2e7ee;border-color:#8391a5;color:#333f50}.tg.mon{background:#d6f0dd;border-color:#2c8a4b;color:#14532d}.tg.later{background:#e8e0fa;border-color:#7c5cc4;color:#45258c}.tg.bad{background:#fde0e0;border-color:#c62828;color:#8e1515}.tg.done{background:#fff0b8;border-color:#b98900;color:#5f4700}
 #flow{border-collapse:separate;border-spacing:0 9px;min-width:1120px;width:100%}#flow th{text-align:center;font-size:15px;padding:4px}#flow td{vertical-align:middle;font-size:13.5px;line-height:1.4}.bx{background:#fff;border:2px solid #8391a5;border-radius:9px;padding:8px 10px;text-align:center;font-weight:600;min-width:108px}.bx.mon{border-color:#2c8a4b}.bx.later{border-color:#7c5cc4}.bx.bad{border-color:#c62828;border-style:dashed}.ar{text-align:center;padding:0 6px;min-width:120px;color:#333f50}.ar span{display:block}.ar b{display:block;font-size:22px;line-height:1}.ar.mon{color:#14632f}.ar.later{color:#5a37a8}.ar.bad{color:#b01c1c}
+details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px 16px;margin:12px 0}summary{cursor:pointer;font-weight:700;font-size:17px}details[open]>summary{margin-bottom:10px}.pk span.w{display:flex;gap:12px}
 #chain{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 6px}#chain .bx{max-width:190px}#chain small{display:block;font-weight:400;font-size:13px}#chain>b{font-size:20px}.src{font-size:13px;color:#4a5668}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;align-items:start}.two>div{min-width:0}
 </style></head><body><div class="pg">
@@ -27,57 +28,58 @@ body{margin:0;background:#eef1f5;color:#1b2430;font:16px/1.7 "Microsoft YaHei",s
 <p>这是样稿，还没写代码，名字和日期都是编的。<b>要你定的只有 3 题</b>，在第二段。标 <span class="tb">我们补的，不对请说</span> 的是我们加的。</p>
 
 <h2>一、走一遍</h2>
-<p>点 1 到 6，左边是导游手机，右边是办公室。里面的键都能按，两边会一起变。</p>
 <div id="steps"></div><p id="say" role="status"></p>
 <div class="try"><div style="flex:0 1 390px;min-width:0"><h3>导游手机</h3><div class="ph" id="ph"></div></div><div style="flex:1 1 520px;min-width:0"><h3>办公室</h3><div id="of"></div></div></div>
 
-<h3>另外两处跟着变</h3>
-<div class="two"><div><p>月表：还没批的日子加一个虚线问号，底色照旧是批准过的。</p><div data-pic="mon"></div></div><div><p>Dispatch 的导游下拉：OFF 写红字，没批的写 Waiting for approval。CCL 名单带进来的人是 OFF，也写红字。选 OFF 的人先问一句 <span class="tb">我们补的，不对请说</span></p><div data-pic="disp"></div></div></div>
-
 <h2>二、要你定的 3 题</h2>
-<div class="qx"><h3>1. 批哪些？</h3><p>现在导游存了就算数，没有审批。<span class="src">后端 services/guide_availability.py</span></p><div class="ab"><div><p><b>A. Available 和 OFF 都批（推荐）</b><br>你说的是「可以工作的日子」要审批。可以一次全批，不会多花时间。</p><div data-pic="q1a"></div></div><div><p><b>B. 只批 OFF</b><br>Available 一交就算数。</p><div data-pic="q1b"></div></div></div></div>
-<div class="qx"><h3>2. 没批以前，能不能排他？</h3><p>现在选 OFF 的人会先问一句，按 Assign anyway 照样能排。<span class="src">前端 guide-picker.tsx</span></p><div class="ab"><div><p><b>A. 能排，先问一句（推荐）</b><br>跟现在选 OFF 的人一样，急着排的时候不会卡住。</p><div data-pic="q2a"></div></div><div><p><b>B. 不能排，要先批</b></p><div data-pic="q2b"></div></div></div></div>
-<div class="qx"><h3>3. 批过的日子，导游又改，要不要重新批？</h3><p>现在导游可以随时改下周日以后的日子，排上团了也能改 OFF。Guides 页会标红 OFF，但不会主动告诉办公室。<span class="src">后端 services/guide_availability.py，前端 guide-roster.tsx</span></p><div class="ab"><div><p><b>A. 要重新批，批之前照旧（推荐）</b><br>排好的班不会自己变掉。</p><div data-pic="q3a"></div></div><div><p><b>B. 马上改，只告诉办公室</b></p><div data-pic="q3b"></div></div></div></div>
+<div class="qx"><h3>1. 批哪些？</h3><p>现在导游存了就算数，没有审批。</p><div class="ab"><div><p><b>A. Available 和 OFF 都批（推荐）</b><br>你说的是「可以工作的日子」要审批。可以一次全批，不会多花时间。</p><div data-pic="q1a"></div></div><div><p><b>B. 只批 OFF</b><br>Available 一交就算数。</p><div data-pic="q1b"></div></div></div></div>
+<div class="qx"><h3>2. 没批以前，能不能排他？</h3><p>现在选 OFF 的人会先问一句，按 Assign anyway 照样能排。</p><div class="ab"><div><p><b>A. 能排，先问一句（推荐）</b><br>跟现在选 OFF 的人一样，急着排的时候不会卡住。</p><div data-pic="q2a"></div></div><div><p><b>B. 不能排，要先批</b></p><div data-pic="q2b"></div></div></div></div>
+<div class="qx"><h3>3. 批过的日子，导游又改，要不要重新批？</h3><p>现在导游可以随时改下周日以后的日子，排上团了也能改 OFF。Guides 页会标红 OFF，但不会主动告诉办公室。</p><div class="ab"><div><p><b>A. 要重新批，批之前照旧（推荐）</b><br>排好的班不会自己变掉。</p><div data-pic="q3a"></div></div><div><p><b>B. 马上改，只告诉办公室</b></p><div data-pic="q3b"></div></div></div></div>
 
-<h3>不用你答的，照现有做法定了</h3>
+<h2>三、周一上什么</h2>
+<div class="two"><div><h3><span class="tg mon">周一上</span></h3><ul class="l"><li>导游用现在的账号密码登录，登录一次管 9 小时。</li><li>导游主页：My schedule、Today’s task、My availability。来不及的话，最少要 My availability 和进今天名单的键，My schedule 后补。</li><li>Guides 页的 Approvals。</li><li>Dispatch 下拉标出 OFF 和没批的。</li><li>通知，开关默认关。</li></ul></div>
+<div><h3><span class="tg later">以后</span></h3><ul class="l"><li>手机号加短信验证码登录。</li><li>排导游时选 Role。Dispatch 和 CCL 名单的日子，Role 本来就知道；只有还在 Guides 计划里的日子，司兼导的 Role 先空着 <span class="tb">我们补的，不对请说</span></li><li>给导游发短信，告诉他批了、退了、换班了。</li></ul></div></div>
+<p><b>周一前要先做：</b>29 位导游和司兼导里，有 12 位没有账号（后端 12-31 查的库），登录不了，也就交不了日子。要在 Team 页给他们建账号。</p>
+
+<div class="two" style="margin-top:20px"><div><p>月表，问号是等批的</p><div data-pic="mon"></div></div><div><p>选导游，批过 Available 又在等批 OFF 的人 <span class="tb">我们补的，不对请说</span></p><div data-pic="ask"></div></div><div><p>Dispatch 的导游下拉 <span class="tb">我们补的，不对请说</span></p><div data-pic="disp"></div></div></div>
+<h2>四、总流程</h2>
+<h3>排班这条线</h3><div id="chain"></div>
+<h3>每样东西传到哪</h3><p>箭头上写的是传什么。<span class="tg live">已上线</span> <span class="tg mon">周一上</span> <span class="tg later">以后</span> <span class="tg bad">现在没有</span></p>
+<div class="sc"><table id="flow"></table></div>
+
+<h3>现在没有的</h3>
+<div class="sc"><table class="d"><tr><th>现在没有什么</th><th>现在怎样</th><th>什么时候补</th></tr>
+<tr><td>Dispatch 看不到导游填的 OFF</td><td>只有 Guides 页标 OFF。CCL 也看不到，那个接口不给外部账号</td><td><span class="tg mon">周一上</span> Dispatch 标出来。CCL 照旧看不到</td></tr>
+<tr><td>Bus Tour 表加导游时不看 OFF</td><td>从那边加，OFF 的人不会先问一句；从 Guides 页加会问</td><td><span class="tg mon">周一上</span> 用同一个提醒 <span class="tb">我们补的，不对请说</span></td></tr>
+<tr><td>改日子、改排班没有通知</td><td>只写操作日志</td><td><span class="tg mon">周一上</span> 通知办公室；导游在主页看</td></tr>
+<tr><td>排了团以后改 OFF，不会主动提醒</td><td>Guides 页标红 OFF，打开才看到</td><td><span class="tg mon">周一上</span></td></tr>
+<tr><td>导游看不到后天起的班</td><td>手机上只有今天、明天的团</td><td><span class="tg mon">周一上</span> My schedule</td></tr>
+<tr><td>12 位导游没有账号</td><td>交不了日子</td><td>周一前建好</td></tr>
+<tr><td>没账号的导游从短信链接进来，按 Boarded 不记是谁</td><td>Morning Tracking 只写 by the guide (text link)</td><td>建了账号就有名字。新确认框里「relay 没接到、确认在车上」的那几位，上线后会写名字</td></tr>
+<tr><td>办公室改的 Boarded / No show 不回到导游手机</td><td>手机和午餐份数仍照导游自己标的算</td><td>没排进计划</td></tr></table></div>
+
+<h2>五、每个功能键</h2>
+<p>「旧页已上线」是短信链接现在打开的那个导游页，对导游开着；「做好没上」是搬到 ops 的新页。打 * 的通知，要你开了总开关才发。</p>
+<div class="sc"><table class="d" id="keys"></table></div>
+
+<h2>六、细节，要看再点开</h2>
+<details><summary>不用你答的，照现有做法定了</summary>
 <div class="sc"><table class="d"><tr><th>事情</th><th>定成怎样</th><th>依据</th></tr>
 <tr><td>谁能批</td><td>能改 Guides 页的员工都能批，外部公司不行</td><td>你 11-21 定的：前台能操作的就能写。权限照这一页现在用的</td></tr>
 <tr><td>退回要不要写原因</td><td>有一格可以写，不强制；写了导游就看得到</td><td>员工请假的 Reject 现在就是这样</td></tr>
 <tr><td>已经填过的日子</td><td>都算批准过，不用重新交</td><td>现在存了就算数，Guides 页正在照它排</td></tr>
 <tr><td>办公室自己改</td><td>马上算数，不用批，本周也能改</td><td>现在就是这样</td></tr>
+<tr><td>办公室直接改了一天，那天正好在等批</td><td>照办公室改的算，等批的那条一起消掉 <span class="tb">我们补的，不对请说</span></td><td>办公室改的是最后决定</td></tr>
+<tr><td>等批的日子已经过了</td><td>从 Approvals 消掉 <span class="tb">我们补的，不对请说</span></td><td>过了就不用批</td></tr>
+<tr><td>司兼导登录后到哪</td><td>到主页 <span class="tb">我们补的，不对请说</span>。纯司机不变，仍到司机页</td><td>你 9-16 定的：司机登录后永远默认司机页</td></tr>
+<tr><td>司兼导那天只开 relay、不带团</td><td>My schedule 也列出来 <span class="tb">我们补的，不对请说</span></td><td>那也是一天的班</td></tr>
 <tr><td>本周</td><td>导游照旧改不了，要打电话</td><td>你 12-28 同意的方案</td></tr>
 <tr><td>排了团还能不能交 OFF</td><td>能交，批准后名字变红，办公室自己换人</td><td>你 12-28 第 3 题选 A</td></tr>
 <tr><td>通知</td><td>带总开关，默认关，你自己开</td><td>你 10-24 定的规矩</td></tr>
 <tr><td>通知发给谁</td><td>导游交了，发给当时在班的人，没人就给 Super Admin。结果和排班，导游在主页看；短信以后再做 <span class="tb">我们补的，不对请说</span></td><td>No show 的通知现在就是发给在班的人</td></tr></table></div>
 
-<h2>三、周一上什么</h2>
-<div class="two"><div><h3><span class="tg mon">周一上</span></h3><ul class="l"><li>导游用现在的账号密码登录，登录一次管 9 小时。</li><li>导游主页：My schedule、Today’s task、My availability。来不及的话，最少要 My availability 和进今天名单的键，My schedule 后补。</li><li>Guides 页的 Approvals。</li><li>Dispatch 下拉标出 OFF 和没批的。</li><li>通知，开关默认关。</li></ul></div>
-<div><h3><span class="tg later">以后</span></h3><ul class="l"><li>手机号加短信验证码登录。</li><li>排导游时选 Role。在那以前，My schedule 里司兼导那一班的 Role 先空着 <span class="tb">我们补的，不对请说</span></li><li>给导游发短信，告诉他批了、退了、换班了。</li></ul></div></div>
-<p><b>周一前要先做：</b>29 位导游和司兼导里，有 12 位没有账号（后端 12-31 查的库），登录不了，也就交不了日子。要在 Team 页给他们建账号。</p>
-
-<h2>四、总流程</h2>
-<h3>排班这条线</h3><div id="chain"></div>
-<p>名单自动进 Dispatch：打开 Dispatch 时拉一次，中午起每 30 分钟拉一次，也可以手动拉。那天还没排过车就直接填好；排过的列出变化，由 staff 决定。CCL 出了名单的日子，7 Days Forecast 显示 CCL 的人，不能再改。<span class="src">后端 services/dispatch_import.py、services/forecast.py，前端 dispatch-view.tsx</span></p>
-<h3>每样东西传到哪</h3><p>箭头上写的是传什么。<span class="tg live">已上线</span> <span class="tg mon">周一上</span> <span class="tg later">以后</span> <span class="tg bad">现在没有</span></p>
-<div class="sc"><table id="flow"></table></div>
-
-<h3>现在没有的</h3>
-<div class="sc"><table class="d"><tr><th>现在没有什么</th><th>现在怎样</th><th>什么时候补</th><th>看的文件</th></tr>
-<tr><td>Dispatch 看不到导游填的 OFF</td><td>只有 Guides 页标 OFF。CCL 也看不到，那个接口不给外部账号</td><td><span class="tg mon">周一上</span> Dispatch 标出来。CCL 照旧看不到</td><td><code>后端 services/dispatch.py、routers/guide_availability.py</code></td></tr>
-<tr><td>Bus Tour 表加导游时不看 OFF</td><td>从那边加，OFF 的人不会先问一句；从 Guides 页加会问</td><td><span class="tg mon">周一上</span> 用同一个提醒 <span class="tb">我们补的，不对请说</span></td><td><code>前端 guide-editor.tsx；后端 services/forecast.py</code></td></tr>
-<tr><td>改日子、改排班没有通知</td><td>只写操作日志</td><td><span class="tg mon">周一上</span> 通知办公室；导游在主页看</td><td><code>后端 routers/guide_availability.py、routers/forecast.py</code></td></tr>
-<tr><td>排了团以后改 OFF，不会主动提醒</td><td>Guides 页标红 OFF，打开才看到</td><td><span class="tg mon">周一上</span></td><td><code>前端 guide-roster.tsx</code></td></tr>
-<tr><td>导游看不到后天起的班</td><td>手机上只有今天、明天的团</td><td><span class="tg mon">周一上</span> My schedule</td><td><code>后端 routers/field.py</code></td></tr>
-<tr><td>12 位导游没有账号</td><td>交不了日子</td><td>周一前建好</td><td>后端 12-31 查的库</td></tr>
-<tr><td>没账号的导游从短信链接进来，按 Boarded 不记是谁</td><td>Morning Tracking 只写 by the guide (text link)</td><td>建了账号就有名字</td><td><code>后端 services/mark_history.py；前端 morning-tracking/config.ts</code></td></tr>
-<tr><td>办公室改的 Boarded / No show 不回到导游手机</td><td>手机和午餐份数仍照导游自己标的算</td><td>没排进计划</td><td><code>后端 services/manifest_noshow.py、services/tour_manifest.py</code></td></tr></table></div>
-
-<h2>五、每个功能键</h2>
-<p>「旧页已上线」是短信链接现在打开的那个导游页；「做好没上」是搬到 ops 的新页。打 * 的通知，要你开了总开关才发。</p>
-<p class="src">看的文件：前端 components/field/*（task/field-day-release）、components/morning-tracking/config.ts；后端 routers/field.py、services/tour_manifest.py、no_show_reports.py、guide_lunch.py、lunch_reports.py、guide_commission.py、app/auth.py。旧页现在对导游开没开：未核。</p>
-<div class="sc"><table class="d" id="keys"></table></div>
-
-<h2>六、现在和改后</h2>
+</details>
+<details><summary>现在和改后</summary>
 <div class="sc"><table class="d"><tr><th>哪里</th><th>现在</th><th>改后</th><th>看的文件</th></tr>
 <tr><td>My availability</td><td>按 Save 就算数，不用批。单独一页，只认账号登录</td><td>按 Submit 交给办公室批，放在主页最下面</td><td><code>前端 components/field/availability-view.tsx；后端 routers/guide_availability.py、services/guide_availability.py</code></td></tr>
 <tr><td>Guides 页</td><td>两个表：Guide roster、Monthly availability</td><td>多一个 Approvals</td><td><code>前端 components/forecast/guides-view.tsx</code></td></tr>
@@ -87,7 +89,8 @@ body{margin:0;background:#eef1f5;color:#1b2430;font:16px/1.7 "Microsoft YaHei",s
 <tr><td>Dispatch 导游下拉</td><td>只有名字</td><td>标 OFF 和 Waiting for approval</td><td><code>前端 components/dispatch/vehicle-row.tsx；后端 services/dispatch.py list_guides</code></td></tr>
 <tr><td>登录后到哪</td><td>导游账号到当天的导游页，司兼导用司机账号的到司机页</td><td>导游和司兼导都到主页，纯司机不变</td><td><code>后端 app/auth.py home_for_role</code></td></tr></table></div>
 
-<h2>七、数据从哪来、到哪去</h2>
+</details>
+<details><summary>数据从哪来、到哪去</summary>
 <div class="sc"><table class="d"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
 <tr><td>是哪位导游</td><td>登录的账号，连到 HR 档案</td><td>交的日子、上车记录、操作日志</td></tr>
 <tr><td>等批的日子</td><td>导游在手机上点的</td><td>Approvals、月表的问号、选导游的名单</td></tr>
@@ -95,9 +98,20 @@ body{margin:0;background:#eef1f5;color:#1b2430;font:16px/1.7 "Microsoft YaHei",s
 <tr><td>退回的原因</td><td>批的人写</td><td>导游手机、操作日志</td></tr>
 <tr><td>Guides 排的导游</td><td>管导游的人在 7 Days Forecast 里选</td><td>CCL 照着出名单，名单自动进 Dispatch；也给 My schedule</td></tr>
 <tr><td>那天在不在团上</td><td>Guides 排班表；CCL 名单到了照名单</td><td>Approvals 那一行的红字</td></tr>
-<tr><td>My schedule</td><td>每一天照这个顺序，有前面的就用前面的：Dispatch 存好的车，CCL 名单，Guides 排的 <span class="tb">我们补的，不对请说</span></td><td>只给导游自己看</td></tr></table></div>
+<tr><td>My schedule</td><td>每一天只用一个来源，不混：Dispatch 存好了用 Dispatch，没有就用 CCL 名单，再没有用 Guides 排的 <span class="tb">我们补的，不对请说</span>。CCL 的名字对不上 HR 就不显示，不猜</td><td>只给导游自己看</td></tr></table></div>
 <p style="margin-top:10px">导游只点日子，办公室只点批准或退回，别的都自动带出。</p>
 
-<h2>八、需要后端</h2>
-<ul class="l"><li>存「等批的」和「退回的」，跟批准的日子分开放。要改数据库，SQL 先给 Annie 看。上线那一刻，原来填过的都算批准。</li><li>导游交日子改成存「等批」。本周锁住的判断不变。</li><li>读等批名单、批准、退回的接口，照这一页现在的权限，外部公司不给。一次 Save 全成或全不成；导游同时又改了，就不存，说明是哪一天。</li><li>月表、排班表和导游自己的月历，多给「等批」和「退回」。</li><li>Dispatch 当天的导游名单多给 OFF 和等批；Bus Tour 表也一样。</li><li>主页接口：明天起七天的排班（来源顺序见第七段）、今天有没有团，不带客人资料。</li><li>登录后导游和司兼导到主页。</li><li>通知加一个总开关，默认关。办公室的走现在的 Notice。</li><li>每次交、批、退都写进 Action Log。</li><li>All guests boarded 的新确认框要后端先上（task/all-boarded-confirm，还没合 main）。</li></ul>
+</details>
+<details><summary>需要后端</summary>
+<ul class="l"><li>存「等批的」和「退回的」，跟批准的日子分开放。要改数据库，SQL 先给 Annie 看。上线那一刻，原来填过的都算批准。</li><li>导游交日子改成存「等批」。本周锁住的判断不变。</li><li>读等批名单、批准、退回的接口，照这一页现在的权限，外部公司不给。一次 Save 全成或全不成；导游同时又改了，就不存，说明是哪一天。办公室在月表直接改、或者日子过了，等批的那条一起消掉。</li><li>月表、排班表和导游自己的月历，多给「等批」和「退回」。</li><li>Dispatch 当天的导游名单多给 OFF 和等批；Bus Tour 表也一样。</li><li>主页接口：明天起七天的排班（来源顺序见「数据从哪来、到哪去」）、今天有没有团，不带客人资料。</li><li>登录后导游和司兼导到主页，纯司机不变。</li><li>通知加一个总开关，默认关。办公室的走现在的 Notice。</li><li>每次交、批、退都写进 Action Log。</li><li>All guests boarded 的新确认框要后端先上（task/all-boarded-confirm，还没合 main）。</li></ul>
+</details>
+<details><summary>现在的依据：看了哪些文件</summary>
+<p>第二段：<code>后端 services/guide_availability.py；前端 components/forecast/guide-picker.tsx、guide-roster.tsx</code></p>
+<p>CCL 名单进 Dispatch：<code>后端 services/dispatch_import.py、services/forecast.py；前端 components/dispatch/dispatch-view.tsx</code></p>
+<p>打开 Dispatch 时拉一次，中午起每 30 分钟拉一次，也可以手动拉。那天还没排过车就直接填好，排过的列出变化，由 staff 决定。CCL 出了名单的日子，7 Days Forecast 显示 CCL 的人，不能再改。</p>
+<p>功能键：<code>前端 components/field/*（task/field-day-release）、components/morning-tracking/config.ts；后端 routers/field.py、services/tour_manifest.py、no_show_reports.py、guide_lunch.py、lunch_reports.py、guide_commission.py、app/auth.py</code></p>
+<p>现在没有的：</p>
+<ul class="l"><li>Dispatch 看不到导游填的 OFF：<code>后端 services/dispatch.py、routers/guide_availability.py</code></li><li>Bus Tour 表加导游时不看 OFF：<code>前端 guide-editor.tsx；后端 services/forecast.py</code></li><li>改日子、改排班没有通知：<code>后端 routers/guide_availability.py、routers/forecast.py</code></li><li>排了团以后改 OFF，不会主动提醒：<code>前端 guide-roster.tsx</code></li><li>导游看不到后天起的班：<code>后端 routers/field.py</code></li><li>12 位导游没有账号：后端 12-31 查的库</li><li>没账号的导游从短信链接进来，按 Boarded 不记是谁：<code>后端 services/mark_history.py；前端 morning-tracking/config.ts</code></li><li>办公室改的 Boarded / No show 不回到导游手机：<code>后端 services/manifest_noshow.py、services/tour_manifest.py</code></li></ul>
+<p>旧导游页对导游开着：后端 12-31 查的生产设置。</p>
+</details>
 </div><script>/*JS*/</script></body></html>

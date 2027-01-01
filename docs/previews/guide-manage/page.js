@@ -10,12 +10,12 @@ function base(){return{tab:"appr",picked:[],draft:{},msg:"",tone:"",dec:{},why:{
  on:{"2027-01-10|South Rim":["ben"]}}}
 const REQ={"2027-01-10":"available","2027-01-11":"available","2027-01-13":"off"};
 const STEPS=[
- ["导游报日子","手机上点日子，选 Available 或 OFF，再按 Submit。没按 Submit 的是虚线边。",s=>{s.draft=clone(REQ);s.msg="Not sent yet. Tap Submit."}],
- ["办公室看到谁在等","交上来的日子写 Waiting。Guides 页多一个 Approvals，写着有几天在等。",s=>{s.g.amy.req=clone(REQ);s.msg="Sent to the office.";s.tone="ok"}],
- ["批准或退回","每一天选 Approve 或 Send back，也可以一次全批。按 Save 才算数。",s=>{s.g.amy.req=clone(REQ);s.dec={"amy|2027-01-10":"ok","amy|2027-01-11":"ok","amy|2027-01-13":"back"};s.why={"amy|2027-01-13":"Too many guides are off that day."}}],
- ["导游看到结果","批准的日子 Waiting 没了。退回的写红字和原因，可以改了再交。",s=>{const a=s.g.amy;a.saved["2027-01-10"]=a.saved["2027-01-11"]="available";a.back={"2027-01-13":{v:"off",why:"Too many guides are off that day."}};s.osaved=true}],
- ["排团","批准的人排在名单最前。办公室存好，导游的 My schedule 就有这一班。",s=>{const a=s.g.amy;a.saved["2027-01-10"]=a.saved["2027-01-11"]="available";s.tab="roster";s.on["2027-01-10|West Rim"]=["amy"];s.osaved=true}],
- ["排了团又要 OFF","导游照样能交。办公室看到红字「On West Rim that day」。批准以后，排班表上名字变红写 OFF，要自己换人，系统不自动拿掉。",s=>{const a=s.g.amy;a.saved["2027-01-10"]=a.saved["2027-01-11"]="available";s.on["2027-01-10|West Rim"]=["amy"];a.req={"2027-01-10":"off"}}]];
+ ["导游报日子","点日子，选 Available 或 OFF，按 Submit。",s=>{s.draft=clone(REQ);s.msg="Not sent yet. Tap Submit."}],
+ ["办公室看到谁在等","Guides 页多一个 Approvals，写着几天在等。",s=>{s.g.amy.req=clone(REQ);s.msg="Sent to the office.";s.tone="ok"}],
+ ["批准或退回","Approve 或 Send back，按 Save 才算数。",s=>{s.g.amy.req=clone(REQ);s.dec={"amy|2027-01-10":"ok","amy|2027-01-11":"ok","amy|2027-01-13":"back"};s.why={"amy|2027-01-13":"Too many guides are off that day."}}],
+ ["导游看到结果","退回的写红字和原因，可以改了再交。",s=>{const a=s.g.amy;a.saved["2027-01-10"]=a.saved["2027-01-11"]="available";a.back={"2027-01-13":{v:"off",why:"Too many guides are off that day."}};s.osaved=true}],
+ ["排团","办公室存好，导游的 My schedule 就有这一班。",s=>{const a=s.g.amy;a.saved["2027-01-10"]=a.saved["2027-01-11"]="available";s.tab="roster";s.on["2027-01-10|West Rim"]=["amy"];s.osaved=true}],
+ ["排了团又要 OFF","办公室看到红字。批准后名字变红，办公室自己换人。",s=>{const a=s.g.amy;a.saved["2027-01-10"]=a.saved["2027-01-11"]="available";s.on["2027-01-10|West Rim"]=["amy"];a.req={"2027-01-10":"off"}}]];
 const at=i=>{const s=base();STEPS[i][2](s);return s};
 const tourOf=(s,g,d)=>Object.entries(s.on).filter(([k,v])=>k.startsWith(d)&&v.includes(g)).map(([k])=>k.split("|")[1])[0];
 
@@ -41,7 +41,7 @@ function roster(s){return '<div class="sc"><table class="ro"><tr><th>Date</th><t
 function picker(s,key,ask,ban){const [d,t]=key.split("|"),h='<div class="dl"><b>'+t+"</b><small>"+wd(d)+", "+sd(d)+"</small>";
  const gr={a:[],w:[],n:[],o:[]};Object.entries(s.g).forEach(([k,g])=>{const v=g.saved[d];(v==="available"?gr.a:g.req[d]?gr.w:v==="off"?gr.o:gr.n).push(k)});
  if(ask){const g=s.g[ask],off=g.saved[d]==="off";return h+"<p>"+g.n+(off?' is <b class="red">OFF</b> on '+sd(d)+".":"’s "+T[g.req[d]]+" on "+sd(d)+" is not approved yet.")+' Assign anyway?</p><div class="dk"><button type="button" class="o-b" data-a="x">Back</button><button type="button" class="o-b gr" data-a="put" data-g="'+ask+'">Assign anyway</button></div></div>'}
- return h+[["a","Available","available"],["w",ban?"Waiting for approval (approve first)":"Waiting for approval","wt"],["n","Not answered","na"],["o","OFF","off"]].map(([k,l,c])=>gr[k].length?'<div class="gl"><i class="sw '+c+'"></i>'+l+"</div>"+gr[k].map(i=>'<button type="button" class="pk '+c+'" '+(ban&&k==="w"?"disabled":"")+' data-a="sel" data-g="'+i+'">'+s.g[i].n+(tourOf(s,i,d)?"<small>on "+tourOf(s,i,d)+"</small>":"")+"</button>").join(""):"").join("")+'<div class="dk"><button type="button" class="o-b" data-a="x">Close</button></div></div>'}
+ return h+[["a","Available","available"],["w",ban?"Waiting for approval (approve first)":"Waiting for approval","wt"],["n","Not answered","na"],["o","OFF","off"]].map(([k,l,c])=>gr[k].length?'<div class="gl"><i class="sw '+c+'"></i>'+l+"</div>"+gr[k].map(i=>'<button type="button" class="pk '+c+'" '+(ban&&k==="w"?"disabled":"")+' data-a="sel" data-g="'+i+'">'+s.g[i].n+'<span class="w">'+(k==="a"&&s.g[i].req[d]==="off"?'<small class="red">Asked for OFF</small>':"")+(tourOf(s,i,d)?"<small>on "+tourOf(s,i,d)+"</small>":"")+"</span></button>").join(""):"").join("")+'<div class="dk"><button type="button" class="o-b" data-a="x">Close</button></div></div>'}
 function office(s){const w=waiting(s).length,n=Object.keys(s.dec).length+s.adds.length;
  return '<div class="of"><p class="cr">7 Days Forecast › Guides</p><div class="tabs">'+[["roster","Guide roster"],["month","Monthly availability"],["appr","Approvals"+(w?" · "+w:"")]].map(([k,l])=>'<button type="button" data-a="tab" data-t="'+k+'" aria-pressed="'+(s.tab===k)+'">'+l+"</button>").join("")+"</div>"+(s.tab==="appr"?appr(s):s.tab==="month"?month(s):roster(s))+(s.pick?picker(s,s.pick,s.ask):"")+'<div class="sb">'+(n?"<span>"+n+" unsaved change"+(n>1?"s":"")+"</span>":s.osaved?'<b class="ok">Saved</b>':"")+'<button type="button" class="o-s" data-a="osave" '+(n?"":"disabled")+">Save</button></div></div>"}
 
@@ -73,6 +73,7 @@ const PIC={q1a:()=>{const s=at(1);delete s.g.ben.req["2027-01-14"];return'<div c
  q2a:()=>'<div class="of">'+picker(at(1),"2027-01-10|West Rim","amy")+"</div>",q2b:()=>'<div class="of">'+picker(at(1),"2027-01-10|West Rim",null,1)+"</div>",
  q3a:()=>'<div class="fld"><main><section class="hm"><p class="rs"><b>Sun, Jan 10</b> stays Available until the office approves OFF.</p></section></main></div>',
  q3b:()=>'<div class="fld"><main><section class="hm"><p class="rs"><b>Sun, Jan 10</b> is now OFF.</p></section></main></div>',
+ ask:()=>{const s=at(5);return'<div class="of">'+picker(s,"2027-01-10|South Rim")+"</div>"},
  disp:()=>'<div class="of"><p class="cr">Dispatch › West Rim › Guide</p><div class="se">Choose guide… <span>▾</span></div><div class="op"><span>ZZ Test Amy</span><span class="red">ZZ Test Cole <b>OFF</b></span><span>ZZ Test Dana <small>Waiting for approval</small></span></div></div>',
  mon:()=>'<div class="of"><div class="tabs"><button type="button">Guide roster</button><button type="button" aria-pressed="true">Monthly availability</button><button type="button">Approvals · 4</button></div>'+month(at(1))+"</div>"};
 document.querySelectorAll("[data-pic]").forEach(e=>{e.innerHTML=PIC[e.dataset.pic]();e.inert=true});
@@ -110,9 +111,9 @@ const KEYS=[
  ["Send back","同上","退回、原因","导游手机","没有，导游在主页看","在月表直接改那一天","同上",["mon"],"1/4"],
  ["月表直接改","办公室，哪天都行，不用批","改成什么、谁改的","跟 Approve 一样","没有，只写操作日志。周一起这位导游在主页看到","再改一次","红字，存不了的那格红框",["on","mon"],"已上线；主页 1/4"],
  ["My schedule","导游只看，明天起七天","不存","导游手机","没有，打开就看到","找办公室","打不开时红字",["mon"],"1/4"],
- ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不知道是谁按的",B1,"没有","再按一次取消",NB,["live","done"],D],
+ ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不记是谁",B1,"没有","再按一次取消",NB,["live","done"],D],
  ["No show","同上","没来、几点",B1+"；不算餐；自动建 No show 登记","在班的人，没人就给 Super Admin","再按一次取消。登记没人动过就自动关",NB,["live","done"],D],
- ["All guests boarded","同上","没标过的客人一次标成 Boarded",B1,"没有","一位一位点 Boarded 取消","红字，一位都不标",["live","done"],D+"，后端要先上"],
+ ["All guests boarded","同上","没标过的客人一次标成 Boarded。relay 没接到、确认在车上的，操作日志写名字",B1,"没有","一位一位点 Boarded 取消","红字，一位都不标",["live","done"],D+"，后端要先上"],
  ["✎ Change（改餐）","导游，当天、带餐的客人","三种各几份、谁改的、改前几份","Bus Manifest 午餐单、司机手机、客人确认页","没有","再改一次","红字，再按 Save",["live","done"],D],
  ["Confirm lunch","导游，当天、带餐的车","那一刻的份数、谁、几点","Daily Operation Report › Lunch","没有（你 12-21 定不发）","再按一次，最后一次算数","红字，再按一次",["live","done"],"1/3"],
  ["自费两个键","导游，当天、自己的车。办公室标了 Paid 就不能改","几位、航空公司确认号","HR › Commission、Sales report","没有","再点开改，或按 Delete","红字，填的字还在",["live","done"],D],
