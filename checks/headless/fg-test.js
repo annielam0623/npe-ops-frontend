@@ -26,7 +26,7 @@ async function waitFor(expr, ms = 12000) {
 const HELP = `
 window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
 window.$d = () => document.querySelector('dialog.dlg[open]');
-window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-hint, .dlg-who, .dlg-sum p, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
+window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-sub, .dlg-who, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
 window.$ask = (id) => $d().querySelector('[data-ask="' + id + '"] button');
 window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
 window.$run = (id) => document.querySelector('.run[data-run="' + id + '"]');
@@ -55,7 +55,7 @@ async function run() {
   check("全站的 /api/me 回 401：人还在这一页，没被带去登录", await ev("return location.pathname === '/field/guide';"));
   check("两台车：各有车名；第一台写站数和时间段，第二台只写 N pax", await ev("return $txt($run(1), '.run-name') === 'ZZ Test West Rim' && $txt($run(1), '.run-meta') === 'Bus A · Van 12' && $txt($run(1), '.tc-big') === '12pax · 3 pickup stops5:30 AM – 6:45 AM' && $txt($run(2), '.tc-big') === '8pax';"));
   check("餐合计 Lunch total / Roast Beef / Turkey / Veggie，relay No show 的客人不算；不符写红字", await ev("return $txt($run(1), '.lunch-bar') === '7Lunch total2Roast Beef5Turkey0Veggie' && $txt($run(1), '.mm') === \"Lunch doesn't match pax · 1 guest — marked red below\" && $txt($g(102), '.gx-lunch.bad') === '1 B 2 T1 short';"));
-  check("没分车的黄字、酒店没接到的红框", await ev("return $txt($run(1), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.' && $txt($run(1), '.np') === 'Not picked up at the hotel · 1 — look out for them at TIChen / Zara2 pax · Excalibur · +1 702 555 0100' && $txt($g(103), '.g-ns') === 'Not picked up at hotel';"));
+  check("没分车的黄字、酒店没接到的红框", await ev("return $txt($run(1), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.' && $txt($run(1), '.np') === 'These guests are marked No show on relay. Please confirm they are at TI.Chen / Zara2 pax · Excalibur · +1 702 555 0100' && $txt($g(103), '.g-ns') === 'Not picked up at hotel';"));
   check("Call / WhatsApp：美国号两个都有；英国号 Call 灰、WhatsApp 能点；坏号码只有灰 Call；没号码都没有", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + ':' + (e.getAttribute('href') || 'off')).join(' '); return [101, 102, 104, 105].map(f).join(' / ');") === "Call:tel:+17025550100 WhatsApp:https://wa.me/17025550100 / Call:off WhatsApp:https://wa.me/442079460000 / Call:off / ");
   check("自费键：没标 Boarded 的不出；已经填过的照样出，写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === " / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / ");
   check("餐馆只剩名字和地图；没有 Send message、餐馆 Call、Add receipt", await ev("return $txt($run(2), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && !/Send message|Add receipt/.test(document.querySelector('main').textContent) && !document.querySelector('input[type=file]') && ![...document.querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g'));"));
@@ -87,15 +87,15 @@ async function run() {
   await open();
   check("只有 relay No show ⇒ 键照写 All guests boarded", await ev("return $txt($run(1), '.bt-all') === 'All guests boarded' && $txt($run(2), '.bt-all') === 'All guests boarded';"));
   await ev("$run(2).querySelector('.bt-all').click();");
-  check("没有 relay No show：只有最后确认，没有名单", await waitFor("$dtxt() === 'All guests are sitting in the bus now | 8 guests will be marked Boarded.'") && await ev("return [...$d().querySelectorAll('button')].map((b) => b.textContent).join('|') === 'Cancel|Yes, confirm';"), await ev("return $dtxt();"));
-  await ev("$b($d(), 'Cancel').click();");
-  check("Cancel：关掉，什么都不存", await waitFor("!$d()") && !(await posts("boarding/all")).length && !(await posts("boarding")).length && await ev("return $on(2) === '0|0';"));
+  check("没有 relay No show：只有最后确认，没有名单", await waitFor("$dtxt() === 'Did you mark every No show?'") && await ev("return [...$d().querySelectorAll('button')].map((b) => b.textContent).join('|') === 'Not yet|Yes, confirm';"), await ev("return $dtxt();"));
+  await ev("$b($d(), 'Not yet').click();");
+  check("Not yet：关掉，什么都不存", await waitFor("!$d()") && !(await posts("boarding/all")).length && !(await posts("boarding")).length && await ev("return $on(2) === '0|0';"));
   const days = async () => (await posts("day")).length;
   await ev("$run(1).querySelector('.bt-all').click();");
-  const LIST1 = "All guests are sitting in the bus now | Not picked up at the hotel. Tap No show only if the guest is not on the bus. | Chen / Zara2 pax · ExcaliburNo show | 12 guests will be marked Boarded.";
-  check("有 relay No show：列出名字、人数、酒店，默认当作在车上", await waitFor("$d()") && await ev("return $dtxt();") === LIST1 && await ev("return $ask(103).getAttribute('aria-pressed') === 'false' && !$b($d(), 'Yes, confirm').disabled;"), await ev("return $dtxt();"));
+  const LIST1 = "Is everyone on the bus now? | No show by relay: | Chen / Zara · 2 paxNo show";
+  check("有 relay No show：只列名字、人数，默认当作在车上", await waitFor("$d()") && await ev("return $dtxt();") === LIST1 && await ev("return $ask(103).getAttribute('aria-pressed') === 'false' && !$b($d(), 'Yes, confirm').disabled;"), await ev("return $dtxt();"));
   await ev("$ask(103).click();");
-  check("点 No show：标题改成 All other guests，写谁是 No show", await waitFor("$dtxt().startsWith('All other guests are sitting in the bus now') && $dtxt().endsWith('10 guests will be marked Boarded. | No show: Chen / Zara · 2 pax') && $ask(103).getAttribute('aria-pressed') === 'true'"), await ev("return $dtxt();"));
+  check("点 No show：键按下，字不变", await waitFor("$ask(103).getAttribute('aria-pressed') === 'true'") && await ev("return $dtxt();") === LIST1, await ev("return $dtxt();"));
   await ev("$ask(103).click();");
   check("再点一次取消", await waitFor("$ask(103).getAttribute('aria-pressed') === 'false'") && await ev("return $dtxt();") === LIST1);
   for (const w of [320, 360, 390]) { await vw(w); check(`手机 ${w}：弹框不出边、字不切`, await ev("const r = $d().getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && $d().scrollWidth <= $d().clientWidth && [...$d().querySelectorAll('button')].every((b) => b.scrollWidth <= b.clientWidth);")); }
@@ -120,11 +120,11 @@ async function run() {
   await ev(yes); await waitFor("$txt($d(), '.dlg-err') && !$b($d(), 'Yes, confirm').disabled"); await sleep(200);
   check("再按一次：已存好的 No show 不重复写", (await posts("boarding")).length === savedNs && (await posts("boarding/all")).length === 2);
   const readsBefore = await days();
-  await ev("$b($d(), 'Cancel').click();");
-  check("这时按 Cancel：重读名单，照实显示那位 No show，别人都没标", await waitFor("!$d() && $on(1) === '0|2'") && (await sleep(300), (await days()) > readsBefore) && await ev("return $b($g(103), 'No show').getAttribute('aria-pressed') === 'true';"));
+  await ev("$b($d(), 'Not yet').click();");
+  check("这时按 Not yet：重读名单，照实显示那位 No show，别人都没标", await waitFor("!$d() && $on(1) === '0|2'") && (await sleep(300), (await days()) > readsBefore) && await ev("return $b($g(103), 'No show').getAttribute('aria-pressed') === 'true';"));
   await ctl({ writeFail: {} });
   await ev(all1);
-  check("再打开：标过的不再问；名单里已有 No show ⇒ All other guests", await waitFor("$dtxt() === 'All other guests are sitting in the bus now | 10 guests will be marked Boarded.'"), await ev("return $dtxt();"));
+  check("再打开：标过的不再问；只问 No show 标全了没有", await waitFor("$dtxt() === 'Did you mark every No show?'"), await ev("return $dtxt();"));
   await ev(yes);
   check("存好：10 位 Boarded，No show 那位不变", await waitFor("!$d() && $on(1) === '10|2'"));
 
@@ -138,7 +138,7 @@ async function run() {
   // 按下那一刻 relay 司机才标的
   await open({ late: 101 });
   await ev(all1); await waitFor("$d()"); await ev(yes);
-  check("relay 司机刚标的：别人照存，再弹一次只列新的那位", await waitFor("$d() && $dtxt().includes('just marked') && $d().textContent.includes('Luxor')") && await ev("return $dtxt();") === "All guests are sitting in the bus now | The relay driver just marked these guests No show. Tap No show only if the guest is not on the bus. | Alvarez / Zoe3 pax · LuxorNo show | 3 guests will be marked Boarded." && await ev("return $on(1) === '9|0';"), await ev("return $dtxt();"));
+  check("relay 司机刚标的：别人照存，再弹一次只列新的那位", await waitFor("$d() && $dtxt().includes('Alvarez') && !$b($d(), 'Yes, confirm').disabled") && await ev("return $dtxt();") === "Is everyone on the bus now? | No show by relay: | Alvarez / Zoe · 3 paxNo show" && await ev("return $on(1) === '9|0';"), await ev("return $dtxt();"));
   await ev("$ask(101).click();"); await ev(yes);
   check("新的那位标 No show：只存这一位", await waitFor("!$d() && $on(1) === '9|3'") && (await posts("boarding/all")).length === 1 && JSON.stringify((await posts("boarding")).map((e) => e.body)) === '[{"guest_id":101,"state":"no_show"}]');
 
@@ -149,9 +149,9 @@ async function run() {
   await ctl({ patch: { 1: { dg_hidden: ["name"] } } });
   await cdp("Page.reload"); await sleep(300); await waitFor("$run(1)");
   await ev(all1);
-  check("这个团关了名字 ⇒ 弹框写单号", await waitFor("$d() && $dtxt().includes('ZZ-10032 pax · Excalibur') && !$dtxt().includes('Chen')"), await ev("return $dtxt();"));
+  check("这个团关了名字 ⇒ 弹框写单号", await waitFor("$d() && $dtxt().includes('ZZ-1003 · 2 pax') && !$dtxt().includes('Chen')"), await ev("return $dtxt();"));
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  check("Esc = Cancel", await waitFor("!$d()") && !(await posts("boarding/all")).length);
+  check("Esc = Not yet", await waitFor("!$d()") && !(await posts("boarding/all")).length);
 
   // ── 改餐 ──
   await open();

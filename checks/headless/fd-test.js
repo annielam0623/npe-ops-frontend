@@ -27,7 +27,7 @@ const HELP = `
 window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
 window.__msgs = []; addEventListener('message', (e) => window.__msgs.push(e.data));
 window.$d = () => document.querySelector('dialog.dlg[open]');
-window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-hint, .dlg-who, .dlg-sum p, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
+window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-sub, .dlg-who, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
 window.$ask = (id) => $d().querySelector('[data-ask="' + id + '"] button');
 window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
 window.$s = (id) => document.querySelector('[data-segment="' + id + '"]');
@@ -82,7 +82,7 @@ async function run() {
 
   // ── 普通司机 ──
   await open({ segs: [20] });
-  check("普通司机的卡片：不写时间段；餐格 Lunch total + 各口味；进度；红条、黄字", await ev("return $txt($s(20), '.tc-big') === '12pax · 4 pickup stops' && $txt($s(20), '.lunch-bar') === '7 Lunch total5 Turkey0 Veggie2 Roast Beef2 No lunch' && $txt($s(20), '.tprog') === 'GuestsBoarded 0 / 12 · 0 no show' && $txt($s(20), '.np-bar') === '2 guests were not picked up at their hotel' && $txt($s(20), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.';"));
+  check("普通司机的卡片：不写时间段；餐格 Lunch total + 各口味；进度；红条、黄字", await ev("return $txt($s(20), '.tc-big') === '12pax · 4 pickup stops' && $txt($s(20), '.lunch-bar') === '7 Lunch total5 Turkey0 Veggie2 Roast Beef2 No lunch' && $txt($s(20), '.tprog') === 'GuestsBoarded 0 / 12 · 0 no show' && $txt($s(20), '.np-bar') === '2 guests are marked No show on relay. Please confirm they are at TI.' && $txt($s(20), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.';"));
   check("按节的块写节名，客人行写酒店；shuttle 块写时间地点、客人行不写酒店；没有一键 / 改餐 / 自费键", await ev("return $txt($g(201), '.g-sub') === 'ZZ-201 · WRExcalibur3 Adult1 B 2 T' && $txt($g(203), '.g-hotel') === 'Pickup not set' && !$g(205).querySelector('.g-hotel') && $txt($s(20), '.stn-b .stn-line') === '6:45 AMTreasure IslandShuttle out' && !!$g(204).querySelector('.lunch-def') && $txt($g(203), '.g-relay-ns') === 'Not picked up at hotel' && !document.querySelector('.bt-all, .chg, .cm, .lunch-keys');"));
   await ev("$b($g(205), 'Boarded').click(); $b($g(206), 'Boarded').click();");
   check("往返的返程行不重复算人", await waitFor("$on(205, 'Boarded') && $on(206, 'Boarded') && $prog(20) === '2|0'"));
@@ -128,9 +128,9 @@ async function run() {
   await vw(390);
   await open({ segs: [40] });
   await ev("$s(40).querySelector('.bt-all').click();");
-  check("司兼导一键：同一个弹框，列出 relay 没接到的", await waitFor("$dtxt() === 'All guests are sitting in the bus now | Not picked up at the hotel. Tap No show only if the guest is not on the bus. | Chen / Zara2 pax · LuxorNo show | 12 guests will be marked Boarded.'"), await ev("return $dtxt();"));
-  await ev("$b($d(), 'Cancel').click();");
-  check("Cancel 不存", await waitFor("!$d()") && !(await posts("boarding/all")).length);
+  check("司兼导一键：同一个弹框，列出 relay 没接到的", await waitFor("$dtxt() === 'Is everyone on the bus now? | No show by relay: | Chen / Zara · 2 paxNo show'"), await ev("return $dtxt();"));
+  await ev("$b($d(), 'Not yet').click();");
+  check("Not yet 不存", await waitFor("!$d()") && !(await posts("boarding/all")).length);
   await ev("$s(40).querySelector('.bt-all').click();"); await waitFor("$d()");
   await ev("$ask(403).click();"); await ev("$b($d(), 'Yes, confirm').click();");
   check("点了 No show 的存 No show，其余 Boarded，键变灰", await waitFor("!$d() && $prog(40) === '10|2' && $s(40).querySelector('.bt-all').disabled && $on(403, 'No show')") && await last("boarding") === '{"guest_id":403,"state":"no_show"}' && await last("boarding/all") === '{"guest_ids":[401,402,404,405,406],"relay_no_show_ids":[]}');
