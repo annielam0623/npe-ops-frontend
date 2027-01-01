@@ -50,7 +50,7 @@ async function run() {
   await vw(390);
   // ── 打开、版面 ──
   await open({}, "?date=2026-12-31");
-  check("打开：不套后台外框，NPE + GUIDE + Sign out；Hello、日期、My availability；标题 Guide — NPE", await ev("return !document.querySelector('nav, [data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEGuide' && document.querySelector('.signout').getAttribute('href') === '/auth/logout' && $txt(document, 'h1') === 'Hello, ZZ Test Guide' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a').getAttribute('href') === '/field/availability' && document.title === 'Guide — NPE';"));
+  check("打开：不套后台外框，NPE + GUIDE + Sign out；Hello、日期；没有 My availability（后端说有也不出）；标题 Guide — NPE", await ev("return !document.querySelector('nav, [data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEGuide' && document.querySelector('.signout').getAttribute('href') === '/auth/logout' && $txt(document, 'h1') === 'Hello, ZZ Test Guide' && $txt(document, '.date') === 'Thursday, December 31' && !document.body.textContent.includes('My availability') && document.title === 'Guide — NPE';"));
   check("网址的日期原样交给 GET /guide/api/day", (await posts("day")).every((e) => e.query === "?date=2026-12-31") && (await posts("day")).length > 0);
   check("全站的 /api/me 回 401：人还在这一页，没被带去登录", await ev("return location.pathname === '/field/guide';"));
   check("两台车：各有车名；第一台写站数和时间段，第二台只写 N pax", await ev("return $txt($run(1), '.run-name') === 'ZZ Test West Rim' && $txt($run(1), '.run-meta') === 'Bus A · Van 12' && $txt($run(1), '.tc-big') === '12pax · 3 pickup stops5:30 AM – 6:45 AM' && $txt($run(2), '.tc-big') === '8pax';"));
@@ -59,7 +59,7 @@ async function run() {
   check("Call / WhatsApp：美国号两个都有；英国号 Call 灰、WhatsApp 能点；坏号码只有灰 Call；没号码都没有", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + ':' + (e.getAttribute('href') || 'off')).join(' '); return [101, 102, 104, 105].map(f).join(' / ');") === "Call:tel:+17025550100 WhatsApp:https://wa.me/17025550100 / Call:off WhatsApp:https://wa.me/442079460000 / Call:off / ");
   check("自费键：没标 Boarded 的不出；已经填过的照样出，写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === " / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / ");
   check("餐馆只剩名字和地图；没有 Send message、餐馆 Call、Add receipt", await ev("return $txt($run(2), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && !/Send message|Add receipt/.test(document.querySelector('main').textContent) && !document.querySelector('input[type=file]') && ![...document.querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g'));"));
-  check("How to use 22 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 22 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
+  check("How to use 21 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 21 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
   // 一排两个键：同一行、不溢出、字都在一行里。
   const ROW = "const a = $run(id).querySelector('.bt-all'), c = $run(id).querySelector('.bt-confirm'), box = a.parentElement.getBoundingClientRect(), ra = a.getBoundingClientRect(), rc = c?.getBoundingClientRect();";
   for (const w of [360, 390]) {
@@ -277,8 +277,6 @@ async function run() {
   check("后端 503 read_failed：照后端原话写 + Try again，不写 No bus today", await ev("return $txt(document, '.gl-err') === 'Could not load your list. Pull down to try again, or call dispatch.' && !!$b(document, 'Try again') && !document.body.textContent.includes('No bus today');"));
   await open({ dayFail: "html" });
   check("回来的不是 JSON：当没读到，写红字 + Try again", await ev("return $txt(document, '.gl-err') === 'Could not load your guest list.' && !!$b(document, 'Try again') && !document.body.textContent.includes('No bus today');"));
-  await open({ noAvail: true });
-  check("show_availability = false：不出 My availability", await ev("return !document.querySelector('.avail-link') && !!document.querySelector('.run');"));
   await open({ patch: { 1: { dg_hidden: ["order", "lunch"], entries: { "ZZ-1002": { 11: { pax: 2, supplier_conf: "PAP123", paid: false } } } } } });
   check("团关掉单号和午餐：不写单号和餐；填过的自费键照出、人数还在", await ev("return !$run(1).textContent.includes('ZZ-100') && !$run(1).querySelector('.gx-lunch') && $g(102).querySelector('.cm-b').textContent === 'Helicopter · 2 pax';"));
   await ev("$b($g(101), '✎').click();");
@@ -307,7 +305,7 @@ async function run() {
   check("换一天按 Show：网址带那天，读那天的名单", await waitFor("location.search === '?date=2027-01-01' && document.querySelector('.pv-list')") && (await posts("preview")).some((e) => e.query === "?date=2027-01-01"));
   await pv();
   await ev("document.querySelector('.pv-list a').click();");
-  check("点一位导游：Preview as … — read-only，没有 My availability；Pick another guide 带日期回选人页", await waitFor("location.search === '?hr_id=7&date=2026-12-31' && document.querySelectorAll('.run').length === 2") && await ev("return $txt(document, '.hello') === 'Hello, ZZ Test GuideThursday, December 31Preview as ZZ Test Guide — read-only. Pick another guide' && document.querySelector('.lock-note a').getAttribute('href') === '/field/preview/guide?date=2026-12-31' && !document.querySelector('.avail-link') && document.title === 'Guide — NPE';"));
+  check("点一位导游：Preview as … — read-only，没有 My availability；Pick another guide 带日期回选人页", await waitFor("location.search === '?hr_id=7&date=2026-12-31' && document.querySelectorAll('.run').length === 2") && await ev("return $txt(document, '.hello') === 'Hello, ZZ Test GuideThursday, December 31Preview as ZZ Test Guide — read-only. Pick another guide' && document.querySelector('.lock-note a').getAttribute('href') === '/field/preview/guide?date=2026-12-31' && !document.body.textContent.includes('My availability') && document.title === 'Guide — NPE';"));
   const OFF = "[...document.querySelectorAll('main button, main input')].every((b) => b.disabled) && !document.querySelector('main a.b-call, main a.b-wa') && document.querySelectorAll('.b-on').length === 8";
   check("今天：所有键都点不了、Call / WhatsApp 不是链接；一键写 All guests boarded", await ev(`return ${OFF} && [...document.querySelectorAll('.bt-all')].every((b) => b.textContent === 'All guests boarded');`));
   check("今天：Boarded / No show / Call / WhatsApp 用手机上的颜色（不淡），坏号码的 Call 照旧淡", await ev("const o = (e) => getComputedStyle(e).opacity; return o($g(101).querySelector('.b-on')) === '1' && o($g(101).querySelector('.b-call')) === '1' && o($g(101).querySelector('.b-wa')) === '1' && o($g(104).querySelector('.b-call')) === '0.4';"));

@@ -122,7 +122,7 @@ function apiRun(r) {
 }
 // 员工预览：号码一律不给（后端 for_preview）。
 const forPreview = (d) => JSON.parse(JSON.stringify(d), (k, v) => (k === "call_url" || k === "wa_url" ? "" : k === "restaurant" && v ? { ...v, phone: "" } : v));
-const apiDay = () => { const d = day(); return { ...d, show_availability: !ctl.noAvail, runs: d.runs.map(apiRun) }; };
+const apiDay = () => { const d = day(); return { ...d, show_availability: true, runs: d.runs.map(apiRun) }; };
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");

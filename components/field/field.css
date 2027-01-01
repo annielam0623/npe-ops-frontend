@@ -111,18 +111,6 @@
     font-size: 13px;
     margin-top: 2px;
   }
-  .avail-link a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-top: 8px;
-    padding: 0 16px;
-    border-radius: 10px;
-    border: 1px solid var(--blue);
-    color: #fff;
-    text-decoration: none;
-    font-size: 14px;
-  }
   .placeholder {
     border: 1px dashed var(--line-2);
     border-radius: 14px;
@@ -1110,7 +1098,7 @@
   .stale-note .retry {
     margin-bottom: 0;
   }
-  /* 新加的（旧页没有）：名单读不到 / 存好但没重读成功时的键，样子同 My availability。 */
+  /* 新加的（旧页没有）：名单读不到 / 存好但没重读成功时的键。 */
   .retry {
     min-height: 44px;
     margin-bottom: 14px;

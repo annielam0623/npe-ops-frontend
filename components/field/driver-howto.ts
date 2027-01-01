@@ -1,9 +1,5 @@
 /** 司机页最下面的 How to use，照旧模板 driver_home.html（后端 1d59a3a1），去掉讲 Send message / 餐馆 Call / Add receipt 的（Annie 2026-12-31）。 */
 
-/** 只有司兼导（有 My availability 链接）才出，放第一条。 */
-export const DRIVER_HOWTO_AVAILABILITY =
-  "Tap My availability at the top to tell the office which days you can work. You sign in with your own username and password; the text-message link does not open it.";
-
 export const DRIVER_HOWTO: readonly string[] = [
   "Your runs for the day are shown one under the other. If you have more than one, each starts with a line showing the run type, the tour and the time.",
   "The link in the text from dispatch opens the day it names, so you can check tomorrow's run the evening before. You can mark guests only on the day itself.",

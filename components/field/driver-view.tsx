@@ -125,12 +125,6 @@ export function DriverView({ date }: { date: string | null }) {
         <section className="hello">
           <h1>{`Good morning, ${day.name}`}</h1>
           <p className="date">{day.today_label}</p>
-          {day.show_availability ? (
-            <p className="avail-link">
-              {/* 点了要用自己的账号登录（短信链接打不开它）。 */}
-              <a href="/field/availability">My availability</a>
-            </p>
-          ) : null}
           {day.is_today ? null : (
             <p className="date-note">
               This is your plan for {day.today_label}.

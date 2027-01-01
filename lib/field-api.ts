@@ -142,7 +142,6 @@ export interface GuideDay {
   is_today: boolean;
   /** 明天的链接：「Opens on Sat Oct 31」；当天 = null。 */
   opens_note: string | null;
-  show_availability: boolean;
   runs: FieldRun[];
 }
 

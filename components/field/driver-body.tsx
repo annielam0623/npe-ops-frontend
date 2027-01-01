@@ -12,7 +12,7 @@ import {
   type QuickReply,
 } from "@/lib/field-driver-api";
 
-import { DRIVER_HOWTO, DRIVER_HOWTO_AVAILABILITY } from "./driver-howto";
+import { DRIVER_HOWTO } from "./driver-howto";
 import {
   DriverInboxList,
   DriverThreadView,
@@ -229,9 +229,6 @@ export function DriverBody({
       <details className="howto">
         <summary>📖 How to use — Today</summary>
         <ol>
-          {day.show_availability && !preview ? (
-            <li>{DRIVER_HOWTO_AVAILABILITY}</li>
-          ) : null}
           {DRIVER_HOWTO.map((line) => (
             <li key={line}>{line}</li>
           ))}

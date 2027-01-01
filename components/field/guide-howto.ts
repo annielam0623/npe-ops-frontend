@@ -1,6 +1,5 @@
 /** 导游页的 How to use：照搬旧页 guide_home.html（后端 1d59a3a1），去掉讲 Send message / 餐馆 Call / Add receipt 的（Annie 2026-12-31）。 */
 export const GUIDE_HOWTO: readonly string[] = [
-  "Tap My availability at the top to tell the office which days you can work. You sign in with your own username and password; the text-message link does not open it.",
   "The card at the top shows your bus: how many guests, how many are on board, and the lunch totals. The yellow Lunch total box is how many lunches your bus gets in all. Pickup stops and times are shown only when your bus also has shuttle guests or does a relay.",
   "If lunch does not match the number of guests, the card says how many guests, and their lunch is red in the list.",
   "The red box lists the guests marked No show on relay. Please confirm they are at TI.",
