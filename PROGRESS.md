@@ -41,6 +41,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - **12-31 晚 21:30 状态**：
   - 一键 on board：ops task/field-day-release @ a3e24464，08 代码 PASS；cc 报 fg 105、fd 102、fa 38、nav 42、mt 401、ow 24、perm 54、sc 65、gl 56、tsc / eslint / build 过；night 单独重跑 188/188（第一次跟 mt 同时跑没过）；检查全过，都是模拟接口。最终版截图已给 Annie 看（Downloads\guide-boarded-dialog-v2），问了样子可不可以。顺序：后端 f768854e 先上 → 核部署 → 前端；反过来 relay 没接到的客人会被静默跳过。**等 Annie 说「上线」**。短信链接要等 field-day-api（08 说新提交 d73da616，全套测试结果没到）+ 开关打开才换新页，已告诉 Annie。
   - **Annie 看了能点的 preview，原话「看到了，先不做confirm lunch」**：cc 在 a3e24464 上加提交，导游页、司兼导页藏 Confirm lunch 键和说明（代码留着），餐数和 Change 不动；重出 Downloads\guide-page-preview。Dispatch 的 da 套之前漏跑，也在补。后端可以上：f768854e、field-day-api 95caffff（两个审查 PASS、全套 0 失败）。开关 task/field-page-switches @ 672ec2df 在改最后一处（这两行不出 Admins 档）。退回分支 task/field-day-rollback @ cbc0a7c2，要照新提交重备。
+  - Confirm lunch 已藏：5359b5b8，08 PASS；生产从来没有导游按过（08 查库），不丢数。**Annie 再看后原话「都说过没有功能的键先不要放上去，optional的键为什么在上面」**：optional（Helicopter / Air tour）键也先不出，做好再开（取代之前「optional 两键保留」）；cc 在改，同样用常量关，重出 preview。没做好的键一律不放上页面。
   - 导游管理样稿改好：docs/guide-manage-preview @ a5bf274a，2c 还没看，看过再给 Annie。
   - 导游管理样稿：docs/guide-manage-preview @ 4af312fe（Downloads\guide-manage-preview\index.html），3 题；08 在核，核完 2c 看过再给 Annie，目标 1/1 上午。
   - 报数表：task/dor-lunch-count @ c750bf4f，dorlunch 129、dor 364、build 过（模拟接口）；不上，等选餐一起。三处旧文字到时一起给 Annie 定：① 详情「Red = … plus the staff meals from the staff count」② How to use「The receipt is checked against…」③ 列表下面的脚注。
