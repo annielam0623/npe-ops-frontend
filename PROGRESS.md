@@ -9,10 +9,12 @@
 ## 🌙 12-31 晚（家里，同一台电脑；前端主窗口-2c 接着做）今晚的活和派工
 
 Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面的修改，导游登录及登录的页面等慢慢做，明天再上线也可以。今晚要完成导游在tour当天页面的功能」。
-⇒ 08 的理解（已同时跟她说明，她不同意会改）：G511 上车确认框、G512 选餐写正式代码，**只在分支，今晚不合 main**；G510 登录 / 主页今晚不做。上车确认框 A / B 她还没亲口选，08 定先按 A 做。
+⇒ 08 的理解（已同时跟她说明，她不同意会改）：G511 上车确认框、G512 选餐写正式代码，**只在分支，今晚不合 main**；G510 登录 / 主页今晚不做。~~上车确认框先按 A 做~~ 作废，见下。
+
+**G511 上车确认框改成一个弹框（Annie 12-31 晚在 08 窗口原话，08 转；样稿 04455ee2 的第 1 步和 A / B 题作废）**：「有 relay 没接到的客人，先列出来，导游逐个点 Boarded 或 No show。----- 那我还要一键上车做什么？导游只需要去标记出真正no show的客人就可以确认剩下的都上车了」⇒ 弹框里列出 relay No show 的客人，默认当作在车上，每位只有一个 No show 键（可再点取消），直接 Yes, confirm；先存 No show、成功了才一键 Boarded，失败留在弹框重试。后端 2aa53e44 不用改。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
-1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html，选择题按 A（每位 relay No show 客人有 Boarded / No show 两个键）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
+1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
 2. G512 手机部分：样稿 task/crew-meal-preview @ 705f57ff 的 docs/previews/crew-meal/index.html。Lunch for staff、5:40 AM 锁、Late、黄字提醒、How to use、司机页 Your lunch。
    - **样稿里餐馆的 Call 不要做**：Annie 后来说「把send message和call 都拿掉」。How to use 里讲 Call 的句子也不放，照现在分支的写法。客人那排的 Call 不动。
    - 锁没锁、是不是 Late 只看后端给的值，不看手机时间。
@@ -23,6 +25,8 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 1. 同一份选餐样稿：Daily Operation Report › Lunch 的报数表（头一天 / 当天、NOT FINAL / MAY STILL CHANGE / FINAL COUNT 三种条）、列表上谁几点确认、Details 里导游选的口味和确认记录、5:40 后办公室改数（按 Save 才存）、Lunch 页 How to use。
 2. 只动 components/daily-report/lunch-*、lib/dor-lunch-api.ts 和 dorlunch 检查；不动 components/field/*。车字母、没分车客人的下一个字母都由后端给，前端不推。
 3. 检查：dorlunch / dor 套件补新情况，tsc / eslint / build。只用模拟接口。
+
+**已派**：cc、bc 20:50 左右都收到派工；bc 要的办公室字段已转 85。
 
 **后端**：85 写 G512 接口，字段定好直接发 2c，2c 转 cc 和 bc；做完各报一个提交号给 08 核。
 **样稿里标「我们补的，不对请说」的细节她还没逐条确认**：照样稿做，做完把这些列给她看。
