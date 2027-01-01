@@ -33,7 +33,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 3. 检查：dorlunch / dor 套件补新情况，tsc / eslint / build。只用模拟接口。
 
 **Morning Tracking 调深（Annie 12-31 晚前端主窗口原话：「morning tracking变深色动手」）**：已派 bc 先做，task/morning-tracking-dark（从 main 073e587c），照样稿 977cc354；合作公司页表格照推荐的 A 一起换（她没单独答，单独一个提交好退）；08 核过才合 main。
-- bc 做完：task/morning-tracking-dark @ **9f91ae63**（417f5d8c Tracking 页签 + 9f91ae63 合作公司页），2c 读过差异、看过截图，已交 08 核，PASS 就合 main。bc 报（模拟接口）：tsc / eslint / build 过，mt 399、night 188、tt 264、dr 92、tab 73、gl 56、flt 52，Live drivers 0 像素不同。
+- bc 做完：task/morning-tracking-dark @ **9f91ae63**（417f5d8c Tracking 页签 + 9f91ae63 合作公司页），2c 读过差异、看过截图，08 PASS，✅ **12-31 21:02 合 main 上线（ops main = 9f91ae63，21:03 换新；上一版 073e587c）**。线上新颜色在、Live drivers 原色也在；morning-pickup/tracking、send、dashboard、dispatch、orders、schedule、partner/morning-tracking 都 200，/api/me 401。登录后没人看过，等 Annie 打开看一眼。Trello / 概览已移到今日完成。导游页、司机页、选餐各分支还在 073e587c 上，合之前要并入新 main。bc 报（模拟接口）：tsc / eslint / build 过，mt 399、night 188、tt 264、dr 92、tab 73、gl 56、flt 52，Live drivers 0 像素不同。
 
 **G512 接口字段已定（85）**：后端 task/crew-meal 的 docs/interfaces/crew-meal-2026-12-31.md，不要 migration，后端代码还在写；已转 cc（第 1 节）、bc（第 2 节）。
 
@@ -46,7 +46,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 
 Annie 原话：「先收工，我带回家做」；08 转：她说的是把公司这台电脑带回家，会整机断电。到家重开 VS Code 后，从历史里打开旧窗口，或新窗口说「开工」；Downloads 里的样稿还在这台电脑上。
 
-**线上**：ops main 仍是 **073e587c**，今天下午和晚上没有合 main。后端交接在后端 main 9a74d5ec。
+**线上**：ops main = **9f91ae63**（12-31 21:03，Morning Tracking 调深；上一版 073e587c）。后端交接在后端 main 9a74d5ec。
 **等 Annie 一句「上线」**（08 核过 PASS；她问过今晚来不来得及，说到家再定；她说之前不合）：
 - 导游页 + My availability：task/field-guide-2 @ **4a4670b0**；司机页：task/field-driver-2 @ **c8e5b174**（已含导游页）。测试都是模拟接口，没连过真后端。
 - 顺序：先照 4a4670b0 重备退回分支（task/guide-preview-rollback @ 6ae43d0b 是照旧提交备的）→ 合最新 main 再跑检查 → 合导游页 → 合司机页 → 只读看页面、提交号发 08 → 后端第 3 批（task/field-day-api @ 953dfea7，开关关着）→ 前端把两个开关键加进 Page visibility → 08 核 /l/* → Annie 用测试档案在手机上验收 → 她自己开开关。
