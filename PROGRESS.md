@@ -22,7 +22,7 @@ Annie 原话：「先收工，我带回家做」；08 转：她说的是把公�
 - 上车确认框 A / B：task/all-boarded-confirm-ops @ 04455ee2，Downloads\all-boarded-preview；后端 2aa53e44 先上，动手时改到导游页新分支上。
 - 餐馆没电话没邮箱那句「No phone or email for … — ask the office」要不要一起拿掉（推荐拿掉）。
 - 更早的旧题见下面 12-30 交接。
-**Morning Tracking 底色调深样稿做完（bc），没写正式代码，等 Annie 看图说「动手」**：docs/morning-tracking-dark-preview @ **977cc354**，docs/previews/morning-tracking-dark/index.html（Downloads\morning-tracking-dark-preview 有同一份）。页底 #06101c、表格 #0e1823；Live drivers 改前改后 0 像素不同（bc 报，2c 还没核图文）。到家先核图文再给她看。📌 新问题（还没问过她）：合作公司页 /partner/morning-tracking 的表格底色是它自己的，不会自动变，只有共用的字会变亮，要不要一起换（我们推荐一起换）。patch.js 是改色清单，正式做时照着写。
+**Morning Tracking 底色调深样稿做完（bc），没写正式代码，等 Annie 看图说「动手」**：docs/morning-tracking-dark-preview @ **977cc354**，docs/previews/morning-tracking-dark/index.html（Downloads\morning-tracking-dark-preview 有同一份）。页底 #06101c、表格 #0e1823；Live drivers 改前改后 0 像素不同（bc 报）。2c 20:45 看过改后的图（1920、1440 右半、手机两张、合作公司页），没有问题；08 已打开给 Annie。📌 已问过她，等答：合作公司页 /partner/morning-tracking 的表格底色是它自己的，不会自动变，只有共用的字会变亮，要不要一起换（我们推荐一起换）。patch.js 是改色清单，正式做时照着写。
 **还没开始**：导游 app 使用说明（英文一张，等导游页定稿、照代码列全，先给 preview）。
 **明天开工先做**：列「Annie 提过、没做完的」7 天清单（今天没列），问她当天做哪几件。2027-01-04 前 17:30 下班。
 **窗口**：前端主窗口-2c、工作窗口 bc、cc；后端 08、85。cc 已查：7 个 ops-cc-* worktree 都干净、都推了，自己起的服务都关了。CCL 样稿的生成脚本没进仓库，要改直接改 HTML。
