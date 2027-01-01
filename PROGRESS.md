@@ -36,7 +36,8 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
   - 现有：7 Days Forecast › Guides（12-29 上线）、/field/availability、后端 guide_availability.py；缺审批、导游主页和登录。bc 今晚先出「导游管理 + 审批」样稿（Downloads\guide-manage-preview），报数表放后（周日上）。已请 08 估后端和登录来不来得及。「流程」她答（原话）：「流程就是导游的管理和审批流程，也包括各个功能键的数据流向和各方面的交互」⇒ bc 在样稿里加总流程图 + 每个功能键一行的表。
   - 08 定：周一先用现在的账号密码登录，手机验证码登录周日前不做；审批后端 85 写，要 migration（v222，CCL 往后顺），SQL 给 Annie 看、由她明天执行。样稿先给 08 核做不做得到，再给她。
   - 📌 **要 Annie 或 Leon 周一前做：给 12 位没有账号的导游 / 司兼导在 Team 页建账号**（08 只读查库：29 人里 12 人没有）。名单明天给她。
-  - 现在断的五处（08 查后端 main 代码）：① Guides 标签排的导游 Dispatch 不读；② 导游填的 OFF 在 Dispatch 下拉看不到；③ 改日子 / 排班都没有通知；④ 排上团后导游改 OFF 没人被提醒（12-28 她选的 A）；⑤ 导游看不到自己的排班。周一最少做审批 + ② + ③（通知带总开关、默认关）；① 单独问她。
+  - 现在断的五处（08 查后端 main 代码）：① ~~Guides 标签排的导游 Dispatch 不读~~（说错了，见下一条）；② 导游填的 OFF 在 Dispatch 下拉看不到；③ 改日子 / 排班都没有通知；④ 排上团后导游改 OFF 没人被提醒（12-28 她选的 A）；⑤ 导游看不到自己的排班。周一最少做审批 + ② + ③（通知带总开关、默认关）；① 单独问她。
+  - **更正 ①（2c 查后端 + 前端 main 代码）**：Annie 原话「现在的流程是管理导游的人再7days里放导游，然后CCL用这个信息提供一份含有司机导游的完整信息通过discord传送到dispatch自动进入排车卡，所以他们是由联动的，不要信口开河」。代码对得上：7 Days Forecast 排导游（forecast_guide_plan）→ CCL 用 partner 账号登录看 Forecast（auth.py PARTNER_HOME）→ 发 Discord → dispatch_import.py 拉取（打开 Dispatch 时、手动、中午起每 30 分钟）→ 那天还没排过车就直接填进卡，已有卡则列出变化由 staff Apply → Save 才存；CCL 发过名单的那天，Forecast 改显示 CCL 的人、不能再改。代码里没有的只有：CCL 排的导游跟我们原来排的不一样时，没有提示（forecast_guide_plan 只有 Forecast / Guides 读）。②：dispatch.py 不读 guide_availability，核过；但 Guides 排人时选 OFF 的人会先问一句（guide-picker.tsx）。③④⑤ 2c 还没逐条核，核完再给 Annie。
   - Commission 同步 08 也确认：现场页和 HR › Commission 同一张表，上线后用测试档案走一遍。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
