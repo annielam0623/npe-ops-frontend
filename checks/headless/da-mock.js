@@ -11,6 +11,10 @@ const GUIDE_EXTRA_MAX = 60;
 const NOT_TODAY = (d) => { const t = new Date(d + "T12:00:00Z"); return `This send is for ${t.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })} (${d}), not today. Confirm that date to send.`; };
 function notToday(b) { return b.date !== (ctl.mockToday || "2026-10-05") && b.confirm_date !== b.date; }
 const ctl = { marks: false, noticeMarks: {},
+  // G491 Hoover Dam 发送块（后端 d4 第二批的字段）：hoover = null 关；{} = 新后端。old = 旧后端（一个新字段都不带）；auto = hoover_auto 原样给（不写 = 开着 08:30）；
+  // marks = Hoover 那一份自己的发过记录 {"driver:hr:61": {sent_at, sent_by}}；red = 红卡去掉的排车行；loadFail = 带 tour 的名单 500；
+  // noSection = 当天 Tour bus pick up 里没有 Hoover 那一节；late = 打开确认框之后别人发过的；fail / deny = 那一份（driver / guide）发送 502 / 400；bounce = 短信没送到；blockAtSend = 发送那刻才发现红卡。
+  hoover: null,
   // 防漏发小改动（2026-12-28）：driverPeople / guidePeople = 整份名单照给（段名照后端原文「Morning Relay · 1st Round」），null = 下面原来的几位。
   driverPeople: null, guidePeople: null, completed: false, saveErr: "", fail401: false, pullStatus: "nothing", dayDelay: 0, failDay: false, altMeta: false, noMeta: false, relaySent: [], relayExtra: false, relayHotels: false, relayLater: [], relayRace: [], relayGone: [], relay409: false, relay502: false, driverFail: false, saveDelay: 0, driverAlt: false, relayBlocked: false, relayOnlyBad: false, relayBlockLate: false, foDraft: false, driverAllOk: false, emptyHoover: false, emptyCards: null,
   // G118 tour_car 轮（Hoover Dam）：tourCar = 这个团当天排了 bus_tour 车、有客人；tourCarNoCar = 排了团但当天一台 bus_tour 车都没排（整块挡住）；
@@ -435,9 +439,55 @@ const blockedCars = (round) => (round === "relay" && (ctl.relayBlocked || ctl.re
   .concat(round === "tour_car" && ctl.tourCarTI ? [{ car_id: null, car: "Grand Canyon South", problems: ["No bus assigned to this tour"], orders: ["TS1"] }, { car_id: null, car: "Hoover Dam", problems: ["No bus assigned to this tour"], orders: ["HD3"] }] : []);
 // G118 tour_car 轮：tourCarNoCar ⇒ 这个团当天没排 bus_tour 车，整块挡住、没有订单号可发。
 // 131：按团发（tour = manifest_id）。TI 那天：TS1 = Grand Canyon South（7）、TI1 = West Rim（3）、HD3 = Hoover（4）。
-const TOUR_OF = { TS1: 7, TI1: 3, HD3: 4 };
+const TOUR_OF = { TS1: 7, TI1: 3, HD3: 4, HA1: 4, HB1: 4 };
+// ── G491：Hoover Dam（manifest 4）三台车 A 804 / B 805 / C 807，West Rim（3）的 806 也在这一轮（TI 客人），不算 Hoover。
+// RICK 当天还有 relay（801）；DEE 自己开 B、自己带；GWEN 带 A 和 C；NED 没号码；WAYNE / WES 是 West Rim 的。
+const HOOVER_VAN = { 801: "768", 804: "1841", 805: "2205", 806: "1328", 807: "1960" };
+const HOOVER_PEOPLE = {
+  driver: [["hr:61", "RICK", [801, 804]], ["hr:62", "DEE", [805]], ["hr:64", "NED", [807], "No mobile number in HR"], ["hr:63", "FAY", [801]], ["hr:68", "WAYNE", [806]]],
+  guide: [["hr:65", "GWEN", [804, 807]], ["hr:62", "DEE", [805]], ["hr:67", "WES", [806]]],
+};
+function hooverPeople(kind, tour) {
+  const o = ctl.hoover, isH = (id) => [804, 805, 807].includes(id);
+  return HOOVER_PEOPLE[kind].filter(([, , ids]) => !tour || ids.some(isH)).map(([key, name, ids, bad]) => {
+    const own = o.marks?.[`${kind}:${key}`], rest = ctl.noticeMarks[key];
+    const mark = (m) => (m ? { failed_at: null, ...m } : { sent_at: null, sent_by: "", failed_at: null });
+    const cars = ids.map((id) => ({
+      assignment_id: id, van: HOOVER_VAN[id], tour: id === 801 ? null : isH(id) ? "Hoover Dam" : "West Rim Bus Tour",
+      ...(kind === "driver" ? { shift: id === 801 ? "Morning Relay · 1st Round" : "Bus Tour" } : {}),
+      ...(o.old ? {} : { shift_code: id === 801 ? "relay" : "bus_tour", hoover: isH(id), ...(isH(id) ? mark(own) : {}) }),
+    }));
+    // 后端最终形状（d4 2027-01-01）：带 tour 的导游名单直接标 driver_guide，can_send = false。
+    const dg = !o.old && tour && kind === "guide" ? (key === "hr:62" ? { driver_guide: true, can_send: false, why: "Also drives this bus, gets the driver link only" } : { driver_guide: false }) : {};
+    // 人这一级不含 Hoover 那一份；只有 Hoover 的人例外。
+    return { key, name, phone: bad ? "" : "+170255502" + key.slice(3), can_send: !bad, why: bad || "", cars, ...(o.old ? {} : mark(ids.every(isH) ? own : rest)), ...dg };
+  });
+}
+function hooverNotice(kind, q) {
+  const o = ctl.hoover, tour = q.tour === "4";
+  const sms = kind === "driver" ? "NPE: Your manifest is ready: https://confirm.nationalparkexpress.com/driver" : "NPE guide Mon Oct 5: https://confirm.nationalparkexpress.com/l/<your-link>";
+  return { run_date: q.date, text: sms, last_sent: null, ...(o.old ? {} : { page_open: o.pageOff !== kind, page_off_text: kind === "driver" ? DRIVER_PAGE_OFF : GUIDE_PAGE_OFF }),
+    ...(o.old ? {} : { tour: tour ? 4 : null, checked_at: "2026-10-05T12:00:00+00:00" }),
+    ...(tour ? { ccl_removed: (o.red ?? []).map((id) => ({ assignment_id: id, shift: "Bus Tour", tour: "Hoover Dam", bus_label: null, driver: null, van: HOOVER_VAN[id] })) } : {}),
+    ...(kind === "guide" ? { preview_text: sms.replace("<your-link>", "xxxxxxxxxxxxxxxx"), extra_max: GUIDE_EXTRA_MAX } : {}),
+    people: hooverPeople(kind, tour) };
+}
+function hooverSend(kind, b) {
+  const o = ctl.hoover, by = Object.fromEntries(HOOVER_PEOPLE[kind].map(([k, n]) => [k, n]));
+  const out = { tour: b.tour ?? null, sent: [], failed: [], blocked: [], already_sent: [], tour_only: [], ...(kind === "guide" ? { driver_guide: [] } : {}) };
+  o.marks = o.marks ?? {};
+  for (const k of b.recipients ?? []) {
+    const id = `${kind}:${k}`;
+    if (b.tour && kind === "guide" && k === "hr:62") out.driver_guide.push({ key: k, name: by[k] });
+    else if (b.tour && o.blockAtSend === k) out.blocked.push({ key: k, name: by[k], why: "Removed by CCL (red card): Bus 2205", vehicles: [] });
+    else if (b.preview_at && (o.late ?? []).includes((b.tour ? "" : "day:") + id)) { out.already_sent.push({ key: k, name: by[k], sent_at: "2026-10-05T15:30:00+00:00", sent_by: "scheduler" }); if (b.tour) o.marks[id] = { sent_at: "2026-10-05T15:30:00+00:00", sent_by: "scheduler" }; }
+    else if (o.bounce === k) out.failed.push({ name: by[k], error: "Carrier rejected the number" });
+    else { out.sent.push(by[k]); const m = { sent_at: "2026-10-05T12:05:00+00:00", sent_by: "Annie" }; if (b.tour) o.marks[id] = m; else ctl.noticeMarks[k] = m; }
+  }
+  return out;
+}
 const inTour = (tour) => (o) => tour == null || TOUR_OF[o] === Number(tour);
-const tourCarRound = () => (ctl.tourCarTI ? ["TS1", "TI1", "HD3"] : ctl.tourCar && !ctl.tourCarNoCar ? ["HD1", "HD2"] : []);
+const tourCarRound = () => (ctl.hoover ? ["TI1", "HA1", "HB1"] : ctl.tourCarTI ? ["TS1", "TI1", "HD3"] : ctl.tourCar && !ctl.tourCarNoCar ? ["HD1", "HD2"] : []);
 const ccl = (o) => ({ line_id: 345, driver_text: "FREDDY", guide_text: null, vehicle_text: "768", is_driver_guide: false, route_label: null, ccl_note: null, driver_candidates: [], guide_candidates: [], ...o });
 const cclHidden = { import_id: 95, title: "NPE 11/4:", status: "pending", is_revision: true, raw_content: "NPE 11/4:\nANTELOPE\nPAULY JR - PENDING", applied: false, rows: [],
   unread: [{ raw_line: "PAULY JR - PENDING", ccl_section: "ANTELOPE", reason: "No vehicle number" }], closures: [] };
@@ -796,14 +846,18 @@ http.createServer(async (req, res) => {
         },
         need_a_look: [], departure: 0 });
     }
-    return send(res, 200, { run_date: q.date, checked_at: RELAY_PULL_AT, round_labels: { relay: { name: "Morning Relay · 1st Round", when: "4:30 - 5:15 AM" }, relay_2: { name: "Morning Relay · 2nd Round", when: "5:40 - 6:30 AM" }, tour_car: { name: "Morning Relay · Own bus", when: "" } },
+    return send(res, 200, { run_date: q.date, checked_at: RELAY_PULL_AT, round_labels: { relay: { name: "Morning Relay · 1st Round", when: "4:30 - 5:15 AM" }, relay_2: { name: "Morning Relay · 2nd Round", when: "5:40 - 6:30 AM" }, tour_car: { name: ctl.hoover ? "Tour bus pick up" : "Morning Relay · Own bus", when: "" } },
       rounds: {
         relay: [...(ctl.relayOnlyBad ? [] : [{ car: { id: 801, van: "768", driver: "FREDDY", ...(ctl.relayNoTracking ? { has_tracking: false } : {}) }, guests: [g({ id: 1, order_number: "R1", ...sentMeta("R1") }), g({ id: 2, order_number: "R2", ...sentMeta("R2"), changed: ["pickup time 4:45 AM → 5:00 AM"], ...(ctl.relayFollowed ? { driver_followed: { from: "BRUCE", to: "FREDDY", at: "2026-10-05T04:10:00-07:00", by: "annie" } } : {}) }), g({ id: 3, order_number: "R3", ...sentMeta("R3"), relay_status: "no_show" }), ...extra, ...hotelGuests] }]),
           ...(ctl.relayBlocked || ctl.relayOnlyBad ? [{ car: { id: 803, van: "2103", driver: "SAM", problems: BAD_CAR_1.problems }, guests: [g({ id: 6, order_number: "R6", name: "ZZ Park", pickup_location: "Best Western" })] }] : [])],
         relay_2: [{ car: { id: 802, van: null, driver: null, ...(ctl.relayNoTracking ? { has_tracking: false } : {}), ...(ctl.relayBlocked ? { problems: BAD_CAR_2.problems } : {}) }, guests: [] }],
         // 2026-11-12 TI（后端 relay-ti-2026-11-12）：Treasure Island 的客人进自己团的车；没排车的团是占位块（id null + manifest_id）。
         // 后端顺序：1st Round 的团 → 2nd Round 的团 → tour_car 的团（Hoover）最后；西峡倒数第二。
-        tour_car: ctl.tourCarTI ? [
+        tour_car: ctl.hoover ? [
+          { car: { id: 806, manifest_id: 3, tour_name: "West Rim Bus Tour", bus_label: "A", van: "1328", driver: "WAYNE", ...(ctl.hoover.old ? {} : { hoover: false }) }, guests: [g({ id: 51, order_number: "TI1", name: "ZZ West TI", tour: "West Rim Bus Tour", pickup_time: "4:45 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TI1") })] },
+          ...(ctl.hoover.noSection ? [] : [[804, "A", "1841", "RICK", "HA1"], [805, "B", "2205", "DEE", "HB1"], [807, "C", "1960", "NED", null]]).map(([id, bus_label, van, driver, o], i) => ({ car: { id, manifest_id: 4, tour_name: "Hoover Dam", bus_label, van, driver, ...(ctl.hoover.old ? {} : { hoover: true }) },
+            guests: o ? [g({ id: 60 + i, order_number: o, name: "ZZ Hoover " + bus_label, tour: "Hoover Dam", pickup_time: "9:15 AM", pickup_location: "Excalibur Hotel", ...sentMeta(o) })] : [] })),
+        ] : ctl.tourCarTI ? [
           { car: { id: null, manifest_id: 7, tour_name: "Grand Canyon South", bus_label: null, van: "", driver: "", problems: ["No bus assigned to this tour"] }, guests: [g({ id: 50, order_number: "TS1", name: "ZZ South TI", tour: "Grand Canyon South", pickup_time: "6:00 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TS1") })] },
           { car: { id: 806, manifest_id: 3, tour_name: "West Rim Bus Tour", bus_label: "A", van: "1328", driver: "BRUCE O" }, guests: [g({ id: 51, order_number: "TI1", name: "ZZ West TI", tour: "West Rim Bus Tour", pickup_time: "6:30 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TI1") })] },
           { car: { id: null, manifest_id: 4, tour_name: "Hoover Dam", bus_label: null, van: "", driver: "", problems: ["No bus assigned to this tour"] }, guests: [g({ id: 52, order_number: "HD3", name: "ZZ Hoover TI", tour: "Hoover Dam", pickup_time: "9:00 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("HD3") })] },
@@ -819,7 +873,8 @@ http.createServer(async (req, res) => {
         g({ id: 44, order_number: "N5", pickup_location: "Excalibur", location_id: 100, hotel: "Excalibur", pickup_time: "", reason: "Pickup time could not be worked out from the time in Rezdy", round: "relay" }),
         g({ id: 45, order_number: "N6", tour: "Hoover Dam", pickup_time: "", reason: "Pickup time could not be worked out from the time in Rezdy", round: "tour_car" }),
       ] : ctl.needRoundEmpty ? [] : [g({ id: 9, order_number: "R9", pickup_time: "7:30 AM", reason: "Pickup time could not be worked out from the time in Rezdy" })],
-      departure: ctl.tourCarTI ? 0 : 4 });
+      departure: ctl.tourCarTI ? 0 : 4,
+      ...(ctl.hoover && !ctl.hoover.old ? { hoover_auto: ctl.hoover.auto === undefined ? { enabled: true, time: "08:30", manifest_id: 4, send_guests: true, send_drivers: true, send_guides: true } : ctl.hoover.auto } : {}) });
   }
   if (p === "/api/dispatch/relay-send/preview") {
     // relayBlockLate：preview 时还没挡、发送那一刻才挡（整轮只剩坏车 ⇒ sent 0、results 空）。
@@ -866,6 +921,18 @@ http.createServer(async (req, res) => {
   // 后端 32 契约原样：{detail:{detail, code, cars}}。
   const CCL_400 = { detail: { detail: "CCL removed 1 vehicle that is still on Dispatch (red card). Delete it or change it to another vehicle, then send.", code: "CCL_REMOVED", cars: [{ shift: "Bus Tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] } };
   // G215（后端 49c400a）：ctl.driverPage = null（默认，旧后端不带字段）| true | false（司机页开关关着，带后端原文）；ctl.driver400 = 发送时后端拒发。
+  if (ctl.hoover && (p === "/api/dispatch/driver-notice" || p === "/api/dispatch/guide-notice")) {
+    if (q.tour && ctl.hoover.loadFail) return send(res, 500, { detail: "ZZ list failed" });
+    return send(res, 200, hooverNotice(p.includes("driver") ? "driver" : "guide", q));
+  }
+  if (ctl.hoover && (p === "/api/dispatch/driver-notice/send" || p === "/api/dispatch/guide-notice/send")) {
+    const kind = p.includes("driver") ? "driver" : "guide";
+    const b = JSON.parse(await readRaw(req)); entry.body = b;
+    if (notToday(b)) return send(res, 400, { detail: NOT_TODAY(b.date) });
+    if (ctl.hoover.deny === kind) return send(res, 400, { detail: "ZZ refused." });
+    if (ctl.hoover.fail === kind) return send(res, 502, { detail: "Bad gateway" });
+    return send(res, 200, hooverSend(kind, b));
+  }
   if (p === "/api/dispatch/driver-notice") return send(res, 200, { run_date: q.date, ...(ctl.incomplete ? { incomplete: ctl.incomplete } : {}), ...(cclGone(q.date) ? { ccl_removed: cclGone(q.date) } : {}), ...(ctl.driverPage == null ? {} : { page_open: ctl.driverPage, page_off_text: DRIVER_PAGE_OFF }), text: `NPE: Your manifest for Mon, Oct 5 is ready. Log in to see your bus and guests: https://confirm.nationalparkexpress.com/driver?date=${q.date}`, last_sent: ctl.driverSentAt ? { at: "2026-10-04T22:00:00+00:00", by: "annie", label: "Texted 1 driver" } : null,
     people: noticeIds(g368People(ctl.driverPeople ?? [{ key: "hr:1", name: "FREDDY", phone: "+17025550101", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null }] },
              // driverAllOk：GIA 也能发（测收起状态的提示行显示 Last sent，而不是橙字）。

@@ -130,7 +130,7 @@ async function main() {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
     // DA_ONLY=part1 / part2：整套分两半，可以错开端口同时跑（part1 + part2 = 整套，一条不少）。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "cclRace" ? cclRace() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : process.env.DA_ONLY === "notTexted" ? notTexted() : process.env.DA_ONLY === "part2" ? runPart2() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "cclRace" ? cclRace() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : process.env.DA_ONLY === "notTexted" ? notTexted() : process.env.DA_ONLY === "hooverCrew" ? hooverCrew() : process.env.DA_ONLY === "part2" ? runPart2() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -3553,6 +3553,7 @@ async function runPart2() {
   await jumpVehicle();
   await typedHotel();
   await notTexted();
+  await hooverCrew();
 
   // 401
   await ctl({ fail401: true });
@@ -5155,3 +5156,257 @@ async function notTexted() {
 }
 
 main().catch((e) => { console.error(e); process.exit(2); });
+
+// ── G491 Hoover Dam 发送块（Annie 2027-01-01「上线，发送块加团名，动手」，样稿 docs/previews/hoover-send-block）──
+// Hoover 的司机、导游挪到 Tour bus pick up 里跟客人一起发；标题旁边蓝字写几点自动发。DA_ONLY=hooverCrew 单跑；HC_SHOT=<目录> 顺便截图。
+async function hooverCrew() {
+  if (process.env.DA_ONLY === "hooverCrew") singleRunDialogs();
+  const box = "document.querySelector('section[aria-label=\"Send to drivers & guides\"]')";
+  const sd = `${box}.querySelector('[aria-label="Send to driver"]')`;
+  const sg = `${box}.querySelector('[aria-label="Send to guide"]')`;
+  const H = "document.querySelector('[data-hoover-section]')";
+  const txt = (e) => `(${e}?.textContent.replace(/\\s+/g, ' ').trim() ?? '')`;
+  const crewRow = (id) => `document.querySelector('tr[data-crew="${id}"]')`;
+  const list = (root, attr) => `[...${root}.querySelectorAll('tr[${attr}]')].map((r) => r.getAttribute('${attr}')).join()`;
+  const auto = "(document.querySelector('[data-hoover-auto]')?.textContent ?? '')";
+  const is = async (name, expr, want) => { const got = await evaluate(`return ${expr};`); check("Hoover " + name, got === want, JSON.stringify(got)); };
+  const has = async (name, expr) => check("Hoover " + name, await evaluate(`return !!(${expr});`), await evaluate(`return (${dialog} ?? ${H}?.closest('table'))?.innerText.slice(0, 1500);`));
+  const bodyOf = (log, p) => log.filter((e) => e.path === p).map((e) => e.body);
+  const DN = "/api/dispatch/driver-notice/send", GN = "/api/dispatch/guide-notice/send", RS = "/api/dispatch/relay-send";
+  const shot = async (name) => {
+    if (!process.env.HC_SHOT) return;
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").writeFileSync(path.join(process.env.HC_SHOT, name + ".png"), Buffer.from(r.data, "base64"));
+  };
+  const open = async (hoover, o = {}) => {
+    await ctl({ hoover, tourCar: false, tourCarTI: false, noticeIds: false, incomplete: null, incompletePeople: null, sendBlocked: null, driverPeople: null, guidePeople: null, relaySent: [], noticeMarks: {}, marks: false, mockToday: "2026-10-05", resetDay: "2026-10-05", ...(o.ctl ?? {}) });
+    await cdp("Page.navigate", { url: "about:blank" });
+    await sleep(200);
+    await gotoFresh(`${APP}/dispatch?date=2026-10-05&tab=send${o.q ?? ""}`);
+    await waitFor("document.querySelector('.vrow')", 60000);
+    await helpers();
+    await evaluate("window.__laMinute = " + (o.minute ?? 300) + ";");
+    await waitFor(`${sd}?.querySelector('tr[data-key]') && ${sg}?.querySelector('tr[data-guide-key]') && document.querySelector('[data-tour-section]')`, 30000);
+    await sleep(600);
+    // 时间是挂载之后才设的：按一次 Refresh 让蓝字按它重算。
+    await refreshGuests();
+  };
+  const refreshGuests = async () => {
+    const b = (await mockLog()).length;
+    await evaluate("document.querySelector('[data-refresh-lists]').click();");
+    await waitReq(b, (e) => e.path === "/api/dispatch/driver-notice");
+    await sleep(900);
+  };
+  const ask = async () => { await evaluate(`$btn('Preview', ${H}).click();`); await waitFor(`${dialog} || document.querySelector('[role=alert]')`); await sleep(200); };
+  const cancel = async () => { await evaluate(`$btn('Cancel', ${dialog}).click();`); await waitFor(`!${dialog}`); };
+  const send = async () => {
+    const b = (await mockLog()).length;
+    await evaluate(`$btn('Send to ', ${dialog}).click();`);
+    await waitFor(`!${dialog} || ${dialog}.querySelector('[role=alert]')`);
+    await sleep(900);
+    return (await mockLog()).slice(b);
+  };
+  const part = (k) => txt(`${dialog}?.querySelector('${k}')`);
+
+  // 旧后端
+  await open({ old: true });
+  await is("旧后端：司机全在 Step 1", list(sd, "data-key"), "hr:61,hr:62,hr:64,hr:63,hr:68");
+  await is("旧后端：导游全在 Step 1", list(sg, "data-guide-key"), "hr:65,hr:62,hr:67");
+  await has("旧后端：没有蓝字、司机行、指路那句、Hoover 的 How to use", "!document.querySelector('[data-hoover-auto], [data-crew], [data-hoover-pointer], [data-howto-hoover], [data-hoover-section]')");
+  await has("旧后端：名单不带 tour 去读", `${(await mockLog()).some((e) => /tour=4/.test(JSON.stringify(e))) ? "false" : "true"}`);
+
+  // 新后端
+  await open({});
+  await is("蓝字带团名、时间", auto, "Hoover Dam will send automatically at 8:30 AM");
+  await has("蓝字是蓝色、跟 Tour bus pick up 标题同一行", "(() => { const a = document.querySelector('[data-hoover-auto]'), t = [...a.parentElement.children].find((x) => x.textContent.trim() === 'Tour bus pick up'); return getComputedStyle(a).color === 'rgb(29, 78, 216)' && t && Math.abs(t.getBoundingClientRect().top - a.getBoundingClientRect().top) < 12; })()");
+  await is("Step 1 司机：只有 Hoover 的拿走；RICK 有 relay 留着；West Rim 的 WAYNE 留着", list(sd, "data-key"), "hr:61,hr:63,hr:68");
+  await has("Step 1 RICK 只写 relay 那台", `${txt(`${sd}.querySelector('tr[data-key="hr:61"]')`)}.includes('768') && !${txt(`${sd}.querySelector('tr[data-key="hr:61"]')`)}.includes('1841')`);
+  await is("Step 1 导游：只剩 West Rim 的 WES", list(sg, "data-guide-key"), "hr:67");
+  await has("Step 1 两份名单下面各有一句指路", "document.querySelectorAll('[data-hoover-pointer]').length === 2");
+  await has("How to use 有 Hoover 几条", "document.querySelectorAll('[data-howto-hoover]').length === 7");
+  await is("Hoover 那一节的人（按车排，开两台的每台一行）", "[...document.querySelectorAll('tr[data-crew]')].map((r) => r.dataset.crew).join()", "driver:hr:61,guide:hr:65,driver:hr:62,driver:hr:64,guide:hr:65");
+  await has("司机兼导游一行写 Driver & Guide", `${txt(crewRow("driver:hr:62"))}.startsWith('Driver & GuideDEE')`);
+  await has("没号码的写原因、不能勾", `${crewRow("driver:hr:64")}.querySelector('input').disabled && ${txt(crewRow("driver:hr:64"))}.includes('No mobile number in HR')`);
+  await has("司机淡蓝、导游淡紫", `getComputedStyle(${crewRow("driver:hr:61")}).backgroundColor === 'rgb(219, 234, 254)' && getComputedStyle(${crewRow("guide:hr:65")}).backgroundColor === 'rgb(237, 233, 254)'`);
+  const WR = "document.querySelector('[data-tour-section=\"West Rim Bus Tour\"]')";
+  await has("West Rim TI 同一块里照旧：只有客人、没有司机行、不是 Hoover 那一节", `${WR} && !${WR}.hasAttribute('data-hoover-section') && !${txt(WR)}.includes('driver') && ${WR}.nextElementSibling && !document.querySelector('tr[data-crew="driver:hr:68"], tr[data-crew="guide:hr:67"]')`);
+  await evaluate(`${H}.scrollIntoView({ block: 'center' });`);
+  await shot("01-block");
+
+  // West Rim 自己发：不碰司机、导游
+  await evaluate(`$btn('Preview', ${WR}).click();`);
+  await waitFor(dialog);
+  await has("West Rim TI 的确认框没有司机 / 导游、还是原来那句", `!${dialog}.querySelector('[data-crew-will], [data-crew-wont]') && ${dialog}.textContent.includes('Send the Morning Pickup reminder (SMS + Email)') && !!$btn('Send to 1 guest', ${dialog})`);
+  let log = await send();
+  check("Hoover West Rim TI 只发客人、带 tour 3", bodyOf(log, RS).length === 1 && bodyOf(log, RS)[0].tour === 3 && !bodyOf(log, DN).length && !bodyOf(log, GN).length, JSON.stringify(log.map((e) => e.path)));
+
+  // 确认框 + 加一句
+  await ask();
+  await has("确认框标题、发送键写人数", `!!$btn('Send to 2 drivers, 1 guide, 2 guests', ${dialog}) && ${dialog}.textContent.includes('Send Hoover Dam · 2 drivers, 1 guide, 2 guests')`);
+  await has("确认框：司机 RICK、DEE (Driver & Guide)，导游 GWEN 一条、写两台车", `${part('[data-crew-will="driver"]')}.includes('DEE (Driver & Guide)') && ${part('[data-crew-will="guide"]')}.includes('1841 + 1960') && !${part('[data-crew-will="guide"]')}.includes('GWEN' + ' ' + 'DEE')`);
+  await is("确认框红框：NED 没号码", part("[data-crew-wont]"), "Will NOT be texted · 1 driverNED (Driver): No mobile number in HR.");
+  await is("确认框：DEE 收司机那条", part("[data-crew-both-note]"), "DEE (Driver & Guide) gets the driver text, without this line.");
+  await shot("02-confirm");
+  const extra = `${dialog}.querySelector('[data-guide-extra] input')`;
+  const sendOff = `$btn('Send to ', ${dialog}).disabled`;
+  await evaluate(`$setValue(${extra}, '在门口等');`);
+  await sleep(150);
+  await has("加一句：中文 ⇒ 红字、发送键灰", `${dialog}.querySelector('[data-guide-extra-bad]') && ${sendOff}`);
+  await evaluate(`$setValue(${extra}, 'x'.repeat(61));`);
+  await sleep(150);
+  await has("加一句：超一个字 ⇒ 红字、发送键灰", `${part('[data-guide-extra-over]')}.startsWith('Too long: 1 character over') && ${sendOff}`);
+  await evaluate(`$setValue(${extra}, 'Meet at Door 3');`);
+  await sleep(150);
+  await has("加一句：短信预览带上、发送键亮", `${part('[data-guide-sms-preview]')}.endsWith('xxxxxxxxxxxxxxxx Meet at Door 3') && !${sendOff}`);
+  log = await send();
+  check("Hoover 发送顺序：司机 → 导游 → 客人", log.map((e) => e.path).filter((p) => [DN, GN, RS].includes(p)).join() === [DN, GN, RS].join(), log.map((e) => e.path).join());
+  check("Hoover 司机：RICK、DEE，带 tour 和 preview_at，不带那一句", JSON.stringify(bodyOf(log, DN)[0]) === JSON.stringify({ date: "2026-10-05", recipients: ["hr:61", "hr:62"], tour: 4, preview_at: "2026-10-05T12:00:00+00:00" }), JSON.stringify(bodyOf(log, DN)));
+  check("Hoover 导游：只有 GWEN（DEE 不在），带那一句", JSON.stringify(bodyOf(log, GN)[0]) === JSON.stringify({ date: "2026-10-05", recipients: ["hr:65"], extra: "Meet at Door 3", tour: 4, preview_at: "2026-10-05T12:00:00+00:00" }), JSON.stringify(bodyOf(log, GN)));
+  check("Hoover 客人：两单、tour 4", JSON.stringify(bodyOf(log, RS)[0]?.order_numbers) === '["HA1","HB1"]' && bodyOf(log, RS)[0].tour === 4, JSON.stringify(bodyOf(log, RS)));
+  await is("结果：司机、导游各一行绿字", `[...document.querySelectorAll('[data-crew-result]')].map((x) => x.textContent.trim()).join(' | ')`, "✓ Texted 2 drivers: RICK, DEE. | ✓ Texted 1 guide: GWEN.");
+  await has("发完的行淡黄、写 Sent by、出 Send anyway", `${txt(crewRow("driver:hr:61"))}.includes('Sent by Annie on') && getComputedStyle(${crewRow("driver:hr:61")}).backgroundColor === 'rgb(255, 248, 225)' && !!${crewRow("driver:hr:61")}.querySelector('[data-crew-again]')`);
+  await has("RICK 的 relay 那一份还是没发、照旧勾着", `${txt(`${sd}.querySelector('tr[data-key="hr:61"]')`)}.includes('Not sent') && ${sd}.querySelector('tr[data-key="hr:61"] input').checked`);
+  await shot("03-sent");
+
+  // 再发一次：只勾 RICK
+  await evaluate(`${crewRow("driver:hr:61")}.querySelector('[data-crew-again]').click();`);
+  await ask();
+  await has("再发：只有 RICK，写 will get it again，没有客人那句", `!!$btn('Send to 1 driver', ${dialog}) && ${part('[data-crew-again-note]')} === 'Already texted, will get it again: RICK.' && !${dialog}.textContent.includes('Guests get the Morning Pickup reminder')`);
+  log = await send();
+  check("Hoover 再发：只发 RICK 一条司机短信", JSON.stringify(bodyOf(log, DN).map((b) => b.recipients)) === '[["hr:61"]]' && !bodyOf(log, GN).length && !bodyOf(log, RS).length, JSON.stringify(log.map((e) => e.path)));
+
+  // relay 照旧从 Step 1 发
+  await evaluate(`$btn('Send texts now', ${sd}).click();`);
+  await waitFor(`${dialog}?.querySelector('[data-notice-will]')`);
+  const b0 = (await mockLog()).length;
+  await evaluate(`$btn('Text ', ${dialog}).click();`);
+  const rl = (await waitReq(b0, (e) => e.path === DN))[0]?.body;
+  check("Hoover RICK 的 relay 短信照旧从 Step 1 发，不带 tour", rl?.recipients.includes("hr:61") && !rl.recipients.includes("hr:62") && !("tour" in rl) && rl.preview_at === "2026-10-05T12:00:00+00:00", JSON.stringify(rl));
+  await waitFor(`!${dialog}`);
+
+  // Step 1：打开确认框之后别人已经发过的，跳过并写出来
+  await open({ late: ["day:driver:hr:63", "day:guide:hr:67"] });
+  for (const [who, root, name] of [["司机", sd, "FAY"], ["导游", sg, "WES"]]) {
+    await evaluate(`$btn('Send texts now', ${root}).click();`);
+    await waitFor(`${dialog}?.querySelector('[data-notice-will]')`);
+    const k = (await mockLog()).length;
+    await evaluate(`$btn('Text ', ${dialog}).click();`);
+    const body = (await waitReq(k, (e) => e.path === (who === "司机" ? DN : GN)))[0]?.body;
+    await waitFor(`!${dialog}`);
+    await sleep(600);
+    check("Hoover Step 1 " + who + "发送带 preview_at、不带 tour", body?.preview_at === "2026-10-05T12:00:00+00:00" && !("tour" in body), JSON.stringify(body));
+    await has("Step 1 " + who + "：刚刚别人发过的跳过、写出来", `${box}.textContent.includes('Skipped, already sent: ${name}.')`);
+  }
+
+  // 没勾的人
+  await open({});
+  await evaluate(`${crewRow("driver:hr:61")}.querySelector('input').click();`);
+  await ask();
+  await has("没勾的 RICK 写进红框，发送键少一位", `!!$btn('Send to 1 driver, 1 guide, 2 guests', ${dialog}) && ${part('[data-crew-wont]')}.includes('RICK (Driver): not ticked. Not texted yet for this day.')`);
+  await cancel();
+  await evaluate(`${H}.querySelector('input[aria-label^="Select all"]').click();`);
+  await has("这一节的全选把 RICK 也勾回来", `${crewRow("driver:hr:61")}.querySelector('input').checked`);
+
+  // 已经自动发过
+  await open({ marks: { "driver:hr:61": { sent_at: "2026-10-05T15:30:00+00:00", sent_by: "scheduler" } } }, { minute: 511 });
+  await has("自动发过的写 Sent by Auto send", `${txt(crewRow("driver:hr:61"))}.includes('Sent by Auto send on')`);
+  await is("过了 8:30 蓝字不见", auto, "");
+
+  // 蓝字的几种情形
+  for (const [name, a, want] of [
+    ["开关关着 ⇒ 没有蓝字", { enabled: false, time: "08:30", manifest_id: 4 }, ""],
+    ["读不到（null）⇒ 没有蓝字", null, ""],
+    ["时间改了 ⇒ 跟着变", { enabled: true, time: "13:05", manifest_id: 4 }, "Hoover Dam will send automatically at 1:05 PM"],
+    ["不发导游 ⇒ 写明", { enabled: true, time: "08:30", manifest_id: 4, send_guests: true, send_drivers: true, send_guides: false }, "Hoover Dam will send automatically at 8:30 AM (guests and drivers only)"],
+  ]) {
+    await open({ auto: a });
+    await is(name, auto, want);
+    await has(name + "；人照样挪", "document.querySelectorAll('tr[data-crew]').length === 5");
+  }
+
+  // 开关开着、当天没有 Hoover 那一节（2c 2027-01-01）⇒ 没有蓝字，人留在 Step 1
+  await open({ noSection: true });
+  await is("开关开着、当天没有 Hoover 那一节 ⇒ 没有蓝字", auto, "");
+  await is("当天没有 Hoover 那一节 ⇒ 司机留在 Step 1", list(sd, "data-key"), "hr:61,hr:62,hr:64,hr:63,hr:68");
+  await has("当天没有 Hoover 那一节 ⇒ West Rim 那一节照旧在，没有指路那句", `${WR} && !document.querySelector('[data-hoover-pointer]')`);
+  // 存的团不再是 Tour bus pick up、后端还给 enabled ⇒ 对不上车，也不出
+  await open({ auto: { enabled: true, time: "08:30", manifest_id: 99 } });
+  await is("hoover_auto 指的团不在当天名单里 ⇒ 没有蓝字", auto, "");
+
+  // 打开确认框之后别人 / 自动发过
+  await open({ late: ["driver:hr:61"] });
+  await ask();
+  await send();
+  await is("确认框开着时 RICK 已自动发 ⇒ 跳过、写出来", txt("document.querySelector('[data-crew-result=\"driver\"]')"), "✓ Texted 1 driver: DEE.Skipped, already sent: RICK.");
+
+  // 一份失败别的照发
+  await open({ fail: "driver" });
+  await ask();
+  log = await send();
+  check("Hoover 司机那份 502 ⇒ 导游、客人照发", bodyOf(log, GN).length === 1 && bodyOf(log, RS).length === 1, JSON.stringify(log.map((e) => e.path)));
+  await has("司机那份 502 ⇒ 红字：可能已经发了，先看名单", `${txt("document.querySelector('[data-crew-result=\"driver\"] [role=alert]')")}.includes('Some drivers may already have been texted')`);
+  await open({ deny: "guide" });
+  await ask();
+  await send();
+  await has("导游那份被拒 ⇒ 红字 No guides were texted；司机照发", `${txt("document.querySelector('[data-crew-result=\"guide\"] [role=alert]')")} === 'ZZ refused. No guides were texted.' && ${txt("document.querySelector('[data-crew-result=\"driver\"]')")}.startsWith('✓ Texted 2 drivers')`);
+  await open({ bounce: "hr:62" });
+  await ask();
+  await send();
+  await has("短信没送到 DEE ⇒ 红字写名字和原因", `${txt("document.querySelector('[data-crew-result=\"driver\"] [role=alert]')")} === 'Not delivered to: DEE (Carrier rejected the number).'`);
+  await open({}, { ctl: { relay409: true } });
+  await ask();
+  await send();
+  await has("司机、导游发了、客人 409 ⇒ 不写 Nothing was sent", "[...document.querySelectorAll('[role=alert]')].some((x) => x.textContent.includes('The guests were not sent.')) && !document.body.textContent.includes('Nothing was sent')");
+  await ctl({ relay409: false });
+
+  // 红卡
+  await open({ red: [805] });
+  await has("红卡只挡那台车的 DEE，别人照发", `${crewRow("driver:hr:62")}.querySelector('input').disabled && ${txt(crewRow("driver:hr:62"))}.includes('Removed by CCL') && !${crewRow("driver:hr:61")}.querySelector('input').disabled`);
+  await open({ blockAtSend: "hr:62" });
+  await ask();
+  await send();
+  await has("发送那刻才发现红卡：DEE 没发、写红字，RICK 照发", `${txt("document.querySelector('[data-crew-result=\"driver\"]')")}.startsWith('✓ Texted 1 driver: RICK.') && ${txt("document.querySelector('[data-crew-result=\"driver\"] [role=alert]')")}.includes('DEE')`);
+  await open({ pageOff: "guide" });
+  await has("导游页关着：GWEN 不能勾、写原因；司机照旧能勾", `${crewRow("guide:hr:65")}.querySelector('input').disabled && ${txt(crewRow("guide:hr:65"))}.includes('Guide page is off') && ${crewRow("driver:hr:61")}.querySelector('input').checked`);
+
+  // 带 tour 的名单读不到
+  await open({ loadFail: true });
+  await is("Hoover 名单读不到 ⇒ 司机留在 Step 1", list(sd, "data-key"), "hr:61,hr:62,hr:64,hr:63,hr:68");
+  await is("Hoover 名单读不到 ⇒ 导游留在 Step 1", list(sg, "data-guide-key"), "hr:65,hr:62,hr:67");
+  await has("Hoover 名单读不到 ⇒ 红字写出来、没有司机行和指路", "document.querySelector('[data-hoover-error]')?.textContent.includes('They are still listed in Step 1.') && !document.querySelector('[data-crew], [data-hoover-pointer]')");
+
+  // 手机
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await open({ marks: { "driver:hr:61": { sent_at: "2026-10-05T12:05:00+00:00", sent_by: "Annie" } } });
+  const fits = "document.documentElement.scrollWidth <= innerWidth + 1";
+  await has("手机 390：蓝字、每位司机 / 导游的名字和状态都在屏幕里，整页不左右晃", `${fits} && [...document.querySelectorAll('[data-hoover-auto], tr[data-crew] b, tr[data-crew] td:nth-child(2) [data-notice-mark]')].every((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; })`);
+  await evaluate("document.querySelector('[data-hoover-auto]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -130);");
+  await sleep(200);
+  await shot("04-phone");
+  await ask();
+  await has("手机 390 确认框：框、红框、发送键都在屏幕里", `${fits} && (() => { const d = ${dialog}.getBoundingClientRect(), k = $btn('Send to ', ${dialog}).getBoundingClientRect(), w = ${dialog}.querySelector('[data-crew-wont]').getBoundingClientRect(); return d.left >= 0 && d.right <= innerWidth && k.right <= innerWidth && k.bottom <= innerHeight && w.right <= innerWidth; })()`);
+  await shot("05-phone-confirm");
+  await cancel();
+  await cdp("Emulation.clearDeviceMetricsOverride");
+
+  // 全深色预览：白卡片上的字、确认框的字都读得清
+  await open({ marks: { "driver:hr:61": { sent_at: "2026-10-05T12:05:00+00:00", sent_by: "Annie" } } }, { q: "&theme=night" });
+  await evaluate(require("./contrast-helper").CONTRAST_HELPERS);
+  const low = (root) => evaluate(`return JSON.stringify($lowContrast(${JSON.stringify(root)}));`);
+  check("Hoover 全深色开着（data-theme=night）", await evaluate("return document.documentElement.dataset.theme === 'night';"));
+  // Sent by 标签、Send anyway 是全站共用的琥珀色（发送页都这样），不算。
+  const l1 = JSON.stringify(JSON.parse(await low("tr[data-crew]")).filter((x) => !/^(Sent by|Send anyway)/.test(x.text)));
+  check("Hoover 全深色：司机 / 导游行没有看不清的字", l1 === "[]", l1);
+  await evaluate(`${H}.scrollIntoView({ block: 'center' });`);
+  await shot("06-night");
+  await ask();
+  // 帮手只看浅底；深底上的表格字另查是浅色。客人那张共用表格在全深色下本来就看不清（不是这次加的）。
+  await has("全深色确认框：司机 / 导游表格、加一句的标题是浅色字", `[...${dialog}.querySelectorAll('[data-crew-will] tbody td, [data-guide-extra] label')].every((x) => getComputedStyle(x).color === 'rgb(230, 237, 245)')`);
+  for (const k of ["[data-crew-will=guide]", "[data-crew-wont]"]) { const l = await low("[role=dialog] " + k); check("Hoover 全深色确认框 " + k + " 没有看不清的字", l === "[]", l); }
+  await shot("07-night-confirm");
+  await cancel();
+
+  await cdp("Page.navigate", { url: "about:blank" });
+  await sleep(200);
+  await ctl({ hoover: null, relaySent: [], noticeMarks: {}, resetDay: "2026-10-05" });
+}

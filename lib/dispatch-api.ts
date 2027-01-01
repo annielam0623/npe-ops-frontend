@@ -399,11 +399,26 @@ export interface RelayPull {
   /** G443：当天全部大巴（见 RelayDayBus）；页面不用。 */
   day_buses?: RelayDayBus[];
 
+  /**
+   * G491：Hoover Dam 自动发的状态（员工读不到 Settings › Auto Send，后端放在这里）。null = 读不到，没有这个键 = 旧后端。
+   */
+  hoover_auto?: {
+    enabled: boolean;
+    /** "HH:MM" 洛杉矶时间。 */
+    time: string;
+    manifest_id?: number | null;
+    send_guests?: boolean;
+    send_drivers?: boolean;
+    send_guides?: boolean;
+  } | null;
+
   round_labels: Record<string, { name: string; when: string }>;
   rounds: Record<
     string,
     {
       car: {
+        /** G491：这台车是 Hoover Dam 的（按团设的轮次判，跟自动发开关无关）；TI 上车的别的团是 false。旧后端没有。 */
+        hoover?: boolean;
         /** tour_car 轮里没排车的团给的占位块是 null（后端 2026-11-12 TI，问题写 No bus assigned to this tour）。 */
         id: number | null;
         /** 这一块是哪个团（tour_car 轮；占位块靠它区分）。 */
@@ -631,6 +646,28 @@ export interface NoticeSendResult {
   no_contact?: { name: string; why: string }[];
   /** G368：这次勾了、但在缺司机 / Bus # / 导游的车上，没发的人（后端原话 why）。旧后端没有。 */
   blocked?: BlockedPerson[];
+  /** G491（带 tour + preview_at）：打开确认框之后已经有人 / 自动发过，这次跳过的。 */
+  already_sent?: {
+    key: string;
+    name: string;
+    sent_at?: string;
+    sent_by?: string;
+  }[];
+  /** G491（guide-notice 带 tour）：司机兼导游，只发司机那条，这里不发。 */
+  driver_guide?: { key: string; name: string }[];
+}
+
+/** G491：tour = 只发这个团（manifest_id）那一份；preview_at = 名单的 checked_at 原样带回，在那之后发过的人跳过。 */
+export interface NoticeTour {
+  tour?: number;
+  preview_at?: string;
+}
+
+/** 打开确认框之后已经发过、这次跳过的人那一句（灰字，G491）；没有 = null。 */
+export function alreadySentLine(res: NoticeSendResult): string | null {
+  const list = res.already_sent ?? [];
+  if (!list.length) return null;
+  return `Skipped, already sent: ${list.map((p) => p.name).join(", ")}.`;
 }
 
 /** 没联系方式的人那一句（灰字）；没有 = null。 */
@@ -651,6 +688,8 @@ export interface DriverNotice {
   page_off_text?: string;
   /** 发给司机的那句短信（只有链接）。 */
   text: string;
+  /** 读名单那一刻的服务器时间（G491；旧后端没有），发送时原样带回 preview_at。 */
+  checked_at?: string;
   last_sent: { at: string; by: string; label: string } | null;
   /** CCL 去掉、还没处理的车（后端 32）：有 ⇒ Send texts now 灰掉、出红框，后端 send 回 400 CCL_REMOVED。旧后端不带。 */
   ccl_removed?: CclRemovedCar[];
@@ -686,6 +725,12 @@ export interface DriverNotice {
       tour: string | null;
       role?: "driver" | "relay_assistant";
       driver?: string;
+      shift_code?: string;
+      /** G491：这台是 Hoover Dam 的车；true 时下面三个是 Hoover 那一份自己的（跟 relay 分开记）。 */
+      hoover?: boolean;
+      sent_at?: string | null;
+      sent_by?: string;
+      failed_at?: string | null;
     }[];
   }[];
   /** Relay 助理：勾了「Needs assistant」、HR 和手打都没填人的车（shift 是段名）。只提示不拦；旧后端没有。 */
@@ -712,10 +757,14 @@ export function assistantMissingText(c: AssistantMissing): string {
 }
 
 /** Send to driver 会发给谁、发什么（只读）。 */
-export function fetchDriverNotice(date: string): Promise<DriverNotice> {
+export function fetchDriverNotice(
+  date: string,
+  /** G491：只看这个团（manifest_id）的车：能不能发、发过没有都按这一份算。 */
+  tour?: number,
+): Promise<DriverNotice> {
   return apiFetch<DriverNotice>(`${API}/driver-notice`, {
     cache: "no-store",
-    query: { date },
+    query: { date, ...(tour !== undefined ? { tour } : {}) },
   });
 }
 
@@ -728,10 +777,12 @@ export function sendDriverNotice(
   recipients: string[],
   /** 135：日子不是洛杉矶今天时带（lib/other-day.ts confirmDateField）。 */
   confirm?: { confirm_date?: string },
+  /** G491：只发 Hoover 那一份；不带照旧。 */
+  only?: NoticeTour,
 ): Promise<NoticeSendResult> {
   return apiFetch(`${API}/driver-notice/send`, {
     method: "POST",
-    body: { date, recipients, ...confirm },
+    body: { date, recipients, ...confirm, ...only },
     cache: "no-store",
   });
 }
@@ -752,6 +803,8 @@ export interface GuideNotice {
   preview_text?: string;
   /** staff 在链接后面最多能加几个字（凑满一条短信）；没带 = 后端还不收 extra，不出输入框。 */
   extra_max?: number;
+  /** 同 DriverNotice.checked_at。 */
+  checked_at?: string;
   last_sent: { at: string; by: string; label: string } | null;
   /** 同 DriverNotice.ccl_removed。 */
   ccl_removed?: CclRemovedCar[];
@@ -772,19 +825,31 @@ export interface GuideNotice {
     sent_by?: string;
     failed_at?: string | null;
     /** assignment_id：排车行 id（后端 G368 起带，旧后端没有），Send 页按团挡没存的改动用。 */
+    /** G491（带 tour）：司机兼导游，只收司机那条；这时 can_send = false。 */
+    driver_guide?: boolean;
     cars: {
       assignment_id?: number | null;
       van: string | null;
       tour: string | null;
+      /** 同 DriverNotice 的 cars[]。 */
+      shift_code?: string;
+      hoover?: boolean;
+      sent_at?: string | null;
+      sent_by?: string;
+      failed_at?: string | null;
     }[];
   }[];
 }
 
 /** Send to guide 会发给谁、发什么（只读）。 */
-export function fetchGuideNotice(date: string): Promise<GuideNotice> {
+export function fetchGuideNotice(
+  date: string,
+  /** G491：只看这个团（manifest_id）的车：能不能发、发过没有都按这一份算。 */
+  tour?: number,
+): Promise<GuideNotice> {
   return apiFetch<GuideNotice>(`${API}/guide-notice`, {
     cache: "no-store",
-    query: { date },
+    query: { date, ...(tour !== undefined ? { tour } : {}) },
   });
 }
 
@@ -798,10 +863,18 @@ export function sendGuideNotice(
   extra: string,
   /** 135：日子不是洛杉矶今天时带（lib/other-day.ts confirmDateField）。 */
   confirm?: { confirm_date?: string },
+  /** G491：只发 Hoover 那一份；不带照旧。 */
+  only?: NoticeTour,
 ): Promise<NoticeSendResult> {
   return apiFetch(`${API}/guide-notice/send`, {
     method: "POST",
-    body: { date, recipients, ...(extra ? { extra } : {}), ...confirm },
+    body: {
+      date,
+      recipients,
+      ...(extra ? { extra } : {}),
+      ...confirm,
+      ...only,
+    },
     cache: "no-store",
   });
 }

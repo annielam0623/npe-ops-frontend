@@ -27,6 +27,8 @@ interface ConfirmDialogProps {
   submit?: boolean;
   /** 确认键换样式（例如蓝色提交键）；不给照旧。 */
   confirmClassName?: string;
+  /** 框里填的东西不对时确认键先灰着（例如给导游加的一句太长）。 */
+  confirmDisabled?: boolean;
   onConfirm: () => Promise<ActionResult>;
   onClose: () => void;
   /**
@@ -46,6 +48,7 @@ export function ConfirmDialog({
   submit = false,
   wide = false,
   confirmClassName,
+  confirmDisabled = false,
   onConfirm,
   onClose,
   sendFor,
@@ -114,7 +117,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={() => handleConfirm()}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             className={
               confirmClassName ??
               (danger

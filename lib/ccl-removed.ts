@@ -19,6 +19,8 @@ export interface CclRemovedCar {
   /** 司机名（没有 = null）。 */
   driver?: string | null;
   van: string | null;
+  /** 排车行 id（G491 第二批，带 tour 读时才有）。 */
+  assignment_id?: number | null;
 }
 
 type Removed = Extract<DispatchChange, { kind: "removed" }>;
