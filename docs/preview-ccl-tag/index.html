@@ -48,23 +48,30 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <div class="box"><b>GIA is on two cards for West Rim:</b> Bus A (created by Clin) and Bus B (from CCL). If this is the same trip, we suggest removing Bus A on the Assign tab and saving before you send.</div></li>
 <li><b>Bus 字母：</b>CCL 的新卡拿下一个空字母，员工卡已有的字母不改。员工卡原来没字母的，补一个。依据：同一个团有两台以上自己的车，每台都要有不重复的字母，否则存不了。<span class="g">（08 核）</span></li>
 <li><b>司机、导游、车号全空的卡</b>不算有人安排，CCL 照旧填进去。</li>
-<li><b>删员工那张卡时，酒店和备注搬到 CCL 的卡上。</b>只在 CCL 卡那一项是空的、或酒店还是平常的默认站点时才搬。手排的座位不搬。按了 Remove 就看得到搬过去的内容，按 Save 才存。</li>
+<li><b>删员工那张卡时，酒店、备注、check-in 时间和确认号搬到 CCL 的卡上。</b>只在 CCL 卡那一项是空的、或酒店还是平常的默认站点时才搬。手排的座位不搬。按了 Remove 就看得到搬过去的内容，按 Save 才存。</li>
 <li><b>已经给这台车的客人发过早班的，</b>按 Remove 先提醒，员工确认了才删。系统不会自动重发。
 <div class="box"><b>Morning pickup texts already went out to 12 guests on this bus.</b> Their links still show this driver and vehicle. After you remove this card and save, resend their texts from the Send tab.<br>按钮：<b>Cancel</b>　<b>Remove card</b></div></li>
+<li><b>客人只坐得下员工那台：</b>不出删除建议，两张都留着，由员工决定。</li>
+<li><b>员工改过 CCL 建的卡，CCL 又改版：</b>照现在，按 Apply changes 才换成 CCL 的，框下面写 <span class="en">Changed by CCL: was …</span>。依据：你今天说「CCL只改它自己建的卡」。</li>
+<li><b>员工删掉了 CCL 建的卡，下一版还有这台车：</b>照现在，列在改动里，按 Apply changes 才加回来。</li>
+<li><b>Morning Relay、Private Tour：</b>只出现有的重复提醒，不建议删哪张，因为那里没有人数判断。</li>
+<li><b>团已经出发、锁住了，CCL 的新卡加不进去：</b>在 CCL 改动那条黄框里写一句 <span class="en">This tour has already left, so CCL's new vehicle was not added.</span></li>
 <li><b>上线前已经存的卡：</b>没有可靠记录，不写 Created by，也不当成员工卡或 CCL 卡。CCL 改版照现在的办法填或换，免得上线那天每台车多一张重复的卡。</li>
 </ul>
 
 <h2>现在删掉一张卡并 Save，会怎样</h2>
 <p>08 核，只读了代码，没有实际跑过。</p>
 <ul><li><b>客人：</b>只剩一台车时，整团自动算到那台。还剩两台以上时，先变成没分车，再自动分。放不下的，或这一天已经按过 Completed 的，留在 <span class="en">Not on a bus</span>。</li>
-<li><b>酒店、备注、手排的座位：</b>跟卡一起没了，不会搬到 CCL 的卡上。上面「我们打算这样做」里会改。客人自己的选餐不会丢。</li>
-<li><b>这台车填过的 check-in 时间、确认号和字号：</b>也一起清掉。<span class="g">（我们读 <code>bus_relabel.py</code> 看到的）</span></li>
+<li><b>酒店、备注、手排的座位：</b>跟卡一起没了，不会搬到 CCL 的卡上。酒店和备注，上面「我们打算这样做」里会改。客人自己的选餐不会丢。</li>
+<li><b>这台车填过的 check-in 时间、确认号和字号：</b>也一起清掉。check-in 时间和确认号，上面也会改。<span class="g">（我们读 <code>bus_relabel.py</code> 看到的）</span></li>
 <li><b>已经发给司机、导游的通知</b>收不回，也不会自动告诉被删的人。</li>
 <li><b>已经发给客人的早班链接</b>仍然指向被删那台的司机和车。</li></ul>
 
 <h2>现在是怎样的</h2>
 <div class="tw"><table><tr><th>情况</th><th>现在</th><th>查自</th></tr>
 <tr><td>员工先排，CCL 后到</td><td>先配车号，再配司机，再配 Bus 字母。配上了就把员工卡上的司机、导游、车号换成 CCL 的；配不上才多一张新卡。</td><td>后端 <code>dispatch_import.py</code> _pair_blocks；<code>dispatch-view.tsx</code> applyRevision</td></tr>
+<tr><td>员工改过 CCL 的卡，CCL 又发新的一版</td><td>拿存着的卡跟新一版比，不一样就列 Changed。CCL 自己没改这台车，也会列出来。按 Apply changes 是整份一起换，不能只挑几条；换掉的格子写 Changed by CCL: was …，存了就消失。</td><td>后端 <code>dispatch_import.py</code> revision_changes；<code>dispatch-view.tsx</code> applyRevision；<code>vehicle-row.tsx</code> CclHint</td></tr>
+<tr><td>员工删了 CCL 的卡，新一版还有这台车</td><td>列 Added，按 Apply changes 才加回来。如果这一天一张存过的卡都没有，就直接填进页面，按 Save 才存。</td><td>后端 <code>dispatch_import.py</code> revision_changes；<code>dispatch-view.tsx</code> applyRevision、prefillInner</td></tr>
 <tr><td>哪张卡写 CCL: 名字</td><td>打开页面时按车号、司机现配。员工建的卡跟 CCL 对得上，也会写。</td><td>后端 <code>dispatch_import.py</code> ccl_hints；<code>vehicle-row.tsx</code> CclLine</td></tr>
 <tr><td>谁建的卡</td><td>页面上看不到。每次保存都删掉重写，记录的名字全变成最后存的人。</td><td>后端 <code>dispatch.py</code> save_day、save_section、_insert_rows</td></tr>
 <tr><td>车多了的黄条</td><td>只有 Bus Tour 有。Morning Relay 和 Private Tour 没有。</td><td><code>bus-windows.ts</code> notNeededRows</td></tr>
@@ -82,6 +89,8 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <li>CCL 来的时候只跟 CCL 建的卡配，不跟员工建的配。标红、Keep、<span class="en">CCL: 名字</span> 也一样只认 CCL 建的卡。上线前没有记录的卡照现在的办法配。</li>
 <li>现有的车够坐时，多一张卡不重排客人，新客人继续放原来那台。</li>
 <li>CCL 新卡给下一个空字母，员工卡没字母的补一个。</li>
+<li>删员工卡时，这台车的 check-in 时间和确认号转给 CCL 那张，那项空着才转。</li>
+<li>团锁住、CCL 的新卡加不进去时，告诉页面是哪个团。</li>
 <li>删员工卡之前，页面要知道这台车有几位客人已经发过早班。</li>
 <li>Send to driver / guide 之前，回同一位司机或同一台车在两张卡上的清单。</li></ul>
 </main></body></html>
