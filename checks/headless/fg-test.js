@@ -184,7 +184,7 @@ async function run() {
   await ctl({ writeFail: {} });
   await ev("$b($run(2), 'Confirm lunch').click();");
   check("Confirm lunch：写 Confirmed by … at …，红字收起", await waitFor("$txt($run(2), '.lc-meta')?.startsWith('Confirmed by ZZ Test Guide at 11:40 AM') && !$run(2).querySelector('.lc-err')"));
-  check("确认的那句在两个键下面单独一行；没有小票数", await ev("const m = $run(2).querySelector('.lc-meta').getBoundingClientRect(), c = $run(2).querySelector('.bt-confirm').getBoundingClientRect(); return m.top >= c.bottom && !/receipt/i.test($run(2).querySelector('.all-on').textContent);"));
+  check("确认的那句在两个键下面单独一行；没有小票数", await ev("const m = $run(2).querySelector('.lc-meta').getBoundingClientRect(), c = $run(2).querySelector('.bt-confirm').getBoundingClientRect(); return m.top >= c.bottom && $txt($run(2), '.lc-meta') === 'Confirmed by ZZ Test Guide at 11:40 AM' && !/receipt/i.test($run(2).querySelector('.all-on').textContent);"));
   check("整段下来没碰过发餐馆 / 小票的接口", !(await log()).some((e) => /restaurant|receipt/.test(e.path)));
 
   // ── 明天的链接 / 过去 / 没车 / 没名单 ──

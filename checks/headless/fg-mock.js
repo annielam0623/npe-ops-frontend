@@ -84,7 +84,7 @@ function run(r) {
     id: r.id, tour: r.tour, van: r.van, bus_label: r.bus_label, dg_hidden: r.dg_hidden,
     relay_no_show: gs.filter((g) => g.relay_status === "no_show"),
     restaurant: r.restaurant && { ...r.restaurant, send: !r.sent ? { state: "send", label: "" } : { state: r.sent === key ? "sent" : "update", label: "Sent by ZZ Test Guide on Dec 31, 9:05 AM" } },
-    lunch_check: r.noCheck ? null : { can_confirm: today, confirmed_label: r.confirm ? "Confirmed by ZZ Test Guide at 11:40 AM" : "", receipts: r.receipts, no_show_changed: !!r.confirm && r.confirm !== gs.filter((g) => g.lunch_no_show).map((g) => g.id).join() },
+    lunch_check: r.noCheck ? null : { can_confirm: today, confirmed_label: r.confirm ? "Confirmed by ZZ Test Guide at 11:40 AM" : "", receipts: r.receipts, no_show_changed: !!r.confirm && r.confirm !== (gs.filter((g) => g.lunch_no_show).map((g) => g.id).join() || "-") },
     commission: r.buttons.length ? { buttons: r.buttons, entries: r.entries, can_edit: today } : undefined,
     manifest: r.noList ? null : {
       summary: { pax: blocks.reduce((n, b) => n + b.pax, 0), pickups: 3, first: "5:30 AM", last: "6:45 AM", picked_up: seats((g) => g.boarding === "boarded"), no_show: seats((g) => g.boarding === "no_show") },
