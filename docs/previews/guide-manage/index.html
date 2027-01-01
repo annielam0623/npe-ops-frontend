@@ -1296,6 +1296,7 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 #chain{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 6px}#chain .bx{max-width:190px}#chain small{display:block;font-weight:400;font-size:13px}#chain>b{font-size:20px}.src{font-size:13px;color:#4a5668}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;align-items:start}.two>div{min-width:0}
 .of+.of{margin-top:14px}.nl{display:flex;flex-wrap:wrap;gap:12px}.nt{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);border-radius:12px;padding:12px 14px;width:330px;max-width:100%}.nt.hot{border-left:3px solid #f87171}.nt p{margin:2px 0}.nt-t,.nt-f{display:flex;justify-content:space-between;align-items:center;gap:10px}.nt-t{font-size:12px;color:#cbd5e1}.nt-t .red{font-weight:700}.nt-h{color:#fca5a5;font-weight:700}.nt-f{margin-top:8px}.nt-f a{color:#38bdf8;font-weight:600}.warn{background:#fff0b8;border:1px solid #b98900;border-radius:10px;padding:10px 16px;max-width:860px;margin:14px 0}
+.d3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.d3 small{color:#cbd5e1;font-size:11px}
 </style></head><body><div class="pg">
 <h1>导游管理样稿</h1>
 <p class="q">你 1 月 1 日说的：「导游上报自己的ava是不需要审批的，他们不是雇员，只需要知会公司就好了」</p>
@@ -1306,9 +1307,9 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <div id="steps"></div><p id="say" role="status"></p>
 <div class="try"><div style="flex:0 1 390px;min-width:0"><h3>导游手机</h3><div class="ph" id="ph"></div></div><div style="flex:1 1 520px;min-width:0"><h3>办公室</h3><div id="of"></div></div></div>
 
-<h2>二、新加的三样</h2>
-<div class="two"><div><h3>Notice</h3><p>导游每按一次 Save，真的改了日子才发，一次一条。</p><div data-pic="n1"></div></div><div><h3>已经排上团又改 OFF</h3><p>左边红条，写明哪天哪个团。那天在哪个团，以 Guides 排班表为准；CCL 名单到了用 CCL 的。</p><div data-pic="n2"></div></div><div><h3>Dispatch 的导游下拉</h3><p>OFF 的人标红 <span class="tb">我们补的，不对请说</span>。照旧能选，CCL 看不到这个标记。</p><div data-pic="disp"></div></div><div><h3>Bus Tour 表加导游</h3><p>选到 OFF 的人先问一句，跟 Guides 页现在的一样。</p><div data-pic="bus"></div></div></div>
-<ul class="l" style="margin-top:16px"><li><b>总开关：</b>放在 Settings › Notifications，默认关，你自己开。开之前不发。</li><li><b>发给谁：</b>此刻在班的人；没人在班就发 Super Admin <span class="tb">我们补的，不对请说</span></li><li><b>办公室替导游改：</b>不发 Notice。</li></ul>
+<h2>二、新加的几处</h2>
+<div class="two"><div><h3>Notice</h3><p>导游每按一次 Save，真的改了日子才发，一次一条。</p><div data-pic="n1"></div></div><div><h3>已经排上团又改 OFF</h3><p>左边红条，写明哪天哪个团。那天在哪个团，以 Guides 排班表为准；CCL 名单到了用 CCL 的。</p><div data-pic="n2"></div></div><div><h3>Dispatch 的三个下拉</h3><p>导游下拉里 OFF 的人标红。司机下拉里的司兼导 <span class="tb">我们补的，不对请说</span>、Assistant 下拉 <span class="tb">我们补的，不对请说</span> 也一样标。CCL 看不到这个标记。</p><div data-pic="disp"></div></div><div><h3>在 Dispatch 里选到 OFF 的人</h3><p>也先问一句，按 Assign anyway 照旧能排 <span class="tb">我们补的，不对请说</span>。CCL 名单自动带进来的人不问，只标红。</p><div data-pic="dask"></div></div><div><h3>Bus Tour 表加导游</h3><p>选到 OFF 的人先问一句，跟 Guides 页现在的一样。</p><div data-pic="bus"></div></div></div>
+<ul class="l" style="margin-top:16px"><li><b>总开关：</b>放在 Settings › Notifications。上线时是关的，要你打开才会发。</li><li><b>发给谁：</b>此刻在班的人；没人在班就发 Super Admin <span class="tb">我们补的，不对请说</span></li><li><b>办公室替导游改：</b>不发 Notice。</li></ul>
 
 <h2>三、周一上什么</h2>
 <div class="two"><div><h3><span class="tg mon">周一上</span></h3><ul class="l"><li>导游用账号密码登录，登录一次管 9 小时，登录后到主页。没账号的 12 位要先建好账号、连上 HR 档案。</li><li>主页：My schedule（明天起七天，日期、团、Role；明天那行写车型车号，Dispatch 排了车才有）、Today’s task、My availability。日历上不写团。</li><li>上面第二段的三样。</li></ul></div>
@@ -1352,14 +1353,14 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <div class="sc"><table class="d"><tr><th>哪里</th><th>现在</th><th>改后</th><th>看的文件</th></tr>
 <tr><td>My availability</td><td>按 Save 就算数，不用批，办公室没有通知。单独一页，只认账号登录；新导游页上 12-31 晚起没有进去的键</td><td>照旧 Save 就算数，多发一条 Notice。放在主页最下面</td><td><code>前端 components/field/availability-view.tsx；后端 routers/guide_availability.py、services/guide_availability.py</code></td></tr>
 <tr><td>Bus Tour 表加导游</td><td>只有名字，不写 OFF</td><td>选到 OFF 的先问一句</td><td><code>前端 components/forecast/guide-editor.tsx；后端 services/forecast.py</code></td></tr>
-<tr><td>Dispatch 导游下拉</td><td>只有名字</td><td>OFF 的人标红</td><td><code>前端 components/dispatch/vehicle-row.tsx；后端 services/dispatch.py list_guides</code></td></tr>
+<tr><td>Dispatch 司机、导游、Assistant 下拉</td><td>只有名字</td><td>OFF 的人标红，选到先问一句</td><td><code>前端 components/dispatch/vehicle-row.tsx；后端 services/dispatch.py list_guides</code></td></tr>
 <tr><td>登录后到哪</td><td>导游账号到当天的新导游页，司兼导用司机账号的到新司机页</td><td>导游和司兼导都到主页，纯司机不变</td><td><code>后端 services/field_link.py home_for_user</code></td></tr></table></div>
 
 </details>
 <details><summary>数据从哪来、到哪去</summary>
 <div class="sc"><table class="d"><tr><th>数据</th><th>从哪来</th><th>到哪去</th></tr>
 <tr><td>是哪位导游</td><td>登录的账号，连到 HR 档案</td><td>存的日子、Notice、上车记录、操作日志</td></tr>
-<tr><td>导游的日子</td><td>导游在手机上存的，或办公室在月表改的</td><td>月表、Guide roster、选导游的名单、Dispatch 下拉、Bus Tour 表、导游手机</td></tr>
+<tr><td>导游的日子</td><td>导游在手机上存的，或办公室在月表改的</td><td>月表、Guide roster、选导游的名单、Dispatch 三个下拉、Bus Tour 表、导游手机</td></tr>
 <tr><td>Notice</td><td>导游这次真的改了的日子；那天在哪个团，看 Guides 排班表，CCL 名单到了用 CCL 的</td><td>在班的人的 Dashboard</td></tr>
 <tr><td>Guides 排的导游</td><td>管导游的人在 7 Days Forecast 里选</td><td>CCL 照着出名单，名单自动进 Dispatch；也给 My schedule</td></tr>
 <tr><td>My schedule</td><td>团每天只用一个来源，不混：Dispatch 那天至少排了一台团的大巴就用 Dispatch，没有就用 CCL 名单，再没有用 Guides 排的。relay 和 private tour 只看 Dispatch <span class="tb">我们补的，不对请说</span>。CCL 的名字对不上 HR 就不显示，不猜</td><td>只给导游自己看</td></tr></table></div>
@@ -1367,7 +1368,7 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 
 </details>
 <details><summary>需要后端</summary>
-<p>四样都不用改数据库。</p><ul class="l"><li><b>Notice 和总开关：</b>导游自己存、真的改了才发，一次 Save 一条；办公室代改不发。带上哪位、哪几天、改成什么、撞到的团。开关放进现有的 notification_switches，没写就是关。</li><li><b>OFF：</b>Dispatch 当天的导游名单和 Bus Tour 表多给 OFF，外部公司不给。</li><li><b>主页接口：</b>明天起七天的日期、团、Role，明天那行加车型车号（来源顺序见「数据从哪来、到哪去」），今天有没有团，不带客人资料。</li><li><b>登录后到主页：</b>导游和司兼导；纯司机、返回键、短信链接都不变。</li></ul>
+<p>四样都不用改数据库。</p><ul class="l"><li><b>Notice 和总开关：</b>导游自己存、真的改了才发，一次 Save 一条；办公室代改不发。带上哪位、哪几天、改成什么、撞到的团。开关放进现有的 notification_switches，没写就是关。</li><li><b>OFF：</b>Dispatch 当天的导游名单、司机名单里的司兼导、Bus Tour 表多给 OFF，外部公司不给。</li><li><b>主页接口：</b>明天起七天的日期、团、Role，明天那行加车型车号（来源顺序见「数据从哪来、到哪去」），今天有没有团，不带客人资料。</li><li><b>登录后到主页：</b>导游和司兼导；纯司机、返回键、短信链接都不变。</li></ul>
 </details>
 <details><summary>现在的依据：看了哪些文件</summary>
 <p>导游存了就算数、办公室没有通知：<code>后端 services/guide_availability.py、routers/guide_availability.py；前端 components/field/availability-view.tsx</code></p><p>Notice 的样子、发给谁、总开关：<code>前端 components/dashboard/notice-panel.tsx、components/notifications/*；后端 services/no_show_reports.py、notification_switches.py</code></p>
@@ -1448,7 +1449,8 @@ $("#of").onclick=e=>{const b=e.target.closest("button");if(!b||b.disabled)return
 
 /* ── 图 ── */
 const PIC={n1:()=>'<div class="of">'+notice(at(1).notes[0])+"</div>",n2:()=>'<div class="of">'+notice(at(3).notes[0])+"</div>",
- disp:()=>'<div class="of"><p class="cr">Dispatch › West Rim › Guide</p><div class="se">Choose guide… <span>▾</span></div><div class="op"><span>ZZ Test Amy</span><span>ZZ Test Ben</span><span class="red">ZZ Test Cole · OFF</span></div></div>',
+ disp:()=>{const m=(l,c,o)=>'<div><small>'+l+'</small><div class="se">'+c+' <span>▾</span></div><div class="op">'+o.map(x=>"<span"+(x.endsWith("OFF")?' class="red"':"")+">ZZ Test "+x+"</span>").join("")+"</div></div>";return'<div class="of"><p class="cr">Dispatch › Assign</p><div class="d3">'+m("DRIVER","Choose driver…",["Dan","Eli · OFF"])+m("GUIDE","Choose guide…",["Amy","Ben","Cole · OFF"])+m("ASSISTANT","Choose assistant…",["Amy","Ben","Cole · OFF"])+"</div></div>"},
+ dask:()=>'<div class="of"><p class="cr">Dispatch › Assign › Driver</p><div class="dl"><b>Dispatch</b><small>Sun, Jan 10</small><p>ZZ Test Eli is <b class="red">OFF</b> on Jan 10. Assign anyway?</p><div class="dk"><button type="button" class="o-b">Back</button><button type="button" class="o-b gr">Assign anyway</button></div></div></div>',
  bus:()=>'<div class="of"><p class="cr">7 Days Forecast › Bus Tour › + guide</p>'+picker(at(2),"2027-01-10|West Rim","cole")+"</div>"};
 document.querySelectorAll("[data-pic]").forEach(e=>{e.innerHTML=PIC[e.dataset.pic]();e.inert=true});
 
@@ -1459,7 +1461,7 @@ const FLOW=[
  ["mon","My availability",["→","真的改了才发"],"Notice（开关默认关）",["→","谁、哪几天、撞到哪个团"],"Dashboard › Notice"],
  ["live","My availability",["←","改好的日子"],"导游的日子",["←","办公室直接改，不发 Notice"],"Guides › Monthly availability"],
  ["mon","My schedule",["←","明天起七天：日期、团、Role，明天那行有车"],"排班（来源见上面）",["←","谁带哪个团"],"Guides、CCL 名单、Dispatch"],
- ["mon","",null,"导游的日子",["→","OFF 标出来"],"Dispatch 导游下拉、Bus Tour 表"],
+ ["mon","",null,"导游的日子",["→","OFF 标出来"],"Dispatch 司机、导游、Assistant 下拉，Bus Tour 表"],
  ["live","今天、明天的客人名单",["←","哪台车、哪些客人"],"排车",["←","Save 存好的车，发短信链接"],"Dispatch",["→","车和名单"],"司机手机"],
  ["live","Boarded / No show",["→","客人上没上车、几点"],"上车记录",["→","同一份标记"],"Bus Manifest、Main manifest、Morning Tracking、Live drivers",["→","No show 人数"],"司机手机"],
  ["live","No show",["→","哪位客人"],"No show 登记",["→","通知在班的人"],"Daily Operation Report"],
@@ -1481,7 +1483,7 @@ $("#flow").innerHTML="<tr><th></th><th>导游手机</th><th></th><th>系统</th>
 const B1="Bus Manifest、Main manifest、Morning Tracking（60 秒自己刷新）、Live drivers、司机手机",NB="红字，键不变，再按一次",D="已上线";
 const KEYS=[
  ["登录","导游，任何时候。用现在的账号密码，管 9 小时","登录时间","登录记录","没有","—","红字 Invalid username or password",["on"],"已上线；手机验证码以后再做"],
- ["My availability › Save","导游，只能改下周日以后的日子。存了马上算数","哪天、Available 或 OFF、谁、几点","月表、Guide roster；周一起 Dispatch 下拉和 Bus Tour 表","在班的人，没人就给 Super Admin *（现在只写操作日志）","再改一次、再 Save","红字，选的日子还在，再按一次",["on","mon"],"已上线；主页、Notice 1/4"],
+ ["My availability › Save","导游，只能改下周日以后的日子。存了马上算数","哪天、Available 或 OFF、谁、几点","月表、Guide roster；周一起 Dispatch 三个下拉和 Bus Tour 表","在班的人，没人就给 Super Admin *（现在只写操作日志）","再改一次、再 Save","红字，选的日子还在，再按一次",["on","mon"],"已上线；主页、Notice 1/4"],
  ["月表直接改","办公室，哪天都行","改成什么、谁改的","跟导游自己存的一样","没有，只写操作日志","再改一次","红字，存不了的那格红框",["on","mon"],"已上线；主页 1/4"],
  ["My schedule","导游只看，明天起七天：日期、团、Role","不存","导游手机","没有，打开就看到","找办公室","打不开时红字",["mon"],"1/4"],
  ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不记是谁",B1,"没有","再按一次取消",NB,["on"],D],

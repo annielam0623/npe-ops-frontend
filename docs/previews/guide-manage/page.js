@@ -68,7 +68,8 @@ $("#of").onclick=e=>{const b=e.target.closest("button");if(!b||b.disabled)return
 
 /* ── 图 ── */
 const PIC={n1:()=>'<div class="of">'+notice(at(1).notes[0])+"</div>",n2:()=>'<div class="of">'+notice(at(3).notes[0])+"</div>",
- disp:()=>'<div class="of"><p class="cr">Dispatch › West Rim › Guide</p><div class="se">Choose guide… <span>▾</span></div><div class="op"><span>ZZ Test Amy</span><span>ZZ Test Ben</span><span class="red">ZZ Test Cole · OFF</span></div></div>',
+ disp:()=>{const m=(l,c,o)=>'<div><small>'+l+'</small><div class="se">'+c+' <span>▾</span></div><div class="op">'+o.map(x=>"<span"+(x.endsWith("OFF")?' class="red"':"")+">ZZ Test "+x+"</span>").join("")+"</div></div>";return'<div class="of"><p class="cr">Dispatch › Assign</p><div class="d3">'+m("DRIVER","Choose driver…",["Dan","Eli · OFF"])+m("GUIDE","Choose guide…",["Amy","Ben","Cole · OFF"])+m("ASSISTANT","Choose assistant…",["Amy","Ben","Cole · OFF"])+"</div></div>"},
+ dask:()=>'<div class="of"><p class="cr">Dispatch › Assign › Driver</p><div class="dl"><b>Dispatch</b><small>Sun, Jan 10</small><p>ZZ Test Eli is <b class="red">OFF</b> on Jan 10. Assign anyway?</p><div class="dk"><button type="button" class="o-b">Back</button><button type="button" class="o-b gr">Assign anyway</button></div></div></div>',
  bus:()=>'<div class="of"><p class="cr">7 Days Forecast › Bus Tour › + guide</p>'+picker(at(2),"2027-01-10|West Rim","cole")+"</div>"};
 document.querySelectorAll("[data-pic]").forEach(e=>{e.innerHTML=PIC[e.dataset.pic]();e.inert=true});
 
@@ -79,7 +80,7 @@ const FLOW=[
  ["mon","My availability",["→","真的改了才发"],"Notice（开关默认关）",["→","谁、哪几天、撞到哪个团"],"Dashboard › Notice"],
  ["live","My availability",["←","改好的日子"],"导游的日子",["←","办公室直接改，不发 Notice"],"Guides › Monthly availability"],
  ["mon","My schedule",["←","明天起七天：日期、团、Role，明天那行有车"],"排班（来源见上面）",["←","谁带哪个团"],"Guides、CCL 名单、Dispatch"],
- ["mon","",null,"导游的日子",["→","OFF 标出来"],"Dispatch 导游下拉、Bus Tour 表"],
+ ["mon","",null,"导游的日子",["→","OFF 标出来"],"Dispatch 司机、导游、Assistant 下拉，Bus Tour 表"],
  ["live","今天、明天的客人名单",["←","哪台车、哪些客人"],"排车",["←","Save 存好的车，发短信链接"],"Dispatch",["→","车和名单"],"司机手机"],
  ["live","Boarded / No show",["→","客人上没上车、几点"],"上车记录",["→","同一份标记"],"Bus Manifest、Main manifest、Morning Tracking、Live drivers",["→","No show 人数"],"司机手机"],
  ["live","No show",["→","哪位客人"],"No show 登记",["→","通知在班的人"],"Daily Operation Report"],
@@ -101,7 +102,7 @@ $("#flow").innerHTML="<tr><th></th><th>导游手机</th><th></th><th>系统</th>
 const B1="Bus Manifest、Main manifest、Morning Tracking（60 秒自己刷新）、Live drivers、司机手机",NB="红字，键不变，再按一次",D="已上线";
 const KEYS=[
  ["登录","导游，任何时候。用现在的账号密码，管 9 小时","登录时间","登录记录","没有","—","红字 Invalid username or password",["on"],"已上线；手机验证码以后再做"],
- ["My availability › Save","导游，只能改下周日以后的日子。存了马上算数","哪天、Available 或 OFF、谁、几点","月表、Guide roster；周一起 Dispatch 下拉和 Bus Tour 表","在班的人，没人就给 Super Admin *（现在只写操作日志）","再改一次、再 Save","红字，选的日子还在，再按一次",["on","mon"],"已上线；主页、Notice 1/4"],
+ ["My availability › Save","导游，只能改下周日以后的日子。存了马上算数","哪天、Available 或 OFF、谁、几点","月表、Guide roster；周一起 Dispatch 三个下拉和 Bus Tour 表","在班的人，没人就给 Super Admin *（现在只写操作日志）","再改一次、再 Save","红字，选的日子还在，再按一次",["on","mon"],"已上线；主页、Notice 1/4"],
  ["月表直接改","办公室，哪天都行","改成什么、谁改的","跟导游自己存的一样","没有，只写操作日志","再改一次","红字，存不了的那格红框",["on","mon"],"已上线；主页 1/4"],
  ["My schedule","导游只看，明天起七天：日期、团、Role","不存","导游手机","没有，打开就看到","找办公室","打不开时红字",["mon"],"1/4"],
  ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不记是谁",B1,"没有","再按一次取消",NB,["on"],D],
