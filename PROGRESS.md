@@ -24,7 +24,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
   - 接着原话：「只上一键on board」⇒ 两个新功能里明天只上一键上车；弹框只在新导游页 / 司兼导页上，所以跟导游页、司机页一起上（已跟她写明）。
 - **当天的导游页拿掉 My availability 键（Annie 12-31 晚前端主窗口原话：「My availability我说过已经不放在当天的导游页面上了」）**：cc 改进 task/field-day-release，导游页和司兼导页都拿掉；/field/availability 页面保留。📌 已问她：主页没做好以前，没团那天的页面上要不要留入口（A 留，推荐 / B 不留，等主页）。
   - 明天上线用 **task/field-day-release**（cc 在拆：e718a934 + 两处字 + main 9f91ae63，不含 bf23f16a），报最终提交号 → 08 核 → 她说「上线」才合。Confirm lunch 保持现有做法（只存客人份数）。
-  - **明天的上线顺序（08 定，2c 同意；等 Annie 说「上线」才开始）**：① 后端 task/all-boarded-confirm @ 2aa53e44 上 main → ② ops task/field-day-release 合 main → ③ 后端第 3 批 task/field-day-api @ 953dfea7 上 main，开关仍关 → ④ 前端 task/field-page-switches（Page visibility 加 new_driver_page、new_guide_page，cc 排在 release 后面做）→ ⑤ 08 核 /l/*，Annie 用测试档案在手机上验收，她自己开开关。
+  - **明天的上线顺序（08 定，2c 同意；等 Annie 说「上线」才开始）**：① 后端 task/all-boarded-confirm @ f768854e（比 2aa53e44 只多接口文档）上 main → ② ops task/field-day-release 合 main → ③ 后端第 3 批 task/field-day-api @ 953dfea7 上 main，开关仍关 → ④ 前端 task/field-page-switches（Page visibility 加 new_driver_page、new_guide_page，cc 排在 release 后面做）→ ⑤ 08 核 /l/*，Annie 用测试档案在手机上验收，她自己开开关。
   - 合之前照 release 的新提交重备退回分支。测试时把「一键上车后 Morning Tracking 的 Bus 列变 Boarded」也走一遍。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
