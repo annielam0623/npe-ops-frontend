@@ -32,7 +32,8 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - 01-01（五）：加 optional，然后做流程。optional 两个自费键在新导游页代码里已经有（客人标 Boarded 后才出），明天核一遍、补她要加的。
   - Annie 接着原话：「optional的这两个键要跟导游commmision的页面同步，所以明天是来不及的」。2c 查代码：两个键存进 commission_entries（后端 guide_commission.py，source = guide），HR › Commission 读的就是这张表，同步已经写好；没有真导游用过（12-30 前查生产 0 行），也没有给导游自己看 commission 的页面。已告诉她，等她说要的是哪一种。明天改成不一定做完。
 - 01-03（日）：完成 lunch confirm（选餐 G512，分支都已有）。
-- 01-04（一）：导游管理页面（可工作的日子 + 审批）。📌 问她：「周一再开始用」是周一要能用，还是周一开始做；「流程」指哪一个。
+- 01-04（一）：导游管理页面（可工作的日子 + 审批）。她答（原话）：「周一就要用，所以明天我们要多做一些，周六我会很忙可能没时间做，周日只有半天」⇒ **1/4 周一要能用**；样稿必须明天她有空时看完、定完。
+  - 现有：7 Days Forecast › Guides（12-29 上线）、/field/availability、后端 guide_availability.py；缺审批、导游主页和登录。bc 今晚先出「导游管理 + 审批」样稿（Downloads\guide-manage-preview），报数表放后（周日上）。已请 08 估后端和登录来不来得及。「流程」她没单独答，按审批流程理解。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
 1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
