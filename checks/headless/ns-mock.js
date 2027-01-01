@@ -83,6 +83,8 @@ function listFor(role) {
   if (sup) {
     out.push({ key: "auto_send_tour", label: "Tour confirmations (scheduled)", group: "Auto-send", enabled: ctl.autoSendOn, managed_elsewhere: true, can_edit: false, wired: true, manage_api: "/api/settings/auto-send", description: "Managed on the Auto Send page." });
     out.push({ key: "auto_send_tickets", label: "Ticket reminders (scheduled)", group: "Auto-send", enabled: false, managed_elsewhere: true, can_edit: false, wired: true, manage_api: "/api/settings/auto-send", description: "Managed on the Auto Send page." });
+    // G491：Hoover Dam（只读，只给 Super Admin）。
+    if (ctl.autoHoover) out.push({ key: "auto_send_hoover", label: "Scheduled sending: Hoover Dam morning reminder", group: "Auto-send", enabled: true, managed_elsewhere: true, can_edit: false, wired: true, manage_api: "/api/settings/auto-send", description: "Managed on the Auto Send page." });
   }
   if (ctl.serverText) {
     const d = out.find((s) => s.key === "daily_task_reminders");

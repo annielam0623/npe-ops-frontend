@@ -48,6 +48,7 @@ type View =
 const AUTO_SEND_NAME: Record<string, string> = {
   auto_send_tour: "Tour confirmations",
   auto_send_tickets: "Ticket reminders",
+  auto_send_hoover: "Hoover Dam morning reminder",
 };
 
 /**

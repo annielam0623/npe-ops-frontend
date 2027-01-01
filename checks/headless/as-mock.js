@@ -38,9 +38,25 @@ const V3_RUNS = [
   { run_key: "tour:2026-11-02T18:00", kind: "tour", status: "done", stale: false, started_at: "2026-11-03T02:00:00Z", finished_at: "2026-11-03T02:01:00Z", summary: { sent: 50, already_sent: 0, skipped: 0, deferred: 0, cap: null, alerted: 0, alert_failed: [], daily_report: { status: "sent", listed: 2, email_failed: [] } } },
   { run_key: "tour:2026-11-03T07:00", kind: "tour", status: "done", stale: false, started_at: "2026-11-03T15:00:00Z", finished_at: "2026-11-03T15:02:00Z", summary: { sent: 100, already_sent: 0, skipped: 1, deferred: 7, cap: 100 } },
 ];
+let hoover = null;
 let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
 
 // 最近的批次（新的在前）：每种状态 / 结果各一行。
+// G491 Hoover Dam：ctl.hoover 开着 = 新后端（GET 带 config.hoover、runs 前面多几条 kind=hoover）；关着 = 旧后端，body 里带了 hoover 就回 400。
+const HOOVER = { enabled: false, time: "08:30", send_guests: true, send_drivers: true, send_guides: true, manifest_id: null, zz_future: { keep: [1, 2] } };
+const n4 = (sent, already_sent = 0, failed = 0, no_contact = 0) => ({ sent, failed, no_contact, already_sent });
+const hrun = (day, summary, status = "done", stale = false) => ({ run_key: `hoover:2027-01-${day}T08:30`, kind: "hoover", status, stale, started_at: `2027-01-${day}T16:30:00Z`, finished_at: status === "running" ? null : `2027-01-${day}T16:31:00Z`, summary });
+const HOOVER_RUNS = [
+  hrun("09", { date: "2027-01-09", guests: n4(5), drivers: n4(1), guides: n4(1), not_sent: [{ car: "Bus 2214", problems: ["Bus 2214 has no driver"], guests: 2, drivers: [], guides: ["ZZ Test Gina"] }], drivers_held: "", guides_held: "", too_late: false, notice: { sent_to: 2, super_admin: false } }),
+  hrun("08", { date: "2027-01-08", guests: n4(4, 3), drivers: n4(0, 1), guides: null, not_sent: [], drivers_held: "", guides_held: "", too_late: false, notice: null }),
+  hrun("07", { date: "2027-01-07", guests: n4(6), drivers: n4(1), guides: n4(1), not_sent: [{ car: "Bus 1840", problems: ["CCL removed this bus"], guests: 0, drivers: ["ZZ Test Dan", "ZZ Test Ken"], guides: ["ZZ Test Gina"] }], drivers_held: "", guides_held: "", too_late: false, notice: { sent_to: 1, super_admin: true } }),
+  hrun("06", { date: "2027-01-06", guests: n4(0), drivers: n4(0), guides: n4(0), not_sent: [{ car: "Bus 2214", problems: ["Someone was sending on Dispatch"], guests: 1, drivers: [], guides: [] }], drivers_held: "", guides_held: "", too_late: true, notice: { sent_to: 1, super_admin: false } }),
+  hrun("05", { date: "2027-01-05", guests: n4(7), drivers: n4(0), guides: n4(0), not_sent: [], drivers_held: "The driver page is off", guides_held: "The guide page is off.", too_late: false, notice: null }),
+  hrun("04", { date: "2027-01-04", guests: n4(7, 0, 1, 1), drivers: n4(2), guides: n4(1), not_sent: [{ car: "", problems: ["ZZ Test Guest A: text failed"], guests: 1, drivers: [], guides: [] }], drivers_held: "", guides_held: "", too_late: false, notice: null }),
+  hrun("03", { date: "2027-01-03", guests: n4(7), drivers: n4(2), guides: n4(1), not_sent: [], drivers_held: "", guides_held: "", too_late: false, notice: null }),
+  hrun("02", { error: "Database is not reachable (mock)." }, "failed"),
+  hrun("01", {}),
+];
 const RUNS = [
   { run_key: "tour:2026-10-15T18:00", kind: "tour", status: "done", stale: false, started_at: "2026-10-16T01:00:00Z", finished_at: "2026-10-16T01:02:00Z", summary: { sent: 12, already_sent: 3, skipped: 2 } },
   { run_key: "tickets:2026-10-15T10:00", kind: "tickets", status: "done", stale: false, started_at: "2026-10-15T17:00:00Z", finished_at: "2026-10-15T17:01:00Z", summary: { sent: 4, already_sent: 0, waiting: 5 } },
@@ -91,6 +107,7 @@ http.createServer(async (req, res) => {
   if (p === "/__log") return send(res, 200, log);
   if (p === "/__ctl") {
     const b = (await readBody(req)) || {};
+    if (b.hoover !== undefined || b.reset) hoover = JSON.parse(JSON.stringify(HOOVER));
     if (b.reset || b.v3 !== undefined) {
       config = JSON.parse(JSON.stringify(b.v3 ?? ctl.v3 ? V3_CONFIG : DEFAULT_CONFIG));
       if ((b.v3 ?? ctl.v3) && (b.r98 ?? ctl.r98)) {
@@ -125,15 +142,20 @@ http.createServer(async (req, res) => {
     // 读不出来：后端按关处理（两个开关都 false 的默认设置）。
     const cfg = ctl.unreadable
       ? { tour: { ...config.tour, enabled: false }, tickets: { ...config.tickets, enabled: false } }
-      : config;
-    if (ctl.v3) return send(res, 200, { config: cfg, readable: !ctl.unreadable, runs: ctl.runs === "empty" ? [] : V3_RUNS, ticket_types: TICKET_TYPES, tour_templates: TOUR_TEMPLATES });
-    return send(res, 200, { config: cfg, readable: !ctl.unreadable, runs: ctl.runs === "empty" ? [] : RUNS });
+      : { ...config };
+    if (ctl.hoover) cfg.hoover = ctl.unreadable ? { ...hoover, enabled: false } : hoover;
+    const extra = ctl.hoover ? HOOVER_RUNS : [];
+    if (ctl.v3) return send(res, 200, { config: cfg, readable: !ctl.unreadable, runs: ctl.runs === "empty" ? [] : [...extra, ...V3_RUNS], ticket_types: TICKET_TYPES, tour_templates: TOUR_TEMPLATES });
+    return send(res, 200, { config: cfg, readable: !ctl.unreadable, runs: ctl.runs === "empty" ? [] : [...extra, ...RUNS] });
   }
   if (p === "/api/settings/auto-send" && req.method === "PUT") {
-    const b = await readBody(req);
-    entry.body = b;
+    const body = await readBody(req);
+    entry.body = body;
     if (ctl.slowPut) await new Promise((r) => setTimeout(r, ctl.slowPut));
     if (ctl.failPut) return send(res, 400, { detail: ctl.failPut });
+    const { hoover: hv, ...b } = body;
+    if (hv && !ctl.hoover) return send(res, 400, { detail: "Unknown key: hoover." });
+    if (hv && (!HHMM.test(hv.time) || hv.time > "09:00")) return send(res, 400, { detail: HHMM.test(hv.time) ? "The Hoover Dam send time can be 9:00 AM at the latest." : `${hv.time} is not a time like 08:30.` });
     const bad = validate(b);
     if (bad) return send(res, 400, { detail: bad });
     const kept = ctl.v3 ? { tour: { ...config.tour, ...b.tour }, tickets: { ...config.tickets, ...b.tickets } } : b;
@@ -144,7 +166,9 @@ http.createServer(async (req, res) => {
       if (dr && dr.after_time !== undefined && !config[sec].times.includes(dr.after_time)) dr.after_time = [...config[sec].times].sort().at(-1);
     }
     ctl.unreadable = false;
-    return send(res, 200, config);
+    // 没带 hoover = 沿用库里的；第一次打开时后端自己填 manifest_id。
+    if (hv) hoover = { ...hv, manifest_id: hv.manifest_id ?? (hv.enabled ? 777 : null) };
+    return send(res, 200, ctl.hoover ? { ...config, hoover } : config);
   }
   send(res, 404, { detail: "mock: not found" });
 }).listen(Number(process.env.MOCK_PORT) || 8799, () => console.log("auto-send mock on", process.env.MOCK_PORT || 8799));

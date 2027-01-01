@@ -314,6 +314,12 @@ async function run() {
   check("后端拒（400）：红字照后端原话，Ken 还留在页面上", await waitFor(`(${aa}.querySelector('[role=alert]')?.textContent || '') === 'Only active staff accounts can be added.' && !!${aa}.querySelector('[data-also-allowed-person="9"]')`));
   await ctl({ allowFail: false, allowList: false });
 
+  // ── G491：总览里的 auto_send_hoover 有名字，并进同一张定时自动发送卡 ──
+  await ctl({ reset: true, extras: false, autoHoover: true });
+  await open();
+  check("G491：定时自动发送卡多一行 Hoover Dam morning reminder: On，没有另出一张卡、没有开关", (await waitFor("$card('auto_send')?.textContent.includes('Hoover Dam morning reminder: On')")) && await evaluate("return !$keys().includes('auto_send_hoover') && !$card('auto_send').querySelector('button[role=switch]') && $card('auto_send').textContent.includes('Tour confirmations: ');"));
+  await ctl({ autoHoover: false });
+
   // ── New driver page / New guide page（后端 field-day-api 第 3 批：短信链接和主页切到 ops 新页；名单也收司机 / 导游账号）──
   await ctl({ reset: true, extras: false });
   await open();

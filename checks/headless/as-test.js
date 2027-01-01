@@ -535,6 +535,121 @@ async function run() {
   await waitFor("location.pathname === '/auth/login'");
   check("未登录跳旧后台登录页（带 next）", (await evaluate("return location.href;")).startsWith(`${APP}/auth/login?next=`));
   await ctl({ fail401: false, reset: true });
+  await hooverChecks();
+}
+
+// ── G491：Hoover Dam 卡（开关、时间、勾全部先选后存；旧后端没有 hoover ⇒ 不出卡、PUT 不带）──
+async function hooverChecks() {
+  const HV = "document.querySelector('section[aria-label=\"Hoover Dam morning reminder\"]')";
+  const SW = `${HV}.querySelector('[data-hoover-switch]')`;
+  const puts = async (n) => (await mockLog()).slice(n).filter(isPut).map((e) => e.body);
+  const size = async () => (await mockLog()).length;
+  const waitPuts = async (n, k) => { for (let i = 0; i < 60; i++) { if ((await puts(n)).length >= k) return true; await sleep(100); } return false; };
+  const tourSwitch = async () => { await evaluate("$switch($tour()).click();"); await waitFor("$dialog()"); await evaluate("$btn('Turn o', $dialog()).click();"); };
+  const has = (t) => evaluate(`return document.body.textContent.includes(${JSON.stringify(t)});`);
+  const BASE = { enabled: false, time: "08:30", send_guests: true, send_drivers: true, send_guides: true, manifest_id: null, zz_future: { keep: [1, 2] } };
+  const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+  for (const v3 of [false, true]) {
+    await ctl({ v3, r98: v3, hoover: false, reset: true, runs: "default", slowPut: 0, failPut: "" });
+    await openPage();
+    check(`旧后端没有 hoover（${v3 ? "v3" : "旧"}）：不出卡，How to use 一句不提`, !(await evaluate(`return !!${HV};`)) && !(await has("Hoover Dam")));
+    const n = await size();
+    await tourSwitch();
+    await waitPuts(n, 1);
+    const b = (await puts(n))[0];
+    check(`旧后端（${v3 ? "v3" : "旧"}）：存 Tour 时 PUT 不带 hoover`, !!b && !("hoover" in b) && b.tour.enabled === true, JSON.stringify(b));
+  }
+
+  await ctl({ v3: true, r98: true, hoover: true, reset: true });
+  await openPage();
+  await waitFor(HV);
+  check("新后端：出卡，默认 OFF、8:30、三个勾都勾着、Save 灰、没有 Not saved", await evaluate(`const c = ${HV}; return ${SW}.getAttribute('aria-checked') === 'false' && ${SW}.textContent === 'OFF' && $q('#hoover-time').value === '08:30' && [...c.querySelectorAll('[data-hoover]')].map((x) => x.dataset.hoover + x.checked).join() === 'send_gueststrue,send_driverstrue,send_guidestrue' && $save(c).disabled && !c.querySelector('[data-not-saved]');`));
+  check("卡上写明：关着到点不发、过后再开也不补", await evaluate(`return ${HV}.textContent.includes('If this is off at the send time, nothing goes out that day, even if you turn it on later. It starts at the next send time.');`));
+  const howto = await evaluate("return [...document.querySelectorAll('[data-howto-hoover]')].map((x) => x.textContent.replace(/\\s+/g, ' ')).join('\\n');");
+  check("How to use：7 条；写了最晚 9:00、只算 tour bus 排的人、relay 的不算已发、只那台红卡的车不发司机导游、兼职只收一条；没写会自动消", howto.split("\n").length === 7 && ["9:00 AM at the latest", "assigned to its tour buses", "such as Morning Relay, a link texted by hand on Dispatch doesn't count", "only that bus's drivers and guides are not texted", "gets one text, with the link to the driver page", "they get the link to the guide page instead", "then click Got it"].every((t) => howto.includes(t)) && !/goes away/.test(howto), howto);
+
+  let n = await size();
+  await evaluate(`${SW}.click();`);
+  check("点开关：只先选上，没有确认框、没发 PUT；出 Not saved yet，Save 能点，不写 Next", (await waitFor(`${SW}.getAttribute('aria-checked') === 'true' && !$save(${HV}).disabled && $q('[data-not-saved]', ${HV})`)) && (await sleep(300), await puts(n)).length === 0 && await evaluate(`return !$dialog() && !$q('[data-next-run]', ${HV});`));
+  await evaluate(`${SW}.click();`);
+  check("再点回 OFF：没有改动了，Save 灰", await waitFor(`$save(${HV}).disabled && !$q('[data-not-saved]', ${HV})`));
+
+  // 存别的卡不带上 Hoover 没存的改动，也不冲掉它。
+  await evaluate(`${SW}.click(); $setValue($q('#hoover-time'), '08:45'); $q('[data-hoover=send_guides]').click();`);
+  n = await size();
+  await evaluate("$setValue($q('#tour-days'), '4');"); await sleep(150);
+  await evaluate("$save($tour()).click();"); await waitPuts(n, 1); await waitFor("$status($tour()) === 'Saved.'");
+  let b = (await puts(n))[0];
+  check("存 Tour：PUT 里 hoover 是原来存着的整份（manifest_id、不认识的键都在），不带没存的改动", b.tour.days_before === 4 && same(b.hoover, BASE), JSON.stringify(b.hoover));
+  await sleep(400);
+  check("存 Tour 以后：Hoover 没存的改动还在", await evaluate(`return ${SW}.getAttribute('aria-checked') === 'true' && $q('#hoover-time').value === '08:45' && !$q('[data-hoover=send_guides]').checked && !$save(${HV}).disabled;`));
+  await evaluate("window.__n = 0; window.confirm = (m) => { window.__n++; window.__m = m; return false; }; [...document.querySelectorAll('a[href]')].find((a) => a.getAttribute('href').startsWith('/') && a.getAttribute('href') !== '/settings/auto-send' && !a.target).click();");
+  await sleep(500);
+  check("没存就点别的页：问一次，Cancel 留在这页、改动还在", await evaluate(`return window.__n === 1 && window.__m === 'Your Hoover Dam changes are not saved. Leave without saving?' && location.pathname === '/settings/auto-send' && $q('#hoover-time').value === '08:45';`));
+  await evaluate("window.__n = 0; history.back();"); await sleep(600);
+  check("没存按浏览器后退：也问，Cancel 留下", await evaluate("return window.__n === 1 && location.pathname === '/settings/auto-send';"), await evaluate("return window.__n + location.pathname;"));
+
+  // 存 Hoover 不带上别的卡没存的改动。
+  await evaluate("$setValue($q('#tickets-days'), '7');"); await sleep(150);
+  n = await size();
+  await evaluate(`$save(${HV}).click();`); await waitPuts(n, 1);
+  check("Save：绿字 Saved.，Save 灰，开关上写 Next", await waitFor(`$status(${HV}) === 'Saved.' && $q('[role=status]', ${HV}).className.includes('text-[#3B6D11]') && $save(${HV}).disabled && /^Next: (today|tomorrow) 8:45 AM$/.test($q('[data-next-run]', ${HV})?.textContent ?? '')`));
+  b = (await puts(n))[0];
+  check("存 Hoover：只有一个 PUT，改了三样，别的键原样；Tickets 没存的 7 天没带上、还留在页面上", (await puts(n)).length === 1 && same(b.hoover, { ...BASE, enabled: true, time: "08:45", send_guides: false }) && b.tickets.days_before === 5 && b.tour.days_before === 4 && await evaluate("return $q('#tickets-days').value === '7' && !$save($tix()).disabled;"), JSON.stringify(b.hoover));
+  await sleep(500);
+  n = await size();
+  await evaluate("$save($tix()).click();"); await waitPuts(n, 1);
+  check("后端第一次打开时自己填的 manifest_id：下次存别的卡原样带回", (await puts(n))[0].hoover.manifest_id === 777, JSON.stringify((await puts(n))[0].hoover));
+  await waitFor("$status($tix()) === 'Saved.'");
+
+  // 9:01 ⇒ 400 原话，改动留着。
+  await evaluate("$setValue($q('#hoover-time'), '09:01');"); await sleep(150);
+  await evaluate(`$save(${HV}).click();`);
+  check("9:01 AM：红字写后端原话，改动还在、能再存", await waitFor(`$status(${HV}) === 'The Hoover Dam send time can be 9:00 AM at the latest.' && $q('[role=status]', ${HV}).className.includes('text-[#A32D2D]') && $q('#hoover-time').value === '09:01' && !$save(${HV}).disabled`));
+  await evaluate("$setValue($q('#hoover-time'), '09:00');"); await sleep(150);
+  await evaluate(`$save(${HV}).click();`);
+  check("9:00 AM：能存", await waitFor(`$status(${HV}) === 'Saved.'`));
+
+  // 两张卡先后点，前一个还没回来：排队，后一个在前一个存好的上面改。
+  await ctl({ slowPut: 700 });
+  await evaluate("$setValue($q('#tour-days'), '6'); $setValue($q('#hoover-time'), '08:20');"); await sleep(150);
+  n = await size();
+  await evaluate(`$save($tour()).click(); $save(${HV}).click();`);
+  await waitPuts(n, 2); await waitFor(`$status(${HV}) === 'Saved.' && $status($tour()) === 'Saved.'`);
+  const two = await puts(n);
+  check("Tour 和 Hoover 连着点 Save：两个都存上，互不盖掉", two.length === 2 && two[0].tour.days_before === 6 && two[0].hoover.time === "09:00" && two[1].tour.days_before === 6 && two[1].hoover.time === "08:20", JSON.stringify(two.map((x) => [x.tour.days_before, x.hoover.time])));
+  await ctl({ slowPut: 0 });
+  await sleep(600);
+  check("重读以后：页面上还是刚存的", await evaluate("return $q('#tour-days').value === '6' && $q('#hoover-time').value === '08:20';"));
+
+  // Recent runs。
+  const R = {
+    "09": ["Guests: 5 sent · Drivers: 1 sent · Guides: 1 sent · Not sent: Bus 2214 has no driver (2 guests, guide ZZ Test Gina). Notice sent to 2 people on shift.", true],
+    "08": ["Guests: 4 sent, 3 already sent · Drivers: 1 already sent", false],
+    "07": ["Guests: 6 sent · Drivers: 1 sent · Guides: 1 sent · Not sent: Bus 1840: CCL removed this bus (drivers ZZ Test Dan, ZZ Test Ken, guide ZZ Test Gina). Notice sent to 1 Super Admin.", true],
+    "06": ["Guests: 0 sent · Drivers: 0 sent · Guides: 0 sent · Too late: it was already past the first pickup. Not sent: Bus 2214: Someone was sending on Dispatch (1 guest). Notice sent to 1 person on shift.", true],
+    "05": ["Guests: 7 sent · Drivers: 0 sent · Guides: 0 sent · Drivers not sent: The driver page is off. Guides not sent: The guide page is off.", true],
+    "04": ["Guests: 7 sent, 1 failed, 1 no contact · Drivers: 2 sent · Guides: 1 sent · Not sent: ZZ Test Guest A: text failed (1 guest).", true],
+    "03": ["Guests: 7 sent · Drivers: 2 sent · Guides: 1 sent", false],
+    "02": ["Database is not reachable (mock).", true],
+    "01": ["Done", false],
+  };
+  const why = { "09": "有车没排齐", "08": "有的已发过、没勾 Guides", "07": "红卡、没人当班", "06": "太晚", "05": "司机页 / 导游页关着", "04": "失败 + 没联系方式", "03": "全发到", "02": "整批失败", "01": "字段全缺" };
+  for (const [d, [text, red]] of Object.entries(R)) {
+    const key = `hoover:2027-01-${d}T08:30`;
+    const got = await evaluate(`return $run('${key}');`);
+    check(`Recent runs（${why[d]}）`, got?.[1] === "Hoover Dam morning reminder" && got?.[3] === text && (await evaluate(`return $runRed('${key}');`)) === red, JSON.stringify(got));
+  }
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(300);
+  check("手机 390：整页不左右晃", await evaluate("return document.documentElement.scrollWidth <= 390;"), String(await evaluate("return document.documentElement.scrollWidth;")));
+  await cdp("Emulation.clearDeviceMetricsOverride");
+
+  await ctl({ unreadable: true });
+  await openPage();
+  check("设置读不出来：Hoover 当关着", await evaluate(`return ${SW}.getAttribute('aria-checked') === 'false';`));
+  await ctl({ unreadable: false, hoover: false, v3: false, r98: false, reset: true });
 }
 
 async function main() {

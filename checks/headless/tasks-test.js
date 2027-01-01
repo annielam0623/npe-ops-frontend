@@ -442,6 +442,17 @@ async function run() {
       m.pt && m.n === 1 && !m.mark && !posts.some((e) => e.path === "/api/notices/96/read" || e.path === "/api/notices/read-all") && posts.length >= 1, JSON.stringify({ m, posts: posts.map((e) => e.path) }));
   }
 
+  // ── G491：hoover_not_sent（Got it 只看后端 can_got_it；没有 Won't send）──
+  for (const kind of ["open", "locked"]) {
+    await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, confirmNotices: true, pickupNotice: false, pickupTimeNotice: false, g414Notices: false, hooverNotice: kind });
+    await goto(`${APP}/dashboard`);
+    await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('some were not sent')`);
+    await helpers();
+    const hv = await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('some were not sent')); if (!li) return null; const a = li.querySelector('a'); return { kind: li.querySelector('p').textContent, link: a?.textContent.trim(), href: a?.getAttribute('href'), gotIt: [...li.querySelectorAll('button')].some(b => b.textContent.trim() === 'Got it'), wont: /won.t send/i.test(li.textContent) };`);
+    check(`G491 hoover_not_sent（can_got_it ${kind === "open"}）：标签 Hoover Dam · not sent，Open Dispatch → 带日期和 tab=send，${kind === "open" ? "有" : "没有"} Got it，没有 Won't send`, !!hv && /hoover dam · not sent/i.test(hv.kind) && hv.link === "Open Dispatch →" && hv.href === "/dispatch?date=2027-01-01&tab=send&until=09:15" && hv.gotIt === (kind === "open") && !hv.wont, JSON.stringify(hv));
+  }
+  await ctl({ hooverNotice: false });
+
   // ── DOR Lunch：lunch_mismatch 标签「Lunch doesn't match」、不红、有 Got it、Open report → /daily-report?id=9（带 / 不带 can_got_it 两种）──
   for (const flags of [true, false]) {
     await ctl({ reset: true, me: "lizzie", supervisor: false, fail401: false, failGet: false, notReady: false, notices: true, confirmNotices: false, pickupNotice: false, g414Notices: false, pickupTimeNotice: false, lunchNotice: true, g414Flags: flags });

@@ -45,6 +45,21 @@ export interface AutoSendConfig {
     /** 每日报告：当天最后一批跑完后一封（没发出去的单 + 原因 + Action），默认关。有它时不出 Day-before summary 两格。 */
     daily_report?: AutoSendDailyReport;
   };
+  /** G491 Hoover Dam 每天自动发；旧后端没有 ⇒ 不出这张卡，PUT 也不带。 */
+  hoover?: AutoSendHoover;
+}
+
+export interface AutoSendHoover {
+  enabled: boolean;
+  /** "HH:MM"，默认 08:30；最晚 09:00，超过后端回 400。 */
+  time: string;
+  send_guests: boolean;
+  send_drivers: boolean;
+  send_guides: boolean;
+  /** 哪一个团：后端自己认，页面不显示，原样带回。 */
+  manifest_id?: number | string | null;
+  /** 以后加的键也原样带回。 */
+  [key: string]: unknown;
 }
 
 export interface AutoSendDailyReport {
@@ -65,7 +80,7 @@ export interface AutoSendLeadGroup {
 
 /** tickets_summary：G259 起不再出现（旧记录可能还有）；last_minute：G258 每小时整点扫一次（什么都没做的不返回）。 */
 export type AutoSendRunKind =
-  "tour" | "tickets" | "tickets_summary" | "last_minute";
+  "tour" | "tickets" | "tickets_summary" | "last_minute" | "hoover";
 export type AutoSendRunStatus = "done" | "failed" | "off" | "running";
 
 export interface AutoSendRun {
@@ -78,7 +93,9 @@ export interface AutoSendRun {
   finished_at: string | null;
   /**
    * tour: {sent, already_sent, skipped, ...}；tickets: {sent, already_sent, waiting, ...}；
-   * tickets_summary: {date, status, total?, unsent?}；failed: {error}。off 时 null。
+   * tickets_summary: {date, status, total?, unsent?}；
+   * hoover: {date, guests / drivers / guides: {sent, failed, no_contact, already_sent}, not_sent: [{car, problems, guests}],
+   * drivers_held, guides_held, too_late, notice: {sent_to, super_admin}}；failed: {error}。off 时 null。
    */
   summary: Record<string, unknown> | null;
 }
