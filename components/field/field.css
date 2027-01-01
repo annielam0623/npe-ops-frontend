@@ -426,12 +426,30 @@
     margin-top: 8px;
   }
 
+  /* All guests boarded 和 Confirm lunch 同一排；只有一个键就占满，下面的说明和红字单独一行。 */
   .all-on {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     margin: 10px 0 4px;
   }
+  .all-on > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    padding: 6px 8px;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .all-on > .bt-all {
+    flex-grow: 1.35;
+  }
+  .all-on > .lc-meta,
+  .all-on > .rest-err {
+    flex: 1 0 100%;
+    margin-top: 0;
+  }
   .all-on .bt-all {
-    width: 100%;
-    min-height: 44px;
     border-radius: 10px;
     font-weight: 600;
     font-size: 15px;
@@ -446,16 +464,6 @@
     background: transparent;
   }
 
-  .lunch-keys {
-    margin-top: 8px;
-  }
-  .lunch-keys .lunch-row {
-    margin-top: 0;
-  }
-  .lunch-keys .lunch-row > button,
-  .lunch-keys .lunch-row > .bt-receipt {
-    min-height: 44px;
-  }
   .lc-meta {
     display: flex;
     flex-wrap: wrap;
@@ -731,46 +739,9 @@
     text-decoration: none;
     margin-top: 2px;
   }
-  .rest-btns {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .rest-btns .b-call {
-    flex: 0 0 64px;
-    min-height: 44px;
-    border-radius: 10px;
-    border: 1px solid var(--line-2);
-    color: var(--blue-soft);
-    font-weight: 600;
-    font-size: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-decoration: none;
-  }
-  .rest-btns .b-call[aria-disabled="true"] {
-    opacity: 0.45;
-  }
   .rest-none {
     color: var(--muted);
     margin-top: 4px;
-  }
-  .bt-send {
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    color: #fff;
-    background: #3b82f6;
-    border: 1px solid #3b82f6;
-    border-radius: 8px;
-    padding: 7px 14px;
-    min-height: 40px;
-  }
-  .bt-send:disabled {
-    opacity: 0.45;
   }
   .sent {
     display: inline-block;
@@ -780,34 +751,6 @@
     padding: 1px 7px;
     font-size: 11.5px;
     font-weight: 600;
-  }
-  .stale {
-    font-size: 11.5px;
-    color: var(--amber);
-    font-weight: 700;
-  }
-  .rest-preview {
-    margin-top: 8px;
-  }
-  .msg {
-    border: 1px solid var(--line-2);
-    border-radius: 12px;
-    background: #0d1d30;
-    padding: 10px 12px;
-    font-size: 12.5px;
-    line-height: 1.6;
-    white-space: pre-line;
-    color: #e5edf7;
-  }
-  .msg .via {
-    display: block;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 4px;
-    white-space: normal;
   }
   .rest-err {
     margin-top: 6px;
@@ -950,19 +893,14 @@
     color: #fca5a5;
     font-weight: 700;
   }
-  .lc {
-    margin-top: 4px;
-  }
   .bt-confirm {
     font: inherit;
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 15px;
+    font-weight: 600;
     color: #fff;
     background: #16a34a;
     border: 1px solid #16a34a;
-    border-radius: 8px;
-    padding: 7px 14px;
-    min-height: 40px;
+    border-radius: 10px;
   }
   .bt-confirm:disabled {
     opacity: 0.45;
@@ -971,27 +909,6 @@
     font-size: 12px;
     font-weight: 700;
     color: #f59e0b;
-  }
-  .bt-receipt {
-    font-size: 13px;
-    font-weight: 700;
-    color: #cbd5e1;
-    border: 1px solid var(--line-2);
-    border-radius: 8px;
-    padding: 7px 14px;
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-    cursor: pointer;
-  }
-  .bt-receipt.off {
-    opacity: 0.45;
-    pointer-events: none;
-  }
-  .rc-n {
-    font-size: 11.5px;
-    color: var(--muted);
-    font-weight: 600;
   }
 
   /* —— _commission_keys.html —— */

@@ -216,7 +216,7 @@ function RunBody({
   }
 
   const r = run.restaurant;
-  const lunchRow = hasLunchRow(run, canMark);
+  const lunchRow = hasLunchRow(run);
 
   return (
     <>
@@ -319,8 +319,6 @@ function RunBody({
             <LunchRow
               base={GUIDE_API}
               run={source}
-              sendable={canMark}
-              locked={locked}
               preview={preview}
               onSaved={onChanged}
             />
@@ -364,6 +362,7 @@ function RunBody({
                 base={GUIDE_API}
                 commission={run.commission}
                 guest={g}
+                boarded={boardingOf(g) === "boarded"}
                 locked={locked}
                 onSaved={onChanged}
               />

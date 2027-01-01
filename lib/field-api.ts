@@ -237,13 +237,6 @@ export function confirmLunch(base: string, runId: number) {
   });
 }
 
-export function addReceipt(base: string, runId: number, file: File) {
-  const body = new FormData();
-  body.append("assignment_id", String(runId));
-  body.append("file", file);
-  return apiFetch<unknown>(`${base}/lunch/receipt`, { method: "POST", body });
-}
-
 export function saveCommission(
   base: string,
   body: {
@@ -264,27 +257,6 @@ export function deleteCommission(
     method: "POST",
     body,
   });
-}
-
-export interface RestaurantMessage {
-  text: string;
-  restaurant: string;
-  to: { sms?: string; email?: string };
-}
-
-export function previewRestaurantMessage(base: string, runId: number) {
-  return apiFetch<RestaurantMessage>(`${base}/restaurant/preview`, {
-    query: { assignment_id: runId },
-    cache: "no-store",
-  });
-}
-
-/** ⚠️ 真发给餐厅。一个渠道成功 = 200 + ok，没成功的那个写在 failed；全失败 = 503，原因也在 failed。 */
-export function sendRestaurantMessage(base: string, runId: number) {
-  return apiFetch<{ ok?: boolean; failed?: string[] }>(
-    `${base}/restaurant/send`,
-    { method: "POST", body: { assignment_id: runId } },
-  );
 }
 
 /** 红字写后端给的原话；没有原话（网断了、回的不是 JSON）⇒ fallback（同旧页的那句）。 */

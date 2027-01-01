@@ -27,7 +27,7 @@ const HELP = `
 window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
 window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
 window.$run = (id) => document.querySelector('.run[data-run="' + id + '"]');
-window.$b = (root, t) => [...root.querySelectorAll('button, .bt-receipt, a')].find((b) => b.textContent.trim().startsWith(t));
+window.$b = (root, t) => [...root.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(t));
 window.$set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
 window.$on = (id) => $run(id).querySelector('[data-on]').textContent + '|' + $run(id).querySelector('[data-ns]').textContent;
 window.$txt = (root, sel) => root.querySelector(sel)?.textContent.replace(/\\s+/g, ' ').trim() ?? null;`;
@@ -54,9 +54,15 @@ async function run() {
   check("餐合计 Lunch total / Roast Beef / Turkey / Veggie，relay No show 的客人不算；不符写红字", await ev("return $txt($run(1), '.lunch-bar') === '7Lunch total2Roast Beef5Turkey0Veggie' && $txt($run(1), '.mm') === \"Lunch doesn't match pax · 1 guest — marked red below\" && $txt($g(102), '.gx-lunch.bad') === '1 B 2 T1 short';"));
   check("没分车的黄字、酒店没接到的红框", await ev("return $txt($run(1), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.' && $txt($run(1), '.np') === 'Not picked up at the hotel · 1 — look out for them at TIChen / Zara2 pax · Excalibur · +1 702 555 0100' && $txt($g(103), '.g-ns') === 'Not picked up at hotel';"));
   check("Call / WhatsApp：美国号两个都有；英国号 Call 灰、WhatsApp 能点；坏号码只有灰 Call；没号码都没有", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + ':' + (e.getAttribute('href') || 'off')).join(' '); return [101, 102, 104, 105].map(f).join(' / ');") === "Call:tel:+17025550100 WhatsApp:https://wa.me/17025550100 / Call:off WhatsApp:https://wa.me/442079460000 / Call:off / ");
-  check("自费键照接口给的出：West Rim = Helicopter、Air tour；South Rim = Helicopter、Walking Tour；已登记写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === "Helicopter|Air tour / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / Helicopter|Walking Tour");
-  check("午餐一排的顺序：Confirm lunch → Send message → Call → Add receipt；没排餐馆的车只有头尾两个", await ev("const f = (id) => [...$run(id).querySelector('.lunch-row').children].map((e) => e.textContent.trim()).join('|'); return f(1) === 'Confirm lunch|Add receipt' && f(2) === 'Confirm lunch|Send message|Call|Add receipt' && $run(2).querySelector('.lunch-row .b-call').getAttribute('href') === 'tel:(702) 555-0199';"));
-  check("How to use 25 条", await ev("return document.querySelectorAll('.howto li').length === 25;"));
+  check("自费键：没标 Boarded 的不出；已经填过的照样出，写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === " / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / ");
+  check("餐馆只剩名字和地图；没有 Send message、餐馆 Call、Add receipt", await ev("return $txt($run(2), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && !/Send message|Add receipt/.test(document.querySelector('main').textContent) && !document.querySelector('input[type=file]') && ![...document.querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g'));"));
+  check("How to use 22 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 22 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
+  // 一排两个键：同一行、不溢出、每个词都不断开（最多两行）。
+  const ROW = "const a = $run(id).querySelector('.bt-all'), c = $run(id).querySelector('.bt-confirm'), box = a.parentElement.getBoundingClientRect(), ra = a.getBoundingClientRect(), rc = c?.getBoundingClientRect();";
+  for (const w of [360, 390]) {
+    await vw(w);
+    check(`手机 ${w}：All guests boarded 和 Confirm lunch 同一排，字不溢出、不断词`, await ev(`return [1, 2].every((id) => { ${ROW} const fits = (b) => { const t = document.createRange(); t.selectNodeContents(b); const lines = new Set([...t.getClientRects()].map((r) => Math.round(r.top))).size; return b.scrollWidth <= b.clientWidth && lines <= 2; }; return a.nextElementSibling === c && Math.abs(ra.top - rc.top) < 1 && Math.abs(ra.height - rc.height) < 1 && ra.left >= box.left - 1 && rc.right <= box.right + 1 && rc.left - ra.right >= 7 && fits(a) && fits(c); });`));
+  }
   for (const w of [360, 390]) { await vw(w); await ev("document.querySelector('.howto').open = true;"); check(`手机 ${w}：整页不左右晃`, await ev(`return ${flat};`)); }
 
   // ── Boarded / No show ──
@@ -139,6 +145,19 @@ async function run() {
 
   // ── 自费键 ──
   await open();
+  await ev("$b($g(101), 'No show').click();");
+  await waitFor("$on(1) === '0|3'");
+  check("标 No show：自费键不出", await ev("return !$g(101).querySelector('.cm-b');"));
+  await ev("$b($g(101), 'Boarded').click();");
+  check("标 Boarded：这位客人出自费键，别的客人不出", await waitFor("$g(101).querySelectorAll('.cm-b').length === 2") && await ev("return !$g(104).querySelector('.cm-b');"));
+  await ev("$b($g(101), 'Boarded').click();");
+  check("取消 Boarded：自费键收起", await waitFor("!$g(101).querySelector('.cm-b')"));
+  await ev("$b($g(102), 'No show').click();");
+  check("已经填过自费的客人，标 No show 也照样出", await waitFor("$b($g(102), 'No show').getAttribute('aria-pressed') === 'true'") && await ev("return !!$b($g(102), 'Helicopter · 2 pax');"));
+  await ev("$b($g(201), 'Boarded').click();");
+  check("South Rim 一样：标 Boarded 才出 Helicopter、Walking Tour", await waitFor("$txt($g(201), '.cm-btns') === 'HelicopterWalking Tour'") && await ev("return !$g(202).querySelector('.cm-b');"));
+  await ev("$b($g(101), 'Boarded').click(); $b($g(102), 'Boarded').click();");
+  await waitFor("$on(1) === '7|0' && $b($g(101), 'Air tour')");
   await ev("$b($g(101), 'Air tour').click();");
   await waitFor("$txt($g(101), '.cm-t') === 'Air tour'");
   await ev("$b($g(101), 'Save').click();");
@@ -157,42 +176,22 @@ async function run() {
   check("Delete 先问一句再删", await waitFor("!!$b($g(102), 'Helicopter') && !$b($g(102), 'Helicopter ·')") && await ev("return __confirm.at(-1);") === "Delete Helicopter for this guest?" && JSON.stringify((await posts("commission/delete"))[0].body) === '{"guest_id":102,"addon_id":11}');
 
   // ── 午餐一排 ──
-  await ev("$b($run(2), 'Send message').click();");
-  check("Send message 先出预览，没发", await waitFor("$txt($run(2), '.via') === 'To ZZ Test Diner · Text +17025550111 · Email azhou@nationalparkexpress.com'") && (await posts("restaurant/send")).length === 0);
-  await ev("$b($run(2).querySelector('.rest-preview'), 'Cancel').click();");
-  check("Cancel 收起预览，键又能按", await waitFor("!$run(2).querySelector('.rest-preview') && !$b($run(2), 'Send message').disabled"));
-  const sendNow = async () => { await ev("$b($run(2), 'Send').click();"); await waitFor("$run(2).querySelector('.rest-preview')"); await ev("$b($run(2).querySelector('.rest-preview'), 'Send').click();"); };
-  await ctl({ sendMode: "fail" });
-  await sendNow();
-  check("两个渠道都没发出去：红字写两个原因，预览还在，能再按", await waitFor("$txt($run(2), '.rest-err') === 'Text to +17025550111 failed. Email failed.' && !$b($run(2).querySelector('.rest-preview'), 'Send').disabled"));
-  await ctl({ sendMode: "partly" });
-  await ev("$b($run(2).querySelector('.rest-preview'), 'Send').click();");
-  check("只有一个渠道成功：键写 Sent，红字留着没成功的那个", await waitFor("$b($run(2), 'Sent')?.disabled && $txt($run(2), '.rest-err') === 'Email failed.' && !$run(2).querySelector('.rest-preview')"));
   await open({ one: 2 });
   check("只有一台车：不出上面的车名行", await ev("return !document.querySelector('.run-h');"));
-  await sendNow();
-  check("都发成功：重读，写 Sent by …，键灰", await waitFor("$b($run(2), 'Sent')?.disabled && $txt($run(2), '.lc-meta').startsWith('Sent by ZZ Test Guide')"));
-  await ev("$b($g(202), '✎').click();");
-  await waitFor("$g(202).querySelector('.ed')");
-  await ev("const c = $g(202).querySelectorAll('.ctr button'); c[0].click(); await new Promise((r) => setTimeout(r, 60)); $g(202).querySelectorAll('.ctr button')[3].click(); await new Promise((r) => setTimeout(r, 60)); $b($g(202), 'Save').click();");
-  check("发过以后又改了餐：键变 Send update，橙字 Changed after it was sent", await waitFor("!!$b($run(2), 'Send update') && $txt($run(2), '.stale') === 'Changed after it was sent'"));
   await ctl({ writeFail: { confirm: { status: 400, detail: "Not today." } } });
   await ev("$b($run(2), 'Confirm lunch').click();");
   check("Confirm lunch 没存上：红字，键能再按", await waitFor("$txt($run(2), '.lc-err') === 'Not today.' && !$b($run(2), 'Confirm lunch').disabled"));
   await ctl({ writeFail: {} });
   await ev("$b($run(2), 'Confirm lunch').click();");
   check("Confirm lunch：写 Confirmed by … at …，红字收起", await waitFor("$txt($run(2), '.lc-meta')?.startsWith('Confirmed by ZZ Test Guide at 11:40 AM') && !$run(2).querySelector('.lc-err')"));
-  const pick = (size) => ev(`const i = $run(2).querySelector('input[type=file]'); const d = new DataTransfer(); d.items.add(new File([new Uint8Array(${size})], 'r.jpg', { type: 'image/jpeg' })); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true }));`);
-  await pick(10 * 1024 * 1024 + 1);
-  check("小票超过 10 MB：红字，不传", await waitFor("$txt($run(2), '.lc-err') === 'The photo is bigger than 10 MB. Pick a smaller one.'") && (await posts("lunch/receipt")).length === 0);
-  await pick(500);
-  check("Add receipt：传上去，写 1 receipt", await waitFor("$txt($run(2), '.rc-n') === '1 receipt'") && /name="assignment_id"\r\n\r\n2\r\n/.test((await posts("lunch/receipt"))[0].form));
+  check("确认的那句在两个键下面单独一行；没有小票数", await ev("const m = $run(2).querySelector('.lc-meta').getBoundingClientRect(), c = $run(2).querySelector('.bt-confirm').getBoundingClientRect(); return m.top >= c.bottom && !/receipt/i.test($run(2).querySelector('.all-on').textContent);"));
+  check("整段下来没碰过发餐馆 / 小票的接口", !(await log()).some((e) => /restaurant|receipt/.test(e.path)));
 
   // ── 明天的链接 / 过去 / 没车 / 没名单 ──
   await open({ day: "tomorrow" }, "?date=2027-01-01");
-  check("明天的链接：当天的键都在但灰，写 Opens on Fri Jan 1；Call / WhatsApp 能点", await ev("const off = [...document.querySelectorAll('.bt-all, .bt-confirm, .bt-send, .chg, .cm-b, .g-mark button')]; return off.length > 20 && off.every((b) => b.disabled) && document.querySelectorAll('.bt-receipt.off').length === 2 && $txt($run(1), '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && !!$g(101).querySelector('a.b-call') && !!$g(101).querySelector('a.b-wa');"));
+  check("明天的链接：当天的键都在但灰，写 Opens on Fri Jan 1；Call / WhatsApp 能点", await ev("const off = [...document.querySelectorAll('.bt-all, .bt-confirm, .chg, .cm-b, .g-mark button')]; return off.length > 20 && off.every((b) => b.disabled) && !$g(101).querySelector('.cm-b') && $txt($run(1), '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && !!$g(101).querySelector('a.b-call') && !!$g(101).querySelector('a.b-wa');"));
   await open({ day: "past" });
-  check("过去的日子：没有 Boarded / No show / 一键 / 改餐 / Send，只有 Call / WhatsApp", await ev("return !document.querySelector('.g-mark, .bt-all, .chg, .bt-send') && !!$g(101).querySelector('.gx-keys a.b-call');"));
+  check("过去的日子：没有 Boarded / No show / 一键 / 改餐，只有 Call / WhatsApp", await ev("return !document.querySelector('.g-mark, .bt-all, .chg') && !!$g(101).querySelector('.gx-keys a.b-call');"));
   await open({ day: "none" });
   check("今天没带车：No bus today", await ev("return $txt(document, '.placeholder') === 'No bus todayYou are not on a bus tour today. If that looks wrong, call dispatch.';"));
   await open({ patch: { 1: { noList: true }, 2: { dg_hidden: ["name", "lunch"] } } });
@@ -222,12 +221,12 @@ async function run() {
   await open({ noAvail: true });
   check("show_availability = false：不出 My availability", await ev("return !document.querySelector('.avail-link') && !!document.querySelector('.run');"));
   await open({ patch: { 1: { dg_hidden: ["order", "lunch"], entries: { "ZZ-1002": { 11: { pax: 2, supplier_conf: "PAP123", paid: false } } } } } });
-  check("团关掉单号和午餐：不写单号和餐；自费键照出、登记的人数还在", await ev("return !$run(1).textContent.includes('ZZ-100') && !$run(1).querySelector('.gx-lunch') && $g(102).querySelector('.cm-b').textContent === 'Helicopter · 2 pax' && $g(101).querySelectorAll('.cm-b').length === 2;"));
+  check("团关掉单号和午餐：不写单号和餐；填过的自费键照出、人数还在", await ev("return !$run(1).textContent.includes('ZZ-100') && !$run(1).querySelector('.gx-lunch') && $g(102).querySelector('.cm-b').textContent === 'Helicopter · 2 pax';"));
   await ev("$b($g(101), '✎').click();");
   check("午餐关掉时改餐：was 照份数写", await waitFor("$txt($g(101), '.ed-h') === 'Change lunch for 3 guests · was 1 B 2 T'"));
   await open({ patch: { 1: { noTotal: true, buttons: [], restaurant: { name: "ZZ Test Cafe", address: "", phone: "", text_number: "", email: "", can_send: false } }, 2: { restaurant: null, noCheck: true, not_split: true, unplaced: 3 } } });
-  check("没有餐合计 ⇒ 不出黄格；没配自费 ⇒ 不出键；餐馆没电话没地址 ⇒ 写 No phone or email", await ev("return !$run(1).querySelector('.gx-total') && !$run(1).querySelector('.cm-b') && $txt($run(1), '.rest-none') === 'No phone or email for ZZ Test Cafe — ask the office' && !$run(1).querySelector('.bt-send');"));
-  check("没有餐馆、没有午餐单 ⇒ 没有午餐那一排；没分车 ⇒ 只写没分车那句", await ev("return !$run(2).querySelector('.rest, .lunch-row') && $txt($run(2), '.gl-warn') === 'Dispatch has not split this tour between buses yet. Call dispatch.' && $run(2).querySelectorAll('.gl-warn').length === 1;"));
+  check("没有餐合计 ⇒ 不出黄格；没配自费 ⇒ 不出键；餐馆没电话没地址 ⇒ 写 No phone or email", await ev("return !$run(1).querySelector('.gx-total') && !$run(1).querySelector('.cm-b') && $txt($run(1), '.rest-none') === 'No phone or email for ZZ Test Cafe — ask the office';"));
+  check("没有午餐单 ⇒ 没有 Confirm lunch，一键占满一排；没分车 ⇒ 只写没分车那句", await ev("return !$run(2).querySelector('.rest, .bt-confirm') && Math.abs($run(2).querySelector('.bt-all').getBoundingClientRect().width - $run(2).querySelector('.all-on').clientWidth) < 1 && $txt($run(2), '.gl-warn') === 'Dispatch has not split this tour between buses yet. Call dispatch.' && $run(2).querySelectorAll('.gl-warn').length === 1;"));
   await open({ me: "pw" });
   check("手机上留着要改密码的旧后台 cookie（/api/me 403）：不被带去改密码页", await ev("return location.pathname === '/field/guide' && !!document.querySelector('.run');"));
   await open();
@@ -251,9 +250,9 @@ async function run() {
   await ev("document.querySelector('.pv-list a').click();");
   check("点一位导游：Preview as … — read-only，没有 My availability；Pick another guide 带日期回选人页", await waitFor("location.search === '?hr_id=7&date=2026-12-31' && document.querySelectorAll('.run').length === 2") && await ev("return $txt(document, '.hello') === 'Hello, ZZ Test GuideThursday, December 31Preview as ZZ Test Guide — read-only. Pick another guide' && document.querySelector('.lock-note a').getAttribute('href') === '/field/preview/guide?date=2026-12-31' && !document.querySelector('.avail-link') && document.title === 'Guide — NPE';"));
   const OFF = "[...document.querySelectorAll('main button, main input')].every((b) => b.disabled) && !document.querySelector('main a.b-call, main a.b-wa') && document.querySelectorAll('.b-on').length === 8";
-  check("今天：所有键都点不了、Call / WhatsApp 不是链接；一键写 All guests boarded", await ev(`return ${OFF} && [...document.querySelectorAll('.bt-all')].every((b) => b.textContent === 'All guests boarded') && document.querySelectorAll('.bt-receipt.off').length === 2;`));
+  check("今天：所有键都点不了、Call / WhatsApp 不是链接；一键写 All guests boarded", await ev(`return ${OFF} && [...document.querySelectorAll('.bt-all')].every((b) => b.textContent === 'All guests boarded');`));
   check("今天：Boarded / No show / Call / WhatsApp 用手机上的颜色（不淡），坏号码的 Call 照旧淡", await ev("const o = (e) => getComputedStyle(e).opacity; return o($g(101).querySelector('.b-on')) === '1' && o($g(101).querySelector('.b-call')) === '1' && o($g(101).querySelector('.b-wa')) === '1' && o($g(104).querySelector('.b-call')) === '0.4';"));
-  check("预览接口不给号码，键照画：Call / WhatsApp、餐馆 Call 都在，页面里没有 tel: / wa.me", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + (e.classList.contains('b-call-bad') ? '(bad)' : '')).join(' '); return [101, 102, 104, 105].map(f).join(' / ') === 'Call WhatsApp / Call(bad) WhatsApp / Call(bad) / ' && !!$run(2).querySelector('.lunch-row span.b-call') && !/tel:|wa\\.me/.test(document.querySelector('main').innerHTML);"));
+  check("预览接口不给号码，键照画：Call / WhatsApp 都在，页面里没有 tel: / wa.me", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + (e.classList.contains('b-call-bad') ? '(bad)' : '')).join(' '); return [101, 102, 104, 105].map(f).join(' / ') === 'Call WhatsApp / Call(bad) WhatsApp / Call(bad) / ' && !/tel:|wa\\.me/.test(document.querySelector('main').innerHTML);"));
   await ev("document.querySelectorAll('main button, main label, main .b-call, main .b-wa').forEach((e) => e.click());");
   await sleep(300);
   check("把所有键都按一遍：什么请求都没发出去", (await log()).every((e) => e.method === "GET"));
