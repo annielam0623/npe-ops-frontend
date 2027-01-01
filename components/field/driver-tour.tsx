@@ -29,6 +29,7 @@ import {
 import { CardBig, GuestLine1, LunchBar } from "./guest-list";
 import { LunchBlock, lockedLunch, MEALS } from "./lunch-block";
 import { LunchEditor } from "./lunch-editor";
+import { CONFIRM_LUNCH_ON } from "./lunch-switch";
 import { useMarks } from "./use-marks";
 
 type Mark = "boarded" | "no_show";
@@ -87,7 +88,9 @@ export function DriverTourNumbers({
           </div>
         </div>
       </div>
-      {seg.driver_lunch ? <YourLunch lunch={seg.driver_lunch} /> : null}
+      {CONFIRM_LUNCH_ON && seg.driver_lunch ? (
+        <YourLunch lunch={seg.driver_lunch} />
+      ) : null}
       <p className="tc-note">
         Your guide{tc.guide ? ` ${tc.guide}` : ""} has the guest list and
         contacts the guests.
@@ -171,7 +174,7 @@ export function DriverTourList({
     mark === "no_show" || (g.relay_status === "no_show" && mark !== "boarded");
 
   const ask = boardedAsk(guests, markOf);
-  const check = dg ? seg.lunch_check : null;
+  const check = CONFIRM_LUNCH_ON && dg ? seg.lunch_check : null;
   const notMarked = guests
     .filter((g) => g.lunch.has_lunch && !markOf(g) && !isNoShow(g, markOf(g)))
     .reduce((n, g) => n + g.pax, 0);
@@ -405,7 +408,9 @@ function TourCard({
       {!dg ? (
         <DriverLunchBar manifest={m} total />
       ) : (
-        <LunchBar manifest={lockedLunch(m, seg.lunch_check)} />
+        <LunchBar
+          manifest={lockedLunch(m, CONFIRM_LUNCH_ON ? seg.lunch_check : null)}
+        />
       )}
       {dg && m.lunch_mismatch ? (
         <div className="mm">

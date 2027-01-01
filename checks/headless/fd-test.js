@@ -1,6 +1,9 @@
 // fd 套：司机手机页 /field/driver、Print version、只读预览（旧后台 /driver 原样搬，Annie 2026-12-31「动手」）。mock 用 fd-mock.js，不连真实后端、不真发。
 const { spawn } = require("child_process");
 const path = require("path");
+// 选餐总开关现在的值：开 / 关各有一套检查。
+const LUNCH_ON = /CONFIRM_LUNCH_ON: boolean = true/.test(require("fs").readFileSync(path.join(__dirname, "../../components/field/lunch-switch.ts"), "utf8"));
+const HOWTO = LUNCH_ON ? 28 : 26;
 const APP = process.env.APP_URL || "http://localhost:3198";
 const MOCK = process.env.MOCK_URL || "http://localhost:8799";
 const PORT = Number(process.env.CDP_PORT) || 9333;
@@ -65,7 +68,7 @@ async function run() {
   check("大巴色条：自己的带人数，空一行，其他大巴不带人数", await ev("return [...document.querySelectorAll('.bus-bar, .bus-gap')].map((e) => e.textContent).join('|') === 'Antelope: Yan + Lankun - 2457 10 pax|BZ: Jimmy - 2415=B 5 pax||West Rim: Sam - 2656';"));
   check("Farm out 单独一栏：没有电话、没有键", await ev("const f = document.querySelector('.gl-farm'); return $txt(f, '.gl-head') === 'Farm out — hand off, not our bus2 to pick up' && $txt(f, '.g.farm') === '4:20 AMZeno Ito2LuxorZZ Partner TourZZ-190' && !f.querySelector('button, a');"));
   check("Other vehicles", await ev("return $txt(document, '.others') === '2900ZZ Test Otherview1 stopZZ Test Thirdview3 stops';"));
-  check("How to use 29 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 29 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
+  check("How to use 条数对，不再讲 Send message / Add receipt / lunch row", await ev(`return document.querySelectorAll('.howto li').length === ${HOWTO} && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);`));
   for (const w of [360, 390]) { await vw(w); check(`手机 ${w}：整页不左右晃`, await ev(`return ${flat};`)); }
   await ev("$b($g(101), 'Picked up').click();");
   check("标 Picked up：进度马上变；存 guest_id + state + 正在看的日期", await waitFor("$prog(10) === '8|1' && $on(101, 'Picked up')") && await last("relay-status") === '{"guest_id":101,"state":"picked_up","date":"2026-12-31"}');
@@ -80,7 +83,7 @@ async function run() {
   await ev("$b($g(101), 'Picked up').click();");
   check("后端没给原因：Could not save. Check your signal and try again.", await waitFor("$txt($s(10), '.gl-err') === 'Could not save. Check your signal and try again.'"));
   await open({ segs: [70], role: "Relay assistant" });
-  check("relay 没客人：No guests for this vehicle yet.，标题行带车号；只当助理 = Relay assistant", await ev("return $txt($s(70), '.seg-empty') === 'No guests for this vehicle yet.' && $txt($s(70), '.seg-title') === 'Morning RelayMorning Relay7:00 AM2415' && $txt(document, '.tag') === 'Relay assistant' && !document.body.textContent.includes('My availability') && document.querySelectorAll('.howto li').length === 29;"));
+  check("relay 没客人：No guests for this vehicle yet.，标题行带车号；只当助理 = Relay assistant", await ev(`return $txt($s(70), '.seg-empty') === 'No guests for this vehicle yet.' && $txt($s(70), '.seg-title') === 'Morning RelayMorning Relay7:00 AM2415' && $txt(document, '.tag') === 'Relay assistant' && !document.body.textContent.includes('My availability') && document.querySelectorAll('.howto li').length === ${HOWTO};`));
 
   await open({ segs: [10], checkinsFailed: true });
   check("签到时间读不出来：写没读到，不写 Not checked in；名单照给", await ev("return $txt($s(10), '.gl-warn') === 'Check-in times could not be loaded. Refresh the page, or call dispatch.' && $txt($g(101), '.g-ci') === 'Check-in not loaded–' && !document.querySelector('.day').textContent.includes('Not checked in') && !!$b($g(101), 'Picked up');"));
@@ -112,22 +115,24 @@ async function run() {
     office: [{ state: "picked", meal: "veggie", by: "office", by_name: "" }, "Veggie · entered by the office"], none: [{ state: "not_picked", meal: null, by: "guide", by_name: "ZZ Test Maria Lopez" }, "No meal picked. Ask your guide."] };
   for (const [k, [driverLunch, text]] of Object.entries(mine)) {
     await open({ segs: [30], patch: { 30: { driverLunch } } });
-    check(`Your lunch（${k}）：${text}，只能看`, await ev(`return $crew($s(30), 'Your lunch').textContent === ${JSON.stringify("Your lunch" + text)} && !$crew($s(30), 'Your lunch').querySelector('button');`), await ev("return $crew($s(30), 'Your lunch')?.textContent;"));
+    if (!LUNCH_ON) check(`Your lunch（${k}）：总开关关着，不出`, await ev("return !$crew($s(30), 'Your lunch');"));
+    else check(`Your lunch（${k}）：${text}，只能看`, await ev(`return $crew($s(30), 'Your lunch').textContent === ${JSON.stringify("Your lunch" + text)} && !$crew($s(30), 'Your lunch').querySelector('button');`), await ev("return $crew($s(30), 'Your lunch')?.textContent;"));
   }
 
   // ── 司兼导 ──
   await open({ segs: [40] });
   check("司兼导：卡片同导游页（时间段、餐格、对不上的红字、餐馆），客人第一行带票种", await ev("return $txt($s(40), '.tc-big') === '12pax · 4 pickup stops5:30 AM – 6:45 AM' && $txt($s(40), '.lunch-bar') === '7Lunch total2Roast Beef5Turkey0Veggie' && $txt($s(40), '.mm') === \"Lunch doesn't match pax · 1 guest — marked red below\" && $txt($s(40), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && $txt($g(402), '.gx-l1') === 'Brown / Zed4 pax2 Adult 2 ChildZZ-4021 B 2 T1 short✎ Change';"));
-  check("两个键一排：All guests boarded + Confirm lunch；没有 Send message、餐馆 Call、Add receipt；Changed 一行", await ev("return [...$s(40).querySelector('.all-on').children].map((e) => e.textContent.trim()).join('|') === 'All guests boarded|Confirm lunch' && !/Send message|Add receipt/.test($s(40).textContent) && ![...$s(40).querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g')) && $txt($g(404), '.by') === 'Changed by Maria at 9:44 AM · was 1 B';"));
+  if (LUNCH_ON) check("两个键一排：All guests boarded + Confirm lunch；没有 Send message、餐馆 Call、Add receipt；Changed 一行", await ev("return [...$s(40).querySelector('.all-on').children].map((e) => e.textContent.trim()).join('|') === 'All guests boarded|Confirm lunch' && !/Send message|Add receipt/.test($s(40).textContent) && ![...$s(40).querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g')) && $txt($g(404), '.by') === 'Changed by Maria at 9:44 AM · was 1 B';"));
+  else check("只有 All guests boarded，没有 Confirm lunch（先不做）；没有 Send message、餐馆 Call、Add receipt；Changed 一行", await ev("return [...$s(40).querySelector('.all-on').children].map((e) => e.textContent.trim()).join('|') === 'All guests boarded' && !/confirm lunch|Confirmed by|confirm again/i.test(document.body.textContent) && !document.querySelector('.bt-confirm, .lc-meta, .lc-err') && !/Send message|Add receipt/.test($s(40).textContent) && ![...$s(40).querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g')) && $txt($g(404), '.by') === 'Changed by Maria at 9:44 AM · was 1 B';"));
   for (const w of [360, 390]) {
     await vw(w);
-    check(`手机 ${w}：两个键同一行，字不溢出、不折行`, await ev("const [a, c] = $s(40).querySelector('.all-on').children, box = a.parentElement.getBoundingClientRect(), ra = a.getBoundingClientRect(), rc = c.getBoundingClientRect(); const fits = (b) => { const t = document.createRange(); t.selectNodeContents(b); return b.scrollWidth <= b.clientWidth && new Set([...t.getClientRects()].map((r) => Math.round(r.top))).size === 1; }; return Math.abs(ra.top - rc.top) < 1 && Math.abs(ra.height - rc.height) < 1 && ra.left >= box.left - 1 && rc.right <= box.right + 1 && rc.left - ra.right >= 7 && fits(a) && fits(c) && document.documentElement.scrollWidth <= innerWidth;"));
+    if (!LUNCH_ON) check(`手机 ${w}：一键占满一排，字不溢出、不折行`, await ev("const a = $s(40).querySelector('.bt-all'), box = a.parentElement; return Math.abs(a.getBoundingClientRect().width - (box.clientWidth)) < 1 && box.children.length === 1 && a.scrollWidth <= a.clientWidth && new Set([...(() => { const t = document.createRange(); t.selectNodeContents(a); return t; })().getClientRects()].map((r) => Math.round(r.top))).size === 1 && document.documentElement.scrollWidth <= innerWidth;"));
   }
-  check("自费键：没标 Boarded 的不出，已经填过的照样出，Paid 灰掉", await ev("return !$g(401).querySelector('.cm-b') && $txt($g(402), '.cm-btns') === 'Helicopter · 2 paxAir tour' && $b($g(403), 'Air tour').disabled;"));
+  check("没有 optional 键：没标的、已经填过的、Paid 的都不出，How to use 也不讲", await ev("return !document.querySelector('.cm, .cm-b, .cm-form') && !/Helicopter|Air tour|Walking Tour|add-on/i.test(document.body.textContent);"));
   await ev("$b($g(401), 'No show').click();");
-  check("标 No show：自费键不出", await waitFor("$on(401, 'No show')") && await ev("return !$g(401).querySelector('.cm-b');"));
+  check("标 No show：没有 optional 键", await waitFor("$on(401, 'No show')") && await ev("return !$g(401).querySelector('.cm-b');"));
   await ev("$b($g(401), 'Boarded').click();");
-  check("标 Boarded 才出；再按一次取消就收起", await waitFor("$txt($g(401), '.cm-btns') === 'HelicopterAir tour'") && (await ev("$b($g(401), 'Boarded').click();"), await waitFor("!$g(401).querySelector('.cm-b')")));
+  check("标 Boarded：也没有 optional 键", await waitFor("$on(401, 'Boarded')") && await ev("return !document.querySelector('.cm, .cm-b, .cm-form') && !/Helicopter|Air tour|Walking Tour|add-on/i.test(document.body.textContent);"));
   await open({ segs: [40] });
   // 客人那排五个键：每个键的字都在键里、一行、不被卡片切掉（标了 ✓ / ✗ 更宽，也要放得下）。
   const KEYS = "[...document.querySelectorAll('.g-btns')].flatMap((row) => { const box = row.getBoundingClientRect(); return [...row.children].filter((k) => { const t = document.createRange(); t.selectNodeContents(k); const r = t.getBoundingClientRect(), b = k.getBoundingClientRect(); return b.right > box.right + 0.5 || b.left < box.left - 0.5 || k.scrollWidth > k.clientWidth || r.left < b.left || r.right > b.right || new Set([...t.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((k) => k.closest('.g').dataset.guest + k.textContent); })";
@@ -147,20 +152,26 @@ async function run() {
   await ev("$s(40).querySelector('.bt-all').click();"); await waitFor("$d()");
   await ev("$ask(403).click();"); await ev("$b($d(), 'Yes, confirm').click();");
   check("点了 No show 的存 No show，其余 Boarded，键变灰", await waitFor("!$d() && $prog(40) === '10|2' && $s(40).querySelector('.bt-all').disabled && $on(403, 'No show')") && await last("boarding") === '{"guest_id":403,"state":"no_show"}' && await last("boarding/all") === '{"guest_ids":[401,402,404,405,406],"relay_no_show_ids":[]}');
-  await ev("$b($g(402), 'Air tour').click(); $b($g(401), '✎').click();");
-  await waitFor("$g(401).querySelector('.ed') && $g(402).querySelector('.cm-form')");
+  await ev("$b($g(401), '✎').click();");
+  await waitFor("$g(401).querySelector('.ed')");
   await ev("$g(401).querySelectorAll('.ctr button')[1].click();");
   await waitFor("$txt($g(401), '.tot').startsWith('Total: 4')");
   await ev("$g(401).querySelectorAll('.ctr button')[2].click();");
   await waitFor("$txt($g(401), '.tot') === 'Total: 3 / 3'");
   await ev("$b($g(401), 'Save').click();");
-  check("改餐存到 /driver/api/lunch；重读名单时别人正在填的自费框还在", await waitFor("$txt($g(401), '.gx-lunch') === '2 B 1 T' && !$g(401).querySelector('.ed')") && await last("lunch") === '{"guest_id":401,"beef":2,"turkey":1,"veggie":0}' && await ev("return !!$g(402).querySelector('.cm-form');"), JSON.stringify([await last("lunch"), await ev("return $g(401).textContent + !!$g(402).querySelector('.cm-form')")]));
+  check("改餐存到 /driver/api/lunch", await waitFor("$txt($g(401), '.gx-lunch') === '2 B 1 T' && !$g(401).querySelector('.ed')") && await last("lunch") === '{"guest_id":401,"beef":2,"turkey":1,"veggie":0}' && !(await log()).some((e) => /commission/.test(e.path)));
+  if (LUNCH_ON) {
   check("司兼导：只有一行 Driver Guide", await ev("return $staff($s(40)) === 'Driver GuideChoose ▾';"), await ev("return $staff($s(40));"));
   await ev("await $pick($s(40), 'Driver Guide', 'Turkey'); $s(40).querySelector('.bt-confirm').click();"); await waitFor("$s(40).querySelector('.crew-go')"); await ev("$s(40).querySelector('.crew-go').click();");
   check("Confirm lunch 存到 /driver/api/lunch/confirm，带 staff", await waitFor("$say($s(40))?.startsWith('Lunch · ConfirmedConfirmed by ZZ Test Driver at 5:18 AM') && $cl($s(40)) === 'Confirmed(off)'") && await last("lunch/confirm") === '{"assignment_id":40,"staff":[{"name":"ZZ Test Tom Reed","role":"driver_guide","meal":"turkey"}]}', await last("lunch/confirm"));
   await ctl({ cutoff: true });
   await ev("$b($g(404), 'No show').click();");
   check("司兼导过了 5:40：Locked，改餐灰，No show 照样能标", await waitFor("$cl($s(40)) === 'Locked(off)' && $b($g(401), '✎').disabled && $on(404, 'No show')"));
+  } else {
+  await ctl({ cutoff: true, patch: { 40: { confirm: { by: "ZZ Test Guide", at: "5:18 AM", guests: { turkey: 5, veggie: 0, beef: 2, total: 7 }, staff: null, noShow: 2 } } } });
+  await cdp("Page.reload"); await sleep(300); await waitFor("$s(40)");
+  check("后端说已经确认过：也不出 Confirmed by …；没碰过 lunch/confirm", await ev("return !/confirm lunch|Confirmed by|confirm again/i.test(document.body.textContent) && !document.querySelector('.bt-confirm, .lc-meta, .lc-err, .crew') && !$b($g(401), '✎').disabled;") && !(await log()).some((e) => e.path.endsWith("lunch/confirm")));
+  }
   check("没碰过发餐馆 / 小票的接口", !(await log()).some((e) => /restaurant|receipt/.test(e.path)));
   await open({ segs: [40], patch: { 40: { dg_hidden: ["name", "ticket", "lunch"] } } });
   check("按团关掉名字 / 票种 / 餐：单号当标题，✎ Change 照旧", await ev("return $txt($g(402), '.gx-l1') === 'ZZ-4024 pax✎ Change' && !$g(404).querySelector('.by');"));
@@ -188,7 +199,7 @@ async function run() {
 
   // ── 明天 / 过去 ──
   await open({ segs: [10, 20, 40], day: "tomorrow" }, "?date=2027-01-01");
-  check("明天的链接：说明、Opens on …；当天的键都灰；Call / WhatsApp / Text 能用", await ev("const off = [...document.querySelectorAll('.b-on, .b-no, .bt-all, .bt-confirm, .crew-r, .chg, .cm-b')]; return $txt(document, '.date-note') === 'This is your plan for Friday, January 1. You can mark guests on the day.' && document.querySelectorAll('.lock-note').length === 3 && $txt(document, '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && off.length > 40 && off.every((b) => b.disabled) && !!$g(101).querySelector('a.b-call') && !$g(101).querySelector('.b-text').disabled;"));
+  check("明天的链接：说明、Opens on …；当天的键都灰；Call / WhatsApp / Text 能用", await ev("const off = [...document.querySelectorAll('.b-on, .b-no, .bt-all, .bt-confirm, .crew-r, .chg, .cm-b')]; return $txt(document, '.date-note') === 'This is your plan for Friday, January 1. You can mark guests on the day.' && document.querySelectorAll('.lock-note').length === 3 && $txt(document, '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && off.length > 30 && off.every((b) => b.disabled) && !!$g(101).querySelector('a.b-call') && !$g(101).querySelector('.b-text').disabled;"));
   await ev("$g(102).querySelector('.b-text').click();");
   check("明天打开对话：能看，不能发，写明原因", await waitFor("$txt(document, '.m-hint') === 'You can send messages on the day of the run.'") && await ev("return !document.querySelector('.qb');"));
   await open({ segs: [10, 20, 40], day: "past" });

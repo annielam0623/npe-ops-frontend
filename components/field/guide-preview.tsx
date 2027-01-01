@@ -15,6 +15,7 @@ import { buildLegacyLoginRedirectUrl } from "@/lib/safe-redirect";
 
 import { FieldFrame } from "./field-frame";
 import { GuideRuns } from "./guide-view";
+import { CONFIRM_LUNCH_ON } from "./lunch-switch";
 
 const PATH = "/field/preview/guide";
 
@@ -166,8 +167,10 @@ function Pick({ list }: { list: GuidePreviewList }) {
             day.
           </li>
           <li>
-            It is read-only: Boarded, No show, ✎ Change, Confirm lunch and Call
-            do nothing. Use Pick another guide at the top to go back.
+            {CONFIRM_LUNCH_ON
+              ? "It is read-only: Boarded, No show, ✎ Change, Confirm lunch and Call do nothing."
+              : "It is read-only: Boarded, No show, ✎ Change and Call do nothing."}{" "}
+            Use Pick another guide at the top to go back.
           </li>
           <li>
             For today, Boarded, No show and Call show the same colors as on the

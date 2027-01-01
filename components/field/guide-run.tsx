@@ -23,6 +23,7 @@ import {
 } from "./guest-list";
 import { LunchBlock, lockedLunch } from "./lunch-block";
 import { LunchEditor } from "./lunch-editor";
+import { CONFIRM_LUNCH_ON } from "./lunch-switch";
 
 const SAVE_FAILED = "Could not save. Try again.";
 
@@ -179,7 +180,7 @@ function RunBody({
   }
 
   const r = run.restaurant;
-  const check = run.lunch_check;
+  const check = CONFIRM_LUNCH_ON ? run.lunch_check : null;
   const notMarked = guests
     .filter((g) => {
       const mark = boardingOf(g);
