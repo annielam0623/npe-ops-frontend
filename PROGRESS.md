@@ -12,7 +12,7 @@
 - **cc**：Auto Send 设置页的 Hoover Dam 卡 + Recent runs + Notice hoover_not_sent + How to use。分支 task/hoover-auto-send（从 e04f0b74，worktree C:/Code/ops-cc-hoover）。cc 估预览 2:40、交齐 3:30；我定的目标 3:00 / 4:00。开关、时间、勾都按 Save 才存。
 - **bc**：Dispatch 的 Hoover 发送块（司机、导游挪过来 + 红字），分支 task/hoover-send-block，分开提交，先出预览，等 Annie 说动手；不赶今天 8:30。
 - **后端**：d4，worktree hoover-auto-send，还没给上线时间。字段以 d4 直接确认的为准。导游照 12-29 题 5 B，默认勾。
-- **预览（约 2 点都在 Annie 的 Chrome 打开，等她回）**：① 设置卡 Downloads\hoover-auto-send\index.html（正式组件 + 模拟数据，检查还在跑）；② 发送块 Downloads\hoover-send-block\index.html（task/hoover-send-block @ ecada48e，只有样稿；bc 在补「链接后面加一句话」，Annie 以前要的功能不能少）。发送块要等后端第二批的字段。
+- **预览（约 2 点都在 Annie 的 Chrome 打开，等她回）**：① 设置卡 Downloads\hoover-auto-send\index.html（正式组件 + 模拟数据，检查还在跑）；② 发送块 Downloads\hoover-send-block\index.html（task/hoover-send-block @ ecada48e，只有样稿；bc 在补「链接后面加一句话」，Annie 以前要的功能不能少）。发送块要等后端第二批的字段。导游那一格已补（24ae96a5）。Annie（08 转）：「「Sends automatically at 8:30 AM」用蓝色字体吧，以免跟出错时的提示混起来」⇒ 红字改蓝字，bc 在改预览；她还没说「动手」，正式代码没开始。
 - **上线**：后端先、前端后；最晚 7:45 前，避开 3:40–5:00。要 08 PASS + Annie 在本窗口说上线，开关她自己在 8:30 前打开。赶不上：今天照旧手动发，明天开始自动。
 - **重复发送（08 定，已交 d4，代码还没核）**：Hoover 单独记一份，凌晨发过 relay 链接的人 8:30 照发，会收到两次。Annie 已定（08 转，不再问）：「是的，hooverDam的司机和导游只认tour bus assign的人，跟relay无关」⇒ 只列当天 Hoover 的 bus_tour 车上排的人，两边已发标记互不影响。司机兼导游（已定，不再问）：「司机兼导游只用一条信息就够了吧」⇒ Hoover 块一行、标 Driver & Guide，只发一条司机页链接；别的团不动；客人发过就跳过。普通员工读不到设置接口，「开没开、几点」由 d4 放进 Dispatch 用的接口。
 
