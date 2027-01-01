@@ -166,7 +166,7 @@ function Pick({ list }: { list: GuidePreviewList }) {
             day.
           </li>
           <li>
-            It is read-only: Boarded, No show, ✎ Change, Send message and Call
+            It is read-only: Boarded, No show, ✎ Change, Confirm lunch and Call
             do nothing. Use Pick another guide at the top to go back.
           </li>
           <li>
