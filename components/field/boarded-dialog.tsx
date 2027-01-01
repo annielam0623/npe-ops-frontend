@@ -179,10 +179,9 @@ export function BoardedDialog({
       {now.relay.length ? (
         <>
           <p className="dlg-hint">
-            {late
-              ? "The relay driver just marked these guests No show."
-              : "Not picked up at the hotel."}{" "}
-            Tap No show only if the guest is not on the bus.
+            These guests were {late ? "just " : ""}marked No show by relay.
+            Please make sure they are on the bus now, and the rest of the guests
+            are all on board.
           </p>
           <ul>
             {now.relay.map((g) => (
@@ -212,10 +211,16 @@ export function BoardedDialog({
       ) : null}
       <div className={cn("dlg-sum", now.relay.length && "dlg-line")}>
         <p>
-          {listed.length
-            ? "All other guests are sitting in the bus now."
-            : "All guests are sitting in the bus now."}
-          {n ? ` ${n} guest${n === 1 ? "" : "s"} will be marked Boarded.` : ""}
+          {[
+            now.relay.length
+              ? ""
+              : listed.length
+                ? "All other guests are sitting in the bus now."
+                : "All guests are sitting in the bus now.",
+            n ? `${n} guest${n === 1 ? "" : "s"} will be marked Boarded.` : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
         </p>
       </div>
       {error ? (
