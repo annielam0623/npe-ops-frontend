@@ -6,7 +6,29 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
-## 📦 12-30 晚交接（2c 写，12-31 00:40；这一节最新，跟下面不同的以这里为准）
+## 📦 12-31 交接（2c 写，18:10；这一节最新，跟下面不同的以这里为准）
+
+Annie 原话：「先收工，我带回家做」；08 转：她说的是把公司这台电脑带回家，所以窗口没关就在原窗口接着做，Downloads 里的样稿也都在。
+
+**线上**：ops main 仍是 **073e587c**，今天下午和晚上没有合 main。后端交接在后端 main 9a74d5ec。
+**等 Annie 一句「上线」**（08 核过 PASS；她问过今晚来不来得及，说到家再定；她说之前不合）：
+- 导游页 + My availability：task/field-guide-2 @ **4a4670b0**；司机页：task/field-driver-2 @ **c8e5b174**（已含导游页）。测试都是模拟接口，没连过真后端。
+- 顺序：先照 4a4670b0 重备退回分支（task/guide-preview-rollback @ 6ae43d0b 是照旧提交备的）→ 合最新 main 再跑检查 → 合导游页 → 合司机页 → 只读看页面、提交号发 08 → 后端第 3 批（task/field-day-api @ 953dfea7，开关关着）→ 前端把两个开关键加进 Page visibility → 08 核 /l/* → Annie 用测试档案在手机上验收 → 她自己开开关。
+- 上线后请她在 Dispatch 点 Guide / Driver page ↗ 看真数据、iPad 横屏看打印版。
+**等 Annie 看样稿后说「动手」**（都问过，不重复问）：
+- 导游页面架构（登录 / 主页）：docs/guide-home-preview @ 2f04f33d，docs/previews/guide-home/index.html；Role 怎么填 08 在问；NPE logo 要一张大图（现只有 126×125）。
+- CCL 卡：task/ccl-tag-preview @ f0d06808，docs/preview-ccl-tag/index.html；两点：CCL 撤车直接拿掉（没有 Keep）、员工改过的 CCL 卡 A / B。要后端 migration 先上。
+- 选餐：task/crew-meal-preview @ 705f57ff，docs/previews/crew-meal/index.html。
+- 上车确认框 A / B：task/all-boarded-confirm-ops @ 04455ee2，Downloads\all-boarded-preview；后端 2aa53e44 先上，动手时改到导游页新分支上。
+- 餐馆没电话没邮箱那句「No phone or email for … — ask the office」要不要一起拿掉（推荐拿掉）。
+- 更早的旧题见下面 12-30 交接。
+**在做**：Morning Tracking 底色调深样稿（bc，worktree C:\Code\ops-bc-mtdark，分支 docs/morning-tracking-dark-preview），没做完，18:10 还没推；只改 Tracking 页签，Live drivers 不动；做完核图文 → 给 Annie 看 → 她说动手才改线上。
+**还没开始**：导游 app 使用说明（英文一张，等导游页定稿、照代码列全，先给 preview）。
+**明天开工先做**：列「Annie 提过、没做完的」7 天清单（今天没列），问她当天做哪几件。2027-01-04 前 17:30 下班。
+**窗口**：前端主窗口-2c、工作窗口 bc、cc；后端 08、85。cc 已查：7 个 ops-cc-* worktree 都干净、都推了，自己起的服务都关了。CCL 样稿的生成脚本没进仓库，要改直接改 HTML。
+**Trello / 概览网页**：两处都在「进行中」加了一张「Morning Pickup Tracking 底色调深」（等 Annie）；概览现版本 1798768972-03ac，G509 / G510 由 08 接着改，改前先重读。
+
+## 📦 12-30 晚交接（2c 写，12-31 00:40；已被上面 12-31 交接取代，旧的「等 Annie」还有效）
 
 **线上**：ops main = **073e587c**（12-31 11:02 起，Live drivers 不重复读取；上一版 52e66e0f 是 Morning 搜索框）。数据库和后端都在 AWS。
 **早上先做**：
