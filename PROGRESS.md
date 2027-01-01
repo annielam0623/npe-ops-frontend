@@ -16,7 +16,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - ✅ **G511 前端做完（cc）**：task/field-day-confirm @ **e718a934**（从 c8e5b174），没合 main，已交 08 核。cc 报（模拟接口）：fg 106、fd 102、fa 38、nav 42、tsc 0、eslint 0 错 3 警告、build 过；2c 读过弹框代码、看过截图（Downloads\guide-boarded-dialog）。上线要后端 2aa53e44 先上。cc 补的三处字句已给 Annie 看。G512 手机部分接着做在同一分支。
 - 📌 **确认框先问 No show 标完没有（Annie 12-31 晚前端主窗口原话：「帮我设计一下，要让导游先确认是否还有no show没有标记上」；不是「动手」）**：2c 的设计：仍是一个弹框，标题 Did you mark every No show?，列出已标 No show 的人（没有写 No one is marked No show yet.），relay 没接到的照旧列出可点，下面写几位会标 Boarded，键 Not yet（不存，回名单）/ Yes, confirm（存）。cc 出样图 Downloads\guide-boarded-dialog-v2，等她说动手再改 e718a934。
   - 样图看过后 Annie 改字（原话）：「这个提示应该是一下客人在relay标为no show，please make sure they are on the bus now, and rest of guest are all board」⇒ 橙字换成 These guests were marked No show by relay. Please make sure they are on the bus now, and the rest of the guests are all on board.；cc 更新样图（task/boarded-noshow-preview），仍等「动手」。08 已核 e718a934 PASS（第一版）。
-  - Annie 又说「太多内容了」⇒ 精简（取代上面两版的字）：没有 relay 没接到的只写 Did you mark every No show?；有的写 Is everyone on the bus now? + No show by relay: + 每位名字、人数和 No show 键；键都是 Not yet / Yes, confirm，其余字全去掉。cc 重出样图，等「动手」。
+  - Annie 又说「太多内容了」⇒ 精简（取代上面两版的字）：没有 relay 没接到的只写 Did you mark every No show?；有的写 Is everyone on the bus now? + No show by relay: + 每位名字、人数和 No show 键；键都是 Not yet / Yes, confirm，其余字全去掉。cc 重出样图，等「动手」。 精简版样图已给 Annie（task/boarded-noshow-preview @ f35089ff，Downloads\guide-boarded-dialog-v2）。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
 1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
@@ -32,6 +32,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 3. 检查：dorlunch / dor 套件补新情况，tsc / eslint / build。只用模拟接口。
 
 **Morning Tracking 调深（Annie 12-31 晚前端主窗口原话：「morning tracking变深色动手」）**：已派 bc 先做，task/morning-tracking-dark（从 main 073e587c），照样稿 977cc354；合作公司页表格照推荐的 A 一起换（她没单独答，单独一个提交好退）；08 核过才合 main。
+- bc 做完：task/morning-tracking-dark @ **9f91ae63**（417f5d8c Tracking 页签 + 9f91ae63 合作公司页），2c 读过差异、看过截图，已交 08 核，PASS 就合 main。bc 报（模拟接口）：tsc / eslint / build 过，mt 399、night 188、tt 264、dr 92、tab 73、gl 56、flt 52，Live drivers 0 像素不同。
 
 **G512 接口字段已定（85）**：后端 task/crew-meal 的 docs/interfaces/crew-meal-2026-12-31.md，不要 migration，后端代码还在写；已转 cc（第 1 节）、bc（第 2 节）。
 
