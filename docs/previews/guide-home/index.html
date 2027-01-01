@@ -1120,7 +1120,7 @@ code{font-size:13px;word-break:break-all}</style></head><body><div class="pg">
 <ul class="l" style="margin-top:14px"><li><b>手机丢了，或链接转给了别人：</b>办公室发一条新的，旧的马上失效。</li><li><b>离职：</b>到了 Separated On 那天，链接自动失效，不用另外去关。</li><li><b>暂时停用：</b>按 Turn off link。要恢复，就再发一条新的。</li><li><b>记录：</b>谁、几点换的或关的，都进操作记录。</li></ul>
 <h2>短信和进门</h2>
 <ul class="l"><li><b>短信照旧发。</b>带团的短信还是从 Dispatch 发，文字不变，里面的链接换成他自己的首页链接。每次都是同一条，导游可以存在手机主屏幕上 <span class="tb">我们推的，不对请说</span>。</li><li><b>司兼导也用这个首页。</b>大键进他那天该用的页：开车的那天进司机页，只带团的那天进导游页 <span class="tb">我们推的，不对请说</span>。</li><li><b>纯司机先不动，</b>短信链接和司机页照旧。</li><li><b>已经发出去的 12 小时链接</b>照旧能点，到时间就失效。</li></ul>
-<div class="sms">NPE guide Thu Dec 31: https://confirm.nationalparkexpress.com/l/…</div>
+<div class="sms">NPE guide Thu Dec 31: https://ops.nationalparkexpress.com/l/…</div>
 <h2>现在是什么样</h2>
 <div class="sc"><table class="d"><tr><th>现在</th><th>看的文件</th></tr>
 <tr><td>点短信链接，直接进当天的导游页，没有首页。</td><td><code>后端 app/routers/field.py，/l/{token}</code></td></tr>
@@ -1137,5 +1137,5 @@ code{font-size:13px;word-break:break-all}</style></head><body><div class="pg">
 <tr><td>链接能不能用</td><td>办公室发新的或关掉；HR 的 Separated On</td><td>首页、名单、日历一起打开或一起关</td></tr></table></div>
 <p style="margin-top:10px">导游不用填任何资料，除了可工作日。</p>
 <h2>需要后端</h2>
-<ul class="l"><li>每人一条不过期的链接，能单独换、单独关。现在的链接不存数据库，做不到只停一个人的，要新加一处存。</li><li>首页接口：今天和明天的团、两周排班；不带客人资料。</li><li>客人名单按日子拦：只有当天和前一天，由服务端按拉斯维加斯时间判断。</li><li>My availability 的读和存认首页链接（第 1 件事选 A 才做）。</li><li>HR 资料里换链接、关链接的接口，发短信，写操作记录。</li><li>Dispatch 发给导游的短信换成首页链接。</li></ul>
+<ul class="l"><li>每人一条不过期的链接，能单独换、单独关。现在的链接不存数据库，做不到只停一个人的，要新加一处存。</li><li>首页接口：今天和明天的团、两周排班；不带客人资料。</li><li>客人名单按日子拦：只有当天和前一天，由服务端按拉斯维加斯时间判断。</li><li>My availability 的读和存认首页链接（第 1 件事选 A 才做）。</li><li>HR 资料里换链接、关链接的接口，发短信，写操作记录。</li><li>Dispatch 发给导游的短信换成首页链接。短信里的首页链接用 ops 网址。</li></ul>
 </div></body></html>
