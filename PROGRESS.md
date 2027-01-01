@@ -207,9 +207,11 @@
 
 - **导游页面架构三题 Annie 已答（12-31，08 窗口原话，08 转；不是「动手」）**：「用短信验证码，当天有团就排最上面，其他先不加」⇒ 手机号 + 短信验证码登录；当天有团 Today's task 排第一，没团排最后写 No tour today；Today's task 只放名单上车、Confirm lunch、自费键，签到签退和事故报告不加。另加「登录页加上NPE的logo和公司名」「也要问候该导游」（原话，08 转；问候放登录后的主页，按时间写 Good morning 等是 08 推的）。已转 bc 定稿，08 核完给她。
 
-- **导游页面新架构样稿最新 84c1ac92**（docs/guide-home-preview，Downloads\guide-home-preview），没写代码，08 在核；键名已改成现有的 All guests boarded / Rest of guests boarded。📌 要问 Annie：两个仓库都没有 logo 原图，样稿用客人邮件那张 126×125，手机上会糊，正式做要一张大图。
+- **导游页面新架构样稿最新 6929a568**（docs/guide-home-preview，Downloads\guide-home-preview），没写代码，08 在核；键名已改成现有的 All guests boarded / Rest of guests boarded。📌 要问 Annie：两个仓库都没有 logo 原图，样稿用客人邮件那张 126×125，手机上会糊，正式做要一张大图。
 
 - **导游排班加 Role（Annie 12-31 在 08 窗口原话，08 → bc 转；不是「动手」）**：「导游的schedule里头要加一个role，因为很多人可以做driver guide」⇒ 样稿 84c1ac92 的 My schedule、Today's task 加了 Role；7 Days Forecast › Guides 排人时选 Role 是 08 推的，08 在问她。
+
+- **导游 My schedule 的格式（Annie 12-31 在 08 窗口原话，抄自样稿；不是「动手」）**：「导游的schedule明天排第一个，然后往下排一周的时间，通常车型车号只有头一天晚上才知道，所以明天之后的不用放上去，格式就是Date tour name，role就好了」⇒ 样稿 6929a568：从明天起七天，没班的日子不列，只有明天那行加车型车号，翻周键和 Planned 去掉。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
