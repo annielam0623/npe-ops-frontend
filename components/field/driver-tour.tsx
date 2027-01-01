@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { saveAllBoarded, saveBoarding } from "@/lib/field-api";
+import { saveBoarding } from "@/lib/field-api";
 import {
   DRIVER_API,
   type DriverGuest,
@@ -12,6 +12,11 @@ import {
 } from "@/lib/field-driver-api";
 import { cn } from "@/lib/utils";
 
+import {
+  type BoardedAsk,
+  boardedAsk,
+  BoardedDialog,
+} from "./boarded-dialog";
 import { CommissionKeys } from "./commission-keys";
 import type { RowMessages } from "./driver-messages";
 import {
@@ -128,9 +133,9 @@ export function DriverTourList({
   const locked = ahead || preview;
   const live = isToday && !locked;
 
-  const { stateOf, save, put, isSaving, error, clearError, fail } =
-    useMarks<Mark>(readAt);
-  const [allBusy, setAllBusy] = useState(false);
+  const { stateOf, save, put, isSaving, error } = useMarks<Mark>(readAt);
+  /** 开着的确认框问的是谁；null = 没开。 */
+  const [asking, setAsking] = useState<BoardedAsk | null>(null);
   const [editing, setEditing] = useState<ReadonlySet<number>>(new Set());
 
   const { blocks } = m;
@@ -144,12 +149,7 @@ export function DriverTourList({
   const isNoShow = (g: DriverGuest, mark: Mark | null) =>
     mark === "no_show" || (g.relay_status === "no_show" && mark !== "boarded");
 
-  const noShowSeats = live
-    ? seats(guests.filter((g) => isNoShow(g, markOf(g))))
-    : 0;
-  const unmarked = guests.filter(
-    (g) => markOf(g) !== "boarded" && !isNoShow(g, markOf(g)),
-  );
+  const ask = boardedAsk(guests, markOf);
 
   async function mark(g: DriverGuest, next: Mark) {
     const want = markOf(g) === next ? null : next;
@@ -159,39 +159,6 @@ export function DriverTourList({
     // 带餐客人的 No show 变了 ⇒ 午餐合计和 Confirm lunch 的提示要跟着变。
     if (ok && g.lunch.has_lunch && isNoShow(g, want) !== !!g.lunch_no_show) {
       onChanged();
-    }
-  }
-
-  async function markAll() {
-    if (!unmarked.length) return;
-    const n = seats(unmarked);
-    const question = noShowSeats
-      ? `Mark the other ${n} guests as Boarded? ${noShowSeats} No show stay as they are.`
-      : `No one is marked No show. Mark all ${n} guests as Boarded?`;
-    if (!window.confirm(question)) return;
-    setAllBusy(true);
-    clearError();
-    try {
-      const r = await saveAllBoarded(
-        DRIVER_API,
-        unmarked.map((g) => g.id),
-      );
-      const done = new Set(r.marked ?? []);
-      const marked = unmarked.filter((g) => done.has(g.id));
-      put(
-        marked.map((g) => g.id),
-        "boarded",
-      );
-      if (
-        r.skipped?.length ||
-        marked.some((g) => g.lunch.has_lunch && g.lunch_no_show)
-      ) {
-        onChanged();
-      }
-    } catch (e) {
-      fail(e);
-    } finally {
-      setAllBusy(false);
     }
   }
 
@@ -242,10 +209,12 @@ export function DriverTourList({
               <button
                 type="button"
                 className="bt-all"
-                disabled={!live || allBusy || !unmarked.length}
-                onClick={() => void markAll()}
+                disabled={!live || !(ask.rest.length || ask.relay.length)}
+                onClick={() => setAsking(ask)}
               >
-                {noShowSeats ? "Rest of guests boarded" : "All guests boarded"}
+                {live && noShow
+                  ? "Rest of guests boarded"
+                  : "All guests boarded"}
               </button>
               {hasLunchRow(seg) ? (
                 <LunchRow
@@ -360,6 +329,17 @@ export function DriverTourList({
         <p className="gl-err" role="alert">
           {error}
         </p>
+      ) : null}
+      {asking ? (
+        <BoardedDialog
+          base={DRIVER_API}
+          ask={asking}
+          guests={guests}
+          hidden={hidden}
+          onMarked={put}
+          onChanged={onChanged}
+          onClose={() => setAsking(null)}
+        />
       ) : null}
     </div>
   );

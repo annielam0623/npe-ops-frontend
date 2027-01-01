@@ -26,6 +26,9 @@ async function waitFor(expr, ms = 12000) {
 const HELP = `
 window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
 window.__msgs = []; addEventListener('message', (e) => window.__msgs.push(e.data));
+window.$d = () => document.querySelector('dialog.dlg[open]');
+window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-hint, .dlg-who, .dlg-sum p, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
+window.$ask = (id) => $d().querySelector('[data-ask="' + id + '"] button');
 window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
 window.$s = (id) => document.querySelector('[data-segment="' + id + '"]');
 window.$b = (root, t) => root && [...root.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(t));
@@ -102,7 +105,7 @@ async function run() {
   // ── 司兼导 ──
   await open({ segs: [40] });
   check("司兼导：卡片同导游页（时间段、餐格、对不上的红字、餐馆），客人第一行带票种", await ev("return $txt($s(40), '.tc-big') === '12pax · 4 pickup stops5:30 AM – 6:45 AM' && $txt($s(40), '.lunch-bar') === '7Lunch total2Roast Beef5Turkey0Veggie' && $txt($s(40), '.mm') === \"Lunch doesn't match pax · 1 guest — marked red below\" && $txt($s(40), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && $txt($g(402), '.gx-l1') === 'Brown / Zed4 pax2 Adult 2 ChildZZ-4021 B 2 T1 short✎ Change';"));
-  check("两个键一排：All guests boarded + Confirm lunch；没有 Send message、餐馆 Call、Add receipt；Changed 一行", await ev("return [...$s(40).querySelector('.all-on').children].map((e) => e.textContent.trim()).join('|') === 'Rest of guests boarded|Confirm lunch' && !/Send message|Add receipt/.test($s(40).textContent) && ![...$s(40).querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g')) && $txt($g(404), '.by') === 'Changed by Maria at 9:44 AM · was 1 B';"));
+  check("两个键一排：All guests boarded + Confirm lunch；没有 Send message、餐馆 Call、Add receipt；Changed 一行", await ev("return [...$s(40).querySelector('.all-on').children].map((e) => e.textContent.trim()).join('|') === 'All guests boarded|Confirm lunch' && !/Send message|Add receipt/.test($s(40).textContent) && ![...$s(40).querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g')) && $txt($g(404), '.by') === 'Changed by Maria at 9:44 AM · was 1 B';"));
   for (const w of [360, 390]) {
     await vw(w);
     check(`手机 ${w}：两个键同一行，字不溢出、不折行`, await ev("const [a, c] = $s(40).querySelector('.all-on').children, box = a.parentElement.getBoundingClientRect(), ra = a.getBoundingClientRect(), rc = c.getBoundingClientRect(); const fits = (b) => { const t = document.createRange(); t.selectNodeContents(b); return b.scrollWidth <= b.clientWidth && new Set([...t.getClientRects()].map((r) => Math.round(r.top))).size === 1; }; return Math.abs(ra.top - rc.top) < 1 && Math.abs(ra.height - rc.height) < 1 && ra.left >= box.left - 1 && rc.right <= box.right + 1 && rc.left - ra.right >= 7 && fits(a) && fits(c) && document.documentElement.scrollWidth <= innerWidth;"));
@@ -124,10 +127,13 @@ async function run() {
   }
   await vw(390);
   await open({ segs: [40] });
-  await ev("__answer = false; $s(40).querySelector('.bt-all').click();");
-  check("Rest of guests boarded 的确认框；按取消不存", await ev("return $txt($s(40), '.bt-all') === 'Rest of guests boarded' && __confirm[0];") === "Mark the other 10 guests as Boarded? 2 No show stay as they are." && (await posts("boarding/all")).length === 0);
-  await ev("__answer = true; $s(40).querySelector('.bt-all').click();");
-  check("确定：没标的都 Boarded，relay No show 那位不动，键变灰", await waitFor("$prog(40) === '10|0' && $s(40).querySelector('.bt-all').disabled && !$on(403, 'Boarded')") && await last("boarding/all") === '{"guest_ids":[401,402,404,405,406]}');
+  await ev("$s(40).querySelector('.bt-all').click();");
+  check("司兼导一键：同一个弹框，列出 relay 没接到的", await waitFor("$dtxt() === 'All guests are sitting in the bus now | Not picked up at the hotel. Tap No show only if the guest is not on the bus. | Chen / Zara2 pax · LuxorNo show | 12 guests will be marked Boarded.'"), await ev("return $dtxt();"));
+  await ev("$b($d(), 'Cancel').click();");
+  check("Cancel 不存", await waitFor("!$d()") && !(await posts("boarding/all")).length);
+  await ev("$s(40).querySelector('.bt-all').click();"); await waitFor("$d()");
+  await ev("$ask(403).click();"); await ev("$b($d(), 'Yes, confirm').click();");
+  check("点了 No show 的存 No show，其余 Boarded，键变灰", await waitFor("!$d() && $prog(40) === '10|2' && $s(40).querySelector('.bt-all').disabled && $on(403, 'No show')") && await last("boarding") === '{"guest_id":403,"state":"no_show"}' && await last("boarding/all") === '{"guest_ids":[401,402,404,405,406],"relay_no_show_ids":[]}');
   await ev("$b($g(402), 'Air tour').click(); $b($g(401), '✎').click();");
   await waitFor("$g(401).querySelector('.ed') && $g(402).querySelector('.cm-form')");
   await ev("$g(401).querySelectorAll('.ctr button')[1].click();");

@@ -108,7 +108,7 @@ function apiGuest(g, hidden, c) {
   const mine = c?.entries[g.order_number] || {};
   return { id: g.id, guide_name: off("name") ? "" : g.guide_name, order_number: off("order") ? "" : g.order_number, short_tag: off("order") ? "" : g.short_tag, pax: g.pax, seat_pax: g.seat_pax,
     guide_lunch: off("lunch") ? null : g.guide_lunch, guide_changed: off("lunch") ? "" : g.guide_changed, can_change_lunch: g.can_change_lunch, lunch: g.can_change_lunch ? g.lunch : { has_lunch: g.lunch.has_lunch, beef: 0, turkey: 0, veggie: 0 }, lunch_no_show: g.lunch_no_show,
-    relay_status: g.relay_status, boarding: g.boarding, ...phone,
+    relay_status: g.relay_status, pickup_location: g.relay_status === "no_show" ? g.pickup_location || "" : "", boarding: g.boarding, ...phone,
     add_ons: !c || !g.order_number ? [] : c.buttons.map((b) => { const e = mine[b.addon_id]; return { addon_id: b.addon_id, label: b.label, pax: e ? e.pax : null, supplier_conf: e ? e.supplier_conf || "" : null, paid: !!e?.paid }; }) };
 }
 function apiRun(r) {
@@ -176,9 +176,14 @@ http.createServer((req, res) => {
     const hit = body?.guest_id ? find(body.guest_id) : null;
     if (name === "boarding") { hit.g.boarding = body.state; return send(200, { ok: true, id: body.guest_id, boarding: body.state }); }
     if (name === "all") {
-      const marked = body.guest_ids.filter((id) => id !== ctl.skip);
+      // 同后端 mark_all_boarded（2aa53e44）：车上标过的不动；relay 没接到的要在 relay_no_show_ids 里才标。late = 按下那一刻 relay 司机才标的。
+      if (ctl.late) { Object.assign(find(ctl.late).g, { relay_status: "no_show", pickup_location: "Luxor" }); ctl.late = null; }
+      const on = body.relay_no_show_ids || [], ids = [...new Set([...body.guest_ids, ...on])];
+      if (!ids.length) return send(400, { detail: "Nothing to mark. Reload the page and try again." });
+      const ask = ids.filter((id) => !find(id).g.boarding && find(id).g.relay_status === "no_show" && !on.includes(id));
+      const marked = ids.filter((id) => !find(id).g.boarding && !ask.includes(id) && id !== ctl.skip);
       marked.forEach((id) => (find(id).g.boarding = "boarded"));
-      return send(200, { ok: true, marked, skipped: body.guest_ids.filter((id) => id === ctl.skip) });
+      return send(200, { ok: true, marked, skipped: ids.filter((id) => !marked.includes(id)), relay_no_show: ask });
     }
     if (name === "lunch") { Object.assign(hit.g.lunch, { beef: body.beef, turkey: body.turkey, veggie: body.veggie }); hit.g.changed = "Changed by ZZ Test Guide at 10:02 AM · was before"; return send(200, { ok: true }); }
     if (name === "confirm") { const r = db[body.assignment_id]; r.confirm = all(r).filter((g) => g.lunch.has_lunch && noShow(g)).map((g) => g.id).join() || "-"; if (r.confirm === "-") r.confirm = "-"; return send(200, { ok: true }); }

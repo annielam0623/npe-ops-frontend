@@ -41,7 +41,6 @@ export interface DriverGuest extends FieldGuest {
   ticket?: string | null;
   lunch_text?: string | null;
   lunch: FieldGuest["lunch"] & { default?: boolean };
-  pickup_location?: string | null;
 }
 
 export type DriverBlock = Omit<FieldBlock, "guests"> & {

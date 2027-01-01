@@ -43,6 +43,8 @@ export interface FieldGuest {
   wa_url: string;
   boarding: Boarding;
   relay_status: "picked_up" | "no_show" | null;
+  /** 酒店只给 relay 没接到的（一键 Boarded 的确认框用），别的客人是空的；普通司机页照旧都给。 */
+  pickup_location?: string | null;
   lunch: { has_lunch: boolean; beef: number; turkey: number; veggie: number };
   guide_lunch: { text: string; bad: boolean; why: string } | null;
   /** 「Changed by Maria at 9:44 AM · was 1 B 2 T」；没改过 = ""。 */
@@ -205,11 +207,23 @@ export function saveBoarding(base: string, guestId: number, state: Boarding) {
   });
 }
 
-export function saveAllBoarded(base: string, guestIds: number[]) {
-  return apiFetch<{ marked?: number[]; skipped?: number[] }>(
-    `${base}/boarding/all`,
-    { method: "POST", body: { guest_ids: guestIds } },
-  );
+/**
+ * 一键 Boarded。onBoard = relay 司机标了 No show、确认框里答了在车上的；
+ * 回来的 relay_no_show = 按下那一刻 relay 司机才标的，还没确认、没标上。
+ */
+export function saveAllBoarded(
+  base: string,
+  guestIds: number[],
+  onBoard: number[],
+) {
+  return apiFetch<{
+    marked?: number[];
+    skipped?: number[];
+    relay_no_show?: number[];
+  }>(`${base}/boarding/all`, {
+    method: "POST",
+    body: { guest_ids: guestIds, relay_no_show_ids: onBoard },
+  });
 }
 
 export interface LunchCounts {

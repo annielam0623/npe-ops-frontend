@@ -25,6 +25,9 @@ async function waitFor(expr, ms = 12000) {
 }
 const HELP = `
 window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
+window.$d = () => document.querySelector('dialog.dlg[open]');
+window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-hint, .dlg-who, .dlg-sum p, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
+window.$ask = (id) => $d().querySelector('[data-ask="' + id + '"] button');
 window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
 window.$run = (id) => document.querySelector('.run[data-run="' + id + '"]');
 window.$b = (root, t) => [...root.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(t));
@@ -82,17 +85,73 @@ async function run() {
 
   // ── 一键 Boarded ──
   await open();
-  check("有 relay No show ⇒ 键写 Rest of guests boarded；没有 ⇒ All guests boarded", await ev("return $txt($run(1), '.bt-all') === 'Rest of guests boarded' && $txt($run(2), '.bt-all') === 'All guests boarded';"));
-  await ev("__answer = false; $run(1).querySelector('.bt-all').click();");
-  check("确认框原文；按取消什么都不存", await ev("return __confirm[0];") === "Mark the other 10 guests as Boarded? 2 No show stay as they are." && (await posts("boarding/all")).length === 0);
-  await ev("__answer = true; $run(1).querySelector('.bt-all').click();");
-  check("确定：没标的都 Boarded，relay No show 那位不动，键变灰", await waitFor("$on(1) === '10|0' && $run(1).querySelector('.bt-all').disabled") && await ev("return $b($g(103), 'Boarded').getAttribute('aria-pressed') === 'false';") && JSON.stringify((await posts("boarding/all"))[0].body.guest_ids) === "[101,102,104,105]");
-  await ctl({ skip: 202 });
+  check("只有 relay No show ⇒ 键照写 All guests boarded", await ev("return $txt($run(1), '.bt-all') === 'All guests boarded' && $txt($run(2), '.bt-all') === 'All guests boarded';"));
   await ev("$run(2).querySelector('.bt-all').click();");
-  check("没有 No show 的确认框原文；后端跳过一位 ⇒ 重读名单，那位没标上", await waitFor("$on(2) === '3|0'") && await ev("return __confirm.at(-1);") === "No one is marked No show. Mark all 8 guests as Boarded?");
+  check("没有 relay No show：只有最后确认，没有名单", await waitFor("$dtxt() === 'All guests are sitting in the bus now | 8 guests will be marked Boarded.'") && await ev("return [...$d().querySelectorAll('button')].map((b) => b.textContent).join('|') === 'Cancel|Yes, confirm';"), await ev("return $dtxt();"));
+  await ev("$b($d(), 'Cancel').click();");
+  check("Cancel：关掉，什么都不存", await waitFor("!$d()") && !(await posts("boarding/all")).length && !(await posts("boarding")).length && await ev("return $on(2) === '0|0';"));
+  const days = async () => (await posts("day")).length;
+  await ev("$run(1).querySelector('.bt-all').click();");
+  const LIST1 = "All guests are sitting in the bus now | Not picked up at the hotel. Tap No show only if the guest is not on the bus. | Chen / Zara2 pax · ExcaliburNo show | 12 guests will be marked Boarded.";
+  check("有 relay No show：列出名字、人数、酒店，默认当作在车上", await waitFor("$d()") && await ev("return $dtxt();") === LIST1 && await ev("return $ask(103).getAttribute('aria-pressed') === 'false' && !$b($d(), 'Yes, confirm').disabled;"), await ev("return $dtxt();"));
+  await ev("$ask(103).click();");
+  check("点 No show：标题改成 All other guests，写谁是 No show", await waitFor("$dtxt().startsWith('All other guests are sitting in the bus now') && $dtxt().endsWith('10 guests will be marked Boarded. | No show: Chen / Zara · 2 pax') && $ask(103).getAttribute('aria-pressed') === 'true'"), await ev("return $dtxt();"));
+  await ev("$ask(103).click();");
+  check("再点一次取消", await waitFor("$ask(103).getAttribute('aria-pressed') === 'false'") && await ev("return $dtxt();") === LIST1);
+  for (const w of [320, 360, 390]) { await vw(w); check(`手机 ${w}：弹框不出边、字不切`, await ev("const r = $d().getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && $d().scrollWidth <= $d().clientWidth && [...$d().querySelectorAll('button')].every((b) => b.scrollWidth <= b.clientWidth);")); }
+  await vw(390);
+  await ev("$b($d(), 'Yes, confirm').click();");
+  check("没点 No show：全部标 Boarded，relay 那位放在 relay_no_show_ids；餐合计跟着变；键变灰", await waitFor("!$d() && $on(1) === '12|0' && $run(1).querySelector('.bt-all').disabled && $txt($run(1), '.lunch-bar').startsWith('9Lunch total')") && JSON.stringify((await posts("boarding/all"))[0].body) === '{"guest_ids":[101,102,104,105],"relay_no_show_ids":[103]}' && !(await posts("boarding")).length);
+
+  const all1 = "$run(1).querySelector('.bt-all').click();", yes = "$b($d(), 'Yes, confirm').click();";
+  await open();
+  await ev(all1); await waitFor("$d()"); await ev("$ask(103).click();"); await ev(yes);
+  check("点了 No show 的先单个存 No show，再一键，且不进 relay_no_show_ids", await waitFor("!$d() && $on(1) === '10|2' && $txt($run(1), '.bt-all') === 'Rest of guests boarded' && $run(1).querySelector('.bt-all').disabled") && JSON.stringify((await log()).filter((e) => e.method === "POST").map((e) => [e.path, e.body])) === '[["/guide/api/boarding",{"guest_id":103,"state":"no_show"}],["/guide/api/boarding/all",{"guest_ids":[101,102,104,105],"relay_no_show_ids":[]}]]');
+
+  // No show 没存上 ⇒ 一键不发
+  await open({ writeFail: { boarding: { status: 502 } } });
+  await ev(all1); await waitFor("$d()"); await ev("$ask(103).click();"); await ev(yes);
+  check("No show 没存上：弹框不关、红字，一键没有发", await waitFor("$txt($d(), '.dlg-err') === 'Could not save. Try again.' && !$b($d(), 'Yes, confirm').disabled") && !(await posts("boarding/all")).length);
+  // 一键没成 ⇒ 重试不重复写 No show
   await ctl({ writeFail: { all: { status: 400, detail: "Reload the page." } } });
-  await ev("$run(2).querySelector('.bt-all').click();");
-  check("一键没存上：红字，键还能再按", await waitFor("$txt($run(2), '.gl-err') === 'Reload the page.' && !$run(2).querySelector('.bt-all').disabled"));
+  await ev(yes);
+  check("No show 存了、一键没成：红字写后端原话，弹框不关", await waitFor("$txt($d(), '.dlg-err') === 'Reload the page.' && !$b($d(), 'Yes, confirm').disabled"));
+  const savedNs = (await posts("boarding")).length;
+  await ev(yes); await waitFor("$txt($d(), '.dlg-err') && !$b($d(), 'Yes, confirm').disabled"); await sleep(200);
+  check("再按一次：已存好的 No show 不重复写", (await posts("boarding")).length === savedNs && (await posts("boarding/all")).length === 2);
+  const readsBefore = await days();
+  await ev("$b($d(), 'Cancel').click();");
+  check("这时按 Cancel：重读名单，照实显示那位 No show，别人都没标", await waitFor("!$d() && $on(1) === '0|2'") && (await sleep(300), (await days()) > readsBefore) && await ev("return $b($g(103), 'No show').getAttribute('aria-pressed') === 'true';"));
+  await ctl({ writeFail: {} });
+  await ev(all1);
+  check("再打开：标过的不再问；名单里已有 No show ⇒ All other guests", await waitFor("$dtxt() === 'All other guests are sitting in the bus now | 10 guests will be marked Boarded.'"), await ev("return $dtxt();"));
+  await ev(yes);
+  check("存好：10 位 Boarded，No show 那位不变", await waitFor("!$d() && $on(1) === '10|2'"));
+
+  // 存了 No show、一键没成、又改主意说在车上
+  await open({ writeFail: { all: { status: 502 } } });
+  await ev(all1); await waitFor("$d()"); await ev("$ask(103).click();"); await ev(yes); await waitFor("$txt($d(), '.dlg-err') && !$ask(103).disabled");
+  await ctl({ writeFail: {} });
+  await ev("$ask(103).click();"); await ev(yes);
+  check("存好的 No show 又取消：单独改回 Boarded", await waitFor("!$d() && $on(1) === '12|0'") && JSON.stringify((await posts("boarding")).map((e) => e.body.state)) === '["no_show","boarded"]');
+
+  // 按下那一刻 relay 司机才标的
+  await open({ late: 101 });
+  await ev(all1); await waitFor("$d()"); await ev(yes);
+  check("relay 司机刚标的：别人照存，再弹一次只列新的那位", await waitFor("$d() && $dtxt().includes('just marked') && $d().textContent.includes('Luxor')") && await ev("return $dtxt();") === "All guests are sitting in the bus now | The relay driver just marked these guests No show. Tap No show only if the guest is not on the bus. | Alvarez / Zoe3 pax · LuxorNo show | 3 guests will be marked Boarded." && await ev("return $on(1) === '9|0';"), await ev("return $dtxt();"));
+  await ev("$ask(101).click();"); await ev(yes);
+  check("新的那位标 No show：只存这一位", await waitFor("!$d() && $on(1) === '9|3'") && (await posts("boarding/all")).length === 1 && JSON.stringify((await posts("boarding")).map((e) => e.body)) === '[{"guest_id":101,"state":"no_show"}]');
+
+  await open({ skip: 202 });
+  await ev("$run(2).querySelector('.bt-all').click();"); await waitFor("$d()"); await ev(yes);
+  check("后端跳过一位 ⇒ 重读名单，那位没标上", await waitFor("!$d() && $on(2) === '3|0'"));
+  await open();
+  await ctl({ patch: { 1: { dg_hidden: ["name"] } } });
+  await cdp("Page.reload"); await sleep(300); await waitFor("$run(1)");
+  await ev(all1);
+  check("这个团关了名字 ⇒ 弹框写单号", await waitFor("$d() && $dtxt().includes('ZZ-10032 pax · Excalibur') && !$dtxt().includes('Chen')"), await ev("return $dtxt();"));
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  check("Esc = Cancel", await waitFor("!$d()") && !(await posts("boarding/all")).length);
 
   // ── 改餐 ──
   await open();

@@ -911,6 +911,100 @@
     color: #f59e0b;
   }
 
+  /* —— All guests boarded 的确认框（新加的，boarded-dialog.tsx）—— */
+  .dlg {
+    width: calc(100% - 28px);
+    max-width: 420px;
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--panel-2);
+    border: 1px solid var(--line-2);
+    border-radius: 14px;
+    padding: 16px;
+    color: #fff;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .dlg::backdrop {
+    background: rgba(0, 0, 0, 0.66);
+  }
+  .dlg h2 {
+    font-size: 18px;
+    line-height: 1.35;
+    font-weight: 700;
+    margin-bottom: 6px;
+    outline: none;
+  }
+  .dlg p {
+    margin-bottom: 10px;
+  }
+  .dlg .dlg-ns {
+    color: #fca5a5;
+    font-weight: 600;
+  }
+  .dlg .dlg-err {
+    color: #fca5a5;
+  }
+  .dlg .dlg-hint {
+    font-size: 14px;
+    color: var(--amber);
+  }
+  .dlg ul {
+    list-style: none;
+  }
+  .dlg-who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid var(--line);
+    padding: 8px 0;
+  }
+  .dlg-who > div:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .dlg-who b,
+  .dlg-who span {
+    display: block;
+  }
+  .dlg-who span {
+    font-size: 13px;
+  }
+  .dlg-who .g-mark button {
+    min-height: 44px;
+    padding: 0 14px;
+    white-space: nowrap;
+  }
+  .dlg-line {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .dlg-keys {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .dlg-keys button {
+    flex: 1;
+    min-height: 46px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .dlg-keys .dlg-ok {
+    background: var(--blue);
+    border-color: var(--blue);
+  }
+  .dlg-keys button:disabled {
+    opacity: 0.4;
+  }
+
   /* —— _commission_keys.html —— */
   .cm {
     margin-top: 8px;

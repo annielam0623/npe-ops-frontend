@@ -24,7 +24,7 @@ function reset() {
     { kind: "tour", label: "Bus tour", section: "West Rim", time: "", hotel: "", product: "", guests: [
       T(n + 1, "Zoe", "Alvarez", `ZZ-${n + 1}`, 3, { lunch: { beef: 1, turkey: 2 }, relay_status: "picked_up", short_tag: "WR" }),
       T(n + 2, "Zed", "Brown", `ZZ-${n + 2}`, 4, { lunch: { beef: 1, turkey: 2 }, phone: "+44 20 7946 0000", ticket: "2 Adult 2 Child" }),
-      T(n + 3, "Zara", "Chen", `ZZ-${n + 3}`, 2, { relay_status: "no_show", pickup_location: "", lunch: { turkey: 1, veggie: 1 } }),
+      T(n + 3, "Zara", "Chen", `ZZ-${n + 3}`, 2, { relay_status: "no_show", pickup_location: n === 400 ? "Luxor" : "", lunch: { turkey: 1, veggie: 1 } }),
       T(n + 4, "Zacharie", "Dubois-Montgomery", `ZZ-${n + 4}`, 1, { phone: "12345", ticket: "", lunch: { default: true }, changed: "Changed by Maria at 9:44 AM · was 1 B" }),
     ] },
     { kind: "outbound", label: "Shuttle out", section: "", time: "6:45 AM", hotel: "Treasure Island", product: "ZZ Shuttle to Page", guests: [
@@ -83,7 +83,7 @@ function tourGuest(g, kind, r) {
   const gl = g.lunch.has_lunch ? { text, bad: d !== 0, why: d ? (d < 0 ? `${-d} short` : `${d} extra`) : "" } : null;
   const add_ons = dg ? r.buttons.map((b) => ({ ...b, pax: null, supplier_conf: null, paid: false, ...r.entries[g.order_number]?.[b.addon_id] })) : [];
   if (!canChange(dg, gl, kind, g)) rest.lunch = { ...rest.lunch, beef: 0, turkey: 0, veggie: 0 };
-  return { ...rest, ...links(g), name: off("name", g.name), short_tag: off("order", g.short_tag), order_number: off("order", g.order_number), pickup_location: dg ? "" : g.pickup_location, message_order: g.order_number, ticket: off("ticket", g.ticket), add_ons, lunch_no_show: g.lunch.has_lunch && noShow(g), lunch_text: dg || !g.lunch.has_lunch ? "" : g.lunch.default ? `${g.pax} Turkey (default)` : text,
+  return { ...rest, ...links(g), name: off("name", g.name), short_tag: off("order", g.short_tag), order_number: off("order", g.order_number), pickup_location: dg && g.relay_status !== "no_show" ? "" : g.pickup_location, message_order: g.order_number, ticket: off("ticket", g.ticket), add_ons, lunch_no_show: g.lunch.has_lunch && noShow(g), lunch_text: dg || !g.lunch.has_lunch ? "" : g.lunch.default ? `${g.pax} Turkey (default)` : text,
     guide_name: dg ? off("name", `${last_name} / ${first_name}`) : "", guide_lunch: dg ? off("lunch", gl) || null : null, guide_changed: dg ? off("lunch", changed) : "", can_change_lunch: canChange(dg, gl, kind, g) };
 }
 function segment(r) {
@@ -213,7 +213,14 @@ http.createServer((req, res) => {
     const hit = body?.guest_id ? find(body.guest_id) : null;
     if (name === "relay") { hit.g.relay_status = body.state; return send(200, { ok: true, id: body.guest_id, relay_status: body.state }); }
     if (name === "boarding") { hit.g.boarding = body.state; return send(200, { ok: true, id: body.guest_id, boarding: body.state }); }
-    if (name === "all") { const marked = body.guest_ids.filter((id) => id !== ctl.skip); marked.forEach((id) => (find(id).g.boarding = "boarded")); return send(200, { ok: true, marked, skipped: body.guest_ids.filter((id) => id === ctl.skip) }); }
+    // 同后端 mark_all_boarded（2aa53e44），见 fg-mock.js。
+    if (name === "all") {
+      const on = body.relay_no_show_ids || [], ids = [...new Set([...body.guest_ids, ...on])];
+      const ask = ids.filter((id) => !find(id).g.boarding && find(id).g.relay_status === "no_show" && !on.includes(id));
+      const marked = ids.filter((id) => !find(id).g.boarding && !ask.includes(id) && id !== ctl.skip);
+      marked.forEach((id) => (find(id).g.boarding = "boarded"));
+      return send(200, { ok: true, marked, skipped: ids.filter((id) => !marked.includes(id)), relay_no_show: ask });
+    }
     if (name === "lunch") { Object.assign(hit.g.lunch, { beef: body.beef, turkey: body.turkey, veggie: body.veggie, default: false }); hit.g.changed = "Changed by ZZ Test Driver at 10:02 AM · was before"; return send(200, { ok: true }); }
     if (name === "confirm") { const r = db[body.assignment_id]; r.confirm = JSON.stringify(counts(r)); return send(200, { ok: true }); }
     if (name === "receipt") { const id = Number(/name="assignment_id"\r\n\r\n(\d+)/.exec(raw.toString("latin1"))[1]); db[id].receipts += 1; return send(200, { ok: true }); }

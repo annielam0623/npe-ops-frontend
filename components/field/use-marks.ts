@@ -55,8 +55,6 @@ export function useMarks<S extends string>(readAt: number) {
     save,
     put,
     error,
-    clearError: () => setError(null),
-    fail: (e: unknown) => setError(fieldError(e, SAVE_FAILED)),
     isSaving: (id: number) => saving.has(id),
   };
 }

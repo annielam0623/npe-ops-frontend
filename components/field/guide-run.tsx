@@ -8,11 +8,15 @@ import {
   type FieldGuest,
   type FieldRun,
   GUIDE_API,
-  saveAllBoarded,
   saveBoarding,
 } from "@/lib/field-api";
 import { cn } from "@/lib/utils";
 
+import {
+  type BoardedAsk,
+  boardedAsk,
+  BoardedDialog,
+} from "./boarded-dialog";
 import { CommissionKeys } from "./commission-keys";
 import {
   BlockHead,
@@ -122,7 +126,8 @@ function RunBody({
     Record<number, { state: Boarding; at: number }>
   >({});
   const [saving, setSaving] = useState<ReadonlySet<number>>(new Set());
-  const [allBusy, setAllBusy] = useState(false);
+  /** 开着的确认框问的是谁；null = 没开。 */
+  const [asking, setAsking] = useState<BoardedAsk | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<ReadonlySet<number>>(new Set());
 
@@ -138,11 +143,7 @@ function RunBody({
     ? seats(guests.filter((g) => boardingOf(g) === "no_show"))
     : m.summary.no_show;
 
-  // 一键 Boarded：还没标、也不算 No show 的客人。
-  const unmarked = guests.filter(
-    (g) => boardingOf(g) !== "boarded" && !isNoShow(g, boardingOf(g)),
-  );
-  const noShowSeats = seats(guests.filter((g) => isNoShow(g, boardingOf(g))));
+  const ask = boardedAsk(guests, boardingOf);
 
   function toggleEditor(id: number, open: boolean) {
     setEditing((prev) => {
@@ -168,10 +169,7 @@ function RunBody({
         return next;
       });
     }
-    setMarks((prev) => ({
-      ...prev,
-      [g.id]: { state: want, at: performance.now() },
-    }));
+    put([g.id], want);
     setError(null);
     // 带餐客人的 No show 变了 ⇒ 午餐合计和 Confirm lunch 的提示要跟着变。
     if (g.lunch.has_lunch && isNoShow(g, want) !== !!g.lunch_no_show) {
@@ -179,40 +177,12 @@ function RunBody({
     }
   }
 
-  async function markAll() {
-    if (!unmarked.length) return;
-    const n = seats(unmarked);
-    const question = noShowSeats
-      ? `Mark the other ${n} guests as Boarded? ${noShowSeats} No show stay as they are.`
-      : `No one is marked No show. Mark all ${n} guests as Boarded?`;
-    if (!window.confirm(question)) return;
-    setAllBusy(true);
-    try {
-      const r = await saveAllBoarded(
-        GUIDE_API,
-        unmarked.map((g) => g.id),
-      );
-      const done = new Set(r.marked ?? []);
-      const marked = unmarked.filter((g) => done.has(g.id));
-      const at = performance.now();
-      setMarks((prev) => ({
-        ...prev,
-        ...Object.fromEntries(
-          marked.map((g) => [g.id, { state: "boarded" as const, at }]),
-        ),
-      }));
-      setError(null);
-      if (
-        r.skipped?.length ||
-        marked.some((g) => g.lunch.has_lunch && g.lunch_no_show)
-      ) {
-        onChanged();
-      }
-    } catch (e) {
-      setError(fieldError(e, SAVE_FAILED));
-    } finally {
-      setAllBusy(false);
-    }
+  function put(ids: number[], state: Boarding) {
+    const at = performance.now();
+    setMarks((prev) => ({
+      ...prev,
+      ...Object.fromEntries(ids.map((id) => [id, { state, at }])),
+    }));
   }
 
   const r = run.restaurant;
@@ -307,10 +277,10 @@ function RunBody({
             <button
               type="button"
               className="bt-all"
-              disabled={locked || allBusy || !unmarked.length}
-              onClick={() => void markAll()}
+              disabled={locked || !(ask.rest.length || ask.relay.length)}
+              onClick={() => setAsking(ask)}
             >
-              {noShowSeats && !preview
+              {noShow && !preview
                 ? "Rest of guests boarded"
                 : "All guests boarded"}
             </button>
@@ -329,6 +299,17 @@ function RunBody({
         <p className="gl-err" role="alert">
           {error}
         </p>
+      ) : null}
+      {asking ? (
+        <BoardedDialog
+          base={GUIDE_API}
+          ask={asking}
+          guests={guests}
+          hidden={hidden}
+          onMarked={put}
+          onChanged={onChanged}
+          onClose={() => setAsking(null)}
+        />
       ) : null}
 
       {blocks.map((block, i) => (
