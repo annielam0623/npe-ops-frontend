@@ -51,6 +51,9 @@
 - ✅ **线上 hoover 标记核对无误（15:43 后，bc 只读页，Annie 自己登录打开时读到，两次一样）**：1/1 HooverDam true，West Rim、Antelope false，有 hoover_auto 字段。已回 08、d4。Annie 在看页面 + 选 Send to driver 默认勾选 A / B；她说「上线」才推 c86cc27b。看完叫 bc 关。
 - 🔴 **今天 Hoover 有一张没发提醒：CHDKY1AA9（2 位，Excalibur），Annie 看只读页发现**。原话：「在8：18的时候被Jtian手工发送了，你为什么没有汇报，而且为什么会有一个单漏了」。d4 查库（LA 时间）：8:39:48 才下单，日期是 1/2；8:42 Canyon Tours 邮件「Add-on for today for Hoover Dam」；9:27:52 On Hold；10:18:51 才改成 1/1 ⇒ 8:18 手动和 8:30 自动时都还没有这张，改成今天时已过 9:15 接客。8:39:49 出过「New order not sent · Sat Jan 2」。客人有没有上车、改期进来有没有 Notice，d4 在查。
   - 2c 的错：早上把 Jtian 手动发写在「正常」下面，没当问题报；下午 08 报 6 行、跟 5 张对不上，没追问；Annie 问「今天在jtian没有发送之前hoover的页面是怎样的」时答成了旧页面。
+- 🚀 **Hoover 发送块已上线：ops main = c86cc27b**（Annie 前端主窗口亲口「发送块上线」；08 15:54 查没人在发送；15:54 从 b8653785 快进推，15:55 线上新版，代码里有蓝字）。没核到：登录后的线上页面没人截图，1/2 那页已在她 Chrome 打开，请她看蓝字。退回 = 推回 b8653785 的内容。Send to driver 默认勾选 A / B 没选，照现在全勾。
+  - 缺口（d4 查，待她选）：当天新来 / 当天改进来的单不出任何 Notice（unsent_orders.py window() 不含今天，Annie 11-23 定），自动发一天只跑一次。A 当天进来的单马上红色 Notice（推荐）/ B Hoover 自动补发 + Notice / C 不改。CHDKY1AA9 没有上车标记，要问 Dan A 或 Canyon Tours。
+  - 📌 **自动功能和页面提示要同时上线（Annie 原话，08 转：「我不要看到以后这样的错误再发生」）**：后端 CLAUDE.md 已加第 14 条；ops CLAUDE.md 同一条等 Annie 答应再写，先照做。cc 在只读查现有自动功能在 ops 页面有没有提示（G524），d4 出后端清单。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
