@@ -49,12 +49,13 @@ const hrun = (day, summary, status = "done", stale = false) => ({ run_key: `hoov
 const HOOVER_RUNS = [
   hrun("09", { date: "2027-01-09", guests: n4(5), drivers: n4(1), guides: n4(1), not_sent: [{ car: "Bus 2214", problems: ["Bus 2214 has no driver"], guests: 2, drivers: [], guides: ["ZZ Test Gina"] }], drivers_held: "", guides_held: "", too_late: false, notice: { sent_to: 2, super_admin: false } }),
   hrun("08", { date: "2027-01-08", guests: n4(4, 3), drivers: n4(0, 1), guides: null, not_sent: [], drivers_held: "", guides_held: "", too_late: false, notice: null }),
-  hrun("07", { date: "2027-01-07", guests: n4(6), drivers: n4(1), guides: n4(1), not_sent: [{ car: "Bus 1840", problems: ["CCL removed this bus"], guests: 0, drivers: ["ZZ Test Dan", "ZZ Test Ken"], guides: ["ZZ Test Gina"] }], drivers_held: "", guides_held: "", too_late: false, notice: { sent_to: 1, super_admin: true } }),
-  hrun("06", { date: "2027-01-06", guests: n4(0), drivers: n4(0), guides: n4(0), not_sent: [{ car: "Bus 2214", problems: ["Someone was sending on Dispatch"], guests: 1, drivers: [], guides: [] }], drivers_held: "", guides_held: "", too_late: true, notice: { sent_to: 1, super_admin: false } }),
-  hrun("05", { date: "2027-01-05", guests: n4(7), drivers: n4(0), guides: n4(0), not_sent: [], drivers_held: "The driver page is off", guides_held: "The guide page is off.", too_late: false, notice: null }),
-  hrun("04", { date: "2027-01-04", guests: n4(7, 0, 1, 1), drivers: n4(2), guides: n4(1), not_sent: [{ car: "", problems: ["ZZ Test Guest A: text failed"], guests: 1, drivers: [], guides: [] }], drivers_held: "", guides_held: "", too_late: false, notice: null }),
+  hrun("07", { date: "2027-01-07", guests: n4(6), drivers: n4(1), guides: n4(1), not_sent: [{ car: "Bus 1840", problems: ["Removed by CCL (red card)"], guests: 0, drivers: ["ZZ Test Dan", "ZZ Test Ken"], guides: ["ZZ Test Gina"] }], drivers_held: "", guides_held: "", too_late: false, notice: { sent_to: 1, super_admin: true } }),
+  hrun("06", { date: "2027-01-06", guests: n4(0), drivers: n4(0), guides: n4(0), not_sent: [{ car: "Bus 2214", problems: ["It was already past the first pickup time"], guests: 1, drivers: [], guides: [] }], drivers_held: "", guides_held: "", too_late: true, notice: { sent_to: 1, super_admin: false } }),
+  hrun("05", { date: "2027-01-05", guests: n4(7), drivers: n4(0), guides: n4(0), not_sent: [{ car: "Bus 2214", problems: ["Driver page is off. Turn it on in Page visibility before sending."], guests: 0, orders: [], drivers: ["ZZ Test Dan"], guides: [] }], drivers_held: "Driver page is off. Turn it on in Page visibility before sending.", guides_held: "Guide page is off. Turn it on in Page visibility before sending.", too_late: false, notice: null }),
+  hrun("04", { date: "2027-01-04", guests: n4(7, 0, 1, 1), drivers: n4(2), guides: n4(1), not_sent: [{ car: "", problems: ["The message failed to send"], guests: 1, drivers: [], guides: [] }], drivers_held: "", guides_held: "", too_late: false, notice: null }),
   hrun("03", { date: "2027-01-03", guests: n4(7), drivers: n4(2), guides: n4(1), not_sent: [], drivers_held: "", guides_held: "", too_late: false, notice: null }),
-  hrun("02", { error: "Database is not reachable (mock)." }, "failed"),
+  hrun("02", { error: "The system could not read or send today's list.", notice: { sent_to: 1, super_admin: true } }, "failed"),
+  { ...hrun("02", { date: "2027-01-02", guests: n4(0, 5), drivers: n4(0, 1), guides: n4(0, 1), not_sent: [], drivers_held: "", guides_held: "", too_late: true, notice: null, until: "10:15" }), run_key: "hoover:2027-01-02T07:00" },
   hrun("01", {}),
 ];
 const RUNS = [
@@ -155,7 +156,7 @@ http.createServer(async (req, res) => {
     if (ctl.failPut) return send(res, 400, { detail: ctl.failPut });
     const { hoover: hv, ...b } = body;
     if (hv && !ctl.hoover) return send(res, 400, { detail: "Unknown key: hoover." });
-    if (hv && (!HHMM.test(hv.time) || hv.time > "09:00")) return send(res, 400, { detail: HHMM.test(hv.time) ? "The Hoover Dam send time can be 9:00 AM at the latest." : `${hv.time} is not a time like 08:30.` });
+    if (hv && (!HHMM.test(hv.time) || hv.time > "09:00")) return send(res, 400, { detail: HHMM.test(hv.time) ? "Hoover Dam send time: 9:00 AM is the latest. Guests are picked up soon after that." : `${hv.time} is not a time like 08:30.` });
     const bad = validate(b);
     if (bad) return send(res, 400, { detail: bad });
     const kept = ctl.v3 ? { tour: { ...config.tour, ...b.tour }, tickets: { ...config.tickets, ...b.tickets } } : b;

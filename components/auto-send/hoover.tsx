@@ -317,18 +317,21 @@ function countsText(v: unknown): string | null {
 const names = (v: unknown) =>
   (Array.isArray(v) ? v : []).map(str).filter(Boolean);
 
-/** 哪台车没发、为什么、几位客人、哪几位司机导游。原因里已经带了的车号和名字不再写一遍。 */
+/** 哪台车没发、为什么、几张单、哪几位司机导游。原因里已经带了的车号和名字不再写一遍。 */
 function notSentText(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
   return v
     .map((row) => {
       const r = obj(row);
       const car = str(r.car);
-      const why = names(r.problems).join("; ");
+      const why = names(r.problems)
+        .map((x) => x.replace(/\.$/, ""))
+        .join("; ");
       const text = [car && !why.includes(car) ? car : "", why]
         .filter(Boolean)
         .join(": ");
-      const guests = num(r.guests);
+      // 后端的 guests 数的是订单，不是人数。
+      const orders = num(r.guests);
       const crew = (one: string, v: unknown) => {
         const list = names(v).filter((n) => !why.includes(n));
         return list.length
@@ -336,7 +339,7 @@ function notSentText(v: unknown): string[] {
           : "";
       };
       const who = [
-        guests ? `${guests} guest${guests === 1 ? "" : "s"}` : "",
+        orders ? `${orders} order${orders === 1 ? "" : "s"}` : "",
         crew("driver", r.drivers),
         crew("guide", r.guides),
       ]
@@ -368,14 +371,18 @@ export function hooverResult(s: Record<string, unknown>): {
       );
   }
   const issues: string[] = [];
-  if (s.too_late === true)
-    issues.push("Too late: it was already past the first pickup.");
-  const cars = notSentText(s.not_sent);
-  if (cars.length) issues.push(sentence(`Not sent: ${cars.join("; ")}`));
-  const drivers = str(s.drivers_held);
-  if (drivers) issues.push(sentence(`Drivers not sent: ${drivers}`));
-  const guides = str(s.guides_held);
-  if (guides) issues.push(sentence(`Guides not sent: ${guides}`));
+  const cars = notSentText(s.not_sent).join("; ");
+  // too_late = 过了最早一站，或者错过了发送时间（后端两种都是 true）；名单里每条已经写了是哪一种。都收到了就不用提。
+  if (s.too_late === true && cars)
+    issues.push("Too late to send automatically.");
+  if (cars) issues.push(sentence(`Not sent: ${cars}`));
+  // 整批没发的原因，名单里通常已经逐条写了，写过就不再写一遍。
+  for (const [who, why] of [
+    ["Drivers", str(s.drivers_held)],
+    ["Guides", str(s.guides_held)],
+  ])
+    if (why && !cars.includes(why.replace(/\.$/, "")))
+      issues.push(sentence(`${who} not sent: ${why}`));
 
   const notice = obj(s.notice);
   const to = num(notice.sent_to);

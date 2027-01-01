@@ -606,7 +606,7 @@ async function hooverChecks() {
   // 9:01 ⇒ 400 原话，改动留着。
   await evaluate("$setValue($q('#hoover-time'), '09:01');"); await sleep(150);
   await evaluate(`$save(${HV}).click();`);
-  check("9:01 AM：红字写后端原话，改动还在、能再存", await waitFor(`$status(${HV}) === 'The Hoover Dam send time can be 9:00 AM at the latest.' && $q('[role=status]', ${HV}).className.includes('text-[#A32D2D]') && $q('#hoover-time').value === '09:01' && !$save(${HV}).disabled`));
+  check("9:01 AM：红字写后端原话，改动还在、能再存", await waitFor(`$status(${HV}) === 'Hoover Dam send time: 9:00 AM is the latest. Guests are picked up soon after that.' && $q('[role=status]', ${HV}).className.includes('text-[#A32D2D]') && $q('#hoover-time').value === '09:01' && !$save(${HV}).disabled`));
   await evaluate("$setValue($q('#hoover-time'), '09:00');"); await sleep(150);
   await evaluate(`$save(${HV}).click();`);
   check("9:00 AM：能存", await waitFor(`$status(${HV}) === 'Saved.'`));
@@ -625,14 +625,14 @@ async function hooverChecks() {
 
   // Recent runs。
   const R = {
-    "09": ["Guests: 5 sent · Drivers: 1 sent · Guides: 1 sent · Not sent: Bus 2214 has no driver (2 guests, guide ZZ Test Gina). Notice sent to 2 people on shift.", true],
+    "09": ["Guests: 5 sent · Drivers: 1 sent · Guides: 1 sent · Not sent: Bus 2214 has no driver (2 orders, guide ZZ Test Gina). Notice sent to 2 people on shift.", true],
     "08": ["Guests: 4 sent, 3 already sent · Drivers: 1 already sent", false],
-    "07": ["Guests: 6 sent · Drivers: 1 sent · Guides: 1 sent · Not sent: Bus 1840: CCL removed this bus (drivers ZZ Test Dan, ZZ Test Ken, guide ZZ Test Gina). Notice sent to 1 Super Admin.", true],
-    "06": ["Guests: 0 sent · Drivers: 0 sent · Guides: 0 sent · Too late: it was already past the first pickup. Not sent: Bus 2214: Someone was sending on Dispatch (1 guest). Notice sent to 1 person on shift.", true],
-    "05": ["Guests: 7 sent · Drivers: 0 sent · Guides: 0 sent · Drivers not sent: The driver page is off. Guides not sent: The guide page is off.", true],
-    "04": ["Guests: 7 sent, 1 failed, 1 no contact · Drivers: 2 sent · Guides: 1 sent · Not sent: ZZ Test Guest A: text failed (1 guest).", true],
+    "07": ["Guests: 6 sent · Drivers: 1 sent · Guides: 1 sent · Not sent: Bus 1840: Removed by CCL (red card) (drivers ZZ Test Dan, ZZ Test Ken, guide ZZ Test Gina). Notice sent to 1 Super Admin.", true],
+    "06": ["Guests: 0 sent · Drivers: 0 sent · Guides: 0 sent · Too late to send automatically. Not sent: Bus 2214: It was already past the first pickup time (1 order). Notice sent to 1 person on shift.", true],
+    "05": ["Guests: 7 sent · Drivers: 0 sent · Guides: 0 sent · Not sent: Bus 2214: Driver page is off. Turn it on in Page visibility before sending (driver ZZ Test Dan). Guides not sent: Guide page is off. Turn it on in Page visibility before sending.", true],
+    "04": ["Guests: 7 sent, 1 failed, 1 no contact · Drivers: 2 sent · Guides: 1 sent · Not sent: The message failed to send (1 order).", true],
     "03": ["Guests: 7 sent · Drivers: 2 sent · Guides: 1 sent", false],
-    "02": ["Database is not reachable (mock).", true],
+    "02": ["The system could not read or send today's list.", true],
     "01": ["Done", false],
   };
   const why = { "09": "有车没排齐", "08": "有的已发过、没勾 Guides", "07": "红卡、没人当班", "06": "太晚", "05": "司机页 / 导游页关着", "04": "失败 + 没联系方式", "03": "全发到", "02": "整批失败", "01": "字段全缺" };
@@ -640,6 +640,10 @@ async function hooverChecks() {
     const key = `hoover:2027-01-${d}T08:30`;
     const got = await evaluate(`return $run('${key}');`);
     check(`Recent runs（${why[d]}）`, got?.[1] === "Hoover Dam morning reminder" && got?.[3] === text && (await evaluate(`return $runRed('${key}');`)) === red, JSON.stringify(got));
+  }
+  {
+    const got = await evaluate("return $run('hoover:2027-01-02T07:00');");
+    check("Recent runs（错过时间、但都已经手动发过）：不红、不写 Too late", got?.[3] === "Guests: 5 already sent · Drivers: 1 already sent · Guides: 1 already sent" && !(await evaluate("return $runRed('hoover:2027-01-02T07:00');")), JSON.stringify(got));
   }
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await sleep(300);
