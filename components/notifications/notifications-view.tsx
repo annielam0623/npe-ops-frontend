@@ -21,6 +21,7 @@ import type { NotificationSwitch } from "@/types/notification-switches";
 
 import {
   AUTO_SEND_CARD,
+  AUTO_SEND_HOOVER_DESC,
   AUTO_SEND_KEY,
   AUTO_SEND_PREFIX,
   SCHEDULE_CONFIRM_KEY,
@@ -124,6 +125,9 @@ export function NotificationsView() {
     if (isSuper && autoItems.length) {
       list.push({
         ...AUTO_SEND_CARD,
+        ...(autoItems.some((i) => i.key === "auto_send_hoover")
+          ? { description: AUTO_SEND_HOOVER_DESC }
+          : {}),
         enabled: autoItems.some((i) => i.enabled),
       });
     }

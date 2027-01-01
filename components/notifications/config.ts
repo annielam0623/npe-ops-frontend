@@ -142,6 +142,10 @@ export const AUTO_SEND_CARD: NotificationSwitch = withFallbackText({
   can_edit: false,
 });
 
+/** 后端带 auto_send_hoover（G491）时，合成卡的说明加上 Hoover Dam。 */
+export const AUTO_SEND_HOOVER_DESC =
+  "Sends tour confirmations, ticket reminders and the Hoover Dam morning reminder on a schedule, without anyone pressing Send. Each has its own switch on the Auto Send page.";
+
 /** 打开前的确认文字（Annie 2026-10-24 看过 preview；每日任务提醒三点经 7d 定）。 */
 const CONFIRM: Record<string, string[]> = {
   daily_task_reminders: [

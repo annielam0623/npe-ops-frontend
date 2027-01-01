@@ -318,7 +318,10 @@ async function run() {
   await ctl({ reset: true, extras: false, autoHoover: true });
   await open();
   check("G491：定时自动发送卡多一行 Hoover Dam morning reminder: On，没有另出一张卡、没有开关", (await waitFor("$card('auto_send')?.textContent.includes('Hoover Dam morning reminder: On')")) && await evaluate("return !$keys().includes('auto_send_hoover') && !$card('auto_send').querySelector('button[role=switch]') && $card('auto_send').textContent.includes('Tour confirmations: ');"));
+  check("G491：合成卡的说明加上 Hoover Dam", await evaluate("return $card('auto_send').textContent.includes('Sends tour confirmations, ticket reminders and the Hoover Dam morning reminder on a schedule');"));
   await ctl({ autoHoover: false });
+  await open();
+  check("后端没带 auto_send_hoover：说明照原句，不提 Hoover", (await waitFor("$card('auto_send')?.textContent.includes('Sends tour confirmations and ticket reminders on a schedule')")) && await evaluate("return !$card('auto_send').textContent.includes('Hoover');"));
 
   // ── New driver page / New guide page（后端 field-day-api 第 3 批：短信链接和主页切到 ops 新页；名单也收司机 / 导游账号）──
   await ctl({ reset: true, extras: false });
