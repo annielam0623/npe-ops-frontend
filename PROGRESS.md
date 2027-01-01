@@ -157,7 +157,7 @@
 
 - **CCL 样稿重画好（cc，task/ccl-tag-preview @ 3ac91a46，只有样稿）**，已给 Annie；本地 C:\Users\annzh\Downloads\ccl-tag-preview\index.html。cc 在补六句窗口推的做法，08 在对规矩。下一步：Annie 看图改或说「动手」⇒ 先 migration（她执行）→ 后端 → 前端。
 
-- **CCL 样稿最新 c273e8ed**（六句已补）。📌 问 Annie 一题（12-31 问过一次）：员工在 CCL 建的卡上改正过司机，CCL 之后只改了别的团，现在按 Apply changes 也会把这张换回 CCL 原来的（cc 读 revision_changes / applyRevision，08 在复核）。A 推荐：只换 CCL 自己改过的那一格，员工改正的留着；B 照现在，整份换。
+- **CCL 样稿最新 bd8b3fe7**（08 提的 4 处和后端补充都改了，08 在核改动部分）。📌 问 Annie 一题（12-31 问过一次）：员工在 CCL 建的卡上改正过司机，CCL 之后只改了别的团，现在按 Apply changes 也会把这张换回 CCL 原来的（cc 读 revision_changes / applyRevision，08 在复核）。A 推荐：只换 CCL 自己改过的那一格，员工改正的留着；B 照现在，整份换。
 
 - **CCL 样稿 08 核对（3ac91a46）**：方向对，要改 4 处，已派 cc 在 c273e8ed 上改：写明按 Apply changes 后 CCL 卡才出现（她以前定的手动 Apply）；红卡不算进「够不够坐」；Relay 第二轮员工自己建的卡 CCL 不再跟着改；早班提醒只在司机或车不同才出。「需要后端」补 4 条（空卡例外、试排判够坐、确认号换键、CCL 字样按来源显示）。改完 08 再核改动部分。
 
