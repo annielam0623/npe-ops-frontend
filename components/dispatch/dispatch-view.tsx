@@ -2354,7 +2354,8 @@ export function DispatchView() {
               {/* 置顶 21（Annie 2026-10-30「让前端加入口」）：Driver / Guide page preview 两个链接。
                 Annie 2026-11-19「把这两个preview链接改成所有人可见」「司机基本都是CCL派的，他们可以看关于车和司机的所有信息」：
                 能开 Dispatch 的人都出（staff、只看账号、CCL partner），后端 /driver/preview、/guide/preview 改成 require_perm("dispatch.view")。
-                司机页、导游页（2026-12-31 起）是 ops 自己的 /field/preview/driver、/field/preview/guide（旧 /driver/preview、/guide/preview 原样搬），不带 hr_id 是选人页。
+                ops 自己没有 /driver，经 next.config 的 fallback 原样转给后端（同 Bus Manifest 打印，用的是 ops 这一个登录）。
+                导游页同理：后端 /guide/preview（be1f4447）不带 hr_id 是选人页，写法和司机那个一样。
                 Annie 2026-11-19（样稿 8JrSpmyzU3YmnsAiGKRhvG，「只改driver和guide那个链接吧，把preview这个字拿掉就好」「全部同意推荐，动手」）：
                 这两个改成按键「Driver page ↗」「Guide page ↗」，样子同 Today（BTN_GHOST）；手机上收进 Today 旁边的 ⋯（PhoneMore）。
                 Annie 2026-11-19（样稿 Aot6cngarzBxtDyGzQZKcc 选 B，「用B」「动手」）：边框照顶上 Tracking 三个图标（tracking-widget.tsx）——
@@ -2363,7 +2364,7 @@ export function DispatchView() {
               {day ? (
                 <PhoneMore label="Driver and guide pages">
                   <a
-                    href={`/field/preview/driver?date=${day.run_date}`}
+                    href={`/driver/preview?date=${day.run_date}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-driver-preview
@@ -2373,7 +2374,7 @@ export function DispatchView() {
                     Driver page ↗
                   </a>
                   <a
-                    href={`/field/preview/guide?date=${day.run_date}`}
+                    href={`/guide/preview?date=${day.run_date}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-guide-preview
