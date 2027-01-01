@@ -22,6 +22,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - **确认框精简版 + 红框换字改进正式分支**：08 说依据她今晚的「我今晚要完成导游页面的修改」不用再等动手，2c 同意：只在分支、单独一个提交，上线前她还会看。司兼导页那句也照同样说法（2c 补的，要跟她写明）。cc 改完并入 main 9f91ae63、全套重跑，报最终提交号给 08 核。
 - 🔴 **选餐明天先不上（Annie 12-31 晚前端主窗口原话：「选餐这个明天先不上」）**：G512 做好留在分支（手机 task/field-day-confirm、办公室 task/dor-lunch-count、后端 task/crew-meal @ 4d5543b3，85 写完、审查过），都不合 main，等她再说。
   - 接着原话：「只上一键on board」⇒ 两个新功能里明天只上一键上车；弹框只在新导游页 / 司兼导页上，所以跟导游页、司机页一起上（已跟她写明）。
+- **当天的导游页拿掉 My availability 键（Annie 12-31 晚前端主窗口原话：「My availability我说过已经不放在当天的导游页面上了」）**：cc 改进 task/field-day-release，导游页和司兼导页都拿掉；/field/availability 页面保留。📌 已问她：主页没做好以前，没团那天的页面上要不要留入口（A 留，推荐 / B 不留，等主页）。
   - 明天上线用 **task/field-day-release**（cc 在拆：e718a934 + 两处字 + main 9f91ae63，不含 bf23f16a），报最终提交号 → 08 核 → 她说「上线」才合。Confirm lunch 保持现有做法（只存客人份数）。
   - **明天的上线顺序（08 定，2c 同意；等 Annie 说「上线」才开始）**：① 后端 task/all-boarded-confirm @ 2aa53e44 上 main → ② ops task/field-day-release 合 main → ③ 后端第 3 批 task/field-day-api @ 953dfea7 上 main，开关仍关 → ④ 前端 task/field-page-switches（Page visibility 加 new_driver_page、new_guide_page，cc 排在 release 后面做）→ ⑤ 08 核 /l/*，Annie 用测试档案在手机上验收，她自己开开关。
   - 合之前照 release 的新提交重备退回分支。测试时把「一键上车后 Morning Tracking 的 Bus 列变 Boarded」也走一遍。
