@@ -6,6 +6,7 @@
 //   fail: {boarding|all|relay|lunch|confirm…: {status, detail}}, skip, me: "staff"|"noperm", preview: 401|403, drivers, print: "ok"|"none"|"notyours"|500,
 //   availability, noMessages, html（/old 回的旧页，比对用）}；GET /__log、/__day。
 const http = require("http");
+const { lunchCheck, confirmLunch, refuse } = require("./crew-lunch-helper.js");
 const PORT = Number(process.env.MOCK_PORT) || 8799;
 
 let ctl, log, db, talks;
@@ -46,7 +47,7 @@ function reset() {
     30: { ...base, id: 30, type: "numbers", title: "ZZ Test Antelope", van: "2656", compact: { total: 41, guide: "ZZ Test Guide", ti: 12, my_relay: 9, other_relay: 18, no_show: 2, not_split: false, unplaced: 1,
       shuttles: [{ label: "Shuttle out", kind: "outbound", time: "6:45 AM", hotel: "Treasure Island", product: "ZZ Shuttle to Page", pax: 2, bookings: 1 }] } },
     40: { ...base, id: 40, type: "tour", driver_guide: true, title: "ZZ Test South Rim", van: "2700", unplaced: 0, blocks: tourBlocks(400), stopsOnCard: true,
-      restaurant: { name: "ZZ Test Diner", address: "1 Test Road, Tusayan, AZ", phone: "(702) 555-0199", text_number: "+17025550111", email: "azhou@nationalparkexpress.com", can_send: true }, sent: null, confirm: null, receipts: 0,
+      restaurant: { name: "ZZ Test Diner", address: "1 Test Road, Tusayan, AZ", phone: "(702) 555-0199", text_number: "+17025550111", email: "azhou@nationalparkexpress.com", can_send: true }, sent: null, confirm: null, office: null, crew: [{ name: "ZZ Test Tom Reed", role: "driver_guide" }], meals: ["beef", "turkey", "veggie"],
       buttons: [{ addon_id: 11, label: "Helicopter" }, { addon_id: 12, label: "Air tour" }], entries: { "ZZ-402": { 11: { pax: 2, supplier_conf: "PAP123", paid: false } }, "ZZ-403": { 12: { pax: 1, supplier_conf: "", paid: true } } } },
     50: { ...base, id: 50, type: "none", title: "ZZ Test Zion", van: "2801", print_copy: false, stops: [{ hotel: "Excalibur", spot: "Tour lobby" }, { hotel: "Luxor", spot: "" }] },
     60: { ...base, id: 60, type: "none", bus_tour: false, kind: "", title: "Tour not set", tour_unset: true, van: "2802", when: "", print_copy: false },
@@ -72,6 +73,8 @@ function counts(r) {
   all(r).forEach((g) => { if (g.lunch.has_lunch && !noShow(g)) for (const k in t) t[k] += g.lunch[k]; });
   return t;
 }
+// cutoff = 过了 5:40 AM。
+const lunchOf = (r) => ({ today: ctl.day === "today", cutoff: !!ctl.cutoff, by: "ZZ Test Driver", now: counts(r), noShow: sum(all(r).filter((g) => g.lunch.has_lunch && noShow(g)), (g) => g.pax) });
 const LETTERS = [["beef", "B", "Roast Beef"], ["turkey", "T", "Turkey"], ["veggie", "V", "Veggie"]];
 // can_change_lunch = false 时三样份数是 0（同导游页的接口）。
 const canChange = (dg, gl, kind, g) => dg && !!gl && kind === "tour" && g.boarding !== "no_show";
@@ -88,8 +91,8 @@ function tourGuest(g, kind, r) {
 }
 function segment(r) {
   const today = ctl.day === "today";
-  const { type, blocks: raw, compact, sent, confirm, receipts, buttons, entries, unplaced, stopsOnCard, bus_bars, other_bus_bars, farm_out_guests, ...common } = r;
-  const seg = { ...common, load_failed: false, restaurant: null, lunch_check: null, commission: null, relay: null, tour_compact: null, manifest: null };
+  const { type, blocks: raw, compact, sent, confirm, office, crew, meals, old, driverLunch, buttons, entries, unplaced, stopsOnCard, bus_bars, other_bus_bars, farm_out_guests, ...common } = r;
+  const seg = { ...common, load_failed: false, restaurant: null, lunch_check: null, commission: null, relay: null, tour_compact: null, driver_lunch: driverLunch || null, manifest: null };
   if (type === "numbers") seg.tour_compact = compact;
   if (type === "relay") {
     const gs = all(r), st = (s) => sum(gs.filter((g) => g.relay_status === s), (g) => g.pax);
@@ -109,7 +112,7 @@ function segment(r) {
       const key = JSON.stringify(t);
       const { text_number, email, ...rest } = r.restaurant || {};
       seg.restaurant = r.restaurant && { ...rest, has_phone: !!rest.phone, no_contact: !(rest.phone || rest.can_send || rest.address), send: !sent ? { state: "send", label: "" } : { state: sent === key ? "sent" : "update", label: "Sent by ZZ Test Driver on Dec 31, 9:05 AM" } };
-      seg.lunch_check = { can_confirm: today, confirmed_label: confirm ? "Confirmed by ZZ Test Driver at 11:40 AM" : "", receipts, no_show_changed: !!confirm && confirm !== key };
+      seg.lunch_check = lunchCheck(r, lunchOf(r));
       seg.commission = { buttons, can_edit: today };
     }
   }
@@ -221,9 +224,9 @@ http.createServer((req, res) => {
       marked.forEach((id) => (find(id).g.boarding = "boarded"));
       return send(200, { ok: true, marked, skipped: ids.filter((id) => !marked.includes(id)), relay_no_show: ask });
     }
+    if (name === "lunch" && refuse(hit.r, lunchOf(hit.r))) return send(...refuse(hit.r, lunchOf(hit.r)));
     if (name === "lunch") { Object.assign(hit.g.lunch, { beef: body.beef, turkey: body.turkey, veggie: body.veggie, default: false }); hit.g.changed = "Changed by ZZ Test Driver at 10:02 AM · was before"; return send(200, { ok: true }); }
-    if (name === "confirm") { const r = db[body.assignment_id]; r.confirm = JSON.stringify(counts(r)); return send(200, { ok: true }); }
-    if (name === "receipt") { const id = Number(/name="assignment_id"\r\n\r\n(\d+)/.exec(raw.toString("latin1"))[1]); db[id].receipts += 1; return send(200, { ok: true }); }
+    if (name === "confirm") return send(...confirmLunch(db[body.assignment_id], body, lunchOf(db[body.assignment_id])));
     if (name === "commission") { const e = (hit.r.entries[hit.g.order_number] ||= {}); e[body.addon_id] = { pax: body.pax, supplier_conf: body.supplier_conf, paid: false }; return send(200, { ok: true }); }
     if (name === "delete") { delete hit.r.entries[hit.g.order_number][body.addon_id]; return send(200, { ok: true }); }
     if (name === "preview") { const r = db[Number(url.searchParams.get("assignment_id"))]; return send(200, { restaurant: r.restaurant.name, to: { sms: r.restaurant.text_number, email: r.restaurant.email }, text: "ZZ Test lunch" }); }

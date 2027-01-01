@@ -12,11 +12,7 @@ import {
 } from "@/lib/field-api";
 import { cn } from "@/lib/utils";
 
-import {
-  type BoardedAsk,
-  boardedAsk,
-  BoardedDialog,
-} from "./boarded-dialog";
+import { type BoardedAsk, boardedAsk, BoardedDialog } from "./boarded-dialog";
 import { CommissionKeys } from "./commission-keys";
 import {
   BlockHead,
@@ -25,8 +21,8 @@ import {
   GuestPhoneKeys,
   LunchBar,
 } from "./guest-list";
+import { LunchBlock, lockedLunch } from "./lunch-block";
 import { LunchEditor } from "./lunch-editor";
-import { hasLunchRow, LunchRow } from "./lunch-row";
 
 const SAVE_FAILED = "Could not save. Try again.";
 
@@ -75,7 +71,6 @@ export function GuideRun({
       {m ? (
         <RunBody
           run={{ ...run, manifest: m }}
-          source={run}
           vehicle={vehicle}
           isToday={isToday}
           preview={preview}
@@ -95,7 +90,6 @@ export function GuideRun({
 
 function RunBody({
   run,
-  source,
   vehicle,
   isToday,
   preview,
@@ -104,7 +98,6 @@ function RunBody({
   onChanged,
 }: {
   run: FieldRun & { manifest: NonNullable<FieldRun["manifest"]> };
-  source: FieldRun;
   vehicle: string;
   isToday: boolean;
   /** 办公室看的只读预览：键照画、全灰，哪天都一样。 */
@@ -186,7 +179,13 @@ function RunBody({
   }
 
   const r = run.restaurant;
-  const lunchRow = hasLunchRow(run);
+  const check = run.lunch_check;
+  const notMarked = guests
+    .filter((g) => {
+      const mark = boardingOf(g);
+      return g.lunch.has_lunch && !mark && !isNoShow(g, mark);
+    })
+    .reduce((sum, g) => sum + g.pax, 0);
 
   return (
     <>
@@ -204,7 +203,7 @@ function RunBody({
             · <span data-ns>{noShow}</span> no show
           </span>
         </div>
-        <LunchBar manifest={m} />
+        <LunchBar manifest={lockedLunch(m, check)} />
         {m.lunch_mismatch ? (
           <div className="mm">
             Lunch doesn&apos;t match pax · {m.lunch_mismatch} guest
@@ -271,30 +270,28 @@ function RunBody({
         </div>
       ) : null}
 
-      {canMark || lunchRow ? (
-        <div className="all-on">
-          {canMark ? (
-            <button
-              type="button"
-              className="bt-all"
-              disabled={locked || !(ask.rest.length || ask.relay.length)}
-              onClick={() => setAsking(ask)}
-            >
-              {noShow && !preview
-                ? "Rest of guests boarded"
-                : "All guests boarded"}
-            </button>
-          ) : null}
-          {lunchRow ? (
-            <LunchRow
-              base={GUIDE_API}
-              run={source}
-              preview={preview}
-              onSaved={onChanged}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <LunchBlock
+        base={GUIDE_API}
+        runId={run.id}
+        check={check}
+        preview={preview}
+        readAt={readAt}
+        notMarked={notMarked}
+        onSaved={onChanged}
+      >
+        {canMark ? (
+          <button
+            type="button"
+            className="bt-all"
+            disabled={locked || !(ask.rest.length || ask.relay.length)}
+            onClick={() => setAsking(ask)}
+          >
+            {noShow && !preview
+              ? "Rest of guests boarded"
+              : "All guests boarded"}
+          </button>
+        ) : null}
+      </LunchBlock>
       {error ? (
         <p className="gl-err" role="alert">
           {error}
@@ -326,7 +323,7 @@ function RunBody({
                 hidden={hidden}
                 change={
                   g.can_change_lunch && canMark
-                    ? locked
+                    ? locked || check?.locked
                       ? "locked"
                       : "live"
                     : null
@@ -373,6 +370,7 @@ function RunBody({
                   base={GUIDE_API}
                   guest={g}
                   onClose={() => toggleEditor(g.id, false)}
+                  onRefused={onChanged}
                   onSaved={() => {
                     toggleEditor(g.id, false);
                     onChanged();

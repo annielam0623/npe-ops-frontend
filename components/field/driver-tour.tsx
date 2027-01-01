@@ -6,17 +6,14 @@ import { saveBoarding } from "@/lib/field-api";
 import {
   DRIVER_API,
   type DriverGuest,
+  type DriverLunch,
   type DriverManifest,
   type DriverSegment,
   type DriverTourCompact,
 } from "@/lib/field-driver-api";
 import { cn } from "@/lib/utils";
 
-import {
-  type BoardedAsk,
-  boardedAsk,
-  BoardedDialog,
-} from "./boarded-dialog";
+import { type BoardedAsk, boardedAsk, BoardedDialog } from "./boarded-dialog";
 import { CommissionKeys } from "./commission-keys";
 import type { RowMessages } from "./driver-messages";
 import {
@@ -30,8 +27,8 @@ import {
   TourBlockHead,
 } from "./driver-parts";
 import { CardBig, GuestLine1, LunchBar } from "./guest-list";
+import { LunchBlock, lockedLunch, MEALS } from "./lunch-block";
 import { LunchEditor } from "./lunch-editor";
-import { hasLunchRow, LunchRow } from "./lunch-row";
 import { useMarks } from "./use-marks";
 
 type Mark = "boarded" | "no_show";
@@ -90,6 +87,7 @@ export function DriverTourNumbers({
           </div>
         </div>
       </div>
+      {seg.driver_lunch ? <YourLunch lunch={seg.driver_lunch} /> : null}
       <p className="tc-note">
         Your guide{tc.guide ? ` ${tc.guide}` : ""} has the guest list and
         contacts the guests.
@@ -103,6 +101,29 @@ export function DriverTourNumbers({
         </section>
       ))}
     </div>
+  );
+}
+
+/** 导游替司机选的餐：司机只能看。 */
+function YourLunch({ lunch }: { lunch: DriverLunch }) {
+  return (
+    <section className="crew" aria-label="Your lunch">
+      <h3>Your lunch</h3>
+      <p>
+        {lunch.state === "waiting" ? (
+          "Your guide has not confirmed lunch yet."
+        ) : lunch.state === "picked" && lunch.meal ? (
+          <>
+            <b>{MEALS[lunch.meal]}</b>{" "}
+            {lunch.by === "office"
+              ? "· entered by the office"
+              : `· picked by ${lunch.by_name}`}
+          </>
+        ) : (
+          "No meal picked. Ask your guide."
+        )}
+      </p>
+    </section>
   );
 }
 
@@ -150,6 +171,10 @@ export function DriverTourList({
     mark === "no_show" || (g.relay_status === "no_show" && mark !== "boarded");
 
   const ask = boardedAsk(guests, markOf);
+  const check = dg ? seg.lunch_check : null;
+  const notMarked = guests
+    .filter((g) => g.lunch.has_lunch && !markOf(g) && !isNoShow(g, markOf(g)))
+    .reduce((n, g) => n + g.pax, 0);
 
   async function mark(g: DriverGuest, next: Mark) {
     const want = markOf(g) === next ? null : next;
@@ -205,7 +230,15 @@ export function DriverTourList({
             </span>
           </div>
           {dg ? (
-            <div className="all-on">
+            <LunchBlock
+              base={DRIVER_API}
+              runId={seg.id}
+              check={check}
+              preview={preview}
+              readAt={readAt}
+              notMarked={notMarked}
+              onSaved={onChanged}
+            >
               <button
                 type="button"
                 className="bt-all"
@@ -216,15 +249,7 @@ export function DriverTourList({
                   ? "Rest of guests boarded"
                   : "All guests boarded"}
               </button>
-              {hasLunchRow(seg) ? (
-                <LunchRow
-                  base={DRIVER_API}
-                  run={seg}
-                  preview={preview}
-                  onSaved={onChanged}
-                />
-              ) : null}
-            </div>
+            </LunchBlock>
           ) : null}
         </>
       ) : (
@@ -258,7 +283,7 @@ export function DriverTourList({
                       }
                       change={
                         g.can_change_lunch && sendable
-                          ? locked
+                          ? locked || check?.locked
                             ? "locked"
                             : "live"
                           : null
@@ -306,6 +331,7 @@ export function DriverTourList({
                       base={DRIVER_API}
                       guest={g}
                       onClose={() => toggleEditor(g.id, false)}
+                      onRefused={onChanged}
                       onSaved={() => {
                         toggleEditor(g.id, false);
                         onChanged();
@@ -377,7 +403,11 @@ function TourCard({
         {titled ? null : <span className="tc-tour">{seg.title}</span>}
         <PrintKey seg={seg} mode={mode} />
       </div>
-      {!dg ? <DriverLunchBar manifest={m} total /> : <LunchBar manifest={m} />}
+      {!dg ? (
+        <DriverLunchBar manifest={m} total />
+      ) : (
+        <LunchBar manifest={lockedLunch(m, seg.lunch_check)} />
+      )}
       {dg && m.lunch_mismatch ? (
         <div className="mm">
           Lunch doesn&apos;t match pax · {m.lunch_mismatch} guest

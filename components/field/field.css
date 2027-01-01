@@ -905,10 +905,87 @@
   .bt-confirm:disabled {
     opacity: 0.45;
   }
-  .lc-ns {
-    font-size: 12px;
+
+  /* —— 司机导游的餐、确认以后的说明（新加的，lunch-block.tsx；颜色照选餐样稿）—— */
+  .crew {
+    margin: 10px 0;
+    padding: 12px;
+    border: 1px solid rgba(94, 234, 212, 0.4);
+    border-radius: 12px;
+    background: rgba(94, 234, 212, 0.05);
+    font-size: 14px;
+  }
+  .crew h3 {
+    font-size: 15px;
     font-weight: 700;
-    color: #f59e0b;
+    margin-bottom: 2px;
+  }
+  .crew p {
+    margin-top: 6px;
+  }
+  .crew-r {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    background: none;
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+  }
+  .crew-r .crew-none {
+    color: #fbbf24;
+  }
+  .crew-seg,
+  .crew-keys {
+    display: flex;
+    gap: 8px;
+  }
+  .crew-seg {
+    margin-bottom: 10px;
+  }
+  .crew-keys {
+    margin-top: 12px;
+  }
+  .crew-seg button,
+  .crew-keys button {
+    flex: 1;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .crew-seg button[aria-pressed="true"] {
+    background: rgba(94, 234, 212, 0.2);
+    border-color: #5eead4;
+  }
+  .crew-keys .crew-go {
+    background: var(--blue);
+    border-color: var(--blue);
+  }
+  .crew-keys button:disabled {
+    opacity: 0.45;
+  }
+  .crew-warn {
+    margin: 6px 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fbbf24;
+  }
+  .crew-lock {
+    color: #fde68a;
+  }
+  .crew-ok {
+    color: #4ade80;
   }
 
   /* —— All guests boarded 的确认框（新加的，boarded-dialog.tsx）—— */

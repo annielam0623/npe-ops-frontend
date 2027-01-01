@@ -6,6 +6,7 @@ import type {
   FieldLunchCheck,
   FieldManifest,
   FieldRestaurant,
+  MealKey,
 } from "@/lib/field-api";
 import type { ApiFetchOptions } from "@/types";
 
@@ -118,6 +119,15 @@ export interface DriverRelay {
   checkins_failed: boolean;
 }
 
+export interface DriverLunch {
+  /** waiting = 导游还没确认午餐。 */
+  state: "waiting" | "picked" | "not_picked";
+  meal: MealKey | null;
+  by: "guide" | "office";
+  /** 导游的名字；办公室填的 = ""。 */
+  by_name: string;
+}
+
 export interface DriverSegment {
   id: number;
   /** 是不是 bus tour 班次：名单还没传时写哪一句。 */
@@ -136,6 +146,8 @@ export interface DriverSegment {
   /** null = 不是 relay 段，或者这一段的名单读不出来。 */
   relay: DriverRelay | null;
   tour_compact: DriverTourCompact | null;
+  /** 有单独导游的车：导游替司机选的餐，只能看；null = 不出。 */
+  driver_lunch: DriverLunch | null;
   manifest: DriverManifest | null;
   /** 司机自己兼导游。 */
   driver_guide: boolean;

@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   type FieldGuest,
   fieldError,
+  isLunchRefused,
   type LunchCounts,
   saveLunch,
 } from "@/lib/field-api";
@@ -21,11 +22,14 @@ export function LunchEditor({
   guest,
   onClose,
   onSaved,
+  onRefused,
 }: {
   base: string;
   guest: FieldGuest;
   onClose: () => void;
   onSaved: () => void;
+  /** 午餐锁了 / 办公室填了：红字留着，名单重读。 */
+  onRefused: () => void;
 }) {
   const [n, setN] = useState<LunchCounts>({
     beef: guest.lunch.beef || 0,
@@ -69,6 +73,7 @@ export function LunchEditor({
     } catch (e) {
       setError(fieldError(e, "Could not save. Try again."));
       setSaving(false);
+      if (isLunchRefused(e)) onRefused();
       return;
     }
     onSaved();

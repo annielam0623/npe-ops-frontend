@@ -99,11 +99,52 @@ export interface FieldRestaurant {
   send: { state: "send" | "sent" | "update"; label: string };
 }
 
+export type MealKey = "turkey" | "veggie" | "beef";
+export type LunchCount = Record<MealKey | "total", number>;
+
+/** 车上要算餐的司机导游；meal null = 没选。 */
+export interface CrewPerson {
+  name: string;
+  role: "guide" | "driver" | "driver_guide" | "other";
+  role_label: string;
+  meal: MealKey | null;
+}
+
+interface CrewSaved {
+  by: string;
+  /** 直接能写：「5:18 AM」。 */
+  at_label: string;
+  guests: LunchCount;
+  /** null = 在旧页上确认的，那时不报司机导游的餐。 */
+  staff: CrewPerson[] | null;
+}
+
+/**
+ * 一台车的午餐确认，形状见后端 docs/interfaces/crew-meal-2026-12-31.md。
+ * state：open 还没确认 / confirmed / changed 确认后餐、No show 或者车上的司机导游变了 / locked 过了 5:40 AM / office 办公室改过或填过。
+ * 锁没锁、晚没晚都由后端按拉斯维加斯时间判。
+ */
 export interface FieldLunchCheck {
   can_confirm: boolean;
+  /** 「Confirmed by Maria at 5:18 AM」；没确认 = ""。 */
   confirmed_label: string;
-  receipts: number;
-  no_show_changed: boolean;
+  state: "open" | "confirmed" | "changed" | "locked" | "office";
+  locked: boolean;
+  after_cutoff: boolean;
+  /** 「5:40 AM」。 */
+  cutoff_label: string;
+  crew_confirm: {
+    guide: (CrewSaved & { late: boolean }) | null;
+    office: CrewSaved | null;
+    /** 该用的那份：办公室的优先。锁住以后页面只写它。 */
+    final: Pick<CrewSaved, "guests" | "staff"> | null;
+  };
+  guests_now: LunchCount;
+  /** 锁了以后才标 No show 的人数；锁住的份数不变。 */
+  no_shows_after_lock: number;
+  staff: CrewPerson[];
+  /** 这个团能选的餐，照这个先后出键。 */
+  meal_options: { key: MealKey; label: string }[];
 }
 
 export interface FieldCommission {
@@ -244,11 +285,20 @@ export function saveLunch(base: string, guestId: number, n: LunchCounts) {
   });
 }
 
-export function confirmLunch(base: string, runId: number) {
-  return apiFetch<unknown>(`${base}/lunch/confirm`, {
-    method: "POST",
-    body: { assignment_id: runId },
-  });
+export function confirmLunch(
+  base: string,
+  runId: number,
+  staff: Pick<CrewPerson, "name" | "role" | "meal">[],
+) {
+  return apiFetch<{ lunch_check: FieldLunchCheck | null }>(
+    `${base}/lunch/confirm`,
+    { method: "POST", body: { assignment_id: runId, staff } },
+  );
+}
+
+/** 409：锁了、办公室填了、车上换人了 ⇒ 手机上的已经是旧的，要重读。 */
+export function isLunchRefused(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409;
 }
 
 export function saveCommission(

@@ -7,6 +7,7 @@
 //   me: "staff"|"partner" (有 dispatch.view)|"noperm"（预览用），preview: 401|403|500, guides: [] (选人页没人)，
 //   skip (一键时跳过的客人 id), me: 401|"pw", one (只留一台车), html (GET /guide 回的旧页，比对用)}；GET /__log。
 const http = require("http");
+const { lunchCheck, confirmLunch, refuse } = require("./crew-lunch-helper.js");
 const PORT = Number(process.env.MOCK_PORT) || 8799;
 
 let ctl, log, db;
@@ -14,13 +15,14 @@ const G = (id, last, first, order, pax, o = {}) => ({
   id, order_number: order, guide_name: `${last} / ${first}`, pax, seat_pax: pax, short_tag: "", phone: "+1 702 555 0100",
   boarding: null, relay_status: null, lunch: { has_lunch: true, beef: 0, turkey: pax, veggie: 0 }, changed: null, ...o,
 });
+const CREW = [{ name: "ZZ Test Maria Lopez", role: "guide" }, { name: "ZZ Test Ken Wu", role: "driver" }];
 function reset() {
   ctl = { day: "today", auth: "ok", writeFail: {}, sendMode: "ok" };
   log = [];
   db = {
     1: {
       id: 1, tour: "ZZ Test West Rim", van: "Van 12", bus_label: "A", stops: true, unplaced: 2, not_split: false, dg_hidden: [],
-      restaurant: null, confirm: null, receipts: 0, sent: null,
+      restaurant: null, confirm: null, office: null, crew: CREW, meals: ["beef", "turkey", "veggie"], sent: null,
       buttons: [{ addon_id: 11, label: "Helicopter" }, { addon_id: 12, label: "Air tour" }],
       entries: { "ZZ-1002": { 11: { pax: 2, supplier_conf: "PAP123", paid: false } }, "ZZ-1003": { 12: { pax: 1, supplier_conf: "", paid: true } } },
       blocks: [
@@ -38,7 +40,7 @@ function reset() {
     2: {
       id: 2, tour: "ZZ Test South Rim", van: "Van 7", bus_label: "", stops: false, unplaced: 0, not_split: false, dg_hidden: [],
       restaurant: { name: "ZZ Test Diner", address: "1 Test Road, Tusayan, AZ", phone: "(702) 555-0199", text_number: "+17025550111", email: "azhou@nationalparkexpress.com", can_send: true },
-      confirm: null, receipts: 0, sent: null,
+      confirm: null, office: null, crew: CREW, meals: ["turkey", "veggie"], sent: null,
       buttons: [{ addon_id: 11, label: "Helicopter" }, { addon_id: 21, label: "Walking Tour" }], entries: {},
       blocks: [
         { kind: "tour", label: "Bus tour", section: "South Rim", time: "", hotel: "", product: "", guests: [
@@ -64,6 +66,8 @@ function counts(r) {
   all(r).forEach((g) => { if (g.lunch.has_lunch && !noShow(g)) for (const k in t) t[k] += g.lunch[k]; });
   return t;
 }
+// cutoff = 过了 5:40 AM。
+const lunchOf = (r) => ({ today: ctl.day === "today", cutoff: !!ctl.cutoff, by: "ZZ Test Guide", now: counts(r), noShow: all(r).filter((g) => g.lunch.has_lunch && noShow(g)).reduce((n, g) => n + g.pax, 0) });
 function guest(g, kind) {
   const { changed, ...rest } = g;
   const n = g.lunch.beef + g.lunch.turkey + g.lunch.veggie;
@@ -84,7 +88,7 @@ function run(r) {
     id: r.id, tour: r.tour, van: r.van, bus_label: r.bus_label, dg_hidden: r.dg_hidden,
     relay_no_show: gs.filter((g) => g.relay_status === "no_show"),
     restaurant: r.restaurant && { ...r.restaurant, send: !r.sent ? { state: "send", label: "" } : { state: r.sent === key ? "sent" : "update", label: "Sent by ZZ Test Guide on Dec 31, 9:05 AM" } },
-    lunch_check: r.noCheck ? null : { can_confirm: today, confirmed_label: r.confirm ? "Confirmed by ZZ Test Guide at 11:40 AM" : "", receipts: r.receipts, no_show_changed: !!r.confirm && r.confirm !== (gs.filter((g) => g.lunch_no_show).map((g) => g.id).join() || "-") },
+    lunch_check: r.noCheck ? null : lunchCheck(r, lunchOf(r)),
     commission: r.buttons.length ? { buttons: r.buttons, entries: r.entries, can_edit: today } : undefined,
     manifest: r.noList ? null : {
       summary: { pax: blocks.reduce((n, b) => n + b.pax, 0), pickups: 3, first: "5:30 AM", last: "6:45 AM", picked_up: seats((g) => g.boarding === "boarded"), no_show: seats((g) => g.boarding === "no_show") },
@@ -185,9 +189,9 @@ http.createServer((req, res) => {
       marked.forEach((id) => (find(id).g.boarding = "boarded"));
       return send(200, { ok: true, marked, skipped: ids.filter((id) => !marked.includes(id)), relay_no_show: ask });
     }
+    if (name === "lunch" && refuse(hit.r, lunchOf(hit.r))) return send(...refuse(hit.r, lunchOf(hit.r)));
     if (name === "lunch") { Object.assign(hit.g.lunch, { beef: body.beef, turkey: body.turkey, veggie: body.veggie }); hit.g.changed = "Changed by ZZ Test Guide at 10:02 AM · was before"; return send(200, { ok: true }); }
-    if (name === "confirm") { const r = db[body.assignment_id]; r.confirm = all(r).filter((g) => g.lunch.has_lunch && noShow(g)).map((g) => g.id).join() || "-"; if (r.confirm === "-") r.confirm = "-"; return send(200, { ok: true }); }
-    if (name === "receipt") { const id = Number(/name="assignment_id"\r\n\r\n(\d+)/.exec(raw.toString("latin1"))[1]); db[id].receipts += 1; return send(200, { ok: true }); }
+    if (name === "confirm") return send(...confirmLunch(db[body.assignment_id], body, lunchOf(db[body.assignment_id])));
     if (name === "commission") { const e = (hit.r.entries[hit.g.order_number] ||= {}); e[body.addon_id] = { pax: body.pax, supplier_conf: body.supplier_conf, paid: false }; return send(200, { ok: true }); }
     if (name === "delete") { delete hit.r.entries[hit.g.order_number][body.addon_id]; return send(200, { ok: true }); }
     if (name === "preview") { const r = db[Number(url.searchParams.get("assignment_id"))]; const t = counts(r); return send(200, { restaurant: r.restaurant.name, to: { sms: r.restaurant.text_number, email: r.restaurant.email }, text: `ZZ Test lunch\nRoast Beef ${t.beef}\nTurkey ${t.turkey}\nVeggie ${t.veggie}` }); }

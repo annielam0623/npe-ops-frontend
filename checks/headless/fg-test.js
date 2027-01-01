@@ -28,6 +28,11 @@ window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.
 window.$d = () => document.querySelector('dialog.dlg[open]');
 window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-hint, .dlg-who, .dlg-sum p, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
 window.$ask = (id) => $d().querySelector('[data-ask="' + id + '"] button');
+window.$crew = (root, t) => [...root.querySelectorAll('.crew')].find((e) => e.querySelector('h3').textContent.startsWith(t));
+window.$say = (root) => { const e = root.querySelector('[data-lunch]'); return e && e.textContent.replace(/\\s+/g, ' ').trim(); };
+window.$staff = (root) => { const e = $crew(root, 'Lunch for staff'); return e && [...e.querySelectorAll('.crew-r')].map((b) => b.textContent.trim() + (b.disabled ? '(off)' : '')).join('|'); };
+window.$pick = async (root, who, meal) => { [...root.querySelectorAll('.crew-r')].find((b) => b.textContent.startsWith(who)).click(); await new Promise((r) => setTimeout(r, 80)); [...root.querySelectorAll('.crew-seg button')].find((b) => b.textContent === meal).click(); await new Promise((r) => setTimeout(r, 80)); };
+window.$cl = (root) => { const b = root.querySelector('.bt-confirm'); return b.textContent + (b.disabled ? '(off)' : ''); };
 window.$g = (id) => document.querySelector('.g[data-guest="' + id + '"]');
 window.$run = (id) => document.querySelector('.run[data-run="' + id + '"]');
 window.$b = (root, t) => [...root.querySelectorAll('button, a')].find((b) => b.textContent.trim().startsWith(t));
@@ -59,7 +64,7 @@ async function run() {
   check("Call / WhatsApp：美国号两个都有；英国号 Call 灰、WhatsApp 能点；坏号码只有灰 Call；没号码都没有", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + ':' + (e.getAttribute('href') || 'off')).join(' '); return [101, 102, 104, 105].map(f).join(' / ');") === "Call:tel:+17025550100 WhatsApp:https://wa.me/17025550100 / Call:off WhatsApp:https://wa.me/442079460000 / Call:off / ");
   check("自费键：没标 Boarded 的不出；已经填过的照样出，写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === " / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / ");
   check("餐馆只剩名字和地图；没有 Send message、餐馆 Call、Add receipt", await ev("return $txt($run(2), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && !/Send message|Add receipt/.test(document.querySelector('main').textContent) && !document.querySelector('input[type=file]') && ![...document.querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g'));"));
-  check("How to use 22 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 22 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
+  check("How to use 23 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 23 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
   // 一排两个键：同一行、不溢出、字都在一行里。
   const ROW = "const a = $run(id).querySelector('.bt-all'), c = $run(id).querySelector('.bt-confirm'), box = a.parentElement.getBoundingClientRect(), ra = a.getBoundingClientRect(), rc = c?.getBoundingClientRect();";
   for (const w of [360, 390]) {
@@ -237,18 +242,90 @@ async function run() {
   // ── 午餐一排 ──
   await open({ one: 2 });
   check("只有一台车：不出上面的车名行", await ev("return !document.querySelector('.run-h');"));
+  // ── 司机导游的餐 + Confirm lunch ──
+  const r1 = "$run(1)", askC = `${r1}.querySelector('.bt-confirm').click();`, goC = `$b(${r1}, 'Confirm').click();`;
+  const go = `[...${r1}.querySelectorAll('.crew-go')][0].click();`;
+  await open({ one: 1 });
+  check("Lunch for staff：在午餐格子下面、两个键上面；Driver、Guide 各一行", await ev(`return $staff(${r1}) === 'DriverChoose ▾|GuideChoose ▾' && $crew(${r1}, 'Lunch for staff').nextElementSibling.classList.contains('all-on') && !${r1}.querySelector('.crew-warn, [data-lunch]') && $cl(${r1}) === 'Confirm lunch';`), await ev(`return $staff(${r1});`));
+  await ev(`${r1}.querySelector('.crew-r').click();`);
+  check("点 Driver：出 Beef / Turkey / Veggie", await waitFor(`[...${r1}.querySelectorAll('.crew-seg button')].map((b) => b.textContent).join('|') === 'Beef|Turkey|Veggie'`));
+  await ev(`$b(${r1}.querySelector('.crew-seg'), 'Beef').click();`);
+  check("选一个就收起、那行写 Beef；还没存，黄字提醒", await waitFor(`$staff(${r1}) === 'DriverBeef ▾|GuideChoose ▾' && !${r1}.querySelector('.crew-seg') && $txt(${r1}, '.crew-warn') === 'Please make sure all lunch counts are correct before clicking the Confirm Lunch button.'`) && !(await posts("lunch/confirm")).length);
+  await ev(askC);
+  check("确认那一块打开时滚到看得见", await waitFor(`${r1}.querySelector('.crew-go')`) && await ev(`const r = ${r1}.querySelector('[data-lunch]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1;`));
+  check("按 Confirm lunch 先给他对一遍：份数、几位没标、口味", await waitFor(`$say(${r1}) === 'Confirm lunchGuests · Turkey 5 · Veggie 0 · Beef 2 · Total 7Staff · Driver Beef · Guide Not picked8 guests are not marked Boarded or No show yet. They are counted.You can still change and confirm again before 5:40 AM.ConfirmGo back'`) && !(await posts("lunch/confirm")).length, await ev(`return $say(${r1});`));
+  await ev("$b($g(101), 'Boarded').click(); $b($g(104), 'Boarded').click();");
+  check("刚标的马上算进去：8 位没标 → 4 位", await waitFor(`$say(${r1})?.includes('4 guests are not marked')`));
+  await ev(`$b(${r1}.querySelector('[data-lunch]'), 'Go back').click();`);
+  check("Go back：收起，选的口味还在，什么都没存", await waitFor(`!${r1}.querySelector('[data-lunch]') && $staff(${r1}).startsWith('DriverBeef')`) && !(await posts("lunch/confirm")).length);
   await ctl({ writeFail: { confirm: { status: 400, detail: "Not today." } } });
-  await ev("$b($run(2), 'Confirm lunch').click();");
-  check("Confirm lunch 没存上：红字，键能再按", await waitFor("$txt($run(2), '.lc-err') === 'Not today.' && !$b($run(2), 'Confirm lunch').disabled"));
+  await ev(askC); await waitFor(`${r1}.querySelector('.crew-go')`); await ev(go);
+  check("Confirm 没存上：红字写后端原话，口味还在，能再按", await waitFor(`$txt(${r1}, '.lc-err') === 'Not today.' && !${r1}.querySelector('.crew-go').disabled && $staff(${r1}).startsWith('DriverBeef')`));
   await ctl({ writeFail: {} });
-  await ev("$b($run(2), 'Confirm lunch').click();");
-  check("Confirm lunch：写 Confirmed by … at …，红字收起", await waitFor("$txt($run(2), '.lc-meta')?.startsWith('Confirmed by ZZ Test Guide at 11:40 AM') && !$run(2).querySelector('.lc-err')"));
-  check("确认的那句在两个键下面单独一行；没有小票数", await ev("const m = $run(2).querySelector('.lc-meta').getBoundingClientRect(), c = $run(2).querySelector('.bt-confirm').getBoundingClientRect(); return m.top >= c.bottom && $txt($run(2), '.lc-meta') === 'Confirmed by ZZ Test Guide at 11:40 AM' && !/receipt/i.test($run(2).querySelector('.all-on').textContent);"));
+  await ev(go);
+  check("确认好：键变 Confirmed（灰），写谁几点、报了多少、5:40 AM 前能改", await waitFor(`$cl(${r1}) === 'Confirmed(off)' && $say(${r1}) === 'Lunch · ConfirmedConfirmed by ZZ Test Guide at 5:18 AMGuests · Turkey 5 · Veggie 0 · Beef 2 · Total 7Staff · Driver Beef · Guide Not pickedYou can change it until 5:40 AM.' && !${r1}.querySelector('.lc-err, .crew-warn')`), await ev(`return $say(${r1});`));
+  check("Confirm 带上 lunch_check.staff 里每个人（没选的 meal = null），只有 name / role / meal", JSON.stringify((await posts("lunch/confirm")).at(-1).body) === '{"assignment_id":1,"staff":[{"name":"ZZ Test Maria Lopez","role":"guide","meal":null},{"name":"ZZ Test Ken Wu","role":"driver","meal":"beef"}]}');
+  const AGAIN = "The office does not have this change yet. Tap Confirm again before 5:40 AM.";
+  await ev(`await $pick(${r1}, 'Guide', 'Turkey');`);
+  check("确认后改口味：键变 Confirm again，黄字说办公室还没收到", await waitFor(`$cl(${r1}) === 'Confirm again' && $txt(${r1}, '[data-lunch] .crew-warn') === '${AGAIN}'`));
+  await ev(`await $pick(${r1}, 'Driver', 'Veggie'); await $pick(${r1}, 'Driver', 'Beef');`);
+  await ev(askC); await waitFor(`${r1}.querySelector('.crew-go')`); await ev(go);
+  check("再确认：两个人的都存", await waitFor(`$cl(${r1}) === 'Confirmed(off)' && $say(${r1}).includes('Staff · Driver Beef · Guide Turkey')`) && JSON.stringify((await posts("lunch/confirm")).at(-1).body.staff.map((p) => p.meal)) === '["turkey","beef"]');
+  await ev("$b($g(102), 'No show').click();");
+  check("确认后标 No show：Confirm again；上次确认的数不变", await waitFor(`$cl(${r1}) === 'Confirm again' && $say(${r1}).includes('Total 7') && $txt(${r1}, '.gx-total') === '4Lunch total'`));
+  await ev(askC);
+  check("再确认时写现在的数", await waitFor(`$say(${r1})?.includes('Turkey 3 · Veggie 0 · Beef 1 · Total 4')`), await ev(`return $say(${r1});`));
+  await ctl({ cutoff: true });
+  await ev(go);
+  check("开着页面时过了 5:40（409）：红字写后端原话，重读后变 Locked", await waitFor(`$txt(${r1}, '.lc-err') === 'Lunch is locked. To change it, send a Google message to the office.' && $cl(${r1}) === 'Locked(off)'`));
+  check("锁住：摘要卡和说明都写锁住的数；后来的 No show 黄字写明；口味和改餐都灰", await ev(`return $txt(${r1}, '.lunch-bar') === '7Lunch total2Roast Beef5Turkey0Veggie' && $say(${r1}) === 'Lunch · LockedConfirmed by ZZ Test Guide at 5:18 AMGuests · Turkey 5 · Veggie 0 · Beef 2 · Total 7Staff · Driver Beef · Guide Turkey4 no shows after the lunch count was locked. The locked count did not change.Locked at 5:40 AM. To change it, send a Google message to the office.' && $staff(${r1}) === 'DriverBeef(off)|GuideTurkey(off)' && $b($g(101), '✎').disabled;`), await ev(`return $say(${r1}) + ' / ' + $staff(${r1});`));
+  await ev("$b($g(104), 'No show').click();");
+  check("锁住以后 No show 照样能标，份数不减", await waitFor(`$b($g(104), 'No show').getAttribute('aria-pressed') === 'true' && $say(${r1}).includes('5 no shows after') && $txt(${r1}, '.gx-total') === '7Lunch total'`));
+
+  await open({ one: 1, cutoff: true });
+  check("过了 5:40 还没确认：黄字催，键还能按", await ev(`return $cl(${r1}) === 'Confirm lunch' && $txt(${r1}, '.crew-warn') === 'It is after 5:40 AM and lunch is not confirmed. Confirm now.' && !$b($g(101), '✎').disabled;`));
+  await ev(askC);
+  check("确认前写明只有一次", await waitFor(`$say(${r1})?.includes('It is after 5:40 AM. You can confirm once, then the numbers are locked.')`));
+  await ev(go);
+  check("晚确认：Late，按完就锁", await waitFor(`$cl(${r1}) === 'Locked(off)' && $say(${r1}).includes('Confirmed by ZZ Test Guide at 5:52 AM · Late') && $say(${r1}).includes('Locked. To change it, send a Google message to the office.')`), await ev(`return $say(${r1});`));
+
+  const OFFICE = { by: "ZZ Test Annie", at: "5:43 AM", guests: { turkey: 9, veggie: 1, beef: 2, total: 12 }, staff: [{ name: "ZZ Test Maria Lopez", role: "guide", meal: "veggie" }, { name: "ZZ Test Ken Wu", role: "driver", meal: null }] };
+  await open({ one: 1, cutoff: true });
+  await ev("$b($g(101), '✎').click();"); await waitFor("$g(101).querySelector('.ed')");
+  await ctl({ patch: { 1: { office: OFFICE } } });
+  await ev("$b($g(101), 'Save').click();");
+  check("正在改餐时办公室填了（409）：红字留着，页面重读成 Locked", await waitFor(`$txt($g(101), '.ed-err')?.startsWith('The office already entered the lunch numbers.') && $cl(${r1}) === 'Locked(off)'`));
+  check("办公室填的：写几点、不用再确认、用办公室的数", await ev(`return $say(${r1}) === 'Lunch · LockedEntered by the office at 5:43 AM. You do not need to confirm.Guests · Turkey 9 · Veggie 1 · Beef 2 · Total 12Staff · Driver Not picked · Guide VeggieTo change it, send a Google message to the office.' && $txt(${r1}, '.lunch-bar') === '12Lunch total2Roast Beef9Turkey1Veggie';`), await ev(`return $say(${r1});`));
+  await open({ one: 1, cutoff: true, patch: { 1: { office: OFFICE, confirm: { by: "ZZ Test Guide", at: "5:18 AM", guests: { turkey: 5, veggie: 0, beef: 2, total: 7 }, staff: null, noShow: 2 } } } });
+  check("导游确认过、办公室又改的：两行都写，用办公室的数", await ev(`return $say(${r1}).startsWith('Lunch · LockedConfirmed by ZZ Test Guide at 5:18 AMChanged by the office at 5:43 AMGuests · Turkey 9');`), await ev(`return $say(${r1});`));
+
+  await open({ one: 1 });
+  await ev(`await $pick(${r1}, 'Driver', 'Beef');`);
+  await ctl({ patch: { 1: { crew: [{ name: "ZZ Test Maria Lopez", role: "guide" }, { name: "ZZ Test Leo Park", role: "driver" }] } } });
+  await ev(askC); await waitFor(`${r1}.querySelector('.crew-go')`); await ev(go);
+  check("司机换人了（409）：红字，重读后新司机还没选", await waitFor(`$txt(${r1}, '.lc-err') === 'The guide or driver on this bus changed. Reload the page and pick the meals again.' && $staff(${r1}) === 'DriverChoose ▾|GuideChoose ▾'`));
+  await ev(askC); await waitFor(`${r1}.querySelector('.crew-go')`); await ev(go); await waitFor(`$cl(${r1}) === 'Confirmed(off)'`);
+  await ctl({ patch: { 1: { crew: [{ name: "ZZ Test Maria Lopez", role: "guide" }, { name: "ZZ Test Ava Brooks", role: "driver" }] } } });
+  await cdp("Page.reload"); await sleep(300);
+  check("确认后司机换了人：Confirm again，黄字也说得通；确认过的那份不变", await waitFor(`$cl(${r1}) === 'Confirm again' && $staff(${r1}) === 'DriverChoose ▾|GuideChoose ▾' && $txt(${r1}, '[data-lunch] .crew-warn') === '${AGAIN}'`), await ev(`return $cl(${r1}) + $say(${r1});`));
+  await open({ one: 1, patch: { 1: { crew: [] } } });
+  check("车上没排人：不出 Lunch for staff", await ev(`return !$crew(${r1}, 'Lunch for staff');`));
+  await ev(askC); await waitFor(`${r1}.querySelector('.crew-go')`); await ev(go);
+  check("照样带 staff: []", await waitFor(`$cl(${r1}) === 'Confirmed(off)'`) && JSON.stringify((await posts("lunch/confirm")).at(-1).body) === '{"assignment_id":1,"staff":[]}');
+  await open({ one: 1, patch: { 1: { crew: [{ name: "ZZ Ann", role: "driver" }, { name: "ZZ Bob", role: "driver" }, { name: "ZZ Cy", role: "other" }] } } });
+  check("两个司机、别的员工：带名字", await ev(`return $staff(${r1}) === 'Driver ZZ AnnChoose ▾|Driver ZZ BobChoose ▾|Staff ZZ CyChoose ▾';`), await ev(`return $staff(${r1});`));
+  await open({ one: 1, patch: { 1: { old: "Confirmed by ZZ Test Guide at 5:18 AM" } } });
+  check("在旧页确认过的：照写那一句，还能在这里确认", await ev(`return $txt(${r1}, '.lc-meta') === 'Confirmed by ZZ Test Guide at 5:18 AM' && $cl(${r1}) === 'Confirm lunch';`));
+  await open({ one: 2 });
+  await ev("$run(2).querySelector('.crew-r').click();");
+  check("South Rim：只有 Turkey / Veggie", await waitFor("[...$run(2).querySelectorAll('.crew-seg button')].map((b) => b.textContent).join('|') === 'Turkey|Veggie'"));
+  for (const w of [320, 360, 390]) { await vw(w); await ev("$run(2).querySelector('.bt-confirm').click();"); await waitFor("$run(2).querySelector('.crew-go')"); check(`手机 ${w}：选餐和确认不左右晃、字不切`, await ev(`return ${flat} && [...document.querySelectorAll('.crew button')].every((b) => b.scrollWidth <= b.clientWidth);`)); }
+  await vw(390);
   check("整段下来没碰过发餐馆 / 小票的接口", !(await log()).some((e) => /restaurant|receipt/.test(e.path)));
 
   // ── 明天的链接 / 过去 / 没车 / 没名单 ──
   await open({ day: "tomorrow" }, "?date=2027-01-01");
-  check("明天的链接：当天的键都在但灰，写 Opens on Fri Jan 1；Call / WhatsApp 能点", await ev("const off = [...document.querySelectorAll('.bt-all, .bt-confirm, .chg, .cm-b, .g-mark button')]; return off.length > 20 && off.every((b) => b.disabled) && !$g(101).querySelector('.cm-b') && $txt($run(1), '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && !!$g(101).querySelector('a.b-call') && !!$g(101).querySelector('a.b-wa');"));
+  check("明天的链接：当天的键都在但灰，写 Opens on Fri Jan 1；Call / WhatsApp 能点", await ev("const off = [...document.querySelectorAll('.bt-all, .bt-confirm, .crew-r, .chg, .cm-b, .g-mark button')]; return off.length > 20 && off.every((b) => b.disabled) && !$g(101).querySelector('.cm-b') && $txt($run(1), '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && !!$g(101).querySelector('a.b-call') && !!$g(101).querySelector('a.b-wa');"));
   await open({ day: "past" });
   check("过去的日子：没有 Boarded / No show / 一键 / 改餐，只有 Call / WhatsApp", await ev("return !document.querySelector('.g-mark, .bt-all, .chg') && !!$g(101).querySelector('.gx-keys a.b-call');"));
   await open({ day: "none" });

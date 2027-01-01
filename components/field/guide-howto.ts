@@ -19,7 +19,8 @@ export const GUIDE_HOWTO: readonly string[] = [
   "A grey Call and no WhatsApp mean the guest's number looks wrong. Ask the office for help.",
   'On tomorrow\'s page the buttons you will use are already there but grey, with a line such as "Opens on Sat Oct 31". Call and WhatsApp work now; Boarded, No show, Change and Confirm lunch open on the day.',
   "Confirm lunch is next to All guests boarded. Every bus with lunch has it, with or without a restaurant.",
-  "At lunch, check the sandwiches against the card, then tap Confirm lunch. The office sees your numbers, your name and the time. If a lunch or a No show changes after that, tap Confirm lunch again: the last confirm counts.",
+  "Before you confirm, tap Driver and Guide under Lunch for staff and pick a meal for each. The office gets the meals when you tap Confirm lunch.",
+  "After boarding is complete and all No Shows are marked, check the lunch numbers on the card, then tap Confirm lunch. The office sees your numbers, your name and the time. If you change a lunch or a No show before 5:40 AM, tap Confirm again to sync it to the office. From 5:40 AM the numbers are locked. To change it, send a Google message to the office.",
   "Confirm lunch works only on the day of the tour. If it fails, a red line says why. Try again, or call dispatch.",
   "Tap the restaurant address on the card to open the map. Pull down to refresh. If you see an error, call dispatch.",
 ];
