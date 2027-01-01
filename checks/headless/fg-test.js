@@ -59,12 +59,13 @@ async function run() {
   check("Call / WhatsApp：美国号两个都有；英国号 Call 灰、WhatsApp 能点；坏号码只有灰 Call；没号码都没有", await ev("const f = (id) => [...$g(id).querySelectorAll('.b-call, .b-wa')].map((e) => e.textContent + ':' + (e.getAttribute('href') || 'off')).join(' '); return [101, 102, 104, 105].map(f).join(' / ');") === "Call:tel:+17025550100 WhatsApp:https://wa.me/17025550100 / Call:off WhatsApp:https://wa.me/442079460000 / Call:off / ");
   check("自费键：没标 Boarded 的不出；已经填过的照样出，写人数，Paid 灰掉", await ev("const f = (id) => [...$g(id).querySelectorAll('.cm-b')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'); return [101, 102, 103, 201].map(f).join(' / ');") === " / Helicopter · 2 pax|Air tour / Helicopter|Air tour · 1 pax · Paid(off) / ");
   check("餐馆只剩名字和地图；没有 Send message、餐馆 Call、Add receipt", await ev("return $txt($run(2), '.rest') === 'Lunch · ZZ Test Diner📍 1 Test Road, Tusayan, AZ' && !/Send message|Add receipt/.test(document.querySelector('main').textContent) && !document.querySelector('input[type=file]') && ![...document.querySelectorAll('a[href^=tel]')].some((a) => !a.closest('.g'));"));
-  check("How to use 21 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 21 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
+  check("How to use 18 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 18 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
   // 一排两个键：同一行、不溢出、字都在一行里。
-  const ROW = "const a = $run(id).querySelector('.bt-all'), c = $run(id).querySelector('.bt-confirm'), box = a.parentElement.getBoundingClientRect(), ra = a.getBoundingClientRect(), rc = c?.getBoundingClientRect();";
+  // Confirm lunch 先不做（Annie 2026-12-31「看到了，先不做confirm lunch」，lunch-switch.ts 关着）：键、状态字、How to use 都不出，一键占满一排。
+  const NO_CONFIRM = "!/confirm lunch|Confirmed by|confirm again/i.test(document.body.textContent) && !document.querySelector('.bt-confirm, .lc-meta, .lc-err')";
   for (const w of [360, 390]) {
     await vw(w);
-    check(`手机 ${w}：All guests boarded 和 Confirm lunch 同一排，字不溢出、不折行`, await ev(`return [1, 2].every((id) => { ${ROW} const fits = (b) => { const t = document.createRange(); t.selectNodeContents(b); const lines = new Set([...t.getClientRects()].map((r) => Math.round(r.top))).size; return b.scrollWidth <= b.clientWidth && lines === 1; }; return a.nextElementSibling === c && Math.abs(ra.top - rc.top) < 1 && Math.abs(ra.height - rc.height) < 1 && ra.left >= box.left - 1 && rc.right <= box.right + 1 && rc.left - ra.right >= 7 && fits(a) && fits(c); });`));
+    check(`手机 ${w}：没有 Confirm lunch，All guests boarded 占满一排，字不溢出、不折行`, await ev(`return ${NO_CONFIRM} && [1, 2].every((id) => { const a = $run(id).querySelector('.bt-all'), box = a.parentElement; return Math.abs(a.getBoundingClientRect().width - (box.clientWidth)) < 1 && box.children.length === 1 && a.scrollWidth <= a.clientWidth && new Set([...(() => { const t = document.createRange(); t.selectNodeContents(a); return t; })().getClientRects()].map((r) => Math.round(r.top))).size === 1; });`));
   }
   for (const w of [360, 390]) { await vw(w); await ev("document.querySelector('.howto').open = true;"); check(`手机 ${w}：整页不左右晃`, await ev(`return ${flat};`)); }
 
@@ -237,18 +238,15 @@ async function run() {
   // ── 午餐一排 ──
   await open({ one: 2 });
   check("只有一台车：不出上面的车名行", await ev("return !document.querySelector('.run-h');"));
-  await ctl({ writeFail: { confirm: { status: 400, detail: "Not today." } } });
-  await ev("$b($run(2), 'Confirm lunch').click();");
-  check("Confirm lunch 没存上：红字，键能再按", await waitFor("$txt($run(2), '.lc-err') === 'Not today.' && !$b($run(2), 'Confirm lunch').disabled"));
-  await ctl({ writeFail: {} });
-  await ev("$b($run(2), 'Confirm lunch').click();");
-  check("Confirm lunch：写 Confirmed by … at …，红字收起", await waitFor("$txt($run(2), '.lc-meta')?.startsWith('Confirmed by ZZ Test Guide at 11:40 AM') && !$run(2).querySelector('.lc-err')"));
-  check("确认的那句在两个键下面单独一行；没有小票数", await ev("const m = $run(2).querySelector('.lc-meta').getBoundingClientRect(), c = $run(2).querySelector('.bt-confirm').getBoundingClientRect(); return m.top >= c.bottom && $txt($run(2), '.lc-meta') === 'Confirmed by ZZ Test Guide at 11:40 AM' && !/receipt/i.test($run(2).querySelector('.all-on').textContent);"));
+  check("餐合计四格、客人的餐、✎ Change 照旧在", await ev("return $run(2).querySelectorAll('.lunch-bar > *').length === 4 && !!$run(2).querySelector('.gx-lunch') && !!$b($run(2), '✎ Change');"));
+  await ctl({ patch: { 2: { confirm: "x" } } });
+  await cdp("Page.reload"); await sleep(300); await waitFor("$run(2)");
+  check("后端说已经确认过：也不出 Confirmed by …、confirm again；没碰过 lunch/confirm", await ev(`return ${NO_CONFIRM};`) && !(await log()).some((e) => e.path.endsWith("lunch/confirm")));
   check("整段下来没碰过发餐馆 / 小票的接口", !(await log()).some((e) => /restaurant|receipt/.test(e.path)));
 
   // ── 明天的链接 / 过去 / 没车 / 没名单 ──
   await open({ day: "tomorrow" }, "?date=2027-01-01");
-  check("明天的链接：当天的键都在但灰，写 Opens on Fri Jan 1；Call / WhatsApp 能点", await ev("const off = [...document.querySelectorAll('.bt-all, .bt-confirm, .chg, .cm-b, .g-mark button')]; return off.length > 20 && off.every((b) => b.disabled) && !$g(101).querySelector('.cm-b') && $txt($run(1), '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && !!$g(101).querySelector('a.b-call') && !!$g(101).querySelector('a.b-wa');"));
+  check("明天的链接：当天的键都在但灰，写 Opens on Fri Jan 1；Call / WhatsApp 能点", await ev("const off = [...document.querySelectorAll('.bt-all, .chg, .cm-b, .g-mark button')]; return off.length > 20 && off.every((b) => b.disabled) && !$g(101).querySelector('.cm-b') && $txt($run(1), '.lock-note') === 'Opens on Fri Jan 1 — the grey buttons work on the day.' && !!$g(101).querySelector('a.b-call') && !!$g(101).querySelector('a.b-wa');"));
   await open({ day: "past" });
   check("过去的日子：没有 Boarded / No show / 一键 / 改餐，只有 Call / WhatsApp", await ev("return !document.querySelector('.g-mark, .bt-all, .chg') && !!$g(101).querySelector('.gx-keys a.b-call');"));
   await open({ day: "none" });
@@ -283,7 +281,7 @@ async function run() {
   check("午餐关掉时改餐：was 照份数写", await waitFor("$txt($g(101), '.ed-h') === 'Change lunch for 3 guests · was 1 B 2 T'"));
   await open({ patch: { 1: { noTotal: true, buttons: [], restaurant: { name: "ZZ Test Cafe", address: "", phone: "", text_number: "", email: "", can_send: false } }, 2: { restaurant: null, noCheck: true, not_split: true, unplaced: 3 } } });
   check("没有餐合计 ⇒ 不出黄格；没配自费 ⇒ 不出键；餐馆没电话没地址 ⇒ 写 No phone or email", await ev("return !$run(1).querySelector('.gx-total') && !$run(1).querySelector('.cm-b') && $txt($run(1), '.rest-none') === 'No phone or email for ZZ Test Cafe — ask the office';"));
-  check("没有午餐单 ⇒ 没有 Confirm lunch，一键占满一排；没分车 ⇒ 只写没分车那句", await ev("return !$run(2).querySelector('.rest, .bt-confirm') && Math.abs($run(2).querySelector('.bt-all').getBoundingClientRect().width - $run(2).querySelector('.all-on').clientWidth) < 1 && $txt($run(2), '.gl-warn') === 'Dispatch has not split this tour between buses yet. Call dispatch.' && $run(2).querySelectorAll('.gl-warn').length === 1;"));
+  check("没有午餐单 ⇒ 一键占满一排；没分车 ⇒ 只写没分车那句", await ev("return !$run(2).querySelector('.rest, .bt-confirm') && Math.abs($run(2).querySelector('.bt-all').getBoundingClientRect().width - $run(2).querySelector('.all-on').clientWidth) < 1 && $txt($run(2), '.gl-warn') === 'Dispatch has not split this tour between buses yet. Call dispatch.' && $run(2).querySelectorAll('.gl-warn').length === 1;"));
   await open({ me: "pw" });
   check("手机上留着要改密码的旧后台 cookie（/api/me 403）：不被带去改密码页", await ev("return location.pathname === '/field/guide' && !!document.querySelector('.run');"));
   await open();
