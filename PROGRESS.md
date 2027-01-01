@@ -22,10 +22,16 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - **确认框精简版 + 红框换字改进正式分支**：08 说依据她今晚的「我今晚要完成导游页面的修改」不用再等动手，2c 同意：只在分支、单独一个提交，上线前她还会看。司兼导页那句也照同样说法（2c 补的，要跟她写明）。cc 改完并入 main 9f91ae63、全套重跑，报最终提交号给 08 核。
 - 🔴 **选餐明天先不上（Annie 12-31 晚前端主窗口原话：「选餐这个明天先不上」）**：G512 做好留在分支（手机 task/field-day-confirm、办公室 task/dor-lunch-count、后端 task/crew-meal @ 4d5543b3，85 写完、审查过），都不合 main，等她再说。
   - 接着原话：「只上一键on board」⇒ 两个新功能里明天只上一键上车；弹框只在新导游页 / 司兼导页上，所以跟导游页、司机页一起上（已跟她写明）。
-- **当天的导游页拿掉 My availability 键（Annie 12-31 晚前端主窗口原话：「My availability我说过已经不放在当天的导游页面上了」）**：cc 改进 task/field-day-release，导游页和司兼导页都拿掉；/field/availability 页面保留。📌 已问她：主页没做好以前，没团那天的页面上要不要留入口（A 留，推荐 / B 不留，等主页）。
+- **当天的导游页拿掉 My availability 键（Annie 12-31 晚前端主窗口原话：「My availability我说过已经不放在当天的导游页面上了」）**：cc 改进 task/field-day-release，导游页和司兼导页都拿掉；/field/availability 页面保留。没团那天也不留入口（她答「可以工作的日子是需要有一整套导游管理的页面和审批流程」⇒ 等管理页面一起做）。
   - 明天上线用 **task/field-day-release**（cc 在拆：e718a934 + 两处字 + main 9f91ae63，不含 bf23f16a），报最终提交号 → 08 核 → 她说「上线」才合。Confirm lunch 保持现有做法（只存客人份数）。
   - **明天的上线顺序（08 定，2c 同意；等 Annie 说「上线」才开始）**：① 后端 task/all-boarded-confirm @ f768854e（比 2aa53e44 只多接口文档）上 main → ② ops task/field-day-release 合 main → ③ 后端第 3 批 task/field-day-api @ 953dfea7 上 main，开关仍关 → ④ 前端 task/field-page-switches（Page visibility 加 new_driver_page、new_guide_page，cc 排在 release 后面做）→ ⑤ 08 核 /l/*，Annie 用测试档案在手机上验收，她自己开开关。
   - 合之前照 release 的新提交重备退回分支。测试时把「一键上车后 Morning Tracking 的 Bus 列变 Boarded」也走一遍。
+
+**📅 导游这块的排期（Annie 12-31 晚前端主窗口原话）**：「可以工作的日子是需要有一整套导游管理的页面和审批流程，今天肯定是做不完的。我们先方便导游操作，把一键onboard做好。明天加optional，然后做流程，周日完成lunch confirm，周一再开始用管理页面」
+- 12-31（四）晚：一键 on board 做好。
+- 01-01（五）：加 optional，然后做流程。optional 两个自费键在新导游页代码里已经有（客人标 Boarded 后才出），明天核一遍、补她要加的。
+- 01-03（日）：完成 lunch confirm（选餐 G512，分支都已有）。
+- 01-04（一）：导游管理页面（可工作的日子 + 审批）。📌 问她：「周一再开始用」是周一要能用，还是周一开始做；「流程」指哪一个。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
 1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
