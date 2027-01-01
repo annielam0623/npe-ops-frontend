@@ -21,12 +21,12 @@ const [, , APP, DIR] = process.argv;
   fs.writeFileSync(path.join(DIR, "ask.json"), JSON.stringify(ask)); console.log(ask); if (ask[0]) { await box(ask[0]); await shot("03-all-ask"); }
   answer = true; await tap(ask.length && ask[0].startsWith("No one") ? "All guests boarded" : "Rest of guests boarded"); await shot("04-all-done");
   await open("guide", W); await tap("✎ Change", '[data-guest="102"]'); await shot("05-change", '[data-guest="102"]');
+  await shot("05b-before", '[data-guest="101"]'); await tap("Boarded", '[data-guest="101"]'); await shot("05c-after", '[data-guest="101"]');
   await tap("Helicopter", '[data-guest="101"]'); await type('[data-guest="101"] .cm-pax', "3"); await type('[data-guest="101"] .cm-conf', "PAP456"); await shot("06-addon-wr", '[data-guest="101"]');
   await tap("Save", '[data-guest="101"]'); await shot("07-addon-saved", '[data-guest="101"]');
   await tap("Helicopter", '[data-guest="102"]'); await shot("08-addon-edit", '[data-guest="102"]');
-  await open("guide", R); await shot("09-south-rim"); await tap("Walking Tour", '[data-guest="201"]'); await shot("10-addon-sr", '[data-guest="201"]');
-  await tap("Confirm lunch"); await shot("11-lunch-confirmed", ".all-on"); await tap("Send message"); await shot("12-send", ".all-on"); await tap("Send", ".rest-preview"); await shot("13-sent", ".all-on");
-  await (await g.$(".bt-receipt input")).uploadFile(path.join(DIR, "13-sent.jpg")); await z(400); await shot("14-receipt", ".all-on");
+  await open("guide", R); await shot("09-south-rim"); await shot("09b-row", ".all-on"); await tap("Boarded", '[data-guest="201"]'); await tap("Walking Tour", '[data-guest="201"]'); await shot("10-addon-sr", '[data-guest="201"]');
+  await tap("Confirm lunch"); await shot("11-lunch-confirmed", ".all-on");
   await tap("📖"); await shot("15-howto", ".howto");
   await open("guide", { day: "tomorrow", one: 1 }); await shot("16-tomorrow"); await open("guide", {}); await shot("17-two-tours"); await open("guide", { day: "none" }); await shot("18-no-bus");
   await open("guide", W); await tap("My availability"); await z(400); await shot("20-av-open");
