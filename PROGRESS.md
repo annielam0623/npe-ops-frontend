@@ -41,6 +41,8 @@
 - **规则没进 main（bf 查到，2c 核过）**：ops main 的 CLAUDE.md 缺「所有页面开发一律做在 ops」「Morning Pickup 的 Tracking 只进当天早班的消息」两条，PROGRESS 停在 12-15；都只在 task/main-1218。问 Annie 同意后只推文档，跟 Railway 几处一起。
 - 08 转 Annie 原话：「其他窗口继续我做完提的任务」⇒ 后端 85 先照 A 写自费键后端（不推 main）；前端自费键 2c 已直接问 Annie「动手」，没答前不写正式代码。
 - **CLAUDE.md 过时的 Railway（08 要改，2c 没改，问 Annie）**：ops 返回头有 x-railway-*，前端仍在 Railway；confirm 没有。过时的是「继续用 Railway，不迁 AWS」和部署表后端那行，还有 README 第 6 行。Annie 原话（08 转）：「今天d4还让我去看railway的最新提交，这个也太离谱了吧」。
+- **导游管理关联查完（bc，只读），样稿最新 = ad058e39**：标 OFF 的入口 = Dispatch 司机 / 导游 / Assistant 下拉、Bus Tour 表、Guides 页（已有）；HR Payroll、Commission 不标。Dispatch 选到 OFF 先问一句（我们补的，样稿标了）。登录去向要把返回键拆开、landing_for 放行 /field/home；7 Days Forecast 要认 ?tab=guides。Notice 登记处、测试清单已转 85。合并先后：Hoover 发送块先，导游管理从它后面的 main 拉；选餐也改 field.css 和后端 field.py。等 Annie「动手」。
+- Hoover 只读试看页已关，没有人登录过，hoover 两个字段名没核到，下次重开时核。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
