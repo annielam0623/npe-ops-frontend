@@ -48,6 +48,7 @@
 - **Hoover 发送块修好 @ c86cc27b**（接 a8a144cc，没合 main；597c87af 只加 Send to driver 默认勾选 A / B 小图）：一个团名单读不到不影响别的团；带 tour 读回 400 的团不当 Hoover。bc 报（模拟接口）da 1151/1151、night 188/188、tsc、eslint 0 错、build 过；2c 看过 diff。已请 08 重新核。等 d4 标记修复上线 → bc 用新提交重开只读页 → Annie 看 + 选 A / B → 她说上线 → 推。bc 在把模拟数据的 shift 换成真名字（单独提交）。
 - **CLAUDE.md 补一条「所有提醒都要写该做什么」**：Annie 12-04 答题表第 2 题填「写」，一直没写进去（彻查发现，2c 打开原表核过）；已补在 task/main-1218，还没进 main，跟另外两条、Railway、PROGRESS 一起等她答应推。
 - **d4 的 Hoover 标记修复已推后端 main = 8960d148（15:40，代码 1d204f04，2c 看过改法）**；线上没核，等 bc 重开只读页、Annie 登录。
+- ✅ **线上 hoover 标记核对无误（15:43 后，bc 只读页，Annie 自己登录打开时读到，两次一样）**：1/1 HooverDam true，West Rim、Antelope false，有 hoover_auto 字段。已回 08、d4。Annie 在看页面 + 选 Send to driver 默认勾选 A / B；她说「上线」才推 c86cc27b。看完叫 bc 关。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
