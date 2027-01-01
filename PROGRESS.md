@@ -205,6 +205,8 @@
   - 08 在问她：短信验证码、Today's task 的内容、带团当天 Today's task 要不要排最上（A / B）。窗口推的：HR Profile 加 Sign out this guide's phones 键。
   - bc 重画样稿（同一路径）。cc 导游页 3 处照旧做：导游页已改好 task/field-guide-2 @ e2fb0c1c（fg 88、tsc 0、eslint 0 错、build 过，其余没跑），在出 preview 和改司兼导那块。
 
+- **导游页面架构三题 Annie 已答（12-31，08 窗口原话，08 转；不是「动手」）**：「用短信验证码，当天有团就排最上面，其他先不加」⇒ 手机号 + 短信验证码登录；当天有团 Today's task 排第一，没团排最后写 No tour today；Today's task 只放名单上车、Confirm lunch、自费键，签到签退和事故报告不加。已转 bc 定稿，08 核完给她。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
