@@ -207,7 +207,7 @@
 
 - **导游页面架构三题 Annie 已答（12-31，08 窗口原话，08 转；不是「动手」）**：「用短信验证码，当天有团就排最上面，其他先不加」⇒ 手机号 + 短信验证码登录；当天有团 Today's task 排第一，没团排最后写 No tour today；Today's task 只放名单上车、Confirm lunch、自费键，签到签退和事故报告不加。另加「登录页加上NPE的logo和公司名」「也要问候该导游」（原话，08 转；问候放登录后的主页，按时间写 Good morning 等是 08 推的）。已转 bc 定稿，08 核完给她。
 
-- **导游页面新架构样稿最新 6929a568**（docs/guide-home-preview，Downloads\guide-home-preview），没写代码，08 在核；键名已改成现有的 All guests boarded / Rest of guests boarded。📌 要问 Annie：两个仓库都没有 logo 原图，样稿用客人邮件那张 126×125，手机上会糊，正式做要一张大图。
+- **导游页面新架构样稿最新 0157c2b2**（docs/guide-home-preview，Downloads\guide-home-preview），没写代码，08 在核；键名已改成现有的 All guests boarded / Rest of guests boarded。📌 要问 Annie：两个仓库都没有 logo 原图，样稿用客人邮件那张 126×125，手机上会糊，正式做要一张大图。
 
 - **导游排班加 Role（Annie 12-31 在 08 窗口原话，08 → bc 转；不是「动手」）**：「导游的schedule里头要加一个role，因为很多人可以做driver guide」⇒ 样稿 84c1ac92 的 My schedule、Today's task 加了 Role；7 Days Forecast › Guides 排人时选 Role 是 08 推的，08 在问她。
 
@@ -216,6 +216,8 @@
 - **导游页 3 处改完（cc，没合 main）**：导游页 task/field-guide-2 @ 7b7a0645（取代 87da4c13），司机页 task/field-driver-2 @ 82b6738a（取代 478e33f4），preview docs/guide-page-preview-2 @ 1bf7cc5f 已覆盖 Downloads\guide-page-preview，已给 Annie；08 在核差异。
   - cc 报（模拟接口）：fg 88、fd 98、fa 35、nav 42、ow 24、perm 54、sc 65、tsc 0、eslint 0 错、build 过；fa / nav / ow / perm / sc 是在只差键宽 CSS 的前一个提交上跑的。
   - 派 cc 修：司机页 360 宽客人那排五个键太挤、No show 被切掉（上线前要修；要明显变样就先给图）。📌 问 Annie：餐馆没电话没邮箱那句提示要不要一起拿掉。退回分支 6ae43d0b 是照 87da4c13 备的，上线前要照新提交重备。
+
+- **导游主页排法（Annie 12-31 在 08 窗口原话，抄自样稿；不是「动手」）**：「我说了把这3个字段排一行，然后不需要单独弄一个guest list，点击这一行就可以进入这个团了。然后把my schedule放在日历前面，日历放最下」⇒ 样稿 0157c2b2，08 在核：三栏一行、点整行进团、日历最下。窗口推的：只有明天那行（排好车后）能点，后天起没分车、没名单，点了没反应；只开 relay 的行也不能点。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
