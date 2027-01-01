@@ -65,6 +65,26 @@ export function hooverCars(pull: RelayPull | null): Map<number, Set<number>> {
   return out;
 }
 
+/**
+ * 后端说不是 Tour bus pick up 的团（带 tour 读名单回 400）⇒ 它的车不当 Hoover：不出蓝字、不算 Hoover 那一节。
+ * 2026-12 起别的团的 TI 客人也排在这一块，旧后端（f3c32ce7）把这些车也标了 hoover: true。
+ */
+export function unmarkTours(pull: RelayPull, tours: number[]): RelayPull {
+  if (!tours.length) return pull;
+  return {
+    ...pull,
+    rounds: {
+      ...pull.rounds,
+      tour_car: (pull.rounds.tour_car ?? []).map((b) =>
+        typeof b.car.manifest_id === "number" &&
+        tours.includes(b.car.manifest_id)
+          ? { ...b, car: { ...b.car, hoover: false } }
+          : b,
+      ),
+    },
+  };
+}
+
 const carsIn = (p: NoticeLike, ids: ReadonlySet<number>) =>
   p.cars.filter(
     (c): c is NoticeCar & { assignment_id: number } =>

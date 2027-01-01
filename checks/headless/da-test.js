@@ -5375,6 +5375,28 @@ async function hooverCrew() {
   await is("Hoover 名单读不到 ⇒ 导游留在 Step 1", list(sg, "data-guide-key"), "hr:65,hr:62,hr:67");
   await has("Hoover 名单读不到 ⇒ 红字写出来、没有司机行和指路", "document.querySelector('[data-hoover-error]')?.textContent.includes('They are still listed in Step 1.') && !document.querySelector('[data-crew], [data-hoover-pointer]')");
 
+  await has("Hoover 名单读不到 ⇒ 红字在 Hoover 自己那一节里，不在 West Rim 那一节", `(() => { const e = document.querySelector('[data-hoover-error]').closest('tr'); return e.previousElementSibling === ${H} && e.textContent.includes('Hoover Dam drivers and guides'); })()`);
+
+  // 同一块里别的团的 TI 车（2026-12-26 起差不多每天都有）。线上后端 f3c32ce7 把它也标成 hoover: true、带它的 tour 去读回 400；
+  // 后端改好以后标 false、根本不会去读。两种都要一样。
+  for (const [back, tiMarked] of [["后端改好以后", false], ["线上后端 TI 车标 true", true]]) {
+    await open({ tiMarked });
+    await is(back + "、Hoover + TI ⇒ 蓝字照旧", auto, "Hoover Dam will send automatically at 8:30 AM");
+    await is(back + "、Hoover + TI ⇒ Hoover 的人照样挪走", list(sd, "data-key") + " + ' / ' + " + list(sg, "data-guide-key"), "hr:61,hr:63,hr:68 / hr:67");
+    await has(back + "、Hoover + TI ⇒ 没有红字，只有 Hoover 一节算 Hoover，West Rim 只有客人", `!document.querySelector('[data-hoover-error]') && document.querySelectorAll('[data-hoover-section]').length === 1 && ${txt(H)}.startsWith('Hoover Dam') && document.querySelectorAll('tr[data-crew]').length === 5`);
+    for (const [how, a] of [["自动发指着 Hoover", undefined], ["自动发没说是哪个团", { enabled: true, time: "08:30", manifest_id: null }]]) {
+      await open({ tiMarked, noSection: true, ...(a ? { auto: a } : {}) });
+      await has(back + "、没有 Hoover 只有 TI（" + how + "）⇒ 没有蓝字、红字、指路、Hoover 那一节", `${WR} && !document.querySelector('[data-hoover-auto], [data-hoover-error], [data-hoover-pointer], [data-hoover-section], [data-crew]')`);
+      await is(back + "、没有 Hoover 只有 TI（" + how + "）⇒ 司机、导游都在 Step 1", list(sd, "data-key") + " + ' / ' + " + list(sg, "data-guide-key"), "hr:61,hr:62,hr:64,hr:63,hr:68 / hr:65,hr:62,hr:67");
+    }
+  }
+  // 别的团那份真的读不到（500）⇒ 只有它自己出红字
+  await open({ tiMarked: true, failTour: 3 });
+  await is("别的团读不到 ⇒ Hoover 的人不退回 Step 1", list(sd, "data-key") + " + ' / ' + " + list(sg, "data-guide-key"), "hr:61,hr:63,hr:68 / hr:67");
+  await has("别的团读不到 ⇒ 红字只在它自己那一节、写它的团名；Hoover 照样列人、有蓝字", `document.querySelectorAll('[data-hoover-error]').length === 1 && ${WR}.nextElementSibling.querySelector('[data-hoover-error]')?.textContent.startsWith('Could not load the West Rim Bus Tour drivers and guides') && document.querySelectorAll('tr[data-crew]').length === 5 && !!document.querySelector('[data-hoover-auto]')`);
+  await evaluate("document.querySelector('[data-hoover-error]').scrollIntoView({ block: 'center' });");
+  await shot("08-other-tour-failed");
+
   // 手机
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await open({ marks: { "driver:hr:61": { sent_at: "2026-10-05T12:05:00+00:00", sent_by: "Annie" } } });

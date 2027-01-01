@@ -854,7 +854,7 @@ http.createServer(async (req, res) => {
         // 2026-11-12 TI（后端 relay-ti-2026-11-12）：Treasure Island 的客人进自己团的车；没排车的团是占位块（id null + manifest_id）。
         // 后端顺序：1st Round 的团 → 2nd Round 的团 → tour_car 的团（Hoover）最后；西峡倒数第二。
         tour_car: ctl.hoover ? [
-          { car: { id: 806, manifest_id: 3, tour_name: "West Rim Bus Tour", bus_label: "A", van: "1328", driver: "WAYNE", ...(ctl.hoover.old ? {} : { hoover: false }) }, guests: [g({ id: 51, order_number: "TI1", name: "ZZ West TI", tour: "West Rim Bus Tour", pickup_time: "4:45 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TI1") })] },
+          { car: { id: 806, manifest_id: 3, tour_name: "West Rim Bus Tour", bus_label: "A", van: "1328", driver: "WAYNE", ...(ctl.hoover.old ? {} : { hoover: !!ctl.hoover.tiMarked }) }, guests: [g({ id: 51, order_number: "TI1", name: "ZZ West TI", tour: "West Rim Bus Tour", pickup_time: "4:45 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TI1") })] },
           ...(ctl.hoover.noSection ? [] : [[804, "A", "1841", "RICK", "HA1"], [805, "B", "2205", "DEE", "HB1"], [807, "C", "1960", "NED", null]]).map(([id, bus_label, van, driver, o], i) => ({ car: { id, manifest_id: 4, tour_name: "Hoover Dam", bus_label, van, driver, ...(ctl.hoover.old ? {} : { hoover: true }) },
             guests: o ? [g({ id: 60 + i, order_number: o, name: "ZZ Hoover " + bus_label, tour: "Hoover Dam", pickup_time: "9:15 AM", pickup_location: "Excalibur Hotel", ...sentMeta(o) })] : [] })),
         ] : ctl.tourCarTI ? [
@@ -922,7 +922,9 @@ http.createServer(async (req, res) => {
   const CCL_400 = { detail: { detail: "CCL removed 1 vehicle that is still on Dispatch (red card). Delete it or change it to another vehicle, then send.", code: "CCL_REMOVED", cars: [{ shift: "Bus Tour", tour: "West Rim Bus Tour", bus_label: "C", driver: null, van: "2056" }] } };
   // G215（后端 49c400a）：ctl.driverPage = null（默认，旧后端不带字段）| true | false（司机页开关关着，带后端原文）；ctl.driver400 = 发送时后端拒发。
   if (ctl.hoover && (p === "/api/dispatch/driver-notice" || p === "/api/dispatch/guide-notice")) {
-    if (q.tour && ctl.hoover.loadFail) return send(res, 500, { detail: "ZZ list failed" });
+    // loadFail = Hoover 那份读不到；failTour = 别的团那份读不到。不是 Tour bus pick up 的团照真后端回 400（relay_pull.py _notice_tour）。
+    if (q.tour === "4" ? ctl.hoover.loadFail : q.tour && q.tour === String(ctl.hoover.failTour)) return send(res, 500, { detail: "ZZ list failed" });
+    if (q.tour && q.tour !== "4") return send(res, 400, { detail: "Which tour? Reload the page and try again." });
     return send(res, 200, hooverNotice(p.includes("driver") ? "driver" : "guide", q));
   }
   if (ctl.hoover && (p === "/api/dispatch/driver-notice/send" || p === "/api/dispatch/guide-notice/send")) {

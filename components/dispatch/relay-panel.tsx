@@ -78,6 +78,7 @@ import {
   movedCars,
   peopleCount,
   stepPeople,
+  unmarkTours,
   type CrewKind,
   type CrewPerson,
   type HooverNotices,
@@ -742,7 +743,8 @@ export function RelayPanel({
 
   /** G491：Hoover 团（manifest_id）带 tour 读回来的司机、导游名单。没读到 = 没有 ⇒ 人留在 Step 1。 */
   const [hoover, setHoover] = useState<Record<number, HooverNotices>>({});
-  const [hooverError, setHooverError] = useState<string | null>(null);
+  /** 哪个团的名单没读到（manifest_id → 红字），写在那个团自己的一节里。 */
+  const [hooverErrors, setHooverErrors] = useState<Record<number, string>>({});
   /** Hoover 的司机、导游：没发过、这次取消勾选的 / 发过、勾了 Send anyway 的（CrewPerson.id）。 */
   const [crewOff, setCrewOff] = useState<ReadonlySet<string>>(new Set());
   const [crewAgain, setCrewAgain] = useState<ReadonlySet<string>>(new Set());
@@ -857,27 +859,46 @@ export function RelayPanel({
   function refreshLists() {
     void loadDrivers();
     setGuideListKey((k) => k + 1);
-    if (data) void loadHoover(data).then(setHoover);
+    if (data)
+      void loadHoover(data).then((not) => {
+        if (not.length) setData((prev) => prev && unmarkTours(prev, not));
+      });
   }
 
-  /** Hoover 团的司机、导游名单（带 tour 再读一份）。旧后端的车没有 hoover ⇒ 一个请求都不多发。 */
-  async function loadHoover(
-    pull: RelayPull,
-  ): Promise<Record<number, HooverNotices>> {
-    setHooverError(null);
-    try {
-      const got = await Promise.all(
-        [...hooverCars(pull).keys()].map(
-          async (tour) => [tour, await fetchHooverNotices(date, tour)] as const,
-        ),
-      );
-      return Object.fromEntries(got);
-    } catch (e) {
-      fail(e, "Could not load the Hoover Dam drivers and guides", (m) =>
-        setHooverError(`${m} They are still listed in Step 1.`),
-      );
-      return {};
-    }
+  /**
+   * Hoover 团的司机、导游名单（带 tour 再读一份）。旧后端的车没有 hoover ⇒ 一个请求都不多发。
+   * 一个团一份，互不影响：读不到的只有那个团出红字、它的人留在 Step 1。
+   * 回 400 = 后端说这不是 Tour bus pick up 的团（relay_pull.py `_notice_tour`）⇒ 不算错，返回这些团，不当 Hoover。
+   */
+  async function loadHoover(pull: RelayPull): Promise<number[]> {
+    const crew: Record<number, HooverNotices> = {};
+    const errors: Record<number, string> = {};
+    const not: number[] = [];
+    await Promise.all(
+      [...hooverCars(pull).keys()].map(async (tour) => {
+        try {
+          crew[tour] = await fetchHooverNotices(date, tour);
+        } catch (e) {
+          if (isStatus(e, 400)) {
+            not.push(tour);
+            return;
+          }
+          const name = pull.rounds.tour_car?.find(
+            (b) => b.car.manifest_id === tour,
+          )?.car.tour_name;
+          fail(
+            e,
+            `Could not load the ${name || "Hoover Dam"} drivers and guides`,
+            (m) => {
+              errors[tour] = `${m} They are still listed in Step 1.`;
+            },
+          );
+        }
+      }),
+    );
+    setHoover(crew);
+    setHooverErrors(errors);
+    return not;
   }
 
   function fail(
@@ -904,9 +925,8 @@ export function RelayPanel({
     setPulling(true);
     setError(null);
     try {
-      const got = await fetchRelayPull(date);
-      const crew = await loadHoover(got);
-      setHoover(crew);
+      const raw = await fetchRelayPull(date);
+      const got = unmarkTours(raw, await loadHoover(raw));
       setData(got);
       onPulled?.(got);
       // 每次拉名单都从默认开始：没发过的全勾、Send anyway 全不勾（同其他发送页每次预览）。
@@ -2046,15 +2066,6 @@ export function RelayPanel({
                     {res && code !== "tour_car"
                       ? resultView(code, `${roundTitle(code)} · ${date}`, res)
                       : null}
-                    {code === "tour_car" && hooverError ? (
-                      <p
-                        role="alert"
-                        data-hoover-error
-                        className="m-0 px-[18px] py-2 text-[12.5px] font-semibold text-[#b3261e]"
-                      >
-                        {hooverError}
-                      </p>
-                    ) : null}
                     {cars.length ? (
                       <Table
                         head={GUEST_HEAD}
@@ -2112,6 +2123,11 @@ export function RelayPanel({
                                     sec.tour !== null && hooverIds.has(sec.tour)
                                   }
                                   crew={crewOf(sec)}
+                                  crewError={
+                                    sec.tour !== null
+                                      ? hooverErrors[sec.tour]
+                                      : undefined
+                                  }
                                   crewPick={crewPick}
                                   crewResult={
                                     crewResults[unit] ? (
@@ -3299,6 +3315,7 @@ function TourSectionRows({
   pick,
   hoover,
   crew,
+  crewError,
   crewPick,
   crewResult,
   checking,
@@ -3315,6 +3332,8 @@ function TourSectionRows({
   hoover: boolean;
   /** 这一节的司机、导游；null = 不列（别的团、旧后端）。 */
   crew: CrewPerson[] | null;
+  /** 这个团的司机、导游名单没读到（人还在 Step 1）。 */
+  crewError?: string;
   crewPick: CrewPick;
   crewResult: React.ReactNode;
   checking: boolean;
@@ -3401,6 +3420,22 @@ function TourSectionRows({
                 <HoldText units={held} />
               </p>
             </div>
+          </td>
+        </tr>
+      ) : null}
+      {crewError ? (
+        <tr>
+          <td colSpan={9} className={cn(TD, "bg-paper px-3.5 py-2")}>
+            <p
+              role="alert"
+              data-hoover-error
+              className={cn(
+                "m-0 text-[12.5px] font-semibold text-[#b3261e]",
+                pin,
+              )}
+            >
+              {crewError}
+            </p>
           </td>
         </tr>
       ) : null}
