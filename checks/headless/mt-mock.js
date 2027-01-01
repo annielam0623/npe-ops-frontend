@@ -82,7 +82,7 @@ function livePeople() {
           guide_lunch_bar: [{ n: 2, label: "Beef" }, { n: 1, label: "Turkey" }],
           blocks: [{ time: "7:00 AM", hotel: "Treasure Island", kind: "tour", label: "Bus tour", pax: 3, bookings: 2, guests: [t3, t4] }],
         },
-        relay_no_show: [],
+        relay_no_show: [{ guide_name: "Test / Zz Five", pax: 2, pickup_location: "ZZ Test Luxor" }],
       }],
     },
   ];

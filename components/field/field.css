@@ -111,18 +111,6 @@
     font-size: 13px;
     margin-top: 2px;
   }
-  .avail-link a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-top: 8px;
-    padding: 0 16px;
-    border-radius: 10px;
-    border: 1px solid var(--blue);
-    color: #fff;
-    text-decoration: none;
-    font-size: 14px;
-  }
   .placeholder {
     border: 1px dashed var(--line-2);
     border-radius: 14px;
@@ -1011,22 +999,18 @@
     font-size: 18px;
     line-height: 1.35;
     font-weight: 700;
-    margin-bottom: 6px;
+    margin-bottom: 10px;
     outline: none;
   }
   .dlg p {
     margin-bottom: 10px;
   }
-  .dlg .dlg-ns {
-    color: #fca5a5;
-    font-weight: 600;
-  }
   .dlg .dlg-err {
     color: #fca5a5;
   }
-  .dlg .dlg-hint {
+  .dlg .dlg-sub {
     font-size: 14px;
-    color: var(--amber);
+    margin-bottom: 6px;
   }
   .dlg ul {
     list-style: none;
@@ -1038,31 +1022,21 @@
     border-top: 1px solid var(--line);
     padding: 8px 0;
   }
-  .dlg-who > div:first-child {
+  .dlg-who > span {
     flex: 1;
     min-width: 0;
+    font-weight: 600;
     overflow-wrap: anywhere;
-  }
-  .dlg-who b,
-  .dlg-who span {
-    display: block;
-  }
-  .dlg-who span {
-    font-size: 13px;
   }
   .dlg-who .g-mark button {
     min-height: 44px;
     padding: 0 14px;
     white-space: nowrap;
   }
-  .dlg-line {
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
-  }
   .dlg-keys {
     display: flex;
     gap: 8px;
-    margin-top: 6px;
+    margin-top: 10px;
   }
   .dlg-keys button {
     flex: 1;
@@ -1201,7 +1175,7 @@
   .stale-note .retry {
     margin-bottom: 0;
   }
-  /* 新加的（旧页没有）：名单读不到 / 存好但没重读成功时的键，样子同 My availability。 */
+  /* 新加的（旧页没有）：名单读不到 / 存好但没重读成功时的键。 */
   .retry {
     min-height: 44px;
     margin-bottom: 14px;

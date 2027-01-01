@@ -1,9 +1,5 @@
 /** 司机页最下面的 How to use，照旧模板 driver_home.html（后端 1d59a3a1），去掉讲 Send message / 餐馆 Call / Add receipt 的（Annie 2026-12-31）。 */
 
-/** 只有司兼导（有 My availability 链接）才出，放第一条。 */
-export const DRIVER_HOWTO_AVAILABILITY =
-  "Tap My availability at the top to tell the office which days you can work. You sign in with your own username and password; the text-message link does not open it.";
-
 export const DRIVER_HOWTO: readonly string[] = [
   "Your runs for the day are shown one under the other. If you have more than one, each starts with a line showing the run type, the tour and the time.",
   "The link in the text from dispatch opens the day it names, so you can check tomorrow's run the evening before. You can mark guests only on the day itself.",
@@ -15,7 +11,7 @@ export const DRIVER_HOWTO: readonly string[] = [
   "Guests marked No show are not counted in the lunch totals. A guest the relay driver marked No show is counted again once marked Boarded on the bus.",
   "If your bus tour has a separate guide, you see only the numbers: guests on the bus, how many board at Treasure Island, how many the relay cars bring, and the no shows your guide has marked. The guide has the guest list and contacts the guests, so there is no guest list, no Text button and no Messages for that bus. Shuttle pickups are listed with time and place. Your lunch shows the meal your guide picked for you.",
   "If you drive and guide the bus yourself, your list is the same as the guide's. The card shows the guests and the lunch totals; pickup stops and times are shown only when the bus also has shuttle guests or does a relay. Tour guests are grouped by the sections of the Bus Manifest and sorted by last name, with no hotel and no time. Shuttle guests are listed by pickup time and place. Each guest has two lines: the name, pax, ticket types (such as Adult or Child), order number, lunch and ✎ Change on top, and Call, WhatsApp, Text, Boarded and No show below.",
-  "On that bus, when everyone is on board, tap All guests boarded. Guests the relay driver could not find at their hotel are listed: tap No show for anyone who is not on the bus. Then tap Yes, confirm: everyone else is marked Boarded. Nothing is saved before that. Guests you already marked are not changed. If you have marked someone No show, the button says Rest of guests boarded. To undo one guest, tap that guest's Boarded button.",
+  "On that bus, when everyone is on board, tap All guests boarded, then Yes, confirm. Guests marked No show by relay are listed: tap No show for anyone who is not on the bus. Everyone else is marked Boarded. To undo one guest, tap that guest's Boarded button.",
   "On that bus you can change a guest's lunch: tap ✎ Change, use − and + for each sandwich, then tap Save. If the total is not the same as the number of guests, you are asked once more. Tap Save anyway to keep it. It stays red. A changed lunch shows Changed, who changed it and when, and the lunch totals change too.",
   "On that bus, Confirm lunch is next to All guests boarded. Every bus with lunch has it, with or without a restaurant. When the tour has a restaurant, the card at the top shows its name and address. Tap the address to open the map.",
   "On that bus, before you confirm, tap Driver Guide under Lunch for staff and pick your meal. The office gets it when you tap Confirm lunch.",

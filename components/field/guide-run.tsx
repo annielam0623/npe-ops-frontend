@@ -252,8 +252,8 @@ function RunBody({
       {run.relay_no_show.length ? (
         <div className="np">
           <div className="np-h">
-            Not picked up at the hotel · {run.relay_no_show.length} — look out
-            for them at TI
+            These guests are marked No show on relay. Please confirm they are at
+            TI.
           </div>
           <ul>
             {run.relay_no_show.map((g, i) => (
@@ -301,7 +301,6 @@ function RunBody({
         <BoardedDialog
           base={GUIDE_API}
           ask={asking}
-          guests={guests}
           hidden={hidden}
           onMarked={put}
           onChanged={onChanged}

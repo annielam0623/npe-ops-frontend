@@ -201,7 +201,7 @@ export function ConversationPreview({
                 ? "text-[#2ecc71]"
                 : "font-semibold text-[#28a745]"
               : dark
-                ? "text-[#c47a12]"
+                ? "text-[color:var(--take,#c47a12)]"
                 : "text-[#856404]",
           )}
         >
@@ -211,7 +211,7 @@ export function ConversationPreview({
               <span
                 className={cn(
                   "ml-1 font-normal",
-                  dark ? "text-[#6f8fae]" : "text-[#1a1a1a]",
+                  dark ? "text-[color:var(--take-sub,#6f8fae)]" : "text-[#1a1a1a]",
                 )}
               >
                 (click to undo)

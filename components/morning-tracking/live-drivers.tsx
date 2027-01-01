@@ -841,8 +841,8 @@ function TourList({
       {relayNoShow?.length ? (
         <div className="mb-2.5 rounded-[10px] border border-red-500/40 bg-red-500/[.14] px-2.5 py-1.5">
           <div className="text-[12px] font-bold text-[#fca5a5]">
-            Not picked up at the hotel · {relayNoShow.length} — look out for
-            them at TI
+            These guests are marked No show on relay. Please confirm they are at
+            TI.
           </div>
           {relayNoShow.map((g, i) => (
             <div key={i} className="text-[12px] text-white">

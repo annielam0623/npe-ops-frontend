@@ -169,7 +169,6 @@ export interface DriverDay {
   can_mark_relay: boolean;
   /** 明天的链接：「Opens on Sat Oct 31」；当天 = null。 */
   opens_note: string | null;
-  show_availability: boolean;
   /** 这一天全是有单独导游的车 ⇒ 没有 Messages。 */
   show_messages: boolean;
   segments: DriverSegment[];

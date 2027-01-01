@@ -9,19 +9,13 @@ import {
   saveAllBoarded,
   saveBoarding,
 } from "@/lib/field-api";
-import { cn } from "@/lib/utils";
 
 /** 这次要标的：都是车上还没标过的客人。 */
 export interface BoardedAsk {
   rest: FieldGuest[];
   /** relay 司机标了 No show 的：列出来，没上车的点 No show，其余当作在车上。 */
   relay: FieldGuest[];
-  /** 车上已经有人标了 No show ⇒ 标题写 All other guests。 */
-  others: boolean;
 }
-
-const seats = (list: FieldGuest[]) =>
-  list.reduce((n, g) => n + (g.seat_pax || 0), 0);
 
 /** 车上已经标过的（Boarded / No show）不问也不改。 */
 export function boardedAsk<G extends FieldGuest>(
@@ -32,18 +26,17 @@ export function boardedAsk<G extends FieldGuest>(
   return {
     rest: open.filter((g) => g.relay_status !== "no_show"),
     relay: open.filter((g) => g.relay_status === "no_show"),
-    others: guests.some((g) => markOf(g) === "no_show"),
   };
 }
 
 /**
  * 按 All guests boarded 以后的确认框，导游页和司兼导页共用。按 Yes, confirm 才存。
+ * 先让导游对一遍 No show 标全了没有（Annie 2026-12-31「要让导游先确认是否还有no show没有标记上」）。
  * 有 relay 没接到的客人就列在里面，只点没上车的（Annie 2026-12-31「导游只需要去标记出真正no show的客人就可以确认剩下的都上车了」）。
  */
 export function BoardedDialog({
   base,
   ask,
-  guests,
   hidden,
   onMarked,
   onChanged,
@@ -51,8 +44,6 @@ export function BoardedDialog({
 }: {
   base: string;
   ask: BoardedAsk;
-  /** 名单现在的样子：弹框开着时重读过，酒店以它为准。 */
-  guests: FieldGuest[];
   /** 按团关掉的项：名字关了写单号，都关了写 Guest。 */
   hidden: readonly string[];
   onMarked: (ids: number[], state: "boarded" | "no_show") => void;
@@ -78,14 +69,11 @@ export function BoardedDialog({
 
   const noShow = now.relay.filter((g) => away.has(g.id));
   const onBoard = now.relay.filter((g) => !away.has(g.id));
-  const n = seats([...now.rest, ...onBoard]);
 
   const showName = !hidden.includes("name");
   const showOrder = !hidden.includes("order");
   const label = (g: FieldGuest) =>
     showName ? g.guide_name : showOrder ? g.order_number : "Guest";
-  const hotel = (g: FieldGuest) =>
-    (guests.find((x) => x.id === g.id) ?? g).pickup_location;
 
   function toggle(id: number) {
     setAway((prev) => {
@@ -142,7 +130,6 @@ export function BoardedDialog({
       setNow({
         rest: [],
         relay: again,
-        others: now.others || noShow.length > 0,
       });
       setAway(new Set());
       setLate(true);
@@ -163,27 +150,19 @@ export function BoardedDialog({
       }}
     >
       <h2 id="boarded-dlg-title" ref={title} tabIndex={-1}>
-        {now.others || noShow.length
-          ? "All other guests are sitting in the bus now"
-          : "All guests are sitting in the bus now"}
+        {now.relay.length
+          ? "Is everyone on the bus now?"
+          : "Did you mark every No show?"}
       </h2>
       {now.relay.length ? (
         <>
-          <p className="dlg-hint">
-            {late
-              ? "The relay driver just marked these guests No show."
-              : "Not picked up at the hotel."}{" "}
-            Tap No show only if the guest is not on the bus.
-          </p>
+          <p className="dlg-sub">No show by relay:</p>
           <ul>
             {now.relay.map((g) => (
               <li key={g.id} className="dlg-who" data-ask={g.id}>
-                <div>
-                  <b>{label(g)}</b>
-                  <span>
-                    {[`${g.pax} pax`, hotel(g)].filter(Boolean).join(" · ")}
-                  </span>
-                </div>
+                <span>
+                  {label(g)} · {g.pax} pax
+                </span>
                 <div className="g-mark">
                   <button
                     type="button"
@@ -201,19 +180,6 @@ export function BoardedDialog({
           </ul>
         </>
       ) : null}
-      <div className={cn("dlg-sum", now.relay.length && "dlg-line")}>
-        {n ? (
-          <p>
-            {n} guest{n === 1 ? "" : "s"} will be marked Boarded.
-          </p>
-        ) : null}
-        {noShow.length ? (
-          <p className="dlg-ns">
-            No show:{" "}
-            {noShow.map((g) => `${label(g)} · ${g.pax} pax`).join(", ")}
-          </p>
-        ) : null}
-      </div>
       {error ? (
         <p className="dlg-err" role="alert">
           {error}
@@ -221,7 +187,7 @@ export function BoardedDialog({
       ) : null}
       <div className="dlg-keys">
         <button type="button" disabled={busy} onClick={cancel}>
-          Cancel
+          Not yet
         </button>
         <button
           type="button"

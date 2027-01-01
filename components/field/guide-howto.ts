@@ -1,13 +1,12 @@
 /** 导游页的 How to use：照搬旧页 guide_home.html（后端 1d59a3a1），去掉讲 Send message / 餐馆 Call / Add receipt 的（Annie 2026-12-31）。 */
 export const GUIDE_HOWTO: readonly string[] = [
-  "Tap My availability at the top to tell the office which days you can work. You sign in with your own username and password; the text-message link does not open it.",
   "The card at the top shows your bus: how many guests, how many are on board, and the lunch totals. The yellow Lunch total box is how many lunches your bus gets in all. Pickup stops and times are shown only when your bus also has shuttle guests or does a relay.",
   "If lunch does not match the number of guests, the card says how many guests, and their lunch is red in the list.",
-  "The red box lists guests the Morning Relay driver could not find at their hotel. Look out for them at Treasure Island.",
+  "The red box lists the guests marked No show on relay. Please confirm they are at TI.",
   "Tour guests are grouped by the section on the Bus Manifest and sorted by last name. Hotels are not shown. Shuttle out and Shuttle in guests have their own groups by pickup time and place.",
   "Each guest has two lines: the name, pax, order number, lunch and ✎ Change on top, and Call, WhatsApp, Boarded and No show below.",
   "The green or red tag next to a name is what the Morning Relay driver marked. Tap Boarded or No show on the guest's second line when you check them on the bus. Yours is the final count. A guest the relay driver marked No show can still be marked Boarded. Tap the same button again to undo.",
-  "When everyone is on the bus, tap All guests boarded. Guests the relay driver could not find at their hotel are listed: tap No show for anyone who is not on the bus. Then tap Yes, confirm: everyone else is marked Boarded. Nothing is saved before that. Guests you already marked are not changed. If you have marked someone No show, the button says Rest of guests boarded. To undo one guest, tap that guest's Boarded button.",
+  "When everyone is on the bus, tap All guests boarded, then Yes, confirm. Guests marked No show by relay are listed: tap No show for anyone who is not on the bus. Everyone else is marked Boarded. To undo one guest, tap that guest's Boarded button.",
   "If a mark does not save, a red line shows why. Try again, or call dispatch.",
   "If your tour sells add-ons, tap Boarded first: that guest then shows a purple button for each add-on, for example Helicopter. When a guest buys one, tap the button, enter the number of guests and the airline confirmation number, then tap Save. The button then shows the number. To change it, tap it again and tap Save. To remove it, tap it and tap Delete. A guest who already has an add-on entered keeps the buttons even without Boarded. This works only on the day of the tour. Once the office marks it Paid it cannot be changed. Call the office.",
   "To change a guest's lunch, tap ✎ Change, use − and + for each sandwich, then tap Save. If the total is not the same as the number of guests, you are asked once more. Tap Save anyway to keep it. It stays red.",

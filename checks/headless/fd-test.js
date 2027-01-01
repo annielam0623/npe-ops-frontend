@@ -27,7 +27,7 @@ const HELP = `
 window.__confirm = []; window.__answer = true; window.confirm = (q) => { window.__confirm.push(q); return window.__answer; };
 window.__msgs = []; addEventListener('message', (e) => window.__msgs.push(e.data));
 window.$d = () => document.querySelector('dialog.dlg[open]');
-window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-hint, .dlg-who, .dlg-sum p, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
+window.$dtxt = () => $d() && [...$d().querySelectorAll('h2, .dlg-sub, .dlg-who, .dlg-err')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
 window.$ask = (id) => $d().querySelector('[data-ask="' + id + '"] button');
 window.$crew = (root, t) => [...root.querySelectorAll('.crew')].find((e) => e.querySelector('h3').textContent.startsWith(t));
 window.$say = (root) => { const e = root.querySelector('[data-lunch]'); return e && e.textContent.replace(/\\s+/g, ' ').trim(); };
@@ -57,7 +57,7 @@ async function run() {
   await vw(390);
   // ── Morning Relay ──
   await open({ segs: [10], availability: true, others: true }, "?date=2026-12-31");
-  check("打开：不套后台外框，NPE + Driver + Sign out；Good morning、日期、My availability；标题", await ev("return !document.querySelector('[data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEDriver' && $txt(document, 'h1') === 'Good morning, ZZ Test Driver' && $txt(document, '.date') === 'Thursday, December 31' && document.querySelector('.avail-link a')?.getAttribute('href') === '/field/availability' && !document.querySelector('.date-note') && document.title === 'Today — NPE Driver';"));
+  check("打开：不套后台外框，NPE + Driver + Sign out；Good morning、日期；没有 My availability（后端说有也不出）；标题", await ev("return !document.querySelector('[data-app-topbar], [data-shortcut-strip]') && $txt(document, '.brand') === 'NPEDriver' && $txt(document, 'h1') === 'Good morning, ZZ Test Driver' && $txt(document, '.date') === 'Thursday, December 31' && !document.body.textContent.includes('My availability') && !document.querySelector('.date-note') && document.title === 'Today — NPE Driver';"));
   check("网址的日期原样交给 GET /driver/api/day；全站 /api/me 回 401 也不被带走", (await posts("day")).every((e) => e.query === "?date=2026-12-31") && await ev("return location.pathname === '/field/driver';"));
   check("relay 摘要卡：人数、站数、时间段、车号、进度；助理一行；一段时不出标题行", await ev("return $txt($s(10), '.sum-row') === '15 pax2 pickups3:55 AM – 4:10 AM2415' && $txt($s(10), '.sum-prog') === 'Picked up 5/15 · 1 no show' && $txt($s(10), '.seg-crew') === 'Relay assistant: ZZ Test Helper' && !$s(10).querySelector('.seg-title');"));
   check("分站：时间、酒店、上车点、人数、bookings；客人行 = 名字、人数、order_line、签到", await ev("return $txt($s(10), '.stn-h') === '3:55 AMExcaliburTour lobby, lower level93 bookings' && $txt($g(101), '.g-row') === 'Zoe Alvarez3 paxZZ-101 - WR - 2457=AChecked in3:41 AM' && $txt($g(102), '.g-ci') === 'Not checked in–' && document.querySelectorAll('.stn-a, .stn-b').length === 2;"));
@@ -65,7 +65,7 @@ async function run() {
   check("大巴色条：自己的带人数，空一行，其他大巴不带人数", await ev("return [...document.querySelectorAll('.bus-bar, .bus-gap')].map((e) => e.textContent).join('|') === 'Antelope: Yan + Lankun - 2457 10 pax|BZ: Jimmy - 2415=B 5 pax||West Rim: Sam - 2656';"));
   check("Farm out 单独一栏：没有电话、没有键", await ev("const f = document.querySelector('.gl-farm'); return $txt(f, '.gl-head') === 'Farm out — hand off, not our bus2 to pick up' && $txt(f, '.g.farm') === '4:20 AMZeno Ito2LuxorZZ Partner TourZZ-190' && !f.querySelector('button, a');"));
   check("Other vehicles", await ev("return $txt(document, '.others') === '2900ZZ Test Otherview1 stopZZ Test Thirdview3 stops';"));
-  check("How to use 30 条（司兼导多第一条 My availability），不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 30 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent) && document.querySelector('.howto li').textContent.startsWith('Tap My availability');"));
+  check("How to use 29 条，不再讲 Send message / Add receipt / lunch row", await ev("return document.querySelectorAll('.howto li').length === 29 && !/Send message|Send update|receipt|lunch row/i.test(document.querySelector('.howto').textContent);"));
   for (const w of [360, 390]) { await vw(w); check(`手机 ${w}：整页不左右晃`, await ev(`return ${flat};`)); }
   await ev("$b($g(101), 'Picked up').click();");
   check("标 Picked up：进度马上变；存 guest_id + state + 正在看的日期", await waitFor("$prog(10) === '8|1' && $on(101, 'Picked up')") && await last("relay-status") === '{"guest_id":101,"state":"picked_up","date":"2026-12-31"}');
@@ -80,14 +80,14 @@ async function run() {
   await ev("$b($g(101), 'Picked up').click();");
   check("后端没给原因：Could not save. Check your signal and try again.", await waitFor("$txt($s(10), '.gl-err') === 'Could not save. Check your signal and try again.'"));
   await open({ segs: [70], role: "Relay assistant" });
-  check("relay 没客人：No guests for this vehicle yet.，标题行带车号；只当助理 = Relay assistant", await ev("return $txt($s(70), '.seg-empty') === 'No guests for this vehicle yet.' && $txt($s(70), '.seg-title') === 'Morning RelayMorning Relay7:00 AM2415' && $txt(document, '.tag') === 'Relay assistant' && !document.querySelector('.avail-link') && document.querySelectorAll('.howto li').length === 29;"));
+  check("relay 没客人：No guests for this vehicle yet.，标题行带车号；只当助理 = Relay assistant", await ev("return $txt($s(70), '.seg-empty') === 'No guests for this vehicle yet.' && $txt($s(70), '.seg-title') === 'Morning RelayMorning Relay7:00 AM2415' && $txt(document, '.tag') === 'Relay assistant' && !document.body.textContent.includes('My availability') && document.querySelectorAll('.howto li').length === 29;"));
 
   await open({ segs: [10], checkinsFailed: true });
   check("签到时间读不出来：写没读到，不写 Not checked in；名单照给", await ev("return $txt($s(10), '.gl-warn') === 'Check-in times could not be loaded. Refresh the page, or call dispatch.' && $txt($g(101), '.g-ci') === 'Check-in not loaded–' && !document.querySelector('.day').textContent.includes('Not checked in') && !!$b($g(101), 'Picked up');"));
 
   // ── 普通司机 ──
   await open({ segs: [20] });
-  check("普通司机的卡片：不写时间段；餐格 Lunch total + 各口味；进度；红条、黄字", await ev("return $txt($s(20), '.tc-big') === '12pax · 4 pickup stops' && $txt($s(20), '.lunch-bar') === '7 Lunch total5 Turkey0 Veggie2 Roast Beef2 No lunch' && $txt($s(20), '.tprog') === 'GuestsBoarded 0 / 12 · 0 no show' && $txt($s(20), '.np-bar') === '2 guests were not picked up at their hotel' && $txt($s(20), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.';"));
+  check("普通司机的卡片：不写时间段；餐格 Lunch total + 各口味；进度；红条、黄字", await ev("return $txt($s(20), '.tc-big') === '12pax · 4 pickup stops' && $txt($s(20), '.lunch-bar') === '7 Lunch total5 Turkey0 Veggie2 Roast Beef2 No lunch' && $txt($s(20), '.tprog') === 'GuestsBoarded 0 / 12 · 0 no show' && $txt($s(20), '.np-bar') === '2 guests are marked No show on relay. Please confirm they are at TI.' && $txt($s(20), '.gl-warn') === '2 orders on this tour have no bus yet and are not listed here. Call dispatch.';"));
   check("按节的块写节名，客人行写酒店；shuttle 块写时间地点、客人行不写酒店；没有一键 / 改餐 / 自费键", await ev("return $txt($g(201), '.g-sub') === 'ZZ-201 · WRExcalibur3 Adult1 B 2 T' && $txt($g(203), '.g-hotel') === 'Pickup not set' && !$g(205).querySelector('.g-hotel') && $txt($s(20), '.stn-b .stn-line') === '6:45 AMTreasure IslandShuttle out' && !!$g(204).querySelector('.lunch-def') && $txt($g(203), '.g-relay-ns') === 'Not picked up at hotel' && !document.querySelector('.bt-all, .chg, .cm, .lunch-keys');"));
   await ev("$b($g(205), 'Boarded').click(); $b($g(206), 'Boarded').click();");
   check("往返的返程行不重复算人", await waitFor("$on(205, 'Boarded') && $on(206, 'Boarded') && $prog(20) === '2|0'"));
@@ -141,9 +141,9 @@ async function run() {
   await vw(390);
   await open({ segs: [40] });
   await ev("$s(40).querySelector('.bt-all').click();");
-  check("司兼导一键：同一个弹框，列出 relay 没接到的", await waitFor("$dtxt() === 'All guests are sitting in the bus now | Not picked up at the hotel. Tap No show only if the guest is not on the bus. | Chen / Zara2 pax · LuxorNo show | 12 guests will be marked Boarded.'"), await ev("return $dtxt();"));
-  await ev("$b($d(), 'Cancel').click();");
-  check("Cancel 不存", await waitFor("!$d()") && !(await posts("boarding/all")).length);
+  check("司兼导一键：同一个弹框，列出 relay 没接到的", await waitFor("$dtxt() === 'Is everyone on the bus now? | No show by relay: | Chen / Zara · 2 paxNo show'"), await ev("return $dtxt();"));
+  await ev("$b($d(), 'Not yet').click();");
+  check("Not yet 不存", await waitFor("!$d()") && !(await posts("boarding/all")).length);
   await ev("$s(40).querySelector('.bt-all').click();"); await waitFor("$d()");
   await ev("$ask(403).click();"); await ev("$b($d(), 'Yes, confirm').click();");
   check("点了 No show 的存 No show，其余 Boarded，键变灰", await waitFor("!$d() && $prog(40) === '10|2' && $s(40).querySelector('.bt-all').disabled && $on(403, 'No show')") && await last("boarding") === '{"guest_id":403,"state":"no_show"}' && await last("boarding/all") === '{"guest_ids":[401,402,404,405,406],"relay_no_show_ids":[]}');
@@ -290,7 +290,7 @@ async function run() {
   await pv({}, "?date=2026-12-31");
   check("预览选人页：说明、日期、司机和段数；NPE 点回 Dashboard", await ev("return $txt(document, '.pv-h') === 'Driver page preview' && document.querySelector('.pv-date input').value === '2026-12-31' && [...document.querySelectorAll('.pv-list a')].map((a) => a.textContent + a.getAttribute('href')).join('|') === 'ZZ Test Driver1 run/field/preview/driver?hr_id=7&date=2026-12-31|ZZ Test Second Driver2 runs/field/preview/driver?hr_id=8&date=2026-12-31' && document.querySelector('a.logo').getAttribute('href') === '/dashboard' && document.title === 'Driver preview — NPE';"));
   await pv({}, "?hr_id=7&date=2026-12-31");
-  check("看某位司机：顶上写只读和 Pick another driver；没有 My availability", await ev("return $txt(document, '.date-note') === 'Preview as ZZ Test Driver — read-only. Pick another driver' && document.querySelector('.date-note a').getAttribute('href') === '/field/preview/driver?date=2026-12-31' && !document.querySelector('.avail-link') && document.querySelectorAll('.b-on').length === 17;"));
+  check("看某位司机：顶上写只读和 Pick another driver；没有 My availability", await ev("return $txt(document, '.date-note') === 'Preview as ZZ Test Driver — read-only. Pick another driver' && document.querySelector('.date-note a').getAttribute('href') === '/field/preview/driver?date=2026-12-31' && !document.body.textContent.includes('My availability') && document.querySelectorAll('.b-on').length === 17;"));
   check("所有键点不了，Call / WhatsApp / Text / Print version 都不是链接；今天用真颜色", await ev("const run = $s(10).parentElement; return [...run.querySelectorAll('button, input')].every((b) => b.disabled) && !run.querySelector('a.b-call, a.b-wa, a.tc-print') && getComputedStyle($g(101).querySelector('.g-btns')).opacity === '1' && getComputedStyle($b($g(104), 'Picked up')).backgroundColor === 'rgb(34, 197, 94)';"));
   check("预览里没有可拨的号码：接口给的网址是空的，Call / WhatsApp 照画；页面上没有 tel: / wa.me 链接", await ev("return !document.querySelector('a[href^=tel], a[href*=wa]') && $g(101).querySelectorAll('.b-call, .b-wa').length === 2 && !$g(103).querySelector('.b-wa') && $g(401).querySelectorAll('.b-call, .b-wa').length === 2;"));
   await ev("document.querySelectorAll('.day button, .day label, .day .b-call, .day .b-wa, .day .b-text, .day .tc-print').forEach((e) => e.click()); $b(document, 'Messages').click();");

@@ -257,7 +257,7 @@ export function DriverTourList({
       )}
       {m.not_picked_up ? (
         <p className="np-bar" role="status">
-          {`${m.not_picked_up} guest${m.not_picked_up === 1 ? " was" : "s were"} not picked up at their hotel`}
+          {`${m.not_picked_up} guest${m.not_picked_up === 1 ? " is" : "s are"} marked No show on relay. Please confirm they are at TI.`}
         </p>
       ) : null}
       {blocks.map((block, i) => (
@@ -360,7 +360,6 @@ export function DriverTourList({
         <BoardedDialog
           base={DRIVER_API}
           ask={asking}
-          guests={guests}
           hidden={hidden}
           onMarked={put}
           onChanged={onChanged}

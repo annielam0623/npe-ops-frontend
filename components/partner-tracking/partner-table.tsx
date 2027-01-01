@@ -51,9 +51,9 @@ const noop = () => {};
 
 const TONE: Record<string, string> = {
   good: "text-[#2ecc71]",
-  bad: "text-[#e74c3c]",
+  bad: "text-[#f87171]",
   neutral: "text-[#e0eaf6]",
-  none: "text-[#aaa]",
+  none: "text-[#b3c7db]",
 };
 
 /** 一格的内容（电脑表格、手机详情共用）。返回 [内容, className]。 */
@@ -139,7 +139,7 @@ function MessagePreview({
 }) {
   const isWa = kind === "whatsapp";
   const count = isWa ? row.wa_count : row.notes_count;
-  if (!count) return <span className="text-[#5a7a9a]">—</span>;
+  if (!count) return <span className="text-[#a3b8cd]">—</span>;
   const direction = isWa ? row.latest_wa_direction : row.latest_note_direction;
   const author = isWa ? row.latest_wa_author : row.latest_note_author;
   const body = isWa ? row.latest_wa_body : row.latest_note_body;
@@ -191,7 +191,7 @@ export function PartnerTable({
             <th
               key={key}
               scope="col"
-              className="border-b border-white/[.08] bg-[#0f2035] px-3 py-[9px] text-left text-[11px] font-bold tracking-[.05em] whitespace-nowrap text-[#7a9bbe] uppercase"
+              className="border-b border-white/10 bg-[#152231] px-3 py-[9px] text-left text-[11px] font-bold tracking-[.05em] whitespace-nowrap text-[#b3c7db] uppercase"
             >
               {LABEL[key]}
             </th>
@@ -203,7 +203,7 @@ export function PartnerTable({
           <tr
             key={row.id}
             data-partner-row={row.order_number}
-            className="border-b border-white/5 last:border-b-0 hover:bg-white/[.03]"
+            className="border-b border-white/10 last:border-b-0 hover:bg-white/[.07]"
           >
             {columns.map((key) => {
               const [content, cls] = partnerCell(
@@ -250,7 +250,7 @@ export function PartnerPhoneList({
   return (
     <ul
       data-partner-phone-list
-      className="overflow-hidden rounded-[10px] border border-white/[.08] bg-[#1a2f4a]"
+      className="overflow-hidden rounded-[10px] border border-white/10 bg-[#0e1823]"
     >
       {rows.map((row) => {
         const open = openId === row.id;
@@ -261,7 +261,7 @@ export function PartnerPhoneList({
           <li
             key={row.id}
             data-partner-phone-row={row.order_number}
-            className="border-t border-white/[.08] first:border-t-0"
+            className="border-t border-white/10 first:border-t-0"
           >
             <button
               type="button"
@@ -270,10 +270,10 @@ export function PartnerPhoneList({
               onClick={() => setOpenId(open ? null : row.id)}
               className={cn(
                 "flex min-h-[34px] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-[13px]",
-                open && "bg-[#13263d]",
+                open && "bg-[#152231]",
               )}
             >
-              <span aria-hidden className="w-2.5 text-[11px] text-[#5a7a9a]">
+              <span aria-hidden className="w-2.5 text-[11px] text-[#a3b8cd]">
                 {open ? "▾" : "▸"}
               </span>
               <span
@@ -303,14 +303,14 @@ export function PartnerPhoneList({
                   No show
                 </span>
               ) : null}
-              <span className="font-mono text-[11px] whitespace-nowrap text-[#7a93ad] tabular-nums">
+              <span className="font-mono text-[11px] whitespace-nowrap text-[#a3b8cd] tabular-nums">
                 {row.quantities || "—"} · {row.pickup_time || "—"}
               </span>
             </button>
             {open ? (
               <dl
                 data-partner-phone-detail
-                className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-dashed border-white/[.08] bg-[#13263d] px-2.5 pt-1.5 pb-2.5 pl-[30px] text-[12px]"
+                className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-dashed border-white/10 bg-[#152231] px-2.5 pt-1.5 pb-2.5 pl-[30px] text-[12px]"
               >
                 {columns
                   .filter((k) => k !== "name" && k !== "checkin_time")
@@ -322,7 +322,7 @@ export function PartnerPhoneList({
                               <span className="font-semibold text-[#2ecc71]">
                                 ✓ Checked In
                                 {row.checkin_time ? (
-                                  <span className="ml-1 font-normal text-[#7a9bbe]">
+                                  <span className="ml-1 font-normal text-[#b3c7db]">
                                     {formatCheckinTime(row.checkin_time)}
                                   </span>
                                 ) : null}
@@ -336,7 +336,7 @@ export function PartnerPhoneList({
                         : partnerCell(key, row, operatorId, onOpenNotes);
                     return (
                       <div key={key} className="contents">
-                        <dt className="whitespace-nowrap text-[#5a7a9a]">
+                        <dt className="whitespace-nowrap text-[#a3b8cd]">
                           {key === "checkin_status" ? "Check-in" : LABEL[key]}
                         </dt>
                         <dd className="min-w-0 [overflow-wrap:anywhere] text-[#dbe7f3]">
