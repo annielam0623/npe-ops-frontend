@@ -81,6 +81,16 @@ import { replaceUrl, useLeaveGuard } from "@/lib/use-leave-guard";
 import { SingleFlight, type FlightMode } from "@/lib/single-flight";
 import { setVisibleInterval } from "@/lib/visible-poll";
 
+/**
+ * 两个页签共用的页底、顶栏、搜索框、统计、司机键的颜色（Annie 2026-12-31「morning tracking变深色动手」）。
+ * Tracking 页签用 Dashboard 的深蓝；Live drivers 页签照旧（「Live drivers不用，因为导游的页面已经是深蓝」）。
+ * 这些变量类在 CSS 里排在普通颜色类后面，所以 Refresh 的绿、Today 的橙要写 ! 才不会被盖掉。
+ */
+const LIVE_COLORS =
+  "[--mt-page:#0d1b2e] [--mt-bar:#0a1628] [--mt-card:#1a2f4a] [--mt-head:#0f2035] [--mt-pill:#13263d] [--mt-hover:#1e3a5f] [--mt-faint:#5a7a9a] [--mt-faint2:#4a6a8a] [--mt-tip:#aaa]";
+const TRACKING_COLORS =
+  "[--mt-page:#06101c] [--mt-bar:#050d17] [--mt-card:#0e1823] [--mt-head:#152231] [--mt-pill:#152231] [--mt-hover:#1b2c3f] [--mt-faint:#a3b8cd] [--mt-faint2:#a3b8cd] [--mt-tip:#b3c7db] [--how-bg:#0e1823] [--take:#f59e0b] [--take-sub:#a3b8cd]";
+
 type LoadState =
   | { kind: "loading" }
   | { kind: "forbidden" }
@@ -714,17 +724,18 @@ export function MorningTrackingView() {
           : null;
 
   return (
-    // 整页照旧页面 tracking_morning.html（不套站点外框）：深色底 #0d1b2e、56px 顶栏、IBM Plex Sans。
+    // 整页照旧页面 tracking_morning.html（不套站点外框）：深色底（颜色见 TRACKING_COLORS）、56px 顶栏、IBM Plex Sans。
     <main
       data-phone-compact
       className={cn(
         trackingFont.className,
-        "min-h-screen bg-[#0d1b2e] leading-[normal] text-[#e0eaf6]",
+        tab === "live" && canLive ? LIVE_COLORS : TRACKING_COLORS,
+        "min-h-screen bg-[var(--mt-page)] leading-[normal] text-[#e0eaf6]",
       )}
     >
       {/* 最上面的 My shortcuts 条（Annie 2026-10-19：所有页面包括 tracking 页）；页面原来的 ← Back 去掉，页面顶栏钉在它下面（48px）。 */}
       <PageShortcutBar />
-      <div className="sticky top-0 z-10 flex h-12 items-center justify-between gap-2 border-b border-white/[.08] bg-[#0a1628] px-3 sm:top-12 sm:h-14 sm:px-6">
+      <div className="sticky top-0 z-10 flex h-12 items-center justify-between gap-2 border-b border-white/[.08] bg-[var(--mt-bar)] px-3 sm:top-12 sm:h-14 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3.5">
           <PhoneShortcutStar />
           <h1 className="truncate text-[15px] font-bold text-white sm:text-[17px]">
@@ -751,7 +762,7 @@ export function MorningTrackingView() {
             disabled={!date || state.kind === "loading"}
             className={cn(
               BTN,
-              "border-[#1a6b3a] bg-[#1a6b3a] text-white hover:bg-[#145530] disabled:hover:bg-[#1a6b3a]",
+              "border-[#1a6b3a] bg-[#1a6b3a]! text-white! hover:bg-[#145530]! disabled:hover:bg-[#1a6b3a]!",
             )}
           >
             ↻ Refresh
@@ -785,7 +796,7 @@ export function MorningTrackingView() {
                   aria-label="Date"
                   value={date}
                   onChange={(event) => changeDate(event.target.value)}
-                  className="min-w-[140px] cursor-pointer rounded-[7px] border border-white/15 bg-[#1a2f4a] px-2.5 py-1.5 text-center font-[inherit] text-[14px] font-semibold text-white [color-scheme:dark] outline-none focus:border-[#185FA5]"
+                  className="min-w-[140px] cursor-pointer rounded-[7px] border border-white/15 bg-[var(--mt-card)] px-2.5 py-1.5 text-center font-[inherit] text-[14px] font-semibold text-white [color-scheme:dark] outline-none focus:border-[#185FA5]"
                 />
                 <button
                   type="button"
@@ -803,7 +814,7 @@ export function MorningTrackingView() {
                   disabled={!date || date === today}
                   className={cn(
                     BTN,
-                    "border-[#c47a12] bg-[#c47a12] font-semibold text-white hover:bg-[#a86510] hover:text-white disabled:cursor-default disabled:hover:bg-[#c47a12]",
+                    "border-[#c47a12] bg-[#c47a12]! font-semibold text-white! hover:bg-[#a86510]! disabled:cursor-default disabled:hover:bg-[#c47a12]!",
                   )}
                 >
                   Today
@@ -857,14 +868,14 @@ export function MorningTrackingView() {
                       {nsBadge.unhandled ? (
                         <span
                           data-ns-badge
-                          className="absolute -top-[6px] -right-[6px] h-[17px] min-w-[17px] rounded-[9px] bg-[#ef4444] px-1 text-center text-[10.5px] leading-[17px] font-bold text-white shadow-[0_0_0_2px_#0d1b2e]"
+                          className="absolute -top-[6px] -right-[6px] h-[17px] min-w-[17px] rounded-[9px] bg-[#ef4444] px-1 text-center text-[10.5px] leading-[17px] font-bold text-white shadow-[0_0_0_2px_var(--mt-page)]"
                         >
                           {nsBadge.unhandled}
                         </span>
                       ) : nsBadge.any ? (
                         <span
                           data-ns-badge-ok
-                          className="absolute -top-[4px] -right-[4px] size-2.5 rounded-full bg-[#22c55e] shadow-[0_0_0_2px_#0d1b2e]"
+                          className="absolute -top-[4px] -right-[4px] size-2.5 rounded-full bg-[#22c55e] shadow-[0_0_0_2px_var(--mt-page)]"
                         />
                       ) : null}
                     </button>
@@ -971,7 +982,7 @@ export function MorningTrackingView() {
                 ))}
               </div>
 
-              <span className="self-end pb-[5px] pl-1.5 font-mono text-[11.5px] tracking-[.06em] whitespace-nowrap text-[#5a7a9a] uppercase max-sm:hidden">
+              <span className="self-end pb-[5px] pl-1.5 font-mono text-[11.5px] tracking-[.06em] whitespace-nowrap text-[color:var(--mt-faint)] uppercase max-sm:hidden">
                 {data ? `${filtered.length} records` : "— records"}
               </span>
             </div>
@@ -998,7 +1009,7 @@ export function MorningTrackingView() {
                   onOpenGuest={openGuest}
                 />
               ) : (
-                <p className="p-7 text-center text-[#4a6a8a]">Loading…</p>
+                <p className="p-7 text-center text-[color:var(--mt-faint2)]">Loading…</p>
               )
             ) : // 手机（< 640px）：不要 Check-in Log 标题和表头，每位客人一行、点开看详情（Annie 2026-11-17「全部按推荐，动手」，
             // 样稿 2Tt9qzDzCYENfiAeEpdjn7）。电脑版照旧是整张表。
@@ -1014,15 +1025,15 @@ export function MorningTrackingView() {
                 placeholder={placeholder}
               />
             ) : (
-              <section className="overflow-hidden rounded-[12px] border border-white/[.08] bg-[#1a2f4a]">
-                <div className="flex items-center justify-between border-b border-white/[.08] bg-[#0f2035] px-4 py-3">
+              <section className="overflow-hidden rounded-[12px] border border-white/[.08] bg-[var(--mt-card)]">
+                <div className="flex items-center justify-between border-b border-white/[.08] bg-[var(--mt-head)] px-4 py-3">
                   <h2 className="text-[13px] font-semibold text-[#7ab3e0]">
                     Check-in Log
                   </h2>
                 </div>
                 <div className="overflow-x-auto">
                   {/* 纯操作提示：手机上不显示（手机上也拖不了列）。 */}
-                  <div className="mb-1 flex flex-wrap justify-between gap-x-4 gap-y-1 px-0.5 text-[11px] text-[#aaa] max-sm:hidden">
+                  <div className="mb-1 flex flex-wrap justify-between gap-x-4 gap-y-1 px-0.5 text-[11px] text-[color:var(--mt-tip)] max-sm:hidden">
                     <span className="font-semibold text-[#5ba3d9]">
                       Click a Bus # to see live tracking (opens Samsara in a new
                       tab)
@@ -1148,7 +1159,7 @@ export function MorningTrackingView() {
 
 /** 旧页面 .btn：深蓝底、浅蓝字。 */
 const BTN =
-  "inline-flex cursor-pointer items-center gap-[5px] rounded-[7px] border border-white/15 bg-[#1a2f4a] px-3.5 py-1.5 text-[12px] text-[#a0c0e0] no-underline transition-colors hover:bg-[#1e3a5f] hover:text-white disabled:opacity-60 max-sm:whitespace-nowrap max-sm:px-2.5 max-sm:py-1";
+  "inline-flex cursor-pointer items-center gap-[5px] rounded-[7px] border border-white/15 bg-[var(--mt-card)] px-3.5 py-1.5 text-[12px] text-[#a0c0e0] no-underline transition-colors hover:bg-[var(--mt-hover)] hover:text-white disabled:opacity-60 max-sm:whitespace-nowrap max-sm:px-2.5 max-sm:py-1";
 
 /** 手机上「Today · Sun, Nov 1」。 */
 function phoneDay(ymd: string): string {
@@ -1162,7 +1173,7 @@ function phoneDay(ymd: string): string {
 
 /** 旧页面 .btn-nav：32px 方块的 ‹ ›。 */
 const NAV_BTN =
-  "flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/15 bg-[#1a2f4a] text-[16px] text-[#a0c0e0] hover:bg-[#1e3a5f] hover:text-white disabled:opacity-60 " +
+  "flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/15 bg-[var(--mt-card)] text-[16px] text-[#a0c0e0] hover:bg-[var(--mt-hover)] hover:text-white disabled:opacity-60 " +
   DEEP_PILL_NEUTRAL;
 
 function DriverPill({
@@ -1188,7 +1199,7 @@ function DriverPill({
         "relative cursor-pointer overflow-hidden rounded-[5px] border px-2.5 pt-[3px] pb-1 font-mono text-[11.5px] font-semibold whitespace-nowrap tabular-nums tablet:overflow-visible",
         active
           ? "border-[#38bdf8] bg-[#38bdf8]/10 text-white"
-          : "border-white/[.12] bg-[#13263d] text-[#b8cde4] hover:border-white/30 hover:text-white",
+          : "border-white/[.12] bg-[var(--mt-pill)] text-[#b8cde4] hover:border-white/30 hover:text-white",
       )}
     >
       {children}
@@ -1240,7 +1251,7 @@ function SummaryStrip({
     <section
       aria-label="Summary"
       data-mt-stats
-      className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] tracking-[.06em] text-[#5a7a9a] uppercase tabular-nums max-sm:w-full max-sm:gap-x-3 max-sm:text-[10px]"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] tracking-[.06em] text-[color:var(--mt-faint)] uppercase tabular-nums max-sm:w-full max-sm:gap-x-3 max-sm:text-[10px]"
     >
       {phoneToday ? (
         <span

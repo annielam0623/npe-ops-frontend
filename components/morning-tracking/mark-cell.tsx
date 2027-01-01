@@ -50,9 +50,9 @@ export function noShowCol(row: MorningTrackingRow): TrackingMarkCol | null {
 }
 
 /** 红字 No show：照这页 SMS / Email「✗ Failed」（tracking-table.tsx TONE_CLASS.bad），#e74c3c、11px 半粗、没有底色。 */
-const RED_TEXT = "text-[11px] font-semibold whitespace-nowrap text-[#e74c3c]";
+const RED_TEXT = "text-[11px] font-semibold whitespace-nowrap text-[#f87171]";
 /** 淡灰 No show：同原来「Not marked」的淡灰虚线字。 */
-const FAINT_TEXT = "text-[#5a7a9a] underline decoration-dotted";
+const FAINT_TEXT = "text-[#a3b8cd] underline decoration-dotted";
 
 /**
  * 取消一个已存的 No show 要存什么（N1 ③ A）：staff 自己标的 ⇒ null（回到导游原来的标记）；
@@ -89,7 +89,7 @@ export function MarkCell({
       <span
         data-mark-na
         title="This guest is not on a relay. They board the bus at Treasure Island."
-        className="text-[#5a7a9a]"
+        className="text-[#a3b8cd]"
       >
         —
       </span>
@@ -229,7 +229,7 @@ export function MarkCell({
     );
   } else {
     body = (
-      <span data-mark-pill={col} className="text-[#5a7a9a]">
+      <span data-mark-pill={col} className="text-[#a3b8cd]">
         {empty}
       </span>
     );
@@ -268,7 +268,7 @@ export function MarkCell({
           {at ? ` ${at}` : ""}
         </span>
       ) : who ? (
-        <span className="text-[11px] text-[#7a9bbe]">{who}</span>
+        <span className="text-[11px] text-[#b3c7db]">{who}</span>
       ) : null}
       {status?.kind === "saved" && !dirty ? (
         <span
@@ -296,7 +296,7 @@ export function MarkCell({
             data-ns-take-action
             disabled={toggling}
             onClick={() => onToggleAction(row, "on")}
-            className="cursor-pointer p-0 text-[11px] text-[#c47a12] disabled:opacity-50"
+            className="cursor-pointer p-0 text-[11px] text-[#f59e0b] disabled:opacity-50"
           >
             ⚠️ Take action
           </button>
