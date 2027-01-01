@@ -43,6 +43,7 @@ export function VisibilityControl({
   onUnauthorized,
   showHint = true,
   compact = false,
+  staged,
 }: {
   pageKey: VisibilityKey;
   /** 深色底（Dashboard、外框）还是白卡片上。 */
@@ -51,12 +52,18 @@ export function VisibilityControl({
   showHint?: boolean;
   /** 放进页头一行时（127）：键和字都小一号，跟页头 28px 的键配。 */
   compact?: boolean;
+  /** 先选后存：点了只告诉上层（value = 还没存的那一档），由上层的 Save 存。不给 = 点一下就存（老的开关）。 */
+  staged?: {
+    value: Visibility | null;
+    disabled: boolean;
+    onPick: (v: Visibility) => void;
+  };
 }) {
   const vis = usePageVisibility(onUnauthorized);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!vis.isSuperAdmin) return null;
-  const stored = vis.visibilityOf(pageKey);
+  const stored = staged?.value ?? vis.visibilityOf(pageKey);
   const newPage = isNewPageKey(pageKey);
   // 新页面的开关没有 Admins 档：存的刚好是 admin 就照关着画，点了才改。
   const current = newPage && stored === "admin" ? "super_admin_only" : stored;
@@ -66,6 +73,10 @@ export function VisibilityControl({
   const light = tone === "light";
 
   async function choose(v: Visibility) {
+    if (staged) {
+      staged.onPick(v);
+      return;
+    }
     if (busy || v === stored) return;
     setBusy(true);
     setError("");
@@ -112,7 +123,7 @@ export function VisibilityControl({
                 role="radio"
                 aria-checked={on}
                 data-visibility={o.value}
-                disabled={busy}
+                disabled={busy || staged?.disabled}
                 onClick={() => void choose(o.value)}
                 title={visibilityHint(pageKey, o.value)}
                 className={cn(

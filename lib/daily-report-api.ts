@@ -46,16 +46,19 @@ export function updateDashboardWidgets(
 }
 
 /**
- * 「Also allowed」整份替换（只有 Super Admin；后端 33，2026-11-08）：[] = 清空。
- * 名单只收在用的后台账号，别的 ⇒ 400（后端原话），什么都不写。
+ * 存一项的档位和 / 或「Also allowed」名单（只有 Super Admin；后端 33，2026-11-08）：只带改过的，一次 PUT。
+ * 名单是整份替换，[] = 清空；有不能加的人 ⇒ 400（后端原话），什么都不写。
  */
-export function updateAllowedUsers(
+export function updateWidgetAccess(
   key: string,
-  userIds: number[],
+  change: { visibility?: DashboardWidgetVisibility; userIds?: number[] },
 ): Promise<DashboardWidgets> {
   return apiFetch<DashboardWidgets>("/api/settings/dashboard-widgets", {
     method: "PUT",
-    body: { allowed_users: { [key]: userIds } },
+    body: {
+      ...(change.visibility ? { widgets: { [key]: change.visibility } } : {}),
+      ...(change.userIds ? { allowed_users: { [key]: change.userIds } } : {}),
+    },
   });
 }
 
@@ -91,7 +94,10 @@ export async function fetchAllOperationReports(
 ): Promise<OperationReportList> {
   // 默认模式后端每页最多 200；date_by=event 最多 1000，少翻几页。
   const limit = query.date_by === "event" ? 1000 : 200;
-  const first = await fetchOperationReports({ ...query, limit, offset: 0 }, signal);
+  const first = await fetchOperationReports(
+    { ...query, limit, offset: 0 },
+    signal,
+  );
   const byId = new Map<number, OperationReport>();
   for (const r of first.items) byId.set(r.id, r);
   let fetched = first.items.length;

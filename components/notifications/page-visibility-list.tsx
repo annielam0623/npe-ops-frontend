@@ -4,6 +4,7 @@ import { VisibilityControl } from "@/components/ui/visibility-control";
 
 import { AlsoAllowed } from "./also-allowed";
 import {
+  isNewPageKey,
   usePageVisibility,
   VISIBILITY_KEYS,
   type VisibilityKey,
@@ -47,7 +48,13 @@ export function PageVisibilityList({
                 {VISIBILITY_KEYS[key].where}
               </div>
             </div>
-            <VisibilityControl pageKey={key} onUnauthorized={onUnauthorized} />
+            {/* New driver / guide page 的档位跟名单共用一个 Save，画在 AlsoAllowed 里。 */}
+            {isNewPageKey(key) ? null : (
+              <VisibilityControl
+                pageKey={key}
+                onUnauthorized={onUnauthorized}
+              />
+            )}
             <AlsoAllowed pageKey={key} onUnauthorized={onUnauthorized} />
           </div>
         ))}

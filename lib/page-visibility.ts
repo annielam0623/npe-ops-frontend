@@ -6,8 +6,8 @@ import { isStatus } from "@/lib/api-errors";
 import { fetchCurrentUser } from "@/lib/auth-api";
 import {
   fetchDashboardWidgets,
-  updateAllowedUsers,
   updateDashboardWidgets,
+  updateWidgetAccess,
 } from "@/lib/daily-report-api";
 import type {
   AllowedUser,
@@ -324,8 +324,11 @@ export interface PageVisibility {
   allowsFieldAccounts: (key: VisibilityKey) => boolean;
   /** 另外放开的人（Super Admin 才有名字）。 */
   allowedUsersOf: (key: VisibilityKey) => AllowedUser[];
-  /** Super Admin 整份替换名单；失败抛出后端原话。 */
-  setAllowedUsers: (key: VisibilityKey, ids: number[]) => Promise<void>;
+  /** Super Admin 存名单（整份替换）和 / 或档位，只带改过的；失败抛出后端原话。 */
+  saveAccess: (
+    key: VisibilityKey,
+    change: { visibility?: Visibility; userIds?: number[] },
+  ) => Promise<void>;
 }
 
 export function usePageVisibility(onUnauthorized?: () => void): PageVisibility {
@@ -366,8 +369,8 @@ export function usePageVisibility(onUnauthorized?: () => void): PageVisibility {
     hasAllowList: (key) => snap.entries[key]?.allowList === true,
     allowsFieldAccounts: (key) => snap.entries[key]?.fieldAccounts === true,
     allowedUsersOf: (key) => snap.entries[key]?.allowedUsers ?? [],
-    setAllowedUsers: async (key, ids) => {
-      const result = await updateAllowedUsers(key, ids);
+    saveAccess: async (key, change) => {
+      const result = await updateWidgetAccess(key, change);
       publish({
         ...snapshot,
         entries: { ...snapshot.entries, ...entriesFrom(result.widgets) },
