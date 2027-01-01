@@ -25,7 +25,7 @@
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
 
-- **发送块正式代码 @ a8a144cc（task/hoover-send-block，底是 b8653785，没合 main）**：da 1130、night 188 是合 main 前跑的；合后 Hoover 专项 74、tsc、eslint、build 过；da 整套和 night 请 bc 补跑。真页面截图 Downloads\hoover-send-block\real-page 01–05。**上线条件**：d4 第二批上 main（最早 8:43 核完 8:30 结果后）、08 PASS、给 Annie 看截图（3 点多已打开，问了能不能上线，等她回）、她另说上线。08 已 PASS a8a144cc（没重跑检查），另要：da / night 在 a8a144cc 重跑、第二批上线后拿真后端只读看一遍当天 Dispatch（不点发送；登录怎么来待定）。已登记的老问题（这次不改）：全深色预览下，发送确认框里客人那张表看不清。
+- **发送块正式代码 @ a8a144cc（task/hoover-send-block，底是 b8653785，没合 main）**：da 1130、night 188 是合 main 前跑的；合后 Hoover 专项 74、tsc、eslint、build 过；da 整套和 night 请 bc 补跑。真页面截图 Downloads\hoover-send-block\real-page 01–05。**上线条件**：d4 第二批上 main（最早 8:43 核完 8:30 结果后）、08 PASS、给 Annie 看截图（3 点多已打开，问了能不能上线，等她回）、她另说上线。08 已 PASS a8a144cc（没重跑检查），da 1134、night 188 已在 a8a144cc 上单独重跑，全过。**还差**：第二批上线后，bc 起本地页面连真后端（只听 127.0.0.1，除了登录，写入全部拦住，假后端试过 51 个请求），请 Annie 用自己的账号登录看三样（两份名单没有 Hoover 的人、Hoover 那一节的司机导游、蓝字），日期由 d4 到时查；看完 bc 关掉。已登记的老问题（这次不改）：全深色预览下，发送确认框里客人那张表看不清。
 
 ## 🌙 12-31 晚（家里，同一台电脑；前端主窗口-2c 接着做）今晚的活和派工
 
