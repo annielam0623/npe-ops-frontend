@@ -4,9 +4,11 @@ import { useState } from "react";
 
 import { confirmLunch, fieldError, type FieldRun } from "@/lib/field-api";
 
-/** 出不出 Confirm lunch：这一车有午餐单就出，排没排餐馆都一样。 */
+import { CONFIRM_LUNCH_ON } from "./lunch-switch";
+
+/** 出不出 Confirm lunch：这一车有午餐单就出，排没排餐馆都一样。总开关见 lunch-switch.ts。 */
 export function hasLunchRow(run: Pick<FieldRun, "lunch_check">): boolean {
-  return !!run.lunch_check;
+  return CONFIRM_LUNCH_ON && !!run.lunch_check;
 }
 
 /**
