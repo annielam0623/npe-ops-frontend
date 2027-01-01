@@ -26,6 +26,10 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 2. 只动 components/daily-report/lunch-*、lib/dor-lunch-api.ts 和 dorlunch 检查；不动 components/field/*。车字母、没分车客人的下一个字母都由后端给，前端不推。
 3. 检查：dorlunch / dor 套件补新情况，tsc / eslint / build。只用模拟接口。
 
+**Morning Tracking 调深（Annie 12-31 晚前端主窗口原话：「morning tracking变深色动手」）**：已派 bc 先做，task/morning-tracking-dark（从 main 073e587c），照样稿 977cc354；合作公司页表格照推荐的 A 一起换（她没单独答，单独一个提交好退）；08 核过才合 main。
+
+**G512 接口字段已定（85）**：后端 task/crew-meal 的 docs/interfaces/crew-meal-2026-12-31.md，不要 migration，后端代码还在写；已转 cc（第 1 节）、bc（第 2 节）。
+
 **已派**：cc、bc 20:50 左右都收到派工；bc 要的办公室字段已转 85。
 
 **后端**：85 写 G512 接口，字段定好直接发 2c，2c 转 cc 和 bc；做完各报一个提交号给 08 核。
