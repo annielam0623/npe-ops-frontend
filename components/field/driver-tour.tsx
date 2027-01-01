@@ -334,7 +334,6 @@ export function DriverTourList({
         <BoardedDialog
           base={DRIVER_API}
           ask={asking}
-          guests={guests}
           hidden={hidden}
           onMarked={put}
           onChanged={onChanged}

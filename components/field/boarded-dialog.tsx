@@ -9,19 +9,13 @@ import {
   saveAllBoarded,
   saveBoarding,
 } from "@/lib/field-api";
-import { cn } from "@/lib/utils";
 
 /** 这次要标的：都是车上还没标过的客人。 */
 export interface BoardedAsk {
   rest: FieldGuest[];
   /** relay 司机标了 No show 的：列出来，没上车的点 No show，其余当作在车上。 */
   relay: FieldGuest[];
-  /** 车上已经标了 No show 的：列出来给导游对，不改。 */
-  marked: FieldGuest[];
 }
-
-const seats = (list: FieldGuest[]) =>
-  list.reduce((n, g) => n + (g.seat_pax || 0), 0);
 
 /** 车上已经标过的（Boarded / No show）不问也不改。 */
 export function boardedAsk<G extends FieldGuest>(
@@ -32,7 +26,6 @@ export function boardedAsk<G extends FieldGuest>(
   return {
     rest: open.filter((g) => g.relay_status !== "no_show"),
     relay: open.filter((g) => g.relay_status === "no_show"),
-    marked: guests.filter((g) => markOf(g) === "no_show"),
   };
 }
 
@@ -44,7 +37,6 @@ export function boardedAsk<G extends FieldGuest>(
 export function BoardedDialog({
   base,
   ask,
-  guests,
   hidden,
   onMarked,
   onChanged,
@@ -52,8 +44,6 @@ export function BoardedDialog({
 }: {
   base: string;
   ask: BoardedAsk;
-  /** 名单现在的样子：弹框开着时重读过，酒店以它为准。 */
-  guests: FieldGuest[];
   /** 按团关掉的项：名字关了写单号，都关了写 Guest。 */
   hidden: readonly string[];
   onMarked: (ids: number[], state: "boarded" | "no_show") => void;
@@ -79,16 +69,11 @@ export function BoardedDialog({
 
   const noShow = now.relay.filter((g) => away.has(g.id));
   const onBoard = now.relay.filter((g) => !away.has(g.id));
-  /** 已经标的 + 在这里刚点的。 */
-  const listed = [...now.marked, ...noShow];
-  const n = seats([...now.rest, ...onBoard]);
 
   const showName = !hidden.includes("name");
   const showOrder = !hidden.includes("order");
   const label = (g: FieldGuest) =>
     showName ? g.guide_name : showOrder ? g.order_number : "Guest";
-  const hotel = (g: FieldGuest) =>
-    (guests.find((x) => x.id === g.id) ?? g).pickup_location;
 
   function toggle(id: number) {
     setAway((prev) => {
@@ -145,7 +130,6 @@ export function BoardedDialog({
       setNow({
         rest: [],
         relay: again,
-        marked: [...now.marked, ...noShow],
       });
       setAway(new Set());
       setLate(true);
@@ -166,32 +150,19 @@ export function BoardedDialog({
       }}
     >
       <h2 id="boarded-dlg-title" ref={title} tabIndex={-1}>
-        Did you mark every No show?
+        {now.relay.length
+          ? "Is everyone on the bus now?"
+          : "Did you mark every No show?"}
       </h2>
-      {listed.length ? (
-        <p className="dlg-ns">
-          Marked No show:{" "}
-          {listed.map((g) => `${label(g)} · ${g.pax} pax`).join(", ")}
-        </p>
-      ) : (
-        <p>No one is marked No show yet.</p>
-      )}
       {now.relay.length ? (
         <>
-          <p className="dlg-hint">
-            These guests were {late ? "just " : ""}marked No show by relay.
-            Please make sure they are on the bus now, and the rest of the guests
-            are all on board.
-          </p>
+          <p className="dlg-sub">No show by relay:</p>
           <ul>
             {now.relay.map((g) => (
               <li key={g.id} className="dlg-who" data-ask={g.id}>
-                <div>
-                  <b>{label(g)}</b>
-                  <span>
-                    {[`${g.pax} pax`, hotel(g)].filter(Boolean).join(" · ")}
-                  </span>
-                </div>
+                <span>
+                  {label(g)} · {g.pax} pax
+                </span>
                 <div className="g-mark">
                   <button
                     type="button"
@@ -209,20 +180,6 @@ export function BoardedDialog({
           </ul>
         </>
       ) : null}
-      <div className={cn("dlg-sum", now.relay.length && "dlg-line")}>
-        <p>
-          {[
-            now.relay.length
-              ? ""
-              : listed.length
-                ? "All other guests are sitting in the bus now."
-                : "All guests are sitting in the bus now.",
-            n ? `${n} guest${n === 1 ? "" : "s"} will be marked Boarded.` : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        </p>
-      </div>
       {error ? (
         <p className="dlg-err" role="alert">
           {error}
