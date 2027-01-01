@@ -46,6 +46,8 @@
 - **彻查查出、2c 核过代码的三条**：① My availability 没入口（ops main 没有链到 /field/availability）⇒ 主页是周一必须有的那一项，单独一个提交，可先上；② Send to driver「默认只勾 relay」（Annie 10-18，经 8f 转述、大意，不是原话）没生效，runsRelay 比 "relay" 开头、后端给 "Morning Relay · …"，线上一直全勾 ⇒ **不跟 Hoover 一起改**（改了只开 Tour / Private 的默认不发，会漏），画 A 全勾 / B 只勾 relay，Hoover 重新试看时让她定；③ 手机 Available 红、OFF 黄，7 Days 月表 Available 绿、OFF 红，相反 ⇒ 并排画进导游样稿让她定。已派 bc。
 - **导游管理样稿最新 = 5a1f030b**（2c 看过）：加一题，办公室 Available / OFF 用 A 照现在绿 / 红，还是 B 跟手机一样红 / 黄（推荐 B，Guides 页、Bus Tour 表、Dispatch 下拉一起换）。等 Annie 选 + 「动手」。Send to driver 默认勾选推荐 A（照现在全勾），图在 Hoover 样稿里，随新提交给。
 - **Hoover 发送块修好 @ c86cc27b**（接 a8a144cc，没合 main；597c87af 只加 Send to driver 默认勾选 A / B 小图）：一个团名单读不到不影响别的团；带 tour 读回 400 的团不当 Hoover。bc 报（模拟接口）da 1151/1151、night 188/188、tsc、eslint 0 错、build 过；2c 看过 diff。已请 08 重新核。等 d4 标记修复上线 → bc 用新提交重开只读页 → Annie 看 + 选 A / B → 她说上线 → 推。bc 在把模拟数据的 shift 换成真名字（单独提交）。
+- **CLAUDE.md 补一条「所有提醒都要写该做什么」**：Annie 12-04 答题表第 2 题填「写」，一直没写进去（彻查发现，2c 打开原表核过）；已补在 task/main-1218，还没进 main，跟另外两条、Railway、PROGRESS 一起等她答应推。
+- **d4 的 Hoover 标记修复已推后端 main = 8960d148（15:40，代码 1d204f04，2c 看过改法）**；线上没核，等 bc 重开只读页、Annie 登录。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
