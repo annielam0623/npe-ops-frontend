@@ -15,20 +15,32 @@ import { cn } from "@/lib/utils";
 /**
  * 自费键（旧 _commission_keys.html）：这个团配了哪些 add-on 就出哪些，点开填人数 + 航空公司确认号。
  * 当天才能按（can_edit），已 Paid 的灰掉；locked = 明天的链接。不显示金额。导游页、司兼导共用。
+ * 标了 Boarded 才出现（Annie 2026-12-31「点了车上客人on board以后，西峡的两个optional键才出现，不然太占地方了」）；
+ * 已经填过自费的客人一直出现，不然填过的看不到、也改不了。
  */
 export function CommissionKeys({
-  base,
-  commission,
-  guest,
-  locked,
-  onSaved,
-}: {
+  boarded,
+  ...rest
+}: CommissionKeysProps & { boarded: boolean }) {
+  const show = boarded || rest.guest.add_ons.some((b) => b.pax !== null);
+  return show ? <Keys {...rest} /> : null;
+}
+
+interface CommissionKeysProps {
   base: string;
   commission: FieldCommission | null | undefined;
   guest: FieldGuest;
   locked: boolean;
   onSaved: () => void;
-}) {
+}
+
+function Keys({
+  base,
+  commission,
+  guest,
+  locked,
+  onSaved,
+}: CommissionKeysProps) {
   const [open, setOpen] = useState<number | null>(null);
   const [pax, setPax] = useState("");
   const [conf, setConf] = useState("");
