@@ -25,7 +25,7 @@ export function HowToUse({
         // 不设 max-w（Annie 2026-12-26「所有的框都一样宽」）：跟页面上别的框一样宽。
         "mt-4 mb-8 rounded-[10px] border px-5 py-4 text-xs leading-[1.9]",
         dark
-          ? "border-white/[.12] bg-[#1a2f4a] text-[#c8ddf0]"
+          ? "border-white/[.12] bg-[var(--how-bg,#1a2f4a)] text-[#c8ddf0]"
           : // 全深色（lib/theme.ts）：照旁支 Manifests 的天蓝说明框。
             "border-[#d4e6c3] bg-[#f7f9f5] text-[#4a5a3a] night:border-sky-400/20 night:bg-sky-400/[.06] night:text-white/70",
       )}

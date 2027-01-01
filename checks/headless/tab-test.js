@@ -133,7 +133,7 @@ async function run() {
   // ⑤ 看得见地变大（平板）
   await open(MT, MT_READY);
   const take = await evaluate("const b = document.querySelector('[data-tablet-action]'); const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return { h: Math.round(r.height), border: cs.borderTopWidth, bc: cs.borderTopColor, color: cs.color, text: b.textContent.trim() };");
-  check("⑤ 平板：Take action 变成约 40px 高的边框键，颜色照旧（橙 #c47a12，不是蓝）", take.h >= 40 && take.h <= 46 && take.border === "1px" && take.bc === take.color && take.color === deskTake.color && !/59, 130, 246/.test(take.color), JSON.stringify({ take, deskTake }));
+  check("⑤ 平板：Take action 变成约 40px 高的边框键，颜色跟电脑一样（橙，不是蓝）", take.h >= 40 && take.h <= 46 && take.border === "1px" && take.bc === take.color && take.color === deskTake.color && !/59, 130, 246/.test(take.color), JSON.stringify({ take, deskTake }));
   const undo = await evaluate("const b = [...document.querySelectorAll('[data-tablet-action]')].find((x) => x.textContent.includes('click to undo')); if (!b) return null; const r = b.getBoundingClientRect(); return { h: Math.round(r.height), color: getComputedStyle(b).color };");
   check("⑤ 平板：✓ 谁 (click to undo) 也是约 40px 的键，绿色照旧", undo && undo.h >= 40 && /46, 204, 113/.test(undo.color), JSON.stringify(undo));
   const chat = await evaluate("return Math.round(document.querySelector('[data-tablet-chat]').getBoundingClientRect().height);");

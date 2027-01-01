@@ -197,7 +197,7 @@ export function PartnerTrackingView() {
     operators?.find((o) => o.id === operatorId)?.name || operatorName;
 
   return (
-    <div data-partner-page className="mx-auto max-w-[1800px] text-[#e0eaf6]">
+    <div data-partner-page className="mx-auto max-w-[1800px] text-[#e0eaf6] [--how-bg:#0e1823] [--take-sub:#a3b8cd] [--take:#f59e0b]">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h1 className="text-[20px] font-bold text-white max-sm:text-[17px]">
           {operatorName ? `Morning Pickup — ${operatorName}` : "Morning Pickup"}
@@ -243,7 +243,7 @@ export function PartnerTrackingView() {
                 value: String(o.id),
                 label: (o.label || o.name) + (o.live ? "" : " (switch off)"),
               }))}
-              className="rounded-[6px] border border-white/15 bg-[#1a2f4a] px-2 py-1 text-[13px] text-white"
+              className="rounded-[6px] border border-white/15 bg-[#0e1823] px-2 py-1 text-[13px] text-white"
             />
           ) : null}
           {operatorsError ? (
@@ -259,7 +259,7 @@ export function PartnerTrackingView() {
       {state.kind === "blocked" ? (
         <p
           data-partner-blocked
-          className="rounded-[10px] border border-white/[.08] bg-[#1a2f4a] px-4 py-6 text-center text-[14px] text-[#ff6b6b]"
+          className="rounded-[10px] border border-white/10 bg-[#0e1823] px-4 py-6 text-center text-[14px] text-[#ff6b6b]"
         >
           {state.message}
         </p>
@@ -283,7 +283,7 @@ export function PartnerTrackingView() {
                 min={range?.min}
                 max={range?.max}
                 onChange={(e) => changeDate(e.target.value)}
-                className="min-w-[140px] cursor-pointer rounded-[7px] border border-white/15 bg-[#1a2f4a] px-2.5 py-1.5 text-center font-[inherit] text-[14px] font-semibold text-white [color-scheme:dark] outline-none focus:border-[#185FA5]"
+                className="min-w-[140px] cursor-pointer rounded-[7px] border border-white/15 bg-[#0e1823] px-2.5 py-1.5 text-center font-[inherit] text-[14px] font-semibold text-white [color-scheme:dark] outline-none focus:border-[#185FA5]"
               />
               <button
                 type="button"
@@ -298,7 +298,7 @@ export function PartnerTrackingView() {
                 type="button"
                 disabled={!today || shownDate === today}
                 onClick={() => changeDate(today)}
-                className="cursor-pointer rounded-[7px] border border-white/15 bg-[#1a2f4a] px-3 py-1.5 text-[12px] text-[#a0c0e0] hover:bg-[#1e3a5f] hover:text-white disabled:cursor-default disabled:opacity-50"
+                className="cursor-pointer rounded-[7px] border border-white/15 bg-[#0e1823] px-3 py-1.5 text-[12px] text-[#a0c0e0] hover:bg-[#1b2c3f] hover:text-white disabled:cursor-default disabled:opacity-50"
               >
                 Today
               </button>
@@ -334,7 +334,7 @@ export function PartnerTrackingView() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search order #, name, phone…"
               aria-label="Search"
-              className="w-[220px] rounded-[7px] border border-white/15 bg-[#1a2f4a] px-3 py-[5px] text-[13px] text-[#e0eaf6] outline-none placeholder:text-[#5a7a9a] focus:border-[#185FA5] max-sm:w-full sm:ml-auto"
+              className="w-[220px] rounded-[7px] border border-white/15 bg-[#0e1823] px-3 py-[5px] text-[13px] text-[#e0eaf6] outline-none placeholder:text-[#a3b8cd] focus:border-[#185FA5] max-sm:w-full sm:ml-auto"
             />
           </div>
 
@@ -358,13 +358,13 @@ export function PartnerTrackingView() {
           ) : null}
 
           {state.kind === "loading" ? (
-            <p className="rounded-[10px] border border-white/[.08] bg-[#1a2f4a] p-6 text-center text-[#4a6a8a]">
+            <p className="rounded-[10px] border border-white/10 bg-[#0e1823] p-6 text-center text-[#a3b8cd]">
               Loading…
             </p>
           ) : data && data.rows.length === 0 ? (
             <div
               data-partner-empty
-              className="rounded-[10px] border border-white/[.08] bg-[#1a2f4a] px-4 py-6 text-center text-[13.5px] text-[#a0c0e0]"
+              className="rounded-[10px] border border-white/10 bg-[#0e1823] px-4 py-6 text-center text-[13.5px] text-[#a0c0e0]"
             >
               {shownDate > today ? (
                 <>
@@ -388,7 +388,7 @@ export function PartnerTrackingView() {
               )}
             </div>
           ) : data && rows.length === 0 ? (
-            <p className="rounded-[10px] border border-white/[.08] bg-[#1a2f4a] p-6 text-center text-[#4a6a8a]">
+            <p className="rounded-[10px] border border-white/10 bg-[#0e1823] p-6 text-center text-[#a3b8cd]">
               No records found.
             </p>
           ) : data ? (
@@ -400,7 +400,7 @@ export function PartnerTrackingView() {
                 onOpenNotes={setNotesRow}
               />
             ) : (
-              <section className="overflow-hidden rounded-[12px] border border-white/[.08] bg-[#1a2f4a]">
+              <section className="overflow-hidden rounded-[12px] border border-white/10 bg-[#0e1823]">
                 <div className="overflow-x-auto">
                   <PartnerTable
                     rows={rows}
@@ -444,4 +444,4 @@ export function PartnerTrackingView() {
 }
 
 const NAV_BTN =
-  "flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/15 bg-[#1a2f4a] text-[16px] text-[#a0c0e0] hover:bg-[#1e3a5f] hover:text-white disabled:cursor-default disabled:opacity-40";
+  "flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/15 bg-[#0e1823] text-[16px] text-[#a0c0e0] hover:bg-[#1b2c3f] hover:text-white disabled:cursor-default disabled:opacity-40";

@@ -33,9 +33,9 @@ const LABEL: Record<ColumnKey, string> = Object.fromEntries(
 // SMS / Email 状态文字，照旧页面 .sp-plain.*：只有出问题的上红色，正常的比正文略亮，没状态的「—」灰。
 const TONE_CLASS: Record<DeliveryTone, string> = {
   good: "text-[#e0eaf6]",
-  bad: "text-[#e74c3c]",
+  bad: "text-[#f87171]",
   neutral: "text-[#e0eaf6]",
-  none: "text-[#aaa]",
+  none: "text-[#b3c7db]",
 };
 
 export interface TrackingTableProps {
@@ -131,7 +131,7 @@ export function TrackingTable({
                   setDropTarget(null);
                 }}
                 className={cn(
-                  "relative cursor-grab border-b border-white/[.08] bg-[#0f2035] px-3 py-[9px] text-left text-[11px] font-bold tracking-[.05em] whitespace-nowrap text-[#7a9bbe] uppercase select-none",
+                  "relative cursor-grab border-b border-white/10 bg-[#152231] px-3 py-[9px] text-left text-[11px] font-bold tracking-[.05em] whitespace-nowrap text-[#b3c7db] uppercase select-none",
                   dragging === key && "bg-[#0a1e35] opacity-40",
                   dropTarget === key &&
                     dragging !== key &&
@@ -159,7 +159,7 @@ export function TrackingTable({
             <tr>
               <td
                 colSpan={columnOrder.length}
-                className="p-7 text-center text-[#4a6a8a]"
+                className="p-7 text-center text-[#a3b8cd]"
               >
                 {placeholder}
               </td>
@@ -171,7 +171,7 @@ export function TrackingTable({
                 data-ns-row={row.ns_unhandled ? row.order_number : undefined}
                 data-ns-new={newNoShow?.has(row.id) || undefined}
                 className={cn(
-                  "border-b border-white/5 last:border-b-0 hover:bg-white/[.03]",
+                  "border-b border-white/10 last:border-b-0 hover:bg-white/[.07]",
                   // 司机标了 No show、没人处理：淡红底、顶到最上面（⑥ A）；刚冒出来的闪三下。
                   row.ns_unhandled && "bg-[rgba(239,68,68,.13)]",
                   newNoShow?.has(row.id) &&
@@ -237,7 +237,7 @@ function HeaderLabel({
           }
           className={cn(
             "ml-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[9px] border-[1.5px] px-[5px] align-middle text-[10px] font-bold",
-            tone === "none" && "border-white/25 text-[#7a9bbe]",
+            tone === "none" && "border-white/25 text-[#b3c7db]",
             tone === "unhandled" && "border-[#dc3545] bg-[#dc3545] text-white",
             tone === "handled" && "border-[#28a745] bg-[#28a745] text-white",
           )}
@@ -375,7 +375,7 @@ export function cellBody(
       break;
     case "checkin_time":
       content = formatCheckinTime(row.checkin_time);
-      className = "text-[11px] text-[#7a9bbe]";
+      className = "text-[11px] text-[#b3c7db]";
       break;
     case "driver_mark":
       content = (
@@ -478,7 +478,7 @@ export function cellBody(
               <br />
               <span
                 title="The driver is on a different bus from the one this guest last opened. Ask the guest to open the link in their text again and tap Track. No new link is needed."
-                className="text-[10px] font-semibold text-[#e74c3c]"
+                className="text-[10px] font-semibold text-[#f87171]"
               >
                 Bus changed — ask the guest to open the link again
               </span>
@@ -486,7 +486,7 @@ export function cellBody(
           ) : null}
         </>
       );
-      className = "text-[11px] text-[#7a9bbe]";
+      className = "text-[11px] text-[#b3c7db]";
       break;
     case "pickup_time":
       content = row[columnKey] || "—";
@@ -515,7 +515,7 @@ export function cellBody(
     case "left_at":
       // 同 Check-in Time 的写法（洛杉矶时间「11/4, 6:18 AM」）；没数据「—」。
       content = formatCheckinTime(row[columnKey] ?? null);
-      className = "text-[11px] text-[#7a9bbe]";
+      className = "text-[11px] text-[#b3c7db]";
       break;
     case "agent_name":
       content = row.agent_name || "—";
@@ -573,7 +573,7 @@ function DriverMark({
   onToggleAction: (row: MorningTrackingRow, want: "on" | "off") => void;
 }) {
   const status = row.live_status;
-  if (!status) return <span className="text-[#5a7a9a]">—</span>;
+  if (!status) return <span className="text-[#a3b8cd]">—</span>;
   const at = formatMarkTime(row.live_status_at);
   const who = [row.live_van, row.live_driver].filter(Boolean).join(" ");
   const ns = status === "no_show";
@@ -600,7 +600,7 @@ function DriverMark({
           </span>
         ) : null}
       </span>
-      {who ? <span className="text-[11px] text-[#7a9bbe]">{who}</span> : null}
+      {who ? <span className="text-[11px] text-[#b3c7db]">{who}</span> : null}
       {ns && canTake ? (
         row.ns_unhandled ? (
           <button
@@ -608,7 +608,7 @@ function DriverMark({
             data-ns-take-action
             disabled={toggling}
             onClick={() => onToggleAction(row, "on")}
-            className="cursor-pointer p-0 text-[11px] text-[#c47a12] disabled:opacity-50"
+            className="cursor-pointer p-0 text-[11px] text-[#f59e0b] disabled:opacity-50"
           >
             ⚠️ Take action
           </button>

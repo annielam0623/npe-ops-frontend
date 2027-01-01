@@ -55,7 +55,7 @@ export function PhoneTrackingList({
 
   if (placeholder) {
     return (
-      <p className="rounded-[10px] border border-white/[.08] bg-[#1a2f4a] p-6 text-center text-[#4a6a8a]">
+      <p className="rounded-[10px] border border-white/10 bg-[#0e1823] p-6 text-center text-[#a3b8cd]">
         {placeholder}
       </p>
     );
@@ -64,7 +64,7 @@ export function PhoneTrackingList({
   return (
     <ul
       data-mt-phone-list
-      className="overflow-hidden rounded-[10px] border border-white/[.08] bg-[#1a2f4a]"
+      className="overflow-hidden rounded-[10px] border border-white/10 bg-[#0e1823]"
     >
       {rows.map((row) => {
         const open = openId === row.id;
@@ -86,7 +86,7 @@ export function PhoneTrackingList({
             data-ns-row={row.ns_unhandled ? row.order_number : undefined}
             data-ns-new={isNew || undefined}
             className={cn(
-              "border-t border-white/[.08] first:border-t-0",
+              "border-t border-white/10 first:border-t-0",
               row.ns_unhandled && "bg-[rgba(239,68,68,.13)]",
               isNew && "animate-[ns-flash_1s_ease-in-out_3]",
             )}
@@ -99,10 +99,10 @@ export function PhoneTrackingList({
               onClick={() => setOpenId(open ? null : row.id)}
               className={cn(
                 "flex min-h-[34px] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-[13px]",
-                open && !row.ns_unhandled && "bg-[#13263d]",
+                open && !row.ns_unhandled && "bg-[#152231]",
               )}
             >
-              <span aria-hidden className="w-2.5 text-[11px] text-[#5a7a9a]">
+              <span aria-hidden className="w-2.5 text-[11px] text-[#a3b8cd]">
                 {open ? "▾" : "▸"}
               </span>
               <span
@@ -145,7 +145,7 @@ export function PhoneTrackingList({
                   ) : null}
                 </span>
               ) : null}
-              <span className="font-mono text-[11px] whitespace-nowrap text-[#7a93ad] tabular-nums">
+              <span className="font-mono text-[11px] whitespace-nowrap text-[#a3b8cd] tabular-nums">
                 {row.quantities || "—"} · {row.pickup_time || "—"}
               </span>
             </button>
@@ -172,9 +172,9 @@ export function PhoneTrackingList({
 
 const TONE: Record<DeliveryTone, string> = {
   good: "text-[#e0eaf6]",
-  bad: "text-[#e74c3c]",
+  bad: "text-[#f87171]",
   neutral: "text-[#e0eaf6]",
-  none: "text-[#aaa]",
+  none: "text-[#b3c7db]",
 };
 
 function PhoneDetail({
@@ -220,7 +220,7 @@ function PhoneDetail({
         <span className="font-semibold text-[#2ecc71]">
           ✓ Checked In
           {row.checkin_time ? (
-            <span className="ml-1 font-normal text-[#7a9bbe]">
+            <span className="ml-1 font-normal text-[#b3c7db]">
               {formatCheckinTime(row.checkin_time)}
             </span>
           ) : null}
@@ -319,12 +319,12 @@ function PhoneDetail({
   return (
     <div
       data-mt-phone-detail
-      className="border-t border-dashed border-white/[.08] bg-[#13263d] px-2.5 pt-1.5 pb-2.5 pl-[30px]"
+      className="border-t border-dashed border-white/10 bg-[#152231] px-2.5 pt-1.5 pb-2.5 pl-[30px]"
     >
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
         {items.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="whitespace-nowrap text-[#5a7a9a]">{label}</dt>
+            <dt className="whitespace-nowrap text-[#a3b8cd]">{label}</dt>
             <dd className="min-w-0 [overflow-wrap:anywhere] text-[#dbe7f3]">
               {value}
             </dd>
@@ -337,7 +337,7 @@ function PhoneDetail({
             type="button"
             data-phone-chat
             onClick={() => onOpenConversation(row)}
-            className="cursor-pointer rounded-md border border-white/[.18] bg-[#1a2f4a] px-2.5 py-[3px] text-[12px] text-[#cfe0f2]"
+            className="cursor-pointer rounded-md border border-white/[.18] bg-[#0e1823] px-2.5 py-[3px] text-[12px] text-[#cfe0f2]"
           >
             💬 Chat
           </button>
@@ -348,7 +348,7 @@ function PhoneDetail({
             data-phone-take-action
             disabled={toggling}
             onClick={() => onToggleAction(row, "on")}
-            className="cursor-pointer rounded-md border border-[#f59e0b]/50 bg-[#1a2f4a] px-2.5 py-[3px] text-[12px] text-[#fbbf24] disabled:opacity-50"
+            className="cursor-pointer rounded-md border border-[#f59e0b]/50 bg-[#0e1823] px-2.5 py-[3px] text-[12px] text-[#fbbf24] disabled:opacity-50"
           >
             ⚠️ Take action
           </button>
@@ -362,7 +362,7 @@ function PhoneDetail({
             className="cursor-pointer rounded-md border border-white/[.12] bg-transparent px-2.5 py-[3px] text-[12px] text-[#2ecc71] disabled:opacity-50"
           >
             ✓ {handledBy}{" "}
-            <span className="font-normal text-[#6f8fae]">(tap to undo)</span>
+            <span className="font-normal text-[#a3b8cd]">(tap to undo)</span>
           </button>
         ) : null}
       </div>
