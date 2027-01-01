@@ -221,6 +221,8 @@
 
 - **导游 My availability 日历换颜色和格式（Annie 12-31 在 08 窗口原话，08 转）**：「日历的红色绿色太丑了，用员工schedule的相同格式和颜色吧」⇒ 随后又改（以这句为准）：「把格子全部透明，没有选择的日子就是发光的灰色边，可以工作的日子就是发光的红色边，黄色就off」⇒ 用 components/schedule/config.ts 的 sched-glow：没选 grey、Available rose、OFF amber；08 已直接派 cc（正式页 + guide-page-preview）和 bc（架构样稿）。导游页 3 处 7b7a0645 / 司机页 82b6738a：08 差异 PASS（没重跑测试），但要等日历的新提交再核一次；她说上线才合。
 
+- **Morning Tracking 底色调深（Annie 12-31 前端主窗口原话 + 线上截图，记录，不是「动手」）**：「现在morning tracking页面的颜色对比太弱了，感觉怎么画面太白很难辨认。把主页面的颜色从浅蓝调成dashboard的深蓝」⇒ 现状：表格卡片底 #1a2f4a、整页底 #0d1b2e（morning-tracking-view.tsx）。已派 bc 先出现在 / 改后对比图（Downloads\morning-tracking-dark-preview），灰蓝小字一起提亮，手机列表一起换。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
