@@ -59,19 +59,29 @@
     margin-right: 6px;
     vertical-align: -1px;
   }
-  .av-k.av-on::before,
-  .av-day.av-on,
-  .av-b.av-on {
-    background: #15803d;
+  /* 全部透明底 + 发光边（Annie 2026-12-31「把格子全部透明，没有选择的日子就是发光的灰色边，可以工作的日子就是发光的红色边，黄色就off」）。
+   * 颜色和发光同员工排班：components/schedule/config.ts 的 grey / rose / amber，globals.css 的 .sched-glow。 */
+  .av-none {
+    --g: #e5e7eb;
+    --t: #fff;
   }
-  .av-k.av-off::before,
-  .av-day.av-off,
+  .av-on {
+    --g: #fb7185;
+    --t: #fda4af;
+  }
+  .av-off {
+    --g: #fbbf24;
+    --t: #fcd34d;
+  }
+  .av-k::before,
+  .av-day,
+  .av-b.av-on,
   .av-b.av-off {
-    background: #b91c1c;
-  }
-  .av-k.av-none::before,
-  .av-day.av-none {
-    background: #334155;
+    background: transparent;
+    border: 1px solid var(--g);
+    box-shadow:
+      0 0 7px color-mix(in srgb, var(--g) 50%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--g) 16%, transparent);
   }
   .av-dow,
   .av-grid {
@@ -91,12 +101,11 @@
   .av-day {
     min-height: 46px;
     border-radius: 9px;
-    border: 2px solid transparent;
-    color: #fff;
+    color: var(--t);
     font-size: 16px;
   }
   .av-day.av-draft {
-    border: 2px dashed #fff;
+    border: 2px dashed var(--g);
   }
   .av-day.av-picked {
     outline: 3px solid #38bdf8;
@@ -104,6 +113,8 @@
   }
   .av-day.av-locked {
     opacity: 0.45;
+    border-color: color-mix(in srgb, var(--g) 45%, transparent);
+    box-shadow: none;
   }
   .av-msg {
     font-size: 14px;
@@ -137,6 +148,10 @@
     border: 1px solid var(--line-2);
     color: #fff;
     font-size: 15px;
+  }
+  .av-b.av-on,
+  .av-b.av-off {
+    color: var(--t);
   }
   .av-undo {
     background: var(--panel);
