@@ -90,11 +90,11 @@ const FLOW=[
  ["live","No show",["→","哪位客人"],"No show 登记",["→","通知在班的人"],"Daily Operation Report"],
  ["bad","Boarded / No show",["✕","手机上仍是导游自己标的"],"办公室改的标记",["←","staff 改 Boarded / No show"],"Main manifest、Morning Tracking"],
  ["live","✎ Change",["→","三种三明治各几份"],"午餐份数",["→","新的合计"],"Bus Manifest 午餐单",["→","改过的餐"],"司机手机、客人确认页"],
- ["live","Confirm lunch",["→","导游确认的份数、几点"],"Lunch 报告",["→","跟小票对"],"Daily Operation Report › Lunch"],
+ ["sun","Confirm lunch",["→","导游确认的份数、几点"],"Lunch 报告",["→","跟小票对"],"Daily Operation Report › Lunch"],
  ["later","",null,"Lunch 报告",["→","头一天和当天的报数表"],"Daily Operation Report › Lunch",["→","staff 报给餐馆"],"餐馆"],
- ["live","自费两个键",["→","几位、航空公司确认号"],"Commission",["→","同一张表"],"HR › Commission、Sales report"],
+ ["today","自费两个键",["→","几位、航空公司确认号"],"Commission",["→","同一张表"],"HR › Commission、Sales report"],
  ["live","Call / WhatsApp",["→","直接打给客人，系统不记"],"",null,"",null,"客人"]];
-const ST={live:"已上线",mon:"周一上",later:"以后",bad:"现在没有",done:"做好没上"};
+const ST={live:"已上线",mon:"周一上",later:"以后",bad:"现在没有",today:"今天在做",sun:"周日上"};
 const ar=(a,c)=>a?'<td class="ar '+(a[0]==="✕"?"bad":c)+'"><span>'+a[1]+"</span><b>"+({"→":"⟶","←":"⟵","✕":"✕"})[a[0]]+"</b></td>":"<td></td>",bx=(t,c)=>t?'<td><div class="bx '+c+'">'+t+"</div></td>":"<td></td>";
 $("#flow").innerHTML="<tr><th></th><th>导游手机</th><th></th><th>系统</th><th></th><th>办公室</th><th></th><th>司机 / 餐馆 / 客人</th></tr>"+FLOW.map(r=>{const c=r[0];
  const last=c==="live"&&r[1]==="Call / WhatsApp";
@@ -103,7 +103,7 @@ $("#flow").innerHTML="<tr><th></th><th>导游手机</th><th></th><th>系统</th>
 
 /* ── 功能键 ── */
 // 键 | 谁、什么时候能按 | 存什么 | 哪几页看得到 | 谁收到通知 | 按错怎么改 | 没存上 | 状态 | 哪天上
-const B1="Bus Manifest、Main manifest、Morning Tracking（60 秒自己刷新）、Live drivers、司机手机",NB="红字，键不变，再按一次",D="新导游页，等你说上";
+const B1="Bus Manifest、Main manifest、Morning Tracking（60 秒自己刷新）、Live drivers、司机手机",NB="红字，键不变，再按一次",D="已上线";
 const KEYS=[
  ["登录","导游，任何时候。用现在的账号密码，管 9 小时","登录时间","登录记录","没有","—","红字 Invalid username or password",["on"],"已上线；手机验证码以后再做"],
  ["My availability › Submit","导游，只能交下周日以后的日子","哪天、Available 或 OFF、几点交的","Guides › Approvals、月表","在班的人 *（现在只写操作日志）","没批以前改了再交一次","红字，选的日子还在，再按一次",["mon"],"1/4"],
@@ -111,18 +111,18 @@ const KEYS=[
  ["Send back","同上","退回、原因","导游手机","没有，导游在主页看","在月表直接改那一天","同上",["mon"],"1/4"],
  ["月表直接改","办公室，哪天都行，不用批","改成什么、谁改的","跟 Approve 一样","没有，只写操作日志。周一起这位导游在主页看到","再改一次","红字，存不了的那格红框",["on","mon"],"已上线；主页 1/4"],
  ["My schedule","导游只看，明天起七天","不存","导游手机","没有，打开就看到","找办公室","打不开时红字",["mon"],"1/4"],
- ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不记是谁",B1,"没有","再按一次取消",NB,["live","done"],D],
- ["No show","同上","没来、几点",B1+"；不算餐；自动建 No show 登记","在班的人，没人就给 Super Admin","再按一次取消。登记没人动过就自动关",NB,["live","done"],D],
- ["All guests boarded","同上","没标过的客人一次标成 Boarded。relay 没接到、确认在车上的，操作日志写名字",B1,"没有","一位一位点 Boarded 取消","红字，一位都不标",["live","done"],D+"，后端要先上"],
- ["✎ Change（改餐）","导游，当天、带餐的客人","三种各几份、谁改的、改前几份","Bus Manifest 午餐单、司机手机、客人确认页","没有","再改一次","红字，再按 Save",["live","done"],D],
- ["Confirm lunch","导游，当天、带餐的车","那一刻的份数、谁、几点","Daily Operation Report › Lunch","没有（你 12-21 定不发）","再按一次，最后一次算数","红字，再按一次",["live","done"],"1/3"],
- ["自费两个键","导游，当天、自己的车。办公室标了 Paid 就不能改","几位、航空公司确认号","HR › Commission、Sales report","没有","再点开改，或按 Delete","红字，填的字还在",["live","done"],D],
- ["Call / WhatsApp","导游，当天和前一天","不存","都没有","没有","—","—",["live","done"],D]];
+ ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不记是谁",B1,"没有","再按一次取消",NB,["on"],D],
+ ["No show","同上","没来、几点",B1+"；不算餐；自动建 No show 登记","在班的人，没人就给 Super Admin","再按一次取消。登记没人动过就自动关",NB,["on"],D],
+ ["All guests boarded","同上","没标过的客人一次标成 Boarded。relay 没接到、确认在车上的，操作日志写是谁确认的",B1,"没有","一位一位点 Boarded 取消","红字，Boarded 一位都不标；点了 No show 的可能已经存上，再按一次就行",["on"],D],
+ ["✎ Change（改餐）","导游，当天、带餐的客人","三种各几份、谁改的、改前几份","Bus Manifest 午餐单、司机手机、客人确认页","没有","再改一次","红字，再按 Save",["on"],D],
+ ["Confirm lunch","导游，当天、带餐的车","那一刻的份数、谁、几点","Daily Operation Report › Lunch","没有（你 12-21 定不发）","再按一次，最后一次算数","红字，再按一次",["sun"],"1/3，现在藏着"],
+ ["自费两个键","导游，当天、自己的车。办公室标了 Paid 就不能改","几位、航空公司确认号","HR › Commission、Sales report","没有","再点开改，或按 Delete","红字，填的字还在",["today"],"1/1 在做，现在藏着"],
+ ["Call / WhatsApp","导游，当天和前一天","不存","都没有","没有","—","—",["on"],D]];
 const DK=[
- ["Picked up / No show（接客）","司兼导，当天、自己的 relay 车","接到没有、几点","Morning Tracking、Live drivers、导游手机","No show 给在班的人","再按一次取消",NB,["live","done"],"新司机页，等你说上"],
- ["Text（快捷回复）","司兼导，当天、自己车上的客人","发了什么、几点","办公室的对话","客人收到短信","收不回，再发一条","红字 not delivered，打电话",["live","done"],"同上"],
- ["Print version","司兼导，办公室发了 Bus Manifest 以后","不存","只在手机上看","没有","—","打不开时红字",["live","done"],"同上"]];
-const tr=r=>"<tr>"+r.map((c,i)=>i===7?"<td>"+c.map(x=>'<span class="tg '+(x==="on"?"live":x)+'">'+(x==="live"?"旧页已上线":x==="on"?"已上线":ST[x])+"</span>").join("<br>")+"</td>":(i?"<td>":'<th scope="row">')+c+(i?"</td>":"</th>")).join("")+"</tr>";
+ ["Picked up / No show（接客）","司兼导，当天、自己的 relay 车","接到没有、几点","Morning Tracking、Live drivers、导游手机","No show 给在班的人","再按一次取消",NB,["on"],"已上线"],
+ ["Text（快捷回复）","司兼导，当天、自己车上的客人","发了什么、几点","办公室的对话","客人收到短信","收不回，再发一条","红字 not delivered，打电话",["on"],"已上线"],
+ ["Print version","司兼导，办公室发了 Bus Manifest 以后","不存","只在手机上看","没有","—","打不开时红字",["on"],"已上线"]];
+const tr=r=>"<tr>"+r.map((c,i)=>i===7?"<td>"+c.map(x=>'<span class="tg '+(x==="on"?"live":x)+'">'+(x==="on"?"已上线":ST[x])+"</span>").join("<br>")+"</td>":(i?"<td>":'<th scope="row">')+c+(i?"</td>":"</th>")).join("")+"</tr>";
 $("#keys").innerHTML="<tr><th>功能键</th><th>谁、什么时候能按</th><th>存什么</th><th>哪几页看得到</th><th>谁收到通知</th><th>按错怎么改</th><th>没存上</th><th>现在</th><th>哪天上</th></tr>"+KEYS.map(tr).join("")+'<tr><th colspan="9" class="sep">司兼导多出来的（自己带团时，上面的键也都有）</th></tr>'+DK.map(tr).join("");
 $("#chain").innerHTML=[["live","管导游的人","7 Days Forecast 里排导游"],["live","CCL","登录看 Forecast"],["live","CCL","在 Discord 发名单，有司机也有导游"],["live","Dispatch","名单自动进排车卡"],["live","staff","在 Dispatch 里改，按 Save"],["live","存好的车","导游手机、司机手机、Morning Tracking"]].map(x=>'<div class="bx '+x[0]+'">'+x[1]+"<small>"+x[2]+"</small></div>").join("<b>⟶</b>");
 go(0);

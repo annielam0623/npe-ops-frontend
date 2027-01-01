@@ -1291,8 +1291,8 @@ body{margin:0;background:#eef1f5;color:#1b2430;font:16px/1.7 "Microsoft YaHei",s
 .qx{background:#fff;border:1px solid #d5dae1;border-radius:12px;padding:16px 18px;margin:16px 0}.qx h3{margin:0 0 4px}.ab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px;margin-top:10px;align-items:start}.ab>div{min-width:0}.ab p{margin-bottom:8px}.ab .fld{border-radius:12px;padding:0 0 4px;min-height:0}.ab .fld main{padding-top:10px}
 .sc{overflow-x:auto}table.d{border-collapse:collapse;width:100%;background:#fff}table.d td,table.d th{border:1px solid #c9d1dc;padding:7px 10px;text-align:left;vertical-align:top;font-size:14.5px;line-height:1.55}table.d tr:first-child th{background:#e2e7ee}
 #keys{min-width:1240px}#keys th,#keys td{font-size:13.5px}#keys th[scope=row]{position:sticky;left:0;background:#f6f8fb;min-width:120px}#keys .sep{background:#e2e7ee}#keys td:nth-child(8){white-space:nowrap}
-.tg{display:inline-block;border-radius:4px;padding:0 7px;font-size:12.5px;font-weight:700;white-space:nowrap;border:1px solid}.tg.live{background:#e2e7ee;border-color:#8391a5;color:#333f50}.tg.mon{background:#d6f0dd;border-color:#2c8a4b;color:#14532d}.tg.later{background:#e8e0fa;border-color:#7c5cc4;color:#45258c}.tg.bad{background:#fde0e0;border-color:#c62828;color:#8e1515}.tg.done{background:#fff0b8;border-color:#b98900;color:#5f4700}
-#flow{border-collapse:separate;border-spacing:0 9px;min-width:1120px;width:100%}#flow th{text-align:center;font-size:15px;padding:4px}#flow td{vertical-align:middle;font-size:13.5px;line-height:1.4}.bx{background:#fff;border:2px solid #8391a5;border-radius:9px;padding:8px 10px;text-align:center;font-weight:600;min-width:108px}.bx.mon{border-color:#2c8a4b}.bx.later{border-color:#7c5cc4}.bx.bad{border-color:#c62828;border-style:dashed}.ar{text-align:center;padding:0 6px;min-width:120px;color:#333f50}.ar span{display:block}.ar b{display:block;font-size:22px;line-height:1}.ar.mon{color:#14632f}.ar.later{color:#5a37a8}.ar.bad{color:#b01c1c}
+.tg{display:inline-block;border-radius:4px;padding:0 7px;font-size:12.5px;font-weight:700;white-space:nowrap;border:1px solid}.tg.live{background:#e2e7ee;border-color:#8391a5;color:#333f50}.tg.mon{background:#d6f0dd;border-color:#2c8a4b;color:#14532d}.tg.later{background:#e8e0fa;border-color:#7c5cc4;color:#45258c}.tg.bad{background:#fde0e0;border-color:#c62828;color:#8e1515}.tg.today{background:#fff0b8;border-color:#b98900;color:#5f4700}.tg.sun{background:#dbeafe;border-color:#1d4ed8;color:#1e3a8a}.tg.done{background:#fff0b8;border-color:#b98900;color:#5f4700}
+#flow{border-collapse:separate;border-spacing:0 9px;min-width:1120px;width:100%}#flow th{text-align:center;font-size:15px;padding:4px}#flow td{vertical-align:middle;font-size:13.5px;line-height:1.4}.bx{background:#fff;border:2px solid #8391a5;border-radius:9px;padding:8px 10px;text-align:center;font-weight:600;min-width:108px}.bx.mon{border-color:#2c8a4b}.bx.today{border-color:#b98900}.bx.sun{border-color:#1d4ed8}.bx.later{border-color:#7c5cc4}.bx.bad{border-color:#c62828;border-style:dashed}.ar{text-align:center;padding:0 6px;min-width:120px;color:#333f50}.ar span{display:block}.ar b{display:block;font-size:22px;line-height:1}.ar.mon{color:#14632f}.ar.today{color:#7a5a00}.ar.sun{color:#1d4ed8}.ar.later{color:#5a37a8}.ar.bad{color:#b01c1c}
 details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px 16px;margin:12px 0}summary{cursor:pointer;font-weight:700;font-size:17px}details[open]>summary{margin-bottom:10px}.pk span.w{display:flex;gap:12px}
 #chain{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 6px}#chain .bx{max-width:190px}#chain small{display:block;font-weight:400;font-size:13px}#chain>b{font-size:20px}.src{font-size:13px;color:#4a5668}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;align-items:start}.two>div{min-width:0}
@@ -1318,7 +1318,7 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <div class="two" style="margin-top:20px"><div><p>月表，问号是等批的</p><div data-pic="mon"></div></div><div><p>选导游，批过 Available 又在等批 OFF 的人 <span class="tb">我们补的，不对请说</span></p><div data-pic="ask"></div></div><div><p>Dispatch 的导游下拉 <span class="tb">我们补的，不对请说</span></p><div data-pic="disp"></div></div></div>
 <h2>四、总流程</h2>
 <h3>排班这条线</h3><div id="chain"></div>
-<h3>每样东西传到哪</h3><p>箭头上写的是传什么。<span class="tg live">已上线</span> <span class="tg mon">周一上</span> <span class="tg later">以后</span> <span class="tg bad">现在没有</span></p>
+<h3>每样东西传到哪</h3><p>箭头上写的是传什么。<span class="tg live">已上线</span> <span class="tg today">今天在做</span> <span class="tg sun">周日上</span> <span class="tg mon">周一上</span> <span class="tg later">以后</span> <span class="tg bad">现在没有</span></p>
 <div class="sc"><table id="flow"></table></div>
 
 <h3>现在没有的</h3>
@@ -1329,11 +1329,11 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 <tr><td>排了团以后改 OFF，不会主动提醒</td><td>Guides 页标红 OFF，打开才看到</td><td><span class="tg mon">周一上</span></td></tr>
 <tr><td>导游看不到后天起的班</td><td>手机上只有今天、明天的团</td><td><span class="tg mon">周一上</span> My schedule</td></tr>
 <tr><td>12 位导游没有账号</td><td>交不了日子</td><td>周一前建好</td></tr>
-<tr><td>没账号的导游从短信链接进来，按 Boarded 不记是谁</td><td>Morning Tracking 只写 by the guide (text link)</td><td>建了账号就有名字。新确认框里「relay 没接到、确认在车上」的那几位，上线后会写名字</td></tr>
+<tr><td>没账号的导游从短信链接进来，按 Boarded 不记是谁</td><td>Morning Tracking 只写 by the guide (text link)</td><td>建了账号就有名字。All guests boarded 的确认框里，「relay 没接到、确认在车上」的那几位，操作日志现在会写是谁确认的</td></tr>
 <tr><td>办公室改的 Boarded / No show 不回到导游手机</td><td>手机和午餐份数仍照导游自己标的算</td><td>没排进计划</td></tr></table></div>
 
 <h2>五、每个功能键</h2>
-<p>「旧页已上线」是短信链接现在打开的那个导游页，对导游开着；「做好没上」是搬到 ops 的新页。打 * 的通知，要你开了总开关才发。</p>
+<p>新导游页、新司机页 12-31 晚上线，现在发出去的短信链接都打开新页；那之前发的链接仍开旧页。自费两个键和 Confirm lunch 现在在新页上藏着，做好了再放出来。打 * 的通知，要你开了总开关才发。</p>
 <div class="sc"><table class="d" id="keys"></table></div>
 
 <h2>六、细节，要看再点开</h2>
@@ -1355,13 +1355,13 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 </details>
 <details><summary>现在和改后</summary>
 <div class="sc"><table class="d"><tr><th>哪里</th><th>现在</th><th>改后</th><th>看的文件</th></tr>
-<tr><td>My availability</td><td>按 Save 就算数，不用批。单独一页，只认账号登录</td><td>按 Submit 交给办公室批，放在主页最下面</td><td><code>前端 components/field/availability-view.tsx；后端 routers/guide_availability.py、services/guide_availability.py</code></td></tr>
+<tr><td>My availability</td><td>按 Save 就算数，不用批。单独一页，只认账号登录；新导游页上 12-31 晚起没有进去的键</td><td>按 Submit 交给办公室批，放在主页最下面</td><td><code>前端 components/field/availability-view.tsx；后端 routers/guide_availability.py、services/guide_availability.py</code></td></tr>
 <tr><td>Guides 页</td><td>两个表：Guide roster、Monthly availability</td><td>多一个 Approvals</td><td><code>前端 components/forecast/guides-view.tsx</code></td></tr>
 <tr><td>选导游的名单</td><td>Available、Not answered、OFF 三组，只有 OFF 会先问</td><td>多一组 Waiting for approval，也先问（第 2 题）</td><td><code>前端 components/forecast/guide-picker.tsx</code></td></tr>
 <tr><td>Bus Tour 表加导游</td><td>只有名字，不写 OFF</td><td>选 OFF 或没批的先问一句</td><td><code>前端 components/forecast/guide-editor.tsx；后端 services/forecast.py</code></td></tr>
 <tr><td>月表</td><td>绿、红、灰三种格子</td><td>没批的加问号</td><td><code>前端 components/forecast/guide-month.tsx</code></td></tr>
 <tr><td>Dispatch 导游下拉</td><td>只有名字</td><td>标 OFF 和 Waiting for approval</td><td><code>前端 components/dispatch/vehicle-row.tsx；后端 services/dispatch.py list_guides</code></td></tr>
-<tr><td>登录后到哪</td><td>导游账号到当天的导游页，司兼导用司机账号的到司机页</td><td>导游和司兼导都到主页，纯司机不变</td><td><code>后端 app/auth.py home_for_role</code></td></tr></table></div>
+<tr><td>登录后到哪</td><td>导游账号到当天的新导游页，司兼导用司机账号的到新司机页</td><td>导游和司兼导都到主页，纯司机不变</td><td><code>后端 services/field_link.py home_for_user</code></td></tr></table></div>
 
 </details>
 <details><summary>数据从哪来、到哪去</summary>
@@ -1377,16 +1377,16 @@ details{background:#fff;border:1px solid #d5dae1;border-radius:10px;padding:10px
 
 </details>
 <details><summary>需要后端</summary>
-<ul class="l"><li>存「等批的」和「退回的」，跟批准的日子分开放。要改数据库，SQL 先给 Annie 看。上线那一刻，原来填过的都算批准。</li><li>导游交日子改成存「等批」。本周锁住的判断不变。</li><li>读等批名单、批准、退回的接口，照这一页现在的权限，外部公司不给。一次 Save 全成或全不成；导游同时又改了，就不存，说明是哪一天。办公室在月表直接改、或者日子过了，等批的那条一起消掉。</li><li>月表、排班表和导游自己的月历，多给「等批」和「退回」。</li><li>Dispatch 当天的导游名单多给 OFF 和等批；Bus Tour 表也一样。</li><li>主页接口：明天起七天的排班（来源顺序见「数据从哪来、到哪去」）、今天有没有团，不带客人资料。</li><li>登录后导游和司兼导到主页，纯司机不变。</li><li>通知加一个总开关，默认关。办公室的走现在的 Notice。</li><li>每次交、批、退都写进 Action Log。</li><li>All guests boarded 的新确认框要后端先上（task/all-boarded-confirm，还没合 main）。</li></ul>
+<ul class="l"><li>存「等批的」和「退回的」，跟批准的日子分开放。要改数据库，SQL 先给 Annie 看。上线那一刻，原来填过的都算批准。</li><li>导游交日子改成存「等批」。本周锁住的判断不变。</li><li>读等批名单、批准、退回的接口，照这一页现在的权限，外部公司不给。一次 Save 全成或全不成；导游同时又改了，就不存，说明是哪一天。办公室在月表直接改、或者日子过了，等批的那条一起消掉。</li><li>月表、排班表和导游自己的月历，多给「等批」和「退回」。</li><li>Dispatch 当天的导游名单多给 OFF 和等批；Bus Tour 表也一样。</li><li>主页接口：明天起七天的排班（来源顺序见「数据从哪来、到哪去」）、今天有没有团，不带客人资料。</li><li>登录后导游和司兼导到主页，纯司机不变。</li><li>通知加一个总开关，默认关。办公室的走现在的 Notice。</li><li>每次交、批、退都写进 Action Log。</li></ul>
 </details>
 <details><summary>现在的依据：看了哪些文件</summary>
 <p>第二段：<code>后端 services/guide_availability.py；前端 components/forecast/guide-picker.tsx、guide-roster.tsx</code></p>
 <p>CCL 名单进 Dispatch：<code>后端 services/dispatch_import.py、services/forecast.py；前端 components/dispatch/dispatch-view.tsx</code></p>
 <p>打开 Dispatch 时拉一次，中午起每 30 分钟拉一次，也可以手动拉。那天还没排过车就直接填好，排过的列出变化，由 staff 决定。CCL 出了名单的日子，7 Days Forecast 显示 CCL 的人，不能再改。</p>
-<p>功能键：<code>前端 components/field/*（task/field-day-release）、components/morning-tracking/config.ts；后端 routers/field.py、services/tour_manifest.py、no_show_reports.py、guide_lunch.py、lunch_reports.py、guide_commission.py、app/auth.py</code></p>
+<p>功能键：<code>前端 components/field/*（自费、Confirm lunch 的开关在 optional-switch.ts、lunch-switch.ts）、components/morning-tracking/config.ts；后端 routers/field.py、services/tour_manifest.py、no_show_reports.py、guide_lunch.py、lunch_reports.py、guide_commission.py、field_link.py、app/auth.py</code></p>
 <p>现在没有的：</p>
 <ul class="l"><li>Dispatch 看不到导游填的 OFF：<code>后端 services/dispatch.py、routers/guide_availability.py</code></li><li>Bus Tour 表加导游时不看 OFF：<code>前端 guide-editor.tsx；后端 services/forecast.py</code></li><li>改日子、改排班没有通知：<code>后端 routers/guide_availability.py、routers/forecast.py</code></li><li>排了团以后改 OFF，不会主动提醒：<code>前端 guide-roster.tsx</code></li><li>导游看不到后天起的班：<code>后端 routers/field.py</code></li><li>12 位导游没有账号：后端 12-31 查的库</li><li>没账号的导游从短信链接进来，按 Boarded 不记是谁：<code>后端 services/mark_history.py；前端 morning-tracking/config.ts</code></li><li>办公室改的 Boarded / No show 不回到导游手机：<code>后端 services/manifest_noshow.py、services/tour_manifest.py</code></li></ul>
-<p>旧导游页对导游开着：后端 12-31 查的生产设置。</p>
+<p>短信链接打开新页：<code>后端 services/field_link.py</code>；两个开关 12-31 晚你改成 Everyone，见后端交接记录。</p><p>代码按 1 月 1 日的 main 核过：前端 b8653785，后端 d4d7f856。</p>
 </details>
 </div><script>const $=s=>document.querySelector(s),TODAY="2027-01-04",FIRST="2027-01-10";
 const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],DAYS=Array.from({length:14},(_,i)=>"2027-01-"+(10+i));
@@ -1480,11 +1480,11 @@ const FLOW=[
  ["live","No show",["→","哪位客人"],"No show 登记",["→","通知在班的人"],"Daily Operation Report"],
  ["bad","Boarded / No show",["✕","手机上仍是导游自己标的"],"办公室改的标记",["←","staff 改 Boarded / No show"],"Main manifest、Morning Tracking"],
  ["live","✎ Change",["→","三种三明治各几份"],"午餐份数",["→","新的合计"],"Bus Manifest 午餐单",["→","改过的餐"],"司机手机、客人确认页"],
- ["live","Confirm lunch",["→","导游确认的份数、几点"],"Lunch 报告",["→","跟小票对"],"Daily Operation Report › Lunch"],
+ ["sun","Confirm lunch",["→","导游确认的份数、几点"],"Lunch 报告",["→","跟小票对"],"Daily Operation Report › Lunch"],
  ["later","",null,"Lunch 报告",["→","头一天和当天的报数表"],"Daily Operation Report › Lunch",["→","staff 报给餐馆"],"餐馆"],
- ["live","自费两个键",["→","几位、航空公司确认号"],"Commission",["→","同一张表"],"HR › Commission、Sales report"],
+ ["today","自费两个键",["→","几位、航空公司确认号"],"Commission",["→","同一张表"],"HR › Commission、Sales report"],
  ["live","Call / WhatsApp",["→","直接打给客人，系统不记"],"",null,"",null,"客人"]];
-const ST={live:"已上线",mon:"周一上",later:"以后",bad:"现在没有",done:"做好没上"};
+const ST={live:"已上线",mon:"周一上",later:"以后",bad:"现在没有",today:"今天在做",sun:"周日上"};
 const ar=(a,c)=>a?'<td class="ar '+(a[0]==="✕"?"bad":c)+'"><span>'+a[1]+"</span><b>"+({"→":"⟶","←":"⟵","✕":"✕"})[a[0]]+"</b></td>":"<td></td>",bx=(t,c)=>t?'<td><div class="bx '+c+'">'+t+"</div></td>":"<td></td>";
 $("#flow").innerHTML="<tr><th></th><th>导游手机</th><th></th><th>系统</th><th></th><th>办公室</th><th></th><th>司机 / 餐馆 / 客人</th></tr>"+FLOW.map(r=>{const c=r[0];
  const last=c==="live"&&r[1]==="Call / WhatsApp";
@@ -1493,7 +1493,7 @@ $("#flow").innerHTML="<tr><th></th><th>导游手机</th><th></th><th>系统</th>
 
 /* ── 功能键 ── */
 // 键 | 谁、什么时候能按 | 存什么 | 哪几页看得到 | 谁收到通知 | 按错怎么改 | 没存上 | 状态 | 哪天上
-const B1="Bus Manifest、Main manifest、Morning Tracking（60 秒自己刷新）、Live drivers、司机手机",NB="红字，键不变，再按一次",D="新导游页，等你说上";
+const B1="Bus Manifest、Main manifest、Morning Tracking（60 秒自己刷新）、Live drivers、司机手机",NB="红字，键不变，再按一次",D="已上线";
 const KEYS=[
  ["登录","导游，任何时候。用现在的账号密码，管 9 小时","登录时间","登录记录","没有","—","红字 Invalid username or password",["on"],"已上线；手机验证码以后再做"],
  ["My availability › Submit","导游，只能交下周日以后的日子","哪天、Available 或 OFF、几点交的","Guides › Approvals、月表","在班的人 *（现在只写操作日志）","没批以前改了再交一次","红字，选的日子还在，再按一次",["mon"],"1/4"],
@@ -1501,18 +1501,18 @@ const KEYS=[
  ["Send back","同上","退回、原因","导游手机","没有，导游在主页看","在月表直接改那一天","同上",["mon"],"1/4"],
  ["月表直接改","办公室，哪天都行，不用批","改成什么、谁改的","跟 Approve 一样","没有，只写操作日志。周一起这位导游在主页看到","再改一次","红字，存不了的那格红框",["on","mon"],"已上线；主页 1/4"],
  ["My schedule","导游只看，明天起七天","不存","导游手机","没有，打开就看到","找办公室","打不开时红字",["mon"],"1/4"],
- ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不记是谁",B1,"没有","再按一次取消",NB,["live","done"],D],
- ["No show","同上","没来、几点",B1+"；不算餐；自动建 No show 登记","在班的人，没人就给 Super Admin","再按一次取消。登记没人动过就自动关",NB,["live","done"],D],
- ["All guests boarded","同上","没标过的客人一次标成 Boarded。relay 没接到、确认在车上的，操作日志写名字",B1,"没有","一位一位点 Boarded 取消","红字，一位都不标",["live","done"],D+"，后端要先上"],
- ["✎ Change（改餐）","导游，当天、带餐的客人","三种各几份、谁改的、改前几份","Bus Manifest 午餐单、司机手机、客人确认页","没有","再改一次","红字，再按 Save",["live","done"],D],
- ["Confirm lunch","导游，当天、带餐的车","那一刻的份数、谁、几点","Daily Operation Report › Lunch","没有（你 12-21 定不发）","再按一次，最后一次算数","红字，再按一次",["live","done"],"1/3"],
- ["自费两个键","导游，当天、自己的车。办公室标了 Paid 就不能改","几位、航空公司确认号","HR › Commission、Sales report","没有","再点开改，或按 Delete","红字，填的字还在",["live","done"],D],
- ["Call / WhatsApp","导游，当天和前一天","不存","都没有","没有","—","—",["live","done"],D]];
+ ["Boarded","导游，当天、自己的车","上车、几点。短信链接进来又没账号的，不记是谁",B1,"没有","再按一次取消",NB,["on"],D],
+ ["No show","同上","没来、几点",B1+"；不算餐；自动建 No show 登记","在班的人，没人就给 Super Admin","再按一次取消。登记没人动过就自动关",NB,["on"],D],
+ ["All guests boarded","同上","没标过的客人一次标成 Boarded。relay 没接到、确认在车上的，操作日志写是谁确认的",B1,"没有","一位一位点 Boarded 取消","红字，Boarded 一位都不标；点了 No show 的可能已经存上，再按一次就行",["on"],D],
+ ["✎ Change（改餐）","导游，当天、带餐的客人","三种各几份、谁改的、改前几份","Bus Manifest 午餐单、司机手机、客人确认页","没有","再改一次","红字，再按 Save",["on"],D],
+ ["Confirm lunch","导游，当天、带餐的车","那一刻的份数、谁、几点","Daily Operation Report › Lunch","没有（你 12-21 定不发）","再按一次，最后一次算数","红字，再按一次",["sun"],"1/3，现在藏着"],
+ ["自费两个键","导游，当天、自己的车。办公室标了 Paid 就不能改","几位、航空公司确认号","HR › Commission、Sales report","没有","再点开改，或按 Delete","红字，填的字还在",["today"],"1/1 在做，现在藏着"],
+ ["Call / WhatsApp","导游，当天和前一天","不存","都没有","没有","—","—",["on"],D]];
 const DK=[
- ["Picked up / No show（接客）","司兼导，当天、自己的 relay 车","接到没有、几点","Morning Tracking、Live drivers、导游手机","No show 给在班的人","再按一次取消",NB,["live","done"],"新司机页，等你说上"],
- ["Text（快捷回复）","司兼导，当天、自己车上的客人","发了什么、几点","办公室的对话","客人收到短信","收不回，再发一条","红字 not delivered，打电话",["live","done"],"同上"],
- ["Print version","司兼导，办公室发了 Bus Manifest 以后","不存","只在手机上看","没有","—","打不开时红字",["live","done"],"同上"]];
-const tr=r=>"<tr>"+r.map((c,i)=>i===7?"<td>"+c.map(x=>'<span class="tg '+(x==="on"?"live":x)+'">'+(x==="live"?"旧页已上线":x==="on"?"已上线":ST[x])+"</span>").join("<br>")+"</td>":(i?"<td>":'<th scope="row">')+c+(i?"</td>":"</th>")).join("")+"</tr>";
+ ["Picked up / No show（接客）","司兼导，当天、自己的 relay 车","接到没有、几点","Morning Tracking、Live drivers、导游手机","No show 给在班的人","再按一次取消",NB,["on"],"已上线"],
+ ["Text（快捷回复）","司兼导，当天、自己车上的客人","发了什么、几点","办公室的对话","客人收到短信","收不回，再发一条","红字 not delivered，打电话",["on"],"已上线"],
+ ["Print version","司兼导，办公室发了 Bus Manifest 以后","不存","只在手机上看","没有","—","打不开时红字",["on"],"已上线"]];
+const tr=r=>"<tr>"+r.map((c,i)=>i===7?"<td>"+c.map(x=>'<span class="tg '+(x==="on"?"live":x)+'">'+(x==="on"?"已上线":ST[x])+"</span>").join("<br>")+"</td>":(i?"<td>":'<th scope="row">')+c+(i?"</td>":"</th>")).join("")+"</tr>";
 $("#keys").innerHTML="<tr><th>功能键</th><th>谁、什么时候能按</th><th>存什么</th><th>哪几页看得到</th><th>谁收到通知</th><th>按错怎么改</th><th>没存上</th><th>现在</th><th>哪天上</th></tr>"+KEYS.map(tr).join("")+'<tr><th colspan="9" class="sep">司兼导多出来的（自己带团时，上面的键也都有）</th></tr>'+DK.map(tr).join("");
 $("#chain").innerHTML=[["live","管导游的人","7 Days Forecast 里排导游"],["live","CCL","登录看 Forecast"],["live","CCL","在 Discord 发名单，有司机也有导游"],["live","Dispatch","名单自动进排车卡"],["live","staff","在 Dispatch 里改，按 Save"],["live","存好的车","导游手机、司机手机、Morning Tracking"]].map(x=>'<div class="bx '+x[0]+'">'+x[1]+"<small>"+x[2]+"</small></div>").join("<b>⟶</b>");
 go(0);
