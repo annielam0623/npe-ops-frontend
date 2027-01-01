@@ -57,6 +57,8 @@
 - 📌 **Dispatch › Send 短信跟任务走（Annie 01-01 后端主窗口原话，08 转；不是「动手」）**：「我们现在把要发送的人分成relay，tour，relay的还保持在原来的第一部分，tour的司机和导游都在属于他们的tour的bus里跟客人的一起发送不就好了么。relay里只要排了任务，不管是谁都会收到relay的短信，所以我们的短信是跟任务走就好了」⇒ Send to driver 先勾谁 A / B 作废，不再问。08 的理解（等她确认）：Step 1 只列 relay 任务的人、全勾；每个团的大巴一块，司机 + 导游 + TI 客人一起发（客人全走 relay 的大巴也有一块）；两个任务各发一条，司兼导同车一条；红卡 / 没排齐只挡那个任务；Hoover 自动发不变，别的团手动。
   - 派 bc 画样稿（只做样稿）：先查旧功能对照、Private Tour / Farm out / 对不上 HR 的人放哪、两条短信分不分得出、司机会不会晚收到。2c 看 → 08 核 → 给 Annie。
 - 只读页已关（3100 / 8992）。bc 核：蓝字有 Send 标签的员工都看得到；在 Send › Step 2 › Tour bus pick up 标题行，要往下滚；页面开着时改设置要按 Step 2 Refresh。
+- **G524 前端盘点（cc 只读，c86cc27b / 8960d148）**：Tour 确认、Last Minute、门票提醒三种自动发，员工的发送页都没写几点会自动发；Main manifest 的 How to use 写反（「The scheduled send does not send these」，2c 对过 auto_send.py G258，错）；Morning Pickup › Send 没写 Hoover；Notifications「Nothing is being sent by itself.」不准；自动发显示成 scheduler。各开关线上开没开没核（d4 给）。发过的会跳过，只有 Send anyway 才重发；门票换了门票团会再发（cc 读的，08 核）。
+  - 已派 cc：① 改错字 3 处（分支，带上 85a7a9e1，不合 main，给 Annie 看过再上）；② 4 页蓝字样稿（Main manifest、Tour Confirmation › Send、Tickets Reminder › Send、Morning Pickup › Send），关着时写明要手动。要后端一个员工能读的只读接口。08 一次汇给 Annie。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
