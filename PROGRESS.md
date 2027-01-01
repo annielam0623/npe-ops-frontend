@@ -34,6 +34,9 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - 01-03（日）：完成 lunch confirm（选餐 G512，分支都已有）。
 - 01-04（一）：导游管理页面（可工作的日子 + 审批）。她答（原话）：「周一就要用，所以明天我们要多做一些，周六我会很忙可能没时间做，周日只有半天」⇒ **1/4 周一要能用**；样稿必须明天她有空时看完、定完。
   - 现有：7 Days Forecast › Guides（12-29 上线）、/field/availability、后端 guide_availability.py；缺审批、导游主页和登录。bc 今晚先出「导游管理 + 审批」样稿（Downloads\guide-manage-preview），报数表放后（周日上）。已请 08 估后端和登录来不来得及。「流程」她答（原话）：「流程就是导游的管理和审批流程，也包括各个功能键的数据流向和各方面的交互」⇒ bc 在样稿里加总流程图 + 每个功能键一行的表。
+  - 08 定：周一先用现在的账号密码登录，手机验证码登录周日前不做；审批后端 85 写，要 migration（v222，CCL 往后顺），SQL 给 Annie 看、由她明天执行。样稿先给 08 核做不做得到，再给她。
+  - 📌 **要 Annie 或 Leon 周一前做：给 12 位没有账号的导游 / 司兼导在 Team 页建账号**（08 只读查库：29 人里 12 人没有）。名单明天给她。
+  - Commission 同步 08 也确认：现场页和 HR › Commission 同一张表，上线后用测试档案走一遍。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
 1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
