@@ -1,6 +1,7 @@
 /** 司机页最下面的 How to use，照旧模板 driver_home.html（后端 1d59a3a1），去掉讲 Send message / 餐馆 Call / Add receipt 的（Annie 2026-12-31）。 */
 
 import { CONFIRM_LUNCH_ON } from "./lunch-switch";
+import { OPTIONAL_KEYS_ON } from "./optional-switch";
 
 export const DRIVER_HOWTO: readonly string[] = [
   "Your runs for the day are shown one under the other. If you have more than one, each starts with a line showing the run type, the tour and the time.",
@@ -26,7 +27,11 @@ export const DRIVER_HOWTO: readonly string[] = [
         "At lunch on that bus, check the sandwiches against the card, then tap Confirm lunch. The office sees your numbers, your name and the time. If a lunch or a No show changes after that, tap Confirm lunch again: the last confirm counts. It works only on the day of the tour. If it fails, a red line says why. Try again, or call dispatch.",
       ]
     : []),
-  "On that bus, if the tour sells add-ons, tap Boarded first: that guest then shows a purple button for each add-on, for example Helicopter. When a guest buys one, tap the button, enter the number of guests and the airline confirmation number, then tap Save. The button then shows the number. To change it, tap it again and tap Save. To remove it, tap it and tap Delete. A guest who already has an add-on entered keeps the buttons even without Boarded. This works only on the day of the tour. Once the office marks it Paid it cannot be changed. Call the office.",
+  ...(OPTIONAL_KEYS_ON
+    ? [
+        "On that bus, if the tour sells add-ons, tap Boarded first: that guest then shows a purple button for each add-on, for example Helicopter. When a guest buys one, tap the button, enter the number of guests and the airline confirmation number, then tap Save. The button then shows the number. To change it, tap it again and tap Save. To remove it, tap it and tap Delete. A guest who already has an add-on entered keeps the buttons even without Boarded. This works only on the day of the tour. Once the office marks it Paid it cannot be changed. Call the office.",
+      ]
+    : []),
   "When a guest gets on, tap Boarded. If a guest does not come, tap No show. Tap the same button again to undo.",
   "The line under the summary at the top counts the guests picked up or on board, and the no shows.",
   "A white box under a guest is a text from that guest you have not opened yet. A red dot on Text means the same. The red number on the Messages tab counts the guests with unread texts.",
