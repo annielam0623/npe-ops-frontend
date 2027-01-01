@@ -53,11 +53,16 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <li><b>已经给这台车的客人发过早班的，</b>而且留下那张的司机或车号跟被删的不一样，按 Remove 先提醒，员工确认了才删。司机和车号都一样时，链接没错，不提醒。系统不会自动重发。
 <div class="box"><b>Morning pickup texts already went out to 12 guests on this bus.</b> Their links still show this driver and vehicle. After you remove this card and save, resend their texts from the Send tab.<br>按钮：<b>Cancel</b>　<b>Remove card</b></div></li>
 <li><b>客人只坐得下员工那台：</b>不出删除建议，两张都留着，由员工决定。</li>
-<li><b>员工改过 CCL 建的卡，CCL 又改版：等你定。</b>A：只换 CCL 自己这次改过的格子，员工改的留着。B：照现在，按 Apply changes 整张换成 CCL 的，框下面写 <span class="en">Changed by CCL: was …</span>。</li>
-<li><b>员工删掉了 CCL 建的卡，下一版还有这台车：</b>照现在，列在改动里，按 Apply changes 才加回来。</li>
+<li><b>等你定：员工改过或删掉了 CCL 建的卡，CCL 又发新的一版。</b>
+<ul><li><b>A：</b>只换 CCL 自己这次改过的格子，员工改的留着。CCL 没动的那台，员工删了就不再加回来。CCL 和员工都改过同一格时，仍然列出来，按 Apply changes 换成 CCL 的。</li>
+<li><b>B：</b>照现在，按 Apply changes 整份换成 CCL 的，员工删掉的也加回来。</li>
+<li>两种都一样：换掉的格子下面写 <span class="en">Changed by CCL: was …</span>，按 Save 才存。</li></ul></li>
 <li><b>Morning Relay 第二轮会跟现在不一样：</b>现在 CCL 改了司机或车，员工照着排的第二轮也跟着改。以后员工自己建的第二轮卡，CCL 不再改，由员工自己改。</li>
 <li><b>Morning Relay、Private Tour：</b>只出现有的重复提醒，不建议删哪张，因为那里没有人数判断。</li>
-<li><b>团已经出发、锁住了，CCL 的新卡加不进去：</b>这张卡不放进页面，别的改动照样能存。在 CCL 改动那条黄框里写一句 <span class="en">This tour has already left, so CCL's new vehicle was not added.</span> Super Admin 例外，照样能加。</li>
+<li><b>团锁住了，CCL 的新卡加不进去：</b>团出发 1 小时后锁住；过去的日子整天都锁。这张卡不放进页面，别的改动照样能存。在 CCL 改动那条黄框里写一句：
+<ul><li>当天已经出发的团：<span class="en">This tour has already left, so CCL's new vehicle was not added.</span></li>
+<li>过去的日子：<span class="en">This day has passed, so CCL's new vehicle was not added.</span></li></ul>
+Super Admin 例外，照样能加。哪个团、哪天锁住，现在的接口已经有，后端不用新做。</li>
 <li><b>上线前已经存的卡：</b>没有可靠记录，不写 Created by，也不当成员工卡或 CCL 卡。CCL 改版照现在的办法填或换，免得上线那天每台车多一张重复的卡。</li>
 </ul>
 
@@ -80,7 +85,7 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <tr><td>车多了的黄条</td><td>只有 Bus Tour 有。Morning Relay 和 Private Tour 没有。</td><td><code>bus-windows.ts</code> notNeededRows</td></tr>
 <tr><td>Send to driver</td><td>同一个人在两张卡上，只收一条，里面列两台车。两张卡是不同的司机，两个人都会收到。</td><td>08 核</td></tr>
 <tr><td>CCL 卡缺导游或车号</td><td>同一位司机在两张卡上、CCL 那张又缺东西时，这位司机的通知会被挡住，直到补齐或删掉。</td><td>08 核</td></tr>
-<tr><td>团出发 1 小时后</td><td>这个团锁住，不能自动加 CCL 的卡；要存的内容里有它，整笔保存都会被拒。Super Admin 例外。</td><td>08 核</td></tr></table></div>
+<tr><td>团出发 1 小时后，或过去的日子</td><td>锁住，不能自动加 CCL 的卡；要存的内容里有它，整笔保存都会被拒。Super Admin 例外。</td><td>08 核</td></tr></table></div>
 
 <h2>数据从哪来、到哪去</h2>
 <ul><li><b>从哪来：</b>CCL 的卡来自 CCL 在 Discord 发的排车消息。Created by 来自第一次存这张卡的账号和时间。够不够坐，来自 Main manifest 的人数和 Settings 里车的座位数。员工不用多填任何东西。</li>
@@ -90,12 +95,12 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <ul><li>每张卡存：员工建的还是 CCL 建的；员工建的存谁、几点建的。要加数据库栏位，SQL 你看过才执行。</li>
 <li>保存时删掉重写，这几样要原样带过去，整天存和单块存都要。Copy 前一天的排车，算按 Copy 的人那时建的。</li>
 <li>CCL 来的时候只跟 CCL 建的卡配，不跟员工建的配。标红和 Keep 也一样只认 CCL 建的卡。例外：司机、导游、车号全空的卡由 CCL 填，填完算 CCL 建的。上线前没有记录的卡照现在的办法配。</li>
+<li>你选 A 的话，每张 CCL 卡多存「上次收下的 CCL 那一行」，跟来源用同一次加栏位。08 核过做得到。</li>
 <li><span class="en">CCL: 名字</span> 按存下来的来源显示，不再每次打开时现配。</li>
 <li>多一张卡时，先只用原来的车试排，有客人放不下才算不够坐，才重排；坐得下就不动，新客人继续放原来那台。之后换了小车或改了座位，保存时重新判断。标红的卡不算。</li>
 <li>CCL 新卡给下一个空字母，员工卡没字母的补一个。</li>
 <li>check-in 时间和确认号是按 Bus 字母存的。一台变两台、两台变一台时，要跟着车换过去。</li>
 <li>删员工卡时，这台车的 check-in 时间和确认号转给 CCL 那张，那项空着才转。</li>
-<li>团锁住时，页面不能把 CCL 那张新卡放进要存的内容，Super Admin 例外。哪个团锁住，现在的接口已经有（08 核），后端不用新做，由页面来挡。</li>
 <li>删员工卡之前，页面要知道有几位客人已经发过早班。按已发早班记录里的车号和司机数，不按 Bus 字母。</li>
 <li>Send to driver / guide 之前，回同一位司机或同一台车在两张卡上的清单。</li></ul>
 </main></body></html>
