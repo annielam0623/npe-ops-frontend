@@ -30,6 +30,10 @@
 - **Hoover 发送块试看页**：localhost:3100（a8a144cc，只读，写入 403；2c 自己试过一次）已在 Annie 的 Chrome 打开登录页，等她登录看 1/1、1/2，再说「发送块上线」。看完叫 bc 关，bc 报 hoover / hoover_auto 字段有没有 → 回 08、d4。
 - 📌 **开始任务前先把关联彻底查一遍（Annie 01-01 后端主窗口原话，08 转，后半句没打完，08 在问）**：「我觉得你们每次开始做任务之前，把相关任务的关联先彻底查一遍，今天等」⇒ 前后端每个任务写方案 / 动手前先查：数据从哪来、谁在读、同一件事的所有入口、她已定的相关决定、别的窗口正在改的相关部分。已派（只读）：cc 查 optional 键；bc 先查 Hoover 发送块的所有发送入口，再查导游管理。
 - **导游管理样稿最新 = 3c98dc6d**（取代 64702c0d）：My schedule 明天那行加车型车号；司兼导 Morning Relay 一行（我们补的）；字段 bc 跟 85 已定好。已请 Annie 刷新看，等「动手」。
+- 🔴 **Hoover 发送块 a8a144cc 先不上线（bc 查关联发现，2c 核过后端 f3c32ce7）**：relay_pull.py:272 把 Tour bus pick up 整块都标 hoover，TI 上车的 West Rim 等团也在这一块 ⇒ 前端去读会 400，Hoover 那一节整个退回 Step 1 并出红字（不漏人、不发错）。线上 b8653785 不读这个字段，没影响。已派：d4 修标记；bc 改成一个团读不到不影响别的团 + 模拟数据照真后端，重跑全套、给新提交 → 08 重新核。试看页先关，两边修好再重开给 Annie。
+  - bc 列的发送入口：给司机导游发早班链接的只有 driver_notice.py、guide_notice.py（Dispatch Step 1、Hoover 那一节、Auto Send 共用），Morning Pickup › Send 只发客人。登记不改：同一人开 relay 又开 Hoover、Hoover 车缺导游时 relay 那条也会被挡（原来就这样，以后一起问）。
+- **optional 键关联（cc）**：旧导游页 / 司机页也有这两个键、没开关（_commission_keys.html），已请 85 写进方案、后端要挡住；选 B 要补 HR 列表「edited by」；HR 的「+ Add as missed sale」也走同一接口，加检查。合并顺序：optional 先、选餐后。
+- **CLAUDE.md 过时的 Railway（08 要改，2c 没改，问 Annie）**：ops 返回头有 x-railway-*，前端仍在 Railway；confirm 没有。过时的是「继续用 Railway，不迁 AWS」和部署表后端那行，还有 README 第 6 行。Annie 原话（08 转）：「今天d4还让我去看railway的最新提交，这个也太离谱了吧」。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
