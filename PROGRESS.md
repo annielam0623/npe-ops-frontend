@@ -20,7 +20,7 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - 📌 **导游页最上面红框换字（Annie 12-31 晚看 guide-page-preview 原话；不是「动手」）**：「这里我觉得在最上面no show提醒那里说：these guests are marked no show on relay，please confirm they are at TI」⇒ 现在是 Not picked up at the hotel · N — look out for them at TI（components/field/guide-run.tsx:256），换成 These guests are marked No show on relay. Please confirm they are at TI.。Live drivers 里照画导游页的那一句（live-drivers.tsx:844）和 How to use（guide-howto.ts:6）跟着换。跟确认框一起等「动手」。
 - ✅ **G512 手机部分做完（cc）**：task/field-day-confirm @ bf23f16a，没合 main；cc 报（模拟接口）fg 136、fd 109、tsc 0、build 过；截图 Downloads\guide-lunch-for-staff；2c 读过 lunch-block、看过截图。没连过真后端。
 - **确认框精简版 + 红框换字改进正式分支**：08 说依据她今晚的「我今晚要完成导游页面的修改」不用再等动手，2c 同意：只在分支、单独一个提交，上线前她还会看。司兼导页那句也照同样说法（2c 补的，要跟她写明）。cc 改完并入 main 9f91ae63、全套重跑，报最终提交号给 08 核。
-- 🔴 **选餐明天先不上（Annie 12-31 晚前端主窗口原话：「选餐这个明天先不上」）**：G512 做好留在分支（手机 task/field-day-confirm、办公室 task/dor-lunch-count、后端 task/crew-meal），都不合 main，等她再说。
+- 🔴 **选餐明天先不上（Annie 12-31 晚前端主窗口原话：「选餐这个明天先不上」）**：G512 做好留在分支（手机 task/field-day-confirm、办公室 task/dor-lunch-count、后端 task/crew-meal @ 4d5543b3，85 写完、审查过），都不合 main，等她再说。
   - 接着原话：「只上一键on board」⇒ 两个新功能里明天只上一键上车；弹框只在新导游页 / 司兼导页上，所以跟导游页、司机页一起上（已跟她写明）。
   - 明天上线用 **task/field-day-release**（cc 在拆：e718a934 + 两处字 + main 9f91ae63，不含 bf23f16a），报最终提交号 → 08 核 → 她说「上线」才合。Confirm lunch 保持现有做法（只存客人份数）。
   - **明天的上线顺序（08 定，2c 同意；等 Annie 说「上线」才开始）**：① 后端 task/all-boarded-confirm @ 2aa53e44 上 main → ② ops task/field-day-release 合 main → ③ 后端第 3 批 task/field-day-api @ 953dfea7 上 main，开关仍关 → ④ 前端 task/field-page-switches（Page visibility 加 new_driver_page、new_guide_page，cc 排在 release 后面做）→ ⑤ 08 核 /l/*，Annie 用测试档案在手机上验收，她自己开开关。
