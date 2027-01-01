@@ -23,6 +23,8 @@
 - **optional 键（cc，今天）**：西峡 Helicopter + Air tour，南峡 Helicopter + Walking Tour。导游页和 HR › Commission 同读同写 commission_entries（cc 读代码）；缺口 = 办公室先录、导游再报会记两行且没提醒。cc 出预览 Downloads\optional-keys-preview，导游能不能改办公室录的数出题给 Annie；后端已请 08 先看。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
+- **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
+
 ## 🌙 12-31 晚（家里，同一台电脑；前端主窗口-2c 接着做）今晚的活和派工
 
 Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面的修改，导游登录及登录的页面等慢慢做，明天再上线也可以。今晚要完成导游在tour当天页面的功能」。
