@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import { describeError, isStatus } from "@/lib/api-errors";
 import {
+  isNewPageKey,
   usePageVisibility,
-  VISIBILITY_HINT,
+  visibilityHint,
   type Visibility,
   type VisibilityKey,
 } from "@/lib/page-visibility";
@@ -55,11 +56,17 @@ export function VisibilityControl({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!vis.isSuperAdmin) return null;
-  const current = vis.visibilityOf(pageKey);
+  const stored = vis.visibilityOf(pageKey);
+  const newPage = isNewPageKey(pageKey);
+  // 新页面的开关没有 Admins 档：存的刚好是 admin 就照关着画，点了才改。
+  const current = newPage && stored === "admin" ? "super_admin_only" : stored;
+  const options = newPage
+    ? OPTIONS.filter((o) => o.value !== "admin")
+    : OPTIONS;
   const light = tone === "light";
 
   async function choose(v: Visibility) {
-    if (busy || v === current) return;
+    if (busy || v === stored) return;
     setBusy(true);
     setError("");
     try {
@@ -96,7 +103,7 @@ export function VisibilityControl({
           aria-label="Who can see this"
           className="inline-flex flex-wrap gap-1"
         >
-          {OPTIONS.map((o) => {
+          {options.map((o) => {
             const on = o.value === current;
             return (
               <button
@@ -107,7 +114,7 @@ export function VisibilityControl({
                 data-visibility={o.value}
                 disabled={busy}
                 onClick={() => void choose(o.value)}
-                title={VISIBILITY_HINT[o.value]}
+                title={visibilityHint(pageKey, o.value)}
                 className={cn(
                   "cursor-pointer border font-bold disabled:cursor-default disabled:opacity-60",
                   compact
@@ -134,7 +141,7 @@ export function VisibilityControl({
             light ? "text-stone-500" : "text-white/55",
           )}
         >
-          {VISIBILITY_HINT[current]}
+          {visibilityHint(pageKey, current)}
         </span>
       ) : null}
       {error ? (

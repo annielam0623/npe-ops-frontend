@@ -211,7 +211,7 @@ export function AlsoAllowed({
       </span>
       <p className="w-full text-[11.5px] text-white/50">
         {withField
-          ? "While this is not on Everyone, only the people added here get the new page. Driver and guide accounts can be added too."
+          ? "Driver and guide accounts can be added too."
           : "Super Admins always see it. People added here see it too, whatever their role."}
       </p>
     </div>

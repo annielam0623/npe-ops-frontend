@@ -275,7 +275,7 @@ async function run() {
   await waitFor("document.querySelectorAll('[data-visibility-row]').length > 0");
   const vcur = (k) => `document.querySelector('[data-visibility-row="${k}"] [role=radio][aria-checked=true]')?.dataset.visibility`;
   // quotation 这个 key 加进来后变成 16 行（Annie 2026-10-26「仅 super admin 可见」）；员工权限总开关 staff_permissions 加进来后 17 行；G192 dispatch_roster 加进来后 18 行；G215 driver_page / guide_page 加进来后 20 行；（main 上已 21 行，这条原来没跟着改）司机实时页 morning_live_drivers 加进来后 22 行；置顶 86 hr_working_record 加进来后 23 行。
-  check("Super Admin：页面最下面有 Page visibility，27 行（12-31 加 New driver page / New guide page；这时后端还没有这两个键，照默认值画、不报错），每行名字 + 位置 + 三档控件", await evaluate("const rows = [...document.querySelectorAll('[data-visibility-row]')]; return !!document.querySelector('[data-page-visibility-list]') && document.querySelector('[data-page-visibility-list]').textContent.includes('Page visibility') && rows.length === 27 && rows.every((r) => r.querySelectorAll('[role=radio]').length === 3);"));
+  check("Super Admin：页面最下面有 Page visibility，27 行（12-31 加 New driver page / New guide page；这时后端还没有这两个键，照默认值画、不报错），每行名字 + 位置 + 三档控件（New driver / guide page 只有两档）", await evaluate("const rows = [...document.querySelectorAll('[data-visibility-row]')]; return !!document.querySelector('[data-page-visibility-list]') && document.querySelector('[data-page-visibility-list]').textContent.includes('Page visibility') && rows.length === 27 && rows.every((r) => r.querySelectorAll('[role=radio]').length === (/^new_/.test(r.dataset.visibilityRow) ? 2 : 3));"));
   check("Staff Schedule · Period（schedule_period）：紧跟 Confirm your schedule，没登记时默认 Super Admin only", await evaluate(`const keys = [...document.querySelectorAll('[data-visibility-row]')].map((r) => r.dataset.visibilityRow); return keys[keys.indexOf('schedule_confirm_page') + 1] === 'schedule_period' && document.querySelector('[data-visibility-row=schedule_period]').textContent.includes('Staff Schedule · Period') && ${vcur('schedule_period')} === 'super_admin_only';`));
   check("G215：Driver page / Guide page 两行紧跟在 Dispatch · Farm out 后面，写在哪、只有 Everyone 才开，没登记时默认 Super Admin only", await evaluate(`const keys = [...document.querySelectorAll('[data-visibility-row]')].map((r) => r.dataset.visibilityRow); const i = keys.indexOf('farm_out_dispatch'); const t = (k) => document.querySelector('[data-visibility-row=' + k + ']').textContent; return keys[i + 1] === 'driver_page' && keys[i + 2] === 'guide_page' && t('driver_page').includes('Driver page') && t('driver_page').includes('/driver and Dispatch → Send to driver. Opens only on Everyone') && t('guide_page').includes('Guide page') && t('guide_page').includes('/guide and Send to guide. Opens only on Everyone') && ${vcur('driver_page')} === 'super_admin_only' && ${vcur('guide_page')} === 'super_admin_only';`));
   from = (await mockLog()).length;
@@ -329,7 +329,7 @@ async function run() {
   const o1 = await opts(nd);
   check("New driver page 的名单：后台账号 + 在用的司机 / 导游；停用的、partner、Super Admin 不列", o1 === "Joy Chen (supervisor)|Ken Ito (staff)|Lina Park (admin)|ZZ Test Driver (driver)|ZZ Test Guide (guide)", o1);
   const o2 = await opts("document.querySelector('[data-also-allowed=schedule_period]')");
-  check("别的行照旧：只有后台账号，说明字不变", o2 === "Joy Chen (supervisor)|Ken Ito (staff)" && await evaluate(`return document.querySelector('[data-also-allowed=schedule_period]').textContent.includes('Super Admins always see it.') && ${nd}.textContent.includes('only the people added here get the new page') && !${nd}.textContent.includes('Super Admins always see it');`), o2);
+  check("别的行照旧：只有后台账号，说明字不变", o2 === "Joy Chen (supervisor)|Ken Ito (staff)" && await evaluate(`return document.querySelector('[data-also-allowed=schedule_period]').textContent.includes('Super Admins always see it.') && ${nd}.textContent.includes('Driver and guide accounts can be added too.') && !${nd}.textContent.includes('Super Admins always see it');`), o2);
   from = (await mockLog()).length;
   await evaluate(`await $sel(${nd}.querySelector('[data-also-allowed-add]'), '40'); return 1;`);
   check("挑司机：先放在页面上，没发 PUT", (await waitFor(`!!${nd}.querySelector('[data-also-allowed-person="40"]')`)) && (await since(from, (e) => e.method === "PUT")).length === 0);
@@ -338,6 +338,16 @@ async function run() {
   from = (await mockLog()).length;
   await evaluate(`${row("new_guide_page")}.querySelector('[data-visibility=staff]').click();`);
   check("New guide page 点 Everyone：只 PUT new_guide_page，Guide page / New driver page 不动", (await waitFor(`${vcur("new_guide_page")} === 'staff'`)) && (await since(from, (e) => e.method === "PUT")).map((e) => JSON.stringify(e.body)).join() === '{"widgets":{"new_guide_page":"staff"}}' && await evaluate(`return ${vcur("guide_page")} === 'super_admin_only' && ${vcur("new_driver_page")} === 'super_admin_only';`));
+  const hint = (k) => `${row(k)}.querySelector('[data-visibility-hint]').textContent`;
+  const tiers = (k) => `[...${row(k)}.querySelectorAll('[role=radio]')].map((b) => b.textContent).join('|')`;
+  check("这两行只有 Everyone / Super Admin only，没有 Admins；说明照开 / 关写，不写 Only Super Admin can see this", await evaluate(`return ${tiers("new_driver_page")} === 'Everyone|Super Admin only' && ${hint("new_driver_page")} === 'Only the people added below get the new page.' && ${hint("new_guide_page")} === 'New text links and the home page open the new page for everyone.' && ${tiers("guide_page")} === 'Everyone|Admins|Super Admin only' && ${hint("guide_page")} === 'Only Super Admin can see this.';`));
+  await fetch(`${MOCK}/api/settings/dashboard-widgets`, { method: "PUT", body: JSON.stringify({ widgets: { new_guide_page: "admin" } }) });
+  from = (await mockLog()).length;
+  await open();
+  await waitFor("document.querySelectorAll('[data-also-allowed]').length === 3", 30000);
+  check("后端存的是 admin：照 Super Admin only 画，打开页面不改它", await evaluate(`return ${vcur("new_guide_page")} === 'super_admin_only' && ${hint("new_guide_page")} === 'Only the people added below get the new page.';`) && (await since(from, (e) => e.method === "PUT")).length === 0);
+  await evaluate(`${row("new_guide_page")}.querySelector('[data-visibility=super_admin_only]').click();`);
+  check("点 Super Admin only：才把它改掉", await (async () => { for (let i = 0; i < 40; i++) { if ((await since(from, (e) => e.method === "PUT")).map((e) => JSON.stringify(e.body)).join() === '{"widgets":{"new_guide_page":"super_admin_only"}}') return true; await sleep(100); } return false; })());
   await ctl({ usersFail: true });
   await open();
   check("司机 / 导游账号读不到：那一行写红字，不静静地少人", await waitFor(`(${nd}?.querySelector('[role=alert]')?.textContent || '') === 'Could not read the accounts.'`, 30000));

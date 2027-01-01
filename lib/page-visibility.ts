@@ -202,6 +202,24 @@ export const VISIBILITY_HINT: Record<Visibility, string> = {
   super_admin_only: "Only Super Admin can see this.",
 };
 
+/** 新司机页 / 新导游页：不是「谁看得到」，是新链接和主页去哪一页。只有开（Everyone）和关两种，Admins 档等于没开，不出。 */
+const NEW_PAGE_KEYS: ReadonlySet<VisibilityKey> = new Set<VisibilityKey>([
+  "new_driver_page",
+  "new_guide_page",
+]);
+
+export function isNewPageKey(key: VisibilityKey): boolean {
+  return NEW_PAGE_KEYS.has(key);
+}
+
+/** 控件下面那行说明，按这一项写。 */
+export function visibilityHint(key: VisibilityKey, v: Visibility): string {
+  if (!isNewPageKey(key)) return VISIBILITY_HINT[v];
+  return v === "staff"
+    ? "New text links and the home page open the new page for everyone."
+    : "Only the people added below get the new page.";
+}
+
 /** 读不到后端时，按默认值和我的角色算我看不看得到。 */
 export function visibleByRule(v: Visibility, me: CurrentUser | null): boolean {
   if (v === "staff") return true;
