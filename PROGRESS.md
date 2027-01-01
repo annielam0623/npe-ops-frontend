@@ -20,7 +20,9 @@ Annie 20:45 在 08 窗口原话（08 转）：「我今晚要完成导游页面�
 - 📌 **导游页最上面红框换字（Annie 12-31 晚看 guide-page-preview 原话；不是「动手」）**：「这里我觉得在最上面no show提醒那里说：these guests are marked no show on relay，please confirm they are at TI」⇒ 现在是 Not picked up at the hotel · N — look out for them at TI（components/field/guide-run.tsx:256），换成 These guests are marked No show on relay. Please confirm they are at TI.。Live drivers 里照画导游页的那一句（live-drivers.tsx:844）和 How to use（guide-howto.ts:6）跟着换。跟确认框一起等「动手」。
 - ✅ **G512 手机部分做完（cc）**：task/field-day-confirm @ bf23f16a，没合 main；cc 报（模拟接口）fg 136、fd 109、tsc 0、build 过；截图 Downloads\guide-lunch-for-staff；2c 读过 lunch-block、看过截图。没连过真后端。
 - **确认框精简版 + 红框换字改进正式分支**：08 说依据她今晚的「我今晚要完成导游页面的修改」不用再等动手，2c 同意：只在分支、单独一个提交，上线前她还会看。司兼导页那句也照同样说法（2c 补的，要跟她写明）。cc 改完并入 main 9f91ae63、全套重跑，报最终提交号给 08 核。
-- 上线顺序：后端 G511（2aa53e44）、G512（task/crew-meal）先上 → 前端。
+- 🔴 **选餐明天先不上（Annie 12-31 晚前端主窗口原话：「选餐这个明天先不上」）**：G512 做好留在分支（手机 task/field-day-confirm、办公室 task/dor-lunch-count、后端 task/crew-meal），都不合 main，等她再说。
+  - 明天上线用 **task/field-day-release**（cc 在拆：e718a934 + 两处字 + main 9f91ae63，不含 bf23f16a），报最终提交号 → 08 核 → 她说「上线」才合。Confirm lunch 保持现有做法（只存客人份数）。
+  - 上线顺序：后端 G511（2aa53e44）先上 → 前端 field-day-release。退回分支要照新提交重备。
 
 **派工 1：cc（导游页 + 司兼导页 + 司机页，一个窗口做完）**——从 task/field-driver-2 @ c8e5b174 新开 task/field-day-confirm。
 1. G511 上车确认框：样稿 task/all-boarded-confirm-ops @ 04455ee2 的 docs/preview-all-boarded/index.html（只有没 relay No show 那种还照样稿；有 relay No show 的照上面新的一段）；后端 task/all-boarded-confirm @ 2aa53e44（只读看接口）。导游页和司兼导页同一个弹框；按 Yes, confirm 才一起存；导游自己标过的不再问、不改。
