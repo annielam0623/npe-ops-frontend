@@ -36,6 +36,8 @@
   - 85 定（方案，没写代码）：旧两页 _commission_keys.html 跟着变灰 + 后端挡。A：存、删都 400 "The office already entered this one. Call the office to change it."；B：可改人数和 conf #，删 400 "The office entered this one. Call the office to delete it."；Paid 都不行。commission_entries 现在 0 行。能到旧页的：confirm 网址登录、收藏 /driver /guide；12-31 22:47 前发的短信链接已过期（按 12 小时算，没逐条查）。已转 cc。
 - 📌 **旧前端搬 ops 的步骤（Annie 01-01 后端主窗口原话，08 转；动手 08 在确认）**：「我要看到的步骤是：除了几个跟客人有关的需要confirm.npe这个链接的暂时不动之外，其他哪些是在旧前端跑而新前端没有的，那就搬到新前端，新前端跑稳之后再关掉旧的」。剩 5 项：Bus Manifest 打印页、按车看导游页、登录 / 改密码 / 注册 / 重设密码、短信链接过期页、车辆实时位置说明页（清单 Downloads\文档彻查_2027-01-01\旧前端页面清单.csv）。已派 cc 只读评估。
   - Annie 接着原话（08 转）：「这个问题我不想再重复，请同时彻查工作记录及项目文件」⇒ 新旧前端的界限和搬、关的顺序不再问她；cc 的评估要写每项旧页什么条件下能关。推文档进 main 和自费键「动手」2c 已各问过一次，不重复问。
+  - **cc 评估（只读，粗估，已转 08）**：顺序 = 自费键 → 短信链接过期页（前 25 分 / 后 20 分）→ 按车看导游页（40 / 30）→ 车辆位置说明（30 / 30，含 Gray Line 车号）→ 打印页甲（1 小时 / 30 分）→ 登录 4 页（2.5–3 小时 / 85 估）。2c 倾向：打印页甲 = ops 外壳 + 后端排纸（乙整页重画要 5–7 小时）；登录跟 G510 一起做。每项后端先上。
+  - 关旧页条件：过期页的 /l/ 一直留；按车看导游页 = 新页用过几天没问题、confirm 改跳转；车辆位置 = 路由留（/tracking?van= 和 partner.py 还在用）；打印页 = 打印键和 View only 都换新地址、司机定稿核过没变；登录 = confirm 员工旧页全换掉、旧邀请处理完。
 - **规则没进 main（bf 查到，2c 核过）**：ops main 的 CLAUDE.md 缺「所有页面开发一律做在 ops」「Morning Pickup 的 Tracking 只进当天早班的消息」两条，PROGRESS 停在 12-15；都只在 task/main-1218。问 Annie 同意后只推文档，跟 Railway 几处一起。
 - 08 转 Annie 原话：「其他窗口继续我做完提的任务」⇒ 后端 85 先照 A 写自费键后端（不推 main）；前端自费键 2c 已直接问 Annie「动手」，没答前不写正式代码。
 - **CLAUDE.md 过时的 Railway（08 要改，2c 没改，问 Annie）**：ops 返回头有 x-railway-*，前端仍在 Railway；confirm 没有。过时的是「继续用 Railway，不迁 AWS」和部署表后端那行，还有 README 第 6 行。Annie 原话（08 转）：「今天d4还让我去看railway的最新提交，这个也太离谱了吧」。
