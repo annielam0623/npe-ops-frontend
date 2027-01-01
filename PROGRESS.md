@@ -6,9 +6,9 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
-## 📦 12-31 交接（2c 写，18:10；这一节最新，跟下面不同的以这里为准）
+## 📦 12-31 交接（2c 写，18:04；这一节最新，跟下面不同的以这里为准）
 
-Annie 原话：「先收工，我带回家做」；08 转：她说的是把公司这台电脑带回家，所以窗口没关就在原窗口接着做，Downloads 里的样稿也都在。
+Annie 原话：「先收工，我带回家做」；08 转：她说的是把公司这台电脑带回家，会整机断电。到家重开 VS Code 后，从历史里打开旧窗口，或新窗口说「开工」；Downloads 里的样稿还在这台电脑上。
 
 **线上**：ops main 仍是 **073e587c**，今天下午和晚上没有合 main。后端交接在后端 main 9a74d5ec。
 **等 Annie 一句「上线」**（08 核过 PASS；她问过今晚来不来得及，说到家再定；她说之前不合）：
@@ -22,7 +22,7 @@ Annie 原话：「先收工，我带回家做」；08 转：她说的是把公�
 - 上车确认框 A / B：task/all-boarded-confirm-ops @ 04455ee2，Downloads\all-boarded-preview；后端 2aa53e44 先上，动手时改到导游页新分支上。
 - 餐馆没电话没邮箱那句「No phone or email for … — ask the office」要不要一起拿掉（推荐拿掉）。
 - 更早的旧题见下面 12-30 交接。
-**在做**：Morning Tracking 底色调深样稿（bc，worktree C:\Code\ops-bc-mtdark，分支 docs/morning-tracking-dark-preview），没做完，18:10 还没推；只改 Tracking 页签，Live drivers 不动；做完核图文 → 给 Annie 看 → 她说动手才改线上。
+**在做**：Morning Tracking 底色调深样稿（bc，worktree C:\Code\ops-bc-mtdark，分支 docs/morning-tracking-dark-preview），没做完，18:03 时还没推、也还没有图，只有 docs/previews/morning-tracking-dark/ 里的 patch.js、shots.js（在这台电脑的 worktree 里；已叫 bc 推，先看远端有没有这条分支）；只改 Tracking 页签，Live drivers 不动；做完核图文 → 给 Annie 看 → 她说动手才改线上。
 **还没开始**：导游 app 使用说明（英文一张，等导游页定稿、照代码列全，先给 preview）。
 **明天开工先做**：列「Annie 提过、没做完的」7 天清单（今天没列），问她当天做哪几件。2027-01-04 前 17:30 下班。
 **窗口**：前端主窗口-2c、工作窗口 bc、cc；后端 08、85。cc 已查：7 个 ops-cc-* worktree 都干净、都推了，自己起的服务都关了。CCL 样稿的生成脚本没进仓库，要改直接改 HTML。
