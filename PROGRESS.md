@@ -159,6 +159,8 @@
 
 - **CCL 样稿最新 c273e8ed**（六句已补）。📌 问 Annie 一题（12-31 问过一次）：员工在 CCL 建的卡上改正过司机，CCL 之后只改了别的团，现在按 Apply changes 也会把这张换回 CCL 原来的（cc 读 revision_changes / applyRevision，08 在复核）。A 推荐：只换 CCL 自己改过的那一格，员工改正的留着；B 照现在，整份换。
 
+- **CCL 样稿 08 核对（3ac91a46）**：方向对，要改 4 处，已派 cc 在 c273e8ed 上改：写明按 Apply changes 后 CCL 卡才出现（她以前定的手动 Apply）；红卡不算进「够不够坐」；Relay 第二轮员工自己建的卡 CCL 不再跟着改；早班提醒只在司机或车不同才出。「需要后端」补 4 条（空卡例外、试排判够坐、确认号换键、CCL 字样按来源显示）。改完 08 再核改动部分。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
