@@ -65,7 +65,7 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <p>08 核，只读了代码，没有实际跑过。</p>
 <ul><li><b>客人：</b>只剩一台车时，整团自动算到那台。还剩两台以上时，先变成没分车，再自动分。放不下的，或这一天已经按过 Completed 的，留在 <span class="en">Not on a bus</span>。</li>
 <li><b>酒店、备注、手排的座位：</b>跟卡一起没了，不会搬到 CCL 的卡上。酒店和备注，上面「我们打算这样做」里会改。客人自己的选餐不会丢。</li>
-<li><b>这台车填过的 check-in 时间、确认号和字号：</b>也一起清掉。check-in 时间和确认号，上面也会改。<span class="g">（我们读 <code>bus_relabel.py</code> 看到的）</span></li>
+<li><b>这台车填过的 check-in 时间、确认号和字号：</b>也一起清掉。check-in 时间和确认号，上面也会改。<span class="g">（<code>bus_relabel.py</code>，08 核）</span></li>
 <li><b>已经发给司机、导游的通知</b>收不回，也不会自动告诉被删的人。</li>
 <li><b>已经发给客人的早班链接</b>仍然指向被删那台的司机和车。</li></ul>
 
@@ -95,7 +95,7 @@ img{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}.row{di
 <li>CCL 新卡给下一个空字母，员工卡没字母的补一个。</li>
 <li>check-in 时间和确认号是按 Bus 字母存的。一台变两台、两台变一台时，要跟着车换过去。</li>
 <li>删员工卡时，这台车的 check-in 时间和确认号转给 CCL 那张，那项空着才转。</li>
-<li>团锁住时，页面不能把 CCL 那张新卡放进要存的内容，所以要先告诉页面是哪个团。Super Admin 例外。</li>
+<li>团锁住时，页面不能把 CCL 那张新卡放进要存的内容，Super Admin 例外。哪个团锁住，现在的接口已经有（08 核），后端不用新做，由页面来挡。</li>
 <li>删员工卡之前，页面要知道有几位客人已经发过早班。按已发早班记录里的车号和司机数，不按 Bus 字母。</li>
 <li>Send to driver / guide 之前，回同一位司机或同一台车在两张卡上的清单。</li></ul>
 </main></body></html>
