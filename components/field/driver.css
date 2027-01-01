@@ -1205,6 +1205,52 @@
     color: var(--muted);
   }
 
+  /* 手机比 390 窄时五个键放不下、No show 被切掉：缩间距和字号，还是一排。390 和更宽不变。 */
+  @media (max-width: 389px) {
+    .g-btns {
+      gap: 4px;
+    }
+    .g-btns button,
+    .g-btns .b-call,
+    .g-btns .b-text,
+    .g-btns .b-wa {
+      padding: 0;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .g-btns .b-call,
+    .g-btns .b-text,
+    .gl-tour .g-btns .b-call {
+      flex: 0 0 38px;
+    }
+    .g-btns .b-wa {
+      padding: 0 2px;
+    }
+    .g-btns .b-text.dot::after {
+      top: 4px;
+      right: 4px;
+    }
+  }
+  @media (max-width: 345px) {
+    .g-btns {
+      gap: 2px;
+    }
+    .g-btns button,
+    .g-btns .b-call,
+    .g-btns .b-text,
+    .g-btns .b-wa {
+      font-size: 11.5px;
+    }
+    .g-btns .b-call,
+    .g-btns .b-text,
+    .gl-tour .g-btns .b-call {
+      flex: 0 0 34px;
+    }
+    .g-btns .b-wa {
+      padding: 0 2px;
+    }
+  }
+
   .all-on {
     margin: 10px 14px 4px;
   }

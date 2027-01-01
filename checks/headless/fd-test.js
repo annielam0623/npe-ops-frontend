@@ -113,6 +113,17 @@ async function run() {
   await ev("$b($g(401), 'Boarded').click();");
   check("标 Boarded 才出；再按一次取消就收起", await waitFor("$txt($g(401), '.cm-btns') === 'HelicopterAir tour'") && (await ev("$b($g(401), 'Boarded').click();"), await waitFor("!$g(401).querySelector('.cm-b')")));
   await open({ segs: [40] });
+  // 客人那排五个键：每个键的字都在键里、一行、不被卡片切掉（标了 ✓ / ✗ 更宽，也要放得下）。
+  const KEYS = "[...document.querySelectorAll('.g-btns')].flatMap((row) => { const box = row.getBoundingClientRect(); return [...row.children].filter((k) => { const t = document.createRange(); t.selectNodeContents(k); const r = t.getBoundingClientRect(), b = k.getBoundingClientRect(); return b.right > box.right + 0.5 || b.left < box.left - 0.5 || k.scrollWidth > k.clientWidth || r.left < b.left || r.right > b.right || new Set([...t.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((k) => k.closest('.g').dataset.guest + k.textContent); })";
+  await open({ segs: [10, 20, 40] });
+  await ev("$b($g(401), 'Boarded').click(); $b($g(402), 'No show').click();");
+  await waitFor("$on(401, 'Boarded') && $on(402, 'No show')");
+  for (const w of [320, 360, 375]) {
+    await vw(w);
+    check(`手机 ${w}：Call / WhatsApp / Text / Boarded / No show 五个键的字都完整，在一排里`, await ev(`return $g(401).querySelectorAll('.g-btns > *').length === 5 && ${KEYS}.length === 0;`), await ev(`return ${KEYS}.join(' ');`));
+  }
+  await vw(390);
+  await open({ segs: [40] });
   await ev("__answer = false; $s(40).querySelector('.bt-all').click();");
   check("Rest of guests boarded 的确认框；按取消不存", await ev("return $txt($s(40), '.bt-all') === 'Rest of guests boarded' && __confirm[0];") === "Mark the other 10 guests as Boarded? 2 No show stay as they are." && (await posts("boarding/all")).length === 0);
   await ev("__answer = true; $s(40).querySelector('.bt-all').click();");
