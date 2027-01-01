@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { type FieldRun, saveAllBoarded, saveBoarding } from "@/lib/field-api";
+import { saveAllBoarded, saveBoarding } from "@/lib/field-api";
 import {
   DRIVER_API,
   type DriverGuest,
@@ -205,19 +205,6 @@ export function DriverTourList({
   }
 
   const card = m.blocks.length > 0;
-  /** 午餐一排只读这几样；共用组件要的是导游页的 run。 */
-  const lunchRun: FieldRun = {
-    id: seg.id,
-    tour: seg.title,
-    van: seg.van,
-    bus_label: "",
-    manifest: null,
-    relay_no_show: [],
-    restaurant: seg.restaurant,
-    lunch_check: seg.lunch_check,
-    commission: seg.commission,
-    dg_hidden: seg.dg_hidden,
-  };
   const sendable = isToday || locked;
 
   return (
@@ -260,12 +247,10 @@ export function DriverTourList({
               >
                 {noShowSeats ? "Rest of guests boarded" : "All guests boarded"}
               </button>
-              {hasLunchRow(lunchRun, sendable) ? (
+              {hasLunchRow(seg) ? (
                 <LunchRow
                   base={DRIVER_API}
-                  run={lunchRun}
-                  sendable={sendable}
-                  locked={locked}
+                  run={seg}
                   preview={preview}
                   onSaved={onChanged}
                 />
@@ -326,6 +311,7 @@ export function DriverTourList({
                       base={DRIVER_API}
                       commission={seg.commission}
                       guest={g}
+                      boarded={markOf(g) === "boarded"}
                       locked={locked}
                       onSaved={onChanged}
                     />

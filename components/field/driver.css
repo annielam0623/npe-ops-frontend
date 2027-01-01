@@ -35,7 +35,6 @@
   /* Tailwind 的全站重置让按钮继承行高，旧页是浏览器默认的。 */
   .tab,
   .g-btns button,
-  .all-on .bt-all,
   .thd-back,
   .th,
   .qb button {
@@ -1210,8 +1209,6 @@
     margin: 10px 14px 4px;
   }
   .all-on .bt-all {
-    width: 100%;
-    min-height: 44px;
     border-radius: 10px;
     font-weight: 600;
     font-size: 15px;
@@ -1223,24 +1220,6 @@
     opacity: 0.5;
     color: var(--muted);
     border-color: var(--line);
-  }
-
-  .lunch-keys {
-    margin-top: 8px;
-  }
-  .lunch-keys .lunch-row {
-    margin-top: 0;
-  }
-  .lunch-keys .lunch-row > button,
-  .lunch-keys .lunch-row > .bt-receipt {
-    min-height: 44px;
-  }
-  .lc-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    margin-top: 8px;
   }
 
   .avail-link a {
@@ -1381,7 +1360,4 @@
 /* 旧页这个链接是浏览器默认的深蓝，深色底上看不清 ⇒ 跟这一行同色、加下划线。 */
 .fld .drv .date-note a {
   text-decoration: underline;
-}
-.fld .drv .lunch-keys.lc {
-  margin-top: 4px;
 }
