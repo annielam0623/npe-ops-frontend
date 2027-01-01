@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hoover Dam 发送块样稿</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#1b2430;font:16px/1.7 "Microsoft YaHei",sans-serif}.pg{max-width:1240px;margin:0 auto;padding:28px 20px 70px}
+.pg>h1{font-size:26px;margin:0 0 8px;line-height:1.35}.pg>h2{font-size:21px;margin:44px 0 10px}.pg>p,.pg>ul{max-width:880px;margin:0 0 10px}.pg>ul{padding-left:22px}.pg li{margin-bottom:6px}
+.tb{display:inline-block;background:#fff0b8;border-radius:4px;padding:0 7px;font-size:13px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 26px;margin:18px 0 12px}.ctl b{display:block;font-size:14px;margin-bottom:4px}.ctl button{border:1px solid #b9c3d0;background:#fff;color:#1b2430;border-radius:8px;padding:6px 13px;font:inherit;font-size:14px;cursor:pointer;margin:0 6px 4px 0}.ctl button[aria-pressed=true]{border-color:#1b2430;box-shadow:inset 0 0 0 1px #1b2430;font-weight:700}#say{font-weight:700;min-height:28px}
+table.i{border-collapse:collapse;width:100%;background:#fff;font-size:15px}table.i th,table.i td{border:1px solid #d3dae3;padding:8px 11px;text-align:left;vertical-align:top}table.i th{background:#e3e9f0}.sc{overflow-x:auto}code{font-size:13px;word-break:break-all}details{background:#fff;border:1px solid #d3dae3;border-radius:10px;padding:10px 16px;margin-bottom:10px}summary{font-weight:700;cursor:pointer}
+/* 页面本身：颜色取自 relay-panel.tsx / legacy-ui.tsx */
+.app{container-type:inline-size;background:#06101c;border-radius:12px;padding:14px;position:relative;font:13px/1.5 "Segoe UI",sans-serif;color:#1a1a1a;min-height:420px}.app.ph{max-width:390px;margin:0 auto;border:8px solid #111;border-radius:28px;padding:10px 8px;height:780px;overflow:hidden auto}
+.st{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.025);border-radius:14px;padding:16px;margin-bottom:14px}.sh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.sh i{font:12px monospace;letter-spacing:.08em;color:#fbbf24}.sh h3{margin:0;font-size:18px;color:#fff}.st>p{color:#cbd5e1;font-size:14px;margin:4px 0 12px}
+.bx{background:#f3f1ec;border-radius:12px;overflow:hidden;margin-top:12px}.bh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 18px;border-bottom:1px solid #e5e7eb}.bh b{font-size:15px;color:#111827}.bh button,.sec button{margin-left:auto}
+.nt{border:2px solid #dc2626;background:#fdecec;color:#b91c1c;border-radius:10px;padding:12px 16px;font-weight:600;line-height:1.7;margin-top:10px}.ptr{color:#374151;padding:9px 18px;border-top:1px solid #e5e7eb}.ptr a{color:#1d4ed8}
+.ov{overflow-x:auto}.app table{border-collapse:collapse;width:100%;min-width:820px;font-variant-numeric:tabular-nums}.app th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:6px 10px;border-bottom:1px solid rgba(0,0,0,.12);white-space:nowrap}.app td{padding:6px 10px;border-bottom:.5px solid rgba(0,0,0,.08);vertical-align:top}.app td:first-child,.app th:first-child{width:30px;text-align:center}.mo{font:12px monospace;white-space:nowrap}.r{text-align:right!important}
+.sent td{background:#fff8e1}.bdg{display:inline-block;background:#FAEEDA;color:#BA7517;border-radius:6px;padding:2px 6px;font-size:10px;white-space:nowrap}.ns{color:#6b7280}.sa{display:flex;gap:4px;align-items:center;font-size:11px;color:#BA7517;white-space:nowrap}
+.app td.sec{text-align:left;color:#fff;padding:8px 14px;border-top:6px solid #f3f1ec}.fx{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.sec b{font-size:14px}.sec span{font-size:12.5px}
+.app td.au{text-align:left;background:#fff;color:#d11a1a;font-weight:700;font-size:15px;padding:9px 14px}.app td.ok{text-align:left;background:#f0fdf4;color:#15803d;font-weight:600;padding:6px 14px}.app td.car{text-align:left;background:#eef4fb;font-weight:650}.app td.ho{text-align:left;background:#f7f9fc;color:#334155;font-weight:600;font-size:12px;padding:6px 16px}
+.cD td{background:#dbeafe}.cG td{background:#ede9fe}.cD td:first-child{box-shadow:inset 5px 0 #1d4ed8}.cG td:first-child{box-shadow:inset 5px 0 #7c3aed}.cD.sent td,.cG.sent td{background:#fff8e1}.tg{border-radius:4px;padding:0 6px;font-size:11px;font-weight:700;background:#fff}.cD .tg,.tg.D{color:#1d4ed8}.cG .tg,.tg.G{color:#7c3aed}.pm{display:none}
+.g,.b,.w{border-radius:7px;padding:6px 12px;font:600 13px "Segoe UI",sans-serif;cursor:pointer;white-space:nowrap}.g{background:#16a34a;border:1px solid #16a34a;color:#fff}.sec .g{box-shadow:0 0 0 1.5px #fff}.b{background:#3b82f6;border:1px solid #3b82f6;color:#fff}.w{background:#fff;border:1px solid #cbd5e1;color:#1a1a1a}.g:disabled,.b:disabled{opacity:.5;cursor:default}
+.how{color:#e2e8f0;border:1px solid rgba(255,255,255,.16);background:none;margin:10px 0 0;font-size:13px;line-height:1.7}.how ol{padding-left:20px;margin:6px 0}.how mark{background:#fff0b8;color:#1a1a1a;padding:0 2px}
+.md{position:absolute;inset:0;background:rgba(0,0,0,.5);border-radius:12px;z-index:5}.mi{position:sticky;top:30px;max-width:720px;margin:30px auto;background:#f3f1ec;border-radius:12px;padding:22px;font-size:14px;max-height:700px;overflow:auto}.mi h4{font-size:18px;margin:0 0 10px}.mi p{margin:8px 0}.mi table{min-width:0;font-size:12.5px;background:#fff}.mi td:first-child,.mi th:first-child{width:auto;text-align:left}.mi .ft{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.day{color:#b91c1c;font-weight:700}
+@container (max-width:639px){.st{padding:12px}.sh h3{font-size:16px}.st>p{display:none}.fx{position:sticky;left:10px;width:310px}.pm{display:inline}.hd{display:none}.sec .g{margin-left:0}.md{border-radius:0}.mi{margin:10px 6px;padding:14px}.ov::after{content:""}.mi .ov table{min-width:420px}}
+</style></head><body><div class="pg">
+<h1>Dispatch › Send：Hoover Dam 的司机和导游挪到 Hoover Dam 那一块</h1>
+<p>你说的：「把hooverdam的司机和导游从司机导游的名单里拿走，放到hooverdaam发送那里，然后用红色字体表明会在8：30am进行自动发送」。下面的页面可以点，数据都是假的，不会真发。</p>
+<div class="ctl" id="ctl"></div><p id="say" aria-live="polite"></p><div class="app" id="app"></div>
+
+<h2>照你定的做</h2>
+<p>你说的：「是的，hooverDam的司机和导游只认tour bus assign的人，跟relay无关」。</p><ul>
+<li>这一块只列当天 Hoover Dam 大巴上排的司机和导游，有几台车就列几台。</li>
+<li>同一天还开 relay 的人（样稿里的 Ray S.），relay 那份照旧在 Send to driver，凌晨照发。两边各记各的，所以他凌晨收过 relay，8:30 还会收到 Hoover Dam 这条，一共两条短信。</li>
+<li>同一台 Hoover Dam 车上，司机兼导游的人（样稿里的 Dan R.）只有一行，写着 Driver &amp; Guide，只收一条，打开的是司机页。你说的：「司机兼导游只用一条信息就够了吧」。</li></ul>
+
+<h2>我们补的，不对请说</h2><ul>
+<li>红字的时间跟着 Settings › Auto Send 里的设置走，你改了时间，这里也跟着变。自动发关着，就没有红字。</li>
+<li>过了当天 8:30，红字就收起来，改看每个人那一行写的 Sent 或 Not sent。</li>
+<li>设置里只选了发给一部分人（比如不发导游），红字后面会写明发给谁。</li>
+<li>Hoover Dam 那一条最左边的勾，管这一块所有还没发的人，客人、司机、导游一起。</li>
+<li>先手动发过的人，8:30 不会再收到一次。要再发，勾他那一行的 Send anyway。</li>
+<li>原来两张名单下面各留一句话，告诉员工 Hoover Dam 的人在哪里。</li>
+<li>发给导游时「链接后面加一句话」，只有 Send to guide 那张名单有，Hoover Dam 这里没有。</li>
+<li>只挪 Hoover Dam。West Rim 等别的团，司机和导游照旧在原来的名单里发。</li></ul>
+
+<h2>数据从哪来、到哪去</h2><div class="sc"><table class="i"><tr><th>页面上的</th><th>从哪来</th><th>到哪去</th></tr>
+<tr><td>Hoover Dam 的车、司机、导游</td><td>Dispatch › Assign 里存好的排车</td><td>这一块的名单，还有 8:30 的自动发送</td></tr>
+<tr><td>手机号</td><td>Human Resource 档案</td><td>发短信</td></tr>
+<tr><td>客人、接客时间</td><td>Main manifest 的单，同步到当天的 Bus Manifest</td><td>客人的早班提醒（短信和邮件）</td></tr>
+<tr><td>红字的时间</td><td>Settings › Auto Send 里的 Hoover Dam 那张卡</td><td>只在这里显示</td></tr>
+<tr><td>Sent by 谁、几点</td><td>客人看 Send Log；司机、导游看发送记录</td><td>8:30 自动发之前先查它，发过的跳过</td></tr></table></div>
+
+<h2>细节（想看再点开）</h2>
+<details><summary>现在是什么样（查过代码）</summary><div class="sc"><table class="i"><tr><th>现在</th><th>改后</th><th>看的文件</th></tr>
+<tr><td>当天所有司机都在 Send to driver，所有导游都在 Send to guide，包括 Hoover Dam 的</td><td>Hoover Dam 那一份挪走，别的不动</td><td><code>components/dispatch/relay-panel.tsx</code>；后端 <code>app/services/driver_notice.py</code>、<code>guide_notice.py</code></td></tr>
+<tr><td>Tour bus pick up 里 Hoover Dam 那一节只有客人，自己有一个 Preview &amp; send</td><td>每台车的客人上面加上司机和导游，同一个键一起发</td><td><code>relay-panel.tsx</code> 的 TourSectionRows、CarRows</td></tr>
+<tr><td>司机、导游「发过没有」按人、按天记，不分是哪台车</td><td>Hoover Dam 那一份单独记</td><td>后端 <code>app/services/notice_marks.py</code></td></tr>
+<tr><td>当天有任何一张红卡，司机和导游的短信全部不能发</td><td>Hoover Dam 手动发时，只看 Hoover Dam 的车</td><td>后端 <code>app/routers/relay_pull.py</code> 的 _refuse_if_ccl_removed</td></tr>
+<tr><td>Auto Send 的设置，没有那一项权限的员工读不到</td><td>后端在 Dispatch 的接口里带上开没开、几点</td><td>后端 <code>app/routers/auto_send.py</code></td></tr></table></div></details>
+<details><summary>什么时候页面保持原样</summary><ul><li>后端还没给新字段：人都留在原来的名单，没有红字。上面选「后端还没上」可以看。</li><li>某个人对不上 Hoover Dam 的哪台车（比如那天还没有客人）：他留在原来的名单，不会两边都没有。</li><li>读不到自动发的设置：名单照挪，只是没有红字。</li></ul></details>
+<details><summary>需要后端给的</summary><ul><li>司机、导游名单的每台车带 <code>assignment_id</code>、<code>shift_code</code>、<code>hoover</code>；Hoover Dam 那台再带自己的 <code>sent_at</code>、<code>sent_by</code>、<code>failed_at</code>。</li><li>手动只发 Hoover Dam：<code>driver-notice/send</code>、<code>guide-notice/send</code> 带 <code>tour</code>。红卡和没排齐只看这个团的车。</li><li><code>relay-pull</code> 带 <code>hoover_auto</code>（开没开、几点、发给谁），读不到是 null；每台车也带 <code>hoover</code>。</li></ul><p>字段名后端已经定了，排在第二批做。今天先上自动发。</p></details>
+</div><script src="page.js"></script></body></html>
