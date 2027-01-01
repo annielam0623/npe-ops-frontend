@@ -169,6 +169,10 @@
   - 现状（dispatch-view.tsx unitSaveState）：按整个团判，团里一张改了，每张卡的 Save 都蓝；黄条「Not saved yet」已按卡判。这是线上现有的样子，不是 CCL 新加的。
   - 已派 cc 改样稿：Save 按卡变蓝；按下照旧整团存。窗口推的：删卡后没有蓝键可按，在「vehicle was removed」那句旁放 Save；CCL 改的写「CCL changed the driver」。
 
+- **CCL 撤车和冲突（Annie 12-31 原话，记录，不是「动手」）**：「所以，如果CCL把自己放的车move掉了，那就move掉了。如果CCL和员工自己assign的车冲突，那就建议remove员工自己的车」。
+  - 我们的理解（已跟她讲，等她纠正）：CCL 撤掉自己建的车 ⇒ Apply changes 后直接拿掉、Save 才删，不再标红 / Keep，**取代 11-27「CCL去掉的车不要自动删」「整张卡标红」**，只限 CCL 建的卡；同团 / 同轮里同司机或同车号 ⇒ 建议删员工那张，不自动删，Relay、Private 也出。
+  - 已派 cc 改样稿、08 只读核（客人、酒店备注、已发通知、没按 Apply 就发送的保护）。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
