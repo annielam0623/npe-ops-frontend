@@ -201,6 +201,10 @@
   - 导游 app 使用说明（英文）还没开始，等导游页定稿后照代码写，先给 preview。今天没列 7 天清单，明天开工先列。
   - **Trello / 概览网页**：后端 08 已加 G509–G513 五张（导游司机页、导游首页、上车确认框、午餐、CCL 卡），两处都有；我多建的一张 CCL 卡已归档，概览网页没改。
 
+- **导游页面新架构（Annie 12-31 收工后在 08 窗口原话，08 转；不是「动手」），取代首页样稿 2c6b0e1f 和它的四题**：「我们来设计一下整个导游页面的架构吧，第一页是登录页，第一次用需要登录，我来给他们设置好，就用电话就好了。第一次登录以后每次就点链接或者刷新就可以了。登录进去以后看到的是他的主页面，第一是my availability -- 一个月的日历。第二是my schedule - 一周的排班， 第三是today‘s task」。
+  - 08 在问她：短信验证码、Today's task 的内容、带团当天 Today's task 要不要排最上（A / B）。窗口推的：HR Profile 加 Sign out this guide's phones 键。
+  - bc 重画样稿（同一路径）。cc 导游页 3 处照旧做：导游页已改好 task/field-guide-2 @ e2fb0c1c（fg 88、tsc 0、eslint 0 错、build 过，其余没跑），在出 preview 和改司兼导那块。
+
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
 - 20:12 开工：task/main-1218 be5319c5；ops origin/main = 715849ce（白天收工后没动）；后端 main caeba31f；ops 200、/api/me 401、x-railway-request-id 1 个。空闲 49.8 / 61.8 GB。在线：前端工作窗口-cc、后端主窗口-08、后端AWS-3f。
