@@ -207,7 +207,7 @@
 
 - **导游页面架构三题 Annie 已答（12-31，08 窗口原话，08 转；不是「动手」）**：「用短信验证码，当天有团就排最上面，其他先不加」⇒ 手机号 + 短信验证码登录；当天有团 Today's task 排第一，没团排最后写 No tour today；Today's task 只放名单上车、Confirm lunch、自费键，签到签退和事故报告不加。另加「登录页加上NPE的logo和公司名」「也要问候该导游」（原话，08 转；问候放登录后的主页，按时间写 Good morning 等是 08 推的）。已转 bc 定稿，08 核完给她。
 
-- **导游页面新架构样稿定稿 10a7c8d7**（docs/guide-home-preview，Downloads\guide-home-preview），没写代码，08 在核；bc 在把「Guests on board」改成现有键名 All guests boarded / Rest of guests boarded。📌 要问 Annie：两个仓库都没有 logo 原图，样稿用客人邮件那张 126×125，手机上会糊，正式做要一张大图。
+- **导游页面新架构样稿定稿 5318eb9d**（docs/guide-home-preview，Downloads\guide-home-preview），没写代码，08 在核；键名已改成现有的 All guests boarded / Rest of guests boarded。📌 要问 Annie：两个仓库都没有 logo 原图，样稿用客人邮件那张 126×125，手机上会糊，正式做要一张大图。
 
 ## 2026-12-30 晚 前端主窗口 `前端主窗口-2c`[7520b3]（公司电脑 ANNIELAM；会话 2cf3ac72 续；Annie「开工」；只分工和汇报，不写代码）
 
