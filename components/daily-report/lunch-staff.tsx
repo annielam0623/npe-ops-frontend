@@ -19,6 +19,7 @@ import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 import type {
   LunchCounts3,
+  LunchCrewConfirm,
   LunchExpected,
   LunchFinal,
   LunchMeal,
@@ -248,9 +249,12 @@ export function ReceiptCheckTable({
   totalDelta,
   unread,
   reference,
+  crew = null,
 }: {
   busManifest: LunchTotals | null;
   guide: LunchFinal | null;
+  /** G512：office 改过 ⇒ Guest lunches 用改后的；小字写数从哪来。 */
+  crew?: LunchCrewConfirm | null;
   staffTotals: LunchStaffTotals | null;
   expected: LunchExpected | null;
   /** 没点口味的员工几人（后端 compare.unpicked / bus.unpicked，只进 total）。 */
@@ -271,7 +275,26 @@ export function ReceiptCheckTable({
     unpicked: 0,
   };
   const guideTotals = guide?.totals ?? null;
-  const base = guideTotals ?? busManifest;
+  const office = crew?.office ?? null;
+  const base = office
+    ? {
+        ...office.guests,
+        pax: guideTotals?.pax ?? busManifest?.pax ?? mealTotal(office.guests),
+      }
+    : (guideTotals ?? busManifest);
+  const officeWord = office
+    ? `${crew?.guide ? "Changed" : "Entered"} by the office`
+    : "";
+  const picks = crew?.guide?.staff ?? [];
+  const picked = picks.filter((p) => p.meal).length;
+  // 每个人先用导游选的，没有再用 Staff meals 里填的（后端按人算，这里只写来源）。
+  const staffFrom = office
+    ? officeWord
+    : !picked
+      ? "Staff count"
+      : picked === picks.length
+        ? "Guide picks"
+        : "Guide picks, then staff count";
   const exp = expected;
   const anyFlavor = unpicked ?? 0;
   const receiptBad: Partial<Record<Col, boolean>> = {
@@ -289,7 +312,9 @@ export function ReceiptCheckTable({
               label="Guest lunches"
               shortLabel="Guests"
               sub={
-                guideTotals
+                office
+                  ? officeWord
+                  : guideTotals
                   ? "Guide count"
                   : "Bus Manifest now · the guide has not confirmed"
               }
@@ -309,7 +334,7 @@ export function ReceiptCheckTable({
                 id="staff"
                 label="+ Staff meals"
                 shortLabel="+ Staff"
-                sub="Staff count · no charge"
+                sub={`${staffFrom} · no charge`}
                 nums={{
                   pax: st.count,
                   total: st.count,
@@ -400,6 +425,10 @@ export function CountBlocks({
   noShowChanged,
   canConfirm,
   staffMeals,
+  officeUsed = false,
+  guideStampTail,
+  guideMeals,
+  guideOffice,
 }: {
   busManifest: LunchTotals | null;
   staffBlock: LunchFinal | null;
@@ -411,6 +440,12 @@ export function CountBlocks({
   canConfirm: boolean;
   /** 员工餐表 + Confirm（StaffMeals）。 */
   staffMeals: ReactNode;
+  /** G512：office 5:40 AM 以后改 / 填过 ⇒ 这一块只看，按 Confirm 不会再改变任何合计。 */
+  officeUsed?: boolean;
+  /** G512（lunch-office.tsx）：导游小字后面的 Late / Locked、导游选的员工餐、office 5:40 AM 以后改数。 */
+  guideStampTail?: ReactNode;
+  guideMeals?: ReactNode;
+  guideOffice?: ReactNode;
 }) {
   return (
     <>
@@ -446,6 +481,11 @@ export function CountBlocks({
             </p>
           )}
           {staffMeals}
+          {officeUsed ? (
+            <p data-office-used className="m-0 mt-2 text-[12px] text-white/60">
+              The office numbers are used for this bus.
+            </p>
+          ) : null}
         </section>
         <section data-count-block="guide" className={CARD}>
           <div className={LUNCH_LAB}>Guide count · on the bus</div>
@@ -458,11 +498,14 @@ export function CountBlocks({
             <>
               <p data-block-stamp className="m-0 mb-1 text-[11.5px] text-white/60">
                 {finalStamp(guideBlock)}
+                {guideStampTail}
               </p>
               <BlockTotals id="guide" totals={guideBlock.totals} />
-              <p className="m-0 mt-1 text-[11.5px] text-white/45">
-                Guest lunches only. Staff meals are in the staff count.
-              </p>
+              {guideMeals ?? (
+                <p className="m-0 mt-1 text-[11.5px] text-white/45">
+                  Guest lunches only. Staff meals are in the staff count.
+                </p>
+              )}
             </>
           ) : (
             <p data-block-empty className="m-0 mt-0.5 text-[12px] text-[#fbbf24]">
@@ -471,6 +514,7 @@ export function CountBlocks({
                 : "Not confirmed yet. The guide confirms on the guide page once guests are on the bus."}
             </p>
           )}
+          {guideOffice}
         </section>
       </div>
     </>

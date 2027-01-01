@@ -32,6 +32,7 @@ import type {
 } from "@/types";
 
 import { formatWhen, formatWhenFull, formatYmd } from "./config";
+import { GuideConfirmHistory, guideExtras } from "./lunch-office";
 import {
   CountBlocks,
   ReceiptCheckTable,
@@ -156,9 +157,14 @@ function receiptSub(
  */
 function receiptAgainst(
   l: LunchDetail,
-): { who: "guide" | "current"; totals: LunchCounts3 } | null {
+): { who: "office" | "guide" | "current"; totals: LunchCounts3 } | null {
   const who = l.compare.receipt_against ?? (l.guide ? "guide" : "current");
-  const totals = who === "guide" ? l.guide?.totals : l.current?.totals;
+  const totals =
+    who === "office"
+      ? l.crew_confirm?.office?.guests
+      : who === "guide"
+        ? l.guide?.totals
+        : l.current?.totals;
   return totals ? { who, totals } : null;
 }
 
@@ -703,7 +709,9 @@ function LunchPanelV13({
   if (snapshot) rows.push(["Ordered", orderedLine(ordered)]);
   const gvr = lunch.guide_vs_receipt ?? null;
   const busManifest = lunch.bus_manifest ?? lunch.current?.totals ?? null;
-  const confirmAllowed = canConfirm && inConfirmWindow(lunch.run_date);
+  const officeUsed = !!lunch.crew_confirm?.office;
+  const confirmAllowed =
+    canConfirm && !officeUsed && inConfirmWindow(lunch.run_date);
   /** 小票只到今天（明天的车能先做 staff count，小票团那天才收；后端照旧 400）。 */
   const future = lunch.run_date > laToday();
   const staffBlock = staffBlockOf(lunch);
@@ -762,6 +770,19 @@ function LunchPanelV13({
         guideDidNotConfirm={!!lunch.guide_not_confirmed}
         noShowChanged={noShowChanged}
         canConfirm={confirmAllowed}
+        officeUsed={officeUsed}
+        {...guideExtras({
+          bus: {
+            date: lunch.run_date,
+            manifest_id: lunch.manifest_id,
+            bus_key: lunch.bus_key,
+          },
+          crew: lunch.crew_confirm ?? null,
+          edit: lunch.office_edit ?? null,
+          busManifest,
+          onSaved: () => onConfirmed?.(),
+          onUnauthorized,
+        })}
         staffMeals={
           <StaffMeals
             bus={{
@@ -779,8 +800,15 @@ function LunchPanelV13({
           />
         }
       />
+      {lunch.confirm_history ? (
+        <GuideConfirmHistory
+          history={lunch.confirm_history}
+          tourDate={lunch.run_date}
+        />
+      ) : null}
       <div className={cn(LAB, "mt-2")}>Receipt check (charged)</div>
       <ReceiptCheckTable
+        crew={lunch.crew_confirm ?? null}
         busManifest={busManifest}
         guide={guideBlock}
         staffTotals={lunch.staff_totals ?? null}
@@ -796,6 +824,11 @@ function LunchPanelV13({
       {snapshot && ordered?.tour_totals ? (
         <p data-ordered-tour className="m-0 mt-1 text-[11.5px] text-white/60">
           {tourTotalsLine(ordered.tour_totals)} (guests only)
+        </p>
+      ) : null}
+      {snapshot && ordered?.staff != null ? (
+        <p data-ordered-staff className="m-0 mt-1 text-[11.5px] text-[#5eead4]">
+          Staff meals ordered: {ordered.staff} · no flavor
         </p>
       ) : null}
       <p className="m-0 mt-1 text-[11.5px]">
@@ -1022,7 +1055,8 @@ function LunchOutcome({
   const a = receiptAgainst(lunch);
   const rc = lunch.receipt?.totals;
   /** 导游没确认 ⇒ 跟现在的 Bus Manifest 比，字也跟着换。 */
-  const whoLong = a?.who === "current" ? "Bus Manifest" : "guide";
+  const whoLong =
+    a?.who === "current" ? "Bus Manifest" : a?.who === "office" ? "office" : "guide";
   // 后端 compare.receipt_delta = receipt − 比的那份（导游没确认 ⇒ Bus Manifest 现在的数，已扣 No show，G455；
   // 跟 Dispatch 比较的基准不是同一个数，所以字写「Bus Manifest」）。有 delta 就照它倒推那份，没有才用小表上的数。
   const delta = lunch.compare.receipt_delta ?? null;
@@ -1096,6 +1130,8 @@ function LunchOutcome({
             <>
               {a?.who === "current"
                 ? "The Bus Manifest count and the receipt are different"
+                : a?.who === "office"
+                  ? "The office count and the receipt are different"
                 : "The guide’s count and the receipt are different"}
               {diffs.length ? ` (${diffs.join("; ")})` : ""}. Write what was
               done before closing.

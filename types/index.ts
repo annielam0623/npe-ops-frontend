@@ -57,6 +57,12 @@ export type {
   LunchStaffTotals,
   LunchExpected,
   LunchFinal,
+  LunchCrewConfirm,
+  LunchCrewCount,
+  LunchCrewPerson,
+  LunchGuestCount,
+  LunchHistoryEntry,
+  LunchOfficeEdit,
 } from "./daily-report";
 export type {
   AllowedUser,

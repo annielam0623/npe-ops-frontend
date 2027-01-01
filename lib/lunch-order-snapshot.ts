@@ -39,6 +39,8 @@ export interface LunchOrdered {
   totals: LunchTotals | null;
   /** 整团合计（后端 totals；Q2：订餐按整团报给餐馆）。 */
   tour_totals: LunchTotals | null;
+  /** G512：订餐时司机导游一共几份（另记一格，不加进上面）；旧记录 ⇒ null，不显示。 */
+  staff: number | null;
   by: string | null;
   /** 哪条任务（例「South Lunch」）。 */
   task_name: string | null;
@@ -121,6 +123,7 @@ export function lunchOrdered(l: LunchDetail): LunchOrdered | null {
   return {
     totals: totalsOf(r.bus_totals),
     tour_totals: totalsOf(r.totals),
+    staff: typeof r.staff === "number" ? r.staff : null,
     by: str(r.by),
     task_name: str(r.task_name),
     at: str(r.at),

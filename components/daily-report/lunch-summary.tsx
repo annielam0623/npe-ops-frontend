@@ -18,6 +18,7 @@ import {
   fetchLunchRange,
   guideBlockOf,
   LUNCH_RANGE_MAX,
+  LUNCH_START_DATE,
   mealTotal,
   openLunchBus,
   staffBlockOf,
@@ -35,6 +36,8 @@ import { cn } from "@/lib/utils";
 import type { OperationReport } from "@/types";
 
 import { formatYmd, STATUS_COLOR_CLASS, STATUS_LABEL, STATUS_TAG_CLASS } from "./config";
+import { LunchConfirmText, RestaurantCounts } from "./lunch-count";
+import { guideExtras } from "./lunch-office";
 import { Receipts } from "./lunch-panel";
 import { CountBlocks, LUNCH_LAB, ReceiptCheckTable, StaffMeals } from "./lunch-staff";
 import { SummaryHeading } from "./summary-table";
@@ -296,6 +299,20 @@ function DetailsToggle({
   );
 }
 
+/**
+ * G512：每台车下面写导游几点确认了什么、office 改过没有（Annie 12-31「导游confirm的内容和时间都需要在系统的界面标出来的」）。
+ * 没确认：只有今天的车写黄字（状态已经写着 Not confirmed 的不重复）；明天的、以前的照旧。
+ */
+function ConfirmLine({ bus, date }: { bus: LunchRangeBus; date: string }) {
+  if (bus.crew_confirm === undefined) return null;
+  if (!bus.crew_confirm?.final && (date !== laToday() || !bus.status)) return null;
+  return (
+    <div data-bus-confirm className="basis-full text-[12.5px]">
+      <LunchConfirmText crew={bus.crew_confirm} tourDate={date} />
+    </div>
+  );
+}
+
 function BusLine({
   bus,
   date,
@@ -332,6 +349,7 @@ function BusLine({
       <span className="ml-auto">
         <DetailsToggle open={open} onToggle={onToggle} />
       </span>
+      <ConfirmLine bus={bus} date={date} />
     </div>
   );
 }
@@ -365,6 +383,7 @@ function BusLinePhone({
         </span>
         <DetailsToggle open={open} onToggle={onToggle} />
       </div>
+      <ConfirmLine bus={bus} date={date} />
     </div>
   );
 }
@@ -528,6 +547,31 @@ export function LunchSummary({
 
   const data = state.data;
   const groups = [...ahead, ...data.groups];
+  // G512 报数表：明天的放在明天那几台车下面，今天的放在今天下面；只筛一天时也出那一天的。
+  // 一家餐馆一张、整家都算，不跟状态 / 团 / 搜索的筛选走（少一台车的数不能发给餐馆）。
+  const oneDay = filters.from && filters.from === filters.to ? filters.from : "";
+  const inRange = (d: string) =>
+    (!filters.from || filters.from <= d) && (!filters.to || filters.to >= d);
+  const countDates = (oneDay ? [oneDay] : [tomorrow, today].filter(inRange)).filter(
+    (d) => d >= LUNCH_START_DATE,
+  );
+  const counts = (d: string) => (
+    <RestaurantCounts
+      key={d}
+      date={d}
+      reloadKey={reloadKey}
+      onChanged={onChanged}
+      onUnauthorized={onUnauthorized}
+    />
+  );
+  /** 第 i 组前面要放哪几天的报数表：日期比这一组新的、上一组还没放过的。 */
+  const countsBefore = (i: number) =>
+    countDates.filter(
+      (d) => d > groups[i].date && (i === 0 || d <= groups[i - 1].date),
+    );
+  const countsLast = groups.length
+    ? countDates.filter((d) => d <= groups[groups.length - 1].date)
+    : countDates;
   const unresolved = tour
     ? (data.counts.tours.find((t) => String(t.manifest_id) === tour)?.unresolved ?? 0)
     : data.counts.unresolved;
@@ -550,6 +594,14 @@ export function LunchSummary({
     />
   );
 
+  const countRow = (d: string) => (
+    <tr key={d} data-lunch-count-row={d}>
+      <td colSpan={4} className="p-0 [&>div]:border-t [&>div]:border-white/[.22] [&>div]:px-3 [&>div]:py-3.5 [&>p]:px-3 [&>p]:py-2">
+        {counts(d)}
+      </td>
+    </tr>
+  );
+
   return (
     <>
       <SummaryHeading
@@ -565,16 +617,24 @@ export function LunchSummary({
         </p>
       ) : null}
       {!groups.length ? (
-        <div className="rounded-[18px] border border-white/10 bg-white/[.032] p-[22px] text-sm text-white/60">
-          No lunch matches these filters.
-        </div>
+        <>
+          <div className="rounded-[18px] border border-white/10 bg-white/[.032] p-[22px] text-sm text-white/60">
+            No lunch matches these filters.
+          </div>
+          {countsLast.map(counts)}
+        </>
       ) : phone ? (
         <div data-lunch-summary="phone" className="flex flex-col">
-          {groups.map((g) => {
+          {groups.map((g, i) => {
             const n = g.buses.filter(isUnresolvedBus).length;
             return (
+              <Fragment key={`${g.date}|${g.manifest_id}`}>
+              {countsBefore(i).map((d) => (
+                <div key={d} className="mt-3 min-w-0">
+                  {counts(d)}
+                </div>
+              ))}
               <div
-                key={`${g.date}|${g.manifest_id}`}
                 data-lunch-group={`${g.date}|${g.manifest_id}`}
                 className={cn(
                   "mt-2 rounded-xl border border-white/[.14] bg-white/[.03] px-2.5 py-2",
@@ -604,8 +664,14 @@ export function LunchSummary({
                   </Fragment>
                 ))}
               </div>
+              </Fragment>
             );
           })}
+          {countsLast.map((d) => (
+            <div key={d} className="mt-3 min-w-0">
+              {counts(d)}
+            </div>
+          ))}
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -641,6 +707,7 @@ export function LunchSummary({
                 const opened = g.buses.filter((b) => openKeys.has(busId(g, b)));
                 return (
                   <Fragment key={`${g.date}|${g.manifest_id}`}>
+                    {countsBefore(i).map(countRow)}
                     <tr data-lunch-group={`${g.date}|${g.manifest_id}`}>
                       <td
                         data-lunch-date={newDay ? g.date : undefined}
@@ -704,6 +771,7 @@ export function LunchSummary({
                   </Fragment>
                 );
               })}
+              {countsLast.map(countRow)}
             </tbody>
           </table>
         </div>
@@ -865,14 +933,23 @@ function NoRecordPanel({
         guideBlock={guideBlockOf(bus)}
         guideDidNotConfirm={group.date < laToday()}
         noShowChanged={bus.no_show_changed}
-        canConfirm={canConfirm}
+        canConfirm={canConfirm && !bus.crew_confirm?.office}
+        officeUsed={!!bus.crew_confirm?.office}
+        {...guideExtras({
+          bus: ref,
+          crew: bus.crew_confirm ?? null,
+          edit: bus.office_edit ?? null,
+          busManifest: bus.bus_manifest,
+          onSaved: onChanged,
+          onUnauthorized,
+        })}
         staffMeals={
           <StaffMeals
             bus={ref}
             staffDefault={bus.staff_default}
             staffFinal={bus.staff_final}
             confirmed={!!staffBlockOf(bus)}
-            canConfirm={canConfirm}
+            canConfirm={canConfirm && !bus.crew_confirm?.office}
             crewChanged={bus.crew_changed}
             onConfirmed={onChanged}
             onUnauthorized={onUnauthorized}
@@ -881,6 +958,7 @@ function NoRecordPanel({
       />
       <div className={cn(LUNCH_LAB, "mt-2")}>Receipt check (charged)</div>
       <ReceiptCheckTable
+        crew={bus.crew_confirm ?? null}
         busManifest={bus.bus_manifest}
         guide={guideBlockOf(bus)}
         staffTotals={bus.staff_totals}

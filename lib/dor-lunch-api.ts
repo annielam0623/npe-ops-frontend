@@ -1,8 +1,14 @@
 import { apiFetch } from "@/lib/api-client";
+import { ApiError } from "@/types";
 import type {
+  LunchCounts3,
+  LunchCrewConfirm,
+  LunchCrewPerson,
   LunchExpected,
   LunchFinal,
+  LunchGuestCount,
   LunchMeal,
+  LunchOfficeEdit,
   LunchReceiptTotal,
   LunchStaffMeal,
   LunchStaffPerson,
@@ -72,6 +78,10 @@ export interface LunchRangeBus {
   crew_changed: boolean;
   follow_up: ReportPerson | null;
   differences: boolean;
+  /** G512：导游 / office 最后一次的数；没有这个键 = 旧后端。 */
+  crew_confirm?: LunchCrewConfirm | null;
+  /** G512：还没有报告行的车要在这里填数（有报告行的读详情那份）。 */
+  office_edit?: LunchOfficeEdit | null;
 }
 
 export interface LunchRangeGroup {
@@ -194,6 +204,91 @@ export function openLunchBus(
     "/api/operation-reports/lunch-day/open",
     { method: "POST", body: bus },
   );
+}
+
+// ── G512 给餐馆的报数表 + office 5:40 AM 以后改数（后端 docs/interfaces/crew-meal-2026-12-31.md）──
+// 车字母、没分车的客人放哪个字母、锁没锁、Late、合计、红 / 黄 / 绿哪一条都由后端给，前端不推算。
+
+export type LunchSheetState = "preliminary" | "not_final" | "may_change" | "final";
+
+export interface LunchSheetRow {
+  /** unplaced = 没分车的客人（放在下一个字母）；unlettered = 车字母没填全，整团合一行（letter 空）。 */
+  kind: "bus" | "unplaced" | "unlettered";
+  letter: string;
+  bus_key: string | null;
+  guide: string;
+  confirmed: boolean;
+  late: boolean;
+  /** null = 当天还没确认，不出数。头一天每行都有。 */
+  guests: LunchGuestCount | null;
+  staff: LunchCrewPerson[];
+  /** Dispatch 上还没排的人（Tour Guide / Driver），不算份数。 */
+  not_assigned?: string[];
+  crew_confirm: LunchCrewConfirm | null;
+  not_on_bus: number;
+  pax: number;
+}
+
+export interface LunchSheetTable {
+  /** null = 有午餐但没设餐馆的团。 */
+  restaurant: { id: number; name: string } | null;
+  state: LunchSheetState;
+  /** 数的是行（unplaced / unlettered 也算一行没确认的）。 */
+  buses: number;
+  buses_confirmed: number;
+  not_confirmed: { tour: string; letter: string }[];
+  /** 只加已确认的；一台都没有 ⇒ null。头一天加全部。 */
+  totals: LunchGuestCount | null;
+  staff_total: number;
+  tours: { manifest_id: number; tour: string; rows: LunchSheetRow[] }[];
+  /** 黄字提醒原文，放在截屏范围外。 */
+  notes: { kind: string; tour: string; letter: string; text: string }[];
+}
+
+export interface LunchSheet {
+  date: string;
+  phase: "before" | "tour_day";
+  after_cutoff: boolean;
+  cutoff_label: string;
+  /** 读不出来的团：不空就不能当最后的数。 */
+  failed_tours: string[];
+  sheets: LunchSheetTable[];
+}
+
+export function fetchLunchSheet(date: string, signal?: AbortSignal): Promise<LunchSheet> {
+  return apiFetch<LunchSheet>("/api/operation-reports/lunch-sheet", {
+    cache: "no-store",
+    signal,
+    query: { date },
+  });
+}
+
+/**
+ * office 改 / 填一台车的数，可以存多次、最后一次为准。guide_at = 打开时看到的导游确认时间：
+ * 期间导游又确认了 ⇒ 409 guide_confirmed，带新的 crew_confirm + office_edit，不存。
+ */
+export function saveOfficeLunch(
+  bus: LunchBusRef,
+  body: { guide_at: string | null; guests: LunchCounts3; staff: LunchStaffMeal[] },
+): Promise<{ report_id: number; changed: boolean; crew_confirm: LunchCrewConfirm }> {
+  return apiFetch("/api/operation-reports/lunch-day/office", {
+    method: "POST",
+    body: { ...bus, ...body },
+  });
+}
+
+/** 409 guide_confirmed 带回来的新数；别的错 ⇒ null。 */
+export function guideConfirmedConflict(
+  error: unknown,
+): { crew_confirm: LunchCrewConfirm | null; office_edit: LunchOfficeEdit } | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const top = (error.body ?? {}) as Record<string, unknown>;
+  const b = (top.detail && typeof top.detail === "object" ? top.detail : top) as Record<string, unknown>;
+  if (b.code !== "guide_confirmed" || !b.office_edit) return null;
+  return {
+    crew_confirm: (b.crew_confirm as LunchCrewConfirm | null) ?? null,
+    office_edit: b.office_edit as LunchOfficeEdit,
+  };
 }
 
 // ── 显示用 ─────────────────────────────────────────────────────────────

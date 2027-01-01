@@ -307,8 +307,61 @@ export interface LunchFinal {
   staff: LunchStaffMeal[] | null;
 }
 
+// ── G512（Annie 2026-12-31；后端 docs/interfaces/crew-meal-2026-12-31.md）：导游在手机上确认、5:40 AM 锁住、office 之后能改 ──
+
+export type LunchGuestCount = LunchCounts3 & { total: number };
+
+/** 司机 / 导游一人一项；meal = null 是没选。 */
+export interface LunchCrewPerson extends LunchStaffMeal {
+  /** 后端给的身份写法（Tour Guide / Driver / Driver Guide / Staff）。 */
+  role_label: string;
+}
+
+/** 一次确认（或 office 一次修改）：谁、几点、客人三种份数、每个人选的口味。 */
+export interface LunchCrewCount {
+  by: string;
+  at: string;
+  /** 「5:18 AM」，照写。 */
+  at_label: string;
+  /** 5:40 AM 以后才第一次确认（后端判，前端不看钟）；office 的没有。 */
+  late?: boolean;
+  guests: LunchGuestCount;
+  /** null = 在旧导游页确认的，没带口味。 */
+  staff: LunchCrewPerson[] | null;
+}
+
+export interface LunchCrewConfirm {
+  guide: LunchCrewCount | null;
+  /** guide 也有 ⇒ Changed by；guide 是 null ⇒ Entered by。 */
+  office: LunchCrewCount | null;
+  /** 算数的那份（office 在前、导游在后）；null = 还没确认。 */
+  final: { source: "office" | "guide"; guests: LunchGuestCount; staff: LunchCrewPerson[] | null } | null;
+  locked: boolean;
+  changed_after_confirm: boolean;
+}
+
+export interface LunchHistoryEntry extends LunchCrewCount {
+  latest: boolean;
+}
+
+export interface LunchOfficeEdit {
+  /** 过了 5:40 AM（或以后的日子）并且这个人能改。 */
+  can_change: boolean;
+  opens_label: string;
+  /** 打开时导游最后确认的时间，Save 时带回去比对；null = 没确认。 */
+  guide_at: string | null;
+  /** 格子里的起始数。 */
+  start: { guests: LunchCounts3; staff: LunchCrewPerson[] };
+  meal_options: { key: LunchMeal; label: string }[];
+}
+
 /** 详情里的 lunch（GET /api/operation-reports/{id}）。 */
 export interface LunchDetail {
+  // G512：没有这几个键 = 旧后端，详情照旧。
+  crew_confirm?: LunchCrewConfirm | null;
+  /** 每一次确认，旧的在上。 */
+  confirm_history?: LunchHistoryEntry[];
+  office_edit?: LunchOfficeEdit | null;
   run_date: string;
   manifest_id: number;
   tour: string;
@@ -328,7 +381,7 @@ export interface LunchDetail {
     same: boolean;
     totals_delta: LunchTotals | null;
     /** 第二步：小票合计跟谁比（导游没确认 ⇒ current = 现在的 Bus Manifest）。 */
-    receipt_against?: "guide" | "current" | null;
+    receipt_against?: "office" | "guide" | "current" | null;
     /** 第二步：小票合计 − receipt_against 那份（前端不显示）。 */
     receipt_delta?: LunchCounts3 | null;
     /**

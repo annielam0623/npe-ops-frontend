@@ -276,14 +276,19 @@ function DorHowToUse() {
             You can confirm today&rsquo;s and tomorrow&rsquo;s buses, and fix a
             past day. Guide count: the guide (or the driver who is also the
             guide) clicks Confirm lunch on the guide page once guests are on the
-            bus. It saves the guest lunches only and never changes the staff
-            count or the staff meals. Each count keeps its last confirm and
+            bus. It saves the guest lunches and the meals the guide picked for
+            the guide and the driver. It never changes the staff count. The
+            guide&rsquo;s numbers are locked from 5:40 AM. If a guide sends a
+            Google message with a change after that, open the bus&rsquo;s
+            details, click Change under Guide count, and click Save. If the
+            guide has not confirmed by 5:40 AM, you can enter the numbers there
+            too. Each count keeps its last confirm and
             shows who confirmed it and when. The two counts can differ. That is
             not marked red.
           </>,
           <>
-            Add receipt photos in the bus&rsquo;s details. Receipts the guide
-            added show here too. The Turkey, Veggie and Roast Beef counts are
+            Add receipt photos in the bus&rsquo;s details. Receipts guides
+            added before this change show here too. The Turkey, Veggie and Roast Beef counts are
             read from each photo. If a count is wrong, change it and click Save.
             If it can&rsquo;t be read, click <b>Read again</b> or type the
             counts in. Don&rsquo;t add the same receipt twice; if one was added

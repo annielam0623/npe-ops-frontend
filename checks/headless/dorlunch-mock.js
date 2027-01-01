@@ -24,12 +24,19 @@ function staffTotals(people) {
   return { ...c, unpicked: c.count - c.turkey - c.veggie - c.beef };
 }
 // v1.4：员工餐取 staff 那一块（没存 ⇒ 默认员工、meal 空）；客人份数取导游那一块（没确认 ⇒ Bus Manifest 现在的）。
-function staffUsed(b) { return b.staff_block?.staff ?? b.staff_default.map((p) => ({ name: p.name, role: p.role, meal: null })); }
+function todayCrew(b) { return ctl.g512 && buses.find((x) => x.b === b)?.date === TODAY ? crew[`${b.manifest_id}|${b.bus_key}`] || null : null; }
+// G512：office 改过 ⇒ 全用改后的；没改过 ⇒ 每个人先用导游选的，没有再用 Staff meals 里填的，都没有只算进总数。
+function staffUsed(b) {
+  const c = todayCrew(b), old = oldStaff(b);
+  if (c?.office) return c.office.staff;
+  return c?.guide?.staff ? old.map((p) => ({ ...p, meal: c.guide.staff.find((q) => q.name === p.name)?.meal ?? p.meal })) : old;
+}
+function oldStaff(b) { return b.staff_block?.staff ?? b.staff_default.map((p) => ({ name: p.name, role: p.role, meal: null })); }
 // 同 lunch_reports.receipt_expected（后端 ae352201：Should be on receipt 只在后端算，没小票也给）：
 // expected = {total, turkey, veggie, beef}（每种 = 客人 + 点了这种的员工；total = 客人合计 + 员工人数），unpicked 在 expected 旁边；没有客人份数 ⇒ null。
 // ctl.fakeExp：没小票的车后端给一组前端算不出来的数（证明前端只读后端、不自己算）。
 function receiptExpected(b) {
-  const base = b.guide_block ? b.guide_block.totals : b.bus_manifest;
+  const base = todayCrew(b)?.office?.guests ?? (b.guide_block ? b.guide_block.totals : b.bus_manifest);
   if (!base) return null;
   if (ctl.fakeExp && !b.receipt) return { expected: { total: 91, turkey: 31, veggie: 32, beef: 28 }, unpicked: 3, staff: 0 };
   const st = staffTotals(staffUsed(b));
@@ -149,7 +156,7 @@ function range(q) {
     && (!fu || (fu === "none" ? !x.b.follow_up : x.b.follow_up?.id === Number(fu)))
     && (!text || [x.b.tour, x.b.bus_number, x.b.guide_name, x.b.driver_name].join(" ").toLowerCase().includes(text)));
   const gmap = new Map();
-  ok.forEach((x) => { const k = `${x.date}|${x.mid}`; if (!gmap.has(k)) gmap.set(k, { date: x.date, manifest_id: x.mid, tour: x.b.tour, buses: [] }); gmap.get(k).buses.push(pub(x.b)); });
+  ok.forEach((x) => { const k = `${x.date}|${x.mid}`; if (!gmap.has(k)) gmap.set(k, { date: x.date, manifest_id: x.mid, tour: x.b.tour, buses: [] }); gmap.get(k).buses.push(g512(x, pub(x.b))); });
   const groups = [...gmap.values()].sort((a, b) => (a.date === b.date ? a.tour.localeCompare(b.tour) : a.date < b.date ? 1 : -1));
   return { from, to, start_date: START, limit, offset, total: groups.length, can_confirm: !ctl.partner && !ctl.staff, can_upload: !ctl.partner,
     groups: groups.slice(offset, offset + limit), counts: counts() };
@@ -187,6 +194,87 @@ function detailOf(x) {
     ...(ctl.detailNs == null ? {} : { no_show_changed: ctl.detailNs }) };
 }
 
+// ── G512（后端 docs/interfaces/crew-meal-2026-12-31.md）：ctl.g512 = true 才带新键；ctl.after = 过了 5:40 AM。──
+const LBL = { guide: "Tour Guide", driver: "Driver", driver_guide: "Driver Guide", other: "Staff" };
+const per = (name, role, meal = null) => ({ name, role, role_label: LBL[role], meal });
+const cnt = (turkey, veggie, beef) => ({ turkey, veggie, beef, total: turkey + veggie + beef });
+const stampAt = (hm, label, by) => ({ by, at: `${TODAY}T${hm}:00-08:00`, at_label: label });
+let crew = {};   // "42|A" → { guide, office, hist }
+function seedCrew() {
+  const mg = (meal) => per("ZZ Test Maria <b>Lopez</b>", "guide", meal), kw = (meal) => per("ZZ Test Ken Wu", "driver", meal);
+  const first = { ...stampAt("05:05", "5:05 AM", "Maria <b>"), late: false, guests: cnt(13, 5, 7), staff: [mg("turkey"), kw(null)] };
+  const second = { ...stampAt("05:18", "5:18 AM", "Maria <b>"), late: false, guests: cnt(12, 5, 7), staff: [mg("turkey"), kw(null)] };
+  crew = {
+    // 导游只选了自己的；司机没选 ⇒ 小票核对用 Staff meals 里填的 Beef
+    "42|A": { guide: second, office: null, hist: [first, second] },
+    "42|B": { guide: null, office: null, hist: [] },
+    "43|A": { guide: null, office: null, hist: [] },
+    "43|B": { guide: null, office: null, hist: [] },
+  };
+  if (!ctl.g512) return;
+  const b = buses.find((x) => x.date === TODAY && x.mid === 42 && x.b.bus_key === "A").b;
+  b.bus_manifest = T(24, 12, 5, 7);
+  b.guide_block = { by: second.by, at: second.at, totals: T(24, 12, 5, 7), role: "guide", staff: null };
+  b.receipt = rc(13, 5, 8);
+  buses.forEach((x) => refresh(x.b));
+}
+const nowCount = (b) => cnt(b.bus_manifest.turkey, b.bus_manifest.veggie, b.bus_manifest.beef);
+function crewOf(x) {
+  if (x.date > TODAY) return null;
+  const c = x.date === TODAY && crew[`${x.mid}|${x.b.bus_key}`];
+  if (!c) return { guide: null, office: null, final: null, locked: false, changed_after_confirm: false };
+  const f = c.office || c.guide;
+  return { guide: c.guide, office: c.office, final: f ? { source: c.office ? "office" : "guide", guests: f.guests, staff: f.staff } : null,
+    locked: !!c.office || (!!c.guide && !!c.guide.staff && !!ctl.after), changed_after_confirm: false };
+}
+function officeEdit(x) {
+  const c = crewOf(x) || {};
+  const people = x.b.staff_default.map((p) => per(p.name, p.role));
+  const f = c.final;
+  return { can_change: !!ctl.after && x.date <= TODAY && !ctl.staff, opens_label: "5:40 AM", guide_at: c.guide ? c.guide.at : null,
+    start: { guests: f ? { turkey: f.guests.turkey, veggie: f.guests.veggie, beef: f.guests.beef } : (x.b.bus_manifest ? (({ turkey, veggie, beef }) => ({ turkey, veggie, beef }))(x.b.bus_manifest) : { turkey: 0, veggie: 0, beef: 0 }), staff: (f && f.staff) || people },
+    meal_options: [{ key: "beef", label: "Roast Beef" }, { key: "turkey", label: "Turkey" }, { key: "veggie", label: "Veggie" }] };
+}
+function g512(x, out) { if (ctl.g512) { out.crew_confirm = crewOf(x); out.office_edit = officeEdit(x); } return out; }
+// 报数表：ctl.sheet = not_final | may | may_old | final | wide | failed | empty；明天的一律 preliminary。
+const TOM = [per("ZZ Test Tom Reed", "driver_guide")], MK = [per("ZZ Test Maria Lopez", "guide"), per("ZZ Test Ken Wu", "driver")], EL = [per("ZZ Test Emma Hall", "guide"), per("ZZ Test Leo Park", "driver")];
+const meal = (l, ms) => l.map((p, i) => ({ ...p, meal: ms[i] }));
+function shRow(o) { return { kind: "bus", bus_key: o.letter, guide: "", confirmed: false, late: false, guests: null, staff: [], not_assigned: [], crew_confirm: null, not_on_bus: 0, pax: 0, ...o }; }
+function done(o, by, label, extra = {}) {
+  const guide = { by, ...stampAt("05:10", label, by), late: !!o.late, guests: o.guests, staff: o.staff, ...extra };
+  return shRow({ ...o, confirmed: true, crew_confirm: { guide, office: o.office || null, final: { source: o.office ? "office" : "guide", guests: o.guests, staff: o.staff }, locked: true, changed_after_confirm: false } });
+}
+function table(restaurant, state, tours, notes = []) {
+  const rows = tours.flatMap((t) => t.rows.map((r) => ({ ...r, tour: t.tour })));
+  const used = state === "preliminary" ? rows : rows.filter((r) => r.confirmed);
+  const sum = (k) => used.reduce((n, r) => n + r.guests[k], 0);
+  return { restaurant, state, buses: rows.length, buses_confirmed: rows.filter((r) => r.confirmed).length, not_confirmed: state === "preliminary" ? [] : rows.filter((r) => !r.confirmed).map((r) => ({ tour: r.tour, letter: r.letter })),
+    totals: used.length ? cnt(sum("turkey"), sum("veggie"), sum("beef")) : null, staff_total: rows.reduce((n, r) => n + r.staff.length, 0), tours, notes };
+}
+const CAFE = { id: 1, name: "ZZ Test Cafe <i>" };
+function sheetOf(date) {
+  const base = { date, phase: date > TODAY ? "before" : "tour_day", after_cutoff: date < TODAY || (date === TODAY && !!ctl.after), cutoff_label: "5:40 AM", failed_tours: [], sheets: [] };
+  const low = (rows) => ({ manifest_id: 3, tour: "ZZ Lower Antelope", rows });
+  if (date > TODAY) {
+    if (date !== TOMORROW) return base;
+    return { ...base, sheets: [table(CAFE, "preliminary", [
+      low([shRow({ letter: "A", guide: "ZZ Test Tom Reed", guests: cnt(4, 11, 2), staff: TOM, pax: 17 }), shRow({ letter: "B", guide: "ZZ Test Maria Lopez", guests: cnt(14, 5, 6), staff: MK, pax: 25 }),
+        shRow({ letter: "C", guide: "ZZ Test Emma Hall", guests: cnt(20, 6, 12), staff: EL.slice(0, 1), not_assigned: ["Driver"], pax: 38 }), shRow({ kind: "unplaced", letter: "D", bus_key: null, guests: cnt(2, 1, 0), not_on_bus: 3, pax: 3 })]),
+      { manifest_id: 4, tour: "ZZ Upper Antelope", rows: [shRow({ kind: "unlettered", letter: "", bus_key: null, guests: cnt(5, 2, 3), staff: [per("ZZ Test Ava Brooks", "driver_guide")], pax: 10 })] },
+    ], [{ kind: "unplaced", tour: "ZZ Lower Antelope", letter: "D", text: "ZZ Lower Antelope, Bus D: 3 guests are not on a bus yet." }, { kind: "unlettered", tour: "ZZ Upper Antelope", letter: "", text: "ZZ Upper Antelope: Buses need letters in Dispatch." }]),
+      table(null, "preliminary", [{ manifest_id: 9, tour: "ZZ South Rim", rows: [shRow({ letter: "1", guests: cnt(7, 5, 0), staff: MK, pax: 12 })] }])] };
+  }
+  const s = ctl.sheet || "not_final";
+  if (date !== TODAY || s === "empty") return base;
+  const A = done({ letter: "A", guide: "ZZ Test Tom Reed", guests: cnt(3, 9, 2), staff: meal(TOM, ["beef"]), pax: 14 }, "Tom", "5:10 AM");
+  const B = done({ letter: "B", guide: "ZZ Test Maria Lopez", guests: cnt(10, 5, 7), staff: meal(MK, ["turkey", null]), pax: 24, office: { ...stampAt("05:43", "5:43 AM", "Annie"), guests: cnt(10, 5, 7), staff: meal(MK, ["turkey", null]) } }, "Maria", "5:18 AM", { guests: cnt(12, 5, 7) });
+  const C = done({ letter: "C", guide: "ZZ Test Emma Hall", guests: cnt(20, 6, 11), staff: meal(EL, ["turkey", "veggie"]), late: true, pax: 37 }, "Emma", "5:43 AM");
+  if (s === "not_final" || s === "failed") return { ...base, failed_tours: s === "failed" ? ["ZZ Test West"] : [], sheets: [table(CAFE, "not_final", [low([A, B, shRow({ letter: "C", guide: "ZZ Test Emma Hall", staff: EL, pax: 37 })])],
+    [{ kind: "changed", tour: "ZZ Lower Antelope", letter: "A", text: "ZZ Lower Antelope, Bus A: changed after it was confirmed. The guide has not confirmed again." }])] };
+  if (s === "wide") return { ...base, sheets: [table(CAFE, "final", [low("ABCDEFG".split("").map((l) => done({ letter: l, guide: "ZZ Test Emma Hall", guests: cnt(20, 6, 11), staff: meal(EL, ["turkey", "veggie"]), pax: 37 }, "Emma", "5:12 AM")))])] };
+  return { ...base, sheets: [table(CAFE, s === "final" ? "final" : "may_change", [low([A, B, C])])] };
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
@@ -195,7 +283,7 @@ http.createServer(async (req, res) => {
     const body = JSON.parse((await raw(req)) || "{}");
     if (body.reset) { for (const k of Object.keys(ctl)) delete ctl[k]; log.length = 0; }
     Object.assign(ctl, body, { reset: undefined });
-    if (body.reset || "many" in body || "gone" in body) seed();
+    if (body.reset || "many" in body || "gone" in body || "g512" in body) { seed(); seedCrew(); }
     return send(res, 200, ctl);
   }
   if (p === "/auth/login") { res.setHeader("Content-Type", "text/html"); return res.end("LOGIN"); }
@@ -211,7 +299,31 @@ http.createServer(async (req, res) => {
     const d = url.searchParams.get("date");
     if (ctl.dayFail) return send(res, 500, { detail: "mock lunch-day failed" });
     return send(res, 200, { date: d, start_date: START, before_start: d < START, can_confirm: !ctl.partner && !ctl.staff && d >= START && d <= TOMORROW,
-      can_upload: !ctl.partner && d >= START && d <= TODAY, buses: buses.filter((x) => x.date === d).map((x) => pub(x.b)) });
+      can_upload: !ctl.partner && d >= START && d <= TODAY, buses: buses.filter((x) => x.date === d).map((x) => g512(x, pub(x.b))) });
+  }
+  if (p === "/api/operation-reports/lunch-sheet") {
+    if (!ctl.g512) return send(res, 404, { detail: "Not Found" });
+    if (ctl.partner) return send(res, 403, { detail: "Partners cannot open the restaurant count." });
+    if (ctl.sheetFail) return send(res, 500, { detail: "mock lunch-sheet failed" });
+    return send(res, 200, sheetOf(url.searchParams.get("date")));
+  }
+  if (p === "/api/operation-reports/lunch-day/office" && req.method === "POST") {
+    const body = JSON.parse((await raw(req)) || "{}");
+    entry.body = body;
+    const k = `${body.manifest_id}|${body.bus_key}`, x = buses.find((y) => y.date === body.date && y.mid === body.manifest_id && y.b.bus_key === body.bus_key), c = crew[k];
+    if (ctl.officeFail) return send(res, 400, { detail: ctl.officeFail });
+    // ctl.late = "43|A"：office 正在填的时候导游刚好补了确认
+    if (ctl.late === k && !c.guide) {
+      c.guide = { ...stampAt("05:42", "5:42 AM", "Sara"), late: true, guests: cnt(8, 6, 7), staff: x.b.staff_default.map((q, i) => per(q.name, q.role, i ? "beef" : "veggie")) };
+      c.hist.push(c.guide);
+      x.b.guide_block = { by: "Sara", at: c.guide.at, totals: T(21, 8, 6, 7), role: "guide", staff: null };
+      if (!x.b.report_id) { x.b.report_id = nextReport++; x.b.status = "open"; }
+    }
+    if ((c.guide ? c.guide.at : null) !== body.guide_at) return send(res, 409, { detail: "The guide confirmed at 5:42 AM. Check the numbers.", code: "guide_confirmed", crew_confirm: crewOf(x), office_edit: officeEdit(x) });
+    c.office = { ...stampAt("05:50", "5:50 AM", "Lizzie"), guests: cnt(body.guests.turkey, body.guests.veggie, body.guests.beef), staff: body.staff.map((q) => per(q.name, q.role, q.meal)) };
+    refresh(x.b);
+    if (!x.b.report_id) { x.b.report_id = nextReport++; x.b.status = "open"; }
+    return send(res, 200, { report_id: x.b.report_id, changed: true, crew_confirm: crewOf(x) });
   }
   if (p === "/api/operation-reports/lunch-day/confirm" && req.method === "POST") {
     const body = JSON.parse((await raw(req)) || "{}");
@@ -275,7 +387,7 @@ http.createServer(async (req, res) => {
       uploaded_at: `${x.date}T12:05:00-08:00`, read_totals: x.b.receipt.totals, read_error: "", read_at: `${x.date}T12:05:00-08:00`, totals: x.b.receipt.totals, edited: false, edited_by: null, edited_at: null }] : [];
     // v1.4：修改记录里 staff 的确认是 lunch_staff_confirm，导游的照旧 lunch_confirm（ctl.history）
     const history = ctl.history ? [{ at: `${x.date}T07:05:00-08:00`, by: "ZZ Test Annie", action: "lunch_staff_confirm", changes: [] }, { at: `${x.date}T12:40:00-08:00`, by: "ZZ Test Maria", action: "lunch_confirm", changes: [] }] : [];
-    return send(res, 200, { report: reportOf(x), history, updates: [], lunch: detailOf(x), receipts: ctl.partner ? [] : [...seeded, ...own] });
+    return send(res, 200, { report: reportOf(x), history, updates: [], lunch: ctl.g512 ? { ...g512(x, detailOf(x)), confirm_history: (x.date === TODAY && crew[`${x.mid}|${x.b.bus_key}`]?.hist || []).map((h, i, l) => ({ ...h, latest: i === l.length - 1 })), ...(x.b.ordered ? { ordered: { ...x.b.ordered, staff: 5 } } : {}) } : detailOf(x), receipts: ctl.partner ? [] : [...seeded, ...own] });
   }
   if (md && req.method === "PATCH") {
     const body = JSON.parse((await raw(req)) || "{}");

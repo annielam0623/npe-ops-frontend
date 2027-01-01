@@ -57,7 +57,7 @@ node run-all.js --keep-dev   # 跑完不关 next dev
 | dr | dashboard 改版阶段一：侧栏（收起 / 平铺 / 拖拽 / 钉住）、My shortcuts、Messages 每窗两张、Forms、占位页、Settings → Navigation |
 | dbsec | Dashboard 排班分两组（G411，mock 用 tasks-mock 的 ctl.sections）：整周两张表自己组在上 + Your team、Today's team 两段、Admin 组班次名、Open schedule 带 section、空组不出 / 只剩一组不出组名、没发布那句、开关不分组、旧后端同以前、手机 |
 | dor | Daily Operation Report：Dashboard 块、Log an incident 弹窗（三类必填、Accident 日期 / Unknown）、/daily-report 页、visible_to_me=false / 404 不渲染 |
-| dorlunch | Daily Operation Report › Lunch（G477 v1.3）：Lunch 汇总表（按日期 × 团、每车一行、Not confirmed 灰字、Unresolved 用后端 counts、Show more）、展开 Guest meals（+ Staff meals / Should be on receipt、红格照后端 mismatch）、Staff meals 下拉 / Remove / + Add staff meal（灰绿）、Confirm 只发 {name, role, meal}（去掉 hr_id）、400 detail 原样红字、离页拦截、手机版不横晃 |
+| dorlunch | Daily Operation Report › Lunch（G477 v1.3）：Lunch 汇总表（按日期 × 团、每车一行、Not confirmed 灰字、Unresolved 用后端 counts、Show more）、展开 Guest meals（+ Staff meals / Should be on receipt、红格照后端 mismatch）、Staff meals 下拉 / Remove / + Add staff meal（灰绿）、Confirm 只发 {name, role, meal}（去掉 hr_id）、400 detail 原样红字、离页拦截、手机版不横晃；G512：给餐馆的报数表（头一天 / 当天、红黄绿条、没分车、没餐馆、7 台车并排）、导游确认信息、office 5:40 AM 以后改数（409 换成导游的数再存） |
 | da | /dispatch（含 Morning Relay、离开提醒、Step 2 的 Import history 入口） |
 | hr | /settings/hr |
 | commission | /settings/hr › Guide & Driver Commission + 销售报表 Add-ons；⑥ = G480 Papillon 单子自动对比（#n 对 docs/previews/g480-papillon/checks.md，数据在 commission-papillon-data.js；只跑这部分：ONLY=papillon） |
