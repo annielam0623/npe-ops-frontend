@@ -77,7 +77,8 @@ export function AutoTourCard({
   manual,
   onManual,
   showManual,
-  locked,
+  held,
+  busy,
   canSend,
   checking,
   onSend,
@@ -97,8 +98,10 @@ export function AutoTourCard({
   onManual: (on: boolean) => void;
   /** 有人可以发才出 Send manually。 */
   showManual: boolean;
-  /** 没存 / 正在读：勾和键都灰。 */
-  locked: boolean;
+  /** 这个团有没存的：勾和键都灰。 */
+  held: boolean;
+  /** 正在核对 / 换天 / 保存：先按不了，勾留着。 */
+  busy: boolean;
   /** 名单里有勾着的人。 */
   canSend: boolean;
   checking: boolean;
@@ -111,7 +114,7 @@ export function AutoTourCard({
   const red = lines.filter((l) => l.tone === "red");
   // 收起时只留要处理的（样图）；点开全写。
   const shown = open || !red.length ? lines : red;
-  const on = showManual && manual && !locked;
+  const on = showManual && manual && !held;
   return (
     <div
       data-hoover-section
@@ -148,14 +151,14 @@ export function AutoTourCard({
             <label
               className={cn(
                 "flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap",
-                locked ? "cursor-not-allowed text-[#9ca3af]" : "cursor-pointer",
+                held ? "cursor-not-allowed text-[#9ca3af]" : "cursor-pointer",
               )}
             >
               <input
                 type="checkbox"
                 data-send-manually
                 checked={on}
-                disabled={locked}
+                disabled={held || busy}
                 onChange={(e) => onManual(e.target.checked)}
                 className="size-[17px] accent-[#16a34a]"
               />
@@ -165,7 +168,7 @@ export function AutoTourCard({
           <button
             type="button"
             data-tour-send
-            disabled={!on || !canSend}
+            disabled={!on || !canSend || busy}
             onClick={onSend}
             className={cn(
               SEND_KEY,

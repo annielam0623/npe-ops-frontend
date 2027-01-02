@@ -3600,7 +3600,8 @@ function TourSectionRows({
         onManual={own.onManual}
         // 全发完了没有勾；名单里勾了 Send anyway 又有了（要能再发一次）。
         showManual={fresh.length + crewFresh.length > 0 || ticked}
-        locked={held.length > 0 || !canSend}
+        held={held.length > 0}
+        busy={!canSend}
         canSend={ticked}
         checking={checking}
         onSend={onSend}
