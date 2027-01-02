@@ -6,6 +6,34 @@
 
 > **下一个主窗口：先读最上面的收工交接，再读当天记录，开工照 CLAUDE.md 开工必做第 4 条先列「Annie 提过没做完的」问她。**
 
+## 📦 01-01 晚交接（2c 写，22:55；这一节最新，跟下面不同的以这里为准）
+
+- **今晚上线（ops main = f382f1e4；后端 main 含 82ccd82e）**：
+  - 15419dd4（18:26）：Dispatch 没保存就弹窗提醒 + Hoover 自动发提示。
+  - 6cbe00f2（21:23）：Send 页最下面 Sent automatically 一块 + Send manually 勾。
+  - f382f1e4（22:48）：Recent runs 的「Hoover Dam check」+ How to use。
+  - 后端 G527（22:30 推）：8:40 补查，还有没发到的就发 Notice + 邮件。线上是不是新版没证实，1/2 早上看实际结果。
+- **已批、还没上：铃铛 + 急事弹窗**。Annie 原话：「铃铛可以，核对通过后直接上线」「弹窗可以，改好核对通过后直接上线」。
+  - 铃铛 task/notice-bell @ 4dc1a3e4（C:/Code/ops-bc-bell）；弹窗 task/urgent-popup @ 35b1d3db，叠在铃铛上（C:/Code/ops-bc-popup）。都已推 origin，已合 main f382f1e4。
+  - ⚠️ 这两个提交只有 tsc、eslint 过。全套和 build 没跑完（收工停掉），1/2 由 bc 重跑。
+  - 合 main 之前的结果：铃铛 86071766 上 bell 82/82、build 过，nav 42、tasks 278、tt 264、mt 401、night 188、tk 167、dr 92 是在前一个提交 806dc431 上过的；弹窗 c97ead99 上 urgent 56/56，别的套件和 build 在弹窗分支上一次都没跑完过。
+  - 检查都用模拟接口，没试真手机。「照样弹」的 9 处只用假框试过，没逐个打开。
+  - 等：后端 G528（分支 task/urgent-popup；建表已做，还差每分钟定时任务、Hoover 剩余数、催邮件、四个审查，再由 Annie 跑 release.py，最早 1/2）。
+- **1/2 早上，按顺序**：
+  1. 开工先列最近 7 天「Annie 提过没做完的」（一直没列过）。
+  2. 8:33 收 08 核的 Hoover 8:30 实发；8:45 核 8:40 补查有没有跑（都发到了记 quiet，不发 Notice / 邮件）。报 Annie。
+  3. bc 重跑铃铛、弹窗全套 + build，过了发 2c 和 08，08 核最终提交。
+  4. 后端 G528 上线、08 回「可以推」后：先推铃铛，再推弹窗，打开给 Annie 看，更新 Trello / 概览 / 本文件。
+  5. 后端 b8224501（G526 文字）等 Hoover 核完再合，跟 G527 有冲突要解（08 做）。
+- **等 Annie（都问过，不在回复里重复问）**：
+  - 车卡三个下拉拿掉「Type a name...」能不能动手。一行代码没写；cc 估约 1 小时 + da 套件 20 多分钟。缺口：Drivers & guides 不能直接加 Driver + Guide，要先找 admin 改 Position。
+  - 导游管理：颜色 A/B（推荐 B）+ 动手，周一 1/4 要用。
+  - 自费键 A + 动手；CHDKY1AA9 当天加单没提醒 A/B/C；推文档到 main；选餐 / Confirm lunch 周日 1/3。
+- **还没给她看的，按这个顺序给**：短信跟任务走样稿（docs/send-auto-section @ 4b8408c9，两题）→ 改错字英文（task/auto-send-text-fix @ 8801c57e，合之前先并最新 main 再跑检查）→ 4 页自动发提示样稿（Downloads\auto-send-line-preview）。
+- **窗口**：bc、cc 都收工了，没有没推的改动，自己起的程序都关了。
+- **登记没动**：Tickets Tracking 在 320 宽手机左右晃 27px。
+- **Trello / 概览网页**：Trello 自动发 section、没存提醒两张放今日完成；「铃铛 + 急事弹窗」放进行中；8:40 补查的卡由 08 放。概览网页由 08 更新（今日完成 141、进行中 54，版本 1798872668-956d），2c 重读核过这两张都在，没有另改。
+
 ## 🌵 01-01 凌晨（2c）Hoover Dam 每天 8:30 自动发（G491）
 
 - Annie 原话（08 转，本窗口还没亲口说上线）：「还有一件事情要做，从今天开始hoover dam的morning pick up remidner，司机和客人的，都在8：30自动发送」；「把hooverdam的司机和导游从司机导游的名单里拿走，放到hooverdaam发送那里，然后用红色字体表明会在8：30am进行自动发送」。
