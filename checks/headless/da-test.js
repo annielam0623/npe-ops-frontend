@@ -1081,16 +1081,17 @@ async function run() {
     check("发完重拉名单：又从全勾开始（同旧页面，跳过只管这一次）", await evaluate(`return ${dp}.querySelector('tr[data-key="typed:PAM"] input').checked && ${dp}.querySelector('th input[type=checkbox]').checked;`));
     await ctl({ driverAlt: false });
 
-    // 默认只勾开 relay 车的人（Annie 2026-10-18：「早班自动勾选 relay，出现的清单是当天全部排了班的司机」）
+    // 现状：能发的全勾。10-18 想做成只勾开 relay 车的人，但页面拿代号 relay 去比后端给的段名（Morning Relay · …），从没生效；
+    // 这里以前过了是因为模拟数据写的是代号。先勾谁以后照「短信跟任务走」改（2027-01-01），到时这里一起改。
     await ctl({ driverAllOk: true });
     await goto(`${APP}/dispatch?date=2026-10-05`);
     await waitFor("document.querySelector('.vrow')");
     await helpers();
     await clickRefresh(dp);
     await waitFor(`${dp}.textContent.includes('selected.')`);
-    check("默认只勾开 relay 车的人：FREDDY（relay）勾上；GIA（只开 Tour 车）列出来但不勾、没灰掉；1 driver selected", await evaluate(`const c = (k) => ${dp}.querySelector('tr[data-key="' + k + '"] input[type=checkbox]'); return c('hr:1').checked && !c('hr:2').checked && !c('hr:2').disabled && ${dp}.textContent.includes('1 driver selected.');`), await evaluate(`return ${dp}.textContent;`));
+    check("默认全勾（现状）：FREDDY（relay）、GIA（只开 Tour 车）都勾上；2 drivers selected", await evaluate(`const c = (k) => ${dp}.querySelector('tr[data-key="' + k + '"] input[type=checkbox]'); return c('hr:1').checked && c('hr:2').checked && !c('hr:2').disabled && ${dp}.textContent.includes('2 drivers selected.');`), await evaluate(`return ${dp}.textContent;`));
     await evaluate(`${dp}.querySelector('tr[data-key="hr:2"] input[type=checkbox]').click();`);
-    check("staff 可以自己勾只开 Tour 车的 GIA：2 drivers selected、全选框跟着勾上", await evaluate(`return ${dp}.textContent.includes('2 drivers selected.') && ${dp}.querySelector('th input[type=checkbox]').checked;`));
+    check("staff 可以取消只开 Tour 车的 GIA：1 driver selected、全选框跟着取消", await evaluate(`return ${dp}.textContent.includes('1 driver selected.') && !${dp}.querySelector('th input[type=checkbox]').checked;`));
     await ctl({ driverAllOk: false });
 
     // G215（后端 49c400a）：司机页开关 driver_page 关着 ⇒ Send texts now 不能点、旁边灰字照后端原文；开着照旧；后端拒发 400 ⇒ 确认框红字写 detail。
@@ -3486,7 +3487,8 @@ async function run() {
     check("G266：Sent 列紧跟名字（Driver|Sent|… / Guide|Sent|…）", (await evaluate(`return ${heads("Send to driver")};`)) === "Driver|Sent|Mobile|Runs|Can text?" && (await evaluate(`return ${heads("Send to guide")};`)) === "Guide|Sent|Mobile|Buses|Can text?", await evaluate(`return ${heads("Send to driver")};`));
     check("G266：都没发过 ⇒ 每行灰字 Not sent、没有淡黄行", await evaluate(`const m = [...${dp}.querySelectorAll('[data-notice-mark]')]; return m.length >= 5 && m.every((x) => x.dataset.noticeMark === 'not-sent' && x.textContent === 'Not sent' && getComputedStyle(x).color === 'rgb(107, 114, 128)') && ![...${dp}.querySelectorAll('tbody tr')].some((tr) => tr.className.includes('bg-[#fff8e1]'));`));
     check("G266：How to use 加了三条（原文）", await evaluate(`const t = ${dp}.textContent.replace(/\\s+/g, ' '); return t.includes('Each driver and guide shows “Sent by Annie on Oct 5, 9:53 PM” once a text went out to them for this day, or “Not sent”.') && t.includes('Only the people you ticked and texted are marked Sent. To text someone you missed, tick only that person and click Send texts now.') && t.includes('If a text failed, that person stays “Not sent”. Check their mobile number in Human Resource, then send to them again.');`));
-    // 发给 FREDDY（默认只勾 relay 的 FREDDY）⇒ 重读后 FREDDY 淡黄 + 标签，GIA 还是 Not sent
+    // 只发 FREDDY（默认全勾，先取消 GIA）⇒ 重读后 FREDDY 淡黄 + 标签，GIA 还是 Not sent
+    await evaluate(`${dp}.querySelector('tr[data-key="hr:2"] input').click();`);
     await evaluate(`$btn('Send texts now', ${dp}.querySelector('[aria-label="Send to driver"]')).click();`);
     await waitFor(dlg);
     await evaluate(`$btn('Text 1 driver', ${dlg}).click();`);
@@ -4079,9 +4081,9 @@ async function relayAssistant() {
   const dpa = "document.querySelector('section[aria-label=\"Send to drivers & guides\"]')";
   await waitFor(`${dpa}?.querySelector('tr[data-key="hr:6"]')`, 15000);
   const runs = (k) => evaluate(`return [...${dpa}.querySelector('tr[data-key="${k}"]').children].map((td) => td.textContent.trim()).join('|');`);
-  check("Relay 助理 Send to driver：PAM 一行 Runs「relay · 768 · Relay assistant (with FREDDY)」，能勾", (await runs("hr:6")).includes("relay · 768 · Relay assistant (with FREDDY)") && await evaluate(`const c = ${dpa}.querySelector('tr[data-key="hr:6"] input'); return c.checked && !c.disabled;`), await runs("hr:6"));
+  check("Relay 助理 Send to driver：PAM 一行 Runs「Morning Relay · 1st Round · 768 · Relay assistant (with FREDDY)」，能勾", (await runs("hr:6")).includes("Morning Relay · 1st Round · 768 · Relay assistant (with FREDDY)") && await evaluate(`const c = ${dpa}.querySelector('tr[data-key="hr:6"] input'); return c.checked && !c.disabled;`), await runs("hr:6"));
   check("Relay 助理 Send to driver：手打的助理灰着不能勾，写后端原因「Typed in by hand, not in HR」", (await runs("typed:ZZ Test Helper")).includes("Typed in by hand, not in HR") && await evaluate(`return ${dpa}.querySelector('tr[data-key="typed:ZZ Test Helper"] input').disabled;`), await runs("typed:ZZ Test Helper"));
-  check("Relay 助理 Send to driver：司机那几行照旧（FREDDY「relay · 768」，不写 Relay assistant）", (await runs("hr:1")).includes("relay · 768") && !(await runs("hr:1")).includes("Relay assistant"));
+  check("Relay 助理 Send to driver：司机那几行照旧（FREDDY「Morning Relay · 1st Round · 768」，不写 Relay assistant）", (await runs("hr:1")).includes("Morning Relay · 1st Round · 768") && !(await runs("hr:1")).includes("Relay assistant"));
   const ym = await evaluate(`return ${dpa}.querySelector('[data-assistant-missing]')?.textContent.trim() ?? null;`);
   check("Relay 助理 Send to driver：勾了没选人的车出黄框一句，不挡 Send", ym === "Morning Relay · 1st Round · 2056: Needs assistant is ticked but no assistant is picked. No assistant will be texted for this car." && await evaluate(`return !$btn('Send texts now', ${dpa}.querySelector('[aria-label="Send to driver"]')).disabled;`), String(ym));
   await ctl({ assist: false });
@@ -4627,7 +4629,7 @@ async function sendHold() {
   await waitFor(loaded, 30000);
 
   // 没改动 ⇒ 照旧，一个红字都没有。
-  check("方案 A 没改动：没有黄条 / 红字；1st Round、Hoover Dam、West Rim 都能点；GIA 能勾（只开团车的司机默认不勾，照旧）、FREDDY 勾着", await evaluate(`return ${nothingHeld} && !$btn('Preview & send', ${r1box}).disabled && !${secOf("Hoover Dam")}.querySelector('[data-tour-send]').disabled && !${secOf("West Rim Bus Tour")}.querySelector('[data-tour-send]').disabled && !${sendDrv}.querySelector('tr[data-key="hr:2"] input').disabled && ${sendDrv}.querySelector('tr[data-key="hr:1"] input').checked;`), await evaluate(`return ${panel("send")}.textContent.slice(0, 300);`));
+  check("方案 A 没改动：没有黄条 / 红字；1st Round、Hoover Dam、West Rim 都能点；GIA 能勾、FREDDY 勾着", await evaluate(`return ${nothingHeld} && !$btn('Preview & send', ${r1box}).disabled && !${secOf("Hoover Dam")}.querySelector('[data-tour-send]').disabled && !${secOf("West Rim Bus Tour")}.querySelector('[data-tour-send]').disabled && !${sendDrv}.querySelector('tr[data-key="hr:2"] input').disabled && ${sendDrv}.querySelector('tr[data-key="hr:1"] input').checked;`), await evaluate(`return ${panel("send")}.textContent.slice(0, 300);`));
 
   // ① 只改 West Rim。
   await toAssign();
@@ -4700,7 +4702,7 @@ async function sendHold() {
   // How to use 原文（两份）。
   check("方案 A How to use — Morning Relay 加了一条（原文）", (await evaluate(`return document.querySelector('section[aria-label="Morning Relay — send to guests"] [data-howto-send-hold]')?.textContent.replace(/\\s+/g, ' ').trim();`)) === "Sending uses the saved schedule. If a tour or the Morning Relay has unsaved changes on the Assign tab, only the sends that include it are off, with a red note saying which one: a tour’s own Preview & send, and the whole round if any tour in that round (or the Morning Relay cars) is not saved. Save it on the Assign tab; everything else can still be sent. The yellow bar at the top lists each vehicle that isn’t saved: click one (or Back to Assign) to go straight to it on the Assign tab, where a note on the vehicle says what changed or why it couldn’t be saved. The tour names in the red notes go there too.");
   check("方案 A How to use — Send to drivers & guides 加了一条（原文）", (await evaluate(`return document.querySelector('section[aria-label="Send to drivers & guides"] [data-howto-send-hold]')?.textContent.replace(/\\s+/g, ' ').trim();`)) === "A driver or guide on a tour with unsaved changes on the Assign tab can’t be ticked until you save that tour; the red note says which tour — click its name to go to it. Everyone else can be texted.");
-  await ctl({ tourCar: false, tourCarTI: false, driverAllOk: false, noticeIds: false });
+  await ctl({ tourCar: false, tourCarTI: false, driverAllOk: false, noticeIds: true });
 }
 
 // 没存的车逐台列出、跳过去（Annie 2026-12-22「红框用粗一点的，动手」，preview LWA9isS8xyDWjVsj6FEwog v3）：
@@ -4746,8 +4748,7 @@ async function jumpVehicle() {
   const LABEL = /^(Bus [A-C]|No vehicle) · [A-Z][A-Za-z ]* ›$/;
 
   // ── ① Send 红字进红框、团名是链接（2026-10-05，同 sendHold 的数据） ──
-  // noticeIds false：司机按团名对（整套连跑时前面几段已把 10-05 的车重存过、id 变了，按 id 对不上）。
-  await ctl({ tourCar: true, tourCarTI: true, driverAllOk: true, noticeIds: false, relaySent: [], incomplete: null, incompletePeople: null, sendBlocked: null, mockToday: "2026-10-05", saveErr: "" });
+  await ctl({ tourCar: true, tourCarTI: true, driverAllOk: true, noticeIds: true, relaySent: [], incomplete: null, incompletePeople: null, sendBlocked: null, mockToday: "2026-10-05", saveErr: "" });
   await goto(`${APP}/dispatch?date=2026-10-05&tab=send`);
   await waitFor("document.querySelector('.vrow')", 30000);
   await helpers();
@@ -4915,7 +4916,7 @@ async function jumpVehicle() {
   // ── ⑥ How to use（原文，preview 第七节） ──
   check("How to use — Assign 新加一条（原文），放在讲 Save 的那条后面", await evaluate(`const li = document.querySelector('[data-howto-unsaved-vehicle]'); const prev = li?.previousElementSibling; return li?.textContent.replace(/\\s+/g, ' ').trim() === 'A vehicle with changes that aren’t saved has a yellow note saying what you changed; press Save on that vehicle. If it couldn’t be saved, the note is red and says what to fix first. Next unsaved vehicle takes you to the next one.' && prev.textContent.includes('Press Save next to Edit to save that tour');`));
   ws.onmessage = orig;
-  await ctl({ tourCar: false, tourCarTI: false, driverAllOk: false, noticeIds: false, saveErr: "" });
+  await ctl({ tourCar: false, tourCarTI: false, driverAllOk: false, noticeIds: true, saveErr: "" });
 }
 // ── Private Tour 手填接客酒店（Annie 2026-12-27「动手」，preview 66F9ku9ErnhSq61bhMSRiW v3；接口 pt-typed-hotel-2026-12-27） ──
 async function typedHotel() {
@@ -5036,7 +5037,7 @@ async function notTexted() {
   const P = (key, name, n, cars, bad) => ({ key, name, phone: bad === "No mobile number in HR" ? "" : `+170255501${n}`, can_send: !bad, why: bad || "", cars });
   const SENT = { sent_at: "2026-10-05T04:53:00+00:00", sent_by: "Annie", failed_at: null };
   await ctl({
-    tourCar: true, tourCarTI: true, noticeIds: false, incomplete: null, incompletePeople: null, sendBlocked: null, driverFail: false, guideFail: false, relaySent: [], mockToday: "2026-10-05", resetDay: "2026-10-05",
+    tourCar: true, tourCarTI: true, noticeIds: true, incomplete: null, incompletePeople: null, sendBlocked: null, driverFail: false, guideFail: false, relaySent: [], mockToday: "2026-10-05", resetDay: "2026-10-05",
     marks: false, noticeMarks: { "hr:47": SENT, "hr:53": SENT },
     driverPeople: [
       P("hr:46", "PRIYA", 13, [{ shift: R2, van: "2061", tour: null }]),
@@ -5179,7 +5180,7 @@ async function hooverCrew() {
     require("fs").writeFileSync(path.join(process.env.HC_SHOT, name + ".png"), Buffer.from(r.data, "base64"));
   };
   const open = async (hoover, o = {}) => {
-    await ctl({ hoover, tourCar: false, tourCarTI: false, noticeIds: false, incomplete: null, incompletePeople: null, sendBlocked: null, driverPeople: null, guidePeople: null, relaySent: [], noticeMarks: {}, marks: false, mockToday: "2026-10-05", resetDay: "2026-10-05", ...(o.ctl ?? {}) });
+    await ctl({ hoover, tourCar: false, tourCarTI: false, noticeIds: true, incomplete: null, incompletePeople: null, sendBlocked: null, driverPeople: null, guidePeople: null, relaySent: [], noticeMarks: {}, marks: false, mockToday: "2026-10-05", resetDay: "2026-10-05", ...(o.ctl ?? {}) });
     await cdp("Page.navigate", { url: "about:blank" });
     await sleep(200);
     await gotoFresh(`${APP}/dispatch?date=2026-10-05&tab=send${o.q ?? ""}`);
