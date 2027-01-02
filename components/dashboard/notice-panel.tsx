@@ -55,6 +55,9 @@ const SCHEDULE_ADMIN_NOTICES = new Set([
   "schedule_publish_reminder",
 ]);
 export function noticeHref(notice: ApiNotice): string | null {
+  // Hoover Dam 没发出去：直接到 Send 页「Sent automatically」那一行（Annie 2027-01-01 看过样图）。
+  if (notice.type === "hoover_not_sent" && notice.link?.includes("?"))
+    return `${notice.link}&at=auto`;
   return SCHEDULE_ADMIN_NOTICES.has(notice.type)
     ? "/settings/hr?tab=schedule"
     : notice.link;
