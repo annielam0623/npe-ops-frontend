@@ -3596,7 +3596,10 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           The last check is at 11:59 PM that day. Even then, send by hand: orders
           booked after the last check or on the tour day, orders the system skipped
           (for example no tour type, pickup time or pickup location), and orders
-          that failed to send.
+          that failed to send. To find failed orders, open Tour Confirmation
+          Tracking and look for a red Failed under SMS or Email. Fix the phone or
+          email in Rezdy or TripGuru, then send the order again from here and
+          tick <b>Send anyway</b> in the send window.
         </>,
         <>
           <b>Shuttle orders are never sent automatically.</b> Last Minute Order
