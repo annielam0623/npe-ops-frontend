@@ -131,6 +131,11 @@ const LAYOUT = `
     await click(inItem("pickup_missing", "Open order"));
     check("点 Open：去那一页，列表关上", await waitFor("location.pathname === '/orders/R0002'", 8000) && (await evaluate(`return !${PANEL};`)));
 
+    // 人就在那一页、只是参数不同：整页重开（Dispatch 只在打开时读网址）
+    await open("/orders/R0002?tour_date=2027-01-05"); await click(BELL); await waitFor("document.querySelector('[data-bell-item=pickup_missing]')");
+    await evaluate("window.__same = 1;"); await click(inItem("pickup_missing", "Open order"));
+    check("点 Open，人就在那一页、日期不同：整页重开到对的日期", await waitFor("!window.__same && location.search === '?tour_date=2027-01-02'", 10000));
+
     // 没有 / 慢 / 坏 / 没接口 / 没登录
     await open("/orders", { empty: true }); await sleep(1200);
     check("一条都没有：不写数字", (await count()) === "");
