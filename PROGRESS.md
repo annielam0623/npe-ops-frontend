@@ -96,6 +96,7 @@
 - ✅ **弹窗 + Hoover 自动发提示上线 2027-01-01 18:26**：ops main 15419dd4（bc；08 PASS + 18:25 查没人在发送；Annie 原话「可以，检查和核对都通过后直接上线」）。da 1251/1251（55355ac4，之后补三条只单跑 hooverCrew 161/161）、night 188、leave 59、tsc、build、eslint 0 错。线上文件已核到新代码；**1/2 真数据还没核，弹窗线上没试（只有测试里过）**。已在 Annie 的 Chrome 打开 1/2 Send 页。
 - **车卡下拉「Type a name...」的来历**（Annie 问，已答）：10-03 她临时许可「允许 staff 临时手填，然后我来加名字进 HR」（后端 884d7b7^2~1:tasks/ACTIVE.md），没有电话；10-26 G192 样稿 Q5 是我们推荐保留、6 题合一起她回「ok」。等她说动手：cc 拿掉司机 / 导游 / 助理三格的这一项、改 5 处字，约 1 小时 + 检查。缺口：Drivers & guides 不能直接加 Driver + Guide，先找 admin 改 Position。截图 Downloads/dispatch-dropdown-after.png。
 - 🔨 **自动发送 section「Sent automatically」+ Send manually 勾：2027-01-01 18:3x Annie 动手**（原话「动手，检查和核对都通过后直接上线」）：cc 写，分支 task/send-auto-section-live（从 main 15419dd4），照 Downloads/send-auto-only/index.html；Hoover 移到 Send 页最下面、键平时灰、勾了才绿、名单默认收起；纯前端。今晚 12 点前 PASS 就推，来不及明早发完再上。1/2 线上 Send 栏真数据已核（蓝字 8:30 AM，1756，19 单）；车卡和弹窗线上还没看到。
+- 📌 **Hoover 8:40 还有没发到的 ⇒ Notice + 邮件（后端）**：Annie 2027-01-01 晚原话「如果8：40还有没发送出去的，发notice和邮件给当班的人，morning的和上8点班的人」。查后端 main：Notice 已有（hoover_auto_send.notify，给此刻在班的人，没人在班给 Super Admin，所有组），邮件没有。已交 08 评估（收件人、8:40 复查、Notice 结尾改成先勾 Send manually），邮件文字已给 Annie，等她说动手。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
