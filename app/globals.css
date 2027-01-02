@@ -498,3 +498,34 @@ html[data-mf-full] [data-app-topbar] {
     margin-bottom: -8px;
   }
 }
+
+/* 急事弹窗（Annie 2027-01-01）：弹出来左边橙条闪两下再定住；手机从底下升上来。 */
+.urgent-box {
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+  animation: urgent-pulse 1s ease-in-out 2;
+}
+@keyframes urgent-pulse {
+  50% {
+    border-left-color: #fed7aa;
+    box-shadow:
+      0 24px 70px rgba(0, 0, 0, 0.7),
+      -6px 0 22px rgba(253, 186, 116, 0.45);
+  }
+}
+@keyframes urgent-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (width < 640px) {
+  .urgent-box {
+    animation:
+      urgent-up 0.28s ease-out,
+      urgent-pulse 1s ease-in-out 0.3s 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .urgent-box {
+    animation: none;
+  }
+}

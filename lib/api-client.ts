@@ -59,7 +59,8 @@ export async function apiFetch<T>(
   path: string,
   options: ApiFetchOptions = {},
 ): Promise<T> {
-  const { method = "GET", body, headers, signal, cache, next, query } = options;
+  const { method = "GET", body, headers, signal, cache, next, query, keepalive } =
+    options;
 
   // FormData（上传文件）原样交给 fetch，由浏览器自己写 multipart 的 Content-Type 和 boundary。
   const isFormData =
@@ -72,6 +73,7 @@ export async function apiFetch<T>(
     signal,
     cache,
     next,
+    keepalive,
     headers: {
       Accept: "application/json",
       ...(hasJsonBody ? { "Content-Type": "application/json" } : {}),

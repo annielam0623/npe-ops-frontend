@@ -5,6 +5,8 @@ export type QueryValue = string | number | boolean | null | undefined;
 export type QueryParams = Record<string, QueryValue | QueryValue[]>;
 
 export interface ApiFetchOptions {
+  /** 页面正在换走也要送到的小请求（接手急事）。 */
+  keepalive?: boolean;
   method?: HttpMethod;
   query?: QueryParams;
   body?: unknown;

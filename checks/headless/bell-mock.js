@@ -1,6 +1,6 @@
 // 顶栏铃铛（Annie 2027-01-01）的模拟后端：提醒 / 交接 / 轻接口 / 身份自己答，页面别的数据原样转给现成的模拟
 //   （/morning-pickup 用 mt、/tour-confirmation 用 tt、/tickets-reminder 用 tk；其余用 mt），各在 MOCK_PORT+21…+23 上由本进程起。
-// 控制：POST /__ctl {upstream, role, codes, noticeVis, bell404, bellFail, noticesFail, slow, reset…}；GET /__log（只记自己答的）。
+// 控制：POST /__ctl {urgent: [急事], takeDelay, takeFail, upstream, role, codes, noticeVis, bell404, bellFail, noticesFail, slow, reset…}；GET /__log（只记自己答的）。
 const http = require("http");
 const path = require("path");
 const { spawn } = require("child_process");
@@ -21,7 +21,7 @@ const ago = (min) => {
   while (laDay(t) !== laDay(Date.now())) t += 60_000;
   return new Date(t).toISOString();
 };
-const DEF = { upstream: "mt", role: "staff", codes: null, noticeVis: "staff", bell404: false, bellFail: false, noticesFail: false, fail401: false, slow: 0, empty: false, many: 0, supervisor: false };
+const DEF = { upstream: "mt", role: "staff", codes: null, noticeVis: "staff", bell404: false, bellFail: false, noticesFail: false, fail401: false, slow: 0, empty: false, many: 0, supervisor: false, urgent: [], takeDelay: 0, takeFail: false };
 let ctl, notices, tasks, log = [];
 function reset() {
   ctl = { ...DEF };
@@ -69,6 +69,16 @@ http.createServer(async (req, res) => {
     Object.assign(ctl, b);
     return json(res, 200, ctl);
   }
+  // G528 急事：popup = 在班而且没人（有效）接手。ctl.urgent 一项：{id, kind, duty=true, taken}；taken: {name, at, mine, minsAgo}。
+  const WORDS = {
+    hoover_not_sent: { title: "Hoover Dam not sent", what: "2 orders, 2 drivers, 1 guide", how_to: "Tick Send manually, then click Preview & send.", link: "/dispatch?date=2027-01-01&tab=send&at=auto", link_label: "Open Dispatch", notice_id: 1, counts: { orders: 2, drivers: 2, guides: 1 } },
+    pickup_missing: { title: "R0002 not sent", what: "No pickup location", how_to: "Add it in Rezdy, click Refresh from Rezdy, then Send tour confirmation.", link: "/orders/R0002?tour_date=2027-01-02", link_label: "Open order", notice_id: 5, counts: null },
+    pickup_time_choice: { title: "R0003 not sent", what: "Two different pickup times", how_to: "Choose the right one on the order.", link: "/orders/R0003?tour_date=2027-01-02", link_label: "Open order", notice_id: 71, counts: null },
+  };
+  const wire = (u) => {
+    const t = u.taken ? { name: u.taken.name, at: new Date(Date.now() - (u.taken.minsAgo ?? 0) * 60_000).toISOString(), mine: !!u.taken.mine, expired: (u.taken.minsAgo ?? 0) >= 10 } : null;
+    return { id: u.id, kind: u.kind, ...WORDS[u.kind], order_number: null, tour_date: "2027-01-02", since: ago(11), popup: u.duty !== false && (!t || t.expired), taken: t };
+  };
   const mine = p === "/api/me" || p === "/api/me/permissions" || p === "/api/settings/dashboard-widgets" || p.startsWith("/api/notices") || p.startsWith("/api/tasks/today") || p.startsWith("/api/team/messages/");
   if (!mine) {
     const port = UP[ctl.upstream] ?? UP.mt;
@@ -86,8 +96,17 @@ http.createServer(async (req, res) => {
     if (ctl.bell404) return json(res, 404, { detail: "Not Found" });
     if (ctl.bellFail) return json(res, 500, { detail: "mock: down" });
     if (ctl.role === "partner") return json(res, 403, { detail: "No permission" });
-    const n = list().filter(inBell).length + pending().length;
-    return json(res, 200, { now: new Date().toISOString(), bell_count: n, urgent: [] });
+    const n = list().filter(inBell).length + pending().length + ctl.urgent.filter((u) => !list().some((x) => x.id === WORDS[u.kind].notice_id)).length;
+    return json(res, 200, { now: new Date().toISOString(), bell_count: n, urgent: ctl.urgent.map(wire) });
+  }
+  const take = /^\/api\/notices\/urgent\/(\d+)\/take$/.exec(p);
+  if (take) {
+    if (ctl.takeDelay) await new Promise((r) => setTimeout(r, ctl.takeDelay));
+    if (ctl.takeFail) return json(res, 500, { detail: "Server is busy." });
+    const u = ctl.urgent.find((x) => x.id === Number(take[1]));
+    if (!u) return json(res, 404, { detail: "Not found" });
+    if (!u.taken || (u.taken.minsAgo ?? 0) >= 10) u.taken = { name: "ZZ Test", mine: true, minsAgo: 0 };
+    return json(res, 200, wire(u));
   }
   if (p === "/api/notices" && req.method === "GET") {
     if (ctl.slow) await new Promise((r) => setTimeout(r, ctl.slow));

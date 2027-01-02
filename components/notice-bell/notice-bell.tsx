@@ -3,16 +3,20 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { POLL_INTERVAL_MS, WIDGET_NOTICE } from "./config";
-import { isStatus } from "@/lib/api-errors";
-import { fetchBellCount } from "@/lib/notice-bell-api";
+import { WIDGET_NOTICE } from "./config";
+import {
+  isHandled,
+  refreshBell,
+  setBellCount,
+  useBell,
+} from "@/lib/bell-store";
 import { onNoticesChanged } from "@/lib/notice-sync";
 import { usePageVisibility } from "@/lib/page-visibility";
 import { usePermissions } from "@/lib/staff-permissions";
 import { cn } from "@/lib/utils";
-import { setVisibleInterval } from "@/lib/visible-poll";
 
 import { BellPanel } from "./bell-panel";
+import { UrgentPopup } from "./urgent-popup";
 
 /**
  * 铃铛（Annie 2027-01-01「按推荐，动手」；位置「放在问候语的最后」）：每个员工页顶栏的标题后面，三个 Tracking 页在页头标题后面。
@@ -33,44 +37,13 @@ export function NoticeBell({ tracking = false }: { tracking?: boolean }) {
 function Bell({ tracking }: { tracking: boolean }) {
   const pathname = usePathname();
   const ref = useRef<HTMLButtonElement>(null);
-  const [polled, setPolled] = useState<number | null>(null);
+  const bell = useBell();
   // 开着的时候数字跟着列表走（点了 Got it 马上少一个）；关上以后用轻接口的数。
   const [listed, setListed] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
-  // 第一次回包之前不出；后端没上线（404）/ 不给看（403）一直不出。
-  const [on, setOn] = useState(false);
 
-  const gone = useRef(false);
-  const seq = useRef(0);
-  const load = useCallback(async () => {
-    if (gone.current) return;
-    const mine = ++seq.current;
-    try {
-      const n = await fetchBellCount();
-      // 晚到的旧回包不能盖掉新的数。
-      if (mine === seq.current) setPolled(n);
-      setOn(true);
-    } catch (error) {
-      if (isStatus(error, 404) || isStatus(error, 403)) {
-        // 不再每分钟问一次。
-        gone.current = true;
-        setOn(false);
-        return;
-      }
-      // 没登录由页面自己跳。其他错误：保留上一次的数，下一轮再试。
-      if (!isStatus(error, 401)) setOn(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-    const stop = setVisibleInterval(() => void load(), POLL_INTERVAL_MS);
-    const off = onNoticesChanged(load, () => void load());
-    return () => {
-      stop();
-      off();
-    };
-  }, [load]);
+  // Dashboard 的 Notice / 铃铛列表里 Got it、Accept 以后马上补拉。
+  useEffect(() => onNoticesChanged(null, () => void refreshBell()), []);
 
   // 换页就关。
   useEffect(() => setOpen(false), [pathname]);
@@ -82,26 +55,34 @@ function Bell({ tracking }: { tracking: boolean }) {
 
   // 列表里数出来的就是最新的：关上后先用它，不等下一轮。
   const onCount = useCallback((n: number) => {
-    seq.current++;
     setListed(n);
-    setPolled(n);
+    setBellCount(n);
   }, []);
 
-  if (!on) return null;
-  const n = (open ? listed : null) ?? polled ?? 0;
+  // 第一次回包之前不出；后端没上线（404）/ 不给看（403）一直不出。
+  if (bell.status !== "on") return null;
+  const n = (open ? listed : null) ?? bell.count ?? 0;
+  const hot = bell.urgent.some((u) => !isHandled(u));
   return (
     <>
       <button
         ref={ref}
         type="button"
         data-notice-bell
-        aria-label={n > 0 ? `Notice, ${n} new` : "Notice"}
+        data-bell-hot={hot || undefined}
+        aria-label={
+          (n > 0 ? `Notice, ${n} new` : "Notice") +
+          (hot ? ", nobody is on an urgent one" : "")
+        }
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cn(
           "relative inline-flex size-10 flex-none cursor-pointer items-center justify-center rounded-[10px] border border-white/[.18] bg-white/[.04] p-0 text-[#f8fafc] hover:bg-white/10 max-sm:size-[26px] max-sm:rounded-[7px] print:hidden",
           tracking && "size-[34px]",
+          // 橙色只在还有急事没人处理时。
+          hot &&
+            "border-[#fb923c] bg-[#fb923c]/[.14] text-[#fb923c] hover:bg-[#fb923c]/25",
         )}
       >
         <svg
@@ -125,8 +106,14 @@ function Bell({ tracking }: { tracking: boolean }) {
         ) : null}
       </button>
       {open ? (
-        <BellPanel anchor={ref} onClose={close} onCount={onCount} />
+        <BellPanel
+          anchor={ref}
+          urgent={bell.urgent}
+          onClose={close}
+          onCount={onCount}
+        />
       ) : null}
+      <UrgentPopup bell={bell} />
     </>
   );
 }
