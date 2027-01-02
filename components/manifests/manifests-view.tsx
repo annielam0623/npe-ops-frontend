@@ -3582,9 +3582,10 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           orders in the same send go out normally.
         </>,
         <>
-          <b>Last Minute Order</b> (Bus Tour only): for orders booked late, close
-          to the tour. <b>Send these by hand</b> unless a Super Admin has turned
-          on automatic sending. Tick them, click Last Minute Order, pick the
+          <b>Last Minute Order</b> (Bus Tour only): for orders placed within the
+          cancellation window, or after 6 PM the day before the tour.{" "}
+          <b>Send these by hand</b> unless a Super Admin has turned on automatic
+          sending. Tick them, click Last Minute Order, pick the
           tour type, then Send. It uses the Last Minute Order email. An order
           sent this way counts as already sent for Send tour confirmation, and
           the other way round.
