@@ -21,6 +21,7 @@ import {
   noticeUrgent,
 } from "@/components/dashboard/notice-panel";
 import { useTasksToday } from "@/components/tasks/tasks-section";
+import { reloadIfSamePage } from "@/lib/same-page-link";
 import { usePermissions } from "@/lib/staff-permissions";
 import { cn } from "@/lib/utils";
 
@@ -152,6 +153,7 @@ export function BellPanel({
       role="dialog"
       aria-label="Notice list"
       data-bell-panel
+      onClickCapture={reloadIfSamePage}
       // 点列表里的链接（同一页换参数时路径不变，不会自己关）。
       onClick={(e) => {
         const a = (e.target as Element).closest("a[href]");
