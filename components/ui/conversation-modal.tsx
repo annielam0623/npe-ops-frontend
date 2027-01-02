@@ -808,6 +808,7 @@ function ConversationModalInner({
 
   return (
     <ModalShell
+      workWindow
       titleId={titleId}
       onDismiss={submitting ? undefined : onClose}
       overlayClassName={skin.overlay}

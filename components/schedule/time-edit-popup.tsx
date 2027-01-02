@@ -117,6 +117,7 @@ export function TimeEditPopup({
       <div
         ref={boxRef}
         role="dialog"
+        data-urgent-wait
         aria-label="Change the time"
         data-time-popup
         onKeyDown={(e) => {

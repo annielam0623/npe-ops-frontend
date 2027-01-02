@@ -1,12 +1,12 @@
 // 顶栏铃铛（Annie 2027-01-01）的模拟后端：提醒 / 交接 / 轻接口 / 身份自己答，页面别的数据原样转给现成的模拟
-//   （/morning-pickup 用 mt、/tour-confirmation 用 tt、/tickets-reminder 用 tk；其余用 mt），各在 MOCK_PORT+21…+23 上由本进程起。
+//   （/morning-pickup 用 mt、/tour-confirmation 用 tt、/tickets-reminder 用 tk；其余用 mt），/dispatch 用 da；各在 MOCK_PORT+21…+24 上由本进程起。
 // 控制：POST /__ctl {urgent: [急事], takeDelay, takeFail, upstream, role, codes, noticeVis, bell404, bellFail, noticesFail, slow, reset…}；GET /__log（只记自己答的）。
 const http = require("http");
 const path = require("path");
 const { spawn } = require("child_process");
 
 const PORT = Number(process.env.MOCK_PORT) || 8799;
-const UP = { mt: PORT + 21, tt: PORT + 22, tk: PORT + 23 };
+const UP = { mt: PORT + 21, tt: PORT + 22, tk: PORT + 23, da: PORT + 24 };
 const kids = Object.entries(UP).map(([name, port]) =>
   spawn(process.execPath, [path.join(__dirname, `${name}-mock.js`)], { env: { ...process.env, MOCK_PORT: String(port) }, stdio: "ignore" }));
 const stop = () => kids.forEach((k) => { try { k.kill(); } catch {} });
@@ -66,6 +66,10 @@ http.createServer(async (req, res) => {
     const b = JSON.parse(buf.toString() || "{}");
     if (b.reset) reset();
     if (b.clearLog) log = [];
+    if (b.da) {
+      await fetch(`http://127.0.0.1:${UP.da}/__ctl`, { method: "POST", body: JSON.stringify(b.da) });
+      delete b.da;
+    }
     Object.assign(ctl, b);
     return json(res, 200, ctl);
   }

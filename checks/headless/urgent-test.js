@@ -136,11 +136,32 @@ const hot = () => evaluate(`return ${BELL}.dataset.bellHot === 'true';`);
 
     // 确认框
     await open("/orders", {}); await click({ x: 700, y: 700 }); await evaluate("window.__beeps = 0;");
-    await evaluate(`const d = document.createElement('div'); d.id = 'cf'; d.style.cssText = 'position:fixed;inset:0;z-index:50'; d.innerHTML = '<div role="dialog">Send?<button>Send</button></div>'; document.body.append(d);`);
+    await evaluate(`const d = document.createElement('div'); d.id = 'cf'; d.style.cssText = 'position:fixed;inset:0;z-index:50'; d.innerHTML = '<div role="dialog" aria-modal="true">Send?<button>Send</button></div>'; document.body.append(d);`);
     await ctl({ urgent: [H] }); await again(); await sleep(800);
     check("开着确认框：先不弹，只响一声、铃铛变橙", (await evaluate(`return !${POP} && window.__beeps === 1;`)) && (await hot()), await evaluate("return window.__beeps;"));
     await evaluate("document.getElementById('cf').remove();");
     check("确认框关了马上弹，不再响第二声", await waitFor(POP, 2000) && (await evaluate("return window.__beeps === 1;")));
+
+    // Hoover 的 Preview & send 确认框（里面有要打字的格子）
+    const DLG = "document.querySelector('[role=dialog][aria-modal=true]')", EX = DLG + "?.querySelector('[data-guide-extra] input')";
+    await open("/dispatch?date=2026-10-05&tab=send", { upstream: "da", role: "superadmin", da: { hoover: { auto: null }, noticeIds: true, mockToday: "2026-10-05", resetDay: "2026-10-05" } });
+    const HV = "document.querySelector('[data-hoover-section]')";
+    await waitFor(`${HV}?.querySelector('[data-tour-send]') && !${HV}.querySelector('[data-tour-send]').disabled`, 40000); await sleep(800);
+    await click(`${HV}.querySelector('[data-tour-send]')`);
+    check("Hoover 的 Preview & send 确认框打开了，里面有 Add a line 那一格", await waitFor(EX, 8000));
+    await click(EX); await cdp("Input.insertText", { text: "Meet at the" }); await evaluate("window.__beeps = 0;");
+    await ctl({ urgent: [L] }); await again(); await sleep(900);
+    await cdp("Input.insertText", { text: " front door" });
+    check("在那一格打字时来急事：不弹、字不丢、光标还在，只响一声，铃铛变橙", (await evaluate(`return !${POP} && ${EX}.value === 'Meet at the front door' && document.activeElement === ${EX} && window.__beeps === 1;`)) && (await hot()), await evaluate(`return [!!${POP}, ${EX}?.value, window.__beeps];`));
+    await pic("hoover-confirm-waits");
+    await click(`[...${DLG}.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancel')`);
+    check("确认框关掉后马上弹", await waitFor(`${POP} && !${DLG}`, 3000));
+
+    // 一直开着的框（data-work-window）照样弹
+    await open("/tour-confirmation/tracking", { upstream: "tt" });
+    await evaluate(`const d = document.createElement('div'); d.id = 'cf'; d.style.cssText = 'position:fixed;inset:0;z-index:50'; d.innerHTML = '<div role="dialog" aria-modal="true" data-work-window><textarea></textarea></div>'; document.body.append(d); d.querySelector('textarea').focus();`);
+    await cdp("Input.insertText", { text: "Hi " }); await ctl({ urgent: [H] }); await again(); await ready(); await cdp("Input.insertText", { text: "there" });
+    check("一直开着的框（标了 data-work-window）：照样弹，不抢光标、字不丢", await evaluate(`const t = document.querySelector('#cf textarea'); return !!${POP} && t.value === 'Hi there' && document.activeElement === t;`));
 
     // 铃铛里
     await open("/orders", { urgent: [{ ...H, duty: false }, { ...L, duty: false, taken: { name: "Ben", minsAgo: 1 } }] });

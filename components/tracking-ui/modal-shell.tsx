@@ -14,12 +14,18 @@ export function ModalShell({
   onDismiss,
   overlayClassName = "bg-black/45",
   panelClassName,
+  workWindow,
   children,
 }: {
   titleId: string;
   onDismiss?: () => void;
   overlayClassName?: string;
   panelClassName: string;
+  /**
+   * 一直开着用的框（客人对话、看图、看记录……）：急事弹窗照样弹在它上面。
+   * 不传 = 确认 / 填写类，急事等它关了再弹（lib/urgent-wait.ts）。
+   */
+  workWindow?: boolean;
   children: ReactNode;
 }) {
   // 只有在遮罩上按下并松开才算「点遮罩」，在输入框里拖选文字时松手落到遮罩上不关。
@@ -59,6 +65,7 @@ export function ModalShell({
     >
       <div
         role="dialog"
+        data-work-window={workWindow || undefined}
         aria-modal="true"
         aria-labelledby={titleId}
         className={panelClassName}

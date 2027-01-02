@@ -183,7 +183,7 @@ export function ReplyDialog({
   }
 
   return (
-    <Modal titleId="reply-loading" onDismiss={onClose}>
+    <Modal titleId="reply-loading" onDismiss={onClose} workWindow>
       <h2 id="reply-loading" className="text-[15px] font-semibold">
         Order {item.order_number}
       </h2>

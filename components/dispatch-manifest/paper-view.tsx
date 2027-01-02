@@ -223,6 +223,7 @@ export function PaperView({
   return (
     <div
       role="dialog"
+      data-work-window
       aria-modal="true"
       aria-label={`${title} · View only`}
       data-paper-view

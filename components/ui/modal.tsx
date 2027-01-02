@@ -19,6 +19,11 @@ interface ModalProps {
    * 不然深底上会是深字。
    */
   night?: boolean;
+  /**
+   * 一直开着用的框（客人对话、看图、看记录……）：急事弹窗照样弹在它上面。
+   * 不传 = 确认 / 填写类，急事等它关了再弹（lib/urgent-wait.ts）。
+   */
+  workWindow?: boolean;
   children: ReactNode;
 }
 
@@ -27,6 +32,7 @@ export function Modal({
   onDismiss,
   panelClassName,
   night,
+  workWindow,
   children,
 }: ModalProps) {
   // 只有在背景上按下并松开才算「点背景」，避免在输入框里拖选文字时松手落到背景上误关弹窗。
@@ -63,6 +69,7 @@ export function Modal({
     >
       <div
         role="dialog"
+        data-work-window={workWindow || undefined}
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(

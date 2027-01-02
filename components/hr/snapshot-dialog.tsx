@@ -89,6 +89,7 @@ export function SnapshotDialog({
 
   return (
     <Modal
+      workWindow
       titleId={titleId}
       onDismiss={onClose}
       panelClassName="max-w-[460px] overflow-hidden !rounded-[16px] border border-white/25 !bg-[#06101c] !text-[#f8fafc] !shadow-[0_10px_40px_rgba(0,0,0,.6)]"

@@ -72,6 +72,7 @@ export function CommissionHistory({
 
   return (
     <Modal
+      workWindow
       titleId={titleId}
       onDismiss={onClose}
       panelClassName="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-xl bg-white p-4 text-[#1a1a1a]"

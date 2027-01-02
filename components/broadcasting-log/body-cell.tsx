@@ -105,6 +105,7 @@ function BodyDialog({
     >
       <div
         role="dialog"
+        data-work-window
         aria-modal="true"
         aria-labelledby="blog-body-title"
         data-body-dialog

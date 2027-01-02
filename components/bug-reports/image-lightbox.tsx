@@ -18,6 +18,7 @@ export function ImageLightbox({
   const titleId = "image-lightbox-title";
   return (
     <Modal
+      workWindow
       titleId={titleId}
       onDismiss={onClose}
       panelClassName="relative !w-auto max-w-[90vw] !rounded-none !bg-transparent p-0 !shadow-none"

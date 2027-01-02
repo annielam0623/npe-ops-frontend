@@ -117,6 +117,7 @@ export function NoticeHistory({
 
   return (
     <Modal
+      workWindow
       titleId={titleId}
       onDismiss={onClose}
       panelClassName="flex max-h-[calc(100vh-32px)] max-w-[620px] flex-col !rounded-[14px] border border-white/20 !bg-[#0d1726] !text-[#f8fafc] shadow-[0_16px_48px_rgba(0,0,0,.55)]"

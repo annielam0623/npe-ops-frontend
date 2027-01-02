@@ -208,6 +208,7 @@ export function TopOrderSearch() {
             >
               <div
                 role="dialog"
+                data-work-window
                 aria-label="Order lookup"
                 data-order-lookup
                 onClick={(e) => {

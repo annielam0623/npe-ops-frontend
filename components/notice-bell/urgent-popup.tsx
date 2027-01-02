@@ -22,6 +22,7 @@ import {
 } from "@/lib/bell-store";
 import type { UrgentItem } from "@/lib/notice-bell-api";
 import { reloadIfSamePage } from "@/lib/same-page-link";
+import { mustWait } from "@/lib/urgent-wait";
 import { cn } from "@/lib/utils";
 
 const KEY =
@@ -51,37 +52,6 @@ function typing(): boolean {
         "input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select",
       ))
   );
-}
-
-/** 开着确认框（盖住整页、里面没有要打字的格子）：等它关了再弹，只先响一声、铃铛变橙。 */
-function confirmOpen(): boolean {
-  return [
-    ...document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], dialog[open]',
-    ),
-  ].some((d) => {
-    if (d.closest("[data-urgent-popup], [data-bell-panel]")) return false;
-    if (!d.getClientRects().length) return false;
-    if (
-      d.querySelector("textarea, input:not([type=checkbox]):not([type=radio])")
-    )
-      return false;
-    if (d.getAttribute("aria-modal") === "true") return true;
-    for (
-      let e: HTMLElement | null = d, i = 0;
-      e && i < 4;
-      e = e.parentElement, i++
-    ) {
-      const r = e.getBoundingClientRect();
-      if (
-        getComputedStyle(e).position === "fixed" &&
-        r.width >= innerWidth * 0.95 &&
-        r.height >= innerHeight * 0.95
-      )
-        return true;
-    }
-    return false;
-  });
 }
 
 /**
@@ -131,7 +101,8 @@ export function UrgentPopup({ bell }: { bell: BellState }) {
     void beepFor(ids);
     let timer: ReturnType<typeof setTimeout>;
     const tryOpen = () => {
-      if (confirmOpen()) {
+      // 开着确认 / 填写的框：先只响一声、铃铛变橙，等它关了再弹。
+      if (mustWait()) {
         timer = setTimeout(tryOpen, 300);
         return;
       }
