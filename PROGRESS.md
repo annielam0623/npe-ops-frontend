@@ -100,6 +100,7 @@
 - 🔨 **Hoover 8:40 补查 + Notice / 邮件（后端 G527，85 写）**：08 转：Annie 2027-01-01 20:5x 在后端窗口说「动手，检查和核对都通过后直接上线」。定的规则：只发 Reservation Team 8:40 在班的人；没人在班发他们的 manager（Annie 原话「没人在班就发给他们的manager」），没设 manager 才到 Super Admin；都发到了不发；一天一封；Notice 照旧那批跑完就发。上线顺序：前端 section 先上，后端「tick "Send manually"」两句后上。08 核过：组内 5 人 + manager 都填了邮箱；1/2 的 8:40 有 2 人在班，1/3 只有 Open 1 人。
 - 🎨 **急事横条 + 铃铛（只出样图）**：08 转 Annie 2027-01-01 21:1x 原话「怎样才能提醒到staff他们有东西要关注呢，现在发到notice的消息不是人人都去看」「先出横条和铃铛的样图给我看」。派 bc，放 Downloads/notice-bar-bell；先 08 核再给她。没说动手。未定：没发的新单算不算急、10 分钟往上报（08 提的）。
 - 自动发送 section 候选 6cbe00f2（08 源码 PASS，我对过截图），21:15 只差 da 两半。后面依次：后端 G527（邮件抄 reservations@，不发短信）→ task/hoover-check-label @ 1141776b（要先合最新 main 重跑）。
+- ✅ **自动发送 section 上线 2027-01-01 21:23**：ops main 6cbe00f2（cc；08 PASS + 21:22 查发送）。da 777 + 524、新检查 47、night 188、leave 59、tasks 278、as 144、tsc、build、eslint 0 错。真数据画面等 Annie 看（已打开 1/2）。Trello 今日完成新卡 + 概览已同步。等 G527 部署后推 task/hoover-check-label。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
