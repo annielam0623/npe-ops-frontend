@@ -1,6 +1,10 @@
 "use client";
 
-import { PhoneMore, PhoneOneLine, usePhoneInfo } from "@/components/ui/phone";
+import {
+  PhoneMore,
+  PhoneOneLine,
+  usePhoneInfo,
+} from "@/components/ui/phone";
 import {
   createContext,
   type CSSProperties,
@@ -129,7 +133,10 @@ import {
   useManifestSearchIndex,
 } from "./manifest-search";
 import { SectionCfm } from "./section-cfm";
-import { SpecialDaysAlert, specialDayConflictNote } from "./special-days-alert";
+import {
+  SpecialDaysAlert,
+  specialDayConflictNote,
+} from "./special-days-alert";
 import { WaiverInput } from "./waiver-cell";
 import { WaiverUploadPanel } from "./waiver-upload-panel";
 import {
@@ -995,15 +1002,15 @@ export function ManifestsView() {
   const fields = shown
     ? withMarkColumns(
         withNoteColumn(
-          tab === "tickets"
-            ? withWaiverColumn(
-                shownFields(shown, savedHere ?? ticketDefaults),
-                shown.rows,
-                savedHere,
-              )
-            : shownFields(shown, savedHere),
-          shown,
-          savedHere,
+        tab === "tickets"
+          ? withWaiverColumn(
+              shownFields(shown, savedHere ?? ticketDefaults),
+              shown.rows,
+              savedHere,
+            )
+          : shownFields(shown, savedHere),
+        shown,
+        savedHere,
         ),
         shown,
         savedHere,
@@ -1094,9 +1101,7 @@ export function ManifestsView() {
   const pickedPax = pickedRows.reduce((n, r) => n + paxOf(r), 0);
   const pickedOrders = new Set(pickedRows.map((r) => r.order_number)).size;
   // 153：收起的场次组（题 3 A 不记：换日期 / 标签 / 团胶囊就回到全部展开，题 2 A）。
-  const foldPage = shown
-    ? `${shown.date}|${shown.tab}|${shown.pill ?? ""}`
-    : "";
+  const foldPage = shown ? `${shown.date}|${shown.tab}|${shown.pill ?? ""}` : "";
   const folded = fold.page === foldPage ? fold.keys : NO_KEYS;
   const setFolded = (keys: readonly string[], on: boolean) =>
     setFold((cur) => {
@@ -1238,7 +1243,7 @@ export function ManifestsView() {
                 aria-label="Manifest date"
                 value={date}
                 onChange={(e) => changeDate(e.target.value)}
-                className="h-7 min-w-[120px] rounded-[7px] border-[0.5px] border-black/15 bg-paper px-3.5 text-center text-[13px] font-medium text-[#1a1a1a] focus:outline-none deep:rounded-lg deep:border-white/[.08] deep:bg-white/[.03] deep:text-white/85 deep:[color-scheme:dark] sm:deep:h-10"
+                className="h-7 min-w-[120px] rounded-[7px] border-[0.5px] border-black/15 bg-paper px-3.5 text-center text-[13px] font-medium text-[#1a1a1a] focus:outline-none deep:rounded-lg deep:border-white/[.08] sm:deep:h-10 deep:bg-white/[.03] deep:text-white/85 deep:[color-scheme:dark]"
               />
               <button
                 type="button"
@@ -1333,56 +1338,52 @@ export function ManifestsView() {
             {/* Annie 2026-10-14：照 Dispatch Assign / Send 的黄框标签（选中的黄框 + 浅黄底 + 底边黄条）。 */}
             {/* 置顶 115 题 8 A：手机上黄框「… frozen …」收进标签后面的 i。 */}
             <div className="mb-3.5 flex flex-wrap items-center max-sm:mb-2.5">
-              <div
-                role="tablist"
-                aria-label="Manifest type"
-                className="flex flex-wrap"
-              >
-                {tabs.map((t, n) => {
-                  const on = t.key === tab;
-                  return (
-                    <button
-                      key={t.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={on}
-                      onClick={() => changeTab(t.key)}
+            <div
+              role="tablist"
+              aria-label="Manifest type"
+              className="flex flex-wrap"
+            >
+              {tabs.map((t, n) => {
+                const on = t.key === tab;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => changeTab(t.key)}
+                    className={cn(
+                      "-ml-px inline-flex items-baseline gap-2 border px-4 py-[7px] text-left transition-colors first:ml-0",
+                      n === 0 && "rounded-l-[10px]",
+                      n === tabs.length - 1 && "rounded-r-[10px]",
+                      on
+                        ? "relative z-[1] border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-2px_0_#fbbf24] deep:border-amber-300/35 deep:bg-amber-300/[.06] deep:text-amber-50 deep:shadow-[inset_0_-2px_0_rgba(252,211,77,.7)]"
+                        : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07] deep:border-white/[.08] deep:bg-white/[.02] deep:text-white/60",
+                      "deep:px-5 deep:py-2.5",
+                    )}
+                  >
+                    <span className="text-[14px] font-semibold">{t.label}</span>{" "}
+                    <span
                       className={cn(
-                        "-ml-px inline-flex items-baseline gap-2 border px-4 py-[7px] text-left transition-colors first:ml-0",
-                        n === 0 && "rounded-l-[10px]",
-                        n === tabs.length - 1 && "rounded-r-[10px]",
-                        on
-                          ? "relative z-[1] border-[rgba(251,191,36,.6)] bg-[rgba(251,191,36,.10)] text-white shadow-[inset_0_-2px_0_#fbbf24] deep:border-amber-300/35 deep:bg-amber-300/[.06] deep:text-amber-50 deep:shadow-[inset_0_-2px_0_rgba(252,211,77,.7)]"
-                          : "border-white/10 bg-white/[.04] text-[#cbd5e1] hover:bg-white/[.07] deep:border-white/[.08] deep:bg-white/[.02] deep:text-white/60",
-                        "deep:px-5 deep:py-2.5",
+                        "text-[12.5px] tabular-nums",
+                        on ? "text-[#fde68a]" : "text-[#94a3b8]",
                       )}
                     >
-                      <span className="text-[14px] font-semibold">
-                        {t.label}
-                      </span>{" "}
+                      {data ? `${t.orders} · ${t.pax} pax${unknownPax(t)}` : ""}
+                    </span>
+                    {/* G380 B（题 1 A）：这一天这个标签有要变红的胶囊 ⇒ 标签名后面一个小红点（不写数字）。 */}
+                    {unsentTabs.has(t.key) ? (
                       <span
-                        className={cn(
-                          "text-[12.5px] tabular-nums",
-                          on ? "text-[#fde68a]" : "text-[#94a3b8]",
-                        )}
-                      >
-                        {data
-                          ? `${t.orders} · ${t.pax} pax${unknownPax(t)}`
-                          : ""}
-                      </span>
-                      {/* G380 B（题 1 A）：这一天这个标签有要变红的胶囊 ⇒ 标签名后面一个小红点（不写数字）。 */}
-                      {unsentTabs.has(t.key) ? (
-                        <span
-                          data-unsent-tab-dot
-                          title="New orders not sent on this tab"
-                          className="inline-block size-2 shrink-0 self-center rounded-full bg-[#dc3545] shadow-[0_0_0_2px_rgba(220,53,69,.25)]"
-                        />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-              {legacyCount > 0 ? legacyInfo.button : null}
+                        data-unsent-tab-dot
+                        title="New orders not sent on this tab"
+                        className="inline-block size-2 shrink-0 self-center rounded-full bg-[#dc3545] shadow-[0_0_0_2px_rgba(220,53,69,.25)]"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {legacyCount > 0 ? legacyInfo.button : null}
             </div>
 
             {prefNote ? <p className={NOTE_CLASS}>{prefNote}</p> : null}
@@ -1456,7 +1457,7 @@ export function ManifestsView() {
                         !redPills.has(p.key) &&
                         "border-dashed",
                       redPills.has(p.key) &&
-                        "night-tag-glow border-[1.5px] border-[#dc3545]! text-[#7a2424] [--g:#fb7185] night:border-rose-400/70! night:bg-rose-400/20 night:text-rose-100",
+                        "night-tag-glow [--g:#fb7185] border-[#dc3545]! border-[1.5px] text-[#7a2424] night:border-rose-400/70! night:bg-rose-400/20 night:text-rose-100",
                     )}
                   >
                     {p.label}{" "}
@@ -1614,13 +1615,13 @@ export function ManifestsView() {
                 data-selected-bar
                 // 置顶 115 题 8 A：手机上没勾选时不占位；勾了浮在屏幕底部（右边让开 ↑↓）。
                 className={cn(
-                  "mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3 py-2 text-[13px] max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-1.5 sm:deep:mb-5 sm:deep:gap-3 sm:deep:rounded-xl sm:deep:border-white/[.07] sm:deep:bg-white/[.025] sm:deep:px-4 sm:deep:py-3 max-sm:[&>button]:shrink-0 max-sm:[&>button]:whitespace-nowrap",
+                  "mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-white/[.04] px-3 py-2 text-[13px] sm:deep:mb-5 sm:deep:gap-3 sm:deep:rounded-xl sm:deep:border-white/[.07] sm:deep:bg-white/[.025] sm:deep:px-4 sm:deep:py-3 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-1.5 max-sm:[&>button]:shrink-0 max-sm:[&>button]:whitespace-nowrap",
                   selected.size
                     ? "max-sm:fixed max-sm:right-[60px] max-sm:bottom-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:left-3 max-sm:z-[90] max-sm:mb-0 max-sm:border-white/20 max-sm:bg-[#0b1726] max-sm:shadow-[0_8px_24px_rgba(0,0,0,.5)]"
                     : "max-sm:hidden",
                 )}
               >
-                <span className="text-[#cbd5e1] tabular-nums max-sm:mr-auto max-sm:min-w-0 max-sm:text-[12px] max-sm:leading-tight deep:text-white/55">
+                <span className="text-[#cbd5e1] tabular-nums deep:text-white/55 max-sm:mr-auto max-sm:min-w-0 max-sm:text-[12px] max-sm:leading-tight">
                   {plural(pickedOrders, "order")}
                   <span className="max-sm:hidden"> selected</span> · {pickedPax}{" "}
                   pax
@@ -1653,54 +1654,52 @@ export function ManifestsView() {
                   data-send-keys
                   className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:[&>button]:shrink-0 max-sm:[&>button]:whitespace-nowrap"
                 >
-                  {noConfirm ? null : (
+                {noConfirm ? null : (
+                  <button
+                    type="button"
+                    disabled={!selected.size}
+                    onClick={() =>
+                      requestSend(tab === "bus" ? "tour" : "reminder")
+                    }
+                    className={PRIMARY_ACTION_CLASS}
+                  >
+                    {tab === "bus" ? "Send tour confirmation" : "Send reminder"}
+                  </button>
+                )}
+                {/* 13（Annie 2026-11-23「13 动手」，手机版规则）：手机上只露几位几人 + 主发送键；其余收进 ⋯（往上开）。原来挤在一行、右边的键被挡在屏幕外。 */}
+                <PhoneMore up label="More send actions">
+                  {tab === "bus" && !noConfirm ? (
                     <button
                       type="button"
                       disabled={!selected.size}
-                      onClick={() =>
-                        requestSend(tab === "bus" ? "tour" : "reminder")
-                      }
+                      onClick={() => requestSend("lastminute")}
+                      className={LAST_MINUTE_CLASS}
+                    >
+                      Last Minute Order
+                    </button>
+                  ) : null}
+                  {noMessage ? null : (
+                    <button
+                      type="button"
+                      disabled={!selected.size}
+                      onClick={() => requestSend("message")}
                       className={PRIMARY_ACTION_CLASS}
                     >
-                      {tab === "bus"
-                        ? "Send tour confirmation"
-                        : "Send reminder"}
+                      Send message
                     </button>
                   )}
-                  {/* 13（Annie 2026-11-23「13 动手」，手机版规则）：手机上只露几位几人 + 主发送键；其余收进 ⋯（往上开）。原来挤在一行、右边的键被挡在屏幕外。 */}
-                  <PhoneMore up label="More send actions">
-                    {tab === "bus" && !noConfirm ? (
-                      <button
-                        type="button"
-                        disabled={!selected.size}
-                        onClick={() => requestSend("lastminute")}
-                        className={LAST_MINUTE_CLASS}
-                      >
-                        Last Minute Order
-                      </button>
-                    ) : null}
-                    {noMessage ? null : (
-                      <button
-                        type="button"
-                        disabled={!selected.size}
-                        onClick={() => requestSend("message")}
-                        className={PRIMARY_ACTION_CLASS}
-                      >
-                        Send message
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={!selected.size}
-                      onClick={() => {
-                        setSelected(new Set());
-                        setPendingSend(null);
-                      }}
-                      className={LEGACY_BTN_NEUTRAL_CLASS}
-                    >
-                      Clear
-                    </button>
-                  </PhoneMore>
+                  <button
+                    type="button"
+                    disabled={!selected.size}
+                    onClick={() => {
+                      setSelected(new Set());
+                      setPendingSend(null);
+                    }}
+                    className={LEGACY_BTN_NEUTRAL_CLASS}
+                  >
+                    Clear
+                  </button>
+                </PhoneMore>
                 </span>
               </div>
             ) : null}
@@ -2004,39 +2003,35 @@ export function ManifestsView() {
                   />
                 ) : null}
                 <SearchMark.Provider value={needle}>
-                  <ManifestTable
-                    data={shown}
-                    fields={fields}
-                    selected={selected}
-                    hitKeys={hitKeys}
-                    visibleKeys={visibleKeys}
-                    highlight={highlight}
-                    selectable={!noSend && tabSendable}
-                    onToggle={toggleRows}
-                    unsentKeys={unsentKeysOf()}
-                    onToggleUnsent={toggleUnsent}
-                    onReorder={
-                      noFeatures
-                        ? undefined
-                        : (next) => void reorderFields(next)
-                    }
-                    onCfmSaved={onCfmSaved}
-                    onCfmDirty={onCfmDirty}
-                    onWaiverDirty={onWaiverDirty}
-                    onNoteSaved={onNoteSaved}
-                    onNoteDirty={onNoteDirty}
-                    onStaffNoteAdded={onStaffNoteAdded}
-                    folded={folded}
-                    onFold={setFolded}
-                    onUnauthorized={redirectToLogin}
-                  />
+                <ManifestTable
+                  data={shown}
+                  fields={fields}
+                  selected={selected}
+                  hitKeys={hitKeys}
+                  visibleKeys={visibleKeys}
+                  highlight={highlight}
+                  selectable={!noSend && tabSendable}
+                  onToggle={toggleRows}
+                  unsentKeys={unsentKeysOf()}
+                  onToggleUnsent={toggleUnsent}
+                  onReorder={
+                    noFeatures ? undefined : (next) => void reorderFields(next)
+                  }
+                  onCfmSaved={onCfmSaved}
+                  onCfmDirty={onCfmDirty}
+                  onWaiverDirty={onWaiverDirty}
+                  onNoteSaved={onNoteSaved}
+                  onNoteDirty={onNoteDirty}
+                  onStaffNoteAdded={onStaffNoteAdded}
+                  folded={folded}
+                  onFold={setFolded}
+                  onUnauthorized={redirectToLogin}
+                />
                 </SearchMark.Provider>
               </section>
             ) : null}
 
-            {viewOnly && noSend ? null : (
-              <ManifestsHowToUse canRangeExport={canRangeExport} />
-            )}
+            {viewOnly && noSend ? null : <ManifestsHowToUse canRangeExport={canRangeExport} />}
             {/* Cfm # 的改动记录（G203，manifests.edit；partner 后端 403，干脆不出）。 */}
             {noFeatures ? null : (
               <ActionLogPanel
@@ -2069,17 +2064,17 @@ export function ManifestsView() {
             groups={shown.groups}
             selected={withMarkColumns(
               withNoteColumn(
-                tab === "tickets"
-                  ? withWaiverColumn(
-                      (savedHere ?? shown.default_fields).filter(
-                        (k) => k !== WAIVER_OFF,
-                      ),
-                      shown.rows,
-                      savedHere,
-                    )
-                  : (savedHere ?? shown.default_fields),
-                shown,
-                savedHere,
+              tab === "tickets"
+                ? withWaiverColumn(
+                    (savedHere ?? shown.default_fields).filter(
+                      (k) => k !== WAIVER_OFF,
+                    ),
+                    shown.rows,
+                    savedHere,
+                  )
+                : (savedHere ?? shown.default_fields),
+              shown,
+              savedHere,
               ),
               shown,
               savedHere,
@@ -2196,7 +2191,9 @@ export function ManifestsView() {
                 );
               } catch (e) {
                 if (isStatus(e, 401)) redirectToLogin();
-                if (isExportTimeout(e, e instanceof ApiError ? e.status : null))
+                if (
+                  isExportTimeout(e, e instanceof ApiError ? e.status : null)
+                )
                   throw new ExportTimeoutError();
                 throw new Error(describeError(e));
               }
@@ -2532,14 +2529,14 @@ function ManifestTable({
             : kept
               ? KEPT_ROW_CLASS
               : sentTickets
-                ? "bg-[#fff8e1] hover:bg-[#fff3cd] night:bg-amber-400/[.06] night:hover:bg-amber-400/10"
-                : missingCfm ||
-                    unpaidFee ||
-                    noLunchBooked ||
-                    sdConflict ||
-                    timeChoose
-                  ? "bg-[#fdeceb] hover:bg-[#fbdedb] night:bg-rose-400/10 night:hover:bg-rose-400/15"
-                  : "hover:bg-[#fafaf8] night:hover:bg-white/[.03]",
+              ? "bg-[#fff8e1] hover:bg-[#fff3cd] night:bg-amber-400/[.06] night:hover:bg-amber-400/10"
+              : missingCfm ||
+                  unpaidFee ||
+                  noLunchBooked ||
+                  sdConflict ||
+                  timeChoose
+                ? "bg-[#fdeceb] hover:bg-[#fbdedb] night:bg-rose-400/10 night:hover:bg-rose-400/15"
+                : "hover:bg-[#fafaf8] night:hover:bg-white/[.03]",
         )}
       >
         <td className="w-px p-0">
@@ -2644,7 +2641,9 @@ function ManifestTable({
             ) : (
               <Cell field={byKey.get(k)} row={r} fieldKey={k} />
             )}
-            {timeCheck && timeCheck.status !== "ok" && k === timeTagKey ? (
+            {timeCheck &&
+            timeCheck.status !== "ok" &&
+            k === timeTagKey ? (
               <PickupTimeTag check={timeCheck} row={r} />
             ) : null}
             {r.shown_on === "order_date" &&
@@ -2683,239 +2682,233 @@ function ManifestTable({
   let tourIndex = 0;
   return (
     <>
-      <SessionTools sections={sections} folded={folded} onFold={onFold} />
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[800px] border-collapse text-[12px]">
-          <thead className="border-b-[0.5px] border-black/[.08] text-left text-[11px] font-medium text-[#1a1a1a] night:border-white/10 night:text-white/45">
-            <tr>
-              {/* 表头左上角两个框上下排（Annie 2026-11-21「我要上下两个框啊」）：ALL / unsent，跟每行的框同一竖线。 */}
-              <th className="w-px bg-paper py-1.5 pr-3 pl-2.5 align-middle font-medium whitespace-nowrap night:bg-transparent">
-                <div hidden={viewOnly} className="flex flex-col gap-1">
-                  <label
-                    title="Select all"
-                    className="flex cursor-pointer items-center gap-1.5 text-[10.5px] leading-5 font-semibold tracking-[.04em] text-[#1a1a1a] night:text-white/85"
-                  >
-                    <input
-                      type="checkbox"
-                      data-select-all
-                      className={CHECK_BIG}
-                      checked={allOn}
-                      disabled={!pickable.length}
-                      onChange={(e) =>
-                        onToggle(
-                          pickable.map((r) => r.row_key),
-                          e.target.checked,
-                        )
-                      }
-                    />
-                    ALL
-                  </label>
-                  <label
-                    title="Select all unsent tours"
-                    className="flex cursor-pointer items-center gap-1.5 text-[10.5px] leading-5 font-semibold text-[#1a1a1a] has-disabled:cursor-not-allowed has-disabled:opacity-50 night:text-white/85"
-                  >
-                    <input
-                      type="checkbox"
-                      data-select-unsent
-                      className={CHECK_BIG}
-                      checked={unsentOn}
-                      ref={(el) => {
-                        if (el) el.indeterminate = unsentSome && !unsentOn;
-                      }}
-                      disabled={!unsentKeys.length}
-                      onChange={(e) => onToggleUnsent(e.target.checked)}
-                    />
-                    unsent
-                  </label>
-                </div>
-              </th>
-              <th
-                aria-label="Count"
-                className="bg-paper px-1 py-[7px] text-right font-medium night:bg-transparent"
-              >
-                #
-              </th>
-              {fields.map((k) => {
-                const f = byKey.get(k);
-                const numeric = f?.type === "number" || f?.type === "money";
-                const target =
-                  dragKey !== null && overKey === k && dragKey !== k;
-                const toRight =
-                  target && fields.indexOf(dragKey) < fields.indexOf(k);
-                return (
-                  <th
-                    key={k}
-                    data-col={k}
-                    draggable={!!onReorder}
-                    title={onReorder ? "Drag to move this column" : undefined}
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData("text/plain", k);
-                      setDragKey(k);
+    <SessionTools sections={sections} folded={folded} onFold={onFold} />
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[800px] border-collapse text-[12px]">
+        <thead className="border-b-[0.5px] border-black/[.08] text-left text-[11px] font-medium text-[#1a1a1a] night:border-white/10 night:text-white/45">
+          <tr>
+            {/* 表头左上角两个框上下排（Annie 2026-11-21「我要上下两个框啊」）：ALL / unsent，跟每行的框同一竖线。 */}
+            <th className="w-px bg-paper py-1.5 pr-3 pl-2.5 align-middle font-medium whitespace-nowrap night:bg-transparent">
+              <div hidden={viewOnly} className="flex flex-col gap-1">
+                <label
+                  title="Select all"
+                  className="flex cursor-pointer items-center gap-1.5 text-[10.5px] leading-5 font-semibold tracking-[.04em] text-[#1a1a1a] night:text-white/85"
+                >
+                  <input
+                    type="checkbox"
+                    data-select-all
+                    className={CHECK_BIG}
+                    checked={allOn}
+                    disabled={!pickable.length}
+                    onChange={(e) =>
+                      onToggle(
+                        pickable.map((r) => r.row_key),
+                        e.target.checked,
+                      )
+                    }
+                  />
+                  ALL
+                </label>
+                <label
+                  title="Select all unsent tours"
+                  className="flex cursor-pointer items-center gap-1.5 text-[10.5px] leading-5 font-semibold text-[#1a1a1a] has-disabled:cursor-not-allowed has-disabled:opacity-50 night:text-white/85"
+                >
+                  <input
+                    type="checkbox"
+                    data-select-unsent
+                    className={CHECK_BIG}
+                    checked={unsentOn}
+                    ref={(el) => {
+                      if (el) el.indeterminate = unsentSome && !unsentOn;
                     }}
-                    onDragOver={(e) => {
-                      if (dragKey === null) return;
-                      e.preventDefault();
-                      if (overKey !== k) setOverKey(k);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (dragKey !== null) moveField(dragKey, k);
-                      setDragKey(null);
-                      setOverKey(null);
-                    }}
-                    onDragEnd={() => {
-                      setDragKey(null);
-                      setOverKey(null);
-                    }}
-                    className={cn(
-                      "bg-paper px-2.5 py-[7px] font-medium whitespace-nowrap night:bg-transparent",
-                      onReorder &&
-                        "cursor-grab hover:bg-[#f9f9f7] night:hover:bg-white/[.04]",
-                      numeric && "text-right",
-                      dragKey === k && "opacity-50",
-                      target &&
-                        (toRight
-                          ? "shadow-[inset_-2px_0_0_#378ADD]"
-                          : "shadow-[inset_2px_0_0_#378ADD]"),
-                    )}
-                  >
-                    {f?.label ?? k}
-                  </th>
+                    disabled={!unsentKeys.length}
+                    onChange={(e) => onToggleUnsent(e.target.checked)}
+                  />
+                  unsent
+                </label>
+              </div>
+            </th>
+            <th
+              aria-label="Count"
+              className="bg-paper px-1 py-[7px] text-right font-medium night:bg-transparent"
+            >
+              #
+            </th>
+            {fields.map((k) => {
+              const f = byKey.get(k);
+              const numeric = f?.type === "number" || f?.type === "money";
+              const target = dragKey !== null && overKey === k && dragKey !== k;
+              const toRight =
+                target && fields.indexOf(dragKey) < fields.indexOf(k);
+              return (
+                <th
+                  key={k}
+                  data-col={k}
+                  draggable={!!onReorder}
+                  title={onReorder ? "Drag to move this column" : undefined}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", k);
+                    setDragKey(k);
+                  }}
+                  onDragOver={(e) => {
+                    if (dragKey === null) return;
+                    e.preventDefault();
+                    if (overKey !== k) setOverKey(k);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragKey !== null) moveField(dragKey, k);
+                    setDragKey(null);
+                    setOverKey(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragKey(null);
+                    setOverKey(null);
+                  }}
+                  className={cn(
+                    "bg-paper px-2.5 py-[7px] font-medium whitespace-nowrap night:bg-transparent",
+                    onReorder &&
+                      "cursor-grab hover:bg-[#f9f9f7] night:hover:bg-white/[.04]",
+                    numeric && "text-right",
+                    dragKey === k && "opacity-50",
+                    target &&
+                      (toRight
+                        ? "shadow-[inset_-2px_0_0_#378ADD]"
+                        : "shadow-[inset_2px_0_0_#378ADD]"),
+                  )}
+                >
+                  {f?.label ?? k}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {sections.length
+            ? sections.flatMap((sec) => {
+                const rows = visible(
+                  data.rows.filter((r) => r.section === sec.key),
                 );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {sections.length
-              ? sections.flatMap((sec) => {
-                  const rows = visible(
-                    data.rows.filter((r) => r.section === sec.key),
-                  );
-                  // 搜索时没有对上的组整组不显示（preview 第 4 节第 7 条）。
-                  if (visibleKeys && !rows.length) return [];
-                  const keys = rows
-                    .filter((r) => canSend(r) && inScope(r))
-                    .map((r) => r.row_key);
-                  const on =
-                    keys.length > 0 && keys.every((k) => selected.has(k));
-                  const bg = sectionBg(
-                    sec.kind,
-                    sec.kind === "tour" || sec.kind === "session"
-                      ? tourIndex++
-                      : 0,
-                  );
-                  // 153：Tickets 场次组（前端分的）能折叠，组头的框有半选；Bus 的节照旧。
-                  const session = isSessionGroup(sec);
-                  const isFolded = session && folded.has(sec.key);
-                  const some = keys.some((k) => selected.has(k));
-                  const tickedOrders = new Set(
-                    rows
-                      .filter((r) => selected.has(r.row_key))
-                      .map((r) => r.order_number),
-                  ).size;
-                  return [
-                    <tr
-                      key={`sec:${sec.key}`}
-                      data-section={sec.key}
-                      data-session={session ? "" : undefined}
-                      data-folded={isFolded ? "" : undefined}
+                // 搜索时没有对上的组整组不显示（preview 第 4 节第 7 条）。
+                if (visibleKeys && !rows.length) return [];
+                const keys = rows
+                  .filter((r) => canSend(r) && inScope(r))
+                  .map((r) => r.row_key);
+                const on =
+                  keys.length > 0 && keys.every((k) => selected.has(k));
+                const bg = sectionBg(
+                  sec.kind,
+                  sec.kind === "tour" || sec.kind === "session"
+                    ? tourIndex++
+                    : 0,
+                );
+                // 153：Tickets 场次组（前端分的）能折叠，组头的框有半选；Bus 的节照旧。
+                const session = isSessionGroup(sec);
+                const isFolded = session && folded.has(sec.key);
+                const some = keys.some((k) => selected.has(k));
+                const tickedOrders = new Set(
+                  rows
+                    .filter((r) => selected.has(r.row_key))
+                    .map((r) => r.order_number),
+                ).size;
+                return [
+                  <tr
+                    key={`sec:${sec.key}`}
+                    data-section={sec.key}
+                    data-session={session ? "" : undefined}
+                    data-folded={isFolded ? "" : undefined}
+                  >
+                    <td
+                      colSpan={colSpan}
+                      // Tickets 场次组头一律浅灰、night 深灰（Annie 2026-11-19「同意推荐，动手」1A / 4A）；Bus 的节照旧 inline 色。
+                      style={session ? undefined : { background: bg }}
+                      data-session-head={session ? "" : undefined}
+                      className={cn(
+                        "px-2.5 py-1.5 text-[12px] font-semibold tracking-[.02em] text-[#1a1a1a] night:text-white/90",
+                        session && "bg-[#bdbdbd] night:bg-white/[.09]", // Annie 2026-11-21：白天 #bdbdbd 深字；夜间照旧深灰（Q4 A）
+                      )}
                     >
-                      <td
-                        colSpan={colSpan}
-                        // Tickets 场次组头一律浅灰、night 深灰（Annie 2026-11-19「同意推荐，动手」1A / 4A）；Bus 的节照旧 inline 色。
-                        style={session ? undefined : { background: bg }}
-                        data-session-head={session ? "" : undefined}
+                      {/* 手机上组头钉在左边，表格左右滑时不跟着跑（题 4 A）。 */}
+                      <span
                         className={cn(
-                          "px-2.5 py-1.5 text-[12px] font-semibold tracking-[.02em] text-[#1a1a1a] night:text-white/90",
-                          session && "bg-[#bdbdbd] night:bg-white/[.09]", // Annie 2026-11-21：白天 #bdbdbd 深字；夜间照旧深灰（Q4 A）
+                          "inline-flex items-center",
+                          session && "max-sm:sticky max-sm:left-2",
                         )}
                       >
-                        {/* 手机上组头钉在左边，表格左右滑时不跟着跑（题 4 A）。 */}
-                        <span
-                          className={cn(
-                            "inline-flex items-center",
-                            session && "max-sm:sticky max-sm:left-2",
+                        {session ? (
+                          <button
+                            type="button"
+                            data-fold
+                            aria-expanded={!isFolded}
+                            aria-label={`${isFolded ? "Open" : "Fold"} ${sec.title}`}
+                            onClick={() => onFold([sec.key], !isFolded)}
+                            className="mr-1.5 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[12px] text-[#1a1a1a] hover:bg-black/[.06] night:text-white/80"
+                          >
+                            {isFolded ? "▸" : "▾"}
+                          </button>
+                        ) : null}
+                        <label className="inline-flex cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            hidden={viewOnly}
+                            className={CHECK_BIG}
+                            aria-label={`Select all in ${sec.title}`}
+                            checked={on}
+                            ref={(el) => {
+                              // 一场里只勾了几单 ⇒ 半选（Annie：可以全选、可以选 session、也可以单独选订单）。
+                              if (el) el.indeterminate = session && some && !on;
+                            }}
+                            disabled={!keys.length}
+                            onChange={(e) => onToggle(keys, e.target.checked)}
+                          />
+                          {session && sec.short_title ? (
+                            <>
+                              <span className="max-sm:hidden">{sec.title}</span>
+                              <span className="sm:hidden">{sec.short_title}</span>
+                            </>
+                          ) : (
+                            sec.title
                           )}
-                        >
-                          {session ? (
-                            <button
-                              type="button"
-                              data-fold
-                              aria-expanded={!isFolded}
-                              aria-label={`${isFolded ? "Open" : "Fold"} ${sec.title}`}
-                              onClick={() => onFold([sec.key], !isFolded)}
-                              className="mr-1.5 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[12px] text-[#1a1a1a] hover:bg-black/[.06] night:text-white/80"
-                            >
-                              {isFolded ? "▸" : "▾"}
-                            </button>
-                          ) : null}
-                          <label className="inline-flex cursor-pointer items-center gap-2">
-                            <input
-                              type="checkbox"
-                              hidden={viewOnly}
-                              className={CHECK_BIG}
-                              aria-label={`Select all in ${sec.title}`}
-                              checked={on}
-                              ref={(el) => {
-                                // 一场里只勾了几单 ⇒ 半选（Annie：可以全选、可以选 session、也可以单独选订单）。
-                                if (el)
-                                  el.indeterminate = session && some && !on;
-                              }}
-                              disabled={!keys.length}
-                              onChange={(e) => onToggle(keys, e.target.checked)}
-                            />
-                            {session && sec.short_title ? (
-                              <>
-                                <span className="max-sm:hidden">
-                                  {sec.title}
-                                </span>
-                                <span className="sm:hidden">
-                                  {sec.short_title}
-                                </span>
-                              </>
-                            ) : (
-                              sec.title
-                            )}
-                          </label>
-                          <span className="ml-2 font-normal whitespace-nowrap text-[#1a1a1a]">
-                            {plural(sec.orders, "order")} · {sec.pax} pax
-                            {session && sec.breakdown ? (
-                              <span className="max-sm:hidden">
-                                {` (${sec.breakdown})`}
-                              </span>
-                            ) : null}
-                            {sec.show_cfm && sec.tour_time
-                              ? ` · Tour time ${sec.tour_time}`
-                              : ""}
-                          </span>
-                          {isFolded && tickedOrders ? (
-                            <span
-                              data-folded-ticked
-                              className="ml-2 font-semibold whitespace-nowrap text-[#1a1a1a]"
-                            >
-                              · {tickedOrders} ticked
+                        </label>
+                        <span className="ml-2 font-normal whitespace-nowrap text-[#1a1a1a]">
+                          {plural(sec.orders, "order")} · {sec.pax} pax
+                          {session && sec.breakdown ? (
+                            <span className="max-sm:hidden">
+                              {` (${sec.breakdown})`}
                             </span>
                           ) : null}
+                          {sec.show_cfm && sec.tour_time
+                            ? ` · Tour time ${sec.tour_time}`
+                            : ""}
                         </span>
-                        {/* G198 preview ③：开了格的节，Cfm # 靠左紧跟在后面。 */}
-                        {sec.show_cfm && pillGroupId ? (
-                          <SectionCfm
-                            section={sec}
-                            date={data.date}
-                            manifestId={Number(pillGroupId)}
-                            onUnauthorized={onUnauthorized}
-                          />
+                        {isFolded && tickedOrders ? (
+                          <span
+                            data-folded-ticked
+                            className="ml-2 font-semibold whitespace-nowrap text-[#1a1a1a]"
+                          >
+                            · {tickedOrders} ticked
+                          </span>
                         ) : null}
-                      </td>
-                    </tr>,
-                    ...(isFolded ? [] : numberRows(rows)),
-                  ];
-                })
-              : numberRows(visible(data.rows))}
-          </tbody>
-        </table>
-      </div>
+                      </span>
+                      {/* G198 preview ③：开了格的节，Cfm # 靠左紧跟在后面。 */}
+                      {sec.show_cfm && pillGroupId ? (
+                        <SectionCfm
+                          section={sec}
+                          date={data.date}
+                          manifestId={Number(pillGroupId)}
+                          onUnauthorized={onUnauthorized}
+                        />
+                      ) : null}
+                    </td>
+                  </tr>,
+                  ...(isFolded ? [] : numberRows(rows)),
+                ];
+              })
+            : numberRows(visible(data.rows))}
+        </tbody>
+      </table>
+    </div>
     </>
   );
 }
@@ -3304,7 +3297,7 @@ function PickupTimeTag({
         target="_blank"
         rel="noopener noreferrer"
         data-pickup-time-choose
-        className="text-[12px] text-[#3b82f6] hover:underline print:hidden night:text-sky-300"
+        className="text-[12px] text-[#3b82f6] hover:underline night:text-sky-300 print:hidden"
       >
         Choose
       </a>
@@ -3539,11 +3532,11 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
         <>
           Tick orders. Tick a section header to select that section, or{" "}
           <b>ALL</b> at the top left of the table to select everyone. Tick{" "}
-          <b>unsent</b> under it to select only the orders not sent yet; untick
-          it to clear them. Orders not sent yet show a yellow <b>NEW</b> tag
-          next to their box. A group with sections set in Settings → Products →
-          Manifest setup (for example UPPER / LOWER / X for Antelope) is split
-          into those sections.
+          <b>unsent</b> under it to select only the orders not sent yet;
+          untick it to clear them. Orders not sent yet show a yellow{" "}
+          <b>NEW</b> tag next to their box. A group with sections set in
+          Settings → Products → Manifest setup (for
+          example UPPER / LOWER / X for Antelope) is split into those sections.
         </>,
         // 产品名标红（Annie 2026-11-17「产品标红同意全部推荐。动手」，题 4 A 原文）。
         <>
@@ -3560,11 +3553,12 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           Pickup Locations, or Rezdy has no time. That order is held: no tour
           confirmation or pickup message is sent until someone chooses. Click
           Choose to open the order, pick Rezdy time, Our time or Type a time,
-          then click Save choice. For Type a time, type the pickup time, not the
-          check-in time. The guest receives a time 15 minutes earlier. The tag
-          turns green (Chosen) and every later send uses that time. If the time
-          is fixed in Rezdy and matches ours again, nothing needs choosing.
-          Every choice is listed in the Action Log with who chose it and when.
+          then click Save choice. For Type a time, type the pickup time, not
+          the check-in time. The guest receives a time 15 minutes earlier. The
+          tag turns green (Chosen) and every later
+          send uses that time. If the time is fixed in Rezdy and matches ours
+          again, nothing needs choosing. Every choice is listed in the Action
+          Log with who chose it and when.
         </>,
         <>
           <b>Bus Tour</b>: <b>Send tour confirmation</b>. Pick the tour type for
@@ -3590,11 +3584,11 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
         <>
           <b>Last Minute Order</b> (Bus Tour only): for orders placed within the
           cancellation window, or after 6 PM the day before the tour.{" "}
-          <b>Send these manually</b> unless a Super Admin has turned on
-          automatic sending. Tick the orders, click Last Minute Order, pick the
-          tour type, then click Send. It uses the Last Minute Order email. An
-          order sent this way counts as already sent for Send tour confirmation,
-          and vice versa.
+          <b>Send these manually</b> unless a Super Admin has turned on automatic
+          sending. Tick the orders, click Last Minute Order, pick the tour type,
+          then click Send. It uses the Last Minute Order email. An order sent
+          this way counts as already sent for Send tour confirmation, and vice
+          versa.
         </>,
         <>
           <b>Only when automatic sending is on</b>, the system checks every hour
@@ -3642,19 +3636,20 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           text box. Write your text, then Review and Send. One message per
           order. Put {"{confirm_link}"} in the text to send each guest the link
           from their tour confirmation. Guests who have no link for this tour
-          date are listed at Review, and the text that uses the link is not sent
-          to them. It shows up in Broadcasting Log. For the guest&apos;s name,
-          use {"{first_name}"} in the SMS text and {"{full_name}"} (first and
-          last name) in the Email text. Orders that already got the same text by
-          SMS or email for this tour date (from here or from Tracking) are not
-          sent it again unless you tick Send anyway. A changed message goes to
-          everyone. SMS can be at most 306 characters (134 if the message or a
-          guest name has a character such as Δ or Ł), counting the &quot;Hi
-          (name),&quot; added at the start. Plain characters only (no emoji,
-          accents such as á, or symbols such as € and {"{ }"}); curly quotes and
-          long dashes are changed to plain ones automatically. If the SMS text
-          is longer or uses other characters, it is marked in red and Review is
-          greyed out: shorten the SMS text, or untick SMS to send by Email only.
+          date are listed at Review, and the text that uses the link is not
+          sent to them. It shows up in Broadcasting Log. For the guest&apos;s
+          name, use {"{first_name}"} in the SMS text and {"{full_name}"} (first
+          and last name) in the Email text. Orders that already got the
+          same text by SMS or email for this tour date (from here or from
+          Tracking) are not sent it again unless you tick Send anyway. A changed
+          message goes to everyone. SMS can be at
+          most 306 characters (134 if the message or a guest name has a
+          character such as Δ or Ł), counting the &quot;Hi (name),&quot; added
+          at the start. Plain characters only (no emoji, accents such as á, or
+          symbols such as € and {"{ }"}); curly quotes and long dashes are
+          changed to plain ones automatically. If the SMS text is longer or uses
+          other characters, it is marked in red and Review is greyed out:
+          shorten the SMS text, or untick SMS to send by Email only.
         </>,
         <>
           If an order fails, the result lists the order number and the reason.
@@ -3729,37 +3724,38 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
         </>,
         <>
           <b>Notes</b> (Bus Tour and Tickets): ★ Notes for staff about this
-          order and product. The cell shows the newest one; click <b>+N more</b>{" "}
-          to see them all, or <b>Add</b> to write a new one. Type @ to mention a
-          teammate or a team; they get a Notice. Notes are only added, never
-          changed. They aren’t printed and aren’t sent to guests. Partners can
-          read them but can’t add notes or be mentioned. The same notes show in
-          Order details and in the Tracking chat window.
+          order and product. The cell shows the newest one; click{" "}
+          <b>+N more</b> to see them all, or <b>Add</b> to write a new one.
+          Type @ to mention a teammate or a team; they get a Notice. Notes are
+          only added, never changed. They aren’t printed and aren’t sent to
+          guests. Partners can read them but can’t add notes or be mentioned.
+          The same notes show in Order details and in the Tracking chat window.
         </>,
         <>
           <b>Tickets</b> are grouped by session (start time). Each group shows
           the start time, the product, and how many orders and pax (with the
           Adult / Child / Infant split). Click ▸ / ▾ on a group to fold or open
-          it, or use <b>Expand all</b> / <b>Collapse all</b>. Tick <b>ALL</b>{" "}
-          for every order, the box on a group for the whole session, or the box
-          on a row for one order. Folding only hides the rows: ticked orders in
-          a folded group stay ticked and are sent, and the group shows how many
-          are ticked. Orders without a start time are in the last group,{" "}
-          <b>No time</b>.
+          it, or use <b>Expand all</b> / <b>Collapse all</b>. Tick{" "}
+          <b>ALL</b> for every order, the box on a group for the whole
+          session, or the box on a row for one order. Folding only hides the
+          rows: ticked orders in a folded group stay ticked and are sent, and
+          the group shows how many are ticked. Orders without a start time are
+          in the last group, <b>No time</b>.
         </>,
         <>
-          On <b>Tickets</b>, switch between <b>By order time</b> (the default:
-          one list, no groups, newest booking first; orders already sent go to
-          the bottom) and <b>By session</b> (grouped by start time; newest
-          booking first in each group). Ticked orders stay ticked when you
-          switch. This computer remembers your choice.
+          On <b>Tickets</b>, switch between <b>By order time</b> (the
+          default: one list, no groups, newest booking first; orders
+          already sent go to the bottom) and <b>By session</b> (grouped by
+          start time; newest booking first in each group). Ticked orders stay ticked when you switch. This
+          computer remembers your choice.
         </>,
         <>
           On <b>Bus Tours</b> and <b>Admin fees</b>, switch between{" "}
           <b>By pickup time</b> (the default: earliest pickup first) and{" "}
           <b>By order time</b> (newest booking first; orders with no booking
-          time go last). Sections stay the same in both views. Ticked orders
-          stay ticked when you switch. This computer remembers your choice.
+          time go last). Sections stay the same in both views.
+          Ticked orders stay ticked when you switch. This computer remembers
+          your choice.
         </>,
         // G380 未发新单提醒（Annie 2026-11-23 答 8 题）。
         <>
@@ -3784,10 +3780,10 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
         </>,
         // tg-order-fields Q4 A（Annie 2026-12-02「动手」）。
         <>
-          A red Departure time on a TripGuru order means TripGuru&apos;s pickup
-          time doesn&apos;t match ours, or our Rezdy orders for that tour and
-          hotel have different times. Hover over it (tap on a phone) to see why,
-          then check it in TripGuru.
+          A red Departure time on a TripGuru order means TripGuru&apos;s
+          pickup time doesn&apos;t match ours, or our Rezdy orders for that
+          tour and hotel have different times. Hover over it (tap on a phone)
+          to see why, then check it in TripGuru.
         </>,
       ]}
     />
