@@ -61,6 +61,9 @@
   - 已派 cc：① 改错字 3 处（分支，带上 85a7a9e1，不合 main，给 Annie 看过再上）；② 4 页蓝字样稿（Main manifest、Tour Confirmation › Send、Tickets Reminder › Send、Morning Pickup › Send），关着时写明要手动。要后端一个员工能读的只读接口。08 一次汇给 Annie。
 - 🔴 **Annie 上线后看页面，原话：「Hoover dam这里还是没有提示系统会自动发送啊」**：2c 查代码没找到 bug，最可能是看 1/1（过 8:30 按设计收起），而且蓝字只在 Tour bus pick up 标题行、Hoover 那条栏上没有。已派 bc 急出小样图：Hoover 栏本身写，没到点 / 已跑过 / 关着三种都有字，不再整句消失。
 - **更正（08、d4 查生产设置，约 16:00）**：发给客人的自动发只有 Hoover 开着；Tour 确认（含 Last Minute）和门票提醒都关着 ⇒ 2c 之前跟 Annie 说「叫员工去手动发系统会发的单」不对，现在就是要员工手动发。这两个开关打开前提示必须先上线。门票换团会再发一条属实，08 登记要 Annie 定。d4 全清单在它的 scratchpad hv/g524.md，已转 cc。
+- **查清（Annie 看的是 1/2）**：d4 用只读账号跑 1/2 relay-pull，2c 拿这份数据跑线上 hooverAutoText ⇒ 1/2 有「HooverDam will send automatically at 8:30 AM」，只在 Tour bus pick up 标题行；1/1 过点为空。是位置不对，不是 bug。
+  - 🔴 **1/2 Hoover 19 张单都在车 1840，约 16:05 还没排司机和导游**：到 8:30 没排齐，整台车的人（含客人）都不发，只出 Notice。已告诉 Annie 要在 Assign 填好。
+  - **Hoover 栏小样图（bc）**：Downloads\hoover-auto-line\hoover-line-pc.png、hoover-line-ph.png，已打开给她。栏下一行白底：没排齐红字 + 该做什么 / 会自动发蓝字（别的日子带日期）/ 已过点绿字 + 没发到的红字 / 关着红字；标题行那句拿掉（她自己定过位置，要说明是挪）；Scheduled sending 统一成 Auto send。等她「动手」。要后端补：自动发那次的状态和时间、单几点进来。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
