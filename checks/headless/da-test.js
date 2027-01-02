@@ -684,7 +684,7 @@ async function run() {
   await evaluate("const d = [...document.querySelectorAll('[role=dialog]')].find(d => d.textContent.includes('Save before opening the Relay list?')); [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancel').click();");
   await waitFor("![...document.querySelectorAll('[role=dialog]')].some(d => d.textContent.includes('Save before opening the Relay list?'))");
   await evaluate(`${rpvBtn}.click();`);
-  check("Relay preview 有没存的改动：先问 Save before opening the Relay preview?，不直接打开", await waitFor("[...document.querySelectorAll('[role=dialog]')].some(d => d.textContent.includes('Save before opening the Relay preview?') && d.textContent.includes('The Relay preview shows the saved schedule.'))") && (await evaluate("return window.__opens.length === 0;")));
+  check("Relay preview 有没存的改动：先问 Save before opening the Relay preview?，不直接打开", await waitFor("[...document.querySelectorAll('[role=dialog]')].some(d => d.textContent.includes('Save before opening the Relay preview?') && /1 vehicle not saved: Morning Relay \\S+\\. Save to show it on the Relay preview\\./.test(d.textContent))") && (await evaluate("return window.__opens.length === 0;")));
   await evaluate("const d = [...document.querySelectorAll('[role=dialog]')].find(d => d.textContent.includes('Save before opening the Relay preview?')); [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancel').click();");
   await waitFor("![...document.querySelectorAll('[role=dialog]')].some(d => d.textContent.includes('Save before opening the Relay preview?'))");
   // 2026-12-22 方案 A：黄条列出没存的是哪个（这里改的是 1st Round 的 relay 车 ⇒ Morning Relay），只挡涉及它的发送。
@@ -5435,7 +5435,7 @@ async function sendAsk() {
   };
   const setDay = async (d) => { await evaluate(`$setValue(document.querySelector('input[aria-label=Day]'), '${d}');`); };
 
-  await ctl({ saveErr: "", saveDelay: 0, hoover: null, lockOther: null, staffPerms: null, resetDay: "2026-10-09", mockToday: "2026-10-05" });
+  await ctl({ saveErr: "", saveDelay: 0, hoover: null, lockOther: null, staffPerms: null, resetDay: "2026-10-09", resetPrefill: "2026-10-24", mockToday: "2026-10-05" });
   await load("2026-10-09");
   // Hoover 那台没字母，打开时页面自己编上 ⇒ 先存好。
   if (await evaluate("return !!document.querySelector('[data-vehicle-note]');")) await evaluate(`${hd}.querySelector('[data-row-save]').click();`);

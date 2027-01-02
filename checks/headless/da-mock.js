@@ -565,6 +565,8 @@ http.createServer(async (req, res) => {
     if (ctl.resetFo) { const fresh = JSON.parse(FO_PRISTINE); foOrders.splice(0, foOrders.length, ...fresh); for (const k of Object.keys(foRateItem)) delete foRateItem[k]; ctl.resetFo = false; }
     if (ctl.typedHotelReset) { saved[PRIVATE_DAY] = ctl.typedHotel ? typedHotelRows() : JSON.parse(PRIVATE_PRISTINE); bump(PRIVATE_DAY); ctl.typedHotelReset = false; }
     if (ctl.resetDay) { saved[ctl.resetDay] = JSON.parse(SAVED_PRISTINE)[ctl.resetDay] ?? []; ctl.resetDay = null; }
+    // resetPrefill（日期）：那天的 CCL 又是没存过的（整套前面的检查存过会变 applied）。
+    if (ctl.resetPrefill) { prefills[ctl.resetPrefill].status = "pending"; delete saved[ctl.resetPrefill]; ctl.resetPrefill = null; }
     if (ctl.resetSeats) { for (const o of seatOrders) { o.bus_label = o.auto; o.staff = false; } ctl.resetSeats = false; }
     // otherSave = {date, vehicle_id}：别人存了这一天（第一台车换车、版本加 1）。
     if (ctl.otherSave) { const o = ctl.otherSave; saved[o.date][0] = { ...saved[o.date][0], vehicle_id: o.vehicle_id }; bump(o.date); ctl.otherSave = null; }
