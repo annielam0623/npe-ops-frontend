@@ -429,8 +429,12 @@ const G368_GUIDE = "Bus 1841 has no guide (pick a guide or Driver & Guide)";
 // 2c 更正（按车挡人）：ctl.incompletePeople = { "<people key>": [车…] } ⇒ 那一行 can_send false、why「Vehicle not complete: …」、blocked_vehicles。
 // 同后端 dispatch_required.blocked_why()：有车号写 Bus <车号>，没有写 <shift_name> #<id>；几项缺用「, 」，几台车用「; 」。
 const g368Why = (cars) => "Vehicle not complete: " + cars.map((c) => `${c.van ? `Bus ${c.van}` : `${c.shift_name} #${c.assignment_id}`} — ${c.labels.join(", ")}`).join("; ");
-// 2026-12-22 方案 A（Send 页按团挡没存的改动）：ctl.noticeIds ⇒ driver-notice 的车带 assignment_id（同后端 G368 起），10-05 的 relay 801、West Rim 802。
-const noticeIds = (people) => !ctl.noticeIds ? people : people.map((p) => ({ ...p, cars: p.cars.map((c) => ({ ...c, assignment_id: c.shift === "bus_tour" ? 802 : c.shift === "relay" ? 801 : null })) }));
+// 2026-12-22 方案 A（Send 页按团挡没存的改动）：driver-notice 的车带 assignment_id（同后端 G368 起），10-05 的 relay 801、West Rim 802。
+// 司机名单的 shift 是段名（后端 services/dispatch.py 的 SHIFTS），不是 relay / bus_tour 这种代号。
+const ROUND1 = "Morning Relay · 1st Round", ROUND2 = "Morning Relay · 2nd Round";
+// 当天已存的第一条同班次的排车行。ctl.noticeIds = false ⇒ 旧后端，不带。
+const SHIFT_CODE = { [ROUND1]: "relay", [ROUND2]: "relay_2", "Bus Tour": "bus_tour", "Private Tour": "private_tour" };
+const noticeIds = (people, date) => ctl.noticeIds === false ? people : people.map((p) => ({ ...p, cars: p.cars.map((c) => ({ ...c, assignment_id: (saved[date] ?? []).find((r) => r.shift === SHIFT_CODE[c.shift])?.id ?? null })) }));
 const g368People = (people) => people.map((p) => { const cars = ctl.incompletePeople?.[p.key]; return cars ? { ...p, can_send: p.can_send ? false : p.can_send, why: p.can_send ? g368Why(cars) : p.why, blocked_vehicles: cars } : { ...p, blocked_vehicles: [] }; });
 const BAD_CAR_1 = { car_id: 803, car: "Relay car 2103", problems: ["Relay car 2103 has no pickup stop"] };
 const BAD_CAR_2 = { car_id: 802, car: "Relay car #802", problems: ["Relay car #802 has no driver"] };
@@ -936,16 +940,16 @@ http.createServer(async (req, res) => {
     return send(res, 200, hooverSend(kind, b));
   }
   if (p === "/api/dispatch/driver-notice") return send(res, 200, { run_date: q.date, ...(ctl.incomplete ? { incomplete: ctl.incomplete } : {}), ...(cclGone(q.date) ? { ccl_removed: cclGone(q.date) } : {}), ...(ctl.driverPage == null ? {} : { page_open: ctl.driverPage, page_off_text: DRIVER_PAGE_OFF }), text: `NPE: Your manifest for Mon, Oct 5 is ready. Log in to see your bus and guests: https://confirm.nationalparkexpress.com/driver?date=${q.date}`, last_sent: ctl.driverSentAt ? { at: "2026-10-04T22:00:00+00:00", by: "annie", label: "Texted 1 driver" } : null,
-    people: noticeIds(g368People(ctl.driverPeople ?? [{ key: "hr:1", name: "FREDDY", phone: "+17025550101", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null }] },
+    people: noticeIds(g368People(ctl.driverPeople ?? [{ key: "hr:1", name: "FREDDY", phone: "+17025550101", can_send: true, why: "", cars: [{ shift: ROUND1, van: "768", tour: null }] },
              // driverAllOk：GIA 也能发（测收起状态的提示行显示 Last sent，而不是橙字）。
              ctl.driverAllOk
-               ? { key: "hr:2", name: "GIA", phone: "+17025550103", can_send: true, why: "", cars: [{ shift: "bus_tour", van: "2056", tour: "West Rim Bus Tour" }] }
-               : { key: "hr:2", name: "GIA", phone: "", can_send: false, why: "No mobile number in Human Resource", cars: [{ shift: "bus_tour", van: "2056", tour: "West Rim Bus Tour" }] },
+               ? { key: "hr:2", name: "GIA", phone: "+17025550103", can_send: true, why: "", cars: [{ shift: "Bus Tour", van: "2056", tour: "West Rim Bus Tour" }] }
+               : { key: "hr:2", name: "GIA", phone: "", can_send: false, why: "No mobile number in Human Resource", cars: [{ shift: "Bus Tour", van: "2056", tour: "West Rim Bus Tour" }] },
              // driverAlt：排车存过之后多了一位能发的司机（测 Send texts now 先重读名单）。
-             ...(ctl.driverAlt ? [{ key: "typed:PAM", name: "PAM", phone: "+17025550102", can_send: true, why: "", cars: [{ shift: "relay_2", van: "1328", tour: null }] }] : []),
+             ...(ctl.driverAlt ? [{ key: "typed:PAM", name: "PAM", phone: "+17025550102", can_send: true, why: "", cars: [{ shift: ROUND2, van: "1328", tour: null }] }] : []),
              // Relay 助理（后端 migrate_v206）：ctl.assist ⇒ PAM 是 FREDDY 那台车的助理；手打的 ZZ Test Helper 发不了。
-             ...(ctl.assist ? [{ key: "hr:6", name: "PAM", phone: "+17025550106", can_send: true, why: "", cars: [{ shift: "relay", van: "768", tour: null, role: "relay_assistant", driver: "FREDDY" }] },
-               { key: "typed:ZZ Test Helper", name: "ZZ Test Helper", phone: "", can_send: false, why: "Typed in by hand, not in HR", cars: [{ shift: "relay", van: "1328", tour: null, role: "relay_assistant", driver: "JOHNNY" }] }] : [])])),
+             ...(ctl.assist ? [{ key: "hr:6", name: "PAM", phone: "+17025550106", can_send: true, why: "", cars: [{ shift: ROUND1, van: "768", tour: null, role: "relay_assistant", driver: "FREDDY" }] },
+               { key: "typed:ZZ Test Helper", name: "ZZ Test Helper", phone: "", can_send: false, why: "Typed in by hand, not in HR", cars: [{ shift: ROUND1, van: "1328", tour: null, role: "relay_assistant", driver: "JOHNNY" }] }] : [])]), q.date),
     ...(ctl.assist ? { assistant_missing: [{ assignment_id: 7102, shift: "Morning Relay · 1st Round", van: "2056" }] } : {}) });
   if (p === "/api/dispatch/driver-notice/send") {
     const b = JSON.parse(await readRaw(req)); entry.body = b;
