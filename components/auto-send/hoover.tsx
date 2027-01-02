@@ -292,7 +292,7 @@ export function HooverHowTo() {
         or Super Admins if no manager is set. If anyone is still not sent 10
         minutes after the send time, the same people also get an email. Send
         what is missing from Dispatch: tick Send manually, then click Preview
-        &amp; send. Then click Got it on the Notice.
+        &amp; send. The Notice clears itself once everyone is sent.
       </li>
     </>
   );
