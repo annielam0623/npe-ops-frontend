@@ -291,9 +291,9 @@ export function HooverHowTo() {
         members on shift get a Notice with a link to Dispatch; if none are on
         shift, their manager gets it, or Super Admins if no manager is set. If
         anyone is still not sent 10 minutes after the send time, the same people
-        also get an email. Send what is missing from Dispatch: tick Send
-        manually, then click Preview &amp; send. The Notice clears itself once
-        everyone is sent.
+        also get an email, with a copy to reservations@. Send what is missing
+        from Dispatch: tick Send manually, then click Preview &amp; send. The
+        Notice clears itself once everyone is sent.
       </li>
     </>
   );
