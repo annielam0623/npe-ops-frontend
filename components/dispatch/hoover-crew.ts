@@ -95,6 +95,15 @@ const carsIn = (p: NoticeLike, ids: ReadonlySet<number>) =>
 const WHY_RED =
   "Removed by CCL (red card). Remove the vehicle or change it in Assign.";
 
+/** 后端的原因（driver_notice.py / guide_notice.py 的 WHY_*）→ 缺什么 + 去哪里补；手打的名字在 dispatch-api 已经换过。 */
+function crewWhy(why: string): string {
+  if (why === "No mobile number in HR")
+    return "No mobile number. On Assign, add it in Drivers & guides.";
+  if (/^No longer in HR/i.test(why))
+    return "No longer in HR. On Assign, pick them again, then Save.";
+  return why;
+}
+
 /** 这个团的司机、导游（司机在前）。 */
 export function hooverCrew(
   n: HooverNotices,
@@ -152,7 +161,7 @@ export function hooverCrew(
           both: !!led,
           sent_at: sent?.sent_at ?? null,
           sent_by: sent?.sent_by ?? "",
-          why: off || (isRed ? WHY_RED : p.can_send ? "" : p.why),
+          why: off || (isRed ? WHY_RED : p.can_send ? "" : crewWhy(p.why)),
         },
       ];
     });

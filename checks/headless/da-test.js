@@ -1137,7 +1137,7 @@ async function run() {
     const gExtra = `${gbox}.querySelector('[data-guide-extra] input')`;
     await openList();
     check("Send to guide：点一次 ↻ Refresh，司机、导游两份名单一起列（导游在司机那块下面）", await waitFor(`!!${gbox}`) && (await evaluate(`const boxes = [...${dp}.querySelectorAll('[role=region]')].map((b) => b.getAttribute('aria-label')); return boxes.indexOf('Send to driver') >= 0 && boxes.indexOf('Send to guide') > boxes.indexOf('Send to driver');`)));
-    check("导游名单：能发的默认全勾、发不了的灰掉写原因；一个导游两台车写两行车", await evaluate(`const r = (k) => ${gbox}.querySelector('tr[data-guide-key="' + k + '"]'); return r('hr:21').querySelector('input').checked && r('hr:22').querySelector('input').checked && r('typed:SAM').querySelector('input').disabled && r('typed:SAM').textContent.includes('Typed in by hand, not in HR') && r('hr:21').children[3].querySelectorAll('div').length === 2 && ${gbox}.textContent.includes('2 guides selected. Not sent yet for this day.');`), await evaluate(`return ${gbox}.textContent;`));
+    check("导游名单：能发的默认全勾、发不了的灰掉写原因；一个导游两台车写两行车", await evaluate(`const r = (k) => ${gbox}.querySelector('tr[data-guide-key="' + k + '"]'); return r('hr:21').querySelector('input').checked && r('hr:22').querySelector('input').checked && r('typed:SAM').querySelector('input').disabled && r('typed:SAM').textContent.includes('No mobile number. On Assign, add their name and number in Drivers & guides') && r('hr:21').children[3].querySelectorAll('div').length === 2 && ${gbox}.textContent.includes('2 guides selected. Not sent yet for this day.');`), await evaluate(`return ${gbox}.textContent;`));
     check("颜色（Q3 A）：两个 Send texts now 都是蓝色，↻ Refresh 白底；司机那块不再是绿色", await evaluate(`const blue = 'rgb(59, 130, 246)'; const d = $btn('Send texts now', ${dp}.querySelector('[aria-label="Send to driver"]')); return getComputedStyle(${gSend}).backgroundColor === blue && getComputedStyle(d).backgroundColor === blue && getComputedStyle($btn('↻ Refresh', ${dp})).backgroundColor === 'rgb(255, 255, 255)';`));
     // 链接后面加一句：实时剩几个字；超长、非 GSM 都挡住
     check("加一句的输入框：空着写「60 characters left」", await evaluate(`return ${gbox}.querySelector('[data-guide-extra-left]')?.textContent === '60 characters left';`), await evaluate(`return ${gbox}.querySelector('[data-guide-extra]')?.textContent;`));
@@ -4082,7 +4082,7 @@ async function relayAssistant() {
   await waitFor(`${dpa}?.querySelector('tr[data-key="hr:6"]')`, 15000);
   const runs = (k) => evaluate(`return [...${dpa}.querySelector('tr[data-key="${k}"]').children].map((td) => td.textContent.trim()).join('|');`);
   check("Relay 助理 Send to driver：PAM 一行 Runs「Morning Relay · 1st Round · 768 · Relay assistant (with FREDDY)」，能勾", (await runs("hr:6")).includes("Morning Relay · 1st Round · 768 · Relay assistant (with FREDDY)") && await evaluate(`const c = ${dpa}.querySelector('tr[data-key="hr:6"] input'); return c.checked && !c.disabled;`), await runs("hr:6"));
-  check("Relay 助理 Send to driver：手打的助理灰着不能勾，写后端原因「Typed in by hand, not in HR」", (await runs("typed:ZZ Test Helper")).includes("Typed in by hand, not in HR") && await evaluate(`return ${dpa}.querySelector('tr[data-key="typed:ZZ Test Helper"] input').disabled;`), await runs("typed:ZZ Test Helper"));
+  check("Relay 助理 Send to driver：手打的助理灰着不能勾，写后端原因「No mobile number. On Assign, add their name and number in Drivers & guides」", (await runs("typed:ZZ Test Helper")).includes("No mobile number. On Assign, add their name and number in Drivers & guides") && await evaluate(`return ${dpa}.querySelector('tr[data-key="typed:ZZ Test Helper"] input').disabled;`), await runs("typed:ZZ Test Helper"));
   check("Relay 助理 Send to driver：司机那几行照旧（FREDDY「Morning Relay · 1st Round · 768」，不写 Relay assistant）", (await runs("hr:1")).includes("Morning Relay · 1st Round · 768") && !(await runs("hr:1")).includes("Relay assistant"));
   const ym = await evaluate(`return ${dpa}.querySelector('[data-assistant-missing]')?.textContent.trim() ?? null;`);
   check("Relay 助理 Send to driver：勾了没选人的车出黄框一句，不挡 Send", ym === "Morning Relay · 1st Round · 2056: Needs assistant is ticked but no assistant is picked. No assistant will be texted for this car." && await evaluate(`return !$btn('Send texts now', ${dpa}.querySelector('[aria-label="Send to driver"]')).disabled;`), String(ym));
@@ -5066,7 +5066,7 @@ async function notTexted() {
   await is("漏发 司机那行：人数、名字、第 1 轮在前、同轮合并、没号码 / 车没齐写原因；发过的 JOEL 不算", line("driver"),
     "6 drivers not texted yet: MARCO and LENA (1st Round), PRIYA (2nd Round), DAN (West Rim Bus Tour), SAM (Zion, no mobile number in HR), TINA (Zion, vehicle not complete: Bus 2080 — no guide).");
   await is("漏发 导游那行：手打的写原因；发过的 NOAH 不算", line("guide"),
-    "3 guides not texted yet: MARIA (Zion), OWEN (Bryce), ALEX (Bryce, typed in by hand, not in HR).");
+    "3 guides not texted yet: MARIA (Zion), OWEN (Bryce), ALEX (Bryce, no mobile number).");
   await has("漏发 两行在 Step 1 最上面（司机、导游两块之前，司机在前）", `(() => { const F = Node.DOCUMENT_POSITION_FOLLOWING; const a = ${box}.querySelector('[data-not-texted="driver"]'), b = ${box}.querySelector('[data-not-texted="guide"]'); return !!(a.compareDocumentPosition(b) & F) && !!(b.compareDocumentPosition(${sd}) & F); })()`);
   await has("漏发 默认全勾照旧：能发的（含发过的 JOEL）都勾着，SAM / TINA 不能勾", `['46', '41', '42', '43', '47'].every((k) => ${sd}.querySelector('tr[data-key="hr:' + k + '"] input').checked) && ['44', '45'].every((k) => !${sd}.querySelector('tr[data-key="hr:' + k + '"] input').checked && ${sd}.querySelector('tr[data-key="hr:' + k + '"] input').disabled)`);
 
@@ -5115,13 +5115,13 @@ async function notTexted() {
   b = (await mockLog()).length;
   await openDlg(sg);
   await is("漏发 导游确认框：会发的 MARIA、NOAH", willNames, "MARIA,NOAH");
-  await is("漏发 导游确认框：不会发的写原因", part("wont"), "Will NOT be texted · 2 guides OWEN (Bryce, 2071): not ticked. Not texted yet for this day. ALEX (Bryce, 2073): Typed in by hand, not in HR.");
+  await is("漏发 导游确认框：不会发的写原因", part("wont"), "Will NOT be texted · 2 guides OWEN (Bryce, 2071): not ticked. Not texted yet for this day. ALEX (Bryce, 2073): No mobile number. On Assign, add their name and number in Drivers & guides.");
   await is("漏发 导游确认框：发过又勾了的只列 NOAH", part("again"), "Already texted, will get it again: NOAH.");
   await has("漏发 导游确认框：短信预览还在", `!!${dialog}.querySelector('[data-guide-sms-preview]')?.textContent.startsWith('Text:')`);
   await shot("pc-3-guides");
   await evaluate(`$btn('Text 2 guides', ${dialog}).click();`);
   await waitFor(`!${dialog} && ${line("guide")}.startsWith('2 ')`);
-  await is("漏发 导游发完名单变少", line("guide"), "2 guides not texted yet: OWEN (Bryce), ALEX (Bryce, typed in by hand, not in HR).");
+  await is("漏发 导游发完名单变少", line("guide"), "2 guides not texted yet: OWEN (Bryce), ALEX (Bryce, no mobile number).");
 
   // 手机
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
@@ -5143,7 +5143,7 @@ async function notTexted() {
   await ctl({ noticeMarks: Object.fromEntries([41, 42, 43, 44, 45, 46, 47, 51, 52].map((n) => ["hr:" + n, SENT]).concat([["hr:53", SENT]])) });
   await refresh();
   await waitFor("!document.querySelector('[data-not-texted=\"driver\"]')", 5000);
-  await is("漏发 司机全部发到 ⇒ 司机那行消失；导游还剩 ALEX", `(document.querySelector('[data-not-texted="driver"]') ? 'still ' : '') + ${line("guide")}`, "1 guide not texted yet: ALEX (Bryce, typed in by hand, not in HR).");
+  await is("漏发 司机全部发到 ⇒ 司机那行消失；导游还剩 ALEX", `(document.querySelector('[data-not-texted="driver"]') ? 'still ' : '') + ${line("guide")}`, "1 guide not texted yet: ALEX (Bryce, no mobile number).");
   await ctl({ noticeMarks: Object.fromEntries([41, 42, 43, 44, 45, 46, 47, 51, 52, 53].map((n) => ["hr:" + n, SENT]).concat([["typed:ALEX", SENT]])) });
   await refresh();
   await waitFor("!document.querySelector('[data-not-texted]')", 5000);
@@ -5201,7 +5201,11 @@ async function hooverAuto({ open, is, has, auto, NED, BLUE, H, WR, txt, crewRow,
   const sent = (by, at) => ({ HA1: ord({ sent_at: at, sent_by: by }), HB1: ord({ sent_at: at, sent_by: by }) });
   await open({ cars: AB, marks: all(A), orders: sent("scheduler", AT) }, { minute: 560 });
   await is("都自动发了", auto, "green: Sent 8:30 AM");
-  await has("客人那行也写 Sent automatically", `/Sent automatically on Oct 5, 8:30 AM/.test([...document.querySelectorAll('tr')].find((t) => t.textContent.includes('HA1') && !t.querySelector('tr'))?.textContent)`);
+  await has("分不到车的客人照旧列在 Need a look，没被盖掉", `document.getElementById('panel-send').textContent.includes('Pickup time could not be worked out from the time in Rezdy')`);
+  const LATE = "2026-10-05T15:34:20+00:00";
+  await open({ cars: AB, marks: all({ ...A, sent_at: LATE }), orders: sent("scheduler", LATE) }, { minute: 560 });
+  await is("实际 8:34 才发 ⇒ 写真正的时间", auto, "green: Sent 8:34 AM");
+  await has("客人那行也写 Sent automatically", `/Sent automatically on Oct 5, 8:34 AM/.test([...document.querySelectorAll('tr')].find((t) => t.textContent.includes('HA1') && !t.querySelector('tr'))?.textContent)`);
   await open({ cars: AB, marks: all(HAND), orders: sent("annie", HAND.sent_at) }, { minute: 560 });
   await is("都是员工手动发的 ⇒ 不说没发", auto, "plain: Sent by hand");
   await open({ cars: AB, marks: all(HAND), orders: sent("scheduler", AT) }, { minute: 560 });
@@ -5214,7 +5218,33 @@ async function hooverAuto({ open, is, has, auto, NED, BLUE, H, WR, txt, crewRow,
   await is("红卡", auto, "blue: Sends automatically at 8:30 AM | red: Bus A red card: text goes to guests, not RICK or GWEN. Go to Bus A ›");
 
   await open({ cars: AB, problems: { 804: ["Bus A " + NO.guide] }, noPhone: "hr:62" }, { minute: 560 });
-  await is("过点、一台没排齐、另一台司机没号码 ⇒ 每个人只说一次", auto, "red: Not sent: order HB1. Click Preview & send. | red: Bus A not sent: no guide. Go to Bus A › | red: Can’t text DEE: no mobile number. Add it in Settings › Human Resource.");
+  await is("过点、一台没排齐、另一台司机没号码 ⇒ 每个人只说一次", auto, "red: Not sent: order HB1. Click Preview & send. | red: Bus A not sent: no guide. Go to Bus A › | red: Can’t text DEE: no mobile number. On Assign, add it in Drivers & guides.");
+
+  // 后端 08 核出来的三处
+  await open({ cars: AB, why: { "hr:62": "No longer in HR" } });
+  await is("不在 HR 的人 ⇒ 叫人回 Assign 重选", auto, "blue: Sends automatically at 8:30 AM | red: Can’t text DEE: no longer in HR. On Assign, pick them again, then Save.");
+  await open({ cars: AB, why: { "hr:62": "Typed in by hand, not in HR" } });
+  await is("手打的名字 ⇒ 叫人加进 Drivers & guides", auto, "blue: Sends automatically at 8:30 AM | red: Can’t text DEE: no mobile number. On Assign, add their name and number in Drivers & guides.");
+  await has("整页没有「Typed in by hand」", "!document.body.textContent.includes('Typed in by hand')");
+  const HELD = "Vehicle not complete: Bus 1841 — no guide";
+  await open({ cars: [804], problems: { 804: ["Bus A " + NO.guide] }, orders: { HA1: ord(HAND) }, why: { "hr:61": HELD, "hr:65": HELD } }, { minute: 560 });
+  await is("过点、客人已手动发、司机被没排齐的车挡着 ⇒ 照样说没发", auto, "red: Not sent: Bus A has no guide. Go to Bus A ›");
+  const removeA = async () => {
+    await evaluate("document.getElementById('tab-assign').click();");
+    await sleep(300);
+    await evaluate("[...[...document.querySelectorAll('.vrow')].find((r) => r.textContent.includes('1960')).querySelectorAll('[role=menuitem], button')].find((b) => b.textContent.startsWith('Edit')).click();");
+    await sleep(100);
+    await evaluate("[...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent === 'Remove vehicle').click();");
+    await sleep(300);
+    await evaluate("document.getElementById('tab-send').click();");
+    await sleep(500);
+  };
+  await open({ cars: [804], dayRow: true });
+  await removeA();
+  await is("删掉没存、存着的排齐了 ⇒ 到点还是发", auto, "red: Bus A removed, not saved: 8:30 AM text still goes to RICK and GWEN. Go to Hoover Dam ›");
+  await open({ cars: [804], dayRow: true, problems: { 804: ["Bus A " + NO.guide] } });
+  await removeA();
+  await is("删掉没存、存着的没排齐 ⇒ 到点不发，不写 still goes to", auto, "red: Bus A removed, not saved: will NOT send at 8:30 AM. Go to Hoover Dam ›");
 
   // 不刷新页面，到点自己变
   await open({ cars: AB });
@@ -5258,7 +5288,7 @@ async function hooverCrew() {
   const list = (root, attr) => `[...${root}.querySelectorAll('tr[${attr}]')].map((r) => r.getAttribute('${attr}')).join()`;
   // 每句一个：「red: Will NOT send …: … Go to Bus A ›」。
   const auto = "[...document.querySelectorAll('[data-hoover-auto] [data-auto-line]')].map((l) => l.dataset.autoLine + ': ' + l.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')";
-  const NED = " | red: Can’t text NED: no mobile number. Add it in Settings › Human Resource.";
+  const NED = " | red: Can’t text NED: no mobile number. On Assign, add it in Drivers & guides.";
   const BLUE = "blue: Sends automatically at 8:30 AM" + NED;
   const is = async (name, expr, want) => { const got = await evaluate(`return ${expr};`); check("Hoover " + name, got === want, JSON.stringify(got)); };
   const has = async (name, expr) => check("Hoover " + name, await evaluate(`return !!(${expr});`), await evaluate(`return (${dialog} ?? ${H}?.closest('table'))?.innerText.slice(0, 1500);`));
@@ -5318,7 +5348,7 @@ async function hooverCrew() {
   await has("How to use 有 Hoover 几条", "document.querySelectorAll('[data-howto-hoover]').length === 7");
   await is("Hoover 那一节的人（按车排，开两台的每台一行）", "[...document.querySelectorAll('tr[data-crew]')].map((r) => r.dataset.crew).join()", "driver:hr:61,guide:hr:65,driver:hr:62,driver:hr:64,guide:hr:65");
   await has("司机兼导游一行写 Driver & Guide", `${txt(crewRow("driver:hr:62"))}.startsWith('Driver & GuideDEE')`);
-  await has("没号码的写原因、不能勾", `${crewRow("driver:hr:64")}.querySelector('input').disabled && ${txt(crewRow("driver:hr:64"))}.includes('No mobile number in HR')`);
+  await has("没号码的写原因、不能勾", `${crewRow("driver:hr:64")}.querySelector('input').disabled && ${txt(crewRow("driver:hr:64"))}.includes('No mobile number. On Assign, add it in Drivers & guides.')`);
   await has("司机淡蓝、导游淡紫", `getComputedStyle(${crewRow("driver:hr:61")}).backgroundColor === 'rgb(219, 234, 254)' && getComputedStyle(${crewRow("guide:hr:65")}).backgroundColor === 'rgb(237, 233, 254)'`);
   const WR = "document.querySelector('[data-tour-section=\"West Rim Bus Tour\"]')";
   await has("West Rim TI 同一块里照旧：只有客人、没有司机行、不是 Hoover 那一节", `${WR} && !${WR}.hasAttribute('data-hoover-section') && !${txt(WR)}.includes('driver') && ${WR}.nextElementSibling && !document.querySelector('tr[data-crew="driver:hr:68"], tr[data-crew="guide:hr:67"]')`);
@@ -5336,7 +5366,7 @@ async function hooverCrew() {
   await ask();
   await has("确认框标题、发送键写人数", `!!$btn('Send to 2 drivers, 1 guide, 2 orders, 4 pax', ${dialog}) && ${dialog}.textContent.includes('Send Hoover Dam · 2 drivers, 1 guide, 2 orders, 4 pax')`);
   await has("确认框：司机 RICK、DEE (Driver & Guide)，导游 GWEN 一条、写两台车", `${part('[data-crew-will="driver"]')}.includes('DEE (Driver & Guide)') && ${part('[data-crew-will="guide"]')}.includes('1841 + 1960') && !${part('[data-crew-will="guide"]')}.includes('GWEN' + ' ' + 'DEE')`);
-  await is("确认框红框：NED 没号码", part("[data-crew-wont]"), "Will NOT be texted · 1 driverNED (Driver): No mobile number in HR.");
+  await is("确认框红框：NED 没号码", part("[data-crew-wont]"), "Will NOT be texted · 1 driverNED (Driver): No mobile number. On Assign, add it in Drivers & guides.");
   await is("确认框：DEE 收司机那条", part("[data-crew-both-note]"), "DEE (Driver & Guide) gets the driver text, without this line.");
   await shot("02-confirm");
   const extra = `${dialog}.querySelector('[data-guide-extra] input')`;

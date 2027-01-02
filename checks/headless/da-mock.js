@@ -352,7 +352,7 @@ function day(date) {
     return c;
   });
   // hoover.dayRow：Assign 上也有 Hoover 的 Bus A（804），给「没存」那几条用。
-  if (date === "2026-10-05" && ctl.hoover?.dayRow) dayRows.push(row({ id: 804, shift: "bus_tour", manifest_id: 4, driver_hr_id: 5, guide_typed_name: "GWEN", vehicle_id: 13, bus_label: "A" }));
+  if (date === "2026-10-05" && ctl.hoover?.dayRow) dayRows.push(row({ id: 804, shift: "bus_tour", manifest_id: 4, driver_hr_id: 5, guide_typed_name: "GWEN", vehicle_id: 13, bus_label: "A", ...(ctl.hoover.dayRow === true ? {} : ctl.hoover.dayRow) }));
   return {
     run_date: date, today: TODAY, rows: dayRows,
     ...(g82 ? { private_orders: privateOrders().map(({ skip_match, ...o }) => ({ ...o, ...(ctl.typedHotel ? { pickup_suggest: TYPED_SUGGEST[o.order_number] } : {}), assigned_assignment_ids: dayRows.filter((r) => r.order_number === o.order_number).map((r) => r.id) })) } : {}),
@@ -457,6 +457,7 @@ function hooverPeople(kind, tour) {
   const o = ctl.hoover, isH = (id) => [804, 805, 807].includes(id);
   return HOOVER_PEOPLE[kind].filter(([, , ids]) => !tour || ids.some(isH)).map(([key, name, ids, bad]) => {
     if (o.noPhone === key) bad = "No mobile number in HR";
+    if (o.why?.[key]) bad = o.why[key];
     const own = o.marks?.[`${kind}:${key}`], rest = ctl.noticeMarks[key];
     const mark = (m) => (m ? { failed_at: null, ...m } : { sent_at: null, sent_by: "", failed_at: null });
     const cars = ids.map((id) => ({

@@ -394,7 +394,6 @@ export interface RelayDayBus {
 }
 
 export interface RelayPull {
-
   run_date: string;
   /** G443：当天全部大巴（见 RelayDayBus）；页面不用。 */
   day_buses?: RelayDayBus[];
@@ -657,6 +656,21 @@ export interface NoticeSendResult {
   driver_guide?: { key: string; name: string }[];
 }
 
+/** 手打的名字发不了：写缺什么、去哪里补（加进名单后，今天及以后手打的同名会自动连上）。 */
+export const WHY_TYPED =
+  "No mobile number. On Assign, add their name and number in Drivers & guides.";
+
+/** 名单里「Typed in by hand, not in HR」换成上面那句（Annie 2027-01-01 不要再出现那句）。 */
+function plainTyped<N extends DriverNotice | GuideNotice>(n: N): N {
+  if (!n.people?.some((p) => /^Typed in by hand/i.test(p.why))) return n;
+  return {
+    ...n,
+    people: n.people.map((p) =>
+      /^Typed in by hand/i.test(p.why) ? { ...p, why: WHY_TYPED } : p,
+    ),
+  } as N;
+}
+
 /** G491：tour = 只发这个团（manifest_id）那一份；preview_at = 名单的 checked_at 原样带回，在那之后发过的人跳过。 */
 export interface NoticeTour {
   tour?: number;
@@ -744,7 +758,9 @@ export interface AssistantMissing {
 }
 
 /** Send to driver 表 Runs 一格里的一台车：「relay · 2061」，助理再加「· Relay assistant (with 司机)」。 */
-export function driverRunText(c: DriverNotice["people"][number]["cars"][number]): string {
+export function driverRunText(
+  c: DriverNotice["people"][number]["cars"][number],
+): string {
   const base = [c.shift, c.tour, c.van].filter(Boolean).join(" · ");
   if (c.role !== "relay_assistant") return base;
   const d = (c.driver || "").trim();
@@ -765,7 +781,7 @@ export function fetchDriverNotice(
   return apiFetch<DriverNotice>(`${API}/driver-notice`, {
     cache: "no-store",
     query: { date, ...(tour !== undefined ? { tour } : {}) },
-  });
+  }).then(plainTyped);
 }
 
 /**
@@ -850,7 +866,7 @@ export function fetchGuideNotice(
   return apiFetch<GuideNotice>(`${API}/guide-notice`, {
     cache: "no-store",
     query: { date, ...(tour !== undefined ? { tour } : {}) },
-  });
+  }).then(plainTyped);
 }
 
 /**

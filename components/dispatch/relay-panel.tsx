@@ -428,7 +428,7 @@ function NotTextedLine<P extends NoticePerson>({
   const groups = new Map<string, string[]>();
   for (const p of missing) {
     const why = !p.can_send
-      ? lowerFirst(p.why)
+      ? lowerFirst(p.why.split(". ")[0])
       : holdsOf(p).length
         ? "not saved in Assign"
         : "";
@@ -1578,8 +1578,9 @@ export function RelayPanel({
               </>
             ) : null}
             <li>
-              A driver or guide with no mobile number, or not in HR, is listed
-              with the reason. Fix it in Human Resource, then click Refresh.
+              A driver or guide with no mobile number is listed with the reason.
+              On Assign, add their name and number in Drivers &amp; guides, then
+              click Refresh.
             </li>
             <li>
               Guides: you can add a short line after the link. It must fit in

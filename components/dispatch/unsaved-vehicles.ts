@@ -119,6 +119,8 @@ export interface UnsavedVehicle {
   key: string;
   /** 存过的排车行 id；新车、删掉的一组 null。 */
   id: number | null;
+  /** 后端存着的排车行：改过的一个、删掉的一组几个、新车没有。 */
+  savedIds: number[];
   /** 怎么称呼这台车：「Bus B」「768」。 */
   name: string;
   /** 每一项旧值 → 新值（新车 / 删掉的空）。 */
@@ -333,6 +335,7 @@ export function unsavedVehicles(
       const v: UnsavedVehicle = {
         key: `${u.unit}#${idx}`,
         id: old ? r.id : null,
+        savedIds: old && r.id != null ? [r.id] : [],
         name: vehicleName(r, L),
         changes: items.map((item) => ({
           item,
@@ -370,6 +373,7 @@ export function unsavedVehicles(
     const removed: UnsavedVehicle[] = [...gone].map(([sec, list]) => ({
       key: `${u.unit}#removed:${sec}`,
       id: null,
+      savedIds: list.flatMap((r) => (r.id != null ? [r.id] : [])),
       name: list.map((r) => vehicleName(r, L)).join(", "),
       changes: [],
       saved: {

@@ -18,7 +18,13 @@ import { blockedLine } from "@/lib/dispatch-incomplete";
 import { sendToday } from "@/lib/other-day";
 import { cn } from "@/lib/utils";
 
-import type { AutoGo, AutoLine, AutoNow } from "./hoover-auto";
+import {
+  hooverCardNote,
+  type AutoGo,
+  type AutoLine,
+  type AutoNow,
+  type CardInput,
+} from "./hoover-auto";
 import {
   nowMinute,
   peopleCount,
@@ -26,6 +32,7 @@ import {
   type CrewPerson,
 } from "./hoover-crew";
 import { MONO, RP_PAD, TD } from "./legacy-styles";
+import type { UnsavedVehicle } from "./unsaved-vehicles";
 import { JUMP_LINK } from "./unsaved-vehicles-ui";
 
 /** 司机淡蓝、导游淡紫（Annie 12-29 第 3 题 A；同 Working Record 的两个颜色），客人不变。 */
@@ -343,6 +350,47 @@ export function CrewResultView({
           Dismiss
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Assign 上 Hoover 车卡里的一句（Annie 2027-01-01 看过图）；没有要说的 ⇒ 照旧出「没存」那一条。 */
+export function HooverCardNote({
+  input,
+  next,
+  onGo,
+  children,
+}: {
+  input: Omit<CardInput, "now">;
+  next: UnsavedVehicle | null;
+  onGo: (v: UnsavedVehicle) => void;
+  /** 平时的说明行（VehicleNote）。 */
+  children?: React.ReactNode;
+}) {
+  const now = useAutoNow();
+  const line = hooverCardNote({ ...input, now });
+  if (!line) return children;
+  return (
+    <div
+      data-hoover-card={line.tone}
+      className={cn(
+        "mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[8px] border px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-bold",
+        line.tone === "red"
+          ? "border-[#e3a29c] bg-[#fdeceb] text-[#b3261e]"
+          : "border-[#bcd0f5] bg-[#f5f8ff] text-[#1d4ed8]",
+      )}
+    >
+      <span className="min-w-0 flex-1">{line.text}</span>
+      {input.unsaved && next ? (
+        <button
+          type="button"
+          data-next-unsaved
+          onClick={() => onGo(next)}
+          className={cn(JUMP_LINK, "text-[12.5px] max-sm:basis-full")}
+        >
+          Next unsaved vehicle ›
+        </button>
+      ) : null}
     </div>
   );
 }
