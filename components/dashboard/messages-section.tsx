@@ -154,6 +154,10 @@ const HELP_ITEMS = [
   // 顶栏铃铛（2027-01-02 加在这份清单最后，不另出键）。铃铛里放什么由后端判（/api/notices/bell），规则改了这里跟着改。
   "The bell at the top of every page lists notices that still need you: messages from staff, things not sent, today’s notices, and tasks passed to you.",
   "The number on the bell is how many are in the list. New orders that haven’t been sent are not in the bell. They stay in Notice on the Dashboard.",
+  // 急事弹窗（G528）。催邮件是后端后一批，上线后再补进最后一句。
+  "A popup means something needs to be fixed now. For today or tomorrow: Hoover Dam messages not sent, a missing pickup location, or a pickup time to choose. For any tour date: something the phone AI told a guest would be sent shortly. It shows to the Reservation Team on shift, or to their manager if no one is on shift.",
+  "Open takes you to the page to fix it and shows your name as the person on it. I’m on it shows your name and keeps you on this page. Remind me in 10 min closes the popup for you only.",
+  "If it still isn’t fixed 10 minutes after someone takes it, the popup comes back.",
 ];
 
 export function MessagesSection({
