@@ -51,6 +51,17 @@ const uniq = (l: string[]) => [...new Set(l.filter(Boolean))];
 export const isAutoSender = (by: string | undefined) =>
   by === "scheduler" || by === "Scheduled sending";
 
+/** 这个团今天归「Sent automatically」那一节：开关开着、指的是它、时间读得懂。关着 / 读不到 ⇒ 照旧留在 Tour bus pick up。 */
+export const isAutoTour = (pull: RelayPull, tour: number | null): boolean => {
+  const a = pull.hoover_auto;
+  return (
+    !!a?.enabled &&
+    tour !== null &&
+    (a.manifest_id == null || a.manifest_id === tour) &&
+    !!clock(a.time)
+  );
+};
+
 /** 排车还缺什么（后端判的 problems）。 */
 export interface Missing {
   bus: boolean;
@@ -347,7 +358,7 @@ export function hooverAutoNote(x: SectionInput): SectionNote | null {
     if (rest)
       lines.push({
         tone: "red",
-        text: `Not sent: ${endDot(rest)} Click Preview & send.`,
+        text: `Not sent: ${endDot(rest)} Tick Send manually, then click Preview & send.`,
       });
     else if (!bad.length) lines.push(...sent);
   }

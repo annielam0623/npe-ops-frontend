@@ -130,7 +130,7 @@ async function main() {
     // DA_ONLY=g368：只跑 G368 那一段（整套接近 15 分钟，单查 G368 用）。
     // DA_ONLY=relaySeats：只跑 Morning Relay 座位提醒那一段。
     // DA_ONLY=part1 / part2：整套分两半，可以错开端口同时跑（part1 + part2 = 整套，一条不少）。
-    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "cclRace" ? cclRace() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "sendAsk" ? sendAsk() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : process.env.DA_ONLY === "notTexted" ? notTexted() : process.env.DA_ONLY === "hooverCrew" ? hooverCrew() : process.env.DA_ONLY === "part2" ? runPart2() : run());
+    await (process.env.DA_ONLY === "g368" ? g368() : process.env.DA_ONLY === "cclRace" ? cclRace() : process.env.DA_ONLY === "relaySeats" ? relaySeats() : process.env.DA_ONLY === "relayFill" ? relayFill() : process.env.DA_ONLY === "relayAssistant" ? relayAssistant() : process.env.DA_ONLY === "emptyCards" ? emptyCards() : process.env.DA_ONLY === "sendHold" ? sendHold() : process.env.DA_ONLY === "seatShort" ? seatShort() : process.env.DA_ONLY === "capsSeats" ? capsSeats() : process.env.DA_ONLY === "jumpVehicle" ? jumpVehicle() : process.env.DA_ONLY === "sendAsk" ? sendAsk() : process.env.DA_ONLY === "typedHotel" ? typedHotel() : process.env.DA_ONLY === "notTexted" ? notTexted() : process.env.DA_ONLY === "hooverCrew" ? hooverCrew() : process.env.DA_ONLY === "autoSection" ? autoSection() : process.env.DA_ONLY === "part2" ? runPart2() : run());
   } finally {
     ws.close();
     chrome.kill();
@@ -3569,6 +3569,7 @@ async function runPart2() {
   await typedHotel();
   await notTexted();
   await hooverCrew();
+  await autoSection();
 
   // 401
   await ctl({ fail401: true });
@@ -5210,7 +5211,7 @@ async function hooverAuto({ open, is, has, auto, NED, BLUE, H, WR, txt, crewRow,
   await open({ cars: AB }, { minute: 515 });
   await is("8:30 到 8:40 ⇒ 正在发，不说没发", auto, "blue: Sending now (8:30 AM). Refresh to check.");
   await open({ cars: AB }, { minute: 520 });
-  await is("8:40 起、整批都没发", auto, "red: Not sent: drivers RICK and DEE, guide GWEN, orders HA1 and HB1. Click Preview & send.");
+  await is("8:40 起、整批都没发", auto, "red: Not sent: drivers RICK and DEE, guide GWEN, orders HA1 and HB1. Tick Send manually, then click Preview & send.");
   const all = (m) => ({ "driver:hr:61": m, "driver:hr:62": m, "guide:hr:65": m });
   const sent = (by, at) => ({ HA1: ord({ sent_at: at, sent_by: by }), HB1: ord({ sent_at: at, sent_by: by }) });
   await open({ cars: AB, marks: all(A), orders: sent("scheduler", AT) }, { minute: 560 });
@@ -5232,7 +5233,7 @@ async function hooverAuto({ open, is, has, auto, NED, BLUE, H, WR, txt, crewRow,
   await is("红卡", auto, "blue: Sends automatically at 8:30 AM | red: Bus A red card: text goes to guests, not RICK or GWEN. Go to Bus A ›");
 
   await open({ cars: AB, problems: { 804: ["Bus A " + NO.guide] }, noPhone: "hr:62" }, { minute: 560 });
-  await is("过点、一台没排齐、另一台司机没号码 ⇒ 每个人只说一次", auto, "red: Not sent: order HB1. Click Preview & send. | red: Bus A not sent: no guide. Go to Bus A › | red: Can’t text DEE: no mobile number. On Assign, add it in Drivers & guides.");
+  await is("过点、一台没排齐、另一台司机没号码 ⇒ 每个人只说一次", auto, "red: Not sent: order HB1. Tick Send manually, then click Preview & send. | red: Bus A not sent: no guide. Go to Bus A › | red: Can’t text DEE: no mobile number. On Assign, add it in Drivers & guides.");
 
   // 后端 08 核出来的三处
   await open({ cars: AB, why: { "hr:62": "No longer in HR" } });
@@ -5270,7 +5271,8 @@ async function hooverAuto({ open, is, has, auto, NED, BLUE, H, WR, txt, crewRow,
   await open({ cars: AB, dayRow: true });
   const row = "[...document.querySelectorAll('.vrow')].find((r) => r.textContent.includes('1960'))";
   const tab = async (name) => { if (name === "send") return openSend(); await evaluate(`document.getElementById('tab-${name}').click();`); await waitFor(`!document.getElementById('panel-${name}').hidden`); };
-  await has("没改之前 Preview & send 能点", `!${sends}.disabled`);
+  await evaluate(`${H}.querySelector('[data-send-manually]').click();`);
+  await has("没改之前 Preview & send 能点（勾了 Send manually）", `!${sends}.disabled`);
   await tab("assign");
   await evaluate(`await $sel(${row}.querySelector('[data-f="driver"]'), '4');`);
   await sleep(300);
@@ -5620,7 +5622,7 @@ async function hooverCrew() {
   const NED = " | red: Can’t text NED: no mobile number. On Assign, add it in Drivers & guides.";
   const BLUE = "blue: Sends automatically at 8:30 AM" + NED;
   const is = async (name, expr, want) => { const got = await evaluate(`return ${expr};`); check("Hoover " + name, got === want, JSON.stringify(got)); };
-  const has = async (name, expr) => check("Hoover " + name, await evaluate(`return !!(${expr});`), await evaluate(`return (${dialog} ?? ${H}?.closest('table'))?.innerText.slice(0, 1500);`));
+  const has = async (name, expr) => check("Hoover " + name, await evaluate(`return !!(${expr});`), await evaluate(`return (${dialog} ?? ${H})?.innerText.slice(0, 1500);`));
   const bodyOf = (log, p) => log.filter((e) => e.path === p).map((e) => e.body);
   const DN = "/api/dispatch/driver-notice/send", GN = "/api/dispatch/guide-notice/send", RS = "/api/dispatch/relay-send";
   const shot = async (name) => {
@@ -5641,6 +5643,9 @@ async function hooverCrew() {
     await helpers();
     await waitFor(`${sd}?.querySelector('tr[data-key]') && ${sg}?.querySelector('tr[data-guide-key]') && document.querySelector('[data-tour-section]')`, 30000);
     await sleep(600);
+    // 在 Sent automatically 里的先点开名单（默认收起，单独在 autoSection 里查）。
+    await evaluate(`document.querySelector('[data-auto-toggle][aria-expanded=false]')?.click();`);
+    await sleep(100);
   };
   const refreshGuests = async () => {
     const b = (await mockLog()).length;
@@ -5648,7 +5653,7 @@ async function hooverCrew() {
     await waitReq(b, (e) => e.path === "/api/dispatch/driver-notice");
     await sleep(900);
   };
-  const ask = async () => { await evaluate(`$btn('Preview', ${H}).click();`); await waitFor(`${dialog} || document.querySelector('[role=alert]')`); await sleep(200); };
+  const ask = async () => { await evaluate(`${H}.querySelector('[data-send-manually]:not(:checked)')?.click();`); await sleep(50); await evaluate(`$btn('Preview', ${H}).click();`); await waitFor(`${dialog} || document.querySelector('[role=alert]')`); await sleep(200); };
   const cancel = async () => { await evaluate(`$btn('Cancel', ${dialog}).click();`); await waitFor(`!${dialog}`); };
   const send = async () => {
     const b = (await mockLog()).length;
@@ -5669,7 +5674,7 @@ async function hooverCrew() {
   // 新后端
   await open({});
   await is("提示一种情况一行", auto, BLUE);
-  await has("提示在 Hoover 色条下面第一行、蓝字红字各自的颜色，标题旁边没有字", "(() => { const a = document.querySelector('[data-hoover-auto]'), c = (t) => getComputedStyle(a.querySelector('[data-auto-line=' + t + ']')).color; return a.previousElementSibling.matches('[data-hoover-section]') && c('blue') === 'rgb(29, 78, 216)' && c('red') === 'rgb(179, 38, 30)' && !/will send automatically/i.test(document.body.textContent); })()");
+  await has("提示在团名那一行、蓝字红字各自的颜色", "(() => { const a = document.querySelector('[data-hoover-auto]'), c = (t) => getComputedStyle(a.querySelector('[data-auto-line=' + t + ']')).color; return a.parentElement.textContent.startsWith('▾Hoover Dam') && c('blue') === 'rgb(29, 78, 216)' && c('red') === 'rgb(179, 38, 30)' && !/will send automatically/i.test(document.body.textContent); })()");
   await is("Step 1 司机：只有 Hoover 的拿走；RICK 有 relay 留着；West Rim 的 WAYNE 留着", list(sd, "data-key"), "hr:61,hr:63,hr:68");
   await has("Step 1 RICK 只写 relay 那台", `${txt(`${sd}.querySelector('tr[data-key="hr:61"]')`)}.includes('768') && !${txt(`${sd}.querySelector('tr[data-key="hr:61"]')`)}.includes('1841')`);
   await is("Step 1 导游：只剩 West Rim 的 WES", list(sg, "data-guide-key"), "hr:67");
@@ -5761,7 +5766,7 @@ async function hooverCrew() {
   // 已经自动发过（日期、时间照后端那一条的真实时间，不是写死的 8:30）
   await open({ marks: { "driver:hr:61": { sent_at: "2026-10-05T15:34:00+00:00", sent_by: "Scheduled sending" } } }, { minute: 525 });
   await has("自动发过的标签写 Sent automatically + 真实日期时间", `${txt(crewRow("driver:hr:61"))}.includes('Sent automatically on Oct 5, 8:34 AM') && !/Auto send|Scheduled sending/.test(document.body.textContent)`);
-  await is("过点了、还有人没发 ⇒ 写谁没发", auto, "red: Not sent: driver DEE, guide GWEN, orders HA1 and HB1. Click Preview & send." + NED);
+  await is("过点了、还有人没发 ⇒ 写谁没发", auto, "red: Not sent: driver DEE, guide GWEN, orders HA1 and HB1. Tick Send manually, then click Preview & send." + NED);
   await hooverAuto({ open, is, has, auto, NED, BLUE, H, WR, txt, crewRow, shot, list, sd });
 
   // 蓝字的几种情形
@@ -5827,7 +5832,7 @@ async function hooverCrew() {
   await is("Hoover 名单读不到 ⇒ 导游留在 Step 1", list(sg, "data-guide-key"), "hr:65,hr:62,hr:67");
   await has("Hoover 名单读不到 ⇒ 红字写出来、没有司机行和指路", "document.querySelector('[data-hoover-error]')?.textContent.includes('They are still listed in Step 1.') && !document.querySelector('[data-crew], [data-hoover-pointer]')");
 
-  await has("Hoover 名单读不到 ⇒ 红字在 Hoover 自己那一节里，不在 West Rim 那一节", `(() => { const e = document.querySelector('[data-hoover-error]').closest('tr'); const p = e.previousElementSibling; return (p.matches('[data-hoover-auto]') ? p.previousElementSibling : p) === ${H} && e.textContent.includes('Hoover Dam drivers and guides'); })()`);
+  await has("Hoover 名单读不到 ⇒ 红字在 Hoover 自己那一节里，不在 West Rim 那一节", `(() => { const e = document.querySelector('[data-hoover-error]'); return ${H}.contains(e) && e.textContent.includes('Hoover Dam drivers and guides'); })()`);
 
   // 同一块里别的团的 TI 车（2026-12-26 起差不多每天都有）。线上后端 f3c32ce7 把它也标成 hoover: true、带它的 tour 去读回 400；
   // 后端改好以后标 false、根本不会去读。两种都要一样。
@@ -5835,7 +5840,7 @@ async function hooverCrew() {
     await open({ tiMarked });
     await is(back + "、Hoover + TI ⇒ 提示照旧", auto, BLUE);
     await is(back + "、Hoover + TI ⇒ Hoover 的人照样挪走", list(sd, "data-key") + " + ' / ' + " + list(sg, "data-guide-key"), "hr:61,hr:63,hr:68 / hr:67");
-    await has(back + "、Hoover + TI ⇒ 没有红字，只有 Hoover 一节算 Hoover，West Rim 只有客人", `!document.querySelector('[data-hoover-error]') && document.querySelectorAll('[data-hoover-section]').length === 1 && ${txt(H)}.startsWith('Hoover Dam') && document.querySelectorAll('tr[data-crew]').length === 5`);
+    await has(back + "、Hoover + TI ⇒ 没有红字，只有 Hoover 一节算 Hoover，West Rim 只有客人", `!document.querySelector('[data-hoover-error]') && document.querySelectorAll('[data-hoover-section]').length === 1 && ${txt(H)}.startsWith('▾Hoover Dam') && document.querySelectorAll('tr[data-crew]').length === 5`);
     for (const [how, a] of [["自动发指着 Hoover", undefined], ["自动发没说是哪个团", { enabled: true, time: "08:30", manifest_id: null }]]) {
       await open({ tiMarked, noSection: true, ...(a ? { auto: a } : {}) });
       await has(back + "、没有 Hoover 只有 TI（" + how + "）⇒ 没有蓝字、红字、指路、Hoover 那一节", `${WR} && !document.querySelector('[data-hoover-auto], [data-hoover-error], [data-hoover-pointer], [data-hoover-section], [data-crew]')`);
@@ -5884,5 +5889,192 @@ async function hooverCrew() {
   await cdp("Page.navigate", { url: "about:blank" });
   await sleep(200);
   await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: clockId });
+  await ctl({ hoover: null, relaySent: [], noticeMarks: {}, resetDay: "2026-10-05" });
+}
+
+// ── Send 页最下面「Sent automatically」（Annie 2027-01-01 看过样图「动手，检查和核对都通过后直接上线」）──
+// Hoover Dam 从 Tour bus pick up 挪过来：一行、名单收起、勾 Send manually 键才绿。DA_ONLY=autoSection 单跑；HC_SHOT=<目录> ⇒ 存截图。
+async function autoSection() {
+  if (process.env.DA_ONLY === "autoSection") singleRunDialogs();
+  const S = "document.querySelector('[data-auto-section]')", T = "document.querySelector('[data-auto-tour]')";
+  const tick = `${T}.querySelector('[data-send-manually]')`, key = `${T}.querySelector('[data-tour-send]')`, arrow = `${T}.querySelector('[data-auto-toggle]')`;
+  const tb = "document.querySelector('[aria-label^=\"Tour bus pick up\"]')";
+  const lines = `[...${T}.querySelectorAll('[data-auto-line]')].map((l) => l.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')`;
+  const has = async (name, expr) => check("自动发一节 " + name, await evaluate(`return !!(${expr});`), await evaluate(`return (${dialog} ?? ${S} ?? document.getElementById('panel-send'))?.innerText.slice(0, 900);`));
+  const is = async (name, expr, want) => { const got = await evaluate(`return ${expr};`); check("自动发一节 " + name, got === want, JSON.stringify(got)); };
+  const click = async (e) => { await evaluate(`${e}.click();`); await sleep(150); };
+  const shot = async (name) => {
+    if (!process.env.HC_SHOT) return;
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    require("fs").writeFileSync(path.join(process.env.HC_SHOT, name + ".png"), Buffer.from(r.data, "base64"));
+  };
+  const AB = [804, 805], RS = "/api/dispatch/relay-send", DN = "/api/dispatch/driver-notice/send", GN = "/api/dispatch/guide-notice/send";
+  const HAND = { sent_at: "2026-10-05T12:05:00+00:00", sent_by: "Annie" };
+  let id = null;
+  const open = async (hoover, o = {}) => {
+    await ctl({ hoover, tourCar: false, tourCarTI: false, noticeIds: true, incomplete: null, incompletePeople: null, sendBlocked: null, driverPeople: null, guidePeople: null, relaySent: [], noticeMarks: {}, marks: false, mockToday: "2026-10-05", resetDay: "2026-10-05" });
+    await cdp("Page.navigate", { url: "about:blank" });
+    await sleep(200);
+    if (id) await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: id });
+    id = (await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `window.__laMinute = ${o.minute ?? 300}; window.__laToday = '2026-10-05';` })).identifier;
+    await gotoFresh(`${APP}/dispatch?date=2026-10-05&tab=send${o.q ?? ""}`);
+    await waitFor("document.querySelector('.vrow')", 60000);
+    await helpers();
+    await waitFor("document.querySelector('tr[data-key]') && document.querySelector('[data-tour-section]')", 30000);
+    await sleep(700);
+  };
+  const green = `getComputedStyle(${key}).backgroundColor === 'rgb(22, 163, 74)'`, grey = `getComputedStyle(${key}).backgroundColor === 'rgb(209, 213, 219)'`;
+  const sent = (log) => log.filter((e) => [RS, DN, GN].includes(e.path));
+  // 顶栏盖住上面一百多像素，要在它下面才算看得到。
+  const inView = (e) => `(() => { const r = ${e}.querySelector('[data-auto-row]').getBoundingClientRect(); return r.top >= 110 && r.bottom < innerHeight; })()`;
+
+  // 平时
+  await open({ cars: AB });
+  await has("在 Send 页最下面、标题 Sent automatically", `${S}.querySelector('h2').textContent === 'Sent automatically' && [...document.querySelectorAll('#panel-send section[aria-label]')].at(-1) === ${S}`);
+  await has("Hoover 不在 Tour bus pick up 里了，West Rim 还在；单数只算 West Rim", `!${tb}.querySelector('[data-hoover-section], [data-tour-section="Hoover Dam"]') && ${tb}.querySelector('[data-tour-section="West Rim Bus Tour"]') && ${tb}.querySelector('[data-box-sub]').textContent.startsWith('1 order, ')`);
+  await is("一行写几点自动发", lines, "Sends automatically at 8:30 AM");
+  await has("名单默认收起", `${arrow}.getAttribute('aria-expanded') === 'false' && !${T}.querySelector('table')`);
+  await has("没有红字 ⇒ 最上面没有红框", "!document.querySelector('[data-auto-alert]')");
+  await has("没勾 ⇒ 键是灰色、按不了", `!${tick}.checked && ${key}.disabled && ${grey}`);
+  let b = (await mockLog()).length;
+  await click(key);
+  await has("灰的时候点了没反应", `!${dialog}`);
+  await evaluate(`${T}.scrollIntoView({ block: 'end' });`);
+  await shot("20-closed");
+  await click(tick);
+  await has("勾了 Send manually ⇒ 键变绿、能按", `${tick}.checked && !${key}.disabled && ${green}`);
+  await shot("21-ticked");
+  await click(tick);
+  await has("取消勾 ⇒ 又灰", `${key}.disabled && ${grey}`);
+  check("自动发一节 勾和取消都不存、不发", !(await since(b, (e) => e.method !== "GET")).length);
+  await has("两句指路写 go to Sent automatically", "[...document.querySelectorAll('[data-hoover-pointer] button')].map((x) => x.textContent.trim()).join() === 'go to Sent automatically,go to Sent automatically'");
+  await has("How to use 写在哪里、怎么自己发，没有旧位置", "(() => { const t = [...document.querySelectorAll('[data-howto-hoover]')].map((l) => l.textContent.replace(/\\s+/g, ' ')).join(' '); return t.includes('Hoover Dam is in Sent automatically, at the bottom of this page.') && t.includes('tick Send manually, then click Preview & send') && !t.includes('Tour bus pick up'); })()");
+  await evaluate("window.scrollTo(0, 0);");
+  await click("document.querySelector('[data-hoover-pointer=guides] button')");
+  await sleep(900);
+  await has("点指路 ⇒ 到那一行、名单展开", `${arrow}.getAttribute('aria-expanded') === 'true' && ${inView(T)}`);
+
+  // 名单展开后照旧能勾
+  await has("展开：司机蓝、导游紫、客人、按酒店的 Deselect all 都在", `getComputedStyle(${T}.querySelector('tr[data-crew="driver:hr:61"]')).backgroundColor === 'rgb(219, 234, 254)' && getComputedStyle(${T}.querySelector('tr[data-crew="guide:hr:65"]')).backgroundColor === 'rgb(237, 233, 254)' && [...${T}.querySelectorAll('[data-hotel-toggle]')].map((x) => x.textContent).join() === 'Deselect all,Deselect all'`);
+  await shot("22-open");
+  await click(`${T}.querySelector('tr[data-crew="driver:hr:61"] input')`);
+  await click(`${T}.querySelector('[data-hotel-toggle]')`);
+  await click(tick);
+  await click(key);
+  await waitFor(dialog);
+  await has("去掉 RICK 和第一家酒店 ⇒ 确认框只剩勾着的", `!!$btn('Send to 1 driver, 1 guide, 1 order, 2 pax', ${dialog})`);
+  await evaluate(`$btn('Cancel', ${dialog}).click();`);
+  await waitFor(`!${dialog}`);
+  await has("取消确认框 ⇒ 勾还在、键还绿", `${tick}.checked && ${green}`);
+  const all = `${T}.querySelector('thead input[aria-label^="Select all"]')`;
+  await click(all);
+  await has("全选格：全勾回来", `${all}.checked && ${T}.querySelector('tr[data-crew="driver:hr:61"] input').checked && ${green}`);
+  await click(all);
+  await has("全选格：全去掉 ⇒ 键灰", `!${all}.checked && ${key}.disabled && ${grey}`);
+  await click(all);
+  await click(arrow);
+  await has("收起 ⇒ 名单没了、勾还在", `!${T}.querySelector('table') && ${tick}.checked`);
+  b = (await mockLog()).length;
+  await click(key);
+  await waitFor(dialog);
+  await evaluate(`$btn('Send to 2 drivers, 1 guide, 2 orders, 4 pax', ${dialog}).click();`);
+  await waitFor(`!${dialog}`);
+  await sleep(1200);
+  check("自动发一节 收起时也能发：司机、导游、客人三份，都带 tour 4", JSON.stringify(sent(await since(b, () => true)).map((e) => [e.path, e.body.tour])) === JSON.stringify([[DN, 4], [GN, 4], [RS, 4]]));
+  await has("发完：收起时也看得到结果", `!${T}.querySelector('[data-auto-list]') && ${T}.querySelectorAll('[data-crew-result]').length === 2`);
+  await is("发完：写 Sent manually", lines, "Sent manually");
+  await has("全发完 ⇒ 没有 Send manually、键灰", `!${tick} && ${key}.disabled && ${grey}`);
+  // 重发（Send anyway 不能丢）
+  await click(arrow);
+  await click(`${T}.querySelector('tr[data-crew="driver:hr:61"] [data-crew-again]')`);
+  await has("名单里勾 Send anyway ⇒ Send manually 出来、没勾、键还灰", `${tick} && !${tick}.checked && ${key}.disabled`);
+  await click(tick);
+  b = (await mockLog()).length;
+  await click(key);
+  await waitFor(dialog);
+  await evaluate(`$btn('Send to 1 driver', ${dialog}).click();`);
+  await waitFor(`!${dialog}`);
+  await sleep(900);
+  const again = sent(await since(b, () => true));
+  check("自动发一节 重发只发给 RICK", again.length === 1 && again[0].path === DN && JSON.stringify(again[0].body.recipients) === '["hr:61"]', JSON.stringify(again));
+
+  // 一台没排齐：红字、最上面红框
+  await open({ cars: AB, problems: { 805: ["Bus B has no driver", "Bus B has no guide (pick a guide or Driver & Guide)"] } });
+  await is("收起时只写要处理的那一句", lines, "Bus B will NOT send: no driver or guide. Go to Bus B ›");
+  await is("最上面红框，一个团一条", "[...document.querySelectorAll('[data-auto-alert]')].map((x) => x.textContent).join(' | ')", "Hoover Dam: Bus B will NOT send: no driver or guide.");
+  await has("红框在 Need a look 那条上面", "(() => { const a = document.querySelector('[data-auto-alert]'), n = document.querySelector('[data-need-look-alert]'); return n && !!(a.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING); })()");
+  await shot("23-alert");
+  await click("document.querySelector('[data-auto-alert] button')");
+  await sleep(900);
+  await has("点红框里的团名 ⇒ 到那一行、展开", `${arrow}.getAttribute('aria-expanded') === 'true' && ${inView(T)}`);
+  await is("展开 ⇒ 排好的那台也写出来", lines, "Bus A sends automatically at 8:30 AM | Bus B will NOT send: no driver or guide. Go to Bus B ›");
+
+  // 过点还有人没发；从 Notice 点进来
+  await open({ cars: AB, marks: { "driver:hr:61": HAND, "driver:hr:62": HAND, "guide:hr:65": HAND }, orders: { HA1: { sent: true, ...HAND } } }, { minute: 560, q: "&at=auto" });
+  await waitFor(`${arrow}.getAttribute('aria-expanded') === 'true'`, 5000);
+  await sleep(900);
+  await has("从 Notice 点进来 ⇒ 直接到那一行、展开，网址里的记号去掉、日期还在", `${inView(T)} && !new URLSearchParams(location.search).has('at') && new URLSearchParams(location.search).get('date') === '2026-10-05'`);
+  await is("过点没发 ⇒ 叫人先勾 Send manually", lines, "Not sent: order HB1. Tick Send manually, then click Preview & send.");
+  await shot("24-late");
+
+  // 重读名单 ⇒ 勾清掉
+  await click(tick);
+  await evaluate("document.querySelector('[data-refresh-guests]').click();");
+  await sleep(1200);
+  await has("重读名单 ⇒ Send manually 回到没勾", `!${tick}.checked && ${key}.disabled`);
+
+  // 没存：勾和键都灰
+  await open({ cars: AB, dayRow: true });
+  await evaluate("document.getElementById('tab-assign').click();");
+  await evaluate("await $sel([...document.querySelectorAll('.vrow')].find((r) => r.textContent.includes('1960')).querySelector('[data-f=\"driver\"]'), '4');");
+  await sleep(300);
+  await evaluate("document.getElementById('tab-send').click();");
+  await has("有没存的 ⇒ 点 Send 照旧先弹窗", await waitFor(ask, 5000) ? "true" : "false");
+  await closeAsk();
+  await has("没存 ⇒ Send manually 和键都灰", `${tick}.disabled && ${key}.disabled`);
+  await evaluate("document.getElementById('tab-assign').click();");
+  await evaluate("$setValue([...document.querySelectorAll('.vrow')].find((r) => r.textContent.includes('1960')).querySelector('[data-f=\"note\"]'), 'ZZ');");
+
+  // 关着 / 读不到 / 当天没有
+  const off = { enabled: false, time: "08:30", manifest_id: 4 };
+  await open({ cars: AB, auto: off });
+  await has("开关关着 ⇒ 回到 Tour bus pick up，键不用勾就能按", `${tb}.querySelector('[data-hoover-section] [data-tour-send]') && !${tb}.querySelector('[data-hoover-section] [data-tour-send]').disabled && !document.querySelector('[data-send-manually], [data-auto-alert]')`);
+  await is("开关关着 ⇒ 这一节只写一句", `${S}.querySelector('p').textContent`, "No tours are sent automatically on this day.");
+  await has("开关关着 ⇒ 指路写 Tour bus pick up，点了到那里", "[...document.querySelectorAll('[data-hoover-pointer] button')].every((x) => x.textContent.trim() === 'go to Tour bus pick up')");
+  await shot("25-off");
+  await open({ cars: AB, auto: null });
+  await has("读不到开关 ⇒ 照旧在 Tour bus pick up，没有这一节", `!${S} && ${tb}.querySelector('[data-hoover-section]')`);
+  await open({ noSection: true });
+  await has("当天没有 Hoover Dam ⇒ 没有这一节", `!${S}`);
+  await open({ old: true });
+  await has("旧后端 ⇒ 没有这一节", `!${S}`);
+
+  // 手机、全深色
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await open({ cars: AB, problems: { 805: ["Bus B has no driver"] } });
+  await evaluate(`${T}.scrollIntoView({ block: 'center' });`);
+  const fit = `document.documentElement.scrollWidth <= innerWidth + 1 && [...${T}.querySelectorAll('[data-auto-line], [data-auto-line] button, [data-auto-toggle], [data-tour-send]'), ${tick}.closest('label')].every((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; })`;
+  await has("手机 390：红字、Go to、勾、键都在屏幕里，不左右晃", fit);
+  await shot("26-phone");
+  await click(arrow);
+  await sleep(200);
+  await has("手机 390 展开：整页不左右晃", fit);
+  await shot("27-phone-open");
+  await evaluate("window.scrollTo(0, 0);");
+  await shot("28-phone-alert");
+  // 名单比屏幕长：点红框照样停在那一行，不是名单中间。
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 480, deviceScaleFactor: 2, mobile: true });
+  await click("document.querySelector('[data-auto-alert] button')");
+  await sleep(900);
+  await has("名单比屏幕长 ⇒ 点红框停在那一行", `${T}.getBoundingClientRect().height > innerHeight && ${inView(T)}`);
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await open({ cars: AB, problems: { 805: ["Bus B has no driver"] } }, { q: "&theme=night" });
+  await evaluate(require("./contrast-helper").CONTRAST_HELPERS);
+  for (const q of ["[data-auto-alert]", "[data-hoover-auto]", "[data-auto-toggle]"]) { const l = await evaluate(`return JSON.stringify($lowContrast(${JSON.stringify(q)}));`); check("自动发一节 全深色看得清 " + q, l === "[]", l); }
+  await shot("29-night");
+
+  await cdp("Page.navigate", { url: "about:blank" });
+  await sleep(200);
+  await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: id });
   await ctl({ hoover: null, relaySent: [], noticeMarks: {}, resetDay: "2026-10-05" });
 }

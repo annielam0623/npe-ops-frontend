@@ -82,6 +82,38 @@ export const GoCarContext = createContext<
   ((go: AutoGo, tour: number | null) => void) | null
 >(null);
 
+/** 提示那几句 + 「Go to Bus A ›」；色条下面、Sent automatically 那一行共用。 */
+export function AutoLines({
+  lines,
+  tour,
+}: {
+  lines: AutoLine[];
+  tour: number | null;
+}) {
+  const onGo = useContext(GoCarContext);
+  return lines.map((l) => {
+    const go = l.go;
+    return (
+      <div key={l.text} data-auto-line={l.tone} className={TONE[l.tone]}>
+        {l.text}
+        {go && onGo ? (
+          <>
+            {" "}
+            <button
+              type="button"
+              data-auto-go
+              onClick={() => onGo(go, tour)}
+              className={cn(JUMP_LINK, "text-[14px] font-bold")}
+            >
+              {go.label}
+            </button>
+          </>
+        ) : null}
+      </div>
+    );
+  });
+}
+
 /** 色条正下方那一行（Annie 2027-01-01 看过图）：白底、左边一条团色，几点自动发 / 谁没发 / 去哪里改。 */
 export function HooverAutoRow({
   lines,
@@ -96,7 +128,6 @@ export function HooverAutoRow({
   /** 手机上钉在左边的样式（表格左右滑）。 */
   pin: string;
 }) {
-  const onGo = useContext(GoCarContext);
   if (!lines.length) return null;
   return (
     <tr data-hoover-auto>
@@ -109,31 +140,7 @@ export function HooverAutoRow({
         )}
       >
         <div className={pin}>
-          {lines.map((l) => {
-            const go = l.go;
-            return (
-              <div
-                key={l.text}
-                data-auto-line={l.tone}
-                className={TONE[l.tone]}
-              >
-                {l.text}
-                {go && onGo ? (
-                  <>
-                    {" "}
-                    <button
-                      type="button"
-                      data-auto-go
-                      onClick={() => onGo(go, tour)}
-                      className={cn(JUMP_LINK, "text-[14px] font-bold")}
-                    >
-                      {go.label}
-                    </button>
-                  </>
-                ) : null}
-              </div>
-            );
-          })}
+          <AutoLines lines={lines} tour={tour} />
         </div>
       </td>
     </tr>

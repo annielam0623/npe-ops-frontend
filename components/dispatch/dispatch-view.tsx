@@ -3769,33 +3769,6 @@ export function DispatchView() {
                       </button>
                     </div>
                   ) : null}
-                  {/* G307（Annie 2026-11-13「need a look放得太朝下了，没人会注意」，11-19 选 B「0单时就不出现」+「动手」）：
-                    Need a look 那一块位置不动（Step 2 最下面），Send 标签最上面加一条橙色提醒，View › 滚过去（同 Schedule check 的 Fix ›）。
-                    数字同 Schedule check（同一次 relay-pull 读）；0 单 / 读不到不出。不能发送的人没有 Send 标签，自然看不到。 */}
-                  {needLook?.date === day.run_date && needLook.n > 0 ? (
-                    <div
-                      role="status"
-                      data-need-look-alert
-                      className={cn(
-                        BANNER,
-                        "flex flex-wrap items-center gap-3",
-                      )}
-                    >
-                      <span className="mr-auto">
-                        ⚠ {plural(needLook.n, "order")} in Need a look — these
-                        guests will not get the morning reminder until each one
-                        is sorted out.
-                      </span>
-                      <button
-                        type="button"
-                        data-need-look-view
-                        onClick={goNeedLook}
-                        className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-[#1d4ed8] underline underline-offset-2 hover:text-[#1e40af]"
-                      >
-                        View ›
-                      </button>
-                    </div>
-                  ) : null}
                   {/* 红字里的团名可以点：跳到这个团第一台没存的车（Annie 2026-12-22 Q1 = A）。 */}
                   <GoCarContext.Provider value={goAutoCar}>
                     <UnsavedCarsContext.Provider
@@ -3823,6 +3796,36 @@ export function DispatchView() {
                         onPulled={(pull) => applyRelayPull(day.run_date, pull)}
                         // Annie 12-24「可以把这个红框放到那个round的上面么」：每轮上面一个红框，Fix it 跳到 Assign 那一轮的红字行。
                         onFixNoCar={goNoCar}
+                        /* G307（Annie 2026-11-13「need a look放得太朝下了，没人会注意」，11-19 选 B「0单时就不出现」+「动手」）：
+                    Need a look 那一块位置不动（Step 2 最下面），Send 标签最上面加一条橙色提醒，View › 滚过去（同 Schedule check 的 Fix ›）。
+                    数字同 Schedule check（同一次 relay-pull 读）；0 单 / 读不到不出。不能发送的人没有 Send 标签，自然看不到。 */
+                        // 它上面还有一条自动发的红框（面板里出）。
+                        needLook={
+                          needLook?.date === day.run_date && needLook.n > 0 ? (
+                            <div
+                              role="status"
+                              data-need-look-alert
+                              className={cn(
+                                BANNER,
+                                "flex flex-wrap items-center gap-3",
+                              )}
+                            >
+                              <span className="mr-auto">
+                                ⚠ {plural(needLook.n, "order")} in Need a look —
+                                these guests will not get the morning reminder
+                                until each one is sorted out.
+                              </span>
+                              <button
+                                type="button"
+                                data-need-look-view
+                                onClick={goNeedLook}
+                                className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-[#1d4ed8] underline underline-offset-2 hover:text-[#1e40af]"
+                              >
+                                View ›
+                              </button>
+                            </div>
+                          ) : null
+                        }
                       />
                     </UnsavedCarsContext.Provider>
                   </GoCarContext.Provider>

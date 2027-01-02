@@ -46,7 +46,7 @@ function send(res, status, body) {
   if (ctl.marks && body && Array.isArray(body.people) && body.run_date) body = { ...body, people: body.people.map((x) => ({ ...x, ...(ctl.noticeMarks[x.key] || { sent_at: null, sent_by: "", failed_at: null }) })) };
   res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(body)); }
 function readRaw(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c).toString("utf8"))); }); }
-const TODAY = "2026-10-04";
+const TODAY = process.env.DA_TODAY || "2026-10-04"; // 截图时设成 2026-10-05，跟发送的「今天」一致
 const row = (o) => ({ id: null, shift: "relay", driver_hr_id: null, vehicle_id: null, note: "", manifest_id: null, guide_hr_id: null, bus_label: null,
   driver_name: null, guide_name: null, driver_typed_name: null, guide_typed_name: null, custom_tour_name: null, location_ids: [], ...(ctl.typedHotel ? { pickup_typed: null } : {}), ...o });
 // G82（后端 draft，2026-10-16）：2026-10-23 有 3 张 Rezdy Private 订单、3 台 Private 车。ctl.noG82 = 后端没上线（不带订单字段）。

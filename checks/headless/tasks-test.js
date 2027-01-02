@@ -449,7 +449,7 @@ async function run() {
     await waitFor(`${NOTICE} && ${NOTICE}.textContent.includes('some were not sent')`);
     await helpers();
     const hv = await evaluate(`const li = [...${NOTICE}.querySelectorAll('li')].find(l => l.textContent.includes('some were not sent')); if (!li) return null; const a = li.querySelector('a'); return { kind: li.querySelector('p').textContent, link: a?.textContent.trim(), href: a?.getAttribute('href'), gotIt: [...li.querySelectorAll('button')].some(b => b.textContent.trim() === 'Got it'), wont: /won.t send/i.test(li.textContent) };`);
-    check(`G491 hoover_not_sent（can_got_it ${kind === "open"}）：标签 Hoover Dam · not sent，Open Dispatch → 带日期和 tab=send，${kind === "open" ? "有" : "没有"} Got it，没有 Won't send`, !!hv && /hoover dam · not sent/i.test(hv.kind) && hv.link === "Open Dispatch →" && hv.href === "/dispatch?date=2027-01-01&tab=send&until=09:15" && hv.gotIt === (kind === "open") && !hv.wont, JSON.stringify(hv));
+    check(`G491 hoover_not_sent（can_got_it ${kind === "open"}）：标签 Hoover Dam · not sent，Open Dispatch → 带日期和 tab=send，${kind === "open" ? "有" : "没有"} Got it，没有 Won't send`, !!hv && /hoover dam · not sent/i.test(hv.kind) && hv.link === "Open Dispatch →" && hv.href === "/dispatch?date=2027-01-01&tab=send&until=09:15&at=auto" && hv.gotIt === (kind === "open") && !hv.wont, JSON.stringify(hv));
   }
   await ctl({ hooverNotice: false });
 

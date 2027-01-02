@@ -72,7 +72,18 @@ import {
   TM_BTN,
 } from "./legacy-styles";
 import { GuideExtraField, guideExtraState } from "./guide-extra";
-import { hooverAutoNote, isAutoSender } from "./hoover-auto";
+import {
+  AutoAlert,
+  AutoSection,
+  AutoTourCard,
+  NoAutoTours,
+} from "./auto-section";
+import {
+  hooverAutoNote,
+  isAutoSender,
+  isAutoTour,
+  type SectionNote,
+} from "./hoover-auto";
 import {
   hooverCars,
   hooverCrew,
@@ -681,6 +692,7 @@ export function RelayPanel({
   tourColors,
   onPulled,
   onFixNoCar,
+  needLook,
 }: {
   date: string;
   /** Send 标签正显示着：第一次显示（以及显示着时重建）就自动列名单、取客人。 */
@@ -705,6 +717,8 @@ export function RelayPanel({
   onPulled?: (pull: RelayPull) => void;
   /** 每轮上面的红框（没车停的酒店）里 Fix it：切到 Assign、滚到那一轮的红字行。不给 = 红框照出，没有 Fix it。 */
   onFixNoCar?: (round: string) => void;
+  /** 最上面那条 Need a look 提醒（排车页画好传进来），放在自动发的红框下面。 */
+  needLook?: React.ReactNode;
 }) {
   const [data, setData] = useState<RelayPull | null>(null);
   const [pulling, setPulling] = useState(false);
@@ -750,6 +764,13 @@ export function RelayPanel({
   /** 确认框里给 Hoover 导游加的一句。 */
   const [crewExtra, setCrewExtra] = useState("");
 
+  /** Sent automatically：哪几个团的名单点开了 / 勾了 Send manually（只在这一页，不存；重读名单就清掉）。 */
+  const [autoOpen, setAutoOpen] = useState<ReadonlySet<string>>(new Set());
+  const [manual, setManual] = useState<ReadonlySet<string>>(new Set());
+  /** 上一次点 Preview & send 的是哪一节：出错时红字也写在那一节里（Step 2 离得远，看不到）。 */
+  const [lastUnit, setLastUnit] = useState<string | null>(null);
+  const now = useAutoNow();
+
   const hooverIds = hooverCars(data);
   /** 后端已经标出哪台是 Hoover 的车（How to use 才写 Hoover 那几条）。 */
   const hooverReady = !!data?.rounds.tour_car?.some(
@@ -778,6 +799,56 @@ export function RelayPanel({
     const ids = sec.tour !== null ? hooverIds.get(sec.tour) : undefined;
     return ids && from ? hooverCrew(from, ids) : null;
   };
+  /** 会自动发的团：不在 Tour bus pick up 里列，挪到最下面 Sent automatically。 */
+  const isAutoSec = (sec: TourSection) =>
+    !!data &&
+    sec.tour !== null &&
+    hooverIds.has(sec.tour) &&
+    isAutoTour(data, sec.tour);
+  const tourCars = data?.rounds.tour_car ?? [];
+  const tourSecs = tourSections(tourCars);
+  const autoSecs = tourSecs.filter(isAutoSec);
+  const byTour = tourSecs.filter((sec) => !isAutoSec(sec));
+  /** 几点自动发 / 谁没发到（只有 Hoover）。 */
+  const noteOf = (sec: TourSection): SectionNote | null =>
+    data && sec.tour !== null && hooverIds.has(sec.tour)
+      ? hooverAutoNote({
+          pull: data,
+          date,
+          tour: sec.tour,
+          name: sec.name,
+          blocks: sec.blocks,
+          crew: crewOf(sec),
+          unsaved: unsavedCars.filter((v) => v.unit === `tour:${sec.tour}`),
+          now,
+        })
+      : null;
+  /** 跳到 Hoover 那一节；在 Sent automatically 里的先点开。 */
+  const goHoover = () => {
+    setAutoOpen(new Set(autoSecs.map(sectionUnit)));
+    setTimeout(
+      () =>
+        document
+          // 名单点开可能比屏幕还长：对准那一行，不是整块的中间。
+          .querySelector("[data-auto-row], tr[data-hoover-section]")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      0,
+    );
+  };
+  const hooverPlace = autoSecs.length
+    ? "Sent automatically"
+    : "Tour bus pick up";
+  const pointer = (who: "drivers" | "guides") => (
+    <HooverPointer who={who} place={hooverPlace} onGo={goHoover} />
+  );
+  const toggleIn = (set: typeof setManual) => (unit: string, on: boolean) =>
+    set((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(unit);
+      else next.delete(unit);
+      return next;
+    });
+
   const toggleCrew =
     (set: typeof setCrewOff) => (list: CrewPerson[], add: boolean) =>
       set((prev) => {
@@ -850,6 +921,18 @@ export function RelayPanel({
     void pull();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
+
+  // Dashboard 的 Notice 点进来（网址带 at=auto）：名单读好后跳到那一行，只跳一次。
+  const loaded = !!data;
+  useEffect(() => {
+    if (!active || !loaded) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("at") !== "auto") return;
+    url.searchParams.delete("at");
+    window.history.replaceState(window.history.state, "", url);
+    goHoover();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, loaded]);
 
   /** ↻ Refresh（Step 1）：司机、导游两份名单一起重读。 */
   function refreshLists() {
@@ -934,6 +1017,7 @@ export function RelayPanel({
       setGuestOff(new Set());
       setGuestAgain(new Set());
       setCrewAgain(new Set());
+      setManual(new Set());
     } catch (e) {
       fail(e, "Could not load the guests");
     } finally {
@@ -959,6 +1043,7 @@ export function RelayPanel({
     const guests = blocks.flatMap((b) => b.guests);
     const unit = sec ? sectionUnit(sec) : code;
     const what = sec ? sec.name : roundTitle(code);
+    setLastUnit(unit);
     const fresh = uniq(
       guests
         .filter((g) => !g.sent && guestPick.chosen(g))
@@ -1491,8 +1576,70 @@ export function RelayPanel({
     !!confirm.crew?.will.some((p) => p.kind === "guide") &&
     guideExtraState(crewExtra, crewExtraMax).blocked;
 
+  /** Tour bus pick up / Sent automatically 里的一个团。 */
+  function tourSection(sec: TourSection) {
+    const unit = sectionUnit(sec);
+    const r = results[unit];
+    return (
+      <TourSectionRows
+        key={unit}
+        sec={sec}
+        cars={tourCars}
+        color={resolveTourColor(
+          sec.tour !== null ? tourColors?.[sec.tour] : null,
+          sec.name,
+        )}
+        pick={guestPick}
+        hoover={sec.tour !== null && hooverIds.has(sec.tour)}
+        auto={noteOf(sec)}
+        own={
+          isAutoSec(sec)
+            ? {
+                open: autoOpen.has(unit),
+                onOpen: (on) => toggleIn(setAutoOpen)(unit, on),
+                manual: manual.has(unit),
+                onManual: (on) => toggleIn(setManual)(unit, on),
+                error: lastUnit === unit ? error : null,
+              }
+            : null
+        }
+        crew={crewOf(sec)}
+        crewError={sec.tour !== null ? hooverErrors[sec.tour] : undefined}
+        crewPick={crewPick}
+        crewResult={
+          crewResults[unit] ? (
+            <CrewResultView
+              result={crewResults[unit]}
+              onClose={() =>
+                setCrewResults((x) => {
+                  const next = { ...x };
+                  delete next[unit];
+                  return next;
+                })
+              }
+            />
+          ) : null
+        }
+        checking={checking === unit}
+        held={sectionHolds(sec)}
+        canSend={checking === null && !disabled}
+        onSend={() => void askRound("tour_car", sec)}
+        result={r ? resultView(unit, `${sec.name} · ${date}`, r) : null}
+      />
+    );
+  }
+
   return (
     <>
+      {autoSecs.map((sec) => (
+        <AutoAlert
+          key={sectionUnit(sec)}
+          name={sec.name}
+          lines={noteOf(sec)?.lines ?? []}
+          onGo={goHoover}
+        />
+      ))}
+      {needLook}
       <StepBox
         n={1}
         // Send to guide（Annie 2026-10-30「1. 动手」，preview Q1 A）：导游放进 Step 1，司机那块下面。
@@ -1562,13 +1709,12 @@ export function RelayPanel({
               <>
                 <li data-howto-hoover>
                   Hoover Dam drivers and guides are not in these tables. They
-                  are listed with the Hoover Dam guests in Tour bus pick up
-                  below.
+                  are listed with the Hoover Dam guests in {hooverPlace} below.
                 </li>
                 <li data-howto-hoover>
                   Someone who has a Morning Relay and a Hoover Dam car the same
                   day is in both places. Send the relay text from here as usual.
-                  The Hoover Dam text goes out from Tour bus pick up.
+                  The Hoover Dam text goes out from {hooverPlace}.
                 </li>
               </>
             ) : null}
@@ -1766,7 +1912,7 @@ export function RelayPanel({
                   : "No drivers on the schedule for this day."}
               </p>
             )}
-            {movedDrivers.size ? <HooverPointer who="drivers" /> : null}
+            {movedDrivers.size ? pointer("drivers") : null}
           </Box>
         ) : null}
 
@@ -1776,6 +1922,7 @@ export function RelayPanel({
           disabled={disabled}
           holdsOf={personHolds}
           moved={movedGuides}
+          pointer={pointer("guides")}
           waiting={waitHoover}
           onUnauthorized={onUnauthorized}
           onLoaded={setGuideHint}
@@ -1847,29 +1994,30 @@ export function RelayPanel({
               section in its Bus Manifest colour and its own Preview &amp; send,
               which sends only the ticked guests of that tour. Send each tour
               when it is due.
-              {hooverReady
-                ? " For Hoover Dam, it also texts the ticked drivers and guides."
-                : null}
             </li>
             {hooverReady ? (
               <>
                 <li data-howto-hoover>
-                  Hoover Dam drivers (blue) and guides (purple) are listed under
-                  their bus, above the guests. Someone who is both is on one
-                  line, Driver &amp; Guide, and gets one text with the link to
-                  the driver page. Guests get the morning pickup reminder (text
-                  and email). Drivers and guides get a text with the link to
-                  their page.
+                  {autoSecs.length
+                    ? "Hoover Dam is in Sent automatically, at the bottom of this page. Click its name to see the list. "
+                    : "Hoover Dam is the last tour in Tour bus pick up. "}
+                  Its drivers (blue) and guides (purple) are listed under their
+                  bus, above the guests. Someone who is both is on one line,
+                  Driver &amp; Guide, and gets one text with the link to the
+                  driver page. Guests get the morning pickup reminder (text and
+                  email). Drivers and guides get a text with the link to their
+                  page.
                 </li>
                 <li data-howto-hoover>
-                  The line under the Hoover Dam bar says when it sends by
+                  The line next to or under the name says when it sends by
                   itself. If it is red, fix what it says.
                 </li>
                 <li data-howto-hoover>
-                  To send manually, tick who should get it and click Preview
-                  &amp; send on the Hoover Dam bar. People already sent are
-                  skipped at the automatic time. Tick Send anyway to send to
-                  someone again.
+                  To send it yourself,{" "}
+                  {autoSecs.length ? "tick Send manually, then " : ""}click
+                  Preview &amp; send. It goes to everyone ticked in the list:
+                  guests, drivers and guides. People already sent are skipped at
+                  the automatic time. Tick Send anyway to send to someone again.
                 </li>
                 <li data-howto-hoover>
                   To add a line to the guides&rsquo; text, type it in the
@@ -1974,7 +2122,11 @@ export function RelayPanel({
               ) : null}
             </Box>
             {ROUNDS.map(([code, label]) => {
-              const cars = data.rounds[code] ?? [];
+              // 会自动发的团挪到最下面 Sent automatically，这里不算它的单数。
+              const cars =
+                code === "tour_car"
+                  ? byTour.flatMap((sec) => sec.blocks)
+                  : (data.rounds[code] ?? []);
               const all = cars.flatMap((b) => b.guests);
               const badCars = cars.filter((b) => b.car.problems?.length);
               const waiting = all.filter((g) => !g.sent).length;
@@ -2107,66 +2259,7 @@ export function RelayPanel({
                         }
                       >
                         {code === "tour_car"
-                          ? tourSections(cars).map((sec) => {
-                              const unit = sectionUnit(sec);
-                              const r = results[unit];
-                              return (
-                                <TourSectionRows
-                                  key={unit}
-                                  pull={data}
-                                  date={date}
-                                  unsavedCars={unsavedCars.filter(
-                                    (v) => v.unit === `tour:${sec.tour}`,
-                                  )}
-                                  sec={sec}
-                                  cars={cars}
-                                  color={resolveTourColor(
-                                    sec.tour !== null
-                                      ? tourColors?.[sec.tour]
-                                      : null,
-                                    sec.name,
-                                  )}
-                                  pick={guestPick}
-                                  hoover={
-                                    sec.tour !== null && hooverIds.has(sec.tour)
-                                  }
-                                  crew={crewOf(sec)}
-                                  crewError={
-                                    sec.tour !== null
-                                      ? hooverErrors[sec.tour]
-                                      : undefined
-                                  }
-                                  crewPick={crewPick}
-                                  crewResult={
-                                    crewResults[unit] ? (
-                                      <CrewResultView
-                                        result={crewResults[unit]}
-                                        onClose={() =>
-                                          setCrewResults((x) => {
-                                            const next = { ...x };
-                                            delete next[unit];
-                                            return next;
-                                          })
-                                        }
-                                      />
-                                    ) : null
-                                  }
-                                  checking={checking === unit}
-                                  held={sectionHolds(sec)}
-                                  canSend={checking === null && !disabled}
-                                  onSend={() => void askRound(code, sec)}
-                                  result={
-                                    r
-                                      ? resultView(
-                                          unit,
-                                          `${sec.name} · ${date}`,
-                                          r,
-                                        )
-                                      : null
-                                  }
-                                />
-                              );
-                            })
+                          ? byTour.map(tourSection)
                           : cars.map((b) => (
                               <CarRows
                                 // 2026-11-12 TI：没排车的团是占位块（car.id null），用团的 manifest_id 区分。
@@ -2230,6 +2323,13 @@ export function RelayPanel({
           </>
         ) : null}
       </StepBox>
+
+      {/* 那天没有 Hoover Dam ⇒ 整节不出；有、但开关关着 ⇒ 只写一句，它照旧在 Tour bus pick up。 */}
+      {data?.hoover_auto && hooverIds.size ? (
+        <AutoSection>
+          {autoSecs.length ? autoSecs.map(tourSection) : <NoAutoTours />}
+        </AutoSection>
+      ) : null}
 
       {relayList.dialog}
 
@@ -2468,7 +2568,16 @@ async function fetchHooverNotices(
 }
 
 /** Step 1 两份名单下面：Hoover 的人去哪了，点了跳到那一节。 */
-function HooverPointer({ who }: { who: "drivers" | "guides" }) {
+function HooverPointer({
+  who,
+  place,
+  onGo,
+}: {
+  who: "drivers" | "guides";
+  /** 现在在哪一块：Sent automatically，开关关着 / 读不到时是 Tour bus pick up。 */
+  place: string;
+  onGo: () => void;
+}) {
   return (
     <p
       data-hoover-pointer={who}
@@ -2477,14 +2586,10 @@ function HooverPointer({ who }: { who: "drivers" | "guides" }) {
       Hoover Dam {who} are not listed here. They are with the Hoover Dam guests:{" "}
       <button
         type="button"
-        onClick={() =>
-          document
-            .querySelector("[data-hoover-section]")
-            ?.scrollIntoView({ behavior: "smooth", block: "center" })
-        }
+        onClick={onGo}
         className="cursor-pointer text-[#1d4ed8] underline"
       >
-        go to Tour bus pick up
+        go to {place}
       </button>
     </p>
   );
@@ -2507,6 +2612,7 @@ function GuideBox({
   disabled,
   holdsOf,
   moved,
+  pointer,
   waiting,
   onUnauthorized,
   onLoaded,
@@ -2519,6 +2625,8 @@ function GuideBox({
   holdsOf: (p: GuideNotice["people"][number]) => UnsavedUnit[];
   /** G491：列进 Hoover 那一节的「谁|哪台车」，这里不列。 */
   moved: ReadonlySet<string>;
+  /** 名单下面那句「Hoover Dam guides are not listed here…」。 */
+  pointer: React.ReactNode;
   /** 还不知道 Hoover 的导游要不要挪：发送键先等一下。 */
   waiting: (people: GuideNotice["people"]) => boolean;
   onUnauthorized: () => void;
@@ -2858,7 +2966,7 @@ function GuideBox({
               : "No guides on the schedule for this day."}
           </p>
         )}
-        {moved.size ? <HooverPointer who="guides" /> : null}
+        {moved.size ? pointer : null}
       </Box>
       {confirm ? (
         <ConfirmDialog
@@ -3319,14 +3427,13 @@ function sentWhen(at: string): string {
  * 右边绿色 Preview & send 只发这一节勾的。发完 / 有问题写在节头下面一行（彩色底上绿字红字看不清）。
  */
 function TourSectionRows({
-  pull,
-  date,
-  unsavedCars,
   sec,
   cars,
   color,
   pick,
   hoover,
+  auto,
+  own,
   crew,
   crewError,
   crewPick,
@@ -3337,16 +3444,23 @@ function TourSectionRows({
   onSend,
   result,
 }: {
-  pull: RelayPull;
-  date: string;
-  /** 这个团没存的车（逐台，Hoover 自动发提示用）。 */
-  unsavedCars: UnsavedVehicle[];
   sec: TourSection;
   cars: RelayCarBlock[];
   color: string;
   pick: Pick;
   /** G491：Hoover Dam 那一节（Step 1 的「go to」跳到这里）。 */
   hoover: boolean;
+  /** Hoover：几点自动发 / 谁没发到（Annie 2027-01-01）。没排齐、没存的已经写在里面 ⇒ 下面两行红字不重复。 */
+  auto: SectionNote | null;
+  /** 在最下面 Sent automatically 里：一行、名单收起、勾 Send manually 才能发。null = 在 Tour bus pick up 里，照旧。 */
+  own: {
+    open: boolean;
+    onOpen: (on: boolean) => void;
+    manual: boolean;
+    onManual: (on: boolean) => void;
+    /** 点 Preview & send 出的错。 */
+    error: string | null;
+  } | null;
   /** 这一节的司机、导游；null = 不列（别的团、旧后端）。 */
   crew: CrewPerson[] | null;
   /** 这个团的司机、导游名单没读到（人还在 Step 1）。 */
@@ -3381,22 +3495,173 @@ function TourSectionRows({
     ...new Set(sec.blocks.flatMap((b) => b.car.problems ?? [])),
   ];
   const noBus = sec.blocks.some((b) => b.car.id === null);
-  // Hoover Dam：几点自动发 / 谁没发到（Annie 2027-01-01）。没排齐、没存的已经写在里面 ⇒ 下面两行红字不重复。
-  const now = useAutoNow();
-  const auto = hoover
-    ? hooverAutoNote({
-        pull,
-        date,
-        tour: sec.tour,
-        name: sec.name,
-        blocks: sec.blocks,
-        crew,
-        unsaved: unsavedCars,
-        now,
-      })
-    : null;
   // 手机上表格左右滑：节头的字和键钉在左边，不跟着滑出屏幕。
   const pin = "max-sm:sticky max-sm:left-3 max-sm:w-[300px]";
+  const counts = `${plural(all.length, "order")}, ${paxOf(all)} pax · ${waiting} not sent yet${
+    crewWaiting.length ? ` · ${peopleCount(crewWaiting)} not texted yet` : ""
+  }`;
+  const selectAll = (
+    <input
+      type="checkbox"
+      aria-label={`Select all not sent in ${sec.name}`}
+      checked={allFresh}
+      disabled={!fresh.length && !crewFresh.length}
+      onChange={(e) => {
+        pick.setChosen(fresh, e.target.checked);
+        crewPick.setChosen(crewFresh, e.target.checked);
+      }}
+      className="size-[15px]"
+    />
+  );
+  /** 发完的绿字、没排齐的红字。 */
+  const notes = (
+    <>
+      {!waiting && !crewWaiting.length && last ? (
+        <tr data-tour-sent>
+          <td
+            colSpan={9}
+            className={cn(
+              TD,
+              "bg-[#f0fdf4] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#15803d]",
+            )}
+          >
+            <div className={pin}>
+              {crew?.length ? (
+                // 客人、司机、导游可能是不同人、不同时间发的，这里只写几位；谁几点发的看每一行。
+                `✓ Sent ${peopleCount(crew, sent.length, paxOf(sent))}`
+              ) : (
+                <>
+                  ✓ Sent {sent.length} ·{" "}
+                  {isAutoSender(last.sent_by)
+                    ? "automatically"
+                    : `by ${last.sent_by || "staff"}`}
+                  {last.sent_at ? `, ${sentWhen(last.sent_at)}` : ""}
+                </>
+              )}
+            </div>
+          </td>
+        </tr>
+      ) : null}
+      {problems.length && !auto?.problems ? (
+        <tr data-tour-problem>
+          <td
+            colSpan={9}
+            className={cn(
+              TD,
+              "bg-[#fdeceb] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#b3261e]",
+            )}
+          >
+            <div className={pin}>
+              {problems.join("; ")}.{" "}
+              {noBus
+                ? `On Assign, give the ${sec.name} tour card a bus and a driver, then Save.`
+                : "Fix it on the Assign tab and save."}{" "}
+              Until then its guests are only sent if you tick Send anyway in the
+              confirm box.
+            </div>
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+  /** 每台车：司机、导游、客人。 */
+  const list = sec.blocks.map((b) => (
+    <CarRows
+      key={b.car.id ?? `nocar-${b.car.manifest_id ?? sec.name}`}
+      car={b.car}
+      guests={b.guests}
+      pick={pick}
+      prefix={tourCarPrefix(b, cars)}
+      whyAbove={auto?.problems}
+      crewRows={
+        crew ? (
+          <CrewRows
+            crew={crew}
+            carId={b.car.id}
+            pick={crewPick}
+            sentMark={(p) => <SentMark p={p} />}
+          />
+        ) : null
+      }
+    />
+  ));
+  if (own) {
+    const line = "m-0 text-[12.5px] font-semibold text-[#b3261e]";
+    return (
+      <AutoTourCard
+        name={sec.name}
+        tour={sec.tour}
+        color={color}
+        lines={auto?.lines ?? []}
+        empty={counts}
+        open={own.open}
+        onOpen={own.onOpen}
+        manual={own.manual}
+        onManual={own.onManual}
+        // 全发完了没有勾；名单里勾了 Send anyway 又有了（要能再发一次）。
+        showManual={fresh.length + crewFresh.length > 0 || ticked}
+        held={held.length > 0}
+        busy={!canSend}
+        canSend={ticked}
+        checking={checking}
+        onSend={onSend}
+        below={
+          <>
+            {(held.length && !auto?.held) || crewError || own.error ? (
+              <div className="flex flex-col gap-1.5 px-5 pb-2.5">
+                {held.length && !auto?.held ? (
+                  <p role="alert" data-send-hold className={HOLD_BOX}>
+                    <HoldLine units={held} />
+                  </p>
+                ) : null}
+                {crewError ? (
+                  <p role="alert" data-hoover-error className={line}>
+                    {crewError}
+                  </p>
+                ) : null}
+                {own.error ? (
+                  <p role="alert" data-auto-error className={line}>
+                    {own.error}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {crewResult}
+            {result}
+          </>
+        }
+      >
+        <p
+          data-auto-counts
+          className="m-0 bg-[#f7f9fc] px-3.5 py-2 text-[12.5px]"
+        >
+          {counts}
+        </p>
+        <Table
+          head={GUEST_HEAD}
+          lead={selectAll}
+          tail={
+            sent.length ? (
+              <label className={SEND_ANYWAY_ALL}>
+                <input
+                  type="checkbox"
+                  aria-label={`Send anyway to everyone already sent in ${sec.name}`}
+                  checked={sent.every((g) => pick.again(g))}
+                  onChange={(e) => pick.setAgain(sent, e.target.checked)}
+                />
+                Send anyway (all)
+              </label>
+            ) : (
+              ""
+            )
+          }
+        >
+          {notes}
+          {list}
+        </Table>
+      </AutoTourCard>
+    );
+  }
   return (
     <>
       <tr
@@ -3411,25 +3676,9 @@ function TourSectionRows({
           <div
             className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5", pin)}
           >
-            <input
-              type="checkbox"
-              aria-label={`Select all not sent in ${sec.name}`}
-              checked={allFresh}
-              disabled={!fresh.length && !crewFresh.length}
-              onChange={(e) => {
-                pick.setChosen(fresh, e.target.checked);
-                crewPick.setChosen(crewFresh, e.target.checked);
-              }}
-              className="size-[15px]"
-            />
+            {selectAll}
             <b className="text-[14px]">{sec.name}</b>
-            <span className="text-[12.5px] opacity-90">
-              {plural(all.length, "order")}, {paxOf(all)} pax · {waiting} not
-              sent yet
-              {crewWaiting.length
-                ? ` · ${peopleCount(crewWaiting)} not texted yet`
-                : ""}
-            </span>
+            <span className="text-[12.5px] opacity-90">{counts}</span>
             <span className="ml-auto max-sm:ml-0 max-sm:basis-full" />
             <button
               type="button"
@@ -3478,52 +3727,7 @@ function TourSectionRows({
           </td>
         </tr>
       ) : null}
-      {!waiting && !crewWaiting.length && last ? (
-        <tr data-tour-sent>
-          <td
-            colSpan={9}
-            className={cn(
-              TD,
-              "bg-[#f0fdf4] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#15803d]",
-            )}
-          >
-            <div className={pin}>
-              {crew?.length ? (
-                // 客人、司机、导游可能是不同人、不同时间发的，这里只写几位；谁几点发的看每一行。
-                `✓ Sent ${peopleCount(crew, sent.length, paxOf(sent))}`
-              ) : (
-                <>
-                  ✓ Sent {sent.length} ·{" "}
-                  {isAutoSender(last.sent_by)
-                    ? "automatically"
-                    : `by ${last.sent_by || "staff"}`}
-                  {last.sent_at ? `, ${sentWhen(last.sent_at)}` : ""}
-                </>
-              )}
-            </div>
-          </td>
-        </tr>
-      ) : null}
-      {problems.length && !auto?.problems ? (
-        <tr data-tour-problem>
-          <td
-            colSpan={9}
-            className={cn(
-              TD,
-              "bg-[#fdeceb] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#b3261e]",
-            )}
-          >
-            <div className={pin}>
-              {problems.join("; ")}.{" "}
-              {noBus
-                ? `On Assign, give the ${sec.name} tour card a bus and a driver, then Save.`
-                : "Fix it on the Assign tab and save."}{" "}
-              Until then its guests are only sent if you tick Send anyway in the
-              confirm box.
-            </div>
-          </td>
-        </tr>
-      ) : null}
+      {notes}
       {crewResult ? (
         <tr>
           <td colSpan={9} className="p-0">
@@ -3538,26 +3742,7 @@ function TourSectionRows({
           </td>
         </tr>
       ) : null}
-      {sec.blocks.map((b) => (
-        <CarRows
-          key={b.car.id ?? `nocar-${b.car.manifest_id ?? sec.name}`}
-          car={b.car}
-          guests={b.guests}
-          pick={pick}
-          prefix={tourCarPrefix(b, cars)}
-          whyAbove={auto?.problems}
-          crewRows={
-            crew ? (
-              <CrewRows
-                crew={crew}
-                carId={b.car.id}
-                pick={crewPick}
-                sentMark={(p) => <SentMark p={p} />}
-              />
-            ) : null
-          }
-        />
-      ))}
+      {list}
     </>
   );
 }
