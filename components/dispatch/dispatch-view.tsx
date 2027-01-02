@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageLink } from "@/components/ui/page-link";
 import { Panel } from "@/components/ui/panel";
 import { describeError, isStatus } from "@/lib/api-errors";
+import { isCclRemoved } from "@/lib/ccl-removed";
 import {
   cclKeepSupported,
   copyDispatchDay,
@@ -90,6 +91,7 @@ import { FarmOutNoticeDialog } from "./farm-out-notice-dialog";
 import { RosterDialog } from "./roster-dialog";
 import { usePartners } from "./use-farm-out";
 import {
+  hasDriver,
   analyze,
   applyDispatchMeta,
   cloneRow,
@@ -132,7 +134,7 @@ import { BusIcon } from "./icons";
 import { Rail, useCheckOpen } from "./rail";
 import { RelayPanel } from "./relay-panel";
 import type { AutoGo } from "./hoover-auto";
-import { GoCarContext } from "./hoover-crew-rows";
+import { GoCarContext, HooverCardNote } from "./hoover-crew-rows";
 import { nameList, unsavedUnits } from "./send-holds";
 import {
   type RowError,
@@ -539,10 +541,16 @@ export function DispatchView() {
     /** Relay Add hotel 下拉人数（Annie 12-24）：轮次 → 酒店 → 这一轮的客人数。 */
     byRound: Map<string, Map<number, number>>;
   } | null>(null);
+  /** 同一次读的原样：Hoover 车卡上写几点自动发（hoover-auto.ts）。 */
+  const [autoPull, setAutoPull] = useState<{
+    date: string;
+    pull: RelayPull;
+  } | null>(null);
   const noCarDate = day?.run_date;
   /** 一份 relay-pull ⇒ Need a look 数（Schedule check、G307 Send 顶上提醒）+ 每轮没车停的酒店。 */
   const applyRelayPull = useCallback((date: string, pull: RelayPull) => {
     const list = pull.need_a_look ?? [];
+    setAutoPull({ date, pull });
     setNeedLook({ date, n: list.length });
     setRelayCounts({
       date,
@@ -568,6 +576,7 @@ export function DispatchView() {
       },
       () => {
         if (gone) return;
+        setAutoPull(null);
         setRelayNoCar(null);
         setNeedLook(null);
         setRelayCounts(null);
@@ -2272,14 +2281,43 @@ export function DispatchView() {
   );
   const carNote = (i: number) => {
     const v = carByIdx.get(i);
-    if (!v) return undefined;
-    return (
+    const note = v ? (
       <VehicleNote
         v={v}
         next={nextAfter(unsavedCars, v)}
         onGo={goVehicle}
         flush={isRelay(rows[i].shift)}
       />
+    ) : undefined;
+    const row = rows[i];
+    if (
+      row.shift !== META.bus_tour_shift ||
+      row.farm_out ||
+      !day ||
+      !autoPull?.pull.hoover_auto ||
+      autoPull.date !== day.run_date
+    )
+      return note;
+    return (
+      <HooverCardNote
+        input={{
+          pull: autoPull.pull,
+          date: day.run_date,
+          tour: row.manifest_id,
+          id: row.id,
+          missing: {
+            driver: !hasDriver(row),
+            guide: !(row.guide_hr_id || row.guide_typed_name),
+            bus: !row.vehicle_id,
+          },
+          unsaved: v,
+          redCard: isCclRemoved(row),
+        }}
+        next={v ? nextAfter(unsavedCars, v) : null}
+        onGo={goVehicle}
+      >
+        {note}
+      </HooverCardNote>
     );
   };
   /** 团标题下：这一块删掉的车。 */

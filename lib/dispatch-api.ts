@@ -660,13 +660,26 @@ export interface NoticeSendResult {
 export const WHY_TYPED =
   "No mobile number. On Assign, add their name and number in Drivers & guides.";
 
+/** 手打的 Morning Relay 助理不会自动连上（后端只连司机、导游两格），还要回那台车重选。 */
+export const WHY_TYPED_ASSISTANT = WHY_TYPED.replace(
+  /\.$/,
+  ", then pick them as the assistant and Save.",
+);
+
 /** 名单里「Typed in by hand, not in HR」换成上面那句（Annie 2027-01-01 不要再出现那句）。 */
 function plainTyped<N extends DriverNotice | GuideNotice>(n: N): N {
   if (!n.people?.some((p) => /^Typed in by hand/i.test(p.why))) return n;
   return {
     ...n,
     people: n.people.map((p) =>
-      /^Typed in by hand/i.test(p.why) ? { ...p, why: WHY_TYPED } : p,
+      /^Typed in by hand/i.test(p.why)
+        ? {
+            ...p,
+            why: p.cars.some((c) => "role" in c && c.role === "relay_assistant")
+              ? WHY_TYPED_ASSISTANT
+              : WHY_TYPED,
+          }
+        : p,
     ),
   } as N;
 }
