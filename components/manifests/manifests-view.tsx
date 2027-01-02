@@ -3584,23 +3584,26 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
         <>
           <b>Last Minute Order</b> (Bus Tour only): for orders placed within the
           cancellation window, or after 6 PM the day before the tour.{" "}
-          <b>Send these by hand</b> unless a Super Admin has turned on automatic
-          sending. Tick them, click Last Minute Order, pick the
-          tour type, then Send. It uses the Last Minute Order email. An order
-          sent this way counts as already sent for Send tour confirmation, and
-          the other way round.
+          <b>Send these manually</b> unless a Super Admin has turned on automatic
+          sending. Tick the orders, click Last Minute Order, pick the tour type,
+          then click Send. It uses the Last Minute Order email. An order sent
+          this way counts as already sent for Send tour confirmation, and vice
+          versa.
         </>,
         <>
           <b>Only when automatic sending is on</b>, the system checks every hour
           and sends orders booked after the cutoff on the day before the tour.
-          The last check is at 11:59 PM that day. Even then, send by hand: orders
-          booked after the last check or on the tour day, orders the system skipped
-          (for example no tour type, pickup time or pickup location), and orders
-          that failed to send. To find failed orders, open Tour Confirmation
-          Tracking and look for a red Failed under SMS or Email. Fix the phone or
-          email in Rezdy or TripGuru. Refresh this page and check the order shows
-          the new phone or email. Then send it again from here and tick{" "}
-          <b>Send anyway</b> in the send window.
+          The last check is at 11:59 PM that day. You still need to send these
+          manually: orders booked after the last check or on the day of the
+          tour, orders the system skipped (for example, no tour type, pickup
+          time or pickup location), and orders that failed to send.
+        </>,
+        <>
+          <b>To resend a failed order</b>: open Tour Confirmation Tracking and
+          look for a red Failed under SMS or Email. Fix the phone or email in
+          Rezdy or TripGuru, refresh this page, and make sure the order shows
+          the new one. Then send it again from here with <b>Send anyway</b>{" "}
+          ticked.
         </>,
         <>
           <b>Shuttle orders are never sent automatically.</b> Last Minute Order
@@ -3623,7 +3626,7 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           A Cfm # with fewer than 6 digits (for example &quot;1&quot; or
           &quot;TBA&quot;) counts as no Cfm #. The scheduled send skips these
           orders and the daily report lists them as &quot;Cfm # is too short
-          (under 6 digits)&quot;. When you send by hand you can still Send
+          (under 6 digits)&quot;. When you send manually, you can still Send
           anyway; the number goes out as it is. Tour types ticked No Cfm #
           needed in Settings → Content Studio (such as the two Hogan Upper
           Antelope tours) are sent without a Cfm #.
@@ -3688,7 +3691,7 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           not just the one you&apos;re viewing. Rows that match cleanly get the
           Cfm # written in; a pax mismatch, more than one system row for the
           same order, or a duplicate in the file are left red for you to check
-          by hand instead of guessing. If the saved Cfm # has fewer than 6
+          manually instead of guessing. If the saved Cfm # has fewer than 6
           digits, Overwrite is ticked for you; untick it to keep the saved
           number.
         </>,

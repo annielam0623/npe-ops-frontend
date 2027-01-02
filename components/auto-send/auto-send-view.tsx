@@ -423,8 +423,8 @@ function HowToUse({
       </li>
       {hoover ? <HooverHowTo /> : null}
       <li>
-        Orders already sent by hand are not sent again, and the other way round.
-        To send again by hand, tick Send anyway. Auto-sent messages show as
+        Orders already sent manually are not sent again, and vice versa. To
+        resend one manually, tick Send anyway. Auto-sent messages show as
         &ldquo;scheduler&rdquo; in the Send Log.
       </li>
       <li>
@@ -474,8 +474,8 @@ function HowToUseV3({
           on the hour and sent by SMS and email with the template picked for
           &ldquo;Orders after the cutoff&rdquo;; the last check is at 11:59 PM
           the day before the tour. Max per batch doesn&apos;t apply to them, and
-          orders already sent by hand are not sent again. Orders placed after
-          11:59 PM need to be sent by hand on Manifests.
+          orders already sent manually are not sent again. Orders placed after
+          11:59 PM need to be sent manually from Manifests.
         </li>
       ) : null}
       <li>
@@ -535,8 +535,8 @@ function HowToUseV3({
       </li>
       {hoover ? <HooverHowTo /> : null}
       <li>
-        Orders already sent by hand are not sent again, and the other way round.
-        To send again by hand, tick Send anyway. Auto-sent messages show as
+        Orders already sent manually are not sent again, and vice versa. To
+        resend one manually, tick Send anyway. Auto-sent messages show as
         &ldquo;scheduler&rdquo; in the Send Log.
       </li>
       <li>

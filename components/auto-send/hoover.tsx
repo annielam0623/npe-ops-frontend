@@ -266,8 +266,8 @@ export function HooverHowTo() {
         Hoover Dam guests already sent for the day are skipped. Drivers and
         guides already texted for Hoover Dam are skipped too, unless their link
         will have expired by the first pickup. If someone also works another run
-        that day, such as Morning Relay, a link texted by hand on Dispatch
-        doesn&apos;t count: they still get the Hoover Dam text. If you change a
+        that day, such as Morning Relay, a text sent manually from
+        Dispatch doesn&apos;t count: they still get the Hoover Dam text. If you change a
         driver or guide after the send time, text the new one from Dispatch.
       </li>
       <li data-howto-hoover>

@@ -241,7 +241,7 @@ export function NotificationsView() {
               className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[#fbbf24]/50 bg-[#fbbf24]/[.08] px-3.5 py-2.5 text-[13.5px] text-[#fde68a]"
             >
               <b>All {shown.length} automatic notifications are OFF.</b>
-              <span>None of the messages listed on this page is being sent.</span>
+              <span>None of the messages on this page are being sent.</span>
             </div>
           ) : (
             <div
