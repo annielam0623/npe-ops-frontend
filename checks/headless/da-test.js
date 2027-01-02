@@ -5199,6 +5199,8 @@ async function hooverAuto({ open, is, has, auto, NED, BLUE, H, WR, txt, crewRow,
   // 不是今天 ⇒ 写日期；以前的日子不叫人手动发
   await open({ cars: AB }, { ctl: { mockToday: "2026-10-04" }, today: "2026-10-04" });
   await is("明天的 ⇒ 写日期", auto, "blue: Sends automatically on Mon, Oct 5 at 8:30 AM");
+  await open({ cars: [804], problems: { 804: ["Bus A " + NO.driver, "Bus A " + NO.guide] } }, { ctl: { mockToday: "2026-10-04" }, today: "2026-10-04" });
+  await is("明天的、没排齐 ⇒ 写日期", auto, "red: Will NOT send on Mon, Oct 5 at 8:30 AM: Bus A has no driver or guide. Go to Bus A ›");
   await open({ cars: AB }, { today: "2026-10-06" });
   await is("以前的日子、没自动发过 ⇒ 不写", auto, "");
   await open({ cars: AB, marks: { "driver:hr:61": A, "driver:hr:62": A, "guide:hr:65": A }, orders: { HA1: ord({ sent_at: AT, sent_by: "scheduler" }) } }, { today: "2026-10-06" });
@@ -5328,6 +5330,9 @@ async function hooverCard({ open, is, has, shot, tab, row, AB, NO }) {
   await is("车卡：第一次选齐没存", card, "red: Not saved: will NOT send at 8:30 AM. Press Save.");
   await on(none, { ctl: { mockToday: "2026-10-04" }, today: "2026-10-04" });
   await is("车卡：明天的写日期", card, "red: Will NOT send on Mon, Oct 5 at 8:30 AM: pick both and press Save.");
+  await on({}, { ctl: { mockToday: "2026-10-04" }, today: "2026-10-04" });
+  await pick("driver", "4");
+  await is("车卡：明天的没存 ⇒ 写日期", card, "red: Not saved: text on Mon, Oct 5 at 8:30 AM goes to RICK, not Bruce O. Press Save.");
   await on(none, { minute: 560 });
   await is("车卡：过点才补排", card, "red: Not sent: pick both, press Save, then send on the Send tab.");
   await on({ dayRow: { guide_typed_name: null }, problems: { 804: ["Bus A " + NO.guide] }, orders: { HA1: { sent: true, sent_at: "2026-10-05T12:05:00+00:00", sent_by: "Annie" } } }, { minute: 560 });
@@ -5391,6 +5396,8 @@ async function hooverAsk({ open, is, has, shot, tab, row, AB, NO }) {
   await open(two, { ctl: { mockToday: "2026-10-04" }, today: "2026-10-04" });
   await change("driver", "4");
   await is("弹窗：明天的写日期", bad, "Text on Mon, Oct 5 at 8:30 AM goes to RICK.");
+  await closeAsk();
+  await is("Send 栏：明天的没存 ⇒ 写日期", "[...document.querySelectorAll('[data-hoover-auto] [data-auto-line=red]')].map((l) => l.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')", "Bus A not saved: text on Mon, Oct 5 at 8:30 AM goes to RICK, not Bruce O. Go to Bus A ›");
   await open({ old: true, dayRow: true });
   await change("driver", "4");
   await is("弹窗：旧后端 ⇒ 没有红字", bad, "");
