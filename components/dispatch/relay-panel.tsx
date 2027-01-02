@@ -829,7 +829,8 @@ export function RelayPanel({
     setTimeout(
       () =>
         document
-          .querySelector("[data-hoover-section]")
+          // 名单点开可能比屏幕还长：对准那一行，不是整块的中间。
+          .querySelector("[data-auto-row], tr[data-hoover-section]")
           ?.scrollIntoView({ behavior: "smooth", block: "center" }),
       0,
     );

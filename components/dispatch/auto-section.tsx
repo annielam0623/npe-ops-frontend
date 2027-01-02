@@ -119,6 +119,7 @@ export function AutoTourCard({
       className="scroll-mt-20 overflow-hidden rounded-xl bg-paper text-[#1a1a1a]"
     >
       <div
+        data-auto-row
         style={{ boxShadow: `inset 6px 0 ${color}` }}
         className="flex items-center gap-x-3 gap-y-2 py-[9px] pr-3.5 pl-5 max-sm:flex-wrap"
       >

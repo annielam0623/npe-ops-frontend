@@ -5925,7 +5925,8 @@ async function autoSection() {
   };
   const green = `getComputedStyle(${key}).backgroundColor === 'rgb(22, 163, 74)'`, grey = `getComputedStyle(${key}).backgroundColor === 'rgb(209, 213, 219)'`;
   const sent = (log) => log.filter((e) => [RS, DN, GN].includes(e.path));
-  const inView = (e) => `(() => { const r = ${e}.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 30; })()`;
+  // 顶栏盖住上面一百多像素，要在它下面才算看得到。
+  const inView = (e) => `(() => { const r = ${e}.querySelector('[data-auto-row]').getBoundingClientRect(); return r.top >= 110 && r.bottom < innerHeight; })()`;
 
   // 平时
   await open({ cars: AB });
@@ -6061,6 +6062,11 @@ async function autoSection() {
   await shot("27-phone-open");
   await evaluate("window.scrollTo(0, 0);");
   await shot("28-phone-alert");
+  // 名单比屏幕长：点红框照样停在那一行，不是名单中间。
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 480, deviceScaleFactor: 2, mobile: true });
+  await click("document.querySelector('[data-auto-alert] button')");
+  await sleep(900);
+  await has("名单比屏幕长 ⇒ 点红框停在那一行", `${T}.getBoundingClientRect().height > innerHeight && ${inView(T)}`);
   await cdp("Emulation.clearDeviceMetricsOverride");
   await open({ cars: AB, problems: { 805: ["Bus B has no driver"] } }, { q: "&theme=night" });
   await evaluate(require("./contrast-helper").CONTRAST_HELPERS);
