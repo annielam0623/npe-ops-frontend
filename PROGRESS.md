@@ -64,6 +64,8 @@
 - **查清（Annie 看的是 1/2）**：d4 用只读账号跑 1/2 relay-pull，2c 拿这份数据跑线上 hooverAutoText ⇒ 1/2 有「HooverDam will send automatically at 8:30 AM」，只在 Tour bus pick up 标题行；1/1 过点为空。是位置不对，不是 bug。
   - 🔴 **1/2 Hoover 19 张单都在车 1840，约 16:05 还没排司机和导游**：到 8:30 没排齐，整台车的人（含客人）都不发，只出 Notice。已告诉 Annie 要在 Assign 填好。
   - **Hoover 栏小样图（bc）**：Downloads\hoover-auto-line\hoover-line-pc.png、hoover-line-ph.png，已打开给她。栏下一行白底：没排齐红字 + 该做什么 / 会自动发蓝字（别的日子带日期）/ 已过点绿字 + 没发到的红字 / 关着红字；标题行那句拿掉（她自己定过位置，要说明是挪）；Scheduled sending 统一成 Auto send。等她「动手」。要后端补：自动发那次的状态和时间、单几点进来。
+- **Hoover 提示两处（等 Annie「动手」，已问她：检查和核对过后直接推）**：Send 的 Hoover 栏（hoover-line-pc / ph.png，08 看过、补了五种写法已转 bc）+ Assign 车卡（hoover-assign-pc / ph.png）。两个提交、同一轮检查，bc 估约 1 小时，从 c86cc27b 拉，不带 597c87af。统一写 Sent automatically。线上现有问题：存过又换人没 Save，8:30 会发给旧的司机导游，黄框却写「Its sends stay off until then」（unsaved-vehicles.ts），一起改。目标 1/2 8:30 前上线，推完用 1/2 真数据核。
+- **「短信跟任务走」样稿 docs/send-by-task-preview @ 2b754733**（Downloads\send-by-task\index.html）：2c 看过，转 08 核，核好再给 Annie。后端方案 task/send-by-task-plan @ 0bd8fad3。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
