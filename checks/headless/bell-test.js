@@ -115,6 +115,8 @@ const LAYOUT = `
     await open("/dashboard");
     await waitFor("document.querySelector('[data-notice-row]') && document.querySelector('[data-bell-count]')");
     const row = () => evaluate(`return [...document.querySelectorAll('[data-notice-row] [data-notice-kind]')].map(e => e.textContent).join('|');`);
+    const how = await evaluate("return [...document.querySelectorAll('#messages-howto li')].map(li => li.textContent);");
+    check("Dashboard 的 How to use 最后两句讲铃铛", JSON.stringify(how.slice(-2)) === "[\"The bell at the top of every page lists notices that still need you: messages from staff, things not sent, today’s notices, and tasks passed to you.\",\"The number on the bell is how many are in the list. New orders that haven’t been sent are not in the bell. They stay in Notice on the Dashboard.\"]", how.slice(-2));
     check("Dashboard 的 Notice 照旧：新单还在那里", /New order · not sent/.test(await row()));
     await click(BELL); await waitFor("document.querySelectorAll('[data-bell-item]').length === 5");
     await click(inItem("operation_report", "Got it"));

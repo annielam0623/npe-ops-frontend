@@ -151,6 +151,9 @@ const HELP_ITEMS = [
   // G444（preview TKhg7Amn5su1Df6HuugVYc 第 5 节原文）：公共邮箱的信不再出卡（后端过滤），挂在每张提到的单上；取代 G422 那句。
   "Emails from agencies and partners no longer get cards here. They show on each order they mention, under Agency emails at the bottom of the order page and in the Tracking chat window.",
   'Phone AI message cards are calls the phone AI could not match to a booking. Find the booking, click Assign, then call the guest back on the "Call back on" number.',
+  // 顶栏铃铛（2027-01-02 加在这份清单最后，不另出键）。铃铛里放什么由后端判（/api/notices/bell），规则改了这里跟着改。
+  "The bell at the top of every page lists notices that still need you: messages from staff, things not sent, today’s notices, and tasks passed to you.",
+  "The number on the bell is how many are in the list. New orders that haven’t been sent are not in the bell. They stay in Notice on the Dashboard.",
 ];
 
 export function MessagesSection({
