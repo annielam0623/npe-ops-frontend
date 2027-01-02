@@ -110,6 +110,9 @@
   - 技术：弹窗开着要拦 Esc（不然 Tracking 搜索框被清空）；打字时不拿光标，没打字时光标放弹窗本身、不放键上；Tracking 三页没共用顶栏要单独接；切到后台停拉 Notice 要改才会响；没点过页面浏览器不出声。没试：真手机、手机键盘开着。
 - 🔨 **铃铛 + 急事弹窗：Annie 01-01 晚动手**（08 转原话「按推荐，动手」，没说直接上线 ⇒ 好了先问她）。定：① 弹给此刻在班的 Reservation Team，后来上班的也弹，没人在班给 manager；② I'm on it 后 10 分钟没处理完再弹 + 邮件；③ 只弹今天和明天，更远的放铃铛；④ 没发的新单不弹，照旧；点 Open 算接手；剩下没人接手的 10 分钟后再弹。bc：A task/notice-bell（现有接口，可单独上）→ B task/urgent-popup（等后端 G528，d4）。
 - 铃铛 + 弹窗接口定了：后端 origin/task/urgent-popup @ 794e3000，docs/G528_urgent_popup_plan_2027-01-01.md 第 3 节（/api/notices/bell、?view=bell、urgent/{id}/take、/undo）。现有 /api/notices 太重，铃铛等轻接口一起上，今晚不上。铃铛谁看得到：同 Dashboard Notice（dashboard.view + dashboard_notice 开关），partner / White Label 没有。上线顺序：G527 → **Annie 执行 G528 建表 SQL** → 后端 → 前端 → 后端开催邮件。
+- ✅ **铃铛已批上线**：Annie 01-01 22:4x 看真页面截图后原话「铃铛可以，核对通过后直接上线」。task/notice-bell @ 86071766（bell 82/82 等），等 08 核（1/2 早）+ G528 轻接口上线；推前合最新 main 全部重跑。弹窗 task/urgent-popup 真页面还没给她看，不在这句里。
+- G527（8:40 补查 + Notice / 邮件）后端 main 82ccd82e，01-01 22:3x 推，部署核对中；之后推 f382f1e4。
+- 登记（没动）：Tickets Tracking 在 320 宽手机左右晃 27px（日期和团按钮两排），本来就有。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
