@@ -116,6 +116,7 @@
 - 急事弹窗写好 task/urgent-popup @ c8ff615a（叠在铃铛上，自己的检查 52/52，其余在跑；模拟接口）。真页面截图 Downloads/urgent-popup-shots，01-01 晚在 Annie 的 Chrome 打开，等她说能不能上。要改：Hoover 确认框有输入框，现在急事会盖上去，改成确认框一律等它关（bc，1/2 早）。
 - ✅ **hoover-check-label 上线 2027-01-01 22:48**：ops main f382f1e4（Recent runs「Hoover Dam check」+ How to use 写 8:40 的 Notice / 邮件）。后端 G527 82ccd82e 22:30 推了，**线上是不是新版没证实**，1/2 8:45 看 auto_send_runs 有没有 hoover_check（都发到了记 quiet）。
 - 📋 **1/2 早要做**：① 8:33 / 8:45 收 08 的 Hoover 核对结果报 Annie；② 08 核铃铛 86071766、弹窗；③ G528 第一批送审，要 Annie 跑 release.py；④ 铃铛合最新 main 重跑再推；⑤ 弹窗改「确认框一律等」，等 Annie 说能不能上。
+- ✅ **急事弹窗已批上线**：Annie 01-01 22:5x 原话「弹窗可以，改好核对通过后直接上线」。条件：bc 改好「确认框一律等它关」+ 合 main f382f1e4 全套重跑 → 08 PASS → G528 后端在线上 → 查没人在发送；铃铛先上，弹窗后上。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
