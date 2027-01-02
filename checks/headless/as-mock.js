@@ -64,12 +64,14 @@ const HOOVER_RUNS = [
     ["09", { status: "sent", emails_sent: 2, emails_failed: 0, unsent: 4, unsent_orders: 3, unsent_drivers: 1, unsent_guides: 0, cars_not_ready: 1, email_group: "on_shift", notice: { sent_to: 2, super_admin: false, group: "on_shift" } }],
     ["08", { status: "email_failed", emails_sent: 1, emails_failed: 1, unsent: 1, unsent_orders: 0, unsent_drivers: 0, unsent_guides: 1, cars_not_ready: 0, notice: null }],
     ["07", { status: "sent", emails_sent: 1, emails_failed: 0, unsent: 0, unsent_orders: 0, unsent_drivers: 0, unsent_guides: 0, cars_not_ready: 2, email_group: "super_admin", notice: { sent_to: 1, super_admin: true, group: "super_admin" } }],
-    ["06", { status: "sent", emails_sent: 2, emails_failed: 0, unsent: null, unsent_orders: null, unsent_drivers: null, unsent_guides: null, cars_not_ready: null, error: "The system could not read today's list.", email_group: "manager", notice: { sent_to: 2, super_admin: false, group: "manager" } }],
+    ["06", { status: "sent", emails_sent: 2, emails_failed: 0, unsent: null, unsent_orders: null, unsent_drivers: null, unsent_guides: null, cars_not_ready: null, error: "The system could not read today's list.", email_group: "manager", notice: { sent_to: 2, super_admin: false, group: "manager" } }, "failed"],
     ["05", { status: "email_failed", notice: { sent_to: 3, super_admin: false, group: null } }],
     ["04", {}],
     ["03", null, "running", true],
     ["02", { error: "The check failed." }, "failed"],
     ["01", null, "off"],
+    ["10", { status: "email_failed", emails_sent: 0, emails_failed: 2, unsent: null, unsent_orders: null, unsent_drivers: null, unsent_guides: null, cars_not_ready: null, error: "The Hoover Dam tour is not a Tour bus pick up any more (mock).", email_group: "on_shift", notice: null }, "failed"],
+    ["11", null, "failed"],
   ].map(([d, s, st, stale]) => ({ ...hrun(d, s, st, stale), run_key: `hoover_check:2027-01-${d}T08:40`, kind: "hoover_check", started_at: `2027-01-${d}T16:40:00Z` })),
 ];
 const RUNS = [

@@ -266,7 +266,7 @@ export function HooverHowTo() {
         Hoover Dam guests already sent for the day are skipped. Drivers and
         guides already texted for Hoover Dam are skipped too, unless their link
         will have expired by the first pickup. If someone also works another run
-        that day, such as Morning Relay, a link texted by hand on Dispatch
+        that day, such as Morning Relay, a link texted manually on Dispatch
         doesn&apos;t count: they still get the Hoover Dam text. If you change a
         driver or guide after the send time, text the new one from Dispatch.
       </li>
@@ -288,8 +288,11 @@ export function HooverHowTo() {
       </li>
       <li data-howto-hoover>
         If anything for Hoover Dam could not be sent, the people on shift get a
-        Notice with a link to Dispatch; if nobody is on shift, Super Admins get
-        it. Send what is missing from Dispatch, then click Got it.
+        Notice with a link to Dispatch; if nobody is on shift, managers get it,
+        or Super Admins if no manager is set. If anyone is still not sent 10
+        minutes after the send time, the same people also get an email. Send
+        what is missing from Dispatch: tick Send manually, then click Preview
+        &amp; send. Then click Got it on the Notice.
       </li>
     </>
   );
@@ -425,7 +428,8 @@ export function hooverResult(s: Record<string, unknown>): {
 
 /**
  * Recent runs 里 8:40 补查那一行（G527，后端主窗口-08 2027-01-01 定的字段，见 types/auto-send.ts）。
- * 只有查出有事才有这一行（都发到了 = quiet，后端不给）。哪个字段缺了就不写哪一段。
+ * 只有查出有事才有这一行（都发到了 = quiet，后端不给）。名单读不出来时那一行是 failed，error 是后端的整句原因，邮件和 Notice 照发。
+ *哪个字段缺了就不写哪一段。
  */
 export function hooverCheckResult(s: Record<string, unknown>): {
   text: string;
@@ -456,7 +460,7 @@ export function hooverCheckResult(s: Record<string, unknown>): {
       .join(", ") || (num(s.unsent) ? String(num(s.unsent)) : "");
   const cars = count(s.cars_not_ready, "car");
   const parts = [
-    s.error ? "The list could not be read" : "",
+    str(s.error).replace(/\.$/, ""),
     unsent && `${unsent} not sent at the time`,
     cars && `${cars} not ready`,
     emails,

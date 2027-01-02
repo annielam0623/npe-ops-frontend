@@ -108,6 +108,8 @@ const KIND_LABEL: Record<AutoSendRun["kind"], string> = {
 function runResult(r: AutoSendRun): { text: ReactNode; bad?: boolean } {
   const s = r.summary ?? {};
   if (r.status === "off") return { text: "Auto-send was off" };
+  if (r.status === "failed" && r.kind === "hoover_check" && s.error)
+    return hooverCheckResult(s);
   if (r.status === "failed")
     return { text: String(s.error ?? "Failed"), bad: true };
   if (r.status === "running")
