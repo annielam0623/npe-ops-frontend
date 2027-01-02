@@ -93,6 +93,8 @@
 - ⛔ **临时加人只用现有的 Drivers & guides 键，不另做入口**（Annie 01-01 约 18:00 截图指着 Step 2 那个键）：「这里明明就是临时添加信任的入口了，你在做什么」；同日在后端主窗口（08 转来）「车卡上的名字是要在dispatch里临时添加的地方写上名字和电话才可以的」⇒ cc 的 Add a new person / Add ALEX / Add number 样稿作废。剩下只做：车卡下拉去掉只能打名字的「Type a name...」，说明改成去 Drivers & guides 加名字和电话。等她点头。
 - 📌 **Sent automatically 一节加「Send manually」勾**（Annie 01-01）：「autosend这里，不应该也放个可发的键在这里，应该点击需要手工发送的时候才可以按，在方便设个手工发送的勾选，然后按键从灰色变成可发送的颜色」「sand by hand这种说法太chiglish了吧」⇒ 键平时灰、勾了才绿；发送相关 by hand 全改 manually。样稿 Downloads\send-auto-only 已给她，等「动手」。后端文字 b8224501，1/2 早核完 Hoover 再合。
 - **今晚上线包**：task/hoover-auto-hint，页面代码 62dfe9e6 三部分 08 全 PASS；night 188/188、leave 59/59、tsc / eslint / build 过；da 第一遍 4 条是检查里的旧句子，55355ac4 改好在重跑，还要补三条「看明天」带日期的检查。**改错字** 8801c57e（08 PASS，英文等 Annie 看）。
+- ✅ **弹窗 + Hoover 自动发提示上线 2027-01-01 18:26**：ops main 15419dd4（bc；08 PASS + 18:25 查没人在发送；Annie 原话「可以，检查和核对都通过后直接上线」）。da 1251/1251（55355ac4，之后补三条只单跑 hooverCrew 161/161）、night 188、leave 59、tsc、build、eslint 0 错。线上文件已核到新代码；**1/2 真数据还没核，弹窗线上没试（只有测试里过）**。已在 Annie 的 Chrome 打开 1/2 Send 页。
+- **车卡下拉「Type a name...」的来历**（Annie 问，已答）：10-03 她临时许可「允许 staff 临时手填，然后我来加名字进 HR」（后端 884d7b7^2~1:tasks/ACTIVE.md），没有电话；10-26 G192 样稿 Q5 是我们推荐保留、6 题合一起她回「ok」。等她说动手：cc 拿掉司机 / 导游 / 助理三格的这一项、改 5 处字，约 1 小时 + 检查。缺口：Drivers & guides 不能直接加 Driver + Guide，先找 admin 改 Position。截图 Downloads/dispatch-dropdown-after.png。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
