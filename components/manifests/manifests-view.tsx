@@ -3594,8 +3594,9 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           <b>Only when automatic sending is on</b>, the system checks every hour
           and sends orders booked after the cutoff on the day before the tour.
           The last check is at 11:59 PM that day. Even then, send by hand: orders
-          booked after the last check or on the tour day, and orders the system
-          skipped (for example no tour type, pickup time or pickup location).
+          booked after the last check or on the tour day, orders the system skipped
+          (for example no tour type, pickup time or pickup location), and orders
+          that failed to send.
         </>,
         <>
           <b>Shuttle orders are never sent automatically.</b> Last Minute Order

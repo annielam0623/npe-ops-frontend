@@ -2050,7 +2050,7 @@ async function run() {
     check("How to use 第 22 条（号短算没号 / No Cfm # needed）原句", items[21] === B, JSON.stringify(items[21]));
     const LM = [
       "Last Minute Order (Bus Tour only): for orders placed within the cancellation window, or after 6 PM the day before the tour. Send these by hand unless a Super Admin has turned on automatic sending. Tick them, click Last Minute Order, pick the tour type, then Send. It uses the Last Minute Order email. An order sent this way counts as already sent for Send tour confirmation, and the other way round.",
-      "Only when automatic sending is on, the system checks every hour and sends orders booked after the cutoff on the day before the tour. The last check is at 11:59 PM that day. Even then, send by hand: orders booked after the last check or on the tour day, and orders the system skipped (for example no tour type, pickup time or pickup location).",
+      "Only when automatic sending is on, the system checks every hour and sends orders booked after the cutoff on the day before the tour. The last check is at 11:59 PM that day. Even then, send by hand: orders booked after the last check or on the tour day, orders the system skipped (for example no tour type, pickup time or pickup location), and orders that failed to send.",
       "Shuttle orders are never sent automatically. Last Minute Order does not send to shuttle guests either; use Send tour confirmation for them.",
     ];
     const at = items.indexOf(LM[0]);
