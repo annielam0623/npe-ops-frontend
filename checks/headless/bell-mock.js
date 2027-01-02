@@ -21,7 +21,7 @@ const ago = (min) => {
   while (laDay(t) !== laDay(Date.now())) t += 60_000;
   return new Date(t).toISOString();
 };
-const DEF = { upstream: "mt", role: "staff", codes: null, noticeVis: "staff", bell404: false, bellFail: false, noticesFail: false, fail401: false, slow: 0, empty: false, many: 0, supervisor: false, urgent: [], takeDelay: 0, takeFail: false };
+const DEF = { upstream: "mt", role: "staff", codes: null, noticeVis: "staff", bell404: false, bellFail: false, noticesFail: false, fail401: false, slow: 0, empty: false, many: 0, supervisor: false, urgent: [], takeDelay: 0, takeFail: false, userId: 1 };
 let ctl, notices, tasks, log = [];
 function reset() {
   ctl = { ...DEF };
@@ -92,7 +92,7 @@ http.createServer(async (req, res) => {
   }
   log.push({ method: req.method, path: p, search: url.search, body: buf.toString() });
   const sup = ctl.role === "superadmin";
-  if (p === "/api/me") return json(res, 200, { id: 1, username: "zztest", display_name: "ZZ Test", initials: "ZT", role: ctl.role, is_admin: sup || ctl.role === "admin", is_superadmin: sup, is_supervisor: false });
+  if (p === "/api/me") return json(res, 200, { id: ctl.userId, username: "zztest", display_name: "ZZ Test", initials: "ZT", role: ctl.role, is_admin: sup || ctl.role === "admin", is_superadmin: sup, is_supervisor: false });
   if (p === "/api/me/permissions") return json(res, 200, { is_superadmin: sup, permissions: codes().map((code) => ({ code, module: code.split(".")[0], wired: true })), default_home: "/dashboard" });
   if (p === "/api/settings/dashboard-widgets") return json(res, 200, { readable: true, widgets: [{ key: "dashboard_notice", label: "Notice", visibility: ctl.noticeVis, default: "staff", visible_to_me: ctl.noticeVis === "staff" || sup }] });
   if (ctl.fail401) return json(res, 401, { detail: "Authentication required" });

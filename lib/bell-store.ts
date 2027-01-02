@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { isStatus } from "@/lib/api-errors";
+import { fetchCurrentUser } from "@/lib/auth-api";
 import { beep } from "@/lib/beep";
 import {
   type BellData,
@@ -13,7 +14,8 @@ import {
  * 铃铛和急事弹窗共用的一份数据（整个标签页一份，换页不重来）。
  * - 每 60 秒拉一次，后台标签页也拉（急事要响）；同时开几个 ops 标签页时只由一个拉（Web Locks），拉到的广播给其他标签页。
  * - 自己刚点了 I'm on it / Open / Accept / Got it，马上补拉一次。
- * - 「Remind me in 10 min」只管自己：记在这台电脑的 localStorage，几个标签页、重新打开页面都认。
+ * - 「Remind me in 10 min」只管自己：记在这台电脑的 localStorage，几个标签页、重新打开页面都认；
+ *   按登录的人分开记，同一台电脑换人登录不受前一个人影响（响过的记录也一样）。
  */
 const POLL_MS = 60_000;
 export const SNOOZE_MS = 10 * 60_000;
@@ -46,6 +48,8 @@ let started = false;
 let seq = 0;
 let lastAt = 0;
 let channel: BroadcastChannel | null = null;
+/** 登录的人（/api/me 的 id）。还没问到 ⇒ 什么都不读不写，只在这一页有效。 */
+let who: number | null = null;
 
 function set(patch: Partial<BellState>) {
   state = { ...state, ...patch };
@@ -53,8 +57,11 @@ function set(patch: Partial<BellState>) {
 }
 
 function readMap(key: string): Record<string, number> {
+  if (who === null) return {};
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
+    const raw: unknown = JSON.parse(
+      localStorage.getItem(`${key}:${who}`) ?? "{}",
+    );
     return raw && typeof raw === "object"
       ? (raw as Record<string, number>)
       : {};
@@ -67,10 +74,22 @@ function writeMap(key: string, map: Record<string, number>, keepAfter: number) {
   const live = Object.fromEntries(
     Object.entries(map).filter(([, at]) => at > keepAfter),
   );
+  if (who === null) return live;
   try {
-    localStorage.setItem(key, JSON.stringify(live));
+    localStorage.setItem(`${key}:${who}`, JSON.stringify(live));
   } catch {}
   return live;
+}
+
+/** 先知道是谁、读出自己按过的 Remind，再显示急事（不然会闪一下）。没问到下一轮再问。 */
+async function loadWho(): Promise<void> {
+  if (who !== null) return;
+  try {
+    const me = await fetchCurrentUser();
+    if (who !== null) return;
+    who = me.id;
+    set({ snooze: { ...readMap(SNOOZE_KEY), ...state.snooze } });
+  } catch {}
 }
 
 function apply(data: BellData) {
@@ -80,6 +99,7 @@ function apply(data: BellData) {
 
 export async function refreshBell(): Promise<void> {
   if (state.status === "off") return;
+  await loadWho();
   const mine = ++seq;
   try {
     const data = await fetchBell();
@@ -107,16 +127,18 @@ function poll(): Promise<never> {
 function start() {
   if (started || typeof window === "undefined") return;
   started = true;
-  set({ snooze: readMap(SNOOZE_KEY) });
   if (typeof BroadcastChannel !== "undefined") {
     channel = new BroadcastChannel("npe-bell");
     channel.onmessage = (e: MessageEvent<BellData>) => {
-      seq++;
-      apply(e.data);
+      void loadWho().then(() => {
+        seq++;
+        apply(e.data);
+      });
     };
   }
   window.addEventListener("storage", (e) => {
-    if (e.key === SNOOZE_KEY) set({ snooze: readMap(SNOOZE_KEY) });
+    if (who !== null && e.key === `${SNOOZE_KEY}:${who}`)
+      set({ snooze: readMap(SNOOZE_KEY) });
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && Date.now() - lastAt > POLL_MS) void refreshBell();

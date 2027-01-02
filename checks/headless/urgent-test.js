@@ -98,9 +98,21 @@ const hot = () => evaluate(`return ${BELL}.dataset.bellHot === 'true';`);
     check("Remind me in 10 min：关上，不算接手，铃铛还是橙的", (await evaluate(`return !${POP};`)) && (await hot()) && (await takes()).length === 0);
     await goto(APP + "/dashboard"); await waitFor(BELL); await sleep(1000);
     check("重新打开页面：10 分钟内不弹", await evaluate(`return !${POP};`));
-    await evaluate(`const m = JSON.parse(localStorage.getItem('npe:urgent-snooze')); for (const k in m) m[k] = Date.now() + 2500; localStorage.setItem('npe:urgent-snooze', JSON.stringify(m));`);
+    await evaluate(`const m = JSON.parse(localStorage.getItem('npe:urgent-snooze:1')); for (const k in m) m[k] = Date.now() + 2500; localStorage.setItem('npe:urgent-snooze:1', JSON.stringify(m));`);
     await goto(APP + "/orders"); await waitFor(BELL);
     check("到点自己再弹，不用等下一次拉", await waitFor(POP, 6000));
+
+    // 同一台电脑换人登录：前一个人的 Remind 和响过的记录都不管后一个人
+    const beepRec = "JSON.parse(localStorage.getItem('npe:urgent-beep:' + id) ?? '{}')[12]";
+    await open("/orders", { urgent: [H], userId: 1 }); await ready(); await click(later);
+    check("A 按了 Remind：A 这边关上", await evaluate(`return !${POP};`));
+    await ctl({ userId: 2 }); await goto(APP + "/orders"); await waitFor(BELL);
+    check("换 B 登录：照弹", await waitFor(POP, 5000));
+    await sleep(700); await click({ x: 30, y: 600 }); await ctl({ urgent: [] }); await again(); await evaluate(`const r = JSON.parse(localStorage.getItem('npe:urgent-beep:2') ?? '{}'); delete r[12]; localStorage.setItem('npe:urgent-beep:2', JSON.stringify(r)); localStorage.setItem('npe:urgent-beep:1', JSON.stringify({ 12: Date.now() })); window.__beeps = 0;`);
+    await ctl({ urgent: [H] }); await again(); await ready();
+    check("A 刚响过，B 照响一声，记在 B 名下", await evaluate("const id = 2; return window.__beeps === 1 && " + beepRec + " > 0;"), await evaluate("return [window.__beeps, {...localStorage}];"));
+    await ctl({ userId: 1 }); await goto(APP + "/orders"); await waitFor(BELL); await sleep(1000);
+    check("换回 A：A 自己的 10 分钟还在，不弹", await evaluate(`return !${POP};`));
 
     // Open
     await open("/orders", { urgent: [L, H, T] }); await ready();
@@ -108,7 +120,7 @@ const hot = () => evaluate(`return ${BELL}.dataset.bellHot === 'true';`);
     check("几件里点 Open：去那一页、算接手、窗关上", await waitFor("location.pathname === '/orders/R0002'", 15000) && JSON.stringify(await takes()) === '["/api/notices/urgent/13/take"]', await takes());
     await sleep(1200);
     check("剩下的不马上弹，铃铛还是橙的", (await evaluate(`return !${POP};`)) && (await hot()));
-    const left = await evaluate(`const m = JSON.parse(localStorage.getItem('npe:urgent-snooze')); return Object.entries(m).map(([k, v]) => [k, Math.round((v - Date.now()) / 60000)]);`);
+    const left = await evaluate(`const m = JSON.parse(localStorage.getItem('npe:urgent-snooze:1')); return Object.entries(m).map(([k, v]) => [k, Math.round((v - Date.now()) / 60000)]);`);
     check("剩下两件记的是 10 分钟后", JSON.stringify(left) === '[["12",10],["14",10]]', left);
     await open("/orders", { urgent: [H], takeDelay: 1200 }); await ready();
     await click(inRow(12, "Open Dispatch"));
