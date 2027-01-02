@@ -266,7 +266,7 @@ export function HooverHowTo() {
         Hoover Dam guests already sent for the day are skipped. Drivers and
         guides already texted for Hoover Dam are skipped too, unless their link
         will have expired by the first pickup. If someone also works another run
-        that day, such as Morning Relay, a link texted by hand on Dispatch
+        that day, such as Morning Relay, a link texted manually on Dispatch
         doesn&apos;t count: they still get the Hoover Dam text. If you change a
         driver or guide after the send time, text the new one from Dispatch.
       </li>
@@ -287,9 +287,13 @@ export function HooverHowTo() {
         tries again for up to 10 minutes, but never past the first pickup.
       </li>
       <li data-howto-hoover>
-        If anything for Hoover Dam could not be sent, the people on shift get a
-        Notice with a link to Dispatch; if nobody is on shift, Super Admins get
-        it. Send what is missing from Dispatch, then click Got it.
+        If anything for Hoover Dam could not be sent, the Reservation Team
+        members on shift get a Notice with a link to Dispatch; if none are on
+        shift, their manager gets it, or Super Admins if no manager is set. If
+        anyone is still not sent 10 minutes after the send time, the same people
+        also get an email, with a copy to reservations@. Send what is missing
+        from Dispatch: tick Send manually, then click Preview &amp; send. The
+        Notice clears itself once everyone is sent.
       </li>
     </>
   );
@@ -353,6 +357,31 @@ function notSentText(v: unknown): string[] {
 /** 末尾补句号（后端的句子有的带、有的不带）。 */
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
+/**
+ * 「Notice sent to 2 people on shift.」；没写进去或没有人数 ⇒ 空。
+ * 发给谁看 group（on_shift / manager / super_admin；null = Notice 本来就开着，只写人数）；旧记录没有 group，看 super_admin。
+ */
+function noticeSentText(v: unknown): string {
+  const notice = obj(v);
+  const to = num(notice.sent_to);
+  if (!to) return "";
+  const group =
+    notice.group === undefined
+      ? notice.super_admin === true
+        ? "super_admin"
+        : "on_shift"
+      : notice.group;
+  const who =
+    group === "on_shift"
+      ? ` ${to === 1 ? "person" : "people"} on shift`
+      : group === "manager"
+        ? ` manager${to === 1 ? "" : "s"}`
+        : group === "super_admin"
+          ? ` Super Admin${to === 1 ? "" : "s"}`
+          : "";
+  return `Notice sent to ${to}${who}.`;
+}
+
 /** Recent runs 里 Hoover 那一行。哪个字段缺了就不写哪一段。 */
 export function hooverResult(s: Record<string, unknown>): {
   text: ReactNode;
@@ -384,15 +413,7 @@ export function hooverResult(s: Record<string, unknown>): {
     if (why && !cars.includes(why.replace(/\.$/, "")))
       issues.push(sentence(`${who} not sent: ${why}`));
 
-  const notice = obj(s.notice);
-  const to = num(notice.sent_to);
-  const noticeText = to
-    ? `Notice sent to ${to} ${
-        notice.super_admin === true
-          ? `Super Admin${to === 1 ? "" : "s"}`
-          : `${to === 1 ? "person" : "people"} on shift`
-      }.`
-    : "";
+  const noticeText = noticeSentText(s.notice);
   const failed = [s.guests, s.drivers, s.guides].some(
     (v) => num(obj(v).failed) > 0,
   );
@@ -404,4 +425,49 @@ export function hooverResult(s: Record<string, unknown>): {
       : "Done",
     bad: failed || issues.length > 0,
   };
+}
+
+/**
+ * Recent runs 里 8:40 补查那一行（G527，后端主窗口-08 2027-01-01 定的字段，见 types/auto-send.ts）。
+ * 只有查出有事才有这一行（都发到了 = quiet，后端不给）。名单读不出来时那一行是 failed，error 是后端的整句原因，邮件和 Notice 照发。
+ * 哪个字段缺了就不写哪一段。
+ */
+export function hooverCheckResult(s: Record<string, unknown>): {
+  text: string;
+  bad: boolean;
+} {
+  const count = (v: unknown, one: string) => {
+    const n = num(v);
+    return n ? `${n} ${one}${n === 1 ? "" : "s"}` : "";
+  };
+  const sent = count(s.emails_sent, "email");
+  const failed = count(s.emails_failed, "email");
+  const emails =
+    [sent && `${sent} sent`, failed && `${failed} could not be sent`]
+      .filter(Boolean)
+      .join(", ") ||
+    (s.status === "email_failed"
+      ? "Some emails could not be sent"
+      : s.status === "sent"
+        ? "Emailed"
+        : "");
+  const unsent =
+    [
+      count(s.unsent_orders, "order"),
+      count(s.unsent_drivers, "driver"),
+      count(s.unsent_guides, "guide"),
+    ]
+      .filter(Boolean)
+      .join(", ") || (num(s.unsent) ? String(num(s.unsent)) : "");
+  const cars = count(s.cars_not_ready, "car");
+  const parts = [
+    str(s.error).replace(/\.$/, ""),
+    unsent && `${unsent} not sent at the time`,
+    cars && `${cars} not ready`,
+    emails,
+    s.notice === null
+      ? "Notice could not be created"
+      : noticeSentText(s.notice).replace(/\.$/, ""),
+  ].filter(Boolean);
+  return { text: parts.join(" · ") || "Done", bad: parts.length > 0 };
 }
