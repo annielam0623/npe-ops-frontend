@@ -44,7 +44,12 @@ import type {
 } from "@/types/auto-send";
 import { SelectMenu } from "@/components/ui/select-menu";
 
-import { HooverCard, HooverHowTo, hooverResult } from "./hoover";
+import {
+  HooverCard,
+  HooverHowTo,
+  hooverCheckResult,
+  hooverResult,
+} from "./hoover";
 import { clock, LABEL, NOTE, num, SAVE_BTN } from "./shared";
 
 type View =
@@ -96,6 +101,7 @@ const KIND_LABEL: Record<AutoSendRun["kind"], string> = {
   tickets_summary: "Ticket summary email",
   last_minute: "Last Minute (tours)",
   hoover: "Hoover Dam morning reminder",
+  hoover_check: "Hoover Dam check",
 };
 
 /** 一批的结果写成一句话（summary 的形状按种类不同，见 types/auto-send.ts）。 */
@@ -110,11 +116,14 @@ function runResult(r: AutoSendRun): { text: ReactNode; bad?: boolean } {
           text:
             r.kind === "hoover"
               ? "Started over 2 hours ago and did not finish. Check Dispatch for who is not sent."
-              : "Started over 2 hours ago. Unsent orders go out in the next run.",
+              : r.kind === "hoover_check"
+                ? "Started over 2 hours ago and did not finish. Check Dispatch."
+                : "Started over 2 hours ago. Unsent orders go out in the next run.",
           bad: true,
         }
       : { text: "Sending…" };
   if (r.kind === "hoover") return hooverResult(s);
+  if (r.kind === "hoover_check") return hooverCheckResult(s);
   // 后端 f361134c：alert_failed 是没收到「跳过的单」提醒邮件的收件人列表（tour / last_minute 都有）。
   const alertFailed = Array.isArray(s.alert_failed)
     ? s.alert_failed.length

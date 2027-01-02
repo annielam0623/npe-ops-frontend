@@ -634,8 +634,10 @@ async function hooverChecks() {
     "03": ["Guests: 7 sent · Drivers: 2 sent · Guides: 1 sent", false],
     "02": ["The system could not read or send today's list.", true],
     "01": ["Done", false],
+    "10": ["Guests: 5 sent · Not sent: Bus 2214 has no driver (2 orders). Notice sent to 1 manager.", true],
+    "11": ["Guests: 5 sent · Not sent: Bus 2214 has no driver (2 orders). Notice sent to 2.", true],
   };
-  const why = { "09": "有车没排齐", "08": "有的已发过、没勾 Guides", "07": "红卡、没人当班", "06": "太晚", "05": "司机页 / 导游页关着", "04": "失败 + 没联系方式", "03": "全发到", "02": "整批失败", "01": "字段全缺" };
+  const why = { "10": "Notice 发给 manager", "11": "Notice 本来就开着", "09": "有车没排齐", "08": "有的已发过、没勾 Guides", "07": "红卡、没人当班", "06": "太晚", "05": "司机页 / 导游页关着", "04": "失败 + 没联系方式", "03": "全发到", "02": "整批失败", "01": "字段全缺" };
   for (const [d, [text, red]] of Object.entries(R)) {
     const key = `hoover:2027-01-${d}T08:30`;
     const got = await evaluate(`return $run('${key}');`);
@@ -644,6 +646,26 @@ async function hooverChecks() {
   {
     const got = await evaluate("return $run('hoover:2027-01-02T07:00');");
     check("Recent runs（错过时间、但都已经手动发过）：不红、不写 Too late", got?.[3] === "Guests: 5 already sent · Drivers: 1 already sent · Guides: 1 already sent" && !(await evaluate("return $runRed('hoover:2027-01-02T07:00');")), JSON.stringify(got));
+  }
+  {
+    const got = await evaluate("return $run('hoover_check:2027-01-09T08:40');");
+    check("Recent runs（G527 8:40 补查）：What 写 Hoover Dam check、时间 8:40 AM", got?.[0] === "Jan 9, 8:40 AM" && got?.[1] === "Hoover Dam check" && got?.[2] === "Done", JSON.stringify(got));
+    const C = {
+      "09": ["3 orders, 1 driver not sent at the time · 1 car not ready · 2 emails sent · Notice sent to 2 people on shift", true],
+      "08": ["1 guide not sent at the time · 1 email sent, 1 email could not be sent · Notice could not be created", true],
+      "07": ["2 cars not ready · 1 email sent · Notice sent to 1 Super Admin", true],
+      "06": ["The list could not be read · 2 emails sent · Notice sent to 2 managers", true],
+      "05": ["Some emails could not be sent · Notice sent to 3", true],
+      "04": ["Done", false],
+      "03": ["Started over 2 hours ago and did not finish. Check Dispatch.", true],
+      "02": ["The check failed.", true],
+      "01": ["Auto-send was off", false],
+    };
+    for (const [d, [text, red]] of Object.entries(C)) {
+      const key = `hoover_check:2027-01-${d}T08:40`;
+      const row = await evaluate(`return $run('${key}');`);
+      check(`Recent runs（8:40 补查 ${d}）：${text}`, row?.[1] === "Hoover Dam check" && row?.[3] === text && (await evaluate(`return $runRed('${key}');`)) === red, JSON.stringify(row));
+    }
   }
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await sleep(300);

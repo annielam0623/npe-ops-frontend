@@ -57,6 +57,20 @@ const HOOVER_RUNS = [
   hrun("02", { error: "The system could not read or send today's list.", notice: { sent_to: 1, super_admin: true } }, "failed"),
   { ...hrun("02", { date: "2027-01-02", guests: n4(0, 5), drivers: n4(0, 1), guides: n4(0, 1), not_sent: [], drivers_held: "", guides_held: "", too_late: true, notice: null, until: "10:15" }), run_key: "hoover:2027-01-02T07:00" },
   hrun("01", {}),
+  { ...hrun("10", { date: "2027-01-10", guests: n4(5), not_sent: [{ car: "Bus 2214", problems: ["Bus 2214 has no driver"], guests: 2 }], too_late: false, notice: { sent_to: 1, super_admin: false, group: "manager" } }), run_key: "hoover:2027-01-10T08:30" },
+  { ...hrun("11", { date: "2027-01-11", guests: n4(5), not_sent: [{ car: "Bus 2214", problems: ["Bus 2214 has no driver"], guests: 2 }], too_late: false, notice: { sent_to: 2, super_admin: false, group: null } }), run_key: "hoover:2027-01-11T08:30" },
+  // G527：Hoover 8:40 补查
+  ...[
+    ["09", { status: "sent", emails_sent: 2, emails_failed: 0, unsent: 4, unsent_orders: 3, unsent_drivers: 1, unsent_guides: 0, cars_not_ready: 1, email_group: "on_shift", notice: { sent_to: 2, super_admin: false, group: "on_shift" } }],
+    ["08", { status: "email_failed", emails_sent: 1, emails_failed: 1, unsent: 1, unsent_orders: 0, unsent_drivers: 0, unsent_guides: 1, cars_not_ready: 0, notice: null }],
+    ["07", { status: "sent", emails_sent: 1, emails_failed: 0, unsent: 0, unsent_orders: 0, unsent_drivers: 0, unsent_guides: 0, cars_not_ready: 2, email_group: "super_admin", notice: { sent_to: 1, super_admin: true, group: "super_admin" } }],
+    ["06", { status: "sent", emails_sent: 2, emails_failed: 0, unsent: null, unsent_orders: null, unsent_drivers: null, unsent_guides: null, cars_not_ready: null, error: "The system could not read today's list.", email_group: "manager", notice: { sent_to: 2, super_admin: false, group: "manager" } }],
+    ["05", { status: "email_failed", notice: { sent_to: 3, super_admin: false, group: null } }],
+    ["04", {}],
+    ["03", null, "running", true],
+    ["02", { error: "The check failed." }, "failed"],
+    ["01", null, "off"],
+  ].map(([d, s, st, stale]) => ({ ...hrun(d, s, st, stale), run_key: `hoover_check:2027-01-${d}T08:40`, kind: "hoover_check", started_at: `2027-01-${d}T16:40:00Z` })),
 ];
 const RUNS = [
   { run_key: "tour:2026-10-15T18:00", kind: "tour", status: "done", stale: false, started_at: "2026-10-16T01:00:00Z", finished_at: "2026-10-16T01:02:00Z", summary: { sent: 12, already_sent: 3, skipped: 2 } },
