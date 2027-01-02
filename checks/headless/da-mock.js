@@ -351,6 +351,8 @@ function day(date) {
     if (date === PRIVATE_DAY && ctl.noG82) { delete c.order_number; delete c.order_number_set_by_staff; }
     return c;
   });
+  // hoover.dayRow：Assign 上也有 Hoover 的 Bus A（804），给「没存」那几条用。
+  if (date === "2026-10-05" && ctl.hoover?.dayRow) dayRows.push(row({ id: 804, shift: "bus_tour", manifest_id: 4, driver_hr_id: 5, guide_typed_name: "GWEN", vehicle_id: 13, bus_label: "A" }));
   return {
     run_date: date, today: TODAY, rows: dayRows,
     ...(g82 ? { private_orders: privateOrders().map(({ skip_match, ...o }) => ({ ...o, ...(ctl.typedHotel ? { pickup_suggest: TYPED_SUGGEST[o.order_number] } : {}), assigned_assignment_ids: dayRows.filter((r) => r.order_number === o.order_number).map((r) => r.id) })) } : {}),
@@ -454,6 +456,7 @@ const HOOVER_PEOPLE = {
 function hooverPeople(kind, tour) {
   const o = ctl.hoover, isH = (id) => [804, 805, 807].includes(id);
   return HOOVER_PEOPLE[kind].filter(([, , ids]) => !tour || ids.some(isH)).map(([key, name, ids, bad]) => {
+    if (o.noPhone === key) bad = "No mobile number in HR";
     const own = o.marks?.[`${kind}:${key}`], rest = ctl.noticeMarks[key];
     const mark = (m) => (m ? { failed_at: null, ...m } : { sent_at: null, sent_by: "", failed_at: null });
     const cars = ids.map((id) => ({
@@ -859,8 +862,8 @@ http.createServer(async (req, res) => {
         // 后端顺序：1st Round 的团 → 2nd Round 的团 → tour_car 的团（Hoover）最后；西峡倒数第二。
         tour_car: ctl.hoover ? [
           { car: { id: 806, manifest_id: 3, tour_name: "West Rim Bus Tour", bus_label: "A", van: "1328", driver: "WAYNE", ...(ctl.hoover.old ? {} : { hoover: !!ctl.hoover.tiMarked }) }, guests: [g({ id: 51, order_number: "TI1", name: "ZZ West TI", tour: "West Rim Bus Tour", pickup_time: "4:45 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TI1") })] },
-          ...(ctl.hoover.noSection ? [] : [[804, "A", "1841", "RICK", "HA1"], [805, "B", "2205", "DEE", "HB1"], [807, "C", "1960", "NED", null]]).map(([id, bus_label, van, driver, o], i) => ({ car: { id, manifest_id: 4, tour_name: "Hoover Dam", bus_label, van, driver, ...(ctl.hoover.old ? {} : { hoover: true }) },
-            guests: o ? [g({ id: 60 + i, order_number: o, name: "ZZ Hoover " + bus_label, tour: "Hoover Dam", pickup_time: "9:15 AM", pickup_location: "Excalibur Hotel", ...sentMeta(o) })] : [] })),
+          ...(ctl.hoover.noSection ? [] : [[804, "A", "1841", "RICK", "HA1"], [805, "B", "2205", "DEE", "HB1"], [807, "C", "1960", "NED", null]]).filter(([id]) => !ctl.hoover.cars || ctl.hoover.cars.includes(id)).map(([id, bus_label, van, driver, o], i) => ({ car: { id, manifest_id: 4, tour_name: "Hoover Dam", bus_label, van, driver, ...(ctl.hoover.old ? {} : { hoover: true }), ...(ctl.hoover.problems?.[id] ? { problems: ctl.hoover.problems[id] } : {}) },
+            guests: o ? [g({ id: 60 + i, order_number: o, name: "ZZ Hoover " + bus_label, tour: "Hoover Dam", pickup_time: "9:15 AM", pickup_location: "Excalibur Hotel", ...sentMeta(o), ...(ctl.hoover.orders?.[o] ?? {}) })] : [] })),
         ] : ctl.tourCarTI ? [
           { car: { id: null, manifest_id: 7, tour_name: "Grand Canyon South", bus_label: null, van: "", driver: "", problems: ["No bus assigned to this tour"] }, guests: [g({ id: 50, order_number: "TS1", name: "ZZ South TI", tour: "Grand Canyon South", pickup_time: "6:00 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TS1") })] },
           { car: { id: 806, manifest_id: 3, tour_name: "West Rim Bus Tour", bus_label: "A", van: "1328", driver: "BRUCE O" }, guests: [g({ id: 51, order_number: "TI1", name: "ZZ West TI", tour: "West Rim Bus Tour", pickup_time: "6:30 AM", pickup_location: "Treasure Island", hotel: "Treasure Island", location_id: 102, ...sentMeta("TI1") })] },

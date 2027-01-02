@@ -131,6 +131,8 @@ import { reletteredText, settleBusLetters } from "./bus-letters";
 import { BusIcon } from "./icons";
 import { Rail, useCheckOpen } from "./rail";
 import { RelayPanel } from "./relay-panel";
+import type { AutoGo } from "./hoover-auto";
+import { GoCarContext } from "./hoover-crew-rows";
 import { nameList, unsavedUnits } from "./send-holds";
 import {
   type RowError,
@@ -1631,6 +1633,22 @@ export function DispatchView() {
     go();
   }
 
+  /** Hoover 自动发提示里的「Go to Bus 1840 ›」：切到 Assign、滚到那台车、光标放到缺的那一格；没有车就到这个团。 */
+  function goAutoCar(go: AutoGo, tour: number | null) {
+    if ("vehicle" in go) return goVehicle(go.vehicle);
+    const idx =
+      go.carId === null ? -1 : rows.findIndex((r) => r.id === go.carId);
+    if (idx >= 0) return focusRow(idx, go.field);
+    if (tab !== "assign") switchTab("assign");
+    setTimeout(
+      () =>
+        goSectionRef.current(
+          secOf({ shift: META.bus_tour_shift, manifest_id: tour }),
+        ),
+      0,
+    );
+  }
+
   /**
    * 点了 Completed（Annie 2026-10-15）：重读 Step 1 的卡片（拿到谁、几点），滚到最上面的步骤条、② Send 闪 2 秒。
    * 不切过去、不发东西：要不要现在发由 staff 自己决定。
@@ -2297,7 +2315,7 @@ export function DispatchView() {
                   {viewOnly ? null : headInfo.button}
                 </span>
                 {tag ? (
-                  <span className="tag-glow relative -top-0.5 rounded-full border border-[rgba(59,130,246,.35)] [--g:#3b82f6] bg-[rgba(59,130,246,.18)] px-2.5 py-1 text-[11px] font-bold tracking-[.05em] text-[#93c5fd] uppercase max-sm:top-0 max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9.5px] max-sm:tracking-normal">
+                  <span className="tag-glow relative -top-0.5 rounded-full border border-[rgba(59,130,246,.35)] bg-[rgba(59,130,246,.18)] px-2.5 py-1 text-[11px] font-bold tracking-[.05em] text-[#93c5fd] uppercase [--g:#3b82f6] max-sm:top-0 max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9.5px] max-sm:tracking-normal">
                     {tag}
                   </span>
                 ) : null}
@@ -3720,32 +3738,35 @@ export function DispatchView() {
                     </div>
                   ) : null}
                   {/* 红字里的团名可以点：跳到这个团第一台没存的车（Annie 2026-12-22 Q1 = A）。 */}
-                  <GoUnitContext.Provider
-                    value={(u) => goVehicle(firstOfUnit(unsavedCars, u))}
-                  >
-                    <RelayPanel
-                      // manifestVersion 每次读好这一天（换天 / 存好 / 复制）都加一：面板跟着重建，
-                      // 不留存之前读的司机名单（服务端按存好的排车发）。
-                      key={`relay-${day.run_date}-${manifestVersion}`}
-                      date={day.run_date}
-                      active={tab === "send"}
-                      unsaved={unsavedList}
-                      disabled={navDisabled}
-                      onUnauthorized={redirectToLogin}
-                      onCopyFirstRound={
-                        canCopyFirstRound(META.relay_shifts[1])
-                          ? copyFirstRoundFromSend
-                          : undefined
-                      }
-                      // Relay list 前有没存的改动：先存（只读的人不存，直接看已保存的）。
-                      onSave={viewOnly ? undefined : () => saveRef.current()}
-                      // 131：Tour bus pick up 每个团的节头用团色（同 Assign 团卡片 / Bus Manifest）。
-                      tourColors={colorByManifestId}
-                      onPulled={(pull) => applyRelayPull(day.run_date, pull)}
-                      // Annie 12-24「可以把这个红框放到那个round的上面么」：每轮上面一个红框，Fix it 跳到 Assign 那一轮的红字行。
-                      onFixNoCar={goNoCar}
-                    />
-                  </GoUnitContext.Provider>
+                  <GoCarContext.Provider value={goAutoCar}>
+                    <GoUnitContext.Provider
+                      value={(u) => goVehicle(firstOfUnit(unsavedCars, u))}
+                    >
+                      <RelayPanel
+                        // manifestVersion 每次读好这一天（换天 / 存好 / 复制）都加一：面板跟着重建，
+                        // 不留存之前读的司机名单（服务端按存好的排车发）。
+                        key={`relay-${day.run_date}-${manifestVersion}`}
+                        date={day.run_date}
+                        active={tab === "send"}
+                        unsaved={unsavedList}
+                        unsavedCars={unsavedCars}
+                        disabled={navDisabled}
+                        onUnauthorized={redirectToLogin}
+                        onCopyFirstRound={
+                          canCopyFirstRound(META.relay_shifts[1])
+                            ? copyFirstRoundFromSend
+                            : undefined
+                        }
+                        // Relay list 前有没存的改动：先存（只读的人不存，直接看已保存的）。
+                        onSave={viewOnly ? undefined : () => saveRef.current()}
+                        // 131：Tour bus pick up 每个团的节头用团色（同 Assign 团卡片 / Bus Manifest）。
+                        tourColors={colorByManifestId}
+                        onPulled={(pull) => applyRelayPull(day.run_date, pull)}
+                        // Annie 12-24「可以把这个红框放到那个round的上面么」：每轮上面一个红框，Fix it 跳到 Assign 那一轮的红字行。
+                        onFixNoCar={goNoCar}
+                      />
+                    </GoUnitContext.Provider>
+                  </GoCarContext.Provider>
                 </div>
               ) : null}
             </>

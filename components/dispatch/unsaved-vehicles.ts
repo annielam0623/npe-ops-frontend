@@ -3,7 +3,9 @@ import type { DispatchRow } from "@/types";
 import { isAutoWindow } from "./bus-windows";
 import {
   type Lookup,
+  META,
   assistantSig,
+  isDriverGuide,
   isRelay,
   rowKey,
   secOf,
@@ -99,9 +101,32 @@ function fieldOfError(text: string): string | undefined {
   return undefined;
 }
 
+/** 改了的一项：旧值 → 新值（空 = 没填）。 */
+export interface ItemChange {
+  item: ChangeItem;
+  from: string;
+  to: string;
+}
+
+/** 一台车上的司机、导游名字（空 = 没排）。 */
+export interface CarCrew {
+  driver: string;
+  guide: string;
+}
+
 export interface UnsavedVehicle {
   /** 唯一键（列表 / 下一台用）。 */
   key: string;
+  /** 存过的排车行 id；新车、删掉的一组 null。 */
+  id: number | null;
+  /** 怎么称呼这台车：「Bus B」「768」。 */
+  name: string;
+  /** 每一项旧值 → 新值（新车 / 删掉的空）。 */
+  changes: ItemChange[];
+  /** 存着的那份（后端到点就照它发）；新车 null。 */
+  saved: CarCrew | null;
+  /** 页面上现在的；删掉的 null。 */
+  now: CarCrew | null;
   unit: string;
   /** 单元给 staff 看的名字（同黄条团名）。 */
   unitName: string;
@@ -133,6 +158,97 @@ export function vehicleLabel(r: DispatchRow, L: Lookup): string {
     : r.driver_typed_name || L.driverName(r.driver_hr_id) || r.driver_name;
   return who ? `${name} · ${who}` : name;
 }
+
+/** 车名：巴士团有字母写「Bus B」，没字母「Bus 1840」；别的写车号。 */
+export function vehicleName(r: DispatchRow, L: Lookup): string {
+  if (!isRelay(r.shift) && r.bus_label) return `Bus ${r.bus_label}`;
+  if (r.farm_out) return "Farm out";
+  const van = vanText(r, L);
+  if (!van) return "the new vehicle";
+  return r.shift === META.bus_tour_shift ? `Bus ${van}` : van;
+}
+
+const vanText = (r: DispatchRow, L: Lookup) =>
+  L.vehicle(r.vehicle_id)?.van_no ?? (r.vehicle_id ? "retired vehicle" : "");
+const driverText = (r: DispatchRow, L: Lookup) =>
+  (
+    r.driver_typed_name ||
+    L.driverName(r.driver_hr_id) ||
+    r.driver_name ||
+    ""
+  ).trim();
+const guideText = (r: DispatchRow, L: Lookup) =>
+  isDriverGuide(r)
+    ? driverText(r, L)
+    : (
+        r.guide_typed_name ||
+        L.guide(r.guide_hr_id)?.name ||
+        r.guide_name ||
+        ""
+      ).trim();
+export const crewOfRow = (r: DispatchRow, L: Lookup): CarCrew => ({
+  driver: driverText(r, L),
+  guide: guideText(r, L),
+});
+
+/** 一项的值（给人看的英文）；没填 = ""。 */
+function itemValue(item: ChangeItem, r: DispatchRow, L: Lookup): string {
+  switch (item) {
+    case "driver":
+      return driverText(r, L);
+    case "vehicle":
+      return vanText(r, L);
+    case "guide":
+      return guideText(r, L);
+    case "bus letter":
+      return r.bus_label ?? "";
+    case "seats": {
+      const n = r.seat_adjustment ?? 0;
+      return n > 0 ? `+${n}` : String(n).replace("-", "−");
+    }
+    case "assistant":
+      return (
+        r.assistant_typed_name ||
+        L.driverName(r.assistant_hr_id ?? null) ||
+        L.guide(r.assistant_hr_id ?? null)?.name ||
+        r.assistant_name ||
+        ""
+      ).trim();
+    case "farm out":
+      return r.farm_out ? r.partner_name || "yes" : "";
+    case "order number":
+      return r.order_number ?? "";
+    case "tour":
+      return (
+        r.custom_tour_name ||
+        L.day.sections.find((s) => secOf(s) === secOf(r))?.title ||
+        ""
+      );
+    case "hotels":
+      return [
+        ...r.location_ids.map((id) => L.locName(id)),
+        ...(r.pickup_typed?.trim() ? [r.pickup_typed.trim()] : []),
+      ].join(", ");
+    case "note":
+      return r.note.trim();
+  }
+}
+
+/** 「2103 → 2214」「Ray S.」「Ray S. → none」；两边一样（例如只改了别的细节）= ""。 */
+export function changeText(c: ItemChange): string {
+  if (c.from === c.to) return "";
+  return c.from ? `${c.from} → ${c.to || "none"}` : c.to;
+}
+
+/** 「driver Dan A. → Ray S., guide Ana G.」。 */
+export function changesText(v: Pick<UnsavedVehicle, "changes">): string {
+  return v.changes
+    .map((c) => [c.item, changeText(c)].filter(Boolean).join(" "))
+    .join(", ");
+}
+
+/** 句子收尾：名字本来就带句点的（Dan A.）不再加一个。 */
+export const endDot = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 /** 两台同 id 的车改了哪几项（顺序 = 说明行里的顺序）。 */
 export function changedItems(was: DispatchRow, now: DispatchRow): ChangeItem[] {
@@ -216,6 +332,15 @@ export function unsavedVehicles(
       if (!changed && !isErr) return;
       const v: UnsavedVehicle = {
         key: `${u.unit}#${idx}`,
+        id: old ? r.id : null,
+        name: vehicleName(r, L),
+        changes: items.map((item) => ({
+          item,
+          from: itemValue(item, old!, L),
+          to: itemValue(item, r, L),
+        })),
+        saved: old ? crewOfRow(old, L) : null,
+        now: crewOfRow(r, L),
         unit: u.unit,
         unitName: u.name,
         sec: secOf(r),
@@ -244,6 +369,20 @@ export function unsavedVehicles(
     }
     const removed: UnsavedVehicle[] = [...gone].map(([sec, list]) => ({
       key: `${u.unit}#removed:${sec}`,
+      id: null,
+      name: list.map((r) => vehicleName(r, L)).join(", "),
+      changes: [],
+      saved: {
+        driver: list
+          .map((r) => driverText(r, L))
+          .filter(Boolean)
+          .join(", "),
+        guide: list
+          .map((r) => guideText(r, L))
+          .filter(Boolean)
+          .join(", "),
+      },
+      now: null,
       unit: u.unit,
       unitName: u.name,
       sec,

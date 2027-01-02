@@ -1,6 +1,6 @@
 /**
  * Hoover Dam 的司机、导游跟客人一起发（G491，Annie 2027-01-01「上线，发送块加团名，动手」；
- * 样稿 docs/previews/hoover-send-block）。这里只有纯函数：谁列在 Hoover 那一节、谁留在 Step 1、几点自动发。
+ * 样稿 docs/previews/hoover-send-block）。这里只有纯函数：谁列在 Hoover 那一节、谁留在 Step 1。几点自动发、发了谁在 hoover-auto.ts。
  *
  * 数据从哪来：relay-pull 的车（car.hoover）+ driver-notice / guide-notice 带 tour 再读一份（只看这个团的车）。
  * 到哪去：Tour bus pick up 里 Hoover 那一节；Step 1 两份名单只去掉真的列进那一节的那一份。
@@ -10,7 +10,6 @@
  */
 import type { DriverNotice, GuideNotice, RelayPull } from "@/lib/dispatch-api";
 import { laMinuteOfDay } from "@/lib/la-date";
-import { sendToday } from "@/lib/other-day";
 
 export type CrewKind = "driver" | "guide";
 
@@ -189,17 +188,21 @@ export function stepPeople<
 
 const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
 
-/** 「2 drivers, 1 guide, 3 guests」（0 的不写；司机兼导游算司机）。 */
-export function peopleCount(crew: CrewPerson[], guests = 0): string {
+/** 「2 drivers, 1 guide, 3 orders, 7 pax」（0 的不写；司机兼导游算司机）。 */
+export function peopleCount(crew: CrewPerson[], orders = 0, pax = 0): string {
   const d = crew.filter((p) => p.kind === "driver").length;
   const g = crew.length - d;
-  return [d && n(d, "driver"), g && n(g, "guide"), guests && n(guests, "guest")]
+  return [
+    d && n(d, "driver"),
+    g && n(g, "guide"),
+    orders && `${n(orders, "order")}, ${pax} pax`,
+  ]
     .filter(Boolean)
     .join(", ");
 }
 
 /** "08:30" → "8:30 AM"；读不懂 = null。 */
-function clock(hm: string): { text: string; minute: number } | null {
+export function clock(hm: string): { text: string; minute: number } | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hm);
   const h = Number(m?.[1]);
   const min = Number(m?.[2]);
@@ -211,36 +214,10 @@ function clock(hm: string): { text: string; minute: number } | null {
 }
 
 /** 洛杉矶现在几点（分钟）；检查脚本可以设 window.__laMinute 固定（同 sendToday 的 __laToday）。 */
-function nowMinute(): number {
+export function nowMinute(): number {
   const fixed =
     typeof window !== "undefined"
       ? (window as unknown as { __laMinute?: unknown }).__laMinute
       : undefined;
   return typeof fixed === "number" ? fixed : laMinuteOfDay();
-}
-
-/**
- * Tour bus pick up 标题旁边那句蓝字。开关关着、读不到、这一天没有 Hoover、时间已经过了 ⇒ null，不显示。
- * 时间读 hoover_auto，不写死；只发一部分人时写明发给谁。
- */
-export function hooverAutoText(pull: RelayPull, date: string): string | null {
-  const a = pull.hoover_auto;
-  if (!a?.enabled) return null;
-  const block = (pull.rounds.tour_car ?? []).find(
-    ({ car }) =>
-      car.hoover === true &&
-      (a.manifest_id == null || car.manifest_id === a.manifest_id),
-  );
-  const at = clock(a.time);
-  const who = [
-    a.send_guests !== false && "guests",
-    a.send_drivers !== false && "drivers",
-    a.send_guides !== false && "guides",
-  ].filter(Boolean);
-  if (!block || !at || !who.length) return null;
-  const today = sendToday();
-  if (date < today || (date === today && nowMinute() >= at.minute)) return null;
-  return `${block.car.tour_name || "Hoover Dam"} will send automatically at ${at.text}${
-    who.length < 3 ? ` (${who.join(" and ")} only)` : ""
-  }`;
 }

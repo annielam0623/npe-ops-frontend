@@ -72,6 +72,7 @@ import {
   TM_BTN,
 } from "./legacy-styles";
 import { GuideExtraField, guideExtraState } from "./guide-extra";
+import { hooverAutoNote, isAutoSender } from "./hoover-auto";
 import {
   hooverCars,
   hooverCrew,
@@ -88,7 +89,8 @@ import {
   CrewResultView,
   CrewRows,
   CrewWont,
-  HooverAutoNote,
+  HooverAutoRow,
+  useAutoNow,
   type CrewPick,
   type CrewResult,
 } from "./hoover-crew-rows";
@@ -99,6 +101,7 @@ import {
   personScope,
   type UnsavedUnit,
 } from "./send-holds";
+import type { UnsavedVehicle } from "./unsaved-vehicles";
 import { UnitNameLinks } from "./unsaved-vehicles-ui";
 import { StepBox } from "./step-box";
 import { relayNoCarByRound } from "./seat-short";
@@ -207,9 +210,9 @@ const hasMarks = (people: NoticeMark[]) =>
 /** 发过的那一行整行淡黄（同 Morning Relay 客人表、全站发送页）。 */
 const SENT_ROW = "bg-[#fff8e1]";
 
-/** 谁发的：自动发的后端记 scheduler，页面写 Auto send（同订单时间线 lib/order-lifecycle.ts）。 */
-const senderName = (by: string | undefined) =>
-  by === "scheduler" ? "Auto send" : by || "staff";
+/** 谁发的：自动发的写「Sent automatically」（Hoover 提示全页统一，2027-01-01），员工发的写名字。 */
+const sentBy = (by: string | undefined) =>
+  isAutoSender(by) ? "Sent automatically" : `Sent by ${by || "staff"}`;
 
 /** Sent 列：发过 ⇒「Sent by 谁 on 时间」标签；没发过（含最近一次失败的，题 2 A）⇒ 灰字 Not sent。 */
 function SentMark({ p }: { p: NoticeMark }) {
@@ -229,7 +232,7 @@ function SentMark({ p }: { p: NoticeMark }) {
       data-notice-mark="sent"
       className={cn(DUP_BADGE, "inline-block whitespace-nowrap")}
     >
-      Sent by {senderName(p.sent_by)} on {when}
+      {sentBy(p.sent_by)} on {when}
     </span>
   );
 }
@@ -244,7 +247,7 @@ function sentLabel(g: RelayGuest): string {
   const when = Number.isNaN(at.getTime())
     ? g.sent_at
     : LAST_FORMAT.format(at).replace(/\s/g, " ");
-  return `Sent by ${senderName(g.sent_by)} on ${when}`;
+  return `${sentBy(g.sent_by)} on ${when}`;
 }
 
 const uniq = (list: string[]) => [...new Set(list)];
@@ -680,6 +683,7 @@ export function RelayPanel({
   date,
   active,
   unsaved,
+  unsavedCars,
   disabled = false,
   onUnauthorized,
   onCopyFirstRound,
@@ -698,6 +702,8 @@ export function RelayPanel({
    * 涉及的没存就灰、旁边红字写是哪个；别的照发。空 = 都存好了。
    */
   unsaved: UnsavedUnit[];
+  /** 没存的车逐台（同一份数据，Hoover 自动发提示写旧值 → 新值）。 */
+  unsavedCars: UnsavedVehicle[];
   onUnauthorized: () => void;
   /** 第 2 轮还没排车（没有车或只有空车）时才传：复制第 1 轮的车，切回 Assign 等人 Save。 */
   onCopyFirstRound?: () => void;
@@ -1467,12 +1473,19 @@ export function RelayPanel({
           .flatMap((c) => c.rows)
           .filter((r) => blockAny.has(r.order))
       : [];
-  /** 「2 drivers, 1 guide, 3 guests」；没有司机 / 导游时照旧「3 guests」。 */
+  /** 「2 drivers, 1 guide, 3 orders, 7 pax」；没有司机 / 导游时照旧「3 guests」。 */
   const sendCount =
     confirm?.kind !== "round"
       ? ""
       : confirm.crew?.will.length
-        ? peopleCount(confirm.crew.will, confirm.orders.length + anyRows.length)
+        ? peopleCount(
+            confirm.crew.will,
+            confirm.orders.length + anyRows.length,
+            [...confirm.sendRows, ...anyRows].reduce(
+              (k, r) => k + (r.pax || 0),
+              0,
+            ),
+          )
         : plural(confirm.orders.length + anyRows.length, "guest");
   const crewExtraMax =
     confirm?.kind === "round"
@@ -1852,10 +1865,8 @@ export function RelayPanel({
                   their page.
                 </li>
                 <li data-howto-hoover>
-                  &ldquo;Hoover Dam will send automatically at …&rdquo; in blue
-                  next to Tour bus pick up shows when Hoover Dam is sent by
-                  itself. If it is not there, or the time has passed, send by
-                  hand.
+                  The line under the Hoover Dam bar says when it sends by
+                  itself. If it is red, fix what it says.
                 </li>
                 <li data-howto-hoover>
                   To send by hand, tick who should get it and click Preview
@@ -2017,11 +2028,6 @@ export function RelayPanel({
                     label={roundTitle(code)}
                     title={roundTitle(code)}
                     sub={`${plural(all.length, "order")}, ${paxOf(all)} pax · ${waiting} not sent the morning reminder yet`}
-                    note={
-                      code === "tour_car" ? (
-                        <HooverAutoNote pull={data} date={date} />
-                      ) : null
-                    }
                     action={
                       <span className="flex flex-wrap items-center gap-2.5">
                         {code === "relay_2" && onCopyFirstRound ? (
@@ -2110,6 +2116,11 @@ export function RelayPanel({
                               return (
                                 <TourSectionRows
                                   key={unit}
+                                  pull={data}
+                                  date={date}
+                                  unsavedCars={unsavedCars.filter(
+                                    (v) => v.unit === `tour:${sec.tour}`,
+                                  )}
                                   sec={sec}
                                   cars={cars}
                                   color={resolveTourColor(
@@ -3309,6 +3320,9 @@ function sentWhen(at: string): string {
  * 右边绿色 Preview & send 只发这一节勾的。发完 / 有问题写在节头下面一行（彩色底上绿字红字看不清）。
  */
 function TourSectionRows({
+  pull,
+  date,
+  unsavedCars,
   sec,
   cars,
   color,
@@ -3324,6 +3338,10 @@ function TourSectionRows({
   onSend,
   result,
 }: {
+  pull: RelayPull;
+  date: string;
+  /** 这个团没存的车（逐台，Hoover 自动发提示用）。 */
+  unsavedCars: UnsavedVehicle[];
   sec: TourSection;
   cars: RelayCarBlock[];
   color: string;
@@ -3364,6 +3382,20 @@ function TourSectionRows({
     ...new Set(sec.blocks.flatMap((b) => b.car.problems ?? [])),
   ];
   const noBus = sec.blocks.some((b) => b.car.id === null);
+  // Hoover Dam：几点自动发 / 谁没发到（Annie 2027-01-01）。没排齐、没存的已经写在里面 ⇒ 下面两行红字不重复。
+  const now = useAutoNow();
+  const auto = hoover
+    ? hooverAutoNote({
+        pull,
+        date,
+        tour: sec.tour,
+        name: sec.name,
+        blocks: sec.blocks,
+        crew,
+        unsaved: unsavedCars,
+        now,
+      })
+    : null;
   // 手机上表格左右滑：节头的字和键钉在左边，不跟着滑出屏幕。
   const pin = "max-sm:sticky max-sm:left-3 max-sm:w-[300px]";
   return (
@@ -3412,7 +3444,15 @@ function TourSectionRows({
           </div>
         </td>
       </tr>
-      {held.length ? (
+      {auto ? (
+        <HooverAutoRow
+          lines={auto.lines}
+          tour={sec.tour}
+          color={color}
+          pin={pin}
+        />
+      ) : null}
+      {held.length && !auto?.held ? (
         <tr data-send-hold-row>
           <td colSpan={9} className={cn(TD, "bg-paper px-3.5 pt-2 pb-0")}>
             <div className={pin}>
@@ -3451,10 +3491,13 @@ function TourSectionRows({
             <div className={pin}>
               {crew?.length ? (
                 // 客人、司机、导游可能是不同人、不同时间发的，这里只写几位；谁几点发的看每一行。
-                `✓ Sent ${peopleCount(crew, sent.length)}`
+                `✓ Sent ${peopleCount(crew, sent.length, paxOf(sent))}`
               ) : (
                 <>
-                  ✓ Sent {sent.length} · by {senderName(last.sent_by)}
+                  ✓ Sent {sent.length} ·{" "}
+                  {isAutoSender(last.sent_by)
+                    ? "automatically"
+                    : `by ${last.sent_by || "staff"}`}
                   {last.sent_at ? `, ${sentWhen(last.sent_at)}` : ""}
                 </>
               )}
@@ -3462,7 +3505,7 @@ function TourSectionRows({
           </td>
         </tr>
       ) : null}
-      {problems.length ? (
+      {problems.length && !auto?.problems ? (
         <tr data-tour-problem>
           <td
             colSpan={9}
@@ -3503,6 +3546,7 @@ function TourSectionRows({
           guests={b.guests}
           pick={pick}
           prefix={tourCarPrefix(b, cars)}
+          whyAbove={auto?.problems}
           crewRows={
             crew ? (
               <CrewRows
@@ -3524,6 +3568,7 @@ function CarRows({
   guests,
   pick,
   prefix,
+  whyAbove,
   crewRows,
   onPrint,
 }: {
@@ -3537,6 +3582,8 @@ function CarRows({
   pick: Pick;
   /** 车头最前面的字（Tour bus pick up 轮写团名）；relay / relay_2 的车不属于单个团，不传。 */
   prefix?: string;
+  /** 原因已经写在色条下面那一行（Hoover Dam）⇒ 车头不再重复。 */
+  whyAbove?: boolean;
   /** G491：这台车的司机、导游行（Hoover Dam），放在客人上面。 */
   crewRows?: React.ReactNode;
   /** 车头的 Print：Relay list 只看 / 只印这一台。没有 = 不出这个键。 */
@@ -3580,7 +3627,7 @@ function CarRows({
               Print
             </button>
           ) : null}
-          {bad ? (
+          {bad && !whyAbove ? (
             <span className="block text-[12px] font-medium">
               {car.problems?.join(" · ")}
             </span>

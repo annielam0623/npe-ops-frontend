@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import {
   RED_BOX,
@@ -13,18 +13,20 @@ import {
   alreadySentLine,
   noContactLine,
   type NoticeSendResult,
-  type RelayPull,
 } from "@/lib/dispatch-api";
 import { blockedLine } from "@/lib/dispatch-incomplete";
+import { sendToday } from "@/lib/other-day";
 import { cn } from "@/lib/utils";
 
+import type { AutoGo, AutoLine, AutoNow } from "./hoover-auto";
 import {
-  hooverAutoText,
+  nowMinute,
   peopleCount,
   type CrewKind,
   type CrewPerson,
 } from "./hoover-crew";
 import { MONO, RP_PAD, TD } from "./legacy-styles";
+import { JUMP_LINK } from "./unsaved-vehicles-ui";
 
 /** 司机淡蓝、导游淡紫（Annie 12-29 第 3 题 A；同 Working Record 的两个颜色），客人不变。 */
 const ROLE = {
@@ -50,25 +52,85 @@ export interface CrewPick {
   setAgain: (list: CrewPerson[], on: boolean) => void;
 }
 
-/** 标题旁边的蓝字（Annie 2027-01-01：蓝色、放在 Tour bus pick up 那一行、带团名）。每半分钟看一次过了没有。 */
-export function HooverAutoNote({
-  pull,
-  date,
-}: {
-  pull: RelayPull;
-  date: string;
-}) {
-  const [, tick] = useState(0);
+const TONE = {
+  blue: "font-bold text-[#1d4ed8]",
+  green: "font-bold text-[#15803d]",
+  red: "font-bold text-[#b3261e]",
+  plain: "text-[#1a1a1a]",
+} as const;
+
+/** 现在几点；每半分钟看一次，到点不用刷新页面就换字。 */
+export function useAutoNow(): AutoNow {
+  const read = () => ({ today: sendToday(), minute: nowMinute() });
+  const [now, setNow] = useState(read);
   useEffect(() => {
-    const t = setInterval(() => tick((k) => k + 1), 30_000);
+    const t = setInterval(() => setNow(read()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const text = hooverAutoText(pull, date);
-  return text ? (
-    <span data-hoover-auto className="text-[15px] font-bold text-[#1d4ed8]">
-      {text}
-    </span>
-  ) : null;
+  return now;
+}
+
+/** 跳到 Assign 的那台车（排车页给）；没给 = 不出链接。 */
+export const GoCarContext = createContext<
+  ((go: AutoGo, tour: number | null) => void) | null
+>(null);
+
+/** 色条正下方那一行（Annie 2027-01-01 看过图）：白底、左边一条团色，几点自动发 / 谁没发 / 去哪里改。 */
+export function HooverAutoRow({
+  lines,
+  tour,
+  color,
+  pin,
+}: {
+  lines: AutoLine[];
+  tour: number | null;
+  /** 团色（左边那一条）。 */
+  color: string;
+  /** 手机上钉在左边的样式（表格左右滑）。 */
+  pin: string;
+}) {
+  const onGo = useContext(GoCarContext);
+  if (!lines.length) return null;
+  return (
+    <tr data-hoover-auto>
+      <td
+        colSpan={9}
+        style={{ boxShadow: `inset 5px 0 ${color}` }}
+        className={cn(
+          TD,
+          "bg-paper px-3.5 py-[7px] text-[14px] leading-normal",
+        )}
+      >
+        <div className={pin}>
+          {lines.map((l) => {
+            const go = l.go;
+            return (
+              <div
+                key={l.text}
+                data-auto-line={l.tone}
+                className={TONE[l.tone]}
+              >
+                {l.text}
+                {go && onGo ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      data-auto-go
+                      onClick={() => onGo(go, tour)}
+                      className={cn(JUMP_LINK, "text-[14px] font-bold")}
+                    >
+                      {go.label}
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </td>
+    </tr>
+  );
 }
 
 /** 一台 Hoover 车下面、客人上面的司机 / 导游行。 */
