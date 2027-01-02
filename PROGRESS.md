@@ -101,6 +101,8 @@
 - 🎨 **急事横条 + 铃铛（只出样图）**：08 转 Annie 2027-01-01 21:1x 原话「怎样才能提醒到staff他们有东西要关注呢，现在发到notice的消息不是人人都去看」「先出横条和铃铛的样图给我看」。派 bc，放 Downloads/notice-bar-bell；先 08 核再给她。没说动手。未定：没发的新单算不算急、10 分钟往上报（08 提的）。
 - 自动发送 section 候选 6cbe00f2（08 源码 PASS，我对过截图），21:15 只差 da 两半。后面依次：后端 G527（邮件抄 reservations@，不发短信）→ task/hoover-check-label @ 1141776b（要先合最新 main 重跑）。
 - ✅ **自动发送 section 上线 2027-01-01 21:23**：ops main 6cbe00f2（cc；08 PASS + 21:22 查发送）。da 777 + 524、新检查 47、night 188、leave 59、tasks 278、as 144、tsc、build、eslint 0 错。真数据画面等 Annie 看（已打开 1/2）。Trello 今日完成新卡 + 概览已同步。等 G527 部署后推 task/hoover-check-label。
+- 📌 **横条 + 铃铛样图已给 Annie 看**（Downloads/notice-bar-bell/index.html，bc 画、08 PASS，01-01 晚在她 Chrome 打开）；4 题由 08 在后端窗口问，前端不重复问，没说动手。推荐：① 给此刻在班的 Reservation Team 看，没人在班给 manager；② 点了 I'm on it、10 分钟后还没处理完再响 + 邮件；③ 今天和明天的才上红条，更远的放铃铛；④ 没发的新单不算急。我们自己定的（她没说过，可改）：voice_resend 算急；Send 页跟横条重复的红框收起；I'm on it 可 Undo；切到后台照样拉、多标签只响一个。技术：没点过页面时浏览器不出声；Tracking 三页没有共用顶栏，要单独接；手机 LIVE 两字收成绿点。
+- task/hoover-check-label 最终 f382f1e4（08 PASS，as 158/158、tsc、eslint、build），等 G527 部署好、08 通知再推。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
