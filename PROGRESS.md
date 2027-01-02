@@ -68,6 +68,8 @@
 - **「短信跟任务走」样稿 docs/send-by-task-preview @ 2b754733**（Downloads\send-by-task\index.html）：2c 看过，转 08 核，核好再给 Annie。后端方案 task/send-by-task-plan @ 0bd8fad3。
 - **改错字 task/auto-send-text-fix @ 5fb33731（cc，从 c86cc27b，没合 main）**：Last Minute Order 说明拆三条、Notifications 黄条、自动发送卡补 Hoover。cc 报 ns 109、man 745、tsc、eslint、build 过；已请 08 核后端说法。上之前给 Annie 看英文，连同 Cfm # 那句（她 2026-11-07 同意过的原文）要不要改成「When automatic sending is on, it skips these orders and the daily report lists them as …」一起问。排在 Hoover 提示后面。
 - 「短信跟任务走」样稿 08 核过，要改五处（红卡和没排齐分开写、Hoover 没到点的人不进红字、Private Tour 客人在哪发、只留 Annie 要看的、两题写进样稿），已转 bc；Hoover 提示优先。
+- **Private Tour 的客人和导游现在都收不到早班提醒**（d4 只读查：没设早班轮次、Dispatch 跳过且不提示；11/1–1/1 的 9 张单都没有发送记录；1/2–1/20 没有 Private 单）⇒ 放进「短信跟任务走」样稿那题，推荐照旧 + 页面写明。后端方案最新 task/send-by-task-plan @ 125af254。
+- 5fb33731 08 PASS；只差把「within the cancellation window, or after 6 PM the day before the tour」放回手动那条（cc 在改），改好直接给 Annie 看英文。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
