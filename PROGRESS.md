@@ -72,6 +72,7 @@
 - 5fb33731 08 PASS；只差把「within the cancellation window, or after 6 PM the day before the tour」放回手动那条（cc 在改），改好直接给 Annie 看英文。
 - **排在 Hoover 提示后面给 Annie 的（按顺序）**：① 「短信跟任务走」样稿定稿 b179a6cf（Downloads\send-by-task\index.html，两题 + 动手，08 核过）；② 改错字 d1531871（08 PASS，man 745、tsc、eslint 过；build、ns 是 5fb33731 上跑的），给她看英文 + Cfm # 那句 → 上线；③ 4 页自动发提示样稿 Downloads\auto-send-line-preview\index.html（cc 在改 Morning 那句矛盾，并加两张小图：出发 1 小时后锁排车没提示、大巴名单自动更新没提示；对照表在同一文件夹 g524-front-end-check.md），要后端员工能读的接口。
 - 📌 **点 Send 时有没存的改动就弹窗（Annie 01-01 前端主窗口原话，不是「动手」）**：「对于所有的改过没存的tour/司机/导游，morning的人一点进send就给我跳出弹窗让他们u做这件事情，然后链接直接跳转到需要他们修改的地方」⇒ 所有团 + Morning Relay；一台车一行，键直接跳到 Assign 那张车卡的那一格。2c 查 c86cc27b：现在只有黄条和红字，跳转功能已有（unsaved-vehicles.ts）。留「先发别的团」的键（依据她 12-22 方案 A，没存的只挡自己的团；我们补的）。已派 bc 急出样图，跟 Hoover 提示两处一起问「动手」。
+- 📌 **Send 弹窗样图（bc，Downloads\send-unsaved-popup，已给 Annie 看）文字要重写**：原话「我以后不要看到这种莫名其妙的提示，你要直接告诉他哪些东西没有save，你需要去这里完成了save才能继续发送」⇒ 以后所有提示都写明：哪样没做、去哪里做、做完才能继续。bc 在改图，连 Hoover 提示、现有黄条红字一起对。还没「动手」。分支 task/hoover-auto-hint（只在 bc 本机）；检查套改动 f6ec8043（da 1151/1151）随它一起合。
 - **导游管理样稿 a5bf274a**：2c 看过，一到三段可给 Annie；四到六段有几处是上线前写的，bc 在改，改好打开给她。
 
 - **约 3:00 都在 Annie 的 Chrome 打开，等她答**：① 导游管理样稿 0291337f（已改成上线后的现状），3 题：批 Available 和 OFF 还是只批 OFF；没批前能不能排；批过又改要不要重批，推荐都是 A，加动手；② optional 键预览（办公室先录时导游能不能改：A 只能看 / B 能改，由 08 在后端窗口问）。optional 的后端归 85（重复记账，08 核过属实），排在导游审批前面；后端上线前 OPTIONAL_KEYS_ON 不开。
