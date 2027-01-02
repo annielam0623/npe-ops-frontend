@@ -16,6 +16,7 @@ import {
   type ApiNotice,
 } from "@/lib/notices-api";
 import { laToday } from "@/lib/la-date";
+import { emitNoticesChanged, onNoticesChanged } from "@/lib/notice-sync";
 import { acceptPassOver } from "@/lib/tasks-api";
 import type { DailyTask } from "@/types";
 
@@ -40,31 +41,8 @@ export function useNoticeBlock(
     useApiNotices(onUnauthorized);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  const [acceptingId, setAcceptingId] = useState<number | null>(null);
-  const [acceptError, setAcceptError] = useState("");
-
-  const ready = tasks.state.kind === "ready" ? tasks.state.data : null;
-  const isSupervisor = !!ready?.is_supervisor_view;
-  // 交接只显示 24 小时内交出的（Annie 2026-10-25「交接就是24小时内的」）；超过的不显示，历史里也不列。
-  const handovers: DailyTask[] =
-    ready && !isSupervisor
-      ? ready.pending_pass_overs.filter((t) => passedWithinADay(t))
-      : [];
-
-  async function accept(task: DailyTask) {
-    if (acceptingId !== null) return;
-    setAcceptingId(task.id);
-    setAcceptError("");
-    try {
-      const updated = await acceptPassOver(task.id);
-      tasks.handleChanged(updated);
-    } catch (err) {
-      if (isStatus(err, 401)) onUnauthorized();
-      else setAcceptError(describeError(err));
-    } finally {
-      setAcceptingId(null);
-    }
-  }
+  const { handovers, isSupervisor, acceptingId, acceptError, accept } =
+    useHandovers(tasks, onUnauthorized);
 
   const hasNotice = handovers.length > 0 || schedule.length > 0;
   const tasksGone =
@@ -109,6 +87,38 @@ export function useNoticeBlock(
   };
 }
 
+/** 待我接受的交接 + Accept（Dashboard 的 Notice 和顶栏铃铛共用）。 */
+export function useHandovers(tasks: TasksModel, onUnauthorized: () => void) {
+  const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const [acceptError, setAcceptError] = useState("");
+
+  const ready = tasks.state.kind === "ready" ? tasks.state.data : null;
+  const isSupervisor = !!ready?.is_supervisor_view;
+  // 交接只显示 24 小时内交出的（Annie 2026-10-25「交接就是24小时内的」）；超过的不显示，历史里也不列。
+  const handovers: DailyTask[] =
+    ready && !isSupervisor
+      ? ready.pending_pass_overs.filter((t) => passedWithinADay(t))
+      : [];
+
+  async function accept(task: DailyTask) {
+    if (acceptingId !== null) return;
+    setAcceptingId(task.id);
+    setAcceptError("");
+    try {
+      const updated = await acceptPassOver(task.id);
+      tasks.handleChanged(updated);
+      emitNoticesChanged(tasks.handleChanged);
+    } catch (err) {
+      if (isStatus(err, 401)) onUnauthorized();
+      else setAcceptError(describeError(err));
+    } finally {
+      setAcceptingId(null);
+    }
+  }
+
+  return { handovers, isSupervisor, acceptingId, acceptError, accept };
+}
+
 const DAY_MS = 24 * 3600 * 1000;
 
 /** 交接是不是 24 小时内交出的（读不到交出时间的不显示）。 */
@@ -127,9 +137,15 @@ function isToday(notice: ApiNotice): boolean {
  * 通知类提醒：轮询；面板只放今天来的、没读的（Annie 2026-10-25「默认都是显示今天的」；以前没读的只在历史里）。
  * 接口没上线（404）就安静地当没有，也没有历史可看（available = false）。已读存服务端，点 Got it 先从面板拿掉。
  */
-function useApiNotices(onUnauthorized: () => void) {
+export function useApiNotices(
+  onUnauthorized: () => void,
+  /** bell = 顶栏铃铛的列表；Dashboard 不带。 */
+  view?: "bell",
+) {
   const [schedule, setSchedule] = useState<ApiNotice[]>([]);
   const [available, setAvailable] = useState(false);
+  /** failed = 一次都没读到（铃铛的列表要说出来；Dashboard 照旧不吵）。 */
+  const [status, setStatus] = useState<"loading" | "ok" | "failed">("loading");
   const loadRef = useRef<() => void>(() => {});
   // 点过已读的（id → 已读存好时最后发出的是第几次 GET；Infinity = 还在存）。在那之前发出的 GET，回包里这条还是没读，
   // 晚到会把它写回面板（要等下一次轮询才消），所以这些旧回包里跳过这条；别的提醒照收。
@@ -139,7 +155,10 @@ function useApiNotices(onUnauthorized: () => void) {
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     try {
-      const list = await fetchNotices();
+      const list = await fetchNotices(
+        undefined,
+        view ? { view, limit: 200 } : undefined,
+      );
       // 有按钮要点的（B 期交接 handover_*）这次不接：交接仍走 /api/tasks/today，不在这里重复显示。
       setSchedule(
         list.filter(
@@ -154,7 +173,9 @@ function useApiNotices(onUnauthorized: () => void) {
         ),
       );
       setAvailable(true);
+      setStatus("ok");
     } catch (error) {
+      setStatus((s) => (s === "ok" ? s : "failed"));
       if (isStatus(error, 401)) onUnauthorized();
       else if (isStatus(error, 404)) {
         setSchedule([]);
@@ -162,12 +183,17 @@ function useApiNotices(onUnauthorized: () => void) {
       }
       // 其他错误：保留上一次的，下一轮再试，不吵 staff。
     }
-  }, [onUnauthorized]);
+  }, [onUnauthorized, view]);
 
   useEffect(() => {
     loadRef.current = () => void load();
     void load();
-    return setVisibleInterval(() => loadRef.current(), POLL_INTERVAL_MS);
+    const stop = setVisibleInterval(() => loadRef.current(), POLL_INTERVAL_MS);
+    const off = onNoticesChanged(load, () => loadRef.current());
+    return () => {
+      stop();
+      off();
+    };
   }, [load]);
 
   /** 标一条已读：存着的时候和存好之前发出的 GET 都不能让它回来；没存上就放开，由调用方重拉让它回来。 */
@@ -185,10 +211,13 @@ function useApiNotices(onUnauthorized: () => void) {
   const markRead = useCallback(
     (notice: ApiNotice) => {
       setSchedule((prev) => prev.filter((n) => n.id !== notice.id));
-      saveRead(notice.id).catch((error) => {
-        if (isStatus(error, 401)) onUnauthorized();
-        else void load(); // 没存上：重拉，让它回来。
-      });
+      saveRead(notice.id).then(
+        () => emitNoticesChanged(load),
+        (error) => {
+          if (isStatus(error, 401)) onUnauthorized();
+          else void load(); // 没存上：重拉，让它回来。
+        },
+      );
     },
     [load, onUnauthorized, saveRead],
   );
@@ -203,7 +232,7 @@ function useApiNotices(onUnauthorized: () => void) {
     (async () => {
       let unread: ApiNotice[];
       try {
-        unread = await fetchNotices(undefined, { limit: 200 });
+        unread = await fetchNotices(undefined, { limit: 200, view });
       } catch (error) {
         shown.forEach((id) => readUpTo.current.delete(id)); // 没拉到：放开，下面重拉让它们回来。
         throw error;
@@ -215,11 +244,12 @@ function useApiNotices(onUnauthorized: () => void) {
           .filter((n) => !n.is_read && noticeCanGotIt(n))
           .map((n) => saveRead(n.id)),
       );
+      emitNoticesChanged(load);
     })().catch((error) => {
       if (isStatus(error, 401)) onUnauthorized();
       else void load();
     });
-  }, [load, onUnauthorized, saveRead, schedule]);
+  }, [load, onUnauthorized, saveRead, schedule, view]);
 
-  return { schedule, available, markRead, markAllRead };
+  return { schedule, available, status, markRead, markAllRead };
 }

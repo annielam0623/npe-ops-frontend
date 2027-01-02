@@ -1,5 +1,6 @@
 "use client";
 
+import { NoticeBell } from "@/components/notice-bell/notice-bell";
 import { HowToUse } from "@/components/ui/how-to-use";
 import {
   type ReactNode,
@@ -741,6 +742,7 @@ export function MorningTrackingView() {
           <h1 className="truncate text-[15px] font-bold text-white sm:text-[17px]">
             🔵 Morning Pickup Tracking
           </h1>
+          <NoticeBell tracking />
         </div>
         <div className="flex items-center gap-2">
           {/* 自动刷新停了要说一声（同旧页面 #poll-notice）。 */}

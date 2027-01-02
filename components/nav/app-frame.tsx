@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { formatHeaderDate, greetingName } from "@/components/dashboard/config";
+import { NoticeBell } from "@/components/notice-bell/notice-bell";
 import {
   OrderLookupProvider,
   TopOrderSearch,
@@ -195,7 +196,7 @@ function Frame({
               {pathname === "/dashboard" ? (
                 // dashboard 的问候语和日期放在顶栏这一行（Annie 2026-10-14：问候语不需要那么多位置）。
                 // Annie 2026-10-14：问候语字放大（15 → 20）。
-                <span className="truncate text-[17px] font-semibold text-white sm:text-[20px]">
+                <span className="min-w-0 truncate text-[17px] font-semibold text-white sm:text-[20px]">
                   {me
                     ? `Good morning, ${greetingName(me.display_name, me.username)}`
                     : "Dashboard"}
@@ -206,10 +207,11 @@ function Frame({
                   ) : null}
                 </span>
               ) : (
-                <span className="truncate text-[17px] font-semibold tracking-[-.02em] text-white sm:text-[20px]">
+                <span className="min-w-0 truncate text-[17px] font-semibold tracking-[-.02em] text-white sm:text-[20px]">
                   {pageTitleFor(pathname)}
                 </span>
               )}
+              <NoticeBell />
             </span>
             <span className="flex items-center gap-2 sm:gap-3.5">
               {/* 手机上 My shortcuts 条收进这颗 ★（Annie 2026-11-01「用方案B」）；Dashboard 没有条，也不出 ★。 */}

@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { NoticeBell } from "@/components/notice-bell/notice-bell";
 import {
   TrackingBanner,
   TrackingNotice,
@@ -1033,9 +1034,12 @@ function HeroHeader() {
       </div>
       <PhoneShortcutStar className="relative z-[3]" />
       <div className="relative z-[3] min-w-0 flex-1">
-        <h1 className="m-0 text-[20px] font-bold tracking-[1px] uppercase [text-shadow:0_2px_14px_rgba(95,168,255,0.35)] max-sm:truncate max-sm:text-[15px] max-sm:tracking-normal">
-          Tickets Reminder Log
-        </h1>
+        <div className="flex items-center gap-3 max-sm:gap-2">
+          <h1 className="m-0 min-w-0 text-[20px] font-bold tracking-[1px] uppercase [text-shadow:0_2px_14px_rgba(95,168,255,0.35)] max-sm:truncate max-sm:text-[15px] max-sm:tracking-normal">
+            Tickets Reminder Log
+          </h1>
+          <NoticeBell tracking />
+        </div>
         {/* 标语：手机上不显示（手机版规则：页头介绍不占地方）。 */}
         <div className="mt-0.5 text-[13px] font-medium tracking-[.5px] text-[rgba(180,200,230,0.8)] max-sm:hidden">
           Stay on top of every ticket. Never miss a guest.

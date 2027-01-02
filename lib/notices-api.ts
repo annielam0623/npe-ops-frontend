@@ -85,10 +85,16 @@ export async function fetchNotices(
   {
     includeRead = false,
     limit = 50,
-  }: { includeRead?: boolean; limit?: number } = {},
+    view,
+  }: {
+    includeRead?: boolean;
+    limit?: number;
+    /** bell = 顶栏铃铛的列表：后端按铃铛数的同一份条件筛（G528），不含「新单还没发」。 */
+    view?: "bell";
+  } = {},
 ): Promise<ApiNotice[]> {
   const res = await apiFetch<NoticeList>(
-    `${NOTICES}?include_read=${includeRead}&limit=${limit}`,
+    `${NOTICES}?include_read=${includeRead}&limit=${limit}${view ? `&view=${view}` : ""}`,
     {
       cache: "no-store",
       signal,

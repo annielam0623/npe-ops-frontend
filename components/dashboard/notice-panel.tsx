@@ -269,16 +269,67 @@ export function CheckHistoryButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-type Item =
+export type NoticeItem =
   | { type: "handover"; key: string; task: DailyTask }
   | { type: "schedule"; key: string; notice: ApiNotice };
 
 /** 排序用的时间：交接取交出的时间（pass_over.at），排班通知取 created_at；读不到的排最后。 */
-function itemTime(item: Item): number {
+function itemTime(item: NoticeItem): number {
   const raw =
     item.type === "handover" ? item.task.pass_over?.at : item.notice.created_at;
   const ms = raw ? Date.parse(raw) : NaN;
   return Number.isNaN(ms) ? 0 : ms;
+}
+
+/**
+ * 要显示的东西和顺序（Dashboard 的 Notice 和顶栏铃铛共用）：待接受的交接排第一（Annie 2026-10-25「交接排第一」），
+ * 其后的通知按「最新在最前」（同日「notice消息的排序原则是最新在最前」）；交接之间也按交出时间最新在前。已读 / 未读不影响顺序。
+ */
+export function noticeItems(
+  handovers: DailyTask[],
+  schedule: ApiNotice[],
+): NoticeItem[] {
+  const byNewest = (a: NoticeItem, b: NoticeItem) => itemTime(b) - itemTime(a);
+  return [
+    ...handovers
+      .map((task): NoticeItem => ({
+        type: "handover",
+        key: `h${task.id}`,
+        task,
+      }))
+      .sort(byNewest),
+    ...schedule
+      .map((notice): NoticeItem => ({
+        type: "schedule",
+        key: `s${notice.id}`,
+        notice,
+      }))
+      .sort(byNewest),
+  ];
+}
+
+/** 一条的内容和键（外面的卡片由调用方画）：Dashboard 和铃铛同一套。 */
+export function NoticeItemBody({
+  item,
+  acceptingId,
+  onAccept,
+  onGotIt,
+}: {
+  item: NoticeItem;
+  acceptingId: number | null;
+  onAccept: (task: DailyTask) => void;
+  onGotIt: (notice: ApiNotice) => void;
+}) {
+  return item.type === "handover" ? (
+    <HandoverRow
+      task={item.task}
+      accepting={acceptingId === item.task.id}
+      disabled={acceptingId !== null}
+      onAccept={() => onAccept(item.task)}
+    />
+  ) : (
+    <ScheduleRow notice={item.notice} onGotIt={onGotIt} />
+  );
 }
 
 /**
@@ -311,21 +362,7 @@ export function NoticePanel({
   /** 通知接口可用时才有（404 = 后端没上线，没有历史可看）。 */
   onOpenHistory?: () => void;
 }) {
-  // 待接受的交接排第一（Annie 2026-10-25「交接排第一」），其后的通知按「最新在最前」（同日「notice消息的排序原则是最新在最前」）；
-  // 交接之间也按交出时间最新在前。已读 / 未读不影响顺序。
-  const byNewest = (a: Item, b: Item) => itemTime(b) - itemTime(a);
-  const items: Item[] = [
-    ...handovers
-      .map((task): Item => ({ type: "handover", key: `h${task.id}`, task }))
-      .sort(byNewest),
-    ...schedule
-      .map((notice): Item => ({
-        type: "schedule",
-        key: `s${notice.id}`,
-        notice,
-      }))
-      .sort(byNewest),
-  ];
+  const items = noticeItems(handovers, schedule);
 
   if (items.length === 0) {
     return (
@@ -420,16 +457,12 @@ export function NoticePanel({
                 "border-l-[3px] border-l-[#f87171]",
             )}
           >
-            {item.type === "handover" ? (
-              <HandoverRow
-                task={item.task}
-                accepting={acceptingId === item.task.id}
-                disabled={acceptingId !== null}
-                onAccept={() => onAccept(item.task)}
-              />
-            ) : (
-              <ScheduleRow notice={item.notice} onGotIt={onGotIt} />
-            )}
+            <NoticeItemBody
+              item={item}
+              acceptingId={acceptingId}
+              onAccept={onAccept}
+              onGotIt={onGotIt}
+            />
           </li>
         ))}
       </ul>

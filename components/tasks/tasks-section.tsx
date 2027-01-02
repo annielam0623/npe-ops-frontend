@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { BlockGate } from "@/components/dashboard/widget-gates";
 import { describeError, isStatus } from "@/lib/api-errors";
+import { onNoticesChanged } from "@/lib/notice-sync";
 import { fetchTasksToday } from "@/lib/tasks-api";
 import type { DailyTask, TasksToday } from "@/types";
 
@@ -52,7 +53,11 @@ export interface TasksModel {
  * 今天的任务数据（轮询）。任务框和它旁边的 Notice 面板（待接受的交接）共用同一份，
  * 所以放在 Dashboard 顶部一行（components/dashboard/top-row.tsx）里取一次，不各取各的。
  */
-export function useTasksToday(onUnauthorized: () => void): TasksModel {
+export function useTasksToday(
+  onUnauthorized: () => void,
+  /** false = 没有这一项权限，不拉（顶栏铃铛用）。 */
+  enabled = true,
+): TasksModel {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [notReady, setNotReady] = useState(false);
   const loadRef = useRef<() => void>(() => {});
@@ -80,10 +85,11 @@ export function useTasksToday(onUnauthorized: () => void): TasksModel {
   );
 
   useEffect(() => {
+    if (!enabled) return;
     loadRef.current = () => void load(true);
     void load(false);
     return setVisibleInterval(() => loadRef.current(), POLL_INTERVAL_MS);
-  }, [load]);
+  }, [enabled, load]);
 
   const handleChanged = useCallback(
     (updated: DailyTask) => {
@@ -104,6 +110,15 @@ export function useTasksToday(onUnauthorized: () => void): TasksModel {
       void load(true);
     },
     [load],
+  );
+
+  // 另一处（铃铛 / Dashboard 的 Notice）接受了交接：这里马上重拉。
+  useEffect(
+    () =>
+      enabled
+        ? onNoticesChanged(handleChanged, () => loadRef.current())
+        : undefined,
+    [enabled, handleChanged],
   );
 
   return { state, notReady, handleChanged };

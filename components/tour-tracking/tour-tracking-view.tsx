@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { NoticeBell } from "@/components/notice-bell/notice-bell";
 import {
   TrackingBanner,
   TrackingNotice,
@@ -525,6 +526,7 @@ export function TourTrackingView() {
           <h1 className="text-[17px] font-bold tracking-[.2px] text-white max-sm:truncate max-sm:text-[15px]">
             Tour Confirmation Tracking
           </h1>
+          <NoticeBell tracking />
         </div>
         {/* ops 才有：去发送页（旧页面顶栏右边是空的）。 */}
         <div className="relative z-[1] flex gap-2">
