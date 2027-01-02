@@ -353,6 +353,7 @@ function day(date) {
   });
   // hoover.dayRow：Assign 上也有 Hoover 的 Bus A（804），给「没存」那几条用。
   if (date === "2026-10-05" && ctl.hoover?.dayRow) dayRows.push(row({ id: 804, shift: "bus_tour", manifest_id: 4, driver_hr_id: 5, guide_typed_name: "GWEN", vehicle_id: 13, bus_label: "A", ...(ctl.hoover.dayRow === true ? {} : ctl.hoover.dayRow) }));
+  if (date === "2026-10-05" && ctl.hoover?.dayRowB) dayRows.push(row({ id: 805, shift: "bus_tour", manifest_id: 4, driver_hr_id: 1, guide_typed_name: "GREG", vehicle_id: 10, bus_label: "B" }));
   return {
     run_date: date, today: TODAY, rows: dayRows,
     ...(g82 ? { private_orders: privateOrders().map(({ skip_match, ...o }) => ({ ...o, ...(ctl.typedHotel ? { pickup_suggest: TYPED_SUGGEST[o.order_number] } : {}), assigned_assignment_ids: dayRows.filter((r) => r.order_number === o.order_number).map((r) => r.id) })) } : {}),

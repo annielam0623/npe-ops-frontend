@@ -138,6 +138,8 @@ export function ifNotSaved(
   saved: CarCrew,
   willSend: boolean,
   when: When,
+  /** 前面已经写了换成谁 ⇒ 不再写「, not DAN」。 */
+  short = false,
 ): string {
   if (!willSend) return `will NOT send ${when.on}`;
   if (v.kind === "removed" || !v.now) {
@@ -154,7 +156,7 @@ export function ifNotSaved(
     }
   if (uniq(was).length) {
     const to = uniq(now).filter((n) => !was.includes(n));
-    return `${when.text} goes to ${and(uniq(was))}${to.length ? `, not ${join(to, "or")}` : ""}`;
+    return `${when.text} goes to ${and(uniq(was))}${to.length && !short ? `, not ${join(to, "or")}` : ""}`;
   }
   return `${when.text} uses the old schedule`;
 }
@@ -427,7 +429,7 @@ const laClock = (iso: string) =>
     .replace(/\s/g, " ");
 
 /**
- * 发过的写一句：「Sent 8:30 AM」；员工手动发的「Sent by hand」。谁发的、几点，每个人自己那一行有。
+ * 发过的写一句：「Sent 8:30 AM」；员工手动发的「Sent manually」。谁发的、几点，每个人自己那一行有。
  * 以前的日子自动发了、还有人没发到：写没发到谁（不叫人去手动发）。
  */
 function sentLines(x: SectionInput, when: When): AutoLine[] {
@@ -443,12 +445,12 @@ function sentLines(x: SectionInput, when: When): AutoLine[] {
     .filter((p) => isAutoSender(p.sent_by) && p.sent_at)
     .map((p) => p.sent_at!)
     .sort((p, q) => Date.parse(p) - Date.parse(q))[0];
-  if (!by.includes(true)) return [{ tone: "plain", text: "Sent by hand" }];
+  if (!by.includes(true)) return [{ tone: "plain", text: "Sent manually" }];
   const rest = when.phase === "past" ? waitingNames(x, x.blocks) : "";
   return [
     {
       tone: "green",
-      text: `Sent ${autoAt ? laClock(autoAt) : when.at}${by.includes(false) ? ", some by hand" : ""}`,
+      text: `Sent ${autoAt ? laClock(autoAt) : when.at}${by.includes(false) ? ", some manually" : ""}`,
     },
     ...(rest
       ? [{ tone: "plain" as const, text: `Not sent: ${endDot(rest)}` }]
@@ -558,4 +560,26 @@ export function hooverCardNote(x: CardInput): AutoLine | null {
   // 只改了备注、酒店这类：照旧出黄条。红卡：那台车的人不发，卡上已经写了。
   if (v || x.redCard || !willSend) return null;
   return { tone: "blue", text: `Sends automatically ${when.on}` };
+}
+
+/** 点 Send 的弹窗里，Hoover 那一行后面的红字：没存的话到点会怎样；null = 不写（别的团、只改了备注、过点了）。 */
+export function hooverPopupNote(
+  v: UnsavedVehicle,
+  pull: RelayPull,
+  date: string,
+  now: AutoNow,
+): string | null {
+  const a = pull.hoover_auto;
+  if (!a?.enabled || (a.send_drivers === false && a.send_guides === false))
+    return null;
+  const tour = v.unit.startsWith("tour:") ? Number(v.unit.slice(5)) : null;
+  if (a.manifest_id != null && a.manifest_id !== tour) return null;
+  const blocks = (pull.rounds.tour_car ?? []).filter(
+    (b) => b.car.hoover === true && b.car.manifest_id === tour,
+  );
+  if (!blocks.some((b) => b.guests.some(pickable))) return null;
+  const when = autoWhen(a, date, now);
+  if (when?.phase !== "before" || !changesCrew(v)) return null;
+  const { saved, willSend } = savedState(v, blocks, null);
+  return endDot(cap(ifNotSaved(v, saved, willSend, when, true)));
 }

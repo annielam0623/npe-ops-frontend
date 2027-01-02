@@ -131,16 +131,9 @@ export function nameList(units: UnsavedUnit[]): string {
     : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
 }
 
-/** 被挡的发送键旁边的红字。 */
-export function holdText(units: UnsavedUnit[]): string {
-  const one = units.length === 1;
-  return `${nameList(units)} ${one ? "has" : "have"} unsaved changes — save ${one ? "it" : "them"} in Assign before sending this.`;
-}
-
-/** 司机 / 导游名单里不能勾的那一行（Can text? 一格）。 */
-export function holdPersonText(units: UnsavedUnit[]): string {
-  return `Not until ${nameList(units)} is saved in Assign`;
-}
+/** 确认框里没存的人那一行（只有字）：「West Rim Bus Tour not saved」。 */
+export const holdPersonText = (units: UnsavedUnit[]) =>
+  `${nameList(units)} not saved`;
 
 /** 一位司机 / 导游的车 → 涉及什么。有 assignment_id 只对行（最准）；旧后端没有就按班次 / 团名。 */
 export function personScope(

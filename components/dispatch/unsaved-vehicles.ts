@@ -142,6 +142,8 @@ export interface UnsavedVehicle {
   items: ChangeItem[];
   /** 跳过去时光标放的格子（data-f）。 */
   field?: string;
+  /** 改了什么（一行）：「driver Dan → Ray」「new, driver Ray」「removed」「save failed」。 */
+  what: string;
   /** 后端退回的原话（去掉 Row N:）。 */
   error?: string;
 }
@@ -166,7 +168,7 @@ export function vehicleName(r: DispatchRow, L: Lookup): string {
   if (!isRelay(r.shift) && r.bus_label) return `Bus ${r.bus_label}`;
   if (r.farm_out) return "Farm out";
   const van = vanText(r, L);
-  if (!van) return "the new vehicle";
+  if (!van) return r.id === null ? "new vehicle" : "vehicle with no number";
   return r.shift === META.bus_tour_shift ? `Bus ${van}` : van;
 }
 
@@ -245,9 +247,46 @@ export function changeText(c: ItemChange): string {
 /** 「driver Dan A. → Ray S., guide Ana G.」。 */
 export function changesText(v: Pick<UnsavedVehicle, "changes">): string {
   return v.changes
-    .map((c) => [c.item, changeText(c)].filter(Boolean).join(" "))
+    .map((c) =>
+      // 酒店、备注可能很长：只说改了。
+      c.item === "hotels" || c.item === "note"
+        ? `${c.item} changed`
+        : changeText(c)
+          ? `${c.item} ${changeText(c)}`
+          : `${c.item} changed`,
+    )
     .join(", ");
 }
+
+/** 「new, driver Ray, guide Ana」。 */
+function newText(c: CarCrew): string {
+  return [
+    "new",
+    c.driver && `driver ${c.driver}`,
+    c.guide && c.guide !== c.driver && `guide ${c.guide}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** 几台车（删掉的一组按台数算）。 */
+export const vehicleCount = (list: UnsavedVehicle[]) =>
+  list.reduce((n, v) => n + (v.kind === "removed" ? v.labels.length : 1), 0);
+
+/** 「West Rim Bus Tour Bus B」「Morning Relay 768」。 */
+export const fullName = (v: UnsavedVehicle) => `${v.unitName} ${v.name}`;
+
+/** 「2 vehicles not saved」。 */
+export const notSavedCount = (list: UnsavedVehicle[]) => {
+  const n = vehicleCount(list);
+  return `${n} vehicle${n === 1 ? "" : "s"} not saved`;
+};
+
+/** 「2 vehicles not saved: West Rim Bus Tour Bus B, Hoover Dam Bus A」。 */
+export const notSavedNames = (list: UnsavedVehicle[]) =>
+  list.length
+    ? `${notSavedCount(list)}: ${list.map(fullName).join(", ")}`
+    : "Changes not saved";
 
 /** 句子收尾：名字本来就带句点的（Dan A.）不再加一个。 */
 export const endDot = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
@@ -289,14 +328,6 @@ export function changedItems(was: DispatchRow, now: DispatchRow): ChangeItem[] {
   return out;
 }
 
-/** 「the driver」「the driver and the hotels」「the driver, the guide and the hotels」。 */
-export function itemsText(items: ChangeItem[]): string {
-  const n = items.map((i) => `the ${i}`);
-  return n.length < 2
-    ? (n[0] ?? "")
-    : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
-}
-
 /**
  * 逐台列出没存的车。顺序：单元按 units（同黄条团顺序）；单元里存不上的车最前，再按页面上的顺序，删掉的最后（按块一组）。
  * rows 是页面上的全部行（含补开的空车，下标 = data-idx；补开的空车不存、不列）。
@@ -332,16 +363,22 @@ export function unsavedVehicles(
       const items = old ? changedItems(old, r) : [];
       const changed = !old || rowKey(old) !== rowKey(r);
       if (!changed && !isErr) return;
+      const changes = items.map((item) => ({
+        item,
+        from: itemValue(item, old!, L),
+        to: itemValue(item, r, L),
+      }));
       const v: UnsavedVehicle = {
         key: `${u.unit}#${idx}`,
+        what: isErr
+          ? "save failed"
+          : old
+            ? changesText({ changes })
+            : newText(crewOfRow(r, L)),
         id: old ? r.id : null,
         savedIds: old && r.id != null ? [r.id] : [],
         name: vehicleName(r, L),
-        changes: items.map((item) => ({
-          item,
-          from: itemValue(item, old!, L),
-          to: itemValue(item, r, L),
-        })),
+        changes,
         saved: old ? crewOfRow(old, L) : null,
         now: crewOfRow(r, L),
         unit: u.unit,
@@ -372,6 +409,7 @@ export function unsavedVehicles(
     }
     const removed: UnsavedVehicle[] = [...gone].map(([sec, list]) => ({
       key: `${u.unit}#removed:${sec}`,
+      what: "removed",
       id: null,
       savedIds: list.flatMap((r) => (r.id != null ? [r.id] : [])),
       name: list.map((r) => vehicleName(r, L)).join(", "),
@@ -405,14 +443,6 @@ export function firstToFix(list: UnsavedVehicle[]): UnsavedVehicle | null {
   return list.find((v) => v.error) ?? list[0] ?? null;
 }
 
-/** 一个单元先跳的那一台（Send 红字里的团名链接）。 */
-export function firstOfUnit(
-  list: UnsavedVehicle[],
-  unit: string,
-): UnsavedVehicle | null {
-  return firstToFix(list.filter((v) => v.unit === unit));
-}
-
 /** 「Next unsaved vehicle ›」：同黄条顺序的下一台（先本团、再下一个团），没有了 = null（不绕回去）。 */
 export function nextAfter(
   list: UnsavedVehicle[],
@@ -434,27 +464,13 @@ export function vehicleNoteText(v: UnsavedVehicle): {
       lead: "Could not save this vehicle:",
       text: `${v.error} Then press Save on this vehicle.`,
     };
-  const what =
-    v.kind === "new"
-      ? "this vehicle is new."
-      : v.items.length
-        ? `you changed ${itemsText(v.items)} on this vehicle.`
-        : "you changed this vehicle.";
   return {
     tone: "warn",
-    lead: "Not saved yet:",
-    text: `${what} Press Save on this vehicle to save ${v.unitName}. Its sends stay off until then.`,
+    lead: "Not saved:",
+    text: `${endDot(v.kind === "new" ? "new vehicle" : v.what || "this vehicle changed")} Press Save.`,
   };
 }
 
 /** 团标题下删掉的车那一句。 */
-export function removedNoteText(v: UnsavedVehicle): string {
-  const n = v.labels.length;
-  return `${n} ${n === 1 ? "vehicle was" : "vehicles were"} removed (${v.labels.join(", ")}). Press Save on any vehicle of ${v.unitName} to save it.`;
-}
-
-/** 黄条里删掉的那一组的链接字。 */
-export function removedLinkText(v: UnsavedVehicle): string {
-  const n = v.labels.length;
-  return `${n} ${n === 1 ? "vehicle" : "vehicles"} removed`;
-}
+export const removedNoteText = (v: UnsavedVehicle) =>
+  `${v.labels.join(", ")} removed, not saved. Press Save on any ${v.unitName} vehicle.`;

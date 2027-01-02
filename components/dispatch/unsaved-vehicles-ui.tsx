@@ -4,10 +4,11 @@ import { Fragment, createContext, useContext } from "react";
 
 import { cn } from "@/lib/utils";
 
-import type { UnsavedUnit } from "./send-holds";
+import { nameList, type UnsavedUnit } from "./send-holds";
 import {
   type UnsavedVehicle,
-  removedLinkText,
+  fullName,
+  notSavedCount,
   removedNoteText,
   vehicleNoteText,
 } from "./unsaved-vehicles";
@@ -16,56 +17,35 @@ import {
 export const JUMP_LINK =
   "cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-[#1d4ed8] underline underline-offset-2 hover:text-[#1e40af]";
 
-/**
- * Send 黄条下面：按团分行逐台列出没存的车，点哪台跳哪台（Annie 2026-12-22 preview v2 ①）。
- * 存不上的车红字「— could not be saved」排在最前（unsavedVehicles 已排好）；删掉的一组写「N vehicle(s) removed ›」。
- * 手机上照旧全文（是要点的东西，不收）。
- */
+/** 一串没存的车的链接：「West Rim Bus Tour Bus B ›」，点哪台跳哪台；存不上的红字、排最前。 */
 export function UnsavedVehicleLinks({
-  units,
   list,
   onGo,
 }: {
-  units: UnsavedUnit[];
   list: UnsavedVehicle[];
   onGo: (v: UnsavedVehicle) => void;
 }) {
-  return (
-    <div data-unsaved-vehicles className="flex basis-full flex-col gap-1.5">
-      {units.map((u) => {
-        const vs = list.filter((v) => v.unit === u.unit);
-        if (!vs.length) return null;
-        return (
-          <div
-            key={u.unit}
-            data-unsaved-unit={u.unit}
-            className="flex flex-wrap items-baseline gap-x-4 gap-y-1"
-          >
-            <b className="min-w-[150px] max-sm:min-w-0 max-sm:basis-full">
-              {u.name}
-            </b>
-            {vs.map((v) => (
-              <button
-                key={v.key}
-                type="button"
-                data-unsaved-vehicle={v.kind}
-                data-failed={v.error ? "" : undefined}
-                onClick={() => onGo(v)}
-                className={cn(
-                  JUMP_LINK,
-                  v.error && "text-[#b3261e] hover:text-[#8f1d17]",
-                )}
-              >
-                {v.kind === "removed"
-                  ? removedLinkText(v)
-                  : `${v.labels[0]}${v.error ? " — could not be saved" : ""}`}{" "}
-                ›
-              </button>
-            ))}
-          </div>
-        );
-      })}
-    </div>
+  return [...list.filter((v) => v.error), ...list.filter((v) => !v.error)].map(
+    (v) => (
+      <Fragment key={v.key}>
+        {" "}
+        <button
+          type="button"
+          data-unsaved-vehicle={v.kind}
+          data-unit={v.unit}
+          data-failed={v.error ? "" : undefined}
+          onClick={() => onGo(v)}
+          className={cn(
+            JUMP_LINK,
+            v.error && "text-[#b3261e] hover:text-[#8f1d17]",
+          )}
+        >
+          {fullName(v)}
+          {v.kind === "removed" ? " removed" : ""}
+          {v.error ? " save failed" : ""} ›
+        </button>
+      </Fragment>
+    ),
   );
 }
 
@@ -130,9 +110,7 @@ export function RemovedNote({
       data-removed-note={v.sec}
       className="mx-5 mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[8px] border border-[#e7b75a] bg-[#fdf6e7] px-2.5 py-1.5 text-[12.5px] leading-[1.45] text-[#8a5a00]"
     >
-      <span className="min-w-0 flex-1">
-        <b className="font-[650]">Not saved yet:</b> {removedNoteText(v)}
-      </span>
+      <span className="min-w-0 flex-1">{removedNoteText(v)}</span>
       {next ? (
         <button
           type="button"
@@ -147,36 +125,86 @@ export function RemovedNote({
   );
 }
 
-/** Send 标签红字里的团名点了跳到哪：排车页（dispatch-view）给，Relay 面板里的红字都用它。没给 = 团名是普通字。 */
-export const GoUnitContext = createContext<((unit: string) => void) | null>(
-  null,
-);
+/** 没存的车 + 跳过去（排车页给），Send 标签里的红字都用它；没给 = 只有字。 */
+export const UnsavedCarsContext = createContext<{
+  list: UnsavedVehicle[];
+  go: (v: UnsavedVehicle) => void;
+} | null>(null);
+
+/** 这几个单元里没存的车（存不上的最前）。 */
+export function useUnsavedOf(units: UnsavedUnit[]) {
+  const ctx = useContext(UnsavedCarsContext);
+  const ids = units.map((u) => u.unit);
+  const list = (ctx?.list ?? []).filter((v) => ids.includes(v.unit));
+  return {
+    list: [...list.filter((v) => v.error), ...list.filter((v) => !v.error)],
+    go: ctx?.go ?? (() => {}),
+  };
+}
+
+/** 「Go to Bus B ›」；几台 = 每台一个链接。红字里用，跟着红字的颜色。 */
+function HoldLinks({
+  list,
+  go,
+}: {
+  list: UnsavedVehicle[];
+  go: (v: UnsavedVehicle) => void;
+}) {
+  return list.map((v) => (
+    <Fragment key={v.key}>
+      {" "}
+      <button
+        type="button"
+        data-hold-unit={v.unit}
+        onClick={() => go(v)}
+        className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] underline underline-offset-2"
+      >
+        {list.length === 1
+          ? `Go to ${v.kind === "removed" ? v.unitName : v.name}`
+          : fullName(v)}{" "}
+        ›
+      </button>
+    </Fragment>
+  ));
+}
 
 /**
- * Send 标签红字里的团名（「A」「A and B」「A, B and C」，同 nameList），每个团名是链接，点了跳到这个团第一台没存的车。
- * 字一个不改（Annie Q1 = A）；红色下划线，跟着红字的颜色。
+ * 被挡的发送键旁边：「West Rim Bus B not saved. Go to Bus B ›」；几台：「2 vehicles not saved: … ›」。
+ * then = 接在后面的半句（名单上方：那个团的司机发不了）。
  */
-export function UnitNameLinks({ units }: { units: UnsavedUnit[] }) {
-  const onGo = useContext(GoUnitContext);
+export function HoldLine({
+  units,
+  then = "",
+}: {
+  units: UnsavedUnit[];
+  then?: string;
+}) {
+  const { list, go } = useUnsavedOf(units);
   return (
     <>
-      {units.map((u, i) => (
-        <Fragment key={u.unit}>
-          {i === 0 ? "" : i === units.length - 1 ? " and " : ", "}
-          {onGo ? (
-            <button
-              type="button"
-              data-hold-unit={u.unit}
-              onClick={() => onGo(u.unit)}
-              className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] underline underline-offset-2"
-            >
-              {u.name}
-            </button>
-          ) : (
-            u.name
-          )}
-        </Fragment>
-      ))}
+      {list.length === 1
+        ? `${fullName(list[0])} not saved`
+        : list.length
+          ? notSavedCount(list)
+          : `${nameList(units)} not saved`}
+      {then ? `: ${then}.` : list.length > 1 ? ":" : "."}
+      <HoldLinks list={list} go={go} />
+    </>
+  );
+}
+
+/** 名单里不能勾的那一行：「Bus B not saved. Go to Bus B ›」；几台先跳第一台。 */
+export function HoldCell({ units }: { units: UnsavedUnit[] }) {
+  const { list, go } = useUnsavedOf(units);
+  return (
+    <>
+      {list.length === 1
+        ? `${list[0].name} not saved`
+        : list.length
+          ? notSavedCount(list)
+          : `${nameList(units)} not saved`}
+      .
+      <HoldLinks list={list.slice(0, 1)} go={go} />
     </>
   );
 }

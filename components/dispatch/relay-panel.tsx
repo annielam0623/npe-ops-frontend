@@ -98,11 +98,12 @@ import { useRelayListOpener } from "./relay-list-open";
 import {
   heldBy,
   holdPersonText,
+  nameList,
   personScope,
   type UnsavedUnit,
 } from "./send-holds";
-import type { UnsavedVehicle } from "./unsaved-vehicles";
-import { UnitNameLinks } from "./unsaved-vehicles-ui";
+import { notSavedCount, type UnsavedVehicle } from "./unsaved-vehicles";
+import { HoldCell, HoldLine } from "./unsaved-vehicles-ui";
 import { StepBox } from "./step-box";
 import { relayNoCarByRound } from "./seat-short";
 
@@ -309,17 +310,6 @@ function pickedPeople(
  */
 const HOLD_BOX = cn(RED_BOX, "max-w-none font-semibold");
 
-/** Morning Relay 每轮、Tour bus pick up 每个团：同 holdText 的原句，团名是链接。 */
-function HoldText({ units }: { units: UnsavedUnit[] }) {
-  const one = units.length === 1;
-  return (
-    <>
-      <UnitNameLinks units={units} /> {one ? "has" : "have"} unsaved changes —
-      save {one ? "it" : "them"} in Assign before sending this.
-    </>
-  );
-}
-
 /** 名单上方的红字：哪几个团没存，那几个团的人不能勾（别人照发）。 */
 function PeopleHoldNote({
   units,
@@ -329,13 +319,13 @@ function PeopleHoldNote({
   who: "drivers" | "guides";
 }) {
   if (!units.length) return null;
-  const one = units.length === 1;
   return (
     <div className="border-b border-[#e5e7eb] px-[18px] pt-2.5 pb-0.5">
       <p role="alert" data-send-hold className={HOLD_BOX}>
-        <UnitNameLinks units={units} /> {one ? "has" : "have"} unsaved changes —
-        save {one ? "it" : "them"} in Assign to text {one ? "its" : "their"}{" "}
-        {who}. Everyone else can be texted.
+        <HoldLine
+          units={units}
+          then={`${nameList(units)} ${who} can’t be texted`}
+        />
       </p>
     </div>
   );
@@ -924,7 +914,12 @@ export function RelayPanel({
   }
 
   /** 车头 Print 打开 Relay list 只看这一台：有没存的改动先问要不要存（整份的 Relay List 键在 Assign 顶上，置顶 70）。 */
-  const relayList = useRelayListOpener({ date, dirty, onSave });
+  const relayList = useRelayListOpener({
+    date,
+    dirty,
+    cars: unsavedCars,
+    onSave,
+  });
   const openRelayList = relayList.open;
 
   async function pull() {
@@ -1598,9 +1593,8 @@ export function RelayPanel({
             {/* 2026-12-22 方案 A（Annie「dispatch同意推荐，动手」）：没存只挡那个团的人。 */}
             <li data-howto-send-hold>
               A driver or guide on a tour with unsaved changes on the Assign tab
-              can&rsquo;t be ticked until you save that tour; the red note says
-              which tour &mdash; click its name to go to it. Everyone else can
-              be texted.
+              can&rsquo;t be ticked until you save that tour; the red note takes
+              you to the vehicle. Everyone else can be texted.
             </li>
             <li>You can only send for today or tomorrow.</li>
             <li data-howto-other-day>
@@ -1753,11 +1747,13 @@ export function RelayPanel({
                               : "text-[12px] text-[#8a5a00]",
                         )}
                       >
-                        {held.length
-                          ? holdPersonText(held)
-                          : p.can_send
-                            ? "Yes"
-                            : p.why}
+                        {held.length ? (
+                          <HoldCell units={held} />
+                        ) : p.can_send ? (
+                          "Yes"
+                        ) : (
+                          p.why
+                        )}
                       </td>
                     </tr>
                   );
@@ -1804,7 +1800,7 @@ export function RelayPanel({
           </button>
           <span className={RP_SUB}>
             {dirty
-              ? "Assign is not saved yet - Pull uses the saved schedule."
+              ? `${notSavedCount(unsavedCars)}. This list is the saved schedule.`
               : "From the Morning Relay cars and hotels saved on the Assign tab."}
           </span>
         </div>
@@ -1870,7 +1866,7 @@ export function RelayPanel({
                   itself. If it is red, fix what it says.
                 </li>
                 <li data-howto-hoover>
-                  To send by hand, tick who should get it and click Preview
+                  To send manually, tick who should get it and click Preview
                   &amp; send on the Hoover Dam bar. People already sent are
                   skipped at the automatic time. Tick Send anyway to send to
                   someone again.
@@ -1883,7 +1879,7 @@ export function RelayPanel({
                 </li>
                 <li data-howto-hoover>
                   If you change a Hoover Dam driver or guide after the automatic
-                  time, send to the new person by hand.
+                  time, send to the new person manually.
                 </li>
               </>
             ) : null}
@@ -1898,7 +1894,7 @@ export function RelayPanel({
               lists each vehicle that isn&rsquo;t saved: click one (or Back to
               Assign) to go straight to it on the Assign tab, where a note on
               the vehicle says what changed or why it couldn&rsquo;t be saved.
-              The tour names in the red notes go there too.
+              The links in the red notes go there too.
             </li>
             <li data-howto-other-day>
               If the day you are sending for is not today (Los Angeles time),
@@ -2066,7 +2062,7 @@ export function RelayPanel({
                     {held.length ? (
                       <div className="border-b border-[#e5e7eb] px-[18px] pt-2.5 pb-0.5">
                         <p role="alert" data-send-hold className={HOLD_BOX}>
-                          <HoldText units={held} />
+                          <HoldLine units={held} />
                         </p>
                       </div>
                     ) : null}
@@ -2843,11 +2839,13 @@ function GuideBox({
                           : "text-[12px] text-[#8a5a00]",
                     )}
                   >
-                    {hold.length
-                      ? holdPersonText(hold)
-                      : p.can_send
-                        ? "Yes"
-                        : p.why}
+                    {hold.length ? (
+                      <HoldCell units={hold} />
+                    ) : p.can_send ? (
+                      "Yes"
+                    ) : (
+                      p.why
+                    )}
                   </td>
                 </tr>
               );
@@ -3458,7 +3456,7 @@ function TourSectionRows({
           <td colSpan={9} className={cn(TD, "bg-paper px-3.5 pt-2 pb-0")}>
             <div className={pin}>
               <p role="alert" data-send-hold className={HOLD_BOX}>
-                <HoldText units={held} />
+                <HoldLine units={held} />
               </p>
             </div>
           </td>

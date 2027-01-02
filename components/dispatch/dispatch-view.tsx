@@ -135,18 +135,21 @@ import { Rail, useCheckOpen } from "./rail";
 import { RelayPanel } from "./relay-panel";
 import type { AutoGo } from "./hoover-auto";
 import { GoCarContext, HooverCardNote } from "./hoover-crew-rows";
-import { nameList, unsavedUnits } from "./send-holds";
+import { SendUnsavedDialog } from "./send-unsaved-dialog";
+import { unsavedUnits } from "./send-holds";
 import {
   type RowError,
   type UnsavedVehicle,
-  firstOfUnit,
   firstToFix,
+  fullName,
   nextAfter,
+  notSavedCount,
+  notSavedNames,
   rowErrorOf,
   unsavedVehicles,
 } from "./unsaved-vehicles";
 import {
-  GoUnitContext,
+  UnsavedCarsContext,
   RemovedNote,
   UnsavedVehicleLinks,
   VehicleNote,
@@ -182,7 +185,7 @@ import {
   type SeatShort,
 } from "./seat-short";
 import { StepBox, useStepInfoHide } from "./step-box";
-import { PhoneMore, PhoneOneLine, usePhoneInfo } from "@/components/ui/phone";
+import { PhoneMore, usePhoneInfo } from "@/components/ui/phone";
 import { lockedByText, useEditLock } from "./use-edit-lock";
 import { TakeOverDialog } from "@/components/ui/take-over-dialog";
 import {
@@ -317,6 +320,9 @@ export function DispatchView() {
   const lastFailRef = useRef<string | null>(null);
   /** 按单元保存：正在存的单元（只锁它）/ 每个单元挡下来的原因（原文）/ 自动保存存不上的那份行（不重试）。 */
   const [unitBusy, setUnitBusy] = useState<Record<string, boolean>>({});
+  const anyUnitBusy = Object.keys(unitBusy).length > 0;
+  /** 进 Send 时要不要弹「没存的车」（见 goTo 上面那一段）。 */
+  const [sendAsk, setSendAsk] = useState<"wait" | "show" | null>(null);
   const [unitError, setUnitError] = useState<Record<string, string>>({});
   /**
    * 存不上的那台车（Annie 2026-12-22「动手」）：后端 400 的「Row N:」按当次送去的车单对成那台车（id / 第几台新车），
@@ -444,6 +450,8 @@ export function DispatchView() {
   const [flashSec, setFlashSec] = useState<string | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tab, setTab] = useState<Tab>("assign");
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
   /** Schedule check 浮窗展开 / 折起（记在这个浏览器里）。 */
   const [checkOpen, toggleCheck] = useCheckOpen();
   /**
@@ -1150,16 +1158,14 @@ export function DispatchView() {
       if (await load(d, { sync: true })) {
         const cur = stateRef.current.day;
         if (cur) await maybePrefill(cur.run_date);
+        if (tabRef.current === "send") setSendAsk("wait");
         await pull("page");
       }
     })();
   }, [load, maybePrefill, pull, canSend]);
 
   // 改了还没存好时离开先问：关标签 / 刷新、站内链接（侧栏、Open manifest）、浏览器后退 / 前进。
-  useLeaveGuard(
-    pendingSave,
-    "This day has changes that are not saved yet. Leave without saving?",
-  );
+  useLeaveGuard(pendingSave, `${notSavedNames(unsavedCars)}. Leave anyway?`);
 
   // Seat guests：换天、保存 / 重读（manifestVersion）、Step 1 Apply、挪车、后台名单同步有变化（syncTick）以后重读。读不到就不显示（不挡排车）。
   const runDate = day?.run_date ?? null;
@@ -1430,6 +1436,16 @@ export function DispatchView() {
     return () => clearInterval(id);
   }, [readOnlyText, recheckLock, lockPollS]);
 
+  /**
+   * 进 Send 时还有没存的车 ⇒ 弹窗（send-unsaved-dialog）。wait = 正在读 / 正在存，等完再看；show = 弹着。
+   * 已经在 Send 上才出现的没存改动不弹（黄条照旧写着）。只读、别人在改、编辑已结束：自己存不了，不弹。
+   */
+  const canFix = !viewOnly && !readOnlyText && !endedText;
+  useEffect(() => {
+    if (sendAsk !== "wait" || !day || loading || busy || anyUnitBusy) return;
+    setSendAsk(canFix && unsavedCars.length ? "show" : null);
+  }, [sendAsk, day, loading, busy, anyUnitBusy, canFix, unsavedCars]);
+
   async function goTo(date: string) {
     setNotice(null);
     setFollow(null);
@@ -1437,7 +1453,10 @@ export function DispatchView() {
     lock.clearEnded();
     await lock.release();
     try {
-      if (await load(date, { sync: true })) await maybePrefill(date);
+      if (await load(date, { sync: true })) {
+        await maybePrefill(date);
+        if (tabRef.current === "send") setSendAsk("wait");
+      }
     } finally {
       setLoading(false);
     }
@@ -1469,6 +1488,8 @@ export function DispatchView() {
 
   function switchTab(next: Tab) {
     setTab(next);
+    // 每次进 Send 都看一遍有没有没存的车（已经在 Send 上再点一次也算）。
+    setSendAsk(next === "send" ? "wait" : null);
     const url = new URL(window.location.href);
     if (next === "send") url.searchParams.set("tab", "send");
     else url.searchParams.delete("tab");
@@ -1585,9 +1606,13 @@ export function DispatchView() {
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     // Schedule check 的 Fix：这台车框闪黄 2 秒。
     el.style.boxShadow = "0 0 0 3px #f5c518";
-    setTimeout(() => {
-      el.style.boxShadow = "";
-    }, 2000);
+    // 两秒内又跳到同一台：旧的计时不能把新的黄框关掉。
+    clearTimeout(Number(el.dataset.flash));
+    el.dataset.flash = String(
+      window.setTimeout(() => {
+        el.style.boxShadow = "";
+      }, 2000),
+    );
     if (field)
       el.querySelector<HTMLElement>(`[data-f="${field}"]`)?.focus({
         preventScroll: true,
@@ -1774,6 +1799,7 @@ export function DispatchView() {
   const relayList = useRelayListOpener({
     date: day?.run_date ?? "",
     dirty: unsaved,
+    cars: unsavedCars,
     onSave: viewOnly ? undefined : () => saveRef.current(),
   });
 
@@ -1949,7 +1975,6 @@ export function DispatchView() {
 
   // 自动保存（Annie 2026-10-15；2026-10-18 退成后备；2026-10-29 改成 10 分钟）：staff 改了没存、页面 10 分钟没有活动，
   // 才把没存的单元一个个存掉（同一个 POST /api/dispatch/section）。存不上的同一份不再重试，staff 再改才试。
-  const anyUnitBusy = Object.keys(unitBusy).length > 0;
   const autosaveBlocked =
     busy || anyUnitBusy || loading || stale || !!readOnlyText || !!endedText;
   const lastChangeRef = useRef(0);
@@ -3718,15 +3743,17 @@ export function DispatchView() {
                         "flex flex-wrap items-center gap-3",
                       )}
                     >
-                      {/* 原句不改；手机上收成一行 + More（黄框提示文字）。 */}
-                      <PhoneOneLine className="mr-auto max-sm:w-full">
-                        <span data-banner-text>
-                          <b>Not saved yet: {nameList(unsavedList)}.</b> Sending
-                          uses the saved schedule, so only the sends that
-                          include {unsavedList.length === 1 ? "it" : "them"} are
-                          off until you save. Everything else can be sent.
-                        </span>
-                      </PhoneOneLine>
+                      {/* 一句话 + 逐台链接，点哪台跳哪台（Annie 2027-01-01「现在页面上的信息太多了」，看过短版图）。 */}
+                      <span
+                        data-banner-text
+                        className="mr-auto min-w-0 flex-1 max-sm:basis-full"
+                      >
+                        <b>{notSavedCount(unsavedCars)}.</b> Save to send:
+                        <UnsavedVehicleLinks
+                          list={unsavedCars}
+                          onGo={goVehicle}
+                        />
+                      </span>
                       {/* Annie 2026-12-22「动手」：Back to Assign 跳到第一台没存的车（存不上的先跳）。 */}
                       <button
                         type="button"
@@ -3740,12 +3767,6 @@ export function DispatchView() {
                       >
                         Back to Assign
                       </button>
-                      {/* 逐台列出没存的车，点哪台跳哪台（按团分行，存不上的红字排最前）。 */}
-                      <UnsavedVehicleLinks
-                        units={unsavedList}
-                        list={unsavedCars}
-                        onGo={goVehicle}
-                      />
                     </div>
                   ) : null}
                   {/* G307（Annie 2026-11-13「need a look放得太朝下了，没人会注意」，11-19 选 B「0单时就不出现」+「动手」）：
@@ -3777,8 +3798,8 @@ export function DispatchView() {
                   ) : null}
                   {/* 红字里的团名可以点：跳到这个团第一台没存的车（Annie 2026-12-22 Q1 = A）。 */}
                   <GoCarContext.Provider value={goAutoCar}>
-                    <GoUnitContext.Provider
-                      value={(u) => goVehicle(firstOfUnit(unsavedCars, u))}
+                    <UnsavedCarsContext.Provider
+                      value={{ list: unsavedCars, go: goVehicle }}
                     >
                       <RelayPanel
                         // manifestVersion 每次读好这一天（换天 / 存好 / 复制）都加一：面板跟着重建，
@@ -3803,7 +3824,7 @@ export function DispatchView() {
                         // Annie 12-24「可以把这个红框放到那个round的上面么」：每轮上面一个红框，Fix it 跳到 Assign 那一轮的红字行。
                         onFixNoCar={goNoCar}
                       />
-                    </GoUnitContext.Provider>
+                    </UnsavedCarsContext.Provider>
                   </GoCarContext.Provider>
                 </div>
               ) : null}
@@ -3865,9 +3886,28 @@ export function DispatchView() {
             />
           ) : null}
 
+          {sendAsk === "show" &&
+          tab === "send" &&
+          !pending &&
+          canFix &&
+          unsavedCars.length ? (
+            <SendUnsavedDialog
+              list={unsavedCars}
+              ccl={cclImportId != null}
+              pull={
+                autoPull && autoPull.date === day?.run_date
+                  ? autoPull.pull
+                  : null
+              }
+              date={day?.run_date ?? ""}
+              colors={colorByManifestId}
+              onGo={goVehicle}
+              onClose={() => setSendAsk(null)}
+            />
+          ) : null}
           {pending?.kind === "leave" ? (
             <ConfirmDialog
-              title="This day has changes that are not saved yet"
+              title={notSavedCount(unsavedCars)}
               confirmLabel="Leave without saving"
               busyLabel="Loading…"
               danger
@@ -3879,7 +3919,10 @@ export function DispatchView() {
                 return { status: "ok" };
               }}
             >
-              <p>Leave this day without saving? Your changes will be lost.</p>
+              <p>
+                {unsavedCars.map(fullName).join(", ")}. Leave and lose the
+                changes?
+              </p>
             </ConfirmDialog>
           ) : pending?.kind === "copy" && day?.copy_from ? (
             <ConfirmDialog

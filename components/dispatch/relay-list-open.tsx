@@ -4,6 +4,12 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
+import {
+  notSavedNames,
+  vehicleCount,
+  type UnsavedVehicle,
+} from "./unsaved-vehicles";
+
 /** Relay list 的地址（Annie：「排完relay并保存了以后，应该加一个按键显示这些relay的list」）；car = 只看这一台（车头 Print）。 */
 export function relayListUrl(date: string, car: number | null): string {
   return `/dispatch/relay-list?date=${date}${car ? `&car=${car}` : ""}`;
@@ -22,10 +28,13 @@ export function relayPreviewUrl(date: string): string {
 export function useRelayListOpener({
   date,
   dirty,
+  cars,
   onSave,
 }: {
   date: string;
   dirty: boolean;
+  /** 没存的车（确认框里写是哪几台）。 */
+  cars: UnsavedVehicle[];
   /** 存这一天；存好返回 true。没有 = 只读，不问、直接打开已保存的。 */
   onSave?: () => Promise<boolean>;
 }) {
@@ -73,8 +82,8 @@ export function useRelayListOpener({
         }}
       >
         <p>
-          The {ask.what} shows the saved schedule. You have changes on Assign
-          that are not saved yet.
+          {notSavedNames(cars)}. Save to show{" "}
+          {vehicleCount(cars) === 1 ? "it" : "them"} on the {ask.what}.
         </p>
       </ConfirmDialog>
     ) : null;
