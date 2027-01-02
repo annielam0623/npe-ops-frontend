@@ -163,7 +163,7 @@ async function run() {
   // ── Super Admin，全部关 ──
   check("四张卡，顺序：每日任务提醒 → DOR 通知 → 周三排班确认 → 定时自动发送", (await evaluate("return $keys().join(',');")) === "daily_task_reminders,operation_report_notify,schedule_confirm,auto_send");
   check("分组标题（后端的 group）：Daily tasks / Daily Operation Report / Staff schedule；定时自动发送是 Messages to guests", await evaluate("const t = document.querySelector('main').textContent; return ['Daily tasks', 'Daily Operation Report', 'Staff schedule', 'Messages to guests'].every((g) => t.includes(g));"));
-  check("全关：顶上黄条 All 4 automatic notifications are OFF", await evaluate("const b = document.querySelector('[data-banner=all-off]'); return !!b && b.textContent.includes('All 4 automatic notifications are OFF.') && b.textContent.includes('Nothing is being sent by itself.');"));
+  check("全关：顶上黄条 All 4 automatic notifications are OFF", await evaluate("const b = document.querySelector('[data-banner=all-off]'); return !!b && b.textContent.includes('All 4 automatic notifications are OFF.') && b.textContent.includes('None of the messages listed on this page is being sent.') && !b.textContent.includes('Nothing is being sent');"));
   check("三个开关都是关（灰），状态写 Off", await evaluate("return ['daily_task_reminders', 'operation_report_notify', 'schedule_confirm'].every((k) => $sw(k).getAttribute('aria-checked') === 'false' && $card(k).querySelector('[data-state=off]').textContent.trim() === 'Off');"));
   check("关着的开关不是蓝色（蓝色只给提交键）", await evaluate("return !getComputedStyle($sw('daily_task_reminders')).borderColor.includes('59, 130, 246');"));
   check("每张卡有一句说明（写明关着会怎样）", await evaluate("return $card('daily_task_reminders').textContent.includes('While this is off, none of these are sent.');"));

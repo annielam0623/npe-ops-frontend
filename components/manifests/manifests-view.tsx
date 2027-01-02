@@ -3582,13 +3582,24 @@ function ManifestsHowToUse({ canRangeExport }: { canRangeExport: boolean }) {
           orders in the same send go out normally.
         </>,
         <>
-          <b>Last Minute Order</b> (Bus Tour only): for orders placed within the
-          cancellation window, or after 6 PM the day before the tour. The
-          scheduled send does not send these, so they stay here. Tick them,
-          click Last Minute Order, pick the tour type, then Send. It uses the
-          Last Minute Order email. An order sent this way counts as already sent
-          for Send tour confirmation, and the other way round. Last Minute Order
-          does not send to shuttle guests; use Send tour confirmation for them.
+          <b>Last Minute Order</b> (Bus Tour only): for orders booked late, close
+          to the tour. <b>Send these by hand</b> unless a Super Admin has turned
+          on automatic sending. Tick them, click Last Minute Order, pick the
+          tour type, then Send. It uses the Last Minute Order email. An order
+          sent this way counts as already sent for Send tour confirmation, and
+          the other way round.
+        </>,
+        <>
+          <b>Only when automatic sending is on</b>, the system checks every hour
+          and sends orders booked after the cutoff on the day before the tour.
+          The last check is at 11:59 PM that day. Even then, send by hand: orders
+          booked after the last check or on the tour day, and orders the system
+          skipped (for example no tour type, pickup time or pickup location).
+        </>,
+        <>
+          <b>Shuttle orders are never sent automatically.</b> Last Minute Order
+          does not send to shuttle guests either; use Send tour confirmation for
+          them.
         </>,
         <>
           Shuttle guests confirm by opening the link in the SMS or email. Track

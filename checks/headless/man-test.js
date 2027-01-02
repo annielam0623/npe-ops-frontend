@@ -2045,10 +2045,18 @@ async function run() {
     // 产品名标红（2026-11-17）在 sections 那条后面又加一条 ⇒ 再挪一位（第 17、18 条）。
     // G364（2026-11-19）在 Bus Tour / Tickets 那条后面加了 Lunch 那条 ⇒ 再挪一位（第 18、19 条）。
     // G446（2026-12-14）在产品名标红那条后面加了 Pickup time 三选一那条 ⇒ 再挪一位（第 19、20 条）。
-    check("How to use 第 19 条（Cfm # 号短 + Send anyway）原句", i === 18, JSON.stringify(items[18]));
-    check("How to use 第 20 条（号短算没号 / No Cfm # needed）原句", items[19] === B, JSON.stringify(items[19]));
+    // 2027-01-01 Last Minute Order 那条拆成三条（手动发 / 自动发开着时 / shuttle 从不自动发）⇒ 再挪两位（第 21、22 条）。
+    check("How to use 第 21 条（Cfm # 号短 + Send anyway）原句", i === 20, JSON.stringify(items[20]));
+    check("How to use 第 22 条（号短算没号 / No Cfm # needed）原句", items[21] === B, JSON.stringify(items[21]));
+    const LM = [
+      "Last Minute Order (Bus Tour only): for orders booked late, close to the tour. Send these by hand unless a Super Admin has turned on automatic sending. Tick them, click Last Minute Order, pick the tour type, then Send. It uses the Last Minute Order email. An order sent this way counts as already sent for Send tour confirmation, and the other way round.",
+      "Only when automatic sending is on, the system checks every hour and sends orders booked after the cutoff on the day before the tour. The last check is at 11:59 PM that day. Even then, send by hand: orders booked after the last check or on the tour day, and orders the system skipped (for example no tour type, pickup time or pickup location).",
+      "Shuttle orders are never sent automatically. Last Minute Order does not send to shuttle guests either; use Send tour confirmation for them.",
+    ];
+    const at = items.indexOf(LM[0]);
+    check("How to use Last Minute Order 三条原句连着：手动发在前，自动发只写开着时", at >= 0 && LM.every((t, n) => items[at + n] === t) && !items.some((t) => t.includes("so they stay here")), JSON.stringify(items.slice(at, at + 3)));
     const up = items.find((x) => x.startsWith("↑ Upload confirmation #s")) || "";
-    check("How to use 原第 21 条（↑ Upload confirmation #s，现第 22 条）末加 Overwrite 默认勾那句", up.endsWith(C), JSON.stringify(up));
+    check("How to use 原第 21 条（↑ Upload confirmation #s，现第 24 条）末加 Overwrite 默认勾那句", up.endsWith(C), JSON.stringify(up));
   }
   check("How to use 写了搜索（在选择条里的框、筛表格、勾着的照发、Also on）", await evaluate("return [...document.querySelectorAll('details')].find(d => d.textContent.includes('How to use — Manifests')).textContent.replace(/\\s+/g, ' ').includes('Search: in the box next to “N orders selected”, type an order #, guest name, phone, email, agent, agent reference or Cfm # (ours or Rezdy).');"));
 
