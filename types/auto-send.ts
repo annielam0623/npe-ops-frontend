@@ -80,7 +80,12 @@ export interface AutoSendLeadGroup {
 
 /** tickets_summary：G259 起不再出现（旧记录可能还有）；last_minute：G258 每小时整点扫一次（什么都没做的不返回）。 */
 export type AutoSendRunKind =
-  "tour" | "tickets" | "tickets_summary" | "last_minute" | "hoover";
+  | "tour"
+  | "tickets"
+  | "tickets_summary"
+  | "last_minute"
+  | "hoover"
+  | "hoover_check";
 export type AutoSendRunStatus = "done" | "failed" | "off" | "running";
 
 export interface AutoSendRun {
@@ -95,7 +100,9 @@ export interface AutoSendRun {
    * tour: {sent, already_sent, skipped, ...}；tickets: {sent, already_sent, waiting, ...}；
    * tickets_summary: {date, status, total?, unsent?}；
    * hoover: {date, guests / drivers / guides: {sent, failed, no_contact, already_sent}, not_sent: [{car, problems, guests}],
-   * drivers_held, guides_held, too_late, notice: {sent_to, super_admin}}；failed: {error}。off 时 null。
+   * drivers_held, guides_held, too_late, notice: {sent_to, super_admin, group?}}；
+   * hoover_check（G527）: {status: sent / email_failed, emails_sent, emails_failed, unsent, unsent_orders, unsent_drivers,
+   * unsent_guides, cars_not_ready, notice（同 hoover，null = 没写进去）, email_group, error?（名单读不出来，其余数字为 null）}；failed: {error}。off 时 null。
    */
   summary: Record<string, unknown> | null;
 }

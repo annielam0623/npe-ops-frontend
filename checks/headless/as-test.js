@@ -567,7 +567,7 @@ async function hooverChecks() {
   check("新后端：出卡，默认 OFF、8:30、三个勾都勾着、Save 灰、没有 Not saved", await evaluate(`const c = ${HV}; return ${SW}.getAttribute('aria-checked') === 'false' && ${SW}.textContent === 'OFF' && $q('#hoover-time').value === '08:30' && [...c.querySelectorAll('[data-hoover]')].map((x) => x.dataset.hoover + x.checked).join() === 'send_gueststrue,send_driverstrue,send_guidestrue' && $save(c).disabled && !c.querySelector('[data-not-saved]');`));
   check("卡上写明：关着到点不发、过后再开也不补", await evaluate(`return ${HV}.textContent.includes('If this is off at the send time, nothing goes out that day, even if you turn it on later. It starts at the next send time.');`));
   const howto = await evaluate("return [...document.querySelectorAll('[data-howto-hoover]')].map((x) => x.textContent.replace(/\\s+/g, ' ')).join('\\n');");
-  check("How to use：7 条；写了最晚 9:00、只算 tour bus 排的人、relay 的不算已发、只那台红卡的车不发司机导游、兼职只收一条；没写会自动消", howto.split("\n").length === 7 && ["9:00 AM at the latest", "assigned to its tour buses", "such as Morning Relay, a link texted by hand on Dispatch doesn't count", "only that bus's drivers and guides are not texted", "gets one text, with the link to the driver page", "they get the link to the guide page instead", "then click Got it"].every((t) => howto.includes(t)) && !/goes away/.test(howto), howto);
+  check("How to use：7 条；写了最晚 9:00、只算 tour bus 排的人、relay 的不算已发、只那台红卡的车不发司机导游、兼职只收一条；Notice 发给谁、发完自己消", howto.split("\n").length === 7 && ["9:00 AM at the latest", "assigned to its tour buses", "such as Morning Relay, a link texted manually on Dispatch doesn't count", "the Reservation Team members on shift get a Notice with a link to Dispatch; if none are on shift, their manager gets it, or Super Admins if no manager is set.", "If anyone is still not sent 10 minutes after the send time, the same people also get an email, with a copy to reservations@.", "tick Send manually, then click Preview & send. The Notice clears itself once everyone is sent.", "only that bus's drivers and guides are not texted", "gets one text, with the link to the driver page", "they get the link to the guide page instead"].every((t) => howto.includes(t)) && !/Got it|by hand/.test(howto), howto);
 
   let n = await size();
   await evaluate(`${SW}.click();`);
@@ -634,8 +634,10 @@ async function hooverChecks() {
     "03": ["Guests: 7 sent · Drivers: 2 sent · Guides: 1 sent", false],
     "02": ["The system could not read or send today's list.", true],
     "01": ["Done", false],
+    "10": ["Guests: 5 sent · Not sent: Bus 2214 has no driver (2 orders). Notice sent to 1 manager.", true],
+    "11": ["Guests: 5 sent · Not sent: Bus 2214 has no driver (2 orders). Notice sent to 2.", true],
   };
-  const why = { "09": "有车没排齐", "08": "有的已发过、没勾 Guides", "07": "红卡、没人当班", "06": "太晚", "05": "司机页 / 导游页关着", "04": "失败 + 没联系方式", "03": "全发到", "02": "整批失败", "01": "字段全缺" };
+  const why = { "10": "Notice 发给 manager", "11": "Notice 本来就开着", "09": "有车没排齐", "08": "有的已发过、没勾 Guides", "07": "红卡、没人当班", "06": "太晚", "05": "司机页 / 导游页关着", "04": "失败 + 没联系方式", "03": "全发到", "02": "整批失败", "01": "字段全缺" };
   for (const [d, [text, red]] of Object.entries(R)) {
     const key = `hoover:2027-01-${d}T08:30`;
     const got = await evaluate(`return $run('${key}');`);
@@ -644,6 +646,28 @@ async function hooverChecks() {
   {
     const got = await evaluate("return $run('hoover:2027-01-02T07:00');");
     check("Recent runs（错过时间、但都已经手动发过）：不红、不写 Too late", got?.[3] === "Guests: 5 already sent · Drivers: 1 already sent · Guides: 1 already sent" && !(await evaluate("return $runRed('hoover:2027-01-02T07:00');")), JSON.stringify(got));
+  }
+  {
+    const got = await evaluate("return $run('hoover_check:2027-01-09T08:40');");
+    check("Recent runs（G527 8:40 补查）：What 写 Hoover Dam check、时间 8:40 AM", got?.[0] === "Jan 9, 8:40 AM" && got?.[1] === "Hoover Dam check" && got?.[2] === "Done", JSON.stringify(got));
+    const C = {
+      "09": ["3 orders, 1 driver not sent at the time · 1 car not ready · 2 emails sent · Notice sent to 2 people on shift", true],
+      "08": ["1 guide not sent at the time · 1 email sent, 1 email could not be sent · Notice could not be created", true],
+      "07": ["2 cars not ready · 1 email sent · Notice sent to 1 Super Admin", true],
+      "06": ["The system could not read today's list · 2 emails sent · Notice sent to 2 managers", true],
+      "05": ["Some emails could not be sent · Notice sent to 3", true],
+      "04": ["Done", false],
+      "03": ["Started over 2 hours ago and did not finish. Check Dispatch.", true],
+      "02": ["The check failed", true],
+      "01": ["Auto-send was off", false],
+      "10": ["The Hoover Dam tour is not a Tour bus pick up any more (mock) · 2 emails could not be sent · Notice could not be created", true],
+      "11": ["Failed", true],
+    };
+    for (const [d, [text, red]] of Object.entries(C)) {
+      const key = `hoover_check:2027-01-${d}T08:40`;
+      const row = await evaluate(`return $run('${key}');`);
+      check(`Recent runs（8:40 补查 ${d}）：${text}`, row?.[1] === "Hoover Dam check" && row?.[3] === text && (await evaluate(`return $runRed('${key}');`)) === red, JSON.stringify(row));
+    }
   }
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await sleep(300);
